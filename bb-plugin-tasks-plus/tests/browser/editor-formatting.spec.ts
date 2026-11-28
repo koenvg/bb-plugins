@@ -64,7 +64,9 @@ test("selection formatting survives menu hide, reappearance and React cleanup", 
   expect(errors).toEqual([]);
 });
 
-test("an open mention follows its anchor after a remote description update", async ({ page }) => {
+test("an open mention stays 4 px below its anchor after a remote description update", async ({
+  page,
+}) => {
   await page.goto("/tests/task-commands.html?mentionRefresh");
   await page.addStyleTag({ content: ".tiptap > p:first-child { padding-block-end: 32px; }" });
   await page.evaluate(async () => {
@@ -75,21 +77,38 @@ test("an open mention follows its anchor after a remote description update", asy
   await editor.press("End");
   const menu = page.getByRole("list", { name: "Mention a task or thread" });
   const anchor = editor.locator("[data-decoration-id]");
-  await expect(menu.getByRole("button", { name: "TSK-2 Task 2" })).toBeVisible();
+  const option = menu.getByRole("button", { name: "TSK-2 Task 2" });
+  const readGap = () =>
+    menu.evaluate((node) => {
+      const decoration = node.parentElement?.querySelector("[data-decoration-id]");
+      if (!decoration) throw new Error("Expected an active mention decoration");
+      return node.getBoundingClientRect().top - decoration.getBoundingClientRect().bottom;
+    });
+  await expect(option).toBeVisible();
+  await editor.press("ArrowDown");
+  await expect(option).toHaveAttribute("aria-current", "true");
+  await expect.poll(readGap).toBeCloseTo(4, 0);
   const originalBottom = await anchor.evaluate((node) => node.getBoundingClientRect().bottom);
-  const readTop = () => menu.evaluate((node) => node.getBoundingClientRect().top);
-  const originalTop = await readTop();
-  const readMenuOffset = () => menu.evaluate((node) => Number.parseFloat(node.style.top));
-  const originalOffset = await readMenuOffset();
 
   await page.evaluate(() => window.dispatchEvent(new Event("fixture-update-mention-description")));
   await expect(editor.getByRole("heading", { name: "before" })).toBeVisible();
-  const anchorBottom = await anchor.evaluate((node) => node.getBoundingClientRect().bottom);
-  const direction = Math.sign(anchorBottom - originalBottom);
-  expect(Math.abs(anchorBottom - originalBottom)).toBeGreaterThan(4);
-  await expect.poll(async () => direction * ((await readTop()) - originalTop)).toBeGreaterThan(4);
+  const updatedBottom = await anchor.evaluate((node) => node.getBoundingClientRect().bottom);
+  expect(Math.abs(updatedBottom - originalBottom)).toBeGreaterThan(4);
   await expect
-    .poll(async () => direction * ((await readMenuOffset()) - originalOffset))
-    .toBeGreaterThan(4);
-  await expect(menu.getByRole("button", { name: "TSK-2 Task 2" })).toBeVisible();
+    .poll(readGap, { message: "Gap after the remote description update" })
+    .toBeCloseTo(4, 0);
+
+  const scrollMovement = await anchor.evaluate((node) => {
+    const scroller = node.closest(".overflow-auto");
+    if (!scroller) throw new Error("Expected the task details scroll container");
+    const bottom = node.getBoundingClientRect().bottom;
+    scroller.scrollTo({ top: scroller.scrollTop > 20 ? 0 : 40, behavior: "instant" });
+    return Math.abs(node.getBoundingClientRect().bottom - bottom);
+  });
+  expect(scrollMovement).toBeGreaterThan(4);
+  await expect.poll(readGap, { message: "Gap after scrolling task details" }).toBeCloseTo(4, 0);
+  await expect(option).toHaveAttribute("aria-current", "true");
+  await editor.press("Enter");
+  await expect(menu).toHaveCount(0);
+  await expect(editor.locator('[data-task-mention="TSK-2"]')).toHaveText("TSK-2");
 });
