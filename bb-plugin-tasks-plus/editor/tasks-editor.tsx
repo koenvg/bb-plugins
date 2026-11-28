@@ -262,7 +262,8 @@ export const TasksEditor = ({
 
   useEffect(() => {
     ensureEditorStyles();
-    if (!rootRef.current) return;
+    const root = rootRef.current;
+    if (!root) return;
     let editor: Editor;
     const upload = async (file: File) => {
       const handler = uploadRef.current;
@@ -316,7 +317,7 @@ export const TasksEditor = ({
       },
     };
     editor = new Editor({
-      element: rootRef.current,
+      element: root,
       editable: true,
       extensions: createEditorExtensions({
         placeholder: () => placeholderRef.current ?? "",
@@ -397,17 +398,23 @@ export const TasksEditor = ({
     if (variant === "doc") {
       publishFormatting();
     }
-    editor.on("transaction", () => {
-      if (variant === "doc") publishFormatting();
+    const refreshMentionPosition = () => {
       const current = mentionRef.current;
       if (!current?.items.length) return;
       const position = readMentionPosition(current);
       if (current.position?.top !== position?.top || current.position?.left !== position?.left) {
         publishMention(current, position);
       }
+    };
+    editor.on("transaction", () => {
+      if (variant === "doc") publishFormatting();
+      refreshMentionPosition();
     });
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Node && event.target.contains(root)) refreshMentionPosition();
+    };
+    root.ownerDocument.addEventListener("scroll", onScroll, true);
     readyRef.current?.(editor);
-    const root = rootRef.current;
     const onClick = (event: MouseEvent) => {
       if (!(event.target instanceof Element)) return;
       const pill = event.target.closest("[data-thread-mention]");
@@ -419,6 +426,7 @@ export const TasksEditor = ({
     };
     root.addEventListener("click", onClick);
     return () => {
+      root.ownerDocument.removeEventListener("scroll", onScroll, true);
       root.removeEventListener("click", onClick);
       editorRef.current = null;
       publishMention(null);
