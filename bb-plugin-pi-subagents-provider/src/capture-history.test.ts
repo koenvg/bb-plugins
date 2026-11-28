@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { retainCapture } from "./capture-history.js";
 import type { Capture } from "./subagents-contract.js";
+
 const older: Capture = {
   status: "captured",
   capturedAt: 1,

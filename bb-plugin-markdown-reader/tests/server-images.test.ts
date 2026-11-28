@@ -3,12 +3,15 @@ import { fail as missingValue } from "node:assert/strict";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import plugin from "../server";
-import { destinationsResultSchema, type ReaderTarget } from "../source";
+import { destinationsResultSchema } from "../source";
+import type { ReaderTarget } from "../source";
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
   vi.useRealTimers();
-  for (const dispose of disposers.splice(0)) await dispose();
+  for (const dispose of disposers.splice(0)) {
+    await dispose();
+  }
 });
 const png = Buffer.from("89504e470d0a1a0a", "hex");
 
@@ -33,7 +36,9 @@ function setup() {
       },
       files: {
         read: async () => {
-          if (failure) throw new Error("Confined SDK read denied: /private/outside.png");
+          if (failure) {
+            throw new Error("Confined SDK read denied: /private/outside.png");
+          }
           return {
             content: png.toString("base64"),
             contentEncoding: "base64",
@@ -108,7 +113,9 @@ describe("single-image HTTP transport", () => {
       const result = await resolve(target);
       const image = result.destinations[0] ?? missingValue("Expected result.destinations[0]");
       expect(image.kind).toBe("image");
-      if (image.kind !== "image") throw new Error("Image missing");
+      if (image.kind !== "image") {
+        throw new Error("Image missing");
+      }
       expect(image).not.toHaveProperty("expiresAtMs");
       expect(image.url).not.toMatch(/remote|\/work|\/notes|\/actual|picture\.png/);
       expect(harness.inspection.sdk.callsTo("files.read")).toHaveLength(0);
@@ -140,7 +147,9 @@ describe("single-image HTTP transport", () => {
     const image =
       (await resolve((sources[0] ?? missingValue("Expected sources[0]")).target)).destinations[0] ??
       missingValue("Expected a non-null value");
-    if (image.kind !== "image") throw new Error("Image missing");
+    if (image.kind !== "image") {
+      throw new Error("Image missing");
+    }
     const asset =
       new URL(image.url, "http://plugin.test").searchParams.get("asset") ??
       missingValue("Expected a non-null value");
@@ -177,7 +186,9 @@ describe("single-image HTTP transport", () => {
     const image =
       (await resolve((sources[0] ?? missingValue("Expected sources[0]")).target)).destinations[0] ??
       missingValue("Expected a non-null value");
-    if (image.kind !== "image") throw new Error("Image missing");
+    if (image.kind !== "image") {
+      throw new Error("Image missing");
+    }
     fail();
     const response = await get(image.url);
     expect(response.status).toBe(404);
@@ -192,7 +203,9 @@ describe("single-image HTTP transport", () => {
     const old =
       (await resolve((sources[0] ?? missingValue("Expected sources[0]")).target)).destinations[0] ??
       missingValue("Expected a non-null value");
-    if (old.kind !== "image") throw new Error("Image missing");
+    if (old.kind !== "image") {
+      throw new Error("Image missing");
+    }
     const replacement = await harness.lifecycle.reload(plugin);
     disposers.push(() => replacement.harness.lifecycle.dispose());
     const oldQuery = new URL(old.url, "http://plugin.test").search;
@@ -206,7 +219,9 @@ describe("single-image HTTP transport", () => {
           requests: [{ url: "picture.png", image: true }],
         }),
       ).destinations[0] ?? missingValue("Expected a non-null value");
-    if (fresh.kind !== "image") throw new Error("Image missing");
+    if (fresh.kind !== "image") {
+      throw new Error("Image missing");
+    }
     const freshQuery = new URL(fresh.url, "http://plugin.test").search;
     expect(
       (await replacement.harness.behavior.fetchHttp("GET", `/image${freshQuery}`)).status,

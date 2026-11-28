@@ -23,7 +23,7 @@ function seed(
     operationSubmissionMigration,
     operationStopMigration,
   ]);
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < count; i += 1) {
     db.prepare(`INSERT INTO operations (id, issuer, owner, tool, key, hash, project, thread, state, created, updated, generation)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       `op-${String(i).padStart(3, "0")}`,

@@ -79,7 +79,9 @@ async function fixture(existing = false) {
     await mkdir(join(root, "run-0"), { recursive: true, mode: 0o700 });
     await writeFile(file, data, { mode: 0o600 });
   };
-  if (existing) await save();
+  if (existing) {
+    await save();
+  }
   const context = {
     sessionId: "parent-header",
     sessionFile: parentFile,
@@ -117,7 +119,9 @@ async function fixture(existing = false) {
     }),
     (evidence: unknown) => {
       observed = reader.observe(evidence).then((id) => {
-        if (id) ready.push(id);
+        if (id) {
+          ready.push(id);
+        }
         return id;
       });
     },
@@ -274,54 +278,97 @@ it.each([
     })[];
   } = structuredClone(h.complete);
   const [result] = complete.results;
-  if (!result) throw new Error("Missing completion result in fixture");
-  if (scenario === "missing-route") delete start.nestedRoute;
-  if (scenario === "inherited-route")
+  if (!result) {
+    throw new Error("Missing completion result in fixture");
+  }
+  if (scenario === "missing-route") {
+    delete start.nestedRoute;
+  }
+  if (scenario === "inherited-route") {
     start.nestedRoute = {
       ...h.start.nestedRoute,
       rootRunId: "44444444-4444-4444-8444-444444444444",
     };
-  if (scenario === "malformed-route") start.nestedRoute = { rootRunId: executorId };
-  if (scenario === "foreign-completion-route")
+  }
+  if (scenario === "malformed-route") {
+    start.nestedRoute = { rootRunId: executorId };
+  }
+  if (scenario === "foreign-completion-route") {
     complete.nestedRoute = {
       ...h.start.nestedRoute,
       rootRunId: "44444444-4444-4444-8444-444444444444",
     };
-  if (scenario === "wrong-root") start.sessionRoot = join(h.base, "outside", executorId);
-  if (scenario === "same-executor-id") start.id = executorId;
-  if (scenario === "foreign-owner") start.sessionId = "/foreign";
-  if (scenario === "header-owner-not-file") start.sessionId = h.context.sessionId;
-  if (scenario === "workflow") start.parentWorkflowRunId = "workflow";
-  if (scenario === "nested") complete.isNested = true;
-  if (scenario === "external") result.runner = { type: "external-cli" };
-  if (scenario === "remote") result.placement = { machine: "remote" };
-  if (scenario === "revival") start.sessionRoot = join(h.base, "parent");
+  }
+  if (scenario === "wrong-root") {
+    start.sessionRoot = join(h.base, "outside", executorId);
+  }
+  if (scenario === "same-executor-id") {
+    start.id = executorId;
+  }
+  if (scenario === "foreign-owner") {
+    start.sessionId = "/foreign";
+  }
+  if (scenario === "header-owner-not-file") {
+    start.sessionId = h.context.sessionId;
+  }
+  if (scenario === "workflow") {
+    start.parentWorkflowRunId = "workflow";
+  }
+  if (scenario === "nested") {
+    complete.isNested = true;
+  }
+  if (scenario === "external") {
+    result.runner = { type: "external-cli" };
+  }
+  if (scenario === "remote") {
+    result.placement = { machine: "remote" };
+  }
+  if (scenario === "revival") {
+    start.sessionRoot = join(h.base, "parent");
+  }
   if (scenario === "fallback-only") {
     complete.sessionFile = h.file;
     delete result.sessionFile;
   }
-  if (scenario === "wrong-path") result.sessionPath = join(h.base, "other.jsonl");
-  if (scenario === "wrong-index") result.index = 1;
-  if (scenario === "fork") result.context = "fork";
-  if (scenario === "failed") complete.success = false;
-  if (scenario === "multiple") complete.results.push({ ...result });
+  if (scenario === "wrong-path") {
+    result.sessionPath = join(h.base, "other.jsonl");
+  }
+  if (scenario === "wrong-index") {
+    result.index = 1;
+  }
+  if (scenario === "fork") {
+    result.context = "fork";
+  }
+  if (scenario === "failed") {
+    complete.success = false;
+  }
+  if (scenario === "multiple") {
+    complete.results.push({ ...result });
+  }
   if (scenario === "completion-racing-probe") {
     const probe = h.emit("subagent:async-started", start);
     await h.emit("subagent:async-complete", complete);
     await probe;
-  } else if (scenario !== "missed-start") await h.emit("subagent:async-started", start);
-  if (scenario === "conflicting-start")
+  } else if (scenario !== "missed-start") {
+    await h.emit("subagent:async-started", start);
+  }
+  if (scenario === "conflicting-start") {
     await h.emit("subagent:async-started", { ...start, mode: "chain" });
-  if (scenario === "envelope-replaced") h.context.sessionId = "new-header";
-  if (scenario === "reused-root")
+  }
+  if (scenario === "envelope-replaced") {
+    h.context.sessionId = "new-header";
+  }
+  if (scenario === "reused-root") {
     await h.emit("subagent:async-started", {
       ...start,
       id: "33333333-3333-4333-8333-333333333333",
     });
+  }
   await h.save();
   await h.emit("subagent:async-complete", complete);
-  if (scenario === "conflicting-completion")
+  if (scenario === "conflicting-completion") {
     await h.emit("subagent:async-complete", { ...complete, timestamp: complete.timestamp + 1 });
+  }
   expect(await resolveModel(h)).toBeUndefined();
 });
 it("coalesces identical starts and completions without a second readiness notice", async () => {
@@ -410,28 +457,56 @@ it.each([
   };
   const entries: Record<string, unknown>[] = [header, selection, last];
   let bytes: string | Buffer | undefined;
-  if (scenario === "truncated") bytes = entries.map((e) => JSON.stringify(e)).join("\n");
-  if (scenario === "json") bytes = "{invalid}\n";
-  if (scenario === "utf8") bytes = Buffer.from([0xff, 10]);
-  if (scenario === "bom")
+  if (scenario === "truncated") {
+    bytes = entries.map((e) => JSON.stringify(e)).join("\n");
+  }
+  if (scenario === "json") {
+    bytes = "{invalid}\n";
+  }
+  if (scenario === "utf8") {
+    bytes = Buffer.from([0xff, 10]);
+  }
+  if (scenario === "bom") {
     bytes = "\uFEFF" + entries.map((e) => JSON.stringify(e)).join("\n") + "\n";
+  }
   if (scenario === "deep") {
     let value: unknown = {};
-    for (let i = 0; i < 25; i++) value = { value };
+    for (let i = 0; i < 25; i += 1) {
+      value = { value };
+    }
     last.extra = value;
   }
-  if (scenario === "header-version") header.version = 2;
-  if (scenario === "header-parent") header.parentSession = "/foreign";
-  if (scenario === "header-id") header.id = h.context.sessionId;
-  if (scenario === "header-oversize") header.extra = "x".repeat(4096);
-  if (scenario === "record-oversize")
+  if (scenario === "header-version") {
+    header.version = 2;
+  }
+  if (scenario === "header-parent") {
+    header.parentSession = "/foreign";
+  }
+  if (scenario === "header-id") {
+    header.id = h.context.sessionId;
+  }
+  if (scenario === "header-oversize") {
+    header.extra = "x".repeat(4096);
+  }
+  if (scenario === "record-oversize") {
     last.message.content = [{ type: "text", text: "x".repeat(64 * 1024) }];
-  if (scenario === "file-oversize") bytes = "x".repeat(512 * 1024 + 1) + "\n";
-  if (scenario === "record-count") bytes = "{}\n".repeat(2049);
-  if (scenario === "duplicate-id") last.id = selection.id;
-  if (scenario === "missing-parent") last.parentId = "missing";
-  if (scenario === "branch") last.parentId = null;
-  if (scenario === "missing-reference")
+  }
+  if (scenario === "file-oversize") {
+    bytes = "x".repeat(512 * 1024 + 1) + "\n";
+  }
+  if (scenario === "record-count") {
+    bytes = "{}\n".repeat(2049);
+  }
+  if (scenario === "duplicate-id") {
+    last.id = selection.id;
+  }
+  if (scenario === "missing-parent") {
+    last.parentId = "missing";
+  }
+  if (scenario === "branch") {
+    last.parentId = null;
+  }
+  if (scenario === "missing-reference") {
     entries.push({
       type: "label",
       id: "label",
@@ -439,21 +514,39 @@ it.each([
       timestamp: last.timestamp,
       targetId: "missing",
     });
-  if (scenario === "timestamp") last.timestamp = new Date(h.complete.timestamp + 1).toISOString();
-  if (scenario === "inherited") header.timestamp = "2000-01-01T00:00:00.000Z";
-  if (scenario === "unknown-type") last.type = "unsupported";
-  if (scenario === "assistant-shape") last.message.content = [null];
-  if (scenario.startsWith("assistant-") && scenario !== "assistant-shape")
+  }
+  if (scenario === "timestamp") {
+    last.timestamp = new Date(h.complete.timestamp + 1).toISOString();
+  }
+  if (scenario === "inherited") {
+    header.timestamp = "2000-01-01T00:00:00.000Z";
+  }
+  if (scenario === "unknown-type") {
+    last.type = "unsupported";
+  }
+  if (scenario === "assistant-shape") {
+    last.message.content = [null];
+  }
+  if (scenario.startsWith("assistant-") && scenario !== "assistant-shape") {
     entries.push({
       ...last,
       id: "latest",
       parentId: last.id,
       message: { ...last.message, stopReason: scenario.slice(10) },
     });
-  if (scenario === "empty-provider") last.message.provider = " ";
-  if (scenario === "long-model") last.message.model = "x".repeat(257);
-  if (scenario === "no-assistant") entries.pop();
-  if (bytes === undefined) bytes = entries.map((e) => JSON.stringify(e)).join("\n") + "\n";
+  }
+  if (scenario === "empty-provider") {
+    last.message.provider = " ";
+  }
+  if (scenario === "long-model") {
+    last.message.model = "x".repeat(257);
+  }
+  if (scenario === "no-assistant") {
+    entries.pop();
+  }
+  if (bytes === undefined) {
+    bytes = entries.map((e) => JSON.stringify(e)).join("\n") + "\n";
+  }
   await writeFile(h.file, bytes);
   expect(await resolveModel(h)).toBeUndefined();
 });
@@ -518,13 +611,24 @@ it.each([
   });
   const controller = new AbortController();
   const result = h.reader.resolve(h.target, controller.signal);
-  if (scenario === "disposal") h.reader.dispose();
-  if (scenario === "replacement") h.replace();
-  if (scenario === "context-header") h.context.sessionId = "foreign";
-  if (scenario === "context-file") h.context.sessionFile = "/foreign";
-  if (scenario === "abort") controller.abort();
-  if (scenario === "conflicting-event")
+  if (scenario === "disposal") {
+    h.reader.dispose();
+  }
+  if (scenario === "replacement") {
+    h.replace();
+  }
+  if (scenario === "context-header") {
+    h.context.sessionId = "foreign";
+  }
+  if (scenario === "context-file") {
+    h.context.sessionFile = "/foreign";
+  }
+  if (scenario === "abort") {
+    controller.abort();
+  }
+  if (scenario === "conflicting-event") {
     await h.emit("subagent:async-complete", { ...h.complete, success: false });
+  }
   release();
   expect(await result).toBeUndefined();
 });
@@ -538,7 +642,7 @@ it("keeps one operation gate occupied after logical timeout, including absence p
     return promise;
   })();
   h.setContextRead(async () => {
-    calls++;
+    calls += 1;
     await waiting;
     return h.context;
   });
@@ -586,7 +690,9 @@ it("rechecks file stability after the final awaited runtime context check", asyn
   const h = await readyFixture();
   let calls = 0;
   h.setContextRead(async () => {
-    if (++calls === 2) await writeFile(h.file, "changed\n");
+    if ((calls += 1) === 2) {
+      await writeFile(h.file, "changed\n");
+    }
     return h.context;
   });
   expect(await resolveModel(h)).toBeUndefined();
@@ -617,9 +723,15 @@ it.each([
     await rename(join(h.root, "run-0"), moved);
     await symlink(moved, join(h.root, "run-0"));
   }
-  if (scenario === "hardlink") await link(h.file, moved);
-  if (scenario === "world-writable-file") await chmod(h.file, 0o666);
-  if (scenario === "world-writable-directory") await chmod(h.root, 0o777);
+  if (scenario === "hardlink") {
+    await link(h.file, moved);
+  }
+  if (scenario === "world-writable-file") {
+    await chmod(h.file, 0o666);
+  }
+  if (scenario === "world-writable-directory") {
+    await chmod(h.root, 0o777);
+  }
   if (scenario === "replaced-executor") {
     await rename(h.root, moved);
     await h.save();
@@ -712,18 +824,21 @@ it.each(["unknown-completion", "foreign-duplicate", "saturated-reuse"])(
       return h.context;
     });
     const read = resolveModel(h);
-    if (scenario === "unknown-completion")
+    if (scenario === "unknown-completion") {
       await h.emit("subagent:async-complete", {
         ...h.complete,
         runId: "33333333-3333-4333-8333-333333333333",
       });
-    if (scenario === "foreign-duplicate")
+    }
+    if (scenario === "foreign-duplicate") {
       await h.emit("subagent:async-complete", { ...h.complete, sessionId: "/foreign" });
-    if (scenario === "saturated-reuse")
+    }
+    if (scenario === "saturated-reuse") {
       await h.emit("subagent:async-started", {
         ...h.start,
         id: "33333333-3333-4333-8333-333333333333",
       });
+    }
     release();
     expect(await read).toBeUndefined();
   },
@@ -741,8 +856,9 @@ it.each([false, true])(
     const metadata = await stat(h.file);
     const started = Date.now();
     const model = await resolveModel(h);
-    if (truncated) expect(model).toBeUndefined();
-    else {
+    if (truncated) {
+      expect(model).toBeUndefined();
+    } else {
       expect(model).toMatchObject({ provider: "child-provider", model: "child-actual" });
       expect((model ?? missingValue("Expected model")).capturedAt).toBeGreaterThanOrEqual(started);
       expect((model ?? missingValue("Expected model")).capturedAt).toBeLessThanOrEqual(Date.now());

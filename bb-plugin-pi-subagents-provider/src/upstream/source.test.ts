@@ -57,8 +57,11 @@ function bytes(root: string): Record<string, string> {
   function walk(p: string) {
     for (const e of readdirSync(p, { withFileTypes: true })) {
       const path = join(p, e.name);
-      if (e.isDirectory()) walk(path);
-      else out[path.slice(root.length)] = readFileSync(path).toString("hex");
+      if (e.isDirectory()) {
+        walk(path);
+      } else {
+        out[path.slice(root.length)] = readFileSync(path).toString("hex");
+      }
     }
   }
   walk(root);
@@ -87,13 +90,16 @@ async function plannedWrapper(root: string) {
       schedules: () => Promise.resolve({ complete: true, records: [] }),
     },
   );
-  if (plan.action !== "create-after-approval")
+  if (plan.action !== "create-after-approval") {
     throw new Error("Expected owned fixture wrapper plan");
+  }
   return plan.script;
 }
 afterEach(() => {
   vi.unstubAllEnvs();
-  for (const path of owned.splice(0)) rmSync(path, { recursive: true, force: true });
+  for (const path of owned.splice(0)) {
+    rmSync(path, { recursive: true, force: true });
+  }
 });
 
 it("reads committed provenance while preserving every dirty byte and Git state", async () => {
@@ -235,8 +241,11 @@ it("uses only the requested checkout despite inherited Git repository and object
   };
   const before = bytes(r.root);
   const foreignBefore = bytes(other.root);
-  for (const [key, value] of Object.entries(environment))
-    if (key.startsWith("GIT_")) vi.stubEnv(key, value);
+  for (const [key, value] of Object.entries(environment)) {
+    if (key.startsWith("GIT_")) {
+      vi.stubEnv(key, value);
+    }
+  }
   const committedBaseline = await readCommittedBaseline(r.pkg, environment);
   expect(committedBaseline.revision).toBe("a".repeat(40));
   const committedBaseline2 = await readCommittedBaseline(r.pkg);
@@ -272,7 +281,7 @@ it("copied wrappers ignore foreign Git contexts and use the real source index", 
   const fakeBun = join(bin, "bun");
   writeFileSync(
     fakeBun,
-    '#!/bin/bash\n[ -z "${GIT_DIR:-}${GIT_INDEX_FILE:-}${GIT_OBJECT_DIRECTORY:-}${GIT_FUTURE_SELECTION:-}" ] || exit 4\nprintf "fixture-checker-only\\n"\n',
+    `#!/bin/bash\n[ -z "\${GIT_DIR:-}\${GIT_INDEX_FILE:-}\${GIT_OBJECT_DIRECTORY:-}\${GIT_FUTURE_SELECTION:-}" ] || exit 4\nprintf "fixture-checker-only\\n"\n`,
   );
   chmodSync(fakeBun, 0o700);
   const environment = {

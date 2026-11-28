@@ -8,7 +8,9 @@ const row = makeThreadResponse({ id: "thr_a", createdAt: 90_000, updatedAt: 90_0
 const collectors: OutputCollector[] = [];
 
 afterEach(() => {
-  for (const collector of collectors.splice(0)) collector.dispose();
+  for (const collector of collectors.splice(0)) {
+    collector.dispose();
+  }
   vi.useRealTimers();
 });
 
@@ -158,8 +160,9 @@ describe("safe read failure diagnostics", () => {
       [{ ...failure, category: "secret" }],
       [{ ...failure, operation: "secret" }],
       [{ ...failure, at: -1 }],
-    ])
+    ]) {
       expect(snapshotSchema.safeParse({ ...snapshot, recentFailures }).success).toBe(false);
+    }
   });
 
   it("bounds history to twenty records while keeping lifetime counts and isolated snapshots", async () => {
@@ -199,15 +202,20 @@ describe("safe read failure diagnostics", () => {
       s.collector.observe(row, 1);
       const done = s.start();
       await step(0);
-      if (action === "delete") s.collector.remove(row.id);
-      else s.collector.dispose();
+      if (action === "delete") {
+        s.collector.remove(row.id);
+      } else {
+        s.collector.dispose();
+      }
       reject(new Error("late private failure"));
       await step(0);
       if (action === "delete") {
         expect(s.collector.snapshot().failures).toBe(0);
         expect(s.collector.snapshot().recentFailures).toEqual([]);
         s.collector.dispose();
-      } else expect(() => s.collector.snapshot()).toThrow("Collector disposed");
+      } else {
+        expect(() => s.collector.snapshot()).toThrow("Collector disposed");
+      }
       await done;
     }
   });

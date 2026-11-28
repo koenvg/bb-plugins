@@ -1,24 +1,29 @@
-import { useMemo, useState, useEffect, type FormEvent } from "react";
+import { useMemo, useState, useEffect } from "react";
+import type { FormEvent } from "react";
 import {
   definePluginApp,
   experimental_useQuestionFormHost as useQuestionFormHost,
-  type PluginPendingInteractionProps,
 } from "@get-bb/plugin-sdk/app";
+import type { PluginPendingInteractionProps } from "@get-bb/plugin-sdk/app";
 import { Button } from "./src/ui/button.js";
 import {
   PI_EXTENSION_UI_RENDERER_ID,
   piExtensionUiPayloadDataSchema,
-  type PiExtensionUiPayloadData,
 } from "./src/extension-ui-contract.js";
+import type { PiExtensionUiPayloadData } from "./src/extension-ui-contract.js";
 import { SubagentsPanel } from "./src/ui/subagents-panel.js";
 import { NativeSubagentsContext } from "./src/ui/native-subagents-context.js";
 import { nativeComposerNavigation } from "./src/ui/native-composer-navigation.js";
 import "./src/ui/subagents.css";
 
 function parseRequest(payload: unknown): PiExtensionUiPayloadData | null {
-  if (typeof payload !== "object" || payload === null) return null;
+  if (typeof payload !== "object" || payload === null) {
+    return null;
+  }
   const direct = piExtensionUiPayloadDataSchema.safeParse(payload);
-  if (direct.success) return direct.data;
+  if (direct.success) {
+    return direct.data;
+  }
   const data = (payload as { data?: unknown }).data;
   const wrapped = piExtensionUiPayloadDataSchema.safeParse(data);
   return wrapped.success ? wrapped.data : null;
@@ -32,11 +37,15 @@ const ExtensionUiInteraction = ({ interaction, submit, cancel }: PluginPendingIn
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (busy || request?.method !== "select") return;
+    if (busy || request?.method !== "select") {
+      return;
+    }
     const options = request.options ?? [];
     return registerChoiceHandler((index) => {
       const option = options[index];
-      if (option === undefined) return false;
+      if (option === undefined) {
+        return false;
+      }
       setSelected(option);
       return true;
     });
@@ -54,7 +63,9 @@ const ExtensionUiInteraction = ({ interaction, submit, cancel }: PluginPendingIn
   }
 
   const finish = (value: unknown) => {
-    if (busy) return;
+    if (busy) {
+      return;
+    }
     setBusy(true);
     void (async () => {
       try {
@@ -66,7 +77,9 @@ const ExtensionUiInteraction = ({ interaction, submit, cancel }: PluginPendingIn
   };
 
   const dismiss = async () => {
-    if (busy) return;
+    if (busy) {
+      return;
+    }
     setBusy(true);
     try {
       await cancel();
@@ -77,9 +90,13 @@ const ExtensionUiInteraction = ({ interaction, submit, cancel }: PluginPendingIn
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (request.method === "confirm") return;
+    if (request.method === "confirm") {
+      return;
+    }
     if (request.method === "select") {
-      if (selected !== null) finish(selected);
+      if (selected !== null) {
+        finish(selected);
+      }
       return;
     }
     finish(text);

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent } from "@testing-library/react";
-import { loadPluginApp, renderSlot, type RenderedSlot } from "@get-bb/plugin-sdk/testing/app";
+import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
+import type { RenderedSlot } from "@get-bb/plugin-sdk/testing/app";
 import app from "./app";
 import type { OutputSnapshot } from "./contract";
 import "./chart-test-support";
@@ -17,7 +18,9 @@ beforeEach(() => {
   document.body.append(fixture);
 });
 afterEach(() => {
-  for (const slot of slots) slot.lifecycle.unmount();
+  for (const slot of slots) {
+    slot.lifecycle.unmount();
+  }
   slots = [];
   fixture.remove();
   vi.useRealTimers();
@@ -137,7 +140,9 @@ it("shares a pending request and its stale state, then publishes its result to t
 it("shares failures and recovery while preserving per-slot connection state and stale plot data", async () => {
   let fail = false;
   const handler = vi.fn(() => {
-    if (fail) throw new Error("offline");
+    if (fail) {
+      throw new Error("offline");
+    }
     return snapshot();
   });
   const mount = await setup(handler);

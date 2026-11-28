@@ -26,11 +26,16 @@ const EMPTY_ENTRY: ViewedEntry = {
 };
 
 export function effectiveMarks(entry: ViewedEntry, base: ViewedMarks): ViewedMarks {
-  if (entry.overrides.size === 0) return base;
+  if (entry.overrides.size === 0) {
+    return base;
+  }
   const marks: Record<string, string> = { ...base };
   for (const [path, { identity }] of entry.overrides) {
-    if (identity === null) Reflect.deleteProperty(marks, path);
-    else marks[path] = identity;
+    if (identity === null) {
+      Reflect.deleteProperty(marks, path);
+    } else {
+      marks[path] = identity;
+    }
   }
   return marks;
 }
@@ -45,7 +50,9 @@ async function saveError(save: Save): Promise<string | null> {
 
 function without<V>(map: ReadonlyMap<string, V>, paths: readonly string[]): Map<string, V> {
   const next = new Map(map);
-  for (const path of paths) next.delete(path);
+  for (const path of paths) {
+    next.delete(path);
+  }
   return next;
 }
 
@@ -55,9 +62,11 @@ function afterLoad(
 ): Map<string, Override> {
   const next = new Map<string, Override>();
   for (const [path, override] of overrides) {
-    if (override.state === "pending") next.set(path, override);
-    else if (override.state === "saved" && (marks[path] ?? null) !== override.identity)
+    if (override.state === "pending") {
+      next.set(path, override);
+    } else if (override.state === "saved" && (marks[path] ?? null) !== override.identity) {
       next.set(path, { ...override, state: "unconfirmed" });
+    }
   }
   return next;
 }
@@ -65,8 +74,12 @@ function afterLoad(
 type Settle = (override: Override) => Override | undefined;
 
 function settleChain(override: Override, write: number, settle: Settle): Override | undefined {
-  if (override.write === write) return settle(override);
-  if (override.previous === undefined) return override;
+  if (override.write === write) {
+    return settle(override);
+  }
+  if (override.previous === undefined) {
+    return override;
+  }
   return { ...override, previous: settleChain(override.previous, write, settle) };
 }
 
@@ -81,21 +94,25 @@ export function createViewedStore() {
 
   function update(threadId: string, change: (entry: ViewedEntry) => ViewedEntry) {
     entries.set(threadId, change(get(threadId)));
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+      listener();
+    }
   }
 
   function startWrite(threadId: string, changes: Record<string, string | null>) {
-    const write = ++writes;
+    writes += 1;
+    const write = writes;
     const paths = Object.keys(changes);
     update(threadId, (entry) => {
       const overrides = new Map(entry.overrides);
-      for (const path of paths)
+      for (const path of paths) {
         overrides.set(path, {
           identity: changes[path],
           write,
           state: "pending",
           previous: entry.overrides.get(path),
         });
+      }
       return { ...entry, overrides, collapsed: without(entry.collapsed, paths) };
     });
     return write;
@@ -106,8 +123,11 @@ export function createViewedStore() {
       const overrides = new Map(entry.overrides);
       for (const [path, override] of entry.overrides) {
         const settled = settleChain(override, write, settle);
-        if (settled === undefined) overrides.delete(path);
-        else overrides.set(path, settled);
+        if (settled === undefined) {
+          overrides.delete(path);
+        } else {
+          overrides.set(path, settled);
+        }
       }
       return { ...entry, overrides, error: error ?? entry.error };
     });
@@ -126,7 +146,9 @@ export function createViewedStore() {
       return () => listeners.delete(listener);
     },
     loaded(threadId: string, marks: ViewedMarks) {
-      if (get(threadId).seen === marks) return;
+      if (get(threadId).seen === marks) {
+        return;
+      }
       update(threadId, (entry) => ({
         ...entry,
         seen: marks,

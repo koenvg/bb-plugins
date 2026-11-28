@@ -10,19 +10,19 @@ import {
 } from "@get-bb/plugin-sdk/testing/app";
 import pluginApp from "../app";
 import pluginServer from "../server";
-import { readResultSchema, type ReaderTarget, type TextSnapshot } from "../source";
+import { readResultSchema } from "../source";
+import type { ReaderTarget, TextSnapshot } from "../source";
 import { SelectionAction } from "../selection";
-import {
-  useComposer,
-  type PluginComposerApi,
-  type PluginFileOpenerProps,
-} from "@get-bb/plugin-sdk/app";
+import { useComposer } from "@get-bb/plugin-sdk/app";
+import type { PluginComposerApi, PluginFileOpenerProps } from "@get-bb/plugin-sdk/app";
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
   window.getSelection()?.removeAllRanges();
   cleanup();
-  for (const dispose of disposers.splice(0)) await dispose();
+  for (const dispose of disposers.splice(0)) {
+    await dispose();
+  }
 });
 const target: ReaderTarget = {
   path: "note.md",
@@ -135,7 +135,9 @@ it("discards a deferred selection when the destination changes away and back", a
         <button
           type="button"
           ref={(button) => {
-            if (button && draft === "b") setDraft("a");
+            if (button && draft === "b") {
+              setDraft("a");
+            }
           }}
           onClick={() => setDraft("b")}
         >
@@ -259,8 +261,9 @@ it.each([
     const walker = document.createTreeWalker(raw, NodeFilter.SHOW_TEXT);
     let node = walker.nextNode();
     while (node) {
-      if (offset <= (node.textContent ?? missingValue("Expected node.textContent")).length)
+      if (offset <= (node.textContent ?? missingValue("Expected node.textContent")).length) {
         return [node, offset];
+      }
       offset -= (node.textContent ?? missingValue("Expected node.textContent")).length;
       node = walker.nextNode();
     }

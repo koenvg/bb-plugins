@@ -5,6 +5,7 @@ import { installTestPluginRuntime } from "@get-bb/plugin-sdk/testing/app";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SubagentsView } from "./subagents-view.js";
 import type { ViewState } from "../subagents-contract.js";
+
 installTestPluginRuntime();
 beforeEach(() => {
   HTMLElement.prototype.scrollIntoView = vi.fn();

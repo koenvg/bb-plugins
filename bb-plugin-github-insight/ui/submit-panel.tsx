@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
+import type { ReactNode } from "react";
 import { UrlLink, useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract, SubmitReviewResult } from "../contract";
 import type { PrHead } from "../core/pr-head";
-import { hasText, type ListedCommentDraft, type SummaryDraft } from "../core/review-drafts";
-import { submitRules, type ReviewEvent } from "../core/review-submit";
+import { hasText } from "../core/review-drafts";
+import type { ListedCommentDraft, SummaryDraft } from "../core/review-drafts";
+import { submitRules } from "../core/review-submit";
+import type { ReviewEvent } from "../core/review-submit";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { useCommentDrafts } from "./comment-drafts";
@@ -72,7 +75,9 @@ export const SubmitPanel = ({
   const [submission, setSubmission] = useState({ generation: 0, visible: false });
   const { generation, visible } = submission;
   useEffect(() => {
-    if (generation === 0) return;
+    if (generation === 0) {
+      return;
+    }
     const timer = setTimeout(() => {
       setSubmission((current) =>
         current.generation === generation ? { generation, visible: false } : current,

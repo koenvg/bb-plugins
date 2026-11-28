@@ -2,12 +2,8 @@ import { spawnSync } from "node:child_process";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { handleLine } from "./bridge.js";
 import { PI_BRIDGE_ARGS_ENV, PI_BRIDGE_COMMAND_ENV } from "./rpc-child.js";
-import {
-  FULL_PERMISSION_OPTIONS,
-  fakePiPath,
-  type FakePiBridgeHarness,
-  startFakePiBridge,
-} from "./test-support.js";
+import { FULL_PERMISSION_OPTIONS, fakePiPath, startFakePiBridge } from "./test-support.js";
+import type { FakePiBridgeHarness } from "./test-support.js";
 
 let harness: FakePiBridgeHarness;
 let nextId = 2000;
@@ -26,7 +22,9 @@ afterEach(async () => {
 function bunBinary(): string | null {
   const probe = spawnSync("bun", ["--version"], { encoding: "utf8" });
   if (probe.status !== 0 || !probe.stdout?.trim()) {
-    if (process.env.CI) throw new Error("Bun is required for the Pi runtime regression in CI");
+    if (process.env.CI) {
+      throw new Error("Bun is required for the Pi runtime regression in CI");
+    }
     return null;
   }
   return "bun";

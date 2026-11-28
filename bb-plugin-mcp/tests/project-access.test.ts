@@ -120,8 +120,9 @@ describe.each(modes)("%s project access", (mode) => {
         ).toEqual(result);
         expect((await call(tool, args)).structuredContent).toEqual(result);
       }
-      for (const path of ["threads.spawn", "threads.send", "threads.stop"] as const)
+      for (const path of ["threads.spawn", "threads.send", "threads.stop"] as const) {
         expect(f.host.harness.inspection.sdk.callsTo(path)).toHaveLength(1);
+      }
     },
   );
 
@@ -218,7 +219,9 @@ describe.each(modes)("%s project access", (mode) => {
       const row = JSON.parse(local.stdout).operations[0];
       expect(row).toMatchObject({ tool, state: "accepted", threadId: "thr_fixture" });
       denied(await call("bb_get_operation", { operationId: row.operationId }));
-      if (tool !== "bb_start_thread") get.mockResolvedValueOnce(standard);
+      if (tool !== "bb_start_thread") {
+        get.mockResolvedValueOnce(standard);
+      }
       denied(await call(tool, inputs[tool]));
       const path =
         tool === "bb_start_thread"

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { createSourceReader, MAX_DOCUMENT_BYTES, type SourceAdapter } from "../source";
+import { createSourceReader, MAX_DOCUMENT_BYTES } from "../source";
+import type { SourceAdapter } from "../source";
 
 const target = {
   path: "reports/note.md",
@@ -63,7 +64,9 @@ describe("workspace source interface", () => {
       rootPath: "/work/tree",
       path: "/work/tree/reports/note.md",
     });
-    if (result.kind === "ready") expect(Object.isFrozen(result.snapshot)).toBe(true);
+    if (result.kind === "ready") {
+      expect(Object.isFrozen(result.snapshot)).toBe(true);
+    }
   });
   it("uses an explicit project host rather than the default on another host", async () => {
     const { reader, adapter } = setup();

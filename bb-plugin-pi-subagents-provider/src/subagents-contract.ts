@@ -92,11 +92,18 @@ export function boundedValue(value: unknown, bytes: number): boolean {
     let nodes = 0;
     while (pending.length) {
       const item = pending.pop();
-      if (!item) break;
-      if (++nodes > 8192 || item.depth > 20) return false;
-      if (item.value && typeof item.value === "object")
-        for (const child of Object.values(item.value))
+      if (!item) {
+        break;
+      }
+      nodes += 1;
+      if (nodes > 8192 || item.depth > 20) {
+        return false;
+      }
+      if (item.value && typeof item.value === "object") {
+        for (const child of Object.values(item.value)) {
           pending.push({ value: child, depth: item.depth + 1 });
+        }
+      }
     }
     return new TextEncoder().encode(JSON.stringify(value)).length <= bytes;
   } catch {
@@ -104,7 +111,9 @@ export function boundedValue(value: unknown, bytes: number): boolean {
   }
 }
 export function parseViewState(value: unknown): ViewState | undefined {
-  if (!boundedValue(value, LEGACY_VIEW_BYTES)) return;
+  if (!boundedValue(value, LEGACY_VIEW_BYTES)) {
+    return;
+  }
   const parsed = viewSchema.safeParse(value);
   return parsed.success ? parsed.data : undefined;
 }

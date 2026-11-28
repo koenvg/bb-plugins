@@ -66,7 +66,9 @@ const QUEUE_ROW: Record<
 export function prStatusView(insight: PrInsight): PrStatusView {
   const lifecycle = LIFECYCLE[insight.pr.state];
   const status: PrStatusView = { lifecycle, detail: null, action: null, blockers: [] };
-  if (insight.pr.state === "closed" || insight.pr.state === "merged") return status;
+  if (insight.pr.state === "closed" || insight.pr.state === "merged") {
+    return status;
+  }
   if (insight.pr.state === "open") {
     if (insight.mergeQueue !== null) {
       status.detail = QUEUE_ROW[insight.mergeQueue.state](insight.mergeQueue.position);
@@ -116,9 +118,13 @@ export function listedBlockers(blockers: readonly Blocker[]): Blocker[] {
 }
 
 export function prSummaryLine(insight: PrInsight): SummaryLine | null {
-  if (insight.pr.state === "closed" || insight.pr.state === "merged") return null;
+  if (insight.pr.state === "closed" || insight.pr.state === "merged") {
+    return null;
+  }
   const { detail } = prStatusView(insight);
-  if (detail?.kind === "queue") return { ...detail, more: 0 };
+  if (detail?.kind === "queue") {
+    return { ...detail, more: 0 };
+  }
   if (insight.autoMergeAction.kind === "disable") {
     return {
       text: `Auto-merge on (${AUTO_MERGE_METHOD_LABEL[insight.autoMergeAction.method]})`,

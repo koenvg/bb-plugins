@@ -11,7 +11,9 @@ import parityReport from "../../packages/markdown-document/test/fixtures/parity-
 import "../../packages/markdown-document/test/fixtures/parity.css";
 
 const params = new URLSearchParams(location.search);
-if (params.has("parity")) document.documentElement.dataset.documentParity = "true";
+if (params.has("parity")) {
+  document.documentElement.dataset.documentParity = "true";
+}
 const target: ReaderTarget = {
   path: params.get("path") ?? "reports/" + "long-document-title-".repeat(12) + ".md",
   source: {
@@ -101,6 +103,8 @@ Object.assign(window, {
 });
 
 function requireFixture<T>(value: T | null | undefined, label: string): T {
-  if (value == null) throw new Error(`Missing fixture value: ${label}`);
+  if (value == null) {
+    throw new Error(`Missing fixture value: ${label}`);
+  }
   return value;
 }

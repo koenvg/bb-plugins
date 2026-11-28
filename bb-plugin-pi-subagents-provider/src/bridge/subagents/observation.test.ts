@@ -1,16 +1,17 @@
 import type { ViewState } from "../../subagents-contract.js";
 import { fail as missingValue } from "node:assert/strict";
 import { describe, expect, it, vi } from "vitest";
-import {
-  experimental_createDeltaAssembler as createAssembler,
-  type ThreadEvent,
-} from "@get-bb/plugin-sdk/provider-bridge/testing";
-import { type ThreadDelta, threadDeltaSchema } from "@get-bb/plugin-sdk/provider-bridge";
-import { createSubagentObservation, type ObservationOptions } from "./observation.js";
+import { experimental_createDeltaAssembler as createAssembler } from "@get-bb/plugin-sdk/provider-bridge/testing";
+import type { ThreadEvent } from "@get-bb/plugin-sdk/provider-bridge/testing";
+import { threadDeltaSchema } from "@get-bb/plugin-sdk/provider-bridge";
+import type { ThreadDelta } from "@get-bb/plugin-sdk/provider-bridge";
+import { createSubagentObservation } from "./observation.js";
+import type { ObservationOptions } from "./observation.js";
 
 import { createViewStore } from "./view-store.js";
 import type { CaptureTarget } from "./capture.js";
 import { restoreViewHistory } from "../../view-history.js";
+
 const sessionFile = "/owned/session.jsonl";
 const root = (state = "running", children: unknown[] = []) => ({
   id: "run-1",
@@ -79,7 +80,9 @@ function harness(
       { kind: "turn.open" },
       { kind: "turn.boundary", status: "completed" },
     ]);
-  if (anchored) parentTurn();
+  if (anchored) {
+    parentTurn();
+  }
   const observation = createSubagentObservation({
     sessionFile,
     canAttachNativeItem: () => anchored,
@@ -122,8 +125,8 @@ it("keeps native accounting equal when a supported long session ID exceeds prese
     () => {},
     () => 3000,
   );
-  const a = harness(),
-    b = harness(view);
+  const a = harness();
+  const b = harness(view);
   a.set(value);
   b.set(value);
   await a.observation.refresh();
@@ -602,7 +605,7 @@ describe("native single-run observation", () => {
       now: () => 3000,
       emit: (batch) => deltas.push(...batch),
       reconcile: () => {
-        requests++;
+        requests += 1;
         {
           const { promise, resolve: r } = Promise.withResolvers<unknown>();
           resolve = r;
@@ -658,7 +661,9 @@ describe("native single-run observation", () => {
         return () => {};
       },
     });
-    for (let i = 0; i < 100; i++) observation.hint();
+    for (let i = 0; i < 100; i += 1) {
+      observation.hint();
+    }
     expect(scheduled).toHaveLength(1);
     observation.dispose("release");
   });

@@ -149,24 +149,34 @@ export function piErrorInfo(message: string): ProviderErrorInfo {
       httpStatusCode === 401 ||
       httpStatusCode === 403 ||
       /unauthorized|authentication[_ ](?:error|failed)|invalid api key/i.test(message)
-    )
+    ) {
       return "unauthorized";
-    if (isContextOverflow(message)) return "context-window-exceeded";
-    if (httpStatusCode === 402 || /insufficient[_ ]quota|\bbilling\b/i.test(message))
+    }
+    if (isContextOverflow(message)) {
+      return "context-window-exceeded";
+    }
+    if (httpStatusCode === 402 || /insufficient[_ ]quota|\bbilling\b/i.test(message)) {
       return "billing";
+    }
     if (
       httpStatusCode === 429 ||
       /rate[_ -]?limit(?:ed|_error)?\b|too many requests/i.test(message)
-    )
+    ) {
       return "rate-limit";
+    }
     if (
       httpStatusCode !== 529 &&
       !/\bE(?:CONNRESET|CONNREFUSED|PIPE|TIMEDOUT)\b/.test(message) &&
       !isRetryableErrorMessage(message)
-    )
+    ) {
       return httpStatusCode !== null && httpStatusCode < 500 ? "bad-request" : "unknown";
-    if (httpStatusCode === 529 || /\boverloaded(?:_error)?\b/i.test(message)) return "overloaded";
-    if (httpStatusCode !== null && httpStatusCode >= 500) return "internal";
+    }
+    if (httpStatusCode === 529 || /\boverloaded(?:_error)?\b/i.test(message)) {
+      return "overloaded";
+    }
+    if (httpStatusCode !== null && httpStatusCode >= 500) {
+      return "internal";
+    }
     return "connection-failed";
   };
   return { category: category(), providerCode: null, httpStatusCode };

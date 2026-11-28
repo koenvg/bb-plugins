@@ -1,18 +1,20 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import type { LinkedQueuePr, QueueSection, rpcContract } from "../contract";
-import { prKey, type PullRequestRef } from "../core/pr-ref";
+import { prKey } from "../core/pr-ref";
+import type { PullRequestRef } from "../core/pr-ref";
 import { RelativeAge } from "./relative-age";
 import {
   agentStateOf,
   ATTENTION_TEXT,
   attentionReasons,
   isReviewed,
-  type AgentState,
-  type AttentionReason,
 } from "../core/review-queue-view";
+import type { AgentState, AttentionReason } from "../core/review-queue-view";
 import type { CiState, PrLabel, PrState, QueuePr } from "../core/review-queue";
-import { Icon, type IconName } from "@/components/ui/icon";
+import { Icon } from "@/components/ui/icon";
+import type { IconName } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { messageOf } from "./error-message";
 import { IconTooltip } from "./icon-tooltip";
@@ -157,13 +159,17 @@ export const ReviewQueueLists = ({
   const [actionError, setActionError] = useState<string | null>(null);
   const [agentFilter, setAgentFilter] = useState<ActiveAgentState | null>(null);
 
-  if (archiveScope.view !== view) setArchiveScope({ view });
+  if (archiveScope.view !== view) {
+    setArchiveScope({ view });
+  }
   useLayoutEffect(() => {
     committedArchiveScope.current = archiveScope;
   }, [archiveScope]);
 
   useEffect(() => {
-    if (!view?.hasUnseen) return;
+    if (!view?.hasUnseen) {
+      return;
+    }
     const prs = view.needsReview.flatMap((group) =>
       group.prs.map(({ repo, number }) => ({ repo, number })),
     );
@@ -173,8 +179,11 @@ export const ReviewQueueLists = ({
   function setBusyKey(key: string, on: boolean) {
     setBusy((keys) => {
       const next = new Set(keys);
-      if (on) next.add(key);
-      else next.delete(key);
+      if (on) {
+        next.add(key);
+      } else {
+        next.delete(key);
+      }
       return next;
     });
   }
@@ -189,7 +198,9 @@ export const ReviewQueueLists = ({
         ? rpc.call("markReviewed", { repo, number, headOid })
         : rpc.call("markNeedsReview", { repo, number })
     ).catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }));
-    if (result.kind === "error") setActionError(result.message);
+    if (result.kind === "error") {
+      setActionError(result.message);
+    }
     setBusyKey(key, false);
   }
 
@@ -228,7 +239,9 @@ export const ReviewQueueLists = ({
   const needsReview = withoutArchivedThreads(view?.needsReview ?? []);
   const reviewed = withoutArchivedThreads(view?.reviewed ?? []);
   const needsReviewCount = countOf(needsReview);
-  if (needsReviewCount === 0 && agentFilter !== null) setAgentFilter(null);
+  if (needsReviewCount === 0 && agentFilter !== null) {
+    setAgentFilter(null);
+  }
   const actions: CardHandlers = {
     busy: (pr) => busy.has(keyOf(pr)),
     selected: (pr) => isSelected(pr, selected),
@@ -353,7 +366,9 @@ const AgentFilter = ({
     state,
     count: countOf(onlyAgentState(section, state)),
   })).filter(({ state, count }) => count > 0 || state === active);
-  if (shown.length === 0) return null;
+  if (shown.length === 0) {
+    return null;
+  }
   return (
     <fieldset aria-label="Filter by agent status" className="flex flex-wrap gap-1.5">
       {shown.map(({ state, count }) => {
@@ -627,12 +642,13 @@ const LabelChip = ({ label }: { label: PrLabel }) => {
 };
 
 const YourReviewChip = ({ review }: { review: QueuePr["yourReview"] }) => {
-  if (review === null)
+  if (review === null) {
     return (
       <span data-testid="queue-your-review" className={cn(LABEL_CLASS, "border-dashed")}>
         Not reviewed by you
       </span>
     );
+  }
   const verdict = VERDICTS[review];
   return (
     <span
@@ -687,7 +703,9 @@ const RowActions = ({ pr, actions }: { pr: LinkedQueuePr; actions: CardHandlers 
           aria-disabled={archiveThreadId !== null ? undefined : true}
           className={ICON_ACTION_CLASS}
           onClick={() => {
-            if (archiveThreadId !== null) actions.archive(pr, archiveThreadId);
+            if (archiveThreadId !== null) {
+              actions.archive(pr, archiveThreadId);
+            }
           }}
           disabled={archiveThreadId !== null && busy}
         >

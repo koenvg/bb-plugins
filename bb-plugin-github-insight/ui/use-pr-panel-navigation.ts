@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { experimental_useAppPanel, type ExperimentalPanelController } from "@get-bb/plugin-sdk/app";
+import { experimental_useAppPanel } from "@get-bb/plugin-sdk/app";
+import type { ExperimentalPanelController } from "@get-bb/plugin-sdk/app";
 import { receivePrPanel } from "../pr-panel-navigation";
 import { postIntent } from "./command-intents";
 
@@ -7,7 +8,9 @@ export function openPrOverview(panel: ExperimentalPanelController, threadId: str
   const opened = panel.openTab({
     tab: { id: "pr", context: { kind: "thread" }, availability: "action" },
   });
-  if (opened) postIntent(threadId, "pr", "show-overview");
+  if (opened) {
+    postIntent(threadId, "pr", "show-overview");
+  }
   return opened;
 }
 
@@ -19,7 +22,9 @@ export function usePrPanelNavigation(threadId: string): void {
     // Parent host effects reset the compact drawer on thread changes. Open after
     // they finish, otherwise that reset hides a successfully selected PR tab.
     queueMicrotask(() => {
-      if (!disposed) dispose = receivePrPanel(threadId, () => openPrOverview(panel, threadId));
+      if (!disposed) {
+        dispose = receivePrPanel(threadId, () => openPrOverview(panel, threadId));
+      }
     });
     return () => {
       disposed = true;

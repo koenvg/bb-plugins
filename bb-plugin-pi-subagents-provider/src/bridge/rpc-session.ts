@@ -1,10 +1,12 @@
 import { experimental_buildBridgeToolCallContent as buildBridgeToolCallContent } from "@get-bb/plugin-sdk-runtime/provider-bridge";
 import type { ImageContent } from "@earendil-works/pi-ai";
-import type { PiRpcChild } from "./rpc-child.js";
-import { NO_REQUEST_TIMEOUT, PiRpcChildExitedError, type PiRpcChildExitInfo } from "./rpc-child.js";
-import { PiSessionChannel, type SettlementReport } from "./session-channel.js";
+import type { PiRpcChild, PiRpcChildExitInfo } from "./rpc-child.js";
+import { NO_REQUEST_TIMEOUT, PiRpcChildExitedError } from "./rpc-child.js";
+import { PiSessionChannel } from "./session-channel.js";
+import type { SettlementReport } from "./session-channel.js";
 import { runSettlementError } from "./run-settlement.js";
-import { PiSessionInputs, type TrackedSessionInput } from "./session-inputs.js";
+import { PiSessionInputs } from "./session-inputs.js";
+import type { TrackedSessionInput } from "./session-inputs.js";
 import { spawnPiSessionChild } from "./session-launch.js";
 import { createInspectionChannel } from "./subagents/inspection-channel.js";
 import type { CaptureTarget } from "./subagents/capture.js";
@@ -101,8 +103,12 @@ export function runPiTransientAuthConstruction(args: {
 }): Promise<void> {
   const retry = async (attempt: number): Promise<void> => {
     const outcome = await args.attempt();
-    if (outcome.ok) return;
-    if (attempt >= PI_TRANSIENT_AUTH_MAX_RETRIES || args.isClosed()) throw outcome.error;
+    if (outcome.ok) {
+      return;
+    }
+    if (attempt >= PI_TRANSIENT_AUTH_MAX_RETRIES || args.isClosed()) {
+      throw outcome.error;
+    }
     args.discardFailedAttempt();
     await args.waitBeforeRetry();
     return retry(attempt + 1);
@@ -156,7 +162,9 @@ export class PiRpcSession {
   private deliveryChain: Promise<void> = Promise.resolve();
   private readonly inputs = new PiSessionInputs(() => {
     const child = this.child;
-    if (!child || child.exited) return null;
+    if (!child || child.exited) {
+      return null;
+    }
     return child
       .request({ type: "get_state" })
       .then(
@@ -227,10 +235,13 @@ export class PiRpcSession {
   }
   async inspectSubagent(target: CaptureTarget, requestId: string): Promise<unknown> {
     const child = this.child;
-    if (!this.subagentCurrent(target)) throw new Error("Inspection session replaced");
-    const result = await this.inspections.inspect(target, requestId);
-    if (child !== this.child || !this.subagentCurrent(target))
+    if (!this.subagentCurrent(target)) {
       throw new Error("Inspection session replaced");
+    }
+    const result = await this.inspections.inspect(target, requestId);
+    if (child !== this.child || !this.subagentCurrent(target)) {
+      throw new Error("Inspection session replaced");
+    }
     return result;
   }
   resolveSubagentModel(target: CaptureTarget, signal: AbortSignal) {
@@ -268,18 +279,25 @@ export class PiRpcSession {
     const channel = new PiSessionChannel((message) => child.sendChannel(message));
     const child = spawnPiSessionChild(this.options, {
       onEvent: (event) => {
-        if (child === this.child) this.handleEvent(event);
+        if (child === this.child) {
+          this.handleEvent(event);
+        }
       },
       onChannelMessage: (message) => {
-        if (child === this.child) this.handleChannelMessage(message);
+        if (child === this.child) {
+          this.handleChannelMessage(message);
+        }
       },
       onExit: (info) => {
-        if (child === this.child) this.handleExit(info);
+        if (child === this.child) {
+          this.handleExit(info);
+        }
       },
       onExtensionUiRequest: onExtensionUiRequest
         ? (request) => {
-            if (child === this.child && !this.inspections.widget(request))
+            if (child === this.child && !this.inspections.widget(request)) {
               onExtensionUiRequest(request);
+            }
           }
         : undefined,
     });
@@ -287,7 +305,9 @@ export class PiRpcSession {
     this.channel = channel;
 
     const state = await this.getState(CHANNEL_REQUEST_TIMEOUT_MS);
-    if (child.exited) throw new Error("pi exited before its extension reported ready");
+    if (child.exited) {
+      throw new Error("pi exited before its extension reported ready");
+    }
     await channel.awaitReady(readinessTimeoutMs());
     if (this.channel.supportsSpeed) {
       await this.channelRequest({ method: "speed-restore", serviceTier: this.serviceTier });
@@ -327,12 +347,14 @@ export class PiRpcSession {
   }
 
   private async runSpeedCommand(action: string): Promise<void> {
-    if (action !== "refresh")
+    if (action !== "refresh") {
       throw new Error(
         "Choose Default or Fast in the BB speed selector. Only /speed refresh is supported.",
       );
-    if (!this.channel.supportsSpeed)
+    }
+    if (!this.channel.supportsSpeed) {
       throw new Error("Speed control is unavailable. Select Default.");
+    }
     await this.channelRequest({ method: "speed-refresh" });
   }
 
@@ -372,8 +394,9 @@ export class PiRpcSession {
 
   private async prepareSpeed(): Promise<void> {
     if (!this.channel.supportsSpeed) {
-      if (this.serviceTier !== "default")
+      if (this.serviceTier !== "default") {
         throw new Error("Speed control is unavailable. Select Default in the BB speed selector.");
+      }
       return;
     }
     await this.channelRequest({ method: "speed-select", serviceTier: this.serviceTier });
@@ -566,7 +589,9 @@ export class PiRpcSession {
         pending.acceptLocally();
         await this.waitForPiManualCompactionEnd();
       }
-      if (this.closed) throw new Error("Pi session closed before queued input was sent");
+      if (this.closed) {
+        throw new Error("Pi session closed before queued input was sent");
+      }
       try {
         await this.prepareSpeed();
         await this.dispatchWithTransientAuthRetry(child, command, NO_REQUEST_TIMEOUT);
@@ -575,7 +600,9 @@ export class PiRpcSession {
           throw error;
         }
         pending.acceptLocally();
-        if (!this.piManualCompactionActive) await waitForPiTransientAuthRetry();
+        if (!this.piManualCompactionActive) {
+          await waitForPiTransientAuthRetry();
+        }
         return retry(attempt + 1);
       }
     };
@@ -649,10 +676,17 @@ export class PiRpcSession {
           this.failSettlementProtocol();
           return;
         }
-        if (report.previousSettlement) this.deliverSettlement(report.previousSettlement);
-        if (this.closed) return;
-        if (this.deliveredRunActive) this.reportSupersededRunFailure(runId - 1);
-        else this.onEvent(event);
+        if (report.previousSettlement) {
+          this.deliverSettlement(report.previousSettlement);
+        }
+        if (this.closed) {
+          return;
+        }
+        if (this.deliveredRunActive) {
+          this.reportSupersededRunFailure(runId - 1);
+        } else {
+          this.onEvent(event);
+        }
         this.deliveredRunActive = true;
       });
       return;
@@ -660,10 +694,14 @@ export class PiRpcSession {
     if (event.type === "agent_end") {
       const runId = this.agentRunsStarted;
       const observedRun = this.runs.get(runId);
-      if (observedRun) observedRun.end = event;
+      if (observedRun) {
+        observedRun.end = event;
+      }
       void this.deliverInOrder(async () => {
         const leafId = await this.channel.takeAgentEndLeaf();
-        if (leafId !== null) this.lastKnownLeafId = leafId;
+        if (leafId !== null) {
+          this.lastKnownLeafId = leafId;
+        }
         const run = this.runs.get(runId) ?? {};
         run.end = event;
         run.leafId = leafId;
@@ -675,7 +713,9 @@ export class PiRpcSession {
         });
         if (!this.supportsSettlement) {
           this.settleRun(event);
-          if (event.willRetry !== true) this.retireRunsThrough(runId);
+          if (event.willRetry !== true) {
+            this.retireRunsThrough(runId);
+          }
         }
       });
       return;
@@ -739,7 +779,9 @@ export class PiRpcSession {
   }
 
   private failSettlementProtocol(): void {
-    if (this.closed) return;
+    if (this.closed) {
+      return;
+    }
     this.closed = true;
     this.nativeRunActive = false;
     const error = new Error("Pi extension settlement identity is missing or invalid");
@@ -752,13 +794,17 @@ export class PiRpcSession {
   }
 
   private deliverSettlement(report: SettlementReport | null): void {
-    if (this.closed) return;
+    if (this.closed) {
+      return;
+    }
     if (!report) {
       this.failSettlementProtocol();
       return;
     }
     const { runId, leafId, event } = report;
-    if (runId <= this.agentRunsSettled) return;
+    if (runId <= this.agentRunsSettled) {
+      return;
+    }
     const run = this.runs.get(runId);
     if (!run?.end) {
       this.failSettlementProtocol();
@@ -775,14 +821,18 @@ export class PiRpcSession {
       ...(run.recoveryError === undefined ? {} : { settlementErrorReported: true }),
       ...(checkpoint ? { providerCheckpointId: checkpoint } : {}),
     };
-    if (this.agentRunsStarted === runId) this.nativeRunActive = false;
+    if (this.agentRunsStarted === runId) {
+      this.nativeRunActive = false;
+    }
     this.agentRunsSettled = runId;
     this.deliveredRunActive = false;
     this.retireRunsThrough(runId);
     this.onEvent(finalEvent);
     this.onEvent({ ...event, type: "agent_settled" });
     this.settleRun(finalEvent);
-    if (this.agentRunsStarted === runId) this.inputs.settleTerminalSteer();
+    if (this.agentRunsStarted === runId) {
+      this.inputs.settleTerminalSteer();
+    }
   }
 
   private reportSupersededRunFailure(runId: number): void {
@@ -796,7 +846,9 @@ export class PiRpcSession {
       return;
     }
     const error = runSettlementError(run.end, run.end.messages);
-    if (!error) return;
+    if (!error) {
+      return;
+    }
     this.onEvent({
       type: "agent_end",
       messages: [],
@@ -808,7 +860,9 @@ export class PiRpcSession {
 
   private retireRunsThrough(runId: number): void {
     for (const id of this.runs.keys()) {
-      if (id <= runId) this.runs.delete(id);
+      if (id <= runId) {
+        this.runs.delete(id);
+      }
     }
   }
 
@@ -832,7 +886,9 @@ export class PiRpcSession {
 
   private dropRunSettlement(pending: PendingRunSettlement): void {
     const index = this.pendingRunSettlements.indexOf(pending);
-    if (index !== -1) this.pendingRunSettlements.splice(index, 1);
+    if (index !== -1) {
+      this.pendingRunSettlements.splice(index, 1);
+    }
   }
 
   private async refreshLeafId(timeoutMs = CHANNEL_REQUEST_TIMEOUT_MS): Promise<void> {
@@ -871,8 +927,9 @@ export class PiRpcSession {
     if (message.kind === "subagent-hint") {
       this.options.onSubagentHint?.();
       void this.sessionModels.observe(message.evidence).then((readyRunId) => {
-        if (readyRunId && !this.closed && this.child === this.modelChild && !this.child?.exited)
+        if (readyRunId && !this.closed && this.child === this.modelChild && !this.child?.exited) {
           this.options.onSubagentHint?.(readyRunId);
+        }
         return;
       });
       return;

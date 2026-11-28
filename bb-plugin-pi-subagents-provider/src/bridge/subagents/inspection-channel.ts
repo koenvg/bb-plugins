@@ -1,5 +1,6 @@
 import { boundedValue } from "../../subagents-contract.js";
 import type { CaptureTarget } from "./capture.js";
+
 export const INSPECTION_PREFIX = "PI_SUBAGENT_INSPECT_JSON:";
 export function createInspectionChannel(options: {
   context: () => Promise<unknown>;
@@ -13,7 +14,9 @@ export function createInspectionChannel(options: {
     | { requestId: string; resolve: (value: unknown) => void; reject: (error: Error) => void }
     | undefined;
   function contextMatches(raw: unknown, target: CaptureTarget) {
-    if (!boundedValue(raw, 16 * 1024)) return false;
+    if (!boundedValue(raw, 16 * 1024)) {
+      return false;
+    }
     const c = raw as {
       sessionId?: unknown;
       sessionFile?: unknown;
@@ -31,7 +34,9 @@ export function createInspectionChannel(options: {
     async inspect(target: CaptureTarget, requestId: string): Promise<unknown> {
       const epoch = options.epoch?.();
       const current = () => options.current() && options.epoch?.() === epoch;
-      if (closed || active || !current()) throw new Error("Inspection session unavailable");
+      if (closed || active || !current()) {
+        throw new Error("Inspection session unavailable");
+      }
       active = true;
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
@@ -40,11 +45,15 @@ export function createInspectionChannel(options: {
           !/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}$/.test(target.asyncId) ||
           (target.childId !== undefined &&
             !/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}$/.test(target.childId))
-        )
+        ) {
           throw new Error("Invalid inspection identity");
-        if (!contextMatches(await options.context(), target))
+        }
+        if (!contextMatches(await options.context(), target)) {
           throw new Error("Inspection command capability unavailable or foreign session");
-        if (closed || !current()) throw new Error("Inspection session replaced");
+        }
+        if (closed || !current()) {
+          throw new Error("Inspection session replaced");
+        }
         const reply = (() => {
           const { promise, resolve, reject } = Promise.withResolvers<unknown>();
           try {
@@ -60,12 +69,16 @@ export function createInspectionChannel(options: {
         const response = await options.command(
           `/subagents-inspect-rpc ${requestId} ${target.asyncId}${target.childId ? " " + target.childId : ""} --lines 20`,
         );
-        if ((response as { disposition?: unknown })?.disposition !== "handled")
+        if ((response as { disposition?: unknown })?.disposition !== "handled") {
           throw new Error("Inspection command was not confirmed handled");
+        }
         const value = await reply;
-        if (closed || !current() || !contextMatches(await options.context(), target))
+        if (closed || !current() || !contextMatches(await options.context(), target)) {
           throw new Error("Inspection session replaced during capture");
-        if (closed || !current()) throw new Error("Inspection session replaced during capture");
+        }
+        if (closed || !current()) {
+          throw new Error("Inspection session replaced during capture");
+        }
         return value;
       } finally {
         clearTimeout(timer);
@@ -74,8 +87,12 @@ export function createInspectionChannel(options: {
       }
     },
     widget(request: Record<string, unknown>): boolean {
-      if (request.method !== "setWidget" || request.widgetKey !== "subagent-inspect") return false;
-      if (!pending || closed) return true;
+      if (request.method !== "setWidget" || request.widgetKey !== "subagent-inspect") {
+        return false;
+      }
+      if (!pending || closed) {
+        return true;
+      }
       const lines = request.widgetLines;
       if (
         !Array.isArray(lines) ||
@@ -83,11 +100,14 @@ export function createInspectionChannel(options: {
         typeof lines[0] !== "string" ||
         !lines[0].startsWith(INSPECTION_PREFIX) ||
         Buffer.byteLength(lines[0], "utf8") > 64 * 1024 + INSPECTION_PREFIX.length
-      )
+      ) {
         return true;
+      }
       try {
         const value = JSON.parse(lines[0].slice(INSPECTION_PREFIX.length));
-        if (value?.requestId === pending.requestId) pending.resolve(value);
+        if (value?.requestId === pending.requestId) {
+          pending.resolve(value);
+        }
       } catch {
         /* Invalid data cannot supply capture evidence. */
       }

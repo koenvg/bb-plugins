@@ -48,12 +48,15 @@ const slot = renderSlot(
     },
     rpc: {
       read_document: async (input) => {
-        reads++;
-        if (reads > 1 && params.has("hold-refresh"))
+        reads += 1;
+        if (reads > 1 && params.has("hold-refresh")) {
           await new Promise<void>((resolve) =>
             window.addEventListener("fixture-release-read", () => resolve(), { once: true }),
           );
-        if (reads > 1 && params.has("fail-refresh")) throw new Error("Fixture read failed");
+        }
+        if (reads > 1 && params.has("fail-refresh")) {
+          throw new Error("Fixture read failed");
+        }
         return {
           kind: "ready",
           snapshot: {
@@ -130,6 +133,8 @@ if (params.has("two")) {
 }
 
 function requireFixture<T>(value: T | null | undefined, label: string): T {
-  if (value == null) throw new Error(`Missing fixture value: ${label}`);
+  if (value == null) {
+    throw new Error(`Missing fixture value: ${label}`);
+  }
   return value;
 }

@@ -1,12 +1,9 @@
 import { useCallback, useMemo } from "react";
-import {
-  definePluginApp,
-  useComposer,
-  useRpc,
-  type PluginFileOpenerProps,
-} from "@get-bb/plugin-sdk/app";
+import { definePluginApp, useComposer, useRpc } from "@get-bb/plugin-sdk/app";
+import type { PluginFileOpenerProps } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "./server";
-import { Reader, type ReadDocument } from "./reader";
+import { Reader } from "./reader";
+import type { ReadDocument } from "./reader";
 import type { ExcerptDestination } from "./selection";
 import "./app.css";
 import type { ResolveDocumentDestinations } from "./destination-view";

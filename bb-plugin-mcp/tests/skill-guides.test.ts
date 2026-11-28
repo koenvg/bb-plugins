@@ -21,7 +21,9 @@ const expectedReferences = [
 ];
 
 afterEach(() => {
-  for (const root of fixtures.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of fixtures.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 it("locates canonical guides through installed plugin metadata, not skill-relative links", () => {

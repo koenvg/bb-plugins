@@ -1,8 +1,10 @@
-import { constants, type Stats } from "node:fs";
+import { constants } from "node:fs";
+import type { Stats } from "node:fs";
 import { lstat, open, realpath } from "node:fs/promises";
 import { basename, dirname, join, parse, relative, resolve, sep } from "node:path";
 import { z } from "zod";
-import { boundedValue, type Capture } from "../../subagents-contract.js";
+import { boundedValue } from "../../subagents-contract.js";
+import type { Capture } from "../../subagents-contract.js";
 import { resolvePiBridgeSessionDir } from "../session-paths.js";
 import type { CaptureTarget } from "./capture.js";
 
@@ -167,27 +169,42 @@ function stable(a: Stats, b: Stats) {
 }
 function secure(stat: Stats, owned: boolean) {
   const uid = process.getuid?.();
-  if (uid === undefined || stat.isSymbolicLink() || (stat.uid !== uid && (owned || stat.uid !== 0)))
+  if (
+    uid === undefined ||
+    stat.isSymbolicLink() ||
+    (stat.uid !== uid && (owned || stat.uid !== 0))
+  ) {
     throw new Error("Untrusted owner");
+  }
   // Shared root-owned sticky ancestors are allowed, never the bridge-owned subtree.
-  if (stat.mode & 0o022 && !(!owned && stat.uid === 0 && stat.isDirectory() && stat.mode & 0o1000))
+  if (
+    stat.mode & 0o022 &&
+    !(!owned && stat.uid === 0 && stat.isDirectory() && stat.mode & 0o1000)
+  ) {
     throw new Error("Writable path");
+  }
 }
 async function ancestry(path: string, base: string, check: () => void): Promise<Ancestry> {
   const paths: string[] = [];
   for (let p = path; ; p = dirname(p)) {
     paths.unshift(p);
-    if (p === parse(p).root) break;
+    if (p === parse(p).root) {
+      break;
+    }
   }
   const result = await Array.fromAsync(paths, async (p) => {
     check();
     const stat = await lstat(p);
     check();
     secure(stat, p === base || p.startsWith(base + sep));
-    if (!stat.isDirectory()) throw new Error("Not a directory");
+    if (!stat.isDirectory()) {
+      throw new Error("Not a directory");
+    }
     return { path: p, stat };
   });
-  if ((await realpath(path)) !== path) throw new Error("Noncanonical path");
+  if ((await realpath(path)) !== path) {
+    throw new Error("Noncanonical path");
+  }
   check();
   return result;
 }
@@ -197,8 +214,9 @@ async function recheck(paths: Ancestry, check: () => void, unchanged: boolean, b
     const next = await lstat(path);
     check();
     const owned = base && (path === base || path.startsWith(base + sep));
-    if (!(unchanged && owned ? stable(stat, next) : sameIdentity(stat, next)))
+    if (!(unchanged && owned ? stable(stat, next) : sameIdentity(stat, next))) {
       throw new Error("Changed ancestry");
+    }
   });
 }
 function parseModel(
@@ -206,7 +224,9 @@ function parseModel(
   route: Extract<SessionModelEvidence, { state: "ready" }>,
   parentFile: string,
 ): Omit<NonNullable<Capture["resolvedModel"]>, "capturedAt"> | undefined {
-  if (bytes.at(-1) !== 10) return;
+  if (bytes.at(-1) !== 10) {
+    return;
+  }
   const lines = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
     .decode(bytes)
     .split("\n");
@@ -217,8 +237,9 @@ function parseModel(
     lines.length < 2 ||
     lines.length > 2048 ||
     Buffer.byteLength(header) > 4096
-  )
+  ) {
     return;
+  }
   let previous: string | null = null;
   let timestamp = route.startedAt;
   let messageTimestamp = route.startedAt;
@@ -227,21 +248,26 @@ function parseModel(
   const editableIds = new Set<string>();
   let latest: Record<string, unknown> | undefined;
   for (const [index, line] of lines.entries()) {
-    if (!line || Buffer.byteLength(line) > 64 * 1024) return;
+    if (!line || Buffer.byteLength(line) > 64 * 1024) {
+      return;
+    }
     const entry = JSON.parse(line);
     if (
       !boundedValue(entry, 64 * 1024) ||
       !entry ||
       typeof entry !== "object" ||
       Array.isArray(entry)
-    )
+    ) {
       return;
+    }
     const at =
       typeof entry.timestamp === "string" &&
       /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(entry.timestamp)
         ? Date.parse(entry.timestamp)
         : NaN;
-    if (!Number.isFinite(at) || at < timestamp || at > route.endedAt) return;
+    if (!Number.isFinite(at) || at < timestamp || at > route.endedAt) {
+      return;
+    }
     timestamp = at;
     if (index === 0) {
       if (
@@ -253,10 +279,13 @@ function parseModel(
         entry.id === route.launch.headerId ||
         entry.parentSession !== parentFile ||
         typeof entry.cwd !== "string"
-      )
+      ) {
         return;
+      }
       childHeaderId = entry.id;
-      if (entry.parentId !== undefined) return;
+      if (entry.parentId !== undefined) {
+        return;
+      }
       continue;
     }
     if (
@@ -265,28 +294,36 @@ function parseModel(
       ids.has(entry.id) ||
       entry.id === childHeaderId ||
       entry.parentId !== previous
-    )
+    ) {
       return;
+    }
     if (
       typeof entry.type !== "string" ||
       !Object.hasOwn(payloadSchemas, entry.type) ||
       !payloadSchemas[entry.type as keyof typeof payloadSchemas].safeParse(entry).success
-    )
+    ) {
       return;
-    if (["label", "context_edit"].includes(entry.type) && !ids.has(entry.targetId)) return;
-    if (entry.type === "context_edit" && !editableIds.has(entry.targetId)) return;
+    }
+    if (["label", "context_edit"].includes(entry.type) && !ids.has(entry.targetId)) {
+      return;
+    }
+    if (entry.type === "context_edit" && !editableIds.has(entry.targetId)) {
+      return;
+    }
     if (
       entry.type === "custom_message" ||
       (entry.type === "message" &&
         ["user", "assistant", "toolResult", "custom"].includes(entry.message.role))
-    )
+    ) {
       editableIds.add(entry.id);
+    }
     if (
       entry.type === "compaction" &&
       entry.firstKeptEntryId !== entry.id &&
       !ids.has(entry.firstKeptEntryId)
-    )
+    ) {
       return;
+    }
     ids.add(entry.id);
     previous = entry.id;
     if (entry.type === "message") {
@@ -295,8 +332,9 @@ function parseModel(
         !Number.isSafeInteger(message.timestamp) ||
         message.timestamp < messageTimestamp ||
         message.timestamp > at
-      )
+      ) {
         return;
+      }
       messageTimestamp = message.timestamp;
       if (message.role === "assistant") {
         latest = message;
@@ -308,11 +346,14 @@ function parseModel(
     !["stop", "length", "toolUse"].includes(String(latest.stopReason)) ||
     latest.errorMessage !== undefined ||
     !Array.isArray(latest.content)
-  )
+  ) {
     return;
+  }
   const valid = (value: unknown, max: number): value is string =>
     typeof value === "string" && value.trim().length > 0 && value.length <= max;
-  if (!valid(latest.provider, 160) || !valid(latest.model, 256)) return;
+  if (!valid(latest.provider, 160) || !valid(latest.model, 256)) {
+    return;
+  }
   return { provider: latest.provider, model: latest.model };
 }
 
@@ -339,11 +380,16 @@ export function createSessionModelReader(options: {
   });
   function put(id: string, record: SessionModelEvidence) {
     let bytes = Buffer.byteLength(JSON.stringify([id, record]));
-    for (const [key, value] of records)
-      if (key !== id) bytes += Buffer.byteLength(JSON.stringify([key, value]));
+    for (const [key, value] of records) {
+      if (key !== id) {
+        bytes += Buffer.byteLength(JSON.stringify([key, value]));
+      }
+    }
     if (bytes > 64 * 1024) {
       saturated = true;
-      if (records.has(id)) records.set(id, rejection(records.get(id)));
+      if (records.has(id)) {
+        records.set(id, rejection(records.get(id)));
+      }
       return false;
     }
     records.set(id, record);
@@ -351,7 +397,9 @@ export function createSessionModelReader(options: {
   }
   const reject = (id: string) => put(id, rejection(records.get(id)));
   const rejectAll = () => {
-    for (const id of records.keys()) reject(id);
+    for (const id of records.keys()) {
+      reject(id);
+    }
   };
   const hostRoot = (root: string | undefined) =>
     root !== undefined &&
@@ -359,22 +407,29 @@ export function createSessionModelReader(options: {
     uuid.test(basename(root)) &&
     resolve(root) === root;
   const rootFromFile = (file: string | undefined) => {
-    if (!file) return;
+    if (!file) {
+      return;
+    }
     const root = dirname(dirname(file));
-    if (hostRoot(root) && file === join(root, "run-0", "session.jsonl")) return root;
+    if (hostRoot(root) && file === join(root, "run-0", "session.jsonl")) {
+      return root;
+    }
   };
 
   async function operation<T>(
     work: (check: () => void) => Promise<T>,
     signal?: AbortSignal,
   ): Promise<T | undefined> {
-    if (busy || !current() || signal?.aborted) return;
+    if (busy || !current() || signal?.aborted) {
+      return;
+    }
     busy = true;
     let expired = false;
     const deadline = performance.now() + 250;
     const check = () => {
-      if (expired || performance.now() >= deadline || !current() || signal?.aborted)
+      if (expired || performance.now() >= deadline || !current() || signal?.aborted) {
         throw new Error("Evidence no longer current");
+      }
     };
     let timer: ReturnType<typeof setTimeout> | undefined;
     const physical = (async () => {
@@ -413,19 +468,27 @@ export function createSessionModelReader(options: {
 
   return {
     async observe(raw: unknown): Promise<string | undefined> {
-      if (!current() || !allowed) return;
+      if (!current() || !allowed) {
+        return;
+      }
       if (!boundedValue(raw, 16 * 1024)) {
-        if (raw !== undefined) rejectAll();
+        if (raw !== undefined) {
+          rejectAll();
+        }
         return;
       }
       const parsed = factSchema.safeParse(raw);
       if (!parsed.success) {
-        if (raw !== undefined) rejectAll();
+        if (raw !== undefined) {
+          rejectAll();
+        }
         return;
       }
       const fact: Fact = parsed.data;
       if (fact.sessionFile !== parentFile || fact.owner !== parentFile) {
-        if (records.has(fact.id)) reject(fact.id);
+        if (records.has(fact.id)) {
+          reject(fact.id);
+        }
         return;
       }
       if (headerId && headerId !== fact.sessionId) {
@@ -454,21 +517,27 @@ export function createSessionModelReader(options: {
             id !== fact.id &&
             observedRoot &&
             (record.state === "rejected" ? record.root : record.launch.root) === observedRoot
-          )
+          ) {
             reject(id);
+          }
         }
       }
       if (previous?.state === "rejected") {
         if (observedRoot && previous.root && previous.root !== observedRoot) {
           rejectAll();
           saturated = true;
-        } else if (observedRoot) put(fact.id, { state: "rejected", root: observedRoot });
-        else if (fact.event === "subagent:async-started") rejectAll();
+        } else if (observedRoot) {
+          put(fact.id, { state: "rejected", root: observedRoot });
+        } else if (fact.event === "subagent:async-started") {
+          rejectAll();
+        }
         return;
       }
       if (fact.event === "subagent:async-started") {
         if (previous) {
-          if (previous.launch.start !== signature) reject(fact.id);
+          if (previous.launch.start !== signature) {
+            reject(fact.id);
+          }
           return;
         }
         const root = fact.sessionRoot;
@@ -489,17 +558,25 @@ export function createSessionModelReader(options: {
             reused = true;
           }
         }
-        if (!supported) rejectAll();
+        if (!supported) {
+          rejectAll();
+        }
         if (saturated || records.size >= 64) {
           saturated = true;
           return;
         }
-        if (!put(fact.id, { state: "rejected", root })) return;
-        if (!supported || reused) return;
+        if (!put(fact.id, { state: "rejected", root })) {
+          return;
+        }
+        if (!supported || reused) {
+          return;
+        }
         const file = join(root, "run-0", "session.jsonl");
         const launch: Launch = { start: signature, root, file, headerId };
         const probing: SessionModelEvidence = { state: "probing", launch };
-        if (!put(fact.id, probing)) return;
+        if (!put(fact.id, probing)) {
+          return;
+        }
         const proof = await operation(async (check) => {
           const paths = await ancestry(root, base, check);
           {
@@ -512,41 +589,52 @@ export function createSessionModelReader(options: {
                 const stat = await lstat(path);
                 check();
                 secure(stat, true);
-                if (path === file || !stat.isDirectory())
+                if (path === file || !stat.isDirectory()) {
                   return { kind: "return", value: undefined } as const;
+                }
                 paths.push({ path, stat });
               } catch (error) {
                 check();
-                if ((error as NodeJS.ErrnoException).code !== "ENOENT")
+                if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
                   return { kind: "return", value: undefined } as const;
+                }
                 await recheck(paths, check, false);
                 return { kind: "return", value: paths } as const;
               }
             };
             for await (const stepResult of (async function* () {
-              for (const stepInput of stepItems) yield runStep(stepInput);
+              for (const stepInput of stepItems) {
+                yield runStep(stepInput);
+              }
             })()) {
-              if (stepResult?.kind === "return") return stepResult.value;
+              if (stepResult?.kind === "return") {
+                return stepResult.value;
+              }
             }
           }
         });
-        if (records.get(fact.id) === probing)
+        if (records.get(fact.id) === probing) {
           put(
             fact.id,
             proof && current()
               ? { state: "absent", launch, ancestry: proof }
               : { state: "rejected", root },
           );
+        }
         return;
       }
       if (!previous) {
-        if (!saturated && records.size < 64)
+        if (!saturated && records.size < 64) {
           put(fact.id, { state: "rejected", root: observedRoot });
-        else saturated = true;
+        } else {
+          saturated = true;
+        }
         return;
       }
       if (previous.state === "ready") {
-        if (previous.completion !== signature) reject(fact.id);
+        if (previous.completion !== signature) {
+          reject(fact.id);
+        }
         return;
       }
       if (
@@ -578,8 +666,9 @@ export function createSessionModelReader(options: {
           endedAt: fact.timestamp,
           startedAt: fact.timestamp - fact.durationMs,
         })
-      )
+      ) {
         return;
+      }
       return fact.id;
     },
     async resolve(target: CaptureTarget, signal: AbortSignal): Promise<Capture["resolvedModel"]> {
@@ -591,17 +680,24 @@ export function createSessionModelReader(options: {
           (target.kind === "subagent" && target.childId === undefined) ||
           (target.kind === "step" && target.childId === "step:0")
         )
-      )
+      ) {
         return;
+      }
       const route = records.get(target.asyncId);
-      if (route?.state !== "ready") return;
+      if (route?.state !== "ready") {
+        return;
+      }
       const result = await operation(async (check) => {
         const valid = () => {
           check();
-          if (records.get(target.asyncId) !== route) throw new Error("Route invalidated");
+          if (records.get(target.asyncId) !== route) {
+            throw new Error("Route invalidated");
+          }
         };
         const matchesContext = (raw: unknown) => {
-          if (!boundedValue(raw, 16 * 1024)) return false;
+          if (!boundedValue(raw, 16 * 1024)) {
+            return false;
+          }
           const context = raw as {
             sessionId?: unknown;
             sessionFile?: unknown;
@@ -615,10 +711,14 @@ export function createSessionModelReader(options: {
             context?.command === true
           );
         };
-        if (!matchesContext(await options.context())) return;
+        if (!matchesContext(await options.context())) {
+          return;
+        }
         valid();
         const rel = relative(base, route.launch.file);
-        if (rel.startsWith("..") || rel.split(sep).length > 8) return;
+        if (rel.startsWith("..") || rel.split(sep).length > 8) {
+          return;
+        }
         await recheck(route.ancestry, valid, false);
         const paths = await ancestry(dirname(route.launch.file), base, valid);
         const checked = await lstat(route.launch.file);
@@ -629,9 +729,12 @@ export function createSessionModelReader(options: {
           checked.nlink !== 1 ||
           checked.size < 1 ||
           checked.size > 512 * 1024
-        )
+        ) {
           return;
-        if ((await realpath(route.launch.file)) !== route.launch.file) return;
+        }
+        if ((await realpath(route.launch.file)) !== route.launch.file) {
+          return;
+        }
         valid();
         const fd = await open(
           route.launch.file,
@@ -641,7 +744,9 @@ export function createSessionModelReader(options: {
           valid();
           const opened = await fd.stat();
           valid();
-          if (!stable(checked, opened)) return;
+          if (!stable(checked, opened)) {
+            return;
+          }
           const bytes = Buffer.alloc(opened.size + 1);
           let used = 0;
           {
@@ -649,33 +754,51 @@ export function createSessionModelReader(options: {
               valid();
               const { bytesRead } = await fd.read(bytes, used, bytes.length - used, used);
               valid();
-              if (!bytesRead) return { kind: "break" } as const;
+              if (!bytesRead) {
+                return { kind: "break" } as const;
+              }
               used += bytesRead;
             };
             for await (const stepResult of (async function* () {
-              while (used < bytes.length) yield runStep();
+              while (used < bytes.length) {
+                yield runStep();
+              }
             })()) {
-              if (stepResult?.kind === "break") break;
+              if (stepResult?.kind === "break") {
+                break;
+              }
             }
           }
-          if (used !== opened.size || !stable(opened, await fd.stat())) return;
+          if (used !== opened.size || !stable(opened, await fd.stat())) {
+            return;
+          }
           valid();
           await recheck(paths, valid, true, base);
-          if (!stable(checked, await lstat(route.launch.file))) return;
+          if (!stable(checked, await lstat(route.launch.file))) {
+            return;
+          }
           valid();
           const model = parseModel(bytes.subarray(0, used), route, parentFile);
-          if (!model || !matchesContext(await options.context())) return;
+          if (!model || !matchesContext(await options.context())) {
+            return;
+          }
           valid();
           await recheck(paths, valid, true, base);
-          if (!stable(checked, await fd.stat()) || !stable(checked, await lstat(route.launch.file)))
+          if (
+            !stable(checked, await fd.stat()) ||
+            !stable(checked, await lstat(route.launch.file))
+          ) {
             return;
+          }
           valid();
           return { ...model, capturedAt: Date.now() };
         } finally {
           await fd.close();
         }
       }, signal);
-      if (current() && !signal.aborted && records.get(target.asyncId) === route) return result;
+      if (current() && !signal.aborted && records.get(target.asyncId) === route) {
+        return result;
+      }
     },
     dispose() {
       closed = true;

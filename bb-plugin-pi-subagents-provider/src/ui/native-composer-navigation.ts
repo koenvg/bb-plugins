@@ -42,14 +42,17 @@ function labelMatches(label: string, prefix: string, description: string): boole
 
 /** Private BB 0.45.0 composer shapes, isolated here. No transcript text matching. */
 function matchHeader(header: HTMLElement, context: Context): string | null | undefined {
-  if (context.providerId !== "pi-subagents") return;
+  if (context.providerId !== "pi-subagents") {
+    return;
+  }
   const card = header.parentElement?.parentElement;
   if (
     !card?.matches('section[aria-label="Background agents"]') ||
     card.firstElementChild !== header.parentElement ||
     header.parentElement?.children.length !== 1
-  )
+  ) {
     return;
+  }
   const label = header.getAttribute("aria-label") ?? "";
   const headerDescriptions = descriptionSpans(header);
   const [description] = headerDescriptions;
@@ -68,35 +71,48 @@ function matchHeader(header: HTMLElement, context: Context): string | null | und
     header.getAttribute("type") !== "button" ||
     header.getAttribute("aria-controls") !== "thread-background-commands-card-body" ||
     !["true", "false"].includes(header.getAttribute("aria-expanded") ?? "")
-  )
+  ) {
     return;
+  }
   const body = card.querySelector<HTMLElement>(
     '#thread-background-commands-card-body[aria-labelledby="thread-background-commands-card-toggle"]',
   );
-  if (!body?.matches('section[role="region"]') || card.children.length !== 2) return;
-  if (!context.rows.some((row) => row.source === "background" && !row.parentId)) return;
+  if (!body?.matches('section[role="region"]') || card.children.length !== 2) {
+    return;
+  }
+  if (!context.rows.some((row) => row.source === "background" && !row.parentId)) {
+    return;
+  }
   const bodyDescriptions = descriptionSpans(body);
   if (
     bodyDescriptions.some((description) => !matchRoot(description, context.rows)) ||
     new Set(bodyDescriptions).size !== bodyDescriptions.length
-  )
+  ) {
     return;
+  }
   const count = /^Running (\d+) background agents?$/.exec(label);
   if (count) {
-    if (Number(count[1]) < 1) return;
+    if (Number(count[1]) < 1) {
+      return;
+    }
   } else {
     if (
       headerDescriptions.length !== 1 ||
       description === undefined ||
       !labelMatches(label, "Background agents", description)
-    )
+    ) {
       return;
-    if (!matchRoot(description, context.rows)) return;
+    }
+    if (!matchRoot(description, context.rows)) {
+      return;
+    }
     const countIndicator = Array.from(header.querySelectorAll("span")).find((span) => {
       const text = span.textContent ?? "";
       return /^\+[1-9]\d* more$/.test(text) || (/^[1-9]\d*$/.test(text) && Number(text) >= 2);
     });
-    if (!countIndicator) return;
+    if (!countIndicator) {
+      return;
+    }
   }
   // A collapsed disclosure has no run IDs. Never select a run from its count.
   return null;
@@ -117,12 +133,16 @@ export const nativeComposerNavigation: PluginContentScriptRegistration = {
       const owned = new Map<string, { before: string | null; after: string }>();
       function set(name: string, value: string) {
         const previous = owned.get(name);
-        if (previous && header.getAttribute(name) !== previous.after) return;
+        if (previous && header.getAttribute(name) !== previous.after) {
+          return;
+        }
         owned.set(name, {
           before: previous ? previous.before : header.getAttribute(name),
           after: value,
         });
-        if (header.getAttribute(name) !== value) header.setAttribute(name, value);
+        if (header.getAttribute(name) !== value) {
+          header.setAttribute(name, value);
+        }
       }
       set("data-pi-subagents-navigation", marker);
       set("aria-description", hint);
@@ -142,7 +162,9 @@ export const nativeComposerNavigation: PluginContentScriptRegistration = {
           return;
         }
         try {
-          if (context.open(rowId)) return;
+          if (context.open(rowId)) {
+            return;
+          }
         } catch (error) {
           console.warn("Subagents panel navigation failed.", error);
         }
@@ -156,10 +178,13 @@ export const nativeComposerNavigation: PluginContentScriptRegistration = {
           header.tagName !== "DIV" ||
           event.target !== header ||
           !["Enter", " "].includes(event.key)
-        )
+        ) {
           return;
+        }
         event.preventDefault();
-        if (!event.repeat) activate();
+        if (!event.repeat) {
+          activate();
+        }
       }
       header.addEventListener("click", activate);
       header.addEventListener("keydown", keydown);
@@ -167,33 +192,48 @@ export const nativeComposerNavigation: PluginContentScriptRegistration = {
         header.removeEventListener("click", activate);
         header.removeEventListener("keydown", keydown);
         for (const [name, value] of owned) {
-          if (header.getAttribute(name) !== value.after) continue;
-          if (value.before === null) header.removeAttribute(name);
-          else header.setAttribute(name, value.before);
+          if (header.getAttribute(name) !== value.after) {
+            continue;
+          }
+          if (value.before === null) {
+            header.removeAttribute(name);
+          } else {
+            header.setAttribute(name, value.before);
+          }
         }
       };
     }
     function reconcile() {
-      if (closed) return;
+      if (closed) {
+        return;
+      }
       const context = currentContext();
       const matches = new Map<HTMLElement, string | null>();
-      if (context)
+      if (context) {
         for (const card of Array.from(
           document.querySelectorAll<HTMLElement>('section[aria-label="Background agents"]'),
         )) {
           const header = card.firstElementChild?.firstElementChild;
-          if (!(header instanceof HTMLElement)) continue;
+          if (!(header instanceof HTMLElement)) {
+            continue;
+          }
           const rowId = matchHeader(header, context);
-          if (rowId !== undefined) matches.set(header, rowId);
+          if (rowId !== undefined) {
+            matches.set(header, rowId);
+          }
         }
+      }
       for (const [header, entry] of entries) {
-        if (entry.context === context && matches.get(header) === entry.rowId) continue;
+        if (entry.context === context && matches.get(header) === entry.rowId) {
+          continue;
+        }
         entry.dispose();
         entries.delete(header);
       }
       for (const [header, rowId] of matches) {
-        if (!entries.has(header) && context)
+        if (!entries.has(header) && context) {
           entries.set(header, { context, rowId, dispose: decorate(header, context, rowId) });
+        }
       }
       if (entries.size && !style) {
         style = document.createElement("style");
@@ -223,17 +263,25 @@ export const nativeComposerNavigation: PluginContentScriptRegistration = {
     reconcileMounted = reconcile;
     reconcile();
     function dispose() {
-      if (closed) return;
+      if (closed) {
+        return;
+      }
       closed = true;
       observer.disconnect();
-      if (reconcileMounted === reconcile) reconcileMounted = undefined;
-      for (const entry of entries.values()) entry.dispose();
+      if (reconcileMounted === reconcile) {
+        reconcileMounted = undefined;
+      }
+      for (const entry of entries.values()) {
+        entry.dispose();
+      }
       entries.clear();
       style?.remove();
       signal.removeEventListener("abort", dispose);
     }
     signal.addEventListener("abort", dispose, { once: true });
-    if (signal.aborted) dispose();
+    if (signal.aborted) {
+      dispose();
+    }
     return dispose;
   },
 };

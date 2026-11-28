@@ -103,8 +103,9 @@ export const configSchema = z
           url.hostname === "localhost" ||
           (field === "publicOrigin" && value[field] !== url.origin) ||
           (field === "issuer" && value[field] !== url.href && value[field] !== url.origin)
-        )
+        ) {
           throw new Error("URL is not valid for this configuration field");
+        }
       } catch {
         ctx.addIssue({
           code: "custom",
@@ -114,12 +115,13 @@ export const configSchema = z
       }
     }
     if (value.authMode === "cloudflare-access") {
-      if (!/^[A-Za-z0-9_-]{1,256}$/.test(value.accessAudience))
+      if (!/^[A-Za-z0-9_-]{1,256}$/.test(value.accessAudience)) {
         ctx.addIssue({
           code: "custom",
           path: ["accessAudience"],
           message: "Use the exact application AUD.",
         });
+      }
       try {
         const issuer = new URL(value.issuer);
         const oauth = new URL(value.accessOAuthIssuer);
@@ -132,8 +134,9 @@ export const configSchema = z
           oauth.hash ||
           !oauth.hostname.includes(".") ||
           (value.accessOAuthIssuer !== oauth.href && value.accessOAuthIssuer !== oauth.origin)
-        )
+        ) {
           throw new Error("Access OAuth issuer must be a canonical HTTPS URL");
+        }
       } catch {
         ctx.addIssue({
           code: "custom",

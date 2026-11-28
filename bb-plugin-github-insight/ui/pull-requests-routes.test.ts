@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  parsePullRequestsRoute,
-  pullRequestsRouteToSubPath,
-  type PullRequestsRoute,
-} from "./pull-requests-routes";
+import { parsePullRequestsRoute, pullRequestsRouteToSubPath } from "./pull-requests-routes";
+import type { PullRequestsRoute } from "./pull-requests-routes";
 
 describe("Pull Requests routes", () => {
   it.each<[string, PullRequestsRoute]>([

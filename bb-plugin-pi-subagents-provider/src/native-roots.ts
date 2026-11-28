@@ -1,10 +1,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { PluginProviderDeclaration } from "@get-bb/plugin-sdk";
-import {
-  experimental_filterResolvedNativeRoots,
-  type ExperimentalNativeRootsResolveAnswer,
-} from "@get-bb/plugin-sdk-runtime/host";
+import { experimental_filterResolvedNativeRoots } from "@get-bb/plugin-sdk-runtime/host";
+import type { ExperimentalNativeRootsResolveAnswer } from "@get-bb/plugin-sdk-runtime/host";
 import { z } from "zod";
 
 export const PI_NATIVE_ROOTS_DECLARATION: Pick<
@@ -41,8 +39,12 @@ function resolvePiAgentDir(args: ResolvePiNativeRootsArgs): string {
 }
 
 function resolveStoredPath(homeDir: string, value: string, baseDir: string): string {
-  if (value === "~") return homeDir;
-  if (value.startsWith("~/")) return path.join(homeDir, value.slice(2));
+  if (value === "~") {
+    return homeDir;
+  }
+  if (value.startsWith("~/")) {
+    return path.join(homeDir, value.slice(2));
+  }
   return path.isAbsolute(value) ? value : path.resolve(baseDir, value);
 }
 

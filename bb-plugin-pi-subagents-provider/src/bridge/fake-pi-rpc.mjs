@@ -13,9 +13,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { StringDecoder } from "node:string_decoder";
-import { pathToFileURL } from "node:url";
 
 const args = process.argv.slice(2);
 if (args.includes("--version")) {
@@ -62,7 +61,9 @@ if (sessionFile !== undefined) {
 }
 
 function logProcessStep(step) {
-  if (!processLogPath) return;
+  if (!processLogPath) {
+    return;
+  }
   try {
     appendFileSync(processLogPath, `${step}:${process.pid}:${process.ppid}\n`);
   } catch {
@@ -72,14 +73,18 @@ function logProcessStep(step) {
 logProcessStep("spawn");
 let exiting = false;
 function exit() {
-  if (exiting) return;
+  if (exiting) {
+    return;
+  }
   exiting = true;
   logProcessStep("exit");
   process.exit(0);
 }
 const hangOnClose = process.env.FAKE_PI_HANG_ON_CLOSE === "1";
 process.on("SIGTERM", () => {
-  if (hangOnClose) return;
+  if (hangOnClose) {
+    return;
+  }
   exit();
 });
 if (process.env.FAKE_PI_EXIT_BEFORE_FIRST_RESPONSE === "1") {
@@ -132,7 +137,9 @@ if (process.env.FAKE_PI_SPEED_STATE) {
 }
 function loadAvailableModels() {
   const modelsPath = process.env.FAKE_PI_MODELS_FILE;
-  if (!modelsPath) return MODELS;
+  if (!modelsPath) {
+    return MODELS;
+  }
   try {
     const parsed = JSON.parse(readFileSync(modelsPath, "utf8"));
     return Array.isArray(parsed) ? parsed : MODELS;
@@ -327,7 +334,7 @@ async function prepareExtensionLoadPath(path) {
 async function loadExtension(path) {
   extensionLoadPath ??= prepareExtensionLoadPath(path);
   const loadUrl = pathToFileURL(await extensionLoadPath);
-  loadUrl.searchParams.set("generation", String(++extensionGeneration));
+  loadUrl.searchParams.set("generation", String((extensionGeneration += 1)));
   const module = await import(loadUrl.href);
   await module.default({
     registerProvider: (provider) => speedRuntime?.register(provider),
@@ -422,15 +429,18 @@ async function runPrompt(text) {
     isStreaming = false;
     return;
   }
-  if (text === "/observe-background") fakeSubagents?.start();
+  if (text === "/observe-background") {
+    fakeSubagents?.start();
+  }
   if (text === "/hold" || text === "/wait-hold") {
-    if (text === "/wait-hold")
+    if (text === "/wait-hold") {
       event({
         type: "tool_execution_start",
         toolCallId: "wait-1",
         toolName: "subagent_wait",
         args: {},
       });
+    }
     const released = await new Promise((resolve) => {
       holdAbort = resolve;
     });
@@ -672,13 +682,14 @@ async function runPrompt(text) {
   const messages = [{ role: "user", content: text }, assistant];
   await emitExtensionEvent("agent_end", { messages });
   event({ type: "agent_end", messages });
-  if (text === "/retry-exhausted")
+  if (text === "/retry-exhausted") {
     event({
       type: "auto_retry_end",
       success: false,
       attempt: 3,
       finalError: "scripted run failure",
     });
+  }
   const optionalOverflow = text === "/stop-overflow-cancel" || text === "/stop-overflow-error";
   const compactionError = text === "/overflow-failed" || text === "/stop-overflow-error";
   if (overflowFailure || optionalOverflow || text === "/threshold-cancel") {
@@ -710,8 +721,11 @@ function startExtensionCompaction(mode) {
     announceCompaction = null;
     event({ type: "compaction_start", reason: "manual" });
   };
-  if (mode === "/compact-on-settle") announce();
-  else announceCompaction = announce;
+  if (mode === "/compact-on-settle") {
+    announce();
+  } else {
+    announceCompaction = announce;
+  }
   void waitForCompactionRelease().then(() => {
     announceCompaction?.();
     event({ type: "compaction_end", reason: "manual", aborted: false });
@@ -722,12 +736,16 @@ function startExtensionCompaction(mode) {
 }
 
 async function emitSettlement() {
-  if (!supportsSettlement) return;
+  if (!supportsSettlement) {
+    return;
+  }
   if (compactOnSettle !== null) {
     startExtensionCompaction(compactOnSettle);
     compactOnSettle = null;
   }
-  if (process.env.FAKE_PI_FINAL_LEAF) leafId = process.env.FAKE_PI_FINAL_LEAF;
+  if (process.env.FAKE_PI_FINAL_LEAF) {
+    leafId = process.env.FAKE_PI_FINAL_LEAF;
+  }
   const payload =
     process.env.FAKE_PI_SETTLED_ABORTED === undefined
       ? {}
@@ -736,7 +754,9 @@ async function emitSettlement() {
     const releaseFile = delayedSettlementReportReleaseFile;
     delayedSettlementReportReleaseFile = undefined;
     event({ type: "agent_settled", ...payload });
-    while (!existsSync(releaseFile)) await sleep(10);
+    while (!existsSync(releaseFile)) {
+      await sleep(10);
+    }
     await emitExtensionEvent("agent_settled", payload);
   } else {
     await emitExtensionEvent("agent_settled", payload);
@@ -829,8 +849,9 @@ async function handle(command) {
       return;
     case "prompt": {
       if (String(command.message).startsWith("/subagents-inspect-rpc ")) {
-        if (fakeSubagents && process.env.FAKE_PI_INSPECTION_UNSUPPORTED !== "1")
+        if (fakeSubagents && process.env.FAKE_PI_INSPECTION_UNSUPPORTED !== "1") {
           fakeSubagents.inspect(command.message);
+        }
         // The injected input guard handles missing capability without a model turn.
         respond(id, "prompt", { disposition: "handled" });
         return;
@@ -947,7 +968,9 @@ const loaded = extensionPath ? loadExtension(extensionPath) : Promise.resolve();
 let chain = loaded;
 readLines(process.stdin, (line) => {
   const trimmed = line.trim();
-  if (!trimmed) return;
+  if (!trimmed) {
+    return;
+  }
   let command;
   try {
     command = JSON.parse(trimmed);
@@ -976,10 +999,14 @@ readLines(process.stdin, (line) => {
   chain = chain.then(() => handle(command));
 });
 process.stdin.on("end", () => {
-  if (!hangOnClose) exit();
+  if (!hangOnClose) {
+    exit();
+  }
 });
 process.stdin.on("close", () => {
-  if (!hangOnClose) exit();
+  if (!hangOnClose) {
+    exit();
+  }
 });
 if (hangOnClose) {
   setInterval(() => undefined, 60_000);

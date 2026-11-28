@@ -12,18 +12,21 @@ for (const [width, theme] of [
     await page.getByRole("heading", { name: "Reading a workspace document" }).waitFor();
     const geometry = await page.locator(".markdown-reader").evaluate((e) => {
       const prose = e.querySelector<HTMLElement>(".mr-prose");
-      if (prose == null)
+      if (prose == null) {
         throw new Error('Missing browser fixture value: e.querySelector<HTMLElement>(".mr-prose")');
+      }
       const element = e.querySelector<HTMLElement>(".mr-toolbar");
-      if (element == null)
+      if (element == null) {
         throw new Error(
           'Missing browser fixture value: e.querySelector<HTMLElement>(".mr-toolbar")',
         );
-      const ps = getComputedStyle(prose),
-        toolbar = element;
+      }
+      const ps = getComputedStyle(prose);
+      const toolbar = element;
       const element2 = e.querySelector(".mr-content");
-      if (element2 == null)
+      if (element2 == null) {
         throw new Error('Missing browser fixture value: e.querySelector(".mr-content")');
+      }
       return {
         width: e.clientWidth,
         scrollWidth: e.scrollWidth,
@@ -33,8 +36,8 @@ for (const [width, theme] of [
         contentPadding: getComputedStyle(element2).padding,
         toolbarHeight: toolbar.clientHeight,
         buttonsInside: Array.from(toolbar.querySelectorAll("button")).every((b) => {
-          const r = b.getBoundingClientRect(),
-            t = toolbar.getBoundingClientRect();
+          const r = b.getBoundingClientRect();
+          const t = toolbar.getBoundingClientRect();
           return r.left >= t.left && r.right <= t.right && r.top >= t.top && r.bottom <= t.bottom;
         }),
       };
@@ -51,13 +54,14 @@ for (const [width, theme] of [
         .last()
         .evaluate((e) => e.scrollWidth > e.clientWidth),
     ).toBe(true);
-    if (width === 390)
+    if (width === 390) {
       expect(
         await page
           .locator(".mr-table-scroll")
           .last()
           .evaluate((e) => e.scrollWidth > e.clientWidth),
       ).toBe(true);
+    }
     const screenshot = await capture(page, info, `reader-${width}-${theme}`);
     await page.getByRole("button", { name: "Raw", exact: true }).focus();
     await page.keyboard.press("Enter");
@@ -67,7 +71,9 @@ for (const [width, theme] of [
     await page.evaluate("document.documentElement.dataset.theme = 'custom'");
     expect(await raw.textContent()).toBe(source);
     const afterColor = await raw.evaluate((e) => getComputedStyle(e).color);
-    if (theme !== "custom") expect(afterColor).not.toBe(beforeColor);
+    if (theme !== "custom") {
+      expect(afterColor).not.toBe(beforeColor);
+    }
     expect(
       await page.locator(".fixture-outside h2").evaluate((e) => getComputedStyle(e).fontSize),
     ).toBe("13px");

@@ -26,7 +26,9 @@ export function createImageTransport(read: SourceAdapter["read"]) {
   const key = randomBytes(32);
   return {
     async urlFor(target: ImageTarget): Promise<string> {
-      if (!mimeTypes[extname(target.path).toLowerCase()]) throw new Error("Unsupported image");
+      if (!mimeTypes[extname(target.path).toLowerCase()]) {
+        throw new Error("Unsupported image");
+      }
       const iv = randomBytes(12);
       const cipher = createCipheriv("aes-256-gcm", key, iv);
       const encrypted = Buffer.concat([
@@ -38,7 +40,9 @@ export function createImageTransport(read: SourceAdapter["read"]) {
     },
     async serve(asset: string | null): Promise<Response> {
       try {
-        if (!asset || !/^[a-z\d_-]+$/i.test(asset)) throw new Error("Invalid image URL");
+        if (!asset || !/^[a-z\d_-]+$/i.test(asset)) {
+          throw new Error("Invalid image URL");
+        }
         const bytes = Buffer.from(asset, "base64url");
         const decipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(0, 12));
         decipher.setAuthTag(bytes.subarray(12, 28));
@@ -47,7 +51,9 @@ export function createImageTransport(read: SourceAdapter["read"]) {
           Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8"),
         );
         const mime = mimeTypes[extname(target.path).toLowerCase()];
-        if (!mime) throw new Error("Unsupported image");
+        if (!mime) {
+          throw new Error("Unsupported image");
+        }
         // SDK checks the root and resolved symlinks on the selected source host on every GET.
         const file = await read(target);
         const body = Buffer.from(file.content, file.contentEncoding);

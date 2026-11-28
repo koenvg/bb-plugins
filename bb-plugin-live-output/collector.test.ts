@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFakeSdk, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import type { PluginBbSdk } from "@get-bb/plugin-sdk";
+import { OutputCollector } from "./collector";
+
 type ThreadResponse = ReturnType<typeof makeThreadResponse>;
 type ThreadListResult = Awaited<ReturnType<PluginBbSdk["threads"]["list"]>>;
 type ThreadEventRow = Awaited<ReturnType<PluginBbSdk["threads"]["events"]["list"]>>[number];
 type ThreadEventsListArgs = Parameters<PluginBbSdk["threads"]["events"]["list"]>[0];
-import { OutputCollector } from "./collector";
 
 const epoch = 100_000;
 const thread = (id = "thr_a", overrides: Partial<ThreadResponse> = {}) =>
@@ -50,7 +51,9 @@ const delta = (
 });
 const collectors: OutputCollector[] = [];
 afterEach(() => {
-  for (const collector of collectors.splice(0)) collector.dispose();
+  for (const collector of collectors.splice(0)) {
+    collector.dispose();
+  }
   vi.useRealTimers();
 });
 
@@ -102,10 +105,12 @@ describe("observed output collector", () => {
     rows.push(...Array.from({ length: 10 }, (_, i) => thread(`live_${i}`)));
     const s = setup(rows);
     await step(3000);
-    for (const row of rows) s.collector.observe(row, 1);
+    for (const row of rows) {
+      s.collector.observe(row, 1);
+    }
     await step(90_000);
     const before = s.fake.harness.callsTo("threads.events.list").length;
-    for (let seq = 1; seq <= 60; seq++) {
+    for (let seq = 1; seq <= 60; seq += 1) {
       for (const row of rows.slice(850)) {
         s.source.events.push(delta(seq, Date.now() + 100, "é🙂", row.id));
         s.collector.observe(row, seq);
@@ -131,14 +136,16 @@ describe("observed output collector", () => {
     const live = Array.from({ length: 10 }, (_, i) => thread(`live_${i}`));
     const s = setup([...idle, ...live]);
     await step(3000);
-    for (const row of [...idle, ...live]) s.collector.observe(row, 1);
+    for (const row of [...idle, ...live]) {
+      s.collector.observe(row, 1);
+    }
     await step(590_000);
     expect(s.collector.snapshot()).toMatchObject({ totalBytes: 0, backlog: 0, coverage: "live" });
     s.source.events.push(delta(1, Date.now() + 100, "abcd", "idle_849"));
 
     let previousReads = s.fake.harness.callsTo("threads.events.list").length;
     const verified = new Set<string>();
-    for (let seq = 1; seq <= 600; seq++) {
+    for (let seq = 1; seq <= 600; seq += 1) {
       for (const row of live) {
         s.source.events.push(delta(seq, Date.now() + 100, "é🙂", row.id));
         s.collector.observe(row, seq);
@@ -150,7 +157,9 @@ describe("observed output collector", () => {
       expect(reads.length).toBeLessThanOrEqual(20);
       for (const call of reads) {
         const id = (call[0] as ThreadEventsListArgs).threadId;
-        if (id.startsWith("idle_")) verified.add(id);
+        if (id.startsWith("idle_")) {
+          verified.add(id);
+        }
       }
       const snapshot = s.collector.snapshot();
       const recoveredBytes = verified.has("idle_849") ? 4 : 0;
@@ -177,7 +186,9 @@ describe("observed output collector", () => {
     const rows = Array.from({ length: 850 }, (_, i) => thread(`idle_${i}`));
     const s = setup(rows);
     await step(3000);
-    for (const row of rows) s.collector.observe(row, 1);
+    for (const row of rows) {
+      s.collector.observe(row, 1);
+    }
     await step(90_000);
     s.source.events.push(delta(1, Date.now() + 100, "abcd", "idle_0"));
     await step(1_110_000);
@@ -191,10 +202,11 @@ describe("observed output collector", () => {
     let release!: (rows: ThreadEventRow[]) => void;
     let reads = 0;
     s.fake.harness.stub("threads.events.list", async () => {
-      if (++reads === 1)
+      if ((reads += 1) === 1) {
         return new Promise<ThreadEventRow[]>((resolve) => {
           release = resolve;
         });
+      }
       return [delta(1, Date.now() - 100)];
     });
     s.collector.observe({ ...thread(), updatedAt: Date.now() });
@@ -230,12 +242,13 @@ describe("observed output collector", () => {
     await step();
     const reads = s.fake.harness.callsTo("threads.events.list").slice(before);
     expect(reads).toHaveLength(20);
-    for (let i = 0; i < 20; i += 5)
+    for (let i = 0; i < 20; i += 5) {
       expect(
         reads
           .slice(i, i + 5)
           .some((call) => (call[0] as ThreadEventsListArgs).threadId === "background"),
       ).toBe(true);
+    }
     expect(
       reads.filter((call) => (call[0] as ThreadEventsListArgs).threadId === "live_a"),
     ).toHaveLength(8);
@@ -566,7 +579,9 @@ describe("observed output collector", () => {
     await step(3000);
     expect(s.fake.harness.callsTo("threads.events.list")).toHaveLength(0);
     s.fake.harness.stub("threads.events.list", async (args: ThreadEventsListArgs) => {
-      if (args.threadId === "failed") throw new Error("offline");
+      if (args.threadId === "failed") {
+        throw new Error("offline");
+      }
       return s.source.events.filter(
         (event) =>
           event.threadId === args.threadId && (!args.afterSeq || event.seq > Number(args.afterSeq)),
@@ -599,7 +614,7 @@ describe("observed output collector", () => {
     let reads = 0;
     const starts: number[] = [];
     s.fake.harness.stub("threads.events.list", async (args: ThreadEventsListArgs) => {
-      reads++;
+      reads += 1;
       starts.push(Date.now());
       vi.setSystemTime(Date.now() + 1100);
       s.collector.observe(thread(), reads + 1);
@@ -624,10 +639,11 @@ describe("observed output collector", () => {
     s.fake.harness.stub("threads.events.list", (args: ThreadEventsListArgs) => {
       starts.push(Date.now());
       const rows = s.source.events.filter((row) => row.seq > Number(args.afterSeq)).slice(0, 100);
-      if (starts.length === 1)
+      if (starts.length === 1) {
         return new Promise<ThreadEventRow[]>((resolve) => {
           release = resolve;
         });
+      }
       return Promise.resolve(rows);
     });
     s.collector.observe(thread(), 5000);
@@ -638,10 +654,11 @@ describe("observed output collector", () => {
     expect(starts).toHaveLength(20);
     await step(100);
     expect(starts).toHaveLength(21);
-    for (const at of starts)
+    for (const at of starts) {
       expect(starts.filter((start) => start > at - 1000 && start <= at).length).toBeLessThanOrEqual(
         20,
       );
+    }
   });
 
   it("guards in-flight reads and releases its service timer on disposal", async () => {

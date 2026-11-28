@@ -123,10 +123,11 @@ it.each(modes)("submits the exact %s environment and all execution defaults", as
       .get(result.structuredContent.operationId),
   ).toEqual({ hash: hashes[workspace ?? "omitted"] });
   if (workspace === undefined) {
-    for (const explicit of ["project-folder", "worktree"])
+    for (const explicit of ["project-folder", "worktree"]) {
       expect((await call(token, { workspace: explicit })).content).toEqual([
         { type: "text", text: "OPERATION_CONFLICT" },
       ]);
+    }
   }
   readConfig.mockRejectedValue(new Error("changed primary config"));
   readDefaults.mockRejectedValue(new Error("changed execution config"));
@@ -201,10 +202,11 @@ it.each(["project-folder", "worktree"] as const)(
     for (const changes of [
       {},
       { workspace: workspace === "worktree" ? "project-folder" : "worktree" },
-    ])
+    ]) {
       expect((await call(token, changes)).content).toEqual([
         { type: "text", text: "OPERATION_CONFLICT" },
       ]);
+    }
     ready.resolve(config("host_primary"));
     await expect
       .poll(
@@ -237,7 +239,9 @@ it.each([null, undefined, "", "  ", 42, {}, "x".repeat(201), "reject"])(
   async (host) => {
     const { readConfig, spawn, token } = await setup();
     readConfig.mockImplementation(async () => {
-      if (host === "reject") throw new Error("config-secret");
+      if (host === "reject") {
+        throw new Error("config-secret");
+      }
       return config(host);
     });
     const result = await call(token, { workspace: "worktree" });
@@ -416,8 +420,11 @@ it.each(["defaults", "config"])(
     });
     const defaultsReady = deferred<typeof defaults>();
     const configReady = deferred<Config>();
-    if (stage === "defaults") readDefaults.mockImplementation(() => defaultsReady.promise);
-    else readConfig.mockImplementation(() => configReady.promise);
+    if (stage === "defaults") {
+      readDefaults.mockImplementation(() => defaultsReady.promise);
+    } else {
+      readConfig.mockImplementation(() => configReady.promise);
+    }
     const controller = new AbortController();
     const request = loopbackFetch(f.local + "/mcp", {
       method: "POST",
@@ -445,13 +452,14 @@ it.each(["defaults", "config"])(
     await expect
       .poll(async () => (await call(token, { workspace: "worktree" })).structuredContent.code)
       .toBe("PRE_DISPATCH_ABORTED");
-    if (stage === "config")
+    if (stage === "config") {
       expect(
         (
           (readConfig.mock.calls[0][0] ?? missingValue("Expected readConfig.mock.calls[0][0]"))
             .signal ?? missingValue("Expected a non-null value")
         ).aborted,
       ).toBe(true);
+    }
     defaultsReady.resolve(defaults);
     configReady.resolve(config("host_primary"));
     await new Promise((resolve) => setTimeout(resolve, 20));

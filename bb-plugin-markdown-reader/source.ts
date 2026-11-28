@@ -1,12 +1,10 @@
 import { posix, win32 } from "node:path";
 import { Buffer } from "node:buffer";
 import { z } from "zod";
-import { resolveDestinations, type DocumentLocation } from "./destinations";
-import {
-  MAX_DESTINATIONS,
-  MAX_DESTINATION_URL_LENGTH,
-  type DestinationResult,
-} from "./destination-types";
+import { resolveDestinations } from "./destinations";
+import type { DocumentLocation } from "./destinations";
+import { MAX_DESTINATIONS, MAX_DESTINATION_URL_LENGTH } from "./destination-types";
+import type { DestinationResult } from "./destination-types";
 
 export const MAX_DOCUMENT_BYTES = 1024 * 1024;
 const id = z.string().min(1).max(256);
@@ -114,12 +112,16 @@ function hostPaths(path: string) {
 /** Literal file paths only. URLs, encoded paths, traversal and device paths are not targets. */
 function validDocumentPath(target: ReaderTarget): boolean {
   const { path, source } = target;
-  if (!/\.(md|markdown)$/i.test(path) || /[%\x00-\x1f\x7f]/.test(path)) return false;
+  if (!/\.(md|markdown)$/i.test(path) || /[%\x00-\x1f\x7f]/.test(path)) {
+    return false;
+  }
   if (source.kind !== "host") {
     return !/[\\:]/.test(path) && path.split("/").every((p) => p !== ".." && p !== "." && p !== "");
   }
   const paths = hostPaths(path);
-  if (!paths.isAbsolute(path) || /^\\\\[?.]\\/.test(path)) return false;
+  if (!paths.isAbsolute(path) || /^\\\\[?.]\\/.test(path)) {
+    return false;
+  }
   const tail = paths === win32 ? path.replace(/^[A-Za-z]:/, "") : path;
   return (
     !tail.includes(":") &&
@@ -144,11 +146,13 @@ async function resolveSource(adapter: SourceAdapter, target: ReaderTarget) {
     projectId ??= thread.projectId;
   }
   if (kind === "thread-storage") {
-    if (!threadId)
+    if (!threadId) {
       throw new Error("No thread identity was supplied for thread storage. Use BB preview.");
+    }
     const storage = await adapter.storageLocation(threadId);
-    if (selectedHost && selectedHost !== storage.hostId)
+    if (selectedHost && selectedHost !== storage.hostId) {
       throw new Error("The requested host does not match the thread storage host.");
+    }
     return { hostId: storage.hostId, root: storage.storageRootPath };
   }
   if (environmentId) {
@@ -160,29 +164,39 @@ async function resolveSource(adapter: SourceAdapter, target: ReaderTarget) {
     ) {
       throw new Error("The requested source identity does not match its environment.");
     }
-    if (kind === "host")
+    if (kind === "host") {
       return { hostId: environment.hostId, root: hostPaths(target.path).dirname(target.path) };
-    if (environment.status !== "ready" || !environment.path)
+    }
+    if (environment.status !== "ready" || !environment.path) {
       throw new Error("The workspace is not ready or has no readable root.");
+    }
     return { hostId: environment.hostId, root: environment.path, environmentId };
   }
   if (kind === "host") {
-    if (threadId || projectId)
+    if (threadId || projectId) {
       throw new Error(
         "This host source has no environment to verify its thread or project identity.",
       );
-    if (!selectedHost) throw new Error("No explicit host identity was supplied. Use BB preview.");
+    }
+    if (!selectedHost) {
+      throw new Error("No explicit host identity was supplied. Use BB preview.");
+    }
     // No permitted host root exists in the opener contract. Use only this file's directory.
     return { hostId: selectedHost, root: hostPaths(target.path).dirname(target.path) };
   }
-  if (!projectId) throw new Error("No workspace identity was supplied. Use BB preview.");
+  if (!projectId) {
+    throw new Error("No workspace identity was supplied. Use BB preview.");
+  }
   const project = await adapter.project(projectId);
-  if (project.id !== projectId) throw new Error("The requested project does not match.");
+  if (project.id !== projectId) {
+    throw new Error("The requested project does not match.");
+  }
   const candidates = project.sources.filter((s) =>
     selectedHost ? s.hostId === selectedHost : s.isDefault,
   );
-  if (candidates.length !== 1)
+  if (candidates.length !== 1) {
     throw new Error("The workspace root is missing or ambiguous. Use BB preview.");
+  }
   return { hostId: candidates[0].hostId, root: candidates[0].path };
 }
 
@@ -190,25 +204,30 @@ async function documentLocation(
   adapter: SourceAdapter,
   target: ReaderTarget,
 ): Promise<DocumentLocation> {
-  if (!validDocumentPath(target))
+  if (!validDocumentPath(target)) {
     throw new Error("Unsupported Markdown file path. Use BB preview.");
+  }
   const { hostId, root, ...identity } = await resolveSource(adapter, target);
   const paths = hostPaths(root);
-  if (!hostId || !paths.isAbsolute(root))
+  if (!hostId || !paths.isAbsolute(root)) {
     throw new Error("The source has no explicit host or absolute root.");
+  }
   const rootPath =
     target.source.kind === "host"
       ? await adapter.resolveHostRoot({ hostId, rootPath: paths.normalize(root) })
       : paths.normalize(root);
-  if (!paths.isAbsolute(rootPath)) throw new Error("The resolved source root must be absolute.");
+  if (!paths.isAbsolute(rootPath)) {
+    throw new Error("The resolved source root must be absolute.");
+  }
   // Resolve the directory only. The SDK still checks the file and any file symlink.
   const documentPath =
     target.source.kind === "host"
       ? paths.join(rootPath, paths.basename(target.path))
       : paths.resolve(rootPath, ...target.path.split("/"));
   const relative = paths.relative(rootPath, documentPath);
-  if (relative === ".." || relative.startsWith(`..${paths.sep}`) || paths.isAbsolute(relative))
+  if (relative === ".." || relative.startsWith(`..${paths.sep}`) || paths.isAbsolute(relative)) {
     throw new Error("The document is outside the source root.");
+  }
   return { target, hostId, rootPath, documentPath, ...identity };
 }
 async function readAt(adapter: SourceAdapter, target: ReaderTarget) {
@@ -220,7 +239,9 @@ function isMissingFile(cause: unknown) {
   return (cause as { status?: unknown } | null)?.status === 404;
 }
 function storageTarget(target: ReaderTarget): ReaderTarget | null {
-  if (target.source.kind !== "workspace" || !target.source.threadId) return null;
+  if (target.source.kind !== "workspace" || !target.source.threadId) {
+    return null;
+  }
   return { ...target, source: { ...target.source, kind: "thread-storage" } };
 }
 async function readFromSources(adapter: SourceAdapter, target: ReaderTarget) {
@@ -229,21 +250,28 @@ async function readFromSources(adapter: SourceAdapter, target: ReaderTarget) {
   } catch (error) {
     const storage = isMissingFile(error) ? storageTarget(target) : null;
     const fromStorage = storage && (await readAt(adapter, storage).catch(() => null));
-    if (fromStorage) return fromStorage;
+    if (fromStorage) {
+      return fromStorage;
+    }
     return await findByName(adapter, target, error);
   }
 }
 async function findByName(adapter: SourceAdapter, target: ReaderTarget, cause: unknown) {
-  if (target.source.kind === "host" || target.path.includes("/")) throw cause;
+  if (target.source.kind === "host" || target.path.includes("/")) {
+    throw cause;
+  }
   const { hostId, rootPath } = await documentLocation(adapter, target);
   const matches = await adapter
     .findByName({ hostId, rootPath, name: target.path })
     .catch((): string[] => []);
-  if (matches.length === 0 || matches.includes(target.path)) throw cause;
-  if (matches.length > 1)
+  if (matches.length === 0 || matches.includes(target.path)) {
+    throw cause;
+  }
+  if (matches.length > 1) {
     throw new Error(
       `${target.path} is not at the source root. Matching files: ${matches.join(", ")}`,
     );
+  }
   return await readAt(adapter, { ...target, path: matches[0] });
 }
 
@@ -251,29 +279,33 @@ export function createSourceReader(adapter: SourceAdapter): SourceReader {
   return {
     async read(input) {
       const parsed = targetSchema.safeParse(input);
-      if (!parsed.success)
+      if (!parsed.success) {
         return {
           kind: "unsupported",
           message: "Invalid file source. Open this file in BB preview.",
         };
-      if (!validDocumentPath(parsed.data))
+      }
+      if (!validDocumentPath(parsed.data)) {
         return { kind: "unsupported", message: "Unsupported Markdown file path. Use BB preview." };
+      }
       try {
         // The SDK enforces root confinement, including symlinks, on this explicit host.
         // It has no stat or max-byte read option. Oversized content can reach this server.
         const { location, file } = await readFromSources(adapter, parsed.data);
         const { target, hostId, rootPath, documentPath } = location;
         const paths = hostPaths(rootPath);
-        if (file.sizeBytes > MAX_DOCUMENT_BYTES)
+        if (file.sizeBytes > MAX_DOCUMENT_BYTES) {
           return {
             kind: "unsupported",
             message: "This file exceeds the 1 MiB reader limit. Use BB preview.",
           };
-        if (Buffer.byteLength(file.content, "utf8") > MAX_DOCUMENT_BYTES)
+        }
+        if (Buffer.byteLength(file.content, "utf8") > MAX_DOCUMENT_BYTES) {
           return {
             kind: "unsupported",
             message: "This file exceeds the 1 MiB reader limit. Use BB preview.",
           };
+        }
         if (
           file.contentEncoding !== "utf8" ||
           Buffer.from(file.content, "utf8").toString("utf8") !== file.content
@@ -283,11 +315,12 @@ export function createSourceReader(adapter: SourceAdapter): SourceReader {
             message: "This file is not valid UTF-8 text. Use BB preview.",
           };
         }
-        if (/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(file.content))
+        if (/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(file.content)) {
           return {
             kind: "unsupported",
             message: "This file contains non-text control characters. Use BB preview.",
           };
+        }
         Object.freeze(target.source);
         Object.freeze(target);
         return {

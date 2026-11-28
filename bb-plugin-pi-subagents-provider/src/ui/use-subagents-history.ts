@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSdk } from "@get-bb/plugin-sdk/app";
-import { parseViewState, VIEW_EXTENSION_KIND, type ViewState } from "../subagents-contract.js";
+import { parseViewState, VIEW_EXTENSION_KIND } from "../subagents-contract.js";
+import type { ViewState } from "../subagents-contract.js";
 import { restoreViewHistory } from "../view-history.js";
 
 /** Bounded, read-only history for one SDK thread. Late replies never cross threads. */
@@ -19,7 +20,9 @@ export function useSubagentsHistory(threadId: string | undefined) {
     setData({ sdk, threadId, loading: Boolean(threadId) });
   }
   useEffect(() => {
-    if (!threadId) return;
+    if (!threadId) {
+      return;
+    }
     const activeThreadId = threadId;
     let closed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -69,7 +72,9 @@ export function useSubagentsHistory(threadId: string | undefined) {
     }
     function refresh() {
       void readHistory().finally(() => {
-        if (!closed) timer = setTimeout(refresh, 4000);
+        if (!closed) {
+          timer = setTimeout(refresh, 4000);
+        }
       });
     }
     refresh();

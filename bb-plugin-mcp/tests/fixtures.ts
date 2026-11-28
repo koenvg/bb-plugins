@@ -2,9 +2,11 @@ import { createServer, request as httpRequest } from "node:http";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
+import { exportJWK, generateKeyPair, SignJWT } from "jose";
+import type { JWTPayload } from "jose";
 import { vi } from "vitest";
-import { remoteAccess, type limits } from "../remote-access.js";
+import { remoteAccess } from "../remote-access.js";
+import type { limits } from "../remote-access.js";
 import type { Config } from "../config.js";
 import {
   operationControl,
@@ -65,8 +67,11 @@ export const loopbackFetch: typeof fetch = async (input, init) => {
         response.on("end", () => {
           const headers = new Headers();
           for (const [key, value] of Object.entries(response.headers)) {
-            if (typeof value === "string") headers.set(key, value);
-            else if (value) headers.set(key, value.join(", "));
+            if (typeof value === "string") {
+              headers.set(key, value);
+            } else if (value) {
+              headers.set(key, value.join(", "));
+            }
           }
           const status = response.statusCode ?? 500;
           resolve(
@@ -87,8 +92,9 @@ export async function freePort() {
   const server = createServer();
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
-  if (!address || typeof address === "string")
+  if (!address || typeof address === "string") {
     throw new Error("Fixture server did not bind to a TCP port");
+  }
   await new Promise<void>((resolve) => server.close(() => resolve()));
   return address.port;
 }
@@ -129,7 +135,7 @@ export async function fixture(
     if (
       req.url === "/realm/.well-known/openid-configuration" ||
       req.url === "/.well-known/openid-configuration"
-    )
+    ) {
       res.end(
         JSON.stringify({
           issuer: config.issuer,
@@ -139,20 +145,23 @@ export async function fixture(
           code_challenge_methods_supported: ["S256"],
         }),
       );
-    else if (req.url === "/keys" || req.url === "/cdn-cgi/access/certs")
+    } else if (req.url === "/keys" || req.url === "/cdn-cgi/access/certs") {
       res.end(JSON.stringify(issuerKeys));
-    else {
+    } else {
       res.statusCode = 404;
       res.end("{}");
     }
   });
   await new Promise<void>((resolve) => issuer.listen(0, "127.0.0.1", resolve));
   const address = issuer.address();
-  if (!address || typeof address === "string")
+  if (!address || typeof address === "string") {
     throw new Error("Fixture issuer did not bind to a TCP port");
+  }
   const fetchIssuer: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
-    if (url.origin !== "https://issuer.example.org") throw new Error("Unexpected issuer URL");
+    if (url.origin !== "https://issuer.example.org") {
+      throw new Error("Unexpected issuer URL");
+    }
     return fetch(`http://127.0.0.1:${address.port}${url.pathname}`, init);
   };
   let host = createFakePluginHost();
@@ -299,7 +308,9 @@ export async function fixture(
     },
     async restart(crash = false) {
       await access.close();
-      if (!crash) operations.close();
+      if (!crash) {
+        operations.close();
+      }
       host = await host.harness.lifecycle.reload(async () => {});
       ({ operations, access } = createAccess());
       await access.start();

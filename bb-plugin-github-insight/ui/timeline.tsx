@@ -1,26 +1,14 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode, RefObject } from "react";
 import { UrlLink, useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
 import { isReviewUpdateFor, TIMELINE_UPDATED_CHANNEL } from "../core/review-updated";
 import type { rpcContract, TimelineResult } from "../contract";
 import { countOf } from "../core/blockers";
 import { RelativeAge } from "./relative-age";
-import {
-  groupTimeline,
-  mergeEvents,
-  type PrDescription,
-  type TimelineEntry,
-  type TimelineEvent,
-} from "../core/timeline";
-import { Icon, type IconName } from "@/components/ui/icon";
+import { groupTimeline, mergeEvents } from "../core/timeline";
+import type { PrDescription, TimelineEntry, TimelineEvent } from "../core/timeline";
+import { Icon } from "@/components/ui/icon";
+import type { IconName } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { QUIET_BUTTON, SECONDARY_BUTTON } from "./controls";
 import { messageOf } from "./error-message";
@@ -81,12 +69,17 @@ function useTimeline(threadId: string, refreshedAt: number) {
 
   const reload = useCallback(async (fresh = false) => {
     const source = committedSource.current;
-    const request = ++latestRequest.current;
+    latestRequest.current += 1;
+    const request = latestRequest.current;
     return readTimeline(source.rpc, source.threadId, null, fresh).then((page) => {
-      if (request !== latestRequest.current || committedSource.current !== source) return;
+      if (request !== latestRequest.current || committedSource.current !== source) {
+        return;
+      }
       setHasPr(page.kind !== "no_pr");
       setReadError(page.kind === "error" ? page.message : null);
-      if (page.kind !== "ok") return;
+      if (page.kind !== "ok") {
+        return;
+      }
       setConversation((current) => ({
         pr: prOf(page),
         description: page.description,
@@ -99,20 +92,28 @@ function useTimeline(threadId: string, refreshedAt: number) {
   }, []);
 
   useEffect(() => {
-    if (committedSource.current === source) void reload();
+    if (committedSource.current === source) {
+      void reload();
+    }
   }, [reload, source]);
 
   useRealtime(TIMELINE_UPDATED_CHANNEL, (payload) => {
-    if (isReviewUpdateFor(payload, threadId)) void reload();
+    if (isReviewUpdateFor(payload, threadId)) {
+      void reload();
+    }
   });
 
   useEffect(() => {
-    if (conversation !== null) conversationSnapshots.remember(threadId, conversation);
+    if (conversation !== null) {
+      conversationSnapshots.remember(threadId, conversation);
+    }
   }, [threadId, conversation]);
 
   async function loadOlder() {
     const cursor = conversation?.olderCursor ?? null;
-    if (cursor === null) return;
+    if (cursor === null) {
+      return;
+    }
     setLoadingOlder(true);
     setOlderError(null);
     const page = await readTimeline(rpc, threadId, cursor);
@@ -177,7 +178,9 @@ const ConversationTimeline = ({
     conversation?.newCommentIds ?? NO_NEW_COMMENTS,
     scrollRoot,
   );
-  if (!timeline.hasPr) return null;
+  if (!timeline.hasPr) {
+    return null;
+  }
   const handleReloadFresh = timeline.reloadFresh;
   return (
     <OverviewSection label="Conversation" summary={conversationSummary(conversation?.events ?? [])}>
@@ -352,7 +355,9 @@ const RailItem = ({
 
 const DescriptionSection = ({ timeline }: { timeline: Timeline }) => {
   const { conversation, readError, hasPr } = timeline;
-  if (!hasPr || (conversation === null && readError !== null)) return null;
+  if (!hasPr || (conversation === null && readError !== null)) {
+    return null;
+  }
   return (
     <OverviewSection label="Description">
       <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-background px-3 py-2.5">
@@ -378,9 +383,13 @@ const DescriptionBody = ({ body }: { body: string }) => {
   const [overflows, setOverflows] = useState(false);
   const [expanded, setExpanded] = useState(false);
   useLayoutEffect(() => {
-    if (body.trim() === "") return;
+    if (body.trim() === "") {
+      return;
+    }
     const element = content.current;
-    if (element === null) return;
+    if (element === null) {
+      return;
+    }
     const measure = () => setOverflows(element.scrollHeight > FOLDED_HEIGHT_PX + 1);
     measure();
     const observer = new ResizeObserver(measure);
@@ -447,7 +456,9 @@ const DescriptionSkeleton = () => {
 };
 
 function hasCard(entry: TimelineEntry): boolean {
-  if (entry.kind === "comment") return true;
+  if (entry.kind === "comment") {
+    return true;
+  }
   return entry.kind === "review" && (entry.body !== "" || entry.inlineCount > 0);
 }
 
@@ -530,7 +541,9 @@ const ReviewItem = ({ review }: { review: Extract<TimelineEntry, { kind: "review
       <span className={cn("font-medium", verdict.text)}>{verdict.label}</span>
     </EventHeader>
   );
-  if (!hasDetail) return header;
+  if (!hasDetail) {
+    return header;
+  }
   const detail = (
     <>
       {header}
@@ -547,7 +560,9 @@ const ReviewItem = ({ review }: { review: Extract<TimelineEntry, { kind: "review
       )}
     </>
   );
-  if (review.body === "") return <Card>{detail}</Card>;
+  if (review.body === "") {
+    return <Card>{detail}</Card>;
+  }
   return <CommentCard commentId={review.id}>{detail}</CommentCard>;
 };
 

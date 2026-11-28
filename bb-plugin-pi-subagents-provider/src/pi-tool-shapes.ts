@@ -1,11 +1,8 @@
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { z } from "zod";
-import {
-  bashArgsSchema,
-  toOptionalString,
-  type DeltaItemShape,
-} from "@get-bb/plugin-sdk-runtime/provider-bridge";
+import { bashArgsSchema, toOptionalString } from "@get-bb/plugin-sdk-runtime/provider-bridge";
+import type { DeltaItemShape } from "@get-bb/plugin-sdk-runtime/provider-bridge";
 
 export const PI_COMMAND_TOOL_NAMES = new Set(["bash"]);
 const PI_FILE_CHANGE_TOOL_NAMES = new Set(["edit", "write"]);

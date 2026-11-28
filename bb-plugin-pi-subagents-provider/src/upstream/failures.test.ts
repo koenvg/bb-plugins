@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { checkUpstream, runOutput, type Transport } from "./checker.ts";
+import { checkUpstream, runOutput } from "./checker.ts";
+import type { Transport } from "./checker.ts";
 import { githubTransport } from "./transport.ts";
 
 const base = "a".repeat(40);
@@ -115,8 +116,9 @@ describe.each(stages.map((stage, index) => ({ stage, index })))(
   ({ stage, index }) => {
     it.each(failures)("reports $label without remote text or a retry", async (failure) => {
       const fetcher = vi.fn<typeof fetch>();
-      for (const response of responses.slice(0, index))
+      for (const response of responses.slice(0, index)) {
         fetcher.mockResolvedValueOnce(new Response(JSON.stringify(response)));
+      }
       fetcher.mockImplementationOnce(() => Promise.try(() => failure.respond()));
       const priorBytes = responses
         .slice(0, index)
@@ -141,8 +143,9 @@ describe.each(stages.map((stage, index) => ({ stage, index })))(
         stderr: `${JSON.stringify(expected)}\n`,
       });
       expect(fetcher).toHaveBeenCalledTimes(index + 1);
-      for (const [, options] of fetcher.mock.calls)
+      for (const [, options] of fetcher.mock.calls) {
         expect(options).toMatchObject({ method: "GET", redirect: "error", credentials: "omit" });
+      }
     });
   },
 );

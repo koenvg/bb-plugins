@@ -23,15 +23,22 @@ export function localOperationCommand(operations: Operations, argv: string[]) {
       ? ["operation", "cursor", "limit", "json"]
       : ["outcome", "project", "thread", "delivery", "verified", "json"];
     const operationId = listing ? undefined : argv[1];
-    if (!listing && (!operationId || operationId.startsWith("--")))
+    if (!listing && (!operationId || operationId.startsWith("--"))) {
       throw new Error("INVALID_ARGUMENTS");
-    for (let i = listing ? 1 : 2; i < argv.length; i++) {
+    }
+    for (let i = listing ? 1 : 2; i < argv.length; i += 1) {
       const name = argv[i].startsWith("--") ? argv[i].slice(2) : "";
-      if (!allowed.includes(name) || name in values) throw new Error("INVALID_ARGUMENTS");
-      if (name === "json" || name === "verified") values[name] = true;
-      else {
-        const value = argv[++i];
-        if (!value || value.startsWith("--")) throw new Error("INVALID_ARGUMENTS");
+      if (!allowed.includes(name) || name in values) {
+        throw new Error("INVALID_ARGUMENTS");
+      }
+      if (name === "json" || name === "verified") {
+        values[name] = true;
+      } else {
+        i += 1;
+        const value = argv[i];
+        if (!value || value.startsWith("--")) {
+          throw new Error("INVALID_ARGUMENTS");
+        }
         values[name] = value;
       }
     }

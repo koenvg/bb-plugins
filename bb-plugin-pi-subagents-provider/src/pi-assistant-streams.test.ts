@@ -8,9 +8,13 @@ it.each(["before", "after"])(
     const context = { threadId: "thread", parentToolCallId: "child" };
     streams.appendThinking(context, 0);
     streams.markMessageClosed(context);
-    if (order === "before") streams.finishThinking(context, 0);
+    if (order === "before") {
+      streams.finishThinking(context, 0);
+    }
     expect(streams.takeMessageClosed(context)).toBe(true);
-    if (order === "after") streams.finishThinking(context, 0);
+    if (order === "after") {
+      streams.finishThinking(context, 0);
+    }
     expect(streams.takeMessageClosed(context)).toBe(false);
     expect(streams.start(context)).toEqual([
       {

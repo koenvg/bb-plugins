@@ -26,10 +26,14 @@ function projectThreadStatus(
 
 // Keep the newest UTF-8 text without splitting a code point.
 function recentOutput(text: string | null) {
-  if (text === null) return { text, truncated: false, trust: "untrusted_project_data" };
+  if (text === null) {
+    return { text, truncated: false, trust: "untrusted_project_data" };
+  }
   const bytes = Buffer.from(text);
   let start = Math.max(0, bytes.length - 8192);
-  while (start < bytes.length && (bytes[start] & 0xc0) === 0x80) start++;
+  while (start < bytes.length && (bytes[start] & 0xc0) === 0x80) {
+    start += 1;
+  }
   return {
     text: bytes.subarray(start).toString("utf8"),
     truncated: start > 0,
@@ -53,7 +57,9 @@ export function registerThreadTools(
   };
   function requireProject(projectId: string) {
     authorize();
-    if (!isRemoteProject(projectId)) throw new Error("Project is not remotely accessible");
+    if (!isRemoteProject(projectId)) {
+      throw new Error("Project is not remotely accessible");
+    }
   }
   function result(data: Record<string, unknown>) {
     const text =
@@ -61,8 +67,9 @@ export function registerThreadTools(
       JSON.stringify(data);
     const response = { content: [{ type: "text" as const, text }], structuredContent: data };
     // Count both encoded copies, including escaping, before handing data to the transport.
-    if (Buffer.byteLength(JSON.stringify(response)) > 60000)
+    if (Buffer.byteLength(JSON.stringify(response)) > 60000) {
       throw new Error("Thread data exceeds the response limit");
+    }
     return response;
   }
   function unavailable(tool: ThreadTool) {
@@ -135,8 +142,9 @@ export function registerThreadTools(
           initial.id !== threadId ||
           initial.projectId !== projectId ||
           initial.deletedAt !== null
-        )
+        ) {
           throw new Error("Requested thread is not available");
+        }
         const output = await source.output({ threadId, signal });
         requireProject(projectId);
         const interactions = await source.interactions.list({ threadId, signal });
@@ -148,8 +156,9 @@ export function registerThreadTools(
           current.id !== threadId ||
           current.projectId !== projectId ||
           current.deletedAt !== null
-        )
+        ) {
           throw new Error("Thread became unavailable during the read");
+        }
         const pendingInteraction = interactions.some(
           (item) => item.status === "pending" || item.status === "resolving",
         );

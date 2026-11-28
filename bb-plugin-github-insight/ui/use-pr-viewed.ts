@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "../contract";
 import type { ReviewFile } from "../core/pr-files";
-import { fileIdentities, viewedSummary, type ViewedMarks } from "../core/viewed-marks";
+import { fileIdentities, viewedSummary } from "../core/viewed-marks";
+import type { ViewedMarks } from "../core/viewed-marks";
 import { effectiveMarks, viewedFiles } from "./viewed-store";
 
 export interface FileViewedState {
@@ -37,7 +38,9 @@ export function usePrViewed(
   );
 
   useEffect(() => {
-    if (summary.stale.length === 0) return;
+    if (summary.stale.length === 0) {
+      return;
+    }
     const remove = [...summary.stale];
     void viewedFiles.prune(threadId, remove, () =>
       rpc.call("updateViewed", { threadId, set: {}, remove }),
@@ -59,7 +62,9 @@ export function usePrViewed(
     error: entry.error,
     of(file) {
       const identity = identities.get(file.path) ?? null;
-      if (identity === null) return undefined;
+      if (identity === null) {
+        return undefined;
+      }
       const viewed = summary.viewed.has(file.path);
       const collapsed =
         entry.collapsed.get(file.path) ?? (viewed && !pathsWithNewComments.has(file.path));

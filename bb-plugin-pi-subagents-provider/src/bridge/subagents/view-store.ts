@@ -2,16 +2,12 @@ import { describeObservedActivity } from "../../observed-activity.js";
 import { retainCapture } from "../../capture-history.js";
 import { fitViewState } from "../../view-budget.js";
 import { isDeepStrictEqual } from "node:util";
-import {
-  VIEW_KIND,
-  rowSchema,
-  type Capture,
-  type ViewRow,
-  type ViewState,
-} from "../../subagents-contract.js";
+import { VIEW_KIND, rowSchema } from "../../subagents-contract.js";
+import type { Capture, ViewRow, ViewState } from "../../subagents-contract.js";
 import type { CaptureTarget } from "./capture.js";
 import type { RunNode } from "./protocol.js";
 import { foregroundRows } from "./foreground.js";
+
 export interface ViewOwner {
   sessionId: string;
   sessionFile: string;
@@ -60,30 +56,42 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
     rows: [...rows.values()],
   });
   function cancelTimer() {
-    timerToken++;
-    if (timer !== undefined) clearTimeout(timer);
+    timerToken += 1;
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
     timer = undefined;
   }
   function fitted() {
     const state = fitViewState({ ...snapshot(), rows: [...rows.values()].reverse() });
     state.rows.reverse();
     rows.clear();
-    for (const row of state.rows) rows.set(row.id, row);
+    for (const row of state.rows) {
+      rows.set(row.id, row);
+    }
     omitted = state.omitted;
     return state;
   }
   function flush() {
     cancelTimer();
-    if (retired) return;
+    if (retired) {
+      return;
+    }
     const state = fitted();
-    if (lastPublished && isDeepStrictEqual(comparable(lastPublished), comparable(state))) return;
+    if (lastPublished && isDeepStrictEqual(comparable(lastPublished), comparable(state))) {
+      return;
+    }
     publish(structuredClone(state));
     lastPublished = structuredClone(state);
   }
   function emit(urgent = false) {
-    if (retired) return;
+    if (retired) {
+      return;
+    }
     const state = fitted();
-    if (lastPublished && isDeepStrictEqual(comparable(lastPublished), comparable(state))) return;
+    if (lastPublished && isDeepStrictEqual(comparable(lastPublished), comparable(state))) {
+      return;
+    }
     const previous = new Map(lastPublished?.rows.map((row) => [row.id, row]));
     urgent ||=
       !lastPublished ||
@@ -97,11 +105,18 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
             observedAt: 0,
           }),
       );
-    if (urgent) return flush();
-    if (timer !== undefined) return;
-    const token = ++timerToken;
+    if (urgent) {
+      return flush();
+    }
+    if (timer !== undefined) {
+      return;
+    }
+    timerToken += 1;
+    const token = timerToken;
     timer = setTimeout(() => {
-      if (token !== timerToken || retired) return;
+      if (token !== timerToken || retired) {
+        return;
+      }
       timer = undefined;
       try {
         flush();
@@ -113,8 +128,12 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
   }
   function acceptOwner(owner: ViewOwner) {
     const key = ownerKey(owner);
-    if (retired || disposedOwners.has(key)) return false;
-    if (activeOwner !== key) lastBackgroundRows.clear();
+    if (retired || disposedOwners.has(key)) {
+      return false;
+    }
+    if (activeOwner !== key) {
+      lastBackgroundRows.clear();
+    }
     activeOwner = key;
     return true;
   }
@@ -124,7 +143,7 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
   ): boolean {
     const parsed = rowSchema.safeParse(row);
     if (!parsed.success) {
-      omitted++;
+      omitted += 1;
       availability = "unavailable";
       reason = "Child detail exceeds the supported presentation schema";
       return false;
@@ -134,12 +153,14 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
     if (
       background?.unchanged &&
       (!previous || (row.parentId && !previous.parentId && !rows.has(row.parentId)))
-    )
+    ) {
       return false;
+    }
     if (
       isDeepStrictEqual(previous && { ...previous, observedAt: 0 }, { ...validated, observedAt: 0 })
-    )
+    ) {
       return false;
+    }
     background?.retainParent?.();
     rows.delete(row.id);
     rows.set(row.id, validated);
@@ -154,7 +175,9 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
     }
     for (const row of projected) {
       const previous = rows.get(row.id);
-      if (previous && terminal(previous.state) && !terminal(row.state)) continue;
+      if (previous && terminal(previous.state) && !terminal(row.state)) {
+        continue;
+      }
       put({ ...row, capture: retainCapture(row.capture, previous?.capture) });
     }
   }
@@ -166,8 +189,9 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
         (owner &&
           (disposedOwners.has(ownerKey(owner)) ||
             (activeOwner !== undefined && activeOwner !== ownerKey(owner))))
-      )
+      ) {
         return;
+      }
       if (availability !== value || reason !== detail) {
         availability = value;
         reason = detail.slice(0, 500);
@@ -180,7 +204,9 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
       incomplete: boolean,
       options: ViewObservationOptions = {},
     ): CaptureTarget[] {
-      if (!acceptOwner(owner)) return [];
+      if (!acceptOwner(owner)) {
+        return [];
+      }
       availability = options.availability ?? "available";
       reason = options.reason ?? "";
       const targets: CaptureTarget[] = [];
@@ -220,12 +246,13 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
         };
         // A step projection can hide a materialized workflow's canonical ID.
         // Its descendants cannot inherit the enclosing workflow's inspect address.
-        if (!owningRun)
+        if (!owningRun) {
           row.capture = {
             status: "unavailable",
             capturedAt: previous?.capture?.capturedAt ?? now(),
             reason: "Canonical inspection owner is unavailable for this projected descendant",
           };
+        }
         observed.set(id, projection);
         const target: CaptureTarget | undefined = owningRun
           ? {
@@ -243,24 +270,33 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
             (node.kind === "subagent" || (node.kind === "step" && node.id === "step:0"))) ||
             (parent === undefined && options.settledRoots?.has(node.id)));
         function retain(unchanged: boolean) {
-          if (put(row, { unchanged, retainParent: parent?.retain }) && target && !recapture)
+          if (put(row, { unchanged, retainParent: parent?.retain }) && target && !recapture) {
             targets.push(target);
+          }
         }
         retain(isDeepStrictEqual(lastBackgroundRows.get(id), projection));
-        if (target && recapture) targets.push(target);
+        if (target && recapture) {
+          targets.push(target);
+        }
         const parentForChildren = {
           id,
           retain() {
-            if (!rows.has(id)) retain(false);
+            if (!rows.has(id)) {
+              retain(false);
+            }
           },
         };
-        for (const child of node.children ?? [])
+        for (const child of node.children ?? []) {
           visit(child, [...path, node.id], parentForChildren, canonical ? owningRun : undefined);
+        }
       }
-      for (const root of roots) visit(root, [], undefined, root.id);
+      for (const root of roots) {
+        visit(root, [], undefined, root.id);
+      }
       lastBackgroundRows = observed;
-      for (const event of options.foreground ?? [])
+      for (const event of options.foreground ?? []) {
         putForeground(owner, event.details, event.final);
+      }
       emit(options.foreground?.some((event) => event.final));
       return targets;
     },
@@ -270,14 +306,18 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
       final: boolean,
       assessment: ViewAssessment = { availability: "available", reason: "" },
     ) {
-      if (!acceptOwner(owner)) return;
+      if (!acceptOwner(owner)) {
+        return;
+      }
       availability = assessment.availability;
       reason = assessment.reason;
       putForeground(owner, details, final);
       emit(final);
     },
     captureIfCurrent(target: CaptureTarget, capture: Capture) {
-      if (retired || disposedOwners.has(ownerKey(target))) return;
+      if (retired || disposedOwners.has(ownerKey(target))) {
+        return;
+      }
       const row = rows.get(target.id);
       if (
         !row ||
@@ -286,23 +326,30 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
         row.kind !== target.kind ||
         row.runId !== (target.childId ?? target.asyncId) ||
         (target.childId !== undefined && rows.get(row.parentId ?? "")?.runId !== target.asyncId)
-      )
+      ) {
         return;
+      }
       row.capture = retainCapture(capture, row.capture);
       emit();
     },
     capture(id: string, capture: Capture) {
-      if (retired) return;
+      if (retired) {
+        return;
+      }
       const row = rows.get(id);
-      if (!row) return;
+      if (!row) {
+        return;
+      }
       // Failure records availability without deleting an earlier accepted output.
       row.capture = retainCapture(capture, row.capture);
       emit();
     },
     dispose(owner: ViewOwner, disposalReason: string) {
-      if (retired || disposedOwners.has(ownerKey(owner))) return;
+      if (retired || disposedOwners.has(ownerKey(owner))) {
+        return;
+      }
       disposedOwners.add(ownerKey(owner));
-      for (const row of rows.values())
+      for (const row of rows.values()) {
         if (
           row.generation === owner.generation &&
           row.sessionId === owner.sessionId &&
@@ -312,6 +359,7 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
           row.incomplete = true;
           row.observedAt = now();
         }
+      }
       if (activeOwner === undefined || activeOwner === ownerKey(owner)) {
         availability = "unavailable";
         reason = `Session ${disposalReason}; unconfirmed execution outcome is unknown`;

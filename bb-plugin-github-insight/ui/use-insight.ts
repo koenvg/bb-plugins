@@ -3,7 +3,8 @@ import { useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
 import type { InsightResult, rpcContract } from "../contract";
 import { INSIGHT_UPDATED_CHANNEL, mentionsThread } from "../core/insight-updated";
 import { insightSnapshot, rememberInsight } from "./pr-availability";
-import { useThreadResult, type LoadMode } from "./use-thread-result";
+import { useThreadResult } from "./use-thread-result";
+import type { LoadMode } from "./use-thread-result";
 
 export function useInsight(threadId: string) {
   const rpc = useRpc<typeof rpcContract>();
@@ -34,11 +35,15 @@ export function useInsight(threadId: string) {
   );
 
   useEffect(() => {
-    if (result !== null) rememberInsight(threadId, result);
+    if (result !== null) {
+      rememberInsight(threadId, result);
+    }
   }, [threadId, result]);
 
   useRealtime(INSIGHT_UPDATED_CHANNEL, (payload) => {
-    if (mentionsThread(payload, threadId)) state.reload();
+    if (mentionsThread(payload, threadId)) {
+      state.reload();
+    }
   });
 
   return { ...state, result, refresh };

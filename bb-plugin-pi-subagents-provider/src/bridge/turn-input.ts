@@ -1,9 +1,9 @@
-import { experimental_selectedSkillMentions as selectedSkillMentions } from "@get-bb/plugin-sdk-runtime/provider-bridge";
-import { readFileSync } from "node:fs";
 import {
+  experimental_selectedSkillMentions as selectedSkillMentions,
   mimeTypeFromExtension,
-  type PromptInput,
 } from "@get-bb/plugin-sdk-runtime/provider-bridge";
+import { readFileSync } from "node:fs";
+import type { PromptInput } from "@get-bb/plugin-sdk-runtime/provider-bridge";
 import type { ImageContent } from "@earendil-works/pi-ai";
 
 interface ExtractedPiPromptInput {
@@ -24,7 +24,9 @@ export function extractPrivateSpeedCommand(input: PromptInput[]): string | null 
     .map((item) => item.text)
     .join("\n")
     .trim();
-  if (!/^\/speed(?:\s|$)/.test(text)) return null;
+  if (!/^\/speed(?:\s|$)/.test(text)) {
+    return null;
+  }
   if (input.some((item) => item.type !== "text")) {
     throw new Error("Speed commands do not accept attachments.");
   }
@@ -81,6 +83,8 @@ export function extractPiPromptInput(input: PromptInput[]): ExtractedPiPromptInp
     }
   }
   const text = chunks.length > 0 ? chunks.join("\n") : null;
-  if (!text && images.length === 0) return null;
+  if (!text && images.length === 0) {
+    return null;
+  }
   return { text: text ?? "", images };
 }

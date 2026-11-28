@@ -1,6 +1,7 @@
 import { isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkUpstream, runOutput, type Transport } from "./checker.ts";
+import { checkUpstream, runOutput } from "./checker.ts";
+import type { Transport } from "./checker.ts";
 import { readCommittedBaseline } from "./source.ts";
 import { githubTransport } from "./transport.ts";
 
@@ -26,10 +27,12 @@ export async function checkerCommand(
   ) {
     return fail("Usage: --source ABSOLUTE_PACKAGE_PATH --project PROJECT_ID");
   }
-  if (options.projectId !== undefined && options.projectId !== args[3])
+  if (options.projectId !== undefined && options.projectId !== args[3]) {
     return fail("Automation project does not match explicit scope");
-  if (!/^26\.\d+\.\d+$/.test(options.nodeVersion ?? process.versions.node))
+  }
+  if (!/^26\.\d+\.\d+$/.test(options.nodeVersion ?? process.versions.node)) {
     return fail("Checker requires Node 26.0.0 or newer within Node 26");
+  }
   try {
     const baseline = await (options.readBaseline ?? readCommittedBaseline)(args[1]);
     return runOutput(

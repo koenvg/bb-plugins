@@ -3,10 +3,12 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Config } from "./config.js";
 import { isRemoteProject } from "./project-access.js";
-import { registerThreadTools, type ThreadSource, type ThreadTool } from "./thread-tools.js";
+import { registerThreadTools } from "./thread-tools.js";
+import type { ThreadSource, ThreadTool } from "./thread-tools.js";
 import type { Operations, OperationTool } from "./operations.js";
 
 import type { Identity } from "./auth.js";
+
 export type ProjectSource = Pick<BbPluginApi["sdk"]["projects"], "list">;
 export type ProviderSource = Pick<BbPluginApi["sdk"]["providers"], "list">;
 export const providerSummarySchema = z
@@ -77,12 +79,14 @@ export function projectServer(
     async ({ limit, cursor }) => {
       try {
         const initial = policy();
-        if (signal.aborted || !hasAccess(initial, identity))
+        if (signal.aborted || !hasAccess(initial, identity)) {
           throw new Error("Project listing is no longer authorized");
+        }
         const result = await source.list();
         const current = policy();
-        if (signal.aborted || !hasAccess(current, identity))
+        if (signal.aborted || !hasAccess(current, identity)) {
           throw new Error("Project listing is no longer authorized");
+        }
         const all = result
           .filter(({ id }) => isRemoteProject(id))
           .sort((a, b) => a.id.localeCompare(b.id));
@@ -93,8 +97,9 @@ export function projectServer(
           nextCursor: offset + limit < all.length ? String(offset + limit) : null,
         };
         // Text and structured copies must fit the complete 64 KiB response.
-        if (Buffer.byteLength(JSON.stringify(data)) > 28000)
+        if (Buffer.byteLength(JSON.stringify(data)) > 28000) {
           throw new Error("Project listing exceeds the response limit");
+        }
         return {
           content: [{ type: "text" as const, text: JSON.stringify(data) }],
           structuredContent: data,
@@ -124,14 +129,16 @@ export function projectServer(
     async ({ projectId }) => {
       try {
         const check = () => {
-          if (signal.aborted || !hasAccess(policy(), identity) || !isRemoteProject(projectId))
+          if (signal.aborted || !hasAccess(policy(), identity) || !isRemoteProject(projectId)) {
             throw new Error("Provider listing is no longer authorized");
+          }
         };
         check();
         const projects = await source.list();
         check();
-        if (!projects.some(({ id }) => id === projectId))
+        if (!projects.some(({ id }) => id === projectId)) {
           throw new Error("Project is not available");
+        }
         const listed = await providers.list({ signal });
         check();
         const data = {
@@ -144,8 +151,9 @@ export function projectServer(
           content: [{ type: "text" as const, text: JSON.stringify(data) }],
           structuredContent: data,
         };
-        if (Buffer.byteLength(JSON.stringify(result)) >= 60000)
+        if (Buffer.byteLength(JSON.stringify(result)) >= 60000) {
           throw new Error("Provider listing exceeds the response limit");
+        }
         return result;
       } catch {
         onFailure("bb_list_providers");
@@ -161,8 +169,9 @@ export function projectServer(
     threads,
     () => {
       const current = policy();
-      if (signal.aborted || !hasAccess(current, identity))
+      if (signal.aborted || !hasAccess(current, identity)) {
         throw new Error("Thread access is no longer authorized");
+      }
       return current;
     },
     signal,

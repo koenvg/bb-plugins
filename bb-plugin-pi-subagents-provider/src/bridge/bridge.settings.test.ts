@@ -1,11 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import {
-  FULL_PERMISSION_OPTIONS,
-  type FakePiBridgeHarness,
-  startFakePiBridge,
-} from "./test-support.js";
+import { FULL_PERMISSION_OPTIONS, startFakePiBridge } from "./test-support.js";
+import type { FakePiBridgeHarness } from "./test-support.js";
 
 const OPTIONS = {
   ...FULL_PERMISSION_OPTIONS,
@@ -49,7 +46,9 @@ it(
     });
     const providerThreadId = (start.result as { providerThreadId?: unknown }).providerThreadId;
     expect(typeof providerThreadId).toBe("string");
-    if (typeof providerThreadId !== "string") throw new Error("missing providerThreadId");
+    if (typeof providerThreadId !== "string") {
+      throw new TypeError("missing providerThreadId");
+    }
     expect(providerThreadId).toMatch(/^pi_/u);
     await harness.request(2, "turn/start", {
       threadId,

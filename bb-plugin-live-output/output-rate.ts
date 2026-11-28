@@ -37,10 +37,11 @@ export function projectOutputRates(history: RateHistory | null, mode: RateMode):
           !Number.isFinite(point.smoothBytesPerSecond) ||
           point.smoothBytesPerSecond < 0,
       ))
-  )
+  ) {
     throw new Error(
       "Output history must contain 600 consecutive integer seconds and finite nonnegative rates",
     );
+  }
   const points = history?.samples.map((point): RatePoint => ({
     second: point.second,
     value: rate(point),

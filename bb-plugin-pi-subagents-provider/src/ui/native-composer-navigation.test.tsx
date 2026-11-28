@@ -6,11 +6,13 @@ import {
   loadPluginApp,
   mountPluginContentScripts,
   renderSlot,
-  type MountedPluginContentScripts,
 } from "@get-bb/plugin-sdk/testing/app";
+import type { MountedPluginContentScripts } from "@get-bb/plugin-sdk/testing/app";
 import type { ExperimentalTabReference, JsonValue } from "@get-bb/plugin-sdk/app";
-import { VIEW_EXTENSION_KIND, type ViewRow, type ViewState } from "../subagents-contract.js";
-import { openSubagentsTab, type SubagentsTabRequest } from "./open-subagents-tab.js";
+import { VIEW_EXTENSION_KIND } from "../subagents-contract.js";
+import type { ViewRow, ViewState } from "../subagents-contract.js";
+import { openSubagentsTab } from "./open-subagents-tab.js";
+import type { SubagentsTabRequest } from "./open-subagents-tab.js";
 
 const app = await loadPluginApp(() => import("../../app.js"));
 let scripts: MountedPluginContentScripts | undefined;
@@ -106,7 +108,9 @@ function fixture(
     const inner = document.createElement("div");
     body.append(inner);
     function populate() {
-      if (inner.childNodes.length) return;
+      if (inner.childNodes.length) {
+        return;
+      }
       for (const row of shape === "narrow" ? rows : rows.slice(1)) {
         const item = document.createElement("div");
         const span = document.createElement("span");
@@ -116,11 +120,15 @@ function fixture(
         inner.append(item);
       }
     }
-    if (expandedOnce) populate();
+    if (expandedOnce) {
+      populate();
+    }
     header.addEventListener("click", () => {
       const expanded = header.getAttribute("aria-expanded") === "true";
       body.setAttribute("aria-hidden", String(!expanded));
-      if (expanded) populate();
+      if (expanded) {
+        populate();
+      }
     });
     card.append(body);
   }
@@ -179,7 +187,9 @@ async function mount(
     {},
     options,
   );
-  if (providerId === "pi-subagents") await waitFor(() => expect(list).toHaveBeenCalled());
+  if (providerId === "pi-subagents") {
+    await waitFor(() => expect(list).toHaveBeenCalled());
+  }
   return { view, openTab, list, handlers };
 }
 it("opens the overview for a current BB total-count aggregate badge", async () => {
@@ -321,13 +331,22 @@ describe("native composer navigation", () => {
     async (kind) => {
       const { card, header } = fixture();
       let rows = roots;
-      if (kind === "transcript") card.removeAttribute("aria-label");
-      if (kind === "commands") card.setAttribute("aria-label", "Background commands");
-      if (kind === "mixed") card.setAttribute("aria-label", "Background activity");
-      if (kind === "foreign")
+      if (kind === "transcript") {
+        card.removeAttribute("aria-label");
+      }
+      if (kind === "commands") {
+        card.setAttribute("aria-label", "Background commands");
+      }
+      if (kind === "mixed") {
+        card.setAttribute("aria-label", "Background activity");
+      }
+      if (kind === "foreign") {
         header.setAttribute("aria-label", "Background agent: Other [foreign-run]");
-      if (kind === "changed") header.setAttribute("aria-label", "New BB shape");
-      if (kind === "ambiguous")
+      }
+      if (kind === "changed") {
+        header.setAttribute("aria-label", "New BB shape");
+      }
+      if (kind === "ambiguous") {
         rows = [
           ...roots,
           {
@@ -336,6 +355,7 @@ describe("native composer navigation", () => {
             sessionId: "other-session",
           },
         ];
+      }
       const original = card.outerHTML;
       const { view, openTab } = await mount(rows);
       await waitFor(() => expect(view.inspection.sdkCalls.length).toBe(1));

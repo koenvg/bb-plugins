@@ -137,15 +137,20 @@ export function operationControl(options: {
         .prepare("SELECT * FROM operations WHERE issuer = ? AND owner = ? AND tool = ? AND key = ?")
         .get(identity.issuer, identity.owner, tool, input.operationKey) as RecordRow | undefined;
       if (existing) {
-        if (existing.hash !== hash) throw new Error("OPERATION_CONFLICT");
+        if (existing.hash !== hash) {
+          throw new Error("OPERATION_CONFLICT");
+        }
         return { row: existing, fresh: false };
       }
-      if (running.size >= 8) throw new Error("OPERATIONS_BUSY");
+      if (running.size >= 8) {
+        throw new Error("OPERATIONS_BUSY");
+      }
       if (
         (db.prepare("SELECT count(*) AS count FROM operations").get() as { count: number }).count >=
         limits.capacity
-      )
+      ) {
         throw new Error("LEDGER_FULL");
+      }
       const row: RecordRow = {
         id: randomUUID(),
         issuer: identity.issuer,
@@ -181,8 +186,9 @@ export function operationControl(options: {
       !hasAccess(config, identity) ||
       (project !== undefined && !isRemoteProject(project)) ||
       (write && !hasControl(config, identity))
-    )
+    ) {
       throw new Error("OPERATION_UNAVAILABLE");
+    }
   }
   function finish(
     operationId: string,
@@ -192,7 +198,9 @@ export function operationControl(options: {
     delivery: RecordRow["delivery"] = null,
     waitingOn: string | null = null,
   ) {
-    if (closed) return;
+    if (closed) {
+      return;
+    }
     db.prepare(
       "UPDATE operations SET state = ?, code = ?, thread = COALESCE(?, thread), delivery = ?, waiting_on = ?, updated = ? WHERE id = ? AND generation = ? AND state IN ('pending', 'unknown') AND resolved IS NULL",
     ).run(state, code, thread, delivery, waitingOn, now(), operationId, generation);
@@ -205,12 +213,14 @@ export function operationControl(options: {
     signal: AbortSignal,
   ) {
     requireAccess(identity, project, write);
-    if (activeReads >= 8 || signal.aborted) throw new Error("OPERATION_UNAVAILABLE");
-    activeReads++;
+    if (activeReads >= 8 || signal.aborted) {
+      throw new Error("OPERATION_UNAVAILABLE");
+    }
+    activeReads += 1;
     const lookup = Promise.resolve()
       .then(() => source.get({ threadId, signal }))
       .finally(() => {
-        activeReads--;
+        activeReads -= 1;
       });
     let abort: () => void = () => {};
     const cancelled = new Promise<never>((_, reject) => {
@@ -226,8 +236,9 @@ export function operationControl(options: {
         !thread.projectId ||
         (project !== undefined && thread.projectId !== project) ||
         thread.deletedAt !== null
-      )
+      ) {
         throw new Error("OPERATION_UNAVAILABLE");
+      }
       return { ...thread, projectId: thread.projectId };
     } finally {
       signal.removeEventListener("abort", abort);
@@ -240,11 +251,16 @@ export function operationControl(options: {
     signal = AbortSignal.timeout(3000),
   ) {
     const row = read(operationId);
-    if (!row || row.issuer !== identity.issuer || row.owner !== identity.owner)
+    if (!row || row.issuer !== identity.issuer || row.owner !== identity.owner) {
       throw new Error("OPERATION_UNAVAILABLE");
+    }
     requireAccess(identity, row.project, write);
-    if (row.thread) await lookupThread(identity, row.thread, row.project, write, signal);
-    if (signal.aborted) throw new Error("OPERATION_UNAVAILABLE");
+    if (row.thread) {
+      await lookupThread(identity, row.thread, row.project, write, signal);
+    }
+    if (signal.aborted) {
+      throw new Error("OPERATION_UNAVAILABLE");
+    }
     return {
       operationId: row.id,
       state: row.state,
@@ -298,26 +314,30 @@ export function operationControl(options: {
     try {
       requireAccess(identity, row.project, true);
       const threadId = row.thread;
-      if (threadId === null || activeReads > 6) return;
+      if (threadId === null || activeReads > 6) {
+        return;
+      }
       activeReads += 2;
       const [queue, interactions] = await Promise.race([
         Promise.all([
           Promise.resolve()
             .then(() => source.queue({ threadId, signal }))
             .finally(() => {
-              activeReads--;
+              activeReads -= 1;
             }),
           Promise.resolve()
             .then(() => source.interactions({ threadId, signal }))
             .finally(() => {
-              activeReads--;
+              activeReads -= 1;
             }),
         ]),
         cancelled,
       ]);
       const thread = await lookupThread(identity, threadId, row.project, true, signal);
       // Save selected observations only. Stop acknowledgement survives failed reads.
-      if (signal.aborted || closed) return;
+      if (signal.aborted || closed) {
+        return;
+      }
       db.prepare(
         "UPDATE operations SET stop_status = ?, queue_count = ?, pending_interaction = ? WHERE id = ? AND generation = ? AND state = 'accepted'",
       ).run(
@@ -339,7 +359,9 @@ export function operationControl(options: {
     workspace: StartInput["workspace"],
     signal: AbortSignal,
   ): Promise<Parameters<StartSource["spawn"]>[0]["environment"]> {
-    if (workspace === undefined) return { type: "project-default" };
+    if (workspace === undefined) {
+      return { type: "project-default" };
+    }
     const config = await source.systemConfig({ signal });
     const hostId = id.parse(config?.primaryHostId);
     return workspace === "project-folder"
@@ -359,7 +381,9 @@ export function operationControl(options: {
   ) {
     const isStart = "prompt" in input;
     const responseDeadline = started + limits.responseWaitMs;
-    if (signal.aborted) throw new Error("OPERATION_UNAVAILABLE");
+    if (signal.aborted) {
+      throw new Error("OPERATION_UNAVAILABLE");
+    }
     requireAccess(identity, project, true);
     const { row, fresh } = claim.immediate(identity, input, project);
     if (fresh) {
@@ -392,11 +416,13 @@ export function operationControl(options: {
       signal.addEventListener("abort", disconnected, { once: true });
       const checkDispatch = () => {
         requireAccess(identity, project, true);
-        if (deadline || signal.aborted || Date.now() >= sdkDeadline)
+        if (deadline || signal.aborted || Date.now() >= sdkDeadline) {
           throw new Error("PRE_DISPATCH_ABORTED");
+        }
         const current = read(row.id);
-        if (current?.generation !== generation || current.state !== "pending")
+        if (current?.generation !== generation || current.state !== "pending") {
           throw new Error("STALE_DISPATCH");
+        }
       };
       const readSignal = () =>
         AbortSignal.any([signal, AbortSignal.timeout(Math.max(1, sdkDeadline - Date.now()))]);
@@ -409,7 +435,9 @@ export function operationControl(options: {
           let execution: Execution | undefined;
           if (isStart) {
             checkDispatch();
-            if (!defaults) throw new Error("DEFAULTS_UNAVAILABLE");
+            if (!defaults) {
+              throw new Error("DEFAULTS_UNAVAILABLE");
+            }
             execution = {
               providerId: defaults.providerId,
               model: defaults.model,
@@ -427,10 +455,12 @@ export function operationControl(options: {
               if (
                 !selected?.available ||
                 !selected.permissionModes.includes(defaults.permissionMode)
-              )
+              ) {
                 throw new Error("PROVIDER_UNAVAILABLE");
-              if (selected.id !== defaults.providerId)
+              }
+              if (selected.id !== defaults.providerId) {
                 execution = { providerId: selected.id, permissionMode: defaults.permissionMode };
+              }
             }
           } else {
             await lookupThread(identity, input.threadId, project, true, readSignal());
@@ -441,8 +471,9 @@ export function operationControl(options: {
             : null;
           checkDispatch();
           if (isStart) {
-            if (!execution || environment === null)
+            if (!execution || environment === null) {
               throw new Error("Thread start needs execution settings and an environment");
+            }
             dispatched = true;
             const thread = await source.spawn({
               ...execution,
@@ -458,8 +489,9 @@ export function operationControl(options: {
               typeof thread.id !== "string" ||
               !thread.id.length ||
               thread.id.length > 200
-            )
+            ) {
               throw new Error("Thread creation did not return a valid thread ID");
+            }
             finish(row.id, "accepted", null, thread.id);
           } else if ("message" in input) {
             dispatched = true;
@@ -468,21 +500,24 @@ export function operationControl(options: {
               mode: "auto",
               input: [{ type: "text", text: input.message, mentions: [] }],
             });
-            if (!sent || sent.ok !== true || !["sent", "queued"].includes(sent.delivery))
+            if (!sent || sent.ok !== true || !["sent", "queued"].includes(sent.delivery)) {
               throw new Error("Message delivery was not acknowledged");
+            }
             const waitingOn =
               sent.delivery === "queued" ? (sent.queuedMessage?.waitingOn?.kind ?? null) : null;
             if (
               sent.delivery === "queued" &&
               (!sent.queuedMessage || sent.queuedMessage.threadId !== input.threadId)
-            )
+            ) {
               throw new Error("Queued message does not match its target thread");
+            }
             finish(row.id, "accepted", null, input.threadId, sent.delivery, waitingOn);
           } else {
             dispatched = true;
             const stopped = await source.stop({ threadId: input.threadId });
-            if (!stopped || stopped.ok !== true)
+            if (!stopped || stopped.ok !== true) {
               throw new Error("Thread stop was not acknowledged");
+            }
             finish(row.id, "accepted", null, input.threadId);
             await captureStop(identity, row, sdkDeadline);
           }
@@ -525,7 +560,9 @@ export function operationControl(options: {
         clearTimeout(timer);
       }
     }
-    if (signal.aborted) throw new Error("OPERATION_UNAVAILABLE");
+    if (signal.aborted) {
+      throw new Error("OPERATION_UNAVAILABLE");
+    }
     return observe(
       identity,
       row.id,
@@ -544,12 +581,19 @@ export function operationControl(options: {
         delivery: z.enum(["sent", "queued"]).optional(),
       })
       .parse(input);
-    if (closed) throw new Error("OPERATIONS_CLOSED");
+    if (closed) {
+      throw new Error("OPERATIONS_CLOSED");
+    }
     const row = read(verified.operationId);
-    if (!row) throw new Error("OPERATION_NOT_FOUND");
-    if (running.has(row.id) || row.state === "pending") throw new Error("OPERATION_ACTIVE");
-    if (row.state !== "unknown" || row.resolved !== null)
+    if (!row) {
+      throw new Error("OPERATION_NOT_FOUND");
+    }
+    if (running.has(row.id) || row.state === "pending") {
+      throw new Error("OPERATION_ACTIVE");
+    }
+    if (row.state !== "unknown" || row.resolved !== null) {
       throw new Error("OPERATION_ALREADY_FINAL");
+    }
     const accepted = verified.outcome === "accepted";
     const send = row.tool === "bb_send_message";
     if (
@@ -559,8 +603,9 @@ export function operationControl(options: {
       (accepted && !verified.threadId) ||
       (!accepted && row.thread === null && verified.threadId !== undefined) ||
       (send && accepted ? verified.delivery === undefined : verified.delivery !== undefined)
-    )
+    ) {
       throw new Error("INCONSISTENT_RESOLUTION");
+    }
     const stamp = now();
     db.prepare(`UPDATE operations SET state = ?, code = ?, thread = COALESCE(?, thread),
       delivery = ?, waiting_on = NULL, stop_status = NULL, queue_count = NULL,
@@ -595,14 +640,20 @@ export function operationControl(options: {
           cursor: id.optional(),
         })
         .parse(input);
-      if (closed) throw new Error("OPERATIONS_CLOSED");
-      if (query.operationId && query.cursor) throw new Error("INVALID_QUERY");
+      if (closed) {
+        throw new Error("OPERATIONS_CLOSED");
+      }
+      if (query.operationId && query.cursor) {
+        throw new Error("INVALID_QUERY");
+      }
       const rows = query.operationId
         ? [read(query.operationId)].filter((row): row is RecordRow => !!row)
         : (db
             .prepare("SELECT * FROM operations WHERE id > ? ORDER BY id LIMIT ?")
             .all(query.cursor ?? "", query.limit + 1) as RecordRow[]);
-      if (query.operationId && !rows.length) throw new Error("OPERATION_NOT_FOUND");
+      if (query.operationId && !rows.length) {
+        throw new Error("OPERATION_NOT_FOUND");
+      }
       const summaries = rows.map((row) => ({
         operationId: row.id,
         issuer: row.issuer,
@@ -623,19 +674,27 @@ export function operationControl(options: {
       let bytes = 0;
       for (const summary of summaries.slice(0, query.limit)) {
         const size = Buffer.byteLength(JSON.stringify(summary, null, 2));
-        if (bytes + size > 60000) break;
+        if (bytes + size > 60000) {
+          break;
+        }
         page.push(summary);
         bytes += size;
       }
-      if (summaries.length && !page.length) throw new Error("SUMMARY_TOO_LARGE");
+      if (summaries.length && !page.length) {
+        throw new Error("SUMMARY_TOO_LARGE");
+      }
       return {
         operations: page,
         nextCursor: summaries.length > page.length ? (page.at(-1)?.operationId ?? null) : null,
       };
     },
     activate() {
-      if (closed) throw new Error("OPERATIONS_CLOSED");
-      if (active) return;
+      if (closed) {
+        throw new Error("OPERATIONS_CLOSED");
+      }
+      if (active) {
+        return;
+      }
       // FULL makes the committed identity durable before SDK dispatch.
       db.pragma("synchronous = FULL");
       db.prepare(
@@ -644,8 +703,12 @@ export function operationControl(options: {
       active = true;
     },
     close() {
-      if (closed) return;
-      for (const { timer } of running.values()) clearTimeout(timer);
+      if (closed) {
+        return;
+      }
+      for (const { timer } of running.values()) {
+        clearTimeout(timer);
+      }
       db.prepare(
         "UPDATE operations SET state = 'unknown', code = 'PLUGIN_STOPPED', updated = ? WHERE state = 'pending' AND generation = ?",
       ).run(now(), generation);
@@ -771,14 +834,18 @@ export function operationControl(options: {
         },
         async ({ operationId }) => {
           try {
-            if (signal.aborted) throw new Error("Operation observation was canceled");
+            if (signal.aborted) {
+              throw new Error("Operation observation was canceled");
+            }
             const data = await observe(
               identity,
               operationId,
               false,
               AbortSignal.any([signal, AbortSignal.timeout(3000)]),
             );
-            if (signal.aborted) throw new Error("Operation observation was canceled");
+            if (signal.aborted) {
+              throw new Error("Operation observation was canceled");
+            }
             return result(data);
           } catch {
             onFailure("bb_get_operation");

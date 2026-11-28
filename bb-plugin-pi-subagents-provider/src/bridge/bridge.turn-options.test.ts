@@ -6,11 +6,8 @@ import type {
   BridgeJsonRpcObject,
   BridgeJsonRpcOutputMessage,
 } from "@get-bb/plugin-sdk/provider-bridge/testing";
-import {
-  FULL_PERMISSION_OPTIONS,
-  type FakePiBridgeHarness,
-  startFakePiBridge,
-} from "./test-support.js";
+import { FULL_PERMISSION_OPTIONS, startFakePiBridge } from "./test-support.js";
+import type { FakePiBridgeHarness } from "./test-support.js";
 
 const TURN_OPTIONS_TEST_TIMEOUT_MS = 60_000;
 
@@ -67,7 +64,9 @@ function providerThreadIdFor(threadId: string): string {
   const providerThreadId = (identity?.params as { providerThreadId?: unknown } | undefined)
     ?.providerThreadId;
   expect(typeof providerThreadId).toBe("string");
-  if (typeof providerThreadId !== "string") throw new Error("missing provider thread identity");
+  if (typeof providerThreadId !== "string") {
+    throw new TypeError("missing provider thread identity");
+  }
   return providerThreadId;
 }
 

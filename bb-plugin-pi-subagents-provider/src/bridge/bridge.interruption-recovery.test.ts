@@ -2,11 +2,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { handleLine } from "./bridge.js";
-import {
-  startFakePiBridge,
-  type FakePiBridgeHarness,
-  FULL_PERMISSION_OPTIONS,
-} from "./test-support.js";
+import { startFakePiBridge, FULL_PERMISSION_OPTIONS } from "./test-support.js";
+import type { FakePiBridgeHarness } from "./test-support.js";
 
 let h: FakePiBridgeHarness | undefined;
 let nextId = 2000;
@@ -34,8 +31,12 @@ async function start(
   vi.stubEnv("FAKE_PI_FINAL_LEAF", "settled-leaf");
   vi.stubEnv("FAKE_PI_COMMAND_LOG", join(harness.workspaceDir, "commands.log"));
   vi.stubEnv("FAKE_PI_EVENT_LOG", join(harness.workspaceDir, "events.jsonl"));
-  if (options.aborted !== undefined) vi.stubEnv("FAKE_PI_SETTLED_ABORTED", options.aborted);
-  if (options.duplicate) vi.stubEnv("FAKE_PI_DUPLICATE_SETTLED", "1");
+  if (options.aborted !== undefined) {
+    vi.stubEnv("FAKE_PI_SETTLED_ABORTED", options.aborted);
+  }
+  if (options.duplicate) {
+    vi.stubEnv("FAKE_PI_DUPLICATE_SETTLED", "1");
+  }
   const response = await harness.startThread("thread");
   const result = response.result;
   if (
@@ -43,11 +44,12 @@ async function start(
     typeof result !== "object" ||
     !("providerThreadId" in result) ||
     typeof result.providerThreadId !== "string"
-  )
+  ) {
     throw new Error("missing provider identity");
+  }
   const providerThreadId = result.providerThreadId;
   const send = (method: string, fields: Record<string, unknown>) =>
-    harness.request(++nextId, method, {
+    harness.request((nextId += 1), method, {
       threadId: "thread",
       providerThreadId,
       ...fields,
@@ -55,7 +57,7 @@ async function start(
   let turnCount = 0;
   const turn = async (text: string) => {
     const response = await send("turn/start", {
-      clientRequestId: ++turnCount === 1 ? "creq_ab23456789" : "creq_ef23456789",
+      clientRequestId: (turnCount += 1) === 1 ? "creq_ab23456789" : "creq_ef23456789",
       input: [{ type: "text", text, mentions: [] }],
       options: FULL_PERMISSION_OPTIONS,
     });
@@ -109,7 +111,9 @@ it.each([undefined, "false", "true", '"bad"', "null", "0"])(
       expect.objectContaining({ status: failed ? "failed" : "completed" }),
     ]);
     expect(deltas.filter((d) => d.kind === "provider.error")).toHaveLength(failed ? 1 : 0);
-    if (failed) expect(JSON.stringify(deltas)).toMatch(/interrupted|Invalid Pi settlement/);
+    if (failed) {
+      expect(JSON.stringify(deltas)).toMatch(/interrupted|Invalid Pi settlement/);
+    }
   },
 );
 
@@ -223,8 +227,9 @@ it.each(["/hold", "/wait-hold"])(
     const t = await start();
     await t.turn(text);
     await t.harness.waitForDelta("thread", (d) => d.kind === "turn.open");
-    if (text === "/wait-hold")
+    if (text === "/wait-hold") {
       await t.harness.waitForDelta("thread", (d) => d.kind === "item.open");
+    }
     expect(t.deltas().some((d) => d.kind === "turn.boundary")).toBe(false);
     await t.send("turn/steer", {
       expectedTurnId: "turn-1",

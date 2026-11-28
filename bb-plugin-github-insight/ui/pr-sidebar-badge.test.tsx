@@ -3,14 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { ReviewQueueResult, rpcContract } from "../contract";
-import {
-  ok,
-  panelRpc,
-  queuePr,
-  reviewThread,
-  view,
-  type QueueHandler,
-} from "../test/review-queue-fixtures";
+import { ok, panelRpc, queuePr, reviewThread, view } from "../test/review-queue-fixtures";
+import type { QueueHandler } from "../test/review-queue-fixtures";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const app = await loadPluginApp(() => import("../app"));

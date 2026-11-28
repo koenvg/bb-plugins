@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { planWeeklyCheck, type ScheduleRecord, type SetupPorts } from "./setup.ts";
+import { planWeeklyCheck } from "./setup.ts";
+import type { ScheduleRecord, SetupPorts } from "./setup.ts";
 
 const projectId = "proj_fixture";
 const serverHostId = "host_fixture";
@@ -60,7 +61,9 @@ describe("inert project-owned weekly setup planning", () => {
       projectId,
       source: source.path,
     });
-    if (first.action !== "create-after-approval") throw new Error("expected plan");
+    if (first.action !== "create-after-approval") {
+      throw new Error("expected plan");
+    }
     scheduler.list.mockResolvedValue({
       complete: true,
       records: [
@@ -82,8 +85,9 @@ describe("inert project-owned weekly setup planning", () => {
       action: "reuse",
       id: "owned-fixture",
     });
-    for (const key of ["create", "update", "resume", "run", "pause", "delete"] as const)
+    for (const key of ["create", "update", "resume", "run", "pause", "delete"] as const) {
       expect(scheduler[key]).not.toHaveBeenCalled();
+    }
   });
   it.each([
     { records: [] },
@@ -126,7 +130,9 @@ describe("inert project-owned weekly setup planning", () => {
   it("preserves paused records and rejects duplicate, damaged, or changed ownership", async () => {
     const { p, scheduler } = ports();
     const plan = await planWeeklyCheck({ projectId, serverHostId }, p);
-    if (plan.action !== "create-after-approval") throw new Error("expected plan");
+    if (plan.action !== "create-after-approval") {
+      throw new Error("expected plan");
+    }
     const record = {
       id: "fixture",
       projectId,
@@ -163,8 +169,9 @@ describe("inert project-owned weekly setup planning", () => {
     expect(await planWeeklyCheck({ projectId, serverHostId }, p)).toMatchObject({
       action: "blocked",
     });
-    for (const key of ["create", "update", "resume", "run", "pause", "delete"] as const)
+    for (const key of ["create", "update", "resume", "run", "pause", "delete"] as const) {
       expect(scheduler[key]).not.toHaveBeenCalled();
+    }
   });
 
   it("does not register a schedule on plugin install or reload", async () => {

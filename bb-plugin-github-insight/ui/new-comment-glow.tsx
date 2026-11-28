@@ -6,8 +6,8 @@ import {
   useMemo,
   useRef,
   useState,
-  type RefObject,
 } from "react";
+import type { RefObject } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "../contract";
 import type { ReviewThread } from "../core/review-threads";
@@ -65,7 +65,9 @@ export function useNewCommentGlowState(
     saveTimer.current = undefined;
     const commentIds = [...pending.current];
     pending.current.clear();
-    if (commentIds.length === 0) return;
+    if (commentIds.length === 0) {
+      return;
+    }
     rpc.call("markCommentsSeen", { threadId, commentIds }).catch(() => {});
   }, [rpc, threadId]);
 
@@ -81,7 +83,9 @@ export function useNewCommentGlowState(
     (commentId: string) => {
       setSeen((current) => new Set(current).add(commentId));
       pending.current.add(commentId);
-      if (saveTimer.current === undefined) saveTimer.current = setTimeout(save, SAVE_DELAY_MS);
+      if (saveTimer.current === undefined) {
+        saveTimer.current = setTimeout(save, SAVE_DELAY_MS);
+      }
     },
     [save],
   );

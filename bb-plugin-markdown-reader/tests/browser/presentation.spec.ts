@@ -30,15 +30,19 @@ for (const { width, theme, viewport, name } of cases) {
       responseCounts: {} as Record<string, number>,
     };
     page.on("pageerror", (error) => {
-      if (evidence.pageErrors.length < 20) evidence.pageErrors.push(String(error).slice(0, 300));
+      if (evidence.pageErrors.length < 20) {
+        evidence.pageErrors.push(String(error).slice(0, 300));
+      }
     });
     page.on("console", (msg) => {
-      if (msg.type() === "error" && evidence.consoleErrors.length < 20)
+      if (msg.type() === "error" && evidence.consoleErrors.length < 20) {
         evidence.consoleErrors.push(msg.text().slice(0, 300));
+      }
     });
     page.on("requestfailed", (request) => {
-      if (evidence.failedRequests.length < 20)
+      if (evidence.failedRequests.length < 20) {
         evidence.failedRequests.push(new URL(request.url()).pathname);
+      }
     });
     page.on("response", (response) => {
       const key = String(response.status());
@@ -102,7 +106,9 @@ for (const { width, theme, viewport, name } of cases) {
       }
       const captures = [];
       for (const suffix of ["top", "code"]) {
-        if (suffix === "code") await page.locator(".mr-prose pre").first().scrollIntoViewIfNeeded();
+        if (suffix === "code") {
+          await page.locator(".mr-prose pre").first().scrollIntoViewIfNeeded();
+        }
         captures.push(await capture(page, info, `${name}-${suffix}`));
       }
       await reader.evaluate((e) => {
@@ -212,8 +218,8 @@ for (const { width, theme, viewport, name } of cases) {
       await page.keyboard.press("Enter");
       const heading = page.getByRole("heading", { name: "Final section", exact: true });
       expect(await heading.evaluate((e) => document.activeElement === e)).toBe(true);
-      const hr = await heading.boundingBox(),
-        toolbar = await page.locator(".mr-toolbar").boundingBox();
+      const hr = await heading.boundingBox();
+      const toolbar = await page.locator(".mr-toolbar").boundingBox();
       expect(hr).not.toBeNull();
       expect(toolbar).not.toBeNull();
       expect(requireFixtureValue(hr).y).toBeGreaterThanOrEqual(
@@ -249,14 +255,17 @@ for (const { width, theme, viewport, name } of cases) {
       expect(await page.evaluate("presentationFixture.inspection.navigateCalls.length")).toBe(0);
       const sentinelStyles = await page.locator(".fixture-sentinel").evaluate((e) => {
         const element = e.querySelector("h2");
-        if (element == null)
+        if (element == null) {
           throw new Error('Missing browser fixture value: e.querySelector("h2")');
+        }
         const element2 = e.querySelector("p");
-        if (element2 == null)
+        if (element2 == null) {
           throw new Error('Missing browser fixture value: e.querySelector("p")');
+        }
         const element3 = e.querySelector("button");
-        if (element3 == null)
+        if (element3 == null) {
           throw new Error('Missing browser fixture value: e.querySelector("button")');
+        }
         return {
           heading: getComputedStyle(element).fontSize,
           paragraphMargin: getComputedStyle(element2).marginTop,

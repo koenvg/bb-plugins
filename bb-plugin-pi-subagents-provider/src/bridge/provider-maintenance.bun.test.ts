@@ -7,6 +7,10 @@ import {
   experimental_probeNpmGlobalPackage as probeNpmGlobalPackage,
 } from "@get-bb/plugin-sdk-runtime/provider-bridge";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  getPiProviderInstallationRun,
+  getPiProviderInstallationStatus,
+} from "./provider-maintenance.js";
 
 const probeState = vi.hoisted(() => ({
   bunBin: "",
@@ -30,11 +34,6 @@ vi.mock("@get-bb/plugin-sdk-runtime/provider-bridge", async (importOriginal) => 
 vi.mock("./rpc-child.js", () => ({
   resolvePiLaunch: () => ({ command: probeState.executablePath, args: [] }),
 }));
-
-import {
-  getPiProviderInstallationRun,
-  getPiProviderInstallationStatus,
-} from "./provider-maintenance.js";
 
 const temporaryDirectories: string[] = [];
 const describeOnPosix = process.platform === "win32" ? describe.skip : describe;

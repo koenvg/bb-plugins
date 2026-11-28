@@ -3,11 +3,8 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { experimental_closeAllForTests, experimental_scratchDirForTests } from "./bridge.js";
-import {
-  FULL_PERMISSION_OPTIONS,
-  type FakePiBridgeHarness,
-  startFakePiBridge,
-} from "./test-support.js";
+import { FULL_PERMISSION_OPTIONS, startFakePiBridge } from "./test-support.js";
+import type { FakePiBridgeHarness } from "./test-support.js";
 
 let harness: FakePiBridgeHarness;
 
@@ -28,7 +25,9 @@ let nextId = 1000;
 function resultProviderThreadId(result: unknown): string {
   const providerThreadId = (result as { providerThreadId?: unknown }).providerThreadId;
   expect(typeof providerThreadId).toBe("string");
-  if (typeof providerThreadId !== "string") throw new Error("missing providerThreadId");
+  if (typeof providerThreadId !== "string") {
+    throw new TypeError("missing providerThreadId");
+  }
   return providerThreadId;
 }
 

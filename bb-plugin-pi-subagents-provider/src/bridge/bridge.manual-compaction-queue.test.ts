@@ -1,11 +1,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import {
-  FULL_PERMISSION_OPTIONS,
-  startFakePiBridge,
-  type FakePiBridgeHarness,
-} from "./test-support.js";
+import { FULL_PERMISSION_OPTIONS, startFakePiBridge } from "./test-support.js";
+import type { FakePiBridgeHarness } from "./test-support.js";
 
 const THREAD_ID = "thr_manualcompactq";
 
@@ -46,11 +43,12 @@ async function start(delayedSettlement = false) {
     typeof result !== "object" ||
     !("providerThreadId" in result) ||
     typeof result.providerThreadId !== "string"
-  )
+  ) {
     throw new Error("missing provider identity");
+  }
   const providerThreadId = result.providerThreadId;
   const turn = (clientRequestId: string, text: string) =>
-    bridge.request(++nextId, "turn/start", {
+    bridge.request((nextId += 1), "turn/start", {
       threadId: THREAD_ID,
       providerThreadId,
       clientRequestId,
@@ -151,7 +149,7 @@ it("drops a prompt held behind compaction when the thread is released", async ()
   await t.bridge.waitFor(() => t.boundaries().length >= 1, "the compacting turn to settle");
   expect((await t.turn("creq_cd23456789", "never sent")).error).toBeUndefined();
 
-  const released = await t.bridge.request(++nextId, "thread/stop", {
+  const released = await t.bridge.request((nextId += 1), "thread/stop", {
     threadId: THREAD_ID,
     providerThreadId: t.providerThreadId,
     intent: "release",

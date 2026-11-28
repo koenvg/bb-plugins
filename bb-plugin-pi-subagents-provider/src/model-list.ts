@@ -4,8 +4,10 @@ import {
   MAX_REASONING_EFFORT,
   MEDIUM_REASONING_EFFORT,
   XHIGH_REASONING_EFFORT,
-  type AvailableModel,
-  type ModelReasoningEffort,
+} from "@get-bb/plugin-sdk-runtime/provider-bridge";
+import type {
+  AvailableModel,
+  ModelReasoningEffort,
 } from "@get-bb/plugin-sdk-runtime/provider-bridge";
 
 const NONE_REASONING_EFFORT: ModelReasoningEffort = {
@@ -37,7 +39,9 @@ interface BuildPiAvailableModelsResult {
 const DATE_SUFFIX_PATTERN = /-\d{8}$/;
 
 function isModelAlias(id: string): boolean {
-  if (id.endsWith("-latest")) return true;
+  if (id.endsWith("-latest")) {
+    return true;
+  }
   return !DATE_SUFFIX_PATTERN.test(id);
 }
 
@@ -112,12 +116,24 @@ export function toCanonicalPiModelId(provider: string, modelId: string): string 
 function getPiReasoningEfforts(model: PiCatalogModel): ModelReasoningEffort[] {
   const supportedLevels = new Set(model.supportedThinkingLevels);
   const efforts: ModelReasoningEffort[] = [];
-  if (supportedLevels.has("off")) efforts.push(NONE_REASONING_EFFORT);
-  if (supportedLevels.has("low")) efforts.push(LOW_REASONING_EFFORT);
-  if (supportedLevels.has("medium")) efforts.push(MEDIUM_REASONING_EFFORT);
-  if (supportedLevels.has("high")) efforts.push(HIGH_REASONING_EFFORT);
-  if (supportedLevels.has("xhigh")) efforts.push(XHIGH_REASONING_EFFORT);
-  if (supportedLevels.has("max")) efforts.push(MAX_REASONING_EFFORT);
+  if (supportedLevels.has("off")) {
+    efforts.push(NONE_REASONING_EFFORT);
+  }
+  if (supportedLevels.has("low")) {
+    efforts.push(LOW_REASONING_EFFORT);
+  }
+  if (supportedLevels.has("medium")) {
+    efforts.push(MEDIUM_REASONING_EFFORT);
+  }
+  if (supportedLevels.has("high")) {
+    efforts.push(HIGH_REASONING_EFFORT);
+  }
+  if (supportedLevels.has("xhigh")) {
+    efforts.push(XHIGH_REASONING_EFFORT);
+  }
+  if (supportedLevels.has("max")) {
+    efforts.push(MAX_REASONING_EFFORT);
+  }
   return efforts.length > 0 ? efforts : [NONE_REASONING_EFFORT];
 }
 

@@ -2,6 +2,7 @@ import type { PluginProviderDeclaration } from "@get-bb/plugin-sdk";
 import { PI_NATIVE_ROOTS_DECLARATION } from "./native-roots.js";
 
 import { VIEW_KIND, viewSchema } from "./subagents-contract.js";
+
 export function piProviderDeclaration(): PluginProviderDeclaration {
   return {
     id: "pi-subagents",

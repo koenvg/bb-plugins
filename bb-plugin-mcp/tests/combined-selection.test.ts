@@ -83,8 +83,9 @@ it.each([
     const selection = { providerId: ` ${providerId} `, workspace };
     const results = await Promise.all(Array.from({ length: 4 }, () => start(selection)));
     const operationId = results[0].structuredContent.operationId;
-    for (const result of results)
+    for (const result of results) {
       expect(result.structuredContent).toMatchObject({ operationId, state: "pending" });
+    }
     expect(
       f.host.bb.storage
         .database()
@@ -97,11 +98,12 @@ it.each([
       {},
       { providerId: providerId === "saved" ? "other" : "saved", workspace },
       { providerId, workspace: workspace === "worktree" ? "project-folder" : "worktree" },
-    ])
+    ]) {
       expect(await start(changed)).toEqual({
         isError: true,
         content: [{ type: "text", text: "OPERATION_CONFLICT" }],
       });
+    }
     ready.resolve(config);
     await expect
       .poll(async () => (await start(selection)).structuredContent.state)
@@ -148,8 +150,9 @@ it.each([
     ]);
     expect(providers.mock.calls).toEqual([[{ signal: expect.any(AbortSignal) }]]);
     expect(readConfig.mock.calls).toEqual([[{ signal: expect.any(AbortSignal) }]]);
-    for (const read of [readDefaults, providers, readConfig])
+    for (const read of [readDefaults, providers, readConfig]) {
       read.mockRejectedValue(new Error("configuration changed"));
+    }
     expect((await start(selection)).structuredContent).toEqual(accepted);
     expect(readDefaults).toHaveBeenCalledTimes(1);
     expect(providers).toHaveBeenCalledTimes(1);
@@ -196,11 +199,12 @@ it.each(["accepted", "unknown"] as const)(
         state,
         threadId: state === "accepted" ? "thr_combined" : null,
       });
-      for (const workspace of ["project-folder", "worktree"])
+      for (const workspace of ["project-folder", "worktree"]) {
         expect(await start({ providerId, workspace, operationKey })).toEqual({
           isError: true,
           content: [{ type: "text", text: "OPERATION_CONFLICT" }],
         });
+      }
     }
     expect(spawn.mock.calls).toEqual([]);
     expect(f.host.harness.inspection.sdk.calls.map((c) => c.path)).toEqual(
@@ -214,16 +218,17 @@ it.each(["provider", "config"] as const)(
   async (stage) => {
     const { start, providers, readConfig, spawn } = await setup();
     const ready = deferred<undefined>();
-    if (stage === "provider")
+    if (stage === "provider") {
       providers.mockImplementation(async () => {
         await ready.promise;
         return [provider("saved")];
       });
-    else
+    } else {
       readConfig.mockImplementation(async () => {
         await ready.promise;
         return config;
       });
+    }
     const selection = { providerId: "saved", workspace: "worktree" };
     const pending = await start(selection);
     expect(pending.structuredContent.state).toBe("pending");

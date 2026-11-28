@@ -6,10 +6,13 @@ export interface RetainedRun {
 }
 
 function mergeNode(previous: RunNode | undefined, next: RunNode): RunNode {
-  if (!previous) return next;
+  if (!previous) {
+    return next;
+  }
   const children = new Map((previous.children ?? []).map((child) => [child.id, child]));
-  for (const child of next.children ?? [])
+  for (const child of next.children ?? []) {
     children.set(child.id, mergeNode(children.get(child.id), child));
+  }
   return { ...next, children: [...children.values()] };
 }
 
@@ -30,15 +33,24 @@ export function reconcileRunTrees(
   const nestedOwners = new Set<string>();
   function collectNested(node: RunNode) {
     for (const child of node.children ?? []) {
-      if (child.kind === "subagent" || child.kind === "workflow") nestedOwners.add(child.id);
+      if (child.kind === "subagent" || child.kind === "workflow") {
+        nestedOwners.add(child.id);
+      }
       collectNested(child);
     }
   }
-  for (const run of retained.values()) collectNested(run.node);
-  for (const node of snapshot.runs) collectNested(node);
+  for (const run of retained.values()) {
+    collectNested(run.node);
+  }
+  for (const node of snapshot.runs) {
+    collectNested(node);
+  }
   let retainedNodes = 0;
   function updateDescendants(node: RunNode, depth = 0): RunNode {
-    if (++retainedNodes > 256 || depth > 3) throw new Error("Retained child limit reached");
+    retainedNodes += 1;
+    if (retainedNodes > 256 || depth > 3) {
+      throw new Error("Retained child limit reached");
+    }
     return {
       ...node,
       children: (node.children ?? []).map((child) => {
@@ -50,7 +62,9 @@ export function reconcileRunTrees(
   }
   const candidates = new Map([...retained].map(([id, run]) => [id, run.node]));
   for (const node of snapshot.runs) {
-    if (!nestedOwners.has(node.id)) candidates.set(node.id, node);
+    if (!nestedOwners.has(node.id)) {
+      candidates.set(node.id, node);
+    }
   }
   return [...candidates].map(([id, node]) => {
     const previous = retained.get(id);

@@ -2,7 +2,8 @@ import { execFile } from "node:child_process";
 import { lstat, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
-import { parseBaseline, type Baseline } from "./checker.ts";
+import { parseBaseline } from "./checker.ts";
+import type { Baseline } from "./checker.ts";
 
 const exec = promisify(execFile);
 export const packageName = "bb-plugin-pi-subagents-provider";
@@ -49,8 +50,9 @@ export async function readCommittedBaseline(
     const result = await git(dir, ["rev-parse", "--show-toplevel"]);
     const root = result.trim();
     const file = relative(root, join(dir, "UPSTREAM.json")).split("\\").join("/");
-    if (file.startsWith("../") || file.startsWith("/"))
+    if (file.startsWith("../") || file.startsWith("/")) {
       throw new Error("Upstream baseline must be inside the repository");
+    }
     return parseBaseline(JSON.parse(await git(root, ["show", `HEAD:${file}`])));
   } catch {
     throw new Error("Missing or invalid committed baseline");
@@ -68,16 +70,22 @@ export async function inspectStableSource(
   const git = isolatedGit(environment);
   try {
     // oxlint-disable-next-line eslint/no-control-regex -- Reject control bytes before resolving the source directory.
-    if (!isAbsolute(path) || /[\x00-\x1f\x7f]/.test(path))
+    if (!isAbsolute(path) || /[\x00-\x1f\x7f]/.test(path)) {
       throw new Error("Source path must be absolute and free of control characters");
+    }
     const root = await realpath(path);
-    if (root !== resolve(path) || /(?:^|\/)(?:worktrees|thr_[^/]+)(?:\/|$)/.test(root))
+    if (root !== resolve(path) || /(?:^|\/)(?:worktrees|thr_[^/]+)(?:\/|$)/.test(root)) {
       throw new Error("Source path must be a canonical non-worktree directory");
+    }
     // A linked worktree has a .git file. Reject it even if its path looks permanent.
     const gitEntry = await lstat(join(root, ".git"));
-    if (!gitEntry.isDirectory()) throw new Error("Source must have its own Git directory");
+    if (!gitEntry.isDirectory()) {
+      throw new Error("Source must have its own Git directory");
+    }
     const gitRoot = await git(root, ["rev-parse", "--show-toplevel"]);
-    if (gitRoot.trim() !== root) throw new Error("Source must be the Git repository root");
+    if (gitRoot.trim() !== root) {
+      throw new Error("Source must be the Git repository root");
+    }
     const packageDir = join(root, packageName);
     {
       const stepItems = prerequisites;
@@ -86,14 +94,15 @@ export async function inspectStableSource(
       ) => {
         const prerequisitePath = join(packageDir, file);
         const prerequisiteStat = await lstat(prerequisitePath);
-        if (!prerequisiteStat.isFile() || (await realpath(prerequisitePath)) !== prerequisitePath)
+        if (!prerequisiteStat.isFile() || (await realpath(prerequisitePath)) !== prerequisitePath) {
           throw new Error("Required source file is missing or not canonical");
+        }
         await git(root, ["cat-file", "-e", `HEAD:${packageName}/${file}`]);
         const fileHash = await git(root, ["hash-object", "--no-filters", prerequisitePath]);
         const actual = fileHash.trim();
         const headHash = await git(root, ["rev-parse", `HEAD:${packageName}/${file}`]);
         const committed = headHash.trim();
-        if (actual !== committed)
+        if (actual !== committed) {
           return {
             kind: "return",
             value: {
@@ -101,11 +110,16 @@ export async function inspectStableSource(
               reason: "Baseline or checker prerequisite bytes differ from committed source",
             },
           } as const;
+        }
       };
       for await (const stepResult of (async function* () {
-        for (const stepInput of stepItems) yield runStep(stepInput);
+        for (const stepInput of stepItems) {
+          yield runStep(stepInput);
+        }
       })()) {
-        if (stepResult?.kind === "return") return stepResult.value;
+        if (stepResult?.kind === "return") {
+          return stepResult.value;
+        }
       }
     }
     const dirty = await git(root, [
@@ -115,7 +129,9 @@ export async function inspectStableSource(
       "--",
       ...prerequisites.map((p) => `${packageName}/${p}`),
     ]);
-    if (dirty) return { ready: false, reason: "Baseline or checker prerequisites are uncommitted" };
+    if (dirty) {
+      return { ready: false, reason: "Baseline or checker prerequisites are uncommitted" };
+    }
     await readCommittedBaseline(packageDir, environment);
     const revision = await git(root, ["rev-parse", "HEAD"]);
     return {

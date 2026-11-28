@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { act, fireEvent } from "@testing-library/react";
-import { loadPluginApp, renderSlot, type RenderedSlot } from "@get-bb/plugin-sdk/testing/app";
+import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
+import type { RenderedSlot } from "@get-bb/plugin-sdk/testing/app";
 import app from "./app";
 import type { OutputSnapshot } from "./contract";
 import { readout, queryReadout, move, leave } from "./chart-test-support";
@@ -64,7 +65,9 @@ it.each(["body", "control", "chart"] as const)(
         : focusTarget === "control"
           ? view.getByRole("button", { name: "Bytes/s" })
           : chart;
-    if (focusTarget !== "body") act(() => target.focus());
+    if (focusTarget !== "body") {
+      act(() => target.focus());
+    }
     expect(document.activeElement).toBe(target);
     const host = vi.fn();
     window.addEventListener("keydown", host);

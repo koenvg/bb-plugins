@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
+import { exportJWK, generateKeyPair, SignJWT } from "jose";
+import type { JWTPayload } from "jose";
 import { makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { authenticator } from "../auth.js";
 import { fixture } from "./fixtures.js";
@@ -140,7 +141,9 @@ it("refuses unknown keys, wrong signatures, unsigned tokens and wrong algorithms
       Buffer.from(JSON.stringify(claims())).toString("base64url") +
       ".",
   ];
-  for (const token of tokens) expect((await f.rpc("tools/list", {}, token)).status).toBe(401);
+  for (const token of tokens) {
+    expect((await f.rpc("tools/list", {}, token)).status).toBe(401);
+  }
   expect(f.host.harness.inspection.sdk.calls).toEqual([]);
 });
 
@@ -154,8 +157,9 @@ it("never falls back to bearer, cookies, forwarding claims or a combined asserti
     { "cf-access-jwt-assertion": valid + ", " + valid },
     { "cf-access-jwt-assertion": "malformed" },
     { "cf-access-jwt-assertion": "a".repeat(8193) },
-  ] as Record<string, string>[])
+  ] as Record<string, string>[]) {
     expect((await f.request("/mcp", { headers })).status).toBe(401);
+  }
   expect(f.host.harness.inspection.sdk.calls).toEqual([]);
   f.change({ authMode: "bearer-jwt" });
   expect((await f.request("/mcp", { headers: { "cf-access-jwt-assertion": valid } })).status).toBe(
@@ -241,8 +245,9 @@ it.each([
     ["bb_start_thread", start],
     ["bb_send_message", { threadId: "thr_cf", message: "Synthetic", operationKey: "cf-send" }],
     ["bb_stop_thread", { threadId: "thr_cf", operationKey: "cf-stop" }],
-  ] as const)
+  ] as const) {
     unavailable(await call(name, args, token));
+  }
   expect(f.host.harness.inspection.sdk.calls).toEqual([]);
 });
 

@@ -2,8 +2,10 @@ import { useCallback, useState } from "react";
 import { useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
 import type { InsightResult, rpcContract } from "../contract";
 import { INSIGHT_UPDATED_CHANNEL, mentionsPr } from "../core/insight-updated";
-import { prKey, type PullRequestRef } from "../core/pr-ref";
-import { useThreadResult, type LoadMode } from "./use-thread-result";
+import { prKey } from "../core/pr-ref";
+import type { PullRequestRef } from "../core/pr-ref";
+import { useThreadResult } from "./use-thread-result";
+import type { LoadMode } from "./use-thread-result";
 
 type OkInsightResult = Extract<InsightResult, { kind: "ok" }>;
 
@@ -26,7 +28,9 @@ export function usePrInsight({ owner, repo, number }: PullRequestRef) {
     loaded?.kind === "error" && previous !== null ? { ...previous, error: loaded.message } : loaded;
 
   useRealtime(INSIGHT_UPDATED_CHANNEL, (payload) => {
-    if (mentionsPr(payload, key)) state.reload();
+    if (mentionsPr(payload, key)) {
+      state.reload();
+    }
   });
 
   return { ...state, result };

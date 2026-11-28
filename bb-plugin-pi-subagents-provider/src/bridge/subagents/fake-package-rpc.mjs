@@ -38,15 +38,19 @@ export function fakePackageRpc(session, sendWidget) {
     runs,
   });
   bus.on("subagents:rpc:v1:request", (request) => {
-    if (!["ping", "status"].includes(request.method))
+    if (!["ping", "status"].includes(request.method)) {
       throw new Error("Fixture forbids non-read RPC");
+    }
     const data =
       request.method === "ping"
         ? { version: 1, methods: ["ping", "status"], capabilities, session: session() }
         : { asyncSnapshot: snapshot() };
-    if (process.env.FAKE_PI_SUBAGENT_FOREIGN === "1" && request.method === "ping")
+    if (process.env.FAKE_PI_SUBAGENT_FOREIGN === "1" && request.method === "ping") {
       data.session.sessionFile = "/foreign/session.jsonl";
-    if (process.env.FAKE_PI_SUBAGENT_BAD_VERSION === "1") data.version = 2;
+    }
+    if (process.env.FAKE_PI_SUBAGENT_BAD_VERSION === "1") {
+      data.version = 2;
+    }
     events.emit("subagents:rpc:v1:reply:" + request.requestId, {
       version: 1,
       requestId: request.requestId,
@@ -89,7 +93,9 @@ export function fakePackageRpc(session, sendWidget) {
       });
     },
     start() {
-      if (started) return;
+      if (started) {
+        return;
+      }
       started = true;
       const start = Date.now();
       runs = [
@@ -105,7 +111,9 @@ export function fakePackageRpc(session, sendWidget) {
       ];
       const root =
         session().sessionFile.replace(/\.jsonl$/, "") + "/22222222-2222-4222-8222-222222222222";
-      if (modelFixture) mkdirSync(root, { recursive: true, mode: 0o700 });
+      if (modelFixture) {
+        mkdirSync(root, { recursive: true, mode: 0o700 });
+      }
       events.emit(
         "subagent:async-started",
         modelFixture

@@ -3,7 +3,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { ActionResult, rpcContract, TimelineResult } from "../contract";
-import { parseTimelinePage, type TimelineEvent } from "../core/timeline";
+import { parseTimelinePage } from "../core/timeline";
+import type { TimelineEvent } from "../core/timeline";
 import timelines from "../test/fixtures/pr-timelines.json";
 import { forgetPrViews } from "./pr-view-snapshots";
 import { TimelineSections } from "./timeline";

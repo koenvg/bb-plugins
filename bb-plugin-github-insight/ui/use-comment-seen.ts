@@ -1,12 +1,17 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect } from "react";
+import type { RefObject } from "react";
 
 export const SEEN_AFTER_MS = 1500;
 const VISIBLE_SHARE = 0.6;
 const THRESHOLDS = Array.from({ length: 11 }, (_, step) => step / 10);
 
 function isVisibleEnough(entry: IntersectionObserverEntry): boolean {
-  if (!entry.isIntersecting) return false;
-  if (entry.intersectionRatio >= VISIBLE_SHARE) return true;
+  if (!entry.isIntersecting) {
+    return false;
+  }
+  if (entry.intersectionRatio >= VISIBLE_SHARE) {
+    return true;
+  }
   const rootHeight = entry.rootBounds?.height ?? 0;
   return rootHeight > 0 && entry.intersectionRect.height >= VISIBLE_SHARE * rootHeight;
 }
@@ -23,12 +28,16 @@ export function useCommentSeen(
 ): void {
   useEffect(() => {
     const target = element.current;
-    if (!active || target === null) return;
+    if (!active || target === null) {
+      return;
+    }
     let visible = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const update = () => {
       const ready = visible && isAttended();
-      if (ready && timer === undefined) timer = setTimeout(onSeen, SEEN_AFTER_MS);
+      if (ready && timer === undefined) {
+        timer = setTimeout(onSeen, SEEN_AFTER_MS);
+      }
       if (!ready && timer !== undefined) {
         clearTimeout(timer);
         timer = undefined;
@@ -37,7 +46,9 @@ export function useCommentSeen(
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries.at(-1);
-        if (entry === undefined) return;
+        if (entry === undefined) {
+          return;
+        }
         visible = isVisibleEnough(entry);
         update();
       },

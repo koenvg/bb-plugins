@@ -1,5 +1,6 @@
 // This module accepts data only. It has no filesystem, Git, scheduler, or agent access.
 import { treeCoverage } from "./trees.ts";
+
 export type Transport = (
   path: string,
   signal: AbortSignal,
@@ -43,13 +44,15 @@ const shaPattern = /^[0-9a-f]{40}$/;
 // oxlint-disable-next-line eslint/no-control-regex -- Reject control bytes in untrusted upstream identifiers and paths.
 const controlPattern = /[\x00-\x1f\x7f]/;
 function object(value: unknown): Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value))
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Invalid upstream data");
+  }
   return value as Record<string, unknown>;
 }
 function sha(value: unknown): string {
-  if (typeof value !== "string" || !shaPattern.test(value))
+  if (typeof value !== "string" || !shaPattern.test(value)) {
     throw new Error("Invalid upstream revision");
+  }
   return value;
 }
 function repoPath(value: unknown): string {
@@ -107,8 +110,9 @@ export async function checkUpstream(
     baseline = b.revision;
     const bound = { ...limits, ...options.bounds };
     for (const [key, value] of Object.entries(bound)) {
-      if (!Number.isSafeInteger(value) || value < 1 || value > limits[key as keyof typeof limits])
+      if (!Number.isSafeInteger(value) || value < 1 || value > limits[key as keyof typeof limits]) {
         throw new Error("Invalid comparison bounds");
+      }
     }
     const start = options.now();
     let requests = 0;
@@ -116,8 +120,10 @@ export async function checkUpstream(
     const prefix = `/repos/${repo}`;
     async function get(path: string) {
       const remaining = bound.durationMs - (options.now() - start);
-      if (++requests > bound.requests || remaining <= 0)
+      requests += 1;
+      if (requests > bound.requests || remaining <= 0) {
         throw new Error("Comparison bound exhausted");
+      }
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
@@ -137,16 +143,24 @@ export async function checkUpstream(
           return promise;
         })();
         const response = await Promise.race([options.transport(path, controller.signal), timeout]);
-        if (options.now() - start >= bound.durationMs)
+        if (options.now() - start >= bound.durationMs) {
           throw new Error("Comparison time bound exhausted");
-        if (response.status === 403 || response.status === 429)
+        }
+        if (response.status === 403 || response.status === 429) {
           throw new Error("Upstream access refused or rate limited");
-        if (response.status !== 200) throw new Error("Upstream unavailable");
-        if (typeof response.next !== "boolean") throw new Error("Incomplete pagination data");
-        return { data: object(response.data), next: response.next };
+        }
+        if (response.status !== 200) {
+          throw new Error("Upstream unavailable");
+        }
+        if (typeof response.next === "boolean") {
+          return { data: object(response.data), next: response.next };
+        }
+        throw new Error("Incomplete pagination data");
       } catch (error) {
         // Never include transport errors, URLs, headers, or remote messages in output.
-        if (error instanceof Error && safeReasons.has(error.message)) throw error;
+        if (error instanceof Error && safeReasons.has(error.message)) {
+          throw error;
+        }
       } finally {
         clearTimeout(timer);
         controller.abort();
@@ -155,14 +169,18 @@ export async function checkUpstream(
     }
     stage = "branch";
     const branch = await get(`${prefix}/branches/${encodeURIComponent(b.branch)}`);
-    if (branch.next) throw new Error("Invalid branch pagination");
+    if (branch.next) {
+      throw new Error("Invalid branch pagination");
+    }
     head = sha(object(branch.data.commit).sha);
     stage = "comparison";
     const commits: string[] = [];
     let total: number | undefined;
     {
       const runStep = async (page: number) => {
-        if (page > bound.pages) throw new Error("Comparison page bound exhausted");
+        if (page > bound.pages) {
+          throw new Error("Comparison page bound exhausted");
+        }
         const response = await get(
           `${prefix}/compare/${baseline}...${head}?per_page=100&page=${page}`,
         );
@@ -171,8 +189,9 @@ export async function checkUpstream(
           sha(object(d.base_commit).sha) !== baseline ||
           sha(object(d.merge_base_commit).sha) !== baseline ||
           (d.status !== "ahead" && d.status !== "identical")
-        )
+        ) {
           throw new Error("Baseline is not an ancestor of upstream head");
+        }
         if (
           typeof d.total_commits !== "number" ||
           !Number.isSafeInteger(d.total_commits) ||
@@ -190,25 +209,32 @@ export async function checkUpstream(
         total = d.total_commits;
         for (const commit of d.commits) {
           const id = sha(object(commit).sha);
-          if (id === baseline || commits.includes(id))
+          if (id === baseline || commits.includes(id)) {
             throw new Error("Duplicate or invalid comparison commit");
+          }
           commits.push(id);
         }
         if (
           commits.length > total ||
           (response.next && (d.commits.length !== 100 || commits.length >= total))
-        )
+        ) {
           throw new Error("Incomplete comparison pagination");
+        }
         if (!response.next) {
-          if (commits.length !== total || (total > 0 && commits.at(-1) !== head))
+          if (commits.length !== total || (total > 0 && commits.at(-1) !== head)) {
             throw new Error("Incomplete comparison pagination");
+          }
           return { kind: "break" } as const;
         }
       };
       for await (const stepResult of (async function* () {
-        for (let page = 1; ; page++) yield runStep(page);
+        for (let page = 1; ; page += 1) {
+          yield runStep(page);
+        }
       })()) {
-        if (stepResult?.kind === "break") break;
+        if (stepResult?.kind === "break") {
+          break;
+        }
       }
     }
     const watched = [b.sourcePath, ...b.watchedContractPaths];
@@ -223,12 +249,17 @@ export async function checkUpstream(
       const paths = new Set<string>();
       {
         const runStep = async (page: number) => {
-          if (page > bound.pages) throw new Error("Commit file page bound exhausted");
+          if (page > bound.pages) {
+            throw new Error("Commit file page bound exhausted");
+          }
           const response = await get(`${prefix}/commits/${commit}?per_page=100&page=${page}`);
           const d = response.data;
-          if (page === 1) metadata = d;
-          if (sha(d.sha) !== commit || !Array.isArray(d.files) || d.files.length > 100)
+          if (page === 1) {
+            metadata = d;
+          }
+          if (sha(d.sha) !== commit || !Array.isArray(d.files) || d.files.length > 100) {
             throw new Error("Incomplete commit file data");
+          }
           for (const item of d.files) {
             const f = object(item);
             const name = repoPath(f.filename);
@@ -244,15 +275,22 @@ export async function checkUpstream(
                 "changed",
                 "unchanged",
               ].includes(f.status)
-            )
+            ) {
               throw new Error("Incomplete commit file data");
+            }
             files.add(name);
             changedFiles.add(name);
-            if (relevant(name)) paths.add(name);
+            if (relevant(name)) {
+              paths.add(name);
+            }
             if (f.status === "renamed" || f.status === "copied") {
               const previous = repoPath(f.previous_filename);
-              if (f.status === "renamed") changedFiles.add(previous);
-              if (relevant(previous)) paths.add(previous);
+              if (f.status === "renamed") {
+                changedFiles.add(previous);
+              }
+              if (relevant(previous)) {
+                paths.add(previous);
+              }
             }
           }
           // GitHub caps commit files at 3000. Complete trees below independently verify coverage.
@@ -260,19 +298,28 @@ export async function checkUpstream(
             files.size >= bound.filesPerCommit ||
             (response.next && d.files.length !== 100) ||
             (page > 1 && d.files.length === 0)
-          )
+          ) {
             throw new Error("Incomplete or bounded commit file coverage");
-          if (!response.next) return { kind: "break" } as const;
+          }
+          if (!response.next) {
+            return { kind: "break" } as const;
+          }
         };
         for await (const stepResult of (async function* () {
-          for (let page = 1; ; page++) yield runStep(page);
+          for (let page = 1; ; page += 1) {
+            yield runStep(page);
+          }
         })()) {
-          if (stepResult?.kind === "break") break;
+          if (stepResult?.kind === "break") {
+            break;
+          }
         }
       }
       stage = "tree-coverage";
       await verifyFiles(metadata, changedFiles);
-      if (paths.size) changes.push({ commit, paths: [...paths].sort() });
+      if (paths.size) {
+        changes.push({ commit, paths: [...paths].sort() });
+      }
     });
     return {
       status: changes.length ? "review-required" : "no-relevant-change",
@@ -330,8 +377,11 @@ export function runOutput(result: CheckResult): {
   stdout: string;
   stderr: string;
 } {
-  if (result.status === "no-relevant-change") return { exitCode: 0, stdout: "", stderr: "" };
-  if (result.status === "inconclusive")
+  if (result.status === "no-relevant-change") {
+    return { exitCode: 0, stdout: "", stderr: "" };
+  }
+  if (result.status === "inconclusive") {
     return { exitCode: 1, stdout: "", stderr: `${JSON.stringify(result)}\n` };
+  }
   return { exitCode: 0, stdout: `${JSON.stringify(result)}\n`, stderr: "" };
 }

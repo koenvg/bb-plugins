@@ -84,10 +84,11 @@ for (const [width, theme] of [
     expect(
       await panel.locator(".mr-document-layout").evaluate((e) => e.clientWidth),
     ).toBeLessThanOrEqual(720);
-    if (width <= 1080)
+    if (width <= 1080) {
       expect(
         await panel.locator(".mr-prose").evaluate((e) => e.getBoundingClientRect().top),
       ).toBeLessThan(beforeTop);
+    }
     expect(await target.getAttribute("id")).toBe(oldId);
     await request(page, 18, 18);
     const raw = page.getByLabel("Raw Markdown", { exact: true });
@@ -100,10 +101,11 @@ for (const [width, theme] of [
     );
     expect(await line.evaluate((e) => e === document.activeElement)).toBe(true);
     expect(await revealed(line)).toBe(true);
-    if (width === 390)
+    if (width === 390) {
       expect(
         await line.evaluate((e) => e.clientHeight > 3 * parseFloat(getComputedStyle(e).lineHeight)),
       ).toBe(true);
+    }
     expect(await raw.evaluate((e) => e.scrollWidth === e.clientWidth)).toBe(true);
     screenshots.push(await capture(page, info, `raw-target-${width}-${theme}`));
     await page.evaluate("window.fixtureRawIdentity = document.querySelector('.mr-raw')");
@@ -221,8 +223,9 @@ for (const headings of ["none", "actual"]) {
       await page.locator(".mr-prose a[href]").evaluateAll((es) =>
         es.every((e) => {
           const ancestor = e.closest(".mr-prose");
-          if (ancestor == null)
+          if (ancestor == null) {
             throw new Error('Missing browser fixture value: e.closest(".mr-prose")');
+          }
           return Array.from(ancestor.querySelectorAll("[id]")).some(
             (t) => "#" + t.id === e.getAttribute("href"),
           );
@@ -239,8 +242,9 @@ for (const headings of ["none", "actual"]) {
       .evaluateAll((es) =>
         es.every((e) => {
           const ancestor2 = e.closest(".mr-prose");
-          if (ancestor2 == null)
+          if (ancestor2 == null) {
             throw new Error('Missing browser fixture value: e.closest(".mr-prose")');
+          }
           return Array.from(ancestor2.querySelectorAll("[id]")).some(
             (label) =>
               label.id === e.getAttribute("aria-describedby") && label.textContent === "Footnotes",

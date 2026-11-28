@@ -194,7 +194,11 @@ describe("createViewedStore", () => {
   it("tells subscribers about changes", () => {
     const store = createViewedStore();
     let calls = 0;
-    const unsubscribe = store.subscribe(() => calls++);
+    const unsubscribe = store.subscribe(() => {
+      const previous = calls;
+      calls += 1;
+      return previous;
+    });
 
     store.setCollapsed(THREAD, "a.ts", true);
     unsubscribe();

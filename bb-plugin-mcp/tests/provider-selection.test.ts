@@ -106,17 +106,20 @@ describe("provider discovery through MCP", () => {
     "fails closed without raw data on %s failure",
     async (failure) => {
       const { providers } = await setup();
-      if (failure === "project") f.list.mockRejectedValue(new Error("private project"));
-      else if (failure === "provider") providers.mockRejectedValue(new Error("private provider"));
-      else if (failure === "overflow")
+      if (failure === "project") {
+        f.list.mockRejectedValue(new Error("private project"));
+      } else if (failure === "provider") {
+        providers.mockRejectedValue(new Error("private provider"));
+      } else if (failure === "overflow") {
         providers.mockResolvedValue([{ ...provider("x"), displayName: '\\"\n😀'.repeat(5000) }]);
-      else
+      } else {
         providers.mockResolvedValue([
           {
             ...provider("x"),
             capabilities: failure === "capabilities" ? undefined : { permissionModes: ["invalid"] },
           } as unknown as Provider,
         ]);
+      }
       unavailable(await discover());
       expect(JSON.stringify(f.logs)).not.toMatch(/private|😀|secret-plugin/);
     },
@@ -124,16 +127,17 @@ describe("provider discovery through MCP", () => {
   it.each(["project", "provider"])("rechecks read access after the %s await", async (stage) => {
     const { providers } = await setup();
     const ready = deferred<undefined>();
-    if (stage === "project")
+    if (stage === "project") {
       f.list.mockImplementation(async () => {
         await ready.promise;
         return [project("proj_a")];
       });
-    else
+    } else {
       providers.mockImplementation(async () => {
         await ready.promise;
         return [provider("secret")];
       });
+    }
     const pending = discover();
     await expect
       .poll(() => (stage === "project" ? f.list.mock.calls.length : providers.mock.calls.length))
@@ -141,23 +145,26 @@ describe("provider discovery through MCP", () => {
     f.change({ owner: "revoked" });
     ready.resolve(undefined);
     unavailable(await pending);
-    if (stage === "project") expect(providers).not.toHaveBeenCalled();
+    if (stage === "project") {
+      expect(providers).not.toHaveBeenCalled();
+    }
   });
   it.each(["project", "provider"])(
     "stops after cancellation during the %s await",
     async (stage) => {
       const { providers } = await setup();
       const ready = deferred<undefined>();
-      if (stage === "project")
+      if (stage === "project") {
         f.list.mockImplementation(async () => {
           await ready.promise;
           return [project("proj_a")];
         });
-      else
+      } else {
         providers.mockImplementation(async () => {
           await ready.promise;
           return [provider("secret")];
         });
+      }
       const controller = new AbortController();
       const pending = loopbackFetch(f.local + "/mcp", {
         method: "POST",
@@ -195,8 +202,11 @@ describe("provider discovery through MCP", () => {
           ),
         )
         .toBe(true);
-      if (stage === "project") expect(providers).not.toHaveBeenCalled();
-      else expect(providers.mock.calls[0][0]?.signal?.aborted).toBe(true);
+      if (stage === "project") {
+        expect(providers).not.toHaveBeenCalled();
+      } else {
+        expect(providers.mock.calls[0][0]?.signal?.aborted).toBe(true);
+      }
     },
   );
   it("bounds both encoded copies including escaped Unicode instead of just the projection", async () => {
@@ -250,7 +260,7 @@ describe("provider discovery through MCP", () => {
     const ready = deferred<Provider[]>();
     const list = vi.fn<typeof f.host.bb.sdk.providers.list>(() => ready.promise);
     f.host.harness.sdk.stub("providers.list", list);
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 2; i += 1) {
       const response = await f.rpc("tools/call", {
         name: "bb_list_providers",
         arguments: { projectId: "proj_a" },
@@ -301,9 +311,11 @@ describe("explicit provider start", () => {
           ? { state: "accepted", code: null }
           : { state: "failed", code: "START_NOT_DISPATCHED", threadId: null },
       );
-      if (permissionMode === "full")
+      if (permissionMode === "full") {
         expect(spawn.mock.calls[0][0]).toMatchObject({ providerId: "pi", permissionMode: "full" });
-      else expect(spawn).not.toHaveBeenCalled();
+      } else {
+        expect(spawn).not.toHaveBeenCalled();
+      }
     },
   );
   it("validates capability compatibility even for the saved provider", async () => {
@@ -326,20 +338,29 @@ describe("explicit provider start", () => {
     "defaults-reject",
   ])("records safe failed operation for %s", async (failure) => {
     const { start, spawn, providers, readDefaults } = await setup();
-    if (failure === "absent") providers.mockResolvedValue([]);
-    if (failure === "unavailable")
+    if (failure === "absent") {
+      providers.mockResolvedValue([]);
+    }
+    if (failure === "unavailable") {
       providers.mockResolvedValue([{ ...provider("saved"), available: false }]);
-    if (failure === "capabilities" || failure === "modes")
+    }
+    if (failure === "capabilities" || failure === "modes") {
       providers.mockResolvedValue([
         {
           ...provider("saved"),
           capabilities: failure === "capabilities" ? undefined : { permissionModes: "full" },
         } as unknown as Provider,
       ]);
-    if (failure === "reject") providers.mockRejectedValue(new Error("private provider failure"));
-    if (failure === "defaults-null") readDefaults.mockResolvedValue(null);
-    if (failure === "defaults-reject")
+    }
+    if (failure === "reject") {
+      providers.mockRejectedValue(new Error("private provider failure"));
+    }
+    if (failure === "defaults-null") {
+      readDefaults.mockResolvedValue(null);
+    }
+    if (failure === "defaults-reject") {
       readDefaults.mockRejectedValue(new Error("private defaults failure"));
+    }
     const result = await start({ providerId: "saved" });
     expect(result.structuredContent).toMatchObject({
       state: "failed",
@@ -370,13 +391,16 @@ describe("explicit provider start", () => {
       Array.from({ length: 6 }, () => start({ providerId: " saved " })),
     );
     expect(results[0].structuredContent.state).toBe("accepted");
-    for (const result of results) expect(result).toEqual(results[0]);
+    for (const result of results) {
+      expect(result).toEqual(results[0]);
+    }
     expect(await start({ providerId: "saved" })).toEqual(results[0]);
-    for (const change of [{}, { providerId: "other" }])
+    for (const change of [{}, { providerId: "other" }]) {
       expect(await start(change)).toEqual({
         isError: true,
         content: [{ type: "text", text: "OPERATION_CONFLICT" }],
       });
+    }
     expect(providers).toHaveBeenCalledTimes(1);
     expect(readDefaults).toHaveBeenCalledTimes(1);
     expect(spawn).toHaveBeenCalledTimes(1);
@@ -425,16 +449,17 @@ describe("explicit provider start", () => {
         limits: { responseWaitMs: 3000, sdkDeadlineMs: 5000 },
       });
       const ready = deferred<undefined>();
-      if (stage === "defaults")
+      if (stage === "defaults") {
         readDefaults.mockImplementation(async () => {
           await ready.promise;
           return defaults;
         });
-      else
+      } else {
         providers.mockImplementation(async () => {
           await ready.promise;
           return [provider("saved")];
         });
+      }
       const pending = start({ providerId: "saved" });
       await expect
         .poll(() =>
@@ -451,8 +476,11 @@ describe("explicit provider start", () => {
         code: "START_NOT_DISPATCHED",
       });
       expect(spawn).not.toHaveBeenCalled();
-      if (stage === "defaults") expect(providers).not.toHaveBeenCalled();
-      else expect(providers.mock.calls[0][0]?.signal).toBeInstanceOf(AbortSignal);
+      if (stage === "defaults") {
+        expect(providers).not.toHaveBeenCalled();
+      } else {
+        expect(providers.mock.calls[0][0]?.signal).toBeInstanceOf(AbortSignal);
+      }
       expect(
         (await call("bb_start_thread", { ...input, providerId: "saved" }, credential))
           .structuredContent.state,
@@ -466,16 +494,17 @@ describe("explicit provider start", () => {
         limits: { responseWaitMs: 3000 },
       });
       const ready = deferred<undefined>();
-      if (stage === "defaults")
+      if (stage === "defaults") {
         readDefaults.mockImplementation(async () => {
           await ready.promise;
           return defaults;
         });
-      else
+      } else {
         providers.mockImplementation(async () => {
           await ready.promise;
           return [provider("saved")];
         });
+      }
       const pending = start({ providerId: "saved" });
       await expect
         .poll(() =>
@@ -488,7 +517,9 @@ describe("explicit provider start", () => {
       f.change({ controlEnabled: true });
       expect((await start({ providerId: "saved" })).structuredContent.state).toBe("failed");
       expect(spawn).not.toHaveBeenCalled();
-      if (stage === "defaults") expect(providers).not.toHaveBeenCalled();
+      if (stage === "defaults") {
+        expect(providers).not.toHaveBeenCalled();
+      }
     },
   );
   it.each(["defaults", "provider"])("blocks token expiry across the %s read", async (stage) => {
@@ -498,16 +529,17 @@ describe("explicit provider start", () => {
       exp: Math.floor(Date.now() / 1000) + 30,
     });
     const ready = deferred<undefined>();
-    if (stage === "defaults")
+    if (stage === "defaults") {
       readDefaults.mockImplementation(async () => {
         await ready.promise;
         return defaults;
       });
-    else
+    } else {
       providers.mockImplementation(async () => {
         await ready.promise;
         return [provider("saved")];
       });
+    }
     const pending = call("bb_start_thread", { ...input, providerId: "saved" }, credential);
     await expect
       .poll(() =>
@@ -520,7 +552,9 @@ describe("explicit provider start", () => {
     expect((await pending).content).toEqual([{ type: "text", text: "OPERATION_UNAVAILABLE" }]);
     clock.mockRestore();
     expect(spawn).not.toHaveBeenCalled();
-    if (stage === "defaults") expect(providers).not.toHaveBeenCalled();
+    if (stage === "defaults") {
+      expect(providers).not.toHaveBeenCalled();
+    }
   });
   it.each(["defaults", "provider"])(
     "passes cancellation and never spawns after abort during %s",
@@ -529,16 +563,17 @@ describe("explicit provider start", () => {
         limits: { responseWaitMs: 3000 },
       });
       const ready = deferred<undefined>();
-      if (stage === "defaults")
+      if (stage === "defaults") {
         readDefaults.mockImplementation(async () => {
           await ready.promise;
           return defaults;
         });
-      else
+      } else {
         providers.mockImplementation(async () => {
           await ready.promise;
           return [provider("saved")];
         });
+      }
       const controller = new AbortController();
       const pending = loopbackFetch(f.local + "/mcp", {
         method: "POST",
@@ -571,7 +606,9 @@ describe("explicit provider start", () => {
       ready.resolve(undefined);
       expect((await start({ providerId: "saved" })).structuredContent.state).toBe("failed");
       expect(spawn).not.toHaveBeenCalled();
-      if (stage === "defaults") expect(providers).not.toHaveBeenCalled();
+      if (stage === "defaults") {
+        expect(providers).not.toHaveBeenCalled();
+      }
     },
   );
   it("gives provider reads only the remaining absolute SDK budget", async () => {
@@ -607,11 +644,12 @@ describe("explicit provider start", () => {
     const results = await Promise.all(
       Array.from({ length: 6 }, () => start({ providerId: "saved" })),
     );
-    for (const result of results)
+    for (const result of results) {
       expect(result.structuredContent).toMatchObject({
         state: "pending",
         operationId: results[0].structuredContent.operationId,
       });
+    }
     expect(providers).toHaveBeenCalledTimes(1);
     expect(readDefaults).toHaveBeenCalledTimes(1);
     ready.resolve([provider("saved")]);

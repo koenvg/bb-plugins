@@ -31,7 +31,9 @@ export function queryReadout() {
 }
 export function readout() {
   const element = queryReadout();
-  if (!element) throw new Error("Expected visible native output readout");
+  if (!element) {
+    throw new Error("Expected visible native output readout");
+  }
   return element;
 }
 export function move(chart: Element, options: { clientX: number; clientY?: number }) {

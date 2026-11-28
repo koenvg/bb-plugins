@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ReviewVerdict, ViewerReview } from "../core/pr-head";
 import { RelativeAge } from "./relative-age";
-import { Icon, type IconName } from "@/components/ui/icon";
+import { Icon } from "@/components/ui/icon";
+import type { IconName } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 
 export const VERDICTS: Record<
@@ -47,7 +48,9 @@ export const ViewerReviewBadge = ({
   useLayoutEffect(() => {
     badge.current?.toggleAttribute("data-new-review", submitted !== reviewOnMount.current);
   }, [submitted]);
-  if (review === null) return null;
+  if (review === null) {
+    return null;
+  }
 
   const verdict = VERDICTS[review.state];
   const submittedAt = new Date(review.submittedAt);

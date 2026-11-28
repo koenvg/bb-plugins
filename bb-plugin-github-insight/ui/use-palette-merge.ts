@@ -20,7 +20,9 @@ type PaletteState =
 const IDLE: PaletteState = { kind: "idle" };
 
 function versionOf(result: InsightResult | null): string {
-  if (result?.kind !== "ok") return JSON.stringify(result);
+  if (result?.kind !== "ok") {
+    return JSON.stringify(result);
+  }
   const { pr, mergeAction, blockers, mergeQueue } = result.insight;
   return JSON.stringify([
     pr.number,
@@ -34,10 +36,16 @@ function versionOf(result: InsightResult | null): string {
   ]);
 }
 function unavailable(insight: PrInsight): string {
-  if (insight.pr.state === "merged") return "Pull request merged";
-  if (insight.pr.state === "closed") return "Pull request closed";
+  if (insight.pr.state === "merged") {
+    return "Pull request merged";
+  }
+  if (insight.pr.state === "closed") {
+    return "Pull request closed";
+  }
   const status = prStatusView(insight);
-  if (status.detail?.kind === "queue") return status.detail.text;
+  if (status.detail?.kind === "queue") {
+    return status.detail.text;
+  }
   return (
     insight.blockers.map((blocker) => blocker.text).join(" · ") || "This pull request cannot merge."
   );
@@ -71,9 +79,13 @@ export function usePaletteMerge(threadId: string, insight: ReturnType<typeof use
   });
 
   useEffect(() => {
-    if (palette.read() !== state) return;
+    if (palette.read() !== state) {
+      return;
+    }
     if (state.kind === "preparing") {
-      if (result === null || refreshing || revalidating) return;
+      if (result === null || refreshing || revalidating) {
+        return;
+      }
       if (prOperations.snapshot(threadId).kind === "running") {
         palette.publish(IDLE);
         return;
@@ -93,7 +105,9 @@ export function usePaletteMerge(threadId: string, insight: ReturnType<typeof use
     ) {
       palette.publish(IDLE);
     }
-    if (state.kind !== "confirm") return;
+    if (state.kind !== "confirm") {
+      return;
+    }
     if (operation.kind === "running") {
       palette.publish(IDLE);
     } else if (!matchesTarget(result, state.target)) {
@@ -120,7 +134,9 @@ export function usePaletteMerge(threadId: string, insight: ReturnType<typeof use
     dismissOperation();
   }
   const confirm = () => {
-    if (state.kind !== "confirm" || palette.read() !== state) return;
+    if (state.kind !== "confirm" || palette.read() !== state) {
+      return;
+    }
     palette.publish(IDLE);
     void run({ action: state.target.action.kind, expectedHeadOid: state.target.pr.headOid });
   };
@@ -137,9 +153,13 @@ function createPalette() {
       return () => listeners.delete(listener);
     },
     publish(next: PaletteState) {
-      if (next === snapshot) return;
+      if (next === snapshot) {
+        return;
+      }
       snapshot = next;
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        listener();
+      }
     },
   };
 }
@@ -148,10 +168,15 @@ function prepareMerge(
   result: InsightResult,
   version: string,
 ): Extract<PaletteState, { kind: "message" | "confirm" }> {
-  if (result.kind === "error") return { kind: "message", message: result.message, version };
-  if (result.kind === "no_pr")
+  if (result.kind === "error") {
+    return { kind: "message", message: result.message, version };
+  }
+  if (result.kind === "no_pr") {
     return { kind: "message", message: "No pull request for this thread", version };
-  if (result.error !== null) return { kind: "message", message: result.error, version };
+  }
+  if (result.error !== null) {
+    return { kind: "message", message: result.error, version };
+  }
   const { action } = prStatusView(result.insight);
   return action === null
     ? { kind: "message", message: unavailable(result.insight), version }
@@ -159,7 +184,9 @@ function prepareMerge(
 }
 
 function matchesTarget(result: InsightResult | null, target: Target): boolean {
-  if (result?.kind !== "ok") return false;
+  if (result?.kind !== "ok") {
+    return false;
+  }
   const { pr } = result.insight;
   return (
     pr.number === target.pr.number &&

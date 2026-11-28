@@ -174,7 +174,7 @@ describe("BB settings and listener lifecycle", () => {
     const values = await stored();
     host = createFakePluginHost({ settings: values });
     await plugin(host.bb);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 5; i += 1) {
       await start();
       expect((await metadata(values.port)).status).toBe(200);
       const previous = host;

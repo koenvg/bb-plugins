@@ -111,10 +111,19 @@ export function boundedJson(value: unknown, bytes: number): boolean {
   const seen = new Set<object>();
   let nodes = 0;
   function visit(v: unknown, depth: number): boolean {
-    if (++nodes > 10000 || depth > 16) return false;
-    if (v === null || typeof v === "string" || typeof v === "boolean") return true;
-    if (typeof v === "number") return Number.isFinite(v);
-    if (typeof v !== "object" || seen.has(v)) return false;
+    nodes += 1;
+    if (nodes > 10000 || depth > 16) {
+      return false;
+    }
+    if (v === null || typeof v === "string" || typeof v === "boolean") {
+      return true;
+    }
+    if (typeof v === "number") {
+      return Number.isFinite(v);
+    }
+    if (typeof v !== "object" || seen.has(v)) {
+      return false;
+    }
     seen.add(v);
     return Object.values(v).every((child) => visit(child, depth + 1));
   }
@@ -130,39 +139,49 @@ export function parseStatusReceipt(
   expectedFile: string,
   expectedId?: string,
 ): StatusReceipt | undefined {
-  if (!boundedJson(value, 128 * 1024)) return;
+  if (!boundedJson(value, 128 * 1024)) {
+    return;
+  }
   const parsed = receipt.safeParse(value);
-  if (!parsed.success) return;
+  if (!parsed.success) {
+    return;
+  }
   const data = parsed.data;
   if (
     data.sessionFile !== expectedFile ||
     data.ping.session.sessionFile !== expectedFile ||
     data.ping.session.sessionId !== data.sessionId ||
     (expectedId !== undefined && data.sessionId !== expectedId)
-  )
+  ) {
     return;
+  }
   const snap = data.status.asyncSnapshot;
   if (
     !boundedJson((value as StatusReceipt).status.asyncSnapshot, SNAPSHOT_BYTES) ||
     snap.runs.length > snap.caps.maxRuns
-  )
+  ) {
     return;
+  }
   let total = 0;
   const roots = new Set<string>();
   const canonicalIds = new Set<string>();
   function valid(n: RunNode, depth: number, ids: Set<string>): boolean {
+    total += 1;
     if (
-      ++total > 256 ||
+      total > 256 ||
       depth > snap.caps.maxDepth ||
       ids.has(n.id) ||
       n.id.length > snap.caps.maxStringLength ||
       n.label.length > snap.caps.maxStringLength ||
       (n.children?.length ?? 0) > snap.caps.maxChildrenPerNode
-    )
+    ) {
       return false;
+    }
     ids.add(n.id);
     if (n.kind === "subagent" || n.kind === "workflow") {
-      if (canonicalIds.has(n.id)) return false;
+      if (canonicalIds.has(n.id)) {
+        return false;
+      }
       canonicalIds.add(n.id);
     }
     const siblingIds = new Set<string>();
@@ -173,8 +192,9 @@ export function parseStatusReceipt(
       roots.has(run.id) ||
       !["subagent", "workflow"].includes(run.kind) ||
       !valid(run, 0, new Set())
-    )
+    ) {
       return;
+    }
     roots.add(run.id);
   }
   return data;

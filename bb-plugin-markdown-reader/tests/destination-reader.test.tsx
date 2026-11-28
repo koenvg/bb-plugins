@@ -5,7 +5,8 @@ import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import pluginApp from "../app";
 import pluginServer from "../server";
-import { destinationsResultSchema, readResultSchema, type ReaderTarget } from "../source";
+import { destinationsResultSchema, readResultSchema } from "../source";
+import type { ReaderTarget } from "../source";
 import type { DestinationResult } from "../destination-types";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
@@ -34,7 +35,9 @@ afterEach(async () => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
-  for (const dispose of disposers.splice(0)) await dispose();
+  for (const dispose of disposers.splice(0)) {
+    await dispose();
+  }
 });
 async function mount(
   target = targets[0],
@@ -61,7 +64,9 @@ async function mount(
       },
       files: {
         read: async () => {
-          if (readFailure) throw new Error("Source disconnected");
+          if (readFailure) {
+            throw new Error("Source disconnected");
+          }
           return {
             content: text,
             contentEncoding: "utf8",
@@ -168,9 +173,11 @@ describe("rendered destinations and source-owned image transport", () => {
     await waitFor(() =>
       expect(slot.inspection.rpcCalls.some((c) => c.method === "resolve_destinations")).toBe(true),
     );
-    for (let i = 0; i < urls.length; i++) {
+    for (let i = 0; i < urls.length; i += 1) {
       const link = slot.getByText(`link ${i}`);
-      if (urls[i] !== "image.svg") expect(link.tagName).toBe("SPAN");
+      if (urls[i] !== "image.svg") {
+        expect(link.tagName).toBe("SPAN");
+      }
       fireEvent.click(link);
       expect(slot.getByText(`alt ${i}`)).toBeTruthy();
     }
@@ -321,7 +328,7 @@ describe("rendered destinations and source-owned image transport", () => {
         "\n\n[sibling](next.md)";
       const { slot, harness } = await mount(target, text);
       await slot.findByRole("link", { name: "sibling" });
-      for (let i = 0; i < urls.length; i++) {
+      for (let i = 0; i < urls.length; i += 1) {
         const label = slot.getByText(`rejected ${i}`);
         expect(label.tagName).toBe("SPAN");
         fireEvent.click(label);

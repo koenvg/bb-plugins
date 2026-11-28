@@ -9,7 +9,9 @@ export const ThreadSelectionContext = createContext<ThreadSelection | null>(null
 
 export function useThreadSelection(): ThreadSelection {
   const selection = useContext(ThreadSelectionContext);
-  if (selection === null) throw new Error("ReviewThreadCard needs a ThreadSelectionContext");
+  if (selection === null) {
+    throw new Error("ReviewThreadCard needs a ThreadSelectionContext");
+  }
   return selection;
 }
 
@@ -25,7 +27,9 @@ export function useThreadSelectionState(selectableIds: readonly string[]) {
       toggle: (id) =>
         setSelected((current) => {
           const next = new Set(current);
-          if (!next.delete(id)) next.add(id);
+          if (!next.delete(id)) {
+            next.add(id);
+          }
           return next;
         }),
     }),

@@ -3,17 +3,25 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer as createViteServer, type ViteDevServer } from "vite";
+import { createServer as createViteServer } from "vite";
+import type { ViteDevServer } from "vite";
 import { reportPreviewReady } from "../../scripts/browser-fixture-runner.mjs";
 
 let requested = process.env.MARKDOWN_READER_PREVIEW_PORT ?? process.env.BB_FIXTURE_PORT ?? "0";
 const args = process.argv.slice(2);
-for (let index = 0; index < args.length; index++) {
+for (let index = 0; index < args.length; index += 1) {
   const arg = args[index];
-  if (arg === "--strictPort") continue;
-  if (arg === "--port") requested = args[++index];
-  else if (arg.startsWith("--port=")) requested = arg.slice(7);
-  else throw new Error(`Unknown preview argument: ${arg}`);
+  if (arg === "--strictPort") {
+    continue;
+  }
+  if (arg === "--port") {
+    index += 1;
+    requested = args[index];
+  } else if (arg.startsWith("--port=")) {
+    requested = arg.slice(7);
+  } else {
+    throw new Error(`Unknown preview argument: ${arg}`);
+  }
 }
 if (typeof requested !== "string" || !/^\d+$/.test(requested) || Number(requested) > 65535) {
   throw new Error("Invalid Markdown preview port (expected 0 through 65535)");
@@ -51,7 +59,9 @@ try {
   });
   cancellation.signal.throwIfAborted();
   const address = http.address();
-  if (!address || typeof address === "string") throw new Error("Expected owned loopback listener");
+  if (!address || typeof address === "string") {
+    throw new Error("Expected owned loopback listener");
+  }
   const origin = new URL(`http://127.0.0.1:${address.port}`).origin;
   console.log(`Synthetic preview ready at ${origin} (${cache})`);
   reportPreviewReady(origin);
@@ -59,7 +69,9 @@ try {
     cancellation.signal.addEventListener("abort", () => resolve(), { once: true }),
   );
 } catch (error) {
-  if (!cancellation.signal.aborted) throw error;
+  if (!cancellation.signal.aborted) {
+    throw error;
+  }
 } finally {
   try {
     const closed = http.listening
@@ -83,7 +95,9 @@ try {
       }
     }
   } finally {
-    if (cache) await rm(cache, { recursive: true, force: true });
+    if (cache) {
+      await rm(cache, { recursive: true, force: true });
+    }
     process.off("SIGINT", cancel);
     process.off("SIGTERM", cancel);
   }

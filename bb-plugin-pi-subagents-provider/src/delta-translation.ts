@@ -26,12 +26,14 @@ import {
   toNonNegativeNumber,
   toOptionalString,
   toPositiveNumber,
-  type DeltaItemShape,
-  type DeltaNoTurnFallback,
-  type JsonRpcMessage,
-  type ProviderRawEvent,
-  type ThreadDelta,
-  type ThreadEventTokenUsageBreakdown,
+} from "@get-bb/plugin-sdk-runtime/provider-bridge";
+import type {
+  DeltaItemShape,
+  DeltaNoTurnFallback,
+  JsonRpcMessage,
+  ProviderRawEvent,
+  ThreadDelta,
+  ThreadEventTokenUsageBreakdown,
 } from "@get-bb/plugin-sdk-runtime/provider-bridge";
 import { toCanonicalPiModelId } from "./model-list.js";
 import { piVisibilityMetadata } from "./visibility.js";
@@ -648,7 +650,9 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
           });
           return failure;
         }
-        if (!piEvent.data.deferSettlement) clearThreadToolShapes(context);
+        if (!piEvent.data.deferSettlement) {
+          clearThreadToolShapes(context);
+        }
         const deltas: ThreadDelta[] = [];
         if (
           settlementError &&
@@ -698,7 +702,9 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
             ...(promptCacheTtlMs === undefined ? {} : { promptCacheTtlMs }),
           });
         }
-        if (piEvent.data.deferSettlement) return deltas;
+        if (piEvent.data.deferSettlement) {
+          return deltas;
+        }
         deltas.push({
           kind: "turn.boundary",
           status: "completed",
@@ -963,8 +969,12 @@ const PI_FIVE_MINUTE_CACHE_TTL_MS = 5 * 60_000;
 
 function toPromptCacheTtlMs(lastAssistant: PiAssistantMessage | undefined): number | undefined {
   const usage = lastAssistant?.usage;
-  if (usage?.cacheWrite1h === undefined) return undefined;
-  if (usage.cacheWrite1h > 0) return PI_ONE_HOUR_CACHE_TTL_MS;
+  if (usage?.cacheWrite1h === undefined) {
+    return undefined;
+  }
+  if (usage.cacheWrite1h > 0) {
+    return PI_ONE_HOUR_CACHE_TTL_MS;
+  }
   if (toNonNegativeNumber(usage.cacheWrite) > 0) {
     return PI_FIVE_MINUTE_CACHE_TTL_MS;
   }
@@ -973,7 +983,9 @@ function toPromptCacheTtlMs(lastAssistant: PiAssistantMessage | undefined): numb
 
 function toAssistantUsageBreakdown(lastAssistant: PiAssistantMessage | undefined) {
   const typedUsage = lastAssistant?.usage;
-  if (!typedUsage) return undefined;
+  if (!typedUsage) {
+    return undefined;
+  }
 
   const inputTokens = toNonNegativeNumber(typedUsage.input);
   const outputTokens = toNonNegativeNumber(typedUsage.output);

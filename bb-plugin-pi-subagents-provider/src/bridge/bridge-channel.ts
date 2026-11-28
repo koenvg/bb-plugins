@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
-import { createServer, type Socket } from "node:net";
+import { createServer } from "node:net";
+import type { Socket } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { experimental_readBoundedLines } from "@get-bb/plugin-sdk-runtime/provider-bridge";
@@ -43,7 +44,9 @@ export class PiBridgeChannel {
       [PI_BRIDGE_CHANNEL_TOKEN_ENV]: this.token.toString(),
     };
     this.server.on("error", (error) => {
-      if (!this.closed) handlers.onError(error);
+      if (!this.closed) {
+        handlers.onError(error);
+      }
     });
     this.server.listen(address);
   }
@@ -75,7 +78,9 @@ export class PiBridgeChannel {
     this.closed = true;
     this.queued = [];
     this.server.close();
-    for (const socket of this.candidates) socket.destroy();
+    for (const socket of this.candidates) {
+      socket.destroy();
+    }
     this.candidates.clear();
     this.socket?.destroy();
     if (this.directory !== null) {
@@ -124,10 +129,14 @@ export class PiBridgeChannel {
   private attach(socket: Socket): void {
     this.socket = socket;
     this.candidates.delete(socket);
-    for (const candidate of this.candidates) candidate.destroy();
+    for (const candidate of this.candidates) {
+      candidate.destroy();
+    }
     this.candidates.clear();
     this.server.close();
-    for (const line of this.queued.splice(0)) socket.write(line);
+    for (const line of this.queued.splice(0)) {
+      socket.write(line);
+    }
     if (this.ended) {
       socket.end();
     }

@@ -4,7 +4,8 @@ import {
   experimental_runBridgeConformance as runBridgeConformance,
 } from "@get-bb/plugin-sdk/provider-bridge/testing";
 import { handleLine } from "./bridge.js";
-import { type FakePiBridgeHarness, startFakePiBridge } from "./test-support.js";
+import { startFakePiBridge } from "./test-support.js";
+import type { FakePiBridgeHarness } from "./test-support.js";
 
 const CONFORMANCE_WAIT_TIMEOUT_MS = 30_000;
 

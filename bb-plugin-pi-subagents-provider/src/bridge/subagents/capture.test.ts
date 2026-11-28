@@ -1,6 +1,8 @@
 import { fail as missingValue } from "node:assert/strict";
 import { expect, it, vi } from "vitest";
-import { createCaptureQueue, normalizeCapture, type CaptureTarget } from "./capture.js";
+import { createCaptureQueue, normalizeCapture } from "./capture.js";
+import type { CaptureTarget } from "./capture.js";
+
 const target = (id = "run") => ({
   id,
   kind: "subagent" as const,
@@ -28,7 +30,9 @@ it("serializes, coalesces and correlates bounded capture without owning executio
   })();
   const captures: unknown[] = [];
   const inspect = vi.fn(async (t, id) => {
-    if (inspect.mock.calls.length === 1) await first;
+    if (inspect.mock.calls.length === 1) {
+      await first;
+    }
     return reply(t, id);
   });
   const q = createCaptureQueue({
@@ -54,7 +58,9 @@ it("drains a terminal capture enqueued as the previous inspection finishes", asy
     inspect: (entry, requestId) => Promise.resolve(reply(entry, requestId)),
     accept: (id) => {
       accepted.push(id);
-      if (id !== "first") return;
+      if (id !== "first") {
+        return;
+      }
       queueMicrotask(() => {
         queueMicrotask(() => {
           queueMicrotask(() => {
@@ -173,11 +179,14 @@ it.each(["throw", "timeout", "absent"])(
         })),
       resolveModel: () =>
         Promise.try(() => {
-          if (mode === "throw") throw new Error("Owned optional read failed");
-          if (mode === "timeout")
+          if (mode === "throw") {
+            throw new Error("Owned optional read failed");
+          }
+          if (mode === "timeout") {
             return Promise.withResolvers<
               { provider: string; model: string; capturedAt: number } | undefined
             >().promise;
+          }
           return undefined;
         }),
       accept: (_id, capture) => accepted.push(capture),
@@ -243,8 +252,11 @@ it.each(["dispose", "replace"])(
     q.enqueue(target());
     await Promise.resolve();
     await Promise.resolve();
-    if (mode === "dispose") q.dispose();
-    else current = false;
+    if (mode === "dispose") {
+      q.dispose();
+    } else {
+      current = false;
+    }
     release();
     await q.drain();
     expect(accepted).not.toHaveBeenCalled();
@@ -319,7 +331,9 @@ it("preserves the eight-entry cap, terminal priority, coalescing and 750 ms spac
       accept: (id, capture) => accepted.push({ id, status: capture.status }),
     });
     q.enqueue(target("first"));
-    for (let i = 0; i < 8; i++) q.enqueue(target(String(i)));
+    for (let i = 0; i < 8; i += 1) {
+      q.enqueue(target(String(i)));
+    }
     q.enqueue(target("7"));
     q.enqueue(target("dropped"));
     q.enqueue({ ...target("terminal"), terminal: true });

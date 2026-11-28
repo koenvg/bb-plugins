@@ -73,7 +73,9 @@ describe("PR availability", () => {
   });
   it.each(["draft", "closed", "merged"] as const)("rejects stale action data for %s", (state) => {
     const result = ok({ kind: "merge", method: "SQUASH" });
-    if (result.kind !== "ok") throw new Error("Expected fixture insight");
+    if (result.kind !== "ok") {
+      throw new Error("Expected fixture insight");
+    }
     result.insight.pr.state = state;
     rememberInsight(`stale-${state}`, result);
     expect(hasPr(`stale-${state}`)).toBe(true);

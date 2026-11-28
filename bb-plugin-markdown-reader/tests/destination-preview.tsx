@@ -38,8 +38,8 @@ const identity = {
 };
 const text =
   "# Destinations\n\n[sibling](next.md) [web](https://example.com/guide) [here](#destinations)\n\nUnsafe: [script](javascript:alert(1)) [escape](../../outside.md)\n\n[![Local picture](picture.png)](next.md)\n\n![Confined symlink alt](escape.png)\n\n![Remote picture](https://images.test/picture.png)\n\n![Rejected SVG alt](active.svg)\n\nFootnote[^1].\n\n[^1]: Local note.\n";
-let reads = 0,
-  resolutions = 0;
+let reads = 0;
+let resolutions = 0;
 document.documentElement.dataset.theme = params.get("theme") ?? "light";
 requireFixtureValue(document.getElementById("root")).style.cssText =
   `width:${Number(params.get("width")) || 760}px;max-width:100%;height:850px`;
@@ -50,7 +50,7 @@ const slot = renderSlot(
   {
     rpc: {
       read_document: async () => {
-        document.documentElement.dataset.fixtureReads = String(++reads);
+        document.documentElement.dataset.fixtureReads = String((reads += 1));
         return {
           kind: "ready",
           snapshot: {
@@ -68,16 +68,17 @@ const slot = renderSlot(
       },
       resolve_destinations: async (input): Promise<DestinationResult> => {
         const { requests } = input as { requests: DestinationRequest[] };
-        const generation = ++resolutions;
+        const generation = (resolutions += 1);
         document.documentElement.dataset.fixtureResolutions = String(generation);
         return {
           identity,
           destinations: requests.map((request) => {
-            if (request.url.startsWith("https://"))
+            if (request.url.startsWith("https://")) {
               return request.image
                 ? { kind: "image", remote: true, url: request.url }
                 : { kind: "external-url", url: request.url };
-            if (request.url === "next.md" && !request.image)
+            }
+            if (request.url === "next.md" && !request.image) {
               return {
                 kind: "local-file",
                 hostId: "remote",
@@ -88,12 +89,14 @@ const slot = renderSlot(
                       ? { kind: "thread-storage", threadId: "thread", path: "reports/next.md" }
                       : { kind: "workspace", environmentId: "env", path: "reports/next.md" },
               };
-            if (["picture.png", "escape.png"].includes(request.url) && request.image)
+            }
+            if (["picture.png", "escape.png"].includes(request.url) && request.image) {
               return {
                 kind: "image",
                 remote: false,
                 url: `/api/v1/plugins/markdown-reader/http/image?asset=fixture-${generation}-${request.url.replace(".", "_")}`,
               };
+            }
             return { kind: "rejected", reason: "Unsafe or unsupported fixture destination" };
           }),
         };

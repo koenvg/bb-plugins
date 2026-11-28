@@ -13,7 +13,9 @@ export const OlderCommentDrafts = ({
 }) => {
   const headingId = useId();
   const first = drafts[0];
-  if (first === undefined) return null;
+  if (first === undefined) {
+    return null;
+  }
   return (
     <section
       aria-labelledby={headingId}

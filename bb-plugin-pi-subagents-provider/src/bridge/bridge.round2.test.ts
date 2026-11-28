@@ -3,11 +3,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { handleLine } from "./bridge.js";
 import { PI_BRIDGE_ARGS_ENV, PI_BRIDGE_COMMAND_ENV } from "./rpc-child.js";
-import {
-  FULL_PERMISSION_OPTIONS,
-  type FakePiBridgeHarness,
-  startFakePiBridge,
-} from "./test-support.js";
+import { FULL_PERMISSION_OPTIONS, startFakePiBridge } from "./test-support.js";
+import type { FakePiBridgeHarness } from "./test-support.js";
 
 let harness: FakePiBridgeHarness;
 let nextId = 1000;
@@ -35,7 +32,9 @@ function providerThreadIdFor(threadId: string): string {
   const providerThreadId = (identity?.params as { providerThreadId?: unknown } | undefined)
     ?.providerThreadId;
   expect(typeof providerThreadId).toBe("string");
-  if (typeof providerThreadId !== "string") throw new Error("missing provider thread identity");
+  if (typeof providerThreadId !== "string") {
+    throw new TypeError("missing provider thread identity");
+  }
   return providerThreadId;
 }
 
@@ -228,12 +227,16 @@ it("a steer's ack precedes the event pi wrote in the same chunk as the prompt re
 }, 90_000);
 
 function queueUpdateSteering(delta: Record<string, unknown>): unknown[] | null {
-  if (delta.kind !== "unhandled") return null;
+  if (delta.kind !== "unhandled") {
+    return null;
+  }
   const raw = delta.raw as
     | { params?: { message?: { type?: unknown; steering?: unknown } } }
     | undefined;
   const message = raw?.params?.message;
-  if (message?.type !== "queue_update" || !Array.isArray(message.steering)) return null;
+  if (message?.type !== "queue_update" || !Array.isArray(message.steering)) {
+    return null;
+  }
   return message.steering;
 }
 
@@ -314,7 +317,9 @@ it("a child whose extension never reports ready is a construction error, not a h
   const deadline = Date.now() + 10_000;
   while (Date.now() < deadline) {
     const log = harness.readProcessLog();
-    if (log.spawned.length > 0 && log.spawned.every((pid) => log.exited.includes(pid))) break;
+    if (log.spawned.length > 0 && log.spawned.every((pid) => log.exited.includes(pid))) {
+      break;
+    }
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   const log = harness.readProcessLog();

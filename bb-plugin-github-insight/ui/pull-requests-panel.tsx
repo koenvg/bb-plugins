@@ -1,4 +1,5 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useRef, useState } from "react";
+import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
 import type { PluginNavPanelProps } from "@get-bb/plugin-sdk/app";
 import type { PullRequestRef } from "../core/pr-ref";
 import { Icon } from "@/components/ui/icon";
@@ -105,7 +106,9 @@ const ResizeHandle = ({ overview }: { overview: OverviewLayoutControls }) => {
   const [dragging, setDragging] = useState(false);
 
   function onPointerDown(event: PointerEvent<HTMLHRElement>) {
-    if (event.button !== 0) return;
+    if (event.button !== 0) {
+      return;
+    }
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     const startWidth = renderedWidth(event.currentTarget);
@@ -114,13 +117,17 @@ const ResizeHandle = ({ overview }: { overview: OverviewLayoutControls }) => {
   }
 
   function onPointerMove(event: PointerEvent<HTMLHRElement>) {
-    if (drag.current === null) return;
+    if (drag.current === null) {
+      return;
+    }
     drag.current.width = drag.current.startWidth - (event.clientX - drag.current.startX);
     overview.previewWidth(drag.current.width);
   }
 
   function endDrag() {
-    if (drag.current === null) return;
+    if (drag.current === null) {
+      return;
+    }
     overview.commitWidth(drag.current.width);
     drag.current = null;
     setDragging(false);
@@ -128,7 +135,9 @@ const ResizeHandle = ({ overview }: { overview: OverviewLayoutControls }) => {
 
   function onKeyDown(event: KeyboardEvent<HTMLHRElement>) {
     const step = event.key === "ArrowLeft" ? 10 : event.key === "ArrowRight" ? -10 : 0;
-    if (step === 0) return;
+    if (step === 0) {
+      return;
+    }
     event.preventDefault();
     overview.commitWidth(renderedWidth(event.currentTarget) + step);
   }

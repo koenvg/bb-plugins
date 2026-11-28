@@ -16,7 +16,9 @@ export function piSessionNeedsRelocation(sessionFile: string, cwd: string): bool
   try {
     contents = readFileSync(sessionFile, "utf8");
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return false;
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return false;
+    }
     throw error;
   }
   const newline = contents.indexOf("\n");

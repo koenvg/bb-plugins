@@ -5,7 +5,8 @@ import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import pluginApp from "../app";
 import pluginServer from "../server";
-import { readResultSchema, type ReaderTarget } from "../source";
+import { readResultSchema } from "../source";
+import type { ReaderTarget } from "../source";
 import type { LineRequest } from "@bb-plugins/markdown-document";
 
 const targets: ReaderTarget[] = [
@@ -31,7 +32,9 @@ const targets: ReaderTarget[] = [
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
   cleanup();
-  for (const dispose of disposers.splice(0)) await dispose();
+  for (const dispose of disposers.splice(0)) {
+    await dispose();
+  }
 });
 async function mount(
   target: ReaderTarget,
@@ -116,7 +119,7 @@ describe("source to rendered reader integration", () => {
       await slot.findByRole("heading", { name: "Refreshed" });
       const reads = harness.inspection.sdk.callsTo("files.read");
       expect(reads).toHaveLength(2);
-      for (const [input] of reads)
+      for (const [input] of reads) {
         expect(input).toMatchObject({
           hostId: "remote",
           rootPath:
@@ -126,6 +129,7 @@ describe("source to rendered reader integration", () => {
                 ? "/notes"
                 : "/host-data/actual-storage-root",
         });
+      }
       expect(
         harness.inspection.sdk.calls.every((call) =>
           ["threads.get", "threads.storageLocation", "environments.get", "files.read"].includes(
@@ -141,7 +145,9 @@ describe("source to rendered reader integration", () => {
       for (const message of ["File missing", "Access denied", "Host disconnected"]) {
         let fail = true;
         const { slot, harness } = await mount(target, async () => {
-          if (fail) throw new Error(message);
+          if (fail) {
+            throw new Error(message);
+          }
           return file("# Recovered");
         });
         await slot.findByText(message);

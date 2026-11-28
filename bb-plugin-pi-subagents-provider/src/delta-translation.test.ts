@@ -4,16 +4,13 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import { getBuiltinModels, getBuiltinProviders } from "@earendil-works/pi-ai/providers/all";
-import {
-  experimental_createDeltaAssembler as createDeltaAssembler,
-  type DeltaAssembler,
-  type ThreadEvent,
-} from "@get-bb/plugin-sdk/provider-bridge/testing";
+import { experimental_createDeltaAssembler as createDeltaAssembler } from "@get-bb/plugin-sdk/provider-bridge/testing";
+import type { DeltaAssembler, ThreadEvent } from "@get-bb/plugin-sdk/provider-bridge/testing";
 import {
   createPiDeltaTranslator,
   createPiModelContextWindowResolverFrom,
-  type PiModelContextWindowResolver,
 } from "./delta-translation.js";
+import type { PiModelContextWindowResolver } from "./delta-translation.js";
 
 const builtinCatalogResolver = createPiModelContextWindowResolverFrom(
   getBuiltinProviders().flatMap((provider) => getBuiltinModels(provider)),
@@ -219,7 +216,9 @@ it("isolates unfinished reasoning by thread and parent and clears it on reset", 
 describe("pi delta translation equivalence", () => {
   it.each([false, true])("drops Pi system message boundaries (active turn: %s)", (activeTurn) => {
     const harness = createHarness();
-    if (activeTurn) harness.translate(sdkMessage(loadFixture("agent-start.json")));
+    if (activeTurn) {
+      harness.translate(sdkMessage(loadFixture("agent-start.json")));
+    }
     const message = {
       role: "system",
       content: "",
@@ -1274,7 +1273,9 @@ describe("pi delta translation equivalence", () => {
       type: "fileChange",
       status: "pending",
     });
-    if (!started || started.item.type !== "fileChange") return;
+    if (!started || started.item.type !== "fileChange") {
+      return;
+    }
     expect(started.item.changes[0]).toMatchObject({
       path: "src/app.ts",
       kind: "update",
@@ -1309,7 +1310,9 @@ describe("pi delta translation equivalence", () => {
       status: "pending",
       changes: [{ path: "src/app.ts", kind: "update" }],
     });
-    if (!started || started.item.type !== "fileChange") return;
+    if (!started || started.item.type !== "fileChange") {
+      return;
+    }
     expect(started.item.changes[0]?.diff).toBeUndefined();
   });
 
@@ -1333,7 +1336,9 @@ describe("pi delta translation equivalence", () => {
       status: "pending",
       changes: [{ path: "src/app.ts", kind: "add" }],
     });
-    if (!started || started.item.type !== "fileChange") return;
+    if (!started || started.item.type !== "fileChange") {
+      return;
+    }
     expect(started.item.changes[0]?.diff).toContain("+++ b/src/app.ts");
   });
 

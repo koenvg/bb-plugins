@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { createInspectionChannel, INSPECTION_PREFIX } from "./inspection-channel.js";
+
 const target = {
   id: "row",
   kind: "subagent" as const,

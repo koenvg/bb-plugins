@@ -12,7 +12,9 @@ export const NativeSubagentsContext = () => {
   const current = useSubagentsHistory(providerId === "pi-subagents" ? threadId : undefined);
   const panel = experimental_useAppPanel();
   useEffect(() => {
-    if (!threadId) return;
+    if (!threadId) {
+      return;
+    }
     return bindNativeSubagents({
       threadId,
       providerId,

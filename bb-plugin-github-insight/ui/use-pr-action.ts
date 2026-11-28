@@ -1,7 +1,8 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import type { PrAction, RunPrActionRequest, rpcContract } from "../contract";
-import { prOperations, type PrOperationState } from "./pr-operations";
+import { prOperations } from "./pr-operations";
+import type { PrOperationState } from "./pr-operations";
 
 const IDLE: PrOperationState = { kind: "idle" };
 

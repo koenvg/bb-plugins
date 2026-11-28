@@ -115,7 +115,9 @@ export async function startFakePiBridge(
         {
           const runStep = async () => {
             const response = harness.messages.find((message) => message.id === id);
-            if (response !== undefined) return { kind: "return", value: response } as const;
+            if (response !== undefined) {
+              return { kind: "return", value: response } as const;
+            }
             await (() => {
               const { promise, resolve, reject } = Promise.withResolvers<unknown>();
               try {
@@ -127,9 +129,13 @@ export async function startFakePiBridge(
             })();
           };
           for await (const stepResult of (async function* () {
-            while (Date.now() < deadline) yield runStep();
+            while (Date.now() < deadline) {
+              yield runStep();
+            }
           })()) {
-            if (stepResult?.kind === "return") return stepResult.value;
+            if (stepResult?.kind === "return") {
+              return stepResult.value;
+            }
           }
         }
         throw new Error(`no response to ${method}`);
@@ -158,7 +164,9 @@ export async function startFakePiBridge(
       const deadline = Date.now() + RESPONSE_DEADLINE_MS;
       {
         const runStep = async () => {
-          if (predicate()) return { kind: "return", value: undefined } as const;
+          if (predicate()) {
+            return { kind: "return", value: undefined } as const;
+          }
           await (() => {
             const { promise, resolve, reject } = Promise.withResolvers<unknown>();
             try {
@@ -170,9 +178,13 @@ export async function startFakePiBridge(
           })();
         };
         for await (const stepResult of (async function* () {
-          while (Date.now() < deadline) yield runStep();
+          while (Date.now() < deadline) {
+            yield runStep();
+          }
         })()) {
-          if (stepResult?.kind === "return") return stepResult.value;
+          if (stepResult?.kind === "return") {
+            return stepResult.value;
+          }
         }
       }
       throw new Error(`timed out waiting for ${what}`);
@@ -197,7 +209,9 @@ export async function startFakePiBridge(
     async waitForMessage(predicate, what) {
       await bridge.waitFor(() => harness.messages.some(predicate), what);
       const found = harness.messages.find(predicate);
-      if (found === undefined) throw new Error(`timed out waiting for ${what}`);
+      if (found === undefined) {
+        throw new Error(`timed out waiting for ${what}`);
+      }
       return found;
     },
     readProcessLog() {

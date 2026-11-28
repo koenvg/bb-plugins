@@ -11,7 +11,8 @@ import { createPortal } from "react-dom";
 import { Markdown, useRpc } from "@get-bb/plugin-sdk/app";
 import { imageBlobResult } from "../../review-ui/image-diff";
 import type { rpcContract } from "../contract";
-import { repoFileFromRawUrl, type RepoFile } from "../core/repo-file";
+import { repoFileFromRawUrl } from "../core/repo-file";
+import type { RepoFile } from "../core/repo-file";
 
 const VIDEO_TAG = /<video\b[^>]*?(?<![\w-])src="([^"]+)"[^>]*>\s*<\/video>/g;
 const MARKDOWN_IMAGE = /!\[([^\]]*)\]\(\s*<?([^\s)>]+)>?(?:\s+"[^"]*")?\s*\)/g;
@@ -24,7 +25,9 @@ export const RepoImageThreadProvider = RepoImageThreadContext.Provider;
 
 function useRepoImageThread(): string {
   const threadId = useContext(RepoImageThreadContext);
-  if (threadId === null) throw new Error("RepoImage needs a RepoImageThreadProvider");
+  if (threadId === null) {
+    throw new Error("RepoImage needs a RepoImageThreadProvider");
+  }
   return threadId;
 }
 
@@ -84,7 +87,9 @@ const RepoImage = ({ file, alt }: { file: RepoFile; alt: string }) => {
       .then(imageBlobResult)
       .then(
         (result) => {
-          if (!live) return;
+          if (!live) {
+            return;
+          }
           if (result.kind === "ready") {
             url = URL.createObjectURL(result.blob);
             publish({ kind: "ready", url });
@@ -96,16 +101,19 @@ const RepoImage = ({ file, alt }: { file: RepoFile; alt: string }) => {
           }
         },
         (error: unknown) => {
-          if (live)
+          if (live) {
             publish({
               kind: "error",
               message: error instanceof Error ? error.message : "Could not load image",
             });
+          }
         },
       );
     return () => {
       live = false;
-      if (url !== null) URL.revokeObjectURL(url);
+      if (url !== null) {
+        URL.revokeObjectURL(url);
+      }
     };
   }, [request]);
   return state?.kind === "ready" ? (
@@ -133,7 +141,9 @@ export const PrMarkdown = ({ content, className }: { content: string; className:
   const [slots, setSlots] = useState<readonly HTMLElement[]>([]);
   useLayoutEffect(() => {
     const element = root.current;
-    if (element === null) return;
+    if (element === null) {
+      return;
+    }
     const sync = () => {
       const found = Array.from(
         element.querySelectorAll<HTMLElement>(`span[id^="${RENDERED_SLOT_ID}"]`),
@@ -150,9 +160,12 @@ export const PrMarkdown = ({ content, className }: { content: string; className:
       <Markdown content={markdown} />
       {slots.map((slot) => {
         const item = media[Number(slot.id.slice(RENDERED_SLOT_ID.length))];
-        if (item === undefined) return null;
-        if (item.kind === "image")
+        if (item === undefined) {
+          return null;
+        }
+        if (item.kind === "image") {
           return createPortal(<RepoImage file={item.file} alt={item.alt} />, slot, slot.id);
+        }
         return createPortal(
           <video
             src={item.src}

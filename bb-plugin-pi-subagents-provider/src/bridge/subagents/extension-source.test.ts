@@ -30,7 +30,7 @@ function fixture(reply?: (method: string, request: { requestId: string }) => unk
             capabilities: { asyncStatusSnapshot: { version: 1 }, statusProjection: { version: 1 } },
           }
         : { asyncSnapshot: { runs: [] } };
-    if (data !== undefined)
+    if (data !== undefined) {
       bus.emit(`subagents:rpc:v1:reply:${request.requestId}`, {
         version: 1,
         requestId: request.requestId,
@@ -38,6 +38,7 @@ function fixture(reply?: (method: string, request: { requestId: string }) => unk
         success: true,
         data,
       });
+    }
   });
   const install = new Function(`${SUBAGENT_STATUS_SOURCE}; return installSubagentStatusChannel;`)();
   const read = install(

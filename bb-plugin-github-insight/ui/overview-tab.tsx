@@ -1,16 +1,21 @@
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { ReactNode, RefObject } from "react";
 import { UrlLink, useBbNavigate } from "@get-bb/plugin-sdk/app";
-import { countOf, type Blocker } from "../core/blockers";
+import { countOf } from "../core/blockers";
+import type { Blocker } from "../core/blockers";
 import type { Check, CheckStatus } from "../core/checks";
 import type { CheckFailure } from "../core/failure";
 import type { InsightResult } from "../contract";
 import type { PrInsight } from "../core/overview";
 import { RelativeAge } from "./relative-age";
-import { reviewerKey, type Reviewer } from "../core/reviewers";
-import { Icon, type IconName } from "@/components/ui/icon";
+import { reviewerKey } from "../core/reviewers";
+import type { Reviewer } from "../core/reviewers";
+import { Icon } from "@/components/ui/icon";
+import type { IconName } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { blockerTone } from "./blocker-tone";
-import { useCommandIntent, type IntentOf } from "./command-intents";
+import { useCommandIntent } from "./command-intents";
+import type { IntentOf } from "./command-intents";
 import { AutoMergeButton } from "./auto-merge-button";
 import { BranchUpdateButton, PullReminder } from "./branch-update-button";
 import { MergeActionButton } from "./merge-action-button";
@@ -21,14 +26,8 @@ import { SUCCESS_TEXT } from "./text-tones";
 import { TimelineSections } from "./timeline";
 import { useInsight } from "./use-insight";
 import { BUTTON_CLASS, Notice, RefreshButton, RefreshError } from "./feedback";
-import {
-  listedBlockers,
-  prStatusView,
-  prSummaryLine,
-  type PrStatusView,
-  type StatusRow,
-  type SummaryLine,
-} from "./pr-status-view";
+import { listedBlockers, prStatusView, prSummaryLine } from "./pr-status-view";
+import type { PrStatusView, StatusRow, SummaryLine } from "./pr-status-view";
 
 const OPEN_STATUSES: readonly CheckStatus[] = ["failed", "cancelled", "waiting", "running"];
 
@@ -61,13 +60,17 @@ function usePrCommands(
   useCommandIntent(threadId, "overview", (intent) => setCommand({ intent }));
 
   useEffect(() => {
-    if (command === null || command === handled.current || result === null || refreshing) return;
+    if (command === null || command === handled.current || result === null || refreshing) {
+      return;
+    }
     handled.current = command;
     if (command.intent === "refresh") {
       refresh();
       return;
     }
-    if (result.kind !== "ok") return;
+    if (result.kind !== "ok") {
+      return;
+    }
     navigate.openUrl(result.insight.pr.url);
   }, [command, result, refreshing, refresh, navigate]);
 }
@@ -133,8 +136,12 @@ export const PrOverview = ({
   notice,
   renderDetails = renderUnwrappedDetails,
 }: PrOverviewProps) => {
-  if (result === null) return <Notice>Loading pull request…</Notice>;
-  if (result.kind === "no_pr") return <Notice>{noPrText}</Notice>;
+  if (result === null) {
+    return <Notice>Loading pull request…</Notice>;
+  }
+  if (result.kind === "no_pr") {
+    return <Notice>{noPrText}</Notice>;
+  }
   if (result.kind === "error") {
     return (
       <RefreshError message={result.message} refreshedAt={null} retry={refresh} busy={refreshing} />
@@ -303,7 +310,9 @@ interface MergeStatusCardProps {
 
 const MergeStatusCard = ({ insight, status, controls }: MergeStatusCardProps) => {
   const line = prSummaryLine(insight);
-  if (line === null && insight.pr.state !== "draft") return null;
+  if (line === null && insight.pr.state !== "draft") {
+    return null;
+  }
   const blockers = listedBlockers(status.blockers);
   const { autoMergeAction, pr } = insight;
   const ready = status.action !== null && blockers.length === 0;
@@ -498,7 +507,9 @@ const BlockerFix = ({
       </UrlLink>
     );
   }
-  if (controls === null) return null;
+  if (controls === null) {
+    return null;
+  }
   switch (code) {
     case "behind":
       return canUpdateBranch ? (
@@ -549,7 +560,9 @@ const REVIEWER_STATE_ICON: Record<Reviewer["state"], { name: IconName; className
 };
 
 const ReviewerList = ({ reviewers }: { reviewers: readonly Reviewer[] }) => {
-  if (reviewers.length === 0) return null;
+  if (reviewers.length === 0) {
+    return null;
+  }
   return (
     <OverviewSection label="Reviewers" summary={reviewers.length}>
       <OverviewCard>
@@ -621,7 +634,9 @@ const CheckList = ({
       <OverviewCard>
         {OPEN_STATUSES.filter((status) => !shownInCard.has(status)).map((status) => {
           const group = byStatus(status);
-          if (group.length === 0) return null;
+          if (group.length === 0) {
+            return null;
+          }
           return (
             <div key={status}>
               <h4 className={GROUP_HEADING_CLASS}>
@@ -646,7 +661,9 @@ const CollapsedChecks = ({
 }) => {
   const [open, setOpen] = useState(false);
   const shown = groups.filter(([, group]) => group.length > 0);
-  if (shown.length === 0) return null;
+  if (shown.length === 0) {
+    return null;
+  }
   return (
     <details onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary
