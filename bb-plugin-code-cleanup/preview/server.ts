@@ -61,6 +61,8 @@ await host.harness.behavior.runCli([
 const vite = await createViteServer({
   appType: "custom",
   configFile: false,
+  // The initial scan misses the JSX runtime that Vite injects when serving TSX.
+  optimizeDeps: { include: ["react/jsx-dev-runtime"] },
   root: fileURLToPath(new URL("..", import.meta.url)),
   server: { middlewareMode: true },
 });
