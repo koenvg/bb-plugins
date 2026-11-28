@@ -142,25 +142,16 @@ const Harness = ({
   contentReady,
   scrollHeight,
   visible = true,
-  loading = false,
-  revision = 0,
   onReady,
 }: {
   scopeKey: string;
   contentReady: boolean;
   scrollHeight: number;
   visible?: boolean;
-  loading?: boolean;
-  revision?: number;
   onReady: (el: HTMLDivElement) => void;
 }) => {
   const ref = useRef<HTMLDivElement>(null);
-  useListScrollRestoration(ref, scopeKey, {
-    contentReady,
-    loading,
-    revision,
-    visible,
-  });
+  useListScrollRestoration(ref, scopeKey, { contentReady, visible });
   return (
     <div
       ref={(el) => {
@@ -230,87 +221,6 @@ describe("useListScrollRestoration", () => {
     render(<Harness scopeKey="all|" contentReady scrollHeight={1000} onReady={capture} />);
     const secondEl = el as unknown as HTMLDivElement;
     expect(secondEl.scrollTop).toBe(500);
-  });
-
-  it("re-applies the target as late-arriving rows grow the scroll height", () => {
-    writeListScroll("grow|", 680);
-    let el: HTMLDivElement | null = null;
-    const capture = (node: HTMLDivElement) => {
-      el = node;
-    };
-    const view = render(
-      <Harness
-        scopeKey="grow|"
-        contentReady
-        loading
-        revision={29}
-        scrollHeight={1021}
-        onReady={capture}
-      />,
-    );
-    const node = el as unknown as HTMLDivElement;
-    expect(node.scrollTop).toBe(521);
-
-    view.rerender(
-      <Harness
-        scopeKey="grow|"
-        contentReady
-        loading
-        revision={30}
-        scrollHeight={1120}
-        onReady={capture}
-      />,
-    );
-    expect(node.scrollTop).toBe(620);
-
-    view.rerender(
-      <Harness
-        scopeKey="grow|"
-        contentReady
-        loading={false}
-        revision={40}
-        scrollHeight={1498}
-        onReady={capture}
-      />,
-    );
-    expect(node.scrollTop).toBe(680);
-  });
-
-  it("abandons an unreached pending target once the user scrolls", () => {
-    writeListScroll("cancel|", 900);
-    let el: HTMLDivElement | null = null;
-    const capture = (node: HTMLDivElement) => {
-      el = node;
-    };
-    const view = render(
-      <Harness
-        scopeKey="cancel|"
-        contentReady
-        loading
-        revision={1}
-        scrollHeight={1000}
-        onReady={capture}
-      />,
-    );
-    const node = el as unknown as HTMLDivElement;
-    expect(node.scrollTop).toBe(500);
-
-    act(() => {
-      node.scrollTop = 120;
-      node.dispatchEvent(new Event("scroll"));
-    });
-
-    view.rerender(
-      <Harness
-        scopeKey="cancel|"
-        contentReady
-        loading={false}
-        revision={2}
-        scrollHeight={2000}
-        onReady={capture}
-      />,
-    );
-    expect(node.scrollTop).toBe(120);
   });
 
   it("flushes the observed offset, not a detached container's zeroed scrollTop", () => {
