@@ -26,11 +26,18 @@ async function stored() {
 }
 async function start() {
   host.harness.behavior.runService("listener");
-  await expect.poll(async () => (await status()).listener).toBe("listening");
+  await expect
+    .poll(async () => {
+      const result2 = await status();
+      return result2.listener;
+    })
+    .toBe("listening");
 }
-async function metadata(port: number, origin = "unrelated.example.net") {
-  return loopbackFetch(`http://127.0.0.1:${port}/.well-known/oauth-protected-resource/mcp`, {
-    headers: { host: origin },
+function metadata(port: number, origin = "unrelated.example.net") {
+  return Promise.try(() => {
+    return loopbackFetch(`http://127.0.0.1:${port}/.well-known/oauth-protected-resource/mcp`, {
+      headers: { host: origin },
+    });
   });
 }
 
@@ -72,7 +79,8 @@ describe("BB settings and listener lifecycle", () => {
     await plugin(host.bb);
     await start();
     expect(await status()).toMatchObject({ configuration: "valid" });
-    const metadataText = await (await metadata(values.port)).text();
+    const reply = await metadata(values.port);
+    const metadataText = await reply.text();
     expect(metadataText).toBe(
       `{"resource":"https://unrelated.example.net/mcp","authorization_servers":["${issuer}"],` +
         '"scopes_supported":["bb.read","bb.control"],"bearer_methods_supported":["header"]}',
@@ -80,7 +88,9 @@ describe("BB settings and listener lifecycle", () => {
     expect(JSON.parse(metadataText).authorization_servers).toEqual([issuer]);
     host = await host.harness.lifecycle.reload(plugin);
     await start();
-    expect((await (await metadata(values.port)).json()).authorization_servers).toEqual([issuer]);
+    const result12 = await metadata(values.port);
+    const result4 = await result12.json();
+    expect(result4.authorization_servers).toEqual([issuer]);
     expect(host.harness.inspection.sdk.calls).toEqual([]);
   });
 
@@ -124,7 +134,8 @@ describe("BB settings and listener lifecycle", () => {
     host = createFakePluginHost({ settings: values });
     await plugin(host.bb);
     await start();
-    expect((await metadata(values.port)).status).toBe(200);
+    const result5 = await metadata(values.port);
+    expect(result5.status).toBe(200);
     const nextPort = await freePort();
     await host.harness.behavior.setSettings({
       controlEnabled: true,
@@ -138,7 +149,8 @@ describe("BB settings and listener lifecycle", () => {
       reloadRequired: true,
       url: values.publicOrigin + "/mcp",
     });
-    expect((await metadata(values.port)).status).toBe(200);
+    const result6 = await metadata(values.port);
+    expect(result6.status).toBe(200);
     await expect(metadata(nextPort, "another.example.com")).rejects.toThrow();
     let restored: unknown;
     host = await host.harness.lifecycle.reload(async (bb) => {
@@ -162,7 +174,8 @@ describe("BB settings and listener lifecycle", () => {
       url: "https://another.example.com/mcp",
     });
     await expect(metadata(values.port)).rejects.toThrow();
-    expect((await metadata(nextPort, "another.example.com")).status).toBe(200);
+    const result7 = await metadata(nextPort, "another.example.com");
+    expect(result7.status).toBe(200);
     expect(host.harness.inspection.sdk.calls).toEqual([]);
   });
 
@@ -172,14 +185,24 @@ describe("BB settings and listener lifecycle", () => {
     await plugin(host.bb);
     await start();
     await host.harness.behavior.setSettings({ remoteEnabled: false });
-    await expect.poll(async () => (await status()).listener).toBe("stopped");
+    await expect
+      .poll(async () => {
+        const result8 = await status();
+        return result8.listener;
+      })
+      .toBe("stopped");
     await expect(metadata(values.port)).rejects.toThrow();
     await host.harness.behavior.setSettings({ remoteEnabled: true });
     expect(await status()).toMatchObject({ listener: "stopped", reloadRequired: true });
     host = await host.harness.lifecycle.reload(plugin);
     await start();
     await host.harness.behavior.setSettings({ owner: "" });
-    await expect.poll(async () => (await status()).listener).toBe("stopped");
+    await expect
+      .poll(async () => {
+        const result9 = await status();
+        return result9.listener;
+      })
+      .toBe("stopped");
     await expect(metadata(values.port)).rejects.toThrow();
   });
 
@@ -187,23 +210,38 @@ describe("BB settings and listener lifecycle", () => {
     const values = await stored();
     host = createFakePluginHost({ settings: values });
     await plugin(host.bb);
-    for (let i = 0; i < 5; i += 1) {
+    await Array.fromAsync(Array.from({ length: 5 }), async () => {
       await start();
-      expect((await metadata(values.port)).status).toBe(200);
+      const result10 = await metadata(values.port);
+      expect(result10.status).toBe(200);
       const previous = host;
       host = await previous.harness.lifecycle.reload(plugin);
       await expect(metadata(values.port)).rejects.toThrow();
       expect(previous.harness.inspection.sdk.calls).toEqual([]);
-    }
+    });
     await start();
     await host.harness.lifecycle.dispose();
     await expect(metadata(values.port)).rejects.toThrow();
     const reuse = createServer();
-    await new Promise<void>((resolve, reject) => {
-      reuse.on("error", reject);
-      reuse.listen(values.port, "127.0.0.1", resolve);
-    });
-    await new Promise<void>((resolve) => reuse.close(() => resolve()));
+    await (() => {
+      const { promise: pendingPromise, resolve, reject } = Promise.withResolvers<void>();
+      try {
+        reuse.on("error", reject);
+        reuse.listen(values.port, "127.0.0.1", resolve);
+      } catch (error) {
+        reject(error);
+      }
+      return pendingPromise;
+    })();
+    await (() => {
+      const { promise: pendingPromise2, resolve, reject: fail } = Promise.withResolvers<void>();
+      try {
+        reuse.close(() => resolve());
+      } catch (error) {
+        fail(error);
+      }
+      return pendingPromise2;
+    })();
   });
 
   it("shutdown during startup releases the port", async () => {
@@ -215,10 +253,24 @@ describe("BB settings and listener lifecycle", () => {
     await service.done;
     await expect(metadata(values.port)).rejects.toThrow();
     const reuse = createServer();
-    await new Promise<void>((resolve, reject) => {
-      reuse.on("error", reject);
-      reuse.listen(values.port, "127.0.0.1", resolve);
-    });
-    await new Promise<void>((resolve) => reuse.close(() => resolve()));
+    await (() => {
+      const { promise: pendingPromise3, resolve, reject } = Promise.withResolvers<void>();
+      try {
+        reuse.on("error", reject);
+        reuse.listen(values.port, "127.0.0.1", resolve);
+      } catch (error) {
+        reject(error);
+      }
+      return pendingPromise3;
+    })();
+    await (() => {
+      const { promise: pendingPromise4, resolve, reject: fail2 } = Promise.withResolvers<void>();
+      try {
+        reuse.close(() => resolve());
+      } catch (error) {
+        fail2(error);
+      }
+      return pendingPromise4;
+    })();
   });
 });

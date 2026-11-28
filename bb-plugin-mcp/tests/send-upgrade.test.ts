@@ -36,44 +36,42 @@ it("upgrades the BBP-81 ledger without replaying accepted or unresolved starts",
     }
   });
   f.change({ controlEnabled: true });
-  f.host.harness.sdk.stub("threads.get", async () =>
-    makeThreadResponse({ id: "thr_legacy", projectId: "proj_a" }),
+  f.host.harness.sdk.stub("threads.get", () =>
+    Promise.try(() => makeThreadResponse({ id: "thr_legacy", projectId: "proj_a" })),
   );
   const credential = await f.token({ scope: "bb.read bb.control" });
-  for (const state of ["accepted", "unknown"]) {
-    const result = await (
-      await f.rpc(
-        "tools/call",
-        {
-          arguments: { ...input, operationKey: state === "accepted" ? "legacy" : "unresolved" },
-          name: "bb_start_thread",
-        },
-        credential,
-      )
-    ).json();
+  await Array.fromAsync(["accepted", "unknown"], async (state) => {
+    const result2 = await f.rpc(
+      "tools/call",
+      {
+        arguments: { ...input, operationKey: state === "accepted" ? "legacy" : "unresolved" },
+        name: "bb_start_thread",
+      },
+      credential,
+    );
+    const result = await result2.json();
     expect(result.result.structuredContent).toMatchObject({
       operationId: "legacy-" + state,
       state,
     });
     expect(result.result.structuredContent).not.toHaveProperty("delivery");
-    for (const workspace of ["project-folder", "worktree"]) {
-      const conflict = await (
-        await f.rpc(
-          "tools/call",
-          {
-            arguments: {
-              ...input,
-              operationKey: state === "accepted" ? "legacy" : "unresolved",
-              workspace,
-            },
-            name: "bb_start_thread",
+    await Array.fromAsync(["project-folder", "worktree"], async (workspace) => {
+      const result3 = await f.rpc(
+        "tools/call",
+        {
+          arguments: {
+            ...input,
+            operationKey: state === "accepted" ? "legacy" : "unresolved",
+            workspace,
           },
-          credential,
-        )
-      ).json();
+          name: "bb_start_thread",
+        },
+        credential,
+      );
+      const conflict = await result3.json();
       expect(conflict.result.content).toEqual([{ text: "OPERATION_CONFLICT", type: "text" }]);
-    }
-  }
+    });
+  });
   expect(f.host.harness.inspection.sdk.callsTo("threads.spawn")).toHaveLength(0);
   expect(f.host.harness.inspection.sdk.calls.map((c) => c.path)).toEqual(["threads.get"]);
 });

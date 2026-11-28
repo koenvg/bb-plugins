@@ -29,27 +29,31 @@ function policy(issuer: string): Config {
     remoteEnabled: true,
   };
 }
-async function credential(issuer: string) {
-  return new SignJWT({ scope: "bb.read" })
-    .setProtectedHeader({ alg: "RS256", kid: "issuer-test" })
-    .setIssuer(issuer)
-    .setSubject("owner-1")
-    .setAudience("https://mcp.example.org/mcp")
-    .setExpirationTime(Math.floor(Date.now() / 1000) + 300)
-    .sign(pair.privateKey);
+function credential(issuer: string) {
+  return Promise.try(() => {
+    return new SignJWT({ scope: "bb.read" })
+      .setProtectedHeader({ alg: "RS256", kid: "issuer-test" })
+      .setIssuer(issuer)
+      .setSubject("owner-1")
+      .setAudience("https://mcp.example.org/mcp")
+      .setExpirationTime(Math.floor(Date.now() / 1000) + 300)
+      .sign(pair.privateKey);
+  });
 }
 function discovery(configured: string, discovered = configured) {
   const discoveryURL = configured.replace(/\/$/, "") + "/.well-known/openid-configuration";
-  return vi.fn<typeof fetch>(async (input) => {
-    const url = String(input);
-    if (url === discoveryURL) {
-      return Response.json({ issuer: discovered, jwks_uri: "https://issuer.example.org/keys" });
-    }
-    if (url === "https://issuer.example.org/keys") {
-      return Response.json(jwks);
-    }
-    throw new Error("Unexpected discovery or key URL: " + url);
-  });
+  return vi.fn<typeof fetch>((input) =>
+    Promise.try(() => {
+      const url = String(input);
+      if (url === discoveryURL) {
+        return Response.json({ issuer: discovered, jwks_uri: "https://issuer.example.org/keys" });
+      }
+      if (url === "https://issuer.example.org/keys") {
+        return Response.json(jwks);
+      }
+      throw new Error("Unexpected discovery or key URL: " + url);
+    }),
+  );
 }
 it.each(issuers)(
   "uses one discovery separator and retains exact issuer identity: %s",

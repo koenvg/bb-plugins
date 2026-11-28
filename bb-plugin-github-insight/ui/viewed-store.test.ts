@@ -5,12 +5,11 @@ import { createViewedStore, effectiveMarks } from "./viewed-store";
 const THREAD = "thr_1";
 
 function deferred() {
-  let resolve!: (result: ActionResult) => void;
-  const promise = new Promise<ActionResult>((done) => (resolve = done));
+  const { promise, resolve } = Promise.withResolvers<ActionResult>();
   return { promise, resolve };
 }
 
-const ok = async (): Promise<ActionResult> => ({ kind: "ok" });
+const ok = (): Promise<ActionResult> => Promise.try(() => ({ kind: "ok" }));
 
 function marksOf(store: ReturnType<typeof createViewedStore>, base: Record<string, string>) {
   return effectiveMarks(store.get(THREAD), base);
@@ -40,10 +39,12 @@ describe("createViewedStore", () => {
   it("reverts a failed save and reports the error", async () => {
     const store = createViewedStore();
 
-    await store.setViewed(THREAD, "a.ts", "1:aa", async () => ({
-      kind: "error",
-      message: "disk full",
-    }));
+    await store.setViewed(THREAD, "a.ts", "1:aa", () =>
+      Promise.try(() => ({
+        kind: "error",
+        message: "disk full",
+      })),
+    );
 
     expect(marksOf(store, {})).toEqual({});
     expect(store.get(THREAD).error).toBe("Could not save viewed state: disk full");
@@ -52,9 +53,11 @@ describe("createViewedStore", () => {
   it("reverts a save that throws", async () => {
     const store = createViewedStore();
 
-    await store.setViewed(THREAD, "a.ts", null, async () => {
-      throw new Error("offline");
-    });
+    await store.setViewed(THREAD, "a.ts", null, () =>
+      Promise.try(() => {
+        throw new Error("offline");
+      }),
+    );
 
     expect(marksOf(store, { "a.ts": "1:aa" })).toEqual({ "a.ts": "1:aa" });
     expect(store.get(THREAD).error).toBe("Could not save viewed state: offline");
@@ -115,10 +118,12 @@ describe("createViewedStore", () => {
     const store = createViewedStore();
     await store.setViewed(THREAD, "a.ts", "1:aa", ok);
 
-    await store.setViewed(THREAD, "a.ts", null, async () => ({
-      kind: "error",
-      message: "disk full",
-    }));
+    await store.setViewed(THREAD, "a.ts", null, () =>
+      Promise.try(() => ({
+        kind: "error",
+        message: "disk full",
+      })),
+    );
 
     expect(marksOf(store, {})).toEqual({ "a.ts": "1:aa" });
   });
@@ -164,7 +169,9 @@ describe("createViewedStore", () => {
     const store = createViewedStore();
     store.setCollapsed(THREAD, "a.ts", false);
 
-    await store.prune(THREAD, ["a.ts"], async () => ({ kind: "error", message: "disk full" }));
+    await store.prune(THREAD, ["a.ts"], () =>
+      Promise.try(() => ({ kind: "error", message: "disk full" })),
+    );
 
     expect(marksOf(store, { "a.ts": "1:aa", "b.ts": "1:bb" })).toEqual({ "b.ts": "1:bb" });
     expect(store.get(THREAD).collapsed.has("a.ts")).toBe(false);
@@ -173,10 +180,12 @@ describe("createViewedStore", () => {
 
   it("keeps a save error when stale marks are removed", async () => {
     const store = createViewedStore();
-    await store.setViewed(THREAD, "a.ts", "1:aa", async () => ({
-      kind: "error",
-      message: "disk full",
-    }));
+    await store.setViewed(THREAD, "a.ts", "1:aa", () =>
+      Promise.try(() => ({
+        kind: "error",
+        message: "disk full",
+      })),
+    );
 
     await store.prune(THREAD, ["b.ts"], ok);
 

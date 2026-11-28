@@ -33,8 +33,9 @@ function byPosition(a: ListedCommentDraft, b: ListedCommentDraft): number {
 
 async function draftRows(kv: PluginKvStorage, pr: PullRequestRef) {
   const prefix = prefixOf(pr);
+  const result = await kv.list(prefix);
   return Promise.all(
-    (await kv.list(prefix)).map(async (key) => ({
+    result.map(async (key) => ({
       draft: draftSchema.safeParse(await kv.get(key)),
       key,
       reviewThreadId: key.slice(prefix.length),
@@ -67,8 +68,9 @@ export function createDraftStore(kv: PluginKvStorage) {
 
     async comments(pr: PullRequestRef): Promise<ListedCommentDraft[]> {
       const prefix = commentPrefixOf(pr);
+      const result2 = await kv.list(prefix);
       const listed = await Promise.all(
-        (await kv.list(prefix)).map(async (key) => {
+        result2.map(async (key) => {
           const draft = readCommentDraft(await kv.get(key));
           return draft === null ? null : { id: key.slice(prefix.length), ...draft };
         }),

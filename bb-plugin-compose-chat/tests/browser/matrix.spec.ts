@@ -217,25 +217,31 @@ for (const entry of cases) {
         await testInfo.attach(entry.screenshot, { body: png, contentType: "image/png" });
 
         const sources: Record<string, string> = {};
-        for (const path of [
-          "dist/app.js",
-          "dist/app.css",
-          "tests/preview.html",
-          "tests/browser-checks.js",
-          "tests/fixture-shine.svg",
-        ]) {
-          const asset = await request.get(`/${path}`);
-          expect(asset.ok()).toBe(true);
-          sources[path] = hash(await asset.body());
-        }
-        for (const path of [
-          "tests/browser/matrix.spec.ts",
-          "tests/browser-evidence.ts",
-          "tests/preview-server.ts",
-          "playwright.config.ts",
-        ]) {
-          sources[path] = hash(await readFile(new URL(`../../${path}`, import.meta.url)));
-        }
+        await Array.fromAsync(
+          [
+            "dist/app.js",
+            "dist/app.css",
+            "tests/preview.html",
+            "tests/browser-checks.js",
+            "tests/fixture-shine.svg",
+          ],
+          async (path) => {
+            const asset = await request.get(`/${path}`);
+            expect(asset.ok()).toBe(true);
+            sources[path] = hash(await asset.body());
+          },
+        );
+        await Array.fromAsync(
+          [
+            "tests/browser/matrix.spec.ts",
+            "tests/browser-evidence.ts",
+            "tests/preview-server.ts",
+            "playwright.config.ts",
+          ],
+          async (path) => {
+            sources[path] = hash(await readFile(new URL(`../../${path}`, import.meta.url)));
+          },
+        );
         const provenance = testInfo.outputPath(`${entry.screenshot}.provenance.json`);
         await writeFile(
           provenance,

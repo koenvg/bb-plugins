@@ -35,11 +35,19 @@ function useReviewEnvironment(): { settled: boolean; environment: ReviewEnvironm
   });
   useEffect(() => {
     let current = true;
-    rpc.call("getPrimaryHost", {}).then(
-      ({ hostId }) =>
-        current && setState({ environment: reviewEnvironment(hostId), settled: true }),
-      () => current && setState({ environment: undefined, settled: true }),
-    );
+    async function readEnvironment() {
+      let environment: ReviewEnvironment;
+      try {
+        const { hostId } = await rpc.call("getPrimaryHost", {});
+        environment = reviewEnvironment(hostId);
+      } catch {
+        environment = undefined;
+      }
+      if (current) {
+        setState({ environment, settled: true });
+      }
+    }
+    void readEnvironment();
     return () => {
       current = false;
     };

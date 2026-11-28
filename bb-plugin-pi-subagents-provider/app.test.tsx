@@ -22,7 +22,7 @@ function render(
   return renderSlot(
     app.pendingInteractions[0] ?? missingValue("Expected app.pendingInteractions[0]"),
     {
-      cancel: handlers.cancel ?? (async () => undefined),
+      cancel: handlers.cancel ?? (() => Promise.resolve(undefined)),
       interaction: {
         createdAt: 0,
         expiresAt: null,
@@ -31,14 +31,14 @@ function render(
         threadId: "thr_test",
         title: "Allow access?",
       },
-      submit: handlers.submit ?? (async () => undefined),
+      submit: handlers.submit ?? (() => Promise.resolve(undefined)),
     },
   );
 }
 
 describe("pi extension ui interaction", () => {
   it("keeps the full question and successful submission locked", async () => {
-    const submit = vi.fn(async () => undefined);
+    const submit = vi.fn(() => Promise.resolve(undefined));
     const title = "Long question ".repeat(30);
     const view = render(
       { fullTitle: title, method: "input", placeholder: "answer", requestId: "ui-long" },
@@ -69,7 +69,7 @@ describe("pi extension ui interaction", () => {
   });
 
   it("submits the chosen option label for a select dialog", async () => {
-    const submit = vi.fn(async () => undefined);
+    const submit = vi.fn(() => Promise.resolve(undefined));
     const view = render(
       { method: "select", options: ["Allow once", "Deny"], requestId: "ui-1" },
       { submit },
@@ -91,7 +91,7 @@ describe("pi extension ui interaction", () => {
   });
 
   it("submits a boolean for a confirm dialog", async () => {
-    const submit = vi.fn(async () => undefined);
+    const submit = vi.fn(() => Promise.resolve(undefined));
     const view = render(
       { message: "This modifies files.", method: "confirm", requestId: "ui-2" },
       { submit },
@@ -102,7 +102,7 @@ describe("pi extension ui interaction", () => {
   });
 
   it("submits typed text for an input dialog", async () => {
-    const submit = vi.fn(async () => undefined);
+    const submit = vi.fn(() => Promise.resolve(undefined));
     const view = render(
       { method: "input", placeholder: "type here", requestId: "ui-3" },
       { submit },
@@ -115,7 +115,7 @@ describe("pi extension ui interaction", () => {
   });
 
   it("renders editor prefill and submits the edited text", async () => {
-    const submit = vi.fn(async () => undefined);
+    const submit = vi.fn(() => Promise.resolve(undefined));
     const view = render({ method: "editor", prefill: "line one", requestId: "ui-4" }, { submit });
     const editor =
       view.container.querySelector("textarea") ?? missingValue("Expected a non-null value");
@@ -125,7 +125,7 @@ describe("pi extension ui interaction", () => {
   });
 
   it("renders the unwrapped payload the host passes to plugin components", async () => {
-    const submit = vi.fn(async () => undefined);
+    const submit = vi.fn(() => Promise.resolve(undefined));
     const view = render(
       {
         method: "select",
@@ -140,7 +140,7 @@ describe("pi extension ui interaction", () => {
   });
 
   it("still renders the wrapped stored-payload shape for robustness", async () => {
-    const submit = vi.fn(async () => undefined);
+    const submit = vi.fn(() => Promise.resolve(undefined));
     const view = render(
       undefined,
       { submit },
@@ -156,7 +156,7 @@ describe("pi extension ui interaction", () => {
   });
 
   it("offers cancel for an unrenderable payload", async () => {
-    const cancel = vi.fn(async () => undefined);
+    const cancel = vi.fn(() => Promise.resolve(undefined));
     const view = render({ broken: true }, { cancel });
     expect(view.getByText(/could not be displayed/)).toBeDefined();
     fireEvent.click(view.getByText("Cancel"));
@@ -164,7 +164,7 @@ describe("pi extension ui interaction", () => {
   });
 
   it("offers cancel for a rendered dialog", async () => {
-    const cancel = vi.fn(async () => undefined);
+    const cancel = vi.fn(() => Promise.resolve(undefined));
     const view = render({ method: "select", options: ["A"], requestId: "ui-1" }, { cancel });
     fireEvent.click(view.getByText("Cancel"));
     await vi.waitFor(() => expect(cancel).toHaveBeenCalled());
@@ -196,43 +196,45 @@ it("registers a thread action tab that restores the requested captured child", a
   if (!tab) {
     throw new Error("Subagents thread action tab is missing");
   }
-  const list = vi.fn<PluginBrowserBbSdk["threads"]["events"]["list"]>(async () => [
-    {
-      createdAt: 1,
-      data: {
-        kind: "pi-subagents-provider/pi-subagents-view",
-        payload: {
-          availability: "available",
-          kind: "pi-subagents-view",
-          omitted: 0,
-          reason: "",
-          rows: [
-            {
-              capture: { capturedAt: 1, finalOutput: "Review accepted", status: "captured" },
-              generation: 1,
-              id: "child-1",
-              incomplete: false,
-              kind: "subagent",
-              label: "Reviewer",
-              observedAt: 1,
-              runId: "run-1",
-              sessionId: "pi-owned",
-              source: "background",
-              state: "complete",
-            },
-          ],
-          updatedAt: 1,
-          version: 1,
+  const list = vi.fn<PluginBrowserBbSdk["threads"]["events"]["list"]>(() =>
+    Promise.try(() => [
+      {
+        createdAt: 1,
+        data: {
+          kind: "pi-subagents-provider/pi-subagents-view",
+          payload: {
+            availability: "available",
+            kind: "pi-subagents-view",
+            omitted: 0,
+            reason: "",
+            rows: [
+              {
+                capture: { capturedAt: 1, finalOutput: "Review accepted", status: "captured" },
+                generation: 1,
+                id: "child-1",
+                incomplete: false,
+                kind: "subagent",
+                label: "Reviewer",
+                observedAt: 1,
+                runId: "run-1",
+                sessionId: "pi-owned",
+                source: "background",
+                state: "complete",
+              },
+            ],
+            updatedAt: 1,
+            version: 1,
+          },
+          providerThreadId: "pi-owned",
         },
-        providerThreadId: "pi-owned",
+        id: "event-1",
+        scope: { kind: "thread" },
+        seq: 1,
+        threadId: "owned-thread",
+        type: "thread/extensionState/updated",
       },
-      id: "event-1",
-      scope: { kind: "thread" },
-      seq: 1,
-      threadId: "owned-thread",
-      type: "thread/extensionState/updated",
-    },
-  ]);
+    ]),
+  );
   const scrollIntoView = HTMLElement.prototype.scrollIntoView;
   HTMLElement.prototype.scrollIntoView = vi.fn();
   try {
@@ -242,9 +244,8 @@ it("registers a thread action tab that restores the requested captured child", a
       threadId: "owned-thread",
     };
     const view = renderSlot(tab, panelProps, { sdk: { threads: { events: { list } } } });
-    expect((await view.findByRole("article", { name: "Child detail" })).textContent).toContain(
-      "Review accepted",
-    );
+    const byRole = await view.findByRole("article", { name: "Child detail" });
+    expect(byRole.textContent).toContain("Review accepted");
     expect(list).toHaveBeenCalledWith(
       expect.objectContaining({
         threadId: "owned-thread",

@@ -91,14 +91,17 @@ describe("authenticated bounded image host", () => {
   });
   it("rejects repository and path traversal before starting gh", async () => {
     resetGh();
-    for (const input of [
-      { ...request, repo: ".." },
-      { ...request, path: "../secret.png" },
-    ]) {
-      expect(
-        await host.handlers.readPrImage(input, { signal: new AbortController().signal } as never),
-      ).toMatchObject({ code: "read", kind: "error" });
-    }
+    await Array.fromAsync(
+      [
+        { ...request, repo: ".." },
+        { ...request, path: "../secret.png" },
+      ],
+      async (input) => {
+        expect(
+          await host.handlers.readPrImage(input, { signal: new AbortController().signal } as never),
+        ).toMatchObject({ code: "read", kind: "error" });
+      },
+    );
     expect(state.calls).toEqual([]);
   });
   it("compares pinned fork refs through the authenticated GitHub API in the base repository", async () => {
@@ -127,9 +130,9 @@ describe("authenticated bounded image host", () => {
     [{ stderr: "secret HTTP 404" }, "missing"],
     [{ code: "ABORT_ERR" }, "read"],
     [{ killed: true }, "read"],
-  ])("returns sanitized failures without partial data", async (error, code) => {
+  ])("returns sanitized failures without partial data", async (failure, code) => {
     resetGh();
-    state.error = error;
+    state.error = failure;
     const result = await host.handlers.readPrImage(request, {
       signal: new AbortController().signal,
     } as never);

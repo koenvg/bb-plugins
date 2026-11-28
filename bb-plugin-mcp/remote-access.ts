@@ -270,11 +270,25 @@ export function remoteAccess(options: {
           new Request(resource, { headers, method: request.method, signal: controller.signal }),
           { parsedBody: parsed },
         ),
-        new Promise<never>((_resolve, reject) =>
-          controller.signal.addEventListener("abort", () => reject(new Error("REQUEST_ABORTED")), {
-            once: true,
-          }),
-        ),
+        (() => {
+          const {
+            promise: pendingPromise,
+            resolve: _resolve,
+            reject,
+          } = Promise.withResolvers<never>();
+          try {
+            controller.signal.addEventListener(
+              "abort",
+              () => reject(new Error("REQUEST_ABORTED")),
+              {
+                once: true,
+              },
+            );
+          } catch (error) {
+            reject(error);
+          }
+          return pendingPromise;
+        })(),
       ]);
       const text = await result.text();
       if (Buffer.byteLength(text) > bound.responseBytes) {
@@ -323,10 +337,16 @@ export function remoteAccess(options: {
           controller.abort();
           send(response, 503, "ACCESS_DISABLED");
         }
-        await new Promise<void>((resolve) => {
-          instance.close(() => resolve());
-          instance.closeAllConnections();
-        });
+        await (() => {
+          const { promise: pendingPromise3, resolve, reject: fail } = Promise.withResolvers<void>();
+          try {
+            instance.close(() => resolve());
+            instance.closeAllConnections();
+          } catch (error) {
+            fail(error);
+          }
+          return pendingPromise3;
+        })();
         state = "stopped";
       })().finally(() => {
         closing = undefined;
@@ -351,13 +371,19 @@ export function remoteAccess(options: {
       });
       const instance = listener;
       try {
-        starting = new Promise<void>((resolve, reject) => {
-          instance.once("error", reject);
-          instance.listen(options.connection.port, "127.0.0.1", () => {
-            instance.off("error", reject);
-            resolve();
-          });
-        });
+        starting = (() => {
+          const { promise: pendingPromise2, resolve, reject } = Promise.withResolvers<void>();
+          try {
+            instance.once("error", reject);
+            instance.listen(options.connection.port, "127.0.0.1", () => {
+              instance.off("error", reject);
+              resolve();
+            });
+          } catch (error) {
+            reject(error);
+          }
+          return pendingPromise2;
+        })();
         await starting;
         state = "listening";
       } catch {

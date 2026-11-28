@@ -44,30 +44,36 @@ function writesWith(overrides: Partial<Deps> = {}) {
   const refreshed: string[] = [];
   const warnings: string[] = [];
   const writes = createPrWrites({
-    cachedPr: async () => cached,
-    disablePullRequestAutoMerge: async (...args) => {
-      autoMerges.push(["disable", ...args]);
-      return { data: {} };
-    },
-    enablePullRequestAutoMerge: async (...args) => {
-      autoMerges.push(["enable", ...args]);
-      return { data: {} };
-    },
-    enqueuePullRequest: async (...args) => {
-      enqueues.push(args);
-      return { data: {} };
-    },
-    mergePullRequest: async (...args) => {
-      merges.push(args);
-      return { data: {} };
-    },
-    refreshAfterWrite: async (threadId) => {
-      refreshed.push(threadId);
-    },
-    updatePullRequestBranch: async (...args) => {
-      updates.push(args);
-      return { data: {} };
-    },
+    cachedPr: () => Promise.try(() => cached),
+    disablePullRequestAutoMerge: (...args) =>
+      Promise.try(() => {
+        autoMerges.push(["disable", ...args]);
+        return { data: {} };
+      }),
+    enablePullRequestAutoMerge: (...args) =>
+      Promise.try(() => {
+        autoMerges.push(["enable", ...args]);
+        return { data: {} };
+      }),
+    enqueuePullRequest: (...args) =>
+      Promise.try(() => {
+        enqueues.push(args);
+        return { data: {} };
+      }),
+    mergePullRequest: (...args) =>
+      Promise.try(() => {
+        merges.push(args);
+        return { data: {} };
+      }),
+    refreshAfterWrite: (threadId) =>
+      Promise.try(() => {
+        refreshed.push(threadId);
+      }),
+    updatePullRequestBranch: (...args) =>
+      Promise.try(() => {
+        updates.push(args);
+        return { data: {} };
+      }),
     warn: (message) => warnings.push(message),
     ...overrides,
   });
@@ -91,10 +97,11 @@ describe("runPrAction", () => {
 
   it("enqueues with the cached PR id and the head commit the tab showed", async () => {
     const { writes, merges, enqueues, refreshed } = writesWith({
-      cachedPr: async () => ({
-        ...cached,
-        insight: { ...insight, mergeAction: { kind: "enqueue" } },
-      }),
+      cachedPr: () =>
+        Promise.try(() => ({
+          ...cached,
+          insight: { ...insight, mergeAction: { kind: "enqueue" } },
+        })),
     });
 
     const result = await writes.runPrAction({ ...request, action: "enqueue" });
@@ -117,10 +124,11 @@ describe("runPrAction", () => {
 
   it("does not enqueue a PR that is already queued", async () => {
     const { writes, enqueues } = writesWith({
-      cachedPr: async () => ({
-        ...cached,
-        insight: { ...insight, mergeAction: { kind: "queued" } },
-      }),
+      cachedPr: () =>
+        Promise.try(() => ({
+          ...cached,
+          insight: { ...insight, mergeAction: { kind: "queued" } },
+        })),
     });
 
     const result = await writes.runPrAction({ ...request, action: "enqueue" });
@@ -134,7 +142,7 @@ describe("runPrAction", () => {
     [{ kind: "error", message: "bb is down" }, "bb is down"],
     [{ kind: "not_cached" }, "Refresh the PR and try again."],
   ])("does not merge when the PR is %j", async (cachedPr, message) => {
-    const { writes, merges } = writesWith({ cachedPr: async () => cachedPr });
+    const { writes, merges } = writesWith({ cachedPr: () => Promise.try(() => cachedPr) });
 
     expect(await writes.runPrAction(request)).toEqual({ kind: "error", message });
     expect(merges).toEqual([]);
@@ -142,7 +150,8 @@ describe("runPrAction", () => {
 
   it("does not merge when the cached PR offers no merge", async () => {
     const { writes, merges } = writesWith({
-      cachedPr: async () => ({ ...cached, insight: { ...insight, mergeAction: { kind: "none" } } }),
+      cachedPr: () =>
+        Promise.try(() => ({ ...cached, insight: { ...insight, mergeAction: { kind: "none" } } })),
     });
 
     const result = await writes.runPrAction(request);
@@ -162,9 +171,10 @@ describe("runPrAction", () => {
 
   it("gives the GitHub error text and does not refresh when GitHub rejects the merge", async () => {
     const { writes, refreshed } = writesWith({
-      mergePullRequest: async () => {
-        throw new GhFailureError({ kind: "failed", message: "Head branch was modified" });
-      },
+      mergePullRequest: () =>
+        Promise.try(() => {
+          throw new GhFailureError({ kind: "failed", message: "Head branch was modified" });
+        }),
     });
 
     const result = await writes.runPrAction(request);
@@ -175,9 +185,10 @@ describe("runPrAction", () => {
 
   it("reports the merge as done and only warns when the refresh after it fails", async () => {
     const { writes, warnings } = writesWith({
-      refreshAfterWrite: async () => {
-        throw new Error("host gone");
-      },
+      refreshAfterWrite: () =>
+        Promise.try(() => {
+          throw new Error("host gone");
+        }),
     });
 
     expect(await writes.runPrAction(request)).toEqual({ kind: "ok" });
@@ -196,7 +207,9 @@ describe("runPrAction branch update and auto-merge", () => {
   ] as const)(
     "updates the branch for %s with the head commit the tab showed",
     async (action, updateMethod) => {
-      const { writes, updates, refreshed } = writesWith({ cachedPr: async () => behind });
+      const { writes, updates, refreshed } = writesWith({
+        cachedPr: () => Promise.try(() => behind),
+      });
 
       const result = await writes.runPrAction({ ...request, action });
 
@@ -218,7 +231,7 @@ describe("runPrAction branch update and auto-merge", () => {
   });
 
   it("does not update the branch after a new head commit", async () => {
-    const { writes, updates } = writesWith({ cachedPr: async () => behind });
+    const { writes, updates } = writesWith({ cachedPr: () => Promise.try(() => behind) });
 
     const result = await writes.runPrAction({
       ...request,
@@ -232,10 +245,11 @@ describe("runPrAction branch update and auto-merge", () => {
 
   it("enables auto-merge with the offered method and the head commit the tab showed", async () => {
     const { writes, autoMerges } = writesWith({
-      cachedPr: async () => ({
-        ...cached,
-        insight: { ...insight, autoMergeAction: { kind: "enable", method: "SQUASH" } },
-      }),
+      cachedPr: () =>
+        Promise.try(() => ({
+          ...cached,
+          insight: { ...insight, autoMergeAction: { kind: "enable", method: "SQUASH" } },
+        })),
     });
 
     const result = await writes.runPrAction({ ...request, action: "enable-auto-merge" });
@@ -248,10 +262,11 @@ describe("runPrAction branch update and auto-merge", () => {
 
   it("disables auto-merge that is on", async () => {
     const { writes, autoMerges } = writesWith({
-      cachedPr: async () => ({
-        ...cached,
-        insight: { ...insight, autoMergeAction: { kind: "disable", method: "SQUASH" } },
-      }),
+      cachedPr: () =>
+        Promise.try(() => ({
+          ...cached,
+          insight: { ...insight, autoMergeAction: { kind: "disable", method: "SQUASH" } },
+        })),
     });
 
     const result = await writes.runPrAction({ ...request, action: "disable-auto-merge" });
@@ -262,10 +277,11 @@ describe("runPrAction branch update and auto-merge", () => {
 
   it("disables auto-merge also after a new head commit", async () => {
     const { writes, autoMerges } = writesWith({
-      cachedPr: async () => ({
-        ...cached,
-        insight: { ...insight, autoMergeAction: { kind: "disable", method: "SQUASH" } },
-      }),
+      cachedPr: () =>
+        Promise.try(() => ({
+          ...cached,
+          insight: { ...insight, autoMergeAction: { kind: "disable", method: "SQUASH" } },
+        })),
     });
 
     const result = await writes.runPrAction({

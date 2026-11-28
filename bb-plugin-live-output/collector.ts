@@ -205,7 +205,8 @@ export class OutputCollector {
       throw new Error("Collector already running");
     }
     this.running = true;
-    return new Promise((resolve) => {
+    const { promise, resolve, reject } = Promise.withResolvers<void>();
+    try {
       const abort = () => this.dispose();
       signal.addEventListener("abort", abort, { once: true });
       this.endService = () => {
@@ -216,7 +217,10 @@ export class OutputCollector {
         void this.work();
       }, 1000);
       void this.work();
-    });
+    } catch (error) {
+      reject(error);
+    }
+    return promise;
   }
 
   dispose(): void {
@@ -462,13 +466,17 @@ export class OutputCollector {
         this.discovery = { archived: false, limited: false, offset: 0, seen: new Set() };
       }
       let discoveryRead = false;
-      for (let starts = 0; starts < 20 && !this.disposed;) {
+      let starts = 0;
+      const readNext = async (): Promise<void> => {
+        if (starts >= 20 || this.disposed) {
+          return;
+        }
         const now = Date.now();
         while (this.readStarts.length && this.readStarts[0] <= now - 1000) {
           this.readStarts.shift();
         }
         if (this.readStarts.length >= 20) {
-          break;
+          return;
         }
         const preferBackground = this.laneChoice === 4;
         const observation =
@@ -478,9 +486,9 @@ export class OutputCollector {
           if (!discoveryRead && this.discovery) {
             discoveryRead = true;
             await this.discoverPage();
-            continue;
+            return readNext();
           }
-          break;
+          return;
         }
         this.laneChoice = (this.laneChoice + 1) % 5;
         starts += 1;
@@ -488,6 +496,7 @@ export class OutputCollector {
         const id = observation.metadata.id;
         this.readingId = id;
         const operation = this.missing.has(id) ? "threads.get" : "threads.events.list";
+        let stale = false;
         try {
           if (operation === "threads.get") {
             await this.confirmThread(observation);
@@ -495,20 +504,22 @@ export class OutputCollector {
             await this.readPage(observation);
           }
         } catch (error) {
-          if (this.disposed || observation.deleted || this.threads.get(id) !== observation) {
-            continue;
+          stale = this.disposed || observation.deleted || this.threads.get(id) !== observation;
+          if (!stale) {
+            this.recordFailure(operation, error);
+            observation.retryAt = Date.now() + 3000;
+            this.enqueue(observation);
           }
-          this.recordFailure(operation, error);
-          observation.retryAt = Date.now() + 3000;
-          this.enqueue(observation);
         } finally {
           this.readingId = null;
         }
-        if (starts >= 5 && !discoveryRead && this.discovery && !this.disposed) {
+        if (!stale && starts >= 5 && !discoveryRead && this.discovery && !this.disposed) {
           discoveryRead = true;
           await this.discoverPage();
         }
-      }
+        return readNext();
+      };
+      await readNext();
       if (!discoveryRead && this.discovery && !this.disposed) {
         await this.discoverPage();
       }

@@ -105,8 +105,8 @@ vi.mock("@pierre/diffs/react", () => ({
 class VisibleAtOnce {
   private readonly callback: IntersectionObserverCallback;
 
-  constructor(callback: IntersectionObserverCallback) {
-    this.callback = callback;
+  constructor(onIntersection: IntersectionObserverCallback) {
+    this.callback = onIntersection;
   }
   observe(target: Element) {
     this.callback(
@@ -122,8 +122,8 @@ const resizeCallbacks = new Set<ResizeObserverCallback>();
 class RecordedResizeObserver {
   private readonly callback: ResizeObserverCallback;
 
-  constructor(callback: ResizeObserverCallback) {
-    this.callback = callback;
+  constructor(onResize: ResizeObserverCallback) {
+    this.callback = onResize;
   }
   observe() {
     resizeCallbacks.add(this.callback);
@@ -213,7 +213,15 @@ function stopListening() {
   summaryListener = undefined;
 }
 
-const quietly = () => new Promise((resolve) => setTimeout(resolve, 20));
+const quietly = () => {
+  const { promise: pendingPromise, resolve, reject: fail } = Promise.withResolvers();
+  try {
+    setTimeout(resolve, 20);
+  } catch (error) {
+    fail(error);
+  }
+  return pendingPromise;
+};
 
 function renderTab(...results: ReviewResult[]) {
   return renderTabWith({}, ...results);
@@ -429,16 +437,21 @@ describe("PR raster review", () => {
     };
     const slot = renderTabWith(
       {
-        getPrImage: () =>
-          new Promise((resolve) => {
-            finishImage = resolve;
-          }),
+        getPrImage: () => {
+          const { promise: pendingPromise3, resolve } =
+            Promise.withResolvers<Parameters<NonNullable<typeof finishImage>>[0]>();
+          finishImage = resolve;
+          return pendingPromise3;
+        },
         getReview: () =>
           (count += 1) === 1
             ? value
-            : new Promise((resolve) => {
+            : (() => {
+                const { promise: pendingPromise2, resolve } =
+                  Promise.withResolvers<Parameters<NonNullable<typeof finishReview>>[0]>();
                 finishReview = resolve;
-              }),
+                return pendingPromise2;
+              })(),
       },
       value,
     );
@@ -446,17 +459,19 @@ describe("PR raster review", () => {
     await act(async () => {
       await slot.behavior.emitRealtime("review.updated", { threadId: "thr_1" });
     });
-    await act(async () =>
-      finishImage?.({
-        content: "iVBORw0KGgoAAAAA",
-        kind: "ready",
-        mime: "image/png",
-        sizeBytes: 12,
-      }),
+    await act(() =>
+      Promise.try(() =>
+        finishImage?.({
+          content: "iVBORw0KGgoAAAAA",
+          kind: "ready",
+          mime: "image/png",
+          sizeBytes: 12,
+        }),
+      ),
     );
     expect(create).not.toHaveBeenCalled();
     expect(slot.queryByRole("img", { name: /^After:/ })).toBeNull();
-    await act(async () => finishReview?.(value));
+    await act(() => Promise.try(() => finishReview?.(value)));
     await waitFor(() => expect(callsTo(slot, "getPrImage")).toHaveLength(2));
     create.mockRestore();
     revoke.mockRestore();
@@ -504,9 +519,8 @@ describe("Files tab", () => {
   it("shows the path and 'Diff not available' for a file without a patch", async () => {
     const slot = renderTab(recorded);
 
-    const row = requireFixtureValue(
-      (await slot.findByText("plugins/github-insight/package-lock.json")).closest("section"),
-    );
+    const byText = await slot.findByText("plugins/github-insight/package-lock.json");
+    const row = requireFixtureValue(byText.closest("section"));
     expect(within(row).getByText("Diff not available")).toBeTruthy();
   });
 
@@ -555,7 +569,7 @@ describe("Files tab", () => {
     await first.findByText("3 files changed");
     first.unmount();
 
-    const pending = new Promise<ReviewResult>(() => {});
+    const pending = Promise.withResolvers<ReviewResult>().promise;
     const again = renderTabWith({ getReview: () => pending }, recorded);
 
     expect(again.getByText("3 files changed")).toBeTruthy();
@@ -774,9 +788,8 @@ describe("Files tab viewed files", () => {
 
     fireEvent.click(await slot.findByRole("checkbox", { name: `Viewed ${APP}` }));
 
-    expect((await slot.findByRole("alert")).textContent).toBe(
-      "Could not save viewed state: disk full",
-    );
+    const byRole = await slot.findByRole("alert");
+    expect(byRole.textContent).toBe("Could not save viewed state: disk full");
     expect(checkbox(slot, APP).checked).toBe(false);
     expect(diffOf(slot, APP).dataset.collapsed).toBe("false");
   });
@@ -820,8 +833,9 @@ describe("Files tab threads", () => {
   it("shows the thread count in the file header", async () => {
     const slot = renderTab(threaded);
 
+    const allByTestId = await slot.findAllByTestId("file-diff");
     const diff = requireFixtureValue(
-      (await slot.findAllByTestId("file-diff")).find((candidate) =>
+      allByTestId.find((candidate) =>
         within(candidate)
           .queryAllByTestId("line-annotation")
           .some((annotation) => annotation.textContent?.includes(OPEN_THREAD)),
@@ -1007,7 +1021,8 @@ describe("Files tab drafts", () => {
 
     await slot.behavior.emitRealtime("review.drafts-updated", { threadId: "thr_1" });
 
-    expect((await findDraft(slot)).box.value).toBe("Renamed in abc123");
+    const draft2 = await findDraft(slot);
+    expect(draft2.box.value).toBe("Renamed in abc123");
     expect(methods(slot)).toEqual(["getReview", "getDrafts"]);
   });
 
@@ -1033,14 +1048,16 @@ describe("Files tab drafts", () => {
 
     await slot.behavior.emitRealtime("review.drafts-updated", { threadId: "thr_1" });
 
-    expect((await findDraft(slot)).box.value).toBe("Renamed in abc123");
+    const draft3 = await findDraft(slot);
+    expect(draft3.box.value).toBe("Renamed in abc123");
     expect(methods(slot)).toEqual(["getReview", "getDrafts", "getReview"]);
   });
 
   it("has 'Discard' only on a thread with a draft", async () => {
     const slot = renderTab(withDraft(PLACED));
 
-    const card = within(requireFixtureValue((await findDraft(slot)).section.closest("article")));
+    const draft4 = await findDraft(slot);
+    const card = within(requireFixtureValue(draft4.section.closest("article")));
     const discard = card.getByRole("button", { name: "Discard" });
     expect(slot.getAllByRole("button", { name: "Discard" })).toEqual([discard]);
   });
@@ -1126,8 +1143,10 @@ describe("Files tab drafts", () => {
       within(requireFixtureValue(box.closest("article"))).getByRole("button", { name: "Discard" }),
     );
 
-    expect((await slot.findByRole("alert")).textContent).toBe("No pull request for this thread");
-    expect((await findDraft(slot)).box.value).toBe("Renamed in abc123");
+    const byRole2 = await slot.findByRole("alert");
+    expect(byRole2.textContent).toBe("No pull request for this thread");
+    const draft5 = await findDraft(slot);
+    expect(draft5.box.value).toBe("Renamed in abc123");
   });
 
   it("keeps the edited draft and shows the error when the post fails", async () => {
@@ -1142,8 +1161,10 @@ describe("Files tab drafts", () => {
       within(requireFixtureValue(box.closest("article"))).getByRole("button", { name: "Post" }),
     );
 
-    expect((await slot.findByRole("alert")).textContent).toBe("gh not logged in");
-    expect((await findDraft(slot)).box.value).toBe("Renamed in def456");
+    const byRole3 = await slot.findByRole("alert");
+    expect(byRole3.textContent).toBe("gh not logged in");
+    const draft6 = await findDraft(slot);
+    expect(draft6.box.value).toBe("Renamed in def456");
     expect(methods(slot)).toEqual(["getReview", "saveDraft", "reply"]);
   });
 
@@ -1183,7 +1204,8 @@ describe("Files tab drafts", () => {
 
     fireEvent.change(box, { target: { value: "Renamed in def456" } });
 
-    expect((await slot.findByRole("alert")).textContent).toBe("No pull request for this thread");
+    const byRole4 = await slot.findByRole("alert");
+    expect(byRole4.textContent).toBe("No pull request for this thread");
   });
 
   it("saves an unsaved edit before it resolves the thread", async () => {
@@ -1202,17 +1224,24 @@ describe("Files tab drafts", () => {
 
   it("does not save a reply on a thread without a draft", async () => {
     const slot = renderTab(withDraft(OUTDATED));
+    const allByTestId2 = await slot.findAllByTestId("line-annotation");
     const annotation = requireFixtureValue(
-      (await slot.findAllByTestId("line-annotation")).find((candidate) =>
-        candidate.textContent?.includes("There's no wait"),
-      ),
+      allByTestId2.find((candidate) => candidate.textContent?.includes("There's no wait")),
     );
 
     fireEvent.change(within(annotation).getByRole("textbox", { name: "Reply" }), {
       target: { value: "Half written" },
     });
     slot.unmount();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await (() => {
+      const { promise: pendingPromise4, resolve, reject: fail4 } = Promise.withResolvers();
+      try {
+        setTimeout(resolve, 0);
+      } catch (error) {
+        fail4(error);
+      }
+      return pendingPromise4;
+    })();
 
     expect(callsTo(slot, "saveDraft")).toEqual([]);
   });
@@ -1225,7 +1254,8 @@ describe("Files tab drafts", () => {
     await slot.behavior.emitRealtime("review.drafts-updated", { threadId: "thr_1" });
 
     await waitFor(() => expect(methods(slot)).toContain("getDrafts"));
-    expect((await findDraft(slot)).box.value).toBe("Renamed in def456");
+    const draft7 = await findDraft(slot);
+    expect(draft7.box.value).toBe("Renamed in def456");
   });
 });
 
@@ -1337,13 +1367,18 @@ describe("Files tab send to agent", () => {
 
   it("keeps a thread selected during the send, which was not sent", async () => {
     let finish: (result: SendToAgentResult) => void = () => {};
-    const slot = renderTabSending(() => new Promise((resolve) => (finish = resolve)), threaded);
+    const slot = renderTabSending(() => {
+      const { promise: pendingPromise5, resolve } =
+        Promise.withResolvers<Parameters<NonNullable<typeof finish>>[0]>();
+      finish = resolve;
+      return pendingPromise5;
+    }, threaded);
     await slot.findAllByTestId("line-annotation");
     fireEvent.click(checkboxOf(slot, PLACED_TEXT));
 
     fireEvent.click(slot.getByRole("button", { name: "Send 1 to agent" }));
     fireEvent.click(outdatedCheckbox(slot));
-    await act(async () => finish({ delivery: "sent", kind: "sent", threadCount: 1 }));
+    await act(() => Promise.try(() => finish({ delivery: "sent", kind: "sent", threadCount: 1 })));
 
     expect(outdatedCheckbox(slot).checked).toBe(true);
     expect(checkboxOf(slot, PLACED_TEXT).checked).toBe(false);
@@ -1369,7 +1404,8 @@ describe("Files tab send to agent", () => {
 
     fireEvent.click(slot.getByRole("button", { name: "Send 2 to agent" }));
 
-    expect((await slot.findByRole("alert")).textContent).toContain("Thread is archived");
+    const byRole5 = await slot.findByRole("alert");
+    expect(byRole5.textContent).toContain("Thread is archived");
     expect(slot.getByRole("button", { name: "Send 2 to agent" })).toBeTruthy();
   });
 
@@ -1481,7 +1517,8 @@ describe("Files tab thread actions", () => {
     typeReply(card);
     fireEvent.click(card.getByRole("button", { name: "Post" }));
 
-    expect((await card.findByRole("alert")).textContent).toBe("gh not logged in");
+    const byRole6 = await card.findByRole("alert");
+    expect(byRole6.textContent).toBe("gh not logged in");
     expect((card.getByRole("textbox", { name: "Reply" }) as HTMLTextAreaElement).value).toBe(REPLY);
     expect(slot.inspection.rpcCalls.map((call) => call.method)).toEqual(["getReview", "reply"]);
   });
@@ -1496,12 +1533,16 @@ describe("Files tab thread actions", () => {
     typeReply(card);
     fireEvent.click(card.getByRole("button", { name: "Post" }));
 
-    expect((await card.findByRole("alert")).textContent).toBe("host unreachable");
+    const byRole7 = await card.findByRole("alert");
+    expect(byRole7.textContent).toBe("host unreachable");
     expect((card.getByRole("textbox", { name: "Reply" }) as HTMLTextAreaElement).value).toBe(REPLY);
   });
 
   it("disables the box and the actions while a post runs", async () => {
-    const slot = renderTabWith({ reply: () => new Promise<ReplyResult>(() => {}) }, threaded);
+    const slot = renderTabWith(
+      { reply: () => Promise.withResolvers<ReplyResult>().promise },
+      threaded,
+    );
     const card = await openCard(slot);
 
     typeReply(card);
@@ -1525,7 +1566,8 @@ describe("Files tab thread actions", () => {
     typeReply(card);
     fireEvent.click(card.getByRole("button", { name: "Post + resolve" }));
 
-    expect((await card.findByRole("alert")).textContent).toBe("rate limited");
+    const byRole8 = await card.findByRole("alert");
+    expect(byRole8.textContent).toBe("rate limited");
     expect((card.getByRole("textbox", { name: "Reply" }) as HTMLTextAreaElement).value).toBe("");
     await waitFor(() =>
       expect(slot.inspection.rpcCalls.map((call) => call.method)).toEqual([
@@ -1574,7 +1616,8 @@ describe("Files tab thread actions", () => {
 
     fireEvent.click(card.getByRole("button", { name: "Resolve" }));
 
-    expect((await card.findByRole("alert")).textContent).toBe("rate limited");
+    const byRole9 = await card.findByRole("alert");
+    expect(byRole9.textContent).toBe("rate limited");
     expect(slot.inspection.rpcCalls.map((call) => call.method)).toEqual([
       "getReview",
       "setResolved",
@@ -1806,7 +1849,8 @@ describe("Files tab comment drafts", () => {
 
     await slot.behavior.emitRealtime("review.drafts-updated", { threadId: "thr_1" });
 
-    expect((await findCommentDraft(slot)).box.value).toBe("Name the slot id");
+    const commentDraft2 = await findCommentDraft(slot);
+    expect(commentDraft2.box.value).toBe("Name the slot id");
     expect(methods(slot)).toEqual(["getReview", "getDrafts"]);
   });
 
@@ -1845,7 +1889,8 @@ describe("Files tab comment drafts", () => {
     await slot.behavior.emitRealtime("review.drafts-updated", { threadId: "thr_1" });
 
     await waitFor(() => expect(methods(slot)).toContain("getDrafts"));
-    expect((await findCommentDraft(slot)).box.value).toBe("Name the panel id");
+    const commentDraft3 = await findCommentDraft(slot);
+    expect(commentDraft3.box.value).toBe("Name the panel id");
   });
 
   it("deletes a comment draft without a GitHub write, and loads only the drafts again", async () => {
@@ -1866,7 +1911,7 @@ describe("Files tab comment drafts", () => {
 
   it("removes the comment draft before the delete returns", async () => {
     const slot = renderTabWith(
-      { deleteCommentDraft: () => new Promise<ActionResult>(() => {}) },
+      { deleteCommentDraft: () => Promise.withResolvers<ActionResult>().promise },
       withCommentDrafts(commentDraft("c1")),
     );
     const { card } = await findCommentDraft(slot);
@@ -1885,8 +1930,10 @@ describe("Files tab comment drafts", () => {
 
     fireEvent.click(within(card).getByRole("button", { name: "Delete" }));
 
-    expect((await slot.findByRole("alert")).textContent).toBe("No pull request for this thread");
-    expect((await findCommentDraft(slot)).box.value).toBe("Name the slot id");
+    const byRole10 = await slot.findByRole("alert");
+    expect(byRole10.textContent).toBe("No pull request for this thread");
+    const commentDraft4 = await findCommentDraft(slot);
+    expect(commentDraft4.box.value).toBe("Name the slot id");
   });
 
   it("shows the error when a comment edit cannot be saved", async () => {
@@ -1898,7 +1945,8 @@ describe("Files tab comment drafts", () => {
 
     fireEvent.change(box, { target: { value: "Name the panel id" } });
 
-    expect((await within(card).findByRole("alert")).textContent).toBe("Comment draft c1 is gone");
+    const byRole11 = await within(card).findByRole("alert");
+    expect(byRole11.textContent).toBe("Comment draft c1 is gone");
   });
 });
 
@@ -1927,7 +1975,14 @@ describe("Files tab new comments", () => {
   it("focuses the new box when the reload shows the draft before the create returns", async () => {
     let finishCreate: (result: CreateCommentDraftResult) => void = () => {};
     const slot = renderTabWith(
-      { createCommentDraft: () => new Promise((resolve) => (finishCreate = resolve)) },
+      {
+        createCommentDraft: () => {
+          const { promise: pendingPromise6, resolve } =
+            Promise.withResolvers<Parameters<NonNullable<typeof finishCreate>>[0]>();
+          finishCreate = resolve;
+          return pendingPromise6;
+        },
+      },
       recorded,
       withCommentDrafts(created),
     );
@@ -1935,7 +1990,7 @@ describe("Files tab new comments", () => {
     await clickAdd(slot, "additions");
     await slot.behavior.emitRealtime("review.drafts-updated", { threadId: "thr_1" });
     const { box } = await findCommentDraft(slot);
-    await act(async () => finishCreate({ draftId: "new1", kind: "created" }));
+    await act(() => Promise.try(() => finishCreate({ draftId: "new1", kind: "created" })));
 
     await waitFor(() => expect(document.activeElement).toBe(box));
   });
@@ -1960,7 +2015,8 @@ describe("Files tab new comments", () => {
 
     await clickAdd(slot, "additions");
 
-    expect((await slot.findByRole("alert")).textContent).toBe("Line 4 is not in the diff");
+    const byRole12 = await slot.findByRole("alert");
+    expect(byRole12.textContent).toBe("Line 4 is not in the diff");
   });
 
   it("has no add-comment gutter on a merged pull request", async () => {
@@ -1990,8 +2046,8 @@ describe("Files tab new comment glow", () => {
   class WatchComments {
     private readonly callback: IntersectionObserverCallback;
 
-    constructor(callback: IntersectionObserverCallback) {
-      this.callback = callback;
+    constructor(onIntersection: IntersectionObserverCallback) {
+      this.callback = onIntersection;
     }
     observe(target: Element) {
       if (target.hasAttribute("data-review-comment-id")) {
@@ -2199,10 +2255,9 @@ describe("Files tab new comment glow", () => {
     const viewed = { ...threaded, viewedMarks: { [DATABRICKS]: identity } };
     const slot = renderGlow({}, withNew(viewed, REPLY));
 
+    const allByTestId3 = await slot.findAllByTestId("file-diff");
     const diff = requireFixtureValue(
-      (await slot.findAllByTestId("file-diff")).find(
-        (candidate) => candidate.getAttribute("data-path") === DATABRICKS,
-      ),
+      allByTestId3.find((candidate) => candidate.getAttribute("data-path") === DATABRICKS),
     );
     expect(diff.dataset.collapsed).toBe("false");
     expect(
@@ -2319,7 +2374,8 @@ describe("Files tab submit panel", () => {
     expect(panel.getByText("0 comments")).toBeTruthy();
     expect(submitButton(panel).disabled).toBe(true);
 
-    fireEvent.change((await findCommentDraft(slot)).box, { target: { value: "Rename this" } });
+    const commentDraft5 = await findCommentDraft(slot);
+    fireEvent.change(commentDraft5.box, { target: { value: "Rename this" } });
 
     expect(panel.getByText("1 comment")).toBeTruthy();
     expect(submitButton(panel).disabled).toBe(false);
@@ -2388,9 +2444,8 @@ describe("Files tab submit panel", () => {
     const signals = listenForSummaries();
     const slot = renderTab(withDraftsAndSummary, recorded);
     const panel = await openPanel(slot);
-    const box = within(
-      (await slot.findAllByRole("region", { name: "Pending comment" }))[0],
-    ).getByRole("textbox", { name: "Comment" });
+    const allByRole = await slot.findAllByRole("region", { name: "Pending comment" });
+    const box = within(allByRole[0]).getByRole("textbox", { name: "Comment" });
 
     fireEvent.change(box, { target: { value: "Edited comment" } });
     fireEvent.change(summaryBox(panel), { target: { value: "Ship it" } });
@@ -2449,7 +2504,8 @@ describe("Files tab submit panel", () => {
     fireEvent.click(submitButton(panel));
 
     expect(await panel.findByText("Review submitted")).toBeTruthy();
-    expect((await panel.findByRole("alert")).textContent).toBe(
+    const byRole13 = await panel.findByRole("alert");
+    expect(byRole13.textContent).toBe(
       'Could not mark the PR reviewed: disk full. Use "Mark reviewed" in the Pull Requests panel.',
     );
   });
@@ -2498,7 +2554,7 @@ describe("Files tab palette commands", () => {
     }) as HTMLTextAreaElement;
     fireEvent.change(summary, { target: { value: "Looks good" } });
 
-    await act(async () => postIntent("thr_1", "files", "submit"));
+    await act(() => Promise.try(() => postIntent("thr_1", "files", "submit")));
 
     expect(
       (
@@ -2677,8 +2733,8 @@ describe("Files tab comment navigation", () => {
   class RevealOnRequest {
     private readonly callback: IntersectionObserverCallback;
 
-    constructor(callback: IntersectionObserverCallback) {
-      this.callback = callback;
+    constructor(onIntersection: IntersectionObserverCallback) {
+      this.callback = onIntersection;
     }
     observe(target: Element) {
       pendingReveals.set(target, this.callback);
@@ -2698,8 +2754,8 @@ describe("Files tab comment navigation", () => {
 
   function resize() {
     act(() => {
-      for (const callback of resizeCallbacks) {
-        callback([], {} as ResizeObserver);
+      for (const notifyResize of resizeCallbacks) {
+        notifyResize([], {} as ResizeObserver);
       }
     });
   }

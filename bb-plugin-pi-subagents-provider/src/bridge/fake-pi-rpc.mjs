@@ -1,6 +1,6 @@
 #!/usr/bin/env node
+import { fakeSpeedRuntime, waitForMarkerFile } from "./fake-speed-runtime.mjs";
 import { fakePackageRpc } from "./subagents/fake-package-rpc.mjs";
-import { fakeSpeedRuntime } from "./fake-speed-runtime.mjs";
 
 import { randomUUID } from "node:crypto";
 import {
@@ -13,6 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { StringDecoder } from "node:string_decoder";
 
@@ -225,7 +226,6 @@ function queueUpdate() {
     type: "queue_update",
   });
 }
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const extensionTools = new Map();
 const extensionHandlers = new Map();
@@ -233,18 +233,20 @@ let activeTools = ["read", "bash", "edit", "write"];
 const scopedModel =
   process.env.FAKE_PI_SCOPE_BY_SPAWN === "1" ? MODELS[spawnIndex === 1 ? 0 : 1] : undefined;
 const modelRegistry = {
-  async refresh(options) {
-    if (process.env.FAKE_PI_REFRESH_LOG) {
-      appendFileSync(process.env.FAKE_PI_REFRESH_LOG, `${JSON.stringify(options ?? null)}\n`);
-    }
-    if (process.env.FAKE_PI_REFRESH_FAILURE === "hang") {
-      return new Promise(() => undefined);
-    }
-    if (process.env.FAKE_PI_REFRESH_FAILURE === "reject") {
-      throw new Error("scripted refresh failure");
-    }
-    availableModels = loadAvailableModels();
-    return { aborted: false, errors: new Map() };
+  refresh(options) {
+    return Promise.try(() => {
+      if (process.env.FAKE_PI_REFRESH_LOG) {
+        appendFileSync(process.env.FAKE_PI_REFRESH_LOG, `${JSON.stringify(options ?? null)}\n`);
+      }
+      if (process.env.FAKE_PI_REFRESH_FAILURE === "hang") {
+        return Promise.withResolvers().promise;
+      }
+      if (process.env.FAKE_PI_REFRESH_FAILURE === "reject") {
+        throw new Error("scripted refresh failure");
+      }
+      availableModels = loadAvailableModels();
+      return { aborted: false, errors: new Map() };
+    });
   },
 };
 const speedRuntime = process.env.FAKE_PI_SPEED_STATE ? fakeSpeedRuntime(MODELS, event) : undefined;
@@ -273,9 +275,9 @@ const fakeSubagents =
 
 async function emitExtensionEvent(type, payload = {}) {
   extensionContext.model = scopedModel ?? model;
-  for (const handler of extensionHandlers.get(type) ?? []) {
+  await Array.fromAsync(extensionHandlers.get(type) ?? [], async (handler) => {
     await handler({ type, ...payload }, extensionContext);
-  }
+  });
 }
 
 let extensionGeneration = 0;
@@ -441,9 +443,11 @@ async function runPrompt(text) {
         type: "tool_execution_start",
       });
     }
-    const released = await new Promise((resolve) => {
+    const released = await (() => {
+      const { promise: pendingPromise3, resolve } = Promise.withResolvers();
       holdAbort = resolve;
-    });
+      return pendingPromise3;
+    })();
     holdAbort = null;
     if (text === "/wait-hold") {
       event({
@@ -530,19 +534,25 @@ async function runPrompt(text) {
     ].includes(spec.method);
     const response = fireAndForget
       ? null
-      : await new Promise((resolve) => {
-          extensionUiWaiters.set(uiId, resolve);
-          send({
-            id: uiId,
-            method: spec.method,
-            title: spec.title,
-            type: "extension_ui_request",
-            ...(spec.options ? { options: spec.options } : {}),
-            ...(spec.message ? { message: spec.message } : {}),
-            ...(spec.placeholder ? { placeholder: spec.placeholder } : {}),
-            ...(spec.prefill ? { prefill: spec.prefill } : {}),
-          });
-        });
+      : await (() => {
+          const { promise: pendingPromise4, resolve, reject: fail4 } = Promise.withResolvers();
+          try {
+            extensionUiWaiters.set(uiId, resolve);
+            send({
+              id: uiId,
+              method: spec.method,
+              title: spec.title,
+              type: "extension_ui_request",
+              ...(spec.options ? { options: spec.options } : {}),
+              ...(spec.message ? { message: spec.message } : {}),
+              ...(spec.placeholder ? { placeholder: spec.placeholder } : {}),
+              ...(spec.prefill ? { prefill: spec.prefill } : {}),
+            });
+          } catch (error) {
+            fail4(error);
+          }
+          return pendingPromise4;
+        })();
     const reply = `UI said: ${JSON.stringify(response)}`;
     const assistant = {
       content: [{ text: reply, type: "text" }],
@@ -666,7 +676,7 @@ async function runPrompt(text) {
       type: "message_update",
     });
     if (process.env.FAKE_PI_STREAM_SUBAGENT_INTERLEAVE === "1") {
-      await new Promise((resolve) => setTimeout(resolve, 600));
+      await sleep(600);
       event({
         assistantMessageEvent: { contentIndex: 0, delta: "B", type: "text_delta" },
         message: assistant,
@@ -710,8 +720,8 @@ async function runPrompt(text) {
 
 async function waitForCompactionRelease() {
   const releasePath = process.env.FAKE_PI_COMPACTION_RELEASE_FILE;
-  while (releasePath !== undefined && !existsSync(releasePath)) {
-    await sleep(10);
+  if (releasePath !== undefined) {
+    await waitForMarkerFile(releasePath);
   }
 }
 
@@ -726,13 +736,15 @@ function startExtensionCompaction(mode) {
   } else {
     announceCompaction = announce;
   }
-  void waitForCompactionRelease().then(() => {
+  async function finishCompaction() {
+    await waitForCompactionRelease();
     announceCompaction?.();
     event({ aborted: false, reason: "manual", type: "compaction_end" });
     isCompacting = false;
     leafCounter += 1;
     leafId = `leaf-${leafCounter}`;
-  });
+  }
+  void finishCompaction();
 }
 
 async function emitSettlement() {
@@ -754,9 +766,7 @@ async function emitSettlement() {
     const releaseFile = delayedSettlementReportReleaseFile;
     delayedSettlementReportReleaseFile = undefined;
     event({ type: "agent_settled", ...payload });
-    while (!existsSync(releaseFile)) {
-      await sleep(10);
-    }
+    await waitForMarkerFile(releaseFile);
     await emitExtensionEvent("agent_settled", payload);
   } else {
     await emitExtensionEvent("agent_settled", payload);
@@ -769,11 +779,14 @@ async function emitSettlement() {
 }
 
 async function drainFollowUps() {
-  while (followUp.length > 0) {
-    const text = followUp.shift();
-    queueUpdate();
-    await runPrompt(text);
+  function* requests() {
+    while (followUp.length > 0) {
+      const text = followUp.shift();
+      queueUpdate();
+      yield runPrompt(text);
+    }
   }
+  await Array.fromAsync(requests());
 }
 
 async function handle(command) {

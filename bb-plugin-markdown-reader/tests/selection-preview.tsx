@@ -50,9 +50,19 @@ const slot = renderSlot(
       read_document: async (input) => {
         reads += 1;
         if (reads > 1 && params.has("hold-refresh")) {
-          await new Promise<void>((resolve) =>
-            window.addEventListener("fixture-release-read", () => resolve(), { once: true }),
-          );
+          await (() => {
+            const {
+              promise: pendingPromise,
+              resolve,
+              reject: fail,
+            } = Promise.withResolvers<void>();
+            try {
+              window.addEventListener("fixture-release-read", () => resolve(), { once: true });
+            } catch (error) {
+              fail(error);
+            }
+            return pendingPromise;
+          })();
         }
         if (reads > 1 && params.has("fail-refresh")) {
           throw new Error("Fixture read failed");
@@ -106,19 +116,20 @@ if (params.has("two")) {
     {
       composer: { scope: { kind: "thread", threadId: "second" } },
       rpc: {
-        read_document: async () => ({
-          kind: "ready",
-          snapshot: {
-            documentDirectory: "/work",
-            documentPath: "/work/note.md",
-            hostId: "remote",
-            rootPath: "/work",
-            sha256: "second",
-            sizeBytes: 30,
-            target,
-            text: "# Second\n\nSecond reader prose.\n",
-          },
-        }),
+        read_document: () =>
+          Promise.try(() => ({
+            kind: "ready",
+            snapshot: {
+              documentDirectory: "/work",
+              documentPath: "/work/note.md",
+              hostId: "remote",
+              rootPath: "/work",
+              sha256: "second",
+              sizeBytes: 30,
+              target,
+              text: "# Second\n\nSecond reader prose.\n",
+            },
+          })),
       },
     },
   );

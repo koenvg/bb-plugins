@@ -58,23 +58,27 @@ let waiting = new URLSearchParams(location.search).has("waiting");
 const rpc = () => {
   calls += 1;
   return waiting
-    ? new Promise<OutputSnapshot>((resolve) => {
+    ? (() => {
+        const { promise: pendingPromise, resolve } = Promise.withResolvers<OutputSnapshot>();
         release = resolve;
-      })
+        return pendingPromise;
+      })()
     : data();
 };
-await act(async () => {
-  page = renderSlot(
-    captured.navPanels[0],
-    { subPath: "" },
-    { realtimeConnectionState: "connected", rpc: { snapshot: rpc } },
-  );
-  footer = renderSlot(
-    captured.appOverlays[0],
-    {},
-    { realtimeConnectionState: "connected", rpc: { snapshot: rpc } },
-  );
-});
+await act(() =>
+  Promise.try(() => {
+    page = renderSlot(
+      captured.navPanels[0],
+      { subPath: "" },
+      { realtimeConnectionState: "connected", rpc: { snapshot: rpc } },
+    );
+    footer = renderSlot(
+      captured.appOverlays[0],
+      {},
+      { realtimeConnectionState: "connected", rpc: { snapshot: rpc } },
+    );
+  }),
+);
 window.outputFixture = {
   async connection(state) {
     await page?.behavior.setRealtimeConnectionState(state);
@@ -82,16 +86,18 @@ window.outputFixture = {
   },
   facts: () => ({ calls, navigation: page?.inspection.navigateCalls ?? [] }),
   async unmount(kind) {
-    await act(async () => {
-      if (kind !== "footer") {
-        page?.lifecycle.unmount();
-        page = undefined;
-      }
-      if (kind !== "page") {
-        footer?.lifecycle.unmount();
-        footer = undefined;
-      }
-    });
+    await act(() =>
+      Promise.try(() => {
+        if (kind !== "footer") {
+          page?.lifecycle.unmount();
+          page = undefined;
+        }
+        if (kind !== "page") {
+          footer?.lifecycle.unmount();
+          footer = undefined;
+        }
+      }),
+    );
   },
   async update(patch) {
     config = { ...config, ...patch };
@@ -101,19 +107,25 @@ window.outputFixture = {
         waiting = false;
         release?.(data());
       } else {
-        await new Promise<void>((resolve, reject) => {
-          const deadline = Date.now() + 3000;
-          const check = () => {
-            if (calls > previous) {
-              resolve();
-            } else if (Date.now() > deadline) {
-              reject(new Error("snapshot did not poll"));
-            } else {
-              setTimeout(check, 20);
-            }
-          };
-          check();
-        });
+        await (() => {
+          const { promise: pendingPromise2, resolve, reject } = Promise.withResolvers<void>();
+          try {
+            const deadline = Date.now() + 3000;
+            const check = () => {
+              if (calls > previous) {
+                resolve();
+              } else if (Date.now() > deadline) {
+                reject(new Error("snapshot did not poll"));
+              } else {
+                setTimeout(check, 20);
+              }
+            };
+            check();
+          } catch (error) {
+            reject(error);
+          }
+          return pendingPromise2;
+        })();
       }
     });
   },

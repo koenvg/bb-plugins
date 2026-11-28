@@ -8,9 +8,9 @@ import plugin from "../server";
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
-  for (const dispose of disposers.splice(0)) {
+  await Array.fromAsync(disposers.splice(0), async (dispose) => {
     await dispose();
-  }
+  });
 });
 
 function isPluginSourceFile(file: string) {
@@ -70,21 +70,23 @@ describe("public server RPC", () => {
       pluginId: "markdown-reader",
       sdk: {
         environments: {
-          get: async () => ({
-            hostId: "remote",
-            id: "env",
-            path: "/work",
-            projectId: "project",
-            status: "ready",
-          }),
+          get: () =>
+            Promise.try(() => ({
+              hostId: "remote",
+              id: "env",
+              path: "/work",
+              projectId: "project",
+              status: "ready",
+            })),
         },
         files: {
-          read: async () => ({
-            content: "# Remote",
-            contentEncoding: "utf8",
-            sha256: "hash",
-            sizeBytes: 8,
-          }),
+          read: () =>
+            Promise.try(() => ({
+              content: "# Remote",
+              contentEncoding: "utf8",
+              sha256: "hash",
+              sizeBytes: 8,
+            })),
         },
       },
     });
@@ -121,32 +123,36 @@ describe("public server RPC", () => {
     "routes the narrow %s RPC through read-only SDK methods",
     async (kind) => {
       const { bb, harness } = createFakePluginHost({
-        experimental_callHostRpc: async ({ input }) => input,
+        experimental_callHostRpc: ({ input }) => Promise.try(() => input),
         pluginId: "markdown-reader",
         sdk: {
           environments: {
-            get: async () => ({
-              hostId: "remote",
-              id: "env",
-              path: "/unused-workspace",
-              projectId: "project",
-              status: "ready",
-            }),
+            get: () =>
+              Promise.try(() => ({
+                hostId: "remote",
+                id: "env",
+                path: "/unused-workspace",
+                projectId: "project",
+                status: "ready",
+              })),
           },
           files: {
-            read: async () => ({
-              content: "# Remote",
-              contentEncoding: "utf8",
-              sha256: "hash",
-              sizeBytes: 8,
-            }),
+            read: () =>
+              Promise.try(() => ({
+                content: "# Remote",
+                contentEncoding: "utf8",
+                sha256: "hash",
+                sizeBytes: 8,
+              })),
           },
           threads: {
-            get: async () => ({ environmentId: "env", id: "thread", projectId: "project" }),
-            storageLocation: async () => ({
-              hostId: "remote",
-              storageRootPath: "/data/storage/actual-thread",
-            }),
+            get: () =>
+              Promise.try(() => ({ environmentId: "env", id: "thread", projectId: "project" })),
+            storageLocation: () =>
+              Promise.try(() => ({
+                hostId: "remote",
+                storageRootPath: "/data/storage/actual-thread",
+              })),
           },
         },
       });
@@ -178,18 +184,21 @@ describe("public server RPC", () => {
           ),
         ),
       ).toBe(true);
-      for (const input of [
-        { ...target, hostId: "server" },
-        { ...target, path: "note.txt" },
-        { ...target, source: { ...target.source, rootPath: "/" } },
-        { ...target, source: { ...target.source, environmentId: "wrong" } },
-      ]) {
-        try {
-          await harness.behavior.callRpc("read_document", input);
-        } catch {
-          /* Schema rejection is expected. */
-        }
-      }
+      await Array.fromAsync(
+        [
+          { ...target, hostId: "server" },
+          { ...target, path: "note.txt" },
+          { ...target, source: { ...target.source, rootPath: "/" } },
+          { ...target, source: { ...target.source, environmentId: "wrong" } },
+        ],
+        async (input) => {
+          try {
+            await harness.behavior.callRpc("read_document", input);
+          } catch {
+            /* Schema rejection is expected. */
+          }
+        },
+      );
       expect(harness.inspection.sdk.callsTo("files.read")).toHaveLength(1);
     },
   );

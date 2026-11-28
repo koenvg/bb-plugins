@@ -9,11 +9,13 @@ import { getPiProviderInstallationStatus, PI_NPM_PACKAGE } from "./provider-main
 
 vi.mock("@get-bb/plugin-sdk-runtime/provider-bridge", async (importOriginal) => ({
   ...(await importOriginal<typeof ProviderBridgeRuntime>()),
-  experimental_npmLatestVersion: vi.fn(async () => "0.84.0"),
-  experimental_probeNpmGlobalPackage: vi.fn(async () => ({
-    npmBin: null,
-    npmGlobalPackageVersion: null,
-  })),
+  experimental_npmLatestVersion: vi.fn(() => Promise.resolve("0.84.0")),
+  experimental_probeNpmGlobalPackage: vi.fn(() =>
+    Promise.try(() => ({
+      npmBin: null,
+      npmGlobalPackageVersion: null,
+    })),
+  ),
 }));
 
 beforeEach(() => {

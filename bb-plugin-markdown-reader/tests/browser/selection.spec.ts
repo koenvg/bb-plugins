@@ -352,9 +352,9 @@ for (const activation of ["Enter", "Space"] as const) {
       selection.addRange(range);
     });
     await page.keyboard.down("Shift");
-    for (let index = 0; index < 8; index += 1) {
+    await Array.fromAsync(Array.from({ length: 8 }), async () => {
       await page.keyboard.press("ArrowRight");
-    }
+    });
     await page.keyboard.up("Shift");
     expect(
       await page.evaluate(() => {
@@ -368,13 +368,17 @@ for (const activation of ["Enter", "Space"] as const) {
     const button = page.getByRole("button", { name: "Add to chat" });
     await button.waitFor();
     // Tab must reach the action without a shortcut or pointer activation.
-    for (
-      let index = 0;
-      index < 10 && !(await button.evaluate((element) => document.activeElement === element));
-      index += 1
-    ) {
+    async function tabToButton(remaining: number): Promise<void> {
+      if (
+        remaining === 0 ||
+        (await button.evaluate((element) => document.activeElement === element))
+      ) {
+        return;
+      }
       await page.keyboard.press("Tab");
+      await tabToButton(remaining - 1);
     }
+    await tabToButton(10);
     expect(
       await button.evaluate((element) => ({
         active: document.activeElement === element,

@@ -96,9 +96,11 @@ it(
     });
     await harness.startThread(threadId, { options: options("first") });
 
-    expect((await turnStart(1, threadId, "first", options("first"))).error).toBeUndefined();
+    const result2 = await turnStart(1, threadId, "first", options("first"));
+    expect(result2.error).toBeUndefined();
     const seen = await harness.waitForTurnBoundary(threadId, 0);
-    expect((await turnStart(2, threadId, "second", options("second"))).error).toBeUndefined();
+    const result3 = await turnStart(2, threadId, "second", options("second"));
+    expect(result3.error).toBeUndefined();
     await harness.waitForTurnBoundary(threadId, seen);
 
     expect(readFileSync(envLog, "utf8").trim().split("\n")).toEqual(["first", "second"]);
@@ -115,12 +117,14 @@ it(
     const originalProviderThreadId = providerThreadIdFor(threadId);
     expect(start.result).toMatchObject({ providerThreadId: originalProviderThreadId });
 
-    expect((await turnStart(1, threadId, "first", MINI)).error).toBeUndefined();
+    const result4 = await turnStart(1, threadId, "first", MINI);
+    expect(result4.error).toBeUndefined();
     let seen = await harness.waitForTurnBoundary(threadId, 0);
     expect(contextWindowSizes(threadId)).toEqual([32_000]);
     expect(sessionReplacements(threadId)).toEqual([]);
 
-    expect((await turnStart(2, threadId, "second", FULL_MODEL)).error).toBeUndefined();
+    const result5 = await turnStart(2, threadId, "second", FULL_MODEL);
+    expect(result5.error).toBeUndefined();
     seen = await harness.waitForTurnBoundary(threadId, seen);
 
     expect(contextWindowSizes(threadId).at(-1)).toBe(200_000);
@@ -136,7 +140,8 @@ it(
       harness.deltasOf(threadId).filter((delta) => delta.kind === "session.reset"),
     ).toHaveLength(2);
 
-    expect((await turnStart(3, threadId, "third", FULL_MODEL)).error).toBeUndefined();
+    const result6 = await turnStart(3, threadId, "third", FULL_MODEL);
+    expect(result6.error).toBeUndefined();
     await harness.waitForTurnBoundary(threadId, seen);
     expect(sessionReplacements(threadId)).toHaveLength(1);
   },
@@ -149,18 +154,16 @@ it(
     const threadId = "thr_turn_options_level";
     await harness.startThread(threadId, { options: MINI });
 
-    expect((await turnStart(1, threadId, "first", MINI)).error).toBeUndefined();
+    const result7 = await turnStart(1, threadId, "first", MINI);
+    expect(result7.error).toBeUndefined();
     const seen = await harness.waitForTurnBoundary(threadId, 0);
     expect(sessionReplacements(threadId)).toEqual([]);
 
-    expect(
-      (
-        await turnStart(2, threadId, "second", {
-          ...MINI,
-          reasoningLevel: "high",
-        })
-      ).error,
-    ).toBeUndefined();
+    const result8 = await turnStart(2, threadId, "second", {
+      ...MINI,
+      reasoningLevel: "high",
+    });
+    expect(result8.error).toBeUndefined();
     await harness.waitForTurnBoundary(threadId, seen);
 
     expect(sessionReplacements(threadId)).toHaveLength(1);
@@ -174,7 +177,8 @@ it(
     const threadId = "thr_turn_options_compact";
     await harness.startThread(threadId, { options: MINI });
 
-    expect((await turnStart(1, threadId, "first", MINI)).error).toBeUndefined();
+    const result9 = await turnStart(1, threadId, "first", MINI);
+    expect(result9.error).toBeUndefined();
     const seen = await harness.waitForTurnBoundary(threadId, 0);
 
     const compaction = await harness.request(2, "turn/start", {
@@ -222,23 +226,22 @@ it(
     const threadId = "thr_turn_options_bad_model";
     await harness.startThread(threadId, { options: MINI });
 
-    expect((await turnStart(1, threadId, "first", MINI)).error).toBeUndefined();
+    const result10 = await turnStart(1, threadId, "first", MINI);
+    expect(result10.error).toBeUndefined();
     const seen = await harness.waitForTurnBoundary(threadId, 0);
 
-    expect(
-      (
-        await turnStart(2, threadId, "second", {
-          ...MINI,
-          model: "no-such-model",
-        })
-      ).error,
-    ).toMatchObject({
+    const result11 = await turnStart(2, threadId, "second", {
+      ...MINI,
+      model: "no-such-model",
+    });
+    expect(result11.error).toMatchObject({
       code: -32000,
       message: 'Failed to resolve Pi model "no-such-model"',
     });
     expect(sessionReplacements(threadId)).toEqual([]);
 
-    expect((await turnStart(3, threadId, "third", MINI)).error).toBeUndefined();
+    const result12 = await turnStart(3, threadId, "third", MINI);
+    expect(result12.error).toBeUndefined();
     await harness.waitForTurnBoundary(threadId, seen);
     expect(contextWindowSizes(threadId).at(-1)).toBe(32_000);
   },
@@ -251,7 +254,8 @@ it(
     const threadId = "thr_turn_options_dead_replacement";
     await harness.startThread(threadId, { options: MINI });
 
-    expect((await turnStart(1, threadId, "first", MINI)).error).toBeUndefined();
+    const result13 = await turnStart(1, threadId, "first", MINI);
+    expect(result13.error).toBeUndefined();
     const seen = await harness.waitForTurnBoundary(threadId, 0);
 
     vi.stubEnv("FAKE_PI_EXIT_BEFORE_FIRST_RESPONSE", "1");
@@ -276,7 +280,8 @@ it(
     const threadId = "thr_turn_options_steer";
     await harness.startThread(threadId, { options: MINI });
 
-    expect((await turnStart(1, threadId, "/hold", MINI)).error).toBeUndefined();
+    const result14 = await turnStart(1, threadId, "/hold", MINI);
+    expect(result14.error).toBeUndefined();
     await harness.waitForDelta(threadId, (delta) => delta.kind === "turn.open");
 
     const steer = await harness.request(2, "turn/steer", {

@@ -35,21 +35,27 @@ afterEach(async () => {
 });
 async function setup(options: Parameters<typeof fixture>[0] = {}) {
   current = await fixture(options);
-  const get = vi.fn(async () =>
-    makeThreadResponse({ id: "thr_a", projectId: "proj_a", status: "active", title: "Allowed" }),
+  const get = vi.fn(() =>
+    Promise.try(() =>
+      makeThreadResponse({ id: "thr_a", projectId: "proj_a", status: "active", title: "Allowed" }),
+    ),
   );
-  const output = vi.fn(async () => ({ output: "Recent assistant output" as string | null }));
-  const interactions = vi.fn<Threads["interactions"]["list"]>(async () => []);
+  const output = vi.fn(() =>
+    Promise.try(() => ({ output: "Recent assistant output" as string | null })),
+  );
+  const interactions = vi.fn<Threads["interactions"]["list"]>(() => Promise.try(() => []));
   const rows = Array.from({ length: 65 }, (_, i) => row(`thr_${i}`));
-  const listing = vi.fn<Threads["list"]>(async (args) =>
-    rows
-      .filter(
-        (t) =>
-          t.projectId === args?.projectId &&
-          t.visibility === "visible" &&
-          (args?.archived === undefined || (t.archivedAt !== null) === args.archived),
-      )
-      .slice(args?.offset ?? 0, (args?.offset ?? 0) + (args?.limit ?? 50)),
+  const listing = vi.fn<Threads["list"]>((args) =>
+    Promise.try(() =>
+      rows
+        .filter(
+          (t) =>
+            t.projectId === args?.projectId &&
+            t.visibility === "visible" &&
+            (args?.archived === undefined || (t.archivedAt !== null) === args.archived),
+        )
+        .slice(args?.offset ?? 0, (args?.offset ?? 0) + (args?.limit ?? 50)),
+    ),
   );
   current.host.harness.sdk.stub("threads.get", get);
   current.host.harness.sdk.stub("threads.output", output);
@@ -110,30 +116,38 @@ describe("read-only thread protocol", () => {
       )) {
         expect(tool.annotations).toMatchObject({ destructiveHint: false, readOnlyHint: true });
       }
-      for (const tool of [read, list]) {
-        expect(
-          (await client.callTool({ ...tool, arguments: { ...tool.arguments, approve: true } }))
-            .isError,
-        ).toBe(true);
-      }
-      for (const args of [
-        {},
-        { projectId: "" },
-        { limit: 51, projectId: "proj_a" },
-        { archived: true, projectId: "proj_a" },
-        { cursor: "-1", projectId: "proj_a" },
-      ]) {
-        expect((await client.callTool({ arguments: args, name: list.name })).isError).toBe(true);
-      }
-      expect(
-        (await client.callTool({ arguments: { projectId: "proj_a" }, name: read.name })).isError,
-      ).toBe(true);
-      expect(
-        (await client.callTool({ arguments: read.arguments, name: "bb_approve_thread" })).isError,
-      ).toBe(true);
-      expect(
-        (await client.callTool({ arguments: read.arguments, name: "bb_read_thread" })).isError,
-      ).toBe(true);
+      await Array.fromAsync([read, list], async (tool) => {
+        const result2 = await client.callTool({
+          ...tool,
+          arguments: { ...tool.arguments, approve: true },
+        });
+        expect(result2.isError).toBe(true);
+      });
+      await Array.fromAsync(
+        [
+          {},
+          { projectId: "" },
+          { limit: 51, projectId: "proj_a" },
+          { archived: true, projectId: "proj_a" },
+          { cursor: "-1", projectId: "proj_a" },
+        ],
+        async (args) => {
+          const result3 = await client.callTool({ arguments: args, name: list.name });
+          expect(result3.isError).toBe(true);
+        },
+      );
+      const result4 = await client.callTool({
+        arguments: { projectId: "proj_a" },
+        name: read.name,
+      });
+      expect(result4.isError).toBe(true);
+      const result5 = await client.callTool({
+        arguments: read.arguments,
+        name: "bb_approve_thread",
+      });
+      expect(result5.isError).toBe(true);
+      const result6 = await client.callTool({ arguments: read.arguments, name: "bb_read_thread" });
+      expect(result6.isError).toBe(true);
       expect(f.host.harness.inspection.sdk.calls).toEqual([]);
     } finally {
       await client.close();
@@ -216,60 +230,63 @@ describe("read-only thread protocol", () => {
     const f = await setup();
     const client = await f.client();
     try {
-      for (const { count, subagentsRunning } of [
-        { count: 0, subagentsRunning: false },
-        { count: 1, subagentsRunning: true },
-        { count: 3, subagentsRunning: true },
-      ]) {
-        const base = makeThreadResponse();
-        const thread = makeThreadResponse({
-          activeBackgroundAgentCount: count,
-          id: "thr_a",
-          projectId: "proj_a",
-          runtime: { ...base.runtime, displayStatus: state.displayStatus },
-          status: state.status,
-          title: "Allowed",
-        });
-        const summary = row("thr_a", {
-          ...thread,
-          activity: {
+      await Array.fromAsync(
+        [
+          { count: 0, subagentsRunning: false },
+          { count: 1, subagentsRunning: true },
+          { count: 3, subagentsRunning: true },
+        ],
+        async ({ count, subagentsRunning }) => {
+          const base = makeThreadResponse();
+          const thread = makeThreadResponse({
             activeBackgroundAgentCount: count,
-            activeBackgroundCommandCount: 7,
+            id: "thr_a",
+            projectId: "proj_a",
+            runtime: { ...base.runtime, displayStatus: state.displayStatus },
+            status: state.status,
+            title: "Allowed",
+          });
+          const summary = row("thr_a", {
+            ...thread,
+            activity: {
+              activeBackgroundAgentCount: count,
+              activeBackgroundCommandCount: 7,
 
-            activePlanModeCount: 7,
-            activeWorkflowCount: 7,
-          },
-        });
-        const originalThread = structuredClone(thread);
-        const originalSummary = structuredClone(summary);
-        f.get.mockResolvedValue(thread);
-        f.rows.splice(0, f.rows.length, summary);
-        const listed = await client.callTool(list);
-        const got = await client.callTool(read);
-        const expected = {
-          displayStatus: subagentsRunning ? state.workerDisplayStatus : state.displayStatus,
-          id: "thr_a",
-          pendingInteraction: false,
-          status: state.status,
-          subagentsRunning,
-          title: "Allowed",
-        };
-        expect(listed.structuredContent).toEqual({ nextCursor: null, threads: [expected] });
-        expect(got.structuredContent).toEqual({
-          ...expected,
-          actionRequired: null,
-          assistantOutput: {
-            text: "Recent assistant output",
-            truncated: false,
-            trust: "untrusted_project_data",
-          },
-        });
-        expect(JSON.stringify([listed.structuredContent, got.structuredContent])).not.toMatch(
-          /activity|activeBackground|activeWorkflow|activeGoal|activePlan|environment|provider|workspace|private/,
-        );
-        expect(thread).toEqual(originalThread);
-        expect(summary).toEqual(originalSummary);
-      }
+              activePlanModeCount: 7,
+              activeWorkflowCount: 7,
+            },
+          });
+          const originalThread = structuredClone(thread);
+          const originalSummary = structuredClone(summary);
+          f.get.mockResolvedValue(thread);
+          f.rows.splice(0, f.rows.length, summary);
+          const listed = await client.callTool(list);
+          const got = await client.callTool(read);
+          const expected = {
+            displayStatus: subagentsRunning ? state.workerDisplayStatus : state.displayStatus,
+            id: "thr_a",
+            pendingInteraction: false,
+            status: state.status,
+            subagentsRunning,
+            title: "Allowed",
+          };
+          expect(listed.structuredContent).toEqual({ nextCursor: null, threads: [expected] });
+          expect(got.structuredContent).toEqual({
+            ...expected,
+            actionRequired: null,
+            assistantOutput: {
+              text: "Recent assistant output",
+              truncated: false,
+              trust: "untrusted_project_data",
+            },
+          });
+          expect(JSON.stringify([listed.structuredContent, got.structuredContent])).not.toMatch(
+            /activity|activeBackground|activeWorkflow|activeGoal|activePlan|environment|provider|workspace|private/,
+          );
+          expect(thread).toEqual(originalThread);
+          expect(summary).toEqual(originalSummary);
+        },
+      );
     } finally {
       await client.close();
     }
@@ -317,7 +334,8 @@ describe("read-only thread protocol", () => {
     };
     const originals = structuredClone([initial, final]);
     f.get.mockResolvedValueOnce(initial).mockResolvedValueOnce(final);
-    const result = (await call(f)).body.result;
+    const result7 = await call(f);
+    const result = result7.body.result;
     expect(result.structuredContent).toEqual({
       actionRequired: null,
       assistantOutput: {
@@ -343,7 +361,8 @@ describe("read-only thread protocol", () => {
     f.rows.push(row("hidden", { visibility: "hidden" }), row("other", { projectId: "proj_other" }));
     const client = await f.client();
     try {
-      const first = (await client.callTool(list)).structuredContent as ThreadPage;
+      const result8 = await client.callTool(list);
+      const first = result8.structuredContent as ThreadPage;
       expect(first.threads).toHaveLength(50);
       expect(first.nextCursor).toBe("50");
       expect(first.threads[0]).toEqual({
@@ -354,12 +373,11 @@ describe("read-only thread protocol", () => {
         subagentsRunning: false,
         title: "thr_0",
       });
-      const second = (
-        await client.callTool({
-          arguments: { cursor: first.nextCursor, projectId: "proj_a" },
-          name: list.name,
-        })
-      ).structuredContent as ThreadPage;
+      const result9 = await client.callTool({
+        arguments: { cursor: first.nextCursor, projectId: "proj_a" },
+        name: list.name,
+      });
+      const second = result9.structuredContent as ThreadPage;
       expect(second.threads).toHaveLength(15);
       expect(second.nextCursor).toBeNull();
       expect(JSON.stringify([first, second])).not.toMatch(
@@ -372,19 +390,18 @@ describe("read-only thread protocol", () => {
         offset: 0,
         projectId: "proj_a",
       });
-      const small = (
-        await client.callTool({ arguments: { limit: 1, projectId: "proj_a" }, name: list.name })
-      ).structuredContent as ThreadPage;
+      const result10 = await client.callTool({
+        arguments: { limit: 1, projectId: "proj_a" },
+        name: list.name,
+      });
+      const small = result10.structuredContent as ThreadPage;
       expect(small.threads).toHaveLength(1);
       expect(small.nextCursor).toBe("1");
-      expect(
-        (
-          await client.callTool({
-            arguments: { cursor: "65", projectId: "proj_a" },
-            name: list.name,
-          })
-        ).structuredContent,
-      ).toMatchObject({ nextCursor: null, threads: [] });
+      const result11 = await client.callTool({
+        arguments: { cursor: "65", projectId: "proj_a" },
+        name: list.name,
+      });
+      expect(result11.structuredContent).toMatchObject({ nextCursor: null, threads: [] });
     } finally {
       await client.close();
     }
@@ -406,17 +423,13 @@ describe("read-only thread protocol", () => {
       row("thr_4"),
       row("archived_3", { archivedAt: 1 }),
     );
-    const pages = [];
-    for (const cursor of [undefined, "2", "4"]) {
-      pages.push(
-        (
-          await call(f, {
-            arguments: { limit: 2, projectId: "proj_a", ...(cursor ? { cursor } : {}) },
-            name: list.name,
-          })
-        ).body.result.structuredContent,
-      );
-    }
+    const pages = await Array.fromAsync([undefined, "2", "4"], async (cursor) => {
+      const result12 = await call(f, {
+        arguments: { limit: 2, projectId: "proj_a", ...(cursor ? { cursor } : {}) },
+        name: list.name,
+      });
+      return result12.body.result.structuredContent;
+    });
     expect(pages.map((page) => page.threads.map((thread: { id: string }) => thread.id))).toEqual([
       ["thr_0", "thr_1"],
       ["thr_2", "thr_3"],
@@ -426,7 +439,8 @@ describe("read-only thread protocol", () => {
     expect(pages.map((page) => page.nextCursor)).toEqual(["2", "4", null]);
     expect(JSON.stringify(pages)).not.toContain("archived_");
     f.rows.splice(0, f.rows.length, row("archived_only", { archivedAt: 1 }));
-    expect((await call(f, list)).body.result.structuredContent).toEqual({
+    const result13 = await call(f, list);
+    expect(result13.body.result.structuredContent).toEqual({
       nextCursor: null,
       threads: [],
     });
@@ -466,7 +480,8 @@ describe("read-only thread protocol", () => {
       "threads.get",
     ]);
     f.output.mockResolvedValue({ output: null });
-    expect((await call(f)).body.result.structuredContent.assistantOutput).toMatchObject({
+    const result14 = await call(f);
+    expect(result14.body.result.structuredContent.assistantOutput).toMatchObject({
       text: null,
       truncated: false,
     });
@@ -520,7 +535,8 @@ describe("read-only thread protocol", () => {
           turnId: "private",
         },
       ]);
-      const result = (await call(f)).body.result;
+      const result15 = await call(f);
+      const result = result15.body.result;
       expect(result.structuredContent).toMatchObject({
         actionRequired: "Action required in BB",
         displayStatus: "active",
@@ -534,7 +550,8 @@ describe("read-only thread protocol", () => {
           ["threads.get", "threads.output", "threads.interactions.list"].includes(c.path),
         ),
       ).toBe(true);
-      expect((await call(f, list)).body.result.structuredContent).toEqual({
+      const result16 = await call(f, list);
+      expect(result16.body.result.structuredContent).toEqual({
         nextCursor: null,
         threads: [
           {
@@ -555,7 +572,8 @@ describe("read-only thread protocol", () => {
     async (character) => {
       const f = await setup();
       f.output.mockResolvedValue({ output: "old" + character.repeat(9000) + "END" });
-      const value = (await call(f)).body.result.structuredContent.assistantOutput;
+      const result17 = await call(f);
+      const value = result17.body.result.structuredContent.assistantOutput;
       expect(value.truncated).toBe(true);
       expect(Buffer.byteLength(value.text)).toBeLessThanOrEqual(8192);
       expect(value.text).toMatch(/END$/);
@@ -567,7 +585,8 @@ describe("read-only thread protocol", () => {
   it("does not truncate output at the exact byte limit", async () => {
     const f = await setup();
     f.output.mockResolvedValue({ output: "\u{1f600}".repeat(2048) });
-    expect((await call(f)).body.result.structuredContent.assistantOutput).toMatchObject({
+    const result18 = await call(f);
+    expect(result18.body.result.structuredContent.assistantOutput).toMatchObject({
       truncated: false,
     });
   });
@@ -575,21 +594,25 @@ describe("read-only thread protocol", () => {
   it("returns the same safe result for missing and cross-project direct IDs before output reads", async () => {
     const f = await setup();
     f.get.mockRejectedValueOnce(new Error("Missing private project"));
-    const missing = (await call(f)).body;
+    const result19 = await call(f);
+    const missing = result19.body;
     unavailable(missing);
     f.get.mockResolvedValue(
       makeThreadResponse({ id: "thr_a", projectId: "proj_other", title: "Private name" }),
     );
-    const outside = (await call(f)).body;
+    const result20 = await call(f);
+    const outside = result20.body;
     expect(outside).toEqual(missing);
     expect(f.output).not.toHaveBeenCalled();
     expect(f.interactions).not.toHaveBeenCalled();
     const before = f.get.mock.calls.length;
-    unavailable(
-      (await call(f, { ...read, arguments: { ...read.arguments, projectId: "proj_personal" } }))
-        .body,
-    );
-    unavailable((await call(f, { ...list, arguments: { projectId: "proj_personal" } })).body);
+    const result21 = await call(f, {
+      ...read,
+      arguments: { ...read.arguments, projectId: "proj_personal" },
+    });
+    unavailable(result21.body);
+    const result22 = await call(f, { ...list, arguments: { projectId: "proj_personal" } });
+    unavailable(result22.body);
     expect(f.get).toHaveBeenCalledTimes(before);
     expect(f.listing).not.toHaveBeenCalled();
   });
@@ -600,7 +623,8 @@ describe("read-only thread protocol", () => {
     f.get.mockResolvedValueOnce(
       makeThreadResponse({ id: "thr_a", projectId: "proj_other", title: "Private" }),
     );
-    unavailable((await call(f)).body);
+    const result23 = await call(f);
+    unavailable(result23.body);
   });
 
   it.each([read, list])(
@@ -608,19 +632,18 @@ describe("read-only thread protocol", () => {
     async (tool) => {
       const f = await setup();
       const credential = await f.token();
-      expect((await call(f, tool, credential)).body.result.isError).not.toBe(true);
-      unavailable(
-        (
-          await call(
-            f,
-            { ...tool, arguments: { ...tool.arguments, projectId: "proj_personal" } },
-            credential,
-          )
-        ).body,
+      const result24 = await call(f, tool, credential);
+      expect(result24.body.result.isError).not.toBe(true);
+      const result25 = await call(
+        f,
+        { ...tool, arguments: { ...tool.arguments, projectId: "proj_personal" } },
+        credential,
       );
+      unavailable(result25.body);
       f.change({ owner: "new-owner" });
       const calls = f.host.harness.inspection.sdk.calls.length;
-      expect((await call(f, tool, credential)).status).toBe(401);
+      const result26 = await call(f, tool, credential);
+      expect(result26.status).toBe(401);
       expect(f.host.harness.inspection.sdk.calls).toHaveLength(calls);
     },
   );
@@ -628,25 +651,32 @@ describe("read-only thread protocol", () => {
   it.each([read, list])("discards $name data when access changes during a read", async (tool) => {
     const f = await setup();
     if (tool === read) {
-      f.output.mockImplementationOnce(async () => {
-        f.change({ remoteEnabled: false });
-        return { output: "private" };
-      });
+      f.output.mockImplementationOnce(() =>
+        Promise.try(() => {
+          f.change({ remoteEnabled: false });
+          return { output: "private" };
+        }),
+      );
     } else {
-      f.listing.mockImplementationOnce(async () => {
-        f.change({ remoteEnabled: false });
-        return f.rows;
-      });
+      f.listing.mockImplementationOnce(() =>
+        Promise.try(() => {
+          f.change({ remoteEnabled: false });
+          return f.rows;
+        }),
+      );
     }
-    unavailable((await call(f, tool)).body);
+    const result27 = await call(f, tool);
+    unavailable(result27.body);
   });
 
   it("fails safely for SDK errors and oversized summary pages, without logging private errors", async () => {
     const f = await setup();
     f.output.mockRejectedValueOnce(new Error("secret credential in SDK failure"));
-    unavailable((await call(f)).body);
+    const result28 = await call(f);
+    unavailable(result28.body);
     f.listing.mockResolvedValueOnce([row("large", { title: "x".repeat(70000) })]);
-    unavailable((await call(f, list)).body);
+    const result29 = await call(f, list);
+    unavailable(result29.body);
     expect(JSON.stringify(f.logs)).not.toMatch(/secret|credential|large|xxxx/);
   });
 
@@ -657,51 +687,59 @@ describe("read-only thread protocol", () => {
       row("outside", { projectId: "proj_other" }),
       row("visible"),
     ]);
-    expect(
-      (await call(f, list)).body.result.structuredContent.threads.map((t: { id: string }) => t.id),
-    ).toEqual(["visible"]);
+    const result30 = await call(f, list);
+    expect(result30.body.result.structuredContent.threads.map((t: { id: string }) => t.id)).toEqual(
+      ["visible"],
+    );
   });
 
   it("discards thread output when owner authorization changes during the read", async () => {
     const f = await setup();
-    f.output.mockImplementationOnce(async () => {
-      f.change({ owner: "new-owner" });
-      return { output: "secret" };
-    });
-    unavailable((await call(f)).body);
+    f.output.mockImplementationOnce(() =>
+      Promise.try(() => {
+        f.change({ owner: "new-owner" });
+        return { output: "secret" };
+      }),
+    );
+    const result31 = await call(f);
+    unavailable(result31.body);
     expect(f.interactions).not.toHaveBeenCalled();
   });
 
   it("rejects deleted and mismatched direct IDs without reading output", async () => {
     const f = await setup();
-    for (const record of [
-      makeThreadResponse({ id: "other", projectId: "proj_a" }),
-      makeThreadResponse({ deletedAt: 1, id: "thr_a", projectId: "proj_a" }),
-    ]) {
-      f.get.mockResolvedValueOnce(record);
-      unavailable((await call(f)).body);
-    }
+    await Array.fromAsync(
+      [
+        makeThreadResponse({ id: "other", projectId: "proj_a" }),
+        makeThreadResponse({ deletedAt: 1, id: "thr_a", projectId: "proj_a" }),
+      ],
+      async (record) => {
+        f.get.mockResolvedValueOnce(record);
+        const result32 = await call(f);
+        unavailable(result32.body);
+      },
+    );
     expect(f.output).not.toHaveBeenCalled();
   });
 
   it("aborts timed-out thread reads and retains the occupied BB read slot until settlement", async () => {
     const f = await setup({ concurrent: 1, deadlineMs: 300 });
     await f.rpc("tools/list");
-    let release!: (value: { output: string }) => void;
-    const pending = new Promise<{ output: string }>((resolve) => {
-      release = resolve;
-    });
+    const { promise: pending, resolve: release } = Promise.withResolvers<{ output: string }>();
     let signal: AbortSignal | undefined;
-    f.host.harness.sdk.stub("threads.output", async (args: Parameters<Threads["output"]>[0]) => {
-      signal = args.signal;
-      return pending;
-    });
+    f.host.harness.sdk.stub("threads.output", (args: Parameters<Threads["output"]>[0]) =>
+      Promise.try(() => {
+        signal = args.signal;
+        return pending;
+      }),
+    );
     try {
       const expired = await call(f);
       expect(expired.status).toBe(504);
       expect(expired.body).toEqual({ error: "DEADLINE" });
       expect(signal?.aborted).toBe(true);
-      unavailable((await call(f)).body);
+      const result33 = await call(f);
+      unavailable(result33.body);
       expect(f.interactions).not.toHaveBeenCalled();
     } finally {
       release({ output: "discarded secret" });
@@ -711,6 +749,7 @@ describe("read-only thread protocol", () => {
   it("bounds control-character output by the complete encoded response size", async () => {
     const f = await setup();
     f.output.mockResolvedValue({ output: "\u0000".repeat(8192) });
-    unavailable((await call(f)).body);
+    const result34 = await call(f);
+    unavailable(result34.body);
   });
 });

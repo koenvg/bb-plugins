@@ -111,7 +111,11 @@ export function createPrLookup({ sdk, pause, readRateLimitReset }: PrLookupDeps)
       return current.done;
     }
     let release = () => {};
-    const released = new Promise<void>((resolve) => (release = resolve));
+    const released = (() => {
+      const { promise: pendingPromise, resolve } = Promise.withResolvers<void>();
+      release = resolve;
+      return pendingPromise;
+    })();
     const forget = () => {
       clearTimeout(timer);
       if (running.get(environmentId)?.done === done) {
@@ -130,25 +134,27 @@ export function createPrLookup({ sdk, pause, readRateLimitReset }: PrLookupDeps)
     return lookUpOnce(environmentId);
   }
 
-  async function resolveEnvironmentPr(
+  function resolveEnvironmentPr(
     environmentId: string,
     { fresh = false, recheckNoPr = false }: LookupOptions = {},
   ): Promise<PrResolution> {
-    if (!fresh) {
-      const known = stored.get(environmentId);
-      if (pause.isPaused()) {
-        return known?.resolution ?? RATE_LIMITED;
+    return Promise.try(() => {
+      if (!fresh) {
+        const known = stored.get(environmentId);
+        if (pause.isPaused()) {
+          return known?.resolution ?? RATE_LIMITED;
+        }
+        const reusable =
+          known !== undefined &&
+          Date.now() < known.expiresAt &&
+          !(recheckNoPr && known.resolution.kind === "no_pr");
+        if (reusable) {
+          return known.resolution;
+        }
+        return lookUpOnce(environmentId);
       }
-      const reusable =
-        known !== undefined &&
-        Date.now() < known.expiresAt &&
-        !(recheckNoPr && known.resolution.kind === "no_pr");
-      if (reusable) {
-        return known.resolution;
-      }
-      return lookUpOnce(environmentId);
-    }
-    return lookUpAfterRunning(environmentId);
+      return lookUpAfterRunning(environmentId);
+    });
   }
 
   async function resolvePr(threadId: string, options?: LookupOptions): Promise<PrResolution> {

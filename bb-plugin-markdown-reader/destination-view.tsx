@@ -41,7 +41,7 @@ export function DestinationProvider({
     ).then(
       (result) => {
         if (!current) {
-          return;
+          return undefined;
         }
         const identity = result.identity;
         if (
@@ -50,9 +50,9 @@ export function DestinationProvider({
           identity.rootPath !== snapshot.rootPath ||
           identity.documentPath !== snapshot.documentPath
         ) {
-          return;
+          return undefined;
         }
-        setState({
+        return setState({
           results: new Map(
             requests.map((request, i) => [
               destinationKey(request),

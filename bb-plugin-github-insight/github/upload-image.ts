@@ -59,7 +59,7 @@ export async function uploadImage(
     headers: { Authorization: `token ${token.value}`, "Content-Type": type },
     method: "POST",
   };
-  for (let tries = 1; ; tries += 1) {
+  async function upload(tries: number): Promise<UploadImageResult> {
     const attempt = await post(deps.fetch, url, request, signal);
     if (attempt.kind === "done") {
       return attempt.result;
@@ -67,7 +67,9 @@ export async function uploadImage(
     if (tries === UPLOAD_ATTEMPTS) {
       return { message: attempt.message, ok: false };
     }
+    return upload(tries + 1);
   }
+  return upload(1);
 }
 
 async function readImage(
@@ -117,7 +119,8 @@ async function ghOutput(
   signal: AbortSignal,
 ): Promise<Step<string>> {
   try {
-    return { ok: true, value: (await deps.gh(args, signal)).trim() };
+    const result2 = await deps.gh(args, signal);
+    return { ok: true, value: result2.trim() };
   } catch (error) {
     return { message: ghFailureText(classifyGhFailure(ghProcessError(error))), ok: false };
   }

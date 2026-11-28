@@ -164,7 +164,15 @@ function viewOf(result: LoadedReviewQueue): ReviewQueueView | null {
 
 function rowsOf(view: ReviewQueueView): QueueRow[] {
   return [...view.needsReview, ...view.reviewed].flatMap((group) =>
-    group.prs.map(({ projectIds: _, review: __, newActivity: ___, thread: ____, ...row }) => row),
+    group.prs.map(
+      ({
+        projectIds: _projectIds,
+        review: _review,
+        newActivity: _newActivity,
+        thread: _thread,
+        ...row
+      }) => row,
+    ),
   );
 }
 
@@ -248,7 +256,8 @@ function sectionOf(prs: LinkedQueuePr[]): QueueSection {
 }
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
+  const { promise, resolve, reject } = Promise.withResolvers<void>();
+  try {
     const timer = setTimeout(done, ms);
     signal.addEventListener("abort", done, { once: true });
     function done() {
@@ -256,7 +265,10 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
       signal.removeEventListener("abort", done);
       resolve();
     }
-  });
+  } catch (error) {
+    reject(error);
+  }
+  return promise;
 }
 
 export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
@@ -279,7 +291,8 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
   }
 
   async function projectIdsByRepo(): Promise<Map<string, string[]>> {
-    const projects = (await deps.listProjects())
+    const projects2 = await deps.listProjects();
+    const projects = projects2
       .filter((project) => project.kind === "standard")
       .sort((a, b) => b.updatedAt - a.updatedAt);
     const byRepo = new Map<string, string[]>();
@@ -298,7 +311,8 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
   }
 
   async function liveReviewThreads(): Promise<QueueThread[]> {
-    return (await deps.listReviewThreads()).filter((thread) => thread.archivedAt === null);
+    const reviewThreads = await deps.listReviewThreads();
+    return reviewThreads.filter((thread) => thread.archivedAt === null);
   }
 
   async function startedReviews(threads: QueueThread[]): Promise<StartedReview[]> {
@@ -311,7 +325,8 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
   }
 
   async function threadsByPr(reviews: StartedReview[]): Promise<Map<string, QueueThread>> {
-    const threads = (await deps.listThreads())
+    const threads2 = await deps.listThreads();
+    const threads = threads2
       .flatMap((thread) =>
         thread.archivedAt === null && thread.environmentId !== null
           ? [{ environmentId: thread.environmentId, thread }]
@@ -746,15 +761,24 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
   }
 
   async function run(signal: AbortSignal): Promise<void> {
-    const aborted = new Promise<void>((resolve) =>
-      signal.addEventListener("abort", () => resolve(), { once: true }),
-    );
-    while (!signal.aborted) {
-      await Promise.race([refreshReviewQueue(), aborted]);
+    if (signal.aborted) {
+      return;
+    }
+    const { promise: aborted, resolve } = Promise.withResolvers<void>();
+    signal.addEventListener("abort", () => resolve(), { once: true });
+    const refresh = () => Promise.race([refreshReviewQueue(), aborted]);
+    await refresh();
+
+    function* delays() {
+      while (!signal.aborted) {
+        yield sleep(REVIEW_QUEUE_INTERVAL_MS, signal);
+      }
+    }
+    for await (const _ of delays()) {
       if (signal.aborted) {
         return;
       }
-      await sleep(REVIEW_QUEUE_INTERVAL_MS, signal);
+      await refresh();
     }
   }
 

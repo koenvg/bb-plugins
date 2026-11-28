@@ -9,8 +9,8 @@ let report: (entry: Partial<IntersectionObserverEntry>) => void = () => {};
 class ManualObserver {
   private readonly callback: IntersectionObserverCallback;
 
-  constructor(callback: IntersectionObserverCallback) {
-    this.callback = callback;
+  constructor(onIntersection: IntersectionObserverCallback) {
+    this.callback = onIntersection;
     report = (entry) =>
       act(() =>
         this.callback(

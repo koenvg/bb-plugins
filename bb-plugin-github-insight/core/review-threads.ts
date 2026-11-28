@@ -143,13 +143,14 @@ export async function collectReviewThreads(
   fetchPage: (after: string | null) => Promise<unknown>,
 ): Promise<CollectedReviewThreads> {
   const pages: ThreadsPage[] = [];
-  let after: string | null = null;
-  do {
+  async function collect(after: string | null): Promise<boolean> {
     const page = threadsPageSchema.parse(await fetchPage(after));
     pages.push(page);
     const { pageInfo } = threadsOf(page);
-    after = pageInfo.hasNextPage ? pageInfo.endCursor : null;
-  } while (after !== null && pages.length < MAX_THREAD_PAGES);
+    const next = pageInfo.hasNextPage ? pageInfo.endCursor : null;
+    return next !== null && pages.length < MAX_THREAD_PAGES ? collect(next) : next === null;
+  }
+  const complete = await collect(null);
   return {
     bodyHtml: new Map(
       pages.flatMap((page) =>
@@ -158,7 +159,7 @@ export async function collectReviewThreads(
         ),
       ),
     ),
-    complete: after === null,
+    complete,
     othersComments: pages.flatMap(othersCommentsOf),
     threads: pages.flatMap((page) => threadsOf(page).nodes.map(toReviewThread)),
   };

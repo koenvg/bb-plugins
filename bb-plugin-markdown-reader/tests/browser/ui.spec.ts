@@ -138,7 +138,7 @@ for (const { width, theme, viewport, zoom, name } of cases) {
       await page.mouse.move(0, 999);
       const icons = reader.locator(".mr-toolbar [data-icon]");
       await expect(icons).toHaveCount(4);
-      for (const icon of await icons.all()) {
+      await Array.fromAsync(await icons.all(), async (icon) => {
         await expect(icon).toHaveAttribute("aria-hidden", "true");
         expect(
           await icon.evaluate((e) => {
@@ -146,18 +146,18 @@ for (const { width, theme, viewport, zoom, name } of cases) {
             return !!mask && mask !== "none";
           }),
         ).toBe(true);
-      }
+      });
       const raw = reader.getByRole("button", { exact: true, name: "Raw" });
       const outline = reader.getByRole("button", { exact: true, name: "Outline" });
       const refresh = reader.getByRole("button", { exact: true, name: "Refresh" });
-      for (const action of [preview, raw, outline, refresh]) {
+      await Array.fromAsync([preview, raw, outline, refresh], async (action) => {
         const box = await action.boundingBox();
         expect(box).not.toBeNull();
         const target = name.endsWith("coarse") ? 36 : 28;
         expect(requireFixtureValue(box).width).toBe(target * zoom);
         expect(requireFixtureValue(box).height).toBe(target * zoom);
         await expect(action).toHaveText("");
-      }
+      });
       await preview.focus();
       await page.keyboard.press("Tab");
       await page.keyboard.press("Tab");
@@ -200,7 +200,7 @@ for (const { width, theme, viewport, zoom, name } of cases) {
       await expect(tooltip).toBeVisible();
       await page.mouse.move(0, 999);
       await expect(tooltip).toHaveCount(0);
-      for (const action of [outline, refresh]) {
+      await Array.fromAsync([outline, refresh], async (action) => {
         await action.hover();
         await expect(tooltip).toBeVisible();
         await expect(preview).toBeFocused();
@@ -209,7 +209,7 @@ for (const { width, theme, viewport, zoom, name } of cases) {
         await expect(action).not.toHaveAttribute("aria-describedby");
         await expect(preview).toBeFocused();
         await page.mouse.move(0, 999);
-      }
+      });
       const screenshot = await capture(page, info, name);
       await results(info, {
         capture: screenshot.path,

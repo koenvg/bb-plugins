@@ -9,10 +9,14 @@ const MINUTE = 60_000;
 const RATE_LIMIT_MESSAGE = "gh pr view failed: GraphQL: API rate limit already exceeded";
 
 function setup(initial: PullRequestResult = linkedPr(7), rpcResult?: unknown) {
-  let answer: () => Promise<PullRequestResult> = async () => initial;
+  let answer: () => Promise<PullRequestResult> = () => Promise.try(() => initial);
   const pullRequest = vi.fn((_request: { environmentId: string }) => answer());
-  const readRateLimitReset = vi.fn(async (_hostId: string): Promise<number | null> => null);
-  const get = vi.fn(async (_request: { environmentId: string }) => ({ hostId: "host-1" }));
+  const readRateLimitReset = vi.fn((_hostId: string): Promise<number | null> =>
+    Promise.resolve(null),
+  );
+  const get = vi.fn((_request: { environmentId: string }) =>
+    Promise.try(() => ({ hostId: "host-1" })),
+  );
   const pause = createRateLimitPause();
   const lookup = createPrLookup({
     pause,
@@ -35,13 +39,13 @@ function setup(initial: PullRequestResult = linkedPr(7), rpcResult?: unknown) {
           );
         },
       },
-      threads: { get: async () => ({ environmentId: "env_1" }) },
+      threads: { get: () => Promise.try(() => ({ environmentId: "env_1" })) },
     } as unknown as Parameters<typeof createPrLookup>[0]["sdk"],
   });
   return {
     ...lookup,
     answer(next: PullRequestResult | (() => Promise<PullRequestResult>)) {
-      answer = typeof next === "function" ? next : async () => next;
+      answer = typeof next === "function" ? next : () => Promise.try(() => next);
     },
     get,
     pause,
@@ -109,7 +113,8 @@ describe("createPrLookup", () => {
     await lookup.resolveEnvironmentPr("env_1");
     lookup.answer(linkedPr(15));
 
-    expect((await lookup.resolveEnvironmentPr("env_1", { recheckNoPr: true })).kind).toBe("pr");
+    const result2 = await lookup.resolveEnvironmentPr("env_1", { recheckNoPr: true });
+    expect(result2.kind).toBe("pr");
   });
 
   it("reuses a stored PR when asked to recheck no PR", async () => {
@@ -181,27 +186,29 @@ describe("createPrLookup", () => {
   it("does not let a lookup that never answers block later lookups", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     const lookup = setup();
-    lookup.answer(() => new Promise(() => {}));
+    lookup.answer(() => Promise.withResolvers<never>().promise);
     void lookup.resolveEnvironmentPr("env_1");
     lookup.answer(linkedPr(7));
 
     await vi.advanceTimersByTimeAsync(LOOKUP_SHARE_MS);
 
-    expect((await lookup.resolveEnvironmentPr("env_1")).kind).toBe("pr");
+    const result3 = await lookup.resolveEnvironmentPr("env_1");
+    expect(result3.kind).toBe("pr");
     expect(lookup.pullRequest).toHaveBeenCalledTimes(2);
   });
 
   it("does not let a lookup that never answers block a fresh lookup", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     const lookup = setup();
-    lookup.answer(() => new Promise(() => {}));
+    lookup.answer(() => Promise.withResolvers<never>().promise);
     void lookup.resolveEnvironmentPr("env_1");
     lookup.answer(linkedPr(7));
 
     const fresh = lookup.resolveEnvironmentPr("env_1", { fresh: true });
     await vi.advanceTimersByTimeAsync(LOOKUP_SHARE_MS);
 
-    expect((await fresh).kind).toBe("pr");
+    const result4 = await fresh;
+    expect(result4.kind).toBe("pr");
   });
 
   it("keeps lookups of different environments apart", async () => {
@@ -214,7 +221,8 @@ describe("createPrLookup", () => {
   it("resolves a thread through its environment's stored lookup", async () => {
     const lookup = setup();
     await lookup.resolveEnvironmentPr("env_1");
-    expect((await lookup.resolvePr("thr_1")).kind).toBe("pr");
+    const result5 = await lookup.resolvePr("thr_1");
+    expect(result5.kind).toBe("pr");
     expect(lookup.pullRequest).toHaveBeenCalledTimes(1);
   });
 
@@ -337,7 +345,8 @@ describe("createPrLookup", () => {
       const lookup = setup();
       lookup.pause.pauseUntilReset(null);
 
-      expect((await lookup.resolveEnvironmentPr("env_1", { fresh: true })).kind).toBe("pr");
+      const result6 = await lookup.resolveEnvironmentPr("env_1", { fresh: true });
+      expect(result6.kind).toBe("pr");
       expect(lookup.pullRequest).toHaveBeenCalledTimes(1);
     });
   });

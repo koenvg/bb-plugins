@@ -44,9 +44,8 @@ export function createReviewedMarks(
     get: async (ref: PullRequestRef) => markOf(await kv.get(keyOf(ref))),
 
     async list(): Promise<ReviewedMark[]> {
-      const marks = await Promise.all(
-        (await kv.list(PREFIX)).map(async (key) => markOf(await kv.get(key))),
-      );
+      const result = await kv.list(PREFIX);
+      const marks = await Promise.all(result.map(async (key) => markOf(await kv.get(key))));
       return marks.filter((mark) => mark !== null);
     },
 

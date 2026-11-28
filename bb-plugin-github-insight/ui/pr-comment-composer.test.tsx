@@ -41,7 +41,7 @@ describe("PR comment composer", () => {
     const { slot, box, button, onPosted } = renderComposer(() => ({ kind: "ok" }));
     fireEvent.change(box, { target: { value: "Thanks, fixed" } });
 
-    await act(async () => fireEvent.click(button));
+    await act(() => Promise.try(() => fireEvent.click(button)));
 
     expect(posts(slot).map((call) => call.input)).toEqual([
       { body: "Thanks, fixed", prNodeId: "PR_1", threadId: "thr_1" },
@@ -57,7 +57,7 @@ describe("PR comment composer", () => {
     }));
     fireEvent.change(box, { target: { value: "Thanks, fixed" } });
 
-    await act(async () => fireEvent.click(button));
+    await act(() => Promise.try(() => fireEvent.click(button)));
 
     expect(box.value).toBe("Thanks, fixed");
     expect(slot.getByRole("alert").textContent).toContain("Resource not accessible by integration");
@@ -66,16 +66,19 @@ describe("PR comment composer", () => {
 
   it("sends one comment for a double click", async () => {
     let finish!: (result: ActionResult) => void;
-    const { slot, box, button } = renderComposer(
-      () => new Promise((resolve) => (finish = resolve)),
-    );
+    const { slot, box, button } = renderComposer(() => {
+      const { promise: pendingPromise, resolve } =
+        Promise.withResolvers<Parameters<NonNullable<typeof finish>>[0]>();
+      finish = resolve;
+      return pendingPromise;
+    });
     fireEvent.change(box, { target: { value: "Thanks, fixed" } });
 
     fireEvent.click(button);
     fireEvent.click(button);
 
     expect(button.disabled).toBe(true);
-    await act(async () => finish({ kind: "ok" }));
+    await act(() => Promise.try(() => finish({ kind: "ok" })));
     expect(posts(slot)).toHaveLength(1);
   });
 });

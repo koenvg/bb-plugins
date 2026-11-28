@@ -64,34 +64,40 @@ const slot = renderSlot(
   { ...target, Original: () => <p>Bound Original fixture</p> },
   {
     rpc: {
-      read_document: async () => ({
-        kind: "ready",
-        snapshot: {
-          ...identity,
-          documentDirectory: "/fixture/reports",
-          sha256: "unchanged",
-          sizeBytes: new TextEncoder().encode(text).length,
-          target,
-          text,
-        },
-      }),
-      resolve_destinations: async (input): Promise<DestinationResult> => {
-        const { requests } = input as { requests: DestinationRequest[] };
-        return {
-          destinations: requests.map((request) =>
-            params.has("parity") && !request.image && request.url === "notes.md"
-              ? {
-                  hostId: identity.hostId,
-                  kind: "local-file",
-                  target: { environmentId: "fixture", kind: "workspace", path: "reports/notes.md" },
-                }
-              : request.image && request.url === "https://fixture.invalid/diagram.png"
-                ? { kind: "image", remote: true, url: request.url }
-                : { kind: "rejected", reason: "Unsupported fixture destination" },
-          ),
-          identity,
-        };
-      },
+      read_document: () =>
+        Promise.try(() => ({
+          kind: "ready",
+          snapshot: {
+            ...identity,
+            documentDirectory: "/fixture/reports",
+            sha256: "unchanged",
+            sizeBytes: new TextEncoder().encode(text).length,
+            target,
+            text,
+          },
+        })),
+      resolve_destinations: (input): Promise<DestinationResult> =>
+        Promise.try(() => {
+          const { requests } = input as { requests: DestinationRequest[] };
+          return {
+            destinations: requests.map((request) =>
+              params.has("parity") && !request.image && request.url === "notes.md"
+                ? {
+                    hostId: identity.hostId,
+                    kind: "local-file",
+                    target: {
+                      environmentId: "fixture",
+                      kind: "workspace",
+                      path: "reports/notes.md",
+                    },
+                  }
+                : request.image && request.url === "https://fixture.invalid/diagram.png"
+                  ? { kind: "image", remote: true, url: request.url }
+                  : { kind: "rejected", reason: "Unsupported fixture destination" },
+            ),
+            identity,
+          };
+        }),
     },
   },
 );

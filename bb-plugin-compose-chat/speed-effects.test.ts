@@ -26,8 +26,8 @@ vi.mock("./effects/react-bits/BorderGlow.js", () => ({
 beforeEach(() => {
   components.electric.mockClear();
   components.glow.mockClear();
-  vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) =>
-    window.setTimeout(() => cb(performance.now()), 0),
+  vi.stubGlobal("requestAnimationFrame", (onFrame: FrameRequestCallback) =>
+    window.setTimeout(() => onFrame(performance.now()), 0),
   );
   vi.stubGlobal("cancelAnimationFrame", (id: number) => window.clearTimeout(id));
   document.documentElement.dataset.theme = "dark";

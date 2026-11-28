@@ -23,32 +23,28 @@ const defaults = {
 type SystemConfig = Awaited<ReturnType<typeof f.host.bb.sdk.system.config>>;
 const config = { primaryHostId: "host_primary" } as SystemConfig;
 function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((yes) => {
-    resolve = yes;
-  });
+  const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
 }
 async function setup(options: Parameters<typeof fixture>[1] = {}) {
   f = await fixture({}, { limits: { responseWaitMs: 40, sdkDeadlineMs: 5000 }, ...options });
   f.change({ controlEnabled: true });
-  const readDefaults = vi.fn<typeof f.host.bb.sdk.projects.defaultExecutionOptions>(
-    async () => defaults,
+  const readDefaults = vi.fn<typeof f.host.bb.sdk.projects.defaultExecutionOptions>(() =>
+    Promise.try(() => defaults),
   );
-  const providers = vi.fn<typeof f.host.bb.sdk.providers.list>(async () => [
-    provider("saved"),
-    provider("other"),
-  ]);
-  const readConfig = vi.fn<typeof f.host.bb.sdk.system.config>(async () => config);
-  const spawn = vi.fn<typeof f.host.bb.sdk.threads.spawn>(async () =>
-    makeThreadResponse({ id: "thr_combined", projectId: "proj_a" }),
+  const providers = vi.fn<typeof f.host.bb.sdk.providers.list>(() =>
+    Promise.try(() => [provider("saved"), provider("other")]),
+  );
+  const readConfig = vi.fn<typeof f.host.bb.sdk.system.config>(() => Promise.try(() => config));
+  const spawn = vi.fn<typeof f.host.bb.sdk.threads.spawn>(() =>
+    Promise.try(() => makeThreadResponse({ id: "thr_combined", projectId: "proj_a" })),
   );
   f.host.harness.sdk.stub("projects.defaultExecutionOptions", readDefaults);
   f.host.harness.sdk.stub("providers.list", providers);
   f.host.harness.sdk.stub("system.config", readConfig);
   f.host.harness.sdk.stub("threads.spawn", spawn);
-  f.host.harness.sdk.stub("threads.get", async () =>
-    makeThreadResponse({ id: "thr_combined", projectId: "proj_a" }),
+  f.host.harness.sdk.stub("threads.get", () =>
+    Promise.try(() => makeThreadResponse({ id: "thr_combined", projectId: "proj_a" })),
   );
   const credential = await f.token({ scope: "bb.read bb.control" });
   return {
@@ -56,16 +52,15 @@ async function setup(options: Parameters<typeof fixture>[1] = {}) {
     readConfig,
     readDefaults,
     spawn,
-    start: async (selection: object) =>
-      (
-        await (
-          await f.rpc(
-            "tools/call",
-            { arguments: { ...input, ...selection }, name: "bb_start_thread" },
-            credential,
-          )
-        ).json()
-      ).result,
+    start: async (selection: object) => {
+      const result12 = await f.rpc(
+        "tools/call",
+        { arguments: { ...input, ...selection }, name: "bb_start_thread" },
+        credential,
+      );
+      const result2 = await result12.json();
+      return result2.result;
+    },
   };
 }
 
@@ -92,23 +87,30 @@ it.each([
         .prepare("SELECT hash FROM operations WHERE id = ?")
         .get(operationId),
     ).toEqual({ hash });
-    for (const changed of [
-      { providerId },
-      { workspace },
-      {},
-      { providerId: providerId === "saved" ? "other" : "saved", workspace },
-      { providerId, workspace: workspace === "worktree" ? "project-folder" : "worktree" },
-    ]) {
-      expect(await start(changed)).toEqual({
-        content: [{ text: "OPERATION_CONFLICT", type: "text" }],
-        isError: true,
-      });
-    }
+    await Array.fromAsync(
+      [
+        { providerId },
+        { workspace },
+        {},
+        { providerId: providerId === "saved" ? "other" : "saved", workspace },
+        { providerId, workspace: workspace === "worktree" ? "project-folder" : "worktree" },
+      ],
+      async (changed) => {
+        expect(await start(changed)).toEqual({
+          content: [{ text: "OPERATION_CONFLICT", type: "text" }],
+          isError: true,
+        });
+      },
+    );
     ready.resolve(config);
     await expect
-      .poll(async () => (await start(selection)).structuredContent.state)
+      .poll(async () => {
+        const result3 = await start(selection);
+        return result3.structuredContent.state;
+      })
       .toBe("accepted");
-    const accepted = (await start({ providerId, workspace })).structuredContent;
+    const result4 = await start({ providerId, workspace });
+    const accepted = result4.structuredContent;
     expect(accepted).toMatchObject({
       code: null,
       operationId,
@@ -153,16 +155,18 @@ it.each([
     for (const read of [readDefaults, providers, readConfig]) {
       read.mockRejectedValue(new Error("configuration changed"));
     }
-    expect((await start(selection)).structuredContent).toEqual(accepted);
+    const result5 = await start(selection);
+    expect(result5.structuredContent).toEqual(accepted);
     expect(readDefaults).toHaveBeenCalledTimes(1);
     expect(providers).toHaveBeenCalledTimes(1);
     expect(readConfig).toHaveBeenCalledTimes(1);
     expect(spawn).toHaveBeenCalledTimes(1);
     await f.restart();
-    f.host.harness.sdk.stub("threads.get", async () =>
-      makeThreadResponse({ id: "thr_combined", projectId: "proj_a" }),
+    f.host.harness.sdk.stub("threads.get", () =>
+      Promise.try(() => makeThreadResponse({ id: "thr_combined", projectId: "proj_a" })),
     );
-    expect((await start(selection)).structuredContent).toEqual(accepted);
+    const result6 = await start(selection);
+    expect(result6.structuredContent).toEqual(accepted);
     expect(f.host.harness.inspection.sdk.calls.map((c) => c.path)).toEqual(["threads.get"]);
   },
 );
@@ -172,40 +176,44 @@ it.each(["accepted", "unknown"] as const)(
   async (state) => {
     const { start, spawn } = await setup();
     const db = f.host.bb.storage.database();
-    for (const [providerId, hash] of [
-      ["saved", "de2c5c99311cd0154fa26c295b5562a25151b09673ebf81c679c816ecc489c91"],
-      ["other", "6ce17f37c9a66529915565ea381c10fb3baa69fd758ff8057031558a23f02fa7"],
-    ]) {
-      const operationId = `historical-${providerId}`;
-      const operationKey = `provider-${providerId}`;
-      db.prepare(
-        "INSERT INTO operations (id, issuer, owner, tool, key, hash, project, thread, state, created, updated, generation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      ).run(
-        operationId,
-        f.policy().issuer,
-        "owner-1",
-        "bb_start_thread",
-        operationKey,
-        hash,
-        "proj_a",
-        state === "accepted" ? "thr_combined" : null,
-        state,
-        Date.now(),
-        Date.now(),
-        "old-generation",
-      );
-      expect((await start({ operationKey, providerId })).structuredContent).toMatchObject({
-        operationId,
-        state,
-        threadId: state === "accepted" ? "thr_combined" : null,
-      });
-      for (const workspace of ["project-folder", "worktree"]) {
-        expect(await start({ operationKey, providerId, workspace })).toEqual({
-          content: [{ text: "OPERATION_CONFLICT", type: "text" }],
-          isError: true,
+    await Array.fromAsync(
+      [
+        ["saved", "de2c5c99311cd0154fa26c295b5562a25151b09673ebf81c679c816ecc489c91"],
+        ["other", "6ce17f37c9a66529915565ea381c10fb3baa69fd758ff8057031558a23f02fa7"],
+      ],
+      async ([providerId, hash]) => {
+        const operationId = `historical-${providerId}`;
+        const operationKey = `provider-${providerId}`;
+        db.prepare(
+          "INSERT INTO operations (id, issuer, owner, tool, key, hash, project, thread, state, created, updated, generation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ).run(
+          operationId,
+          f.policy().issuer,
+          "owner-1",
+          "bb_start_thread",
+          operationKey,
+          hash,
+          "proj_a",
+          state === "accepted" ? "thr_combined" : null,
+          state,
+          Date.now(),
+          Date.now(),
+          "old-generation",
+        );
+        const result7 = await start({ operationKey, providerId });
+        expect(result7.structuredContent).toMatchObject({
+          operationId,
+          state,
+          threadId: state === "accepted" ? "thr_combined" : null,
         });
-      }
-    }
+        await Array.fromAsync(["project-folder", "worktree"], async (workspace) => {
+          expect(await start({ operationKey, providerId, workspace })).toEqual({
+            content: [{ text: "OPERATION_CONFLICT", type: "text" }],
+            isError: true,
+          });
+        });
+      },
+    );
     expect(spawn.mock.calls).toEqual([]);
     expect(f.host.harness.inspection.sdk.calls.map((c) => c.path)).toEqual(
       state === "accepted" ? ["threads.get", "threads.get"] : [],
@@ -243,7 +251,8 @@ it.each(["provider", "config"] as const)(
       )
       .toEqual({ state: "failed" });
     f.change({ controlEnabled: true });
-    expect((await start(selection)).structuredContent).toMatchObject({
+    const result8 = await start(selection);
+    expect(result8.structuredContent).toMatchObject({
       code: "START_NOT_DISPATCHED",
       state: "failed",
     });
@@ -257,7 +266,8 @@ it.each(["project-folder", "worktree"] as const)(
   async (workspace) => {
     const { start, providers, readConfig, spawn } = await setup();
     providers.mockResolvedValue([provider("other", ["full"])]);
-    expect((await start({ providerId: "other", workspace })).structuredContent).toMatchObject({
+    const result9 = await start({ providerId: "other", workspace });
+    expect(result9.structuredContent).toMatchObject({
       code: "START_NOT_DISPATCHED",
       state: "failed",
       threadId: null,
@@ -273,14 +283,18 @@ it("shares the original deadline across defaults, provider and workspace config 
     limits: { responseWaitMs: 40, sdkDeadlineMs: 5000 },
   });
   const realNow = Date.now;
-  readDefaults.mockImplementation(async () => {
-    vi.spyOn(Date, "now").mockImplementation(() => realNow() + 2000);
-    return defaults;
-  });
-  providers.mockImplementation(async () => {
-    vi.spyOn(Date, "now").mockImplementation(() => realNow() + 4850);
-    return [provider("saved")];
-  });
+  readDefaults.mockImplementation(() =>
+    Promise.try(() => {
+      vi.spyOn(Date, "now").mockImplementation(() => realNow() + 2000);
+      return defaults;
+    }),
+  );
+  providers.mockImplementation(() =>
+    Promise.try(() => {
+      vi.spyOn(Date, "now").mockImplementation(() => realNow() + 4850);
+      return [provider("saved")];
+    }),
+  );
   const ready = deferred<SystemConfig>();
   readConfig.mockImplementation(() => ready.promise);
   const selection = { providerId: "saved", workspace: "project-folder" };
@@ -289,7 +303,13 @@ it("shares the original deadline across defaults, provider and workspace config 
   const signal = readConfig.mock.calls[0][0]?.signal;
   await expect.poll(() => signal?.aborted, { timeout: 1000 }).toBe(true);
   ready.resolve(config);
-  await expect.poll(async () => (await start(selection)).structuredContent.state).toBe("failed");
-  expect((await start(selection)).structuredContent.code).toBe("START_NOT_DISPATCHED");
+  await expect
+    .poll(async () => {
+      const result10 = await start(selection);
+      return result10.structuredContent.state;
+    })
+    .toBe("failed");
+  const result11 = await start(selection);
+  expect(result11.structuredContent.code).toBe("START_NOT_DISPATCHED");
   expect(spawn.mock.calls).toEqual([]);
 });

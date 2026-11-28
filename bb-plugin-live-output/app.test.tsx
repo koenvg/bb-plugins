@@ -241,18 +241,22 @@ describe("native Live Output page", () => {
     let pending = true;
     const view = await mount(() =>
       pending
-        ? new Promise<OutputSnapshot>((resolve) => {
+        ? (() => {
+            const { promise: pendingPromise, resolve } = Promise.withResolvers<OutputSnapshot>();
             release = resolve;
-          })
+            return pendingPromise;
+          })()
         : snapshot({ startedAt: 0 }),
     );
     const chart = view.getByRole("img");
     act(() => chart.focus());
     expect(queryReadout()).toBeNull();
-    await act(async () => {
-      pending = false;
-      release(snapshot({ startedAt: 0 }));
-    });
+    await act(() =>
+      Promise.try(() => {
+        pending = false;
+        release(snapshot({ startedAt: 0 }));
+      }),
+    );
     expect(readout().querySelector("time")?.dateTime).toBe("1970-01-01T00:09:59.000Z");
     fireEvent.keyDown(chart, { key: "Escape" });
     await tick();
@@ -314,9 +318,12 @@ describe("native Live Output page", () => {
         throw new Error("offline");
       }
       if (hang) {
-        return new Promise((resolve) => {
+        return (() => {
+          const { promise: pendingPromise2, resolve } =
+            Promise.withResolvers<Parameters<NonNullable<typeof release>>[0]>();
           release = resolve;
-        });
+          return pendingPromise2;
+        })();
       }
       return snapshot();
     });
@@ -332,9 +339,11 @@ describe("native Live Output page", () => {
     expect(view.inspection.rpcCalls).toHaveLength(4);
     view.lifecycle.unmount();
     slot = undefined;
-    await act(async () => {
-      release(snapshot());
-    });
+    await act(() =>
+      Promise.try(() => {
+        release(snapshot());
+      }),
+    );
     await tick(20_000);
     expect(view.inspection.rpcCalls).toHaveLength(4);
     expect(vi.getTimerCount()).toBe(0);
@@ -342,24 +351,26 @@ describe("native Live Output page", () => {
 
   it("lets users select controls while the first snapshot is pending", async () => {
     let release!: (value: OutputSnapshot) => void;
-    const view = await mount(
-      () =>
-        new Promise((resolve) => {
-          release = resolve;
-        }),
-    );
+    const view = await mount(() => {
+      const { promise: pendingPromise3, resolve } =
+        Promise.withResolvers<Parameters<NonNullable<typeof release>>[0]>();
+      release = resolve;
+      return pendingPromise3;
+    });
     fireEvent.click(view.getByRole("button", { name: "Bytes/s" }));
     fireEvent.click(view.getByRole("button", { name: "Raw · 1 second" }));
     expect(view.getByRole("status").textContent).toBe("Starting");
-    await act(async () => {
-      release(snapshot());
-    });
+    await act(() =>
+      Promise.try(() => {
+        release(snapshot());
+      }),
+    );
     expect(view.getByLabelText("Current rate").textContent).toBe("80bytes/s");
   });
 
   it("reports a hung first snapshot as disconnected after five seconds", async () => {
     vi.useFakeTimers();
-    const view = await mount(() => new Promise<OutputSnapshot>(() => {}));
+    const view = await mount(() => Promise.withResolvers<OutputSnapshot>().promise);
     await tick(6000);
     expect(view.getByRole("status").textContent).toBe("Disconnected");
     expect(view.inspection.rpcCalls).toHaveLength(1);
@@ -373,8 +384,8 @@ describe("native Live Output page", () => {
         disconnect = vi.fn();
         observe = vi.fn();
         unobserve = vi.fn();
-        constructor(callback: ResizeObserverCallback) {
-          callbacks.push(callback);
+        constructor(onResize: ResizeObserverCallback) {
+          callbacks.push(onResize);
           observers.push(this);
         }
       },

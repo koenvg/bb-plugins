@@ -1,4 +1,16 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { setInterval as interval } from "node:timers/promises";
+
+export async function waitForMarkerFile(path) {
+  if (existsSync(path)) {
+    return;
+  }
+  for await (const _ of interval(10)) {
+    if (existsSync(path)) {
+      return;
+    }
+  }
+}
 
 // The generated extension runs its real shared controller against this HTTP/auth seam.
 export function fakeSpeedRuntime(models, emit) {
@@ -21,9 +33,7 @@ export function fakeSpeedRuntime(models, emit) {
     }
     if (fixture.discoveryStartedFile) {
       writeFileSync(fixture.discoveryStartedFile, "started");
-      while (!existsSync(fixture.releaseDiscoveryFile)) {
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
+      await waitForMarkerFile(fixture.releaseDiscoveryFile);
     }
     if (fixture.fail) {
       throw new Error("private fixture response must not cross the bridge");
@@ -75,17 +85,18 @@ export function fakeSpeedRuntime(models, emit) {
     },
     registry: {
       find: (provider, id) => models.find((m) => m.provider === provider && m.id === id),
-      getApiKeyAndHeaders: async () => {
-        const claims = {
-          "https://api.openai.com/auth": {
-            chatgpt_account_id: accountOverride ?? state().account ?? "fixture-account",
-          },
-        };
-        return {
-          apiKey: `fixture.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.signature`,
-          ok: true,
-        };
-      },
+      getApiKeyAndHeaders: () =>
+        Promise.try(() => {
+          const claims = {
+            "https://api.openai.com/auth": {
+              chatgpt_account_id: accountOverride ?? state().account ?? "fixture-account",
+            },
+          };
+          return {
+            apiKey: `fixture.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.signature`,
+            ok: true,
+          };
+        }),
       getProvider: () =>
         registered ?? {
           id: "openai-codex",
@@ -100,16 +111,20 @@ export function fakeSpeedRuntime(models, emit) {
       getRegisteredNativeProvider: () => registered,
       getRegisteredProviderConfig: () => undefined,
       isUsingOAuth: () => !state().missingAuth,
-      async refresh() {
-        return { aborted: false, errors: new Map() };
+      refresh() {
+        return Promise.try(() => {
+          return { aborted: false, errors: new Map() };
+        });
       },
     },
     async runNativeFailure(model, text) {
       if (!state().nativeGuardFailure) {
         return;
       }
-      nativeSimple ??= (await import("@earendil-works/pi-ai/api/openai-codex-responses"))
-        .streamSimple;
+      if (nativeSimple == null) {
+        const { streamSimple } = await import("@earendil-works/pi-ai/api/openai-codex-responses");
+        nativeSimple = streamSimple;
+      }
       const { apiKey } = await this.registry.getApiKeyAndHeaders();
       return registered
         .streamSimple(

@@ -8,14 +8,17 @@ const KEY = "viewed:v1:collibra/frontend#42";
 function fakeKv(rows: Record<string, unknown> = {}) {
   const data = new Map(Object.entries(rows));
   const kv: PluginKvStorage = {
-    delete: async (key) => {
-      data.delete(key);
-    },
-    get: async <T>(key: string) => data.get(key) as T | undefined,
-    list: async (prefix = "") => [...data.keys()].filter((key) => key.startsWith(prefix)),
-    set: async (key, value) => {
-      data.set(key, value);
-    },
+    delete: (key) =>
+      Promise.try(() => {
+        data.delete(key);
+      }),
+    get: <T>(key: string) => Promise.try(() => data.get(key) as T | undefined),
+    list: (prefix = "") =>
+      Promise.try(() => [...data.keys()].filter((key) => key.startsWith(prefix))),
+    set: (key, value) =>
+      Promise.try(() => {
+        data.set(key, value);
+      }),
   };
   return { data, kv };
 }
@@ -65,9 +68,10 @@ describe("createViewedMarksStore", () => {
 
   it("reports a storage error", async () => {
     const { kv } = fakeKv();
-    kv.set = async () => {
-      throw new Error("disk full");
-    };
+    kv.set = () =>
+      Promise.try(() => {
+        throw new Error("disk full");
+      });
 
     const result = await createViewedMarksStore(kv).update(PR, { "a.ts": "1:aa" }, []);
 

@@ -82,10 +82,12 @@ describe("collectPrFiles", () => {
     const pages = [fullPage("a"), fullPage("b"), [restFile({ filename: "c.ts", status: "added" })]];
     const requested: number[] = [];
 
-    const files = await collectPrFiles(async (page) => {
-      requested.push(page);
-      return pages[page - 1];
-    });
+    const files = await collectPrFiles((page) =>
+      Promise.try(() => {
+        requested.push(page);
+        return pages[page - 1];
+      }),
+    );
 
     expect(requested).toEqual([1, 2, 3]);
     expect(files).toHaveLength(201);
@@ -94,10 +96,12 @@ describe("collectPrFiles", () => {
   it("stops at the 3000 files GitHub lists", async () => {
     const requested: number[] = [];
 
-    await collectPrFiles(async (page) => {
-      requested.push(page);
-      return fullPage(`p${page}`);
-    });
+    await collectPrFiles((page) =>
+      Promise.try(() => {
+        requested.push(page);
+        return fullPage(`p${page}`);
+      }),
+    );
 
     expect(requested).toHaveLength(30);
   });
@@ -129,10 +133,14 @@ describe("collectPrFiles", () => {
     const pages = [fullPage("a"), fullPage("b"), []];
     const requested: number[] = [];
 
-    const files = await collectPrFiles(async (page) => {
-      requested.push(page);
-      return pages[page - 1];
-    }, Promise.resolve(150));
+    const files = await collectPrFiles(
+      (page) =>
+        Promise.try(() => {
+          requested.push(page);
+          return pages[page - 1];
+        }),
+      Promise.resolve(150),
+    );
 
     expect(requested).toEqual([1, 2, 3]);
     expect(files).toHaveLength(200);
@@ -142,10 +150,14 @@ describe("collectPrFiles", () => {
     const pages = [fullPage("a"), [restFile({ filename: "b.ts", status: "added" })]];
     const requested: number[] = [];
 
-    await collectPrFiles(async (page) => {
-      requested.push(page);
-      return pages[page - 1];
-    }, Promise.resolve(null));
+    await collectPrFiles(
+      (page) =>
+        Promise.try(() => {
+          requested.push(page);
+          return pages[page - 1];
+        }),
+      Promise.resolve(null),
+    );
 
     expect(requested).toEqual([1, 2]);
   });

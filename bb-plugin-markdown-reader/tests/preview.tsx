@@ -30,25 +30,26 @@ const text =
       : params.get("document") === "no-headings"
         ? "Plain text without headings.\r\n"
         : report;
-const readDocument = async (): Promise<ReadResult> => {
-  document.documentElement.dataset.fixtureReads = String(reads + 1);
-  if ((reads += 1) > 1 && params.get("refresh") === "error") {
-    throw new Error("Fixture host disconnected. Retry when the host reconnects.");
-  }
-  return {
-    kind: "ready",
-    snapshot: {
-      documentDirectory: "/fixture/reports",
-      documentPath: "/fixture/reports/workspace.md",
-      hostId: "fixture-host",
-      rootPath: "/fixture",
-      sha256: "fixture",
-      sizeBytes: new TextEncoder().encode(text).length,
-      target,
-      text,
-    },
-  };
-};
+const readDocument = (): Promise<ReadResult> =>
+  Promise.try(() => {
+    document.documentElement.dataset.fixtureReads = String(reads + 1);
+    if ((reads += 1) > 1 && params.get("refresh") === "error") {
+      throw new Error("Fixture host disconnected. Retry when the host reconnects.");
+    }
+    return {
+      kind: "ready",
+      snapshot: {
+        documentDirectory: "/fixture/reports",
+        documentPath: "/fixture/reports/workspace.md",
+        hostId: "fixture-host",
+        rootPath: "/fixture",
+        sha256: "fixture",
+        sizeBytes: new TextEncoder().encode(text).length,
+        target,
+        text,
+      },
+    };
+  });
 const width = Number(params.get("width")) || 760;
 document.documentElement.dataset.theme = params.get("theme") || "light";
 

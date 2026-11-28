@@ -90,13 +90,12 @@ function mount(
 
 it("opens from an already-mounted receiver without waiting for insight", async () => {
   let resolve!: (result: InsightResult) => void;
-  const slot = mount(
-    "thread-b",
-    () =>
-      new Promise((done) => {
-        resolve = done;
-      }),
-  );
+  const slot = mount("thread-b", () => {
+    const { promise: pendingPromise, resolve: done } =
+      Promise.withResolvers<Parameters<NonNullable<typeof resolve>>[0]>();
+    resolve = done;
+    return pendingPromise;
+  });
   act(() => requestPrPanel("thread-b", () => {}));
   await waitFor(() =>
     expect(slot.inspection.experimental_panelCalls).toEqual([
@@ -106,7 +105,7 @@ it("opens from an already-mounted receiver without waiting for insight", async (
       },
     ]),
   );
-  await act(async () => resolve(readyInsight));
+  await act(() => Promise.try(() => resolve(readyInsight)));
   expect(slot.getByRole("button", { name: "Open" })).toBeTruthy();
   expect(slot.inspection.experimental_panelCalls).toHaveLength(1);
 });

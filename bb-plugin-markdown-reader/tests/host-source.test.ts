@@ -20,9 +20,9 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
-  for (const dispose of disposers.splice(0).reverse()) {
+  await Array.fromAsync(disposers.splice(0).reverse(), async (dispose) => {
     await dispose();
-  }
+  });
 });
 
 async function setup() {
@@ -40,7 +40,8 @@ async function setup() {
     if (!rootPath) {
       throw new Error("A confined root is required.");
     }
-    if ((await lstat(rootPath)).isSymbolicLink()) {
+    const result2 = await lstat(rootPath);
+    if (result2.isSymbolicLink()) {
       throw new Error("Root must not be a symlink");
     }
     const filePath = await realpath(path);
@@ -57,11 +58,12 @@ async function setup() {
     };
   });
   const { bb, harness } = createFakePluginHost({
-    experimental_callHostRpc: async ({ method, input, hostId }) => {
-      expect(hostId).toBe("selected-host");
-      expect(method).toBe("resolve_root");
-      return host.experimental_call("resolve_root", input as { rootPath: string });
-    },
+    experimental_callHostRpc: ({ method, input, hostId }) =>
+      Promise.try(() => {
+        expect(hostId).toBe("selected-host");
+        expect(method).toBe("resolve_root");
+        return host.experimental_call("resolve_root", input as { rootPath: string });
+      }),
     pluginId: "markdown-reader",
     sdk: { files: { read } },
   });

@@ -65,26 +65,33 @@ function setup(rows = [thread()], events: ThreadEventRow[] = []) {
     overrides: {
       threads: {
         events: {
-          list: async (args) =>
-            source.events
-              .filter(
-                (event) =>
-                  event.threadId === args.threadId &&
-                  (!args.afterSeq || event.seq > Number(args.afterSeq)) &&
-                  (!args.beforeSeq || event.seq < Number(args.beforeSeq)) &&
-                  args.types?.includes(event.type),
-              )
-              .sort((a, b) => (args.order === "desc" ? b.seq - a.seq : a.seq - b.seq))
-              .slice(0, Number(args.limit)),
+          list: (args) =>
+            Promise.try(() =>
+              source.events
+                .filter(
+                  (event) =>
+                    event.threadId === args.threadId &&
+                    (!args.afterSeq || event.seq > Number(args.afterSeq)) &&
+                    (!args.beforeSeq || event.seq < Number(args.beforeSeq)) &&
+                    args.types?.includes(event.type),
+                )
+                .sort((a, b) => (args.order === "desc" ? b.seq - a.seq : a.seq - b.seq))
+                .slice(0, Number(args.limit)),
+            ),
         },
-        get: async ({ threadId }) =>
-          source.rows.find((row) => row.id === threadId) ??
-          thread(threadId, { deletedAt: Date.now() }),
-        list: async (args) =>
-          source.rows
-            .filter((row) => Boolean(row.archivedAt) === args?.archived)
-            .slice(args?.offset ?? 0, (args?.offset ?? 0) + (args?.limit ?? 500))
-            .map(listRow),
+        get: ({ threadId }) =>
+          Promise.try(
+            () =>
+              source.rows.find((row) => row.id === threadId) ??
+              thread(threadId, { deletedAt: Date.now() }),
+          ),
+        list: (args) =>
+          Promise.try(() =>
+            source.rows
+              .filter((row) => Boolean(row.archivedAt) === args?.archived)
+              .slice(args?.offset ?? 0, (args?.offset ?? 0) + (args?.limit ?? 500))
+              .map(listRow),
+          ),
       },
     },
     pluginId: "live-output",
@@ -110,18 +117,21 @@ describe("observed output collector", () => {
     }
     await step(90_000);
     const before = s.fake.harness.callsTo("threads.events.list").length;
-    for (let seq = 1; seq <= 60; seq += 1) {
-      for (const row of rows.slice(850)) {
-        s.source.events.push(delta(seq, Date.now() + 100, "é🙂", row.id));
-        s.collector.observe(row, seq);
-      }
-      await step();
-      expect(s.collector.snapshot().totalBytes).toBe(seq * 60);
-      expect(s.collector.snapshot().contributors).toHaveLength(10);
-      expect(
-        s.collector.snapshot().contributors.every((row) => row.lastAt === Date.now() - 900),
-      ).toBe(true);
-    }
+    await Array.fromAsync(
+      Array.from({ length: 60 }, (_, index) => index + 1),
+      async (seq) => {
+        for (const row of rows.slice(850)) {
+          s.source.events.push(delta(seq, Date.now() + 100, "é🙂", row.id));
+          s.collector.observe(row, seq);
+        }
+        await step();
+        expect(s.collector.snapshot().totalBytes).toBe(seq * 60);
+        expect(s.collector.snapshot().contributors).toHaveLength(10);
+        expect(
+          s.collector.snapshot().contributors.every((row) => row.lastAt === Date.now() - 900),
+        ).toBe(true);
+      },
+    );
     const reads = s.fake.harness.callsTo("threads.events.list").slice(before);
     expect(
       reads.filter((call) =>
@@ -145,39 +155,42 @@ describe("observed output collector", () => {
 
     let previousReads = s.fake.harness.callsTo("threads.events.list").length;
     const verified = new Set<string>();
-    for (let seq = 1; seq <= 600; seq += 1) {
-      for (const row of live) {
-        s.source.events.push(delta(seq, Date.now() + 100, "é🙂", row.id));
-        s.collector.observe(row, seq);
-      }
-      await step();
-      const calls = s.fake.harness.callsTo("threads.events.list");
-      const reads = calls.slice(previousReads);
-      previousReads = calls.length;
-      expect(reads.length).toBeLessThanOrEqual(20);
-      for (const call of reads) {
-        const id = (call[0] as ThreadEventsListArgs).threadId;
-        if (id.startsWith("idle_")) {
-          verified.add(id);
+    await Array.fromAsync(
+      Array.from({ length: 600 }, (_, index) => index + 1),
+      async (seq) => {
+        for (const row of live) {
+          s.source.events.push(delta(seq, Date.now() + 100, "é🙂", row.id));
+          s.collector.observe(row, seq);
         }
-      }
-      const snapshot = s.collector.snapshot();
-      const recoveredBytes = verified.has("idle_849") ? 4 : 0;
-      expect(snapshot).toMatchObject({
-        backlog: 0,
-        coverage: "live",
-        deltas: seq * 10 + recoveredBytes / 4,
-        failures: 0,
-        streamingThreads: 10,
-        totalBytes: seq * 60 + recoveredBytes,
-      });
-      expect(snapshot.contributors.filter((row) => row.id.startsWith("live_"))).toHaveLength(10);
-      expect(
-        snapshot.contributors
-          .filter((row) => row.id.startsWith("live_"))
-          .every((row) => row.lastAt === Date.now() - 900),
-      ).toBe(true);
-    }
+        await step();
+        const calls = s.fake.harness.callsTo("threads.events.list");
+        const reads = calls.slice(previousReads);
+        previousReads = calls.length;
+        expect(reads.length).toBeLessThanOrEqual(20);
+        for (const call of reads) {
+          const id = (call[0] as ThreadEventsListArgs).threadId;
+          if (id.startsWith("idle_")) {
+            verified.add(id);
+          }
+        }
+        const snapshot = s.collector.snapshot();
+        const recoveredBytes = verified.has("idle_849") ? 4 : 0;
+        expect(snapshot).toMatchObject({
+          backlog: 0,
+          coverage: "live",
+          deltas: seq * 10 + recoveredBytes / 4,
+          failures: 0,
+          streamingThreads: 10,
+          totalBytes: seq * 60 + recoveredBytes,
+        });
+        expect(snapshot.contributors.filter((row) => row.id.startsWith("live_"))).toHaveLength(10);
+        expect(
+          snapshot.contributors
+            .filter((row) => row.id.startsWith("live_"))
+            .every((row) => row.lastAt === Date.now() - 900),
+        ).toBe(true);
+      },
+    );
     expect(verified.has("idle_849")).toBe(true);
     expect(s.collector.snapshot()).toMatchObject({ deltas: 6001, totalBytes: 36_004 });
     expect(s.fake.harness.callsTo("threads.get")).toHaveLength(0);
@@ -201,14 +214,18 @@ describe("observed output collector", () => {
     await step();
     let release!: (rows: ThreadEventRow[]) => void;
     let reads = 0;
-    s.fake.harness.stub("threads.events.list", async () => {
-      if ((reads += 1) === 1) {
-        return new Promise<ThreadEventRow[]>((resolve) => {
-          release = resolve;
-        });
-      }
-      return [delta(1, Date.now() - 100)];
-    });
+    s.fake.harness.stub("threads.events.list", () =>
+      Promise.try(() => {
+        if ((reads += 1) === 1) {
+          return (() => {
+            const { promise: pendingPromise, resolve } = Promise.withResolvers<ThreadEventRow[]>();
+            release = resolve;
+            return pendingPromise;
+          })();
+        }
+        return [delta(1, Date.now() - 100)];
+      }),
+    );
     s.collector.observe({ ...thread(), updatedAt: Date.now() });
     await step();
     s.collector.observe({ ...thread(), updatedAt: Date.now() });
@@ -348,23 +365,27 @@ describe("observed output collector", () => {
       [thread("thr_a", { status: "active" })],
       Array.from({ length: 205 }, (_, i) => delta(i + 1, epoch + 100)),
     );
-    const real = async (args: ThreadEventsListArgs) =>
-      s.source.events
-        .filter(
-          (event) =>
-            (!args.beforeSeq || event.seq < Number(args.beforeSeq)) &&
-            (!args.afterSeq || event.seq > Number(args.afterSeq)),
-        )
-        .sort((a, b) => (args.order === "desc" ? b.seq - a.seq : a.seq - b.seq))
-        .slice(0, Number(args.limit));
+    const real = (args: ThreadEventsListArgs) =>
+      Promise.try(() =>
+        s.source.events
+          .filter(
+            (event) =>
+              (!args.beforeSeq || event.seq < Number(args.beforeSeq)) &&
+              (!args.afterSeq || event.seq > Number(args.afterSeq)),
+          )
+          .sort((a, b) => (args.order === "desc" ? b.seq - a.seq : a.seq - b.seq))
+          .slice(0, Number(args.limit)),
+      );
     let failed = false;
-    s.fake.harness.stub("threads.events.list", async (args: ThreadEventsListArgs) => {
-      if (args.beforeSeq === "106" && !failed) {
-        failed = true;
-        throw new Error("offline");
-      }
-      return real(args);
-    });
+    s.fake.harness.stub("threads.events.list", (args: ThreadEventsListArgs) =>
+      Promise.try(() => {
+        if (args.beforeSeq === "106" && !failed) {
+          failed = true;
+          throw new Error("offline");
+        }
+        return real(args);
+      }),
+    );
     await step();
     expect(s.collector.snapshot()).toMatchObject({
       backlog: 1,
@@ -514,13 +535,15 @@ describe("observed output collector", () => {
     await step(2000);
     s.source.rows = [];
     let failed = false;
-    s.fake.harness.stub("threads.get", async () => {
-      if (!failed) {
-        failed = true;
-        throw new Error("offline");
-      }
-      return target;
-    });
+    s.fake.harness.stub("threads.get", () =>
+      Promise.try(() => {
+        if (!failed) {
+          failed = true;
+          throw new Error("offline");
+        }
+        return target;
+      }),
+    );
     await step(30_000);
     expect(s.collector.snapshot()).toMatchObject({
       coverage: "degraded",
@@ -578,15 +601,18 @@ describe("observed output collector", () => {
     const s = setup([thread("failed"), thread("deleted"), thread("healthy")]);
     await step(3000);
     expect(s.fake.harness.callsTo("threads.events.list")).toHaveLength(0);
-    s.fake.harness.stub("threads.events.list", async (args: ThreadEventsListArgs) => {
-      if (args.threadId === "failed") {
-        throw new Error("offline");
-      }
-      return s.source.events.filter(
-        (event) =>
-          event.threadId === args.threadId && (!args.afterSeq || event.seq > Number(args.afterSeq)),
-      );
-    });
+    s.fake.harness.stub("threads.events.list", (args: ThreadEventsListArgs) =>
+      Promise.try(() => {
+        if (args.threadId === "failed") {
+          throw new Error("offline");
+        }
+        return s.source.events.filter(
+          (event) =>
+            event.threadId === args.threadId &&
+            (!args.afterSeq || event.seq > Number(args.afterSeq)),
+        );
+      }),
+    );
     s.source.events.push(delta(1, epoch + 100, "abcd", "healthy"));
     await step(597_000);
     expect(s.collector.snapshot().failures).toBe(1);
@@ -613,13 +639,15 @@ describe("observed output collector", () => {
     await step(2000);
     let reads = 0;
     const starts: number[] = [];
-    s.fake.harness.stub("threads.events.list", async (args: ThreadEventsListArgs) => {
-      reads += 1;
-      starts.push(Date.now());
-      vi.setSystemTime(Date.now() + 1100);
-      s.collector.observe(thread(), reads + 1);
-      return [delta(Number(args.afterSeq ?? 0) + 1, Date.now() - 100)];
-    });
+    s.fake.harness.stub("threads.events.list", (args: ThreadEventsListArgs) =>
+      Promise.try(() => {
+        reads += 1;
+        starts.push(Date.now());
+        vi.setSystemTime(Date.now() + 1100);
+        s.collector.observe(thread(), reads + 1);
+        return [delta(Number(args.afterSeq ?? 0) + 1, Date.now() - 100)];
+      }),
+    );
     const discoveryBefore = s.fake.harness.callsTo("threads.list").length;
     s.collector.observe(thread(), 1);
     await step();
@@ -640,9 +668,11 @@ describe("observed output collector", () => {
       starts.push(Date.now());
       const rows = s.source.events.filter((row) => row.seq > Number(args.afterSeq)).slice(0, 100);
       if (starts.length === 1) {
-        return new Promise<ThreadEventRow[]>((resolve) => {
+        return (() => {
+          const { promise: pendingPromise2, resolve } = Promise.withResolvers<ThreadEventRow[]>();
           release = resolve;
-        });
+          return pendingPromise2;
+        })();
       }
       return Promise.resolve(rows);
     });
@@ -664,13 +694,11 @@ describe("observed output collector", () => {
   it("guards in-flight reads and releases its service timer on disposal", async () => {
     const s = setup([thread("thr_a", { status: "active" })]);
     let release!: (value: ThreadEventRow[]) => void;
-    s.fake.harness.stub(
-      "threads.events.list",
-      () =>
-        new Promise<ThreadEventRow[]>((resolve) => {
-          release = resolve;
-        }),
-    );
+    s.fake.harness.stub("threads.events.list", () => {
+      const { promise: pendingPromise3, resolve } = Promise.withResolvers<ThreadEventRow[]>();
+      release = resolve;
+      return pendingPromise3;
+    });
     await step();
     const calls = s.fake.harness.calls.length;
     s.controller.abort();
@@ -686,10 +714,12 @@ describe("observed output collector", () => {
     const s = setup([thread("thr_a", { status: "active" })]);
     await step(2000);
     let broken = true;
-    s.fake.harness.stub("threads.events.list", async () =>
-      broken
-        ? [delta(1, epoch + 2100), { ...delta(2, epoch + 2100), threadId: "thr_wrong" }]
-        : [delta(1, epoch + 2100), delta(2, epoch + 2100)],
+    s.fake.harness.stub("threads.events.list", () =>
+      Promise.try(() =>
+        broken
+          ? [delta(1, epoch + 2100), { ...delta(2, epoch + 2100), threadId: "thr_wrong" }]
+          : [delta(1, epoch + 2100), delta(2, epoch + 2100)],
+      ),
     );
     s.collector.observe(thread(), 2);
     await step();
@@ -773,13 +803,15 @@ describe("observed output collector", () => {
     const s = setup();
     await step(2000);
     let failed = false;
-    s.fake.harness.stub("threads.list", async () => {
-      if (!failed) {
-        failed = true;
-        throw new Error("offline");
-      }
-      return [listRow(thread())];
-    });
+    s.fake.harness.stub("threads.list", () =>
+      Promise.try(() => {
+        if (!failed) {
+          failed = true;
+          throw new Error("offline");
+        }
+        return [listRow(thread())];
+      }),
+    );
     await step(30_000);
     expect(s.collector.snapshot()).toMatchObject({
       coverage: "degraded",
@@ -794,13 +826,11 @@ describe("observed output collector", () => {
     const s = setup();
     await step(2000);
     let release!: (value: ThreadEventRow[]) => void;
-    s.fake.harness.stub(
-      "threads.events.list",
-      () =>
-        new Promise<ThreadEventRow[]>((resolve) => {
-          release = resolve;
-        }),
-    );
+    s.fake.harness.stub("threads.events.list", () => {
+      const { promise: pendingPromise4, resolve } = Promise.withResolvers<ThreadEventRow[]>();
+      release = resolve;
+      return pendingPromise4;
+    });
     s.collector.observe(thread(), 1);
     await step();
     expect(s.collector.snapshot()).toMatchObject({ backlog: 1, coverage: "degraded" });
@@ -842,13 +872,15 @@ describe("observed output collector", () => {
     await step(2000);
     const rows = Array.from({ length: 201 }, (_, i) => delta(i + 1, epoch + 2100));
     let failed = false;
-    s.fake.harness.stub("threads.events.list", async (args: ThreadEventsListArgs) => {
-      if (args.afterSeq === "100" && !failed) {
-        failed = true;
-        throw new Error("offline");
-      }
-      return rows.filter((row) => row.seq > Number(args.afterSeq)).slice(0, Number(args.limit));
-    });
+    s.fake.harness.stub("threads.events.list", (args: ThreadEventsListArgs) =>
+      Promise.try(() => {
+        if (args.afterSeq === "100" && !failed) {
+          failed = true;
+          throw new Error("offline");
+        }
+        return rows.filter((row) => row.seq > Number(args.afterSeq)).slice(0, Number(args.limit));
+      }),
+    );
     s.collector.observe(thread(), 201);
     await step();
     expect(s.collector.snapshot()).toMatchObject({

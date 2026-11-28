@@ -104,13 +104,12 @@ for (const { width, theme, viewport, name } of cases) {
         expect(contrast.body.background.slice(0, 3)).toEqual([255, 248, 239]);
         expect(contrast.radius).toBe("12px");
       }
-      const captures = [];
-      for (const suffix of ["top", "code"]) {
+      const captures = await Array.fromAsync(["top", "code"], async (suffix) => {
         if (suffix === "code") {
           await page.locator(".mr-prose pre").first().scrollIntoViewIfNeeded();
         }
-        captures.push(await capture(page, info, `${name}-${suffix}`));
-      }
+        return capture(page, info, `${name}-${suffix}`);
+      });
       await reader.evaluate((e) => {
         e.scrollTop = 0;
       });
@@ -118,33 +117,35 @@ for (const { width, theme, viewport, name } of cases) {
         "window.savedReader=document.querySelector('.markdown-reader');window.savedHeading=document.querySelector('.mr-prose h1')",
       );
       const previewText = await page.locator(".mr-prose").textContent();
-      const liveContrasts = [];
-      for (const changedTheme of ["dark", "light", "custom", theme]) {
-        await page.evaluate((t) => {
-          document.documentElement.dataset.theme = t;
-        }, changedTheme);
-        expect(
-          await page.evaluate(
-            "savedReader===document.querySelector('.markdown-reader') && savedHeading===document.querySelector('.mr-prose h1')",
-          ),
-        ).toBe(true);
-        expect(await page.locator(".mr-prose").textContent()).toBe(previewText);
-        await expect(page.getByRole("button", { exact: true, name: "Preview" })).toHaveAttribute(
-          "aria-pressed",
-          "true",
-        );
-        await expect(page.getByRole("button", { exact: true, name: "Outline" })).toHaveAttribute(
-          "aria-pressed",
-          "true",
-        );
-        const measured = await page.evaluate(measureContrast);
-        assertContrast(measured);
-        liveContrasts.push({
-          body: measured.body,
-          theme: changedTheme,
-          tokenMin: measured.tokenMin,
-        });
-      }
+      const liveContrasts = await Array.fromAsync(
+        ["dark", "light", "custom", theme],
+        async (changedTheme) => {
+          await page.evaluate((t) => {
+            document.documentElement.dataset.theme = t;
+          }, changedTheme);
+          expect(
+            await page.evaluate(
+              "savedReader===document.querySelector('.markdown-reader') && savedHeading===document.querySelector('.mr-prose h1')",
+            ),
+          ).toBe(true);
+          expect(await page.locator(".mr-prose").textContent()).toBe(previewText);
+          await expect(page.getByRole("button", { exact: true, name: "Preview" })).toHaveAttribute(
+            "aria-pressed",
+            "true",
+          );
+          await expect(page.getByRole("button", { exact: true, name: "Outline" })).toHaveAttribute(
+            "aria-pressed",
+            "true",
+          );
+          const measured = await page.evaluate(measureContrast);
+          assertContrast(measured);
+          return {
+            body: measured.body,
+            theme: changedTheme,
+            tokenMin: measured.tokenMin,
+          };
+        },
+      );
       const preview = page.getByRole("button", { exact: true, name: "Preview" });
       const rawButton = page.getByRole("button", { exact: true, name: "Raw" });
       const outline = page.getByRole("button", { exact: true, name: "Outline" });
@@ -166,7 +167,7 @@ for (const { width, theme, viewport, name } of cases) {
       );
       expect(await raw.textContent()).toBe(await page.evaluate("presentationFixture.text"));
       await expect(rawButton).toHaveAttribute("aria-pressed", "true");
-      for (const changedTheme of ["dark", "light", "custom"]) {
+      await Array.fromAsync(["dark", "light", "custom"], async (changedTheme) => {
         await page.evaluate((t) => {
           document.documentElement.dataset.theme = t;
         }, changedTheme);
@@ -177,7 +178,7 @@ for (const { width, theme, viewport, name } of cases) {
             "savedRaw===document.querySelector('.mr-raw') && savedReader===document.querySelector('.markdown-reader')",
           ),
         ).toBe(true);
-      }
+      });
       await rawButton.focus();
       focus.push(await focusProof(rawButton));
       await page.keyboard.press("Shift+Tab");
@@ -237,15 +238,15 @@ for (const { width, theme, viewport, name } of cases) {
       await page.locator('.mr-prose a[aria-label="Back to reference 1"]').first().focus();
       await page.keyboard.press("Enter");
       expect(await page.evaluate("document.activeElement.closest('sup') !== null")).toBe(true);
-      for (const region of [
-        page.locator(".mr-prose pre").last(),
-        page.locator(".mr-table-scroll").last(),
-      ]) {
-        await region.focus();
-        focus.push(await focusProof(region));
-        await page.keyboard.press("ArrowRight");
-        await page.waitForFunction("e => e.scrollLeft > 0", await region.elementHandle());
-      }
+      await Array.fromAsync(
+        [page.locator(".mr-prose pre").last(), page.locator(".mr-table-scroll").last()],
+        async (region) => {
+          await region.focus();
+          focus.push(await focusProof(region));
+          await page.keyboard.press("ArrowRight");
+          await page.waitForFunction("e => e.scrollLeft > 0", await region.elementHandle());
+        },
+      );
       expect(await reader.evaluate((e) => e.clientWidth === e.scrollWidth)).toBe(true);
       expect(
         await page.evaluate(

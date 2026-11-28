@@ -203,15 +203,16 @@ describe("PR panel", () => {
     expect(reviewCalls(slot)).toHaveLength(1);
   });
 
-  it("keeps the selected sub-tab after an unmount", async () => {
-    const first = renderPanel();
-    fireEvent.click(subTab(first, "Files"));
-    first.lifecycle.unmount();
+  it("keeps the selected sub-tab after an unmount", () =>
+    Promise.try(() => {
+      const first = renderPanel();
+      fireEvent.click(subTab(first, "Files"));
+      first.lifecycle.unmount();
 
-    const second = renderPanel();
+      const second = renderPanel();
 
-    expect(selected(second)).toBe("Files");
-  });
+      expect(selected(second)).toBe("Files");
+    }));
 
   it("keeps the sub-tab of each thread", () => {
     const first = renderPanel("thr_a");
@@ -221,15 +222,16 @@ describe("PR panel", () => {
     expect(selected(renderPanel("thr_b"))).toBe("Overview");
   });
 
-  it("selects the sub-tab that an intent names", async () => {
-    const slot = renderPanel();
+  it("selects the sub-tab that an intent names", () =>
+    Promise.try(() => {
+      const slot = renderPanel();
 
-    act(() => postIntent("thr_1", "pr", "show-files"));
-    expect(selected(slot)).toBe("Files");
+      act(() => postIntent("thr_1", "pr", "show-files"));
+      expect(selected(slot)).toBe("Files");
 
-    act(() => postIntent("thr_1", "pr", "show-overview"));
-    expect(selected(slot)).toBe("Overview");
-  });
+      act(() => postIntent("thr_1", "pr", "show-overview"));
+      expect(selected(slot)).toBe("Overview");
+    }));
 
   it("does not read the PR files when an Overview open meets a tab remembered on Files", async () => {
     const first = renderPanel("thr_remembered");
@@ -260,7 +262,7 @@ describe("PR panel", () => {
   });
 
   it.each(["Overview", "Files"] as const)("shows loading on %s", (name) => {
-    const never = () => new Promise<never>(() => {});
+    const never = () => Promise.withResolvers<never>().promise;
     const slot = renderPanel("thr_1", { getInsight: never, getReview: never });
 
     fireEvent.click(subTab(slot, name));

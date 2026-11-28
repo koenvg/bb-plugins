@@ -19,7 +19,7 @@ const query: CalendarQuery = {
   scope: { kind: "host" },
   includeUncertain: true,
 };
-const prepare = async () => ({ state: "settled", progress: "ready" });
+const prepare = () => Promise.try(() => ({ state: "settled", progress: "ready" }));
 afterEach(cleanup);
 
 it.each([
@@ -37,11 +37,13 @@ it.each([
       <MachineReportPanel
         now={now}
         prepare={prepare}
-        read={async ({ query }) => {
-          const view = calendarSnapshot(query);
-          view.days[14].totalTokens = view.summary.totalTokens = count;
-          return reportFixture(view);
-        }}
+        read={({ query }) =>
+          Promise.try(() => {
+            const view = calendarSnapshot(query);
+            view.days[14].totalTokens = view.summary.totalTokens = count;
+            return reportFixture(view);
+          })
+        }
       />,
     );
     const subtotal = screen.getByLabelText("Recorded token subtotal");
@@ -59,7 +61,7 @@ it.each(["unknown", "observed-inactivity"] as const)(
       <MachineReportPanel
         now={now}
         prepare={prepare}
-        read={async ({ query }) => reportFixture(calendarEmptySnapshot(query, state))}
+        read={({ query }) => Promise.try(() => reportFixture(calendarEmptySnapshot(query, state)))}
       />,
     );
     await screen.findByRole("table", { name: "Daily recorded usage" });
@@ -76,21 +78,23 @@ it.each(["loading", "unavailable"] as const)(
       <MachineReportPanel
         now={now}
         prepare={prepare}
-        read={async () =>
-          state === "loading"
-            ? new Promise(() => {})
-            : {
-                machines: [
-                  {
-                    machine: { id: "host_a", name: "Host A", status: "connected" },
-                    cached: false,
-                    preparation: { state: "settled", progress: "ready" },
-                    report: { state: "unavailable", reason: "host-offline" },
-                  },
-                ],
-                truncated: false,
-                cache: "saved",
-              }
+        read={() =>
+          Promise.try(() =>
+            state === "loading"
+              ? Promise.withResolvers<never>().promise
+              : {
+                  machines: [
+                    {
+                      machine: { id: "host_a", name: "Host A", status: "connected" },
+                      cached: false,
+                      preparation: { state: "settled", progress: "ready" },
+                      report: { state: "unavailable", reason: "host-offline" },
+                    },
+                  ],
+                  truncated: false,
+                  cache: "saved",
+                },
+          )
         }
       />,
     );

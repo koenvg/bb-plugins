@@ -304,7 +304,8 @@ it.each(["Approved answer", "Permission refused"])(
 
 it("child exit fails rather than completing", async () => {
   const t = await start();
-  expect((await t.run("/die")).filter((d) => d.kind === "turn.boundary")).toEqual([
+  const result2 = await t.run("/die");
+  expect(result2.filter((d) => d.kind === "turn.boundary")).toEqual([
     expect.objectContaining({ status: "failed" }),
   ]);
 });

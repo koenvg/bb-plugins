@@ -36,33 +36,36 @@ function writesWith(overrides: Partial<Deps> = {}) {
   const refreshed: string[] = [];
   const marked: unknown[] = [];
   const writes = createReviewWrites({
-    createLocalCommentDraft: async () => ({ draftId: "n1", kind: "created" }),
+    createLocalCommentDraft: () => Promise.try(() => ({ draftId: "n1", kind: "created" })),
     drafts: { delete: async () => {} } as unknown as DraftStore,
-    loadBasis: async () => ({ kind: "no_pr" as const }),
-    loadReview: async () => loaded,
-    markReviewed: async (ref, commitOid) => {
-      marked.push([ref, commitOid]);
-      return { kind: "ok" };
-    },
+    loadBasis: () => Promise.try(() => ({ kind: "no_pr" as const })),
+    loadReview: () => Promise.try(() => loaded),
+    markReviewed: (ref, commitOid) =>
+      Promise.try(() => {
+        marked.push([ref, commitOid]);
+        return { kind: "ok" };
+      }),
     now: () => 1,
     publish: () => {},
     publishDrafts: () => {},
-    refreshAfterWrite: async (threadId) => {
-      refreshed.push(threadId);
-    },
-    replyToThread: async () => ({ data: {} }),
-    resolvePr: async () => ({ kind: "pr" as const, target }),
-    setThreadResolved: async () => ({ data: {} }),
-    submitReview: async () => ({ data: {} }),
+    refreshAfterWrite: (threadId) =>
+      Promise.try(() => {
+        refreshed.push(threadId);
+      }),
+    replyToThread: () => Promise.try(() => ({ data: {} })),
+    resolvePr: () => Promise.try(() => ({ kind: "pr" as const, target })),
+    setThreadResolved: () => Promise.try(() => ({ data: {} })),
+    submitReview: () => Promise.try(() => ({ data: {} })),
     warn: () => {},
     ...overrides,
   });
   return { marked, refreshed, writes };
 }
 
-const failing = async () => {
-  throw new Error("gh down");
-};
+const failing = () =>
+  Promise.try(() => {
+    throw new Error("gh down");
+  });
 
 describe("review writes", () => {
   it("reports a posted reply as posted when its draft cannot be deleted", async () => {
@@ -221,10 +224,13 @@ describe("review writes", () => {
     };
     const { writes, marked } = writesWith({
       drafts: noDraftsLeft,
-      loadReview: async () =>
-        (loaded.kind === "ok"
-          ? { ...loaded, review: { ...loaded.review, commentDrafts: [commentDraft] } }
-          : loaded) as ReviewLoad,
+      loadReview: () =>
+        Promise.try(
+          () =>
+            (loaded.kind === "ok"
+              ? { ...loaded, review: { ...loaded.review, commentDrafts: [commentDraft] } }
+              : loaded) as ReviewLoad,
+        ),
     });
 
     await writes.submitReview({ body: "", event: "COMMENT", threadId: "thr_1" });
@@ -235,13 +241,19 @@ describe("review writes", () => {
   it("does not mark the PR reviewed when the viewer is the author", async () => {
     const { writes, marked } = writesWith({
       drafts: noDraftsLeft,
-      loadReview: async () =>
-        (loaded.kind === "ok"
-          ? {
-              ...loaded,
-              review: { ...loaded.review, head: { ...loaded.review.head, viewerIsAuthor: true } },
-            }
-          : loaded) as ReviewLoad,
+      loadReview: () =>
+        Promise.try(
+          () =>
+            (loaded.kind === "ok"
+              ? {
+                  ...loaded,
+                  review: {
+                    ...loaded.review,
+                    head: { ...loaded.review.head, viewerIsAuthor: true },
+                  },
+                }
+              : loaded) as ReviewLoad,
+        ),
     });
 
     await writes.submitReview({ body: "Thanks", event: "COMMENT", threadId: "thr_1" });
@@ -260,7 +272,7 @@ describe("review writes", () => {
   it("reports the submit as done with the mark error when the mark cannot be saved", async () => {
     const { writes } = writesWith({
       drafts: noDraftsLeft,
-      markReviewed: async () => ({ kind: "error", message: "disk full" }),
+      markReviewed: () => Promise.try(() => ({ kind: "error", message: "disk full" })),
     });
 
     expect(await writes.submitReview({ body: "", event: "APPROVE", threadId: "thr_1" })).toEqual({

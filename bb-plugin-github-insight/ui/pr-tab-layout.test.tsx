@@ -47,7 +47,7 @@ function renderTab(data: PrInsight) {
   const panel = renderSlot<ExperimentalThreadActionTabProps, ReadMethods>(
     tab,
     { environment: null, params: null, threadId: "thr_layout" },
-    { rpc: { getInsight: async () => result } },
+    { rpc: { getInsight: () => Promise.try(() => result) } },
   );
   return within(panel.container);
 }
@@ -267,7 +267,8 @@ describe("PR checks", () => {
       checks: [check("build", "failed", true), check("lint-docs", "failed")],
     });
 
-    const build = requireFixtureValue((await view.findByText("build")).closest("li"));
+    const byText = await view.findByText("build");
+    const build = requireFixtureValue(byText.closest("li"));
     const lint = requireFixtureValue(view.getByText("lint-docs").closest("li"));
     expect(within(build).getByText("required")).toBeTruthy();
     expect(within(lint).queryByText("required")).toBeNull();

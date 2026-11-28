@@ -111,18 +111,21 @@ async function scanRepo(
   startedAt: string,
 ): Promise<{ refs: PullRequestRef[]; through: string }> {
   const refs: PullRequestRef[] = [];
-  let after: string | null = null;
-  let through = since;
-  for (let page = 0; page < TEAM_SCAN_MAX_PAGES; page += 1) {
+  async function scanPage(
+    after: string | null,
+    remaining: number,
+    through: string,
+  ): Promise<string> {
     const parsed = parseTeamPrPage(await source.fetchPage({ after, repo, since }), teams);
     refs.push(...parsed.refs);
-    through = parsed.lastUpdatedAt ?? through;
     if (parsed.after === null) {
-      return { refs, through: startedAt };
+      return startedAt;
     }
-    after = parsed.after;
+    const lastUpdate = parsed.lastUpdatedAt ?? through;
+    // The search returns the oldest update first, so a capped scan resumes after its last PR.
+    return remaining === 1 ? lastUpdate : scanPage(parsed.after, remaining - 1, lastUpdate);
   }
-  // The search returns the oldest update first, so a capped scan resumes after its last PR.
+  const through = await scanPage(null, TEAM_SCAN_MAX_PAGES, since);
   return { refs, through };
 }
 

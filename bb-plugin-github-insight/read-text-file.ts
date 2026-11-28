@@ -19,7 +19,8 @@ export async function readTextFile({
       constants.O_RDONLY | constants.O_NONBLOCK,
     );
     try {
-      if (!(await handle.stat()).isFile()) {
+      const result = await handle.stat();
+      if (!result.isFile()) {
         return { message: `Not a regular file: ${path}`, ok: false };
       }
       const buffer = Buffer.alloc(MAX_TEXT_FILE_BYTES + 1);

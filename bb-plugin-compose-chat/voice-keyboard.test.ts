@@ -108,9 +108,9 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue({ length: 1 } as DOMRectList);
 });
 afterEach(async () => {
-  for (const dispose of mounts.splice(0)) {
+  await Array.fromAsync(mounts.splice(0), async (dispose) => {
     await dispose();
-  }
+  });
   document.body.replaceChildren();
   vi.restoreAllMocks();
 });

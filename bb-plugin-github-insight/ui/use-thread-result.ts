@@ -71,7 +71,7 @@ function createThreadRequests<R>() {
         publish({ loaded: { result: change(state.loaded.result), threadId } });
       }
     },
-    async refresh(threadId: string, fetch: FetchResult<R>) {
+    refresh(threadId: string, fetch: FetchResult<R>) {
       const owner = { reloadRequested: false, threadId };
       refreshOwner = owner;
       const finish = () => {
@@ -84,19 +84,25 @@ function createThreadRequests<R>() {
         }
         return true;
       };
-      let result: R | ErrorResult | null;
-      try {
-        result = await load(threadId, fetch, "refresh");
-        while (result !== null && refreshOwner === owner && owner.reloadRequested) {
-          owner.reloadRequested = false;
-          const queuedReload = load(threadId, fetch, "load");
-          result = await queuedReload;
+      const { promise, resolve, reject } = Promise.withResolvers<R | ErrorResult | null>();
+      async function settleNext(mode: LoadMode): Promise<void> {
+        let result: R | ErrorResult | null;
+        try {
+          result = await load(threadId, fetch, mode);
+        } catch (error) {
+          finish();
+          reject(error);
+          return;
         }
-      } catch (error) {
-        finish();
-        throw error;
+        if (result !== null && refreshOwner === owner && owner.reloadRequested) {
+          owner.reloadRequested = false;
+          void settleNext("load").catch(reject);
+          return;
+        }
+        resolve(finish() ? result : null);
       }
-      return finish() ? result : null;
+      void settleNext("refresh").catch(reject);
+      return promise;
     },
     reload(threadId: string, fetch: FetchResult<R>) {
       if (refreshOwner?.threadId === threadId) {

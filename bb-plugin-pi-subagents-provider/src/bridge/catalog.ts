@@ -134,19 +134,29 @@ async function spawnCatalog(
     const ready = (async (): Promise<Record<string, unknown>> => {
       const data = await child.requestOk({ type: "get_state" });
       await channel.awaitReady(2_000);
-      await new Promise<void>((resolveScope) => {
-        const timeout = setTimeout(resolveScope, 2_000);
-        timeout.unref?.();
-        settleModelScopeRequest = () => {
-          clearTimeout(timeout);
-          resolveScope();
-        };
-        child.sendChannel({
-          id: "catalog-model-scope",
-          kind: "request",
-          method: "model-scope",
-        });
-      });
+      await (() => {
+        const {
+          promise: pendingPromise,
+          resolve: resolveScope,
+          reject: fail,
+        } = Promise.withResolvers<void>();
+        try {
+          const timeout = setTimeout(resolveScope, 2_000);
+          timeout.unref?.();
+          settleModelScopeRequest = () => {
+            clearTimeout(timeout);
+            resolveScope();
+          };
+          child.sendChannel({
+            id: "catalog-model-scope",
+            kind: "request",
+            method: "model-scope",
+          });
+        } catch (error) {
+          fail(error);
+        }
+        return pendingPromise;
+      })();
       return typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {};
     })();
     return {
@@ -218,8 +228,11 @@ async function spawnCatalog(
       return { active, raw: await fetchRawFrom(active) };
     }
   };
-  const fetchRaw = async (): Promise<PiRpcModel[]> => (await fetchGeneration()).raw;
-  const probe = async (): Promise<Record<string, unknown>> => activeGeneration().ready;
+  const fetchRaw = async (): Promise<PiRpcModel[]> => {
+    const generation2 = await fetchGeneration();
+    return generation2.raw;
+  };
+  const probe = (): Promise<Record<string, unknown>> => Promise.try(() => activeGeneration().ready);
   await probe();
   return {
     async close() {
@@ -307,12 +320,14 @@ export function getPiCatalog(cwd: string, extensionPath: string): Promise<PiCata
   if (existing) {
     return existing;
   }
-  const created = spawnCatalog(key, extensionPath, () => touchCatalog(key)).catch(
-    (error: unknown) => {
+  const created = (async () => {
+    try {
+      return await spawnCatalog(key, extensionPath, () => touchCatalog(key));
+    } catch (error) {
       catalogsByCwd.delete(key);
       throw error;
-    },
-  );
+    }
+  })();
   catalogsByCwd.set(key, created);
   return created;
 }

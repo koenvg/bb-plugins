@@ -13,7 +13,8 @@ export function createReturnedThreads(
     has: async (threadId: string) => (await kv.get(`${PREFIX}${threadId}`)) !== undefined,
 
     async list(): Promise<Set<string>> {
-      return new Set((await kv.list(PREFIX)).map((key) => key.slice(PREFIX.length)));
+      const result = await kv.list(PREFIX);
+      return new Set(result.map((key) => key.slice(PREFIX.length)));
     },
   };
 }

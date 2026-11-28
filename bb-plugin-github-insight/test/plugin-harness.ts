@@ -101,58 +101,72 @@ export async function setup(options: {
     pluginId: "github-insight",
     sdk: {
       environments: {
-        get: async ({ environmentId }) =>
-          ({ hostId: "host-1", ...options.environments?.[environmentId] }) as Environment,
+        get: ({ environmentId }) =>
+          Promise.try(
+            () => ({ hostId: "host-1", ...options.environments?.[environmentId] }) as Environment,
+          ),
       },
       plugins: {
-        callRpc: async ({ pluginId, method, input, outputSchema }) => {
-          if (pluginId !== "bb--github-pr-status" || method !== "pullRequests") {
-            throw new Error(`Unexpected plugin RPC ${pluginId}.${method}`);
-          }
-          const { keys } = z.object({ keys: z.array(z.string()) }).parse(input);
-          return outputSchema.parse(
-            Object.fromEntries(
-              keys.map((environmentId) => [
-                environmentId,
-                options.pullRequests?.[environmentId] ?? { outcome: "absent" },
-              ]),
-            ),
-          );
-        },
+        callRpc: ({ pluginId, method, input, outputSchema }) =>
+          Promise.try(() => {
+            if (pluginId !== "bb--github-pr-status" || method !== "pullRequests") {
+              throw new Error(`Unexpected plugin RPC ${pluginId}.${method}`);
+            }
+            const { keys } = z.object({ keys: z.array(z.string()) }).parse(input);
+            return outputSchema.parse(
+              Object.fromEntries(
+                keys.map((environmentId) => [
+                  environmentId,
+                  options.pullRequests?.[environmentId] ?? { outcome: "absent" },
+                ]),
+              ),
+            );
+          }),
       },
       projects: {
-        list: async () => (options.projects ?? []) as ProjectListItem[],
+        list: () => Promise.try(() => (options.projects ?? []) as ProjectListItem[]),
       },
       system: {
-        config: async () =>
-          ({
-            primaryHostId: options.primaryHostId === undefined ? "host-1" : options.primaryHostId,
-          }) as SystemConfig,
+        config: () =>
+          Promise.try(
+            () =>
+              ({
+                primaryHostId:
+                  options.primaryHostId === undefined ? "host-1" : options.primaryHostId,
+              }) as SystemConfig,
+          ),
       },
       threads: {
-        archive: async ({ threadId }) => threadResponse(threadId),
-        get: async ({ threadId }) => threadResponse(threadId),
-        getPluginMetadata: async ({ threadId }) =>
-          (options.pluginMetadata?.[threadId] ?? {}) as Awaited<
-            ReturnType<BbPluginApi["sdk"]["threads"]["getPluginMetadata"]>
-          >,
-        list: async (args) =>
-          options.threads
-            .filter((thread) => args?.includeHidden === true || thread.visibility !== "hidden")
-            .filter(
-              (thread) =>
-                args?.originPluginId === undefined || thread.originPluginId === args.originPluginId,
-            )
-            .map(({ id }) => threadResponse(id) as unknown as ThreadListItem),
-        send: async () => ({ delivery: "sent" as const, ok: true as const }),
-        spawn: options.spawn ?? (async () => makeThreadResponse({ id: "thr_spawned" })),
-        updatePluginMetadata: async () => ({}),
+        archive: ({ threadId }) => Promise.try(() => threadResponse(threadId)),
+        get: ({ threadId }) => Promise.try(() => threadResponse(threadId)),
+        getPluginMetadata: ({ threadId }) =>
+          Promise.try(
+            () =>
+              (options.pluginMetadata?.[threadId] ?? {}) as Awaited<
+                ReturnType<BbPluginApi["sdk"]["threads"]["getPluginMetadata"]>
+              >,
+          ),
+        list: (args) =>
+          Promise.try(() =>
+            options.threads
+              .filter((thread) => args?.includeHidden === true || thread.visibility !== "hidden")
+              .filter(
+                (thread) =>
+                  args?.originPluginId === undefined ||
+                  thread.originPluginId === args.originPluginId,
+              )
+              .map(({ id }) => threadResponse(id) as unknown as ThreadListItem),
+          ),
+        send: () => Promise.try(() => ({ delivery: "sent" as const, ok: true as const })),
+        spawn:
+          options.spawn ?? (() => Promise.try(() => makeThreadResponse({ id: "thr_spawned" }))),
+        updatePluginMetadata: () => Promise.try(() => ({})),
       },
     },
   });
-  for (const [key, value] of Object.entries(options.kv ?? {})) {
+  await Array.fromAsync(Object.entries(options.kv ?? {}), async ([key, value]) => {
     await bb.storage.kv.set(key, value);
-  }
+  });
   await plugin(bb);
   return Object.assign(harness, { kv: bb.storage.kv });
 }

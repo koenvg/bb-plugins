@@ -81,8 +81,8 @@ describe("authenticated bounded video host", () => {
     [{ code: "ABORT_ERR" }, "read"],
   ])(
     "sanitizes host failures without leaking partial bytes or credentials",
-    async (error, code) => {
-      state.error = error;
+    async (failure, code) => {
+      state.error = failure;
       const result = await host.handlers.readPrVideo(request, {
         signal: new AbortController().signal,
       } as never);

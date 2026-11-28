@@ -8,14 +8,17 @@ import { createDraftStore } from "./draft-store";
 function fakeKv(rows: Record<string, unknown> = {}) {
   const data = new Map(Object.entries(rows));
   const kv: PluginKvStorage = {
-    delete: async (key) => {
-      data.delete(key);
-    },
-    get: async <T>(key: string) => data.get(key) as T | undefined,
-    list: async (prefix = "") => [...data.keys()].filter((key) => key.startsWith(prefix)),
-    set: async (key, value) => {
-      data.set(key, value);
-    },
+    delete: (key) =>
+      Promise.try(() => {
+        data.delete(key);
+      }),
+    get: <T>(key: string) => Promise.try(() => data.get(key) as T | undefined),
+    list: (prefix = "") =>
+      Promise.try(() => [...data.keys()].filter((key) => key.startsWith(prefix))),
+    set: (key, value) =>
+      Promise.try(() => {
+        data.set(key, value);
+      }),
   };
   return { data, kv };
 }
@@ -206,7 +209,8 @@ describe("comment drafts", () => {
 
     await store.deleteComment(pr, "d1");
 
-    expect((await store.comments(pr)).map(({ id }) => id)).toEqual(["d2"]);
+    const result = await store.comments(pr);
+    expect(result.map(({ id }) => id)).toEqual(["d2"]);
   });
 
   it("does not list a malformed entry or an entry of another version", async () => {

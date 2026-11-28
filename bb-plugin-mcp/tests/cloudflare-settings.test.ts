@@ -22,7 +22,8 @@ async function values() {
   };
 }
 async function status() {
-  return JSON.parse((await host.harness.behavior.runCli(["status", "--json"])).stdout ?? "{}");
+  const result = await host.harness.behavior.runCli(["status", "--json"]);
+  return JSON.parse(result.stdout ?? "{}");
 }
 it("defaults legacy installations to bearer and all new Cloudflare permissions to read", async () => {
   const config = await values();
@@ -72,7 +73,12 @@ it("persists explicit mode/permission, reports both control gates and closes on 
   host = createFakePluginHost({ settings: config });
   await plugin(host.bb);
   host.harness.behavior.runService("listener");
-  await expect.poll(async () => (await status()).listener).toBe("listening");
+  await expect
+    .poll(async () => {
+      const result2 = await status();
+      return result2.listener;
+    })
+    .toBe("listening");
   expect(await status()).toMatchObject({
     authMode: "cloudflare-access",
     controlTools: "disabled",
@@ -82,9 +88,11 @@ it("persists explicit mode/permission, reports both control gates and closes on 
     `http://127.0.0.1:${config.port}/.well-known/oauth-protected-resource/mcp`,
     { headers: { host: "mcp.example.net" } },
   );
-  expect((await metadata.json()).authorization_servers).toEqual([config.accessOAuthIssuer]);
+  const result3 = await metadata.json();
+  expect(result3.authorization_servers).toEqual([config.accessOAuthIssuer]);
   await host.harness.behavior.setSettings({ accessPermission: "read-control" });
-  expect((await status()).controlTools).toBe("enabled");
+  const result4 = await status();
+  expect(result4.controlTools).toBe("enabled");
   host = await host.harness.lifecycle.reload(plugin);
   expect(await status()).toMatchObject({
     authMode: "cloudflare-access",
@@ -93,10 +101,21 @@ it("persists explicit mode/permission, reports both control gates and closes on 
     localAppPermission: "read-control",
   });
   host.harness.behavior.runService("listener");
-  await expect.poll(async () => (await status()).listener).toBe("listening");
+  await expect
+    .poll(async () => {
+      const result5 = await status();
+      return result5.listener;
+    })
+    .toBe("listening");
   await host.harness.behavior.setSettings({ accessAudience: "" });
-  await expect.poll(async () => (await status()).listener).toBe("stopped");
-  expect((await status()).configuration).toBe("invalid");
+  await expect
+    .poll(async () => {
+      const result6 = await status();
+      return result6.listener;
+    })
+    .toBe("stopped");
+  const result7 = await status();
+  expect(result7.configuration).toBe("invalid");
   await expect(
     loopbackFetch(`http://127.0.0.1:${config.port}/mcp`, { headers: { host: "mcp.example.net" } }),
   ).rejects.toThrow();

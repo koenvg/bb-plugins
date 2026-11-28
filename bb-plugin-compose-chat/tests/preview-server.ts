@@ -2,6 +2,7 @@ import { build } from "esbuild";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { reportPreviewReady } from "../../scripts/browser-fixture-runner.mjs";
 
 const requested = process.env.COMPOSE_CHAT_PREVIEW_PORT ?? process.env.BB_FIXTURE_PORT ?? "0";
@@ -47,19 +48,28 @@ try {
       type: name.endsWith(".css") ? "text/css" : "text/javascript",
     });
   }
-  for (const [name, type] of [
-    ["preview.html", "text/html"],
-    ["browser-checks.js", "text/javascript"],
-    ["voice-fixture.js", "text/javascript"],
-    ["fixture-shine.svg", "image/svg+xml"],
-  ]) {
-    assets.set(`/tests/${name}`, { body: await readFile(new URL(`tests/${name}`, root)), type });
-    cancellation.signal.throwIfAborted();
-  }
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(port, "127.0.0.1", resolve);
-  });
+  await Array.fromAsync(
+    [
+      ["preview.html", "text/html"],
+      ["browser-checks.js", "text/javascript"],
+      ["voice-fixture.js", "text/javascript"],
+      ["fixture-shine.svg", "image/svg+xml"],
+    ],
+    async ([name, type]) => {
+      assets.set(`/tests/${name}`, { body: await readFile(new URL(`tests/${name}`, root)), type });
+      cancellation.signal.throwIfAborted();
+    },
+  );
+  await (() => {
+    const { promise: pendingPromise, resolve, reject } = Promise.withResolvers<void>();
+    try {
+      server.once("error", reject);
+      server.listen(port, "127.0.0.1", resolve);
+    } catch (error) {
+      reject(error);
+    }
+    return pendingPromise;
+  })();
   cancellation.signal.throwIfAborted();
   const address = server.address();
   if (!address || typeof address === "string") {
@@ -68,9 +78,15 @@ try {
   const origin = new URL(`http://127.0.0.1:${address.port}`).origin;
   console.log(`Synthetic preview ready at ${origin}`);
   reportPreviewReady(origin);
-  await new Promise<void>((resolve) =>
-    cancellation.signal.addEventListener("abort", () => resolve(), { once: true }),
-  );
+  await (() => {
+    const { promise: pendingPromise2, resolve, reject: fail } = Promise.withResolvers<void>();
+    try {
+      cancellation.signal.addEventListener("abort", () => resolve(), { once: true });
+    } catch (error) {
+      fail(error);
+    }
+    return pendingPromise2;
+  })();
 } catch (error) {
   if (!cancellation.signal.aborted) {
     throw error;
@@ -78,9 +94,7 @@ try {
 } finally {
   try {
     if (server.listening) {
-      const closed = new Promise<void>((resolve, reject) =>
-        server.close((error) => (error ? reject(error) : resolve())),
-      );
+      const closed = promisify(server.close).call(server);
       server.closeAllConnections();
       await closed;
     }

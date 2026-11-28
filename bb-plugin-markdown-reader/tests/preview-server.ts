@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { createServer as createViteServer } from "vite";
 import type { ViteDevServer } from "vite";
 import { reportPreviewReady } from "../../scripts/browser-fixture-runner.mjs";
@@ -53,10 +54,16 @@ try {
   });
   cancellation.signal.throwIfAborted();
   http.on("request", vite.middlewares);
-  await new Promise<void>((resolve, reject) => {
-    http.once("error", reject);
-    http.listen(port, "127.0.0.1", resolve);
-  });
+  await (() => {
+    const { promise: pendingPromise, resolve, reject } = Promise.withResolvers<void>();
+    try {
+      http.once("error", reject);
+      http.listen(port, "127.0.0.1", resolve);
+    } catch (error) {
+      reject(error);
+    }
+    return pendingPromise;
+  })();
   cancellation.signal.throwIfAborted();
   const address = http.address();
   if (!address || typeof address === "string") {
@@ -65,20 +72,22 @@ try {
   const origin = new URL(`http://127.0.0.1:${address.port}`).origin;
   console.log(`Synthetic preview ready at ${origin} (${cache})`);
   reportPreviewReady(origin);
-  await new Promise<void>((resolve) =>
-    cancellation.signal.addEventListener("abort", () => resolve(), { once: true }),
-  );
+  await (() => {
+    const { promise: pendingPromise2, resolve, reject: fail } = Promise.withResolvers<void>();
+    try {
+      cancellation.signal.addEventListener("abort", () => resolve(), { once: true });
+    } catch (error) {
+      fail(error);
+    }
+    return pendingPromise2;
+  })();
 } catch (error) {
   if (!cancellation.signal.aborted) {
     throw error;
   }
 } finally {
   try {
-    const closed = http.listening
-      ? new Promise<void>((resolve, reject) =>
-          http.close((error) => (error ? reject(error) : resolve())),
-        )
-      : Promise.resolve();
+    const closed = http.listening ? promisify(http.close).call(http) : Promise.resolve();
     http.closeAllConnections();
     try {
       // Vite can start a writer after close snapshots its optimizer cancellation targets.

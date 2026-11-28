@@ -178,30 +178,32 @@ export function createReviewService(deps: ReviewServiceDeps) {
       headRead,
       readFiles(headRead.then(changedFilesOf, () => null)),
     ]);
-    let refs = parseImageRefs(rawHead);
+    const refs = parseImageRefs(rawHead);
     if (refs === null || !hasPreviewFiles(files)) {
       return { files, head: parsePrHead(rawHead), imageBasis: null };
     }
     // Previews need files read strictly between two equal head reads, so they show the head's revisions.
     files = await readFiles();
-    let imageBasis: PrImageBasis | null = null;
-    for (let attempt = 0; attempt < 2 && refs !== null; attempt += 1) {
+    async function verifyImageBasis(
+      currentRefs: NonNullable<ReturnType<typeof parseImageRefs>>,
+      canRetry: boolean,
+    ): Promise<PrImageBasis | null> {
       if (!hasPreviewFiles(files)) {
-        break;
+        return null;
       }
       const nextRaw = await deps.fetchPrHead(target).catch(() => null);
       const nextRefs = parseImageRefs(nextRaw);
-      if (JSON.stringify(refs) === JSON.stringify(nextRefs)) {
-        imageBasis = await readImageBasis(target, refs);
-        break;
+      if (JSON.stringify(currentRefs) === JSON.stringify(nextRefs)) {
+        return readImageBasis(target, currentRefs);
       }
-      if (attempt === 1 || nextRefs === null) {
-        break;
+      if (!canRetry || nextRefs === null) {
+        return null;
       }
       rawHead = nextRaw;
-      refs = nextRefs;
       files = await readFiles();
+      return verifyImageBasis(nextRefs, false);
     }
+    const imageBasis = await verifyImageBasis(refs, true);
     return { files, head: parsePrHead(rawHead), imageBasis };
   }
 
@@ -412,7 +414,7 @@ export function createReviewService(deps: ReviewServiceDeps) {
   }
 
   function loadTarget(threadId: string): Promise<TargetLoad> {
-    return withPr(threadId, async () => ({}));
+    return withPr(threadId, () => Promise.try(() => ({})));
   }
 
   async function editCommentDraft(
@@ -464,19 +466,19 @@ export function createReviewService(deps: ReviewServiceDeps) {
     return write(resolution.target.ref);
   }
 
-  async function updateViewed({
-    threadId,
-    set,
-    remove,
-  }: UpdateViewedRequest): Promise<ActionResult> {
-    return withPrRef(threadId, (pr) => deps.viewed.update(pr, set, remove));
+  function updateViewed({ threadId, set, remove }: UpdateViewedRequest): Promise<ActionResult> {
+    return Promise.try(() => {
+      return withPrRef(threadId, (pr) => deps.viewed.update(pr, set, remove));
+    });
   }
 
-  async function markCommentsSeen({
+  function markCommentsSeen({
     threadId,
     commentIds,
   }: MarkCommentsSeenRequest): Promise<ActionResult> {
-    return withPrRef(threadId, (pr) => deps.markCommentsSeen(pr, commentIds));
+    return Promise.try(() => {
+      return withPrRef(threadId, (pr) => deps.markCommentsSeen(pr, commentIds));
+    });
   }
 
   async function sendToAgent(

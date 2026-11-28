@@ -273,33 +273,35 @@ function pruneSubagentViews(): void {
   }
 }
 
-async function closeThreadSession(args: {
+function closeThreadSession(args: {
   message: string;
   threadId: string;
 }): Promise<string | undefined> {
-  const existingClose = closingSessions.get(args.threadId);
-  if (existingClose) {
-    return existingClose;
-  }
-  const threadSession = sessions.get(args.threadId);
-  if (!threadSession) {
-    return;
-  }
-  threadSession.observation.dispose("release");
-  threadSession.closing = true;
-  resolvePendingToolCalls(threadSession, args.message);
-  extensionUi.cancelPendingForScope(threadSession);
-  const closePromise = Promise.resolve()
-    .then(() => threadSession.session.closeGracefully(THREAD_STOP_CLOSE_TIMEOUT_MS))
-    .finally(() => {
-      if (sessions.get(args.threadId) === threadSession) {
-        sessions.delete(args.threadId);
-      }
-      closingSessions.delete(args.threadId);
-      pruneSubagentViews();
-    });
-  closingSessions.set(args.threadId, closePromise);
-  return closePromise;
+  return Promise.try(() => {
+    const existingClose = closingSessions.get(args.threadId);
+    if (existingClose) {
+      return existingClose;
+    }
+    const threadSession = sessions.get(args.threadId);
+    if (!threadSession) {
+      return;
+    }
+    threadSession.observation.dispose("release");
+    threadSession.closing = true;
+    resolvePendingToolCalls(threadSession, args.message);
+    extensionUi.cancelPendingForScope(threadSession);
+    const closePromise = Promise.resolve()
+      .then(() => threadSession.session.closeGracefully(THREAD_STOP_CLOSE_TIMEOUT_MS))
+      .finally(() => {
+        if (sessions.get(args.threadId) === threadSession) {
+          sessions.delete(args.threadId);
+        }
+        closingSessions.delete(args.threadId);
+        pruneSubagentViews();
+      });
+    closingSessions.set(args.threadId, closePromise);
+    return closePromise;
+  });
 }
 
 async function closeThreadSessionsGracefully(message: string): Promise<void> {
@@ -456,16 +458,21 @@ function createOnSessionDone(args: CurrentThreadSessionArgs): (error?: unknown) 
     if (!threadSession) {
       return;
     }
-    void closeThreadSession({
-      message: "Pi session ended while tool call was pending",
-      threadId: args.threadId,
-    }).catch((shutdownError: unknown) => {
-      sendSessionScopedError(
-        args.threadId,
-        threadSession.providerThreadId,
-        shutdownError instanceof Error ? shutdownError.message : String(shutdownError),
-      );
-    });
+    async function closeEndedSession(providerThreadId: string) {
+      try {
+        await closeThreadSession({
+          message: "Pi session ended while tool call was pending",
+          threadId: args.threadId,
+        });
+      } catch (shutdownError) {
+        sendSessionScopedError(
+          args.threadId,
+          providerThreadId,
+          shutdownError instanceof Error ? shutdownError.message : String(shutdownError),
+        );
+      }
+    }
+    void closeEndedSession(threadSession.providerThreadId);
   };
 }
 
@@ -941,9 +948,9 @@ function settlePiInput(
 ): Promise<void> {
   void dispatch.settled.then((outcome) => {
     if (outcome === null || outcome.boundaryDelivered || outcome.canSettle?.() === false) {
-      return;
+      return undefined;
     }
-    reportPromptSettled({
+    return reportPromptSettled({
       ...(outcome.error !== undefined ? { error: outcome.error } : {}),
       sessionSerial: threadSession.sessionSerial,
       threadId,
@@ -986,19 +993,17 @@ async function handlePrivateSpeedCommand(
   return true;
 }
 function startPiCompaction(threadSession: ThreadSession, threadId: string): void {
-  void threadSession.session.compact().then(
-    () =>
-      reportPromptSettled({
-        sessionSerial: threadSession.sessionSerial,
-        threadId,
-      }),
-    (error: unknown) =>
-      reportPromptSettled({
-        error,
-        sessionSerial: threadSession.sessionSerial,
-        threadId,
-      }),
-  );
+  async function compact() {
+    const sessionSerial = threadSession.sessionSerial;
+    try {
+      await threadSession.session.compact();
+    } catch (error) {
+      reportPromptSettled({ error, sessionSerial, threadId });
+      return;
+    }
+    reportPromptSettled({ sessionSerial, threadId });
+  }
+  void compact();
 }
 
 function recordAcceptedTurnInput(params: TurnStartParams): void {

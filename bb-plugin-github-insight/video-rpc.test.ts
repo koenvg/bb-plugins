@@ -75,9 +75,9 @@ describe("PR video public loader", () => {
         hostId: "host-1",
         mergeBaseSha,
       });
-      for (const side of ["before", "after"]) {
+      await Array.fromAsync(["before", "after"], async (side) => {
         expect(await harness.behavior.callRpc("getPrVideo", { ...request, side })).toEqual(ready);
-      }
+      });
       expect(
         harness.experimental_hostRpcCalls
           .filter(({ method }) => method === "readPrVideo")

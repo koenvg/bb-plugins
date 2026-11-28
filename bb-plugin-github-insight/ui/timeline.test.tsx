@@ -214,7 +214,9 @@ describe("conversation timeline", () => {
     const alert = await slot.findByRole("alert");
     expect(alert.textContent).toContain("rate limited");
     result = withEvents([comment("1", "Back again")]);
-    await act(async () => fireEvent.click(within(alert).getByRole("button", { name: "Retry" })));
+    await act(() =>
+      Promise.try(() => fireEvent.click(within(alert).getByRole("button", { name: "Retry" }))),
+    );
 
     expect(await slot.findByText("Back again")).toBeTruthy();
     expect(timelineCalls(slot)).toEqual([
@@ -262,7 +264,7 @@ describe("conversation timeline", () => {
     });
 
     const button = await slot.findByRole("button", { name: "Load older events" });
-    await act(async () => fireEvent.click(button));
+    await act(() => Promise.try(() => fireEvent.click(button)));
 
     expect(events(slot).map((item) => item.textContent)).toEqual([
       expect.stringContaining("Older"),
@@ -285,7 +287,9 @@ describe("conversation timeline", () => {
       target: { value: "Thanks, fixed" },
     });
 
-    await act(async () => fireEvent.click(slot.getByRole("button", { name: "Comment" })));
+    await act(() =>
+      Promise.try(() => fireEvent.click(slot.getByRole("button", { name: "Comment" }))),
+    );
 
     expect(events(slot).at(-1)?.textContent).toContain("Thanks, fixed");
     expect(timelineCalls(slot).at(-1)).toEqual({ before: null, fresh: true, threadId: "thr_1" });
@@ -315,7 +319,8 @@ describe("conversation timeline", () => {
       <TimelineSections threadId="thr_1" refreshedAt={2} scrollRoot={scrollRoot} />,
     );
 
-    expect((await slot.findByRole("alert")).textContent).toContain("rate limited");
+    const byRole = await slot.findByRole("alert");
+    expect(byRole.textContent).toContain("rate limited");
     expect(slot.getByText("First")).toBeTruthy();
     expect((slot.getByRole("textbox", { name: "Comment" }) as HTMLTextAreaElement).value).toBe(
       "Half written",
@@ -329,7 +334,7 @@ describe("conversation timeline", () => {
         before === null ? newest : withEvents([comment("1", "Older")], null),
     });
     const loadOlder = await slot.findByRole("button", { name: "Load older events" });
-    await act(async () => fireEvent.click(loadOlder));
+    await act(() => Promise.try(() => fireEvent.click(loadOlder)));
 
     newest = withEvents([comment("3", "Newest")], "Y3Vz");
     slot.lifecycle.rerender(
@@ -396,8 +401,8 @@ describe("new conversation comments", () => {
   class WatchCards {
     private readonly callback: IntersectionObserverCallback;
 
-    constructor(callback: IntersectionObserverCallback) {
-      this.callback = callback;
+    constructor(onIntersection: IntersectionObserverCallback) {
+      this.callback = onIntersection;
     }
     observe(target: Element) {
       watched.set(target, this.callback);

@@ -67,9 +67,17 @@ function metadataUpdates(harness: Awaited<ReturnType<typeof setup>>) {
 }
 
 async function settle() {
-  for (let round = 0; round < 5; round += 1) {
-    await new Promise((resolve) => setImmediate(resolve));
-  }
+  await Array.fromAsync(Array.from({ length: 5 }), async () => {
+    await (() => {
+      const { promise: pendingPromise, resolve, reject: fail } = Promise.withResolvers();
+      try {
+        setImmediate(resolve);
+      } catch (error) {
+        fail(error);
+      }
+      return pendingPromise;
+    })();
+  });
 }
 
 afterEach(() => {
@@ -558,7 +566,7 @@ describe("insight snapshot", () => {
   it("returns the stored reading after a restart without waiting for GitHub", async () => {
     const stored = await storedReading(withTitle("Stored title"));
     const harness = await setup({
-      host: () => new Promise(() => {}),
+      host: () => Promise.withResolvers<never>().promise,
       kv: { [KEY]: stored },
       pullRequests: { env_1: linkedPr(25337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
@@ -762,16 +770,19 @@ describe("pr-poller", () => {
       if (method === "plugins.callRpc") {
         harness.sdk.stub(
           method,
-          async ({ input, outputSchema }: { input: unknown; outputSchema: z.ZodType }) => {
-            const { keys } = z.object({ keys: z.array(z.string()) }).parse(input);
-            return outputSchema.parse(Object.fromEntries(keys.map((key) => [key, read(key)])));
-          },
+          ({ input, outputSchema }: { input: unknown; outputSchema: z.ZodType }) =>
+            Promise.try(() => {
+              const { keys } = z.object({ keys: z.array(z.string()) }).parse(input);
+              return outputSchema.parse(Object.fromEntries(keys.map((key) => [key, read(key)])));
+            }),
         );
       } else {
-        harness.sdk.stub(method, async ({ environmentId }: { environmentId: string }) => {
-          read(environmentId);
-          return { hostId: "host-1" };
-        });
+        harness.sdk.stub(method, ({ environmentId }: { environmentId: string }) =>
+          Promise.try(() => {
+            read(environmentId);
+            return { hostId: "host-1" };
+          }),
+        );
       }
       state = "MERGED";
       vi.advanceTimersByTime(60_000);
@@ -898,9 +909,15 @@ describe("pr-poller", () => {
         if (after !== null) {
           return pages()(call);
         }
-        return new Promise((resolve) => {
-          pending.push(() => resolve(pages()(call)));
-        });
+        return (() => {
+          const { promise: pendingPromise2, resolve, reject: fail2 } = Promise.withResolvers();
+          try {
+            pending.push(() => resolve(pages()(call)));
+          } catch (error) {
+            fail2(error);
+          }
+          return pendingPromise2;
+        })();
       },
       pullRequests: Object.fromEntries(
         threads.map((thread, index) => [thread.environmentId, linkedPr(index + 1)]),
@@ -920,7 +937,7 @@ describe("pr-poller", () => {
 
   it("stops when aborted while a GitHub call never answers", async () => {
     const harness = await setup({
-      host: () => new Promise(() => {}),
+      host: () => Promise.withResolvers<never>().promise,
       pullRequests: { env_1: linkedPr(25337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
@@ -1025,12 +1042,14 @@ describe("pr-poller", () => {
       insight: { pr: { number: 25337, state: "open" } },
       kind: "ok",
     });
-    harness.sdk.stub("environments.get", async ({ environmentId }: { environmentId: string }) => {
-      if (environmentId === "env_1") {
-        throw new Error("HTTP 409: Environment unavailable");
-      }
-      return { hostId: "host-1" };
-    });
+    harness.sdk.stub("environments.get", ({ environmentId }: { environmentId: string }) =>
+      Promise.try(() => {
+        if (environmentId === "env_1") {
+          throw new Error("HTTP 409: Environment unavailable");
+        }
+        return { hostId: "host-1" };
+      }),
+    );
     vi.advanceTimersByTime(60_000);
     state = "MERGED";
     const run = harness.behavior.runService("pr-poller");
@@ -1179,9 +1198,15 @@ describe("pr-poller", () => {
         if (after !== null) {
           return pages()(call);
         }
-        return new Promise((resolve) => {
-          finish = () => resolve(pages()(call));
-        });
+        return (() => {
+          const { promise: pendingPromise3, resolve, reject: fail3 } = Promise.withResolvers();
+          try {
+            finish = () => resolve(pages()(call));
+          } catch (error) {
+            fail3(error);
+          }
+          return pendingPromise3;
+        })();
       },
       pullRequests: { env_1: linkedPr(25337) },
       threads: [
@@ -1283,9 +1308,15 @@ describe("refresh on idle", () => {
         if (overviewRefreshes(harness).length > 1 || call.method !== "fetchOverviewPage") {
           return answer(call);
         }
-        return new Promise((resolve) => {
-          release = () => resolve(answer(call));
-        });
+        return (() => {
+          const { promise: pendingPromise4, resolve, reject: fail4 } = Promise.withResolvers();
+          try {
+            release = () => resolve(answer(call));
+          } catch (error) {
+            fail4(error);
+          }
+          return pendingPromise4;
+        })();
       },
       pullRequests: { env_1: linkedPr(25337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
@@ -1601,9 +1632,11 @@ describe("prSummary metadata", () => {
       pullRequests: { env_1: linkedPr(25337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
-    harness.sdk.stub("threads.updatePluginMetadata", async () => {
-      throw new Error("HTTP 500");
-    });
+    harness.sdk.stub("threads.updatePluginMetadata", () =>
+      Promise.try(() => {
+        throw new Error("HTTP 500");
+      }),
+    );
 
     const result = await harness.behavior.callRpc("refresh", { threadId: "thr_1" });
 
@@ -2313,9 +2346,15 @@ describe("reply and resolve", () => {
       if (!firstPage || overviewRefreshes(harness).length > 1) {
         return write(call);
       }
-      return new Promise((resolve) => {
-        releaseFirst = () => resolve(write(call));
-      });
+      return (() => {
+        const { promise: pendingPromise5, resolve, reject: fail5 } = Promise.withResolvers();
+        try {
+          releaseFirst = () => resolve(write(call));
+        } catch (error) {
+          fail5(error);
+        }
+        return pendingPromise5;
+      })();
     });
     const running = harness.behavior.callRpc("refresh", { threadId: "thr_1" });
     await settle();
@@ -2559,20 +2598,24 @@ describe("drafts from the tab", () => {
     return result.drafts;
   }
 
-  async function saveDraft(harness: Awaited<ReturnType<typeof setup>>, body: string) {
-    return harness.behavior.callRpc("saveDraft", {
-      body,
-      reviewThreadId: REVIEW_THREAD,
-      threadId: "thr_1",
+  function saveDraft(harness: Awaited<ReturnType<typeof setup>>, body: string) {
+    return Promise.try(() => {
+      return harness.behavior.callRpc("saveDraft", {
+        body,
+        reviewThreadId: REVIEW_THREAD,
+        threadId: "thr_1",
+      });
     });
   }
 
-  async function post(harness: Awaited<ReturnType<typeof setup>>, resolve: boolean) {
-    return harness.behavior.callRpc("reply", {
-      body: "Edited",
-      resolve,
-      reviewThreadId: REVIEW_THREAD,
-      threadId: "thr_1",
+  function post(harness: Awaited<ReturnType<typeof setup>>, resolve: boolean) {
+    return Promise.try(() => {
+      return harness.behavior.callRpc("reply", {
+        body: "Edited",
+        resolve,
+        reviewThreadId: REVIEW_THREAD,
+        threadId: "thr_1",
+      });
     });
   }
 
@@ -2691,7 +2734,8 @@ describe("comment and summary drafts from the tab", () => {
 
     expect(result).toEqual({ kind: "ok" });
     expect(harness.experimental_hostRpcCalls).toHaveLength(0);
-    expect((await reviewOf(harness)).commentDrafts[0]).toEqual({
+    const result2 = await reviewOf(harness);
+    expect(result2.commentDrafts[0]).toEqual({
       ...commentDraftRow("abc123", 10),
       body: "Edited",
       id: "d1",
@@ -2711,7 +2755,8 @@ describe("comment and summary drafts from the tab", () => {
     });
 
     expect(result).toEqual({ kind: "error", message: "Comment draft d9 is gone" });
-    expect((await reviewOf(harness)).commentDrafts.map(({ id }) => id)).toEqual(["d1", "d2"]);
+    const result3 = await reviewOf(harness);
+    expect(result3.commentDrafts.map(({ id }) => id)).toEqual(["d1", "d2"]);
   });
 
   it("deletes a comment draft without a GitHub write and tells the open tab", async () => {
@@ -2727,7 +2772,8 @@ describe("comment and summary drafts from the tab", () => {
     expect(harness.realtimeSignals).toEqual([
       { channel: "review.drafts-updated", payload: { threadId: "thr_1" } },
     ]);
-    expect((await reviewOf(harness)).commentDrafts.map(({ id }) => id)).toEqual(["d2"]);
+    const result4 = await reviewOf(harness);
+    expect(result4.commentDrafts.map(({ id }) => id)).toEqual(["d2"]);
   });
 
   it("saves the summary draft as the user's", async () => {
@@ -2740,7 +2786,8 @@ describe("comment and summary drafts from the tab", () => {
 
     expect(result).toEqual({ kind: "ok" });
     expect(harness.experimental_hostRpcCalls).toHaveLength(0);
-    expect((await reviewOf(harness)).summaryDraft).toEqual({
+    const result5 = await reviewOf(harness);
+    expect(result5.summaryDraft).toEqual({
       body: "Looks good",
       source: "user",
       updatedAt: 1_700_000_000_000,
@@ -2872,7 +2919,8 @@ describe("createCommentDraft", () => {
       kind: "error",
       message: "1 comment draft is at commit abc123, but the PR head is def456",
     });
-    expect((await commentDraftsOf(harness)).map(({ id }) => id)).toEqual(["d1"]);
+    const result6 = await commentDraftsOf(harness);
+    expect(result6.map(({ id }) => id)).toEqual(["d1"]);
   });
 
   it("adds a second comment draft on a line that has one", async () => {
@@ -2882,7 +2930,8 @@ describe("createCommentDraft", () => {
     await harness.behavior.callRpc("createCommentDraft", onLine3);
     await harness.behavior.callRpc("createCommentDraft", onLine3);
 
-    expect((await commentDraftsOf(harness)).map(({ line }) => line)).toEqual([3, 3]);
+    const result7 = await commentDraftsOf(harness);
+    expect(result7.map(({ line }) => line)).toEqual([3, 3]);
   });
 
   it.each([
@@ -2992,7 +3041,8 @@ describe("createCommentDraft", () => {
       threadId: "thr_1",
     });
 
-    expect((await commentDraftsOf(harness)).map(({ commitOid }) => commitOid)).toEqual(["fff999"]);
+    const result8 = await commentDraftsOf(harness);
+    expect(result8.map(({ commitOid }) => commitOid)).toEqual(["fff999"]);
   });
 
   it("refuses a thread without a pull request", async () => {
@@ -3219,7 +3269,8 @@ describe("submitReview", () => {
 
     expect(result).toEqual({ kind: "error", message, url: null });
     expect(writes(harness)).toEqual([]);
-    expect((await reviewOf(harness)).commentDrafts).toHaveLength(3);
+    const result9 = await reviewOf(harness);
+    expect(result9.commentDrafts).toHaveLength(3);
   });
 
   it("rejects Request changes without a body", async () => {
@@ -3274,7 +3325,8 @@ describe("submitReview", () => {
         threads: [{ body: "Line 20", line: 20, path: DRAFT_FILE, side: "RIGHT", startLine: null }],
       }),
     ]);
-    expect((await reviewOf(harness)).commentDrafts).toEqual([]);
+    const result10 = await reviewOf(harness);
+    expect(result10.commentDrafts).toEqual([]);
   });
 
   it("rejects Comment without a body when every comment draft is empty", async () => {
@@ -3631,10 +3683,11 @@ describe("startReview", () => {
   it("spawns a hidden thread from the composer request with the review-pr metadata", async () => {
     const spawned: unknown[] = [];
     const harness = await setup({
-      spawn: async (args) => {
-        spawned.push(args);
-        return makeThreadResponse({ id: "thr_review" });
-      },
+      spawn: (args) =>
+        Promise.try(() => {
+          spawned.push(args);
+          return makeThreadResponse({ id: "thr_review" });
+        }),
       threads: [],
     });
 
@@ -3655,19 +3708,23 @@ describe("startReview", () => {
   it("publishes the queue with the new thread on its PR row without a GitHub call", async () => {
     const harness = await setup({
       host: queueHost(),
-      spawn: async () => makeThreadResponse({ id: "thr_review" }),
+      spawn: () => Promise.try(() => makeThreadResponse({ id: "thr_review" })),
       threads: [],
     });
     await harness.behavior.callRpc("refreshReviewQueue", {});
     const loadCalls = harness.experimental_hostRpcCalls.length;
-    harness.sdk.stub("threads.list", async () => [
-      makeThreadResponse({
-        id: "thr_review",
-        originPluginId: "github-insight",
-        visibility: "hidden",
-      }),
-    ]);
-    harness.sdk.stub("threads.getPluginMetadata", async () => ({ "review-pr": { v: 1, ...pr } }));
+    harness.sdk.stub("threads.list", () =>
+      Promise.try(() => [
+        makeThreadResponse({
+          id: "thr_review",
+          originPluginId: "github-insight",
+          visibility: "hidden",
+        }),
+      ]),
+    );
+    harness.sdk.stub("threads.getPluginMetadata", () =>
+      Promise.try(() => ({ "review-pr": { v: 1, ...pr } })),
+    );
 
     await harness.behavior.callRpc("startReview", { pr, request });
     await settle();
@@ -3691,14 +3748,16 @@ describe("startReview", () => {
         pluginMetadata: { thr_review: { "review-pr": { v: 1, ...pr } } },
         threads: [],
       });
-      harness.sdk.stub("threads.list", async () => [
-        makeThreadResponse({
-          id: "thr_review",
-          originPluginId: "github-insight",
-          status: event === "thread.idle" ? "idle" : "error",
-          visibility: "hidden",
-        }),
-      ]);
+      harness.sdk.stub("threads.list", () =>
+        Promise.try(() => [
+          makeThreadResponse({
+            id: "thr_review",
+            originPluginId: "github-insight",
+            status: event === "thread.idle" ? "idle" : "error",
+            visibility: "hidden",
+          }),
+        ]),
+      );
       await harness.behavior.callRpc("refreshReviewQueue", {});
 
       const thread = makeThreadResponse({ id: "thr_review" });
@@ -3724,14 +3783,16 @@ describe("startReview", () => {
       pluginMetadata: { thr_review: { "review-pr": { v: 1, ...pr } } },
       threads: [],
     });
-    harness.sdk.stub("threads.list", async () => [
-      makeThreadResponse({
-        id: "thr_review",
-        originPluginId: "github-insight",
-        status: "idle",
-        visibility: "hidden",
-      }),
-    ]);
+    harness.sdk.stub("threads.list", () =>
+      Promise.try(() => [
+        makeThreadResponse({
+          id: "thr_review",
+          originPluginId: "github-insight",
+          status: "idle",
+          visibility: "hidden",
+        }),
+      ]),
+    );
     await harness.behavior.callRpc("refreshReviewQueue", {});
     await harness.behavior.emitThreadEvent("thread.idle", {
       lastAssistantText: null,
@@ -3762,9 +3823,10 @@ describe("startReview", () => {
 
   it("rejects when spawn fails", async () => {
     const harness = await setup({
-      spawn: async () => {
-        throw new Error("project not found");
-      },
+      spawn: () =>
+        Promise.try(() => {
+          throw new Error("project not found");
+        }),
       threads: [],
     });
 

@@ -4,6 +4,7 @@ import type { ChildProcess } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vitest";
 import { EventEmitter } from "node:events";
@@ -25,15 +26,22 @@ const channels: PiBridgeChannel[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    children.splice(0).map(
-      (child) =>
-        new Promise<void>((resolve) => {
-          if (child.exitCode !== null || child.signalCode !== null) {
-            return resolve();
-          }
-          child.once("exit", () => resolve());
-          child.kill("SIGKILL");
-        }),
+    children.splice(0).map((child) =>
+      (() => {
+        const { promise: pendingPromise, resolve, reject: fail2 } = Promise.withResolvers<void>();
+        try {
+          (() => {
+            if (child.exitCode !== null || child.signalCode !== null) {
+              return resolve();
+            }
+            child.once("exit", () => resolve());
+            child.kill("SIGKILL");
+          })();
+        } catch (error) {
+          fail2(error);
+        }
+        return pendingPromise;
+      })(),
     ),
   );
   for (const channel of channels.splice(0)) {
@@ -129,7 +137,10 @@ async function startPi(projectTrust = false, runtime = process.execPath) {
   }
   let nextId = 0;
   async function waitFor(predicate: (message: Record<string, unknown>) => boolean) {
-    for (let attempt = 0; attempt < 500; attempt += 1) {
+    const checkMessages = async (attempts: number): Promise<Record<string, unknown>> => {
+      if (attempts === 0) {
+        throw new Error(`Pi response timeout: ${stderr}; ${JSON.stringify(messages)}`);
+      }
       const index = messages.findIndex(predicate);
       if (index >= 0) {
         return (
@@ -139,9 +150,10 @@ async function startPi(projectTrust = false, runtime = process.execPath) {
       if (child.exitCode !== null) {
         throw new Error(`Pi exited: ${stderr}`);
       }
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    throw new Error(`Pi response timeout: ${stderr}; ${JSON.stringify(messages)}`);
+      await delay(20);
+      return checkMessages(attempts - 1);
+    };
+    return checkMessages(500);
   }
   async function rpc(type: string, fields: Record<string, unknown> = {}) {
     const id = `rpc-${(nextId += 1)}`;
@@ -246,10 +258,11 @@ it("ignores late tool results from a replaced session", async () => {
   const source = BB_PI_EXTENSION_SOURCE.slice(CODEX_SPEED_SOURCE.length)
     .replace(/^import .+;$/gm, "")
     .replace("export default async function bbExtension", "async function bbExtension");
+  const { StringDecoder } = await import("node:string_decoder");
   const factory = runInNewContext(source + "\nbbExtension;", {
     Buffer,
     PiRuntime: { VERSION: "1.1.0" },
-    StringDecoder: (await import("node:string_decoder")).StringDecoder,
+    StringDecoder,
     Symbol,
     Type,
     clearTimeout,
@@ -286,9 +299,9 @@ it("ignores late tool results from a replaced session", async () => {
       },
     });
     const emit = async (event: string) => {
-      for (const handler of handlers.get(event) ?? []) {
+      await Array.fromAsync(handlers.get(event) ?? [], async (handler) => {
         await handler({}, {});
-      }
+      });
     };
     await emit("session_start");
     return { shutdown: () => emit("session_shutdown"), tool };

@@ -12,10 +12,16 @@ type Threads = typeof f.host.bb.sdk.threads;
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;
-  const promise = new Promise<T>((yes, no) => {
-    resolve = yes;
-    reject = no;
-  });
+  const promise = (() => {
+    const { promise: pendingPromise, resolve: yes, reject: no } = Promise.withResolvers<T>();
+    try {
+      resolve = yes;
+      reject = no;
+    } catch (error) {
+      no(error);
+    }
+    return pendingPromise;
+  })();
   return { promise, reject, resolve };
 }
 async function setup(options: Parameters<typeof fixture>[1] = {}) {
@@ -27,12 +33,14 @@ async function setup(options: Parameters<typeof fixture>[1] = {}) {
     },
   );
   f.change({ controlEnabled: true });
-  const get = vi.fn<Threads["get"]>(async () =>
-    makeThreadResponse({ id: input.threadId, projectId: "proj_a", status: "active" }),
+  const get = vi.fn<Threads["get"]>(() =>
+    Promise.try(() =>
+      makeThreadResponse({ id: input.threadId, projectId: "proj_a", status: "active" }),
+    ),
   );
-  const stop = vi.fn<Threads["stop"]>(async () => ({ ok: true }));
-  const queue = vi.fn<Threads["queuedMessages"]["list"]>(async () => []);
-  const interactions = vi.fn<Threads["interactions"]["list"]>(async () => []);
+  const stop = vi.fn<Threads["stop"]>(() => Promise.try(() => ({ ok: true })));
+  const queue = vi.fn<Threads["queuedMessages"]["list"]>(() => Promise.try(() => []));
+  const interactions = vi.fn<Threads["interactions"]["list"]>(() => Promise.try(() => []));
   f.host.harness.sdk.stub("threads.get", get);
   f.host.harness.sdk.stub("threads.stop", stop);
   f.host.harness.sdk.stub("threads.queuedMessages.list", queue);
@@ -46,32 +54,28 @@ async function setup(options: Parameters<typeof fixture>[1] = {}) {
   };
 }
 async function call(credential?: string, changes: object = {}) {
-  return (
-    await (
-      await f.rpc(
-        "tools/call",
-        {
-          arguments: { ...input, ...changes },
-          name: "bb_stop_thread",
-        },
-        credential,
-      )
-    ).json()
-  ).result;
+  const result34 = await f.rpc(
+    "tools/call",
+    {
+      arguments: { ...input, ...changes },
+      name: "bb_stop_thread",
+    },
+    credential,
+  );
+  const result2 = await result34.json();
+  return result2.result;
 }
 async function poll(operationId: string, credential?: string) {
-  return (
-    await (
-      await f.rpc(
-        "tools/call",
-        {
-          arguments: { operationId },
-          name: "bb_get_operation",
-        },
-        credential,
-      )
-    ).json()
-  ).result;
+  const result35 = await f.rpc(
+    "tools/call",
+    {
+      arguments: { operationId },
+      name: "bb_get_operation",
+    },
+    credential,
+  );
+  const result3 = await result35.json();
+  return result3.result;
 }
 function unavailable(reply: { structuredContent?: unknown }) {
   expect(reply).toMatchObject({
@@ -91,10 +95,10 @@ it("requests an ordinary active-thread stop once without claiming completed work
     threadId: input.threadId,
   });
   expect(reply.structuredContent.meaning).toMatch(/not.*complete/);
-  expect((await call(credential)).structuredContent).toEqual(reply.structuredContent);
-  expect((await poll(reply.structuredContent.operationId)).structuredContent).toEqual(
-    reply.structuredContent,
-  );
+  const result4 = await call(credential);
+  expect(result4.structuredContent).toEqual(reply.structuredContent);
+  const result5 = await poll(reply.structuredContent.operationId);
+  expect(result5.structuredContent).toEqual(reply.structuredContent);
   expect(stop).toHaveBeenCalledTimes(1);
   expect(stop.mock.calls[0][0]).toEqual({ threadId: input.threadId });
   expect(new Set(f.host.harness.inspection.sdk.calls.map((c) => c.path))).toEqual(
@@ -114,10 +118,10 @@ it.each(["idle", "error", "stopping", "starting", "pending"] as const)(
     get.mockResolvedValue(makeThreadResponse({ id: input.threadId, projectId: "proj_a", status }));
     const reply = await call(credential);
     await expect
-      .poll(
-        async () =>
-          (await poll(reply.structuredContent.operationId)).structuredContent.observation?.status,
-      )
+      .poll(async () => {
+        const result6 = await poll(reply.structuredContent.operationId);
+        return result6.structuredContent.observation?.status;
+      })
       .toBe(status);
     expect(stop).toHaveBeenCalledTimes(1);
   },
@@ -158,22 +162,24 @@ it("preserves history, remaining queued input and pending permissions through MC
     turnId: "private",
   };
   interactions.mockResolvedValue([approval]);
-  f.host.harness.sdk.stub("threads.output", async () => ({ output: "Existing history" }));
-  const read = async () =>
-    (
-      await (
-        await f.rpc("tools/call", {
-          arguments: { projectId: "proj_a", threadId: input.threadId },
-          name: "bb_get_thread",
-        })
-      ).json()
-    ).result.structuredContent;
+  f.host.harness.sdk.stub("threads.output", () =>
+    Promise.try(() => ({ output: "Existing history" })),
+  );
+  const read = async () => {
+    const result36 = await f.rpc("tools/call", {
+      arguments: { projectId: "proj_a", threadId: input.threadId },
+      name: "bb_get_thread",
+    });
+    const result7 = await result36.json();
+    return result7.result.structuredContent;
+  };
   const before = await read();
   const reply = await call(credential);
   await expect
-    .poll(
-      async () => (await poll(reply.structuredContent.operationId)).structuredContent.observation,
-    )
+    .poll(async () => {
+      const result8 = await poll(reply.structuredContent.operationId);
+      return result8.structuredContent.observation;
+    })
     .toEqual({
       pendingInteraction: true,
       queuedMessageCount: 1,
@@ -242,7 +248,8 @@ it.each([
   { message: "override" },
 ])("rejects invalid or extra fields before a BB call: %j", async (changes) => {
   const { get, stop, credential } = await setup();
-  expect((await call(credential, changes)).isError).toBe(true);
+  const result9 = await call(credential, changes);
+  expect(result9.isError).toBe(true);
   expect(get).not.toHaveBeenCalled();
   expect(stop).not.toHaveBeenCalled();
 });
@@ -255,7 +262,8 @@ it.each(["bb.read", "bb.control", ""])("denies missing scope: %s", async (scope)
     await f.token({ scope }),
   );
   if (scope === "bb.read") {
-    unavailable((await reply.json()).result);
+    const result37 = await reply.json();
+    unavailable(result37.result);
   } else {
     expect(reply.status).toBe(403);
   }
@@ -290,29 +298,31 @@ it.each(["mode", "control", "owner", "remote", "move", "expiry"])(
   async (kind) => {
     const { get, stop, credential } = await setup();
     let reads = 0;
-    get.mockImplementation(async () => {
-      if ((reads += 1) === 2) {
-        if (kind === "mode") {
-          f.change({ authMode: "cloudflare-access" });
+    get.mockImplementation(() =>
+      Promise.try(() => {
+        if ((reads += 1) === 2) {
+          if (kind === "mode") {
+            f.change({ authMode: "cloudflare-access" });
+          }
+          if (kind === "control") {
+            f.change({ controlEnabled: false });
+          }
+          if (kind === "owner") {
+            f.change({ owner: "other" });
+          }
+          if (kind === "remote") {
+            f.change({ remoteEnabled: false });
+          }
+          if (kind === "expiry") {
+            vi.spyOn(Date, "now").mockReturnValue(Date.now() + 600000);
+          }
         }
-        if (kind === "control") {
-          f.change({ controlEnabled: false });
-        }
-        if (kind === "owner") {
-          f.change({ owner: "other" });
-        }
-        if (kind === "remote") {
-          f.change({ remoteEnabled: false });
-        }
-        if (kind === "expiry") {
-          vi.spyOn(Date, "now").mockReturnValue(Date.now() + 600000);
-        }
-      }
-      return makeThreadResponse({
-        id: input.threadId,
-        projectId: reads >= 2 && kind === "move" ? "proj_elsewhere" : "proj_a",
-      });
-    });
+        return makeThreadResponse({
+          id: input.threadId,
+          projectId: reads >= 2 && kind === "move" ? "proj_elsewhere" : "proj_a",
+        });
+      }),
+    );
     try {
       unavailable(await call(credential));
     } finally {
@@ -350,19 +360,18 @@ it.each(["personal", "control", "owner", "remote", "move", "deleted"])(
       );
     }
     if (kind === "owner" || kind === "remote") {
-      expect(
-        (await f.rpc("tools/call", { arguments: input, name: "bb_stop_thread" }, credential))
-          .status,
-      ).toBe(kind === "remote" ? 503 : 401);
-      expect(
-        (
-          await f.rpc(
-            "tools/call",
-            { arguments: { operationId }, name: "bb_get_operation" },
-            credential,
-          )
-        ).status,
-      ).toBe(kind === "remote" ? 503 : 401);
+      const result10 = await f.rpc(
+        "tools/call",
+        { arguments: input, name: "bb_stop_thread" },
+        credential,
+      );
+      expect(result10.status).toBe(kind === "remote" ? 503 : 401);
+      const result11 = await f.rpc(
+        "tools/call",
+        { arguments: { operationId }, name: "bb_get_operation" },
+        credential,
+      );
+      expect(result11.status).toBe(kind === "remote" ? 503 : 401);
     } else {
       unavailable(await call(credential));
       const view = await poll(operationId);
@@ -388,59 +397,67 @@ it("concurrent retries share one stop identity; changed target conflicts", async
         r.structuredContent.operationId === operationId && r.structuredContent.state === "pending",
     ),
   ).toBe(true);
-  expect((await call(credential, { threadId: "  thr_stop  " })).structuredContent.operationId).toBe(
-    operationId,
+  const result12 = await call(credential, { threadId: "  thr_stop  " });
+  expect(result12.structuredContent.operationId).toBe(operationId);
+  get.mockImplementation(({ threadId }) =>
+    Promise.try(() => makeThreadResponse({ id: threadId, projectId: "proj_a" })),
   );
-  get.mockImplementation(async ({ threadId }) =>
-    makeThreadResponse({ id: threadId, projectId: "proj_a" }),
-  );
-  expect((await call(credential, { threadId: "thr_other" })).content[0].text).toBe(
-    "OPERATION_CONFLICT",
-  );
+  const result13 = await call(credential, { threadId: "thr_other" });
+  expect(result13.content[0].text).toBe("OPERATION_CONFLICT");
   work.resolve({ ok: true });
-  await expect.poll(async () => (await poll(operationId)).structuredContent.state).toBe("accepted");
+  await expect
+    .poll(async () => {
+      const result14 = await poll(operationId);
+      return result14.structuredContent.state;
+    })
+    .toBe("accepted");
   expect(stop).toHaveBeenCalledTimes(1);
 });
 
 it("start, send and stop have separate tool/key identities", async () => {
   const { get, stop, credential } = await setup();
-  get.mockImplementation(async ({ threadId }) =>
-    makeThreadResponse({ id: threadId, projectId: "proj_a" }),
+  get.mockImplementation(({ threadId }) =>
+    Promise.try(() => makeThreadResponse({ id: threadId, projectId: "proj_a" })),
   );
-  f.host.harness.sdk.stub("projects.defaultExecutionOptions", async () => ({
-    model: "fixture",
-    permissionMode: "auto",
-    providerId: "fixture",
-    reasoningLevel: "medium",
-    serviceTier: "default",
-  }));
-  f.host.harness.sdk.stub("threads.spawn", async () =>
-    makeThreadResponse({ id: "thr_started", projectId: "proj_a" }),
+  f.host.harness.sdk.stub("projects.defaultExecutionOptions", () =>
+    Promise.try(() => ({
+      model: "fixture",
+      permissionMode: "auto",
+      providerId: "fixture",
+      reasoningLevel: "medium",
+      serviceTier: "default",
+    })),
   );
-  f.host.harness.sdk.stub("threads.send", async () => ({ delivery: "sent", ok: true }));
-  const ids = [];
-  for (const [name, args] of [
-    ["bb_start_thread", { projectId: "proj_a", prompt: "Fixture" }],
-    ["bb_send_message", { message: "Fixture", threadId: input.threadId }],
-    ["bb_stop_thread", { threadId: input.threadId }],
-  ] as const) {
-    const result = (
-      await (
-        await f.rpc(
-          "tools/call",
-          {
-            arguments: { ...args, operationKey: input.operationKey },
-            name,
-          },
-          credential,
-        )
-      ).json()
-    ).result.structuredContent;
-    ids.push(result.operationId);
-    if (name !== "bb_stop_thread") {
-      expect(result).not.toHaveProperty("stopRequested");
-    }
-  }
+  f.host.harness.sdk.stub("threads.spawn", () =>
+    Promise.try(() => makeThreadResponse({ id: "thr_started", projectId: "proj_a" })),
+  );
+  f.host.harness.sdk.stub("threads.send", () =>
+    Promise.try(() => ({ delivery: "sent", ok: true })),
+  );
+  const ids: string[] = [];
+  await Array.fromAsync(
+    [
+      ["bb_start_thread", { projectId: "proj_a", prompt: "Fixture" }],
+      ["bb_send_message", { message: "Fixture", threadId: input.threadId }],
+      ["bb_stop_thread", { threadId: input.threadId }],
+    ] as const,
+    async ([name, args]) => {
+      const result38 = await f.rpc(
+        "tools/call",
+        {
+          arguments: { ...args, operationKey: input.operationKey },
+          name,
+        },
+        credential,
+      );
+      const result15 = await result38.json();
+      const result = result15.result.structuredContent;
+      ids.push(result.operationId);
+      if (name !== "bb_stop_thread") {
+        expect(result).not.toHaveProperty("stopRequested");
+      }
+    },
+  );
   expect(new Set(ids).size).toBe(3);
   expect(stop).toHaveBeenCalledTimes(1);
 });
@@ -456,10 +473,10 @@ it("BB errors remain unknown, bounded and protected from another stop", async ()
     stopRequested: null,
   });
   expect(JSON.stringify(reply)).not.toMatch(/Private/);
-  expect((await call(credential)).structuredContent).toEqual(reply.structuredContent);
-  expect((await poll(reply.structuredContent.operationId)).structuredContent).toEqual(
-    reply.structuredContent,
-  );
+  const result16 = await call(credential);
+  expect(result16.structuredContent).toEqual(reply.structuredContent);
+  const result17 = await poll(reply.structuredContent.operationId);
+  expect(result17.structuredContent).toEqual(reply.structuredContent);
   expect(stop).toHaveBeenCalledTimes(1);
 });
 
@@ -499,11 +516,19 @@ it("keeps acknowledgement while slow observations time out without a second stop
     state: "accepted",
     stopRequested: true,
   });
-  await new Promise((resolve) => setTimeout(resolve, 150));
-  expect(
-    (await poll(reply.structuredContent.operationId)).structuredContent.observation,
-  ).toBeNull();
-  expect((await call(credential)).structuredContent.state).toBe("accepted");
+  await (() => {
+    const { promise: pendingPromise2, resolve, reject: fail2 } = Promise.withResolvers();
+    try {
+      setTimeout(resolve, 150);
+    } catch (error) {
+      fail2(error);
+    }
+    return pendingPromise2;
+  })();
+  const result18 = await poll(reply.structuredContent.operationId);
+  expect(result18.structuredContent.observation).toBeNull();
+  const result19 = await call(credential);
+  expect(result19.structuredContent.state).toBe("accepted");
   work.resolve([]);
   expect(stop).toHaveBeenCalledTimes(1);
 });
@@ -519,10 +544,21 @@ it("deadline remains inspectable and a late stop reply can establish acceptance"
     stopRequested: null,
   });
   const operationId = reply.structuredContent.operationId;
-  await expect.poll(async () => (await poll(operationId)).structuredContent.state).toBe("unknown");
-  expect((await call(credential)).structuredContent.state).toBe("unknown");
+  await expect
+    .poll(async () => {
+      const result20 = await poll(operationId);
+      return result20.structuredContent.state;
+    })
+    .toBe("unknown");
+  const result21 = await call(credential);
+  expect(result21.structuredContent.state).toBe("unknown");
   work.resolve({ ok: true });
-  await expect.poll(async () => (await poll(operationId)).structuredContent.state).toBe("accepted");
+  await expect
+    .poll(async () => {
+      const result22 = await poll(operationId);
+      return result22.structuredContent.state;
+    })
+    .toBe("accepted");
   expect(stop).toHaveBeenCalledTimes(1);
 });
 
@@ -534,15 +570,23 @@ it.each([false, true])(
     stop.mockImplementation(() => work.promise);
     const reply = await call(credential);
     await f.restart(crash);
-    f.host.harness.sdk.stub("threads.get", async () =>
-      makeThreadResponse({ id: input.threadId, projectId: "proj_a" }),
+    f.host.harness.sdk.stub("threads.get", () =>
+      Promise.try(() => makeThreadResponse({ id: input.threadId, projectId: "proj_a" })),
     );
-    expect((await call(credential)).structuredContent.state).toBe("unknown");
+    const result23 = await call(credential);
+    expect(result23.structuredContent.state).toBe("unknown");
     work.resolve({ ok: true });
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    expect((await poll(reply.structuredContent.operationId)).structuredContent.state).toBe(
-      "unknown",
-    );
+    await (() => {
+      const { promise: pendingPromise3, resolve, reject: fail3 } = Promise.withResolvers();
+      try {
+        setTimeout(resolve, 30);
+      } catch (error) {
+        fail3(error);
+      }
+      return pendingPromise3;
+    })();
+    const result24 = await poll(reply.structuredContent.operationId);
+    expect(result24.structuredContent.state).toBe("unknown");
     expect(stop).toHaveBeenCalledTimes(1);
     expect(f.host.harness.inspection.sdk.callsTo("threads.stop")).toHaveLength(0);
   },
@@ -583,18 +627,37 @@ it.each([false, true])(
       .toBe(dispatched ? 1 : 2);
     controller.abort();
     await request;
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await (() => {
+      const { promise: pendingPromise4, resolve, reject: fail4 } = Promise.withResolvers();
+      try {
+        setTimeout(resolve, 20);
+      } catch (error) {
+        fail4(error);
+      }
+      return pendingPromise4;
+    })();
     const reply = await call(credential);
     expect(reply.structuredContent.state).toBe(dispatched ? "unknown" : "failed");
     if (dispatched) {
       work.resolve({ ok: true });
       await expect
-        .poll(async () => (await poll(reply.structuredContent.operationId)).structuredContent.state)
+        .poll(async () => {
+          const result25 = await poll(reply.structuredContent.operationId);
+          return result25.structuredContent.state;
+        })
         .toBe("accepted");
       expect(stop).toHaveBeenCalledTimes(1);
     } else {
       ready.resolve(makeThreadResponse({ id: input.threadId, projectId: "proj_a" }));
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await (() => {
+        const { promise: pendingPromise5, resolve, reject: fail5 } = Promise.withResolvers();
+        try {
+          setTimeout(resolve, 20);
+        } catch (error) {
+          fail5(error);
+        }
+        return pendingPromise5;
+      })();
       expect(stop).not.toHaveBeenCalled();
     }
   },
@@ -604,13 +667,13 @@ it("lost accepted replies survive restart without another stop", async () => {
   const { stop, credential } = await setup({ limits: { responseWaitMs: 4000 } });
   const reply = await call(credential);
   await f.restart();
-  f.host.harness.sdk.stub("threads.get", async () =>
-    makeThreadResponse({ id: input.threadId, projectId: "proj_a" }),
+  f.host.harness.sdk.stub("threads.get", () =>
+    Promise.try(() => makeThreadResponse({ id: input.threadId, projectId: "proj_a" })),
   );
-  expect((await call(credential)).structuredContent).toEqual(reply.structuredContent);
-  expect((await poll(reply.structuredContent.operationId)).structuredContent).toEqual(
-    reply.structuredContent,
-  );
+  const result26 = await call(credential);
+  expect(result26.structuredContent).toEqual(reply.structuredContent);
+  const result27 = await poll(reply.structuredContent.operationId);
+  expect(result27.structuredContent).toEqual(reply.structuredContent);
   expect(stop).toHaveBeenCalledTimes(1);
   expect(f.host.harness.inspection.sdk.callsTo("threads.stop")).toHaveLength(0);
 });
@@ -621,10 +684,10 @@ it("unresolved stops do not expire and ledger capacity safely refuses new keys",
   stop.mockRejectedValue(new Error("Uncertain outcome"));
   const reply = await call(credential);
   now += 365 * 24 * 60 * 60 * 1000;
-  expect((await call(credential)).structuredContent.operationId).toBe(
-    reply.structuredContent.operationId,
-  );
-  expect((await call(credential, { operationKey: "new-key" })).content[0].text).toBe("LEDGER_FULL");
+  const result28 = await call(credential);
+  expect(result28.structuredContent.operationId).toBe(reply.structuredContent.operationId);
+  const result29 = await call(credential, { operationKey: "new-key" });
+  expect(result29.content[0].text).toBe("LEDGER_FULL");
   expect(stop).toHaveBeenCalledTimes(1);
 });
 
@@ -633,10 +696,10 @@ it("completed stop keys remain protected for at least 24 hours", async () => {
   const { stop, credential } = await setup({ limits: { capacity: 1 }, now: () => now });
   const reply = await call(credential);
   now += 24 * 60 * 60 * 1000;
-  expect((await call(credential)).structuredContent.operationId).toBe(
-    reply.structuredContent.operationId,
-  );
-  expect((await call(credential, { operationKey: "new-key" })).content[0].text).toBe("LEDGER_FULL");
+  const result30 = await call(credential);
+  expect(result30.structuredContent.operationId).toBe(reply.structuredContent.operationId);
+  const result31 = await call(credential, { operationKey: "new-key" });
+  expect(result31.content[0].text).toBe("LEDGER_FULL");
   expect(stop).toHaveBeenCalledTimes(1);
 });
 
@@ -649,7 +712,15 @@ it("preserves the shared absolute response deadline with slow membership reads",
   let reads = 0;
   get.mockImplementation(async () => {
     const delay = (reads += 1) === 1 ? 2400 : reads === 3 ? 500 : 0;
-    await new Promise((resolve) => setTimeout(resolve, delay));
+    await (() => {
+      const { promise: pendingPromise6, resolve, reject: fail6 } = Promise.withResolvers();
+      try {
+        setTimeout(resolve, delay);
+      } catch (error) {
+        fail6(error);
+      }
+      return pendingPromise6;
+    })();
     return makeThreadResponse({ id: input.threadId, projectId: "proj_a" });
   });
   const started = Date.now();
@@ -658,7 +729,10 @@ it("preserves the shared absolute response deadline with slow membership reads",
   expect(Date.now() - started).toBeLessThan(4200);
   work.resolve({ ok: true });
   await expect
-    .poll(async () => (await poll(reply.structuredContent.operationId)).structuredContent.state)
+    .poll(async () => {
+      const result32 = await poll(reply.structuredContent.operationId);
+      return result32.structuredContent.state;
+    })
     .toBe("accepted");
 }, 10000);
 
@@ -672,16 +746,34 @@ it("observation deadlines keep unresponsive SDK read slots occupied until settle
   );
   queues.forEach((q) => queue.mockImplementationOnce(() => q.promise));
   approvals.forEach((a) => interactions.mockImplementationOnce(() => a.promise));
-  for (let i = 0; i < 4; i += 1) {
-    await call(credential, { operationKey: "busy-" + i });
-    await new Promise((resolve) => setTimeout(resolve, 60));
-  }
+  await Array.fromAsync(
+    Array.from({ length: 4 }, (_, index) => index),
+    async (i) => {
+      await call(credential, { operationKey: "busy-" + i });
+      await (() => {
+        const { promise: pendingPromise7, resolve, reject: fail7 } = Promise.withResolvers();
+        try {
+          setTimeout(resolve, 60);
+        } catch (error) {
+          fail7(error);
+        }
+        return pendingPromise7;
+      })();
+    },
+  );
   unavailable(await call(credential, { operationKey: "blocked" }));
   expect(stop).toHaveBeenCalledTimes(4);
   queues.forEach((q) => q.resolve([]));
   approvals.forEach((a) => a.resolve([]));
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(
-    (await call(credential, { operationKey: "after-settlement" })).structuredContent.state,
-  ).toBe("accepted");
+  await (() => {
+    const { promise: pendingPromise8, resolve, reject: fail8 } = Promise.withResolvers();
+    try {
+      setTimeout(resolve, 20);
+    } catch (error) {
+      fail8(error);
+    }
+    return pendingPromise8;
+  })();
+  const result33 = await call(credential, { operationKey: "after-settlement" });
+  expect(result33.structuredContent.state).toBe("accepted");
 });

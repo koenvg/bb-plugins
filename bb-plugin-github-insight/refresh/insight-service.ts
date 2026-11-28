@@ -99,7 +99,8 @@ function summaryErrorText(error: unknown): string {
 }
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
+  const { promise, resolve, reject } = Promise.withResolvers<void>();
+  try {
     const timer = setTimeout(done, ms);
     signal.addEventListener("abort", done, { once: true });
     function done() {
@@ -107,7 +108,10 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
       signal.removeEventListener("abort", done);
       resolve();
     }
-  });
+  } catch (error) {
+    reject(error);
+  }
+  return promise;
 }
 
 async function forEachLimited<T>(
@@ -116,8 +120,13 @@ async function forEachLimited<T>(
   run: (item: T) => Promise<void>,
 ): Promise<void> {
   const queue = [...items];
-  const worker = async () => {
+  function* dequeue() {
     for (let item = queue.shift(); item !== undefined; item = queue.shift()) {
+      yield item;
+    }
+  }
+  const worker = async () => {
+    for await (const item of dequeue()) {
       await run(item);
     }
   };
@@ -214,7 +223,8 @@ export function createInsightService(deps: InsightServiceDeps) {
   async function pruneStoredReadings(groups: readonly PrGroup[]) {
     const linked = new Set(groups.map((group) => storedReadingKey(prKey(group.target.ref))));
     try {
-      const stale = (await deps.kv.list(STORED_READING_PREFIX)).filter((key) => !linked.has(key));
+      const result2 = await deps.kv.list(STORED_READING_PREFIX);
+      const stale = result2.filter((key) => !linked.has(key));
       await Promise.all(stale.map((key) => deps.kv.delete(key)));
     } catch (error) {
       deps.warn(`Pruning stored PR insight failed: ${errorText(error)}`);
@@ -332,10 +342,12 @@ export function createInsightService(deps: InsightServiceDeps) {
     ]);
   }
 
-  async function refreshThread(threadId: string, target: PrTarget): Promise<CacheEntry> {
-    const threadIds = new Set(entries.get(prKey(target.ref))?.threadIds);
-    threadIds.add(threadId);
-    return refreshPr({ target, threadIds });
+  function refreshThread(threadId: string, target: PrTarget): Promise<CacheEntry> {
+    return Promise.try(() => {
+      const threadIds = new Set(entries.get(prKey(target.ref))?.threadIds);
+      threadIds.add(threadId);
+      return refreshPr({ target, threadIds });
+    });
   }
 
   function refreshLinkedThreads(target: PrTarget): Promise<CacheEntry> {
@@ -485,20 +497,30 @@ export function createInsightService(deps: InsightServiceDeps) {
     },
 
     async run(signal: AbortSignal): Promise<void> {
-      const aborted = new Promise<void>((resolve) =>
-        signal.addEventListener("abort", () => resolve(), { once: true }),
-      );
-      while (!signal.aborted) {
-        // A GitHub call through a disconnected host can hang, and BB marks the
-        // plugin degraded if the service does not return after abort.
-        await Promise.race([
+      if (signal.aborted) {
+        return;
+      }
+      const { promise: aborted, resolve } = Promise.withResolvers<void>();
+      signal.addEventListener("abort", () => resolve(), { once: true });
+      // A GitHub call through a disconnected host can hang, and BB marks the
+      // plugin degraded if the service does not return after abort.
+      const pollUntilAbort = () =>
+        Promise.race([
           poll().catch((error) => deps.warn(`PR poll failed: ${errorText(error)}`)),
           aborted,
         ]);
+      await pollUntilAbort();
+
+      function* delays() {
+        while (!signal.aborted) {
+          yield sleep(Math.max(POLL_INTERVAL_MS, deps.pause.pausedUntil() - Date.now()), signal);
+        }
+      }
+      for await (const _ of delays()) {
         if (signal.aborted) {
           return;
         }
-        await sleep(Math.max(POLL_INTERVAL_MS, deps.pause.pausedUntil() - Date.now()), signal);
+        await pollUntilAbort();
       }
     },
   };

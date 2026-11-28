@@ -214,7 +214,15 @@ it.each(["FAKE_PI_SUBAGENT_FOREIGN", "FAKE_PI_SUBAGENT_BAD_VERSION"])(
   async (flag) => {
     vi.stubEnv(flag, "1");
     const { harness: h } = await start();
-    await new Promise((r) => setTimeout(r, 1200));
+    await (() => {
+      const { promise: pendingPromise, resolve: r, reject: fail2 } = Promise.withResolvers();
+      try {
+        setTimeout(r, 1200);
+      } catch (error) {
+        fail2(error);
+      }
+      return pendingPromise;
+    })();
     expect(assembled(h).items).toEqual([]);
     expect(assembled(h).events.filter((e) => e.type === "turn/completed")).toHaveLength(1);
   },

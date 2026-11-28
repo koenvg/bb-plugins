@@ -77,9 +77,19 @@ export default async function plugin(bb: BbPluginApi) {
           await access?.start();
         }
         if (!signal.aborted) {
-          await new Promise<void>((resolve) =>
-            signal.addEventListener("abort", () => resolve(), { once: true }),
-          );
+          await (() => {
+            const {
+              promise: pendingPromise,
+              resolve,
+              reject: fail,
+            } = Promise.withResolvers<void>();
+            try {
+              signal.addEventListener("abort", () => resolve(), { once: true });
+            } catch (error) {
+              fail(error);
+            }
+            return pendingPromise;
+          })();
         }
       } finally {
         signal.removeEventListener("abort", stop);
@@ -93,63 +103,66 @@ export default async function plugin(bb: BbPluginApi) {
       ...localOperationCommands,
     ],
     name: "mcp",
-    async run(argv) {
-      if (argv[0] === "operations" || argv[0] === "resolve-operation") {
-        return localOperationCommand(operations, argv);
-      }
-      if (
-        argv[0] !== "status" ||
-        argv.length > 2 ||
-        (argv[1] !== undefined && argv[1] !== "--json")
-      ) {
-        return { exitCode: 1, stderr: "Usage: bb mcp status [--json]" };
-      }
-      const current = readConfig(saved);
-      const status = {
-        ...(access?.status() ?? {
-          listener: "stopped",
-          port: null,
-          publicReachability: "unverified",
-          url: null,
-        }),
-        authMode: current?.authMode ?? null,
-        configuration: current ? "valid" : "invalid",
-        controlTools:
-          current?.controlEnabled &&
-          (current.authMode !== "cloudflare-access" || current.accessPermission === "read-control")
-            ? "enabled"
-            : "disabled",
-        localAppPermission:
-          current?.authMode === "cloudflare-access" ? current.accessPermission : undefined,
-        prerequisites:
-          "Existing tunnel, compatible OAuth issuer, and ChatGPT connection require operator setup.",
-        reloadRequired:
-          !access ||
-          connection.publicOrigin !== saved.publicOrigin ||
-          connection.port !== saved.port ||
-          (current?.remoteEnabled && access.status().listener === "stopped"),
-        remoteEnabled: current?.remoteEnabled ?? false,
-      };
-      return {
-        exitCode: 0,
-        stdout: JSON.stringify(
-          status,
-          [
-            "url",
-            "port",
-            "listener",
-            "publicReachability",
-            "configuration",
-            "remoteEnabled",
-            "authMode",
-            "localAppPermission",
-            "controlTools",
-            "reloadRequired",
-            "prerequisites",
-          ],
-          argv.includes("--json") ? undefined : 2,
-        ),
-      };
+    run(argv) {
+      return Promise.try(() => {
+        if (argv[0] === "operations" || argv[0] === "resolve-operation") {
+          return localOperationCommand(operations, argv);
+        }
+        if (
+          argv[0] !== "status" ||
+          argv.length > 2 ||
+          (argv[1] !== undefined && argv[1] !== "--json")
+        ) {
+          return { exitCode: 1, stderr: "Usage: bb mcp status [--json]" };
+        }
+        const current = readConfig(saved);
+        const status = {
+          ...(access?.status() ?? {
+            listener: "stopped",
+            port: null,
+            publicReachability: "unverified",
+            url: null,
+          }),
+          authMode: current?.authMode ?? null,
+          configuration: current ? "valid" : "invalid",
+          controlTools:
+            current?.controlEnabled &&
+            (current.authMode !== "cloudflare-access" ||
+              current.accessPermission === "read-control")
+              ? "enabled"
+              : "disabled",
+          localAppPermission:
+            current?.authMode === "cloudflare-access" ? current.accessPermission : undefined,
+          prerequisites:
+            "Existing tunnel, compatible OAuth issuer, and ChatGPT connection require operator setup.",
+          reloadRequired:
+            !access ||
+            connection.publicOrigin !== saved.publicOrigin ||
+            connection.port !== saved.port ||
+            (current?.remoteEnabled && access.status().listener === "stopped"),
+          remoteEnabled: current?.remoteEnabled ?? false,
+        };
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify(
+            status,
+            [
+              "url",
+              "port",
+              "listener",
+              "publicReachability",
+              "configuration",
+              "remoteEnabled",
+              "authMode",
+              "localAppPermission",
+              "controlTools",
+              "reloadRequired",
+              "prerequisites",
+            ],
+            argv.includes("--json") ? undefined : 2,
+          ),
+        };
+      });
     },
     summary: "Show local MCP readiness. Public reachability needs an external check.",
   });
