@@ -31,8 +31,11 @@ export function createPrOperations() {
     }
   };
   function publish(threadId: string, state: PrOperationState) {
-    if (state.kind === "idle") states.delete(threadId);
-    else states.set(threadId, state);
+    if (state.kind === "idle") {
+      states.delete(threadId);
+    } else {
+      states.set(threadId, state);
+    }
     listeners.get(threadId)?.forEach((notify) => notify());
     prune(threadId);
   }
@@ -50,7 +53,9 @@ export function createPrOperations() {
     request: Request,
     send: () => Promise<ActionResult>,
   ): Promise<ActionResult | null> {
-    if (snapshot(threadId).kind === "running") return null;
+    if (snapshot(threadId).kind === "running") {
+      return null;
+    }
     publish(threadId, { kind: "running", ...request });
     let result: ActionResult;
     try {
@@ -67,7 +72,9 @@ export function createPrOperations() {
     return result;
   }
   function dismiss(threadId: string) {
-    if (snapshot(threadId).kind === "error") publish(threadId, IDLE);
+    if (snapshot(threadId).kind === "error") {
+      publish(threadId, IDLE);
+    }
   }
   return { snapshot, subscribe, run, dismiss };
 }

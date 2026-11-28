@@ -14,15 +14,16 @@ for (const source of ["workspace", "host", "thread-storage"] as const) {
       const requests: { url: string; headers: Record<string, string> }[] = [];
       const imageRoute = async (route: Route) => {
         requests.push({ url: route.request().url(), headers: route.request().headers() });
-        if (route.request().url().includes("escape_png"))
+        if (route.request().url().includes("escape_png")) {
           await route.fulfill({ status: 403, body: "Confined fixture denial" });
-        else
+        } else {
           await route.fulfill({
             status: 200,
             contentType: "image/png",
             headers: { "access-control-allow-origin": "*" },
             body: png,
           });
+        }
       };
       await page.route("**/api/v1/plugins/markdown-reader/http/image?asset=*", imageRoute);
       await page.route("https://images.test/**", imageRoute);
@@ -39,8 +40,9 @@ for (const source of ["workspace", "host", "thread-storage"] as const) {
       expect(
         await local.evaluate((e) => {
           const ancestor = e.closest(".mr-prose");
-          if (ancestor == null)
+          if (ancestor == null) {
             throw new Error('Missing browser fixture value: e.closest(".mr-prose")');
+          }
           return e.clientWidth <= ancestor.clientWidth;
         }),
       ).toBe(true);
@@ -243,10 +245,11 @@ for (const [width, theme] of [
     const background = () =>
       page.evaluate(() => {
         const element2 = document.querySelector(".markdown-reader");
-        if (element2 == null)
+        if (element2 == null) {
           throw new Error(
             'Missing browser fixture value: document.querySelector(".markdown-reader")',
           );
+        }
         return {
           window: scrollY,
           reader: element2.scrollTop,
@@ -268,10 +271,11 @@ for (const [width, theme] of [
     const dialogBounds = await tallDialog.boundingBox();
     expect(requireFixtureValue(bounds).width).toBe(width === 1440 ? 1200 : 324);
     expect(requireFixtureValue(bounds).width).toBeLessThanOrEqual(1200);
-    if (width === 1440)
+    if (width === 1440) {
       expect(requireFixtureValue(bounds).width).toBeGreaterThan(
         requireFixtureValue(inlineBounds).width,
       );
+    }
     expect(requireFixtureValue(bounds).height / requireFixtureValue(bounds).width).toBeCloseTo(
       2,
       2,
@@ -291,10 +295,11 @@ for (const [width, theme] of [
         () =>
           new Promise<void>((resolve) => {
             const element3 = document.querySelector(".mr-image-dialog");
-            if (element3 == null)
+            if (element3 == null) {
               throw new Error(
                 'Missing browser fixture value: document .querySelector(".mr-image-dialog")',
               );
+            }
             return element3.addEventListener("scrollend", () => resolve(), {
               once: true,
             });

@@ -42,7 +42,8 @@ function createThreadRequests<R>() {
   };
 
   async function load(threadId: string, fetch: FetchResult<R>, mode: LoadMode) {
-    const request = ++latestRequest;
+    latestRequest += 1;
+    const request = latestRequest;
     if (mode === "load" && state.loadingThreadId !== threadId) {
       publish({ generation: request, loadingThreadId: threadId });
     } else if (mode === "refresh" && state.refreshingThreadId !== threadId) {
@@ -52,7 +53,9 @@ function createThreadRequests<R>() {
       kind: "error",
       message: error instanceof Error ? error.message : String(error),
     }));
-    if (request !== latestRequest) return null;
+    if (request !== latestRequest) {
+      return null;
+    }
     publish({
       loaded: { threadId, result },
       generation: request,
@@ -70,7 +73,9 @@ function createThreadRequests<R>() {
       };
     },
     start(threadId: string, fetch: FetchResult<R>) {
-      if (state.refreshingThreadId !== null) publish({ refreshingThreadId: null });
+      if (state.refreshingThreadId !== null) {
+        publish({ refreshingThreadId: null });
+      }
       void load(threadId, fetch, "load");
       return () => {
         latestRequest += 1;
@@ -78,16 +83,23 @@ function createThreadRequests<R>() {
       };
     },
     reload(threadId: string, fetch: FetchResult<R>) {
-      if (refreshOwner?.threadId === threadId) refreshOwner.reloadRequested = true;
-      else void load(threadId, fetch, "load");
+      if (refreshOwner?.threadId === threadId) {
+        refreshOwner.reloadRequested = true;
+      } else {
+        void load(threadId, fetch, "load");
+      }
     },
     async refresh(threadId: string, fetch: FetchResult<R>) {
       const owner = { threadId, reloadRequested: false };
       refreshOwner = owner;
       const finish = () => {
-        if (refreshOwner !== owner) return false;
+        if (refreshOwner !== owner) {
+          return false;
+        }
         refreshOwner = null;
-        if (state.refreshingThreadId === threadId) publish({ refreshingThreadId: null });
+        if (state.refreshingThreadId === threadId) {
+          publish({ refreshingThreadId: null });
+        }
         return true;
       };
       let result: R | ErrorResult | null;

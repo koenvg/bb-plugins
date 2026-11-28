@@ -27,11 +27,12 @@ describe("useOverviewLayout", () => {
     ],
     ["not json", { width: 440, maximized: false }],
   ])("loads %j as %j", (saved, layout) => {
-    if (saved !== null)
+    if (saved !== null) {
       localStorage.setItem(
         OVERVIEW_LAYOUT_KEY,
         typeof saved === "string" ? saved : JSON.stringify(saved),
       );
+    }
 
     expect(renderHook(() => useOverviewLayout()).result.current.layout).toEqual(layout);
   });

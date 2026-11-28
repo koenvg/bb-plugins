@@ -3,9 +3,12 @@ import type {
   ThreadDelta,
 } from "@get-bb/plugin-sdk-runtime/provider-bridge";
 import { isDeepStrictEqual } from "node:util";
-import { parseStatusReceipt, SNAPSHOT_PREFIX, boundedJson, type RunNode } from "./protocol.js";
-import { reconcileRunTrees, type RetainedRun } from "./run-reconciliation.js";
-import { createCaptureQueue, type CaptureTarget } from "./capture.js";
+import { parseStatusReceipt, SNAPSHOT_PREFIX, boundedJson } from "./protocol.js";
+import type { RunNode } from "./protocol.js";
+import { reconcileRunTrees } from "./run-reconciliation.js";
+import type { RetainedRun } from "./run-reconciliation.js";
+import { createCaptureQueue } from "./capture.js";
+import type { CaptureTarget } from "./capture.js";
 import type { createViewStore } from "./view-store.js";
 import type { Capture } from "../../subagents-contract.js";
 import { describeObservedActivity } from "../../observed-activity.js";
@@ -37,9 +40,12 @@ function schedule(callback: () => void, delayMs: number): () => void {
   return () => clearTimeout(timer);
 }
 function outcome(node: RunNode): Required<Pick<DeltaBackgroundTaskShape, "status" | "taskStatus">> {
-  if (node.state === "complete") return { status: "completed", taskStatus: "completed" };
-  if (node.state === "failed" || node.state === "rejected")
+  if (node.state === "complete") {
+    return { status: "completed", taskStatus: "completed" };
+  }
+  if (node.state === "failed" || node.state === "rejected") {
     return { status: "failed", taskStatus: "failed" };
+  }
   return { status: "interrupted", taskStatus: node.state === "paused" ? "paused" : "stopped" };
 }
 
@@ -56,7 +62,9 @@ export function createSubagentObservation(options: ObservationOptions) {
           resolveModel: options.resolveModel,
           current: options.current,
           accept: (_id, capture, target) => {
-            if (!disposed) view.captureIfCurrent(target, capture);
+            if (!disposed) {
+              view.captureIfCurrent(target, capture);
+            }
           },
           now,
         })
@@ -114,8 +122,9 @@ export function createSubagentObservation(options: ObservationOptions) {
       if (
         (child.state === "running" || child.state === "queued") &&
         child.activity?.state === "needs_attention"
-      )
-        attentionCount++;
+      ) {
+        attentionCount += 1;
+      }
       descendants.push(...(child.children ?? []));
     }
     const descendantActivity = attentionCount
@@ -137,13 +146,19 @@ export function createSubagentObservation(options: ObservationOptions) {
     };
   }
   async function refresh(): Promise<void> {
-    if (disposed) return;
+    if (disposed) {
+      return;
+    }
     let viewCommitted = false;
-    if (pending) return pending;
+    if (pending) {
+      return pending;
+    }
     const read = (async () => {
       try {
         const raw = await options.reconcile();
-        if (disposed) return;
+        if (disposed) {
+          return;
+        }
         const receipt = parseStatusReceipt(raw, options.sessionFile, sessionId);
         if (!receipt) {
           availability = "unavailable";
@@ -151,7 +166,9 @@ export function createSubagentObservation(options: ObservationOptions) {
           return;
         }
         const snap = receipt.status.asyncSnapshot;
-        if (snap.generatedAt < generatedAt) return;
+        if (snap.generatedAt < generatedAt) {
+          return;
+        }
         sessionId = receipt.sessionId;
         generatedAt = snap.generatedAt;
         availability = "available";
@@ -163,14 +180,18 @@ export function createSubagentObservation(options: ObservationOptions) {
         for (const fact of facts) {
           const { id, node, active, covered } = fact;
           const previous = runs.get(id);
-          if (previous?.settled) continue;
+          if (previous?.settled) {
+            continue;
+          }
           if (!previous && runs.size >= MAX_RUNS) {
             availability = "unavailable";
             reason = "Run limit reached";
             continue;
           }
           // Never create native activity for terminal history alone.
-          if (!previous && !fact.live) continue;
+          if (!previous && !fact.live) {
+            continue;
+          }
           const next = shape(node, active);
           const opened =
             previous?.opened === true || (active && options.canAttachNativeItem?.() === true);
@@ -233,7 +254,9 @@ export function createSubagentObservation(options: ObservationOptions) {
     try {
       await read;
     } finally {
-      if (pending === read) pending = undefined;
+      if (pending === read) {
+        pending = undefined;
+      }
       armRead();
     }
     if (!disposed && !viewCommitted && availability !== "available") {
@@ -246,13 +269,19 @@ export function createSubagentObservation(options: ObservationOptions) {
   }
   function hint(readyRunId?: string) {
     // Coalesce repeated hints. The bounded read timer is not a foreground keepalive.
-    if (disposed) return;
-    if (readyRunId && recaptureRuns.size < 64) recaptureRuns.add(readyRunId);
+    if (disposed) {
+      return;
+    }
+    if (readyRunId && recaptureRuns.size < 64) {
+      recaptureRuns.add(readyRunId);
+    }
     if (pending) {
       hintedDuringRead = true;
       return;
     }
-    if (scheduledHint) return;
+    if (scheduledHint) {
+      return;
+    }
     cancelRead?.();
     scheduledHint = true;
     cancelRead = later(() => {
@@ -265,7 +294,9 @@ export function createSubagentObservation(options: ObservationOptions) {
     refresh,
     hint,
     widget(request: Record<string, unknown>): boolean {
-      if (request.method !== "setWidget" || request.widgetKey !== "subagent-async") return false;
+      if (request.method !== "setWidget" || request.widgetKey !== "subagent-async") {
+        return false;
+      }
       const lines = request.widgetLines;
       if (
         Array.isArray(lines) &&
@@ -273,8 +304,9 @@ export function createSubagentObservation(options: ObservationOptions) {
         typeof lines[0] === "string" &&
         lines[0].startsWith(SNAPSHOT_PREFIX) &&
         Buffer.byteLength(lines[0], "utf8") <= 33000
-      )
+      ) {
         hint();
+      }
       return true;
     },
     tool(event: Record<string, unknown>) {
@@ -282,8 +314,9 @@ export function createSubagentObservation(options: ObservationOptions) {
         disposed ||
         event.toolName !== "subagent" ||
         !["tool_execution_update", "tool_execution_end"].includes(String(event.type))
-      )
+      ) {
         return;
+      }
       const result = event.type === "tool_execution_update" ? event.partialResult : event.result;
       if (!boundedJson(result, 128 * 1024)) {
         view?.availability("unavailable", "Foreground detail exceeds the payload limit", owner());
@@ -299,8 +332,9 @@ export function createSubagentObservation(options: ObservationOptions) {
         !/^[A-Za-z0-9_.:/-]{1,160}$/.test(details.runId) ||
         !Array.isArray(details.results) ||
         details.results.length > 64
-      )
+      ) {
         return;
+      }
       const rows: { runId: string; index: number; agent: string }[] = [];
       const indices = new Set<number>();
       for (const row of details.results) {
@@ -312,29 +346,34 @@ export function createSubagentObservation(options: ObservationOptions) {
           typeof row.agent !== "string" ||
           row.agent.length > 160 ||
           indices.has(row.index)
-        )
+        ) {
           return;
+        }
         indices.add(row.index);
         rows.push({ runId: details.runId, index: row.index, agent: row.agent });
       }
       for (const row of rows) {
-        if (foreground.size < 64 || foreground.has(`${row.runId}:${row.index}`))
+        if (foreground.size < 64 || foreground.has(`${row.runId}:${row.index}`)) {
           foreground.set(`${row.runId}:${row.index}`, row);
+        }
       }
-      if (sessionId)
+      if (sessionId) {
         view?.foreground(owner(), details, event.type === "tool_execution_end", {
           availability,
           reason,
         });
-      else if (pendingForeground.size < 8 || pendingForeground.has(details.runId))
+      } else if (pendingForeground.size < 8 || pendingForeground.has(details.runId)) {
         pendingForeground.set(details.runId, {
           details,
           final: event.type === "tool_execution_end",
         });
+      }
       hint();
     },
     dispose(disposalReason: DisposalReason) {
-      if (disposed) return;
+      if (disposed) {
+        return;
+      }
       disposed = true;
       captures?.dispose();
       recaptureRuns.clear();
@@ -342,7 +381,9 @@ export function createSubagentObservation(options: ObservationOptions) {
       cancelRead?.();
       cancelRead = undefined;
       for (const [id, run] of runs) {
-        if (run.settled || !run.opened) continue;
+        if (run.settled || !run.opened) {
+          continue;
+        }
         const terminal: DeltaBackgroundTaskShape = {
           ...run.shape,
           status: "interrupted",

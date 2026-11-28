@@ -106,7 +106,9 @@ export class OutputCollector {
   }
 
   observe(metadata: ThreadMetadata, sequence?: number): void {
-    if (this.disposed) return;
+    if (this.disposed) {
+      return;
+    }
     this.mergeMetadata(metadata, sequence);
   }
 
@@ -125,11 +127,15 @@ export class OutputCollector {
       : metadata.updatedAt > previous.updatedAt ||
         (metadata.status !== previous.status &&
           (metadata.status === "active" || metadata.status === "starting"));
-    if (observation?.deleted) return;
+    if (observation?.deleted) {
+      return;
+    }
     if (!observation) {
       if (this.threads.size >= maxThreads) {
         this.capacityLimited = true;
-        if (this.discovery) this.discovery.limited = true;
+        if (this.discovery) {
+          this.discovery.limited = true;
+        }
         return;
       }
       observation = {
@@ -151,16 +157,21 @@ export class OutputCollector {
     } else if (metadata.updatedAt >= observation.metadata.updatedAt) {
       observation.metadata = this.metadata(metadata);
     }
-    observation.metadataRevision++;
+    observation.metadataRevision += 1;
     this.discovery?.seen.add(metadata.id);
     this.missing.delete(metadata.id);
     observation.background.delete("identity");
     const cursor = observation.cursor;
     if (sequence !== undefined) {
-      if (!Number.isSafeInteger(sequence) || sequence < 0) return;
-      if (cursor.kind === "ready" && sequence <= cursor.after) return;
+      if (!Number.isSafeInteger(sequence) || sequence < 0) {
+        return;
+      }
+      if (cursor.kind === "ready" && sequence <= cursor.after) {
+        return;
+      }
+      observation.hintRevision += 1;
       observation.hint = {
-        revision: ++observation.hintRevision,
+        revision: observation.hintRevision,
         highestSequence: Math.max(sequence, observation.hint?.highestSequence ?? 0),
       };
     } else if (activate) {
@@ -171,8 +182,10 @@ export class OutputCollector {
   }
 
   remove(id: ThreadId): void {
-    if (this.disposed) return;
-    this.deletionVersion++;
+    if (this.disposed) {
+      return;
+    }
+    this.deletionVersion += 1;
     const observation = this.threads.get(id);
     if (observation) {
       observation.deleted = true;
@@ -188,7 +201,9 @@ export class OutputCollector {
       this.dispose();
       return Promise.resolve();
     }
-    if (this.running) throw new Error("Collector already running");
+    if (this.running) {
+      throw new Error("Collector already running");
+    }
     this.running = true;
     return new Promise((resolve) => {
       const abort = () => this.dispose();
@@ -205,7 +220,9 @@ export class OutputCollector {
   }
 
   dispose(): void {
-    if (this.disposed) return;
+    if (this.disposed) {
+      return;
+    }
     this.disposed = true;
     this.controller.abort();
     clearInterval(this.timer);
@@ -221,7 +238,9 @@ export class OutputCollector {
   }
 
   snapshot(): OutputSnapshot {
-    if (this.disposed) throw new Error("Collector disposed");
+    if (this.disposed) {
+      throw new Error("Collector disposed");
+    }
     const at = Date.now();
     const lastSecond = Math.floor(at / 1000) - 1;
     const totals = new Map<number, number>();
@@ -229,17 +248,27 @@ export class OutputCollector {
     let threadsDiscovered = 0;
     let streamingThreads = 0;
     for (const observation of this.threads.values()) {
-      if (observation.deleted) continue;
-      threadsDiscovered++;
+      if (observation.deleted) {
+        continue;
+      }
+      threadsDiscovered += 1;
       let recentBytes = 0;
       let smoothBytes = 0;
       for (const [second, bytes] of observation.buckets) {
-        if (second < lastSecond - (retainedSeconds - 1) || second > lastSecond + 6) continue;
+        if (second < lastSecond - (retainedSeconds - 1) || second > lastSecond + 6) {
+          continue;
+        }
         totals.set(second, (totals.get(second) ?? 0) + bytes);
-        if (second > lastSecond - streamingSeconds && second <= lastSecond) recentBytes += bytes;
-        if (second > lastSecond - smoothSeconds && second <= lastSecond) smoothBytes += bytes;
+        if (second > lastSecond - streamingSeconds && second <= lastSecond) {
+          recentBytes += bytes;
+        }
+        if (second > lastSecond - smoothSeconds && second <= lastSecond) {
+          smoothBytes += bytes;
+        }
       }
-      if (recentBytes > 0) streamingThreads++;
+      if (recentBytes > 0) {
+        streamingThreads += 1;
+      }
       if (observation.lastAt >= at - contributorSeconds * 1000 && observation.lastAt > 0) {
         const metadata = observation.metadata;
         contributors.push({
@@ -258,7 +287,9 @@ export class OutputCollector {
     const samples = Array.from({ length: graphSeconds }, (_, index) => {
       const second = lastSecond - (graphSeconds - 1) + index;
       let bytes = 0;
-      for (let i = second - (smoothSeconds - 1); i <= second; i++) bytes += totals.get(i) ?? 0;
+      for (let i = second - (smoothSeconds - 1); i <= second; i += 1) {
+        bytes += totals.get(i) ?? 0;
+      }
       return {
         second,
         rawBytesPerSecond: totals.get(second) ?? 0,
@@ -323,7 +354,9 @@ export class OutputCollector {
   }
 
   private enqueue(observation: ThreadObservation): void {
-    if (this.disposed || observation.deleted) return;
+    if (this.disposed || observation.deleted) {
+      return;
+    }
     const id = observation.metadata.id;
     if (observation.hint || observation.liveContinuation) {
       this.background.delete(id);
@@ -344,7 +377,9 @@ export class OutputCollector {
         lane.delete(id);
         continue;
       }
-      if (observation.retryAt > Date.now()) continue;
+      if (observation.retryAt > Date.now()) {
+        continue;
+      }
       lane.delete(id);
       return observation;
     }
@@ -355,8 +390,11 @@ export class OutputCollector {
     const now = Date.now();
     if (!this.verification && now >= this.nextVerificationAt) {
       const members: ThreadObservation[] = [];
-      for (const observation of this.threads.values())
-        if (!observation.deleted) members.push(observation);
+      for (const observation of this.threads.values()) {
+        if (!observation.deleted) {
+          members.push(observation);
+        }
+      }
       this.nextVerificationAt = now + verificationInterval;
       this.verification = {
         members,
@@ -366,15 +404,19 @@ export class OutputCollector {
       };
     }
     const pass = this.verification;
-    if (!pass || now < pass.nextSeedAt) return;
-    for (let seeded = 0; seeded < pass.quota && pass.index < pass.members.length; seeded++) {
-      const observation = pass.members[pass.index++];
+    if (!pass || now < pass.nextSeedAt) {
+      return;
+    }
+    for (let seeded = 0; seeded < pass.quota && pass.index < pass.members.length; seeded += 1) {
+      const observation = pass.members[pass.index];
+      pass.index += 1;
       if (
         observation.deleted ||
         this.threads.get(observation.metadata.id) !== observation ||
         observation.nextVerifyAt > now
-      )
+      ) {
         continue;
+      }
       observation.background.add("verify");
       this.enqueue(observation);
     }
@@ -394,28 +436,40 @@ export class OutputCollector {
           : error instanceof Error && error.name === "AbortError"
             ? "aborted"
             : "read-error";
-    this.failures++;
-    if (this.recentFailures.length === failureHistoryLimit) this.recentFailures.shift();
+    this.failures += 1;
+    if (this.recentFailures.length === failureHistoryLimit) {
+      this.recentFailures.shift();
+    }
     this.recentFailures.push({ operation, category, at: Date.now() });
   }
 
   private async work(): Promise<void> {
-    if (this.disposed || this.reading) return;
+    if (this.disposed || this.reading) {
+      return;
+    }
     this.reading = true;
     try {
       this.seedVerification();
       const oldest = Math.floor(Date.now() / 1000) - retainedSeconds;
-      for (const observation of this.threads.values())
-        for (const second of observation.buckets.keys())
-          if (second < oldest) observation.buckets.delete(second);
+      for (const observation of this.threads.values()) {
+        for (const second of observation.buckets.keys()) {
+          if (second < oldest) {
+            observation.buckets.delete(second);
+          }
+        }
+      }
       if (!this.discovery && Date.now() >= this.nextDiscoveryAt) {
         this.discovery = { archived: false, offset: 0, seen: new Set(), limited: false };
       }
       let discoveryRead = false;
       for (let starts = 0; starts < 20 && !this.disposed;) {
         const now = Date.now();
-        while (this.readStarts.length && this.readStarts[0] <= now - 1000) this.readStarts.shift();
-        if (this.readStarts.length >= 20) break;
+        while (this.readStarts.length && this.readStarts[0] <= now - 1000) {
+          this.readStarts.shift();
+        }
+        if (this.readStarts.length >= 20) {
+          break;
+        }
         const preferBackground = this.laneChoice === 4;
         const observation =
           this.takeEligible(preferBackground ? this.background : this.live) ??
@@ -429,17 +483,21 @@ export class OutputCollector {
           break;
         }
         this.laneChoice = (this.laneChoice + 1) % 5;
-        starts++;
+        starts += 1;
         this.readStarts.push(Date.now());
         const id = observation.metadata.id;
         this.readingId = id;
         const operation = this.missing.has(id) ? "threads.get" : "threads.events.list";
         try {
-          if (operation === "threads.get") await this.confirmThread(observation);
-          else await this.readPage(observation);
+          if (operation === "threads.get") {
+            await this.confirmThread(observation);
+          } else {
+            await this.readPage(observation);
+          }
         } catch (error) {
-          if (this.disposed || observation.deleted || this.threads.get(id) !== observation)
+          if (this.disposed || observation.deleted || this.threads.get(id) !== observation) {
             continue;
+          }
           this.recordFailure(operation, error);
           observation.retryAt = Date.now() + 3000;
           this.enqueue(observation);
@@ -451,7 +509,9 @@ export class OutputCollector {
           await this.discoverPage();
         }
       }
-      if (!discoveryRead && this.discovery && !this.disposed) await this.discoverPage();
+      if (!discoveryRead && this.discovery && !this.disposed) {
+        await this.discoverPage();
+      }
     } catch (error) {
       if (!this.disposed) {
         this.recordFailure("threads.list", error);
@@ -466,7 +526,9 @@ export class OutputCollector {
 
   private async discoverPage(): Promise<void> {
     const discovery = this.discovery;
-    if (!discovery) return;
+    if (!discovery) {
+      return;
+    }
     const deletionVersion = this.deletionVersion;
     const rows = await this.api().list({
       archived: discovery.archived,
@@ -475,20 +537,24 @@ export class OutputCollector {
       offset: discovery.offset,
       signal: this.requestSignal(),
     });
-    if (this.disposed) return;
+    if (this.disposed) {
+      return;
+    }
     if (deletionVersion !== this.deletionVersion) {
       this.discoveryError = true;
       return;
     }
-    if (rows.length > discoveryPageSize)
+    if (rows.length > discoveryPageSize) {
       throw new InvalidReadResponseError("Oversized discovery page");
+    }
     for (const row of rows) {
       this.mergeMetadata(row);
     }
     if (rows.length === discoveryPageSize) {
       discovery.offset += discoveryPageSize;
-      if (discovery.offset > maxThreads)
+      if (discovery.offset > maxThreads) {
         throw new InvalidReadResponseError("Discovery pagination limit");
+      }
       return;
     }
     if (!discovery.archived) {
@@ -519,8 +585,12 @@ export class OutputCollector {
     const id = observation.metadata.id;
     const revision = observation.metadataRevision;
     const metadata = await this.api().get({ threadId: id, signal: this.requestSignal() });
-    if (this.disposed || observation.deleted || this.threads.get(id) !== observation) return;
-    if (metadata.id !== id) throw new InvalidReadResponseError("Unexpected thread identity");
+    if (this.disposed || observation.deleted || this.threads.get(id) !== observation) {
+      return;
+    }
+    if (metadata.id !== id) {
+      throw new InvalidReadResponseError("Unexpected thread identity");
+    }
     if (!this.missing.has(id) || observation.metadataRevision !== revision) {
       this.enqueue(observation);
       return;
@@ -563,9 +633,12 @@ export class OutputCollector {
       this.disposed ||
       observation.deleted ||
       this.threads.get(observation.metadata.id) !== observation
-    )
+    ) {
       return;
-    if (rows.length > eventPageSize) throw new InvalidReadResponseError("Oversized event page");
+    }
+    if (rows.length > eventPageSize) {
+      throw new InvalidReadResponseError("Oversized event page");
+    }
     let previous = cursor.kind === "ready" ? cursor.after : (cursor.before ?? Infinity);
     const events = rows.map((row) => {
       if (
@@ -578,21 +651,28 @@ export class OutputCollector {
         row.createdAt > Date.now() + 5000 ||
         (row.type !== types[0] && row.type !== types[1]) ||
         typeof row.data.delta !== "string"
-      )
+      ) {
         throw new InvalidReadResponseError("Invalid output event page");
+      }
       previous = row.seq;
       return { seq: row.seq, at: row.createdAt, bytes: encoder.encode(row.data.delta).byteLength };
     });
     const oldest = Math.floor(Date.now() / 1000) - retainedSeconds;
-    for (const second of observation.buckets.keys())
-      if (second < oldest) observation.buckets.delete(second);
+    for (const second of observation.buckets.keys()) {
+      if (second < oldest) {
+        observation.buckets.delete(second);
+      }
+    }
     for (const event of events) {
-      if (event.at < this.startedAt) continue;
+      if (event.at < this.startedAt) {
+        continue;
+      }
       const second = Math.floor(event.at / 1000);
-      if (second >= oldest)
+      if (second >= oldest) {
         observation.buckets.set(second, (observation.buckets.get(second) ?? 0) + event.bytes);
+      }
       this.totalBytes += event.bytes;
-      this.deltas++;
+      this.deltas += 1;
       observation.lastAt = Math.max(observation.lastAt, event.at);
     }
     if (cursor.kind === "catch-up") {
@@ -602,16 +682,23 @@ export class OutputCollector {
         lastEvent &&
         events.length === eventPageSize &&
         events.some((event) => event.at >= this.startedAt)
-      )
+      ) {
         observation.cursor = { kind: "catch-up", highest, before: lastEvent.seq };
-      else observation.cursor = { kind: "ready", after: highest };
-      if (liveRead) observation.liveContinuation = true;
-      else observation.background.add("continuation");
+      } else {
+        observation.cursor = { kind: "ready", after: highest };
+      }
+      if (liveRead) {
+        observation.liveContinuation = true;
+      } else {
+        observation.background.add("continuation");
+      }
     } else {
       observation.cursor = { kind: "ready", after: events.at(-1)?.seq ?? cursor.after };
       const full = events.length === eventPageSize;
       observation.liveContinuation = full && liveRead;
-      if (full && !liveRead) observation.background.add("continuation");
+      if (full && !liveRead) {
+        observation.background.add("continuation");
+      }
       if (!full) {
         observation.background.delete("verify");
         if (observation.activated === activationRevision) {
@@ -625,8 +712,9 @@ export class OutputCollector {
         hint &&
         (hint.highestSequence <= observation.cursor.after ||
           (!full && hint.revision === hintRevision))
-      )
+      ) {
         observation.hint = null;
+      }
     }
     observation.retryAt = 0;
     this.enqueue(observation);

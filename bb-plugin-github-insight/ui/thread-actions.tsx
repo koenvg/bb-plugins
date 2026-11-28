@@ -1,12 +1,5 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "../contract";
 import type { Draft, Drafts } from "../core/drafts";
@@ -106,7 +99,9 @@ export const ThreadActionsProvider = ({
 
   const runExclusive = useCallback(
     async (reviewThreadId: string, run: () => Promise<Partial<LocalState>>) => {
-      if (busyIds.current.has(reviewThreadId)) return;
+      if (busyIds.current.has(reviewThreadId)) {
+        return;
+      }
       busyIds.current.add(reviewThreadId);
       update(reviewThreadId, { busy: true, error: null });
       await (async () => run())()
@@ -127,9 +122,13 @@ export const ThreadActionsProvider = ({
         const result = await rpc
           .call("reply", { threadId, reviewThreadId, body, resolve })
           .catch((error: unknown) => ({ kind: "post_failed" as const, message: messageOf(error) }));
-        if (result.kind === "post_failed") return { error: result.message, pendingReviewUrl: null };
+        if (result.kind === "post_failed") {
+          return { error: result.message, pendingReviewUrl: null };
+        }
         onWritten();
-        if (resolve && result.resolveError === null) announceSummaryWritten(threadId);
+        if (resolve && result.resolveError === null) {
+          announceSummaryWritten(threadId);
+        }
         return {
           typedText: null,
           dismissedDraftAt: draft?.updatedAt ?? null,
@@ -148,7 +147,9 @@ export const ThreadActionsProvider = ({
         const result = await rpc
           .call("setResolved", { threadId, reviewThreadId, resolved })
           .catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }));
-        if (result.kind === "error") return { error: result.message };
+        if (result.kind === "error") {
+          return { error: result.message };
+        }
         onWritten();
         announceSummaryWritten(threadId);
         return { error: null };
@@ -164,7 +165,9 @@ export const ThreadActionsProvider = ({
         const result = await rpc
           .call("discardDraft", { threadId, reviewThreadId })
           .catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }));
-        if (result.kind === "error") return { error: result.message };
+        if (result.kind === "error") {
+          return { error: result.message };
+        }
         return {
           typedText: null,
           dismissedDraftAt: draft?.updatedAt ?? null,
@@ -179,7 +182,9 @@ export const ThreadActionsProvider = ({
   const setReplyText = useCallback(
     (reviewThreadId: string, text: string) => {
       update(reviewThreadId, { typedText: text });
-      if (draftOf(reviewThreadId) !== undefined) draftSaves.schedule(reviewThreadId, text);
+      if (draftOf(reviewThreadId) !== undefined) {
+        draftSaves.schedule(reviewThreadId, text);
+      }
     },
     [update, draftOf, draftSaves],
   );
@@ -194,6 +199,8 @@ export const ThreadActionsProvider = ({
 
 export function useThreadActions(): ThreadActions {
   const actions = useContext(ThreadActionsContext);
-  if (actions === null) throw new Error("useThreadActions needs a ThreadActionsProvider");
+  if (actions === null) {
+    throw new Error("useThreadActions needs a ThreadActionsProvider");
+  }
   return actions;
 }

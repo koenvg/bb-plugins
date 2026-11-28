@@ -41,10 +41,11 @@ for (const { width, theme, viewport, zoom, name } of cases) {
         outside.style.display = "none";
         document.body.append(outside);
       });
-      if (zoom !== 1)
+      if (zoom !== 1) {
         await page.evaluate((z) => {
           document.documentElement.style.zoom = String(z);
         }, zoom);
+      }
       const measured = await reader.evaluate(measure);
       // Save the measurements even if an assertion fails.
       await results(info, { case: name, hostReset: RESET, zoom, computed: measured });
@@ -55,7 +56,9 @@ for (const { width, theme, viewport, zoom, name } of cases) {
         for (const li of item.items) {
           expect(li.display).toBe("list-item");
           expect(li.type).toBe(li.task ? "none" : expected);
-          if (li.task) expect(li.disabled).toBe(true);
+          if (li.task) {
+            expect(li.disabled).toBe(true);
+          }
         }
       }
       expect(measured.lists.some((x) => x.start === 7)).toBe(true);
@@ -78,9 +81,9 @@ for (const { width, theme, viewport, zoom, name } of cases) {
       );
       expect(measured.identity).not.toBeNull();
       expect(measured.actions).not.toBeNull();
-      if (measured.width <= 600)
+      if (measured.width <= 600) {
         expect(requireFixtureValue(measured.identity).bottom).toBeLessThanOrEqual(measured.view.y);
-      else
+      } else {
         expect(
           Math.abs(
             requireFixtureValue(measured.identity).y +
@@ -89,6 +92,7 @@ for (const { width, theme, viewport, zoom, name } of cases) {
               measured.view.height / 2,
           ),
         ).toBeLessThan(2);
+      }
       expect(
         requireFixtureValue(measured.actions).x - measured.view.right >= 16 ||
           requireFixtureValue(measured.actions).y >= measured.view.bottom,

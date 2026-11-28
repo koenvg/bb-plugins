@@ -31,12 +31,14 @@ test("newline-dense Raw keeps bounded DOM, exact text, inclusive reveal and repe
   const bounds = await first.evaluate((element) => {
     const target = element.getBoundingClientRect();
     const panel = element.closest(".markdown-reader");
-    if (panel == null)
+    if (panel == null) {
       throw new Error('Missing browser fixture value: element.closest(".markdown-reader")');
+    }
     const reader = panel.getBoundingClientRect();
     const element2 = panel.querySelector(".mr-toolbar");
-    if (element2 == null)
+    if (element2 == null) {
       throw new Error('Missing browser fixture value: panel.querySelector(".mr-toolbar")');
+    }
     const toolbar = element2.getBoundingClientRect();
     return { visible: target.top >= toolbar.bottom && target.bottom <= reader.bottom };
   });
@@ -60,8 +62,9 @@ test("newline-dense Raw keeps bounded DOM, exact text, inclusive reveal and repe
   await capture(page, info, "dense-raw-range");
   const scrollBeforeClear = await raw.evaluate((element) => {
     const ancestor = element.closest(".markdown-reader");
-    if (ancestor == null)
+    if (ancestor == null) {
       throw new Error('Missing browser fixture value: element.closest(".markdown-reader")');
+    }
     return {
       reader: ancestor.scrollTop,
       page: window.scrollY,
@@ -73,8 +76,9 @@ test("newline-dense Raw keeps bounded DOM, exact text, inclusive reveal and repe
   expect(
     await raw.evaluate((element) => {
       const ancestor2 = element.closest(".markdown-reader");
-      if (ancestor2 == null)
+      if (ancestor2 == null) {
         throw new Error('Missing browser fixture value: element.closest(".markdown-reader")');
+      }
       return {
         reader: ancestor2.scrollTop,
         page: window.scrollY,
@@ -109,8 +113,12 @@ for (const requested of [false, true]) {
         let node = walker.nextNode();
         while (node) {
           const text = node.textContent;
-          if (text === null) throw new Error("Missing fixture text");
-          if (offset <= text.length) return [node, offset];
+          if (text === null) {
+            throw new Error("Missing fixture text");
+          }
+          if (offset <= text.length) {
+            return [node, offset];
+          }
           offset -= text.length;
           node = walker.nextNode();
         }
@@ -120,7 +128,9 @@ for (const requested of [false, true]) {
       range.setStart(...boundary(text.indexOf("alpha")));
       range.setEnd(...boundary(text.indexOf("  beta")));
       const selection = window.getSelection();
-      if (!selection) throw new Error("Missing browser fixture selection");
+      if (!selection) {
+        throw new Error("Missing browser fixture selection");
+      }
       selection.removeAllRanges();
       selection.addRange(range);
     });
@@ -154,41 +164,56 @@ for (const activation of ["Enter", "Space"] as const) {
     await page.getByRole("heading", { name: "Dense", exact: true }).waitFor();
     await page.getByRole("button", { name: "Raw", exact: true }).click();
     const raw = page.getByLabel("Raw Markdown");
-    for (let stop = 0; stop < 6; stop++) {
+    for (let stop = 0; stop < 6; stop += 1) {
       await page.keyboard.press("Tab");
-      if (await raw.evaluate((element) => document.activeElement === element)) break;
+      if (await raw.evaluate((element) => document.activeElement === element)) {
+        break;
+      }
     }
     await expect(raw).toBeFocused();
     await page.getByLabel("Raw Markdown").evaluate((root) => {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       let node = walker.nextNode();
-      while (node && !node.textContent?.includes("alpha")) node = walker.nextNode();
-      if (!node) throw new Error("Missing source text");
+      while (node && !node.textContent?.includes("alpha")) {
+        node = walker.nextNode();
+      }
+      if (!node) {
+        throw new Error("Missing source text");
+      }
       const range = document.createRange();
       const text = node.textContent;
-      if (text == null) throw new Error("Missing browser fixture value: node.textContent");
+      if (text == null) {
+        throw new Error("Missing browser fixture value: node.textContent");
+      }
       range.setStart(node, text.indexOf("alpha"));
       range.collapse(true);
       const selection = window.getSelection();
-      if (!selection) throw new Error("Missing browser fixture selection");
+      if (!selection) {
+        throw new Error("Missing browser fixture selection");
+      }
       selection.removeAllRanges();
       selection.addRange(range);
     });
     await page.keyboard.down("Shift");
-    for (let index = 0; index < 8; index++) await page.keyboard.press("ArrowRight");
+    for (let index = 0; index < 8; index += 1) {
+      await page.keyboard.press("ArrowRight");
+    }
     await page.keyboard.up("Shift");
     expect(
       await page.evaluate(() => {
         const selection = window.getSelection();
-        if (selection == null)
+        if (selection == null) {
           throw new Error("Missing browser fixture value: window.getSelection()");
+        }
         return selection.toString();
       }),
     ).toBe("alpha **");
     const button = page.getByRole("button", { name: "Add to chat" });
     await button.waitFor();
-    for (let index = 0; index < 10; index++) {
-      if (await button.evaluate((element) => document.activeElement === element)) break;
+    for (let index = 0; index < 10; index += 1) {
+      if (await button.evaluate((element) => document.activeElement === element)) {
+        break;
+      }
       await page.keyboard.press("Tab");
     }
     await expect(button).toBeFocused();

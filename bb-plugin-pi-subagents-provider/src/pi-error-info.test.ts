@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { isContextOverflow, type AssistantMessage } from "@earendil-works/pi-ai";
+import { isContextOverflow } from "@earendil-works/pi-ai";
+import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { piErrorInfo } from "./pi-error-info.js";
 
 it.each([

@@ -17,16 +17,20 @@ export function useReviewQueue(): ReviewQueueState {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const latestResult = useRef(0);
-  const invalidate = useCallback(() => ++latestResult.current, []);
+  const invalidate = useCallback(() => (latestResult.current += 1), []);
 
   const apply = useCallback((result: ReviewQueueResult) => {
-    if (result.kind === "loading") return;
+    if (result.kind === "loading") {
+      return;
+    }
     if (result.kind === "ok") {
       const { kind: _, ...loaded } = result;
       setView(loaded);
       setError(null);
     } else {
-      if (result.lastGood !== null) setView(result.lastGood);
+      if (result.lastGood !== null) {
+        setView(result.lastGood);
+      }
       setError(result.message);
     }
   }, []);
@@ -36,10 +40,14 @@ export function useReviewQueue(): ReviewQueueState {
       const request = invalidate();
       return (async () => call())()
         .then((result) => {
-          if (request === latestResult.current) apply(result);
+          if (request === latestResult.current) {
+            apply(result);
+          }
         })
         .catch((error: unknown) => {
-          if (request === latestResult.current) setError(messageOf(error));
+          if (request === latestResult.current) {
+            setError(messageOf(error));
+          }
         });
     },
     [apply, invalidate],
@@ -54,7 +62,9 @@ export function useReviewQueue(): ReviewQueueState {
 
   useRealtime(REVIEW_QUEUE_UPDATED_CHANNEL, (payload) => {
     const update = readReviewQueueUpdate(payload);
-    if (update === null) return;
+    if (update === null) {
+      return;
+    }
     invalidate();
     apply(update);
   });

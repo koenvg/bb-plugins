@@ -5,11 +5,8 @@ import { fileURLToPath } from "node:url";
 import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { PiRpcChild, PI_BRIDGE_ARGS_ENV } from "./rpc-child.js";
-import {
-  FULL_PERMISSION_OPTIONS,
-  startFakePiBridge,
-  type FakePiBridgeHarness,
-} from "./test-support.js";
+import { FULL_PERMISSION_OPTIONS, startFakePiBridge } from "./test-support.js";
+import type { FakePiBridgeHarness } from "./test-support.js";
 
 let harness: FakePiBridgeHarness | undefined;
 
@@ -41,7 +38,9 @@ it.each(["retained", "removed before relocation", "removed after relocation"])(
     writeFileSync(sessionFile, `${JSON.stringify(header)}\n${history}`, {
       mode: 0o600,
     });
-    if (previousState === "removed before relocation") rmSync(previous, { recursive: true });
+    if (previousState === "removed before relocation") {
+      rmSync(previous, { recursive: true });
+    }
     const cli = join(
       dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent"))),
       "cli.js",
@@ -106,7 +105,9 @@ export default function (pi) {
     expect(stopped.error).toBeUndefined();
     const relocatedBytes = readFileSync(relocatedFile, "utf8");
     expect(relocatedBytes.slice(relocatedBytes.indexOf("\n") + 1).startsWith(history)).toBe(true);
-    if (previousState === "removed after relocation") rmSync(previous, { recursive: true });
+    if (previousState === "removed after relocation") {
+      rmSync(previous, { recursive: true });
+    }
     const resumedAgain = await harness.request(202, "thread/resume", {
       threadId: "thr_relocation",
       providerThreadId,

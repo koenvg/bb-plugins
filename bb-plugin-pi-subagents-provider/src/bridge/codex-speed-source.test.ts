@@ -1,12 +1,7 @@
 import type * as CodexSpeed from "@koenvg/pi-openai-codex-speed";
 import { fail as missingValue } from "node:assert/strict";
-import {
-  createAssistantMessageEventStream,
-  normalizeContext,
-  type Model,
-  type Provider,
-  type StreamOptions,
-} from "@earendil-works/pi-ai";
+import { createAssistantMessageEventStream, normalizeContext } from "@earendil-works/pi-ai";
+import type { Model, Provider, StreamOptions } from "@earendil-works/pi-ai";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { zstdDecompressSync } from "node:zlib";
@@ -60,7 +55,7 @@ function fixture() {
       getApiKeyAndHeaders: async () => ({ ok: true, apiKey: token() }),
     },
     async () => {
-      discoveries++;
+      discoveries += 1;
       return discover();
     },
     () => now,

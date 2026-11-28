@@ -200,8 +200,9 @@ describe("PR state parity", () => {
       expect(within(container).queryByText("Queued", { exact: true })).toBeNull();
       expect(within(container).queryByText("Pull request merged")).toBeNull();
       expect(within(container).queryByRole("button", { name: "Enqueue" })).toBeNull();
-      if (state === "failed")
+      if (state === "failed") {
         expect(within(container).getByText(text).className).toContain("text-destructive");
+      }
     }
   });
 });

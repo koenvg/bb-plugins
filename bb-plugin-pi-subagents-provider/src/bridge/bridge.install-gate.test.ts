@@ -6,7 +6,8 @@ import { BRIDGE_JSON_RPC_ERRORS } from "@get-bb/plugin-sdk-runtime/provider-brid
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PI_BRIDGE_ARGS_ENV, PI_BRIDGE_COMMAND_ENV } from "./rpc-child.js";
 import { npmNodeShim } from "./npm-shim.test-support.js";
-import { type FakePiBridgeHarness, fakePiPath, startFakePiBridge } from "./test-support.js";
+import { fakePiPath, startFakePiBridge } from "./test-support.js";
+import type { FakePiBridgeHarness } from "./test-support.js";
 
 let harness: FakePiBridgeHarness;
 let requestId = 0;

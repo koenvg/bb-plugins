@@ -15,7 +15,7 @@ async function fixture(status = "renamed", path = "new.webm") {
     threads: [{ id: "thr_1", environmentId: "env_1" }],
     pullRequests: { env_1: linkedPr(43) },
     host: ({ method }) => {
-      if (method === "fetchPrHead")
+      if (method === "fetchPrHead") {
         return ok({
           data: {
             repository: {
@@ -28,11 +28,19 @@ async function fixture(status = "renamed", path = "new.webm") {
             },
           },
         });
-      if (method === "fetchPrFiles")
+      }
+      if (method === "fetchPrFiles") {
         return ok([{ filename: path, previous_filename: "old.mp4", status }]);
-      if (method === "fetchReviewThreads") return ok(threads);
-      if (method === "fetchImageMergeBase") return ok({ merge_base_commit: { sha: mergeBaseSha } });
-      if (method === "readPrVideo") return ready;
+      }
+      if (method === "fetchReviewThreads") {
+        return ok(threads);
+      }
+      if (method === "fetchImageMergeBase") {
+        return ok({ merge_base_commit: { sha: mergeBaseSha } });
+      }
+      if (method === "readPrVideo") {
+        return ready;
+      }
       throw new Error(`Unexpected ${method}`);
     },
   });
@@ -67,8 +75,9 @@ describe("PR video public loader", () => {
         mergeBaseSha,
         hostId: "host-1",
       });
-      for (const side of ["before", "after"])
+      for (const side of ["before", "after"]) {
         expect(await harness.behavior.callRpc("getPrVideo", { ...request, side })).toEqual(ready);
+      }
       expect(
         harness.experimental_hostRpcCalls
           .filter(({ method }) => method === "readPrVideo")

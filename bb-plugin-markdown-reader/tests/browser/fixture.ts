@@ -1,8 +1,8 @@
-import { test as base, expect, type Locator, type TestInfo } from "@playwright/test";
+import { test as base, expect } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { crc32, deflateSync } from "node:zlib";
-import type { Page } from "@playwright/test";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
 
 // All browser contexts are fresh and owned by Playwright. Unexpected traffic is
@@ -13,8 +13,9 @@ export const test = base.extend<{ localTraffic: undefined; pageErrors: string[] 
       const blocked: string[] = [];
       await context.route("**/*", async (route) => {
         const url = new URL(route.request().url());
-        if (url.origin === new URL(requireFixtureValue(baseURL)).origin) await route.continue();
-        else {
+        if (url.origin === new URL(requireFixtureValue(baseURL)).origin) {
+          await route.continue();
+        } else {
           blocked.push(url.href);
           await route.abort("blockedbyclient");
         }
@@ -56,8 +57,8 @@ export async function capture(page: Page, info: TestInfo, name: string) {
 export function raster(width: number, height: number, color: number[]) {
   const chunk = (kind: string, data: Buffer) => {
     const typeAndData = Buffer.concat([Buffer.from(kind), data]);
-    const size = Buffer.alloc(4),
-      checksum = Buffer.alloc(4);
+    const size = Buffer.alloc(4);
+    const checksum = Buffer.alloc(4);
     size.writeUInt32BE(data.length);
     checksum.writeUInt32BE(crc32(typeAndData));
     return Buffer.concat([size, typeAndData, checksum]);
@@ -68,7 +69,9 @@ export function raster(width: number, height: number, color: number[]) {
   header[8] = 8;
   header[9] = 2;
   const row = Buffer.alloc(1 + width * 3);
-  for (let x = 0; x < width; x++) row.set(color, 1 + x * 3);
+  for (let x = 0; x < width; x += 1) {
+    row.set(color, 1 + x * 3);
+  }
   return Buffer.concat([
     Buffer.from("89504e470d0a1a0a", "hex"),
     chunk("IHDR", header),
@@ -79,8 +82,8 @@ export function raster(width: number, height: number, color: number[]) {
 
 export async function focusProof(locator: Locator) {
   const value = await locator.evaluate((e) => {
-    const s = getComputedStyle(e),
-      r = e.getBoundingClientRect();
+    const s = getComputedStyle(e);
+    const r = e.getBoundingClientRect();
     return {
       active: document.activeElement === e,
       visible: e.matches(":focus-visible"),
@@ -103,13 +106,15 @@ export async function focusProof(locator: Locator) {
 export const revealed = (target: Locator) =>
   target.evaluate((e) => {
     const ancestor = e.closest(".markdown-reader");
-    if (ancestor == null)
+    if (ancestor == null) {
       throw new Error('Missing browser fixture value: e.closest(".markdown-reader")');
-    const panel = ancestor,
-      r = e.getBoundingClientRect();
+    }
+    const panel = ancestor;
+    const r = e.getBoundingClientRect();
     const element = panel.querySelector(".mr-toolbar");
-    if (element == null)
+    if (element == null) {
       throw new Error('Missing browser fixture value: panel.querySelector(".mr-toolbar")');
+    }
     const toolbar = element.getBoundingClientRect();
     return r.top >= toolbar.bottom && r.top < panel.getBoundingClientRect().bottom;
   });

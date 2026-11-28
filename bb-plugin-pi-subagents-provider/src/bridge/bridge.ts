@@ -34,21 +34,21 @@ import {
   threadStopParamsSchema,
   turnStartParamsSchema,
   turnSteerParamsSchema,
-  type BridgeToolCallRequest,
-  type InitializeResult,
-  type ThreadDelta,
-  type ThreadEventContextWindowUsage,
+} from "@get-bb/plugin-sdk-runtime/provider-bridge";
+import type {
+  BridgeToolCallRequest,
+  InitializeResult,
+  ThreadDelta,
+  ThreadEventContextWindowUsage,
 } from "@get-bb/plugin-sdk-runtime/provider-bridge";
 import type { ImageContent } from "@earendil-works/pi-ai";
 import { createPiDeltaTranslator } from "../delta-translation.js";
-import {
-  buildPiSessionParams,
-  buildPiTurnOptions,
-  type PiSessionParams,
-} from "../session-params.js";
+import { buildPiSessionParams, buildPiTurnOptions } from "../session-params.js";
+import type { PiSessionParams } from "../session-params.js";
 import { piSessionNeedsRelocation } from "./session-cwd.js";
 import { BB_PI_EXTENSION_SOURCE } from "./bb-pi-extension.js";
-import { createExtensionUiCoordinator, type ExtensionUiCoordinator } from "./extension-ui.js";
+import { createExtensionUiCoordinator } from "./extension-ui.js";
+import type { ExtensionUiCoordinator } from "./extension-ui.js";
 import type { InteractionUiRequest } from "../extension-ui-contract.js";
 import {
   getPiInstallGate,
@@ -59,10 +59,12 @@ import {
 } from "./provider-maintenance.js";
 import { closeAllPiCatalogs, createLiveContextWindowResolver, getPiCatalog } from "./catalog.js";
 import { experimental_closeAllPiRpcChildrenForTests } from "./rpc-child.js";
-import { PiRpcSession, type PiRpcSessionOptions, type ToolCallForwarder } from "./rpc-session.js";
+import { PiRpcSession } from "./rpc-session.js";
+import type { PiRpcSessionOptions, ToolCallForwarder } from "./rpc-session.js";
 import { resolvePiBridgeSessionDir, resolvePiSessionFilePath } from "./session-paths.js";
 import { extractPiPromptInput, extractPrivateSpeedCommand } from "./turn-input.js";
-import { createSubagentObservation, type SubagentObservation } from "./subagents/observation.js";
+import { createSubagentObservation } from "./subagents/observation.js";
+import type { SubagentObservation } from "./subagents/observation.js";
 import { createViewStore } from "./subagents/view-store.js";
 import { VIEW_EXTENSION_KIND } from "../subagents-contract.js";
 
@@ -260,8 +262,12 @@ function createForwardToolCall(getThreadId: () => string): ToolCallForwarder {
 
 function pruneSubagentViews(): void {
   for (const [threadId, view] of subagentViews) {
-    if (subagentViews.size <= 64) break;
-    if (sessions.has(threadId)) continue;
+    if (subagentViews.size <= 64) {
+      break;
+    }
+    if (sessions.has(threadId)) {
+      continue;
+    }
     view.retire();
     subagentViews.delete(threadId);
   }
@@ -320,7 +326,7 @@ function emitForSession(threadId: string, method: string, params: Record<string,
   );
   sendThreadDeltas(threadId, deltas);
   const current = sessions.get(threadId);
-  if (current)
+  if (current) {
     for (const delta of deltas) {
       if (delta.kind === "turn.open") {
         current.nativeTurnObserved = true;
@@ -333,6 +339,7 @@ function emitForSession(threadId: string, method: string, params: Record<string,
         current.observation.hint();
       }
     }
+  }
 }
 
 function sendThreadIdentity(threadId: string, providerThreadId: string): void {
@@ -404,7 +411,9 @@ function getCurrentThreadSession(args: CurrentThreadSessionArgs): ThreadSession 
 function createOnPiEvent(args: CurrentThreadSessionArgs): (event: Record<string, unknown>) => void {
   return (event) => {
     const threadSession = getCurrentThreadSession(args);
-    if (!threadSession) return;
+    if (!threadSession) {
+      return;
+    }
     threadSession.observation.tool(event);
     emitForSession(args.threadId, "sdk/message", {
       threadId: args.threadId,
@@ -421,8 +430,12 @@ function createOnExtensionUiRequest(
 ): (request: Record<string, unknown>) => void {
   return (request) => {
     const threadSession = getCurrentThreadSession(args);
-    if (!threadSession || threadSession.closing) return;
-    if (threadSession.observation.widget(request)) return;
+    if (!threadSession || threadSession.closing) {
+      return;
+    }
+    if (threadSession.observation.widget(request)) {
+      return;
+    }
     extensionUi.handle({
       scope: threadSession,
       request,
@@ -480,7 +493,9 @@ function reportPromptSettled(args: {
 
 function reportSessionError(args: CurrentThreadSessionArgs & { error: unknown }): void {
   const threadSession = getCurrentThreadSession(args);
-  if (!threadSession) return;
+  if (!threadSession) {
+    return;
+  }
   emitSessionError(
     threadSession,
     args.threadId,
@@ -694,11 +709,15 @@ async function buildSessionOptions(args: {
     }),
     onSubagentHint: (readyRunId) => {
       const current = getCurrentThreadSession(args);
-      if (current?.observationReady) current.observation.hint(readyRunId);
+      if (current?.observationReady) {
+        current.observation.hint(readyRunId);
+      }
     },
     onProcessExit: () => {
       const current = getCurrentThreadSession(args);
-      if (current?.observationReady) current.observation.dispose("exit");
+      if (current?.observationReady) {
+        current.observation.dispose("exit");
+      }
     },
   };
 }
@@ -866,7 +885,9 @@ async function handleThreadConstruction(
     }
     await constructPiThreadSession(threadId, nextProviderThreadId, params);
   } catch (error) {
-    if (relocate) rmSync(targetFile, { force: true });
+    if (relocate) {
+      rmSync(targetFile, { force: true });
+    }
     throw error;
   }
   sendThreadSessionResult(id, threadId, nextProviderThreadId);
@@ -951,7 +972,9 @@ async function handlePrivateSpeedCommand(
 ): Promise<boolean> {
   try {
     const action = extractPrivateSpeedCommand(params.input);
-    if (action === null) return false;
+    if (action === null) {
+      return false;
+    }
     await settlePiInput(threadSession, params.threadId, threadSession.session.speedCommand(action));
     sendThreadDeltas(params.threadId, [
       { kind: "input.accepted", clientRequestId: params.clientRequestId },
@@ -1051,7 +1074,9 @@ async function handleTurnStart(id: string | number, params: TurnStartParams): Pr
     sendError(id, -32000, "No active pi session");
     return;
   }
-  if (await handlePrivateSpeedCommand(id, params, liveSession)) return;
+  if (await handlePrivateSpeedCommand(id, params, liveSession)) {
+    return;
+  }
   let threadSession: ThreadSession;
   try {
     threadSession = await reconcileTurnOptions(params.threadId, liveSession, params.options);
@@ -1086,7 +1111,9 @@ async function handleTurnSteer(id: string | number, params: TurnSteerParams): Pr
     sendError(id, -32000, "No active pi session");
     return;
   }
-  if (await handlePrivateSpeedCommand(id, params, threadSession)) return;
+  if (await handlePrivateSpeedCommand(id, params, threadSession)) {
+    return;
+  }
   const input = extractPiPromptInput(params.input);
   if (input === null) {
     sendError(id, BRIDGE_JSON_RPC_ERRORS.INVALID_PARAMS, "Missing input text");

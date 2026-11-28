@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { PiRpcChild, PI_BRIDGE_ARGS_ENV, PI_BRIDGE_COMMAND_ENV } from "./rpc-child.js";
 
 const channels = vi.hoisted(() => ({ opened: vi.fn() }));
 vi.mock("./bridge-channel.js", () => ({
@@ -9,8 +10,6 @@ vi.mock("./bridge-channel.js", () => ({
     close() {}
   },
 }));
-
-import { PiRpcChild, PI_BRIDGE_ARGS_ENV, PI_BRIDGE_COMMAND_ENV } from "./rpc-child.js";
 
 afterEach(() => {
   vi.unstubAllEnvs();

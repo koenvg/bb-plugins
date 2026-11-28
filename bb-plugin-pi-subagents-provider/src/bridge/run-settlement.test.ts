@@ -1,5 +1,6 @@
 import { runInNewContext } from "node:vm";
-import { VERSION, type AgentSessionEvent } from "@earendil-works/pi-coding-agent";
+import { VERSION } from "@earendil-works/pi-coding-agent";
+import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import { expect, it } from "vitest";
 import { BB_PI_EXTENSION_SOURCE } from "./bb-pi-extension.js";
 import { runSettlementError } from "./run-settlement.js";

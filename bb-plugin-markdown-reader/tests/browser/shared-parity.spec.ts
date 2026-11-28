@@ -2,7 +2,7 @@ import { test, expect, capture, results } from "./fixture";
 import { measureDocument } from "../../../packages/markdown-document/test/parity";
 import { writeFile } from "node:fs/promises";
 
-for (const width of [390, 960])
+for (const width of [390, 960]) {
   for (const theme of ["light", "dark"]) {
     test(`shared parity reader ${width}-${theme}`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
@@ -48,12 +48,14 @@ for (const width of [390, 960])
         page.getByRole("heading", { name: "Adjacent chrome", includeHidden: true }),
       ).toHaveCSS("font-size", "13px");
       const evidence = { ...snapshot, raw };
-      if (process.env.BBP57_PARITY_DIR)
+      if (process.env.BBP57_PARITY_DIR) {
         await writeFile(
           `${process.env.BBP57_PARITY_DIR}/reader-${width}-${theme}.json`,
           JSON.stringify(evidence, null, 2),
         );
+      }
       await results(info, evidence);
       await capture(page, info, "reader-parity");
     });
   }
+}

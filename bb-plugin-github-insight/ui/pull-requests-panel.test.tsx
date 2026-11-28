@@ -12,15 +12,8 @@ import type {
 } from "../contract";
 import type { PrInsight } from "../core/overview";
 import { buildReviewPrompt } from "../core/review-prompt";
-import {
-  ok,
-  panelRpc,
-  queuePr,
-  reviewThread,
-  view,
-  type PanelRpc,
-  type QueueHandler,
-} from "../test/review-queue-fixtures";
+import { ok, panelRpc, queuePr, reviewThread, view } from "../test/review-queue-fixtures";
+import type { PanelRpc, QueueHandler } from "../test/review-queue-fixtures";
 import { isBuiltinIconName } from "../components/ui/icon";
 import { OVERVIEW_LAYOUT_KEY } from "./use-overview-layout";
 import manifest from "../package.json";
@@ -733,7 +726,9 @@ describe("PR overview side panel", () => {
 
   function prTitle(title: string) {
     const result = prInsight();
-    if (result.kind !== "ok") throw new Error("unreachable");
+    if (result.kind !== "ok") {
+      throw new Error("unreachable");
+    }
     return { ...result.insight.pr, title };
   }
 });

@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { useLayoutEffect } from "react";
-import { useThreadResult, type LoadMode } from "./use-thread-result";
+import { useThreadResult } from "./use-thread-result";
+import type { LoadMode } from "./use-thread-result";
 
 afterEach(cleanup);
 function deferred<T>() {

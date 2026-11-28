@@ -3,6 +3,7 @@ import { fail as missingValue } from "node:assert/strict";
 import { expect, it } from "vitest";
 import { createViewStore } from "./view-store.js";
 import { parseViewState } from "../../subagents-contract.js";
+
 const owner = { sessionId: "pi", sessionFile: "/owned/session", generation: 1 };
 
 it("preserves both maximum-length activity fields and legacy version-1 activity", () => {
@@ -149,7 +150,9 @@ it("coalesces equal snapshots, preserves capture time on failure and stays withi
     attemptedAt: 2,
     finalOutput: "answer",
   });
-  for (let i = 0; i < 150; i++) v.background(owner, [{ ...node, id: `r${i}` }], false);
+  for (let i = 0; i < 150; i += 1) {
+    v.background(owner, [{ ...node, id: `r${i}` }], false);
+  }
   expect(v.snapshot().rows.length).toBeLessThanOrEqual(128);
   expect(v.snapshot().omitted).toBeGreaterThan(0);
   expect(Buffer.byteLength(JSON.stringify(v.snapshot()))).toBeLessThanOrEqual(256 * 1024);

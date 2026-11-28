@@ -1,5 +1,6 @@
 import { isAbsolute, join } from "node:path";
-import { packageName, prerequisites, type SourceInspection } from "./source.ts";
+import { packageName, prerequisites } from "./source.ts";
+import type { SourceInspection } from "./source.ts";
 
 // Normalized read-only inventory, not a new SDK or a write-capable automation API.
 export interface SourceRecord {
@@ -58,16 +59,19 @@ export async function planWeeklyCheck(
       !input.projectId.startsWith("proj_") ||
       !idPattern.test(input.serverHostId) ||
       !input.serverHostId.startsWith("host_")
-    )
+    ) {
       throw new Error("Setup requires a local environment on the server host");
+    }
     const inventory = await ports.sources(input.projectId);
-    if (!inventory.complete)
+    if (!inventory.complete) {
       return { action: "blocked", reason: "Incomplete server-host source inventory" };
+    }
     const sources = inventory.records.filter(
       (r) => r.projectId === input.projectId && r.hostId === input.serverHostId,
     );
-    if (sources.length !== 1)
+    if (sources.length !== 1) {
       return { action: "blocked", reason: "Missing or ambiguous server-host project source" };
+    }
     const source = sources[0];
     if (
       source.kind !== "project-source" ||
@@ -81,13 +85,16 @@ export async function planWeeklyCheck(
       return { action: "blocked", reason: "Source is not an explicitly durable project source" };
     }
     const inspection = await ports.inspect(source.path);
-    if (!inspection.ready) return { action: "blocked", reason: inspection.reason };
+    if (!inspection.ready) {
+      return { action: "blocked", reason: inspection.reason };
+    }
     if (
       inspection.root !== source.path ||
       inspection.packageDir !== join(source.path, packageName) ||
       !/^[0-9a-f]{40}$/.test(inspection.sourceRevision)
-    )
+    ) {
       throw new Error("Source inspection did not return a valid revision");
+    }
     const plan: Plan = {
       projectId: input.projectId,
       source: inspection.root,
@@ -100,18 +107,22 @@ export async function planWeeklyCheck(
       workingDirectory: "automation-storage",
     };
     const schedules = await ports.schedules(input.projectId);
-    if (!schedules.complete)
+    if (!schedules.complete) {
       return { action: "blocked", reason: "Incomplete project schedule inventory" };
+    }
     // Any ownership marker or exact reserved name is a candidate, including damaged records.
     const candidates = schedules.records.filter(
       (r) => r.name === plan.name || r.script?.includes(marker),
     );
-    if (candidates.length > 1)
+    if (candidates.length > 1) {
       return {
         action: "blocked",
         reason: "Ambiguous upstream-check ownership; no duplicate will be planned",
       };
-    if (!candidates.length) return { ...plan, action: "create-after-approval" };
+    }
+    if (!candidates.length) {
+      return { ...plan, action: "create-after-approval" };
+    }
     const r = candidates[0];
     if (
       !r.id ||
@@ -146,8 +157,9 @@ function weeklyWrapper(projectId: string, root: string): string {
     !isAbsolute(root) ||
     // oxlint-disable-next-line eslint/no-control-regex -- Do not put control bytes into the shell wrapper's source path.
     /[\x00-\x1f\x7f]/.test(root)
-  )
+  ) {
     throw new Error("Invalid wrapper source");
+  }
   const pkg = join(root, packageName);
   return `#!/bin/bash
 # ${marker} ${projectId}

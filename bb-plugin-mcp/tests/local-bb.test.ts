@@ -31,7 +31,9 @@ function fixture() {
   for (const dir of [join(pkg, "scripts"), join(bb, "dist"), sdk, data]) {
     mkdirSync(dir, { recursive: true });
   }
-  if (existsSync(runner)) copyFileSync(runner, script);
+  if (existsSync(runner)) {
+    copyFileSync(runner, script);
+  }
   const manifest = {
     name: "fixture-plugin",
     devDependencies: { "bb-app": "1.2.3", "@get-bb/plugin-sdk": "2.3.4" },
@@ -115,7 +117,9 @@ if (action === "build") {
 }
 
 afterEach(() => {
-  for (const root of fixtures.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of fixtures.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 it.each(["check", "build"])(
@@ -228,16 +232,30 @@ it.each([
   "escaping bin target",
 ])("rejects %s without invoking BB", (failure) => {
   const f = fixture();
-  if (failure === "stale bb") f.bbManifest.version = "1.2.2";
-  if (failure === "stale sdk") f.sdkManifest.version = "2.3.3";
-  if (failure === "wrong package name") f.sdkManifest.name = "other";
-  if (failure === "non-exact pin") f.manifest.devDependencies["bb-app"] = "^1.2.3";
+  if (failure === "stale bb") {
+    f.bbManifest.version = "1.2.2";
+  }
+  if (failure === "stale sdk") {
+    f.sdkManifest.version = "2.3.3";
+  }
+  if (failure === "wrong package name") {
+    f.sdkManifest.name = "other";
+  }
+  if (failure === "non-exact pin") {
+    f.manifest.devDependencies["bb-app"] = "^1.2.3";
+  }
   if (failure === "missing pin") {
     delete (f.manifest.devDependencies as Record<string, string>)["bb-app"];
   }
-  if (failure === "missing bin") delete (f.bbManifest as { bin?: unknown }).bin;
-  if (failure === "malformed bin") (f.bbManifest as { bin: unknown }).bin = { bb: 42 };
-  if (failure === "absent bin target") f.bbManifest.bin.bb = "dist/absent.js";
+  if (failure === "missing bin") {
+    delete (f.bbManifest as { bin?: unknown }).bin;
+  }
+  if (failure === "malformed bin") {
+    (f.bbManifest as { bin: unknown }).bin = { bb: 42 };
+  }
+  if (failure === "absent bin target") {
+    f.bbManifest.bin.bb = "dist/absent.js";
+  }
   if (failure === "escaping bin target") {
     writeFileSync(join(f.root, "outside.js"), "process.exit(0)");
     symlinkSync(join(f.root, "outside.js"), join(f.bb, "dist/escape.js"));
@@ -246,10 +264,18 @@ it.each([
   f.json(join(f.pkg, "package.json"), f.manifest);
   f.json(join(f.bb, "package.json"), f.bbManifest);
   f.json(join(f.sdk, "package.json"), f.sdkManifest);
-  if (failure === "missing bb") rmSync(join(f.bb, "package.json"));
-  if (failure === "missing sdk") rmSync(join(f.sdk, "package.json"));
-  if (failure === "malformed bb") writeFileSync(join(f.bb, "package.json"), "{");
-  if (failure === "malformed sdk") writeFileSync(join(f.sdk, "package.json"), "null");
+  if (failure === "missing bb") {
+    rmSync(join(f.bb, "package.json"));
+  }
+  if (failure === "missing sdk") {
+    rmSync(join(f.sdk, "package.json"));
+  }
+  if (failure === "malformed bb") {
+    writeFileSync(join(f.bb, "package.json"), "{");
+  }
+  if (failure === "malformed sdk") {
+    writeFileSync(join(f.sdk, "package.json"), "null");
+  }
   const result = f.run(["build"]);
   expect(result.status).toBe(1);
   expect(result.stderr).toContain("local-bb:");

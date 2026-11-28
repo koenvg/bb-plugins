@@ -1,4 +1,5 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
+import type { ReactNode } from "react";
 import { UrlLink } from "@get-bb/plugin-sdk/app";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
@@ -167,7 +168,9 @@ const Avatar = ({ login, url }: { login: string; url: string | null }) => {
 
 const MoreCommentsLink = ({ thread }: { thread: ReviewThread }) => {
   const url = thread.comments.at(-1)?.url;
-  if (url === undefined) return null;
+  if (url === undefined) {
+    return null;
+  }
   return (
     <UrlLink
       href={url}

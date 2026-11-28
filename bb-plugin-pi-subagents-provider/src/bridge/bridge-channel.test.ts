@@ -1,4 +1,5 @@
-import { connect, type Socket } from "node:net";
+import { connect } from "node:net";
+import type { Socket } from "node:net";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   PI_BRIDGE_CHANNEL_ENV,
@@ -10,8 +11,12 @@ const channels: PiBridgeChannel[] = [];
 const sockets: Socket[] = [];
 
 afterEach(() => {
-  for (const socket of sockets.splice(0)) socket.destroy();
-  for (const channel of channels.splice(0)) channel.close();
+  for (const socket of sockets.splice(0)) {
+    socket.destroy();
+  }
+  for (const channel of channels.splice(0)) {
+    channel.close();
+  }
 });
 
 function open(): { channel: PiBridgeChannel; lines: string[] } {

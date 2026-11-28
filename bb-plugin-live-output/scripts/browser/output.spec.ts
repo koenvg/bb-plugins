@@ -1,5 +1,6 @@
-import { test as base, expect, type Page, type Locator } from "@playwright/test";
-import type {} from "./fixture.test";
+import { test as base, expect } from "@playwright/test";
+import type { Page, Locator } from "@playwright/test";
+
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
 
 const test = base.extend<{ clean: undefined }>({
@@ -32,12 +33,15 @@ async function pointer(page: Page, second: number, last = 599) {
 async function lineFacts(surface: Locator) {
   return surface.evaluate((svg) => {
     const path = svg.querySelector('path[stroke-width="2"]');
-    if (path == null)
+    if (path == null) {
       throw new Error(
         "Missing browser fixture value: svg.querySelector('path[stroke-width=\"2\"]')",
       );
+    }
     const d = path.getAttribute("d");
-    if (d == null) throw new Error('Missing browser fixture value: path.getAttribute("d")');
+    if (d == null) {
+      throw new Error('Missing browser fixture value: path.getAttribute("d")');
+    }
     const points = Array.from(d.matchAll(/[ML](-?[\d.]+),(-?[\d.]+)/g), (match) => [
       Number(match[1]),
       Number(match[2]),
@@ -61,8 +65,8 @@ function contrast(foreground: string, background: string) {
       .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
     return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
   };
-  const a = luminance(foreground),
-    b = luminance(background);
+  const a = luminance(foreground);
+  const b = luminance(background);
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
@@ -163,12 +167,16 @@ test("real native keyboard, approved Enter/Space, global Escape and focused leav
   await page.keyboard.press("Home");
   await page.keyboard.press("ArrowLeft");
   await expect(time(page)).toHaveAttribute("datetime", stamp(0));
-  for (let i = 0; i < 300; i++) await page.keyboard.press("ArrowRight");
+  for (let i = 0; i < 300; i += 1) {
+    await page.keyboard.press("ArrowRight");
+  }
   await expect(time(page)).toHaveAttribute("datetime", stamp(300));
   await page.keyboard.press("End");
   await page.keyboard.press("ArrowRight");
   await expect(time(page)).toHaveAttribute("datetime", stamp(599));
-  for (const key of ["Enter", "Space"]) await page.keyboard.press(key);
+  for (const key of ["Enter", "Space"]) {
+    await page.keyboard.press(key);
+  }
   await expect(time(page)).toHaveAttribute("datetime", stamp(599));
   await pointer(page, 150);
   await page.mouse.move(0, 0);
@@ -217,7 +225,9 @@ test("real native keyboard, approved Enter/Space, global Escape and focused leav
   await pointer(page, 299);
   await control.evaluate((element) =>
     element.addEventListener("keydown", (event) => {
-      if (!(event instanceof KeyboardEvent)) return;
+      if (!(event instanceof KeyboardEvent)) {
+        return;
+      }
       event.stopPropagation();
       element.setAttribute("data-host-key", `${event.key}:${event.defaultPrevented}`);
     }),
@@ -262,7 +272,7 @@ test("waiting focus resolves latest once, unavailable Escape cancels intent, sta
   await expect(page.locator("[data-output-axes]")).toContainText("20");
 });
 
-for (const width of [283, 403, 960, 1920])
+for (const width of [283, 403, 960, 1920]) {
   test(`literal native geometry at chart width ${width}`, async ({ page }) => {
     await page.setViewportSize({ width: Math.max(width + 100, 1280), height: 900 });
     await start(page);
@@ -290,16 +300,18 @@ for (const width of [283, 403, 960, 1920])
     await pointer(page, 599);
     await expect(time(page)).toHaveAttribute("datetime", stamp(599));
   });
+}
 
-for (const width of [360, 375, 480, 1280])
-  for (const theme of ["light", "dark"])
+for (const width of [360, 375, 480, 1280]) {
+  for (const theme of ["light", "dark"]) {
     for (const mode of ["popover", "fallback"]) {
       test(`viewport axes and scoped tooltip ${width} ${theme} ${mode}`, async ({ page }, info) => {
         await page.setViewportSize({ width, height: 812 });
-        if (mode === "fallback")
+        if (mode === "fallback") {
           await page.addInitScript(() =>
             Object.defineProperty(HTMLElement.prototype, "showPopover", { value: undefined }),
           );
+        }
         await start(page);
         await page.evaluate(
           (dark) => document.documentElement.classList.toggle("dark", dark),
@@ -307,8 +319,9 @@ for (const width of [360, 375, 480, 1280])
         );
         await page.evaluate(() => {
           const main = document.querySelector("main");
-          if (main == null)
+          if (main == null) {
             throw new Error('Missing browser fixture value: document.querySelector("main")');
+          }
           const shell = document.createElement("div");
           shell.id = "scrolling-shell";
           shell.style.cssText = "position:fixed;inset:0;overflow:auto;transform:translateZ(0)";
@@ -317,16 +330,18 @@ for (const width of [360, 375, 480, 1280])
           document.body.append(shell);
           shell.append(spacer, main);
           const element2 = document.querySelector(".live-output-rate-surface");
-          if (element2 == null)
+          if (element2 == null) {
             throw new Error(
               'Missing browser fixture value: document.querySelector(".live-output-rate-surface")',
             );
+          }
           shell.scrollTop = element2.getBoundingClientRect().top - 500;
         });
         await page.locator(".live-output-rate-surface").evaluate((element) => {
           const parentElement2 = element.parentElement;
-          if (parentElement2 == null)
+          if (parentElement2 == null) {
             throw new Error("Missing browser fixture value: element.parentElement");
+          }
           parentElement2.style.overflow = "hidden";
         });
         expect(
@@ -397,7 +412,9 @@ for (const width of [360, 375, 480, 1280])
         expect(axes.labels.every((label) => label.font === "14px")).toBe(true);
         for (const label of axes.labels) {
           expect(label.lineHeights.length).toBeGreaterThan(0);
-          for (const height of label.lineHeights) expect(height).toBeGreaterThanOrEqual(14);
+          for (const height of label.lineHeights) {
+            expect(height).toBeGreaterThanOrEqual(14);
+          }
         }
         expect(axes.labels[3].box.right).toBeLessThanOrEqual(axes.labels[4].box.left);
         expect(
@@ -442,10 +459,11 @@ for (const width of [360, 375, 480, 1280])
         await page.screenshot({ path: info.outputPath("axes-tooltip.png") });
         await page.evaluate(() => {
           const element3 = document.getElementById("scrolling-shell");
-          if (element3 == null)
+          if (element3 == null) {
             throw new Error(
               'Missing browser fixture value: document.getElementById("scrolling-shell")',
             );
+          }
           element3.scrollTop -= 30;
         });
         await withinViewport(page);
@@ -486,6 +504,8 @@ for (const width of [360, 375, 480, 1280])
         await expect(native(page)).toHaveCount(0);
       });
     }
+  }
+}
 
 test("document listener and native observer lifetimes survive same-task leave/Escape and teardown", async ({
   page,
@@ -503,8 +523,9 @@ test("document listener and native observer lifetimes survive same-task leave/Es
       if (
         type === "keydown" &&
         (options === true || (typeof options === "object" && options.capture))
-      )
+      ) {
         keys.add(listener);
+      }
       add(type, listener, options);
     }) as typeof document.addEventListener;
     document.removeEventListener = ((
@@ -512,7 +533,9 @@ test("document listener and native observer lifetimes survive same-task leave/Es
       listener: EventListenerOrEventListenerObject,
       options?: boolean | EventListenerOptions,
     ) => {
-      if (type === "keydown") keys.delete(listener);
+      if (type === "keydown") {
+        keys.delete(listener);
+      }
       remove(type, listener, options);
     }) as typeof document.removeEventListener;
     const NativeObserver = ResizeObserver;
@@ -535,10 +558,11 @@ test("document listener and native observer lifetimes survive same-task leave/Es
   expect(await page.evaluate(() => window.outputResources().keys)).toBe(1);
   await page.evaluate(() => {
     const element4 = document.querySelector(".live-output-rate-surface");
-    if (element4 == null)
+    if (element4 == null) {
       throw new Error(
         'Missing browser fixture value: document .querySelector(".live-output-rate-surface")',
       );
+    }
     element4.dispatchEvent(new MouseEvent("mouseleave"));
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   });
@@ -559,13 +583,14 @@ test("document listener and native observer lifetimes survive same-task leave/Es
   expect(await page.evaluate(() => window.outputResources())).toEqual({ keys: 0, observers: 0 });
 });
 
-for (const mode of ["popover", "fallback"])
+for (const mode of ["popover", "fallback"]) {
   test(`long localized timestamp remains bounded in ${mode}`, async ({ page }, info) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    if (mode === "fallback")
+    if (mode === "fallback") {
       await page.addInitScript(() =>
         Object.defineProperty(HTMLElement.prototype, "showPopover", { value: undefined }),
       );
+    }
     await page.addInitScript(() => {
       const format = Date.prototype.toLocaleString;
       Date.prototype.toLocaleString = function (
@@ -599,6 +624,7 @@ for (const mode of ["popover", "fallback"])
     await page.evaluate(() => window.outputFixture.update({ offset: 253402299202 }));
     await expect(time(page)).toHaveAttribute("datetime", stamp(253402299800));
   });
+}
 
 declare global {
   interface Window {

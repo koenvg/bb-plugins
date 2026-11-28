@@ -1,5 +1,6 @@
 import { act } from "react";
-import { loadPluginApp, renderSlot, type RenderedSlot } from "@get-bb/plugin-sdk/testing/app";
+import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
+import type { RenderedSlot } from "@get-bb/plugin-sdk/testing/app";
 import app from "../../app";
 import type { OutputSnapshot } from "../../contract";
 
@@ -55,7 +56,7 @@ let page: RenderedSlot | undefined;
 let footer: RenderedSlot | undefined;
 let waiting = new URLSearchParams(location.search).has("waiting");
 const rpc = () => {
-  calls++;
+  calls += 1;
   return waiting
     ? new Promise<OutputSnapshot>((resolve) => {
         release = resolve;
@@ -82,16 +83,21 @@ window.outputFixture = {
       if (waiting) {
         waiting = false;
         release?.(data());
-      } else
+      } else {
         await new Promise<void>((resolve, reject) => {
           const deadline = Date.now() + 3000;
           const check = () => {
-            if (calls > previous) resolve();
-            else if (Date.now() > deadline) reject(new Error("snapshot did not poll"));
-            else setTimeout(check, 20);
+            if (calls > previous) {
+              resolve();
+            } else if (Date.now() > deadline) {
+              reject(new Error("snapshot did not poll"));
+            } else {
+              setTimeout(check, 20);
+            }
           };
           check();
         });
+      }
     });
   },
   async connection(state) {

@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { experimental_Icon as Icon } from "@get-bb/plugin-sdk/app";
-import { Button, type ButtonProps } from "./button";
+import { Button } from "./button";
+import type { ButtonProps } from "./button";
 
 type IconActionProps = Pick<ButtonProps, "onClick" | "aria-pressed"> & {
   icon: "Eye" | "Code" | "ListView" | "RotateCcw";
@@ -15,7 +16,9 @@ export const IconAction = ({ icon, label, ...props }: IconActionProps) => {
   const [dismissed, setDismissed] = useState(false);
   const showTooltip = (hovered || focused) && !dismissed;
   useEffect(() => {
-    if (!showTooltip) return;
+    if (!showTooltip) {
+      return;
+    }
     const dismiss = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setDismissed(true);

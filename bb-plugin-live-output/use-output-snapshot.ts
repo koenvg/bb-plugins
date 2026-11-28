@@ -19,7 +19,9 @@ function createPollingOwner() {
   let stop: (() => void) | undefined;
   const publish = (next: typeof state) => {
     state = next;
-    for (const notify of consumers.keys()) notify();
+    for (const notify of consumers.keys()) {
+      notify();
+    }
   };
   const start = () => {
     // A zero-to-one subscription begins a fresh request grace period.
@@ -27,15 +29,23 @@ function createPollingOwner() {
     let active = true;
     let pending = false;
     const refresh = async () => {
-      if (!active || pending) return;
+      if (!active || pending) {
+        return;
+      }
       const rpc = consumers.values().next().value;
-      if (!rpc) return;
+      if (!rpc) {
+        return;
+      }
       pending = true;
       try {
         const snapshot = await rpc.call("snapshot");
-        if (active) publish({ snapshot, failed: false, now: Date.now(), receivedAt: Date.now() });
+        if (active) {
+          publish({ snapshot, failed: false, now: Date.now(), receivedAt: Date.now() });
+        }
       } catch {
-        if (active) publish({ ...state, failed: true });
+        if (active) {
+          publish({ ...state, failed: true });
+        }
       } finally {
         pending = false;
       }
@@ -54,7 +64,9 @@ function createPollingOwner() {
     getSnapshot: () => state,
     subscribe(rpc: SnapshotRpc, notify: () => void) {
       consumers.set(notify, rpc);
-      if (consumers.size === 1) start();
+      if (consumers.size === 1) {
+        start();
+      }
       return () => {
         consumers.delete(notify);
         if (consumers.size === 0) {

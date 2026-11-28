@@ -1,5 +1,4 @@
 import type { PluginBbSdk } from "@get-bb/plugin-sdk";
-type ThreadListResult = Awaited<ReturnType<PluginBbSdk["threads"]["list"]>>;
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fileURLToPath } from "node:url";
 import {
@@ -10,9 +9,13 @@ import {
 import plugin from "./server";
 import { snapshotSchema } from "./contract";
 
+type ThreadListResult = Awaited<ReturnType<PluginBbSdk["threads"]["list"]>>;
+
 const hosts: ReturnType<typeof createFakePluginHost>["harness"][] = [];
 afterEach(async () => {
-  for (const host of hosts.splice(0)) await host.lifecycle.dispose();
+  for (const host of hosts.splice(0)) {
+    await host.lifecycle.dispose();
+  }
   vi.useRealTimers();
 });
 
@@ -128,7 +131,9 @@ describe("public plugin boundary", () => {
       sdk: {
         threads: {
           list: async () => {
-            if (!first) return [];
+            if (!first) {
+              return [];
+            }
             first = false;
             return new Promise<ThreadListResult>((resolve) => {
               release = resolve;

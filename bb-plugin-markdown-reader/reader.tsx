@@ -2,17 +2,17 @@ import { useEffect, useState, useMemo, useId, useRef, useCallback } from "react"
 import type { ComponentType } from "react";
 import { Button } from "./components/ui/button";
 import { IconAction } from "./components/ui/icon-action";
-import {
-  MarkdownDocument,
-  createDocumentModel,
-  type LineRequest,
-} from "@bb-plugins/markdown-document";
+import { MarkdownDocument, createDocumentModel } from "@bb-plugins/markdown-document";
+import type { LineRequest } from "@bb-plugins/markdown-document";
 import "@bb-plugins/markdown-document/style.css";
 import type { ReaderTarget, ReadResult, TextSnapshot } from "./source";
 import { revealInReader } from "./navigation";
-import { DestinationProvider, type ResolveDocumentDestinations } from "./destination-view";
-import { SelectionAction, type ExcerptDestination } from "./selection";
+import { DestinationProvider } from "./destination-view";
+import type { ResolveDocumentDestinations } from "./destination-view";
+import { SelectionAction } from "./selection";
+import type { ExcerptDestination } from "./selection";
 import type { DestinationRequest } from "./destination-types";
+
 const NO_DESTINATIONS: DestinationRequest[] = [];
 
 export type ReadDocument = (target: ReaderTarget) => Promise<ReadResult>;
@@ -40,15 +40,18 @@ export const Reader = ({
     result: ReadResult;
     snapshot: TextSnapshot | null;
   } | null>(null);
-  if (request.target !== target || request.readDocument !== readDocument)
+  if (request.target !== target || request.readDocument !== readDocument) {
     setRequest({ target, readDocument, revision: request.revision });
+  }
   const refresh = () =>
     setRequest((previous) => ({ ...previous, revision: previous.revision + 1 }));
   const [view, setView] = useState<"preview" | "raw">(lineRange ? "raw" : "preview");
   const [previousLineRange, setPreviousLineRange] = useState(lineRange);
   if (previousLineRange !== lineRange) {
     setPreviousLineRange(lineRange);
-    if (lineRange != null) setView("raw");
+    if (lineRange != null) {
+      setView("raw");
+    }
   }
   const [fallback, setFallback] = useState(false);
   const result = settled?.request === request ? settled.result : null;
@@ -62,19 +65,24 @@ export const Reader = ({
     [snapshot, namespace],
   );
   const reveal = useCallback((element: HTMLElement) => {
-    if (root.current) revealInReader(root.current, element);
+    if (root.current) {
+      revealInReader(root.current, element);
+    }
   }, []);
   const navigation = useMemo(() => ({ container: root, reveal }), [reveal]);
   useEffect(() => {
-    if (fallback) return;
+    if (fallback) {
+      return;
+    }
     let current = true;
     const settle = (result: ReadResult) => {
-      if (current)
+      if (current) {
         setSettled((previous) => ({
           request,
           result,
           snapshot: result.kind === "ready" ? result.snapshot : (previous?.snapshot ?? null),
         }));
+      }
     };
     void request.readDocument(request.target).then(settle, (error) =>
       settle({
@@ -89,7 +97,9 @@ export const Reader = ({
     };
   }, [request, fallback]);
 
-  if (fallback) return <Original />;
+  if (fallback) {
+    return <Original />;
+  }
   const path = snapshot?.target.path ?? target.path;
   const filenameStart = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1;
   const filename = path.slice(filenameStart) || path;

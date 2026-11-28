@@ -2,7 +2,8 @@ import { fail as missingValue } from "node:assert/strict";
 import { afterEach, expect, it, vi } from "vitest";
 import { createViewStore } from "./view-store.js";
 import { restoreViewHistory } from "../../view-history.js";
-import { boundedValue, VIEW_BYTES, type ViewState } from "../../subagents-contract.js";
+import { boundedValue, VIEW_BYTES } from "../../subagents-contract.js";
+import type { ViewState } from "../../subagents-contract.js";
 
 const owner = { sessionId: "pi", sessionFile: "/owned/session", generation: 1 };
 const node = { id: "run", kind: "subagent", label: "reviewer", state: "running" } as const;
@@ -29,7 +30,7 @@ it("publishes oversized observations only when rows change, including an omitted
   expect(states[0]?.omitted).toBeGreaterThan(0);
   expect(states[0]?.rows.some((row) => row.runId === "run-0")).toBe(false);
   expect(states[0]?.rows.some((row) => row.kind === "step" && !row.parentId)).toBe(true);
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 9; i += 1) {
     view.background(session, structuredClone(roots), false);
     vi.advanceTimersByTime(275);
   }
@@ -56,8 +57,9 @@ it("publishes oversized observations only when rows change, including an omitted
   view.background(session, structuredClone(completed), false);
   vi.advanceTimersByTime(275);
   expect(states).toHaveLength(3);
-  for (const state of states)
+  for (const state of states) {
     expect(Buffer.byteLength(JSON.stringify(state))).toBeLessThanOrEqual(65_536);
+  }
 });
 
 it("publishes the terminal step's capture when its unchanged workflow was omitted", () => {
@@ -110,7 +112,7 @@ it("publishes all twenty useful emoji capture summaries inside the complete JSON
     (state) => states.push(state),
     () => 1,
   );
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 20; i += 1) {
     const target =
       view.background(owner, [{ ...node, id: `run-${i}`, state: "complete" }], false)[0] ??
       missingValue("Expected a non-null value");
@@ -137,8 +139,9 @@ it("publishes all twenty useful emoji capture summaries inside the complete JSON
   ).toBe(true);
   expect(last.rows.some((row) => row.capture?.truncated?.finalOutput)).toBe(true);
   expect(last.rows.some((row) => (row.capture?.truncated?.messages ?? 0) > 0)).toBe(true);
-  for (const state of states)
+  for (const state of states) {
     expect(Buffer.byteLength(JSON.stringify(state))).toBeLessThanOrEqual(65536);
+  }
   expect(restoreViewHistory([last])).toEqual(last);
   expect(restoreViewHistory([restoreViewHistory([last])])).toEqual(last);
 });
@@ -176,7 +179,9 @@ it("keeps legacy-readable exact boundary and escape-heavy history but fits its r
     restoreViewHistory([exact]) ?? missingValue("Expected restoreViewHistory([exact])");
   expect(replay.rows).toHaveLength(11);
   expect(Buffer.byteLength(JSON.stringify(replay))).toBeLessThanOrEqual(65536);
-  for (const row of rows) row.capture.finalOutput = '\u0000"\\😀'.repeat(1000);
+  for (const row of rows) {
+    row.capture.finalOutput = '\u0000"\\😀'.repeat(1000);
+  }
   const escaped =
     restoreViewHistory([{ ...exact, rows }]) ?? missingValue("Expected a non-null value");
   expect(escaped.rows).toHaveLength(11);
@@ -195,7 +200,7 @@ it("uses a fixed progress deadline without starvation and flushes terminal and l
   );
   view.background(owner, [node], false);
   expect(states).toHaveLength(1);
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 10; i += 1) {
     view.background(owner, [{ ...node, label: `progress-${i}` }], false);
     vi.advanceTimersByTime(24);
   }
@@ -258,7 +263,9 @@ it("retries an identical receipt after a thrown publication instead of rememberi
   const states: ViewState[] = [];
   const view = createViewStore(
     (state) => {
-      if (reject) throw new Error("offline");
+      if (reject) {
+        throw new Error("offline");
+      }
       states.push(state);
     },
     () => 1,

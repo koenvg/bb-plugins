@@ -2,6 +2,7 @@ import { fail as missingValue } from "node:assert/strict";
 import { afterEach, expect, it, vi } from "vitest";
 import { createViewStore } from "./view-store.js";
 import type { ViewState } from "../../subagents-contract.js";
+
 const owner = { sessionId: "pi", sessionFile: "/owned/session", generation: 1 };
 const node = { id: "r", label: "reader", kind: "subagent", state: "running" } as const;
 afterEach(() => vi.useRealTimers());
@@ -12,13 +13,19 @@ it("ignores timestamp-only receipt floods without postponing changed progress", 
   const states: ViewState[] = [];
   const view = createViewStore(
     (state) => states.push(state),
-    () => now++,
+    () => {
+      const previous = now;
+      now += 1;
+      return previous;
+    },
   );
   view.background(owner, [node], false);
-  for (let i = 0; i < 1000; i++) view.background(owner, [node], false);
+  for (let i = 0; i < 1000; i += 1) {
+    view.background(owner, [node], false);
+  }
   expect(states).toHaveLength(1);
-  for (let wave = 0; wave < 3; wave++) {
-    for (let i = 0; i < 25; i++) {
+  for (let wave = 0; wave < 3; wave += 1) {
+    for (let i = 0; i < 25; i += 1) {
       view.background(owner, [{ ...node, label: `wave-${wave}-${i}` }], false);
       vi.advanceTimersByTime(10);
     }

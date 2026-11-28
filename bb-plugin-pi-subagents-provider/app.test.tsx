@@ -193,7 +193,9 @@ it("registers a thread action tab that restores the requested captured child", a
       slot.id === "subagents" && slot.context.kind === "thread" && slot.availability === "action",
   );
   expect(tab).toMatchObject({ id: "subagents", title: "Subagents", icon: "Users" });
-  if (!tab) throw new Error("Subagents thread action tab is missing");
+  if (!tab) {
+    throw new Error("Subagents thread action tab is missing");
+  }
   const list = vi.fn<PluginBrowserBbSdk["threads"]["events"]["list"]>(async () => [
     {
       id: "event-1",

@@ -1,6 +1,7 @@
 import { fail as missingValue } from "node:assert/strict";
 import { expect, it } from "vitest";
 import { parseViewState, viewSchema } from "./subagents-contract.js";
+
 it("validates bounded versioned persisted view state", () => {
   const state = {
     kind: "pi-subagents-view",
@@ -80,8 +81,9 @@ it("accepts optional capture enrichment and legacy version-1 captures", () => {
     { provider: "p", model: "m", capturedAt: -1 },
     { provider: "p", model: "m", capturedAt: "9" },
     { provider: "p", capturedAt: 9 },
-  ])
+  ]) {
     expect(parseViewState(withCapture({ ...enriched, resolvedModel }))).toBeUndefined();
+  }
   for (const metadata of [{ name: "n".repeat(161) }, { name: "" }, { isError: "true" }]) {
     expect(
       parseViewState(

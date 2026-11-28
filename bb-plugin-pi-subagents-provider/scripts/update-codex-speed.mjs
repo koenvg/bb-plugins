@@ -35,10 +35,8 @@ for (const path of [
 const entry = "dist/index.js";
 const capabilityModule = "dist/capabilities.js";
 const capabilitySource = verifiedFiles.get(capabilityModule);
-const standaloneMessage =
-  "super(`Speed: ${category}. Select /speed default or use /speed refresh.`);";
-const managedMessage =
-  "super(`Speed: ${category}. Select Default in the BB speed selector or use /speed refresh.`);";
+const standaloneMessage = `super(\`Speed: \${category}. Select /speed default or use /speed refresh.\`);`;
+const managedMessage = `super(\`Speed: \${category}. Select Default in the BB speed selector or use /speed refresh.\`);`;
 if (capabilitySource.split(standaloneMessage).length !== 2) {
   throw new Error("Pinned SpeedError constructor changed. Review the BB recovery profile.");
 }
@@ -63,7 +61,9 @@ const bundled = (
               return { path: entry, namespace: "bb-speed" };
             }
             if (namespace === "bb-speed") {
-              if (path === "node:crypto") return { path, external: true };
+              if (path === "node:crypto") {
+                return { path, external: true };
+              }
               const resolved = posix.join(posix.dirname(importer), path);
               if (path.startsWith(".") && resolved.endsWith(".js") && verifiedFiles.has(resolved)) {
                 return { path: resolved, namespace: "bb-speed" };

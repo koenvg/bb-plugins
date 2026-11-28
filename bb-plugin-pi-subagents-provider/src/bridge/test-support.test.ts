@@ -45,7 +45,9 @@ it("reaps an uncooperative fixture before removing its workspace", async () => {
     expect(existsSync(harness.workspaceDir)).toBe(false);
   } finally {
     for (const pid of pids) {
-      if (isAlive(pid)) process.kill(pid, "SIGKILL");
+      if (isAlive(pid)) {
+        process.kill(pid, "SIGKILL");
+      }
     }
     await harness.teardown();
   }
@@ -92,7 +94,9 @@ it("settles interrupted startup before removing launch files and preserves the s
     expect(response.error?.message).toContain("signal SIGKILL");
   } finally {
     for (const pid of pids) {
-      if (isAlive(pid)) process.kill(pid, "SIGKILL");
+      if (isAlive(pid)) {
+        process.kill(pid, "SIGKILL");
+      }
     }
     await starting;
     await harness.teardown();

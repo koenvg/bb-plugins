@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { createSourceReader, type SourceAdapter, type ReaderTarget } from "../source";
+import { createSourceReader } from "../source";
+import type { SourceAdapter, ReaderTarget } from "../source";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const targets: ReaderTarget[] = [
@@ -47,7 +48,7 @@ function setup() {
       sizeBytes: 6,
     })),
     imageUrl: vi.fn(
-      async () => `/api/v1/plugins/markdown-reader/http/image?asset=image${++images}`,
+      async () => `/api/v1/plugins/markdown-reader/http/image?asset=image${(images += 1)}`,
     ),
   };
   return { adapter, reader: createSourceReader(adapter) };

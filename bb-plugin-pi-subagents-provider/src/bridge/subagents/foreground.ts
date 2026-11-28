@@ -1,7 +1,9 @@
 import { describeObservedActivity } from "../../observed-activity.js";
 import { z } from "zod";
-import { boundedValue, type ViewRow } from "../../subagents-contract.js";
+import { boundedValue } from "../../subagents-contract.js";
+import type { ViewRow } from "../../subagents-contract.js";
 import type { ViewOwner } from "./view-store.js";
+
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -15,16 +17,27 @@ function executionState(
   progress: Record<string, unknown>,
   final: boolean,
 ): ViewRow["state"] {
-  if (row.detached === true || progress.status === "detached") return "detached";
-  if (row.interrupted === true) return "unknown";
-  if (row.stopped === true || row.timedOut === true) return "stopped";
+  if (row.detached === true || progress.status === "detached") {
+    return "detached";
+  }
+  if (row.interrupted === true) {
+    return "unknown";
+  }
+  if (row.stopped === true || row.timedOut === true) {
+    return "stopped";
+  }
   if (
     progress.status === "failed" ||
     (final && (row.error || (typeof row.exitCode === "number" && row.exitCode !== 0)))
-  )
+  ) {
     return "failed";
-  if (progress.status === "completed" || (final && row.exitCode === 0)) return "complete";
-  if (final) return "unknown";
+  }
+  if (progress.status === "completed" || (final && row.exitCode === 0)) {
+    return "complete";
+  }
+  if (final) {
+    return "unknown";
+  }
   return progress.status === "pending" ? "queued" : "running";
 }
 const identity = z.object({
@@ -42,17 +55,22 @@ export function foregroundRows(
   final: boolean,
   now: number,
 ): ViewRow[] {
-  if (!boundedValue(details, 128 * 1024)) return [];
+  if (!boundedValue(details, 128 * 1024)) {
+    return [];
+  }
   const parsed = identity.safeParse(details);
   if (
     !parsed.success ||
     parsed.data.mode === "management" ||
     record(details).background === true ||
     record(details).asyncId !== undefined
-  )
+  ) {
     return [];
+  }
   const d = parsed.data;
-  if (new Set(d.results.map((r) => r.index)).size !== d.results.length) return [];
+  if (new Set(d.results.map((r) => r.index)).size !== d.results.length) {
+    return [];
+  }
   return d.results.map((r) => {
     const summary = record(r.progressSummary);
     const rootProgress = Array.isArray(record(details).progress)
@@ -118,14 +136,16 @@ export function foregroundRows(
       ? (progress.recentOutput.filter((x) => typeof x === "string") as string[])
       : [];
     const usedRecent = !messages.length;
-    if (usedRecent)
-      for (const value of recent.slice(-10))
+    if (usedRecent) {
+      for (const value of recent.slice(-10)) {
         messages.push({
           role: "assistant",
           kind: "text",
           text: value.slice(0, 1000),
           textTruncated: value.length > 1000,
         });
+      }
+    }
     return {
       id: JSON.stringify([owner.sessionId, "foreground", d.runId, r.index]),
       runId: d.runId,

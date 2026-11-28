@@ -42,9 +42,12 @@ function discovery(configured: string, discovered = configured) {
   const discoveryURL = configured.replace(/\/$/, "") + "/.well-known/openid-configuration";
   return vi.fn<typeof fetch>(async (input) => {
     const url = String(input);
-    if (url === discoveryURL)
+    if (url === discoveryURL) {
       return Response.json({ issuer: discovered, jwks_uri: "https://issuer.example.org/keys" });
-    if (url === "https://issuer.example.org/keys") return Response.json(jwks);
+    }
+    if (url === "https://issuer.example.org/keys") {
+      return Response.json(jwks);
+    }
     throw new Error("Unexpected discovery or key URL: " + url);
   });
 }

@@ -2,20 +2,14 @@ import { fail as missingValue } from "node:assert/strict";
 import { afterEach, expect, it, vi } from "vitest";
 import { experimental_createDeltaAssembler as createAssembler } from "@get-bb/plugin-sdk/provider-bridge/testing";
 import { threadDeltaSchema } from "@get-bb/plugin-sdk/provider-bridge";
-import {
-  startFakePiBridge,
-  FULL_PERMISSION_OPTIONS,
-  type FakePiBridgeHarness,
-} from "./test-support.js";
+import { startFakePiBridge, FULL_PERMISSION_OPTIONS } from "./test-support.js";
+import type { FakePiBridgeHarness } from "./test-support.js";
 import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import {
-  parseViewState,
-  VIEW_EXTENSION_KIND,
-  VIEW_KIND,
-  type ViewRow,
-} from "../subagents-contract.js";
+import { parseViewState, VIEW_EXTENSION_KIND, VIEW_KIND } from "../subagents-contract.js";
+import type { ViewRow } from "../subagents-contract.js";
 import { restoreViewHistory } from "../view-history.js";
+
 let harness: FakePiBridgeHarness | undefined;
 afterEach(async () => {
   await harness?.teardown();
@@ -24,7 +18,9 @@ afterEach(async () => {
 async function start(hold = false) {
   vi.stubEnv("FAKE_PI_SUBAGENT_PROTOCOL", "1");
   vi.stubEnv("FAKE_PI_VERSION", "1.0.0");
-  if (hold) vi.stubEnv("FAKE_PI_SUBAGENT_HOLD", "1");
+  if (hold) {
+    vi.stubEnv("FAKE_PI_SUBAGENT_HOLD", "1");
+  }
   harness = await startFakePiBridge({
     prefix: "bb-pi-subagent-",
     initialize: true,
@@ -61,7 +57,9 @@ function nativeStatus(delta: Record<string, unknown>) {
   return item?.type === "backgroundTask" ? item.status : undefined;
 }
 function hasOwnedFinalCapture(delta: Record<string, unknown>, sessionId: string): boolean {
-  if (delta.kind !== "extension.state" || delta.extensionKind !== VIEW_EXTENSION_KIND) return false;
+  if (delta.kind !== "extension.state" || delta.extensionKind !== VIEW_EXTENSION_KIND) {
+    return false;
+  }
   return (
     parseViewState(delta.payload)?.rows.some(
       (row) =>
@@ -130,13 +128,17 @@ it("assembles background activity after parent idle and settles once with the sa
   expect(active.assembler.getOpenTurnId("thr_owned")).toBeUndefined();
   const opened = new Set<string>();
   for (const event of active.events) {
-    if (!("item" in event) || event.item.type !== "backgroundTask") continue;
-    if (event.type === "item/started") opened.add(event.item.id);
-    else
+    if (!("item" in event) || event.item.type !== "backgroundTask") {
+      continue;
+    }
+    if (event.type === "item/started") {
+      opened.add(event.item.id);
+    } else {
       expect(
         opened.has(event.item.id),
         "BB requires item/started before native background progress",
       ).toBe(true);
+    }
   }
   expect(opened.size).toBe(1);
   expect(active.items.at(-1)).toMatchObject({

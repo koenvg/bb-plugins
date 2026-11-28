@@ -1,5 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore, type RefObject } from "react";
-import { offsetFromTop, pinToTop, type PinTarget } from "../../review-ui/pin-to-top";
+import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
+import type { RefObject } from "react";
+import { offsetFromTop, pinToTop } from "../../review-ui/pin-to-top";
+import type { PinTarget } from "../../review-ui/pin-to-top";
 import { stickyHeaderHeight } from "../../review-ui/review-file-diff";
 import type { CommentStop } from "../core/comment-stops";
 import type { JumpMark } from "./jump-highlight";
@@ -31,21 +33,29 @@ export function useCommentNavigation(
   const { current, jumpMark } = useSyncExternalStore(session.subscribe, session.read);
 
   useLayoutEffect(() => {
-    if (stops.length === 0) session.releasePin();
+    if (stops.length === 0) {
+      session.releasePin();
+    }
   }, [session, stops.length]);
 
   useEffect(() => {
     const area = scrollArea.current;
-    if (area === null) return;
+    if (area === null) {
+      return;
+    }
     const updateCurrent = () => {
       const currentArea = scrollArea.current;
-      if (currentArea === null || stops.length === 0) return;
+      if (currentArea === null || stops.length === 0) {
+        return;
+      }
       session.measure(session.pinnedIndex(stops) ?? currentIndex(currentArea, stops));
     };
     updateCurrent();
     let frame: number | null = null;
     const schedule = () => {
-      if (frame !== null) return;
+      if (frame !== null) {
+        return;
+      }
       frame = requestAnimationFrame(() => {
         frame = null;
         updateCurrent();
@@ -53,11 +63,15 @@ export function useCommentNavigation(
     };
     area.addEventListener("scroll", schedule, { passive: true });
     const observer = new ResizeObserver(schedule);
-    if (content.current !== null) observer.observe(content.current);
+    if (content.current !== null) {
+      observer.observe(content.current);
+    }
     return () => {
       area.removeEventListener("scroll", schedule);
       observer.disconnect();
-      if (frame !== null) cancelAnimationFrame(frame);
+      if (frame !== null) {
+        cancelAnimationFrame(frame);
+      }
     };
   }, [scrollArea, content, stops, session]);
 
@@ -83,7 +97,9 @@ function createNavigationSession() {
   const listeners = new Set<() => void>();
   const publish = (next: typeof snapshot) => {
     snapshot = next;
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+      listener();
+    }
   };
   return {
     read: () => snapshot,
@@ -92,12 +108,18 @@ function createNavigationSession() {
       return () => listeners.delete(listener);
     },
     measure(current: number) {
-      if (current !== snapshot.current) publish({ ...snapshot, current });
+      if (current !== snapshot.current) {
+        publish({ ...snapshot, current });
+      }
     },
     pinnedIndex(stops: readonly CommentStop[]): number | null {
-      if (pin === null) return null;
+      if (pin === null) {
+        return null;
+      }
       const index = indexOf(stops, pin.stop);
-      if (index === -1) pin.release();
+      if (index === -1) {
+        pin.release();
+      }
       return index === -1 ? null : index;
     },
     releasePin() {
@@ -113,7 +135,9 @@ function createNavigationSession() {
         content,
         () => locate(area, stop),
         () => {
-          if (pin === entry) pin = null;
+          if (pin === entry) {
+            pin = null;
+          }
         },
       );
     },
@@ -129,7 +153,9 @@ function createJumpControls(
   return {
     step(direction) {
       const area = scrollArea.current;
-      if (area === null || stops.length === 0) return;
+      if (area === null || stops.length === 0) {
+        return;
+      }
       const index = wrap(
         targetIndex(area, stops, session.pinnedIndex(stops), direction),
         stops.length,
@@ -138,9 +164,13 @@ function createJumpControls(
     },
     jumpToFirstThread(threadIds) {
       const area = scrollArea.current;
-      if (area === null) return;
+      if (area === null) {
+        return;
+      }
       const index = stops.findIndex(({ kind, id }) => kind === "thread" && threadIds.has(id));
-      if (index !== -1) session.jump(area, content.current, index, stops[index]);
+      if (index !== -1) {
+        session.jump(area, content.current, index, stops[index]);
+      }
     },
   };
 }
@@ -151,7 +181,9 @@ function targetIndex(
   pinnedIndex: number | null,
   direction: StepDirection,
 ): number {
-  if (pinnedIndex !== null) return pinnedIndex + direction;
+  if (pinnedIndex !== null) {
+    return pinnedIndex + direction;
+  }
   const current = currentIndex(area, stops);
   const place = locate(area, stops[current]);
   const offset = place === null ? 0 : offsetFromTop(area, place);
@@ -177,7 +209,9 @@ function locate(area: HTMLElement, stop: CommentStop): (PinTarget & { isCard: bo
   if (card !== null) {
     return { element: card, inset: stickyHeaderHeight(card) + CARD_GAP_PX, isCard: true };
   }
-  if (stop.filePath === null) return null;
+  if (stop.filePath === null) {
+    return null;
+  }
   const section = area.querySelector<HTMLElement>(
     `section[data-path="${CSS.escape(stop.filePath)}"]`,
   );

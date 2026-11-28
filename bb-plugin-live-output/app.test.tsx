@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent } from "@testing-library/react";
-import { loadPluginApp, renderSlot, type RenderedSlot } from "@get-bb/plugin-sdk/testing/app";
+import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
+import type { RenderedSlot } from "@get-bb/plugin-sdk/testing/app";
 import app from "./app";
 import type { OutputSnapshot } from "./contract";
 import { readout, queryReadout, move, leave } from "./chart-test-support";
@@ -309,11 +310,14 @@ describe("native Live Output page", () => {
     let hang = false;
     let release!: (value: OutputSnapshot) => void;
     const view = await mount(() => {
-      if (fail) throw new Error("offline");
-      if (hang)
+      if (fail) {
+        throw new Error("offline");
+      }
+      if (hang) {
         return new Promise((resolve) => {
           release = resolve;
         });
+      }
       return snapshot();
     });
     fail = true;
@@ -399,6 +403,8 @@ describe("native Live Output page", () => {
     requireFixtureValue(slot).lifecycle.unmount();
     slot = undefined;
     expect(observers.length).toBeGreaterThanOrEqual(2);
-    for (const observer of observers) expect(observer.disconnect).toHaveBeenCalledOnce();
+    for (const observer of observers) {
+      expect(observer.disconnect).toHaveBeenCalledOnce();
+    }
   });
 });

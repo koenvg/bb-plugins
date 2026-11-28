@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 import { experimental_Icon as Icon } from "@get-bb/plugin-sdk/app";
 import type { TextSnapshot } from "./source";
 
@@ -32,9 +33,14 @@ function selectedLines(root: Element, range: Range, text: string) {
   let end = 1;
   for (const match of text.matchAll(/\r\n|\r|\n/g)) {
     const nextLineOffset = match.index + match[0].length;
-    if (nextLineOffset <= startOffset) start++;
-    if (nextLineOffset < endOffset) end++;
-    else break;
+    if (nextLineOffset <= startOffset) {
+      start += 1;
+    }
+    if (nextLineOffset < endOffset) {
+      end += 1;
+    } else {
+      break;
+    }
   }
   return { start, end };
 }
@@ -111,8 +117,9 @@ export const SelectionAction = ({
     const element = panel.current;
     const doc = element?.ownerDocument;
     const win = doc?.defaultView;
-    if (!snapshot || key === undefined || available === undefined || !element || !doc || !win)
+    if (!snapshot || key === undefined || available === undefined || !element || !doc || !win) {
       return;
+    }
     const coarse = win.matchMedia?.("(pointer: coarse)");
     let dragging = false;
     const dismiss = () => {
@@ -122,7 +129,9 @@ export const SelectionAction = ({
       setCapture(null);
     };
     const report = () => {
-      if (dragging || menu.current?.contains(doc.activeElement)) return;
+      if (dragging || menu.current?.contains(doc.activeElement)) {
+        return;
+      }
       if (coarse?.matches) {
         dismiss();
         return;
@@ -141,8 +150,9 @@ export const SelectionAction = ({
         previous.startOffset === range.startOffset &&
         previous.endContainer === range.endContainer &&
         previous.endOffset === range.endOffset
-      )
+      ) {
         return;
+      }
       const text = selection.toString();
       if (
         !root.contains(range.startContainer) ||
@@ -166,25 +176,34 @@ export const SelectionAction = ({
       setCapture(next);
     };
     const down = (event: PointerEvent) => {
-      if (menu.current?.contains(event.target as Node)) return;
+      if (menu.current?.contains(event.target as Node)) {
+        return;
+      }
       dismiss();
       dragging = true;
       const root = panel.current?.querySelector(view === "raw" ? ".mr-raw" : ".mr-prose");
-      if (root?.contains(event.target as Node)) dismissed.current = null;
+      if (root?.contains(event.target as Node)) {
+        dismissed.current = null;
+      }
     };
     const up = (event: PointerEvent) => {
       dragging = false;
-      if (!menu.current?.contains(event.target as Node)) report();
+      if (!menu.current?.contains(event.target as Node)) {
+        report();
+      }
     };
     const keyboard = (event: KeyboardEvent) => {
-      if (event.key === "Escape") dismiss();
+      if (event.key === "Escape") {
+        dismiss();
+      }
     };
     const keyup = (event: KeyboardEvent) => {
       if (
         event.shiftKey &&
         ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)
-      )
+      ) {
         report();
+      }
     };
     doc.addEventListener("selectionchange", report);
     doc.addEventListener("pointerdown", down, true);
@@ -208,7 +227,9 @@ export const SelectionAction = ({
   }, [selectionScope]);
   const current = capture?.scope === selectionScope ? capture : null;
   useLayoutEffect(() => {
-    if (!current || !menu.current || !panel.current) return;
+    if (!current || !menu.current || !panel.current) {
+      return;
+    }
     const bounds = panel.current.getBoundingClientRect();
     const rect = menu.current.getBoundingClientRect();
     const left = Math.max(
@@ -223,7 +244,9 @@ export const SelectionAction = ({
   }, [current, panel]);
   const activate = () => {
     const selected = pending.current;
-    if (!current || selected !== current || !destination?.available) return;
+    if (!current || selected !== current || !destination?.available) {
+      return;
+    }
     pending.current = null;
     setCapture(null);
     // Consume before focus or insertion can fire another browser event.

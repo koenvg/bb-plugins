@@ -2,26 +2,24 @@ import { useEffect, useState } from "react";
 import {
   experimental_NewThreadComposer as NewThreadComposer,
   useRpc,
-  type NewThreadComposerProps,
-  type NewThreadRequest,
 } from "@get-bb/plugin-sdk/app";
+import type { NewThreadComposerProps, NewThreadRequest } from "@get-bb/plugin-sdk/app";
 import type { LinkedQueuePr, ReviewQueueView, rpcContract } from "../contract";
 import { buildReviewPrompt } from "../core/review-prompt";
 import { Icon } from "@/components/ui/icon";
 import { messageOf } from "./error-message";
 import { Notice } from "./feedback";
-import {
-  LIST_ROUTE,
-  usePullRequestsNavigation,
-  type PullRequestsRoute,
-} from "./pull-requests-routes";
+import { LIST_ROUTE, usePullRequestsNavigation } from "./pull-requests-routes";
+import type { PullRequestsRoute } from "./pull-requests-routes";
 import type { ReviewQueueState } from "./use-review-queue";
 
 type ReviewEnvironment = NewThreadComposerProps["defaultEnvironment"];
 
 // bb drops a host seed that has no hostId and falls back to the project checkout.
 function reviewEnvironment(hostId: string | null): ReviewEnvironment {
-  if (hostId === null) return undefined;
+  if (hostId === null) {
+    return undefined;
+  }
   return {
     type: "host",
     hostId,
@@ -54,9 +52,13 @@ type ReviewRoute = Extract<PullRequestsRoute, { kind: "review" }>;
 function findReviewRequest(view: ReviewQueueView | null, route: ReviewRoute): LinkedQueuePr | null {
   const repo = route.repo.toLowerCase();
   for (const group of [...(view?.needsReview ?? []), ...(view?.reviewed ?? [])]) {
-    if (group.repo.toLowerCase() !== repo) continue;
+    if (group.repo.toLowerCase() !== repo) {
+      continue;
+    }
     const pr = group.prs.find((candidate) => candidate.number === route.number);
-    if (pr !== undefined) return pr;
+    if (pr !== undefined) {
+      return pr;
+    }
   }
   return null;
 }
@@ -71,7 +73,9 @@ export const ReviewComposerPage = ({
   const navigation = usePullRequestsNavigation();
   const [latchedPr, setLatchedPr] = useState<LinkedQueuePr | null>(null);
   const pr = latchedPr ?? findReviewRequest(queue.view, route);
-  if (latchedPr === null && pr !== null) setLatchedPr(pr);
+  if (latchedPr === null && pr !== null) {
+    setLatchedPr(pr);
+  }
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
       <header className="flex min-w-0 items-center gap-2">
@@ -124,7 +128,9 @@ const ReviewComposer = ({ pr, projectId }: { pr: LinkedQueuePr; projectId: strin
     }
   }
 
-  if (!settled) return <Notice>Loading pull request…</Notice>;
+  if (!settled) {
+    return <Notice>Loading pull request…</Notice>;
+  }
 
   return (
     <>

@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { checkUpstream, runOutput, type Transport } from "./checker.ts";
+import { checkUpstream, runOutput } from "./checker.ts";
+import type { Transport } from "./checker.ts";
 
 const base = "a".repeat(40);
 const head = "b".repeat(40);
@@ -21,9 +22,10 @@ function fixture(paths: string[], before: string[] = []): Transport {
   const newTree = gitTree(paths, "after");
   return (path) =>
     Promise.try(() => {
-      if (path.includes("/branches/"))
+      if (path.includes("/branches/")) {
         return { status: 200, data: { commit: { sha: head } }, next: false };
-      if (path.includes("/compare/"))
+      }
+      if (path.includes("/compare/")) {
         return {
           status: 200,
           next: false,
@@ -36,6 +38,7 @@ function fixture(paths: string[], before: string[] = []): Transport {
             commits: [{ sha: head }],
           },
         };
+      }
       if (path.includes("/git/trees/")) {
         const tree = path.includes(oldTree.sha) ? oldTree : newTree;
         return { status: 200, next: false, data: tree };
@@ -71,7 +74,9 @@ const treeFixtures = new Map<
 function gitTree(paths: string[], content: string) {
   const key = JSON.stringify([paths, content]);
   const cached = treeFixtures.get(key);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   const root = mkdtempSync(join(tmpdir(), "bbp76-tree-fixture-"));
   const git = (...args: string[]) =>
     execFileSync("git", args, {
@@ -213,7 +218,9 @@ describe("read-only upstream comparison", () => {
     const result = await checkUpstream(baseline, {
       now: () => 0,
       transport: async (p, s) => {
-        if (!p.includes(`/commits/${head}`)) return normal(p, s);
+        if (!p.includes(`/commits/${head}`)) {
+          return normal(p, s);
+        }
         const response = await normal(p, s);
         const { data } = await normal(p, s);
         return {
@@ -257,7 +264,9 @@ describe("read-only upstream comparison", () => {
         bounds: mode === "bound" ? { pages: 1 } : {},
         transport: (p, s) =>
           Promise.try(() => {
-            if (!p.includes("/commits/")) return normal(p, s);
+            if (!p.includes("/commits/")) {
+              return normal(p, s);
+            }
             const last = p.endsWith("page=2");
             return {
               status: 200,
@@ -322,8 +331,9 @@ describe("read-only upstream comparison", () => {
     ];
     const transport: Transport = (p) =>
       Promise.try(() => {
-        if (p.includes("branches"))
+        if (p.includes("branches")) {
           return { status: 200, next: false, data: { commit: { sha: head } } };
+        }
         if (p.includes("compare")) {
           const last = p.endsWith("page=2");
           return {
@@ -339,12 +349,13 @@ describe("read-only upstream comparison", () => {
             },
           };
         }
-        if (p.includes("git/trees"))
+        if (p.includes("git/trees")) {
           return {
             status: 200,
             next: false,
             data: { sha: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", truncated: false, tree: [] },
           };
+        }
         const commit = p.split("/commits/")[1].split("?")[0];
         return {
           status: 200,
@@ -391,9 +402,12 @@ describe("read-only upstream comparison", () => {
       now: () => 0,
       transport: async (p, s) => {
         const r = await normal(p, s);
-        if (p.includes(`/commits/${head}`))
+        if (p.includes(`/commits/${head}`)) {
           return { ...r, data: { ...(r.data as object), files: [] } };
-        if (p.includes("git/trees")) return { ...r, data: { ...(r.data as object), tree: [] } };
+        }
+        if (p.includes("git/trees")) {
+          return { ...r, data: { ...(r.data as object), tree: [] } };
+        }
         return r;
       },
     });
@@ -414,9 +428,10 @@ describe("read-only upstream comparison", () => {
     const changed = gitTree([file], "changed");
     const transport: Transport = (p) =>
       Promise.try(() => {
-        if (p.includes("branches"))
+        if (p.includes("branches")) {
           return { status: 200, next: false, data: { commit: { sha: final } } };
-        if (p.includes("compare"))
+        }
+        if (p.includes("compare")) {
           return {
             status: 200,
             next: false,
@@ -429,8 +444,10 @@ describe("read-only upstream comparison", () => {
               commits: [{ sha: head }, { sha: final }],
             },
           };
-        if (p.includes("git/trees"))
+        }
+        if (p.includes("git/trees")) {
           return { status: 200, next: false, data: p.includes(changed.sha) ? changed : empty };
+        }
         const revision = p.includes(head) ? head : p.includes(final) ? final : base;
         return {
           status: 200,

@@ -2,6 +2,9 @@
 import { fail as missingValue } from "node:assert/strict";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { installTestPluginRuntime } from "@get-bb/plugin-sdk/testing/app";
+import { SubagentsPanel } from "./subagents-panel.js";
+
 const h = vi.hoisted(() => {
   const list = vi.fn();
   return { list, sdk: { threads: { events: { list } } } };
@@ -10,12 +13,12 @@ vi.mock("@get-bb/plugin-sdk/app", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useSdk: () => h.sdk,
 }));
-import { installTestPluginRuntime } from "@get-bb/plugin-sdk/testing/app";
+
 installTestPluginRuntime();
 beforeEach(() => {
   HTMLElement.prototype.scrollIntoView = vi.fn();
 });
-import { SubagentsPanel } from "./subagents-panel.js";
+
 const panelContext = { environment: null };
 const state = {
   kind: "pi-subagents-view",

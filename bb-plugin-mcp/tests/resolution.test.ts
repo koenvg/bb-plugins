@@ -102,9 +102,12 @@ it.each([
       code: "OWNER_VERIFIED_ACCEPTED",
     });
     expect(status.meaning).toMatch(/Owner verified.*not completed/);
-    if (tool === "bb_send_message") expect(status).toMatchObject({ delivery, waitingOn: null });
-    if (tool === "bb_stop_thread")
+    if (tool === "bb_send_message") {
+      expect(status).toMatchObject({ delivery, waitingOn: null });
+    }
+    if (tool === "bb_stop_thread") {
       expect(status).toMatchObject({ stopRequested: true, observation: null });
+    }
     const repeated = (await call(tool, inputs[tool], credential)).structuredContent;
     expect(repeated).toEqual(status);
     await f.restart();
@@ -118,8 +121,9 @@ it.each([
       "threads.send",
       "threads.stop",
       "threads.interactions.respond",
-    ])
+    ]) {
       expect(f.host.harness.inspection.sdk.callsTo(path)).toHaveLength(0);
+    }
   },
 );
 
@@ -142,8 +146,9 @@ it.each(Object.keys(inputs) as Tool[])(
     );
     expect((await poll(operationId)).structuredContent).toEqual(status);
     expect((await call(tool, inputs[tool], credential)).structuredContent).toEqual(status);
-    for (const path of ["threads.spawn", "threads.send", "threads.stop"])
+    for (const path of ["threads.spawn", "threads.send", "threads.stop"]) {
       expect(f.host.harness.inspection.sdk.callsTo(path)).toHaveLength(0);
+    }
   },
 );
 
@@ -224,25 +229,35 @@ it.each(["project", "owner", "issuer", "remote", "moved", "deleted", "missing"])
     expect((await poll(operationId)).structuredContent.state).toBe("accepted");
     f.change({ controlEnabled: true });
     const token = await f.token();
-    if (loss === "project")
+    if (loss === "project") {
       f.host.harness.sdk.stub("threads.get", async () =>
         makeThreadResponse({ id: "thr_target", projectId: "proj_personal" }),
       );
-    if (loss === "owner") f.change({ owner: "other-owner" });
-    if (loss === "issuer") f.change({ issuer: "https://other-issuer.example.org" });
-    if (loss === "remote") f.change({ remoteEnabled: false });
-    if (loss === "moved")
+    }
+    if (loss === "owner") {
+      f.change({ owner: "other-owner" });
+    }
+    if (loss === "issuer") {
+      f.change({ issuer: "https://other-issuer.example.org" });
+    }
+    if (loss === "remote") {
+      f.change({ remoteEnabled: false });
+    }
+    if (loss === "moved") {
       f.host.harness.sdk.stub("threads.get", async () =>
         makeThreadResponse({ id: "thr_target", projectId: "proj_other" }),
       );
-    if (loss === "deleted")
+    }
+    if (loss === "deleted") {
       f.host.harness.sdk.stub("threads.get", async () =>
         makeThreadResponse({ id: "thr_target", projectId: "proj_a", deletedAt: Date.now() }),
       );
-    if (loss === "missing")
+    }
+    if (loss === "missing") {
       f.host.harness.sdk.stub("threads.get", async () => {
         throw new Error("private thread details");
       });
+    }
     for (const [name, args, auth] of [
       ["bb_get_operation", { operationId }, token],
       ["bb_start_thread", inputs.bb_start_thread, credential],
@@ -250,8 +265,11 @@ it.each(["project", "owner", "issuer", "remote", "moved", "deleted", "missing"])
       const reply = await f.rpc("tools/call", { name, arguments: args }, auth);
       const body = await reply.text();
       expect(body).not.toMatch(/thr_target|OWNER_VERIFIED_ACCEPTED|private thread details/);
-      if (reply.status === 200) expect(JSON.parse(body).result.isError).toBe(true);
-      else expect([401, 403, 503]).toContain(reply.status);
+      if (reply.status === 200) {
+        expect(JSON.parse(body).result.isError).toBe(true);
+      } else {
+        expect([401, 403, 503]).toContain(reply.status);
+      }
     }
     expect(f.host.harness.inspection.sdk.callsTo("threads.spawn")).toHaveLength(1);
   },

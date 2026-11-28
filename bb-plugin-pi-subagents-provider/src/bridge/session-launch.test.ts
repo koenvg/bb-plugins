@@ -3,7 +3,8 @@ import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { PI_BRIDGE_ARGS_ENV, PI_BRIDGE_COMMAND_ENV, type PiRpcChild } from "./rpc-child.js";
+import { PI_BRIDGE_ARGS_ENV, PI_BRIDGE_COMMAND_ENV } from "./rpc-child.js";
+import type { PiRpcChild } from "./rpc-child.js";
 import type { PiRpcSessionOptions } from "./rpc-session.js";
 import { spawnPiSessionChild } from "./session-launch.js";
 

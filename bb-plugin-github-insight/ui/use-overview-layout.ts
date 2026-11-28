@@ -44,7 +44,9 @@ export function useOverviewLayout() {
 function readLayout(): OverviewLayout {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(OVERVIEW_LAYOUT_KEY) ?? "null");
-    if (typeof stored !== "object" || stored === null) return DEFAULT_LAYOUT;
+    if (typeof stored !== "object" || stored === null) {
+      return DEFAULT_LAYOUT;
+    }
     const { width, maximized } = stored as Partial<Record<keyof OverviewLayout, unknown>>;
     return {
       width:

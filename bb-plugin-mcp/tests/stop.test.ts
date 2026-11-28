@@ -254,8 +254,11 @@ it.each(["bb.read", "bb.control", ""])("denies missing scope: %s", async (scope)
     { name: "bb_stop_thread", arguments: input },
     await f.token({ scope }),
   );
-  if (scope === "bb.read") unavailable((await reply.json()).result);
-  else expect(reply.status).toBe(403);
+  if (scope === "bb.read") {
+    unavailable((await reply.json()).result);
+  } else {
+    expect(reply.status).toBe(403);
+  }
   expect(get).not.toHaveBeenCalled();
   expect(stop).not.toHaveBeenCalled();
 });
@@ -264,8 +267,9 @@ it.each(["missing", "outside", "projectless", "deleted", "wrong-id"])(
   "direct IDs cannot bypass thread access: %s",
   async (kind) => {
     const { get, stop, credential } = await setup();
-    if (kind === "missing") get.mockRejectedValue(new Error("Private missing detail"));
-    else
+    if (kind === "missing") {
+      get.mockRejectedValue(new Error("Private missing detail"));
+    } else {
       get.mockResolvedValue(
         makeThreadResponse({
           id: kind === "wrong-id" ? "thr_other" : input.threadId,
@@ -273,6 +277,7 @@ it.each(["missing", "outside", "projectless", "deleted", "wrong-id"])(
           deletedAt: kind === "deleted" ? 1 : null,
         }),
       );
+    }
     const reply = await call(credential);
     unavailable(reply);
     expect(JSON.stringify(reply)).not.toMatch(/Private|proj_personal|thr_other/);
@@ -286,12 +291,22 @@ it.each(["mode", "control", "owner", "remote", "move", "expiry"])(
     const { get, stop, credential } = await setup();
     let reads = 0;
     get.mockImplementation(async () => {
-      if (++reads === 2) {
-        if (kind === "mode") f.change({ authMode: "cloudflare-access" });
-        if (kind === "control") f.change({ controlEnabled: false });
-        if (kind === "owner") f.change({ owner: "other" });
-        if (kind === "remote") f.change({ remoteEnabled: false });
-        if (kind === "expiry") vi.spyOn(Date, "now").mockReturnValue(Date.now() + 600000);
+      if ((reads += 1) === 2) {
+        if (kind === "mode") {
+          f.change({ authMode: "cloudflare-access" });
+        }
+        if (kind === "control") {
+          f.change({ controlEnabled: false });
+        }
+        if (kind === "owner") {
+          f.change({ owner: "other" });
+        }
+        if (kind === "remote") {
+          f.change({ remoteEnabled: false });
+        }
+        if (kind === "expiry") {
+          vi.spyOn(Date, "now").mockReturnValue(Date.now() + 600000);
+        }
       }
       return makeThreadResponse({
         id: input.threadId,
@@ -313,12 +328,19 @@ it.each(["personal", "control", "owner", "remote", "move", "deleted"])(
     const { get, stop, credential } = await setup();
     const reply = await call(credential);
     const operationId = reply.structuredContent.operationId;
-    if (kind === "personal")
+    if (kind === "personal") {
       get.mockResolvedValue(makeThreadResponse({ id: input.threadId, projectId: "proj_personal" }));
-    if (kind === "control") f.change({ controlEnabled: false });
-    if (kind === "owner") f.change({ owner: "other" });
-    if (kind === "remote") f.change({ remoteEnabled: false });
-    if (kind === "move" || kind === "deleted")
+    }
+    if (kind === "control") {
+      f.change({ controlEnabled: false });
+    }
+    if (kind === "owner") {
+      f.change({ owner: "other" });
+    }
+    if (kind === "remote") {
+      f.change({ remoteEnabled: false });
+    }
+    if (kind === "move" || kind === "deleted") {
       get.mockResolvedValue(
         makeThreadResponse({
           id: input.threadId,
@@ -326,6 +348,7 @@ it.each(["personal", "control", "owner", "remote", "move", "deleted"])(
           deletedAt: kind === "deleted" ? 1 : null,
         }),
       );
+    }
     if (kind === "owner" || kind === "remote") {
       expect(
         (await f.rpc("tools/call", { name: "bb_stop_thread", arguments: input }, credential))
@@ -343,8 +366,11 @@ it.each(["personal", "control", "owner", "remote", "move", "deleted"])(
     } else {
       unavailable(await call(credential));
       const view = await poll(operationId);
-      if (kind === "control") expect(view.structuredContent.state).toBe("accepted");
-      else unavailable(view);
+      if (kind === "control") {
+        expect(view.structuredContent.state).toBe("accepted");
+      } else {
+        unavailable(view);
+      }
     }
     expect(stop).toHaveBeenCalledTimes(1);
   },
@@ -411,7 +437,9 @@ it("start, send and stop have separate tool/key identities", async () => {
       ).json()
     ).result.structuredContent;
     ids.push(result.operationId);
-    if (name !== "bb_stop_thread") expect(result).not.toHaveProperty("stopRequested");
+    if (name !== "bb_stop_thread") {
+      expect(result).not.toHaveProperty("stopRequested");
+    }
   }
   expect(new Set(ids).size).toBe(3);
   expect(stop).toHaveBeenCalledTimes(1);
@@ -439,13 +467,18 @@ it.each(["queue", "interaction", "membership"])(
   "keeps stop acknowledgement when %s observations fail",
   async (kind) => {
     const { get, queue, interactions, credential } = await setup();
-    if (kind === "queue") queue.mockRejectedValue(new Error("Private queue"));
-    if (kind === "interaction") interactions.mockRejectedValue(new Error("Private approval"));
-    if (kind === "membership")
+    if (kind === "queue") {
+      queue.mockRejectedValue(new Error("Private queue"));
+    }
+    if (kind === "interaction") {
+      interactions.mockRejectedValue(new Error("Private approval"));
+    }
+    if (kind === "membership") {
       get
         .mockResolvedValueOnce(makeThreadResponse({ id: input.threadId, projectId: "proj_a" }))
         .mockResolvedValueOnce(makeThreadResponse({ id: input.threadId, projectId: "proj_a" }))
         .mockRejectedValueOnce(new Error("Private read failure"));
+    }
     const reply = await call(credential);
     expect(reply.structuredContent).toMatchObject({
       state: "accepted",
@@ -521,11 +554,13 @@ it.each([false, true])(
     const { get, stop, credential } = await setup({ limits: { responseWaitMs: 2000 } });
     const work = deferred<{ ok: true }>();
     const ready = deferred<ReturnType<typeof makeThreadResponse>>();
-    if (dispatched) stop.mockImplementation(() => work.promise);
-    else
+    if (dispatched) {
+      stop.mockImplementation(() => work.promise);
+    } else {
       get
         .mockResolvedValueOnce(makeThreadResponse({ id: input.threadId, projectId: "proj_a" }))
         .mockImplementationOnce(() => ready.promise);
+    }
     const controller = new AbortController();
     const request = loopbackFetch(f.local + "/mcp", {
       method: "POST",
@@ -613,7 +648,7 @@ it("preserves the shared absolute response deadline with slow membership reads",
   stop.mockImplementation(() => work.promise);
   let reads = 0;
   get.mockImplementation(async () => {
-    const delay = ++reads === 1 ? 2400 : reads === 3 ? 500 : 0;
+    const delay = (reads += 1) === 1 ? 2400 : reads === 3 ? 500 : 0;
     await new Promise((resolve) => setTimeout(resolve, delay));
     return makeThreadResponse({ id: input.threadId, projectId: "proj_a" });
   });
@@ -637,7 +672,7 @@ it("observation deadlines keep unresponsive SDK read slots occupied until settle
   );
   queues.forEach((q) => queue.mockImplementationOnce(() => q.promise));
   approvals.forEach((a) => interactions.mockImplementationOnce(() => a.promise));
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 4; i += 1) {
     await call(credential, { operationKey: "busy-" + i });
     await new Promise((resolve) => setTimeout(resolve, 60));
   }

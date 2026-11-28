@@ -1,8 +1,7 @@
 import { fail as missingValue } from "node:assert/strict";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeThreadResponse } from "@get-bb/plugin-sdk/testing";
-import { fixture } from "./fixtures.js";
-import { loopbackFetch } from "./fixtures.js";
+import { fixture, loopbackFetch } from "./fixtures.js";
 import type { operationControl } from "../operations.js";
 
 let f: Awaited<ReturnType<typeof fixture>>;
@@ -135,8 +134,9 @@ describe("authenticated start safety", () => {
       await f.token({ scope: "bb.control" }),
       await f.token({ sub: "stranger" }),
       await f.token({ exp: 1 }),
-    ])
+    ]) {
       expect((await call("bb_start_thread", input, token)).status).toBeGreaterThanOrEqual(401);
+    }
     expect(spawn).not.toHaveBeenCalled();
     expect(readDefaults).not.toHaveBeenCalled();
   });
@@ -188,7 +188,9 @@ describe("authenticated start safety", () => {
     async (failure) => {
       const { spawn, readDefaults, credential } = await setup();
       readDefaults.mockImplementation(async () => {
-        if (failure === "reject") throw new Error("Private BB error");
+        if (failure === "reject") {
+          throw new Error("Private BB error");
+        }
         return null;
       });
       const result = await start(credential);
@@ -379,8 +381,11 @@ describe("durable outcomes and loss", () => {
       const { spawn, readDefaults, credential } = await setup({ limits: { responseWaitMs: 2000 } });
       const work = deferred<ReturnType<typeof makeThreadResponse>>();
       const ready = deferred<typeof defaults>();
-      if (dispatched) spawn.mockImplementation(() => work.promise);
-      else readDefaults.mockImplementation(() => ready.promise);
+      if (dispatched) {
+        spawn.mockImplementation(() => work.promise);
+      } else {
+        readDefaults.mockImplementation(() => ready.promise);
+      }
       const controller = new AbortController();
       const request = loopbackFetch(f.local + "/mcp", {
         method: "POST",
@@ -448,7 +453,7 @@ describe("durable outcomes and loss", () => {
     expect((await start(credential, { operationKey: "new-key" })).content[0].text).toBe(
       "LEDGER_FULL",
     );
-    now++;
+    now += 1;
     const newResult = await start(credential);
     expect(newResult.structuredContent.operationId).not.toBe(result.structuredContent.operationId);
     expect(spawn).toHaveBeenCalledTimes(2);
@@ -477,10 +482,11 @@ describe("durable outcomes and loss", () => {
     const { spawn, credential } = await setup();
     const work = deferred<ReturnType<typeof makeThreadResponse>>();
     spawn.mockImplementation(() => work.promise);
-    for (let i = 0; i < 8; i++)
+    for (let i = 0; i < 8; i += 1) {
       expect((await start(credential, { operationKey: "slot-" + i })).structuredContent.state).toBe(
         "pending",
       );
+    }
     expect((await start(credential, { operationKey: "slot-9" })).content[0].text).toBe(
       "OPERATIONS_BUSY",
     );
@@ -494,7 +500,9 @@ describe("durable outcomes and loss", () => {
     const began = Date.now();
     unavailable(await start(credential));
     expect(Date.now() - began).toBeLessThan(800);
-    for (let i = 0; i < 8; i++) unavailable(await start(credential));
+    for (let i = 0; i < 8; i += 1) {
+      unavailable(await start(credential));
+    }
     expect(get).toHaveBeenCalledTimes(8);
     expect(spawn).toHaveBeenCalledTimes(1);
   });

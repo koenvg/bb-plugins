@@ -26,16 +26,22 @@ export function authenticator(fetcher: typeof fetch = fetch) {
       redirect: "error",
       signal: AbortSignal.timeout(3000),
     });
-    if (!response.ok || !response.body) throw new Error("AUTH_UNAVAILABLE");
+    if (!response.ok || !response.body) {
+      throw new Error("AUTH_UNAVAILABLE");
+    }
     const reader = response.body.getReader();
     const chunks: Uint8Array[] = [];
     let size = 0;
     try {
       for (;;) {
         const { done, value } = await reader.read();
-        if (done) break;
+        if (done) {
+          break;
+        }
         size += value.byteLength;
-        if (size > 32768) throw new Error("AUTH_UNAVAILABLE");
+        if (size > 32768) {
+          throw new Error("AUTH_UNAVAILABLE");
+        }
         chunks.push(value);
       }
     } finally {
@@ -49,7 +55,9 @@ export function authenticator(fetcher: typeof fetch = fetch) {
   async function keys(config: Config) {
     const { issuer, authMode } = config;
     const id = authMode + "\n" + issuer;
-    if (cached?.id === id && cached.expires > Date.now()) return cached.keys;
+    if (cached?.id === id && cached.expires > Date.now()) {
+      return cached.keys;
+    }
     if (loading?.id !== id) {
       loading = {
         id,
@@ -69,8 +77,9 @@ export function authenticator(fetcher: typeof fetch = fetch) {
               url.password ||
               url.hash ||
               url.search
-            )
+            ) {
               throw new Error("OAuth metadata endpoint must be a canonical HTTPS URL");
+            }
           }
           return {
             id,
@@ -90,7 +99,9 @@ export function authenticator(fetcher: typeof fetch = fetch) {
       cached = await pending.promise;
       return cached.keys;
     } finally {
-      if (loading === pending) loading = undefined;
+      if (loading === pending) {
+        loading = undefined;
+      }
     }
   }
   return async (
@@ -106,13 +117,15 @@ export function authenticator(fetcher: typeof fetch = fetch) {
       !(
         cloudflare ? /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/ : /^Bearer [A-Za-z0-9_.-]+$/
       ).test(credential)
-    )
+    ) {
       throw new Error("Credential format is invalid");
+    }
     const token = cloudflare ? credential : credential.slice(7);
     if (cloudflare) {
       const header = decodeProtectedHeader(token);
-      if (typeof header.kid !== "string" || !header.kid || header.kid.length > 256)
+      if (typeof header.kid !== "string" || !header.kid || header.kid.length > 256) {
         throw new Error("Token key ID is invalid");
+      }
     }
     const audience = cloudflare ? config.accessAudience : connection.publicOrigin + "/mcp";
     const { payload } = await jwtVerify(token, await keys(config), {
@@ -122,8 +135,9 @@ export function authenticator(fetcher: typeof fetch = fetch) {
       requiredClaims: ["exp", "sub", "iss", "aud"],
       clockTolerance: 0,
     });
-    if (payload.sub !== config.owner || typeof payload.exp !== "number")
+    if (payload.sub !== config.owner || typeof payload.exp !== "number") {
       throw new Error("Token owner or expiry is invalid");
+    }
     let control = false;
     if (cloudflare) {
       if (
@@ -131,12 +145,14 @@ export function authenticator(fetcher: typeof fetch = fetch) {
         !payload.sub ||
         (payload.iat !== undefined &&
           (!Number.isFinite(payload.iat) || payload.iat > Date.now() / 1000))
-      )
+      ) {
         throw new Error("Access token claims are invalid");
+      }
       control = config.accessPermission === "read-control";
     } else {
-      if (typeof payload.scope !== "string" || !payload.scope.split(" ").includes("bb.read"))
+      if (typeof payload.scope !== "string" || !payload.scope.split(" ").includes("bb.read")) {
         throw new Error("INSUFFICIENT_SCOPE");
+      }
       control = payload.scope.split(" ").includes("bb.control");
     }
     return {

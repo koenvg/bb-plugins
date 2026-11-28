@@ -2,11 +2,8 @@ import { fail as missingValue } from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import {
-  FULL_PERMISSION_OPTIONS,
-  type FakePiBridgeHarness,
-  startFakePiBridge,
-} from "./test-support.js";
+import { FULL_PERMISSION_OPTIONS, startFakePiBridge } from "./test-support.js";
+import type { FakePiBridgeHarness } from "./test-support.js";
 
 let harness: FakePiBridgeHarness;
 let dumpPath: string;

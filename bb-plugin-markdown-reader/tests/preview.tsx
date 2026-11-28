@@ -32,8 +32,9 @@ const text =
         : report;
 const readDocument = async (): Promise<ReadResult> => {
   document.documentElement.dataset.fixtureReads = String(reads + 1);
-  if (++reads > 1 && params.get("refresh") === "error")
+  if ((reads += 1) > 1 && params.get("refresh") === "error") {
     throw new Error("Fixture host disconnected. Retry when the host reconnects.");
+  }
   return {
     kind: "ready",
     snapshot: {
@@ -63,7 +64,9 @@ const FixtureReader = ({ index = 0 }: { index?: number }) => {
   useEffect(() => {
     const request = (event: Event) => {
       const detail = (event as CustomEvent<{ reader?: number; range: LineRequest }>).detail;
-      if ((detail.reader ?? 0) === index) setLineRange(detail.range);
+      if ((detail.reader ?? 0) === index) {
+        setLineRange(detail.range);
+      }
     };
     window.addEventListener("fixture-line-request", request);
     return () => window.removeEventListener("fixture-line-request", request);
@@ -75,7 +78,9 @@ const FixtureReader = ({ index = 0 }: { index?: number }) => {
 // The reader's host icons need the public SDK runtime even in this direct-render fixture.
 installTestPluginRuntime();
 const root = document.getElementById("root");
-if (!root) throw new Error("Missing preview root");
+if (!root) {
+  throw new Error("Missing preview root");
+}
 createRoot(root).render(
   <div className="fixture-layout">
     <aside className="fixture-outside" aria-label="Host style sentinel">

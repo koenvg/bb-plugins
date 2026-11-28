@@ -40,7 +40,7 @@ describe("authenticated HTTP boundary", () => {
 
   it("uses a real MCP client for initialize, discovery, listing and reconnect", async () => {
     const f = await setup();
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 3; i += 1) {
       const client = await f.client();
       try {
         const tools = await client.listTools();
@@ -330,8 +330,9 @@ describe("authenticated HTTP boundary", () => {
 
   it("rate limits requests without trusting proxy IP headers", async () => {
     const f = await setup({ perMinute: 2 });
-    for (let i = 0; i < 2; i++)
+    for (let i = 0; i < 2; i += 1) {
       expect((await f.request("/.well-known/oauth-protected-resource/mcp")).status).toBe(200);
+    }
     const response = await f.request("/.well-known/oauth-protected-resource/mcp", {
       headers: { "x-forwarded-for": "different" },
     });
@@ -384,7 +385,7 @@ describe("authenticated HTTP boundary", () => {
 
   it("releases its port repeatedly and closes active requests without a BB mutation", async () => {
     const f = await setup();
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 5; i += 1) {
       await f.access.close();
       await expect(f.request()).rejects.toThrow();
       expect(f.access.status().listener).toBe("stopped");

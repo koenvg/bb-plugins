@@ -3,12 +3,10 @@ import { definePluginApp, useBbNavigate } from "@get-bb/plugin-sdk/app";
 import { projectOutputRates } from "./output-rate";
 import { OutputRateChart } from "./output-rate-chart";
 import { smoothSeconds } from "./timing";
-import {
-  createOutputSnapshotOwner,
-  type OutputSnapshotOwner,
-  useOutputSnapshot,
-} from "./use-output-snapshot";
+import { createOutputSnapshotOwner, useOutputSnapshot } from "./use-output-snapshot";
+import type { OutputSnapshotOwner } from "./use-output-snapshot";
 import { createOutputFooter } from "./footer";
+
 type WindowSize = 1 | typeof smoothSeconds;
 type Unit = "tokens" | "bytes";
 const format = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 1 });

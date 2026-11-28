@@ -56,7 +56,9 @@ function mountOutputView(
   let escapeBound = false;
   let destroyed = false;
   const bodyChange = (body: Body | null) => {
-    if (!destroyed) publishBody(body);
+    if (!destroyed) {
+      publishBody(body);
+    }
   };
   const document = container.ownerDocument;
   const available = () => availability === "connected" && view.history.kind === "history";
@@ -83,7 +85,9 @@ function mountOutputView(
   }
   function latest() {
     const point = points().at(-1);
-    if (!point) return;
+    if (!point) {
+      return;
+    }
     cursor.setState({
       anchor: "value",
       value: { x: point.second },
@@ -97,8 +101,11 @@ function mountOutputView(
       detachSurface();
       surface = element;
       const focus = () => {
-        if (available()) latest();
-        else pendingLatest = true;
+        if (available()) {
+          latest();
+        } else {
+          pendingLatest = true;
+        }
       };
       const blur = () => {
         pendingLatest = false;
@@ -107,12 +114,19 @@ function mountOutputView(
       const key = (event: Event) => {
         const keyboard = event as KeyboardEvent;
         dismiss(keyboard);
-        if (available() && !cursor.getState() && ["ArrowLeft", "ArrowRight"].includes(keyboard.key))
+        if (
+          available() &&
+          !cursor.getState() &&
+          ["ArrowLeft", "ArrowRight"].includes(keyboard.key)
+        ) {
           latest();
+        }
       };
       const leave = () => {
         const state = cursor.getState();
-        if (document.activeElement === element && state) cursor.setState({ ...state });
+        if (document.activeElement === element && state) {
+          cursor.setState({ ...state });
+        }
       };
       element.addEventListener("focus", focus, true);
       element.addEventListener("blur", blur, true);
@@ -211,9 +225,11 @@ function mountOutputView(
     view = next;
     availability = nextAvailability;
     const state = cursor.getState();
-    if (state?.anchor === "value" && !points().some((point) => point.second === state.value.x))
+    if (state?.anchor === "value" && !points().some((point) => point.second === state.value.x)) {
       cursor.setState(null);
-    else if (wasAvailable && !available() && state) cursor.setState({ ...state });
+    } else if (wasAvailable && !available() && state) {
+      cursor.setState({ ...state });
+    }
     syncEscape();
     const options = {
       definition: definition(),
@@ -224,8 +240,11 @@ function mountOutputView(
       onFocusChange: syncEscape,
       onTooltipBodyChange: bodyChange,
     };
-    if (host) host.update(options);
-    else host = mountChartRenderer(container, options);
+    if (host) {
+      host.update(options);
+    } else {
+      host = mountChartRenderer(container, options);
+    }
     if (available() && pendingLatest) {
       pendingLatest = false;
       latest();
@@ -239,7 +258,9 @@ function mountOutputView(
       destroyed = true;
       detachSurface();
       unsubscribe();
-      if (escapeBound) document.removeEventListener("keydown", dismiss, true);
+      if (escapeBound) {
+        document.removeEventListener("keydown", dismiss, true);
+      }
       host?.destroy();
     },
   };
@@ -257,9 +278,11 @@ export const OutputRateChart = ({
   const [body, setBody] = useState<Body | null>(null);
   const [axes, setAxes] = useState<Axes>([]);
   useLayoutEffect(() => {
-    if (mounted.current) mounted.current.update(view, availability);
-    else if (container.current)
+    if (mounted.current) {
+      mounted.current.update(view, availability);
+    } else if (container.current) {
       mounted.current = mountOutputView(container.current, view, availability, setBody, setAxes);
+    }
   }, [view, availability]);
   useLayoutEffect(
     () => () => {

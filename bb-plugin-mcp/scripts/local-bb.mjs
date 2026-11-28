@@ -67,7 +67,9 @@ function main(args) {
   env.BB_DATA_DIR = data;
   try {
     const commands = [["plugin", "types", root, "--check"]];
-    if (args[0] === "build") commands.push(["plugin", "build", root]);
+    if (args[0] === "build") {
+      commands.push(["plugin", "build", root]);
+    }
     for (const command of commands) {
       if (command[1] === "build") {
         env.BB_DATA_DIR = join(root, "node_modules/.cache/mcp-local-bb");
@@ -79,9 +81,15 @@ function main(args) {
         stdio: "inherit",
         shell: false,
       });
-      if (result.error) throw result.error;
-      if (result.signal) throw new Error(`Local BB terminated by ${result.signal}`);
-      if (result.status !== 0) return result.status ?? 1;
+      if (result.error) {
+        throw result.error;
+      }
+      if (result.signal) {
+        throw new Error(`Local BB terminated by ${result.signal}`);
+      }
+      if (result.status !== 0) {
+        return result.status ?? 1;
+      }
     }
     return 0;
   } finally {

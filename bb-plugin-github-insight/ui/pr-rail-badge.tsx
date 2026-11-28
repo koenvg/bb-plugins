@@ -9,7 +9,9 @@ const CUTOUT = { boxShadow: "0 0 0 2px var(--surface-recessed-solid)" };
 export const PrRailBadge = () => {
   const item = useHostElement(RAIL_ITEM);
   const badge = reviewBadge(useReviewQueue().view);
-  if (item === null || badge === null) return null;
+  if (item === null || badge === null) {
+    return null;
+  }
   const loud = badge.unseen || badge.returned;
   return createPortal(
     // Plugin CSS only applies inside an element tagged with the plugin id.
@@ -51,7 +53,9 @@ function useHostElement(selector: string): HTMLElement | null {
   useEffect(() => {
     let current: HTMLElement | null = null;
     const find = () => {
-      if (current?.isConnected) return;
+      if (current?.isConnected) {
+        return;
+      }
       current = document.querySelector<HTMLElement>(selector);
       setElement(current);
     };

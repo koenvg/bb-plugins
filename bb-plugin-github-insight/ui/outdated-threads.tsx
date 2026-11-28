@@ -6,7 +6,9 @@ import { ReviewThreadCard } from "./review-thread";
 
 export const OutdatedThreads = ({ threads }: { threads: readonly ReviewThread[] }) => {
   const headingId = useId();
-  if (threads.length === 0) return null;
+  if (threads.length === 0) {
+    return null;
+  }
   return (
     <section
       aria-labelledby={headingId}

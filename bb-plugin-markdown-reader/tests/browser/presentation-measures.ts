@@ -90,20 +90,20 @@ export function contrast() {
       })
       .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
   const ratio = (a: number[], b: number[]) => {
-    const x = luminance(a),
-      y = luminance(b);
+    const x = luminance(a);
+    const y = luminance(b);
     return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
   };
-  const bg = getComputedStyle(root).backgroundColor,
-    fg = getComputedStyle(prose).color;
-  const bodyBg = pixel(bg),
-    bodyFg = pixel(fg, bg);
+  const bg = getComputedStyle(root).backgroundColor;
+  const fg = getComputedStyle(prose).color;
+  const bodyBg = pixel(bg);
+  const bodyFg = pixel(fg, bg);
   const tokens = Array.from(root.querySelectorAll("pre .token")).map((t) => {
     const codeBlock = t.closest("pre");
     if (!codeBlock) throw new Error("Code token has no block");
     const surface = getComputedStyle(codeBlock).backgroundColor;
-    const background = pixel(surface, rgb(bodyBg)),
-      foreground = pixel(getComputedStyle(t).color, rgb(background));
+    const background = pixel(surface, rgb(bodyBg));
+    const foreground = pixel(getComputedStyle(t).color, rgb(background));
     return { class: t.className, foreground, background, ratio: ratio(foreground, background) };
   });
   return {

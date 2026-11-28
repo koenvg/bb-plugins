@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { boundedJson, parseStatusReceipt } from "./protocol.js";
+
 const file = "/owned/session.jsonl";
 function receipt() {
   return {
@@ -44,7 +45,9 @@ it("rejects oversized and deep unknown fields before accepting a supported schem
     ),
   ).toBeUndefined();
   let deep: unknown = 0;
-  for (let i = 0; i < 30; i++) deep = { child: deep };
+  for (let i = 0; i < 30; i += 1) {
+    deep = { child: deep };
+  }
   expect(parseStatusReceipt({ ...receipt(), extra: deep }, file)).toBeUndefined();
   const cyclic: { child?: unknown } = {};
   cyclic.child = cyclic;

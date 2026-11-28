@@ -12,6 +12,8 @@ export function describeObservedActivity({
   const activity = state
     ? `Last observed activity: ${state === "needs_attention" ? "Needs attention" : `"${state}"`}`
     : undefined;
-  if (activity && tool) return `${activity} · Reported tool: ${tool}`;
+  if (activity && tool) {
+    return `${activity} · Reported tool: ${tool}`;
+  }
   return activity ?? (tool ? `Last reported tool: ${tool}` : undefined);
 }

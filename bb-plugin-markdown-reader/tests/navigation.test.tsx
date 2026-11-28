@@ -39,8 +39,11 @@ async function mount(content = text) {
       rpc: { read_document: () => ready(content) },
     },
   );
-  if (content === "") await slot.findByText("This file is empty.");
-  else await slot.findByRole("article");
+  if (content === "") {
+    await slot.findByText("This file is empty.");
+  } else {
+    await slot.findByRole("article");
+  }
   return {
     slot,
     Opener: (app.fileOpeners[0] ?? missingValue("Expected app.fileOpeners[0]")).component,

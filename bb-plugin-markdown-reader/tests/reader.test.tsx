@@ -191,7 +191,9 @@ describe("rendered reader", () => {
       const identity = slot.getByRole("group", { name: path });
       expect(identity.getAttribute("title")).toBe(path);
       expect(within(identity).getByText(filename, { exact: true })).toBeTruthy();
-      if (directory) expect(within(identity).getByText(directory, { exact: true })).toBeTruthy();
+      if (directory) {
+        expect(within(identity).getByText(directory, { exact: true })).toBeTruthy();
+      }
       expect(slot.inspection.rpcCalls).toEqual([{ method: "read_document", input }]);
     },
   );
@@ -267,7 +269,7 @@ describe("rendered reader", () => {
   it("refreshes both views and marks retained content stale after a failed refresh", async () => {
     let reads = 0;
     const { slot } = await mount(() =>
-      ++reads === 1
+      (reads += 1) === 1
         ? ready("# First")
         : reads === 2
           ? ready("# Updated")
@@ -302,7 +304,7 @@ describe("rendered reader", () => {
       finish = r;
     });
     const { app, slot } = await mount(() =>
-      ++reads === 1 ? pending : ready("# Second", "second.md"),
+      (reads += 1) === 1 ? pending : ready("# Second", "second.md"),
     );
     const Reader = (app.fileOpeners[0] ?? missingValue("Expected app.fileOpeners[0]")).component;
     slot.lifecycle.rerender(<Reader {...props} path="second.md" />);
@@ -353,7 +355,7 @@ describe("rendered reader", () => {
     let finish!: (r: ReadResult) => void;
     let reads = 0;
     const { slot } = await mount(() =>
-      ++reads === 1
+      (reads += 1) === 1
         ? ready("# Previous")
         : new Promise((resolve) => {
             finish = resolve;
@@ -373,7 +375,9 @@ describe("rendered reader", () => {
       const pending: { resolve: (r: ReadResult) => void; reject: (e: Error) => void }[] = [];
       let reads = 0;
       const { slot } = await mount(() => {
-        if (phase === "refresh" && ++reads === 1) return ready("# First");
+        if (phase === "refresh" && (reads += 1) === 1) {
+          return ready("# First");
+        }
         return new Promise((resolve, reject) => {
           pending.push({ resolve, reject });
         });
@@ -395,7 +399,7 @@ describe("rendered reader", () => {
     const pending: ((r: ReadResult) => void)[] = [];
     let reads = 0;
     const { slot } = await mount(() =>
-      ++reads === 1
+      (reads += 1) === 1
         ? ready("# First")
         : new Promise((resolve) => {
             pending.push(resolve);
@@ -415,7 +419,7 @@ describe("rendered reader", () => {
     let finish!: (r: ReadResult) => void;
     let reads = 0;
     const { slot } = await mount(() =>
-      ++reads === 1
+      (reads += 1) === 1
         ? ready("# First")
         : new Promise((resolve) => {
             finish = resolve;
@@ -468,7 +472,7 @@ describe("rendered reader", () => {
     let reject!: (e: Error) => void;
     let reads = 0;
     const { slot } = await mount(() =>
-      ++reads === 1
+      (reads += 1) === 1
         ? ready("# First")
         : new Promise((_, r) => {
             reject = r;

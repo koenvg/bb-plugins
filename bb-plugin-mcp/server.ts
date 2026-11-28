@@ -58,7 +58,9 @@ export default async function plugin(bb: BbPluginApi) {
 
   settings.onChange((next) => {
     saved = next;
-    if (!readConfig(next)?.remoteEnabled) void access?.close();
+    if (!readConfig(next)?.remoteEnabled) {
+      void access?.close();
+    }
   });
   bb.onDispose(async () => {
     await access?.close();
@@ -71,11 +73,14 @@ export default async function plugin(bb: BbPluginApi) {
       };
       signal.addEventListener("abort", stop, { once: true });
       try {
-        if (!signal.aborted && readConfig(saved)?.remoteEnabled) await access?.start();
-        if (!signal.aborted)
+        if (!signal.aborted && readConfig(saved)?.remoteEnabled) {
+          await access?.start();
+        }
+        if (!signal.aborted) {
           await new Promise<void>((resolve) =>
             signal.addEventListener("abort", () => resolve(), { once: true }),
           );
+        }
       } finally {
         signal.removeEventListener("abort", stop);
         await access?.close();
@@ -90,8 +95,9 @@ export default async function plugin(bb: BbPluginApi) {
       ...localOperationCommands,
     ],
     async run(argv) {
-      if (argv[0] === "operations" || argv[0] === "resolve-operation")
+      if (argv[0] === "operations" || argv[0] === "resolve-operation") {
         return localOperationCommand(operations, argv);
+      }
       if (
         argv[0] !== "status" ||
         argv.length > 2 ||

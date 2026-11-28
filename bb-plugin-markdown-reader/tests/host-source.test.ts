@@ -20,7 +20,9 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
-  for (const dispose of disposers.splice(0).reverse()) await dispose();
+  for (const dispose of disposers.splice(0).reverse()) {
+    await dispose();
+  }
 });
 
 async function setup() {
@@ -35,12 +37,17 @@ async function setup() {
   disposers.push(() => host.experimental_dispose());
   // Model the SDK's root and resolved-file confinement policy, not its transport.
   const read = vi.fn(async ({ rootPath, path }: { rootPath?: string; path: string }) => {
-    if (!rootPath) throw new Error("A confined root is required.");
-    if ((await lstat(rootPath)).isSymbolicLink()) throw new Error("Root must not be a symlink");
+    if (!rootPath) {
+      throw new Error("A confined root is required.");
+    }
+    if ((await lstat(rootPath)).isSymbolicLink()) {
+      throw new Error("Root must not be a symlink");
+    }
     const filePath = await realpath(path);
     const tail = relative(rootPath, filePath);
-    if (tail === ".." || tail.startsWith("../") || isAbsolute(tail))
+    if (tail === ".." || tail.startsWith("../") || isAbsolute(tail)) {
       throw new Error("File escapes read root");
+    }
     const content = await readFile(filePath, "utf8");
     return {
       content,

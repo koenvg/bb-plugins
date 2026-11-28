@@ -1,22 +1,19 @@
-import {
-  useCallback,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import type { ExperimentalThreadActionTabProps } from "@get-bb/plugin-sdk/app";
 import { cn } from "@/lib/utils";
 import { countOf } from "../core/blockers";
-import { peekIntent, useCommandIntent, type IntentOf } from "./command-intents";
-import { ShowFilesProvider, type FilesJump, type FilesJumpRequest } from "./files-jump";
+import { peekIntent, useCommandIntent } from "./command-intents";
+import type { IntentOf } from "./command-intents";
+import { ShowFilesProvider } from "./files-jump";
+import type { FilesJump, FilesJumpRequest } from "./files-jump";
 import { FilesTab } from "./files-tab";
-import { ReportSummaryProvider, type PrTabSummary } from "./pr-tab-summary";
+import { ReportSummaryProvider } from "./pr-tab-summary";
+import type { PrTabSummary } from "./pr-tab-summary";
 import { OverviewTab } from "./overview-tab";
 import { RepoImageThreadProvider } from "./pr-markdown";
-import { rememberedSubTab, rememberSubTab, type PrSubTab } from "./pr-sub-tab";
+import { rememberedSubTab, rememberSubTab } from "./pr-sub-tab";
+import type { PrSubTab } from "./pr-sub-tab";
 
 const SUB_TABS: readonly { id: PrSubTab; label: string }[] = [
   { id: "overview", label: "Overview" },
@@ -44,7 +41,9 @@ const PrPanelContent = ({ threadId }: { threadId: string }) => {
     (subTab: PrSubTab) => {
       rememberSubTab(threadId, subTab);
       setSelected(subTab);
-      if (subTab === "files") setFilesShown(true);
+      if (subTab === "files") {
+        setFilesShown(true);
+      }
     },
     [threadId],
   );
@@ -129,7 +128,9 @@ const SubTabBar = ({
             : event.key === "End"
               ? SUB_TABS.at(-1)
               : undefined;
-    if (target === undefined) return;
+    if (target === undefined) {
+      return;
+    }
     event.preventDefault();
     select(target.id);
     buttons.current.get(target.id)?.focus();
@@ -149,8 +150,11 @@ const SubTabBar = ({
             <button
               key={id}
               ref={(element) => {
-                if (element) buttons.current.set(id, element);
-                else buttons.current.delete(id);
+                if (element) {
+                  buttons.current.set(id, element);
+                } else {
+                  buttons.current.delete(id);
+                }
               }}
               type="button"
               role="tab"

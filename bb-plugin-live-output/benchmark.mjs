@@ -4,8 +4,9 @@
 import { OutputCollector } from "./collector.ts";
 
 const [mode = "active"] = process.argv.slice(2);
-if (!["idle", "active"].includes(mode) || !global.gc)
+if (!["idle", "active"].includes(mode) || !global.gc) {
   throw new Error("Supply idle|active, using --expose-gc");
+}
 const originals = {
   now: Date.now,
   interval: globalThis.setInterval,
@@ -48,28 +49,30 @@ const verified = new Set();
 let measuring = false;
 const api = {
   list: async ({ archived, offset, limit }) => {
-    counters.discovery++;
+    counters.discovery += 1;
     return archived ? [] : rows.slice(offset, offset + limit);
   },
   get: async ({ threadId }) => {
-    counters.identity++;
+    counters.identity += 1;
     const row = rows.find((entry) => entry.id === threadId);
     if (!row) {
-      counters.errors++;
+      counters.errors += 1;
       throw new Error("Unknown fixture identity");
     }
     return row;
   },
   events: {
     list: async ({ threadId, afterSeq, beforeSeq, order, limit }) => {
-      counters.events++;
+      counters.events += 1;
       if (threadId.startsWith("idle_")) {
-        counters.idleEvents++;
-        if (measuring) verified.add(threadId);
+        counters.idleEvents += 1;
+        if (measuring) {
+          verified.add(threadId);
+        }
       }
       const source = events.get(threadId);
       if (!source) {
-        counters.errors++;
+        counters.errors += 1;
         throw new Error("Unknown fixture events");
       }
       const page = source.filter(
@@ -77,7 +80,9 @@ const api = {
           (afterSeq === undefined || event.seq > Number(afterSeq)) &&
           (beforeSeq === undefined || event.seq < Number(beforeSeq)),
       );
-      if (order === "desc") page.reverse();
+      if (order === "desc") {
+        page.reverse();
+      }
       const result = page.slice(0, Number(limit));
       for (const event of result) {
         returned.add(`${threadId}:${event.seq}`);
@@ -100,12 +105,16 @@ const control = new AbortController();
 try {
   void collector.run(control.signal);
   await flush();
-  for (let i = 0; i < 4; i++) await advance();
+  for (let i = 0; i < 4; i += 1) {
+    await advance();
+  }
   for (const row of rows) {
     collector.observe(row, 1);
-    counters.hints++;
+    counters.hints += 1;
   }
-  for (let i = 0; i < 90; i++) await advance();
+  for (let i = 0; i < 90; i += 1) {
+    await advance();
+  }
   const before = { ...counters };
   measuring = true;
   let maxSequenceLag = 0;
@@ -115,7 +124,7 @@ try {
   let missedHintCountedAt = null;
   const measuredSeconds = 1200;
   const started = now;
-  for (let second = 1; second <= measuredSeconds; second++) {
+  for (let second = 1; second <= measuredSeconds; second += 1) {
     for (const row of streams) {
       // UTF-8 is six bytes; counts and freshness do not use smoothed rates.
       events.get(row.id).push({
@@ -127,7 +136,7 @@ try {
       });
       emittedBytes += 6;
       collector.observe(row, second);
-      counters.hints++;
+      counters.hints += 1;
     }
     if (second === 1) {
       // One previously observed idle thread emits without a notification.
@@ -142,10 +151,13 @@ try {
     }
     await advance();
     const snapshot = collector.snapshot();
-    if (snapshot.failures || counters.errors) throw new Error("Simulation SDK failure");
+    if (snapshot.failures || counters.errors) {
+      throw new Error("Simulation SDK failure");
+    }
     peakBacklog = Math.max(peakBacklog, snapshot.backlog);
-    if (returned.has("idle_849:1") && missedHintCountedAt === null)
+    if (returned.has("idle_849:1") && missedHintCountedAt === null) {
       missedHintCountedAt = now - started;
+    }
     for (const row of streams) {
       const latest = progress.get(row.id) ?? 0;
       maxSequenceLag = Math.max(maxSequenceLag, second - latest);
@@ -158,8 +170,9 @@ try {
     (sum, key) => sum + (key.startsWith("live_") ? 6 : 4),
     0,
   );
-  if (final.totalBytes !== uniqueBytes || final.deltas !== returned.size)
+  if (final.totalBytes !== uniqueBytes || final.deltas !== returned.size) {
     throw new Error("Collector accounting differs from unique returned events");
+  }
   const reads = Object.fromEntries(
     Object.entries(counters).map(([key, value]) => [key, value - before[key]]),
   );

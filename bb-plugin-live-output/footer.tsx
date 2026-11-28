@@ -64,8 +64,11 @@ export function createOutputFooter(getOwner: OutputSnapshotOwner) {
         const descriptions = (button.getAttribute("aria-describedby") ?? "")
           .split(/\s+/)
           .filter((token) => token && token !== container.id);
-        if (descriptions.length) button.setAttribute("aria-describedby", descriptions.join(" "));
-        else button.removeAttribute("aria-describedby");
+        if (descriptions.length) {
+          button.setAttribute("aria-describedby", descriptions.join(" "));
+        } else {
+          button.removeAttribute("aria-describedby");
+        }
       };
       const reconcile = () => {
         const buttons = new Set(
@@ -97,10 +100,13 @@ export function createOutputFooter(getOwner: OutputSnapshotOwner) {
           const descriptions = (button.getAttribute("aria-describedby") ?? "")
             .split(/\s+/)
             .filter(Boolean);
-          if (!descriptions.includes(container.id))
+          if (!descriptions.includes(container.id)) {
             button.setAttribute("aria-describedby", [...descriptions, container.id].join(" "));
+          }
         }
-        if (changed) setTargets([...attached.values()]);
+        if (changed) {
+          setTargets([...attached.values()]);
+        }
       };
       const observer = new MutationObserver((records) => {
         if (
@@ -109,18 +115,24 @@ export function createOutputFooter(getOwner: OutputSnapshotOwner) {
               record.target.nodeType === 1
                 ? (record.target as Element)
                 : record.target.parentElement;
-            if (element?.closest("[data-live-output-rate]")) return false;
-            if (element?.closest(itemSelector)) return true;
-            if (record.type === "attributes" && record.attributeName === "data-footer-item")
+            if (element?.closest("[data-live-output-rate]")) {
+              return false;
+            }
+            if (element?.closest(itemSelector)) {
               return true;
+            }
+            if (record.type === "attributes" && record.attributeName === "data-footer-item") {
+              return true;
+            }
             return [...Array.from(record.addedNodes), ...Array.from(record.removedNodes)].some(
               (node) =>
                 node instanceof Element &&
                 (node.matches(itemSelector) || node.querySelector(itemSelector)),
             );
           })
-        )
+        ) {
           reconcile();
+        }
       });
       observer.observe(document.body, {
         childList: true,
@@ -131,7 +143,9 @@ export function createOutputFooter(getOwner: OutputSnapshotOwner) {
       reconcile();
       return () => {
         observer.disconnect();
-        for (const target of attached.values()) release(target);
+        for (const target of attached.values()) {
+          release(target);
+        }
       };
     }, [id]);
     return (
@@ -144,8 +158,11 @@ export function createOutputFooter(getOwner: OutputSnapshotOwner) {
   return {
     component: Overlay,
     activate: () => {
-      if (open) open();
-      else pending = true;
+      if (open) {
+        open();
+      } else {
+        pending = true;
+      }
     },
   };
 }

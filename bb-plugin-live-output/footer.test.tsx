@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { act } from "@testing-library/react";
-import { loadPluginApp, renderSlot, type RenderedSlot } from "@get-bb/plugin-sdk/testing/app";
+import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
+import type { RenderedSlot } from "@get-bb/plugin-sdk/testing/app";
 import app from "./app";
 import type { OutputSnapshot } from "./contract";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
@@ -75,7 +76,9 @@ it("adds the gauge footer beside Codex, displays the thirty-second estimate, ope
       fixture.querySelector('[data-footer-item="plugin:codex-quota/quota"] button'),
     ).textContent,
   ).toBe("Codex");
-  if (registration.kind !== "action") throw new Error("Expected an action");
+  if (registration.kind !== "action") {
+    throw new Error("Expected an action");
+  }
   await act(async () => {
     await registration.onActivate({ openPluginDetails() {} });
   });
@@ -115,7 +118,7 @@ it("starts polling only when its footer exists and follows host button replaceme
     {
       rpc: {
         snapshot: () => {
-          calls++;
+          calls += 1;
           return snapshot();
         },
       },

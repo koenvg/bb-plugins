@@ -13,17 +13,21 @@ const build = await Bun.build({
   naming: "browser-fixture.[ext]",
   sourcemap: "external",
 });
-if (!build.success) throw new AggregateError(build.logs, "Synthetic fixture bundle failed");
+if (!build.success) {
+  throw new AggregateError(build.logs, "Synthetic fixture bundle failed");
+}
 const html = await readFile("scripts/browser-fixture.html", "utf8");
 const server = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
   fetch(request) {
     const path = new URL(request.url).pathname;
-    if (path === "/" || path === "/fixture.html")
+    if (path === "/" || path === "/fixture.html") {
       return new Response(html, { headers: { "Content-Type": "text/html" } });
-    if (path === "/browser-fixture.js" || path === "/browser-fixture.js.map")
+    }
+    if (path === "/browser-fixture.js" || path === "/browser-fixture.js.map") {
       return new Response(Bun.file(join(evidence, "fixture", path.slice(1))));
+    }
     return new Response("Not found", { status: 404 });
   },
 });

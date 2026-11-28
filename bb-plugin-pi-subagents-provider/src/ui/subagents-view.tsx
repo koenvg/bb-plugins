@@ -1,14 +1,6 @@
 import { Markdown } from "@get-bb/plugin-sdk/app";
-import {
-  Component,
-  type KeyboardEvent,
-  type ReactNode,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Component, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import type { ViewRow, ViewState } from "../subagents-contract.js";
 
 function elapsed(row: ViewRow) {
@@ -18,7 +10,9 @@ function elapsed(row: ViewRow) {
     (row.startedAt !== undefined && (!terminal || row.endedAt !== undefined)
       ? Math.max(0, (row.endedAt ?? row.observedAt) - row.startedAt)
       : undefined);
-  if (duration === undefined) return "Duration unavailable";
+  if (duration === undefined) {
+    return "Duration unavailable";
+  }
   return `${terminal ? "Total" : "Elapsed"} ${Math.floor(duration / 1000)}s${terminal ? "" : " at observation"}`;
 }
 function modelLabel(row: ViewRow) {
@@ -49,7 +43,9 @@ function projectRows(rows: readonly ViewRow[]) {
   const overviewEntries: OverviewEntry[] = [];
   const seen = new Set<string>();
   function visit(row: ViewRow, depth: number) {
-    if (seen.has(row.id)) return;
+    if (seen.has(row.id)) {
+      return;
+    }
     seen.add(row.id);
     const rawPosition = ordered.length;
     ordered.push(row);
@@ -58,12 +54,19 @@ function projectRows(rows: readonly ViewRow[]) {
       row,
       children.some((child) => !seen.has(child.id)),
     );
-    if (!hidden) overviewEntries.push({ row, depth: Math.min(depth, 4), rawPosition });
-    for (const child of children) visit(child, depth + (hidden ? 0 : 1));
+    if (!hidden) {
+      overviewEntries.push({ row, depth: Math.min(depth, 4), rawPosition });
+    }
+    for (const child of children) {
+      visit(child, depth + (hidden ? 0 : 1));
+    }
   }
-  for (const row of rows.filter((r) => !r.parentId || !rows.some((p) => p.id === r.parentId)))
+  for (const row of rows.filter((r) => !r.parentId || !rows.some((p) => p.id === r.parentId))) {
     visit(row, 0);
-  for (const row of rows) visit(row, 0);
+  }
+  for (const row of rows) {
+    visit(row, 0);
+  }
   return { ordered, overviewEntries };
 }
 function rowPresentation(row: ViewRow, orderedPosition: number) {
@@ -113,7 +116,9 @@ function tabKey(tab: Tab) {
 function transition(tabs: Tabs, event: TabEvent): Tabs {
   if (event.kind === "observe") {
     const changed = !sameNavigation(tabs.external.consumed, event.navigation);
-    if (!changed && tabs.external.kind !== "waiting") return tabs;
+    if (!changed && tabs.external.kind !== "waiting") {
+      return tabs;
+    }
     const navigation = event.navigation;
     if (navigation.kind !== "root") {
       return { ...tabs, active: agentsTab, external: { kind: "settled", consumed: navigation } };
@@ -141,9 +146,13 @@ function transition(tabs: Tabs, event: TabEvent): Tabs {
       external,
     };
   }
-  if (event.kind === "activate") return { ...tabs, active: event.tab, external };
+  if (event.kind === "activate") {
+    return { ...tabs, active: event.tab, external };
+  }
   const index = tabs.opened.indexOf(event.id);
-  if (index < 0) return tabs;
+  if (index < 0) {
+    return tabs;
+  }
   const previousTabId = tabs.opened[index - 1];
   const active =
     tabs.active.kind === "row" && tabs.active.id === event.id
@@ -191,7 +200,9 @@ const ConversationReader = ({ children, active }: { children: ReactNode; active:
 
   function capture(wasActive: boolean): ReadingSnapshot {
     const element = reader.current;
-    if (!wasActive || !element) return null;
+    if (!wasActive || !element) {
+      return null;
+    }
     if (!active) {
       savedScroll.current = element.scrollTop;
       return null;
@@ -206,27 +217,37 @@ const ConversationReader = ({ children, active }: { children: ReactNode; active:
         : null;
     const focusedChild =
       focusedRect && focusedRect.top >= top && focusedRect.top < bottom ? focused : null;
-    if (!element.scrollTop && !focusedChild) return null;
+    if (!element.scrollTop && !focusedChild) {
+      return null;
+    }
     const anchor =
       focusedChild ??
       (bottom > top
         ? element.ownerDocument.elementFromPoint?.(rect.left + rect.width / 2, (top + bottom) / 2)
         : null);
-    if (!anchor || anchor === element || !element.contains(anchor)) return null;
+    if (!anchor || anchor === element || !element.contains(anchor)) {
+      return null;
+    }
     return { anchor, top: anchor.getBoundingClientRect().top };
   }
 
   function commit(wasActive: boolean, snapshot?: ReadingSnapshot) {
     const element = reader.current;
-    if (!element) return;
+    if (!element) {
+      return;
+    }
     if (!wasActive && active) {
       element.scrollTop = savedScroll.current;
       return;
     }
-    if (!active || !snapshot?.anchor.isConnected) return;
+    if (!active || !snapshot?.anchor.isConnected) {
+      return;
+    }
     // Use the actual anchor delta so native scroll anchoring/clamping is not applied twice.
     const shift = snapshot.anchor.getBoundingClientRect().top - snapshot.top;
-    if (shift) element.scrollTop += shift;
+    if (shift) {
+      element.scrollTop += shift;
+    }
   }
 
   const readingTabIndex = active ? 0 : -1;
@@ -440,7 +461,9 @@ export const SubagentsView = ({
     external: { kind: "settled", consumed: { kind: "default" } },
   });
   const tabs = transition(storedTabs, { kind: "observe", navigation, rows });
-  if (tabs !== storedTabs) setStoredTabs(tabs);
+  if (tabs !== storedTabs) {
+    setStoredTabs(tabs);
+  }
   const root = useRef<HTMLElement>(null);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const tabButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -451,14 +474,18 @@ export const SubagentsView = ({
   const panelId = (tab: Tab) => `${prefix}-panel-${tabKey(tab)}`;
   function captureFocus(): FocusSnapshot {
     const focused = root.current?.ownerDocument.activeElement;
-    if (!focused || !root.current?.contains(focused)) return null;
+    if (!focused || !root.current?.contains(focused)) {
+      return null;
+    }
     const panel = focused.closest<HTMLElement>("[role=tabpanel]");
     if (panel) {
       const panelTab: Tab =
         panel.dataset.rowId === undefined ? agentsTab : { kind: "row", id: panel.dataset.rowId };
       const evicted =
         panelTab.kind === "row" && !rows.has(panelTab.id) && focused.closest("article");
-      if (!sameTab(panelTab, tabs.active) || evicted) return { kind: "tab" };
+      if (!sameTab(panelTab, tabs.active) || evicted) {
+        return { kind: "tab" };
+      }
     }
     const index = buttons.current.findIndex((button) => button === focused);
     return index < 0 ? null : { kind: "overview", node: focused, index };
@@ -509,17 +536,25 @@ export const SubagentsView = ({
   function tabKeyDown(event: KeyboardEvent<HTMLButtonElement>, tab: Tab) {
     const index = allTabs.findIndex((item) => sameTab(item, tab));
     let next: number;
-    if (event.key === "ArrowRight") next = (index + 1) % allTabs.length;
-    else if (event.key === "ArrowLeft") next = (index + allTabs.length - 1) % allTabs.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = allTabs.length - 1;
-    else if (event.key === "Delete" && tab.kind === "row") {
+    if (event.key === "ArrowRight") {
+      next = (index + 1) % allTabs.length;
+    } else if (event.key === "ArrowLeft") {
+      next = (index + allTabs.length - 1) % allTabs.length;
+    } else if (event.key === "Home") {
+      next = 0;
+    } else if (event.key === "End") {
+      next = allTabs.length - 1;
+    } else if (event.key === "Delete" && tab.kind === "row") {
       event.preventDefault();
       close(tab.id);
       return;
-    } else return;
+    } else {
+      return;
+    }
     const target = allTabs[next];
-    if (!target) return;
+    if (!target) {
+      return;
+    }
     event.preventDefault();
     activate(target);
   }
@@ -561,8 +596,11 @@ export const SubagentsView = ({
           aria-selected={active}
           tabIndex={active ? 0 : -1}
           ref={(button) => {
-            if (button) tabButtons.current.set(tabKey(tab), button);
-            else tabButtons.current.delete(tabKey(tab));
+            if (button) {
+              tabButtons.current.set(tabKey(tab), button);
+            } else {
+              tabButtons.current.delete(tabKey(tab));
+            }
           }}
           onClick={() => activate(tab)}
           onKeyDown={(event) => tabKeyDown(event, tab)}
@@ -693,12 +731,17 @@ export const SubagentsView = ({
                           return;
                         }
                         let next: number;
-                        if (event.key === "ArrowDown")
+                        if (event.key === "ArrowDown") {
                           next = Math.min(overviewEntries.length - 1, index + 1);
-                        else if (event.key === "ArrowUp") next = Math.max(0, index - 1);
-                        else if (event.key === "Home") next = 0;
-                        else if (event.key === "End") next = overviewEntries.length - 1;
-                        else return;
+                        } else if (event.key === "ArrowUp") {
+                          next = Math.max(0, index - 1);
+                        } else if (event.key === "Home") {
+                          next = 0;
+                        } else if (event.key === "End") {
+                          next = overviewEntries.length - 1;
+                        } else {
+                          return;
+                        }
                         event.preventDefault();
                         setStoredTabs((current) => transition(current, { kind: "cancel-wait" }));
                         buttons.current[next]?.focus();

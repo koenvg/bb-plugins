@@ -5,7 +5,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import { InMemoryCredentialStore, type AssistantMessage } from "@earendil-works/pi-ai";
+import { InMemoryCredentialStore } from "@earendil-works/pi-ai";
+import type { AssistantMessage } from "@earendil-works/pi-ai";
 import {
   createAgentSession,
   DefaultResourceLoader,
@@ -13,12 +14,13 @@ import {
   SessionManager,
   SettingsManager,
   VERSION,
-  type ExtensionFactory,
 } from "@earendil-works/pi-coding-agent";
+import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { BB_PI_EXTENSION_SOURCE } from "./bb-pi-extension.js";
 import { CODEX_SPEED_SOURCE } from "./codex-speed-source.js";
 import { createPiDeltaTranslator } from "../delta-translation.js";
-import { PiRpcSession, type PiRpcEvent } from "./rpc-session.js";
+import { PiRpcSession } from "./rpc-session.js";
+import type { PiRpcEvent } from "./rpc-session.js";
 import { PiSessionChannel } from "./session-channel.js";
 
 function deferred() {
@@ -46,7 +48,9 @@ function harness(settlement = true) {
     () => Promise.resolve({ content: "" }),
     (event) => {
       events.push(event);
-      if (event.type === "agent_settled") aDelivered.resolve();
+      if (event.type === "agent_settled") {
+        aDelivered.resolve();
+      }
     },
     onDone,
   );
@@ -90,7 +94,9 @@ function harness(settlement = true) {
       runId: generation,
       event: { type: "agent_settled", ...fields },
     };
-    if (kind === "agent-settled-leaf") previousSettlement = report;
+    if (kind === "agent-settled-leaf") {
+      previousSettlement = report;
+    }
     control.handleChannelMessage(report);
   };
   const end = (name: string, stopReason = "stop", willRetry = false) => {
@@ -156,7 +162,9 @@ it("keeps compaction-held follow-ups correlated and does not shift a later promp
   const h = harness();
   const cReply = deferred();
   h.requestOk.mockImplementation(async (command) => {
-    if (command.type === "prompt" && command.message === "C") await cReply.promise;
+    if (command.type === "prompt" && command.message === "C") {
+      await cReply.promise;
+    }
   });
   h.event({ type: "compaction_start", reason: "manual" });
   const b = h.session.prompt("B");
@@ -239,14 +247,17 @@ it.each(["retry", "overflow", "followUp"])(
     void dispatch.settled.then(settled);
     h.event({ type: "agent_start" });
     h.end("attempt", "error", kind === "retry");
-    if (kind === "overflow")
+    if (kind === "overflow") {
       h.event({
         type: "compaction_end",
         reason: "overflow",
         aborted: false,
         willRetry: true,
       });
-    if (kind === "retry") h.event({ type: "auto_retry_start", attempt: 1, maxAttempts: 3 });
+    }
+    if (kind === "retry") {
+      h.event({ type: "auto_retry_start", attempt: 1, maxAttempts: 3 });
+    }
     await h.control.deliveryChain;
     expect(settled).not.toHaveBeenCalled();
     expect(h.control.isProcessing).toBe(true);
@@ -447,7 +458,9 @@ it.each(["bb-first", "bb-last"])(
           writable: true,
           unref() {},
           write(line: string) {
-            if (line.startsWith("{")) h.control.handleChannelMessage(JSON.parse(line));
+            if (line.startsWith("{")) {
+              h.control.handleChannelMessage(JSON.parse(line));
+            }
           },
         });
         queueMicrotask(() => socket.emit("connect"));
@@ -463,7 +476,9 @@ it.each(["bb-first", "bb-last"])(
     let startedB = false;
     const startB: ExtensionFactory = (pi) => {
       pi.on("agent_settled", async () => {
-        if (startedB) return;
+        if (startedB) {
+          return;
+        }
         startedB = true;
         b = h.session.prompt("B");
         await b.consumed;

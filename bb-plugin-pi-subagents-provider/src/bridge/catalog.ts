@@ -1,10 +1,9 @@
 import type { AvailableModel } from "@get-bb/plugin-sdk/provider-bridge";
 import { resolve } from "node:path";
-import {
-  createPiModelContextWindowResolverFrom,
-  type PiModelContextWindowResolver,
-} from "../delta-translation.js";
-import { buildPiAvailableModels, type PiCatalogModel } from "../model-list.js";
+import { createPiModelContextWindowResolverFrom } from "../delta-translation.js";
+import type { PiModelContextWindowResolver } from "../delta-translation.js";
+import { buildPiAvailableModels } from "../model-list.js";
+import type { PiCatalogModel } from "../model-list.js";
 import { PiRpcChild, PiRpcChildExitedError, buildPiChildEnv } from "./rpc-child.js";
 import { PiSessionChannel } from "./session-channel.js";
 
@@ -172,7 +171,9 @@ async function spawnCatalog(
         refreshed?: unknown;
         reason?: unknown;
       } | null;
-      if (reply?.refreshed === true) return;
+      if (reply?.refreshed === true) {
+        return;
+      }
       reason = typeof reply?.reason === "string" ? reply.reason : "not refreshed";
     } catch (error) {
       reason = error instanceof Error ? error.message : String(error);
@@ -182,7 +183,9 @@ async function spawnCatalog(
     throw new PiRpcChildExitedError(await active.child.waitForExit());
   };
   const ensureFreshModels = (active: CatalogChildGeneration): Promise<void> => {
-    if (!active.served) return Promise.resolve();
+    if (!active.served) {
+      return Promise.resolve();
+    }
     active.refreshing ??= refreshModels(active).finally(() => {
       active.refreshing = null;
     });
@@ -264,7 +267,9 @@ async function spawnCatalog(
     probe,
     async close() {
       const activeChild = generation?.child;
-      if (activeChild === undefined) return;
+      if (activeChild === undefined) {
+        return;
+      }
       activeChild.kill();
       await activeChild.waitForExit();
     },

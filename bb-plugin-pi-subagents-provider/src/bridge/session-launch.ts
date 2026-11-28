@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { buildPiChildEnv, PiRpcChild, type SpawnPiRpcChildArgs } from "./rpc-child.js";
+import { buildPiChildEnv, PiRpcChild } from "./rpc-child.js";
+import type { SpawnPiRpcChildArgs } from "./rpc-child.js";
 import type { PiRpcSessionOptions } from "./rpc-session.js";
 
 /** The child owns launch files until exit, including a discarded auth attempt. */
@@ -13,7 +14,9 @@ export function spawnPiSessionChild(
 ): PiRpcChild {
   const files: string[] = [];
   const cleanup = () => {
-    for (const file of files) rmSync(file, { force: true });
+    for (const file of files) {
+      rmSync(file, { force: true });
+    }
   };
   try {
     const toolsFilePath = join(
@@ -37,15 +40,23 @@ export function spawnPiSessionChild(
       [options.systemPrompt, "--system-prompt", "pi-system"],
       [options.appendSystemPrompt, "--append-system-prompt", "pi-append"],
     ] as const) {
-      if (prompt === undefined) continue;
+      if (prompt === undefined) {
+        continue;
+      }
       const file = join(options.scratchDir, `${prefix}-${stamp}.md`);
       files.push(file);
       writeFileSync(file, prompt, "utf8");
       args.push(flag, file);
     }
-    for (const skillPath of options.additionalSkillPaths ?? []) args.push("--skill", skillPath);
-    if (options.model) args.push("--provider", options.model.provider, "--model", options.model.id);
-    if (options.thinkingLevel) args.push("--thinking", options.thinkingLevel);
+    for (const skillPath of options.additionalSkillPaths ?? []) {
+      args.push("--skill", skillPath);
+    }
+    if (options.model) {
+      args.push("--provider", options.model.provider, "--model", options.model.id);
+    }
+    if (options.thinkingLevel) {
+      args.push("--thinking", options.thinkingLevel);
+    }
 
     return new PiRpcChild({
       ...handlers,

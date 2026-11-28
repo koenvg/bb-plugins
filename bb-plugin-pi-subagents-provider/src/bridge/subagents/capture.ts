@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { boundedValue, type Capture } from "../../subagents-contract.js";
+import { boundedValue } from "../../subagents-contract.js";
+import type { Capture } from "../../subagents-contract.js";
 
 export interface CaptureTarget {
   id: string;
@@ -47,27 +48,30 @@ export function normalizeCapture(
   requestId: string,
   now: number,
 ): Capture {
-  if (!boundedValue(raw, 64 * 1024))
+  if (!boundedValue(raw, 64 * 1024)) {
     return {
       status: "unavailable",
       capturedAt: now,
       reason: "Inspection exceeds its size or depth limit",
     };
+  }
   const parsed = replySchema.safeParse(raw);
   if (
     !parsed.success ||
     parsed.data.requestId !== requestId ||
     parsed.data.asyncId !== target.asyncId ||
     parsed.data.childId !== target.childId
-  )
+  ) {
     return { status: "stale", capturedAt: now, reason: "Malformed or unmatched inspection reply" };
+  }
   const r = parsed.data;
-  if (r.error)
+  if (r.error) {
     return {
       status: r.error.code === "stale" ? "stale" : "unavailable",
       capturedAt: now,
       reason: r.error.message.slice(0, 500),
     };
+  }
   const omitted = Math.max(0, (r.messages?.length ?? 0) - 20);
   return {
     status: "captured",
@@ -155,7 +159,9 @@ export function createCaptureQueue(options: {
           return;
         }
         const remaining = nextReadAt - now();
-        if (remaining > 0) await pause(remaining);
+        if (remaining > 0) {
+          await pause(remaining);
+        }
         if (disposed) {
           inFlight = undefined;
           work.resolve();
@@ -201,7 +207,9 @@ export function createCaptureQueue(options: {
               );
               if (budget > 0) {
                 const model = await modelWithinBudget(target, controller, budget);
-                if (model) capture = { ...capture, resolvedModel: model };
+                if (model) {
+                  capture = { ...capture, resolvedModel: model };
+                }
               }
             }
           } catch (error) {
@@ -220,7 +228,9 @@ export function createCaptureQueue(options: {
             controller.abort();
             activeAbort = undefined;
           }
-          if (current(target)) options.accept(target.id, capture, target);
+          if (current(target)) {
+            options.accept(target.id, capture, target);
+          }
         }
         void advance();
       } catch (error) {
@@ -232,7 +242,9 @@ export function createCaptureQueue(options: {
   }
   return {
     enqueue(target: CaptureTarget) {
-      if (!current(target)) return;
+      if (!current(target)) {
+        return;
+      }
       if (queue.size >= 8 && !queue.has(target.id)) {
         if (!target.terminal) {
           options.accept(
@@ -271,7 +283,9 @@ export function createCaptureQueue(options: {
         );
       }
       queue.set(target.id, target);
-      if (!inFlight) start();
+      if (!inFlight) {
+        start();
+      }
     },
     async drain() {
       await inFlight;
@@ -280,7 +294,9 @@ export function createCaptureQueue(options: {
       disposed = true;
       activeAbort?.abort();
       queue.clear();
-      for (const finish of waiting) finish();
+      for (const finish of waiting) {
+        finish();
+      }
     },
   };
 }

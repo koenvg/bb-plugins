@@ -22,7 +22,9 @@ export const PrCommentComposer = ({
   const errorId = useId();
 
   async function post() {
-    if (inFlight.current || body.trim() === "") return;
+    if (inFlight.current || body.trim() === "") {
+      return;
+    }
     inFlight.current = true;
     setPosting(true);
     setError(null);
@@ -32,7 +34,9 @@ export const PrCommentComposer = ({
     if (result.kind === "ok") {
       setBody("");
       await onPosted();
-    } else setError(result.message);
+    } else {
+      setError(result.message);
+    }
     inFlight.current = false;
     setPosting(false);
   }

@@ -254,11 +254,18 @@ it.each(["open", "activate", "close", "list-key"])(
     const view = render(<SubagentsView state={snapshot(alpha)} />);
     open(view, "Alpha");
     view.rerender(<SubagentsView state={snapshot(alpha)} target="Beta" />);
-    if (action === "open") open(view, "Alpha");
-    if (action === "activate") fireEvent.click(tab(view, "Alpha"));
-    if (action === "close") fireEvent.click(view.getByRole("button", { name: "Close Alpha tab" }));
-    if (action === "list-key")
+    if (action === "open") {
+      open(view, "Alpha");
+    }
+    if (action === "activate") {
+      fireEvent.click(tab(view, "Alpha"));
+    }
+    if (action === "close") {
+      fireEvent.click(view.getByRole("button", { name: "Close Alpha tab" }));
+    }
+    if (action === "list-key") {
       fireEvent.keyDown(view.getByRole("button", { name: /Alpha.*Entry/ }), { key: "ArrowDown" });
+    }
     view.rerender(<SubagentsView state={state} target="Beta" />);
     expect(selected(view)).toEqual([
       action === "open" || action === "activate" ? "Alpha" : "Agents",

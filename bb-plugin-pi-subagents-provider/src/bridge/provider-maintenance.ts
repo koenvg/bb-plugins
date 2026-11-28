@@ -3,11 +3,6 @@ import { open, realpath } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
-  type ProviderHealthResult,
-  type ProviderInstallationCommand,
-  type ProviderInstallationRunResult,
-  type ProviderInstallationSource,
-  type ProviderInstallationStatus,
   experimental_commandOutput as commandOutput,
   experimental_compareVersions as compareVersions,
   experimental_formatCommand as formatCommand,
@@ -18,6 +13,13 @@ import {
   experimental_probeNpmGlobalPackage as probeNpmGlobalPackage,
   experimental_resolveExecutablePath as resolveExecutablePath,
   experimental_versionFrom as versionFrom,
+} from "@get-bb/plugin-sdk-runtime/provider-bridge";
+import type {
+  ProviderHealthResult,
+  ProviderInstallationCommand,
+  ProviderInstallationRunResult,
+  ProviderInstallationSource,
+  ProviderInstallationStatus,
 } from "@get-bb/plugin-sdk-runtime/provider-bridge";
 import { resolvePiManagedInstallRoot } from "./pi-managed-install.js";
 import { resolvePiLaunch } from "./rpc-child.js";
@@ -56,24 +58,36 @@ function pathIsInside(child: string, parent: string): boolean {
 
 function expandHomePath(value: string): string {
   const home = os.homedir();
-  if (value.startsWith("$HOME/")) return path.join(home, value.slice(6));
-  if (value.startsWith("${HOME}/")) return path.join(home, value.slice(8));
-  if (value.startsWith("~/")) return path.join(home, value.slice(2));
+  if (value.startsWith("$HOME/")) {
+    return path.join(home, value.slice(6));
+  }
+  if (value.startsWith(`\${HOME}/`)) {
+    return path.join(home, value.slice(8));
+  }
+  if (value.startsWith("~/")) {
+    return path.join(home, value.slice(2));
+  }
   return value;
 }
 
 async function shellExecTarget(executablePath: string): Promise<string | null> {
   const handle = await open(executablePath, "r").catch(() => null);
-  if (handle === null) return null;
+  if (handle === null) {
+    return null;
+  }
   try {
     const buffer = Buffer.alloc(8_192);
     const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
     const source = buffer.subarray(0, bytesRead).toString("utf8");
-    if (!source.startsWith("#!")) return null;
+    if (!source.startsWith("#!")) {
+      return null;
+    }
     for (const line of source.split(/\r?\n/u)) {
       const match = line.match(/^\s*exec\s+(?:"([^"]+)"|'([^']+)'|(\S+))/u);
       const target = match?.[1] ?? match?.[2] ?? match?.[3];
-      if (target !== undefined) return expandHomePath(target);
+      if (target !== undefined) {
+        return expandHomePath(target);
+      }
     }
     return null;
   } finally {
@@ -82,10 +96,16 @@ async function shellExecTarget(executablePath: string): Promise<string | null> {
 }
 
 async function isBunManagedPi(executablePath: string | null): Promise<boolean> {
-  if (executablePath === null) return false;
+  if (executablePath === null) {
+    return false;
+  }
   const bunBin = firstOutputLine(await commandOutput(bunCommand(), ["pm", "bin", "-g"]));
-  if (bunBin === null) return false;
-  if (pathIsInside(executablePath, bunBin)) return true;
+  if (bunBin === null) {
+    return false;
+  }
+  if (pathIsInside(executablePath, bunBin)) {
+    return true;
+  }
   const bunPi = path.join(bunBin, process.platform === "win32" ? "pi.exe" : "pi");
   const [resolvedExecutable, resolvedBunPi] = await Promise.all([
     realpath(executablePath).catch(() => null),
@@ -98,8 +118,12 @@ async function isBunManagedPi(executablePath: string | null): Promise<boolean> {
     return true;
   }
   const delegatedTarget = await shellExecTarget(executablePath);
-  if (delegatedTarget === null) return false;
-  if (path.resolve(delegatedTarget) === path.resolve(bunPi)) return true;
+  if (delegatedTarget === null) {
+    return false;
+  }
+  if (path.resolve(delegatedTarget) === path.resolve(bunPi)) {
+    return true;
+  }
   const resolvedDelegatedTarget = await realpath(delegatedTarget).catch(() => null);
   return resolvedDelegatedTarget !== null && resolvedDelegatedTarget === resolvedBunPi;
 }
@@ -123,8 +147,12 @@ async function piInstallationCommand(
   executablePath: string | null,
   installSource: ProviderInstallationSource,
 ): Promise<ProviderInstallationCommand> {
-  if (action === "install") return npmGlobalInstallCommand(PI_NPM_PACKAGE);
-  if (isPiManagedInstall(executablePath)) return piSelfUpdateCommand();
+  if (action === "install") {
+    return npmGlobalInstallCommand(PI_NPM_PACKAGE);
+  }
+  if (isPiManagedInstall(executablePath)) {
+    return piSelfUpdateCommand();
+  }
   if (await isBunManagedPi(executablePath)) {
     return bunGlobalInstallCommand(PI_NPM_PACKAGE);
   }
@@ -334,7 +362,9 @@ export function getPiInstallGate(): Promise<PiInstallGate> {
   const gate = probePiInstallGate();
   installGateMemo.set(key, { expiresAt: now + INSTALL_GATE_TTL_MS, gate });
   gate.catch(() => {
-    if (installGateMemo.get(key)?.gate === gate) installGateMemo.delete(key);
+    if (installGateMemo.get(key)?.gate === gate) {
+      installGateMemo.delete(key);
+    }
   });
   return gate;
 }

@@ -2,6 +2,7 @@ import { fail as missingValue } from "node:assert/strict";
 import { expect, it } from "vitest";
 import { foregroundRows } from "./foreground.js";
 import { rowSchema } from "../../subagents-contract.js";
+
 const owner = { sessionId: "pi", sessionFile: "/owned", generation: 1 };
 
 it.each([

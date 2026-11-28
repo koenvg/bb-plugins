@@ -132,8 +132,11 @@ for (const check of [false, true]) {
         `throw new Error("${privateMarker}");`,
       );
       const previous = Buffer.from("existing output must survive\n");
-      if (present) writeFileSync(harness.destination, previous);
-      else rmSync(harness.destination);
+      if (present) {
+        writeFileSync(harness.destination, previous);
+      } else {
+        rmSync(harness.destination);
+      }
 
       const result = harness.run(...(check ? ["--check"] : []));
       expect(result.status).toBe(1);
@@ -141,7 +144,9 @@ for (const check of [false, true]) {
       expect(result.stderr).not.toContain(privateMarker);
       expect(result.stdout).toBe("");
       expect(existsSync(harness.destination)).toBe(present);
-      if (present) expect(readFileSync(harness.destination).equals(previous)).toBe(true);
+      if (present) {
+        expect(readFileSync(harness.destination).equals(previous)).toBe(true);
+      }
     });
 
     it(`rejects archive hash drift before any output write (${mode})`, () => {
@@ -150,26 +155,34 @@ for (const check of [false, true]) {
         harness.archive,
         Buffer.concat([readFileSync(harness.archive), Buffer.from(privateMarker)]),
       );
-      if (!present) rmSync(harness.destination);
+      if (!present) {
+        rmSync(harness.destination);
+      }
       const result = harness.run(...(check ? ["--check"] : []));
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("Pinned Codex speed artifact hash mismatch.");
       expect(result.stderr).not.toContain(privateMarker);
       expect(result.stdout).toBe("");
       expect(existsSync(harness.destination)).toBe(present);
-      if (present) expect(readFileSync(harness.destination).equals(harness.expected)).toBe(true);
+      if (present) {
+        expect(readFileSync(harness.destination).equals(harness.expected)).toBe(true);
+      }
     });
 
     it(`rejects a missing installed source before any output write (${mode})`, () => {
       const harness = fixture();
       rmSync(join(harness.installed, "dist/pi.js"));
-      if (!present) rmSync(harness.destination);
+      if (!present) {
+        rmSync(harness.destination);
+      }
       const result = harness.run(...(check ? ["--check"] : []));
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("ENOENT");
       expect(result.stdout).toBe("");
       expect(existsSync(harness.destination)).toBe(present);
-      if (present) expect(readFileSync(harness.destination).equals(harness.expected)).toBe(true);
+      if (present) {
+        expect(readFileSync(harness.destination).equals(harness.expected)).toBe(true);
+      }
     });
   }
 }

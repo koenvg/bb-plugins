@@ -46,9 +46,13 @@ export class PiAssistantStreams {
   takeMessageClosed(context?: StreamContext): boolean {
     const key = this.key(context);
     const state = this.streams.get(key);
-    if (!state?.messageClosed) return false;
+    if (!state?.messageClosed) {
+      return false;
+    }
     state.messageClosed = false;
-    if (state.thinking.size === 0) this.streams.delete(key);
+    if (state.thinking.size === 0) {
+      this.streams.delete(key);
+    }
     return true;
   }
 
@@ -59,15 +63,21 @@ export class PiAssistantStreams {
   finishThinking(context: StreamContext | undefined, index: number): void {
     const key = this.key(context);
     const state = this.streams.get(key);
-    if (!state) return;
+    if (!state) {
+      return;
+    }
     state.thinking.delete(index);
-    if (!state.messageClosed && state.thinking.size === 0) this.streams.delete(key);
+    if (!state.messageClosed && state.thinking.size === 0) {
+      this.streams.delete(key);
+    }
   }
 
   resetThread(threadId: string): void {
     const prefix = `${threadId} `;
     for (const key of this.streams.keys()) {
-      if (key.startsWith(prefix)) this.streams.delete(key);
+      if (key.startsWith(prefix)) {
+        this.streams.delete(key);
+      }
     }
   }
 

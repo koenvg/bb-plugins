@@ -5,13 +5,16 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SubagentsView } from "./subagents-view.js";
 import type { ViewState } from "../subagents-contract.js";
 import { restoreViewHistory } from "../view-history.js";
+
 installTestPluginRuntime();
 beforeEach(() => {
   HTMLElement.prototype.scrollIntoView = vi.fn();
 });
 afterEach(cleanup);
 function required<T>(value: T | null | undefined, label = "fixture value"): T {
-  if (value === null || value === undefined) throw new Error(`Missing ${label}`);
+  if (value === null || value === undefined) {
+    throw new Error(`Missing ${label}`);
+  }
   return value;
 }
 
@@ -267,8 +270,11 @@ it("preserves the visible reading anchor without requiring focus on a tool", () 
     expect(point).toHaveBeenCalledWith(200, 433);
     expect(reader.scrollTop).toBe(350);
   } finally {
-    if (original) Object.defineProperty(document, "elementFromPoint", original);
-    else Reflect.deleteProperty(document, "elementFromPoint");
+    if (original) {
+      Object.defineProperty(document, "elementFromPoint", original);
+    } else {
+      Reflect.deleteProperty(document, "elementFromPoint");
+    }
   }
 });
 
@@ -311,8 +317,11 @@ it("does not undo native anchoring to visible text when the focused control is o
     expect(reader.scrollTop).toBe(333);
     expect(adjustment).toBe(0);
   } finally {
-    if (original) Object.defineProperty(document, "elementFromPoint", original);
-    else Reflect.deleteProperty(document, "elementFromPoint");
+    if (original) {
+      Object.defineProperty(document, "elementFromPoint", original);
+    } else {
+      Reflect.deleteProperty(document, "elementFromPoint");
+    }
   }
 });
 
@@ -944,7 +953,9 @@ it.each([true, false])(
     const conversation = disclosure(view.container, "conversation");
     expect(conversation).not.toBeNull();
     expect(conversation.open).toBe(true);
-    if (!keepOpen) fireEvent.click(byCss(conversation, "summary"));
+    if (!keepOpen) {
+      fireEvent.click(byCss(conversation, "summary"));
+    }
     const tool = disclosure(conversation, "tool");
     tool.open = true;
     const summary = keepOpen ? byCss(tool, "summary") : byCss(conversation, "summary");

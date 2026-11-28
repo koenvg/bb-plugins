@@ -3,7 +3,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import * as renderer from "@tanstack/charts/renderer";
 import { OutputRateChart } from "./output-rate-chart";
-import { projectOutputRates, type RateMode } from "./output-rate";
+import { projectOutputRates } from "./output-rate";
+import type { RateMode } from "./output-rate";
 import { readout, queryReadout, move, leave } from "./chart-test-support";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 

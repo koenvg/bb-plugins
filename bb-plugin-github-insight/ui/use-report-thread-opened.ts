@@ -5,7 +5,9 @@ import { readReviewQueueUpdate, REVIEW_QUEUE_UPDATED_CHANNEL } from "../core/rev
 
 function cameBackWhileOpen(update: LoadedReviewQueue, threadId: string): boolean {
   const view = update.kind === "ok" ? update : update.lastGood;
-  if (view === null) return false;
+  if (view === null) {
+    return false;
+  }
   return [...view.needsReview, ...view.reviewed].some((group) =>
     group.prs.some(
       ({ thread }) =>
@@ -24,6 +26,8 @@ export function useReportThreadOpened(threadId: string) {
 
   useRealtime(REVIEW_QUEUE_UPDATED_CHANNEL, (payload) => {
     const update = readReviewQueueUpdate(payload);
-    if (update !== null && cameBackWhileOpen(update, threadId)) report();
+    if (update !== null && cameBackWhileOpen(update, threadId)) {
+      report();
+    }
   });
 }

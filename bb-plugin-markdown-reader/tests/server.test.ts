@@ -8,7 +8,9 @@ import plugin from "../server";
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
-  for (const dispose of disposers.splice(0)) await dispose();
+  for (const dispose of disposers.splice(0)) {
+    await dispose();
+  }
 });
 
 function isPluginSourceFile(file: string) {
@@ -163,10 +165,11 @@ describe("public server RPC", () => {
       expect(harness.inspection.sdk.callsTo("files.read")).toEqual([
         [{ hostId: "remote", rootPath, path: kind === "host" ? path : `${rootPath}/${path}` }],
       ]);
-      if (kind === "thread-storage")
+      if (kind === "thread-storage") {
         expect(harness.inspection.sdk.callsTo("threads.storageLocation")).toEqual([
           [{ threadId: "thread" }],
         ]);
+      }
       // No file-write, mutation, preview, system-host fallback, or arbitrary root transport.
       expect(
         harness.inspection.sdk.calls.every((call) =>
@@ -216,29 +219,34 @@ describe("public server RPC", () => {
     });
     expect(
       result.violations.filter((entry) => {
-        if (!isPluginSourceFile(entry.file)) return false;
+        if (!isPluginSourceFile(entry.file)) {
+          return false;
+        }
         if (
           entry.reason === "outside-package" &&
           entry.file === "tests/browser/shared-parity.spec.ts" &&
           entry.specifier === "../../../packages/markdown-document/test/parity"
-        )
+        ) {
           return false;
+        }
         if (
           entry.reason === "outside-package" &&
           entry.file === "tests/presentation-preview.tsx" &&
           /^\.\.\/\.\.\/packages\/markdown-document\/test\/fixtures\/parity(?:-report\.md\?raw|\.css)$/.test(
             entry.specifier,
           )
-        )
+        ) {
           return false;
+        }
         if (
           entry.reason === "outside-package" &&
           ((entry.file === "playwright.config.ts" &&
             entry.specifier === "../scripts/browser-fixture-runner.mjs") ||
             (entry.file === "tests/preview-server.ts" &&
               entry.specifier === "../../scripts/browser-fixture-runner.mjs"))
-        )
+        ) {
           return false;
+        }
         return !(
           entry.reason === "outside-allowlist" &&
           entry.file === "tests/preview-server.ts" &&

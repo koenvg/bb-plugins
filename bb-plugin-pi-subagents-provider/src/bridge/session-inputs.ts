@@ -55,7 +55,9 @@ export class PiSessionInputs {
       this.observeQueue("steering", toStringArray(event.steering));
       this.observeQueue("followUp", toStringArray(event.followUp));
     } else if (event.type === "agent_end") {
-      if (!authoritativeSettlement && event.willRetry !== true) this.settleTerminalSteer();
+      if (!authoritativeSettlement && event.willRetry !== true) {
+        this.settleTerminalSteer();
+      }
     } else if (event.type === "auto_retry_start") {
       this.autoRetryInProgress = true;
       this.terminalSteerSettlement = null;
@@ -88,14 +90,18 @@ export class PiSessionInputs {
       const pending = this.pending.find(
         (entry) => entry.queue === queue && entry.queuedText === null,
       );
-      if (!pending) break;
+      if (!pending) {
+        break;
+      }
       pending.queuedText = queuedText;
     }
     for (const queuedText of removed) {
       const pending = this.pending.find(
         (entry) => entry.queue === queue && entry.queuedText === queuedText,
       );
-      if (pending) this.acknowledge(pending);
+      if (pending) {
+        this.acknowledge(pending);
+      }
     }
   }
 
@@ -103,16 +109,23 @@ export class PiSessionInputs {
     if (
       !this.pending.some((entry) => entry.queue === "steering") ||
       this.terminalSteerSettlement !== null
-    )
+    ) {
       return;
+    }
     const streaming = this.readStreaming();
-    if (!streaming) return;
+    if (!streaming) {
+      return;
+    }
     const settlement = streaming
       .catch(() => false)
       .then((isStreaming) => {
-        if (this.terminalSteerSettlement !== settlement) return;
+        if (this.terminalSteerSettlement !== settlement) {
+          return;
+        }
         this.terminalSteerSettlement = null;
-        if (this.autoRetryInProgress || isStreaming) return;
+        if (this.autoRetryInProgress || isStreaming) {
+          return;
+        }
         return void this.rejectPending("Pi turn ended before steer was consumed", "steering");
       });
     this.terminalSteerSettlement = settlement;
@@ -120,10 +133,15 @@ export class PiSessionInputs {
 
   private acknowledge(pending: PendingInput, error?: Error): void {
     const index = this.pending.indexOf(pending);
-    if (index === -1) return;
+    if (index === -1) {
+      return;
+    }
     this.pending.splice(index, 1);
-    if (error) pending.reject(error);
-    else pending.resolve();
+    if (error) {
+      pending.reject(error);
+    } else {
+      pending.resolve();
+    }
   }
 }
 
@@ -138,8 +156,11 @@ function listMultisetDifference(source: readonly string[], subtract: readonly st
   const difference: string[] = [];
   for (const entry of source) {
     const index = remaining.indexOf(entry);
-    if (index === -1) difference.push(entry);
-    else remaining.splice(index, 1);
+    if (index === -1) {
+      difference.push(entry);
+    } else {
+      remaining.splice(index, 1);
+    }
   }
   return difference;
 }

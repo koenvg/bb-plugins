@@ -596,16 +596,17 @@ describe("read-only thread protocol", () => {
 
   it.each([read, list])("discards $name data when access changes during a read", async (tool) => {
     const f = await setup();
-    if (tool === read)
+    if (tool === read) {
       f.output.mockImplementationOnce(async () => {
         f.change({ remoteEnabled: false });
         return { output: "private" };
       });
-    else
+    } else {
       f.listing.mockImplementationOnce(async () => {
         f.change({ remoteEnabled: false });
         return f.rows;
       });
+    }
     unavailable((await call(f, tool)).body);
   });
 

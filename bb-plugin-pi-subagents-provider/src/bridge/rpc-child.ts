@@ -103,7 +103,9 @@ const liveChildren = new Set<PiRpcChild>();
 
 export async function experimental_closeAllPiRpcChildrenForTests(): Promise<void> {
   const children = [...liveChildren];
-  for (const child of children) child.kill();
+  for (const child of children) {
+    child.kill();
+  }
   await Promise.all(children.map((child) => child.waitForExit()));
 }
 
@@ -194,7 +196,9 @@ export class PiRpcChild {
       this.channel.close();
       resolveSettledExit(info);
       for (const [, pending] of this.pending) {
-        if (pending.timer !== null) clearTimeout(pending.timer);
+        if (pending.timer !== null) {
+          clearTimeout(pending.timer);
+        }
         pending.reject(new PiRpcChildExitedError(info));
       }
       this.pending.clear();
@@ -350,7 +354,9 @@ export class PiRpcChild {
       const pending = id === undefined ? undefined : this.pending.get(id);
       if (pending && id !== undefined) {
         this.pending.delete(id);
-        if (pending.timer !== null) clearTimeout(pending.timer);
+        if (pending.timer !== null) {
+          clearTimeout(pending.timer);
+        }
         pending.resolve(message as unknown as PiRpcResponse);
       }
       return;

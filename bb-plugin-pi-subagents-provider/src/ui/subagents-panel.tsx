@@ -4,19 +4,27 @@ import { useSubagentsHistory } from "./use-subagents-history.js";
 import { SubagentsView } from "./subagents-view.js";
 
 function parseTarget(params: unknown): { rowId?: string | null; overview?: boolean } {
-  if (params === null || params === undefined) return {};
-  if (!boundedValue(params, 2048) || typeof params !== "object" || Array.isArray(params))
+  if (params === null || params === undefined) {
+    return {};
+  }
+  if (!boundedValue(params, 2048) || typeof params !== "object" || Array.isArray(params)) {
     return { rowId: null };
+  }
   const value = params as Record<string, unknown>;
-  if (Object.keys(value).length === 0) return {};
-  if (Object.keys(value).length === 1 && value.overview === true) return { overview: true };
+  if (Object.keys(value).length === 0) {
+    return {};
+  }
+  if (Object.keys(value).length === 1 && value.overview === true) {
+    return { overview: true };
+  }
   if (
     Object.keys(value).length !== 1 ||
     typeof value.rowId !== "string" ||
     !value.rowId.trim() ||
     value.rowId.length > 1800
-  )
+  ) {
     return { rowId: null };
+  }
   return { rowId: value.rowId };
 }
 

@@ -85,7 +85,9 @@ async function setup(
     (await host.harness.behavior.runCli(["status", "--json"])).stdout ?? "{}",
   );
   const listenerPort: unknown = status.port;
-  if (typeof listenerPort !== "number") throw new Error("Missing fixture listener port");
+  if (typeof listenerPort !== "number") {
+    throw new TypeError("Missing fixture listener port");
+  }
 
   const token = await new SignJWT({
     iss: settings.issuer,
@@ -120,7 +122,9 @@ it("keeps the adapter fixture isolated from an occupied configured port", async 
   await new Promise<void>((resolve) => occupied.listen(0, "127.0.0.1", resolve));
   try {
     const address = occupied.address();
-    if (!address || typeof address === "string") throw new Error("Missing fixture address");
+    if (!address || typeof address === "string") {
+      throw new Error("Missing fixture address");
+    }
     const f = await setup("cloudflare-access", "", false, address.port);
     expect(f.port).not.toBe(address.port);
     expect(occupied.listening).toBe(true);
@@ -173,10 +177,11 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
       });
       host.harness.sdk.stub("providers.list", providers);
       const denied = { isError: true, content: [{ type: "text", text: "PROVIDERS_UNAVAILABLE" }] };
-      for (const projectId of ["proj_personal", "proj_missing", "proj_a"])
+      for (const projectId of ["proj_personal", "proj_missing", "proj_a"]) {
         expect(
           await f.client.callTool({ name: "bb_list_providers", arguments: { projectId } }),
         ).toEqual(denied);
+      }
       expect(providers).toHaveBeenCalledTimes(1);
       f.list.mockRejectedValue(new Error("private project data"));
       expect(
@@ -400,9 +405,7 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
 
     it("ignores obsolete grants while excluding Personal from discovery and controls", async () => {
       const f = await setup(mode, "proj_personal\nproj_a");
-      f.list.mockImplementationOnce(async () => {
-        return [personal, ordinary];
-      });
+      f.list.mockImplementationOnce(async () => [personal, ordinary]);
       expect((await f.client.callTool(call)).structuredContent).toEqual({
         projects: [{ id: "proj_a", name: "Ordinary" }],
         nextCursor: null,

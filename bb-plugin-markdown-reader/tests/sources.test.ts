@@ -1,6 +1,7 @@
 import { fail as missingValue } from "node:assert/strict";
 import { describe, expect, it, vi } from "vitest";
-import { createSourceReader, type ReaderTarget, type SourceAdapter } from "../source";
+import { createSourceReader } from "../source";
+import type { ReaderTarget, SourceAdapter } from "../source";
 
 const targets: ReaderTarget[] = [
   {
@@ -323,7 +324,9 @@ describe("all live source identities", () => {
         expect(result.kind).toBe("unsupported");
         expect(result).not.toHaveProperty("snapshot");
         expect(result).not.toHaveProperty("content");
-        if (result.kind !== "ready") expect(result.message).toMatch(/1 MiB|non-text|UTF-8/);
+        if (result.kind !== "ready") {
+          expect(result.message).toMatch(/1 MiB|non-text|UTF-8/);
+        }
       }
     },
   );

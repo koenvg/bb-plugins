@@ -1,9 +1,11 @@
-import { createServer, type IncomingMessage, type ServerResponse, type Server } from "node:http";
+import { createServer } from "node:http";
+import type { IncomingMessage, ServerResponse, Server } from "node:http";
 import { randomUUID } from "node:crypto";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { authenticator } from "./auth.js";
 import type { Config, Connection } from "./config.js";
-import { hasAccess, projectServer, type ProjectSource, type ProviderSource } from "./control.js";
+import { hasAccess, projectServer } from "./control.js";
+import type { ProjectSource, ProviderSource } from "./control.js";
 import type { ThreadSource, ThreadTool } from "./thread-tools.js";
 import type { Operations, OperationTool } from "./operations.js";
 
@@ -43,12 +45,14 @@ export function remoteAccess(options: {
   let active = 0;
   let activeBB = 0;
   async function read<T>(operation: () => Promise<T>): Promise<T> {
-    if (activeBB >= bound.concurrent) throw new Error("BUSY");
-    activeBB++;
+    if (activeBB >= bound.concurrent) {
+      throw new Error("BUSY");
+    }
+    activeBB += 1;
     try {
       return await operation();
     } finally {
-      activeBB--;
+      activeBB -= 1;
     }
   }
   const projects: ProjectSource = { list: () => read(() => options.projects.list()) };
@@ -66,7 +70,9 @@ export function remoteAccess(options: {
   const metadata = options.connection.publicOrigin + "/.well-known/oauth-protected-resource/mcp";
 
   function send(response: ServerResponse, status: number, code: string) {
-    if (response.writableEnded || response.destroyed) return;
+    if (response.writableEnded || response.destroyed) {
+      return;
+    }
     response.writeHead(status, {
       "content-type": "application/json",
       "cache-control": "no-store",
@@ -83,12 +89,16 @@ export function remoteAccess(options: {
   }
   async function body(request: IncomingMessage) {
     const size = Number(request.headers["content-length"] ?? 0);
-    if (!Number.isFinite(size) || size > bound.bodyBytes) throw new Error("BODY_TOO_LARGE");
+    if (!Number.isFinite(size) || size > bound.bodyBytes) {
+      throw new Error("BODY_TOO_LARGE");
+    }
     const chunks: Buffer[] = [];
     let total = 0;
     for await (const chunk of request) {
       total += chunk.length;
-      if (total > bound.bodyBytes) throw new Error("BODY_TOO_LARGE");
+      if (total > bound.bodyBytes) {
+        throw new Error("BODY_TOO_LARGE");
+      }
       chunks.push(Buffer.from(chunk));
     }
     try {
@@ -108,32 +118,41 @@ export function remoteAccess(options: {
         url.hash ||
         request.url !== url.pathname ||
         url.origin !== options.connection.publicOrigin
-      )
+      ) {
         return send(response, 400, "INVALID_URL");
+      }
       path = url.pathname;
     } catch {
       return send(response, 400, "INVALID_URL");
     }
-    if (path !== "/mcp" && !metadataPaths.has(path)) return send(response, 404, "NOT_FOUND");
+    if (path !== "/mcp" && !metadataPaths.has(path)) {
+      return send(response, 404, "NOT_FOUND");
+    }
     if (
       request.headers.host !== new URL(options.connection.publicOrigin).host ||
       (request.headers.origin !== undefined &&
         request.headers.origin !== options.connection.publicOrigin)
-    )
+    ) {
       return send(response, 403, "UNTRUSTED_ORIGIN");
+    }
     // Forwarded headers never select the host, issuer, audience, or rate bucket.
     const config = options.policy();
-    if (!config?.remoteEnabled) return send(response, 503, "ACCESS_DISABLED");
+    if (!config?.remoteEnabled) {
+      return send(response, 503, "ACCESS_DISABLED");
+    }
     if (Date.now() - windowStart >= 60000) {
       count = 0;
       windowStart = Date.now();
     }
-    if (++count > bound.perMinute) {
+    count += 1;
+    if (count > bound.perMinute) {
       response.setHeader("Retry-After", "60");
       return send(response, 429, "RATE_LIMITED");
     }
-    if (active >= bound.concurrent) return send(response, 503, "BUSY");
-    active++;
+    if (active >= bound.concurrent) {
+      return send(response, 503, "BUSY");
+    }
+    active += 1;
     const controller = new AbortController();
     const context = { response, controller };
     requests.add(context);
@@ -144,7 +163,9 @@ export function remoteAccess(options: {
       request.destroy();
     }, bound.deadlineMs);
     const disconnect = () => {
-      if (!response.writableFinished) controller.abort();
+      if (!response.writableFinished) {
+        controller.abort();
+      }
     };
     response.on("close", disconnect);
     let server: ReturnType<typeof projectServer> | undefined;
@@ -156,7 +177,9 @@ export function remoteAccess(options: {
     controller.signal.addEventListener("abort", releaseTransport, { once: true });
     try {
       if (metadataPaths.has(path)) {
-        if (request.method !== "GET") return send(response, 405, "METHOD_NOT_ALLOWED");
+        if (request.method !== "GET") {
+          return send(response, 405, "METHOD_NOT_ALLOWED");
+        }
         response.writeHead(200, {
           "content-type": "application/json",
           "cache-control": "no-store",
@@ -186,20 +209,26 @@ export function remoteAccess(options: {
           error instanceof Error && error.message === "INSUFFICIENT_SCOPE",
         );
       }
-      if (controller.signal.aborted || !hasAccess(options.policy(), identity))
+      if (controller.signal.aborted || !hasAccess(options.policy(), identity)) {
         return send(response, 503, "ACCESS_DISABLED");
+      }
       if (request.method !== "POST") {
         response.setHeader("Allow", "POST");
         return send(response, 405, "METHOD_NOT_ALLOWED");
       }
       let parsed: unknown;
       if (request.method === "POST") {
-        if (!/^application\/json(?:;|$)/i.test(request.headers["content-type"] ?? ""))
+        if (!/^application\/json(?:;|$)/i.test(request.headers["content-type"] ?? "")) {
           return send(response, 415, "CONTENT_TYPE");
+        }
         parsed = await body(request);
       }
-      if (controller.signal.aborted) return;
-      if (!hasAccess(options.policy(), identity)) return send(response, 503, "ACCESS_DISABLED");
+      if (controller.signal.aborted) {
+        return;
+      }
+      if (!hasAccess(options.policy(), identity)) {
+        return send(response, 503, "ACCESS_DISABLED");
+      }
       server = projectServer(
         projects,
         threads,
@@ -229,7 +258,9 @@ export function remoteAccess(options: {
       await server.connect(transport);
       const headers = new Headers();
       for (const [name, value] of Object.entries(request.headers)) {
-        if (typeof value === "string") headers.set(name, value);
+        if (typeof value === "string") {
+          headers.set(name, value);
+        }
       }
       const result = await Promise.race([
         transport.handleRequest(
@@ -243,10 +274,15 @@ export function remoteAccess(options: {
         ),
       ]);
       const text = await result.text();
-      if (Buffer.byteLength(text) > bound.responseBytes)
+      if (Buffer.byteLength(text) > bound.responseBytes) {
         return send(response, 500, "RESPONSE_TOO_LARGE");
-      if (controller.signal.aborted || response.writableEnded || response.destroyed) return;
-      for (const [name, value] of result.headers) response.setHeader(name, value);
+      }
+      if (controller.signal.aborted || response.writableEnded || response.destroyed) {
+        return;
+      }
+      for (const [name, value] of result.headers) {
+        response.setHeader(name, value);
+      }
       response.setHeader("cache-control", "no-store");
       response.setHeader("x-content-type-options", "nosniff");
       response.writeHead(result.status);
@@ -265,7 +301,7 @@ export function remoteAccess(options: {
       await transport?.close();
       await server?.close();
       requests.delete(context);
-      active--;
+      active -= 1;
     }
   }
   return {
@@ -279,7 +315,9 @@ export function remoteAccess(options: {
       };
     },
     async start() {
-      if (listener || closing) throw new Error("LISTENER_ALREADY_STARTED");
+      if (listener || closing) {
+        throw new Error("LISTENER_ALREADY_STARTED");
+      }
       options.operations?.activate();
       state = "starting";
       listener = createServer({ maxHeaderSize: 16384 }, (req, res) => {
@@ -312,11 +350,15 @@ export function remoteAccess(options: {
       }
     },
     close(): Promise<void> {
-      if (closing) return closing;
+      if (closing) {
+        return closing;
+      }
       closing = (async () => {
         await starting?.catch(() => {});
         const instance = listener;
-        if (!instance) return;
+        if (!instance) {
+          return;
+        }
         listener = undefined;
         for (const { response, controller } of requests) {
           controller.abort();

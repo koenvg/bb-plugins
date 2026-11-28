@@ -14,7 +14,9 @@ export function fakeSpeedRuntime(models, emit) {
   globalThis.fetch = async (url) => {
     const fixture = state();
     if (!String(url).startsWith("https://chatgpt.com/backend-api/codex/models?")) {
-      if (fixture.networkCallsFile) writeFileSync(fixture.networkCallsFile, "dispatch");
+      if (fixture.networkCallsFile) {
+        writeFileSync(fixture.networkCallsFile, "dispatch");
+      }
       throw new Error("Unexpected native network dispatch");
     }
     if (fixture.discoveryStartedFile) {
@@ -23,7 +25,9 @@ export function fakeSpeedRuntime(models, emit) {
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
     }
-    if (fixture.fail) throw new Error("private fixture response must not cross the bridge");
+    if (fixture.fail) {
+      throw new Error("private fixture response must not cross the bridge");
+    }
     return Response.json({
       models: models
         .filter((m) => m.provider === "openai-codex")
@@ -46,8 +50,9 @@ export function fakeSpeedRuntime(models, emit) {
           id: "openai-codex",
           stream() {},
           streamSimple(model, context, options) {
-            if (state().nativeGuardFailure === "account-changed")
+            if (state().nativeGuardFailure === "account-changed") {
               accountOverride = "changed-at-payload";
+            }
             return nativeSimple(model, context, options);
           },
         },
@@ -65,7 +70,9 @@ export function fakeSpeedRuntime(models, emit) {
       },
     },
     async runNativeFailure(model, text) {
-      if (!state().nativeGuardFailure) return;
+      if (!state().nativeGuardFailure) {
+        return;
+      }
       nativeSimple ??= (await import("@earendil-works/pi-ai/api/openai-codex-responses"))
         .streamSimple;
       const { apiKey } = await this.registry.getApiKeyAndHeaders();
@@ -88,10 +95,14 @@ export function fakeSpeedRuntime(models, emit) {
         .result();
     },
     async prepareSessionManager(context) {
-      if (!state().realSessionManager) return;
+      if (!state().realSessionManager) {
+        return;
+      }
       const { SessionManager } = await import("@earendil-works/pi-coding-agent");
       const file = context.sessionManager.getSessionFile();
-      if (!file) return;
+      if (!file) {
+        return;
+      }
       const existing = SessionManager.open(file);
       if (
         state().unflushedSessionManager &&
@@ -106,7 +117,9 @@ export function fakeSpeedRuntime(models, emit) {
       }
     },
     appendUserMessage(context, text) {
-      if (!state().unflushedSessionManager) return;
+      if (!state().unflushedSessionManager) {
+        return;
+      }
       context.sessionManager.appendMessage({
         role: "user",
         content: [{ type: "text", text }],

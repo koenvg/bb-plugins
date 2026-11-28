@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { projectOutputRates, type RateHistory } from "./output-rate";
+import { projectOutputRates } from "./output-rate";
+import type { RateHistory } from "./output-rate";
 
 const history = (): RateHistory => ({
   startedAt: 1500,
@@ -13,7 +14,9 @@ it("projects all supplied seconds without recomputing their raw or smooth facts"
   const input = history();
   const smooth = projectOutputRates(input, { window: 30, unit: "tokens" });
   expect(smooth.history.kind).toBe("history");
-  if (smooth.history.kind !== "history") throw new Error("expected history");
+  if (smooth.history.kind !== "history") {
+    throw new Error("expected history");
+  }
   expect(smooth.history.points).toHaveLength(600);
   expect(smooth.history.points[0]).toEqual({ second: 0, value: 10, observation: "before-start" });
   expect(smooth.history.points[1]).toEqual({ second: 1, value: 10, observation: "measured" });

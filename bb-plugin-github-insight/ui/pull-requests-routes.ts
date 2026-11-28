@@ -31,9 +31,12 @@ export function parsePullRequestsRoute(subPath: string): PullRequestsRoute {
     number !== undefined &&
     /^[1-9]\d*$/.test(number)
   ) {
-    if (head === "review")
+    if (head === "review") {
       return { kind: "review", repo: `${owner}/${repo}`, number: Number(number) };
-    if (head === "pr") return { kind: "list", selected: { owner, repo, number: Number(number) } };
+    }
+    if (head === "pr") {
+      return { kind: "list", selected: { owner, repo, number: Number(number) } };
+    }
   }
   return LIST_ROUTE;
 }
@@ -43,7 +46,9 @@ function prSubPath(head: string, { owner, repo, number }: PullRequestRef): strin
 }
 
 export function pullRequestsRouteToSubPath(route: PullRequestsRoute): string {
-  if (route.kind === "list") return route.selected === null ? "" : prSubPath("pr", route.selected);
+  if (route.kind === "list") {
+    return route.selected === null ? "" : prSubPath("pr", route.selected);
+  }
   const [owner = "", repo = ""] = route.repo.split("/");
   return prSubPath("review", { owner, repo, number: route.number });
 }

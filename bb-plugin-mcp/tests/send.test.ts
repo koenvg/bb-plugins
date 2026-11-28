@@ -312,8 +312,11 @@ it.each(["bb.read", "bb.control", ""])(
       { name: "bb_send_message", arguments: input },
       await f.token({ scope }),
     );
-    if (scope === "bb.read") unavailable((await response.json()).result);
-    else expect(response.status).toBe(403);
+    if (scope === "bb.read") {
+      unavailable((await response.json()).result);
+    } else {
+      expect(response.status).toBe(403);
+    }
     expect(send).not.toHaveBeenCalled();
     expect(get).not.toHaveBeenCalled();
   },
@@ -329,8 +332,11 @@ it.each([{ controlEnabled: false }, { remoteEnabled: false }, { owner: "other" }
       { name: "bb_send_message", arguments: input },
       credential,
     );
-    if (change.controlEnabled === false) unavailable((await response.json()).result);
-    else expect(response.status).toBe(change.remoteEnabled === false ? 503 : 401);
+    if (change.controlEnabled === false) {
+      unavailable((await response.json()).result);
+    } else {
+      expect(response.status).toBe(change.remoteEnabled === false ? 503 : 401);
+    }
     expect(send).not.toHaveBeenCalled();
     expect(get).not.toHaveBeenCalled();
   },
@@ -340,8 +346,9 @@ it.each(["outside", "missing", "deleted", "projectless"])(
   "direct IDs do not bypass membership: %s",
   async (kind) => {
     const { get, send, credential } = await setup();
-    if (kind === "missing") get.mockRejectedValue(new Error("Private missing detail"));
-    else
+    if (kind === "missing") {
+      get.mockRejectedValue(new Error("Private missing detail"));
+    } else {
       get.mockResolvedValue(
         makeThreadResponse({
           id: input.threadId,
@@ -349,6 +356,7 @@ it.each(["outside", "missing", "deleted", "projectless"])(
           deletedAt: kind === "deleted" ? 1 : null,
         }),
       );
+    }
     const result = await call(credential);
     unavailable(result);
     expect(JSON.stringify(result)).not.toMatch(/Private|proj_personal/);
@@ -362,12 +370,20 @@ it.each(["remote", "control", "owner", "expiry", "move"])(
     const { get, send, credential } = await setup();
     let reads = 0;
     get.mockImplementation(async () => {
-      reads++;
+      reads += 1;
       if (reads === 2) {
-        if (kind === "remote") f.change({ remoteEnabled: false });
-        if (kind === "control") f.change({ controlEnabled: false });
-        if (kind === "owner") f.change({ owner: "other" });
-        if (kind === "expiry") vi.spyOn(Date, "now").mockReturnValue(Date.now() + 600000);
+        if (kind === "remote") {
+          f.change({ remoteEnabled: false });
+        }
+        if (kind === "control") {
+          f.change({ controlEnabled: false });
+        }
+        if (kind === "owner") {
+          f.change({ owner: "other" });
+        }
+        if (kind === "expiry") {
+          vi.spyOn(Date, "now").mockReturnValue(Date.now() + 600000);
+        }
       }
       return makeThreadResponse({
         id: input.threadId,
@@ -389,21 +405,29 @@ it.each(["project", "control", "move", "deleted"])(
     const { get, send, credential } = await setup();
     const result = await call(credential);
     const operationId = result.structuredContent.operationId;
-    if (kind === "project")
+    if (kind === "project") {
       get.mockResolvedValue(makeThreadResponse({ id: input.threadId, projectId: "proj_personal" }));
-    if (kind === "control") f.change({ controlEnabled: false });
-    if (kind === "move")
+    }
+    if (kind === "control") {
+      f.change({ controlEnabled: false });
+    }
+    if (kind === "move") {
       get.mockResolvedValue(
         makeThreadResponse({ id: input.threadId, projectId: "proj_elsewhere" }),
       );
-    if (kind === "deleted")
+    }
+    if (kind === "deleted") {
       get.mockResolvedValue(
         makeThreadResponse({ id: input.threadId, projectId: "proj_a", deletedAt: 1 }),
       );
+    }
     unavailable(await call(credential));
     const view = await poll(operationId);
-    if (kind === "control") expect(view.structuredContent.state).toBe("accepted");
-    else unavailable(view);
+    if (kind === "control") {
+      expect(view.structuredContent.state).toBe("accepted");
+    } else {
+      unavailable(view);
+    }
     expect(send).toHaveBeenCalledTimes(1);
   },
 );
@@ -517,11 +541,13 @@ it.each([false, true])(
     const { get, send, credential } = await setup({ limits: { responseWaitMs: 2000 } });
     const work = deferred<SendResult>();
     const ready = deferred<ReturnType<typeof makeThreadResponse>>();
-    if (dispatched) send.mockImplementation(() => work.promise);
-    else
+    if (dispatched) {
+      send.mockImplementation(() => work.promise);
+    } else {
       get
         .mockResolvedValueOnce(makeThreadResponse({ id: input.threadId, projectId: "proj_a" }))
         .mockImplementationOnce(() => ready.promise);
+    }
     const controller = new AbortController();
     const request = loopbackFetch(f.local + "/mcp", {
       method: "POST",
@@ -585,7 +611,7 @@ it("completed send keys remain protected for the full 24-hour window", async () 
     result.structuredContent.operationId,
   );
   expect((await call(credential, { operationKey: "new" })).content[0].text).toBe("LEDGER_FULL");
-  now++;
+  now += 1;
   expect((await call(credential)).structuredContent.operationId).not.toBe(
     result.structuredContent.operationId,
   );
@@ -610,7 +636,9 @@ it("returns a pending operation within the production budget after a slow initia
   f.change({ controlEnabled: true });
   let reads = 0;
   f.host.harness.sdk.stub("threads.get", async () => {
-    if (++reads === 1) await new Promise((resolve) => setTimeout(resolve, 2300));
+    if ((reads += 1) === 1) {
+      await new Promise((resolve) => setTimeout(resolve, 2300));
+    }
     return makeThreadResponse({ id: input.threadId, projectId: "proj_a" });
   });
   const work = deferred<SendResult>();

@@ -5,6 +5,12 @@ import os from "node:os";
 import path from "node:path";
 import { experimental_npmGlobalInstallCommand as npmGlobalInstallCommand } from "@get-bb/plugin-sdk-runtime/provider-bridge";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  getPiInstallGate,
+  getPiProviderInstallationRun,
+  getPiProviderInstallationStatus,
+  resetPiInstallGateForTests,
+} from "./provider-maintenance.js";
 
 const probeState = vi.hoisted(() => ({
   executablePath: "",
@@ -37,13 +43,6 @@ vi.mock("@get-bb/plugin-sdk-runtime/process", async (importOriginal) => ({
 vi.mock("./rpc-child.js", () => ({
   resolvePiLaunch: () => ({ command: "pi", args: [] }),
 }));
-
-import {
-  getPiInstallGate,
-  getPiProviderInstallationRun,
-  getPiProviderInstallationStatus,
-  resetPiInstallGateForTests,
-} from "./provider-maintenance.js";
 
 const temporaryDirectories: string[] = [];
 const itOnPosix = process.platform === "win32" ? it.skip : it;

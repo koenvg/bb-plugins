@@ -1,5 +1,6 @@
 import { fail as missingValue } from "node:assert/strict";
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,14 +28,20 @@ afterEach(async () => {
     children.splice(0).map(
       (child) =>
         new Promise<void>((resolve) => {
-          if (child.exitCode !== null || child.signalCode !== null) return resolve();
+          if (child.exitCode !== null || child.signalCode !== null) {
+            return resolve();
+          }
           child.once("exit", () => resolve());
           child.kill("SIGKILL");
         }),
     ),
   );
-  for (const channel of channels.splice(0)) channel.close();
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const channel of channels.splice(0)) {
+    channel.close();
+  }
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 async function startPi(projectTrust = false, runtime = process.execPath) {
@@ -114,25 +121,30 @@ async function startPi(projectTrust = false, runtime = process.execPath) {
       while ((index = pending.indexOf("\n")) >= 0) {
         const line = pending.slice(0, index);
         pending = pending.slice(index + 1);
-        if (line) messages.push(JSON.parse(line));
+        if (line) {
+          messages.push(JSON.parse(line));
+        }
       }
     });
   }
   let nextId = 0;
   async function waitFor(predicate: (message: Record<string, unknown>) => boolean) {
-    for (let attempt = 0; attempt < 500; attempt++) {
+    for (let attempt = 0; attempt < 500; attempt += 1) {
       const index = messages.findIndex(predicate);
-      if (index >= 0)
+      if (index >= 0) {
         return (
           messages.splice(index, 1)[0] ?? missingValue("Expected messages.splice(index, 1)[0]")
         );
-      if (child.exitCode !== null) throw new Error(`Pi exited: ${stderr}`);
+      }
+      if (child.exitCode !== null) {
+        throw new Error(`Pi exited: ${stderr}`);
+      }
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     throw new Error(`Pi response timeout: ${stderr}; ${JSON.stringify(messages)}`);
   }
   async function rpc(type: string, fields: Record<string, unknown> = {}) {
-    const id = `rpc-${++nextId}`;
+    const id = `rpc-${(nextId += 1)}`;
     (child.stdin ?? missingValue("Expected child.stdin")).write(
       JSON.stringify({ id, type, ...fields }) + "\n",
     );
@@ -141,7 +153,7 @@ async function startPi(projectTrust = false, runtime = process.execPath) {
     return reply.data as Record<string, unknown>;
   }
   async function channel(method: string) {
-    const id = `channel-${++nextId}`;
+    const id = `channel-${(nextId += 1)}`;
     bridgeChannel.write(JSON.stringify({ kind: "request", id, method }) + "\n");
     const reply = await waitFor((message) => message.kind === "reply" && message.id === id);
     expect(reply.error, JSON.stringify(reply)).toBeUndefined();
@@ -225,7 +237,9 @@ it("ignores late tool results from a replaced session", async () => {
     unref() {}
     writable = true;
     write(line: string) {
-      if (line.startsWith("{")) replies.push(JSON.parse(line));
+      if (line.startsWith("{")) {
+        replies.push(JSON.parse(line));
+      }
     }
   }
   expect(BB_PI_EXTENSION_SOURCE.startsWith(CODEX_SPEED_SOURCE)).toBe(true);
@@ -272,7 +286,9 @@ it("ignores late tool results from a replaced session", async () => {
       },
     });
     const emit = async (event: string) => {
-      for (const handler of handlers.get(event) ?? []) await handler({}, {});
+      for (const handler of handlers.get(event) ?? []) {
+        await handler({}, {});
+      }
     };
     await emit("session_start");
     return { tool, shutdown: () => emit("session_shutdown") };

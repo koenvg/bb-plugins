@@ -5,10 +5,12 @@ import {
   piExtensionUiRequestSchema,
   piExtensionUiResolutionSchema,
   resolveExtensionUiResponseFields,
-  type InteractionUiRequest,
-  type PiExtensionUiRequest,
-  type PiExtensionUiResponseFields,
-  type RuntimeInteractionUiResponse,
+} from "../extension-ui-contract.js";
+import type {
+  InteractionUiRequest,
+  PiExtensionUiRequest,
+  PiExtensionUiResponseFields,
+  RuntimeInteractionUiResponse,
 } from "../extension-ui-contract.js";
 
 const FIRE_AND_FORGET_METHODS = new Set([

@@ -29,8 +29,8 @@ export function measure(root: HTMLElement) {
   }
   const identity = root.querySelector<HTMLElement>(".mr-identity");
   const actions = root.querySelector(".mr-reader-actions");
-  const filename = root.querySelector(".mr-filename"),
-    directory = root.querySelector(".mr-path");
+  const filename = root.querySelector(".mr-filename");
+  const directory = root.querySelector(".mr-path");
   const outline = Array.from(toolbar.querySelectorAll("button")).find(
     (b) => b.getAttribute("aria-label") === "Outline",
   );
