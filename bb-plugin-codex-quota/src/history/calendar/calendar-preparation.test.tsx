@@ -177,7 +177,7 @@ it.each(["stalled", "unknown", "failure"])(
     expect(prepare).toHaveBeenCalledTimes(calls);
     fireEvent.click(screen.getByRole("button", { name: "Retry preparation" }));
     await flush();
-    expect(prepare.mock.calls.length).toBeGreaterThan(1);
+    expect(prepare).toHaveBeenCalledTimes(calls + 1);
   },
 );
 
