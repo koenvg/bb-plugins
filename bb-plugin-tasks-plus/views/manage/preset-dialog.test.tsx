@@ -14,19 +14,19 @@ const MACHINES = [{ id: "mach_1", name: "Sawyer Air" }];
 
 const presetRow = function presetRow(overrides: Record<string, unknown> = {}) {
   return {
-    id: "01HZZZZZZZZZZZZZZZZZZZZZE1",
-    name: "FB3 BE live worktree",
-    providerId: "claude-code",
-    modelId: "claude-sonnet-5",
-    reasoningLevel: "medium",
-    serviceTier: null,
-    permissionMode: "accept-edits",
-    environmentKind: "new-worktree",
     baseBranch: "main",
-    machineId: "mach_1",
-    instructions: "",
     builtin: false,
     createdAt: "2026-07-15T00:00:00.000Z",
+    environmentKind: "new-worktree",
+    id: "01HZZZZZZZZZZZZZZZZZZZZZE1",
+    instructions: "",
+    machineId: "mach_1",
+    modelId: "claude-sonnet-5",
+    name: "FB3 BE live worktree",
+    permissionMode: "accept-edits",
+    providerId: "claude-code",
+    reasoningLevel: "medium",
+    serviceTier: null,
     ...overrides,
   };
 };
@@ -58,7 +58,7 @@ const captureRpc = function captureRpc() {
   const calls: { method: string; input: unknown }[] = [];
   const rpc = {
     call: (method: string, input: unknown) => {
-      calls.push({ method, input });
+      calls.push({ input, method });
       return Promise.resolve({});
     },
   };
@@ -67,16 +67,16 @@ const captureRpc = function captureRpc() {
 
 describe("savePresetDraft", () => {
   const draft = {
-    name: "FB3",
-    providerId: "claude-code",
+    baseBranch: " main ",
+    environmentKind: "new-worktree",
+    instructions: "",
+    machineId: "mach_1",
     modelId: "claude-sonnet-5",
+    name: "FB3",
+    permissionMode: "accept-edits",
+    providerId: "claude-code",
     reasoningLevel: "medium",
     serviceTier: undefined,
-    permissionMode: "accept-edits",
-    environmentKind: "new-worktree",
-    baseBranch: " main ",
-    machineId: "mach_1",
-    instructions: "",
   } as const;
 
   it.each([null, presetRow() as never])(
@@ -96,8 +96,8 @@ describe("savePresetDraft", () => {
     expect(calls).toHaveLength(1);
     expect((calls[0] ?? missingValue("Expected calls[0]")).method).toBe("createPreset");
     expect((calls[0] ?? missingValue("Expected calls[0]")).input).toMatchObject({
-      environmentKind: "new-worktree",
       baseBranch: "main",
+      environmentKind: "new-worktree",
       machineId: "mach_1",
     });
   });
@@ -110,10 +110,10 @@ describe("savePresetDraft", () => {
     });
     expect((calls[0] ?? missingValue("Expected calls[0]")).method).toBe("updatePreset");
     expect((calls[0] ?? missingValue("Expected calls[0]")).input).toMatchObject({
-      presetId: presetRow().id,
-      environmentKind: "project-default",
       baseBranch: null,
+      environmentKind: "project-default",
       machineId: null,
+      presetId: presetRow().id,
     });
   });
 
@@ -125,8 +125,8 @@ describe("savePresetDraft", () => {
       machineId: "",
     });
     expect((calls[0] ?? missingValue("Expected calls[0]")).input).toMatchObject({
-      environmentKind: "new-worktree",
       baseBranch: null,
+      environmentKind: "new-worktree",
       machineId: null,
     });
   });
@@ -141,13 +141,13 @@ const renderManagePresets = function renderManagePresets(
     { subPath: "manage" },
     {
       rpc: {
-        listProjects: () => ({ projects: [project] }),
         listFolders: () => ({ folders: [] }),
-        listPresets: () => ({ presets }),
-        sidebarSummary: () => ({ projects: [] }),
-        listTasks: () => ({ tasks: [] }),
         listLabels: () => ({ labels: [] }),
         listMachines: () => ({ machines: MACHINES }),
+        listPresets: () => ({ presets }),
+        listProjects: () => ({ projects: [project] }),
+        listTasks: () => ({ tasks: [] }),
+        sidebarSummary: () => ({ projects: [] }),
         ...rpcOverrides,
       },
     },
@@ -175,10 +175,10 @@ describe("PresetDialog environment section", () => {
   it("hides worktree fields for project-default presets", async () => {
     const slot = renderManagePresets([
       presetRow({
-        name: "Default env",
-        environmentKind: "project-default",
         baseBranch: null,
+        environmentKind: "project-default",
         machineId: null,
+        name: "Default env",
       }),
     ]);
     fireEvent.mouseDown(await slot.findByRole("tab", { name: "Presets" }));
@@ -229,8 +229,8 @@ describe("PresetDialog environment section", () => {
 
       await waitFor(() => expect(updates).toHaveLength(1));
       expect(updates[0]).toMatchObject({
-        providerId: "codex",
         modelId: "gpt-5.6-sol",
+        providerId: "codex",
         reasoningLevel: "high",
         serviceTier,
       });

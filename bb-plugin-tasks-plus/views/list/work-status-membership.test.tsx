@@ -15,16 +15,16 @@ const C = "01HZZZZZZZZZZZZZZZZZZZZZT3";
 const status = (execution: "idle" | "working" | "failed" = "working"): TaskWorkStatus => ({
   availability: "available",
   observedAt: "2026-10-02T00:00:00Z",
+  pullRequests: { availability: "available", items: [], unavailableThreadIds: [] },
   threads: [
     {
+      archive: "unarchived",
+      execution,
+      presetName: "Worker",
       threadId: "thr_worker",
       title: "Worker",
-      presetName: "Worker",
-      execution,
-      archive: "unarchived",
     },
   ],
-  pullRequests: { availability: "available", items: [], unavailableThreadIds: [] },
 });
 const result = (ids: string[], execution: "idle" | "working" | "failed" = "working") => ({
   byTaskId: Object.fromEntries(ids.map((id) => [id, status(execution)])),
@@ -32,7 +32,7 @@ const result = (ids: string[], execution: "idle" | "working" | "failed" = "worki
 type Result = ReturnType<typeof result>;
 const deferred = function deferred() {
   const { promise, resolve, reject } = Promise.withResolvers<Result>();
-  return { promise, resolve, reject };
+  return { promise, reject, resolve };
 };
 
 const fixture = function fixture(
@@ -78,15 +78,15 @@ const fixture = function fixture(
     },
   );
   return {
-    slot,
     calls,
     history,
     get latest() {
       return latest;
     },
-    sharedRefresh: () => sharedRefresh(),
     rerender: (ids: string[], scope = "all") =>
       slot.lifecycle.rerender(<Root ids={ids} scope={scope} />),
+    sharedRefresh: () => sharedRefresh(),
+    slot,
   };
 };
 afterEach(() => {
@@ -246,20 +246,20 @@ it("ages rich PR claims during membership churn while a full refresh remains pen
   vi.setSystemTime(new Date("2026-10-02T12:00:00Z"));
   const known = status();
   known.pullRequests.items.push({
-    url: "https://github.com/acme/bb/pull/42",
-    number: 42,
-    title: "Work",
-    state: "open",
-    updatedAt: "2026-10-02T12:00:00Z",
-    threadIds: ["thr_worker"],
     details: "available",
+    number: 42,
     rich: {
-      refreshedAt: "2026-10-02T11:01:00Z",
+      checks: { cancelled: 0, failed: 0, failedNames: [], passed: 1, running: 0, skipped: 0 },
       conditions: [],
       readiness: "ready",
-      checks: { failed: 0, running: 0, cancelled: 0, passed: 1, skipped: 0, failedNames: [] },
-      reviewers: { pending: 0, approved: 1, changesRequested: 0, pendingNames: [] },
+      refreshedAt: "2026-10-02T11:01:00Z",
+      reviewers: { approved: 1, changesRequested: 0, pending: 0, pendingNames: [] },
     },
+    state: "open",
+    threadIds: ["thr_worker"],
+    title: "Work",
+    updatedAt: "2026-10-02T12:00:00Z",
+    url: "https://github.com/acme/bb/pull/42",
   });
   const pending = deferred();
   let calls = 0;
@@ -278,8 +278,8 @@ it("ages rich PR claims during membership churn while a full refresh remains pen
   expect(f.latest.data?.get(A)?.pullRequests.items[0]?.details).toBe("stale");
   await act(() => Promise.try(() => pending.reject(new Error("offline"))));
   expect(f.latest.data?.get(A)?.pullRequests.items[0]).toMatchObject({
-    state: "unknown",
     details: "stale",
+    state: "unknown",
   });
   expect(f.latest.isLoading).toBe(false);
   expect(f.calls.map((call) => call.taskIds)).toEqual([[A, B], [A, B], [A]]);

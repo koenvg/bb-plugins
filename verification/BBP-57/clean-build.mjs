@@ -27,7 +27,7 @@ for (const name of ["bun", "git", "sqlite3"]) {
   const path = execFileSync("which", [name], { encoding: "utf8" }).trim();
   symlinkSync(path, join(bin, name));
 }
-const environment = { ...process.env, PATH: `${bin}:/usr/bin:/bin`, NODE_PATH: "" };
+const environment = { ...process.env, NODE_PATH: "", PATH: `${bin}:/usr/bin:/bin` };
 for (const name of Object.keys(environment)) {
   if (name.startsWith("BB_")) {
     Reflect.deleteProperty(environment, name);
@@ -55,7 +55,7 @@ const run = function run(name, command, args, cwd, env) {
   } finally {
     closeSync(fd);
   }
-  checks.push({ name, command, args, exit: result.status, error: result.error?.message, log });
+  checks.push({ args, command, error: result.error?.message, exit: result.status, log, name });
   writeFileSync(join(evidence, "checks.json"), JSON.stringify(checks, null, 2));
   if (result.status !== 0) {
     throw new Error(`${name} failed; inspect ${log}`);
@@ -77,8 +77,8 @@ for (const leaf of ["bb-plugin-markdown-reader", "bb-plugin-tasks-plus"]) {
     mkdirSync(dirname(target), { recursive: true });
     cpSync(join(source, file), target);
     inputs.push({
-      leaf,
       file,
+      leaf,
       sha256: createHash("sha256").update(readFileSync(target)).digest("hex"),
     });
   }
@@ -125,7 +125,7 @@ for (const leaf of ["bb-plugin-markdown-reader", "bb-plugin-tasks-plus"]) {
   run(`${leaf}-types`, "bun", ["run", "typecheck"], consumer, env);
   const bb = join(consumer, "node_modules/.bin/bb");
   if (
-    execFileSync(bb, ["--version"], { cwd: consumer, env, encoding: "utf8" }).trim() !== "0.46.1"
+    execFileSync(bb, ["--version"], { cwd: consumer, encoding: "utf8", env }).trim() !== "0.46.1"
   ) {
     throw new Error("Unexpected local build CLI");
   }
@@ -163,7 +163,7 @@ for (const leaf of ["bb-plugin-markdown-reader", "bb-plugin-tasks-plus"]) {
   }));
   writeFileSync(
     join(evidence, `${leaf}-artifacts.json`),
-    JSON.stringify({ oppositeSourceAbsent: true, sharedDistAbsent: true, artifacts }, null, 2),
+    JSON.stringify({ artifacts, oppositeSourceAbsent: true, sharedDistAbsent: true }, null, 2),
   );
   console.log(
     `PASS ${leaf} bundles shared presentation without ${opposite} source or installed state`,

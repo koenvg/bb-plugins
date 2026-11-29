@@ -39,8 +39,8 @@ export const PERMISSION_LABELS: Record<PresetPermissionMode, string> = {
 };
 
 const ENVIRONMENT_LABELS: Record<EnvironmentKind, string> = {
-  "project-default": "Project default",
   "new-worktree": "New worktree",
+  "project-default": "Project default",
 };
 
 interface MachineOption {
@@ -79,30 +79,30 @@ export interface PresetDraft {
 }
 
 const EMPTY_PRESET_DRAFT: PresetDraft = {
-  name: "",
-  providerId: "",
+  baseBranch: "",
+  environmentKind: "project-default",
+  instructions: "",
+  machineId: "",
   modelId: "",
+  name: "",
+  permissionMode: "auto",
+  providerId: "",
   reasoningLevel: "medium",
   serviceTier: undefined,
-  permissionMode: "auto",
-  environmentKind: "project-default",
-  baseBranch: "",
-  machineId: "",
-  instructions: "",
 };
 
 const presetDraft = function presetDraft(preset: Preset): PresetDraft {
   return {
-    name: preset.name,
-    providerId: preset.providerId,
+    baseBranch: preset.baseBranch ?? "",
+    environmentKind: preset.environmentKind,
+    instructions: preset.instructions,
+    machineId: preset.machineId ?? "",
     modelId: preset.modelId,
+    name: preset.name,
+    permissionMode: preset.permissionMode,
+    providerId: preset.providerId,
     reasoningLevel: preset.reasoningLevel,
     serviceTier: preset.serviceTier ?? undefined,
-    permissionMode: preset.permissionMode,
-    environmentKind: preset.environmentKind,
-    baseBranch: preset.baseBranch ?? "",
-    machineId: preset.machineId ?? "",
-    instructions: preset.instructions,
   };
 };
 
@@ -115,16 +115,16 @@ export const savePresetDraft = async function savePresetDraft(
   const baseBranch = draft.baseBranch.trim();
   const machineId = draft.machineId.trim();
   const fields = {
-    name: draft.name.trim(),
-    providerId: draft.providerId.trim(),
+    baseBranch: worktree && baseBranch !== "" ? baseBranch : null,
+    environmentKind: draft.environmentKind,
+    instructions: draft.instructions,
+    machineId: worktree && machineId !== "" ? machineId : null,
     modelId: draft.modelId.trim(),
+    name: draft.name.trim(),
+    permissionMode: draft.permissionMode,
+    providerId: draft.providerId.trim(),
     reasoningLevel: presetReasoningLevelSchema.parse(draft.reasoningLevel),
     serviceTier: draft.serviceTier ?? null,
-    permissionMode: draft.permissionMode,
-    environmentKind: draft.environmentKind,
-    baseBranch: worktree && baseBranch !== "" ? baseBranch : null,
-    machineId: worktree && machineId !== "" ? machineId : null,
-    instructions: draft.instructions,
   };
   if (editing) {
     await rpc.call("updatePreset", { presetId: editing.id, ...fields });
@@ -164,14 +164,14 @@ export const PresetDialog = ({
     draft.modelId.trim() !== "" &&
     !submitting;
   const pickerValue: ExperimentalProviderModelPickerValue = {
-    providerId: draft.providerId,
     model: draft.modelId,
+    providerId: draft.providerId,
     reasoningLevel: draft.reasoningLevel,
     ...(draft.serviceTier === undefined ? {} : { serviceTier: draft.serviceTier }),
   };
   const pickerRouting =
     draft.environmentKind === "new-worktree" && draft.machineId.trim() !== ""
-      ? ({ kind: "host", hostId: draft.machineId.trim() } as const)
+      ? ({ hostId: draft.machineId.trim(), kind: "host" } as const)
       : undefined;
 
   return (
@@ -199,8 +199,8 @@ export const PresetDialog = ({
               onChange={(value) =>
                 setDraft((current) => ({
                   ...current,
-                  providerId: value.providerId,
                   modelId: value.model,
+                  providerId: value.providerId,
                   reasoningLevel: value.reasoningLevel,
                   serviceTier: value.serviceTier,
                 }))

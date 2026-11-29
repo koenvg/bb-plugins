@@ -15,25 +15,25 @@ afterEach(() => {
 
 const deferred = function deferred<T>() {
   const { promise, resolve, reject } = Promise.withResolvers<T>();
-  return { promise, resolve, reject };
+  return { promise, reject, resolve };
 };
 
 const fixtures = function fixtures(): Project[] {
   return [
     {
       ...project,
-      name: "Home Lab",
-      prefix: "HOME",
       color: "#aBbCcD",
       folderId: "folder-fixture",
       linkedBbProjectId: "proj_fixture",
+      name: "Home Lab",
+      prefix: "HOME",
     },
     {
       ...project,
+      color: "steelblue",
       id: "01HZZZZZZZZZZZZZZZZZZZZZP2",
       name: "Home Lab",
       prefix: "WORK",
-      color: "steelblue",
     },
   ];
 };
@@ -51,8 +51,8 @@ const setup = function setup(initial = fixtures()) {
     const saved = {
       ...(rows.find((row) => row.id === input.projectId) ??
         missingValue("Expected a non-null value")),
-      name: String(input.name),
       color: String(input.color),
+      name: String(input.name),
     };
     rows = rows.map((row) => (row.id === saved.id ? saved : row));
     return { project: saved };
@@ -62,17 +62,17 @@ const setup = function setup(initial = fixtures()) {
     { subPath: "manage" },
     {
       rpc: {
-        listProjects: () => list(),
-        listFolders: () => ({ folders: [] }),
-        listPresets: () => ({ presets: [] }),
-        listLabels: () => ({ labels: [] }),
-        listTasks: () => ({ tasks: [] }),
         deleteProject: (raw: unknown) => {
           const input = rpcInput(raw);
           deleteCalls.push(input);
           rows = rows.filter((row) => row.id !== input.projectId);
-          return { ok: true, deleted: true };
+          return { deleted: true, ok: true };
         },
+        listFolders: () => ({ folders: [] }),
+        listLabels: () => ({ labels: [] }),
+        listPresets: () => ({ presets: [] }),
+        listProjects: () => list(),
+        listTasks: () => ({ tasks: [] }),
         sidebarSummary: () => ({ projects: [] }),
         updateProject: (raw: unknown) => {
           const input = rpcInput(raw);
@@ -83,19 +83,19 @@ const setup = function setup(initial = fixtures()) {
     },
   );
   return {
-    slot,
     calls,
     deleteCalls,
-    setRows: (next: Project[]) => {
-      rows = next;
-    },
+    getRows: () => rows,
     setList: (next: typeof list) => {
       list = next;
+    },
+    setRows: (next: Project[]) => {
+      rows = next;
     },
     setUpdate: (next: typeof update) => {
       update = next;
     },
-    getRows: () => rows,
+    slot,
   };
 };
 
@@ -187,7 +187,7 @@ describe("Manage production project table", () => {
       expect(env.calls).toEqual([]);
       fireEvent.click(env.slot.getByRole("button", { name: "Save WORK" }));
       await waitFor(() => expect(env.calls).toHaveLength(1));
-      expect(env.calls[0]).toMatchObject({ name: "Keyboard draft", color: "mediumseagreen" });
+      expect(env.calls[0]).toMatchObject({ color: "mediumseagreen", name: "Keyboard draft" });
     },
   );
 
@@ -255,7 +255,7 @@ describe("Manage production project table", () => {
     await waitFor(() =>
       expect(env.slot.queryByRole("textbox", { name: "Project name for HOME" })).toBeNull(),
     );
-    expect(env.deleteCalls).toEqual([{ projectId: project.id, force: true }]);
+    expect(env.deleteCalls).toEqual([{ force: true, projectId: project.id }]);
     expect(work).toHaveProperty("value", "Keep this draft");
     await waitFor(() =>
       expect(document.activeElement).toBe(env.slot.getByRole("heading", { name: "Projects" })),
@@ -314,9 +314,9 @@ describe("Manage production project table", () => {
     fireEvent.click(env.slot.getByRole("button", { name: "Save HOME" }));
     await waitFor(() => expect(env.calls).toHaveLength(1));
     expect(env.calls[0]).toEqual({
-      projectId: project.id,
-      name: "Home Lab",
       color: "mediumpurple",
+      name: "Home Lab",
+      projectId: project.id,
     });
     await waitFor(() =>
       expect(env.slot.getByRole("button", { name: "Save HOME" })).toHaveProperty("disabled", true),
@@ -377,7 +377,7 @@ describe("Manage production project table", () => {
       ).toHaveProperty("disabled", true);
     }
     expect(env.calls).toEqual([
-      { projectId: project.id, name: "Combined HOME", color: "mediumpurple" },
+      { color: "mediumpurple", name: "Combined HOME", projectId: project.id },
     ]);
     request.reject(new Error("Combined save unavailable"));
     await env.slot.findByRole("alert");
@@ -387,8 +387,8 @@ describe("Manage production project table", () => {
     env.setUpdate(() => ({
       project: {
         ...(fixtures()[0] ?? missingValue("Expected a non-null value")),
-        name: "Returned HOME",
         color: "indianred",
+        name: "Returned HOME",
       },
     }));
     fireEvent.click(env.slot.getByRole("button", { name: "Save HOME" }));
@@ -446,7 +446,7 @@ describe("Manage production project table", () => {
     fireEvent.change(home, { target: { value: "  Renamed  " } });
     fireEvent.submit(home.closest("form") ?? missingValue("Expected a non-null value"));
     await waitFor(() => expect(home).toHaveProperty("value", "Renamed"));
-    expect(env.calls).toEqual([{ projectId: project.id, name: "Renamed", color: "#aBbCcD" }]);
+    expect(env.calls).toEqual([{ color: "#aBbCcD", name: "Renamed", projectId: project.id }]);
     expect(env.getRows()[0]).toEqual({ ...fixtures()[0], name: "Renamed" });
     expect(save).toHaveProperty("disabled", true);
     expect(env.slot.getByRole("textbox", { name: "Project name for WORK" })).toHaveProperty(
@@ -513,8 +513,8 @@ describe("Manage production project table", () => {
     await chooseColor(env, "HOME", "Purple");
     const rows = fixtures().map((row) => ({
       ...row,
-      name: `Remote ${row.prefix}`,
       color: "#Ff00Aa",
+      name: `Remote ${row.prefix}`,
     }));
     await changeInventory(env, rows);
     expect(home).toHaveProperty("value", "Local draft");
@@ -529,9 +529,9 @@ describe("Manage production project table", () => {
     fireEvent.click(env.slot.getByRole("button", { name: "Save HOME" }));
     await waitFor(() => expect(env.calls).toHaveLength(1));
     expect(env.calls[0]).toEqual({
-      projectId: project.id,
-      name: "After refresh",
       color: "#Ff00Aa",
+      name: "After refresh",
+      projectId: project.id,
     });
   });
 
@@ -628,7 +628,7 @@ describe("Manage production project table", () => {
     expect(home).toHaveProperty("value", "Keep through failure");
     await act(async () => {
       retry.resolve({
-        projects: fixtures().map((row) => ({ ...row, name: "Retry baseline", color: "indianred" })),
+        projects: fixtures().map((row) => ({ ...row, color: "indianred", name: "Retry baseline" })),
       });
       await retry.promise;
     });
@@ -687,7 +687,7 @@ describe("Manage production project table", () => {
     fireEvent.click(env.slot.getByRole("button", { name: "Save HOME" }));
     await changeInventory(
       env,
-      fixtures().map((row) => ({ ...row, name: "Earlier event value", color: "slategray" })),
+      fixtures().map((row) => ({ ...row, color: "slategray", name: "Earlier event value" })),
     );
     expect(home).toHaveProperty("value", "Pending draft");
     expect(env.slot.getByRole("button", { name: "Colour for HOME: Purple" })).toBeDefined();
@@ -695,8 +695,8 @@ describe("Manage production project table", () => {
       save.resolve({
         project: {
           ...(fixtures()[0] ?? missingValue("Expected a non-null value")),
-          name: "Returned baseline",
           color: "indianred",
+          name: "Returned baseline",
         },
       });
       await save.promise;
@@ -710,8 +710,8 @@ describe("Manage production project table", () => {
       env,
       fixtures().map((row) => ({
         ...row,
-        name: "Later independent value",
         color: "mediumseagreen",
+        name: "Later independent value",
       })),
     );
     expect(home).toHaveProperty("value", "Later independent value");
@@ -733,8 +733,8 @@ describe("Manage production project table", () => {
       save.resolve({
         project: {
           ...(fixtures()[0] ?? missingValue("Expected a non-null value")),
-          name: "Returned baseline",
           color: "indianred",
+          name: "Returned baseline",
         },
       });
       await save.promise;
@@ -742,7 +742,7 @@ describe("Manage production project table", () => {
     await waitFor(() => expect(home).toHaveProperty("value", "Returned baseline"));
     await act(async () => {
       read.resolve({
-        projects: fixtures().map((row) => ({ ...row, name: "Stale read", color: "slategray" })),
+        projects: fixtures().map((row) => ({ ...row, color: "slategray", name: "Stale read" })),
       });
       await read.promise;
     });
@@ -755,8 +755,8 @@ describe("Manage production project table", () => {
     env.setList(() => ({
       projects: fixtures().map((row) => ({
         ...row,
-        name: "Later fresh value",
         color: "mediumseagreen",
+        name: "Later fresh value",
       })),
     }));
     await env.slot.emitRealtime("projects:changed", {});
@@ -782,8 +782,8 @@ describe("Manage production project table", () => {
       save.resolve({
         project: {
           ...(fixtures()[0] ?? missingValue("Expected a non-null value")),
-          name: "Saved response",
           color: "indianred",
+          name: "Saved response",
         },
       });
       await save.promise;
@@ -793,8 +793,8 @@ describe("Manage production project table", () => {
     await env.slot.emitRealtime("projects:changed", {});
     const freshRows = fixtures().map((row) => ({
       ...row,
-      name: "Later independent",
       color: "#Ff00Aa",
+      name: "Later independent",
     }));
     await act(async () => {
       later.resolve({ projects: freshRows });
@@ -806,8 +806,8 @@ describe("Manage production project table", () => {
       overlapping.resolve({
         projects: fixtures().map((row) => ({
           ...row,
-          name: "Stale overlapping",
           color: "slategray",
+          name: "Stale overlapping",
         })),
       });
       await overlapping.promise;
@@ -827,7 +827,7 @@ describe("Manage production project table", () => {
     fireEvent.change(home, { target: { value: "Next save" } });
     fireEvent.click(env.slot.getByRole("button", { name: "Save HOME" }));
     await waitFor(() => expect(env.calls).toHaveLength(2));
-    expect(env.calls[1]).toEqual({ projectId: project.id, name: "Next save", color: "#Ff00Aa" });
+    expect(env.calls[1]).toEqual({ color: "#Ff00Aa", name: "Next save", projectId: project.id });
   });
 
   it("separates failed post-save inventory from successful save and keeps the returned baseline through Retry", async () => {
@@ -845,8 +845,8 @@ describe("Manage production project table", () => {
       save.resolve({
         project: {
           ...(fixtures()[0] ?? missingValue("Expected a non-null value")),
-          name: "Saved response",
           color: "indianred",
+          name: "Saved response",
         },
       });
       await save.promise;
@@ -861,7 +861,7 @@ describe("Manage production project table", () => {
     expect(home).toHaveProperty("value", "Saved response");
     expect(env.slot.getByRole("button", { name: "Colour for HOME: Red" })).toBeDefined();
     env.setList(() => ({
-      projects: fixtures().map((row) => ({ ...row, name: "Saved response", color: "indianred" })),
+      projects: fixtures().map((row) => ({ ...row, color: "indianred", name: "Saved response" })),
     }));
     fireEvent.click(env.slot.getByRole("button", { name: "Retry" }));
     await ready(env);
@@ -880,7 +880,7 @@ describe("Manage production project table", () => {
     fireEvent.click(env.slot.getByRole("button", { name: "Save HOME" }));
     await changeInventory(
       env,
-      fixtures().map((row) => ({ ...row, name: "Latest loaded", color: "#ABCdef" })),
+      fixtures().map((row) => ({ ...row, color: "#ABCdef", name: "Latest loaded" })),
     );
     expect(home).toHaveProperty("value", "Failed draft");
     save.reject(new Error("Save failed"));
@@ -954,8 +954,8 @@ describe("Manage production project table", () => {
         save.resolve({
           project: {
             ...(fixtures()[0] ?? missingValue("Expected a non-null value")),
-            name: "Pending tab draft",
             color: "mediumpurple",
+            name: "Pending tab draft",
           },
         });
         await save.promise;

@@ -36,7 +36,7 @@ const readOptional = function readOptional(path) {
 
 const runSetup = function runSetup(t, options = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "bb-environment-setup-")));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { force: true, recursive: true }));
   const bin = join(root, "bin");
   mkdirSync(bin);
   for (const name of [".bb-env-setup.sh", ".bun-version", "package.json", "bun.lock"]) {
@@ -76,19 +76,19 @@ esac
   const invocation = {
     cwd: root,
     encoding: "utf8",
-    timeout: 10_000,
     env: {
       ...process.env,
-      PATH: bin,
       NODE_ENV: "production",
-      SETUP_TEST_ROOT: root,
-      SETUP_TEST_BUN_VERSION: options.bunVersion ?? requiredVersion,
+      PATH: bin,
       SETUP_TEST_BUN_LOG: bunLog,
+      SETUP_TEST_BUN_VERSION: options.bunVersion ?? requiredVersion,
+      SETUP_TEST_FAIL_COMMAND: options.failCommand ?? "install --frozen-lockfile",
+      SETUP_TEST_FAIL_DIRECTORY: options.failDirectory ?? "",
+      SETUP_TEST_ROOT: root,
       SETUP_TEST_TRACE: trace,
       SETUP_TEST_VERSION_EXIT: String(options.versionExit ?? 0),
-      SETUP_TEST_FAIL_DIRECTORY: options.failDirectory ?? "",
-      SETUP_TEST_FAIL_COMMAND: options.failCommand ?? "install --frozen-lockfile",
     },
+    timeout: 10_000,
   };
   const result = spawnSync(bash, [join(root, ".bb-env-setup.sh")], invocation);
   if (result.error) {
@@ -100,8 +100,8 @@ esac
   }
   return {
     ...result,
-    root,
     bunLog: readOptional(bunLog),
+    root,
     trace: readOptional(trace).trim().split("\n").filter(Boolean),
   };
 };
@@ -166,7 +166,7 @@ test("missing root lockfile fails before installation", (t) => {
 for (const [index, call] of successfulCalls.entries()) {
   test(`failure at ${call} stops setup without retry or later work`, (t) => {
     const [failDirectory, failCommand] = call.split("|");
-    const result = runSetup(t, { failDirectory, failCommand });
+    const result = runSetup(t, { failCommand, failDirectory });
     assert.equal(result.status, 42, result.stderr);
     assert.deepEqual(result.trace, successfulCalls.slice(0, index + 1));
   });

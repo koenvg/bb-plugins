@@ -8,14 +8,14 @@ import type { Label, Task, TaskThread } from "../../shared/contract.js";
 import { makeTask, rpcInput } from "../../test-fixtures.js";
 
 window.matchMedia ??= (query: string) => ({
+  addEventListener: () => {},
+  addListener: () => {},
+  dispatchEvent: () => false,
   matches: false,
   media: query,
   onchange: null,
-  addListener: () => {},
-  removeListener: () => {},
-  addEventListener: () => {},
   removeEventListener: () => {},
-  dispatchEvent: () => false,
+  removeListener: () => {},
 });
 window.ResizeObserver ??= class {
   observe = vi.fn();
@@ -35,25 +35,25 @@ afterEach(cleanup);
 const PROJECT_ID = "01HZZZZZZZZZZZZZZZZZZZZZP1";
 
 const project = {
-  id: PROJECT_ID,
-  name: "Tasks Plugin",
-  prefix: "TSK",
-  nextTaskNumber: 9,
   color: "blue",
-  folderId: null,
-  linkedBbProjectId: null,
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: null,
+  id: PROJECT_ID,
+  linkedBbProjectId: null,
+  name: "Tasks Plugin",
+  nextTaskNumber: 9,
+  prefix: "TSK",
 };
 
 const task = function task(number: number, labelIds: string[] = []): Task {
   return makeTask({
     id: `01HZZZZZZZZZZZZZZZZZZZZZT${number}`,
-    projectId: PROJECT_ID,
-    number,
     key: `TSK-${number}`,
-    title: `Task ${number}`,
-    position: number,
     labelIds,
+    number,
+    position: number,
+    projectId: PROJECT_ID,
+    title: `Task ${number}`,
   });
 };
 
@@ -63,23 +63,23 @@ const thread = function thread(
   suffix: string,
 ): TaskThread {
   return {
+    attachedAt: "2026-07-15T00:00:00.000Z",
     id: `01HZZZZZZZZZZZZZZZZZZZZZH${suffix}`,
+    liveStatus,
+    presetName: "Sonnet · high",
     taskId,
     threadId: `thr_${suffix}`,
-    presetName: "Sonnet · high",
     title: "Worker",
-    liveStatus,
-    attachedAt: "2026-07-15T00:00:00.000Z",
     updatedAt: "2026-07-15T00:00:00.000Z",
   };
 };
 
 const label = function label(suffix: string, name: string): Label {
   return {
-    id: `01HZZZZZZZZZZZZZZZZZZZZZL${suffix}`,
-    projectId: PROJECT_ID,
-    name,
     color: "#5e6ad2",
+    id: `01HZZZZZZZZZZZZZZZZZZZZZL${suffix}`,
+    name,
+    projectId: PROJECT_ID,
   };
 };
 
@@ -91,18 +91,24 @@ interface ListFixture {
 }
 
 const renderList = function renderList(fixture: ListFixture) {
-  const calls = { listComments: 0, listAttachments: 0 };
+  const calls = { listAttachments: 0, listComments: 0 };
   const slot = renderSlot(
     app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
     { subPath: PROJECT_ID },
     {
       rpc: {
-        listProjects: () => ({ projects: [project] }),
+        listAttachments: () => {
+          calls.listAttachments += 1;
+          return { attachments: [] };
+        },
+        listComments: () => {
+          calls.listComments += 1;
+          return { comments: [] };
+        },
         listFolders: () => ({ folders: [] }),
-        listPresets: () => ({ presets: [] }),
-        sidebarSummary: () => ({ projects: [] }),
         listLabels: () => ({ labels: fixture.labels ?? [] }),
-        listTasks: () => ({ tasks: fixture.tasks }),
+        listPresets: () => ({ presets: [] }),
+        listProjects: () => ({ projects: [project] }),
         listTaskWorkStatus: (input: unknown) => ({
           byTaskId: Object.fromEntries(
             (rpcInput(input).taskIds as string[]).map((taskId) => [
@@ -116,28 +122,22 @@ const renderList = function renderList(fixture: ListFixture) {
                   unavailableThreadIds: [],
                 },
                 threads: (fixture.threadsByTask?.[taskId] ?? []).map((t) => ({
+                  archive: "unarchived",
+                  execution: t.liveStatus === "completed" ? "idle" : t.liveStatus,
+                  presetName: t.presetName,
                   threadId: t.threadId,
                   title: t.title,
-                  presetName: t.presetName,
-                  execution: t.liveStatus === "completed" ? "idle" : t.liveStatus,
-                  archive: "unarchived",
                 })),
               },
             ]),
           ),
         }),
-        listComments: () => {
-          calls.listComments += 1;
-          return { comments: [] };
-        },
-        listAttachments: () => {
-          calls.listAttachments += 1;
-          return { attachments: [] };
-        },
+        listTasks: () => ({ tasks: fixture.tasks }),
+        sidebarSummary: () => ({ projects: [] }),
       },
     },
   );
-  return { slot, calls };
+  return { calls, slot };
 };
 
 const prevent = (event: Event) => event.preventDefault();
@@ -223,32 +223,32 @@ describe("live thread summary", () => {
     fireEvent.click(slot.getByRole("button", { name: "Open TSK-1: Task 1" }));
     expect(slot.inspection.navigateCalls).toContainEqual({
       method: "toPluginPanel",
+      options: { replace: true, subPath: `${PROJECT_ID}?view=list&task=TSK-1` },
       path: "tasks",
-      options: { subPath: `${PROJECT_ID}?view=list&task=TSK-1`, replace: true },
     });
   });
 
   it("uses PR controls without task navigation, suspends row shortcuts, then restores normal editing and row selection", async () => {
     const busy = task(1);
     const { slot } = renderList({
-      tasks: [busy],
       prsByTask: {
         [busy.id]: {
           availability: "available",
           items: [
             {
-              url: "https://github.com/acme/bb/pull/42",
-              number: 42,
-              title: "Open work",
-              state: "open",
-              updatedAt: "2026-10-02T00:00:00Z",
               details: "unavailable",
+              number: 42,
+              state: "open",
               threadIds: ["thr_worker"],
+              title: "Open work",
+              updatedAt: "2026-10-02T00:00:00Z",
+              url: "https://github.com/acme/bb/pull/42",
             },
           ],
           unavailableThreadIds: [],
         },
       },
+      tasks: [busy],
     });
     const link = await slot.findByRole("link", {
       name: "Open GitHub PR acme/bb #42, Open",
@@ -279,8 +279,8 @@ describe("live thread summary", () => {
     fireEvent.click(slot.getByRole("button", { name: "Open TSK-1: Task 1" }));
     expect(slot.inspection.navigateCalls).toContainEqual({
       method: "toPluginPanel",
+      options: { replace: true, subPath: `${PROJECT_ID}?view=list&task=TSK-1` },
       path: "tasks",
-      options: { subPath: `${PROJECT_ID}?view=list&task=TSK-1`, replace: true },
     });
   });
 });
@@ -303,6 +303,7 @@ describe("list-row metadata rail", () => {
       label("D", "very-long-label-name-that-truncates"),
     ];
     const { slot } = renderList({
+      labels,
       tasks: [
         task(1),
         task(2, [(labels[0] ?? missingValue("Expected labels[0]")).id]),
@@ -311,7 +312,6 @@ describe("list-row metadata rail", () => {
           labels.map((entry) => entry.id),
         ),
       ],
-      labels,
     });
     await slot.findByText("TSK-1");
 

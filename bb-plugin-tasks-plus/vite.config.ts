@@ -8,7 +8,6 @@ export default defineConfig({
   plugins: [
     tailwind(),
     {
-      name: "preview-document-download",
       apply: "serve",
       configureServer(server) {
         server.middlewares.use((request, response, next) => {
@@ -16,8 +15,8 @@ export default defineConfig({
           if (url.pathname.startsWith("/tests/assets/")) {
             if (url.pathname.endsWith("redirect.png")) {
               response.writeHead(302, {
-                Location: `http://127.0.0.1:${request.socket.localPort}/api/redirect-private-image`,
                 "Access-Control-Allow-Origin": "*",
+                Location: `http://127.0.0.1:${request.socket.localPort}/api/redirect-private-image`,
               });
               response.end();
               return;
@@ -52,6 +51,7 @@ export default defineConfig({
           response.end(Buffer.from(previewDocument.source, "utf8"));
         });
       },
+      name: "preview-document-download",
     },
   ],
   resolve: {

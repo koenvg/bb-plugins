@@ -25,16 +25,16 @@ const policyFixture = function policyFixture(kind: DispatchPolicy) {
       : kind === "attachment"
         ? { kind, ...permissions }
         : {
-            kind,
             ...permissions,
-            binding: {
-              root: "/root",
-              host: "fixture-host",
-              documentPath: "/root/reports/current.md",
-            },
             activateSource: activate,
+            binding: {
+              documentPath: "/root/reports/current.md",
+              host: "fixture-host",
+              root: "/root",
+            },
+            kind,
           };
-  return { policy, open, activate, resolve };
+  return { activate, open, policy, resolve };
 };
 
 describe.each(["attachment", "bound-source", "delegated"] as const)("%s safety gate", (kind) => {

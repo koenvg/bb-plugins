@@ -121,9 +121,9 @@ export const NewTaskDialog = ({
     setCreatingLabel(true);
     try {
       const { label } = await rpc.call("createLabel", {
-        projectId: effectiveProjectId,
-        name,
         color: DEFAULT_COLOR,
+        name,
+        projectId: effectiveProjectId,
       });
       labels.refresh();
       setLabelIds((current) => [...current, label.id]);
@@ -187,14 +187,14 @@ export const NewTaskDialog = ({
     setError(null);
     try {
       const result = await rpc.call("createTask", {
-        projectId: effectiveProjectId,
-        title: title.trim(),
         description,
-        status,
-        priority,
         dueDate: dueDate === "" ? null : dueDate,
-        parentTaskId: null,
         labelIds,
+        parentTaskId: null,
+        priority,
+        projectId: effectiveProjectId,
+        status,
+        title: title.trim(),
       });
       if (!result.ok) {
         setError(result.error.message);

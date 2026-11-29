@@ -110,17 +110,17 @@ describe("rendered fenced code", () => {
   it("falls back if a tokenizer result changes text or contains active nodes", () => {
     const tokenize = vi.spyOn(refractor, "highlight");
     for (const tree of [
-      { type: "root" as const, children: [{ type: "text" as const, value: "changed" }] },
+      { children: [{ type: "text" as const, value: "changed" }], type: "root" as const },
       {
-        type: "root" as const,
         children: [
           {
-            type: "element" as const,
-            tagName: "script",
-            properties: {},
             children: [{ type: "text" as const, value: "bad()" }],
+            properties: {},
+            tagName: "script",
+            type: "element" as const,
           },
         ],
+        type: "root" as const,
       },
     ]) {
       tokenize.mockReturnValueOnce(tree);

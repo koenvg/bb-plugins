@@ -28,24 +28,23 @@ it("updates only the selected rows even with a new selection action", async () =
   const threadActivity = vi.spyOn(threadSummary, "threadActivity");
   const tasks = Array.from({ length: 100 }, (_, index) =>
     makeTask({
+      dueDate: `2026-07-${String((index % 28) + 1).padStart(2, "0")}`,
       id: `task-${index}`,
       key: `TSK-${index + 1}`,
-      title: `Task ${index + 1}`,
       position: index,
-      dueDate: `2026-07-${String((index % 28) + 1).padStart(2, "0")}`,
+      title: `Task ${index + 1}`,
     }),
   );
   const report = vi.fn();
   const props = {
-    projectId: null,
-    selectedTaskKey: "TSK-1",
     onRequestSelection: vi.fn(),
     onVisibleOrderChange: report,
+    projectId: null,
+    selectedTaskKey: "TSK-1",
   };
   const slot = renderSlot({ component: List }, props, {
     rpc: {
       listProjects: () => ({ projects: [] }),
-      listTasks: () => ({ tasks, nextCursor: null }),
       listTaskWorkStatus: (raw) => ({
         byTaskId: Object.fromEntries(
           (rpcInput(raw).taskIds as string[]).map((id) => [
@@ -53,12 +52,13 @@ it("updates only the selected rows even with a new selection action", async () =
             {
               availability: "available",
               observedAt: "2026-10-05T00:00:00Z",
-              threads: [],
               pullRequests: { availability: "available", items: [], unavailableThreadIds: [] },
+              threads: [],
             },
           ]),
         ),
       }),
+      listTasks: () => ({ nextCursor: null, tasks }),
     },
   });
   await waitFor(() => expect(report.mock.calls.at(-1)?.[0].settled).toBe(true));
@@ -91,18 +91,18 @@ it("updates unchanged row dates when selection crosses New Year", async () => {
   vi.setSystemTime(new Date(2026, 11, 31, 23, 59));
   const tasks = [1, 2, 3].map((number) =>
     makeTask({
+      dueDate: "2027-01-01",
       id: `t${number}`,
       key: `TSK-${number}`,
       title: `Task ${number}`,
-      dueDate: "2027-01-01",
     }),
   );
-  const props = { projectId: null, selectedTaskKey: "TSK-1", onRequestSelection: vi.fn() };
+  const props = { onRequestSelection: vi.fn(), projectId: null, selectedTaskKey: "TSK-1" };
   const slot = renderSlot({ component: List }, props, {
     rpc: {
       listProjects: () => ({ projects: [] }),
-      listTasks: () => ({ tasks, nextCursor: null }),
       listTaskWorkStatus: () => ({ byTaskId: {} }),
+      listTasks: () => ({ nextCursor: null, tasks }),
     },
   });
   await slot.findByRole("button", { name: "Open TSK-3: Task 3" });

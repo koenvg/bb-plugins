@@ -3,9 +3,9 @@ import { acceptsReceipt, processesAbsent } from "./deadline-guard.mjs";
 import { proveSweepTarget } from "./sweep-proof.mjs";
 
 const clockDefault = {
-  now: () => performance.now(),
-  later: (f, ms) => setTimeout(f, ms),
   cancel: clearTimeout,
+  later: (f, ms) => setTimeout(f, ms),
+  now: () => performance.now(),
 };
 /** Planning only. Worst-case cadence is a budget, never a sweep witness. This
  * function neither authenticates approval nor dispatches fixture work. */
@@ -62,7 +62,7 @@ export const validateSweepTiming = function validateSweepTiming(p) {
   ) {
     throw new Error("INFEASIBLE_SWEEP_WINDOW");
   }
-  return { latestSweepMs, signalWriteByMs, completionByMs, targetCutoffMs, controlCutoffMs };
+  return { completionByMs, controlCutoffMs, latestSweepMs, signalWriteByMs, targetCutoffMs };
 };
 const id = (v, prefix) => new RegExp(`^${prefix}_[a-z0-9]{1,64}$`).test(v ?? "");
 const text = (v) => typeof v === "string" && v.length > 0 && v.length <= 128;
@@ -238,9 +238,7 @@ export const createSweepCoordinator = function createSweepCoordinator({
         return r;
       });
     promise = controlAction({
-      threadId: scope.targetThreadId,
-      limitMs,
-      stopReserveMs: reserve,
+      acceptCompletion: () => true,
       clock,
       completion,
       dispatch: async ({ signal }) => {
@@ -261,10 +259,10 @@ export const createSweepCoordinator = function createSweepCoordinator({
               }
               await ports.completeControl(
                 {
-                  type: "complete",
-                  threadId: scope.controlThreadId,
-                  sessionId: scope.controlSessionId,
                   log: release.log,
+                  sessionId: scope.controlSessionId,
+                  threadId: scope.controlThreadId,
+                  type: "complete",
                 },
                 proofSignal,
               );
@@ -279,10 +277,10 @@ export const createSweepCoordinator = function createSweepCoordinator({
               guard = { state: "arming" };
               const armed = await ports.armSignal(
                 {
-                  threadId: scope.targetThreadId,
+                  deadlineMs,
                   startedAtMs: actionStartedAtMs,
                   stopAtMs,
-                  deadlineMs,
+                  threadId: scope.targetThreadId,
                 },
                 armSignal,
               );
@@ -298,7 +296,7 @@ export const createSweepCoordinator = function createSweepCoordinator({
               ) {
                 throw new Error("SIGNAL_GUARD_UNPROVED");
               }
-              guard = { state: "bound", pid: armed.pid, start: armed.start };
+              guard = { pid: armed.pid, start: armed.start, state: "bound" };
             },
             signal,
             clock,
@@ -335,12 +333,14 @@ export const createSweepCoordinator = function createSweepCoordinator({
         }
         throw new Error(failure);
       },
-      acceptCompletion: () => true,
+      limitMs,
       stop: (input) =>
         Promise.try(
-          ({ reason, signal }) => ports.cleanup({ scope, reason, normal, signal }),
+          ({ reason, signal }) => ports.cleanup({ normal, reason, scope, signal }),
           input,
         ),
+      stopReserveMs: reserve,
+      threadId: scope.targetThreadId,
       verifyAbsence: async ({ signal }) => {
         closed = await ports.readClosed(scope, signal);
         return isClosed(scope, closed, guard);
@@ -349,11 +349,11 @@ export const createSweepCoordinator = function createSweepCoordinator({
       .then((result) => ({
         ...result,
         actionStartedAtMs,
-        stopAtMs,
         deadlineMs,
-        proof,
         failure,
         preArchiveObservation: closed,
+        proof,
+        stopAtMs,
       }))
       .finally(() => completionAbort.abort());
     return promise;
@@ -401,5 +401,5 @@ export const createSweepCoordinator = function createSweepCoordinator({
     })();
     return archivePromise;
   };
-  return { run, archive };
+  return { archive, run };
 };

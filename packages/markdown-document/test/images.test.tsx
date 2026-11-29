@@ -40,10 +40,10 @@ it("fetches explicit remote permission without credentials, referrer or redirect
   );
   expect(fetch.mock.calls.map((call) => call[0])).toEqual(["https://images.example/chart.png"]);
   expect(fetch.mock.calls[0]?.[1]).toMatchObject({
-    mode: "cors",
     credentials: "omit",
-    referrerPolicy: "no-referrer",
+    mode: "cors",
     redirect: "error",
+    referrerPolicy: "no-referrer",
   });
   expect(screen.getByText("same (image unavailable)").textContent).toBe("same (image unavailable)");
   expect(screen.getByText("relative").textContent).toBe("relative");
@@ -170,7 +170,7 @@ it("keeps image ownership and the request budget across equivalent inline polici
       namespace="rerender-budget"
       view="preview"
       text={text}
-      destinations={{ kind: "attachment", remoteImages: true, openExternal: () => true }}
+      destinations={{ kind: "attachment", openExternal: () => true, remoteImages: true }}
     />
   );
   const { rerender } = render(component());
@@ -203,12 +203,12 @@ it("enforces streamed per-image and aggregate limits without Content-Length and 
       if (url.includes("oversize")) {
         return new Response(
           new ReadableStream({
+            cancel() {
+              cancelled = true;
+            },
             start(controller) {
               controller.enqueue(new Uint8Array(4 * 1024 * 1024));
               controller.enqueue(new Uint8Array([1]));
-            },
-            cancel() {
-              cancelled = true;
             },
           }),
           { headers: { "content-type": "image/png" } },

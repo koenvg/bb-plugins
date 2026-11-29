@@ -16,16 +16,6 @@ const clock = function clock() {
   let next = 0;
   const timers = new Map();
   return {
-    now: () => time,
-    jumpWithoutTimers: (to) => {
-      time = to;
-    },
-    later: (fn, ms) => {
-      const id = (next += 1);
-      timers.set(id, { at: time + ms, fn });
-      return id;
-    },
-    cancel: (id) => timers.delete(id),
     async advance(to) {
       {
         const runStep = async () => {
@@ -53,12 +43,22 @@ const clock = function clock() {
       time = to;
       await flush();
     },
+    cancel: (id) => timers.delete(id),
+    jumpWithoutTimers: (to) => {
+      time = to;
+    },
+    later: (fn, ms) => {
+      const id = (next += 1);
+      timers.set(id, { at: time + ms, fn });
+      return id;
+    },
+    now: () => time,
   };
 };
 const normal = {
-  threadId: "thr_owned",
   nativeSettlement: "completed",
   parentResponse: "completed",
+  threadId: "thr_owned",
 };
 
 test("stops on the reserved deadline even when dispatch has not acknowledged", async () => {
@@ -66,22 +66,22 @@ test("stops on the reserved deadline even when dispatch has not acknowledged", a
   const calls = [];
   let acknowledge;
   const result = controlAction({
-    threadId: "thr_owned",
-    limitMs: 100,
-    stopReserveMs: 20,
+    acceptCompletion: () => true,
     clock: c,
+    completion: Promise.withResolvers().promise,
     dispatch: () =>
       (() => {
         const { promise, resolve } = Promise.withResolvers();
         acknowledge = resolve;
         return promise;
       })(),
-    completion: Promise.withResolvers().promise,
-    acceptCompletion: () => true,
+    limitMs: 100,
     stop: () =>
       Promise.try(() => {
         calls.push(c.now());
       }),
+    stopReserveMs: 20,
+    threadId: "thr_owned",
     verifyAbsence: () => Promise.resolve(true),
   });
   await c.advance(80);
@@ -95,17 +95,17 @@ test("stops on the reserved deadline even when dispatch has not acknowledged", a
 test("child output without normal settlement and parent response is not successful completion", async () => {
   const c = clock();
   const r = await controlAction({
-    threadId: "thr_owned",
-    limitMs: 100,
-    stopReserveMs: 20,
-    clock: c,
-    dispatch: async () => {},
-    completion: Promise.resolve({ threadId: "thr_owned", finalOutput: "captured" }),
     acceptCompletion: (receipt) =>
       receipt.threadId === normal.threadId &&
       receipt.nativeSettlement === normal.nativeSettlement &&
       receipt.parentResponse === normal.parentResponse,
+    clock: c,
+    completion: Promise.resolve({ finalOutput: "captured", threadId: "thr_owned" }),
+    dispatch: async () => {},
+    limitMs: 100,
     stop: async () => {},
+    stopReserveMs: 20,
+    threadId: "thr_owned",
     verifyAbsence: () => Promise.resolve(true),
   });
   assert.equal(r.outcome, "failed");
@@ -116,17 +116,17 @@ test("a stuck cleanup is aborted at the action limit and is never reported timel
   const c = clock();
   let cleanupSignal;
   const result = controlAction({
-    threadId: "thr_owned",
-    limitMs: 100,
-    stopReserveMs: 20,
-    clock: c,
-    dispatch: async () => {},
-    completion: Promise.withResolvers().promise,
     acceptCompletion: () => true,
+    clock: c,
+    completion: Promise.withResolvers().promise,
+    dispatch: async () => {},
+    limitMs: 100,
     stop: async ({ signal }) => {
       cleanupSignal = signal;
       await Promise.withResolvers().promise;
     },
+    stopReserveMs: 20,
+    threadId: "thr_owned",
     verifyAbsence: () => Promise.resolve(true),
   });
   await c.advance(100);
@@ -143,20 +143,20 @@ test("invalid thread scope or deadline is rejected before dispatch or stop", asy
       let called = false;
       await assert.rejects(
         controlAction({
-          threadId: "thr_owned",
-          limitMs: 100,
-          stopReserveMs: 20,
+          acceptCompletion: () => true,
           clock: clock(),
+          completion: Promise.resolve(normal),
           dispatch: () =>
             Promise.try(() => {
               called = true;
             }),
-          completion: Promise.resolve(normal),
-          acceptCompletion: () => true,
+          limitMs: 100,
           stop: () =>
             Promise.try(() => {
               called = true;
             }),
+          stopReserveMs: 20,
+          threadId: "thr_owned",
           verifyAbsence: () => Promise.resolve(true),
           ...overrides,
         }),
@@ -171,18 +171,18 @@ test("valid normal completion stops once, verifies absence and cancels later tim
   const c = clock();
   let stops = 0;
   const r = await controlAction({
-    threadId: "thr_owned",
-    limitMs: 100,
-    stopReserveMs: 20,
-    clock: c,
-    dispatch: async () => {},
-    completion: Promise.resolve(normal),
     acceptCompletion: (receipt) => receipt === normal,
+    clock: c,
+    completion: Promise.resolve(normal),
+    dispatch: async () => {},
+    limitMs: 100,
     stop: (input) =>
       Promise.try(({ threadId }) => {
         assert.equal(threadId, "thr_owned");
         stops += 1;
       }, input),
+    stopReserveMs: 20,
+    threadId: "thr_owned",
     verifyAbsence: () => Promise.resolve(true),
   });
   await c.advance(200);
@@ -193,20 +193,20 @@ test("valid normal completion stops once, verifies absence and cancels later tim
 test("dispatch rejection still performs owned cleanup and cannot pass", async () => {
   let stopped = false;
   const r = await controlAction({
-    threadId: "thr_owned",
-    limitMs: 100,
-    stopReserveMs: 20,
+    acceptCompletion: () => true,
     clock: clock(),
+    completion: Promise.resolve(normal),
     dispatch: () =>
       Promise.try(() => {
         throw new Error("fixture error");
       }),
-    completion: Promise.resolve(normal),
-    acceptCompletion: () => true,
+    limitMs: 100,
     stop: () =>
       Promise.try(() => {
         stopped = true;
       }),
+    stopReserveMs: 20,
+    threadId: "thr_owned",
     verifyAbsence: () => Promise.resolve(true),
   });
   assert.equal(stopped, true);
@@ -217,19 +217,19 @@ test("dispatch rejection still performs owned cleanup and cannot pass", async ()
 test("a failed stop or unproved absence cannot become a cleanup pass", async () => {
   await Array.fromAsync([true, false], async (failStop) => {
     const r = await controlAction({
-      threadId: "thr_owned",
-      limitMs: 100,
-      stopReserveMs: 20,
-      clock: clock(),
-      dispatch: async () => {},
-      completion: Promise.resolve(normal),
       acceptCompletion: () => true,
+      clock: clock(),
+      completion: Promise.resolve(normal),
+      dispatch: async () => {},
+      limitMs: 100,
       stop: () =>
         Promise.try(() => {
           if (failStop) {
             throw new Error("stop unavailable");
           }
         }),
+      stopReserveMs: 20,
+      threadId: "thr_owned",
       verifyAbsence: () => Promise.resolve(false),
     });
     assert.equal(r.passed, false);
@@ -243,21 +243,21 @@ test("late completion cannot rewrite an already stopped action", async () => {
   let finish;
   let stops = 0;
   const result = controlAction({
-    threadId: "thr_owned",
-    limitMs: 100,
-    stopReserveMs: 20,
+    acceptCompletion: () => true,
     clock: c,
-    dispatch: async () => {},
     completion: (() => {
       const { promise, resolve } = Promise.withResolvers();
       finish = resolve;
       return promise;
     })(),
-    acceptCompletion: () => true,
+    dispatch: async () => {},
+    limitMs: 100,
     stop: () =>
       Promise.try(() => {
         stops += 1;
       }),
+    stopReserveMs: 20,
+    threadId: "thr_owned",
     verifyAbsence: () => Promise.resolve(true),
   });
   await c.advance(80);
@@ -317,17 +317,17 @@ test("completion failure stops even if the dispatch acknowledgement is still pen
   const c = clock();
   let stops = 0;
   const result = controlAction({
-    threadId: "thr_owned",
-    limitMs: 100,
-    stopReserveMs: 20,
-    clock: c,
-    dispatch: () => Promise.withResolvers().promise,
-    completion: Promise.reject(new Error("observer failed")),
     acceptCompletion: () => true,
+    clock: c,
+    completion: Promise.reject(new Error("observer failed")),
+    dispatch: () => Promise.withResolvers().promise,
+    limitMs: 100,
     stop: () =>
       Promise.try(() => {
         stops += 1;
       }),
+    stopReserveMs: 20,
+    threadId: "thr_owned",
     verifyAbsence: () => Promise.resolve(true),
   });
   await flush();
@@ -348,21 +348,21 @@ test("a completion microtask cannot bypass an overdue or exact soft cutoff", asy
       let finish;
       let stopReason;
       const result = controlAction({
-        threadId: "thr_owned",
-        limitMs: 100,
-        stopReserveMs: 20,
+        acceptCompletion: () => true,
         clock: c,
-        dispatch: async () => {},
         completion: (() => {
           const { promise, resolve } = Promise.withResolvers();
           finish = resolve;
           return promise;
         })(),
-        acceptCompletion: () => true,
+        dispatch: async () => {},
+        limitMs: 100,
         stop: (input) =>
           Promise.try(({ reason }) => {
             stopReason = reason;
           }, input),
+        stopReserveMs: 20,
+        threadId: "thr_owned",
         verifyAbsence: () => Promise.resolve(true),
       });
       await flush();

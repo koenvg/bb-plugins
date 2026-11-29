@@ -34,7 +34,6 @@ export const createSourceLines = function createSourceLines(text: string): Sourc
     return indexed;
   };
   return Object.freeze({
-    text,
     get lines() {
       return lines();
     },
@@ -53,7 +52,8 @@ export const createSourceLines = function createSourceLines(text: string): Sourc
       }
       const count = lines().length;
       const clamp = (line: number) => Math.max(1, Math.min(count, line));
-      return { start: clamp(Math.min(start, end)), end: clamp(Math.max(start, end)) };
+      return { end: clamp(Math.max(start, end)), start: clamp(Math.min(start, end)) };
     },
+    text,
   });
 };

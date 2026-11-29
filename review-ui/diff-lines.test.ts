@@ -23,14 +23,14 @@ describe("commentAnchorLine", () => {
   const lines = diffLines("@@ -10,3 +20,3 @@\n keep\n-old\n+new\n keep\n");
 
   it("moves a context line clicked on the old side to its new line", () => {
-    expect(commentAnchorLine(lines, "deletions", 10)).toEqual({ side: "additions", line: 20 });
+    expect(commentAnchorLine(lines, "deletions", 10)).toEqual({ line: 20, side: "additions" });
   });
 
   it("keeps a deleted line on the old side", () => {
-    expect(commentAnchorLine(lines, "deletions", 11)).toEqual({ side: "deletions", line: 11 });
+    expect(commentAnchorLine(lines, "deletions", 11)).toEqual({ line: 11, side: "deletions" });
   });
 
   it("keeps a new-side line as it is", () => {
-    expect(commentAnchorLine(lines, "additions", 21)).toEqual({ side: "additions", line: 21 });
+    expect(commentAnchorLine(lines, "additions", 21)).toEqual({ line: 21, side: "additions" });
   });
 });

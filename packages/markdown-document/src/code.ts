@@ -14,20 +14,20 @@ for (const grammar of [markup, css, javascript, typescript, json, bash, python])
 }
 
 const languages: Readonly<Record<string, string>> = {
-  markup: "markup",
-  html: "markup",
-  xml: "markup",
+  bash: "bash",
   css: "css",
+  html: "markup",
   javascript: "javascript",
   js: "javascript",
-  typescript: "typescript",
-  ts: "typescript",
   json: "json",
-  bash: "bash",
+  markup: "markup",
+  py: "python",
+  python: "python",
   sh: "bash",
   shell: "bash",
-  python: "python",
-  py: "python",
+  ts: "typescript",
+  typescript: "typescript",
+  xml: "markup",
 };
 const encoder = new TextEncoder();
 const MAX_CODE_BYTES = 20 * 1024;
@@ -55,14 +55,14 @@ const passiveTokens = function passiveTokens(input: unknown): PassiveTokens {
         const children = parse(node.children, depth + 1);
         const classes: unknown = node.properties?.className;
         safe.push({
-          type: "element",
-          tagName: "span",
+          children: children.nodes,
           properties: {
             className: Array.isArray(classes)
               ? classes.filter((value) => typeof value === "string" && /^[a-z-]+$/.test(value))
               : [],
           },
-          children: children.nodes,
+          tagName: "span",
+          type: "element",
         });
         text += children.text;
       } else {

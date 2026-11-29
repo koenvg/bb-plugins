@@ -29,7 +29,7 @@ const placeAt = function placeAt(
   area: HTMLElement,
 ) {
   element.getBoundingClientRect = () =>
-    ({ top: AREA_TOP + contentTop() - area.scrollTop, bottom: 0 }) as DOMRect;
+    ({ bottom: 0, top: AREA_TOP + contentTop() - area.scrollTop }) as DOMRect;
 };
 
 const setUp = function setUp() {
@@ -48,10 +48,10 @@ const setUp = function setUp() {
     area,
     content,
     first,
-    second,
     moveSecond(top: number) {
       secondTop = top;
     },
+    second,
   };
 };
 

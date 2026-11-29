@@ -12,19 +12,19 @@ const ID = "01HZZZZZZZZZZZZZZZZZZZZZT1";
 const OTHER = "01HZZZZZZZZZZZZZZZZZZZZZT2";
 const observation = (execution = "working"): TaskWorkStatus => ({
   availability: "available",
+  observedAt: "2026-10-02T00:00:00.000Z",
   pullRequests: {
     availability: "available",
     items: [],
     unavailableThreadIds: [],
   },
-  observedAt: "2026-10-02T00:00:00.000Z",
   threads: [
     {
+      archive: "unarchived",
+      execution: execution as "working",
+      presetName: "Worker",
       threadId: "thr_worker",
       title: "Worker",
-      presetName: "Worker",
-      execution: execution as "working",
-      archive: "unarchived",
     },
   ],
 });
@@ -330,8 +330,8 @@ describe("visible work status loading", () => {
       }
       await act(() => Promise.try(() => release(result(ids.slice(0, 500), "failed"))));
       expect(calls[1]).toEqual({
-        taskIds: [],
         refresh: { id: session.id, step: "finish" },
+        taskIds: [],
       });
       if (reason === "unmount") {
         expect(calls).toHaveLength(2);
@@ -355,13 +355,13 @@ describe("visible work status loading", () => {
       availability: "available",
       items: [
         {
-          url: "https://github.com/acme/bb/pull/42",
-          number: 42,
-          title: "Work",
-          state: "merged",
-          updatedAt: "2026-10-02T00:00:00Z",
-          threadIds: ["thr_worker"],
           details: "unavailable",
+          number: 42,
+          state: "merged",
+          threadIds: ["thr_worker"],
+          title: "Work",
+          updatedAt: "2026-10-02T00:00:00Z",
+          url: "https://github.com/acme/bb/pull/42",
         },
       ],
       unavailableThreadIds: [],
@@ -403,8 +403,8 @@ describe("visible work status loading", () => {
       availability: "unavailable",
       items: [
         expect.objectContaining({
-          url: "https://github.com/acme/bb/pull/42",
           state: "unknown",
+          url: "https://github.com/acme/bb/pull/42",
         }),
       ],
       unavailableThreadIds: ["thr_worker"],

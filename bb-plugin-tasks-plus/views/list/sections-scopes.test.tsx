@@ -14,32 +14,32 @@ import { COMPACT_VIEWPORT_QUERY } from "@/components/ui/hooks/use-compact-viewpo
 
 beforeEach(() => {
   vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+    addEventListener() {},
+    addListener() {},
+    dispatchEvent: () => false,
     matches: query === COMPACT_VIEWPORT_QUERY,
     media: query,
     onchange: null,
-    addListener() {},
-    removeListener() {},
-    addEventListener() {},
     removeEventListener() {},
-    dispatchEvent: () => false,
+    removeListener() {},
   }));
 });
 
 const A = "project-a";
 const B = "project-b";
 const records = [
-  makeTask({ id: "a-todo", projectId: A, key: "ALP-1", status: "todo" }),
-  makeTask({ id: "a-work", projectId: A, key: "ALP-2", status: "in_progress" }),
-  makeTask({ id: "a-done", projectId: A, key: "ALP-3", status: "done" }),
-  makeTask({ id: "b-todo", projectId: B, key: "BET-1", status: "todo" }),
-  makeTask({ id: "b-work", projectId: B, key: "BET-2", status: "in_progress" }),
-  makeTask({ id: "b-done", projectId: B, key: "BET-3", status: "done" }),
+  makeTask({ id: "a-todo", key: "ALP-1", projectId: A, status: "todo" }),
+  makeTask({ id: "a-work", key: "ALP-2", projectId: A, status: "in_progress" }),
+  makeTask({ id: "a-done", key: "ALP-3", projectId: A, status: "done" }),
+  makeTask({ id: "b-todo", key: "BET-1", projectId: B, status: "todo" }),
+  makeTask({ id: "b-work", key: "BET-2", projectId: B, status: "in_progress" }),
+  makeTask({ id: "b-done", key: "BET-3", projectId: B, status: "done" }),
 ];
 const scopes = [
-  { name: "all" as const, projectId: null, activeOnly: false },
-  { name: "active" as const, projectId: null, activeOnly: true },
-  { name: `project:${A}` as const, projectId: A, activeOnly: false },
-  { name: `project:${B}` as const, projectId: B, activeOnly: false },
+  { activeOnly: false, name: "all" as const, projectId: null },
+  { activeOnly: true, name: "active" as const, projectId: null },
+  { activeOnly: false, name: `project:${A}` as const, projectId: A },
+  { activeOnly: false, name: `project:${B}` as const, projectId: B },
 ];
 const List = ({
   scope,
@@ -59,18 +59,18 @@ const List = ({
   );
 };
 const rpc = {
-  listProjects: () => ({ projects: [] }),
   listLabels: () => ({ labels: [] }),
+  listProjects: () => ({ projects: [] }),
   listTaskThreads: () => ({ taskThreads: [] }),
   listTasks: (raw: unknown) => {
     const input = rpcInput(raw);
     return {
+      nextCursor: null,
       tasks: records.filter(
         (task) =>
           (!input.projectId || task.projectId === input.projectId) &&
           (!input.activeOnly || task.status !== "done"),
       ),
-      nextCursor: null,
     };
   },
 };
@@ -87,7 +87,7 @@ it("keeps four section choices independent through scope transitions and remount
   const report = vi.fn<(scope: string, order: VisibleTaskOrder) => void>();
   const slot = renderSlot(
     { component: List },
-    { scope: scopes[0] ?? missingValue("Expected scopes[0]"), report },
+    { report, scope: scopes[0] ?? missingValue("Expected scopes[0]") },
     { rpc },
   );
   await slot.findByText("ALP-1");
@@ -141,7 +141,7 @@ it("keeps four section choices independent through scope transitions and remount
   });
   slot.lifecycle.unmount();
   await Array.fromAsync(scopes.entries(), async ([index, scope]) => {
-    const remount = renderSlot({ component: List }, { scope, report }, { rpc });
+    const remount = renderSlot({ component: List }, { report, scope }, { rpc });
     await waitFor(() => expect(rows(remount)).toEqual(expected[index]));
     expect(loadListPreference(scope.name).collapsedStatuses).toEqual(choices[index]);
     remount.lifecycle.unmount();
@@ -152,23 +152,23 @@ for (const scope of scopes) {
   it(`retains ${scope.name} choices, counts and saved children through sort, child-only filters, absence and clear`, async () => {
     const parent = makeTask({
       id: "parent",
-      projectId: scope.projectId ?? A,
       key: "ALP-10",
-      status: "done",
       priority: "low",
+      projectId: scope.projectId ?? A,
+      status: "done",
     });
     const child = makeTask({
       id: "child",
-      projectId: parent.projectId,
       key: "ALP-11",
       parentTaskId: parent.id,
-      status: "todo",
       priority: "high",
+      projectId: parent.projectId,
+      status: "todo",
     });
     const other = makeTask({
       id: "other",
-      projectId: parent.projectId,
       key: "ALP-12",
+      projectId: parent.projectId,
       status: "in_progress",
     });
     let current = [parent, child, other];
@@ -177,6 +177,7 @@ for (const scope of scopes) {
       listTasks: (raw: unknown) => {
         const input = rpcInput(raw);
         return {
+          nextCursor: null,
           tasks: current.filter(
             (task) =>
               (!input.activeOnly || task.status !== "done") &&
@@ -187,14 +188,13 @@ for (const scope of scopes) {
                 input.priorities.length === 0 ||
                 input.priorities.includes(task.priority)),
           ),
-          nextCursor: null,
         };
       },
     };
     storeExpandedTasks(scope.name, new Set([parent.id]), new Set([parent.id]));
     const expansion = window.localStorage.getItem(EXPANDED_TASKS_STORAGE_KEY);
     const report = vi.fn();
-    const slot = renderSlot({ component: List }, { scope, report }, { rpc: filteredRpc });
+    const slot = renderSlot({ component: List }, { report, scope }, { rpc: filteredRpc });
     await slot.findByText("ALP-11");
     fireEvent.click(slot.getByRole("button", { name: "Done" }));
     fireEvent.click(slot.getByRole("button", { name: /Sort/ }));
@@ -236,8 +236,8 @@ for (const scope of scopes) {
     expect(slot.getByText(scope.activeOnly ? "3 tasks" : "5 tasks")).toBeTruthy();
     expect(loadListPreference(scope.name)).toEqual({
       ...DEFAULT_LIST_PREFERENCE,
-      sort: "priority",
       collapsedStatuses: ["done"],
+      sort: "priority",
     });
     expect(window.localStorage.getItem(EXPANDED_TASKS_STORAGE_KEY)).toBe(expansion);
     fireEvent.click(header);

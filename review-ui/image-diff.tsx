@@ -39,7 +39,7 @@ const ImageFigure = ({
   const path = label?.path;
   const revision = label?.revision;
   const request = useMemo(
-    () => (active && path !== undefined ? { side, load, path, revision, retry } : null),
+    () => (active && path !== undefined ? { load, path, retry, revision, side } : null),
     [active, path, side, load, revision, retry],
   );
   const [settled, setSettled] = useState<{ request: typeof request; result: ImageState } | null>(
@@ -66,7 +66,7 @@ const ImageFigure = ({
         }
         if (result.kind === "ready") {
           url = URL.createObjectURL(result.blob);
-          settle({ kind: "ready", url, release });
+          settle({ kind: "ready", release, url });
         } else {
           settle(result);
         }
@@ -74,7 +74,7 @@ const ImageFigure = ({
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          settle({ kind: "error", code: "read", message: "Could not load image" });
+          settle({ code: "read", kind: "error", message: "Could not load image" });
         }
       });
     return () => {
@@ -98,10 +98,10 @@ const ImageFigure = ({
       <div
         className="flex items-center justify-center overflow-hidden rounded border border-border bg-background text-muted-foreground"
         style={{
-          height: 240,
           backgroundImage:
             "conic-gradient(var(--muted) 25%, transparent 0 50%, var(--muted) 0 75%, transparent 0)",
           backgroundSize: "16px 16px",
+          height: 240,
         }}
       >
         {label === null || shown.kind === "absent" ? (
@@ -125,14 +125,14 @@ const ImageFigure = ({
           <img
             src={shown.url}
             alt={`${title}: ${label.path} (${label.revision})`}
-            style={{ width: "100%", height: "100%", objectFit: "contain" }}
+            style={{ height: "100%", objectFit: "contain", width: "100%" }}
             onError={() => {
               shown.release();
               setSettled({
                 request,
                 result: {
-                  kind: "error",
                   code: "decode",
+                  kind: "error",
                   message: "Browser could not decode this image",
                 },
               });
@@ -153,7 +153,7 @@ export const imageBlobResult = function imageBlobResult(
     return result;
   }
   const bytes = Uint8Array.from(atob(result.content), (character) => character.charCodeAt(0));
-  return { kind: "ready", blob: new Blob([bytes], { type: result.mime }) };
+  return { blob: new Blob([bytes], { type: result.mime }), kind: "ready" };
 };
 
 export const ReviewImageDiff = ({ before, after, active, load }: ReviewImageDiffProps) => {
@@ -177,8 +177,8 @@ export const ReviewImageDiff = ({ before, after, active, load }: ReviewImageDiff
       className="px-3 pb-3"
       style={{
         display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
         gap: 12,
+        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
       }}
     >
       <ImageFigure side="before" label={before} active={active && near} load={load} />

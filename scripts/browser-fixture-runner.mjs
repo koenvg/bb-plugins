@@ -33,15 +33,15 @@ export const browserFixtureOrigin = function browserFixtureOrigin() {
 export const reportPreviewReady = function reportPreviewReady(origin) {
   const actual = parseOrigin(origin);
   if (process.env.BB_FIXTURE_RUN_DIR) {
-    console.log(readyPrefix + JSON.stringify({ version: 1, origin: actual }));
+    console.log(readyPrefix + JSON.stringify({ origin: actual, version: 1 }));
   }
 };
 
 const spawnOwned = function spawnOwned(args, env, executable = process.execPath) {
   const child = spawn(executable, args, {
     cwd: process.cwd(),
-    env,
     detached: true,
+    env,
     stdio: ["ignore", "pipe", "pipe"],
   });
   const done = (() => {
@@ -281,7 +281,7 @@ const run = async function run() {
         cleanupError = rejected.reason;
         console.error(cleanupError);
       } else if (directory) {
-        await rm(directory, { recursive: true, force: true });
+        await rm(directory, { force: true, recursive: true });
       }
     } catch (error) {
       console.error(error);

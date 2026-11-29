@@ -61,7 +61,7 @@ export const destination = function destination(
   }
   if (value.startsWith("#")) {
     return policy.localFragments && decoded.length > 1
-      ? { kind: "fragment", fragment: decoded.slice(1).normalize("NFC") }
+      ? { fragment: decoded.slice(1).normalize("NFC"), kind: "fragment" }
       : denied;
   }
   if (/^https?:\/\/[^/]/i.test(value)) {
@@ -112,7 +112,7 @@ export const destination = function destination(
     return denied;
   }
   return {
-    kind: "source",
     destination: { host, path: resolved, ...(fragment ? { fragment } : {}) },
+    kind: "source",
   };
 };

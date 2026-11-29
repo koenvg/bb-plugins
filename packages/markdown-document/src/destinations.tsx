@@ -141,11 +141,11 @@ const grant = function grant(scope: DestinationScope, url: string, image: boolea
   if (
     !checkedDestination(url, image) ||
     scope.policy.kind !== "delegated" ||
-    !scope.requests.has(destinationKey({ url, image }))
+    !scope.requests.has(destinationKey({ image, url }))
   ) {
     return undefined;
   }
-  return scope.policy.resolve(Object.freeze({ url, image }));
+  return scope.policy.resolve(Object.freeze({ image, url }));
 };
 
 const NativeLink = ({
@@ -227,7 +227,7 @@ export const DestinationLink = ({
   const parsed =
     native &&
     checkedDestination(url, false) &&
-    (url.startsWith("#") || scope.requests.has(destinationKey({ url, image: false })))
+    (url.startsWith("#") || scope.requests.has(destinationKey({ image: false, url })))
       ? destination(url, native)
       : null;
   const result = grant(scope, url, false);
@@ -295,7 +295,7 @@ const LoadedImage = ({
   return (
     <ImagePresentation
       key={result.url}
-      source={{ kind: "delegated", src: result.url, source: result.source }}
+      source={{ kind: "delegated", source: result.source, src: result.url }}
       alt={alt}
       title={title}
       onInlineError={() => setFailed(true)}
@@ -317,7 +317,7 @@ export const DestinationImage = ({
   if (policy.kind === "attachment" || policy.kind === "bound-source") {
     const parsed = url.length <= MAX_DESTINATION_URL_LENGTH ? destination(url, policy) : null;
     const eligible = policy.remoteImages && parsed?.kind === "external";
-    const issued = scope.requests.has(destinationKey({ url, image: true }));
+    const issued = scope.requests.has(destinationKey({ image: true, url }));
     return eligible && resources && issued && parsed?.kind === "external" ? (
       <RemoteImage key={parsed.url} url={parsed.url} alt={alt} resources={resources} />
     ) : (

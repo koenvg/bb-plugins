@@ -48,19 +48,19 @@ export const formatStatsDuration = function formatStatsDuration(
 const Summary = ({ measures }: { measures: StatsMeasures | undefined }) => {
   const items = [
     {
+      description: "The middle completed task",
       label: "Median duration",
       value: measures ? formatStatsDuration(measures.medianMs) : null,
-      description: "The middle completed task",
     },
     {
+      description: "Elapsed time per completed task",
       label: "Average duration",
       value: measures ? formatStatsDuration(measures.averageMs) : null,
-      description: "Elapsed time per completed task",
     },
     {
+      description: "Completed tasks without interruptions",
       label: "Tasks counted",
       value: measures?.count.toString() ?? null,
-      description: "Completed tasks without interruptions",
     },
   ];
   return (

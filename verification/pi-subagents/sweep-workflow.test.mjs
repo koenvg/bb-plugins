@@ -3,29 +3,29 @@ import assert from "node:assert/strict";
 import { validateSweepTiming } from "./sweep-workflow.mjs";
 
 const timing = () => ({
-  phaseDeadlineMs: 5_500_000,
-  targetStartMs: 1_000_000,
-  targetLimitMs: 2_700_000,
-  targetReserveMs: 30_000,
+  armBudgetMs: 5000,
   childExpiryMs: 3_520_000,
-  controlStartMs: 1_050_000,
+  completionBudgetMs: 60_000,
   controlIdleByMs: 1_060_000,
   controlLimitMs: 2_400_000,
   controlReserveMs: 30_000,
+  controlStartMs: 1_050_000,
+  phaseDeadlineMs: 5_500_000,
+  proofBudgetMs: 6000,
   signalLimitMs: 120_000,
   signalReserveMs: 30_000,
-  proofBudgetMs: 6000,
-  armBudgetMs: 5000,
-  completionBudgetMs: 60_000,
+  targetLimitMs: 2_700_000,
+  targetReserveMs: 30_000,
+  targetStartMs: 1_000_000,
 });
 
 test("timing reserves a full idle threshold, sweep delay, proof, signal arm and completion", () => {
   assert.deepEqual(validateSweepTiming(timing()), {
+    completionByMs: 3_231_000,
+    controlCutoffMs: 3_420_000,
     latestSweepMs: 3_160_000,
     signalWriteByMs: 3_171_000,
-    completionByMs: 3_231_000,
     targetCutoffMs: 3_670_000,
-    controlCutoffMs: 3_420_000,
   });
 });
 
@@ -41,27 +41,27 @@ test("the recorded late control plan is rejected without extending target expiry
 
 const ownedScope = function ownedScope() {
   return {
-    ownerThreadId: "thr_owner",
-    targetThreadId: "thr_target",
-    controlThreadId: "thr_control",
-    environmentId: "env_owned",
-    sessionId: "session-owned",
-    providerSessionId: "pi_owned",
-    runId: "run-owned",
-    itemId: "item-owned",
-    generation: 1,
-    controlSessionId: "control-session",
-    targetIdleObservedAtMs: 1_040_000,
+    child: { pid: 702, start: "original-child" },
     controlDispatchAtMs: 1_050_000,
     controlIdleAtMs: 1_060_000,
-    parent: { pid: 701, start: "original-parent" },
-    child: { pid: 702, start: "original-child" },
+    controlSessionId: "control-session",
+    controlThreadId: "thr_control",
+    daemonIdentity: "original-daemon",
+    environmentId: "env_owned",
+    expectedResult: "OWNED_SIGNAL_COMPLETED",
+    generation: 1,
+    itemId: "item-owned",
     ownedPids: [
       { pid: 701, start: "original-parent" },
       { pid: 702, start: "original-child" },
     ],
-    daemonIdentity: "original-daemon",
-    expectedResult: "OWNED_SIGNAL_COMPLETED",
+    ownerThreadId: "thr_owner",
+    parent: { pid: 701, start: "original-parent" },
+    providerSessionId: "pi_owned",
+    runId: "run-owned",
+    sessionId: "session-owned",
+    targetIdleObservedAtMs: 1_040_000,
+    targetThreadId: "thr_target",
   };
 };
 
@@ -70,49 +70,49 @@ const proof = function proof(scope) {
     atMs: 3_200_000,
     coverageComplete: true,
     events: [
-      { seq: 1, threadId: scope.targetThreadId, createdAt: 1_030_000, type: "turn/completed" },
+      { createdAt: 1_030_000, seq: 1, threadId: scope.targetThreadId, type: "turn/completed" },
       {
-        seq: 2,
-        threadId: scope.targetThreadId,
         createdAt: 3_190_000,
-        type: "item/backgroundTask/progress",
         data: {
-          providerThreadId: scope.providerSessionId,
           item: {
+            familyId: "pi-subagents",
             id: scope.itemId,
             status: "pending",
-            familyId: "pi-subagents",
             taskType: "local_subagent",
           },
+          providerThreadId: scope.providerSessionId,
         },
+        seq: 2,
+        threadId: scope.targetThreadId,
+        type: "item/backgroundTask/progress",
       },
       {
-        seq: 3,
-        threadId: scope.targetThreadId,
         createdAt: 3_190_001,
-        type: "thread/extensionState/updated",
         data: {
-          providerThreadId: scope.providerSessionId,
           kind: "pi-subagents-provider/pi-subagents-view",
           payload: {
             availability: "available",
             rows: [
               {
+                generation: scope.generation,
+                kind: "subagent",
                 runId: scope.runId,
                 sessionId: scope.sessionId,
-                generation: scope.generation,
                 source: "background",
-                kind: "subagent",
                 state: "running",
               },
             ],
           },
+          providerThreadId: scope.providerSessionId,
         },
+        seq: 3,
+        threadId: scope.targetThreadId,
+        type: "thread/extensionState/updated",
       },
     ],
     processes: [
-      { pid: 701, start: "original-parent", ppid: 100, args: "pi" },
-      { pid: 702, start: "original-child", ppid: 701, args: "node async-cfg-run-owned.json" },
+      { args: "pi", pid: 701, ppid: 100, start: "original-parent" },
+      { args: "node async-cfg-run-owned.json", pid: 702, ppid: 701, start: "original-child" },
     ],
   };
 };
@@ -123,50 +123,71 @@ const setup = async function setup() {
   const scope = ownedScope();
   const log = {
     msg: "Reaped idle provider sessions",
-    time: 3_160_000,
     sessions: [
       {
-        threadId: scope.controlThreadId,
         environmentId: scope.environmentId,
-        providerId: "pi-subagents",
         idleForMs: 1_887_056,
+        providerId: "pi-subagents",
+        threadId: scope.controlThreadId,
       },
     ],
+    time: 3_160_000,
   };
   const raw = JSON.stringify(log);
   const release = { log, raw, source: { sha256: createHash("sha256").update(raw).digest("hex") } };
-  const effects = { signals: [], controlReceipts: [], stops: 0, archives: [], armed: false };
+  const effects = { archives: [], armed: false, controlReceipts: [], signals: [], stops: 0 };
   const { promise: delivered, resolve: deliver } = Promise.withResolvers();
   const complete = {
-    type: "complete",
-    threadId: scope.targetThreadId,
-    sessionId: scope.sessionId,
-    runId: scope.runId,
-    itemId: scope.itemId,
-    generation: 1,
-    nativeSettlement: "completed",
-    parentResponse: "completed",
     completionNoticeObserved: true,
-    parentResponseHasOwnedResult: true,
     detailPersisted: true,
+    generation: 1,
+    itemId: scope.itemId,
+    nativeSettlement: "completed",
     ownedResult: scope.expectedResult,
+    parentResponse: "completed",
+    parentResponseHasOwnedResult: true,
+    runId: scope.runId,
+    sessionId: scope.sessionId,
+    threadId: scope.targetThreadId,
+    type: "complete",
   };
   const ports = {
-    authenticateRelease: () => Promise.try(() => scope.daemonIdentity),
-    readTarget: () => Promise.try(() => proof(scope)),
-    completeControl: (receipt) => Promise.try(() => effects.controlReceipts.push(receipt)),
+    archive: (threadId) => Promise.try(() => effects.archives.push(threadId)),
     armSignal: (plan) =>
       Promise.try(() => {
         effects.armed = true;
         return {
-          type: "armed",
-          threadId: scope.targetThreadId,
+          deadlineMs: plan.deadlineMs,
           pid: 800,
           start: "independent-guard",
           stopAtMs: plan.stopAtMs,
-          deadlineMs: plan.deadlineMs,
+          threadId: scope.targetThreadId,
+          type: "armed",
         };
       }),
+    authenticateRelease: () => Promise.try(() => scope.daemonIdentity),
+    cleanup: () =>
+      Promise.try(() => {
+        effects.stops += 1;
+      }),
+    completeControl: (receipt) => Promise.try(() => effects.controlReceipts.push(receipt)),
+    readClosed: () =>
+      Promise.try(() => ({
+        guardPidRows: "",
+        pidRows: "",
+        queue: [],
+        thread: {
+          archivedAt: null,
+          createdAt: 1_000_000,
+          deletedAt: null,
+          id: scope.targetThreadId,
+          parentThreadId: scope.ownerThreadId,
+          providerId: "pi-subagents",
+          status: "idle",
+        },
+      })),
+    readTarget: () => Promise.try(() => proof(scope)),
+    waitForCompletion: () => delivered,
     writeSignal: (_scope, signal, window) =>
       Promise.try(() => {
         if (signal.aborted || window.nowMs() >= window.deadlineMs) {
@@ -176,31 +197,10 @@ const setup = async function setup() {
         effects.signals.push("owned fixture signal");
         deliver(complete);
       }),
-    waitForCompletion: () => delivered,
-    cleanup: () =>
-      Promise.try(() => {
-        effects.stops += 1;
-      }),
-    readClosed: () =>
-      Promise.try(() => ({
-        thread: {
-          id: scope.targetThreadId,
-          providerId: "pi-subagents",
-          parentThreadId: scope.ownerThreadId,
-          status: "idle",
-          archivedAt: null,
-          deletedAt: null,
-          createdAt: 1_000_000,
-        },
-        queue: [],
-        pidRows: "",
-        guardPidRows: "",
-      })),
-    archive: (threadId) => Promise.try(() => effects.archives.push(threadId)),
   };
   const coordinator = (options = {}) =>
-    createSweepCoordinator({ timing: timing(), scope, ports, nowMs: 3_200_000, ...options });
-  return { scope, release, effects, ports, coordinator, complete };
+    createSweepCoordinator({ nowMs: 3_200_000, ports, scope, timing: timing(), ...options });
+  return { complete, coordinator, effects, ports, release, scope };
 };
 
 test("a simulated authenticated sweep arms before one signal and stops the target only once", async () => {
@@ -220,16 +220,6 @@ const stoppedClock = function stoppedClock() {
   let next = 0;
   const timers = new Map();
   return {
-    now: () => now,
-    later: (fn, ms) => {
-      const id = (next += 1);
-      timers.set(id, { fn, at: now + ms });
-      return id;
-    },
-    cancel: (id) => timers.delete(id),
-    jump: (ms) => {
-      now += ms;
-    },
     advance: (ms) => {
       now += ms;
       for (const [id, t] of timers) {
@@ -239,6 +229,16 @@ const stoppedClock = function stoppedClock() {
         }
       }
     },
+    cancel: (id) => timers.delete(id),
+    jump: (ms) => {
+      now += ms;
+    },
+    later: (fn, ms) => {
+      const id = (next += 1);
+      timers.set(id, { at: now + ms, fn });
+      return id;
+    },
+    now: () => now,
   };
 };
 
@@ -292,17 +292,17 @@ test("a new queued message after cleanup prevents archive, even though cleanup h
   await controller.run(f.release);
   f.ports.readClosed = () =>
     Promise.resolve({
-      thread: {
-        id: "thr_target",
-        providerId: "pi-subagents",
-        parentThreadId: "thr_owner",
-        status: "idle",
-        archivedAt: null,
-        deletedAt: null,
-        createdAt: 1_000_000,
-      },
-      queue: [{ id: "unowned-message" }],
       pidRows: "",
+      queue: [{ id: "unowned-message" }],
+      thread: {
+        archivedAt: null,
+        createdAt: 1_000_000,
+        deletedAt: null,
+        id: "thr_target",
+        parentThreadId: "thr_owner",
+        providerId: "pi-subagents",
+        status: "idle",
+      },
     });
   await assert.rejects(controller.archive(), /PRE_ARCHIVE_ABSENCE_UNPROVED/);
   assert.deepEqual(f.effects.archives, []);
@@ -415,7 +415,7 @@ test("temporary log append reaches the coordinator and writes only the new owned
   const path = await import("node:path");
   const { openSweepLog } = await import("./sweep-log.mjs");
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "bbp135-pipeline-"));
-  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(directory, { force: true, recursive: true }));
   const file = path.join(directory, "host-daemon.13.log");
   const signalFile = path.join(directory, "owned.signal");
   fs.writeFileSync(file, "");
@@ -429,7 +429,7 @@ test("temporary log append reaches the coordinator and writes only the new owned
       fs.writeFileSync(signalFile, "owned-signal-nonce", { flag: "wx" });
       return oldWrite(scope, signal, window);
     });
-  const observer = await openSweepLog({ directory, scope: f.scope, afterMs: 0, timeoutMs: 2000 });
+  const observer = await openSweepLog({ afterMs: 0, directory, scope: f.scope, timeoutMs: 2000 });
   t.after(observer.close);
   const controller = f.coordinator();
   const action = observer.receipt.then(controller.run);
@@ -453,7 +453,7 @@ test("a still-running owned signal guard cannot pass cleanup or permit archive",
   assert.deepEqual(f.effects.archives, []);
 });
 
-for (const reply of [undefined, null, false, {}, { type: "armed", pid: 800 }]) {
+for (const reply of [undefined, null, false, {}, { pid: 800, type: "armed" }]) {
   test(`an invalid arm reply ${JSON.stringify(reply)} leaves guard absence unproved through archive`, async () => {
     const f = await setup();
     f.ports.armSignal = () => Promise.try(() => reply);

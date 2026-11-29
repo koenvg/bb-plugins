@@ -55,18 +55,18 @@ writeFileSync(join(out, "probe.png"), png);
 writeFileSync(join(out, "not-image.png"), "hello");
 
 const notImage = await handlers.uploadImage(
-  { owner, repo, path: "not-image.png", cwd: out },
+  { cwd: out, owner, path: "not-image.png", repo },
   context,
 );
 console.log("not an image ->", JSON.stringify(notImage));
-const uploaded = await handlers.uploadImage({ owner, repo, path: "probe.png", cwd: out }, context);
+const uploaded = await handlers.uploadImage({ cwd: out, owner, path: "probe.png", repo }, context);
 console.log("upload ->", JSON.stringify(uploaded));
 if (!uploaded.ok) {
   process.exit(1);
 }
 
 const body = `Gradient probe\n\n<img alt="probe" src="${uploaded.url}">`;
-const target = { ref: { owner, repo, number }, hostId: "local", openOnBb: false };
+const target = { hostId: "local", openOnBb: false, ref: { number, owner, repo } };
 const unwrap = (r: { ok: true; data: unknown } | { ok: false; failure: unknown }) => {
   if (!r.ok) {
     throw new Error(JSON.stringify(r.failure));
@@ -74,7 +74,43 @@ const unwrap = (r: { ok: true; data: unknown } | { ok: false; failure: unknown }
   return r.data;
 };
 const service = createReviewService({
-  resolvePr: () => Promise.try(() => ({ kind: "pr", target })),
+  drafts: {
+    comment: unsupported,
+    comments: () =>
+      Promise.try(() => [
+        {
+          body,
+          commitOid: "x",
+          id: "d1",
+          line: 1,
+          path: "a",
+          side: "RIGHT",
+          source: "agent",
+          startLine: null,
+          updatedAt: 0,
+        },
+      ]),
+    delete: unsupported,
+    deleteComment: unsupported,
+    deleteReviewDrafts: unsupported,
+    editComment: unsupported,
+    knownDrafts: () => Promise.resolve({}),
+    liveDrafts: unsupported,
+    save: unsupported,
+    saveComment: unsupported,
+    saveSummary: unsupported,
+    summary: () => Promise.resolve(null),
+  },
+  fetchPrFilesPage: async (_t: unknown, page: number) =>
+    unwrap(await handlers.fetchPrFiles({ number, owner, page, repo }, context)),
+  fetchPrHead: async () => unwrap(await handlers.fetchPrHead({ number, owner, repo }, context)),
+  fetchReviewThreadsPage: async (_t: unknown, after: string | null) =>
+    unwrap(await handlers.fetchReviewThreads({ after, number, owner, repo }, context)),
+  markCommentsSeen: unsupported,
+  newCommentBasis: unsupported,
+  newDraftId: unsupported,
+  now: Date.now,
+  publishDrafts: unsupported,
   renderMarkdown: async (_t: unknown, text: string) => {
     const r = await handlers.renderMarkdown({ owner, repo, text }, context);
     if (!r.ok) {
@@ -82,46 +118,10 @@ const service = createReviewService({
     }
     return r.html;
   },
-  drafts: {
-    save: unsupported,
-    delete: unsupported,
-    liveDrafts: unsupported,
-    saveComment: unsupported,
-    comment: unsupported,
-    editComment: unsupported,
-    deleteComment: unsupported,
-    saveSummary: unsupported,
-    deleteReviewDrafts: unsupported,
-    knownDrafts: () => Promise.resolve({}),
-    comments: () =>
-      Promise.try(() => [
-        {
-          id: "d1",
-          path: "a",
-          side: "RIGHT",
-          line: 1,
-          startLine: null,
-          commitOid: "x",
-          body,
-          updatedAt: 0,
-          source: "agent",
-        },
-      ]),
-    summary: () => Promise.resolve(null),
-  },
-  fetchPrHead: async () => unwrap(await handlers.fetchPrHead({ owner, repo, number }, context)),
-  fetchPrFilesPage: async (_t: unknown, page: number) =>
-    unwrap(await handlers.fetchPrFiles({ owner, repo, number, page }, context)),
-  fetchReviewThreadsPage: async (_t: unknown, after: string | null) =>
-    unwrap(await handlers.fetchReviewThreads({ owner, repo, number, after }, context)),
+  resolvePr: () => Promise.try(() => ({ kind: "pr", target })),
+  sendMessage: unsupported,
   signMedia: createMediaSigner(Date.now),
   viewed: { get: unsupported, update: unsupported },
-  newCommentBasis: unsupported,
-  markCommentsSeen: unsupported,
-  publishDrafts: unsupported,
-  sendMessage: unsupported,
-  now: Date.now,
-  newDraftId: unsupported,
 });
 const loaded = await service.loadDrafts("thr");
 if (loaded.kind !== "ok") {

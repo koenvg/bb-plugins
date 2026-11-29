@@ -24,36 +24,36 @@ process.on("SIGTERM", cancel);
 const evidence = await mkdtemp(join(process.argv[2] ?? tmpdir(), "bbp-196-concurrent-"));
 const plugins = [
   {
-    name: "codex-quota",
-    entry: "scripts/preview-server.mjs",
     deadline: "60000",
+    entry: "scripts/preview-server.mjs",
     html: "scripts/activity-preview.html",
-    tests: "scripts/browser",
+    name: "codex-quota",
     path: "/activity.html",
+    tests: "scripts/browser",
   },
   {
+    deadline: "30000",
+    entry: "tests/preview-server.ts",
+    html: "tests/preview.html",
     name: "compose-chat",
-    entry: "tests/preview-server.ts",
-    deadline: "30000",
-    html: "tests/preview.html",
-    tests: "tests/browser",
     path: "/tests/preview.html",
+    tests: "tests/browser",
   },
   {
-    name: "markdown-reader",
-    entry: "tests/preview-server.ts",
     deadline: "30000",
+    entry: "tests/preview-server.ts",
     html: "index.html",
-    tests: "tests/browser",
+    name: "markdown-reader",
     path: "/",
+    tests: "tests/browser",
   },
   {
-    name: "tasks-plus",
-    entry: "tests/preview-server.ts",
     deadline: "30000",
+    entry: "tests/preview-server.ts",
     html: "tests/preview.html",
-    tests: "tests/browser",
+    name: "tasks-plus",
     path: "/tests/preview.html",
+    tests: "tests/browser",
   },
 ].filter((plugin) => !process.argv[3] || plugin.name === process.argv[3]);
 if (!plugins.length) {
@@ -174,7 +174,7 @@ test('own changed checkout on simultaneous browser runs',async({page,context,bas
         let log = "";
         child.stdout.on("data", (data) => (log += data.toString()));
         child.stderr.on("data", (data) => (log += data.toString()));
-        const run = { child, exited, checkout, output, facts, log: () => log };
+        const run = { checkout, child, exited, facts, log: () => log, output };
         processes.push(run);
         runs.push(run);
       },

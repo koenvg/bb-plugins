@@ -8,14 +8,14 @@ import type { Task, TaskMutationResult } from "../../shared/contract.js";
 import { makeTask, rpcInput } from "../../test-fixtures.js";
 
 window.matchMedia = (query: string) => ({
+  addEventListener: () => {},
+  addListener: () => {},
+  dispatchEvent: () => false,
   matches: query === COMPACT_VIEWPORT_QUERY,
   media: query,
   onchange: null,
-  addListener: () => {},
-  removeListener: () => {},
-  addEventListener: () => {},
   removeEventListener: () => {},
-  dispatchEvent: () => false,
+  removeListener: () => {},
 });
 window.ResizeObserver ??= class {
   observe = vi.fn();
@@ -31,29 +31,29 @@ afterEach(cleanup);
 const PROJECT_ID = "01HZZZZZZZZZZZZZZZZZZZZZP1";
 
 const project = {
-  id: PROJECT_ID,
-  name: "Tasks Plugin",
-  prefix: "TSK",
-  nextTaskNumber: 5,
   color: "blue",
-  folderId: null,
-  linkedBbProjectId: null,
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: null,
+  id: PROJECT_ID,
+  linkedBbProjectId: null,
+  name: "Tasks Plugin",
+  nextTaskNumber: 5,
+  prefix: "TSK",
 };
 
 const label = {
-  id: "01HZZZZZZZZZZZZZZZZZZZZLBL",
-  projectId: PROJECT_ID,
-  name: "Bug",
   color: "#e5484d",
+  id: "01HZZZZZZZZZZZZZZZZZZZZLBL",
+  name: "Bug",
+  projectId: PROJECT_ID,
 };
 
 const task = function task(overrides: Partial<Task> & Pick<Task, "id" | "number">): Task {
   return makeTask({
-    projectId: PROJECT_ID,
     key: `TSK-${overrides.number}`,
-    title: `Task ${overrides.number}`,
     position: overrides.number,
+    projectId: PROJECT_ID,
+    title: `Task ${overrides.number}`,
     ...overrides,
   });
 };
@@ -68,14 +68,14 @@ const renderList = function renderList(tasks: Task[], options: Options = {}) {
     { subPath: PROJECT_ID },
     {
       rpc: {
-        listProjects: () => ({ projects: [project] }),
-        listFolders: () => ({ folders: [] }),
-        listPresets: () => ({ presets: [] }),
-        sidebarSummary: () => ({ projects: [] }),
-        listLabels: () => ({ labels: [label] }),
-        listTasks: () => ({ tasks }),
-        listTaskThreads: () => ({ taskThreads: [] }),
         listAttachments: () => ({ attachments: [] }),
+        listFolders: () => ({ folders: [] }),
+        listLabels: () => ({ labels: [label] }),
+        listPresets: () => ({ presets: [] }),
+        listProjects: () => ({ projects: [project] }),
+        listTaskThreads: () => ({ taskThreads: [] }),
+        listTasks: () => ({ tasks }),
+        sidebarSummary: () => ({ projects: [] }),
         updateTask: (raw) => {
           const input = rpcInput(raw);
           if (options.updateTask) {
@@ -102,12 +102,12 @@ const rowFor = async function rowFor(slot: ReturnType<typeof renderList>, key: s
 
 describe("inline row editing", () => {
   it("keeps labeled parent and subtask rows free of label badges", async () => {
-    const parent = task({ id: "01HZPARENT", number: 1, labelIds: [label.id] });
+    const parent = task({ id: "01HZPARENT", labelIds: [label.id], number: 1 });
     const child = task({
       id: "01HZCHILD",
+      labelIds: [label.id],
       number: 2,
       parentTaskId: parent.id,
-      labelIds: [label.id],
     });
     const slot = renderList([parent, child]);
     const parentRow = await rowFor(slot, parent.key);
@@ -210,8 +210,8 @@ describe("inline row editing", () => {
   it("rolls back and surfaces an error when the mutation fails", async () => {
     const slot = renderList([task({ id: "01HZT1", number: 1 })], {
       updateTask: () => ({
-        ok: false,
         error: { code: "task_parent_invalid", message: "Server rejected it" },
+        ok: false,
       }),
     });
     const row = await rowFor(slot, "TSK-1");

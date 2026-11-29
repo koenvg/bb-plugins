@@ -10,14 +10,14 @@ import { LIST_PREFERENCE_STORAGE_KEY } from "./list-preference.js";
 import type { ListPreference } from "./list-preference.js";
 
 window.matchMedia = (query: string) => ({
+  addEventListener: () => {},
+  addListener: () => {},
+  dispatchEvent: () => false,
   matches: false,
   media: query,
   onchange: null,
-  addListener: () => {},
-  removeListener: () => {},
-  addEventListener: () => {},
   removeEventListener: () => {},
-  dispatchEvent: () => false,
+  removeListener: () => {},
 });
 window.ResizeObserver ??= class {
   observe = vi.fn();
@@ -34,14 +34,14 @@ afterEach(cleanup);
 const PROJECT_ID = "01HZZZZZZZZZZZZZZZZZZZZZP1";
 
 const project = {
-  id: PROJECT_ID,
-  name: "ABC project",
-  prefix: "ABC",
-  nextTaskNumber: 9,
   color: "blue",
-  folderId: null,
-  linkedBbProjectId: null,
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: null,
+  id: PROJECT_ID,
+  linkedBbProjectId: null,
+  name: "ABC project",
+  nextTaskNumber: 9,
+  prefix: "ABC",
 };
 
 const id = function id(number: number) {
@@ -51,25 +51,25 @@ const id = function id(number: number) {
 const task = function task(number: number, overrides: Partial<Task> = {}): Task {
   return makeTask({
     id: id(number),
-    projectId: PROJECT_ID,
-    number,
     key: `ABC-${number}`,
-    title: `Task ${number}`,
+    number,
     position: number,
+    projectId: PROJECT_ID,
+    title: `Task ${number}`,
     ...overrides,
   });
 };
 
 const parent = task(1, { status: "in_progress" });
 const doneChild = task(2, {
-  status: "done",
-  priority: "low",
   parentTaskId: id(1),
+  priority: "low",
+  status: "done",
 });
 const urgentChild = task(3, {
-  status: "todo",
-  priority: "urgent",
   parentTaskId: id(1),
+  priority: "urgent",
+  status: "todo",
 });
 const plain = task(4, { status: "todo" });
 
@@ -88,18 +88,19 @@ const render = function render(tasks: Task[], subPath = PROJECT_ID, rich = false
     { subPath },
     {
       rpc: {
-        listProjects: () => ({ projects: [project] }),
-        listFolders: () => ({ folders: [] }),
-        listPresets: () => ({ presets: [] }),
-        sidebarSummary: () => ({ projects: [] }),
-        listLabels: () => ({ labels: [] }),
-        listTasks: (raw) => ({
-          tasks: serverFilter(tasks, rpcInput(raw)),
-          nextCursor: null,
-        }),
         getTaskByKey: (raw) => ({
           task: tasks.find((t) => t.key === rpcInput(raw).taskKey) ?? null,
         }),
+        listAttachments: () => ({ attachments: [] }),
+        listFolders: () => ({ folders: [] }),
+        listLabels: () => ({ labels: [] }),
+        listPresets: () => ({ presets: [] }),
+        listProjects: () => ({ projects: [project] }),
+        listTaskPullRequests: () => ({
+          pullRequests: [],
+          unavailableThreadIds: [],
+        }),
+        listTaskThreads: () => ({ taskThreads: [] }),
         listTaskWorkStatus: (raw) => ({
           byTaskId: Object.fromEntries(
             (rpcInput(raw).taskIds as string[]).map((taskId) => [
@@ -111,74 +112,73 @@ const render = function render(tasks: Task[], subPath = PROJECT_ID, rich = false
                   availability: "available",
                   items: [
                     {
-                      url: "https://github.com/acme/bb/pull/42",
-                      number: 42,
-                      title: "Open work",
-                      state: "open",
-                      updatedAt: "2026-10-02T00:00:00Z",
                       details: rich ? "available" : "unavailable",
+                      number: 42,
+                      state: "open",
                       ...(rich
                         ? {
                             rich: {
-                              refreshedAt: new Date().toISOString(),
                               checks: {
-                                failed: 1,
-                                running: 0,
                                 cancelled: 0,
-                                passed: 2,
-                                skipped: 0,
+                                failed: 1,
                                 failedNames: ["unit"],
-                              },
-                              reviewers: {
-                                pending: 1,
-                                approved: 0,
-                                changesRequested: 0,
-                                pendingNames: ["koen"],
+                                passed: 2,
+                                running: 0,
+                                skipped: 0,
                               },
                               conditions: ["checks_failed", "review_required"],
+                              refreshedAt: new Date().toISOString(),
+                              reviewers: {
+                                approved: 0,
+                                changesRequested: 0,
+                                pending: 1,
+                                pendingNames: ["koen"],
+                              },
                             },
                           }
                         : {}),
                       threadIds: [`thr_${taskId}_failed`],
+                      title: "Open work",
+                      updatedAt: "2026-10-02T00:00:00Z",
+                      url: "https://github.com/acme/bb/pull/42",
                     },
                     {
-                      url: "https://github.com/acme/other/pull/42",
-                      number: 42,
-                      title: "Merged work",
-                      state: "merged",
-                      updatedAt: "2026-10-02T00:00:00Z",
                       details: "unavailable",
+                      number: 42,
+                      state: "merged",
                       threadIds: [`thr_${taskId}_working`],
+                      title: "Merged work",
+                      updatedAt: "2026-10-02T00:00:00Z",
+                      url: "https://github.com/acme/other/pull/42",
                     },
                   ],
                   unavailableThreadIds: [],
                 },
                 threads: [
                   {
+                    archive: "archived",
+                    execution: "failed",
+                    presetName: "Worker",
                     threadId: `thr_${taskId}_failed`,
                     title: "Failed worker",
-                    presetName: "Worker",
-                    execution: "failed",
-                    archive: "archived",
                   },
                   {
+                    archive: "unarchived",
+                    execution: "working",
+                    presetName: "Worker",
                     threadId: `thr_${taskId}_working`,
                     title: "Working worker",
-                    presetName: "Worker",
-                    execution: "working",
-                    archive: "unarchived",
                   },
                 ],
               },
             ]),
           ),
         }),
-        listTaskThreads: () => ({ taskThreads: [] }),
-        listTaskPullRequests: () => ({
-          pullRequests: [],
-          unavailableThreadIds: [],
+        listTasks: (raw) => ({
+          nextCursor: null,
+          tasks: serverFilter(tasks, rpcInput(raw)),
         }),
-        listAttachments: () => ({ attachments: [] }),
+        sidebarSummary: () => ({ projects: [] }),
         updateTask: (raw) => {
           const input = rpcInput(raw);
           const current =
@@ -194,18 +194,18 @@ const preset = function preset(preference: Partial<ListPreference["filters"]>, s
   window.localStorage.setItem(
     LIST_PREFERENCE_STORAGE_KEY,
     JSON.stringify({
-      version: 1,
       scopes: {
         [`project:${PROJECT_ID}`]: {
           filters: {
-            statuses: [],
-            priorities: [],
             labelNames: [],
+            priorities: [],
+            statuses: [],
             ...preference,
           },
           sort,
         },
       },
+      version: 1,
     }),
   );
 };
@@ -213,7 +213,7 @@ const preset = function preset(preference: Partial<ListPreference["filters"]>, s
 const presetExpanded = function presetExpanded(ids: string[]) {
   window.localStorage.setItem(
     EXPANDED_TASKS_STORAGE_KEY,
-    JSON.stringify({ version: 1, scopes: { [`project:${PROJECT_ID}`]: ids } }),
+    JSON.stringify({ scopes: { [`project:${PROJECT_ID}`]: ids }, version: 1 }),
   );
 };
 
@@ -289,8 +289,8 @@ describe("subtasks in the list", () => {
 
     expect(slot.navigateCalls).toContainEqual({
       method: "toPluginPanel",
+      options: { replace: true, subPath: `${PROJECT_ID}?view=list&task=ABC-2` },
       path: "tasks",
-      options: { subPath: `${PROJECT_ID}?view=list&task=ABC-2`, replace: true },
     });
   });
 
@@ -356,16 +356,16 @@ describe("subtasks in the list", () => {
 });
 
 describe("subtasks with a filter", () => {
-  const readyParent = task(1, { status: "todo", blocked: false });
+  const readyParent = task(1, { blocked: false, status: "todo" });
   const blockedChild = task(3, {
-    status: "todo",
-    parentTaskId: id(1),
     blocked: true,
+    parentTaskId: id(1),
+    status: "todo",
   });
   const readyChild = task(5, {
-    status: "done",
-    parentTaskId: id(1),
     blocked: false,
+    parentTaskId: id(1),
+    status: "done",
   });
   const filtered = [readyParent, blockedChild, readyChild, task(4)];
 
@@ -443,7 +443,7 @@ describe("subtasks with a filter", () => {
 
   it("shows a matching parent at full strength without non-matching subtasks", async () => {
     preset({ statuses: ["todo"] });
-    const slot = render([readyParent, task(2, { status: "done", parentTaskId: id(1) })]);
+    const slot = render([readyParent, task(2, { parentTaskId: id(1), status: "done" })]);
     const row = await rowFor(slot, "ABC-1");
 
     expect(row.getAttribute("data-dimmed")).toBeNull();

@@ -8,22 +8,22 @@ import { createHash } from "node:crypto";
 import { openSweepLog } from "./sweep-log.mjs";
 
 const release = () => ({
-  msg: "Reaped idle provider sessions",
-  time: Date.now(),
   count: 1,
+  msg: "Reaped idle provider sessions",
   sessions: [
     {
-      threadId: "thr_control",
       environmentId: "env_owned",
-      providerId: "pi-subagents",
       idleForMs: 1_887_056,
+      providerId: "pi-subagents",
+      threadId: "thr_control",
     },
   ],
+  time: Date.now(),
 });
 const scope = {
   controlThreadId: "thr_control",
-  targetThreadId: "thr_target",
   environmentId: "env_owned",
+  targetThreadId: "thr_target",
 };
 
 const fixture = function fixture(t) {
@@ -37,16 +37,16 @@ const fixture = function fixture(t) {
     handle.close = () => callbacks.delete(name);
     return handle;
   };
-  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
-  return { directory, file, watch, notify: (name) => callbacks.get(directory)?.("change", name) };
+  t.after(() => fs.rmSync(directory, { force: true, recursive: true }));
+  return { directory, file, notify: (name) => callbacks.get(directory)?.("change", name), watch };
 };
 
 test("an append is read when the directory notification names the directory, not the file", async (t) => {
   const f = fixture(t);
   const observer = await openSweepLog({
+    afterMs: 0,
     directory: f.directory,
     scope,
-    afterMs: 0,
     timeoutMs: 1000,
     watch: f.watch,
   });
@@ -66,9 +66,9 @@ test("an append is read when the directory notification names the directory, not
 test("a release line above the byte bound fails instead of capturing an unbounded body", async (t) => {
   const f = fixture(t);
   const observer = await openSweepLog({
+    afterMs: 0,
     directory: f.directory,
     scope,
-    afterMs: 0,
     timeoutMs: 1000,
     watch: f.watch,
   });
@@ -82,9 +82,9 @@ test("a release line above the byte bound fails instead of capturing an unbounde
 test("invalid UTF-8 cannot change original log bytes into a different positive receipt", async (t) => {
   const f = fixture(t);
   const observer = await openSweepLog({
+    afterMs: 0,
     directory: f.directory,
     scope,
-    afterMs: 0,
     timeoutMs: 1000,
     watch: f.watch,
   });
@@ -103,9 +103,9 @@ test("invalid UTF-8 cannot change original log bytes into a different positive r
 test("a log which releases the target cannot be used as a retention witness", async (t) => {
   const f = fixture(t);
   const observer = await openSweepLog({
+    afterMs: 0,
     directory: f.directory,
     scope,
-    afterMs: 0,
     timeoutMs: 1000,
     watch: f.watch,
   });
@@ -121,9 +121,9 @@ test("a log which releases the target cannot be used as a retention witness", as
 test("split UTF-8 and an incomplete line wait for the final newline", async (t) => {
   const f = fixture(t);
   const observer = await openSweepLog({
+    afterMs: 0,
     directory: f.directory,
     scope,
-    afterMs: 0,
     timeoutMs: 1000,
     watch: f.watch,
   });
@@ -162,9 +162,9 @@ for (const change of ["replace", "truncate"]) {
     const f = fixture(t);
     fs.writeFileSync(f.file, "x".repeat(2000));
     const observer = await openSweepLog({
+      afterMs: 0,
       directory: f.directory,
       scope,
-      afterMs: 0,
       timeoutMs: 1000,
       watch: f.watch,
     });
@@ -183,9 +183,9 @@ for (const change of ["replace", "truncate"]) {
 test("wrong scope, provider, stale time and duplicate notifications do not borrow a release", async (t) => {
   const f = fixture(t);
   const observer = await openSweepLog({
+    afterMs: 100,
     directory: f.directory,
     scope,
-    afterMs: 100,
     timeoutMs: 1000,
     watch: f.watch,
   });
@@ -210,9 +210,9 @@ test("startup reads a bounded pre-existing positive line instead of waiting for 
   const expected = release();
   fs.writeFileSync(f.file, JSON.stringify(expected) + "\n");
   const observer = await openSweepLog({
+    afterMs: 0,
     directory: f.directory,
     scope,
-    afterMs: 0,
     timeoutMs: 1000,
     watch: f.watch,
   });
@@ -224,9 +224,9 @@ test("startup reads a bounded pre-existing positive line instead of waiting for 
 test("missing notifications time out as unproved without an elapsed-time sweep inference", async (t) => {
   const f = fixture(t);
   const observer = await openSweepLog({
+    afterMs: 0,
     directory: f.directory,
     scope,
-    afterMs: 0,
     timeoutMs: 20,
     watch: f.watch,
   });
@@ -238,9 +238,9 @@ test("missing notifications time out as unproved without an elapsed-time sweep i
 test("the real Node watcher captures one isolated append with no BB or model process", async (t) => {
   const f = fixture(t);
   const observer = await openSweepLog({
+    afterMs: 0,
     directory: f.directory,
     scope,
-    afterMs: 0,
     timeoutMs: 2000,
   });
   t.after(observer.close);
@@ -255,9 +255,9 @@ test("a non-regular log fails before opening a blocking pipe", async (t) => {
   fs.unlinkSync(f.file);
   fs.mkdirSync(f.file);
   const observer = await openSweepLog({
+    afterMs: 0,
     directory: f.directory,
     scope,
-    afterMs: 0,
     timeoutMs: 1000,
     watch: f.watch,
   });
@@ -272,9 +272,9 @@ test("a symlinked log directory cannot authenticate a file from another location
   fs.symlinkSync(f.directory, link);
   t.after(() => fs.unlinkSync(link));
   const observer = await openSweepLog({
+    afterMs: 0,
     directory: link,
     scope,
-    afterMs: 0,
     timeoutMs: 1000,
     watch: f.watch,
   });
@@ -286,9 +286,9 @@ test("truncate and regrow on the same inode cannot concatenate an old partial fr
   const f = fixture(t);
   fs.writeFileSync(f.file, "old-partial");
   const observer = await openSweepLog({
+    afterMs: 0,
     directory: f.directory,
     scope,
-    afterMs: 0,
     timeoutMs: 1000,
     watch: f.watch,
   });
@@ -320,9 +320,9 @@ for (const defect of ["malformed", "duplicate-control", "too-many-files", "too-l
       fs.truncateSync(f.file, 64 * 1024 * 1024 + 1);
     }
     const observer = await openSweepLog({
+      afterMs: 0,
       directory: f.directory,
       scope,
-      afterMs: 0,
       timeoutMs: 1000,
       watch: f.watch,
     });
@@ -345,9 +345,9 @@ test("an append during file-watch setup is read without a later notification", a
     return f.watch(name, onChange);
   };
   const observer = await openSweepLog({
+    afterMs: 0,
     directory: f.directory,
     scope,
-    afterMs: 0,
     timeoutMs: 100,
     watch,
   });
@@ -364,9 +364,9 @@ test("a BOM-prefixed release is rejected rather than hashed as different bytes",
   ]);
   fs.writeFileSync(f.file, Buffer.concat([original, Buffer.from("\n")]));
   const observer = await openSweepLog({
+    afterMs: 0,
     directory: f.directory,
     scope,
-    afterMs: 0,
     timeoutMs: 1000,
     watch: f.watch,
   });
@@ -379,16 +379,16 @@ for (const replacement of ["symlink", "different-directory"]) {
     const f = fixture(t);
     const other = fixture(t);
     const observer = await openSweepLog({
+      afterMs: 0,
       directory: f.directory,
       scope,
-      afterMs: 0,
       timeoutMs: 1000,
       watch: f.watch,
     });
     t.after(observer.close);
     const old = f.directory + "-original";
     fs.renameSync(f.directory, old);
-    t.after(() => fs.rmSync(old, { recursive: true, force: true }));
+    t.after(() => fs.rmSync(old, { force: true, recursive: true }));
     if (replacement === "symlink") {
       fs.symlinkSync(other.directory, f.directory);
     } else {

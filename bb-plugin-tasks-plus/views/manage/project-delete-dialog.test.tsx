@@ -22,7 +22,7 @@ interface TaskPage {
 
 const deferred = function deferred<T>() {
   const { promise, resolve, reject } = Promise.withResolvers<T>();
-  return { promise, resolve, reject };
+  return { promise, reject, resolve };
 };
 
 const setup = function setup() {
@@ -39,10 +39,9 @@ const setup = function setup() {
     save: (input: Record<string, unknown>) => { project: Project } | Promise<{ project: Project }>;
   } = {
     projects: () => ({ projects: state.projects.map((row) => ({ ...row })) }),
-    tasks: () => ({ tasks: [] }),
     remove: (input) => {
       state.projects = state.projects.filter((row) => row.id !== input.projectId);
-      return { ok: true, deleted: true };
+      return { deleted: true, ok: true };
     },
     save: (input) => ({
       project: {
@@ -51,28 +50,29 @@ const setup = function setup() {
         name: String(input.name),
       },
     }),
+    tasks: () => ({ tasks: [] }),
   };
   const slot = renderSlot(
     app.navPanels[0] ?? missingValue("Expected a non-null value"),
     { subPath: "manage" },
     {
       rpc: {
-        listProjects: () => handlers.projects(),
-        listFolders: () => ({ folders: [] }),
-        listPresets: () => ({ presets: [] }),
-        listLabels: () => ({ labels: [] }),
-        sidebarSummary: () => ({ projects: [] }),
-        listTasks: (raw: unknown) => handlers.tasks(rpcInput(raw)),
         deleteProject: (raw: unknown) => handlers.remove(rpcInput(raw)),
+        listFolders: () => ({ folders: [] }),
+        listLabels: () => ({ labels: [] }),
+        listPresets: () => ({ presets: [] }),
+        listProjects: () => handlers.projects(),
+        listTasks: (raw: unknown) => handlers.tasks(rpcInput(raw)),
+        sidebarSummary: () => ({ projects: [] }),
         updateProject: (raw: unknown) => handlers.save(rpcInput(raw)),
       },
     },
   );
   return {
+    calls: (method: string) => slot.inspection.rpcCalls.filter((call) => call.method === method),
+    handlers,
     slot,
     state,
-    handlers,
-    calls: (method: string) => slot.inspection.rpcCalls.filter((call) => call.method === method),
   };
 };
 
@@ -99,7 +99,7 @@ const confirm = async function confirm(dialog: HTMLElement, prefix = "HOME") {
   fireEvent.change(input, { target: { value: prefix } });
   const button = within(dialog).getByRole("button", { name: "Delete project and tasks" });
   await waitFor(() => expect(button).toHaveProperty("disabled", false));
-  return { input, button };
+  return { button, input };
 };
 
 describe("production project deletion safeguards", () => {
@@ -117,20 +117,20 @@ describe("production project deletion safeguards", () => {
     expect(within(dialog).getByRole("status").textContent).toContain("Counting all tasks");
     await act(() =>
       Promise.try(() => {
-        first.resolve({ tasks: [makeTask({ status: "done" })], nextCursor: "second" });
+        first.resolve({ nextCursor: "second", tasks: [makeTask({ status: "done" })] });
       }),
     );
     await waitFor(() => expect(env.calls("listTasks")).toHaveLength(2));
     expect(button).toHaveProperty("disabled", true);
     expect(env.calls("listTasks").map((call) => call.input)).toEqual([
-      { projectId: project.id, limit: TASKS_PAGE_MAX_LIMIT },
-      { projectId: project.id, limit: TASKS_PAGE_MAX_LIMIT, cursor: "second" },
+      { limit: TASKS_PAGE_MAX_LIMIT, projectId: project.id },
+      { cursor: "second", limit: TASKS_PAGE_MAX_LIMIT, projectId: project.id },
     ]);
     await act(() =>
       Promise.try(() => {
         last.resolve({
           tasks: [
-            makeTask({ id: "child", status: "canceled", parentTaskId: "parent" }),
+            makeTask({ id: "child", parentTaskId: "parent", status: "canceled" }),
             makeTask({ id: "grandchild", parentTaskId: "child" }),
           ],
         });
@@ -210,14 +210,14 @@ describe("production project deletion safeguards", () => {
 
   it("uses the responsive drawer with Cancel focus, exact confirmation and focus return", async () => {
     vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+      addEventListener: () => {},
+      addListener: () => {},
+      dispatchEvent: () => false,
       matches: query === COMPACT_VIEWPORT_QUERY,
       media: query,
       onchange: null,
-      addListener: () => {},
-      removeListener: () => {},
-      addEventListener: () => {},
       removeEventListener: () => {},
-      dispatchEvent: () => false,
+      removeListener: () => {},
     }));
     const env = setup();
     const home = await load(env);
@@ -276,8 +276,8 @@ describe("production project deletion safeguards", () => {
             pending.reject(new Error("Transport failed"));
           } else {
             pending.resolve({
-              ok: false,
               error: { code: "project_not_empty", message: "Domain refused deletion" },
+              ok: false,
             });
           }
         }),
@@ -292,7 +292,7 @@ describe("production project deletion safeguards", () => {
       expect(env.calls("deleteProject")).toHaveLength(1);
       env.handlers.remove = (payload) => {
         env.state.projects = env.state.projects.filter((row) => row.id !== payload.projectId);
-        return { ok: true, deleted: true };
+        return { deleted: true, ok: true };
       };
       fireEvent.click(button);
       await waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull());
@@ -407,7 +407,7 @@ describe("production project deletion safeguards", () => {
   it("reports an already absent project without claiming this request deleted it", async () => {
     const env = setup();
     await load(env);
-    env.handlers.remove = () => ({ ok: true, deleted: false });
+    env.handlers.remove = () => ({ deleted: false, ok: true });
     env.handlers.projects = () => ({
       projects: [env.state.projects[1] ?? missingValue("Expected a non-null value")],
     });
@@ -435,7 +435,7 @@ describe("production project deletion safeguards", () => {
     await env.slot.emitRealtime("projects:changed", {});
     await act(() =>
       Promise.try(() => {
-        deletion.resolve({ ok: true, deleted: true });
+        deletion.resolve({ deleted: true, ok: true });
       }),
     );
     await waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull());

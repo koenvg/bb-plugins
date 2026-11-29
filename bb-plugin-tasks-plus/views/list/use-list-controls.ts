@@ -41,9 +41,9 @@ export const useListControls = function useListControls({
 }: ListControlOptions) {
   const { preferenceScope, scopeKey, sectionFocusRequest, filters, orderSettled, treeReady } = data;
   const navigation = useTasksNavigation();
-  const openTaskAction = useRef({ onRequestSelection, navigation });
+  const openTaskAction = useRef({ navigation, onRequestSelection });
   useLayoutEffect(() => {
-    openTaskAction.current = { onRequestSelection, navigation };
+    openTaskAction.current = { navigation, onRequestSelection };
   }, [onRequestSelection, navigation]);
   const openTask = useCallback((taskKey: string) => {
     const { onRequestSelection, navigation } = openTaskAction.current;
@@ -64,12 +64,12 @@ export const useListControls = function useListControls({
       return false;
     }
     if (!onRequestSelection || taskKey === selectedTaskKey) {
-      setOpenRowMenu({ taskKey, menu });
+      setOpenRowMenu({ menu, taskKey });
     }
   };
   useShortcuts({
+    "list.labels": () => openFocusedRowMenu("labels"),
     "list.next": onRequestSelection ? null : () => moveFocusInList(scrollRef.current, 1),
-    "list.previous": onRequestSelection ? null : () => moveFocusInList(scrollRef.current, -1),
     "list.open": onRequestSelection
       ? null
       : () => {
@@ -79,9 +79,9 @@ export const useListControls = function useListControls({
           }
           openTask(taskKey);
         },
-    "list.status": () => openFocusedRowMenu("status"),
+    "list.previous": onRequestSelection ? null : () => moveFocusInList(scrollRef.current, -1),
     "list.priority": () => openFocusedRowMenu("priority"),
-    "list.labels": () => openFocusedRowMenu("labels"),
+    "list.status": () => openFocusedRowMenu("status"),
   });
 
   const visibleTasks = useMemo(() => visibleTreeTasks(rendered.tree), [rendered.tree]);
@@ -128,8 +128,8 @@ export const useListControls = function useListControls({
     JSON.stringify([preferenceScope, filters]),
   );
   useListScrollRestoration(scrollRef, scopeKey, {
-    visible,
     contentReady: visibleOrderSettled && rendered.tree.groups.length > 0,
+    visible,
   });
   useEffect(() => {
     onVisibleOrderChange?.({
@@ -138,5 +138,5 @@ export const useListControls = function useListControls({
     });
   }, [visibleKeys, visibleOrderSettled, onVisibleOrderChange]);
 
-  return { scrollRef, openTask, openRowMenu, setOpenRowMenu, meta, visibleTasks };
+  return { meta, openRowMenu, openTask, scrollRef, setOpenRowMenu, visibleTasks };
 };

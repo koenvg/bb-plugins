@@ -24,42 +24,42 @@ it("reports the rendered sorted tree with dimmed parents and expanded children, 
   const parent = makeTask({
     id: "parent",
     key: "TSK-1",
-    title: "Parent",
     status: "done",
+    title: "Parent",
   });
   const child = makeTask({
     id: "child",
     key: "TSK-2",
-    title: "Child",
     parentTaskId: "parent",
     status: "todo",
+    title: "Child",
   });
   const other = makeTask({
     id: "other",
     key: "TSK-3",
-    title: "Another",
-    status: "todo",
     priority: "urgent",
+    status: "todo",
+    title: "Another",
   });
   storeListPreference("all", {
-    filters: { statuses: ["todo"], priorities: [], labelNames: [] },
-    sort: "priority",
     collapsedStatuses: [],
+    filters: { labelNames: [], priorities: [], statuses: ["todo"] },
+    sort: "priority",
   });
   const report = vi.fn<(order: VisibleTaskOrder) => void>();
   const select = vi.fn();
   let finishRefresh: ((value: unknown) => void) | undefined;
   let refreshPending = false;
   const props = {
-    projectId: null,
-    selectedTaskKey: null as string | null,
     onRequestSelection: select,
     onVisibleOrderChange: report,
+    projectId: null,
+    selectedTaskKey: null as string | null,
   };
   const slot = renderSlot({ component: List }, props, {
     rpc: {
-      listProjects: () => ({ projects: [] }),
       listLabels: () => ({ labels: [] }),
+      listProjects: () => ({ projects: [] }),
       listTaskThreads: () => ({ taskThreads: [] }),
       listTasks: (raw) => {
         if (refreshPending && rpcInput(raw).statuses) {
@@ -68,8 +68,8 @@ it("reports the rendered sorted tree with dimmed parents and expanded children, 
           return promise;
         }
         return {
-          tasks: rpcInput(raw).statuses ? [child, other] : [parent, child, other],
           nextCursor: null,
+          tasks: rpcInput(raw).statuses ? [child, other] : [parent, child, other],
         };
       },
     },
@@ -105,7 +105,7 @@ it("reports the rendered sorted tree with dimmed parents and expanded children, 
   refreshPending = true;
   await slot.behavior.emitRealtime("tasks:changed", {});
   expect(report.mock.calls.at(-1)?.[0].settled).toBe(false);
-  await act(() => Promise.try(() => finishRefresh?.({ tasks: [child, other], nextCursor: null })));
+  await act(() => Promise.try(() => finishRefresh?.({ nextCursor: null, tasks: [child, other] })));
   await waitFor(() => expect(report.mock.calls.at(-1)?.[0].settled).toBe(true));
 });
 
@@ -116,17 +116,17 @@ it("reports only the retained rendered tree as unsettled while removal waits for
   const report = vi.fn<(order: VisibleTaskOrder) => void>();
   const unavailable = vi.fn();
   const props = {
+    onSelectionUnavailable: unavailable,
+    onVisibleOrderChange: report,
     projectId: null,
     selectedTaskKey: "TSK-1" as string | null,
-    onVisibleOrderChange: report,
-    onSelectionUnavailable: unavailable,
   };
   const slot = renderSlot({ component: List }, props, {
     rpc: {
-      listProjects: () => ({ projects: [] }),
       listLabels: () => ({ labels: [] }),
+      listProjects: () => ({ projects: [] }),
       listTaskThreads: () => ({ taskThreads: [] }),
-      listTasks: () => ({ tasks: records, nextCursor: null }),
+      listTasks: () => ({ nextCursor: null, tasks: records }),
     },
   });
   await waitFor(() =>

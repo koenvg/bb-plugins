@@ -32,10 +32,10 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
-const ready: ImageResult = { kind: "ready", blob: new Blob(["raster"], { type: "image/png" }) };
+const ready: ImageResult = { blob: new Blob(["raster"], { type: "image/png" }), kind: "ready" };
 const labels = {
-  before: { path: "old.png", revision: "base-sha" },
   after: { path: "new.png", revision: "head-sha" },
+  before: { path: "old.png", revision: "base-sha" },
 };
 const near = function near(value: boolean) {
   act(() => {
@@ -47,7 +47,7 @@ const near = function near(value: boolean) {
 describe("inline image comparison", () => {
   it("waits for visibility, releases offscreen and on collapse, and never fetches absence", async () => {
     const load = vi.fn<ReviewImageDiffProps["load"]>(() => Promise.try(() => ready));
-    const props: ReviewImageDiffProps = { ...labels, before: null, active: true, load };
+    const props: ReviewImageDiffProps = { ...labels, active: true, before: null, load };
     const screen = render(<ReviewImageDiff {...props} />);
     expect(load).not.toHaveBeenCalled();
     expect(screen.getByText("Not present")).toBeTruthy();
@@ -66,7 +66,7 @@ describe("inline image comparison", () => {
   it("retains a successful side, retries only a failure and handles browser decode failure", async () => {
     const load = vi.fn<ReviewImageDiffProps["load"]>((side) =>
       Promise.try(() =>
-        side === "before" ? { kind: "error", code: "read", message: "Read failed" } : ready,
+        side === "before" ? { code: "read", kind: "error", message: "Read failed" } : ready,
       ),
     );
     const screen = render(<ReviewImageDiff {...labels} active load={load} />);

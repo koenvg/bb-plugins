@@ -6,10 +6,10 @@ import { ReviewVideoDiff } from "./video-diff";
 import type { ReviewImageDiffProps } from "./image-diff";
 
 const labels = {
-  before: { path: "old.mp4", revision: "base" },
   after: { path: "new.mp4", revision: "head" },
+  before: { path: "old.mp4", revision: "base" },
 };
-const ready = { kind: "ready" as const, blob: new Blob(["video"], { type: "video/mp4" }) };
+const ready = { blob: new Blob(["video"], { type: "video/mp4" }), kind: "ready" as const };
 beforeEach(() => {
   vi.stubGlobal("URL", { createObjectURL: vi.fn(() => "blob:video"), revokeObjectURL: vi.fn() });
   vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});

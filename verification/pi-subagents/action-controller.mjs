@@ -1,7 +1,7 @@
 const systemClock = {
-  now: () => performance.now(),
-  later: (fn, ms) => setTimeout(fn, ms),
   cancel: (id) => clearTimeout(id),
+  later: (fn, ms) => setTimeout(fn, ms),
+  now: () => performance.now(),
 };
 
 /**
@@ -61,7 +61,7 @@ export const controlAction = async function controlAction({
     return promise;
   })();
   const finished = Promise.all([
-    Promise.resolve().then(() => dispatch({ threadId, signal: dispatchAbort.signal })),
+    Promise.resolve().then(() => dispatch({ signal: dispatchAbort.signal, threadId })),
     completion,
   ])
     .then(([, receipt]) => (acceptCompletion(receipt) === true ? "normal-completion" : "failed"))
@@ -75,8 +75,8 @@ export const controlAction = async function controlAction({
     clock.cancel(softTimer);
     dispatchAbort.abort();
     const cleanup = (async () => {
-      await stop({ threadId, reason: outcome, signal: cleanupAbort.signal });
-      const absent = await verifyAbsence({ threadId, signal: cleanupAbort.signal });
+      await stop({ reason: outcome, signal: cleanupAbort.signal, threadId });
+      const absent = await verifyAbsence({ signal: cleanupAbort.signal, threadId });
       return {
         cleanup: absent === true ? "verified" : "absence-unproved",
         timelyCleanup: absent === true && clock.now() - started <= limitMs,

@@ -24,7 +24,7 @@ const json = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2)
 
 const fixture = function fixture(t) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "bb sdk ")));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
+  t.after(() => rmSync(home, { force: true, recursive: true }));
   const root = join(home, "owned checkout with spaces");
   const bin = join(home, "bin");
   mkdirSync(join(root, "scripts"), { recursive: true });
@@ -34,20 +34,20 @@ const fixture = function fixture(t) {
   }
   json(join(root, "package.json"), {
     private: true,
-    workspaces: ["bb-plugin-*", "packages/*"],
     scripts: { "check:review": "bun --no-install scripts/checks.mjs review" },
+    workspaces: ["bb-plugin-*", "packages/*"],
   });
   for (const name of names) {
     mkdirSync(join(root, name));
     json(join(root, name, "package.json"), {
+      bb: { app: "./app.tsx", name, server: "./server.ts" },
+      dependencies: name === names[0] ? { [alias]: `npm:${sdk}@0.6.49` } : {},
+      description: "Keep the complete manifest",
+      devDependencies: { [sdk]: "0.6.49", sonner: "^1.7.4", unrelated: "1.0.0" },
+      engines: { bb: ">=0.48 <0.49", bbPluginSdk: ">=0.6.49 <0.7", node: ">=26" },
       name,
       private: true,
-      description: "Keep the complete manifest",
-      bb: { name, app: "./app.tsx", server: "./server.ts" },
-      engines: { bb: ">=0.48 <0.49", bbPluginSdk: ">=0.6.49 <0.7", node: ">=26" },
-      scripts: { test: "reviewed-test", typecheck: "reviewed-typecheck", build: "bb plugin build" },
-      dependencies: name === names[0] ? { [alias]: `npm:${sdk}@0.6.49` } : {},
-      devDependencies: { [sdk]: "0.6.49", sonner: "^1.7.4", unrelated: "1.0.0" },
+      scripts: { build: "bb plugin build", test: "reviewed-test", typecheck: "reviewed-typecheck" },
     });
     json(join(root, name, "tsconfig.json"), { compilerOptions: { strict: true } });
     writeFileSync(
@@ -164,11 +164,19 @@ if (command === "bb" && args.join(" ") === "--version") {
   };
   commit();
   return {
-    root,
-    home,
-    git,
+    align(extra = []) {
+      return ["align", "--owned-checkout", root, "--package", names[0], ...extra];
+    },
+    apply(extra = []) {
+      return this.align(["--apply", "--evidence", join(home, "review evidence"), ...extra]);
+    },
     commit,
+    git,
+    home,
     json,
+    manifest(name = names[0]) {
+      return JSON.parse(readFileSync(join(root, name, "package.json"), "utf8"));
+    },
     pinCli(name = names[0], version = "0.48.0") {
       const pkg = this.manifest(name);
       pkg.devDependencies["bb-app"] = version;
@@ -176,43 +184,6 @@ if (command === "bb" && args.join(" ") === "--version") {
       const directory = join(root, name, "node_modules/.bin");
       mkdirSync(directory, { recursive: true });
       writeFileSync(join(directory, "bb"), stub, { mode: 0o755 });
-    },
-    manifest(name = names[0]) {
-      return JSON.parse(readFileSync(join(root, name, "package.json"), "utf8"));
-    },
-    read(path) {
-      return readFileSync(join(root, path), "utf8");
-    },
-    trace() {
-      return existsSync(tracePath)
-        ? readFileSync(tracePath, "utf8").trim().split("\n").map(JSON.parse)
-        : [];
-    },
-    run(args, options = {}, cwd = root) {
-      const child = spawnSync(
-        process.execPath,
-        ["--no-install", join(root, "scripts/sdk.mjs"), ...args],
-        {
-          cwd,
-          encoding: "utf8",
-          timeout: 30_000,
-          env: {
-            ...process.env,
-            PATH: bin + ":" + process.env.PATH,
-            BB_CLI: join(bin, "bb"),
-            SDK_ROOT: root,
-            SDK_TRACE: tracePath,
-            SDK_CASE: JSON.stringify(options),
-          },
-        },
-      );
-      return { ...child, report: child.stdout.trim() ? JSON.parse(child.stdout) : null };
-    },
-    align(extra = []) {
-      return ["align", "--owned-checkout", root, "--package", names[0], ...extra];
-    },
-    apply(extra = []) {
-      return this.align(["--apply", "--evidence", join(home, "review evidence"), ...extra]);
     },
     preserved() {
       assert.equal(this.read("configuration.json"), '{"enabled":false,"secret":"fixture"}\n');
@@ -224,6 +195,35 @@ if (command === "bb" && args.join(" ") === "--version") {
           .filter((action) => !["version", "plugin types", "plugin build"].includes(action)),
         [],
       );
+    },
+    read(path) {
+      return readFileSync(join(root, path), "utf8");
+    },
+    root,
+    run(args, options = {}, cwd = root) {
+      const child = spawnSync(
+        process.execPath,
+        ["--no-install", join(root, "scripts/sdk.mjs"), ...args],
+        {
+          cwd,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            BB_CLI: join(bin, "bb"),
+            PATH: bin + ":" + process.env.PATH,
+            SDK_CASE: JSON.stringify(options),
+            SDK_ROOT: root,
+            SDK_TRACE: tracePath,
+          },
+          timeout: 30_000,
+        },
+      );
+      return { ...child, report: child.stdout.trim() ? JSON.parse(child.stdout) : null };
+    },
+    trace() {
+      return existsSync(tracePath)
+        ? readFileSync(tracePath, "utf8").trim().split("\n").map(JSON.parse)
+        : [];
     },
   };
 };

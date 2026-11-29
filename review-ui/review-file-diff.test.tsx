@@ -46,11 +46,11 @@ vi.mock("@pierre/diffs/react", () => ({
       ))}
       <button
         type="button"
-        onClick={() => options.onGutterUtilityClick?.({ start: 4, end: 4, side: "deletions" })}
+        onClick={() => options.onGutterUtilityClick?.({ end: 4, side: "deletions", start: 4 })}
       >
         old
       </button>
-      <button type="button" onClick={() => options.onGutterUtilityClick?.({ start: 7, end: 7 })}>
+      <button type="button" onClick={() => options.onGutterUtilityClick?.({ end: 7, start: 7 })}>
         sideless
       </button>
     </div>
@@ -77,7 +77,7 @@ it("passes the view and reports the side and line of a gutter click, new side by
       renderAnnotation={() => null}
       onAddComment={onAddComment}
       view="split"
-      theme={{ name: "github", mode: "light" }}
+      theme={{ mode: "light", name: "github" }}
     />,
   );
 
@@ -99,7 +99,7 @@ it("renders the header prefix and metadata and passes collapsed", () => {
       renderAnnotation={() => null}
       onAddComment={() => {}}
       view="unified"
-      theme={{ name: "github", mode: "light" }}
+      theme={{ mode: "light", name: "github" }}
       headerPrefix={<span>prefix</span>}
       headerMetadata={<span>metadata</span>}
       collapsed
@@ -115,11 +115,11 @@ it("wraps each annotation in an element with inline-size containment", () => {
   const view = render(
     <ReviewFileDiff
       fileDiff={fileDiff}
-      annotations={[{ side: "additions", lineNumber: 1, metadata: "card" }]}
+      annotations={[{ lineNumber: 1, metadata: "card", side: "additions" }]}
       renderAnnotation={(annotation) => <span>{annotation.metadata}</span>}
       onAddComment={() => {}}
       view="split"
-      theme={{ name: "github", mode: "light" }}
+      theme={{ mode: "light", name: "github" }}
     />,
   );
 
@@ -135,7 +135,7 @@ it("turns on the gutter utility when there is an add-comment handler", () => {
       renderAnnotation={() => null}
       onAddComment={() => {}}
       view="split"
-      theme={{ name: "github", mode: "light" }}
+      theme={{ mode: "light", name: "github" }}
     />,
   );
 
@@ -150,7 +150,7 @@ it("turns off the gutter utility when there is no add-comment handler", () => {
       annotations={[]}
       renderAnnotation={() => null}
       view="split"
-      theme={{ name: "github", mode: "light" }}
+      theme={{ mode: "light", name: "github" }}
     />,
   );
 
@@ -162,10 +162,10 @@ it("keeps the diff options when a re-render passes new callbacks, and calls the 
   const first = vi.fn();
   const latest = vi.fn();
   const props = {
-    fileDiff,
     annotations: [],
+    fileDiff,
+    theme: { mode: "light", name: "github" },
     view: "split",
-    theme: { name: "github", mode: "light" },
   } satisfies Partial<ReviewFileDiffProps<string>>;
   const view = render(
     <ReviewFileDiff

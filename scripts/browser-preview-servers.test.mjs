@@ -11,43 +11,43 @@ import { test } from "bun:test";
 const repository = fileURLToPath(new URL("../", import.meta.url));
 const previews = [
   {
-    name: "codex-quota",
     entry: "scripts/preview-server.mjs",
     key: "CODEX_QUOTA_PREVIEW_PORT",
-    path: "/calendar.html",
     marker: "calendar.js",
+    name: "codex-quota",
+    path: "/calendar.html",
   },
   {
-    name: "compose-chat",
     entry: "tests/preview-server.ts",
     key: "COMPOSE_CHAT_PREVIEW_PORT",
-    path: "/tests/preview.html",
     marker: "/dist/app.js",
+    name: "compose-chat",
+    path: "/tests/preview.html",
   },
   {
-    name: "markdown-reader",
     entry: "tests/preview-server.ts",
     key: "MARKDOWN_READER_PREVIEW_PORT",
-    path: "/",
     marker: "/tests/preview.tsx",
+    name: "markdown-reader",
+    path: "/",
   },
   {
-    name: "tasks-plus",
     entry: "tests/preview-server.ts",
     key: "BB_FIXTURE_PORT",
-    path: "/tests/preview.html",
     marker: "./preview.tsx",
+    name: "tasks-plus",
+    path: "/tests/preview.html",
   },
   {
-    name: "pi-subagents-provider",
     entry: "tests/preview-server.mjs",
     key: "PI_SUBAGENTS_PREVIEW_PORT",
-    path: "/",
     marker: "/app.js",
+    name: "pi-subagents-provider",
+    path: "/",
   },
 ];
 const start = function start(preview, parent, port, args = [], preload, runtime) {
-  const env = { ...process.env, TMPDIR: parent, TMP: parent, TEMP: parent };
+  const env = { ...process.env, TEMP: parent, TMP: parent, TMPDIR: parent };
   delete env.BB_FIXTURE_RUN_DIR;
   delete env.BB_FIXTURE_PORT;
   Reflect.deleteProperty(env, preview.key);
@@ -262,9 +262,9 @@ for (const preview of previews) {
       await assert.rejects(fetch(origin + preview.path));
     } finally {
       await Promise.all(owners.map((owner) => owner.stop()));
-      await rm(parent, { recursive: true, force: true });
+      await rm(parent, { force: true, recursive: true });
       if (moduleDirectory) {
-        await rm(moduleDirectory, { recursive: true, force: true });
+        await rm(moduleDirectory, { force: true, recursive: true });
       }
     }
   }, 45000);
@@ -301,7 +301,7 @@ for (const preview of previews) {
         assert.deepEqual(await readdir(parent), []);
       } finally {
         await owner.stop();
-        await rm(parent, { recursive: true, force: true });
+        await rm(parent, { force: true, recursive: true });
       }
     }, 20000);
   }
@@ -368,7 +368,7 @@ for (const [runtime, mode] of [
     } finally {
       await owner?.stop();
       await peer.stop();
-      await rm(parent, { recursive: true, force: true });
+      await rm(parent, { force: true, recursive: true });
     }
   }, 30000);
 }
@@ -501,7 +501,7 @@ for (const [previewName, crawlEnded] of [
       }
       await owner.exited;
       await other.stop();
-      await rm(parent, { recursive: true, force: true });
+      await rm(parent, { force: true, recursive: true });
     }
   }, 20000);
 }
@@ -614,7 +614,7 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
         }
       }
       await Promise.all([owner.exited, other.exited]);
-      await rm(parent, { recursive: true, force: true });
+      await rm(parent, { force: true, recursive: true });
     }
   }, 20000);
 }
@@ -687,8 +687,8 @@ test("tasks-plus drains a pending transform before closing its watcher", async (
     }
     await owner.stop();
     await request;
-    await rm(parent, { recursive: true, force: true });
+    await rm(parent, { force: true, recursive: true });
     await rm(loader, { force: true });
-    await rm(moduleDirectory, { recursive: true, force: true });
+    await rm(moduleDirectory, { force: true, recursive: true });
   }
 }, 25000);

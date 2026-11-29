@@ -17,18 +17,18 @@ const EXECUTION_ORDER: readonly ThreadExecution[] = [
 ];
 const LABELS: Record<ThreadExecution, string> = {
   failed: "Failed",
-  unavailable: "Unavailable",
-  starting: "Starting",
-  working: "Running",
   idle: "Idle",
   removed: "Removed",
+  starting: "Starting",
+  unavailable: "Unavailable",
+  working: "Running",
 };
 const CHIP = `rounded-md border border-border px-1.5 py-px text-muted-foreground ${COARSE_POINTER_TEXT_SM_CLASS}`;
 
 export const threadBuckets = function threadBuckets(threads: TaskWorkStatus["threads"]) {
   return EXECUTION_ORDER.flatMap((execution) => {
     const count = threads.filter((thread) => thread.execution === execution).length;
-    return count ? [{ execution, count, text: `${count} ${LABELS[execution]}` }] : [];
+    return count ? [{ count, execution, text: `${count} ${LABELS[execution]}` }] : [];
   });
 };
 /** Only current observations may claim activity. Removed threads are not idle agents. */
@@ -84,7 +84,7 @@ export const ThreadActivitySummary = ({
             EXECUTION_ORDER.indexOf(current.execution)
         : 1;
       if (preference > 0) {
-        observations.set(thread.threadId, { thread: current, available, observedAt });
+        observations.set(thread.threadId, { available, observedAt, thread: current });
       }
     }
   }

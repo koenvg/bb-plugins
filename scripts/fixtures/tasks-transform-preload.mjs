@@ -28,7 +28,7 @@ const observedRead = async (path, ...args) => {
 };
 const promises = { ...fsp, readFile: observedRead };
 mock.module("node:fs/promises", () => ({ ...promises, default: promises }));
-mock.module("node:fs", () => ({ ...fs, promises, default: { ...fs, promises } }));
+mock.module("node:fs", () => ({ ...fs, default: { ...fs, promises }, promises }));
 
 const vitePath = require.resolve("vite");
 const vite = await import(vitePath);

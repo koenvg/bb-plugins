@@ -31,16 +31,16 @@ const packages = ["bb-plugin-alpha", "bb-plugin-zeta", "bb-plugin-unselected"];
 const entryScripts = {
   check: "bun --no-install scripts/checks.mjs root",
   "check:review": "bun --no-install scripts/checks.mjs review",
-  "test:review": "bun test --timeout 120000 scripts/checks.test.mjs",
   sdk: "bun --no-install scripts/sdk.mjs",
-  "sdk:audit": "bun --no-install scripts/sdk.mjs audit",
   "sdk:align": "bun --no-install scripts/sdk.mjs align",
+  "sdk:audit": "bun --no-install scripts/sdk.mjs audit",
+  "test:review": "bun test --timeout 120000 scripts/checks.test.mjs",
   "test:sdk": "bun --no-install test --timeout 120000 scripts/sdk.test.mjs",
 };
 
 const fixture = function fixture(t, exits = {}, missing = []) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "bb checks ")));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
+  t.after(() => rmSync(home, { force: true, recursive: true }));
   const root = join(home, "checkout with spaces");
   execFileSync("git", ["clone", "--quiet", "--shared", "--no-checkout", repository, root]);
   mkdirSync(join(root, "scripts"));
@@ -82,27 +82,27 @@ process.exit(JSON.parse(process.env.CHECK_EXITS)[id] ?? 0);
   const evidence = join(home, "new evidence");
   const traceFile = join(home, "trace");
   return {
-    root,
     evidence,
+    json(name) {
+      return JSON.parse(readFileSync(join(evidence, name), "utf8"));
+    },
+    root,
     run(args = [], extraEnv = {}) {
       return spawnSync(process.execPath, ["--no-install", "run", ...args], {
         cwd: root,
         encoding: "utf8",
-        timeout: 30_000,
         env: {
           ...process.env,
-          CHECK_TRACE: traceFile,
-          CHECK_EXITS: JSON.stringify(exits),
           CHECK_EVIDENCE: evidence,
+          CHECK_EXITS: JSON.stringify(exits),
+          CHECK_TRACE: traceFile,
           ...extraEnv,
         },
+        timeout: 30_000,
       });
     },
     trace() {
       return existsSync(traceFile) ? readFileSync(traceFile, "utf8").trim().split("\n") : [];
-    },
-    json(name) {
-      return JSON.parse(readFileSync(join(evidence, name), "utf8"));
     },
   };
 };
@@ -197,10 +197,10 @@ for (const [index, id] of rootIds.entries()) {
 
 test("multiple exact failures preserve test, typecheck and later package outcomes", (t) => {
   const f = fixture(t, {
-    "root:lint": 31,
     "bb-plugin-alpha:test": 42,
     "bb-plugin-alpha:typecheck": 43,
     "bb-plugin-zeta:typecheck": 57,
+    "root:lint": 31,
   });
   assert.equal(review(f, packages.slice(0, 2)).status, 1);
   assert.deepEqual(f.trace(), [

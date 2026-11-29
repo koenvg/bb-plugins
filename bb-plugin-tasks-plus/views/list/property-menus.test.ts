@@ -45,9 +45,9 @@ describe("priorityForShortcut", () => {
 
 describe("isBareKey", () => {
   const base = {
-    metaKey: false,
-    ctrlKey: false,
     altKey: false,
+    ctrlKey: false,
+    metaKey: false,
     shiftKey: false,
   };
   it("is true only with no modifier held", () => {

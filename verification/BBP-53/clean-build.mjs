@@ -25,7 +25,7 @@ if (ambient.error?.code !== "ENOENT") {
 console.log("PASS minimal PATH has no desktop/global BB; isolated temporary BB_DATA_DIR");
 const run = function run(command, args, cwd = checkout) {
   console.log(`$ ${command} ${args.join(" ")} [${cwd}]`);
-  const result = spawnSync(command, args, { cwd, stdio: "inherit", env: process.env });
+  const result = spawnSync(command, args, { cwd, env: process.env, stdio: "inherit" });
   if (result.status !== 0) {
     throw new Error(`${command} exited ${result.status}`);
   }

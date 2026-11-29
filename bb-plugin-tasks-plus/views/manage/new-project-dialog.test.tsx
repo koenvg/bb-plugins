@@ -26,11 +26,11 @@ const renderEmptyState = function renderEmptyState(overrides: Record<string, unk
     { subPath: "" },
     {
       rpc: {
-        listProjects: () => ({ projects: [] }),
         listFolders: () => ({ folders: [] }),
         listPresets: () => ({ presets: [] }),
-        sidebarSummary: () => ({ projects: [] }),
+        listProjects: () => ({ projects: [] }),
         listTasks: () => ({ tasks: [] }),
+        sidebarSummary: () => ({ projects: [] }),
         ...overrides,
       },
     },
@@ -64,17 +64,17 @@ describe("NewProjectDialog", () => {
     fireEvent.click(slot.getByRole("button", { name: "Create project" }));
     await waitFor(() => expect(createCalls).toHaveLength(1));
     expect(createCalls[0]).toMatchObject({
+      color: "steelblue",
+      folderId: null,
+      linkedBbProjectId: null,
       name: "Home Lab",
       prefix: "HL",
-      folderId: null,
-      color: "steelblue",
-      linkedBbProjectId: null,
     });
     await waitFor(() =>
       expect(slot.navigateCalls).toContainEqual({
         method: "toPluginPanel",
-        path: "tasks",
         options: { subPath: PROJECT_ID },
+        path: "tasks",
       }),
     );
   });
@@ -102,13 +102,13 @@ describe("NewProjectDialog", () => {
   it("links the personal project from the discovered project picker", async () => {
     const createCalls: Record<string, unknown>[] = [];
     const slot = renderEmptyState({
-      listBbProjects: () => ({
-        bbProjects: [{ id: "proj_personal", name: "Personal" }],
-      }),
       createProject: (input: Record<string, unknown>) => {
         createCalls.push(input);
         return { project: { ...project, ...input, id: PROJECT_ID } };
       },
+      listBbProjects: () => ({
+        bbProjects: [{ id: "proj_personal", name: "Personal" }],
+      }),
     });
     fireEvent.click(
       await within(slot.getByRole("banner")).findByRole("button", {

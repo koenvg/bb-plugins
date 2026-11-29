@@ -48,23 +48,20 @@ export const ReviewFileDiff = <T,>({
 }: ReviewFileDiffProps<T>) => {
   const renderCustomHeader = useCallback(() => customHeader, [customHeader]);
   const hasCustomHeader = customHeader != null;
-  const latest = useRef({ onAddComment, onToggleCollapsed, onPostRender });
+  const latest = useRef({ onAddComment, onPostRender, onToggleCollapsed });
   useInsertionEffect(() => {
-    latest.current = { onAddComment, onToggleCollapsed, onPostRender };
+    latest.current = { onAddComment, onPostRender, onToggleCollapsed };
   });
   const commentable = onAddComment !== undefined;
   const togglable = onToggleCollapsed !== undefined;
   const options = useMemo(
     (): FileDiffOptions<T> => ({
-      theme: theme.name,
-      themeType: theme.mode,
-      overflow: "wrap",
-      stickyHeader: true,
       collapsed,
       collapsedContextThreshold,
-      unsafeCSS: togglable
-        ? `[data-diffs-header] [role="button"] { cursor: pointer; }
-               [data-diffs-header] [role="button"]:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }`
+      diffStyle: view,
+      enableGutterUtility: commentable,
+      onGutterUtilityClick: commentable
+        ? (range) => latest.current.onAddComment?.(range.side ?? "additions", range.start)
         : undefined,
       onPostRender: (node) => {
         const toggle = () => latest.current.onToggleCollapsed?.();
@@ -96,10 +93,13 @@ export const ReviewFileDiff = <T,>({
         });
         latest.current.onPostRender?.(node);
       },
-      diffStyle: view,
-      enableGutterUtility: commentable,
-      onGutterUtilityClick: commentable
-        ? (range) => latest.current.onAddComment?.(range.side ?? "additions", range.start)
+      overflow: "wrap",
+      stickyHeader: true,
+      theme: theme.name,
+      themeType: theme.mode,
+      unsafeCSS: togglable
+        ? `[data-diffs-header] [role="button"] { cursor: pointer; }
+               [data-diffs-header] [role="button"]:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }`
         : undefined,
     }),
     [theme.name, theme.mode, collapsed, collapsedContextThreshold, togglable, view, commentable],

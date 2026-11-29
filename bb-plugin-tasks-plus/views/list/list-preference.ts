@@ -17,9 +17,9 @@ export interface ListPreference {
 }
 
 export const DEFAULT_LIST_PREFERENCE: ListPreference = {
+  collapsedStatuses: [],
   filters: EMPTY_FILTERS,
   sort: "manual",
-  collapsedStatuses: [],
 };
 
 interface StoredDocumentV1 {
@@ -104,9 +104,9 @@ export const sanitizeListPreference = function sanitizeListPreference(
 ): ListPreference {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
     return {
+      collapsedStatuses: [],
       filters: { ...EMPTY_FILTERS },
       sort: DEFAULT_LIST_PREFERENCE.sort,
-      collapsedStatuses: [],
     };
   }
   const record = raw as Record<string, unknown>;
@@ -118,14 +118,14 @@ export const sanitizeListPreference = function sanitizeListPreference(
       ? (record.filters as Record<string, unknown>)
       : record;
   return {
+    collapsedStatuses: uniqueValidValues<TaskStatus>(record.collapsedStatuses, STATUS_SET),
     filters: {
-      statuses: uniqueValidValues<TaskStatus>(filtersRaw.statuses, STATUS_SET),
-      priorities: uniqueValidValues<TaskPriority>(filtersRaw.priorities, PRIORITY_SET),
       labelNames: uniqueLabelNames(filtersRaw.labelNames),
+      priorities: uniqueValidValues<TaskPriority>(filtersRaw.priorities, PRIORITY_SET),
+      statuses: uniqueValidValues<TaskStatus>(filtersRaw.statuses, STATUS_SET),
       ...sanitizeDependency(filtersRaw.dependency),
     },
     sort: sanitizeSort(record.sort),
-    collapsedStatuses: uniqueValidValues<TaskStatus>(record.collapsedStatuses, STATUS_SET),
   };
 };
 
@@ -154,14 +154,14 @@ const readStorage = function readStorage(): ParsedStorage | null {
       Array.isArray(record.scopes)
     ) {
       // A future format can change scope encoding. Keep it read-only even when unreadable.
-      return isFutureVersion ? { scopes: {}, isFutureVersion } : null;
+      return isFutureVersion ? { isFutureVersion, scopes: {} } : null;
     }
     if (version !== null && version < LIST_PREFERENCE_VERSION) {
       return null;
     }
     return {
-      scopes: record.scopes as Record<string, unknown>,
       isFutureVersion,
+      scopes: record.scopes as Record<string, unknown>,
     };
   } catch {
     return null;
@@ -174,9 +174,9 @@ export const loadListPreference = function loadListPreference(
   const document = readStorage();
   if (document === null) {
     return {
+      collapsedStatuses: [],
       filters: { ...EMPTY_FILTERS },
       sort: DEFAULT_LIST_PREFERENCE.sort,
-      collapsedStatuses: [],
     };
   }
   return sanitizeListPreference(document.scopes[scope]);
@@ -195,8 +195,8 @@ export const storeListPreference = function storeListPreference(
     const scopes = { ...existing?.scopes };
     scopes[scope] = sanitized;
     const document: StoredDocumentV1 = {
-      version: LIST_PREFERENCE_VERSION,
       scopes,
+      version: LIST_PREFERENCE_VERSION,
     };
     window.localStorage.setItem(LIST_PREFERENCE_STORAGE_KEY, JSON.stringify(document));
   } catch {

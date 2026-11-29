@@ -6,7 +6,7 @@ import { addInput, byId, renameInput, webhookRpcContract } from "./contract";
 import type { WebhookActionError, WebhookSettings } from "./contract";
 
 const failure = function failure(code: WebhookActionError) {
-  return { ok: false, code } as const;
+  return { code, ok: false } as const;
 };
 
 const action = async function action<T>(run: () => Promise<T>) {
@@ -23,20 +23,6 @@ export const registerWebhookSettings = function registerWebhookSettings(
   webhooks: Webhooks,
 ) {
   bb.rpc.register(webhookRpcContract, {
-    async listWebhooks(): Promise<WebhookSettings> {
-      try {
-        const endpoints = await webhooks.list();
-        const trackers = store.tasks
-          .listProjects()
-          .map(({ id, prefix, name }) => ({ id, prefix, name }));
-        return { state: "healthy", endpoints, trackers };
-      } catch (error) {
-        if (error instanceof WebhookError && error.code === "invalid_stored") {
-          return { state: "blocked" };
-        }
-      }
-      throw new Error("Could not load webhook settings");
-    },
     async addWebhook(input) {
       const parsed = addInput.safeParse(input);
       if (!parsed.success || !/^https:\/\//i.test(parsed.data.url)) {
@@ -54,6 +40,29 @@ export const registerWebhookSettings = function registerWebhookSettings(
       return action(async () => ({
         endpoint: await webhooks.create(scope, JSON.stringify(secret)),
       }));
+    },
+    deleteWebhook(input) {
+      return Promise.try(() => {
+        const parsed = byId.safeParse(input);
+        if (!parsed.success) {
+          return failure("invalid_input");
+        }
+        return action(async () => ({ endpoint: await webhooks.delete(parsed.data.id) }));
+      });
+    },
+    async listWebhooks(): Promise<WebhookSettings> {
+      try {
+        const endpoints = await webhooks.list();
+        const trackers = store.tasks
+          .listProjects()
+          .map(({ id, prefix, name }) => ({ id, name, prefix }));
+        return { endpoints, state: "healthy", trackers };
+      } catch (error) {
+        if (error instanceof WebhookError && error.code === "invalid_stored") {
+          return { state: "blocked" };
+        }
+      }
+      throw new Error("Could not load webhook settings");
     },
     renameWebhook(input) {
       return Promise.try(() => {
@@ -76,15 +85,6 @@ export const registerWebhookSettings = function registerWebhookSettings(
           const result = await webhooks.test(parsed.data.id);
           return { outcome: result.outcome };
         });
-      });
-    },
-    deleteWebhook(input) {
-      return Promise.try(() => {
-        const parsed = byId.safeParse(input);
-        if (!parsed.success) {
-          return failure("invalid_input");
-        }
-        return action(async () => ({ endpoint: await webhooks.delete(parsed.data.id) }));
       });
     },
   });

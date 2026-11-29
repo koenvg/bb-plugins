@@ -18,12 +18,6 @@ describe("Manage labels", () => {
         { subPath: "manage" },
         {
           rpc: {
-            listProjects: () => ({ projects: [project] }),
-            listFolders: () => ({ folders: [] }),
-            listPresets: () => ({ presets: [] }),
-            sidebarSummary: () => ({ projects: [] }),
-            listTasks: () => ({ tasks: [] }),
-            listLabels: () => ({ labels: [] }),
             createLabel: (raw: unknown) =>
               Promise.try(() => {
                 const input = rpcInput(raw);
@@ -33,6 +27,12 @@ describe("Manage labels", () => {
                 }
                 return { label: { id: "label-new", ...input } };
               }),
+            listFolders: () => ({ folders: [] }),
+            listLabels: () => ({ labels: [] }),
+            listPresets: () => ({ presets: [] }),
+            listProjects: () => ({ projects: [project] }),
+            listTasks: () => ({ tasks: [] }),
+            sidebarSummary: () => ({ projects: [] }),
           },
         },
       );
@@ -69,8 +69,8 @@ describe("Manage labels", () => {
       expect(slot.queryByRole("alert")).toBeNull();
       expect(slot.getByRole("radio", { name: "Indigo" })).toHaveProperty("checked", true);
       expect(createCalls).toEqual([
-        { projectId: PROJECT_ID, name: "Release", color: "mediumseagreen" },
-        { projectId: PROJECT_ID, name: "Release", color: "mediumseagreen" },
+        { color: "mediumseagreen", name: "Release", projectId: PROJECT_ID },
+        { color: "mediumseagreen", name: "Release", projectId: PROJECT_ID },
       ]);
     },
   );

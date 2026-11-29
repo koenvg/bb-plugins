@@ -12,14 +12,14 @@ let compact = false;
 beforeEach(() => {
   compact = false;
   window.matchMedia = (query: string) => ({
+    addEventListener: () => {},
+    addListener: () => {},
+    dispatchEvent: () => false,
     matches: compact && query === COMPACT_VIEWPORT_QUERY,
     media: query,
     onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
     removeEventListener: () => {},
-    dispatchEvent: () => false,
+    removeListener: () => {},
   });
 });
 afterEach(cleanup);
@@ -33,11 +33,11 @@ const meta = function meta(executions: ThreadExecution[]): TaskWorkStatus {
       unavailableThreadIds: [],
     },
     threads: executions.map((execution, index) => ({
+      archive: "unarchived",
+      execution,
+      presetName: "Default",
       threadId: `thr_${index}`,
       title: `Worker ${index}`,
-      presetName: "Default",
-      execution,
-      archive: "unarchived",
     })),
   };
 };
@@ -45,32 +45,32 @@ const meta = function meta(executions: ThreadExecution[]): TaskWorkStatus {
 describe("thread summary states and compact interactions", () => {
   it.each([
     {
-      executions: ["idle", "idle"],
       archives: ["archived", "unarchived"],
+      executions: ["idle", "idle"],
       text: "1 archived",
       unknown: false,
     },
     {
+      archives: ["archived", "unknown"],
       executions: ["failed", "unavailable"],
-      archives: ["archived", "unknown"],
       text: "1 archived",
       unknown: true,
     },
     {
+      archives: ["archived", "unknown"],
       executions: ["idle", "idle"],
-      archives: ["archived", "unknown"],
       text: "1 archived",
       unknown: true,
     },
     {
-      executions: ["removed", "removed"],
       archives: ["unknown", "unknown"],
+      executions: ["removed", "removed"],
       text: null,
       unknown: false,
     },
     {
-      executions: ["idle", "removed"],
       archives: ["archived", "unknown"],
+      executions: ["idle", "removed"],
       text: "All archived",
       unknown: false,
     },
@@ -81,7 +81,7 @@ describe("thread summary states and compact interactions", () => {
       status.threads.forEach((thread, index) => {
         thread.archive = archives[index] ?? missingValue("Expected archives[index]");
       });
-      const slot = renderSlot({ component: ThreadSummary }, { taskKey: "ABC-1", meta: status });
+      const slot = renderSlot({ component: ThreadSummary }, { meta: status, taskKey: "ABC-1" });
       const control = slot.getByRole("button", { name: /Threads for ABC-1/ });
       if (text) {
         expect(control.textContent).toContain(text);
@@ -112,7 +112,7 @@ describe("thread summary states and compact interactions", () => {
     status.threads.forEach((thread) => {
       thread.archive = "archived";
     });
-    const slot = renderSlot({ component: ThreadSummary }, { taskKey: "ABC-1", meta: status });
+    const slot = renderSlot({ component: ThreadSummary }, { meta: status, taskKey: "ABC-1" });
     const control = slot.getByRole("button", {
       name: "Threads for ABC-1: 1 Failed, 1 Idle, All threads archived",
     });
@@ -128,7 +128,7 @@ describe("thread summary states and compact interactions", () => {
   });
 
   it("distinguishes loading, unavailable and confirmed no attachments", () => {
-    const slot = renderSlot({ component: ThreadSummary }, { taskKey: "ABC-1", meta: undefined });
+    const slot = renderSlot({ component: ThreadSummary }, { meta: undefined, taskKey: "ABC-1" });
     expect(slot.getByText("Threads loading").getAttribute("aria-busy")).toBe("true");
     slot.lifecycle.rerender(
       <ThreadSummary taskKey="ABC-1" meta={{ ...meta([]), availability: "unavailable" }} />,
@@ -147,7 +147,7 @@ describe("thread summary states and compact interactions", () => {
       "2 Running",
       "1 Idle",
     ]);
-    const slot = renderSlot({ component: ThreadSummary }, { taskKey: "ABC-1", meta: status });
+    const slot = renderSlot({ component: ThreadSummary }, { meta: status, taskKey: "ABC-1" });
     const control = slot.getByRole("button", {
       name: "Threads for ABC-1: 1 Failed, 1 Unavailable, 1 Starting, 2 Running, 1 Idle",
     });
@@ -167,7 +167,6 @@ describe("thread summary states and compact interactions", () => {
       const slot = renderSlot(
         { component: ThreadSummary },
         {
-          taskKey: "ABC-1",
           meta: {
             ...meta(["failed", "working"]),
             threads: meta(["failed", "working"]).threads.map((thread) => ({
@@ -175,6 +174,7 @@ describe("thread summary states and compact interactions", () => {
               archive: "archived" as const,
             })),
           },
+          taskKey: "ABC-1",
         },
       );
       const control = slot.getByRole("button", { name: /Threads for ABC-1/ });
@@ -199,7 +199,7 @@ describe("thread summary states and compact interactions", () => {
   it("leaves Enter and Space activation to the summary instead of the row-open shortcut", () => {
     const slot = renderSlot(
       { component: ThreadSummary },
-      { taskKey: "ABC-1", meta: meta(["working"]) },
+      { meta: meta(["working"]), taskKey: "ABC-1" },
     );
     const control = slot.getByRole("button", { name: /Threads for ABC-1/ });
     const keys: string[] = [];
@@ -217,7 +217,7 @@ describe("agent activity presentation", () => {
   it("changes a running badge to quiet idle, without changing task or archive state", () => {
     const running = meta(["working"]);
     (running.threads[0] ?? missingValue("Expected running.threads[0]")).archive = "archived";
-    const slot = renderSlot({ component: ThreadSummary }, { taskKey: "ABC-1", meta: running });
+    const slot = renderSlot({ component: ThreadSummary }, { meta: running, taskKey: "ABC-1" });
     const button = slot.getByRole("button", { name: /1 Running, All threads archived/ });
     expect(button.getAttribute("data-agent-state")).toBe("running");
     expect(button.querySelector(".task-agent-bars")).toBeTruthy();
@@ -234,7 +234,7 @@ describe("agent activity presentation", () => {
     (execution) => {
       const slot = renderSlot(
         { component: ThreadSummary },
-        { taskKey: "ABC-1", meta: meta([execution]) },
+        { meta: meta([execution]), taskKey: "ABC-1" },
       );
       const button = slot.getByRole("button", { name: /Threads for ABC-1/ });
       expect(button.getAttribute("data-agent-state")).toBeNull();
@@ -245,7 +245,7 @@ describe("agent activity presentation", () => {
   it("does not animate an unavailable observation even if it retains a working thread", () => {
     const slot = renderSlot(
       { component: ThreadSummary },
-      { taskKey: "ABC-1", meta: { ...meta(["working"]), availability: "unavailable" } },
+      { meta: { ...meta(["working"]), availability: "unavailable" }, taskKey: "ABC-1" },
     );
     expect(slot.getByRole("button").getAttribute("data-agent-state")).toBeNull();
   });
@@ -265,7 +265,7 @@ describe("agent activity presentation", () => {
     );
     const slot = renderSlot(
       { component: ThreadSummary },
-      { taskKey: "ABC-1", meta: meta(["working"]) },
+      { meta: meta(["working"]), taskKey: "ABC-1" },
     );
     const button = slot.getByRole("button");
     const intersect = (isIntersecting: boolean) =>

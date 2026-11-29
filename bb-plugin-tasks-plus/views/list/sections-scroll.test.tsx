@@ -25,22 +25,22 @@ const records = TASK_STATUSES.map((status, index) =>
   makeTask({ id: `status-${index}`, key: `TSK-${index + 1}`, status }),
 );
 const rpc = {
-  listProjects: () => ({ projects: [] }),
   listLabels: () => ({ labels: [] }),
+  listProjects: () => ({ projects: [] }),
   listTaskThreads: () => ({ taskThreads: [] }),
-  listTasks: () => ({ tasks: records, nextCursor: null }),
+  listTasks: () => ({ nextCursor: null, tasks: records }),
 };
 const scopes = [
-  { name: "all" as const, projectId: null, activeOnly: false },
-  { name: "active" as const, projectId: null, activeOnly: true },
-  { name: "project:project-a" as const, projectId: "project-a", activeOnly: false },
-  { name: "project:project-b" as const, projectId: "project-b", activeOnly: false },
+  { activeOnly: false, name: "all" as const, projectId: null },
+  { activeOnly: true, name: "active" as const, projectId: null },
+  { activeOnly: false, name: "project:project-a" as const, projectId: "project-a" },
+  { activeOnly: false, name: "project:project-b" as const, projectId: "project-b" },
 ];
 const scrollKey = (scope: (typeof scopes)[number]) =>
   listScrollScopeKey({
-    projectId: scope.projectId,
     activeOnly: scope.activeOnly,
     filters: DEFAULT_LIST_PREFERENCE.filters,
+    projectId: scope.projectId,
     sort: "manual",
   });
 const scrollContainer = (slot: ReturnType<typeof renderSlot>) =>
@@ -88,9 +88,9 @@ const registerScopeTests = (scope: (typeof scopes)[number]) => {
     writeListScroll(scopeKey, 500);
     const report = vi.fn<(order: VisibleTaskOrder) => void>();
     const props = {
-      projectId: scope.projectId,
       activeOnly: scope.activeOnly,
       onVisibleOrderChange: report,
+      projectId: scope.projectId,
     };
     const slot = renderSlot({ component: List }, props, { rpc });
     await slot.findByRole("button", { name: "Backlog" });
@@ -124,7 +124,7 @@ const registerScopeTests = (scope: (typeof scopes)[number]) => {
     const report = vi.fn<(order: VisibleTaskOrder) => void>();
     const slot = renderSlot(
       { component: List },
-      { projectId: scope.projectId, activeOnly: scope.activeOnly, onVisibleOrderChange: report },
+      { activeOnly: scope.activeOnly, onVisibleOrderChange: report, projectId: scope.projectId },
       {
         rpc: { ...rpc, listTasks: () => response },
       },
@@ -137,7 +137,7 @@ const registerScopeTests = (scope: (typeof scopes)[number]) => {
       fireEvent.scroll(scroll);
     });
     expect(readListScroll(scopeKey)).toBe(70);
-    await act(() => Promise.try(() => resolve({ tasks: records, nextCursor: null })));
+    await act(() => Promise.try(() => resolve({ nextCursor: null, tasks: records })));
     await slot.findByRole("button", { name: "Backlog" });
     await waitFor(() => expect(scroll.scrollTop).toBe(70));
     expect(report.mock.calls.at(-1)?.[0]).toEqual({ keys: [], settled: true });
@@ -146,7 +146,7 @@ const registerScopeTests = (scope: (typeof scopes)[number]) => {
 
   it(`does not restore or save hidden ${scope.name} scroll until the header-only pane is visible`, async () => {
     writeListScroll(scopeKey, 70);
-    const props = { projectId: scope.projectId, activeOnly: scope.activeOnly, visible: false };
+    const props = { activeOnly: scope.activeOnly, projectId: scope.projectId, visible: false };
     const slot = renderSlot({ component: List }, props, { rpc });
     await waitFor(() =>
       expect(slot.container.querySelectorAll("[data-status-group-header]")).toHaveLength(6),
@@ -169,7 +169,7 @@ const registerScopeTests = (scope: (typeof scopes)[number]) => {
     writeListScroll(scopeKey, 500);
     const slot = renderSlot(
       { component: List },
-      { projectId: scope.projectId, activeOnly: scope.activeOnly },
+      { activeOnly: scope.activeOnly, projectId: scope.projectId },
       { rpc },
     );
     await slot.findByRole("button", { name: "Backlog" });
@@ -182,7 +182,7 @@ const registerScopeTests = (scope: (typeof scopes)[number]) => {
     viewportHeight = 100;
     const returned = renderSlot(
       { component: List },
-      { projectId: scope.projectId, activeOnly: scope.activeOnly },
+      { activeOnly: scope.activeOnly, projectId: scope.projectId },
       { rpc },
     );
     await returned.findByRole("button", { name: "Backlog" });

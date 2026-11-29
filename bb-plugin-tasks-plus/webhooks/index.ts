@@ -60,13 +60,13 @@ const REQUEST_MS = 2000;
 const RESIDENCE_MS = 8000;
 const BACKOFF_MS = [100, 300];
 const messages = {
+  disposed: "Webhook service disposed",
   invalid_input: "Invalid webhook configuration",
   invalid_name: `Webhook name must be text with at most ${WEBHOOK_NAME_MAX_LENGTH} characters`,
   invalid_stored: "Invalid stored webhook configuration",
-  storage_error: "Webhook configuration unavailable",
   limit: "Webhook configuration limit exceeded",
   not_found: "Webhook endpoint not found",
-  disposed: "Webhook service disposed",
+  storage_error: "Webhook configuration unavailable",
 } as const;
 
 export class WebhookError extends Error {
@@ -99,7 +99,6 @@ const validUrl = function validUrl(value: string): boolean {
 };
 const inputSchema = z
   .object({
-    url: z.string().refine(validUrl),
     authorization: z
       .string()
       .min(1)
@@ -107,6 +106,7 @@ const inputSchema = z
       .regex(/^[\x20-\x7e]+$/)
       .refine((value) => value === value.trim())
       .optional(),
+    url: z.string().refine(validUrl),
   })
   .strict();
 const createInput = inputSchema.extend({ name: z.unknown().optional() });
@@ -132,8 +132,8 @@ const endpointSchema = inputSchema.extend({
 });
 const documentSchema = z
   .object({
-    version: z.literal(1),
     endpoints: z.array(endpointSchema).max(32),
+    version: z.literal(1),
   })
   .strict()
   .refine((doc) => new Set(doc.endpoints.map((e) => e.id)).size === doc.endpoints.length);
@@ -141,7 +141,7 @@ const documentSchema = z
 const readDocument = function readDocument(value: string | undefined): EndpointDocument {
   try {
     if (value === undefined) {
-      return { version: 1, endpoints: [] };
+      return { endpoints: [], version: 1 };
     }
     if (Buffer.byteLength(value) > MAX_CONFIG_BYTES) {
       throw new Error("Stored webhook configuration is too large");
@@ -153,16 +153,25 @@ const readDocument = function readDocument(value: string | undefined): EndpointD
 };
 const summary = function summary(endpoint: Endpoint): EndpointSummary {
   return {
+    hasAuthorization: endpoint.authorization !== undefined,
     id: endpoint.id,
     ...(endpoint.name ? { name: endpoint.name } : {}),
     scope: { ...endpoint.scope },
-    hasAuthorization: endpoint.authorization !== undefined,
   };
 };
 const encode = function encode(event: TaskCreatedEvent): string {
   switch (event.event) {
     case "task.created":
-      return JSON.stringify(event);
+      return JSON.stringify(
+        Object.fromEntries([
+          ["event", event.event],
+          ["key", event.key],
+          ["project", event.project],
+          ["title", event.title],
+          ["createdAt", event.createdAt],
+          ["test", event.test],
+        ]),
+      );
   }
 };
 
@@ -170,14 +179,14 @@ export const createWebhooks = async function createWebhooks(bb: BbPluginApi): Pr
   const managedWrite = new AsyncLocalStorage<string>();
   const settings = bb.settings.define({
     taskWebhooks: {
-      type: "string",
-      label: "Webhook configuration (managed by Tasks)",
       description: "This field does not accept edits. Use the Webhooks form below.",
-      secret: true,
       experimental_schema: z.custom<string>(
         (value) => typeof value === "string" && managedWrite.getStore() === value,
         "Use the Webhooks form or the Tasks webhook commands.",
       ),
+      label: "Webhook configuration (managed by Tasks)",
+      secret: true,
+      type: "string",
     },
   });
   let snapshot: EndpointDocument | "invalid_stored" | "storage_error" = "storage_error";
@@ -320,25 +329,25 @@ export const createWebhooks = async function createWebhooks(bb: BbPluginApi): Pr
     job.attempts += 1;
     try {
       const response = await fetch(job.endpoint.url, {
-        method: "POST",
-        redirect: "manual",
-        signal: controller.signal,
+        body: job.body,
         headers: {
           "Content-Type": "application/json",
           ...(job.endpoint.authorization === undefined
             ? {}
             : { Authorization: job.endpoint.authorization }),
         },
-        body: job.body,
+        method: "POST",
+        redirect: "manual",
+        signal: controller.signal,
       });
       void response.body?.cancel().catch(() => undefined);
       return {
-        code: response.ok ? "delivered" : "http_error",
         attempts: job.attempts,
+        code: response.ok ? "delivered" : "http_error",
         status: response.status,
       };
     } catch {
-      return { code: timedOut ? "timeout" : "network_error", attempts: job.attempts };
+      return { attempts: job.attempts, code: timedOut ? "timeout" : "network_error" };
     } finally {
       clearTimeout(job.requestTimer);
       job.controller = undefined;
@@ -402,7 +411,7 @@ export const createWebhooks = async function createWebhooks(bb: BbPluginApi): Pr
         ? "queue_full"
         : null;
     if (code) {
-      const outcome = { code, attempts: 0 } as const;
+      const outcome = { attempts: 0, code } as const;
       report(endpoint, outcome);
       return Promise.resolve(outcome);
     }
@@ -416,15 +425,15 @@ export const createWebhooks = async function createWebhooks(bb: BbPluginApi): Pr
       >();
       try {
         const job: DeliveryJob = {
-          endpoint,
+          attempts: 0,
           body,
           bytes,
-          attempts: 0,
-          resolve,
           deadline: setTimeout(
-            () => finish(job, { code: "expired", attempts: job.attempts }),
+            () => finish(job, { attempts: job.attempts, code: "expired" }),
             RESIDENCE_MS,
           ),
+          endpoint,
+          resolve,
         };
         jobs.add(job);
         pendingBytes += bytes;
@@ -454,14 +463,36 @@ export const createWebhooks = async function createWebhooks(bb: BbPluginApi): Pr
         const endpoint: Endpoint = {
           ...delivery,
           ...(name === undefined ? {} : { name }),
-          scope,
           id: `wh_${randomUUID().replaceAll("-", "")}`,
+          scope,
         };
         return {
-          document: { version: 1, endpoints: [...document.endpoints, endpoint] },
+          document: { endpoints: [...document.endpoints, endpoint], version: 1 },
           result: summary(endpoint),
         };
       });
+    },
+    delete(id) {
+      return mutate((document) => {
+        const endpoint = document.endpoints.find((e) => e.id === id);
+        if (!endpoint) {
+          throw new WebhookError("not_found");
+        }
+        return {
+          document: { endpoints: document.endpoints.filter((e) => e.id !== id), version: 1 },
+          result: summary(endpoint),
+        };
+      });
+    },
+    dispose() {
+      if (disposed) {
+        return;
+      }
+      disposed = true;
+      for (const job of jobs) {
+        finish(job, { attempts: job.attempts, code: "disposed" });
+      }
+      ready = [];
     },
     list() {
       return withSettings((document) => document.endpoints.map(summary));
@@ -491,41 +522,17 @@ export const createWebhooks = async function createWebhooks(bb: BbPluginApi): Pr
         };
       });
     },
-    delete(id) {
-      return mutate((document) => {
-        const endpoint = document.endpoints.find((e) => e.id === id);
-        if (!endpoint) {
-          throw new WebhookError("not_found");
-        }
-        return {
-          document: { version: 1, endpoints: document.endpoints.filter((e) => e.id !== id) },
-          result: summary(endpoint),
-        };
-      });
-    },
-    async test(id) {
-      const endpoint = endpointById(id);
-      const body = encode({
-        event: "task.created",
-        key: "WEBHOOK-0",
-        project: "WEBHOOK",
-        title: "Webhook test sample",
-        createdAt: new Date().toISOString(),
-        test: true,
-      });
-      return { endpoint: summary(endpoint), outcome: await enqueue(endpoint, body) };
-    },
     taskCreated(task, project) {
       if (disposed || typeof snapshot === "string") {
         return;
       }
       try {
         const body = encode({
+          createdAt: task.createdAt,
           event: "task.created",
           key: task.key,
           project,
           title: task.title,
-          createdAt: task.createdAt,
         });
         for (const endpoint of snapshot.endpoints) {
           if (endpoint.scope.kind === "global" || endpoint.scope.projectId === task.projectId) {
@@ -536,15 +543,17 @@ export const createWebhooks = async function createWebhooks(bb: BbPluginApi): Pr
         warn("Webhook notification failed");
       }
     },
-    dispose() {
-      if (disposed) {
-        return;
-      }
-      disposed = true;
-      for (const job of jobs) {
-        finish(job, { code: "disposed", attempts: job.attempts });
-      }
-      ready = [];
+    async test(id) {
+      const endpoint = endpointById(id);
+      const body = encode({
+        createdAt: new Date().toISOString(),
+        event: "task.created",
+        key: "WEBHOOK-0",
+        project: "WEBHOOK",
+        test: true,
+        title: "Webhook test sample",
+      });
+      return { endpoint: summary(endpoint), outcome: await enqueue(endpoint, body) };
     },
   };
 };
