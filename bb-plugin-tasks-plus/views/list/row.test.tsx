@@ -78,7 +78,9 @@ function renderList(tasks: Task[], options: Options = {}) {
         listAttachments: () => ({ attachments: [] }),
         updateTask: (raw) => {
           const input = rpcInput(raw);
-          if (options.updateTask) return options.updateTask(input);
+          if (options.updateTask) {
+            return options.updateTask(input);
+          }
           const current =
             tasks.find((entry) => entry.id === input.taskId) ??
             missingValue("Expected a non-null value");
@@ -92,7 +94,9 @@ function renderList(tasks: Task[], options: Options = {}) {
 async function rowFor(slot: ReturnType<typeof renderList>, key: string) {
   await slot.findByText(key);
   const row = slot.container.querySelector(`[data-task-key="${key}"]`);
-  if (row === null) throw new Error(`row ${key} not found`);
+  if (row === null) {
+    throw new Error(`row ${key} not found`);
+  }
   return row as HTMLElement;
 }
 

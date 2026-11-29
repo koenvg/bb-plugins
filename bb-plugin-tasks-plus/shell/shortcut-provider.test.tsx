@@ -57,7 +57,9 @@ it.each([false, true])(
     for (const pane of ["list", "detail"] as const) {
       const button = view.getByRole("button", { name: pane });
       button.focus();
-      for (const key of ["s", "p", "l"]) fireEvent.keyDown(button, { key });
+      for (const key of ["s", "p", "l"]) {
+        fireEvent.keyDown(button, { key });
+      }
       expect(pane === "list" ? listAction : detailAction).toHaveBeenCalledTimes(3);
       expect(pane === "list" ? detailAction : listAction).toHaveBeenCalledTimes(
         pane === "list" ? 0 : 3,

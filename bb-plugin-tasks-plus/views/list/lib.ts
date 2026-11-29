@@ -1,10 +1,5 @@
-import {
-  TASK_STATUSES,
-  type Label,
-  type Task,
-  type TaskPriority,
-  type TaskStatus,
-} from "../../shared/contract.js";
+import { TASK_STATUSES } from "../../shared/contract.js";
+import type { Label, Task, TaskPriority, TaskStatus } from "../../shared/contract.js";
 import type { TaskSort } from "../../shared/pagination.js";
 import { sortTasks } from "../../shared/sort.js";
 
@@ -40,8 +35,11 @@ export function groupTasksByStatus(tasks: readonly Task[]): StatusGroup[] {
   const byStatus = new Map<TaskStatus, Task[]>();
   for (const task of tasks) {
     const bucket = byStatus.get(task.status);
-    if (bucket) bucket.push(task);
-    else byStatus.set(task.status, [task]);
+    if (bucket) {
+      bucket.push(task);
+    } else {
+      byStatus.set(task.status, [task]);
+    }
   }
   return TASK_STATUSES.flatMap((status) => {
     const bucket = byStatus.get(status);
@@ -66,10 +64,14 @@ export function buildListTree(
   const scopeById = new Map(scope.map((task) => [task.id, task]));
   const progress = new Map<string, { done: number; total: number }>();
   for (const task of scope) {
-    if (task.parentTaskId === null) continue;
+    if (task.parentTaskId === null) {
+      continue;
+    }
     const entry = progress.get(task.parentTaskId) ?? { done: 0, total: 0 };
     entry.total += 1;
-    if (task.status === "done") entry.done += 1;
+    if (task.status === "done") {
+      entry.done += 1;
+    }
     progress.set(task.parentTaskId, entry);
   }
 
@@ -82,8 +84,11 @@ export function buildListTree(
       continue;
     }
     const bucket = childrenByParent.get(parentId);
-    if (bucket) bucket.push(task);
-    else childrenByParent.set(parentId, [task]);
+    if (bucket) {
+      bucket.push(task);
+    } else {
+      childrenByParent.set(parentId, [task]);
+    }
   }
 
   const toEntry = (task: Task, dimmed: boolean): ListTreeEntry => {
@@ -111,7 +116,9 @@ export function buildListTree(
     }
   }
   for (const task of matchedTopLevel.values()) {
-    if (!placed.has(task.id)) entries.push(toEntry(task, false));
+    if (!placed.has(task.id)) {
+      entries.push(toEntry(task, false));
+    }
   }
   return entries;
 }
@@ -147,13 +154,15 @@ export function labelFilterOptions(labels: readonly Label[]): LabelFilterOption[
   const byName = new Map<string, LabelFilterOption>();
   for (const label of labels) {
     const existing = byName.get(label.name);
-    if (existing) existing.labelIds.push(label.id);
-    else
+    if (existing) {
+      existing.labelIds.push(label.id);
+    } else {
       byName.set(label.name, {
         name: label.name,
         color: label.color,
         labelIds: [label.id],
       });
+    }
   }
   return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -179,7 +188,9 @@ const monthDayYearFormat = new Intl.DateTimeFormat("en-US", {
 
 export function formatDueDate(dueDate: string, today = new Date()): string {
   const date = new Date(`${dueDate}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return "Invalid Date";
+  if (Number.isNaN(date.getTime())) {
+    return "Invalid Date";
+  }
   const formatter =
     date.getFullYear() === today.getFullYear() ? monthDayFormat : monthDayYearFormat;
   return formatter.format(date);

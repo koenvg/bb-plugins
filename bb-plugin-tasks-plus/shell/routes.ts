@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo } from "react";
-import { useBbNavigate, type ExperimentalPanelController } from "@get-bb/plugin-sdk/app";
+import { useBbNavigate } from "@get-bb/plugin-sdk/app";
+import type { ExperimentalPanelController } from "@get-bb/plugin-sdk/app";
 import { useTasksSession } from "../views/detail/task-session.js";
 
 export const PANEL_PATH = "tasks";
@@ -44,20 +45,30 @@ export function parseTasksRoute(rawSubPath: string): TasksRoute {
   const query = queryIndex === -1 ? "" : subPath.slice(queryIndex + 1);
   const segments = path.split("/").filter((segment) => segment.length > 0);
   const head = segments[0];
-  if (head === undefined) return { kind: "entry" };
+  if (head === undefined) {
+    return { kind: "entry" };
+  }
   const params = new URLSearchParams(query);
   const taskKey = params.get("task")?.trim().toUpperCase();
   const selection = taskKey ? { taskKey } : {};
-  if (head === "all") return { kind: "all", ...selection };
-  if (head === "active") return { kind: "active", ...selection };
-  if (head === "manage") return { kind: "manage" };
+  if (head === "all") {
+    return { kind: "all", ...selection };
+  }
+  if (head === "active") {
+    return { kind: "active", ...selection };
+  }
+  if (head === "manage") {
+    return { kind: "manage" };
+  }
   if (head === "stats") {
     const projectId = params.get("project")?.trim();
     return { kind: "stats", ...(projectId ? { projectId } : {}) };
   }
   if (head === "task") {
     const taskKey = segments[1];
-    if (taskKey !== undefined) return { kind: "task", taskKey };
+    if (taskKey !== undefined) {
+      return { kind: "task", taskKey };
+    }
     return { kind: "all" };
   }
   const view = new URLSearchParams(query).get("view");
@@ -70,16 +81,26 @@ export function parseTasksRoute(rawSubPath: string): TasksRoute {
 }
 
 export function tasksRouteToSubPath(route: TasksRoute): string {
-  if (route.kind === "entry") return "";
-  if (route.kind === "manage") return "manage";
-  if (route.kind === "task") return `task/${route.taskKey}`;
+  if (route.kind === "entry") {
+    return "";
+  }
+  if (route.kind === "manage") {
+    return "manage";
+  }
+  if (route.kind === "task") {
+    return `task/${route.taskKey}`;
+  }
   if (route.kind === "stats") {
     const query = new URLSearchParams();
-    if (route.projectId) query.set("project", route.projectId);
+    if (route.projectId) {
+      query.set("project", route.projectId);
+    }
     return query.size ? `stats?${query}` : "stats";
   }
   const query = new URLSearchParams();
-  if (route.kind === "project" && route.view !== null) query.set("view", route.view);
+  if (route.kind === "project" && route.view !== null) {
+    query.set("view", route.view);
+  }
   if (route.taskKey && !(route.kind === "project" && route.view === "board")) {
     query.set("task", route.taskKey);
   }
@@ -110,8 +131,11 @@ export function useTasksNavigation(): TasksNavigation {
             subPath: tasksRouteToSubPath(route),
             ...(options?.replace ? { replace: true } : {}),
           });
-        if (transition) void transition.request(commit);
-        else commit();
+        if (transition) {
+          void transition.request(commit);
+        } else {
+          commit();
+        }
       },
     }),
     [navigate, transition, openTask],

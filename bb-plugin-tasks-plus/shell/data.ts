@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
 import type { z } from "zod";
-import { tasksRpcContract, type TasksRpcContract } from "../shared/contract.js";
-import type { Task, TaskPriority, TaskStatus } from "../shared/contract.js";
+import { tasksRpcContract } from "../shared/contract.js";
+import type { Task, TaskPriority, TaskStatus, TasksRpcContract } from "../shared/contract.js";
 import { errorMessage } from "../shared/errors.js";
-import { TASKS_PAGE_MAX_LIMIT, type TaskSort } from "../shared/pagination.js";
+import { TASKS_PAGE_MAX_LIMIT } from "../shared/pagination.js";
+import type { TaskSort } from "../shared/pagination.js";
 import type { MentionItem } from "../editor/extensions.js";
 import {
   claimQuerySnapshotRevision,
   readQuerySnapshot,
   writeQuerySnapshot,
 } from "./query-snapshot.js";
-import { useTasksRefresh, type TasksRefreshState } from "./refresh.js";
+import { useTasksRefresh } from "./refresh.js";
+import type { TasksRefreshState } from "./refresh.js";
 import { useSessionProjects, useSessionPresets } from "./task-data.js";
 
 export function useTasksRpc() {
@@ -38,7 +40,9 @@ export async function listAllTasks(rpc: TasksRpc, input: TaskListQuery = {}): Pr
     [Symbol.asyncIterator]() {
       return {
         async next() {
-          if (cursor === null) return { done: true as const, value: undefined };
+          if (cursor === null) {
+            return { done: true as const, value: undefined };
+          }
           const page = await rpc.call("listTasks", {
             ...input,
             limit: TASKS_PAGE_MAX_LIMIT,
@@ -50,7 +54,9 @@ export async function listAllTasks(rpc: TasksRpc, input: TaskListQuery = {}): Pr
       };
     },
   };
-  for await (const page of pages) tasks.push(...page);
+  for await (const page of pages) {
+    tasks.push(...page);
+  }
   return tasks;
 }
 
@@ -67,7 +73,9 @@ export function useInvalidation(
     ref.current = { channels, onInvalidate };
   });
   const fire = useCallback((channel: InvalidationChannel) => {
-    if (ref.current.channels.includes(channel)) ref.current.onInvalidate();
+    if (ref.current.channels.includes(channel)) {
+      ref.current.onInvalidate();
+    }
   }, []);
   useRealtime("tasks:changed", () => fire("tasks:changed"));
   useRealtime("projects:changed", () => fire("projects:changed"));
@@ -126,7 +134,7 @@ export function useTasksQueryWithRefresh<T>(
   const seqRef = useRef(0);
   const previousGenerationRef = useRef(generation);
   const startRequest = useCallback((inputs: typeof requestInputs.current) => {
-    const seq = ++seqRef.current;
+    const seq = (seqRef.current += 1);
     const { scope, fetcher, options } = inputs;
     const { rpc, depsKey } = scope;
     const { snapshot, reconcile } = options;
@@ -136,7 +144,9 @@ export function useTasksQueryWithRefresh<T>(
         if (snapshot !== undefined) {
           writeQuerySnapshot(snapshot.name, data, snapshotRevision);
         }
-        if (seq !== seqRef.current) return;
+        if (seq !== seqRef.current) {
+          return;
+        }
         return void setState((current) => ({
           data: reconcile
             ? reconcile(current.scope.depsKey === depsKey ? current.data : undefined, data)
@@ -147,7 +157,9 @@ export function useTasksQueryWithRefresh<T>(
         }));
       },
       (queryError: unknown) => {
-        if (seq !== seqRef.current) return;
+        if (seq !== seqRef.current) {
+          return;
+        }
         setState((current) => ({
           data: current.scope.depsKey === depsKey ? current.data : undefined,
           error: errorMessage(queryError),
@@ -163,14 +175,20 @@ export function useTasksQueryWithRefresh<T>(
   }, [startRequest]);
   useEffect(() => {
     const inputs = requestInputs.current;
-    if (inputs.scope !== scope) return;
+    if (inputs.scope !== scope) {
+      return;
+    }
     const { generation, beginGenerationWork, endGenerationWork } = scope;
     const generationBumped = previousGenerationRef.current !== generation;
     previousGenerationRef.current = generation;
-    if (generationBumped) beginGenerationWork();
+    if (generationBumped) {
+      beginGenerationWork();
+    }
     let settled = false;
     const finish = () => {
-      if (!generationBumped || settled) return;
+      if (!generationBumped || settled) {
+        return;
+      }
       settled = true;
       endGenerationWork();
     };

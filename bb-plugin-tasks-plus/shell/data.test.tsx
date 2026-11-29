@@ -153,8 +153,11 @@ describe("Tasks query identity", () => {
       await waitFor(() => expect(probe.current().isLoading).toBe(false));
       const pending = deferred<Response>();
       response = pending.promise;
-      if (changed) probe.change(second.key);
-      else await probe.slot.behavior.emitRealtime("tasks:changed", {});
+      if (changed) {
+        probe.change(second.key);
+      } else {
+        await probe.slot.behavior.emitRealtime("tasks:changed", {});
+      }
       expect(probe.current().isLoading).toBe(true);
       expect(probe.current().resultKey).toBe(first.key);
 
@@ -189,8 +192,11 @@ describe("Tasks query identity", () => {
 
       await act(() =>
         Promise.try(() => {
-          if (outcome === "success") pending.resolve({ task: first });
-          else pending.reject(new Error("Old request failed"));
+          if (outcome === "success") {
+            pending.resolve({ task: first });
+          } else {
+            pending.reject(new Error("Old request failed"));
+          }
         }),
       );
       expect(probe.current()).toEqual({

@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
+import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import plugin from "./server";
-import { makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import type { Snoozes } from "./contract";
 import { SNOOZE_WAKE_SCHEDULE } from "./snoozes";
 
@@ -9,6 +8,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
+
 const NOW = new Date("2026-10-07T15:00:00").getTime();
 const HOUR = 3_600_000;
 
@@ -58,7 +58,9 @@ function setup(
         get: (input: { threadId: string }) =>
           Promise.try(({ threadId }: { threadId: string }) => {
             const found = rows.find(({ id }) => id === threadId);
-            if (!found) throw new Error("not found");
+            if (!found) {
+              throw new Error("not found");
+            }
             return makeThreadResponse({ id: threadId, archivedAt: found.archivedAt });
           }, input),
         markRead: () => Promise.resolve({}),
@@ -72,7 +74,9 @@ function setup(
       db.close();
     });
     plugin({ ...bb, storage: { ...bb.storage, database: () => db } });
-  } else plugin(bb);
+  } else {
+    plugin(bb);
+  }
   return harness;
 }
 type Harness = ReturnType<typeof setup>;
@@ -302,7 +306,9 @@ describe("snoozes", () => {
     const before = await harness.callRpc("listSnoozes", {});
     harness.sdk.stub("threads.markRead", (input: { threadId: string }) =>
       Promise.try(({ threadId }: { threadId: string }) => {
-        if (threadId === "child") throw new Error("cannot mark child read");
+        if (threadId === "child") {
+          throw new Error("cannot mark child read");
+        }
         return {};
       }, input),
     );
@@ -319,8 +325,11 @@ describe("snoozes", () => {
       const harness = setup({ rows: family });
       await harness.callRpc("snooze", { threadId: "parent", wakeAt: NOW + HOUR });
       await harness.callRpc("snooze", { threadId: "other", wakeAt: NOW + HOUR });
-      if (event === "manual") await harness.callRpc("wake", { threadId: "grandchild" });
-      else await harness.emitThreadEvent(event, thread("grandchild"));
+      if (event === "manual") {
+        await harness.callRpc("wake", { threadId: "grandchild" });
+      } else {
+        await harness.emitThreadEvent(event, thread("grandchild"));
+      }
       const result = await list(harness);
       expect(result.snoozes).toEqual({ other: NOW + HOUR });
       expect(harness.sdk.callsTo("threads.markUnread")).toEqual([]);
@@ -358,7 +367,9 @@ describe("snoozes", () => {
     async (event) => {
       const harness = setup({ rows: family });
       harness.sdk.stub("threads.markRead", async ({ threadId }: { threadId: string }) => {
-        if (threadId === "child") await harness.emitThreadEvent(event, thread("child"));
+        if (threadId === "child") {
+          await harness.emitThreadEvent(event, thread("child"));
+        }
         return {};
       });
       await harness.callRpc("snooze", { threadId: "parent", wakeAt: NOW + HOUR });
@@ -380,7 +391,9 @@ describe("snoozes", () => {
     });
     await harness.callRpc("wake", { threadId: "grandchild" });
     harness.sdk.stub("threads.markRead", async ({ threadId }: { threadId: string }) => {
-      if (threadId === "child") await harness.emitThreadEvent("thread.archived", thread("child"));
+      if (threadId === "child") {
+        await harness.emitThreadEvent("thread.archived", thread("child"));
+      }
       return {};
     });
     await harness.callRpc("snooze", { threadId: "parent", wakeAt: NOW + HOUR });
@@ -416,12 +429,13 @@ describe("snoozes", () => {
     const harness = setup({
       rows: family,
       markUnread: async ({ threadId }) => {
-        if (threadId === "child")
+        if (threadId === "child") {
           await (() => {
             const { promise, resolve } = Promise.withResolvers<void>();
             finishUnread = resolve;
             return promise;
           })();
+        }
         read.set(threadId, false);
         return {};
       },
@@ -528,12 +542,13 @@ describe("snoozes", () => {
     const harness = setup({
       rows: family,
       markUnread: async ({ threadId }) => {
-        if (threadId === "child")
+        if (threadId === "child") {
           await (() => {
             const { promise, resolve } = Promise.withResolvers<void>();
             finishUnread = resolve;
             return promise;
           })();
+        }
         return {};
       },
     });
@@ -562,7 +577,9 @@ describe("snoozes", () => {
     const harness = setup({ rows: family });
     harness.sdk.stub("threads.markRead", (input: { threadId: string }) =>
       Promise.try(({ threadId }: { threadId: string }) => {
-        if (threadId === "child") throw new Error("cannot mark read");
+        if (threadId === "child") {
+          throw new Error("cannot mark read");
+        }
         return {};
       }, input),
     );

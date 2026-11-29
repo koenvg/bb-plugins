@@ -28,5 +28,7 @@ export default definePluginApp((app) => {
   });
   app.slots.experimental_threadAction(threadTaskAction);
   app.slots.messageDirective({ id: "task", component: TaskDirectiveCard });
-  for (const command of TASKS_COMMANDS) app.commands.register(command);
+  for (const command of TASKS_COMMANDS) {
+    app.commands.register(command);
+  }
 });

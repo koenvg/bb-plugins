@@ -53,7 +53,9 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (
     this: HTMLElement,
   ) {
-    if (!this.hasAttribute("data-list-scroll") || this.closest("[hidden]")) return 0;
+    if (!this.hasAttribute("data-list-scroll") || this.closest("[hidden]")) {
+      return 0;
+    }
     return (
       this.querySelectorAll("[data-status-group-header]").length * 44 +
       this.querySelectorAll("[data-task-key]").length * 34

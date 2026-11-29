@@ -1,5 +1,6 @@
 import type { ListTreeEntry } from "./lib.js";
-import { memo, useCallback, useMemo, useRef, type RefObject } from "react";
+import { memo, useCallback, useMemo, useRef } from "react";
+import type { RefObject } from "react";
 import type { Label, Project, Task } from "../../shared/contract.js";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
@@ -284,7 +285,9 @@ export const BoundTaskRow = memo(function BoundTaskRow({
     [setOpenRowMenu, key],
   );
   const onToggleExpanded = useCallback(() => {
-    if (entry) onRequestContextChange(() => toggleExpanded(entry));
+    if (entry) {
+      onRequestContextChange(() => toggleExpanded(entry));
+    }
   }, [entry, onRequestContextChange, toggleExpanded]);
   const done = entry?.subDone ?? 0;
   const total = entry?.subTotal ?? 0;

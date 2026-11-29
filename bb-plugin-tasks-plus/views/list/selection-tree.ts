@@ -90,9 +90,13 @@ function createRenderedOrigin() {
       return () => listeners.delete(listener);
     },
     commit(tree: RenderedListTree) {
-      if (previous === tree) return;
+      if (previous === tree) {
+        return;
+      }
       previous = tree;
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        listener();
+      }
     },
   };
 }

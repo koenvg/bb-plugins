@@ -1,6 +1,7 @@
 import { installTestPluginRuntime } from "@get-bb/plugin-sdk/testing/app";
 import { createRoot } from "react-dom/client";
-import { boundedValue, VIEW_BYTES, viewSchema, type ViewState } from "../src/subagents-contract.js";
+import { boundedValue, VIEW_BYTES, viewSchema } from "../src/subagents-contract.js";
+import type { ViewState } from "../src/subagents-contract.js";
 import { describeObservedActivity } from "../src/observed-activity.js";
 import { SubagentsView } from "../src/ui/subagents-view.js";
 import "../src/ui/subagents.css";
@@ -181,7 +182,9 @@ if (scenario === "activity") {
 const readingFixture = scenario === "reader" || scenario === "reader-layout";
 if (readingFixture) {
   const alpha = state.rows.find((row) => row.id === "alpha");
-  if (!alpha?.capture) throw new Error("Missing synthetic alpha capture");
+  if (!alpha?.capture) {
+    throw new Error("Missing synthetic alpha capture");
+  }
   alpha.capture.messages = Array.from({ length: 16 }, (_, index) => ({
     kind: "toolCall",
     role: "assistant",
@@ -192,11 +195,17 @@ if (readingFixture) {
 installTestPluginRuntime();
 
 const root = document.getElementById("root");
-if (!root) throw new Error("Missing preview root");
-if (new URLSearchParams(location.search).get("layout") === "panel") root.style.width = "360px";
+if (!root) {
+  throw new Error("Missing preview root");
+}
+if (new URLSearchParams(location.search).get("layout") === "panel") {
+  root.style.width = "360px";
+}
 const app = createRoot(root);
 function render(next: ViewState, growHeader = false) {
-  if (!boundedValue(next, VIEW_BYTES)) throw new Error("Synthetic capture exceeds VIEW_BYTES");
+  if (!boundedValue(next, VIEW_BYTES)) {
+    throw new Error("Synthetic capture exceeds VIEW_BYTES");
+  }
   const view = (
     <SubagentsView
       state={viewSchema.parse(next)}
@@ -219,7 +228,9 @@ function render(next: ViewState, growHeader = false) {
 render(state);
 if (readingFixture) {
   window.addEventListener("message", (event) => {
-    if (event.origin !== location.origin || event.source !== window) return;
+    if (event.origin !== location.origin || event.source !== window) {
+      return;
+    }
     if (event.data === "prepend captured messages") {
       render(
         {

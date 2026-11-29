@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from "react";
 import type { Task } from "../shared/contract.js";
 import { groupTasksByStatus } from "../views/list/lib.js";
-import { listAllTasks, useTasksQuery, type useProjects } from "./data.js";
+import { listAllTasks, useTasksQuery } from "./data.js";
+import type { useProjects } from "./data.js";
 import type { ResolvedTasksRoute, TaskViewMode, TasksRoute } from "./routes.js";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -25,7 +26,9 @@ export function pagerPosition(tasks: readonly Task[], taskKey: string): PagerPos
   const ordered = groupTasksByStatus(tasks).flatMap((group) => group.tasks);
   const wanted = taskKey.toUpperCase();
   const index = ordered.findIndex((task) => task.key.toUpperCase() === wanted);
-  if (index === -1) return null;
+  if (index === -1) {
+    return null;
+  }
   return {
     index: index + 1,
     total: ordered.length,
@@ -64,7 +67,9 @@ const TaskPager = ({
   const next = stepTo(position?.nextKey);
   useShortcuts({ "detail.previous": previous, "detail.next": next });
   useTaskCommandActions(taskKey, { previous, next });
-  if (!position) return null;
+  if (!position) {
+    return null;
+  }
   return (
     <div className="hidden shrink-0 items-center gap-0.5 text-xs tabular-nums text-muted-foreground @sm:flex">
       <span className="hidden px-1 @md:inline">
@@ -128,7 +133,9 @@ const RefreshTasksButton = () => {
   const { refresh, isRefreshing } = useTasksRefresh();
 
   const handleRefresh = useCallback(() => {
-    if (isRefreshing) return;
+    if (isRefreshing) {
+      return;
+    }
     refresh();
   }, [isRefreshing, refresh]);
 

@@ -125,7 +125,7 @@ for (const phase of ["startup", "sweep"] as const) {
         const f = fixture(
           () =>
             Promise.try(() => {
-              if (phase === "sweep" && ++reads === 1) {
+              if (phase === "sweep" && (reads += 1) === 1) {
                 return initial === "failed"
                   ? makeThreadResponse({ id: "thr_worker", status: "error" })
                   : snapshot(initial === "working" ? 1 : 0);

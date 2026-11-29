@@ -125,7 +125,9 @@ export async function removeAttachmentBlobs(
   store: TasksStore,
   attachments: readonly Pick<Attachment, "id" | "blobPath">[],
 ): Promise<void> {
-  if (attachments.length === 0) return;
+  if (attachments.length === 0) {
+    return;
+  }
   const root = requireStoreRoot(store);
   const removals = await Promise.allSettled(
     attachments.map(async (attachment) => {
@@ -134,7 +136,9 @@ export async function removeAttachmentBlobs(
     }),
   );
   const failures = removals.flatMap((result, index) => {
-    if (result.status === "fulfilled") return [];
+    if (result.status === "fulfilled") {
+      return [];
+    }
     const attachment = attachments[index];
     const message = errorMessage(result.reason);
     bb.log.warn(`failed to remove attachment blob ${attachment?.id ?? "unknown"}: ${message}`);
@@ -200,7 +204,9 @@ function sniffRasterMime(bytes: Uint8Array): string | undefined {
   if (bytesMatch(bytes, 0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) {
     return "image/png";
   }
-  if (bytesMatch(bytes, 0, [0xff, 0xd8, 0xff])) return "image/jpeg";
+  if (bytesMatch(bytes, 0, [0xff, 0xd8, 0xff])) {
+    return "image/jpeg";
+  }
   if (
     bytesMatch(bytes, 0, [0x47, 0x49, 0x46, 0x38, 0x37, 0x61]) ||
     bytesMatch(bytes, 0, [0x47, 0x49, 0x46, 0x38, 0x39, 0x61])
@@ -225,14 +231,18 @@ function sniffRasterMime(bytes: Uint8Array): string | undefined {
 
 function inferMimeFromBytes(bytes: Uint8Array, fileName: string): string {
   const sniffed = sniffRasterMime(bytes.subarray(0, 12));
-  if (sniffed) return sniffed;
+  if (sniffed) {
+    return sniffed;
+  }
   const extension = fileName.toLowerCase().match(/\.[^.]+$/u)?.[0];
   return (extension && RASTER_MIME_BY_EXTENSION[extension]) ?? "application/octet-stream";
 }
 
 function normalizeOwner(taskId: string | null | undefined): AttachmentOwner {
   const normalizedTaskId = taskId?.trim();
-  if (!normalizedTaskId) throw new AttachmentRequestError(400, "taskId is required");
+  if (!normalizedTaskId) {
+    throw new AttachmentRequestError(400, "taskId is required");
+  }
   return { taskId: normalizedTaskId };
 }
 
@@ -268,7 +278,9 @@ async function readRequestBody(request: Request): Promise<Uint8Array> {
   if (Number.isFinite(declaredLength) && declaredLength > MAX_ATTACHMENT_SIZE_BYTES) {
     throw new AttachmentRequestError(413, "attachment exceeds the 25 MB limit");
   }
-  if (!request.body) return new Uint8Array();
+  if (!request.body) {
+    return new Uint8Array();
+  }
 
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -276,7 +288,9 @@ async function readRequestBody(request: Request): Promise<Uint8Array> {
   try {
     const runStep = async () => {
       const { done, value } = await reader.read();
-      if (done) return { kind: "break" } as const;
+      if (done) {
+        return { kind: "break" } as const;
+      }
       size += value.byteLength;
       if (size > MAX_ATTACHMENT_SIZE_BYTES) {
         await reader.cancel();
@@ -285,9 +299,13 @@ async function readRequestBody(request: Request): Promise<Uint8Array> {
       chunks.push(value);
     };
     for await (const stepResult of (async function* () {
-      while (true) yield runStep();
+      while (true) {
+        yield runStep();
+      }
     })()) {
-      if (stepResult?.kind === "break") break;
+      if (stepResult?.kind === "break") {
+        break;
+      }
     }
   } finally {
     reader.releaseLock();
@@ -361,7 +379,9 @@ export async function readAttachmentContent(
   attachmentId: string,
 ): Promise<{ attachment: Attachment; content: Buffer }> {
   const attachment = store.getAttachment(attachmentId);
-  if (!attachment) throw new Error(`Attachment not found: ${attachmentId}`);
+  if (!attachment) {
+    throw new Error(`Attachment not found: ${attachmentId}`);
+  }
   const sourcePath = pathInside(requireStoreRoot(store), attachment.blobPath);
   return { attachment, content: await readFile(sourcePath) };
 }
@@ -389,7 +409,9 @@ export async function deleteAttachmentById(
   } = {},
 ): Promise<Attachment | null> {
   const attachment = store.getAttachment(attachmentId);
-  if (!attachment) return null;
+  if (!attachment) {
+    return null;
+  }
 
   const taskId = attachment.taskId;
   const ownerTask = taskId ? store.getTask(taskId) : undefined;
@@ -412,7 +434,9 @@ export async function deleteAttachmentById(
   if (ownerTask && nextDescription !== undefined) {
     store.updateTask(ownerTask.id, { description: nextDescription });
   }
-  if (!store.deleteAttachment(attachment.id)) return null;
+  if (!store.deleteAttachment(attachment.id)) {
+    return null;
+  }
   publishAttachmentChanged(bb, store, attachment);
   return attachment;
 }
@@ -450,27 +474,39 @@ async function readPreview(root: string, attachment: Attachment) {
   const handle = await open(pathInside(root, attachment.blobPath), "r");
   try {
     const before = await handle.stat();
-    if (!before.isFile()) throw new PreviewReadError("unsupported");
-    if (before.size > MAX_ATTACHMENT_PREVIEW_BYTES) throw new PreviewReadError("too-large");
+    if (!before.isFile()) {
+      throw new PreviewReadError("unsupported");
+    }
+    if (before.size > MAX_ATTACHMENT_PREVIEW_BYTES) {
+      throw new PreviewReadError("too-large");
+    }
     const bytes = Buffer.alloc(MAX_ATTACHMENT_PREVIEW_BYTES + 1);
     let size = 0;
     {
       const runStep = async () => {
         const { bytesRead } = await handle.read(bytes, size, bytes.length - size, size);
-        if (bytesRead === 0) return { kind: "break" } as const;
+        if (bytesRead === 0) {
+          return { kind: "break" } as const;
+        }
         size += bytesRead;
       };
       for await (const stepResult of (async function* () {
-        while (size < bytes.length) yield runStep();
+        while (size < bytes.length) {
+          yield runStep();
+        }
       })()) {
-        if (stepResult?.kind === "break") break;
+        if (stepResult?.kind === "break") {
+          break;
+        }
       }
     }
     const after = await handle.stat();
     if (size > MAX_ATTACHMENT_PREVIEW_BYTES || after.size > MAX_ATTACHMENT_PREVIEW_BYTES) {
       throw new PreviewReadError("too-large");
     }
-    if (before.size !== after.size || size !== after.size) throw new PreviewReadError("failed");
+    if (before.size !== after.size || size !== after.size) {
+      throw new PreviewReadError("failed");
+    }
     let text: string;
     try {
       text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
@@ -550,8 +586,12 @@ export function registerAttachments(
           throw new PreviewReadError("invalid-request");
         }
         const attachment = store.getAttachment(id);
-        if (!attachment) throw new PreviewReadError("missing");
-        if (!isMarkdownPreviewEligible(attachment)) throw new PreviewReadError("unsupported");
+        if (!attachment) {
+          throw new PreviewReadError("missing");
+        }
+        if (!isMarkdownPreviewEligible(attachment)) {
+          throw new PreviewReadError("unsupported");
+        }
         return context.json(await readPreview(root, attachment));
       } catch (error) {
         const code =
@@ -584,7 +624,9 @@ export function registerAttachments(
     }
     const attachmentId = context.req.query("attachmentId")?.trim();
     const attachment = attachmentId ? store.getAttachment(attachmentId) : undefined;
-    if (!attachment) return context.json({ error: "attachment not found" }, 404);
+    if (!attachment) {
+      return context.json({ error: "attachment not found" }, 404);
+    }
 
     const absolutePath = pathInside(root, attachment.blobPath);
     try {
@@ -614,7 +656,9 @@ export function registerAttachments(
               context.req.query("removeDescriptionReferences") === "true",
           })
         : null;
-      if (!attachment) return context.json({ error: "attachment not found" }, 404);
+      if (!attachment) {
+        return context.json({ error: "attachment not found" }, 404);
+      }
       return context.json({ deleted: true });
     } catch (error) {
       return errorResponse(context, error);

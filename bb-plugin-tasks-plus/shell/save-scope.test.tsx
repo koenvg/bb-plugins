@@ -134,7 +134,9 @@ describe("save-before-switch with remembered browse scope", () => {
         // Host URLs may already have changed before props arrive. The rendered
         // origin and remembered scope must still wait. All also coalesces a
         // pending project request without ever remembering that intermediate scope.
-        if (destination === "all") slot.lifecycle.rerender(<Panel subPath={taskProject.id} />);
+        if (destination === "all") {
+          slot.lifecycle.rerender(<Panel subPath={taskProject.id} />);
+        }
         slot.lifecycle.rerender(<Panel subPath={target} />);
       } else if (source === "menu") {
         fireEvent.keyDown(slot.getByRole("button", { name: "Tasks navigation" }), {
@@ -209,8 +211,9 @@ describe("save-before-switch with remembered browse scope", () => {
         ([key]) => key === BROWSE_PREFERENCE_STORAGE_KEY,
       );
       expect(committedWrites.length).toBeGreaterThan(0);
-      for (const [, value] of committedWrites)
+      for (const [, value] of committedWrites) {
         expect(JSON.parse(value).scope).toEqual(expectedScope);
+      }
       if (destination === "all") {
         expect(slot.getByText("All projects")).toBeTruthy();
       } else {

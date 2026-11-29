@@ -1,5 +1,6 @@
 import { listAllTasks, useTasksQuery } from "../../shell/data.js";
 import type { Task, TaskPriority, TaskStatus } from "../../shared/contract.js";
+
 export { useTaskListMeta, type TaskRowMeta } from "./work-status-data.js";
 
 // A task can change without a new updatedAt (for example, a dependency's status).
@@ -22,7 +23,9 @@ function equalTask(a: Task, b: Task): boolean {
 }
 
 function reuseListTasks(previous: Task[] | null | undefined, next: Task[]): Task[] {
-  if (!previous) return next;
+  if (!previous) {
+    return next;
+  }
   const byId = new Map(previous.map((task) => [task.id, task]));
   const tasks = next.map((task) => {
     const old = byId.get(task.id);

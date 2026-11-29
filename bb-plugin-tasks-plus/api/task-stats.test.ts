@@ -2,7 +2,8 @@ import { fail as missingValue } from "node:assert/strict";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { afterEach, describe, expect, it } from "vitest";
 import { createStore } from ".";
-import { tasksRpcContract, type TaskStatus } from "../shared/contract.js";
+import { tasksRpcContract } from "../shared/contract.js";
+import type { TaskStatus } from "../shared/contract.js";
 import plugin from "../server";
 
 const disposers: (() => Promise<void>)[] = [];
@@ -12,7 +13,9 @@ afterEach(async () => {
       await (disposers.pop() ?? missingValue("Expected disposers.pop()"))();
     };
     for await (const _ of (async function* () {
-      while (disposers.length) yield runStep();
+      while (disposers.length) {
+        yield runStep();
+      }
     })()) {
       continue;
     }
@@ -35,7 +38,9 @@ async function setup() {
     parentTaskId?: string,
   ) {
     const created = store.tasks.createTask({ projectId, title, status: "todo", parentTaskId });
-    for (const status of statuses) store.tasks.updateTask(created.id, { status });
+    for (const status of statuses) {
+      store.tasks.updateTask(created.id, { status });
+    }
     const history = store.tasks.listTaskStatusTransitions(created.id);
     for (const [index, transition] of history.entries()) {
       db.prepare("UPDATE task_status_transitions SET changed_at = ? WHERE id = ?").run(
@@ -53,7 +58,7 @@ describe("public getTaskStats RPC", () => {
     const f = await setup();
     f.db.transaction(() => {
       const parent = f.task(f.alpha.id, "Parent", ["in_progress", "done"], 10);
-      for (let i = 1; i < 501; i++)
+      for (let i = 1; i < 501; i += 1) {
         f.task(
           f.alpha.id,
           `Alpha ${i}`,
@@ -61,6 +66,7 @@ describe("public getTaskStats RPC", () => {
           10,
           i === 1 ? parent.id : undefined,
         );
+      }
       f.task(f.beta.id, "Beta", ["in_progress", "done"], 20);
     })();
     const all = tasksRpcContract.getTaskStats.output.parse(

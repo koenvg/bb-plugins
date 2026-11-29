@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { fail as missingValue } from "node:assert/strict";
-import { makeAttachment } from "../test-fixtures.js";
+import { makeAttachment, rpcInput } from "../test-fixtures.js";
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { rpcInput } from "../test-fixtures.js";
 import { loadExpandedTasks, storeExpandedTasks } from "../views/list/expanded-tasks.js";
 import {
   acceptNavigation,
@@ -40,7 +39,7 @@ describe("removal combined with context transitions", () => {
         nextCursor: null,
       }),
       updateTask: () => {
-        saves++;
+        saves += 1;
         return canSave
           ? { ok: true, task: tasks[0] }
           : { ok: false, error: { message: "Retain origin" } };
@@ -216,7 +215,7 @@ describe("removal combined with context transitions", () => {
       const slot = setup(`${scope}${scope.includes("?") ? "&" : "?"}task=TSK-1`, {
         listProjects: () => ({ projects: removed ? [] : [project] }),
         updateTask: () => {
-          saves++;
+          saves += 1;
           return canSave
             ? { ok: true, task: tasks[0] }
             : { ok: false, error: { message: "Save before no projects" } };

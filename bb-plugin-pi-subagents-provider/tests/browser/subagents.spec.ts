@@ -23,10 +23,12 @@ async function paintedReference(locator: Locator, text: string) {
     for (let parent = node.parentElement; parent; parent = parent.parentElement) {
       const bounds = parent.getBoundingClientRect();
       const css = getComputedStyle(parent);
-      if (css.overflowX !== "visible")
+      if (css.overflowX !== "visible") {
         unclipped &&= rect.left >= bounds.left && rect.right <= bounds.right;
-      if (css.overflowY !== "visible")
+      }
+      if (css.overflowY !== "visible") {
         unclipped &&= rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+      }
     }
     const previous = node.previousElementSibling?.getBoundingClientRect();
     return {
@@ -108,12 +110,15 @@ for (const scenario of ["reader", "reader-layout"]) {
       const summary = Array.from(node.querySelectorAll("summary")).find((item) =>
         item.textContent.startsWith("Captured tool 9"),
       );
-      if (!summary) throw new Error("Missing test anchor");
+      if (!summary) {
+        throw new Error("Missing test anchor");
+      }
       const bounds = summary.getBoundingClientRect();
       node.scrollTop += bounds.top + bounds.height / 2 - middle;
       const hit = document.elementFromPoint(rect.left + rect.width / 2, middle);
-      if (!node.scrollTop || !hit || !summary.contains(hit))
+      if (!node.scrollTop || !hit || !summary.contains(hit)) {
         throw new Error("Summary missed reader midpoint");
+      }
       return hit;
     });
     const before = await anchor.evaluate((node) => node.getBoundingClientRect().top);
@@ -122,8 +127,9 @@ for (const scenario of ["reader", "reader-layout"]) {
     await expect(
       reader.getByText("Newly available capture from earlier in the run."),
     ).toBeAttached();
-    if (scenario === "reader-layout")
+    if (scenario === "reader-layout") {
       await expect(page.getByText("Host header expanded")).toBeVisible();
+    }
     await expect(tab).toBeFocused();
     await expect
       .poll(() =>
@@ -171,10 +177,11 @@ for (const size of [
           "Available history is bounded to the newest 64 extension-state events. Older observations may be absent.",
       }),
     ).toBeVisible();
-    if (size.path.includes("panel"))
+    if (size.path.includes("panel")) {
       expect(
         await page.locator("#root").evaluate((node) => node.getBoundingClientRect().width),
       ).toBe(360);
+    }
 
     await Array.fromAsync(
       [
@@ -191,7 +198,9 @@ for (const size of [
         }
       },
     );
-    if (size.narrow) await page.screenshot({ path: info.outputPath("narrow-overview.png") });
+    if (size.narrow) {
+      await page.screenshot({ path: info.outputPath("narrow-overview.png") });
+    }
 
     await betaRow.click();
     let betaTab = page.getByRole("tab", { name: label, exact: true });
@@ -283,7 +292,9 @@ for (const size of [
     await page.keyboard.press("ArrowRight");
     await expect(alphaTab).toBeFocused();
     await expect(alphaPanel).toBeVisible();
-    if (size.narrow) await page.screenshot({ path: info.outputPath("narrow-selected-alpha.png") });
+    if (size.narrow) {
+      await page.screenshot({ path: info.outputPath("narrow-selected-alpha.png") });
+    }
     const closedPanelId = await alphaPanel.getAttribute("id");
     const closeAlpha = page.getByRole("button", {
       name: `Close ${label} Entry 4 tab`,

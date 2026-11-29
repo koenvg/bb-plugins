@@ -10,6 +10,7 @@ import type {
   ProviderRawEventDescription,
   ProviderVisibilityMetadata,
 } from "@get-bb/plugin-sdk/provider-bridge";
+
 type PiAssistantEventType =
   | "text_delta"
   | "text_end"

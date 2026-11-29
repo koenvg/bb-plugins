@@ -1,9 +1,5 @@
-import {
-  experimental_useThreadActions,
-  useBbNavigate,
-  useSdk,
-  type PluginSidebarThread,
-} from "@get-bb/plugin-sdk/app";
+import { experimental_useThreadActions, useBbNavigate, useSdk } from "@get-bb/plugin-sdk/app";
+import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 
 interface NewThreadScope {
   projectId?: string;
@@ -49,8 +45,9 @@ export function useThreadListActions(thread: PluginSidebarThread): ThreadListAct
   });
   const run = (id: string) => {
     const entry = entries.find((entry) => entry.key === `bb--core/${id}`);
-    if (!entry || entry.action.disabled)
+    if (!entry || entry.action.disabled) {
       throw new Error("Thread action unavailable. Reopen the menu.");
+    }
     return entry.action.run();
   };
   return {

@@ -1,13 +1,8 @@
-import {
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { experimental_useAppPanel, type ExperimentalTabRegistration } from "@get-bb/plugin-sdk/app";
+import { experimental_useAppPanel } from "@get-bb/plugin-sdk/app";
+import type { ExperimentalTabRegistration } from "@get-bb/plugin-sdk/app";
 import { useShortcutScope } from "./shortcut-provider.js";
 import { PaneVisibilityContext } from "../lib/pane-visibility.js";
 import { useTasksSession } from "../views/detail/task-session.js";
@@ -31,7 +26,9 @@ const subscribe = (listener: () => void) => {
 const currentOutlet = () => owner;
 const currentOwner = () => (owner ? outlets.get(owner)?.identity : undefined);
 const claimOutlet = (element: HTMLElement) => {
-  if (!outlets.has(element) || owner === element) return;
+  if (!outlets.has(element) || owner === element) {
+    return;
+  }
   owner = element;
   notify();
 };
@@ -45,14 +42,20 @@ const TicketTab = () => {
   const active = useSyncExternalStore(subscribe, currentOwner);
   useLayoutEffect(() => {
     const element = root.current;
-    if (!element) return;
+    if (!element) {
+      return;
+    }
     // First outlet keeps the editor until the user explicitly moves it.
     outlets.set(element, { panel, identity });
-    if (!owner) owner = element;
+    if (!owner) {
+      owner = element;
+    }
     notify();
     return () => {
       outlets.delete(element);
-      if (owner === element) owner = outlets.keys().next().value ?? null;
+      if (owner === element) {
+        owner = outlets.keys().next().value ?? null;
+      }
       notify();
     };
   }, [panel, identity]);
@@ -65,7 +68,9 @@ const TicketTab = () => {
             variant="outline"
             className="mt-3"
             onClick={() => {
-              if (root.current) claimOutlet(root.current);
+              if (root.current) {
+                claimOutlet(root.current);
+              }
             }}
           >
             Show ticket here
@@ -92,16 +97,21 @@ export const ticketTab = {
 } satisfies ExperimentalTabRegistration;
 
 function outletIsVisible(element: HTMLElement) {
-  if (!element.isConnected) return false;
+  if (!element.isConnected) {
+    return false;
+  }
   for (let node: HTMLElement | null = element; node; node = node.parentElement) {
-    if (node.hidden || node.inert || node.getAttribute("aria-hidden") === "true") return false;
+    if (node.hidden || node.inert || node.getAttribute("aria-hidden") === "true") {
+      return false;
+    }
     const style = getComputedStyle(node);
     if (
       style.display === "none" ||
       style.visibility === "hidden" ||
       style.visibility === "collapse"
-    )
+    ) {
       return false;
+    }
   }
   return true;
 }
@@ -113,8 +123,9 @@ export function useOpenTicketPanel() {
     latest.current = panel;
   }, [panel]);
   return useCallback(() => {
-    if (owner && outlets.get(owner)?.panel === latest.current && outletIsVisible(owner))
+    if (owner && outlets.get(owner)?.panel === latest.current && outletIsVisible(owner)) {
       return true;
+    }
     return latest.current.openTab({
       tab: ticketTab,
     });
@@ -158,7 +169,9 @@ export const TicketPanelContent = ({
   }, [container]);
   useLayoutEffect(() => {
     const target = outlet ?? parking.current;
-    if (!target) return;
+    if (!target) {
+      return;
+    }
     target.appendChild(container);
     onOutletChange(outlet || recovery ? { element: target, recovery: !outlet } : null);
   }, [outlet, recovery, container, onOutletChange]);

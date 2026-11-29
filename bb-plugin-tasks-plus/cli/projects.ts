@@ -1,7 +1,11 @@
-import { cliCommand, type BbPluginApi } from "@get-bb/plugin-sdk";
-import { publishProjectsChanged, type TasksApiStore } from "../api";
-import { tasksRpcContract, type Project, type Folder } from "../shared/contract";
-import { CliError, JSON_OPTION, guard, groupCommand, type TasksDomain } from "./common";
+import { cliCommand } from "@get-bb/plugin-sdk";
+import type { BbPluginApi } from "@get-bb/plugin-sdk";
+import { publishProjectsChanged } from "../api";
+import type { TasksApiStore } from "../api";
+import { tasksRpcContract } from "../shared/contract";
+import type { Project, Folder } from "../shared/contract";
+import { CliError, JSON_OPTION, guard, groupCommand } from "./common";
+import type { TasksDomain } from "./common";
 import { listProjects, normalizePrefix, resolveProject, resolveFolder } from "./boundary";
 import { detail, table } from "./format";
 import { allocatePrefix } from "./prefix";
@@ -10,7 +14,9 @@ const DEFAULT_PROJECT_COLOR = "blue";
 
 function derivePrefix(name: string, projects: readonly Project[]): string {
   let base = name.toUpperCase().replace(/[^A-Z0-9]/gu, "");
-  if (!base || !/^[A-Z]/u.test(base)) base = `P${base}`;
+  if (!base || !/^[A-Z]/u.test(base)) {
+    base = `P${base}`;
+  }
   base = base.slice(0, 10);
   const prefix = allocatePrefix(base, new Set(projects.map((project) => project.prefix)));
   if (prefix === null) {

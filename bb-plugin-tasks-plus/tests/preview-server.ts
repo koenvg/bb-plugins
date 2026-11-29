@@ -4,12 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { createServer as createViteServer, type ViteDevServer } from "vite";
+import { createServer as createViteServer } from "vite";
+import type { ViteDevServer } from "vite";
 import { reportPreviewReady } from "../../scripts/browser-fixture-runner.mjs";
 
 const requested = process.env.BB_FIXTURE_PORT ?? "0";
-if (!/^\d+$/.test(requested) || Number(requested) > 65535)
+if (!/^\d+$/.test(requested) || Number(requested) > 65535) {
   throw new Error("Invalid Tasks preview port (expected 0 through 65535)");
+}
 
 const http = createServer();
 const cancellation = new AbortController();
@@ -46,7 +48,9 @@ try {
   })();
   cancellation.signal.throwIfAborted();
   const address = http.address();
-  if (!address || typeof address === "string") throw new Error("Expected owned loopback listener");
+  if (!address || typeof address === "string") {
+    throw new Error("Expected owned loopback listener");
+  }
   const origin = `http://127.0.0.1:${address.port}`;
   console.log(`Synthetic preview ready at ${origin} (${cache})`);
   reportPreviewReady(origin);
@@ -60,7 +64,9 @@ try {
     return promise;
   })();
 } catch (error) {
-  if (!cancellation.signal.aborted) throw error;
+  if (!cancellation.signal.aborted) {
+    throw error;
+  }
 } finally {
   try {
     const closed = http.listening ? promisify(http.close).call(http) : Promise.resolve();
@@ -82,7 +88,9 @@ try {
       }
     }
   } finally {
-    if (cache) await rm(cache, { recursive: true, force: true });
+    if (cache) {
+      await rm(cache, { recursive: true, force: true });
+    }
     process.off("SIGINT", cancel);
     process.off("SIGTERM", cancel);
   }

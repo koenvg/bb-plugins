@@ -9,6 +9,7 @@ import { makeTask } from "../../test-fixtures.js";
 import { TasksRefreshProvider } from "../../shell/refresh.js";
 import { ListView } from "./index.js";
 import { COMPACT_VIEWPORT_QUERY } from "@/components/ui/hooks/use-compact-viewport";
+
 window.matchMedia = (query: string) => ({
   matches: query === COMPACT_VIEWPORT_QUERY,
   media: query,

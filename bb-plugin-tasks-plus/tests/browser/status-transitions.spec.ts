@@ -1,5 +1,6 @@
 import { fail as missingValue } from "node:assert/strict";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { createStore, registerTasksApi } from "../../api";
 import type { TaskStatusTransition } from "../../db";

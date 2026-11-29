@@ -3,7 +3,8 @@ import { fail as missingValue } from "node:assert/strict";
 import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
-import { ListView, type VisibleTaskOrder } from "./index.js";
+import { ListView } from "./index.js";
+import type { VisibleTaskOrder } from "./index.js";
 import { visibleTreeTasks } from "./selection-tree.js";
 import {
   loadListPreference,

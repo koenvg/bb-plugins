@@ -1,4 +1,5 @@
-import { TASK_STATUSES, type TaskStatus } from "../../shared/contract.js";
+import { TASK_STATUSES } from "../../shared/contract.js";
+import type { TaskStatus } from "../../shared/contract.js";
 
 export const BOARD_STATUSES = [
   "backlog",
@@ -35,7 +36,9 @@ export function dropNeighborsForIndex(
 export function dropIndexForPointer(cardCenterYs: readonly number[], pointerY: number): number {
   let index = 0;
   for (const centerY of cardCenterYs) {
-    if (pointerY > centerY) index += 1;
+    if (pointerY > centerY) {
+      index += 1;
+    }
   }
   return index;
 }
@@ -57,12 +60,16 @@ export function applyBoardMove<T extends { id: string; status: TaskStatus }>(
   };
   for (const status of TASK_STATUSES) {
     next[status] = columns[status].filter((task) => {
-      if (task.id !== taskId) return true;
+      if (task.id !== taskId) {
+        return true;
+      }
       moved = task;
       return false;
     });
   }
-  if (!moved) return next;
+  if (!moved) {
+    return next;
+  }
   const destination = next[toStatus];
   const index = Math.max(0, Math.min(dropIndex, destination.length));
   destination.splice(index, 0, { ...moved, status: toStatus });

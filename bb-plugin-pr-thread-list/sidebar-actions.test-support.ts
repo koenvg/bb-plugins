@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import type { PluginBrowserBbSdk } from "@get-bb/plugin-sdk/app";
-import { renderSlot, type RenderSlotOptions } from "@get-bb/plugin-sdk/testing/app";
+import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
+import type { RenderSlotOptions } from "@get-bb/plugin-sdk/testing/app";
 
 interface ActionCall {
   method: string;
@@ -55,7 +56,7 @@ export function renderSidebarSlot<Props extends object>(
       ...slot.inspection,
       get threadActionCalls(): ActionCall[] {
         const navigation = slot.navigateCalls.flatMap((call): ActionCall[] => {
-          if (call.method === "toThread")
+          if (call.method === "toThread") {
             return [
               {
                 method: "open",
@@ -63,6 +64,7 @@ export function renderSidebarSlot<Props extends object>(
                 ...(call.options === undefined ? {} : { options: call.options }),
               },
             ];
+          }
           if (call.method === "toCompose") {
             const { placement, ...scope } = call.options ?? {};
             return [

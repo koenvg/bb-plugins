@@ -1,5 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+
 const outdir = fileURLToPath(
   new URL("../../verification/subagent-viewer-implementation/", import.meta.url),
 );

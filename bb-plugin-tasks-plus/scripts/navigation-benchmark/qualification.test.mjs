@@ -184,7 +184,9 @@ test("settle records parsing failure and preserves native fetch rejection", asyn
   let rejectFetch = false;
   const win = observerWindow(() =>
     Promise.try(() => {
-      if (rejectFetch) throw failure;
+      if (rejectFetch) {
+        throw failure;
+      }
       return { ok: true, clone: () => ({ json: () => body.promise }) };
     }),
   );

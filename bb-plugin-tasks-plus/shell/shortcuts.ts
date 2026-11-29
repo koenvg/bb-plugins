@@ -149,12 +149,16 @@ export function shortcutMatches(
   event: Pick<KeyboardEvent, "key" | "shiftKey" | "repeat">,
 ): boolean {
   const keys: readonly string[] = shortcut.keys;
-  if (!keys.includes(normalizedKey(event))) return false;
+  if (!keys.includes(normalizedKey(event))) {
+    return false;
+  }
   return !event.repeat || "repeatable" in shortcut;
 }
 
 export function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
   return (
     target instanceof HTMLInputElement ||
     target instanceof HTMLTextAreaElement ||
@@ -188,18 +192,34 @@ export function canRestoreBrowseFocus(list: HTMLElement, detail?: HTMLElement): 
 }
 
 function isOutside(target: EventTarget | null, root: HTMLElement): boolean {
-  if (!(target instanceof Node)) return false;
-  if (target === document.body || target === document.documentElement) return false;
+  if (!(target instanceof Node)) {
+    return false;
+  }
+  if (target === document.body || target === document.documentElement) {
+    return false;
+  }
   return !root.contains(target);
 }
 
 export function shouldIgnoreKey(event: KeyboardEvent, root: HTMLElement | null): boolean {
-  if (event.defaultPrevented) return true;
-  if (event.metaKey || event.ctrlKey || event.altKey) return true;
-  if (event.isComposing) return true;
+  if (event.defaultPrevented) {
+    return true;
+  }
+  if (event.metaKey || event.ctrlKey || event.altKey) {
+    return true;
+  }
+  if (event.isComposing) {
+    return true;
+  }
   const active = document.activeElement;
-  if (isEditableTarget(event.target) || isEditableTarget(active)) return true;
-  if (active instanceof HTMLElement && active.closest("[hidden], [inert]")) return true;
-  if (hasOpenOverlay()) return true;
+  if (isEditableTarget(event.target) || isEditableTarget(active)) {
+    return true;
+  }
+  if (active instanceof HTMLElement && active.closest("[hidden], [inert]")) {
+    return true;
+  }
+  if (hasOpenOverlay()) {
+    return true;
+  }
   return root !== null && (isOutside(event.target, root) || isOutside(active, root));
 }

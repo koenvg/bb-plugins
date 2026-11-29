@@ -162,8 +162,8 @@ describe("live thread summary", () => {
   });
 
   it("shows mixed working and idle counts and starting threads", async () => {
-    const busy = task(1),
-      starting = task(2);
+    const busy = task(1);
+    const starting = task(2);
     const { slot } = renderList({
       tasks: [busy, starting],
       threadsByTask: {
@@ -257,7 +257,9 @@ describe("live thread summary", () => {
     const trigger = slot.getByRole("button", { name: /PR details for TSK-1/ });
     fireEvent.click(trigger);
     const dialog = await slot.findByRole("dialog", { name: "PRs for TSK-1" });
-    for (const key of ["j", "k", "o", "s", "p"]) fireEvent.keyDown(dialog, { key });
+    for (const key of ["j", "k", "o", "s", "p"]) {
+      fireEvent.keyDown(dialog, { key });
+    }
     expect(slot.inspection.navigateCalls).toEqual([]);
     expect(slot.queryByRole("menu")).toBeNull();
     fireEvent.keyDown(dialog, { key: "Escape" });

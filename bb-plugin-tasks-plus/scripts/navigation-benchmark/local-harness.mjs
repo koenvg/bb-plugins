@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import { fixtureDigest } from "./fixture.mjs";
 import { runLocalHarness } from "./local-lifecycle.mjs";
 import { measureLocalNavigation } from "./local-measurement.mjs";
+
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../../..");
 const tasks = join(repo, "bb-plugin-tasks-plus");
@@ -19,8 +20,9 @@ const { compile } = requireQuota("@tailwindcss/node");
 const { Scanner } = requireQuota("@tailwindcss/oxide");
 const { chromium } = requireQuota("@playwright/test");
 const phase = process.argv[2];
-if (!["preview", "latency", "profile"].includes(phase) || !process.argv[3])
+if (!["preview", "latency", "profile"].includes(phase) || !process.argv[3]) {
   throw new Error("Usage: node local-harness.mjs preview|latency|profile NEW_OUTPUT_DIR");
+}
 const output = resolve(process.argv[3]);
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
@@ -32,7 +34,13 @@ try {
       ledger.repo = repo;
       ledger.sourceCommit = git("rev-parse", "HEAD");
       ledger.dirtyState = git("status", "--short");
-      let backend, server, browserServer, browser, context, page, cdp;
+      let backend;
+      let server;
+      let browserServer;
+      let browser;
+      let context;
+      let page;
+      let cdp;
       const { consoleErrors, requests, blocked } = evidence;
       const versions = Object.fromEntries(
         await Promise.all(
@@ -44,8 +52,9 @@ try {
           ]),
         ),
       );
-      if (Object.values(versions).some((version) => version !== "0.6.37"))
+      if (Object.values(versions).some((version) => version !== "0.6.37")) {
         throw new Error("Actual SDK mismatch");
+      }
       await mkdir(join(output, "data"), { mode: 0o700 });
       process.env.TMPDIR = join(output, "data");
       await symlink(join(tasks, "node_modules"), join(output, "node_modules"), "dir");
@@ -110,8 +119,9 @@ try {
             name.endsWith("/react.development.js") ||
             name.endsWith("/react-dom-client.development.js"),
         )
-      )
+      ) {
         throw new Error("Production React dependency graph gate failed");
+      }
       await write("browser-build.json", {
         buildMode: "production",
         minify: true,
@@ -196,13 +206,17 @@ try {
       let signalIndex = backend.harness.realtimeSignals.length;
       resources.server = server = createServer(async (req, res) => {
         try {
-          if (req.headers.host !== ledger.server?.host) return res.writeHead(403).end();
+          if (req.headers.host !== ledger.server?.host) {
+            return res.writeHead(403).end();
+          }
           const path = new URL(req.url, "http://127.0.0.1").pathname;
           if (req.method === "POST" && path.startsWith("/api/v1/plugins/tasks-plus/rpc/")) {
             let text = "";
             for await (const chunk of req) {
               text += chunk;
-              if (text.length > 262144) throw new Error("Body too large");
+              if (text.length > 262144) {
+                throw new Error("Body too large");
+              }
             }
             const result = await backend.call(path.split("/").at(-1), JSON.parse(text));
             const signals = backend.harness.realtimeSignals.slice(signalIndex);
@@ -218,7 +232,9 @@ try {
             "/lab.css": "lab.css",
             "/fixture.json": "fixture.json",
           };
-          if (req.method !== "GET" || !files[path]) return res.writeHead(403).end();
+          if (req.method !== "GET" || !files[path]) {
+            return res.writeHead(403).end();
+          }
           const bytes =
             path === "/"
               ? '<!doctype html><html><head><meta charset="utf-8"><title>Owned Tasks navigation lab</title><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/lab.css"></head><body><script type="module" src="/app.js"></script></body></html>'
@@ -290,8 +306,9 @@ try {
       await page.goto(endpoint);
       const result2 = await loadedResponse;
       const loadedBundle = await result2.body();
-      if (hash(loadedBundle) !== hash(appBytes))
+      if (hash(loadedBundle) !== hash(appBytes)) {
         throw new Error("Loaded/served/disk bundle mismatch");
+      }
       await page.waitForFunction(() => Boolean(window.lab), null, { timeout: 30000 });
       await page.waitForSelector('[data-task-key="BENCH-1"] [data-nav-item]');
       await page.locator('[data-task-key="BENCH-1"] [data-nav-item]').click();
@@ -305,21 +322,25 @@ try {
         provenance.production.actType !== "undefined" ||
         provenance.production.reactVersion !== provenance.react ||
         provenance.production.sdkTestingRenderer !== false
-      )
+      ) {
         throw new Error("Runtime production proof failed");
+      }
       await page.screenshot({ path: join(output, "early-ui.png") });
       const visibleOrder = await page
         .locator("[data-task-key]")
         .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-task-key")));
       const start = visibleOrder.indexOf(backend.fixture.warmKeys[0]);
-      if (start < 0 || backend.fixture.warmKeys.some((key, i) => visibleOrder[start + i] !== key))
+      if (start < 0 || backend.fixture.warmKeys.some((key, i) => visibleOrder[start + i] !== key)) {
         throw new Error("Warm fixture is not consecutive in actual visible order");
+      }
       await write("visible-order.json", visibleOrder);
       provenance.browser = browser.version();
       provenance.browserExecutable = browserServer.process().spawnfile;
       provenance.endpoint = endpoint;
       await write("provenance.json", provenance);
-      if (consoleErrors.length) throw new Error("UI errors: " + consoleErrors.join("; "));
+      if (consoleErrors.length) {
+        throw new Error("UI errors: " + consoleErrors.join("; "));
+      }
       if (phase !== "preview") {
         resources.cdp = cdp = await context.newCDPSession(page);
         await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
@@ -344,8 +365,9 @@ try {
               (call) => call.method === "getTaskByKey" && call.input?.taskKey === "BENCH-80",
             ),
           }));
-          if (coldBefore.qualification.current || coldBefore.calls.length)
+          if (coldBefore.qualification.current || coldBefore.calls.length) {
             throw new Error("Cold destination was already requested");
+          }
           await page.evaluate(() =>
             document.addEventListener(
               "click",
@@ -382,8 +404,9 @@ try {
             }),
             coldBefore,
           );
-          if (!coldAfter.identity.rendered || coldAfter.identity.detailKey !== "BENCH-80")
+          if (!coldAfter.identity.rendered || coldAfter.identity.detailKey !== "BENCH-80") {
             throw new Error("Cold identity changed");
+          }
           await write("cold-selection.json", coldAfter);
           backend.control({ failRead: "BENCH-99" });
           await page.locator('[data-task-key="BENCH-99"] [data-nav-item]').click();
@@ -464,8 +487,9 @@ try {
             rowKey: await page.locator('[data-selected="true"]').getAttribute("data-task-key"),
             draft: await page.getByRole("textbox", { name: "Task title" }).inputValue(),
           };
-          if (failedSave.rowKey !== "BENCH-4" || !failedSave.draft.endsWith("failed draft"))
+          if (failedSave.rowKey !== "BENCH-4" || !failedSave.draft.endsWith("failed draft")) {
             throw new Error("Failed save lost origin/draft");
+          }
           await write("failed-save.json", failedSave);
           backend.control({ failSave: false });
           await page.getByRole("button", { name: "Retry save", exact: true }).click();
@@ -486,8 +510,12 @@ try {
           });
         }
       }
-      if (blocked.length) throw new Error("Unexpected external network attempt");
-      if (consoleErrors.length) throw new Error("UI errors: " + consoleErrors.join("; "));
+      if (blocked.length) {
+        throw new Error("Unexpected external network attempt");
+      }
+      if (consoleErrors.length) {
+        throw new Error("UI errors: " + consoleErrors.join("; "));
+      }
     },
   });
 } catch (error) {

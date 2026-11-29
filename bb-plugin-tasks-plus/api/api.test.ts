@@ -30,7 +30,9 @@ describe("Tasks RPC domain API", () => {
         await harness.callRpc("updateTask", { taskId: task.id, status }),
       );
       expect(result.ok).toBe(true);
-      if (!result.ok) throw new Error("Update failed");
+      if (!result.ok) {
+        throw new Error("Update failed");
+      }
       expect(result.changeId).toEqual(expect.any(String));
       ids.add(result.changeId ?? missingValue("Expected result.changeId"));
       expect(harness.realtimeSignals.at(-1)).toEqual({
@@ -456,7 +458,9 @@ describe("Tasks RPC domain API", () => {
         .prepare<[], { name: string; file: string }>("PRAGMA database_list")
         .all()
         .find((entry) => entry.name === "main");
-      if (!database) throw new Error("test database path is missing");
+      if (!database) {
+        throw new Error("test database path is missing");
+      }
       const blobDirectories = [taskAttachment, retainedAttachment].map((attachment) =>
         dirname(join(dirname(database.file), attachment.blobPath)),
       );
@@ -497,13 +501,17 @@ describe("Tasks RPC domain API", () => {
       );
       const attachmentId = ((await upload.json()) as { attachmentId: string }).attachmentId;
       const attachment = store.tasks.getAttachment(attachmentId);
-      if (!attachment) throw new Error("attachment row was not created");
+      if (!attachment) {
+        throw new Error("attachment row was not created");
+      }
       const database = bb.storage
         .database()
         .prepare<[], { name: string; file: string }>("PRAGMA database_list")
         .all()
         .find((entry) => entry.name === "main");
-      if (!database) throw new Error("test database path is missing");
+      if (!database) {
+        throw new Error("test database path is missing");
+      }
       const blobDirectory = dirname(join(dirname(database.file), attachment.blobPath));
 
       await expect(
@@ -548,7 +556,9 @@ describe("Tasks RPC domain API", () => {
       }),
     );
     expect(createResult.ok).toBe(true);
-    if (!createResult.ok) throw new Error(createResult.error.message);
+    if (!createResult.ok) {
+      throw new Error(createResult.error.message);
+    }
 
     const updateResult = tasksRpcContract.updateTask.output.parse(
       await harness.callRpc("updateTask", {
@@ -776,7 +786,9 @@ describe("Tasks RPC domain API", () => {
         title: "Parent",
       }),
     );
-    if (!parentResult.ok) throw new Error(parentResult.error.message);
+    if (!parentResult.ok) {
+      throw new Error(parentResult.error.message);
+    }
     const childResult = tasksRpcContract.createTask.output.parse(
       await harness.callRpc("createTask", {
         projectId: projectResult.project.id,
@@ -784,7 +796,9 @@ describe("Tasks RPC domain API", () => {
         parentTaskId: parentResult.task.id,
       }),
     );
-    if (!childResult.ok) throw new Error(childResult.error.message);
+    if (!childResult.ok) {
+      throw new Error(childResult.error.message);
+    }
 
     await expect(
       harness.callRpc("createTask", {
@@ -982,7 +996,9 @@ describe("Tasks RPC domain API", () => {
         plugins: {
           callRpc: mockPrStatusRpc((input: { environmentId: string }): Promise<PullRequestLookup> =>
             Promise.try(({ environmentId }: { environmentId: string }) => {
-              if (environmentId === "env_absent") return { outcome: "absent" };
+              if (environmentId === "env_absent") {
+                return { outcome: "absent" };
+              }
               if (environmentId === "env_crash") {
                 throw new Error("host offline");
               }

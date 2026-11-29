@@ -6,11 +6,12 @@ import {
   useMemo,
   useRef,
   useState,
-  type ReactNode,
 } from "react";
+import type { ReactNode } from "react";
 import { createSafeTaskTransition } from "./safe-transition.js";
 
 import { TaskDataProvider } from "../../shell/task-data.js";
+
 const TasksSessionContext = createContext<ReturnType<typeof createSafeTaskTransition> | null>(null);
 
 /** Mount once around the Tasks workspace, not once per selected ticket. */
@@ -35,11 +36,16 @@ export function useSafeTaskTarget(requested: string): string {
   const [committed, setCommitted] = useState(requested);
   const previous = useRef(requested);
   useLayoutEffect(() => {
-    if (previous.current === requested) return;
+    if (previous.current === requested) {
+      return;
+    }
     previous.current = requested;
     const commit = () => setCommitted(requested);
-    if (transition) void transition.request(commit);
-    else commit();
+    if (transition) {
+      void transition.request(commit);
+    } else {
+      commit();
+    }
   }, [requested, transition]);
   return committed;
 }

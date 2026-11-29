@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { createFixture } from "./fixture.mjs";
 import { descriptionText, qualifiesContent, readFullTicket } from "./local-identity.mjs";
+
 const require = createRequire(new URL("../../package.json", import.meta.url));
 const { JSDOM } = require("jsdom");
 const task = createFixture("bbp60-navigation-lab").tasks[0];

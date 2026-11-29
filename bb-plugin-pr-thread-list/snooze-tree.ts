@@ -36,8 +36,12 @@ export async function listSnoozeThreads(threads: {
       }
     }
     for await (const page of pages()) {
-      for (const row of page) rows.set(row.id, snoozeThreadFromServer(row));
-      if (page.length < 100) break;
+      for (const row of page) {
+        rows.set(row.id, snoozeThreadFromServer(row));
+      }
+      if (page.length < 100) {
+        break;
+      }
     }
   });
   return [...rows.values()];
@@ -51,22 +55,32 @@ export function subtreeMembers<T extends SnoozeThread>(
   const byId = new Map(threads.map((thread) => [thread.id, thread]));
   const children = new Map<string, string[]>();
   for (const thread of threads) {
-    if (thread.parentThreadId === null) continue;
+    if (thread.parentThreadId === null) {
+      continue;
+    }
     const ids = children.get(thread.parentThreadId) ?? [];
     ids.push(thread.id);
     children.set(thread.parentThreadId, ids);
   }
-  const pending = [selectedId],
-    visited = new Set<string>(),
-    members: T[] = [];
+  const pending = [selectedId];
+  const visited = new Set<string>();
+  const members: T[] = [];
   while (pending.length) {
     const id = pending.pop();
-    if (id === undefined) break;
-    if (visited.has(id)) continue;
+    if (id === undefined) {
+      break;
+    }
+    if (visited.has(id)) {
+      continue;
+    }
     visited.add(id);
     const thread = byId.get(id);
-    if (!thread) continue;
-    if (!thread.isArchived && !thread.isHidden) members.push(thread);
+    if (!thread) {
+      continue;
+    }
+    if (!thread.isArchived && !thread.isHidden) {
+      members.push(thread);
+    }
     pending.push(...(children.get(id) ?? []));
   }
   return members;

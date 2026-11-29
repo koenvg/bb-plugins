@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { project, thread } from "./fixtures";
-import {
-  visibleItems,
-  naturalTreePlacements,
-  type TreePlacement,
-  type ListOptions,
-} from "./list-model";
+import { visibleItems, naturalTreePlacements } from "./list-model";
+import type { TreePlacement, ListOptions } from "./list-model";
 import type { PrSummary } from "./pr-insight";
 
 const options: ListOptions = {

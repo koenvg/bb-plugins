@@ -12,7 +12,8 @@ export function useDetailToasts() {
   const timersRef = useRef<number[]>([]);
   useEffect(() => () => timersRef.current.forEach((timer) => clearTimeout(timer)), []);
   const push = useCallback((message: string) => {
-    const id = nextIdRef.current++;
+    const id = nextIdRef.current;
+    nextIdRef.current += 1;
     setToasts((current) => [...current, { id, message }]);
     timersRef.current.push(
       window.setTimeout(() => {
@@ -33,7 +34,9 @@ export const DetailToasts = ({
   toasts: DetailToast[];
   onDismiss: (id: number) => void;
 }) => {
-  if (toasts.length === 0) return null;
+  if (toasts.length === 0) {
+    return null;
+  }
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2">
       {toasts.map((toast) => (

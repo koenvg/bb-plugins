@@ -46,7 +46,9 @@ const Fixture = ({
           aria-label="Summary details"
           onCloseAutoFocus={(event) => {
             onClose(event);
-            if (event.defaultPrevented) trigger.current?.focus();
+            if (event.defaultPrevented) {
+              trigger.current?.focus();
+            }
           }}
         >
           <button type="button" onClick={() => setOpen(false)}>
@@ -75,8 +77,11 @@ for (const isCompact of [false, true]) {
         fireEvent.click(trigger);
         const close = await view.findByRole("button", { name: "Close details" });
         close.focus();
-        if (method === "Escape") fireEvent.keyDown(close, { key: "Escape" });
-        else fireEvent.click(close);
+        if (method === "Escape") {
+          fireEvent.keyDown(close, { key: "Escape" });
+        } else {
+          fireEvent.click(close);
+        }
         await waitFor(() => expect(view.queryByRole("dialog")).toBeNull());
         await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
         expect(
@@ -186,12 +191,14 @@ describe("compact close before content realization", () => {
     const panel = view.getByRole("dialog");
     expect(panel.querySelector("[data-responsive-drawer-placeholder]")).not.toBeNull();
     expect(document.activeElement).toBe(panel);
-    if (method === "Escape") fireEvent.keyDown(panel, { key: "Escape" });
-    else
+    if (method === "Escape") {
+      fireEvent.keyDown(panel, { key: "Escape" });
+    } else {
       fireEvent.click(
         document.querySelector("[data-persistent-drawer-backdrop]") ??
           missingValue("Expected a non-null value"),
       );
+    }
     expect(view.queryByRole("dialog")).toBeNull();
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(trigger);

@@ -1,5 +1,6 @@
 import type { registerHandlers } from "../api";
-import { tasksRpcContract, type Task } from "../shared/contract";
+import { tasksRpcContract } from "../shared/contract";
+import type { Task } from "../shared/contract";
 import { allocatePrefix } from "./prefix";
 
 type TasksDomain = ReturnType<typeof registerHandlers>;
@@ -28,7 +29,9 @@ async function createTask(
 ): Promise<Task> {
   const parsed = tasksRpcContract.createTask.input.parse(input);
   const result = tasksRpcContract.createTask.output.parse(await domain.createTask(parsed));
-  if (!result.ok) throw new Error(result.error.message);
+  if (!result.ok) {
+    throw new Error(result.error.message);
+  }
   return result.task;
 }
 
@@ -89,8 +92,9 @@ export async function seedDemo(
   );
 
   const [tasksProject, operationsProject, personalProject] = projects;
-  if (!tasksProject || !operationsProject || !personalProject)
+  if (!tasksProject || !operationsProject || !personalProject) {
     throw new Error("Missing seed project");
+  }
   const labelSpecs = [
     [tasksProject, "Backend", "blue"],
     [tasksProject, "UX", "violet"],
@@ -108,8 +112,9 @@ export async function seedDemo(
   });
 
   const [backend, ux, automation, blocked, home, errand] = labels;
-  if (!backend || !ux || !automation || !blocked || !home || !errand)
+  if (!backend || !ux || !automation || !blocked || !home || !errand) {
     throw new Error("Missing seed label");
+  }
   const tasks: Task[] = [];
   const taskOne = await createTask(domain, {
     projectId: tasksProject.id,

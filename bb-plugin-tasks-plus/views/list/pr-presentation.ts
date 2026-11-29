@@ -1,4 +1,5 @@
 import type { TaskWorkStatus } from "../../shared/contract.js";
+
 export type WorkPr = TaskWorkStatus["pullRequests"]["items"][number];
 export const LIFECYCLE_LABELS: Record<WorkPr["state"], string> = {
   open: "Open",
@@ -29,8 +30,9 @@ export function currentConditions(pr: WorkPr): string[] {
     !rich ||
     !["available", "incomplete"].includes(pr.details) ||
     !["open", "draft"].includes(pr.state)
-  )
+  ) {
     return [];
+  }
   if (
     pr.state === "open" &&
     pr.details === "available" &&
@@ -45,8 +47,9 @@ export function currentConditions(pr: WorkPr): string[] {
     rich.reviewers.pending === 0 &&
     rich.reviewers.changesRequested === 0 &&
     rich.reviewers.pendingNames.length === 0
-  )
+  ) {
     return ["Ready to merge"];
+  }
   return CONDITIONS.filter(({ key }) => rich.conditions.includes(key)).map(({ label }) => label);
 }
 export function qualityLabel(pr: WorkPr): string {

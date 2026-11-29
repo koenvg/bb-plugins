@@ -84,7 +84,9 @@ function render(tasks: Task[], subPath: string) {
         listLabels: () => ({ labels: [] }),
         listTasks: (raw) => {
           const input = rpcInput(raw);
-          if (input.activeOnly === true) return { tasks: [], nextCursor: null };
+          if (input.activeOnly === true) {
+            return { tasks: [], nextCursor: null };
+          }
           const shown = tasks.filter((t) =>
             input.dependency === "ready"
               ? !t.blocked
@@ -104,7 +106,9 @@ function render(tasks: Task[], subPath: string) {
 async function itemFor(slot: ReturnType<typeof render>, key: string) {
   await slot.findByText(key);
   const item = slot.container.querySelector(`[data-task-key="${key}"]`);
-  if (item === null) throw new Error(`${key} not found`);
+  if (item === null) {
+    throw new Error(`${key} not found`);
+  }
   return item as HTMLElement;
 }
 
@@ -152,8 +156,11 @@ describe.each([
     const entry = { ...task(5, { blockedBy: [...refs] }), createdByThreadId: "thr_creator" };
     const slot = render([entry], subPath);
     const item = await itemFor(slot, "ABC-5");
-    if (label) expect(within(item).getByText(label).textContent).toBe(label);
-    else expect(within(item).queryByText(/^Blocked by/)).toBeNull();
+    if (label) {
+      expect(within(item).getByText(label).textContent).toBe(label);
+    } else {
+      expect(within(item).queryByText(/^Blocked by/)).toBeNull();
+    }
     expect(slot.inspection.sdkCalls).toEqual([]);
   });
 });

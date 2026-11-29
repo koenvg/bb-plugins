@@ -1,5 +1,6 @@
 import { fail as missingValue } from "node:assert/strict";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { createStore, registerTasksApi } from "../../api";
 import type { TaskStatus } from "../../shared/contract.js";
@@ -26,12 +27,15 @@ async function setup(page: Page) {
     statuses: TaskStatus[] = ["in_progress", "done"],
   ) {
     const task = store.tasks.createTask({ projectId, title, status: "todo", priority: "medium" });
-    for (const status of statuses) store.tasks.updateTask(task.id, { status });
-    for (const [index, row] of store.tasks.listTaskStatusTransitions(task.id).entries())
+    for (const status of statuses) {
+      store.tasks.updateTask(task.id, { status });
+    }
+    for (const [index, row] of store.tasks.listTaskStatusTransitions(task.id).entries()) {
       db.prepare("UPDATE task_status_transitions SET changed_at = ? WHERE id = ?").run(
         new Date(index ? hours * 3600000 : 0).toISOString(),
         row.id,
       );
+    }
     return task;
   }
   task(alpha.id, "Read the request", 1);

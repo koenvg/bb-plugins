@@ -1,5 +1,6 @@
 import { fail as missingValue } from "node:assert/strict";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 test.use({ locale: "en-GB" });
 async function palette(page: Page, title: string) {
@@ -247,13 +248,18 @@ for (const width of [1200, 650]) {
     {
       const runStep = async () => {
         await page.keyboard.press("Tab");
-        if (await remove.evaluate((element) => element === document.activeElement))
+        if (await remove.evaluate((element) => element === document.activeElement)) {
           return { kind: "break" } as const;
+        }
       };
       for await (const stepResult of (async function* () {
-        for (let step = 0; step < 5; step++) yield runStep();
+        for (let step = 0; step < 5; step += 1) {
+          yield runStep();
+        }
       })()) {
-        if (stepResult?.kind === "break") break;
+        if (stepResult?.kind === "break") {
+          break;
+        }
       }
     }
     await expect(remove).toBeFocused();
@@ -308,8 +314,11 @@ for (const width of [1200, 650]) {
         await palette(page, title);
         const role = title === "Edit labels" ? "option" : "menuitem";
         await expect(page.getByRole(role, { name: choice, exact: true })).toBeVisible();
-        if (role === "option") await expect(page.getByPlaceholder("Add labels…")).toBeFocused();
-        else await expect(page.getByRole("menuitem").first()).toBeFocused();
+        if (role === "option") {
+          await expect(page.getByPlaceholder("Add labels…")).toBeFocused();
+        } else {
+          await expect(page.getByRole("menuitem").first()).toBeFocused();
+        }
         await page.screenshot({ path: testInfo.outputPath(`${title.replaceAll(" ", "-")}.png`) });
         await page.keyboard.press("Escape");
         await expect(layout.getByRole("button", { name: triggerName, exact: true })).toBeFocused();
@@ -317,13 +326,19 @@ for (const width of [1200, 650]) {
           updatesBefore ?? missingValue("Expected updatesBefore"),
         );
         await palette(page, title);
-        if (role === "option") await expect(page.getByPlaceholder("Add labels…")).toBeFocused();
-        else await expect(page.getByRole("menuitem").first()).toBeFocused();
-        if (role === "option") await page.keyboard.press("Enter");
-        else {
+        if (role === "option") {
+          await expect(page.getByPlaceholder("Add labels…")).toBeFocused();
+        } else {
+          await expect(page.getByRole("menuitem").first()).toBeFocused();
+        }
+        if (role === "option") {
+          await page.keyboard.press("Enter");
+        } else {
           await Array.fromAsync(
             (function* () {
-              for (let step = 0; step < (title === "Change status" ? 4 : 1); step++) yield step;
+              for (let step = 0; step < (title === "Change status" ? 4 : 1); step += 1) {
+                yield step;
+              }
             })(),
             async (step) => {
               await page.keyboard.press(width === 650 ? "Tab" : "ArrowDown");
@@ -341,7 +356,9 @@ for (const width of [1200, 650]) {
             ),
           )
           .toContainEqual(expected);
-        if (role === "option") await page.keyboard.press("Escape");
+        if (role === "option") {
+          await page.keyboard.press("Escape");
+        }
       },
     );
     await page.keyboard.press("Alt+2");

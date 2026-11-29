@@ -307,7 +307,9 @@ describe("task status changes retain thread and pull request data", () => {
             for (const record of records) {
               for (const detached of record.removedNodes) {
                 for (const [name, node] of Object.entries(nodes)) {
-                  if (detached === node || detached.contains(node)) removed.add(name);
+                  if (detached === node || detached.contains(node)) {
+                    removed.add(name);
+                  }
                 }
               }
             }
@@ -354,13 +356,17 @@ describe("task status changes retain thread and pull request data", () => {
                 changeId: "status-save",
               });
               record("event, read pending");
-              if (readSettled) await act(() => Promise.try(() => read.resolve({ task: current })));
+              if (readSettled) {
+                await act(() => Promise.try(() => read.resolve({ task: current })));
+              }
               await act(() =>
                 Promise.try(() =>
                   save.resolve({ ok: true, task: current, changeId: "status-save" }),
                 ),
               );
-              if (!readSettled) await act(() => Promise.try(() => read.resolve({ task: current })));
+              if (!readSettled) {
+                await act(() => Promise.try(() => read.resolve({ task: current })));
+              }
             } else {
               await act(() =>
                 Promise.try(() =>
@@ -368,13 +374,17 @@ describe("task status changes retain thread and pull request data", () => {
                 ),
               );
               record("save resolved, read pending");
-              if (readSettled) await act(() => Promise.try(() => read.resolve({ task: current })));
+              if (readSettled) {
+                await act(() => Promise.try(() => read.resolve({ task: current })));
+              }
               await page.behavior.emitRealtime("tasks:changed", {
                 taskId: TASK_ID,
                 changeId: "status-save",
               });
               record("event, read pending");
-              if (!readSettled) await act(() => Promise.try(() => read.resolve({ task: current })));
+              if (!readSettled) {
+                await act(() => Promise.try(() => read.resolve({ task: current })));
+              }
             }
             await act(async () => {});
             record("settled");

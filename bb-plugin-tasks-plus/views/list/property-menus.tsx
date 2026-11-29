@@ -1,11 +1,7 @@
-import { memo, useRef, type ReactElement, type ReactNode } from "react";
-import {
-  TASK_STATUSES,
-  type Label,
-  type Task,
-  type TaskPriority,
-  type TaskStatus,
-} from "../../shared/contract.js";
+import { memo, useRef } from "react";
+import type { ReactElement, ReactNode } from "react";
+import { TASK_STATUSES } from "../../shared/contract.js";
+import type { Label, Task, TaskPriority, TaskStatus } from "../../shared/contract.js";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -48,13 +44,17 @@ export const PRIORITY_MENU_ORDER: readonly TaskPriority[] = [
 ];
 
 export function statusForShortcut(key: string): TaskStatus | null {
-  if (!/^[0-9]$/.test(key)) return null;
+  if (!/^[0-9]$/.test(key)) {
+    return null;
+  }
   const index = Number(key) - 1;
   return index >= 0 && index < TASK_STATUSES.length ? (TASK_STATUSES[index] ?? null) : null;
 }
 
 export function priorityForShortcut(key: string): TaskPriority | null {
-  if (!/^[0-9]$/.test(key)) return null;
+  if (!/^[0-9]$/.test(key)) {
+    return null;
+  }
   const index = Number(key);
   return index >= 0 && index < PRIORITY_MENU_ORDER.length
     ? (PRIORITY_MENU_ORDER[index] ?? null)
@@ -133,7 +133,9 @@ export const StatusEditor = ({
 }) => {
   const dismissedOutside = useRef(false);
   const select = (status: TaskStatus) => {
-    if (status !== task.status) onEdit(task, { status });
+    if (status !== task.status) {
+      onEdit(task, { status });
+    }
   };
   return (
     <DropdownMenu modal={modal} open={open} onOpenChange={onOpenChange}>
@@ -162,7 +164,9 @@ export const StatusEditor = ({
         onCloseAutoFocus={(event) => {
           const outside = dismissedOutside.current;
           dismissedOutside.current = false;
-          if (!outside) onCloseAutoFocus?.(event);
+          if (!outside) {
+            onCloseAutoFocus?.(event);
+          }
         }}
         onKeyDown={(event) => {
           const status = statusForShortcut(event.key);
@@ -211,7 +215,9 @@ export const PriorityEditor = ({
   trigger?: ReactElement;
 }) => {
   const select = (priority: TaskPriority) => {
-    if (priority !== task.priority) onEdit(task, { priority });
+    if (priority !== task.priority) {
+      onEdit(task, { priority });
+    }
   };
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
@@ -317,7 +323,9 @@ const TaskContextMenuContents = memo(function TaskContextMenuContents({
               key={status}
               aria-current={status === task.status ? "true" : undefined}
               onSelect={() => {
-                if (status !== task.status) onEdit(task, { status });
+                if (status !== task.status) {
+                  onEdit(task, { status });
+                }
               }}
             >
               <span className="flex flex-1 items-center gap-2">
@@ -345,7 +353,9 @@ const TaskContextMenuContents = memo(function TaskContextMenuContents({
               key={priority}
               aria-current={priority === task.priority ? "true" : undefined}
               onSelect={() => {
-                if (priority !== task.priority) onEdit(task, { priority });
+                if (priority !== task.priority) {
+                  onEdit(task, { priority });
+                }
               }}
             >
               <span className="flex flex-1 items-center gap-2">

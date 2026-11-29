@@ -137,7 +137,9 @@ describe("Tasks without Orchestrator", () => {
               method.startsWith("orchestrate"),
             ),
           ).toEqual([]);
-          if (generation === 0) current = await current.harness.lifecycle.reload(plugin);
+          if (generation === 0) {
+            current = await current.harness.lifecycle.reload(plugin);
+          }
         },
       );
     } finally {

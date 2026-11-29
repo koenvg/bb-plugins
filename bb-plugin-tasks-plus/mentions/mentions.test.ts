@@ -15,7 +15,9 @@ function setup() {
   const store = createStore(bb);
   registerMentions(bb, store);
   const provider = harness.registrations.mentionProviders[0];
-  if (!provider) throw new Error("task mention provider was not registered");
+  if (!provider) {
+    throw new Error("task mention provider was not registered");
+  }
   return { bb, harness, provider, store };
 }
 
@@ -149,7 +151,9 @@ describe("@task mention provider", () => {
       ]) {
         expect.soft(context.includes(excluded), `no ${excluded} context`).toBe(false);
       }
-      for (const read of reads) expect.soft(read).not.toHaveBeenCalled();
+      for (const read of reads) {
+        expect.soft(read).not.toHaveBeenCalled();
+      }
     } finally {
       reads.forEach((read) => read.mockRestore());
       await harness.dispose();

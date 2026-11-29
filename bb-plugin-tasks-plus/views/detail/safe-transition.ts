@@ -13,7 +13,9 @@ export function createSafeTaskTransition() {
   let committing = false;
   const pendingListeners = new Set<() => void>();
   const run = (): Promise<boolean> => {
-    if (running) return running;
+    if (running) {
+      return running;
+    }
     if (!editor?.getSnapshot().pending) {
       committing = true;
       try {
@@ -65,7 +67,9 @@ export function createSafeTaskTransition() {
     register(next: TaskEditSession<unknown>) {
       editor = next;
       return () => {
-        if (editor === next) editor = undefined;
+        if (editor === next) {
+          editor = undefined;
+        }
       };
     },
     request(commit: () => void) {
@@ -77,7 +81,9 @@ export function createSafeTaskTransition() {
       requesting = true;
       try {
         destination = commit;
-        if (editor?.getSnapshot().pending) pendingListeners.forEach((listener) => listener());
+        if (editor?.getSnapshot().pending) {
+          pendingListeners.forEach((listener) => listener());
+        }
         return run();
       } finally {
         requesting = false;

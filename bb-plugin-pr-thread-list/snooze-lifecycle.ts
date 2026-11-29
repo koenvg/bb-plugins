@@ -29,7 +29,11 @@ export function createSnoozeLifecycle() {
       pending.add(action);
       try {
         await exclusive(async () => {
-          for (const id of await select()) if (!action.removed.has(id)) action.members.add(id);
+          for (const id of await select()) {
+            if (!action.removed.has(id)) {
+              action.members.add(id);
+            }
+          }
           await apply({
             members: action.members,
             get signalled() {
@@ -42,7 +46,9 @@ export function createSnoozeLifecycle() {
       }
     },
     signal(threadId: string) {
-      for (const action of pending) action.signals.add(threadId);
+      for (const action of pending) {
+        action.signals.add(threadId);
+      }
     },
     remove(threadId: string) {
       for (const action of pending) {

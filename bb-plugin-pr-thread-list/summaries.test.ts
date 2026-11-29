@@ -20,7 +20,9 @@ function fakeSdk({
   const getPluginMetadata = vi.fn((input: { threadId: string }) =>
     Promise.try(({ threadId }: { threadId: string }) => {
       const value = metadata[threadId] ?? missingValue("Expected metadata[threadId]");
-      if (value instanceof Error) throw value;
+      if (value instanceof Error) {
+        throw value;
+      }
       return value;
     }, input),
   );

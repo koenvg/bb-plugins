@@ -26,7 +26,9 @@ export function claimQuerySnapshotRevision(name: string): number {
 }
 
 function pruneOtherSnapshotVersions(): void {
-  if (prunedOtherVersions) return;
+  if (prunedOtherVersions) {
+    return;
+  }
   prunedOtherVersions = true;
   try {
     const stale: string[] = [];
@@ -40,7 +42,9 @@ function pruneOtherSnapshotVersions(): void {
         stale.push(key);
       }
     }
-    for (const key of stale) window.localStorage.removeItem(key);
+    for (const key of stale) {
+      window.localStorage.removeItem(key);
+    }
   } catch {
     // Cache cleanup is optional when storage is unavailable.
   }
@@ -50,7 +54,9 @@ export function readQuerySnapshot<T>(name: string, schema: z.ZodType<T>): T | un
   pruneOtherSnapshotVersions();
   try {
     const raw = window.localStorage.getItem(querySnapshotStorageKey(name));
-    if (raw === null) return undefined;
+    if (raw === null) {
+      return undefined;
+    }
     const parsed = schema.safeParse(JSON.parse(raw));
     return parsed.success ? parsed.data : undefined;
   } catch {
@@ -60,7 +66,9 @@ export function readQuerySnapshot<T>(name: string, schema: z.ZodType<T>): T | un
 
 export function writeQuerySnapshot(name: string, value: unknown, revision: number): void {
   pruneOtherSnapshotVersions();
-  if (revision < (writtenRevisions.get(name) ?? 0)) return;
+  if (revision < (writtenRevisions.get(name) ?? 0)) {
+    return;
+  }
   writtenRevisions.set(name, revision);
   try {
     window.localStorage.setItem(querySnapshotStorageKey(name), JSON.stringify(value));

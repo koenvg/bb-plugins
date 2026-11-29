@@ -24,7 +24,9 @@ function setup(options?: Parameters<typeof registerAttachments>[2]) {
     .prepare<[], { name: string; file: string }>("PRAGMA database_list")
     .all()
     .find((entry) => entry.name === "main");
-  if (!database) throw new Error("test database path is missing");
+  if (!database) {
+    throw new Error("test database path is missing");
+  }
   return { bb, harness, store, task, root: dirname(database.file) };
 }
 
@@ -76,7 +78,9 @@ describe("task attachments", () => {
         isImage: true,
       });
       expect(attachment?.blobPath).toBe(join("blobs", result.attachmentId, "unsafe.png"));
-      if (!attachment) throw new Error("attachment row was not created");
+      if (!attachment) {
+        throw new Error("attachment row was not created");
+      }
       expect(await readFile(join(root, attachment.blobPath), "utf8")).toBe("png bytes");
       expect(harness.realtimeSignals).toEqual([
         {
@@ -292,7 +296,9 @@ describe("task attachments", () => {
         attachmentId: string;
       };
       const attachment = store.getAttachment(attachmentId);
-      if (!attachment) throw new Error("attachment row was not created");
+      if (!attachment) {
+        throw new Error("attachment row was not created");
+      }
       const blobDirectory = dirname(join(root, attachment.blobPath));
 
       const response = await harness.fetchHttp(
@@ -330,7 +336,9 @@ describe("task attachments", () => {
         attachmentId: string;
       };
       const attachment = store.getAttachment(attachmentId);
-      if (!attachment) throw new Error("attachment row was not created");
+      if (!attachment) {
+        throw new Error("attachment row was not created");
+      }
       const blobDirectory = dirname(join(root, attachment.blobPath));
 
       const deleted = await deleteAttachmentById(bb, store, attachmentId);
@@ -357,7 +365,9 @@ describe("task attachments", () => {
         attachmentId: string;
       };
       const attachment = store.getAttachment(attachmentId);
-      if (!attachment) throw new Error("attachment row was not created");
+      if (!attachment) {
+        throw new Error("attachment row was not created");
+      }
       const description = `![diagram](${attachmentDownloadUrl(attachmentId)})`;
       store.updateTask(task.id, { description });
       const signalsBeforeDelete = harness.realtimeSignals.length;
@@ -389,7 +399,9 @@ describe("task attachments", () => {
         attachmentId: string;
       };
       const attachment = store.getAttachment(attachmentId);
-      if (!attachment) throw new Error("attachment row was not created");
+      if (!attachment) {
+        throw new Error("attachment row was not created");
+      }
       store.updateTask(task.id, {
         description: `![diagram](${attachmentDownloadUrl(attachmentId)})`,
       });

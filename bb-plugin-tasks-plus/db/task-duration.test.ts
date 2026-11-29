@@ -2,7 +2,8 @@ import { fail as missingValue } from "node:assert/strict";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { afterEach, describe, expect, it } from "vitest";
 import { calculateTaskDuration } from "../shared/task-duration.js";
-import { createTasksStore, type TaskStatus } from ".";
+import { createTasksStore } from ".";
+import type { TaskStatus } from ".";
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -11,7 +12,9 @@ afterEach(async () => {
       await (disposers.pop() ?? missingValue("Expected disposers.pop()"))();
     };
     for await (const _ of (async function* () {
-      while (disposers.length) yield runStep();
+      while (disposers.length) {
+        yield runStep();
+      }
     })()) {
       continue;
     }

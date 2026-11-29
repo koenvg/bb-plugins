@@ -1,17 +1,16 @@
 import { resolve } from "node:path";
-import { cliCommand, type BbPluginApi } from "@get-bb/plugin-sdk";
+import { cliCommand } from "@get-bb/plugin-sdk";
+import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import type { TasksApiStore } from "../api";
 import { publishAttachmentChanged, saveAttachmentFromBytes } from "../attachments";
-import {
-  tasksRpcContract,
-  TASK_PRIORITIES,
-  TASK_STATUSES,
-  type Attachment,
-  type Task,
-  type TaskDependencyRef,
-  type TaskMutationResult,
-  type Label,
-  type Project,
+import { tasksRpcContract, TASK_PRIORITIES, TASK_STATUSES } from "../shared/contract";
+import type {
+  Attachment,
+  Task,
+  TaskDependencyRef,
+  TaskMutationResult,
+  Label,
+  Project,
 } from "../shared/contract";
 import { errorMessage } from "../shared/errors";
 import { TASK_SORTS, TASKS_PAGE_DEFAULT_LIMIT, TASKS_PAGE_MAX_LIMIT } from "../shared/pagination";
@@ -23,8 +22,8 @@ import {
   KEY_POSITIONAL,
   guard,
   withWarnings,
-  type TasksDomain,
 } from "./common";
+import type { TasksDomain } from "./common";
 import {
   selectedProject,
   listProjects,
@@ -47,7 +46,9 @@ const ACTIVE_THREAD_STATUSES = new Set(["starting", "working"]);
 type ListTasksInput = Parameters<TasksDomain["listTasks"]>[0];
 
 function unwrapTask(result: TaskMutationResult): Task {
-  if (!result.ok) throw new CliError(result.error.message, { code: result.error.code });
+  if (!result.ok) {
+    throw new CliError(result.error.message, { code: result.error.code });
+  }
   return result.task;
 }
 
@@ -194,7 +195,9 @@ export function taskCommands(bb: BbPluginApi, store: TasksApiStore, domain: Task
             });
           });
           const project = await selectedProject(domain, ctx, input.options.project, true);
-          if (!project) throw new CliError("project is required");
+          if (!project) {
+            throw new CliError("project is required");
+          }
           const labels = await projectLabels(domain, project.id);
           const labelIds = input.options.label.map((name) => resolveLabel(labels, name).id);
           const parentAddress = input.options.parent;
@@ -250,7 +253,9 @@ export function taskCommands(bb: BbPluginApi, store: TasksApiStore, domain: Task
                   (entry) => `Retry with: bb tasks attachment add ${task.key} --file ${entry.path}`,
                 ),
               ].join("\n");
-          if (failedAttachments.length === 0) return stdout;
+          if (failedAttachments.length === 0) {
+            return stdout;
+          }
           return {
             exitCode: 1,
             stdout,
@@ -349,7 +354,9 @@ export function taskCommands(bb: BbPluginApi, store: TasksApiStore, domain: Task
               );
             }
             const [label] = matches;
-            if (!label) throw new Error("Missing matched label");
+            if (!label) {
+              throw new Error("Missing matched label");
+            }
             return label.id;
           });
           const limit = input.options.limit;

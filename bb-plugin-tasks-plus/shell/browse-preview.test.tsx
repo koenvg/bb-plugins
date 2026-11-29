@@ -42,8 +42,9 @@ describe("retained browse detail", () => {
     const observer = new MutationObserver(() => {
       const title = slot.container.querySelector('[aria-label="Task title"]');
       const detail = slot.container.querySelector('[data-detail-key="TSK-1"]');
-      if (title?.textContent === "Title 1" && !detail?.textContent?.includes("Description 1"))
+      if (title?.textContent === "Title 1" && !detail?.textContent?.includes("Description 1")) {
         blanks.push("A");
+      }
     });
     observer.observe(slot.container, { childList: true, subtree: true });
     fireEvent.click(row(slot, 1));
@@ -82,7 +83,9 @@ describe("retained browse detail", () => {
       getTaskByKey: async (raw) => {
         if (rpcInput(raw).taskKey === "TSK-2") {
           await pending.promise;
-          if (failure) throw new Error("Lookup offline");
+          if (failure) {
+            throw new Error("Lookup offline");
+          }
         }
         return { task: tasks.find((t) => t.key === rpcInput(raw).taskKey) };
       },

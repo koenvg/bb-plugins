@@ -24,10 +24,13 @@ export async function measureLocalNavigation({
         key,
       );
       attempt.before = before;
-      if (classification === "observed") classification = before.classification;
+      if (classification === "observed") {
+        classification = before.classification;
+      }
       attempt.classification = classification;
-      if (classification === "warm" && !before.current)
+      if (classification === "warm" && !before.current) {
         throw new Error("Unqualified destination " + key);
+      }
       const n = await page.evaluate(() => window.lab.probe.samples.length);
       await page.locator(`[data-task-key="${fromKey}"] [data-nav-item]`).focus();
       await page.evaluate(
@@ -61,10 +64,12 @@ export async function measureLocalNavigation({
         result.sample.status !== "presented" ||
         !result.identity.rendered ||
         result.identity.detailKey !== key
-      )
+      ) {
         throw new Error("Movement failed " + JSON.stringify(result));
-      if (classification === "warm" && result.qualification.classification !== "warm")
+      }
+      if (classification === "warm" && result.qualification.classification !== "warm") {
         throw new Error("Movement invalidated");
+      }
       fromKey = key;
       evidence.activeMovement = null;
       return result;

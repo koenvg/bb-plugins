@@ -11,13 +11,15 @@ import {
   LIFECYCLE_LABELS as LABELS,
   primaryBucket,
   qualityLabel,
-  type WorkPr,
 } from "./pr-presentation.js";
+import type { WorkPr } from "./pr-presentation.js";
 import { PrRichDetail } from "./pr-rich-detail.js";
 
 const CHIP = `relative z-10 flex max-w-full flex-wrap items-center gap-x-1 rounded-md border border-border px-1.5 py-px text-muted-foreground tabular-nums hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${COARSE_POINTER_TEXT_SM_CLASS}`;
 const stopActivation = (event: React.KeyboardEvent) => {
-  if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+  if (event.key === "Enter" || event.key === " ") {
+    event.stopPropagation();
+  }
 };
 function identity(pr: WorkPr) {
   return `${new URL(pr.url).pathname.split("/").slice(1, 3).join("/")} #${pr.number}`;
@@ -60,7 +62,9 @@ let freshnessTimer: ReturnType<typeof setTimeout> | undefined;
 let scheduledChange = Infinity;
 
 function scheduleFreshnessCheck(at: number) {
-  if (at >= scheduledChange) return;
+  if (at >= scheduledChange) {
+    return;
+  }
   clearTimeout(freshnessTimer);
   scheduledChange = at;
   freshnessTimer = setTimeout(recheckFreshness, Math.min(at - Date.now(), 2 ** 31 - 1));
@@ -83,7 +87,9 @@ function createFreshnessSnapshot(items: readonly WorkPr[]) {
   let snapshot = items;
   function read() {
     const now = Date.now();
-    if (now >= sampledAt && now < nextChange) return snapshot;
+    if (now >= sampledAt && now < nextChange) {
+      return snapshot;
+    }
     const aged = items.map((pr) => ageRichDetails(pr, now));
     if (
       aged.some((pr, index) => {
@@ -114,7 +120,9 @@ function createFreshnessSnapshot(items: readonly WorkPr[]) {
       scheduleFreshnessCheck(subscription.nextChange());
       return () => {
         freshnessSubscriptions.delete(subscription);
-        if (freshnessSubscriptions.size !== 0) return;
+        if (freshnessSubscriptions.size !== 0) {
+          return;
+        }
         clearTimeout(freshnessTimer);
         freshnessTimer = undefined;
         scheduledChange = Infinity;
@@ -141,15 +149,18 @@ export const PrSummary = ({
   const [open, setOpen] = useState(false);
   const prs = meta?.pullRequests;
   const items = useAgedDetails(prs?.items);
-  if (!meta)
+  if (!meta) {
     return (
       <span className={CHIP} aria-busy="true">
         PRs loading
       </span>
     );
+  }
   // Older/missing wire data is uncertainty, never authoritative absence.
   const unavailable = prs?.unavailableThreadIds ?? [];
-  if (prs?.availability === "available" && items.length === 0) return null;
+  if (prs?.availability === "available" && items.length === 0) {
+    return null;
+  }
   const buckets = aggregatePrs(items);
   const detailGaps = (["stale", "unavailable", "incomplete"] as const).flatMap((quality) => {
     const count = items.filter((pr) => pr.details === quality).length;
@@ -184,12 +195,13 @@ export const PrSummary = ({
   const overflow = buckets.slice(2).reduce((count, bucket) => count + bucket.count, 0);
   const threadLink = (threadId: string) => {
     const thread = meta.threads.find((thread) => thread.threadId === threadId);
-    if (thread?.execution === "removed")
+    if (thread?.execution === "removed") {
       return (
         <span className="block break-words text-xs">
           {thread.title} · {threadId} · Removed
         </span>
       );
+    }
     return (
       <a
         href={`/threads/${threadId}`}
@@ -203,8 +215,9 @@ export const PrSummary = ({
             event.ctrlKey ||
             event.shiftKey ||
             event.altKey
-          )
+          ) {
             return;
+          }
           event.preventDefault();
           navigate.toThread(threadId);
           setOpen(false);

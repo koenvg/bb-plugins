@@ -103,12 +103,20 @@ describe("adjacent preview queue", () => {
       previews.warm(["TSK-1", "TSK-2"]);
       await flush();
       previews.warm(["TSK-3", "TSK-4"]);
-      if (kind === "key") previews.invalidate("TSK-1");
-      if (kind === "task") previews.invalidateTask("task-1");
-      if (kind === "all") previews.invalidate();
-      if (kind === "write") previews.invalidateReuse("TSK-1");
+      if (kind === "key") {
+        previews.invalidate("TSK-1");
+      }
+      if (kind === "task") {
+        previews.invalidateTask("task-1");
+      }
+      if (kind === "all") {
+        previews.invalidate();
+      }
+      if (kind === "write") {
+        previews.invalidateReuse("TSK-1");
+      }
       if (kind === "epoch") {
-        epoch++;
+        epoch += 1;
         previews.read("TSK-1");
       }
       previews.warm(["TSK-5", "TSK-6"]);

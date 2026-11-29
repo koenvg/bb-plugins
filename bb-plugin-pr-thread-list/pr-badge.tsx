@@ -25,7 +25,9 @@ export const PrBadgeView = ({
   pullRequest: PrSummary | null;
   onActivate: () => void;
 }) => {
-  if (!pullRequest) return <span data-testid="pr-hook-consumer" hidden />;
+  if (!pullRequest) {
+    return <span data-testid="pr-hook-consumer" hidden />;
+  }
   const view = presentPullRequest(pullRequest);
   const content = (
     <>

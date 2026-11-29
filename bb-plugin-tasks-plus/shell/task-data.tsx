@@ -6,10 +6,11 @@ import {
   useMemo,
   useRef,
   useSyncExternalStore,
-  type ReactNode,
 } from "react";
+import type { ReactNode } from "react";
 import { useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
-import { tasksRpcContract, type TasksRpcContract, type Label } from "../shared/contract.js";
+import { tasksRpcContract } from "../shared/contract.js";
+import type { TasksRpcContract, Label } from "../shared/contract.js";
 import { createTaskPreviews, normalizeTaskKey } from "./task-previews.js";
 import { createTaskInventory } from "./task-inventory.js";
 import {
@@ -75,7 +76,9 @@ const TaskDataContext = createContext<ReturnType<typeof createSessionData> | nul
 function useSessionDataLifetime(data: ReturnType<typeof createSessionData>, owned: boolean) {
   const mounted = useRef(new Set<typeof data>());
   useEffect(() => {
-    if (!owned) return;
+    if (!owned) {
+      return;
+    }
     const sessions = mounted.current;
     sessions.add(data);
     return () => {
@@ -83,7 +86,9 @@ function useSessionDataLifetime(data: ReturnType<typeof createSessionData>, owne
       // React can replay effect setup/cleanup without closing the page. All
       // subscriptions detach now; release data unless setup resumes this session.
       queueMicrotask(() => {
-        if (!sessions.has(data)) data.dispose();
+        if (!sessions.has(data)) {
+          data.dispose();
+        }
       });
     };
   }, [data, owned]);
@@ -95,12 +100,14 @@ export const TaskDataProvider = ({ children }: { children: ReactNode }) => {
   useSessionDataLifetime(data, true);
   useRealtime("tasks:changed", (payload) => {
     const event = payload as { taskId?: unknown; changeId?: unknown } | null;
-    if (typeof event?.taskId === "string")
+    if (typeof event?.taskId === "string") {
       data.previews.invalidateTask(
         event.taskId,
         typeof event.changeId === "string" ? event.changeId : undefined,
       );
-    else data.previews.invalidate();
+    } else {
+      data.previews.invalidate();
+    }
   });
   useRealtime("projects:changed", () => {
     data.invalidateInventories();
@@ -110,7 +117,9 @@ export const TaskDataProvider = ({ children }: { children: ReactNode }) => {
     let generation = readTasksRefreshGeneration();
     return subscribeTasksRefresh(() => {
       const next = readTasksRefreshGeneration();
-      if (next === generation) return;
+      if (next === generation) {
+        return;
+      }
       generation = next;
       data.previews.invalidate();
       data.invalidateInventories();
@@ -125,7 +134,9 @@ function useSessionData() {
   const rpc = useRpc<TasksRpcContract>();
   const local = useMemo(() => shared ?? createSessionData(rpc), [shared, rpc]);
   useRealtime("projects:changed", () => {
-    if (!shared) local.invalidateInventories();
+    if (!shared) {
+      local.invalidateInventories();
+    }
   });
   useSessionDataLifetime(local, shared === null);
   return local;
@@ -136,7 +147,9 @@ function useRefreshRead(load: () => Promise<void>, state: { isLoading: boolean }
   useEffect(() => {
     const changed = previous.current !== generation;
     previous.current = generation;
-    if (changed) beginGenerationWork();
+    if (changed) {
+      beginGenerationWork();
+    }
     let ended = false;
     const finish = () => {
       if (changed && !ended) {
@@ -150,7 +163,9 @@ function useRefreshRead(load: () => Promise<void>, state: { isLoading: boolean }
   // Invalidation can replace a cold request while isLoading remains true.
   // Snapshot identity, not a boolean edge, signals its new generation.
   useEffect(() => {
-    if (state.isLoading) void load();
+    if (state.isLoading) {
+      void load();
+    }
   }, [load, state]);
 }
 function useInventory<T>(
@@ -224,7 +239,9 @@ export function useSessionLabels(projectId: string) {
 }
 export function useTaskPreviews() {
   const data = useContext(TaskDataContext);
-  if (!data) throw new Error("Task previews require a Tasks session");
+  if (!data) {
+    throw new Error("Task previews require a Tasks session");
+  }
   return data.previews;
 }
 /** Speculation follows accepted selection and the list's rendered order only. */

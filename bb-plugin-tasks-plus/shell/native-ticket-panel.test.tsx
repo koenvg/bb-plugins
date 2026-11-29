@@ -218,7 +218,7 @@ describe("native Ticket tab", () => {
       "all?task=TSK-1",
       {
         updateTask: () =>
-          ++attempts === 1 ? { ok: false, error: { message: "Offline" } } : saved.promise,
+          (attempts += 1) === 1 ? { ok: false, error: { message: "Offline" } } : saved.promise,
       },
       { nativeTab: false },
     );

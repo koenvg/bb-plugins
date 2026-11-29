@@ -1,6 +1,7 @@
 import { fail as missingValue } from "node:assert/strict";
 import { expect, it } from "vitest";
 import { restoreViewHistory } from "./view-history.js";
+
 const state = (rows: unknown[]) => ({
   kind: "pi-subagents-view",
   version: 1,

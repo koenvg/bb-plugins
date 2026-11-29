@@ -34,7 +34,9 @@ export const LabelsPicker = ({
   };
 
   const createLabel = async (name: string) => {
-    if (!name || creating) return;
+    if (!name || creating) {
+      return;
+    }
     setCreating(true);
     await Promise.try(() =>
       rpc.call("createLabel", {
@@ -76,7 +78,9 @@ export const LabelsPicker = ({
               disabled={creating}
               onSelect={() => {
                 const name = query.trim();
-                if (name) void createLabel(name);
+                if (name) {
+                  void createLabel(name);
+                }
               }}
             >
               <Icon name="Plus" className="size-3.5" />

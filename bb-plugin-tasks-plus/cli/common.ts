@@ -1,4 +1,5 @@
-import { PluginCliError, cliCommand, type PluginCliResult } from "@get-bb/plugin-sdk";
+import { PluginCliError, cliCommand } from "@get-bb/plugin-sdk";
+import type { PluginCliResult } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import type { registerHandlers } from "../api";
 import { errorMessage } from "../shared/errors";
@@ -49,7 +50,9 @@ class CliError extends PluginCliError {
 }
 
 function friendlyError(error: unknown): string {
-  if (error instanceof PluginCliError) return error.message;
+  if (error instanceof PluginCliError) {
+    return error.message;
+  }
   if (error instanceof z.ZodError) {
     const issue = error.issues[0];
     const path = issue?.path.length ? `${issue.path.join(".")}: ` : "";
@@ -70,13 +73,17 @@ async function guard(action: () => Promise<string | PluginCliResult>): Promise<P
     const result = await action();
     return typeof result === "string" ? { exitCode: 0, stdout: result } : result;
   } catch (error) {
-    if (error instanceof PluginCliError) throw error;
+    if (error instanceof PluginCliError) {
+      throw error;
+    }
     throw new CliError(friendlyError(error));
   }
 }
 
 function withWarnings(stdout: string, warnings: readonly string[]): string | PluginCliResult {
-  if (warnings.length === 0) return stdout;
+  if (warnings.length === 0) {
+    return stdout;
+  }
   return {
     exitCode: 0,
     stdout,
@@ -107,7 +114,9 @@ function groupCommand(
     options: { json: JSON_OPTION },
     run(input) {
       const [subcommand] = input.positionals.subcommand;
-      if (subcommand === undefined) return { exitCode: 1, stdout: input.help };
+      if (subcommand === undefined) {
+        return { exitCode: 1, stdout: input.help };
+      }
       throw new CliError(`unknown command: ${group} ${subcommand}`, {
         code: "unknown_command",
         hint: `run bb tasks ${group} --help for its subcommands`,

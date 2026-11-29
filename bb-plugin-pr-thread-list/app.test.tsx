@@ -6,13 +6,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { loadPluginApp } from "@get-bb/plugin-sdk/testing/app";
 import { renderSidebarSlot as renderSlot } from "./sidebar-actions.test-support";
 import type { RenderSlotOptions } from "@get-bb/plugin-sdk/testing/app";
-import type { PluginSidebarThreadsState } from "@get-bb/plugin-sdk/app";
-import { experimental_useSidebarThreads, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import type {
-  PluginSidebarThreadRowStatus,
-  PluginSidebarThreadShortcut,
-  PluginThreadListProps,
-} from "@get-bb/plugin-sdk/app";
+import { experimental_useSidebarThreads } from "@get-bb/plugin-sdk/app";
 import { project, thread, snoozeSnapshot, archivedReady } from "./fixtures";
 import { snoozePresets, wakeLabel } from "./snooze-model";
 import {
@@ -24,7 +18,7 @@ import "../bb-plugin-code-cleanup/dialog-test-support";
 
 // The SDK harness ignores query options. Supply host-shaped snapshots for lifecycle regressions.
 const lifecycleViews = vi.hoisted(() => ({
-  snapshots: undefined as Record<string, PluginSidebarThread[]> | undefined,
+  snapshots: undefined as Record<string, AppSdk.PluginSidebarThread[]> | undefined,
   copyThreadsOnRead: false,
   splitStarts: [] as string[],
 }));
@@ -53,8 +47,9 @@ vi.mock("@get-bb/plugin-sdk/app", async (importOriginal) => {
       const state = sdk.experimental_useSidebarThreads(options);
       const key = (options?.experimental_lifecycles ?? ["active"]).join(",");
       const threads = lifecycleViews.snapshots?.[key];
-      if (lifecycleViews.copyThreadsOnRead)
+      if (lifecycleViews.copyThreadsOnRead) {
         return { ...state, threads: [...(threads ?? state.threads)] };
+      }
       return threads ? { ...state, threads } : state;
     },
   };
@@ -120,14 +115,14 @@ function tip(slot: ReturnType<typeof renderSlot>, text: string) {
 
 function mount(
   threads = [thread()],
-  state: Partial<PluginSidebarThreadsState> = {},
+  state: Partial<AppSdk.PluginSidebarThreadsState> = {},
   extras: Partial<RenderSlotOptions> = {},
-  props: Partial<PluginThreadListProps> = {},
+  props: Partial<AppSdk.PluginThreadListProps> = {},
 ) {
   const List = (app.threadLists[0] ?? missingValue("Expected app.threadLists[0]")).component;
   const Owner = (app.appOverlays[0] ?? missingValue("Expected app.appOverlays[0]")).component;
-  let observed: PluginSidebarThreadsState;
-  let currentProps: PluginThreadListProps = {
+  let observed: AppSdk.PluginSidebarThreadsState;
+  let currentProps: AppSdk.PluginThreadListProps = {
     activeThreadId: null,
     activeProjectId: null,
     isCompactViewport: false,
@@ -136,7 +131,7 @@ function mount(
     ...props,
   };
   const slot = {
-    component: (props: PluginThreadListProps) => {
+    component: (props: AppSdk.PluginThreadListProps) => {
       observed = experimental_useSidebarThreads();
       return (
         <>
@@ -158,13 +153,16 @@ function mount(
   });
   const result = mounted;
   return Object.assign(result, {
-    update(changes: { threads?: PluginSidebarThread[]; activeThreadId?: string | null }) {
-      if (changes.threads) observed.threads = changes.threads;
-      if (changes.activeThreadId !== undefined)
+    update(changes: { threads?: AppSdk.PluginSidebarThread[]; activeThreadId?: string | null }) {
+      if (changes.threads) {
+        observed.threads = changes.threads;
+      }
+      if (changes.activeThreadId !== undefined) {
         currentProps = {
           ...currentProps,
           activeThreadId: changes.activeThreadId,
         };
+      }
       result.lifecycle.rerender(<slot.component {...currentProps} />);
     },
   });
@@ -175,7 +173,7 @@ const heldTabs = [
   ["inflight", "In flight", "Needs attention"],
 ] as const;
 
-function family(tab: "attention" | "inflight", changed = false): PluginSidebarThread[] {
+function family(tab: "attention" | "inflight", changed = false): AppSdk.PluginSidebarThread[] {
   return [
     thread({
       id: "parent",
@@ -195,8 +193,9 @@ function family(tab: "attention" | "inflight", changed = false): PluginSidebarTh
 }
 
 function expectFamily(slot: ReturnType<typeof mount>, shown: boolean) {
-  for (const name of ["Parent", "Child", "Grandchild", "Sibling"])
+  for (const name of ["Parent", "Child", "Grandchild", "Sibling"]) {
     expect(Boolean(slot.queryByRole("link", { name }))).toBe(shown);
+  }
 }
 
 it("shows sidebar rows when the SDK supplies a fresh array on each read", () => {
@@ -214,7 +213,9 @@ describe.each(heldTabs)("selected tree in %s", (tab, heldTab, naturalTab) => {
       for (const combined of [false, true]) {
         const slot = mount(family(tab));
         showTab(slot, heldTab);
-        if (!combined) slot.update({ activeThreadId: selected });
+        if (!combined) {
+          slot.update({ activeThreadId: selected });
+        }
         slot.update({ threads: family(tab, true), activeThreadId: selected });
         expectFamily(slot, true);
         expect(
@@ -287,7 +288,7 @@ describe.each(heldTabs)("selected tree in %s", (tab, heldTab, naturalTab) => {
   it.each(["Archived", "Both"])(
     "keeps the hold through All's %s lifecycle snapshot",
     (lifecycle) => {
-      const withAncestor = (threads: PluginSidebarThread[]) =>
+      const withAncestor = (threads: AppSdk.PluginSidebarThread[]) =>
         threads.map((row) =>
           row.id === "parent" ? { ...row, parentThreadId: "old-parent" } : row,
         );
@@ -354,7 +355,9 @@ describe.each(heldTabs)("selected tree in %s", (tab, heldTab, naturalTab) => {
           slot.getByRole("link", { name: "Child" }).closest(".group\\/row") ??
           missingValue("Expected a non-null value");
         expect(context.classList.contains("opacity-60")).toBe(true);
-      } else expect(slot.queryByRole("link", { name: "Child" })).toBeNull();
+      } else {
+        expect(slot.queryByRole("link", { name: "Child" })).toBeNull();
+      }
     },
   );
 
@@ -396,7 +399,7 @@ describe("new attention in a selected In flight tree", () => {
     ["input", { indicator: "waiting-for-input" }, "Needs you"],
     ["error", { indicator: "unread-error" }, "Failed"],
     ["failed queue", { queuedWork: "failed" }, "Not sent"],
-  ] satisfies [string, Partial<PluginSidebarThread>, string][])(
+  ] satisfies [string, Partial<AppSdk.PluginSidebarThread>, string][])(
     "shows current %s indicators without changing tabs",
     (_, signal, label) => {
       const slot = mount(family("inflight"));
@@ -410,14 +413,18 @@ describe("new attention in a selected In flight tree", () => {
       const row =
         slot.getByRole("link", { name: "Grandchild" }).closest(".group\\/row") ??
         missingValue("Expected a non-null value");
-      if (label === "unread") expect(row.querySelector(".bg-primary")).toBeTruthy();
-      else expect(row.textContent).toContain(label);
+      if (label === "unread") {
+        expect(row.querySelector(".bg-primary")).toBeTruthy();
+      } else {
+        expect(row.textContent).toContain(label);
+      }
       showTab(slot, "Needs attention");
       expectFamily(slot, false);
       showTab(slot, "All");
       expectFamily(slot, true);
-      if (label !== "unread")
+      if (label !== "unread") {
         expect(slot.getByRole("button", { name: "Collapse Needs you" })).toBeTruthy();
+      }
       slot.update({ activeThreadId: "outside" });
       showTab(slot, "Needs attention");
       expectFamily(slot, true);
@@ -676,7 +683,9 @@ describe("thread list slot", () => {
     fireEvent.click(slot.getByRole("button", { name: "List options" }));
     const menu = screen.getByRole("menu", { name: "List options" });
     expect(document.activeElement?.textContent).toBe("Project");
-    for (let step = 0; step < 3; step += 1) fireEvent.keyDown(menu, { key: "ArrowDown" });
+    for (let step = 0; step < 3; step += 1) {
+      fireEvent.keyDown(menu, { key: "ArrowDown" });
+    }
     expect(document.activeElement?.textContent).toBe("Last updated");
     fireEvent.keyDown(menu, { key: "ArrowUp" });
     fireEvent.keyDown(menu, { key: "ArrowUp" });
@@ -896,7 +905,9 @@ describe("thread list slot", () => {
     expect(slot.inspection.threadActionCalls).toContainEqual({ method: "open", threadId: "t1" });
     expect(onNavigate).toHaveBeenCalledOnce();
     const preventModifiedNavigation = (event: MouseEvent) => {
-      if (event.metaKey) event.preventDefault();
+      if (event.metaKey) {
+        event.preventDefault();
+      }
     };
     document.addEventListener("click", preventModifiedNavigation);
     fireEvent.click(link, { metaKey: true });
@@ -962,7 +973,9 @@ describe("thread list slot", () => {
       missingValue("Expected a non-null value");
     expect(label).toBeTruthy();
     const targets = [badge, ...tips, count, label];
-    for (const target of targets) fireEvent.click(target);
+    for (const target of targets) {
+      fireEvent.click(target);
+    }
     expect(open).toHaveBeenCalledTimes(targets.length);
     expect(onNavigate).toHaveBeenCalledTimes(targets.length);
     expect(slot.inspection.threadActionCalls).toEqual(
@@ -1012,8 +1025,9 @@ describe("thread list slot", () => {
     Promise.try(() => {
       const slot = mount();
       requestPrPanel("t1", () => {});
-      if (kind === "title") fireEvent.click(slot.getByRole("link", { name: /Prepare release/ }));
-      else {
+      if (kind === "title") {
+        fireEvent.click(slot.getByRole("link", { name: /Prepare release/ }));
+      } else {
         fireEvent.click(slot.getByRole("button", { name: "Actions for Prepare release" }));
         fireEvent.click(screen.getByRole("menuitem", { name: "Open in split" }));
       }
@@ -1225,7 +1239,13 @@ describe("thread list slot", () => {
     const answers = (...results: (unknown | Promise<unknown>)[]) => {
       let call = 0;
       return {
-        rpc: { listSummaries: () => results[Math.min(call++, results.length - 1)] },
+        rpc: {
+          listSummaries: () => {
+            const index = call;
+            call += 1;
+            return results[Math.min(index, results.length - 1)];
+          },
+        },
       } as Partial<RenderSlotOptions>;
     };
     const summariesOf = (summary: unknown) => ({
@@ -1290,7 +1310,13 @@ describe("thread list slot", () => {
     const answers = (...results: (unknown | Promise<unknown>)[]) => {
       let call = 0;
       return {
-        rpc: { listSummaries: () => results[Math.min(call++, results.length - 1)] },
+        rpc: {
+          listSummaries: () => {
+            const index = call;
+            call += 1;
+            return results[Math.min(index, results.length - 1)];
+          },
+        },
       } as Partial<RenderSlotOptions>;
     };
     const none = { insightAvailable: true, summaries: {} };

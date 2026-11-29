@@ -137,7 +137,9 @@ describe("summary-watch", () => {
     const harness = await setup(metadata, {
       listThreads: () =>
         Promise.try(() => {
-          if (fail) throw new Error("server busy");
+          if (fail) {
+            throw new Error("server busy");
+          }
           return [{ id: "thr_1", archivedAt: null }];
         }),
     });

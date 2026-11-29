@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef } from "react";
+import type { RefObject } from "react";
 import type { ListFilterState } from "./filter-bar.js";
 import type { TaskSort } from "../../shared/pagination.js";
 
@@ -36,16 +37,22 @@ export function listScrollScopeKey(params: {
 
 export function readListScroll(scopeKey: string): number | null {
   const memory = memoryFallback.get(scopeKey);
-  if (memory !== undefined) return memory;
+  if (memory !== undefined) {
+    return memory;
+  }
   const store = storage();
-  if (store === null) return null;
+  if (store === null) {
+    return null;
+  }
   let raw: string | null;
   try {
     raw = store.getItem(STORAGE_PREFIX + scopeKey);
   } catch {
     return null;
   }
-  if (raw === null || !/^\d+$/.test(raw)) return null;
+  if (raw === null || !/^\d+$/.test(raw)) {
+    return null;
+  }
   const value = Number.parseInt(raw, 10);
   return Number.isFinite(value) ? value : null;
 }
@@ -54,7 +61,9 @@ export function writeListScroll(scopeKey: string, offset: number): void {
   const rounded = Math.max(0, Math.round(offset));
   memoryFallback.set(scopeKey, rounded);
   const store = storage();
-  if (store === null) return;
+  if (store === null) {
+    return;
+  }
   try {
     store.setItem(STORAGE_PREFIX + scopeKey, String(rounded));
   } catch {
@@ -95,12 +104,16 @@ export function useListScrollRestoration(
 
   useLayoutEffect(() => {
     const el = ref.current;
-    if (el === null) return;
+    if (el === null) {
+      return;
+    }
     if (!visible) {
       restoredScope.current = null;
       return;
     }
-    if (restoredScope.current === scopeKey) return;
+    if (restoredScope.current === scopeKey) {
+      return;
+    }
     if (!contentReady) {
       el.scrollTop = 0;
       return;
@@ -119,10 +132,16 @@ export function useListScrollRestoration(
 
   useLayoutEffect(() => {
     const el = ref.current;
-    if (el === null) return;
-    if (!visible || restoredScope.current !== scopeKey) return;
+    if (el === null) {
+      return;
+    }
+    if (!visible || restoredScope.current !== scopeKey) {
+      return;
+    }
     const restore = pending.current;
-    if (!restore || (loading && restore.revision === revision)) return;
+    if (!restore || (loading && restore.revision === revision)) {
+      return;
+    }
     const clamped = resolveRestoreTarget(restore.target, el.scrollHeight, el.clientHeight);
     el.scrollTop = clamped;
     pending.current =
@@ -133,11 +152,15 @@ export function useListScrollRestoration(
 
   useLayoutEffect(() => {
     const el = ref.current;
-    if (el === null || !visible) return;
+    if (el === null || !visible) {
+      return;
+    }
     lastOffset.current = null;
     let raf = 0;
     const onScroll = () => {
-      if (restoredScope.current !== scopeKey) return;
+      if (restoredScope.current !== scopeKey) {
+        return;
+      }
       const restore = pending.current;
       if (restore && Math.abs(el.scrollTop - restore.applied) > 2) {
         pending.current = null;

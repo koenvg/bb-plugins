@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 import { Button } from "../components/ui/button.js";
 import { Command, CommandInput, CommandItem, CommandList } from "../components/ui/command.js";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../components/ui/dialog.js";
 import { useCommandState } from "cmdk";
 import type { Project } from "../shared/contract.js";
-import { useFolders, type useProjects } from "./data.js";
+import { useFolders } from "./data.js";
+import type { useProjects } from "./data.js";
 import { folderPath } from "./folder-path.js";
 
 type Inventory = ReturnType<typeof useProjects>;
@@ -36,7 +38,9 @@ export const ProjectSwitcher = ({
     wasOpenRef.current = open;
   }, [open, focusReturnRef]);
   const restoreFocus = useCallback(() => {
-    if (selectedRef.current) return;
+    if (selectedRef.current) {
+      return;
+    }
     const previous = previousFocusRef.current;
     const target =
       previous?.isConnected && !previous.closest('[hidden], [inert], [aria-hidden="true"]')
@@ -99,7 +103,9 @@ const ProjectChoices = ({
     return () => cancelAnimationFrame(frame);
   }, []);
   const select = (id: string) => {
-    if (available && matches.some((project) => project.id === id)) onSelect(id);
+    if (available && matches.some((project) => project.id === id)) {
+      onSelect(id);
+    }
   };
   const status = inventory.isLoading
     ? "Loading projects"

@@ -50,10 +50,18 @@ export function calculateTaskDuration({
   let completion: TaskDurationTransition | undefined;
   let interrupted = false;
   for (const transition of transitions) {
-    if (!start && transition.toStatus === "in_progress") start = transition;
-    if (!start) continue;
-    if (transition.toStatus === "todo" || transition.toStatus === "backlog") interrupted = true;
-    if (transition.toStatus === "done") completion = transition;
+    if (!start && transition.toStatus === "in_progress") {
+      start = transition;
+    }
+    if (!start) {
+      continue;
+    }
+    if (transition.toStatus === "todo" || transition.toStatus === "backlog") {
+      interrupted = true;
+    }
+    if (transition.toStatus === "done") {
+      completion = transition;
+    }
   }
 
   if (status === "canceled") {

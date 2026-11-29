@@ -33,7 +33,9 @@ const DRAWER_KEYBOARD_INSET_PROPERTY = "--bb-drawer-keyboard-inset";
 const DRAWER_KEYBOARD_MIN_OVERLAP_PX = 80;
 
 function resetDrawerKeyboardStyles(drawerElement: HTMLElement | null): void {
-  if (drawerElement === null) return;
+  if (drawerElement === null) {
+    return;
+  }
 
   drawerElement.style.height = "";
   drawerElement.style.bottom = "";
@@ -62,7 +64,9 @@ function useDrawerKeyboardInset(
   React.useEffect(() => {
     const panel = panelRef.current;
     const visualViewport = window.visualViewport;
-    if (panel === null || !open || !visualViewport) return;
+    if (panel === null || !open || !visualViewport) {
+      return;
+    }
 
     let animationFrame: number | null = null;
     const applyInset = () => {
@@ -126,9 +130,13 @@ function createOpenState() {
       return () => listeners.delete(listener);
     },
     set(next: boolean) {
-      if (next === open) return;
+      if (next === open) {
+        return;
+      }
       open = next;
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        listener();
+      }
     },
   };
 }
@@ -144,7 +152,9 @@ export function useResponsiveRoot(
   const readOpen = () => internal.read() ?? defaultOpen;
   const internalOpen = React.useSyncExternalStore(internal.subscribe, readOpen, readOpen);
   React.useLayoutEffect(() => {
-    if (internal.read() === undefined) internal.set(defaultOpen);
+    if (internal.read() === undefined) {
+      internal.set(defaultOpen);
+    }
   }, [internal, defaultOpen]);
   const isControlled = controlledOpen !== undefined;
   const visible = React.useContext(PaneVisibilityContext);
@@ -165,7 +175,9 @@ export function useResponsiveRoot(
   );
 
   React.useLayoutEffect(() => {
-    if (!visible && requestedOpen) onOpenChange(false);
+    if (!visible && requestedOpen) {
+      onOpenChange(false);
+    }
   }, [visible, requestedOpen, onOpenChange]);
   return React.useMemo(
     () => ({ isCompactViewport, open, onOpenChange }),
@@ -534,9 +546,13 @@ export function usePersistentOverlayFocus({
   const returnFocusRef = React.useRef<HTMLElement | null>(null);
 
   React.useLayoutEffect(() => {
-    if (!open) return;
+    if (!open) {
+      return;
+    }
     const panel = panelRef.current;
-    if (panel === null) return;
+    if (panel === null) {
+      return;
+    }
     const ownerDocument = panel.ownerDocument;
     const previousFocus = ownerDocument.activeElement;
     returnFocusRef.current =

@@ -101,7 +101,9 @@ export async function runLocalHarness({ output, phase, execute }) {
       () =>
         page.evaluate(() => {
           const probe = window.lab?.probe;
-          if (!probe) return undefined;
+          if (!probe) {
+            return undefined;
+          }
           // Flush queued observations and finish an interrupted sample before export.
           probe.dispose();
           return probe.export();
@@ -113,9 +115,9 @@ export async function runLocalHarness({ output, phase, execute }) {
       () => page.evaluate(() => window.lab?.qualification.ledger.export()),
       livePage,
     );
-    if (!livePage)
+    if (!livePage) {
       ledger.captures["failed-ui.png"] = { status: "unavailable", reason: "No live page" };
-    else {
+    } else {
       try {
         await page.screenshot({ path: join(output, "failed-ui.png") });
         ledger.captures["failed-ui.png"] = { status: "saved" };
@@ -145,7 +147,9 @@ export async function runLocalHarness({ output, phase, execute }) {
     await capture(
       "partial-cpu-profile.json",
       async () => {
-        if (evidence.cpuProfile) return evidence.cpuProfile;
+        if (evidence.cpuProfile) {
+          return evidence.cpuProfile;
+        }
         evidence.profilerRunning = false;
         const result = await cdp.send("Profiler.stop");
         return result.profile;
@@ -183,7 +187,9 @@ export async function runLocalHarness({ output, phase, execute }) {
         resources.serverProcess,
         async () => {
           const child = resources.serverProcess;
-          if (child.exitCode !== null || child.signalCode !== null) return;
+          if (child.exitCode !== null || child.signalCode !== null) {
+            return;
+          }
           await (() => {
             const { promise, resolve, reject } = Promise.withResolvers();
             try {
@@ -231,7 +237,9 @@ export async function runLocalHarness({ output, phase, execute }) {
         }
       };
       for await (const _ of (async function* () {
-        for (const stepInput of stepItems) yield runStep(stepInput);
+        for (const stepInput of stepItems) {
+          yield runStep(stepInput);
+        }
       })()) {
         continue;
       }
@@ -246,7 +254,9 @@ export async function runLocalHarness({ output, phase, execute }) {
     // Keep the warm summary in that same commit, never in a standalone ranking file.
     if (!original && !errors.length) {
       try {
-        if (phase === "latency" && evidence.raw) ledger.summary = summarize(evidence.raw);
+        if (phase === "latency" && evidence.raw) {
+          ledger.summary = summarize(evidence.raw);
+        }
         await write("result.json", {
           status: "prepared",
           run: ledger.run,
@@ -274,7 +284,9 @@ export async function runLocalHarness({ output, phase, execute }) {
       }));
     };
     const alreadyFailed = ledger.status === "failed";
-    if (alreadyFailed) await publishFailure("failure.json");
+    if (alreadyFailed) {
+      await publishFailure("failure.json");
+    }
     try {
       // Includes the actual result/failure publication outcome.
       await saveLedger();
@@ -285,14 +297,19 @@ export async function runLocalHarness({ output, phase, execute }) {
       await publishFailure(alreadyFailed ? "terminal-failure.json" : "failure.json");
     }
   }
-  if (original) throw original;
-  if (errors.length) throw new AggregateError(errors, "Local harness cleanup or evidence failed");
+  if (original) {
+    throw original;
+  }
+  if (errors.length) {
+    throw new AggregateError(errors, "Local harness cleanup or evidence failed");
+  }
   return ledger;
 }
 
 export async function stopLocalTrace(cdp, evidence) {
   evidence.tracingRunning = false;
-  let timer, complete;
+  let timer;
+  let complete;
   const ended = (() => {
     const { promise, resolve, reject } = Promise.withResolvers();
     try {

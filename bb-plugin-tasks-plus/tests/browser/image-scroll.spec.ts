@@ -17,8 +17,8 @@ header.writeUInt32BE(2400, 4);
 header[8] = 8;
 header[9] = 2;
 const pixels = Buffer.alloc(2400 * (1 + 1200 * 3));
-for (let y = 0; y < 2400; y++) {
-  for (let x = 0; x < 1200; x++) {
+for (let y = 0; y < 2400; y += 1) {
+  for (let x = 0; x < 1200; x += 1) {
     const offset = y * (1 + 1200 * 3) + 1 + x * 3;
     pixels.set(y < 2300 ? [96, 132, 152] : [180, 132, 96], offset);
   }
@@ -58,7 +58,9 @@ for (const width of [1280, 390]) {
     const background = () =>
       page.evaluate(() => {
         const body = document.querySelector(".attachment-preview-body");
-        if (!body) throw new Error("Missing attachment preview body");
+        if (!body) {
+          throw new Error("Missing attachment preview body");
+        }
         return { window: scrollY, attachment: body.scrollTop };
       });
     const before = await background();
@@ -72,10 +74,11 @@ for (const width of [1280, 390]) {
     const bounds = await image.boundingBox();
     expect((bounds ?? missingValue("Expected bounds")).width).toBe(width === 1280 ? 1200 : 324);
     expect((bounds ?? missingValue("Expected bounds")).width).toBeLessThanOrEqual(1200);
-    if (width === 1280)
+    if (width === 1280) {
       expect((bounds ?? missingValue("Expected bounds")).width).toBeGreaterThan(
         (inlineBounds ?? missingValue("Expected inlineBounds")).width,
       );
+    }
     expect(
       (bounds ?? missingValue("Expected bounds")).height /
         (bounds ?? missingValue("Expected bounds")).width,
@@ -95,7 +98,9 @@ for (const width of [1280, 390]) {
     const scrollEnd = () =>
       page.evaluate(() => {
         const dialog = document.querySelector(".mr-image-dialog");
-        if (!dialog) throw new Error("Missing image dialog");
+        if (!dialog) {
+          throw new Error("Missing image dialog");
+        }
         const { promise, resolve } = Promise.withResolvers<void>();
         dialog.addEventListener("scrollend", () => resolve(), { once: true });
         return promise;

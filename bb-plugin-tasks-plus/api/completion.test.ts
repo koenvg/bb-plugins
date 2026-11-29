@@ -19,7 +19,9 @@ afterEach(async () => {
       await (disposers.pop() ?? missingValue("Expected disposers.pop()"))();
     };
     for await (const _ of (async function* () {
-      while (disposers.length) yield runStep();
+      while (disposers.length) {
+        yield runStep();
+      }
     })()) {
       continue;
     }
@@ -317,7 +319,9 @@ describe("task completion PR gate", () => {
       ]);
       expect(result.exitCode).toBe(1);
       expect(result.stderr).toContain(openError.message);
-      if (json) expect(JSON.parse(result.stdout)).toEqual({ ok: false, error: openError });
+      if (json) {
+        expect(JSON.parse(result.stdout)).toEqual({ ok: false, error: openError });
+      }
       expect(store.tasks.getTask(task.id)).toEqual(before);
       expect(store.tasks.listBlockers(task.id).map((t) => t.key)).toEqual([blocker.key]);
       expect(store.taskLabelIds([task.id]).get(task.id)).toEqual([]);
@@ -377,7 +381,9 @@ describe("task completion PR gate", () => {
     attach("thr_failed");
     harness.sdk.stub("threads.get", (input) =>
       Promise.try(({ threadId }) => {
-        if (threadId === "thr_failed") throw new Error("offline");
+        if (threadId === "thr_failed") {
+          throw new Error("offline");
+        }
         return makeThreadResponse({
           id: threadId,
           environmentId: threadId === "thr_open" ? "env_open" : "env_work",
@@ -520,7 +526,9 @@ describe("task completion PR gate", () => {
           "plugins.callRpc",
           mockPrStatusRpc((input) =>
             Promise.try(({ environmentId }) => {
-              if (environmentId === "env_open") return pullRequest("open");
+              if (environmentId === "env_open") {
+                return pullRequest("open");
+              }
               lookupStarted.resolve(undefined);
               return lookup.promise;
             }, input),

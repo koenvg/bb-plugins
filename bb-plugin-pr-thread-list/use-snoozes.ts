@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { useRpc, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import { useRpc } from "@get-bb/plugin-sdk/app";
+import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { SNOOZES_CHANGED_CHANNEL, rpcContract } from "./contract";
 import { useLiveRpc } from "./live-rpc";
-import { activeSnoozes, canSnoozeSubtree, snoozesToEnd, type SnoozeControls } from "./snooze-model";
+import { activeSnoozes, canSnoozeSubtree, snoozesToEnd } from "./snooze-model";
+import type { SnoozeControls } from "./snooze-model";
 
 const NONE: Readonly<Record<string, number>> = {};
 const NO_GROUPS: Readonly<Record<string, string>> = {};
@@ -47,11 +49,19 @@ export function useSnoozes(
   const ending = useRef(new Set<string>());
   useEffect(() => {
     const storedGroups = new Set(Object.values(groups));
-    for (const group of ending.current) if (!storedGroups.has(group)) ending.current.delete(group);
-    if (!threadsReady || status !== "ready") return;
+    for (const group of ending.current) {
+      if (!storedGroups.has(group)) {
+        ending.current.delete(group);
+      }
+    }
+    if (!threadsReady || status !== "ready") {
+      return;
+    }
     for (const id of snoozesToEnd(threads, snoozes, groups)) {
       const group = groups[id];
-      if (group === undefined || ending.current.has(group)) continue;
+      if (group === undefined || ending.current.has(group)) {
+        continue;
+      }
       ending.current.add(group);
       void wake(id).catch(() => ending.current.delete(group));
     }

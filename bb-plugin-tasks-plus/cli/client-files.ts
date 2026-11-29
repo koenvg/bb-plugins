@@ -1,7 +1,9 @@
 import { resolve } from "node:path";
-import { PluginCliError, type BbPluginApi, type PluginCliContext } from "@get-bb/plugin-sdk";
+import { PluginCliError } from "@get-bb/plugin-sdk";
+import type { BbPluginApi, PluginCliContext } from "@get-bb/plugin-sdk";
 import { errorMessage } from "../shared/errors";
-import { CliError, type TasksDomain } from "./common";
+import { CliError } from "./common";
+import type { TasksDomain } from "./common";
 import { resolveMachineId } from "./boundary";
 
 async function resolveClientHostId(
@@ -10,10 +12,16 @@ async function resolveClientHostId(
   machine: string | undefined,
   ctx: PluginCliContext,
 ): Promise<string | undefined> {
-  if (machine !== undefined) return resolveMachineId(domain, machine);
-  if (!ctx.threadId) return undefined;
+  if (machine !== undefined) {
+    return resolveMachineId(domain, machine);
+  }
+  if (!ctx.threadId) {
+    return undefined;
+  }
   const thread = await bb.sdk.threads.get({ threadId: ctx.threadId });
-  if (!thread.environmentId) return undefined;
+  if (!thread.environmentId) {
+    return undefined;
+  }
   const environment = await bb.sdk.environments.get({
     environmentId: thread.environmentId,
   });
@@ -84,7 +92,9 @@ async function readTextOption(
   inline: string | undefined,
   file: string | undefined,
 ): Promise<string | undefined> {
-  if (file === undefined) return inline;
+  if (file === undefined) {
+    return inline;
+  }
   const path = resolve(ctx.cwd ?? process.cwd(), file);
   if (/^\/(?:dev\/(?:stdin|fd\/0)|proc\/(?:self|thread-self|[0-9]+)\/fd\/0)$/.test(path)) {
     throw new CliError(
@@ -98,7 +108,9 @@ async function readTextOption(
     }
     return text;
   } catch (error) {
-    if (error instanceof PluginCliError) throw error;
+    if (error instanceof PluginCliError) {
+      throw error;
+    }
     throw new CliError(`could not read ${file}: ${errorMessage(error)}`);
   }
 }
@@ -112,8 +124,9 @@ async function readWebhookConfigFile(
 ): Promise<string> {
   try {
     const path = resolve(ctx.cwd ?? process.cwd(), file);
-    if (/^\/(?:dev|proc)(?:\/|$)/.test(path))
+    if (/^\/(?:dev|proc)(?:\/|$)/.test(path)) {
       throw new Error("Device and process files are not supported");
+    }
     const hostId = await resolveClientHostId(bb, domain, machine, ctx);
     const result = await bb.sdk.files.read({
       ...(hostId ? { hostId } : {}),
@@ -124,8 +137,9 @@ async function readWebhookConfigFile(
       result.contentEncoding !== "utf8" ||
       result.sizeBytes > 8192 ||
       Buffer.byteLength(result.content) > 8192
-    )
+    ) {
       throw new Error("Secret file must contain at most 8192 bytes of readable text");
+    }
     return result.content;
   } catch {
     throw new CliError("Could not read webhook config file", { code: "webhook_file_error" });

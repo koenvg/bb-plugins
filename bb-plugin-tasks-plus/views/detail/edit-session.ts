@@ -59,8 +59,12 @@ export function createTaskEditSession<Confirmation = undefined>(
     });
   const flush = (): Promise<SaveOutcome> => {
     clearTimer();
-    if (running) return running;
-    if (!snapshot.pending) return Promise.resolve({ ok: true });
+    if (running) {
+      return running;
+    }
+    if (!snapshot.pending) {
+      return Promise.resolve({ ok: true });
+    }
     publish({ saving: true, error: null });
     const { promise, resolve, reject } = Promise.withResolvers<SaveOutcome>();
     const saveNext = async () => {
@@ -88,7 +92,9 @@ export function createTaskEditSession<Confirmation = undefined>(
         }
         const draft = { ...snapshot.draft };
         for (const key of Object.keys(attempt) as (keyof TaskEditPatch)[]) {
-          if (!(key in pending)) Reflect.deleteProperty(draft, key);
+          if (!(key in pending)) {
+            Reflect.deleteProperty(draft, key);
+          }
         }
         publish({
           draft,
@@ -113,7 +119,9 @@ export function createTaskEditSession<Confirmation = undefined>(
       publish({ draft: { ...snapshot.draft, ...patch }, pending: true });
       cancelTimer?.();
       // After a failure only an explicit flush/retry attempts another write.
-      if (snapshot.error) return;
+      if (snapshot.error) {
+        return;
+      }
       cancelTimer = schedule(() => {
         void flush();
       }, delayMs);

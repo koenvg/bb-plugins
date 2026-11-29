@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 import { fail as missingValue } from "node:assert/strict";
-import { makeAttachment } from "../test-fixtures.js";
+import { makeAttachment, rpcInput } from "../test-fixtures.js";
 import { StrictMode } from "react";
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { rpcInput } from "../test-fixtures.js";
 import {
   acceptNavigation,
   Panel,
@@ -64,7 +63,9 @@ describe("retained preview safety", () => {
     const slot = setup("all", {
       getTaskByKey: (raw) => {
         const key = rpcInput(raw).taskKey;
-        if (key === "TSK-2" && ++bReads === 1) return old.promise;
+        if (key === "TSK-2" && (bReads += 1) === 1) {
+          return old.promise;
+        }
         return { task: tasks.find((task) => task.key === key) };
       },
     });
@@ -90,7 +91,9 @@ describe("retained preview safety", () => {
     let failure = false;
     const slot = setup("all?task=TSK-1", {
       getTaskByKey: () => {
-        if (failure) throw new Error("Read offline");
+        if (failure) {
+          throw new Error("Read offline");
+        }
         return { task: tasks[0] };
       },
     });

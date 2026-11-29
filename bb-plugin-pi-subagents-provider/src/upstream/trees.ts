@@ -19,8 +19,9 @@ const modes: Record<string, string> = {
   "160000": "commit",
 };
 function id(value: unknown): string {
-  if (typeof value !== "string" || !/^[0-9a-f]{40}$/.test(value))
+  if (typeof value !== "string" || !/^[0-9a-f]{40}$/.test(value)) {
     throw new Error("Incomplete tree metadata");
+  }
   return value;
 }
 function field(value: unknown, name: string): unknown {
@@ -29,7 +30,9 @@ function field(value: unknown, name: string): unknown {
     : undefined;
 }
 function parseEntries(input: unknown): Entry[] {
-  if (!Array.isArray(input) || input.length >= 100_000) throw new Error("Incomplete tree coverage");
+  if (!Array.isArray(input) || input.length >= 100_000) {
+    throw new Error("Incomplete tree coverage");
+  }
   const seen = new Set<string>();
   return input.map((entry) => {
     if (
@@ -42,8 +45,9 @@ function parseEntries(input: unknown): Entry[] {
       entry.path.split("/").some((p: string) => !p || p === "." || p === "..") ||
       seen.has(entry.path) ||
       modes[entry.mode] !== entry.type
-    )
+    ) {
       throw new Error("Incomplete tree coverage");
+    }
     seen.add(entry.path);
     return { path: entry.path, type: entry.type, mode: entry.mode, sha: id(entry.sha) };
   });
@@ -53,21 +57,26 @@ function parseEntries(input: unknown): Entry[] {
 function verifyTreeHashes(root: string, entries: Entry[]) {
   const directories = new Map<string, string>([["", root]]);
   const groups = new Map<string, Entry[]>([["", []]]);
-  for (const e of entries)
+  for (const e of entries) {
     if (e.type === "tree") {
       directories.set(e.path, e.sha);
       groups.set(e.path, []);
     }
+  }
   for (const e of entries) {
     const parent = e.path.includes("/") ? e.path.slice(0, e.path.lastIndexOf("/")) : "";
     const group = groups.get(parent);
-    if (!group) throw new Error("Incomplete tree coverage");
+    if (!group) {
+      throw new Error("Incomplete tree coverage");
+    }
     group.push(e);
   }
   const name = (e: Entry) => e.path.slice(e.path.lastIndexOf("/") + 1);
   for (const [path, expected] of directories) {
     const group = groups.get(path);
-    if (!group) throw new Error("Incomplete tree coverage");
+    if (!group) {
+      throw new Error("Incomplete tree coverage");
+    }
     const sorted = group.sort((a, b) =>
       Buffer.compare(
         Buffer.from(name(a) + (a.type === "tree" ? "/" : "")),
@@ -86,7 +95,9 @@ function verifyTreeHashes(root: string, entries: Entry[]) {
       .update(`tree ${content.length}\0`)
       .update(content)
       .digest("hex");
-    if (hash !== expected) throw new Error("Incomplete tree coverage");
+    if (hash !== expected) {
+      throw new Error("Incomplete tree coverage");
+    }
   }
 }
 
@@ -95,11 +106,14 @@ export function treeCoverage(prefix: string, get: ReadPage) {
   const cache = new Map<string, Map<string, string>>();
   async function tree(revision: string) {
     const cached = cache.get(revision);
-    if (cached) return cached;
+    if (cached) {
+      return cached;
+    }
     const response = await get(`${prefix}/git/trees/${revision}?recursive=1`);
     const d = response.data;
-    if (response.next || d.sha !== revision || d.truncated !== false)
+    if (response.next || d.sha !== revision || d.truncated !== false) {
       throw new Error("Incomplete tree coverage");
+    }
     const entries = parseEntries(d.tree);
     verifyTreeHashes(revision, entries);
     const files = new Map(
@@ -113,17 +127,21 @@ export function treeCoverage(prefix: string, get: ReadPage) {
       !Array.isArray(metadata.parents) ||
       metadata.parents.length < 1 ||
       metadata.parents.length > 32
-    )
+    ) {
       throw new Error("Incomplete tree metadata");
+    }
     const parentId = id(field(metadata.parents[0], "sha"));
     const parent = await get(`${prefix}/commits/${parentId}?per_page=100&page=1`);
-    if (parent.data.sha !== parentId) throw new Error("Incomplete tree metadata");
+    if (parent.data.sha !== parentId) {
+      throw new Error("Incomplete tree metadata");
+    }
     const before = await tree(id(field(field(parent.data.commit, "tree"), "sha")));
     const after = await tree(id(field(field(metadata.commit, "tree"), "sha")));
     const changed = new Set(
       [...before.keys(), ...after.keys()].filter((p) => before.get(p) !== after.get(p)),
     );
-    if (changed.size !== files.size || [...changed].some((p) => !files.has(p)))
+    if (changed.size !== files.size || [...changed].some((p) => !files.has(p))) {
       throw new Error("Commit file list disagrees with complete trees");
+    }
   };
 }

@@ -109,7 +109,7 @@ it("rejects an attachment response overtaken by a real attachment change", async
         listTasks: (raw) => ({ tasks: rpcInput(raw).activeOnly ? [] : [first], nextCursor: null }),
         listLabels: () => ({ labels: [] }),
         listAttachments: () =>
-          ++reads === 1
+          (reads += 1) === 1
             ? old.promise
             : { attachments: [makeAttachment(first.id), makeAttachment(first.id)] },
       },

@@ -1,10 +1,7 @@
 import type { PluginCommandRegistration } from "@get-bb/plugin-sdk/app";
 import { canRunTasksCommand, openTasksPanel, sendPanelIntent } from "./command-bridge.js";
-import {
-  canRunTaskDetailAction,
-  runTaskDetailAction,
-  type TaskDetailAction,
-} from "./task-detail-commands.js";
+import { canRunTaskDetailAction, runTaskDetailAction } from "./task-detail-commands.js";
+import type { TaskDetailAction } from "./task-detail-commands.js";
 
 export const TASK_DETAIL_COMMANDS = [
   { id: "task-change-status", title: "Tasks: Change status", action: "status" },

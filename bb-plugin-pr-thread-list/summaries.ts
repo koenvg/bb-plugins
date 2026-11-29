@@ -28,12 +28,18 @@ async function eachLimited<T>(
     {
       const runStep = async () => {
         {
-          const item = items[next++];
-          if (item !== undefined) await run(item);
+          const index = next;
+          next += 1;
+          const item = items[index];
+          if (item !== undefined) {
+            await run(item);
+          }
         }
       };
       for await (const _ of (async function* () {
-        while (next < items.length) yield runStep();
+        while (next < items.length) {
+          yield runStep();
+        }
       })()) {
         continue;
       }
@@ -48,7 +54,9 @@ export async function listSummaries(sdk: Sdk): Promise<Summaries> {
     sdk.threads.list({ archived: false }),
   ]);
   const summaries: Record<string, unknown> = {};
-  if (!available) return { insightAvailable: false, summaries };
+  if (!available) {
+    return { insightAvailable: false, summaries };
+  }
   await eachLimited(
     threads.filter((thread) => thread.archivedAt === null),
     PARALLEL_READS,
@@ -58,8 +66,9 @@ export async function listSummaries(sdk: Sdk): Promise<Summaries> {
           threadId: id,
           pluginId: INSIGHT_PLUGIN_ID,
         });
-        if (metadata[INSIGHT_METADATA_KEY] !== undefined)
+        if (metadata[INSIGHT_METADATA_KEY] !== undefined) {
           summaries[id] = metadata[INSIGHT_METADATA_KEY];
+        }
       } catch {
         /* One unreadable thread must not hide the others. */
       }
@@ -69,8 +78,12 @@ export async function listSummaries(sdk: Sdk): Promise<Summaries> {
 }
 
 function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (typeof value !== "object" || value === null) return value;
+  if (Array.isArray(value)) {
+    return value.map(canonical);
+  }
+  if (typeof value !== "object" || value === null) {
+    return value;
+  }
   return Object.fromEntries(
     Object.keys(value)
       .sort()

@@ -1,12 +1,8 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PluginNavPanelProps } from "@get-bb/plugin-sdk/app";
 import { useProjects } from "./data.js";
-import {
-  useTasksNavigation,
-  type ResolvedTasksRoute,
-  type TasksNavigation,
-  type TasksRoute,
-} from "./routes.js";
+import { useTasksNavigation } from "./routes.js";
+import type { ResolvedTasksRoute, TasksNavigation, TasksRoute } from "./routes.js";
 import { storeViewMode } from "./view-preference.js";
 import { BrowseEntryState, useBrowseRoute } from "./browse-entry.js";
 import { TasksTopbar } from "./topbar.js";
@@ -26,7 +22,8 @@ import { TasksRefreshProvider } from "./refresh.js";
 import { ShortcutProvider, useShortcuts } from "./shortcut-provider.js";
 import { ShortcutHelpDialog } from "./shortcut-help-dialog.js";
 import { ProjectSwitcher } from "./project-switcher.js";
-import { useCommandNavigator, usePanelIntents, type PanelIntent } from "./command-bridge.js";
+import { useCommandNavigator, usePanelIntents } from "./command-bridge.js";
+import type { PanelIntent } from "./command-bridge.js";
 import { TaskCommandProvider } from "./task-detail-commands.js";
 
 const BOARD_MIN_WIDTH = 448;
@@ -89,13 +86,17 @@ const TasksAppShellContent = ({ subPath: requestedSubPath }: PluginNavPanelProps
   const [boardUsable, setBoardUsable] = useState(true);
   useLayoutEffect(() => {
     const main = mainRef.current;
-    if (!main) return;
+    if (!main) {
+      return;
+    }
     const update = () => {
       const mainWidth = main.clientWidth;
       setBoardUsable(!(mainWidth > 0 && mainWidth < BOARD_MIN_WIDTH));
     };
     update();
-    if (typeof ResizeObserver === "undefined") return;
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
     const observer = new ResizeObserver(update);
     observer.observe(main);
     return () => observer.disconnect();

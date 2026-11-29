@@ -2,25 +2,23 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useBbNavigate } from "@get-bb/plugin-sdk/app";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { ListView, type VisibleTaskOrder } from "../views/list/index.js";
+import { ListView } from "../views/list/index.js";
+import type { VisibleTaskOrder } from "../views/list/index.js";
 import { DetailView } from "../views/detail/index.js";
 import { useTasksSession } from "../views/detail/task-session.js";
 import { useAdjacentTaskPreviews, useTaskPreviews } from "./task-data.js";
 import { ShortcutOwner } from "./shortcut-provider.js";
-import { TicketPanelContent, useOpenTicketPanel, type TicketAttachment } from "./ticket-panel.js";
-import {
-  canRestoreBrowseFocus,
-  useBrowseFocus,
-  useBrowseShortcuts,
-  type BrowseFocusTarget,
-} from "./browse-keyboard.js";
+import { TicketPanelContent, useOpenTicketPanel } from "./ticket-panel.js";
+import type { TicketAttachment } from "./ticket-panel.js";
+import { canRestoreBrowseFocus, useBrowseFocus, useBrowseShortcuts } from "./browse-keyboard.js";
+import type { BrowseFocusTarget } from "./browse-keyboard.js";
 import {
   PANEL_PATH,
   TaskLinkNavigationContext,
   tasksRouteToSubPath,
   useTasksNavigation,
-  type ResolvedTasksRoute,
 } from "./routes.js";
+import type { ResolvedTasksRoute } from "./routes.js";
 
 export type BrowseRoute = Extract<ResolvedTasksRoute, { kind: "all" | "active" | "project" }>;
 
@@ -36,7 +34,9 @@ export const BrowseWorkspace = ({
   const navigate = useBbNavigate();
   const navigation = useTasksNavigation();
   const session = useTasksSession();
-  if (!session) throw new Error("Browse workspace requires a tasks session");
+  if (!session) {
+    throw new Error("Browse workspace requires a tasks session");
+  }
   const [order, setOrder] = useState<VisibleTaskOrder & { scope: string }>({
     keys: [],
     settled: false,
@@ -101,7 +101,9 @@ export const BrowseWorkspace = ({
   const commitSelection = useCallback(
     (taskKey: string | null) => {
       const origin = clearing.current;
-      if (taskKey === null && origin.pending) return;
+      if (taskKey === null && origin.pending) {
+        return;
+      }
       origin.pending = taskKey === null;
       navigate.toPluginPanel(PANEL_PATH, {
         subPath: tasksRouteToSubPath({
@@ -134,13 +136,21 @@ export const BrowseWorkspace = ({
       openTicket();
       void session.request(() => {
         // A saved navigation must still point at a confirmed visible result.
-        if (target && (!latestOrder.current.settled || !latestOrder.current.keys.includes(taskKey)))
+        if (
+          target &&
+          (!latestOrder.current.settled || !latestOrder.current.keys.includes(taskKey))
+        ) {
           return;
+        }
         // Only an accepted destination consumes its reveal. A failed request
         // retains this callback for Retry, while cancellation consumes nothing.
         revealedSelection.current = taskKey;
-        if (target) armFocus(taskKey, target);
-        if (taskKey !== selectedKey || !target) commitSelection(taskKey);
+        if (target) {
+          armFocus(taskKey, target);
+        }
+        if (taskKey !== selectedKey || !target) {
+          commitSelection(taskKey);
+        }
       });
     },
     [session, commitSelection, selectedKey, cancelFocus, armFocus, openTicket],
@@ -163,17 +173,24 @@ export const BrowseWorkspace = ({
   const openTaskLink = useCallback(
     (taskKey: string) => {
       const key = taskKey.toUpperCase();
-      if (order.keys.includes(key)) requestSelection(key);
-      else navigation.go({ kind: "task", taskKey });
+      if (order.keys.includes(key)) {
+        requestSelection(key);
+      } else {
+        navigation.go({ kind: "task", taskKey });
+      }
     },
     [order.keys, requestSelection, navigation],
   );
   const onMissing = useCallback(
     (taskKey: string, stillUnavailable: () => boolean = () => true) => {
-      if (taskKey !== selectedKey) return;
+      if (taskKey !== selectedKey) {
+        return;
+      }
       cancelFocus();
       void session.request(() => {
-        if (stillUnavailable()) commitSelection(null);
+        if (stillUnavailable()) {
+          commitSelection(null);
+        }
       });
     },
     [selectedKey, session, commitSelection, cancelFocus],
@@ -181,7 +198,9 @@ export const BrowseWorkspace = ({
   // A restored or externally accepted selection reveals the native Ticket tab.
   // Closing or switching tabs alone must not trigger an automatic reopen.
   useEffect(() => {
-    if (selectedKey && selectedKey !== revealedSelection.current) openTicket();
+    if (selectedKey && selectedKey !== revealedSelection.current) {
+      openTicket();
+    }
     revealedSelection.current = selectedKey;
   }, [selectedKey, openTicket]);
   const unavailableContext = useMemo(
@@ -227,9 +246,13 @@ export const BrowseWorkspace = ({
   useLayoutEffect(() => {
     const list = listRef.current;
     const detail = detailRef.current;
-    if (!list || !detail) return;
+    if (!list || !detail) {
+      return;
+    }
     const requestedReturn = lastReturnedFocus.current !== returnFocusRevision;
-    if (requestedReturn && recovering) return;
+    if (requestedReturn && recovering) {
+      return;
+    }
     lastReturnedFocus.current = returnFocusRevision;
     // Hiding a mounted pane must not leave its controls holding keyboard focus.
     // Resize never focuses an editor, nor steals focus from another BB pane.

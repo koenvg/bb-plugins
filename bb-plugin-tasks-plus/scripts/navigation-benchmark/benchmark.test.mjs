@@ -242,8 +242,10 @@ test("bounded driver warms ten keys, records 36 paired movements, and removes on
       }),
     waitForFunction: (fn, arg) =>
       Promise.try(() => {
-        for (let i = 0; i < 100; i++) {
-          if (fn(arg)) return;
+        for (let i = 0; i < 100; i += 1) {
+          if (fn(arg)) {
+            return;
+          }
           time += 16;
           frames.shift()?.();
         }

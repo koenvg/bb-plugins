@@ -27,8 +27,9 @@ const ids = (value: unknown): string[] =>
 export function readPreferences(storage: Store | undefined = localStore()): ListOptions {
   try {
     const parsed: unknown = JSON.parse(storage?.getItem(STORAGE_KEY) ?? "null");
-    if (!parsed || typeof parsed !== "object" || !("version" in parsed) || parsed.version !== 1)
+    if (!parsed || typeof parsed !== "object" || !("version" in parsed) || parsed.version !== 1) {
       return DEFAULT_PREFERENCES;
+    }
     const value = parsed as Record<string, unknown>;
     const lifecycles = Array.isArray(value.lifecycles)
       ? value.lifecycles.filter((v): v is "active" | "archived" => oneOf(v, ["active", "archived"]))

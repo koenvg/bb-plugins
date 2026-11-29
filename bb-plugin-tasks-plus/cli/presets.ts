@@ -3,9 +3,10 @@ import {
   tasksRpcContract,
   presetReasoningLevelSchema,
   PRESET_PERMISSION_MODES,
-  type Preset,
 } from "../shared/contract";
-import { JSON_OPTION, CliError, guard, groupCommand, type TasksDomain } from "./common";
+import type { Preset } from "../shared/contract";
+import { JSON_OPTION, CliError, guard, groupCommand } from "./common";
+import type { TasksDomain } from "./common";
 import { listPresets, resolvePreset, resolveMachineId } from "./boundary";
 import { detail, table } from "./format";
 
@@ -19,12 +20,16 @@ function presetEnvironmentKind(
   value: (typeof PRESET_ENVIRONMENTS)[number] | undefined,
   fallback: Preset["environmentKind"],
 ): Preset["environmentKind"] {
-  if (value === undefined) return fallback;
+  if (value === undefined) {
+    return fallback;
+  }
   return value === "worktree" ? "new-worktree" : "project-default";
 }
 
 function presetServiceTier(value: string | undefined): string | null | undefined {
-  if (value === undefined) return undefined;
+  if (value === undefined) {
+    return undefined;
+  }
   return value === "none" ? null : value;
 }
 
@@ -33,7 +38,9 @@ function validatePresetTargetOptions(input: {
   baseBranch: string | undefined;
   machine: string | undefined;
 }): void {
-  if (input.environmentKind === "new-worktree") return;
+  if (input.environmentKind === "new-worktree") {
+    return;
+  }
   if (input.baseBranch !== undefined) {
     throw new CliError("--base-branch requires --environment worktree");
   }

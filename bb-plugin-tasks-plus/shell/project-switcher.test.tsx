@@ -282,8 +282,9 @@ describe("Tasks project switcher", () => {
     fireEvent.change(input, { target: { value: "nothing matches" } });
     await slot.findByText("No matching projects");
     expect(slot.queryAllByRole("option")).toHaveLength(0);
-    for (const key of ["n", "p", "Enter"])
+    for (const key of ["n", "p", "Enter"]) {
       fireEvent.keyDown(input, { key, ctrlKey: key !== "Enter" });
+    }
     expect(slot.onSelect).not.toHaveBeenCalled();
   });
 
@@ -299,7 +300,9 @@ describe("Tasks project switcher", () => {
     await slot.findByText(message);
     expect(slot.queryAllByRole("option", { selected: true })).toHaveLength(0);
     fireEvent.keyDown(input, { key: "Enter" });
-    for (const option of slot.queryAllByRole("option")) fireEvent.click(option);
+    for (const option of slot.queryAllByRole("option")) {
+      fireEvent.click(option);
+    }
     expect(slot.onSelect).not.toHaveBeenCalled();
     if (state.error) {
       const retry = slot.getByRole("button", { name: "Retry projects" });

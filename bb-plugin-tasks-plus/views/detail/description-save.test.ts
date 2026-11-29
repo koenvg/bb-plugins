@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createDescriptionSaver, type DescriptionSaveOutcome } from "./description-save.js";
+import { createDescriptionSaver } from "./description-save.js";
+import type { DescriptionSaveOutcome } from "./description-save.js";
 
 function manualTimer() {
   let queued: (() => void) | undefined;
@@ -7,7 +8,9 @@ function manualTimer() {
     schedule(run: () => void) {
       queued = run;
       return () => {
-        if (queued === run) queued = undefined;
+        if (queued === run) {
+          queued = undefined;
+        }
       };
     },
     fire() {
@@ -89,7 +92,9 @@ describe("createDescriptionSaver", () => {
     const { timer, errors, saver } = setup((_taskId, markdown) =>
       Promise.try(() => {
         calls.push(markdown);
-        if (fail) throw new Error("network down");
+        if (fail) {
+          throw new Error("network down");
+        }
         return { ok: true };
       }),
     );

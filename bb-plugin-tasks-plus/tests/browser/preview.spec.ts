@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { origin } from "./fixture-origin";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+
 const filename = "investigation-with-a-long-filename-and-important-observations.MARKDOWN";
 const source =
   "\uFEFF---\r\ntitle: Investigation\r\n---\r\n\r\n# Investigation\r\n\r\nA generic task report. Read the findings without changing the task.\r\n\r\n## Findings\r\n\r\n- [x] Keep downloads unchanged\r\n- [ ] Check the next step\r\n\r\n[external](https://example.org) ![chart](./chart.png)\r\n\r\n| Observation | Value | Notes |\r\n| --- | --- | --- |\r\n| attachment-identity | fulfilled | " +
@@ -12,8 +13,12 @@ function previewGeometry(element: Element) {
   const panel = element.querySelector(".attachment-preview") ?? element;
   const toolbar = panel.querySelector(".attachment-preview-toolbar");
   const body = panel.querySelector(".attachment-preview-body");
-  if (!toolbar) throw new Error("Missing attachment preview toolbar");
-  if (!body) throw new Error("Missing attachment preview body");
+  if (!toolbar) {
+    throw new Error("Missing attachment preview toolbar");
+  }
+  if (!body) {
+    throw new Error("Missing attachment preview body");
+  }
   return {
     panel: panel.getBoundingClientRect().toJSON(),
     toolbar: toolbar.getBoundingClientRect().toJSON(),
@@ -72,15 +77,25 @@ for (const width of [1280, 390]) {
     await dialog.getByRole("button", { name: "Preview", exact: true }).focus();
     const geometry = await page.evaluate(() => {
       const panel = document.querySelector(".attachment-preview");
-      if (!panel) throw new Error("Missing attachment preview panel");
+      if (!panel) {
+        throw new Error("Missing attachment preview panel");
+      }
       const body = panel.querySelector(".attachment-preview-body");
       const prose = panel.querySelector(".mr-prose");
       const code = panel.querySelector("pre");
-      if (!body) throw new Error("Missing attachment preview body");
-      if (!prose) throw new Error("Missing attachment preview prose");
-      if (!code) throw new Error("Missing attachment preview code block");
+      if (!body) {
+        throw new Error("Missing attachment preview body");
+      }
+      if (!prose) {
+        throw new Error("Missing attachment preview prose");
+      }
+      if (!code) {
+        throw new Error("Missing attachment preview code block");
+      }
       const active = document.activeElement;
-      if (!active) throw new Error("Missing focused element in preview");
+      if (!active) {
+        throw new Error("Missing focused element in preview");
+      }
       return {
         pageOverflow: document.documentElement.scrollWidth > innerWidth,
         panelWidth: panel.getBoundingClientRect().width,
@@ -167,11 +182,15 @@ for (const width of [1280, 390]) {
       const close = [
         ...document.querySelectorAll<HTMLButtonElement>(".attachment-preview button"),
       ].find((element) => element.textContent === "Close");
-      if (!close) throw new Error("Missing attachment preview close button");
+      if (!close) {
+        throw new Error("Missing attachment preview close button");
+      }
       close.click();
       window.dispatchEvent(new Event("fixture-listbox"));
       const listbox = document.querySelector<HTMLElement>('select[aria-label="Newer choices"]');
-      if (!listbox) throw new Error("Missing replacement listbox");
+      if (!listbox) {
+        throw new Error("Missing replacement listbox");
+      }
       listbox.focus();
     });
     const listbox = page.getByRole("listbox", { name: "Newer choices" });
@@ -246,8 +265,9 @@ for (const width of [1280, 390]) {
         expect(dialog.getByRole("button", { name, exact: true })).toBeInViewport(),
       );
       await expect(dialog.getByRole("link", { name: "Download" })).toBeInViewport();
-      if (mode === "error")
+      if (mode === "error") {
         await expect(dialog.getByRole("button", { name: "Retry" })).toBeVisible();
+      }
     });
   }
 }

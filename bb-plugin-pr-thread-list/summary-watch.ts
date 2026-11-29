@@ -44,18 +44,26 @@ export async function watchSummaries({
   {
     const runStep = async () => {
       const summaries = await Promise.race([read().catch(() => null), aborted]);
-      if (signal.aborted) return { kind: "return", value: undefined } as const;
+      if (signal.aborted) {
+        return { kind: "return", value: undefined } as const;
+      }
       if (summaries !== null) {
         const next = summariesFingerprint(summaries);
-        if (last !== null && next !== last) onChange();
+        if (last !== null && next !== last) {
+          onChange();
+        }
         last = next;
       }
       await sleep(WATCH_INTERVAL_MS, signal);
     };
     for await (const stepResult of (async function* () {
-      while (!signal.aborted) yield runStep();
+      while (!signal.aborted) {
+        yield runStep();
+      }
     })()) {
-      if (stepResult?.kind === "return") return stepResult.value;
+      if (stepResult?.kind === "return") {
+        return stepResult.value;
+      }
     }
   }
 }

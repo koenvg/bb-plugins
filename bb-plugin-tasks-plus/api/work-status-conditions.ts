@@ -34,7 +34,9 @@ export function normalizeConditions(
     ? "unsupported_conditions"
     : undefined;
   const add = (applies: boolean, code: string) => {
-    if (applies) conditions.add(code);
+    if (applies) {
+      conditions.add(code);
+    }
   };
   add(value.checks.failed > 0, "checks_failed");
   add((value.checks.waiting ?? 0) > 0, "checks_waiting");
@@ -45,8 +47,9 @@ export function normalizeConditions(
   if (
     value.checks.failedNames.length > value.checks.failed ||
     value.reviewers.pendingNames.length > value.reviewers.pending
-  )
+  ) {
     reason = "contradictory_evidence";
+  }
 
   const decisions: Record<string, readonly unknown[]> = {
     mergeable: ["MERGEABLE", "CONFLICTING"],
@@ -54,10 +57,14 @@ export function normalizeConditions(
     reviewDecision: [null, "APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED"],
   };
   for (const [field, known] of Object.entries(decisions)) {
-    if (!(field in fields)) continue;
+    if (!(field in fields)) {
+      continue;
+    }
     const decision = fields[field];
     observations.push(`${field}: ${JSON.stringify(decision)}`);
-    if (!known.includes(decision)) reason = "unsupported_conditions";
+    if (!known.includes(decision)) {
+      reason = "unsupported_conditions";
+    }
   }
   add(fields.mergeable === "CONFLICTING" || fields.mergeStateStatus === "DIRTY", "conflicts");
   add(fields.reviewDecision === "CHANGES_REQUESTED", "changes_requested");
@@ -68,16 +75,21 @@ export function normalizeConditions(
   if ("unresolvedThreads" in fields) {
     const count = fields.unresolvedThreads;
     observations.push(`unresolvedThreads: ${JSON.stringify(count)}`);
-    if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0)
+    if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) {
       reason = "unsupported_conditions";
-    else add(count > 0, "unresolved_threads");
+    } else {
+      add(count > 0, "unresolved_threads");
+    }
   }
-  if (value.pr.state === "open" && conditions.has("draft")) reason = "contradictory_evidence";
+  if (value.pr.state === "open" && conditions.has("draft")) {
+    reason = "contradictory_evidence";
+  }
   const { queue, reason: queueReason } = normalizeQueue(fields.mergeQueue);
   reason ??= queueReason;
   add(queue?.state === "failed", "queue_failed");
-  if (queue && queue.state !== "unknown" && queue.state !== "failed")
+  if (queue && queue.state !== "unknown" && queue.state !== "failed") {
     conditions.add(`queue_${queue.state}`);
+  }
   return {
     conditions: [...conditions].sort(),
     readiness: reason

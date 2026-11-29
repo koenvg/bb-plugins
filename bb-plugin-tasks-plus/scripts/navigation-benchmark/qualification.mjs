@@ -3,13 +3,13 @@ export function createWarmthLedger({ now, expectedRevisions }) {
   let epoch = 0;
   let nextRead = 0;
   const entries = new Map();
-  const reads = [],
-    invalidations = [],
-    mutations = [],
-    errors = [];
+  const reads = [];
+  const invalidations = [];
+  const mutations = [];
+  const errors = [];
   const messageTypes = {};
   function invalidate(reason, channel = null) {
-    invalidations.push({ epoch: ++epoch, time: now(), reason, channel });
+    invalidations.push({ epoch: (epoch += 1), time: now(), reason, channel });
   }
   function inspect(key) {
     const entry = entries.get(key);
@@ -29,22 +29,24 @@ export function createWarmthLedger({ now, expectedRevisions }) {
     invalidate,
     inspect,
     beginRead(key) {
-      return { id: ++nextRead, key, epoch, startTime: now() };
+      return { id: (nextRead += 1), key, epoch, startTime: now() };
     },
     confirm(token, revision) {
       const accepted = token.epoch === epoch && revision === expectedRevisions[token.key];
       reads.push({ ...token, revision, endTime: now(), accepted });
-      if (revision !== expectedRevisions[token.key])
+      if (revision !== expectedRevisions[token.key]) {
         errors.push({
           key: token.key,
           expected: expectedRevisions[token.key],
           actual: revision,
           reason: "Dataset revision changed.",
         });
+      }
       // A stale completion is recorded, but cannot replace a newer current entry.
       const previous = entries.get(token.key);
-      if (!previous || token.id >= previous.id)
+      if (!previous || token.id >= previous.id) {
         entries.set(token.key, { id: token.id, epoch: accepted ? epoch : -1, revision });
+      }
     },
     failedRead(token, reason) {
       reads.push({ ...token, endTime: now(), accepted: false, reason });
@@ -109,13 +111,18 @@ export function installQualificationObservers(win, expectedRevisions) {
   class ObservedSocket extends OriginalSocket {
     constructor(...args) {
       super(...args);
-      sockets++;
-      for (const name of ["open", "close", "error"])
+      sockets += 1;
+      for (const name of ["open", "close", "error"]) {
         listen(this, name, () => {
-          if (!disposed) ledger.invalidate("connection-" + name);
+          if (!disposed) {
+            ledger.invalidate("connection-" + name);
+          }
         });
+      }
       listen(this, "message", (event) => {
-        if (disposed) return;
+        if (disposed) {
+          return;
+        }
         try {
           ledger.message(JSON.parse(event.data));
         } catch {
@@ -131,16 +138,22 @@ export function installQualificationObservers(win, expectedRevisions) {
     if (method === "getTaskByKey") {
       try {
         const key = JSON.parse(options?.body).taskKey;
-        if (Object.hasOwn(expectedRevisions, key)) token = ledger.beginRead(key);
+        if (Object.hasOwn(expectedRevisions, key)) {
+          token = ledger.beginRead(key);
+        }
       } catch {
         ledger.coverageError("Unparsed task lookup input.");
       }
-    } else if (method && !/^(get|list|sidebar)/.test(method)) ledger.mutation(method);
+    } else if (method && !/^(get|list|sidebar)/.test(method)) {
+      ledger.mutation(method);
+    }
     let response;
     try {
       response = await originalFetch.call(this, input, options);
     } catch (error) {
-      if (token && !disposed) ledger.failedRead(token, "Fetch rejected.");
+      if (token && !disposed) {
+        ledger.failedRead(token, "Fetch rejected.");
+      }
       throw error;
     }
     if (token && !disposed) {
@@ -148,14 +161,20 @@ export function installQualificationObservers(win, expectedRevisions) {
         .clone()
         .json()
         .then((body) => {
-          if (disposed) return;
-          if (response.ok && body.ok === true && body.result?.task?.key === token.key)
+          if (disposed) {
+            return;
+          }
+          if (response.ok && body.ok === true && body.result?.task?.key === token.key) {
             ledger.confirm(token, body.result.task.updatedAt);
-          else ledger.failedRead(token, "Lookup did not confirm this task.");
+          } else {
+            ledger.failedRead(token, "Lookup did not confirm this task.");
+          }
           return;
         })
         .catch(() => {
-          if (!disposed) ledger.coverageError("Unparsed lookup response.");
+          if (!disposed) {
+            ledger.coverageError("Unparsed lookup response.");
+          }
         });
       pending.add(work);
       void work.finally(() => pending.delete(work));
@@ -168,26 +187,36 @@ export function installQualificationObservers(win, expectedRevisions) {
   listen(win, "online", () => ledger.invalidate("online"));
   listen(win, "pagehide", () => ledger.invalidate("pagehide"));
   listen(win.document, "click", (event) => {
-    if (event.target?.closest?.('[aria-label="Refresh tasks"]'))
+    if (event.target?.closest?.('[aria-label="Refresh tasks"]')) {
       ledger.invalidate("manual-refresh");
+    }
   });
   listen(win, "keydown", (event) => {
     if (
       event.key?.toLowerCase() === "r" &&
       !event.target?.closest?.('input,textarea,[contenteditable="true"]')
-    )
+    ) {
       ledger.invalidate("possible-refresh-shortcut");
+    }
   });
   return {
     ledger,
     settle: () => Promise.all(pending),
     sockets: () => sockets,
     dispose() {
-      if (disposed) return;
+      if (disposed) {
+        return;
+      }
       disposed = true;
-      for (const remove of cleanup) remove();
-      if (win.fetch === observedFetch) win.fetch = originalFetch;
-      if (win.WebSocket === ObservedSocket) win.WebSocket = OriginalSocket;
+      for (const remove of cleanup) {
+        remove();
+      }
+      if (win.fetch === observedFetch) {
+        win.fetch = originalFetch;
+      }
+      if (win.WebSocket === ObservedSocket) {
+        win.WebSocket = OriginalSocket;
+      }
     },
   };
 }

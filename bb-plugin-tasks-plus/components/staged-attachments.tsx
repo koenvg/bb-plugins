@@ -1,12 +1,13 @@
-import { useCallback, useRef, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useRef } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import File01Icon from "@hugeicons/core-free-icons/File01Icon";
 import { cn } from "@/lib/utils";
-import { MAX_ATTACHMENT_SIZE_BYTES } from "../shared/attachments.js";
+import { MAX_ATTACHMENT_SIZE_BYTES, formatFileSize } from "../shared/attachments.js";
 import { errorMessage } from "../shared/errors.js";
-import { formatFileSize } from "../shared/attachments.js";
-import { uploadAttachment, type AttachmentOwnerRef } from "../views/detail/attachments.js";
+import { uploadAttachment } from "../views/detail/attachments.js";
+import type { AttachmentOwnerRef } from "../views/detail/attachments.js";
 
 export interface StagedAttachment {
   id: number;
@@ -20,16 +21,20 @@ export interface StagedAttachment {
 let nextStagedId = 0;
 
 export function stageFiles(files: readonly File[]): StagedAttachment[] {
-  return files.map((file) =>
-    file.size > MAX_ATTACHMENT_SIZE_BYTES
-      ? {
-          id: nextStagedId++,
-          file,
-          status: "oversized" as const,
-          error: `Over the 25 MB attachment limit (${formatFileSize(file.size)})`,
-        }
-      : { id: nextStagedId++, file, status: "staged" as const },
-  );
+  return files.map((file) => {
+    const oversized = file.size > MAX_ATTACHMENT_SIZE_BYTES;
+    const id = nextStagedId;
+    nextStagedId += 1;
+    if (oversized) {
+      return {
+        id,
+        file,
+        status: "oversized",
+        error: `Over the 25 MB attachment limit (${formatFileSize(file.size)})`,
+      };
+    }
+    return { id, file, status: "staged" };
+  });
 }
 
 export async function uploadStagedAttachments(
@@ -59,7 +64,9 @@ export function settleStagedUploads(
 ): StagedAttachment[] {
   return files.flatMap((entry) => {
     const failure = failed.find((candidate) => candidate.id === entry.id);
-    if (failure) return [failure];
+    if (failure) {
+      return [failure];
+    }
     return staged.some((candidate) => candidate.id === entry.id) ? [] : [entry];
   });
 }
@@ -71,7 +78,9 @@ export function useStagedAttachmentRetry(
   const retryingRef = useRef(new Set<number>());
   return async (entry: StagedAttachment) => {
     const { file, owner } = entry;
-    if (owner === undefined || retryingRef.current.has(entry.id)) return;
+    if (owner === undefined || retryingRef.current.has(entry.id)) {
+      return;
+    }
     retryingRef.current.add(entry.id);
     setPendingFiles((files) =>
       files.map((candidate) =>
@@ -100,14 +109,18 @@ export function useStagedAttachmentRetry(
 const ChipThumbnail = ({ file }: { file: File }) => {
   const attachPreview = useCallback(
     (image: HTMLImageElement | null) => {
-      if (!image) return;
+      if (!image) {
+        return;
+      }
       const url = URL.createObjectURL(file);
       image.src = url;
       return () => URL.revokeObjectURL(url);
     },
     [file],
   );
-  if (typeof URL.createObjectURL !== "function") return null;
+  if (typeof URL.createObjectURL !== "function") {
+    return null;
+  }
   return (
     <img
       ref={attachPreview}

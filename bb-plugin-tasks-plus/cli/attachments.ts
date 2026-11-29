@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
-import { cliCommand, type BbPluginApi } from "@get-bb/plugin-sdk";
+import { cliCommand } from "@get-bb/plugin-sdk";
+import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import type { TasksApiStore } from "../api";
 import {
   publishAttachmentChanged,
@@ -15,8 +16,8 @@ import {
   KEY_POSITIONAL,
   guard,
   groupCommand,
-  type TasksDomain,
 } from "./common";
+import type { TasksDomain } from "./common";
 import { resolveTask } from "./boundary";
 import {
   resolveClientHostId,
@@ -170,7 +171,9 @@ export function attachmentCommands(bb: BbPluginApi, store: TasksApiStore, domain
               }),
             ),
           );
-          if (!result.ok) throw new CliError(result.error.message);
+          if (!result.ok) {
+            throw new CliError(result.error.message);
+          }
           if (!result.deleted) {
             throw new CliError(`attachment not found: ${attachmentId}`, {
               code: "attachment_not_found",

@@ -9,16 +9,19 @@ import { tasksRpcContract } from "../shared/contract";
 import "./preview.css";
 
 const durationTransport = new URLSearchParams(window.location.search).has("durationTransport");
-if (durationTransport)
+if (durationTransport) {
   document.documentElement.dataset.theme =
     new URLSearchParams(window.location.search).get("theme") ?? "light";
+}
 async function durationRequest(method: string, input: unknown) {
   const response = await fetch(`/__task_duration_rpc/${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input ?? null),
   });
-  if (!response.ok) throw new Error(`Fixture RPC ${method}: ${response.status}`);
+  if (!response.ok) {
+    throw new Error(`Fixture RPC ${method}: ${response.status}`);
+  }
   return response.json();
 }
 
@@ -82,7 +85,7 @@ async function deliverChange(changeId?: string) {
     taskId: "task-1",
     ...(changeId ? { changeId } : {}),
   });
-  deliveredEvents++;
+  deliveredEvents += 1;
   window.dispatchEvent(new Event("fixture-update"));
 }
 const label = {
@@ -145,7 +148,9 @@ const Fixture = () => {
     const updated = () => refresh((value) => value + 1);
     const accepted = () => {
       const call = slot.inspection.navigateCalls.at(-1);
-      if (call?.method === "toPluginPanel") setSubPath(call.options?.subPath ?? "");
+      if (call?.method === "toPluginPanel") {
+        setSubPath(call.options?.subPath ?? "");
+      }
     };
     window.addEventListener("fixture-accept-navigation", accepted);
     window.addEventListener("keydown", handler);
@@ -216,9 +221,11 @@ const Fixture = () => {
                 setPaletteHandoffs((value) => value + 1);
                 pending?.();
               };
-              if (new URLSearchParams(window.location.search).has("delayedPaletteHandoff"))
+              if (new URLSearchParams(window.location.search).has("delayedPaletteHandoff")) {
                 window.setTimeout(handoff, 150);
-              else handoff();
+              } else {
+                handoff();
+              }
             }}
           >
             <Dialog.Title>Fixture command palette</Dialog.Title>
@@ -261,7 +268,7 @@ const slot = renderSlot(
       }),
       getTaskByKey: async (raw) => {
         if (refreshOrder) {
-          previewReads++;
+          previewReads += 1;
           window.dispatchEvent(new Event("fixture-update"));
           await pause();
         }
@@ -326,7 +333,9 @@ const slot = renderSlot(
     },
   },
 );
-if (durationTransport) Object.assign(window, { taskDurationFixture: slot.behavior });
+if (durationTransport) {
+  Object.assign(window, { taskDurationFixture: slot.behavior });
+}
 if (mentionRefresh) {
   window.addEventListener("fixture-update-mention-description", () => {
     const task = requireFixture(tasks[0], "tasks[0]");
@@ -336,6 +345,8 @@ if (mentionRefresh) {
 }
 
 function requireFixture<T>(value: T | null | undefined, label: string): T {
-  if (value == null) throw new Error(`Missing fixture value: ${label}`);
+  if (value == null) {
+    throw new Error(`Missing fixture value: ${label}`);
+  }
   return value;
 }

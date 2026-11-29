@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { prChecksSchema, prReviewersSchema, type TaskWorkStatus } from "../shared/contract.js";
+import { prChecksSchema, prReviewersSchema } from "../shared/contract.js";
+import type { TaskWorkStatus } from "../shared/contract.js";
 import { ageRichDetails } from "../shared/work-status-freshness.js";
 import { canonicalPrIdentity } from "./work-status-pr-identity.js";
 import { normalizeConditions } from "./work-status-conditions.js";
@@ -43,8 +44,12 @@ export function normalizeRichMetadata(metadata: unknown): RichObservation {
     metadata && typeof metadata === "object" && "prSummary" in metadata
       ? metadata.prSummary
       : undefined;
-  if (packet === undefined || packet === null) return { reason: "metadata_absent" };
-  if (typeof packet !== "object") return { reason: "invalid_metadata" };
+  if (packet === undefined || packet === null) {
+    return { reason: "metadata_absent" };
+  }
+  if (typeof packet !== "object") {
+    return { reason: "invalid_metadata" };
+  }
   const fields = packet as Record<string, unknown>;
   const identity = identitySchema.safeParse(fields.pr);
   const url = identity.success
@@ -57,14 +62,19 @@ export function normalizeRichMetadata(metadata: unknown): RichObservation {
   };
   // The producer guarantees <4096 bytes. Bound unknown queue/blocker evidence as well.
   try {
-    if (new TextEncoder().encode(JSON.stringify(packet)).byteLength >= 4096)
+    if (new TextEncoder().encode(JSON.stringify(packet)).byteLength >= 4096) {
       return { ...evidence, reason: "invalid_metadata" };
+    }
   } catch {
     return { ...evidence, reason: "invalid_metadata" };
   }
-  if (fields.version !== 1) return { ...evidence, reason: "unsupported_version" };
+  if (fields.version !== 1) {
+    return { ...evidence, reason: "unsupported_version" };
+  }
   const parsed = producerSchema.safeParse(packet);
-  if (!parsed.success || !url) return { ...evidence, reason: "invalid_metadata" };
+  if (!parsed.success || !url) {
+    return { ...evidence, reason: "invalid_metadata" };
+  }
   const value = parsed.data;
   const { reason: conditionReason, ...normalized } = normalizeConditions(fields, value);
   const reason: RichReason | undefined = value.error !== null ? "refresh_error" : conditionReason;
@@ -92,12 +102,17 @@ export function richDetails(
     details: "unavailable",
     detailsReason: reason,
   });
-  if (pr.state === "unknown") return unavailable("conflict");
+  if (pr.state === "unknown") {
+    return unavailable("conflict");
+  }
   const matching = observations.filter((o) => o.identity?.url === pr.url);
-  if (!matching.length) return unavailable(observations[0]?.reason ?? "metadata_absent");
+  if (!matching.length) {
+    return unavailable(observations[0]?.reason ?? "metadata_absent");
+  }
   const undated = matching.find((o) => o.time === undefined);
-  if (undated)
+  if (undated) {
     return unavailable(matching.length > 1 ? "conflict" : (undated.reason ?? "invalid_metadata"));
+  }
   const newest = Math.max(...matching.map((o) => o.time ?? -Infinity));
   const current = matching.filter((o) => o.time === newest);
   const fingerprints = new Set(
@@ -110,11 +125,19 @@ export function richDetails(
       }),
     ),
   );
-  if (fingerprints.size !== 1) return unavailable("conflict");
+  if (fingerprints.size !== 1) {
+    return unavailable("conflict");
+  }
   const [candidate] = current;
-  if (!candidate) return unavailable("conflict");
-  if (!candidate.rich) return unavailable(candidate.reason ?? "invalid_metadata");
-  if (candidate.identity?.state !== pr.state) return unavailable("lifecycle_mismatch");
+  if (!candidate) {
+    return unavailable("conflict");
+  }
+  if (!candidate.rich) {
+    return unavailable(candidate.reason ?? "invalid_metadata");
+  }
+  if (candidate.identity?.state !== pr.state) {
+    return unavailable("lifecycle_mismatch");
+  }
   const partialRead = observations.find(
     (o) => !o.identity && o.reason && !["metadata_absent", "identity_mismatch"].includes(o.reason),
   );

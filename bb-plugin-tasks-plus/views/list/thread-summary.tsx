@@ -33,9 +33,13 @@ export function threadBuckets(threads: TaskWorkStatus["threads"]) {
 }
 /** Only current observations may claim activity. Removed threads are not idle agents. */
 export function threadActivity(meta: TaskWorkStatus | undefined): "running" | "idle" | undefined {
-  if (meta?.availability !== "available") return undefined;
+  if (meta?.availability !== "available") {
+    return undefined;
+  }
   const existing = meta.threads.filter((thread) => thread.execution !== "removed");
-  if (existing.some((thread) => thread.execution === "working")) return "running";
+  if (existing.some((thread) => thread.execution === "working")) {
+    return "running";
+  }
   return existing.length > 0 && existing.every((thread) => thread.execution === "idle")
     ? "idle"
     : undefined;
@@ -46,7 +50,9 @@ export const ThreadActivitySummary = ({
 }: {
   statuses: readonly (TaskWorkStatus | undefined)[] | undefined;
 }) => {
-  if (!statuses?.length) return null;
+  if (!statuses?.length) {
+    return null;
+  }
   const loading = statuses.some((status) => status === undefined);
   const inventoryUnavailable = statuses.some((status) => status?.availability === "unavailable");
   const observations = new Map<
@@ -54,7 +60,9 @@ export const ThreadActivitySummary = ({
     { thread: TaskWorkStatus["threads"][number]; available: boolean; observedAt: number }
   >();
   for (const status of statuses) {
-    if (!status) continue;
+    if (!status) {
+      continue;
+    }
     const available = status.availability === "available";
     const observedAt = Date.parse(status.observedAt);
     for (const thread of status.threads) {
@@ -73,14 +81,17 @@ export const ThreadActivitySummary = ({
           EXECUTION_ORDER.indexOf(previous.thread.execution) -
             EXECUTION_ORDER.indexOf(current.execution)
         : 1;
-      if (preference > 0)
+      if (preference > 0) {
         observations.set(thread.threadId, { thread: current, available, observedAt });
+      }
     }
   }
   const buckets = threadBuckets([...observations.values()].map((value) => value.thread)).filter(
     (bucket) => bucket.execution !== "removed",
   );
-  if (!loading && !buckets.length && !inventoryUnavailable) return null;
+  if (!loading && !buckets.length && !inventoryUnavailable) {
+    return null;
+  }
   return (
     <span className="task-list-activity" aria-label="Agent activity for listed tasks">
       {loading ? (
@@ -126,7 +137,9 @@ export const ThreadSummary = ({
   const activity = threadActivity(meta);
   useEffect(() => {
     const button = trigger.current;
-    if (activity !== "running" || !button) return;
+    if (activity !== "running" || !button) {
+      return;
+    }
     let inView = true;
     const sync = () => {
       button.dataset.motionPaused = String(document.hidden || !inView);
@@ -147,12 +160,13 @@ export const ThreadSummary = ({
       delete button.dataset.motionPaused;
     };
   }, [activity]);
-  if (!meta)
+  if (!meta) {
     return (
       <span className={CHIP} aria-busy="true">
         Threads loading
       </span>
     );
+  }
   if (meta.threads.length === 0) {
     return meta.availability === "unavailable" ? (
       <span className={CHIP}>Threads unavailable</span>
@@ -193,7 +207,9 @@ export const ThreadSummary = ({
           onClick={(event) => event.stopPropagation()}
           onKeyDown={(event) => {
             // Enter belongs to this control, not the row's open-task shortcut.
-            if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+            if (event.key === "Enter" || event.key === " ") {
+              event.stopPropagation();
+            }
           }}
         >
           {activity === "running" ? (
@@ -263,8 +279,9 @@ export const ThreadSummary = ({
                       event.ctrlKey ||
                       event.shiftKey ||
                       event.altKey
-                    )
+                    ) {
                       return;
+                    }
                     event.preventDefault();
                     navigate.toThread(thread.threadId);
                     setOpen(false);

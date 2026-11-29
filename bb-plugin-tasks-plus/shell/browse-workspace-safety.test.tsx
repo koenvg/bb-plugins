@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { fail as missingValue } from "node:assert/strict";
-import { makeAttachment } from "../test-fixtures.js";
+import { makeAttachment, rpcInput } from "../test-fixtures.js";
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { rpcInput } from "../test-fixtures.js";
 import { browsePreference } from "./browse-preference.js";
 import {
   Panel,
@@ -136,9 +135,16 @@ describe("selected detail lookup isolation", () => {
     let tries = 0;
     const slot = setup("all?task=TSK-1", {
       getTaskByKey: (raw) => {
-        if (rpcInput(raw).taskKey === "TSK-1") return { task: tasks[0] };
-        if (tries++ === 0) return pending.promise;
-        if (fail) throw new Error("Lookup unavailable");
+        if (rpcInput(raw).taskKey === "TSK-1") {
+          return { task: tasks[0] };
+        }
+        tries += 1;
+        if (tries === 1) {
+          return pending.promise;
+        }
+        if (fail) {
+          throw new Error("Lookup unavailable");
+        }
         return { task: tasks[1] };
       },
     });
