@@ -29,7 +29,8 @@ try {
     server: {
       host: "127.0.0.1",
       middlewareMode: { server: http },
-      hmr: { server: http },
+      // Parallel tests rebuild public preview assets while other pages are open.
+      hmr: false,
     },
   });
   cancellation.signal.throwIfAborted();
