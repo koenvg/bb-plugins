@@ -16,8 +16,8 @@ import { messageOf } from "./error-message";
 import { announceSummaryWritten } from "./summary-written";
 
 const VERDICT_LABELS: Record<ReviewEvent, string> = {
-  COMMENT: "Comment",
   APPROVE: "Approve",
+  COMMENT: "Comment",
   REQUEST_CHANGES: "Request changes",
 };
 
@@ -87,10 +87,10 @@ export const SubmitPanel = ({
   }, [generation]);
 
   const rules = submitRules({
-    viewerIsAuthor: head.viewerIsAuthor,
-    state: head.state,
     body: summary.text,
     commentCount,
+    state: head.state,
+    viewerIsAuthor: head.viewerIsAuthor,
   });
   const selected = rules.find((rule) => rule.event === event) ?? rules[0];
 
@@ -100,7 +100,7 @@ export const SubmitPanel = ({
     await summary.flush();
     await drafts.flushAll();
     const result = await rpc
-      .call("submitReview", { threadId, event: selected.event, body: summary.text })
+      .call("submitReview", { body: summary.text, event: selected.event, threadId })
       .catch((error: unknown) => ({
         kind: "error" as const,
         message: messageOf(error),
@@ -286,7 +286,7 @@ function useSummaryText(threadId: string, summaryDraft: SummaryDraft | null) {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const saveSummaryDraft = useCallback(
-    (_key: string, body: string) => rpc.call("saveSummaryDraft", { threadId, body }),
+    (_key: string, body: string) => rpc.call("saveSummaryDraft", { body, threadId }),
     [rpc, threadId],
   );
   const reportSaveError = useCallback((_key: string, message: string) => setSaveError(message), []);
@@ -294,7 +294,11 @@ function useSummaryText(threadId: string, summaryDraft: SummaryDraft | null) {
 
   const draft = summaryDraft?.updatedAt === dismissedAt ? null : summaryDraft;
   return {
-    text: typedText ?? draft?.body ?? "",
+    clear() {
+      setTypedText(null);
+      setDismissedAt(summaryDraft?.updatedAt ?? null);
+    },
+    flush: () => saves.flush(SUMMARY_KEY),
     fromAgent: typedText === null && draft?.source === "agent",
     saveError,
     setText(text: string) {
@@ -302,11 +306,7 @@ function useSummaryText(threadId: string, summaryDraft: SummaryDraft | null) {
       setTypedText(text);
       saves.schedule(SUMMARY_KEY, text);
     },
-    flush: () => saves.flush(SUMMARY_KEY),
-    clear() {
-      setTypedText(null);
-      setDismissedAt(summaryDraft?.updatedAt ?? null);
-    },
+    text: typedText ?? draft?.body ?? "",
   };
 }
 

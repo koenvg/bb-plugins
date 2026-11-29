@@ -8,7 +8,7 @@ it("starts an authenticated fixture without per-test RSA key generation", async 
   let f: Awaited<ReturnType<typeof fixture>> | undefined;
   try {
     f = await fixture();
-    const reply = await f.rpc("tools/call", { name: "bb_list_projects", arguments: {} });
+    const reply = await f.rpc("tools/call", { arguments: {}, name: "bb_list_projects" });
     expect(reply.status).toBe(200);
     expect((await reply.json()).result.structuredContent.projects).toEqual([
       { id: "proj_a", name: "Allowed" },
@@ -27,7 +27,7 @@ it("holds distinct OS-assigned listener ports for concurrent fixtures", async ()
     const ports = fixtures.map((f) => f.policy().port);
     expect(new Set(ports).size).toBe(fixtures.length);
     for (const f of fixtures) {
-      expect(f.access.status()).toMatchObject({ port: f.policy().port, listener: "listening" });
+      expect(f.access.status()).toMatchObject({ listener: "listening", port: f.policy().port });
       expect(f.policy().port).toBeGreaterThanOrEqual(1024);
       expect(f.local).toBe(`http://127.0.0.1:${f.policy().port}`);
       expect((await f.request("/.well-known/oauth-protected-resource/mcp")).status).toBe(200);
@@ -42,7 +42,7 @@ it("keeps issuer key changes local to each fixture", async () => {
   const [changed, unchanged] = await Promise.all([fixture(), fixture()]);
   try {
     changed.issuerKeys.keys[0].kid = "rotated";
-    const request = { name: "bb_list_projects", arguments: {} };
+    const request = { arguments: {}, name: "bb_list_projects" };
     expect((await changed.rpc("tools/call", request)).status).toBe(401);
     const reply = await unchanged.rpc("tools/call", request);
     expect(reply.status).toBe(200);
@@ -61,7 +61,7 @@ it("retains the fixture connection port across restart", async () => {
     const port = f.policy().port;
     await f.restart();
     expect(f.policy().port).toBe(port);
-    expect(f.access.status()).toMatchObject({ port, listener: "listening" });
+    expect(f.access.status()).toMatchObject({ listener: "listening", port });
     expect((await f.request("/.well-known/oauth-protected-resource/mcp")).status).toBe(200);
     expect(f.host.harness.inspection.sdk.calls).toEqual([]);
   } finally {

@@ -11,10 +11,10 @@ type OkInsightResult = Extract<InsightResult, { kind: "ok" }>;
 
 export function usePrInsight({ owner, repo, number }: PullRequestRef) {
   const rpc = useRpc<typeof rpcContract>();
-  const key = prKey({ owner, repo, number });
+  const key = prKey({ number, owner, repo });
   const fetchInsight = useCallback(
     (_key: string, mode: LoadMode) =>
-      rpc.call(mode === "refresh" ? "refreshPrInsight" : "getPrInsight", { owner, repo, number }),
+      rpc.call(mode === "refresh" ? "refreshPrInsight" : "getPrInsight", { number, owner, repo }),
     [rpc, owner, repo, number],
   );
   const state = useThreadResult(key, fetchInsight);

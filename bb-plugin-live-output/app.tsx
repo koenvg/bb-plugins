@@ -30,8 +30,8 @@ const LiveOutput = ({ getOwner }: { getOwner: OutputSnapshotOwner }) => {
   const view = useMemo(
     () =>
       projectOutputRates(
-        snapshot ? { startedAt: snapshot.startedAt, samples: snapshot.samples } : null,
-        { window: windowSize, unit },
+        snapshot ? { samples: snapshot.samples, startedAt: snapshot.startedAt } : null,
+        { unit, window: windowSize },
       ),
     [snapshot, windowSize, unit],
   );
@@ -215,18 +215,18 @@ export default definePluginApp((app) => {
   const Page = () => <LiveOutput getOwner={getOwner} />;
   const footer = createOutputFooter(getOwner);
   app.experimental_sidebarFooter.register({
+    icon: "live-output/gauge",
     id: "rate",
     kind: "action",
     label: "Live Output · estimated tokens/s · 30s average",
-    icon: "live-output/gauge",
     onActivate: footer.activate,
   });
-  app.slots.experimental_appOverlay({ id: "output-footer", component: footer.component });
+  app.slots.experimental_appOverlay({ component: footer.component, id: "output-footer" });
   app.slots.navPanel({
-    id: "live-output",
-    title: "Live Output",
-    icon: "live-output/gauge",
-    path: "live-output",
     component: Page,
+    icon: "live-output/gauge",
+    id: "live-output",
+    path: "live-output",
+    title: "Live Output",
   });
 });

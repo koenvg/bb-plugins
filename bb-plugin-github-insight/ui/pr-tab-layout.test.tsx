@@ -14,39 +14,39 @@ const app = await loadPluginApp(() => import("../app"));
 const tab = requireFixtureValue(app.threadPanelActions.find((action) => action.id === "pr"));
 
 const insight: PrInsight = {
-  pr: {
-    number: 25707,
-    title: "fix(libs-bound-shared): reset lifecycle chart total",
-    state: "open",
-    url: "https://github.com/o/r/pull/25707",
-    headOid: "a",
-    headRefName: "kvg/fix-total",
-    headOwner: null,
-    isCrossRepository: false,
-    baseRefName: "main",
-    author: "koenvg",
-    additions: 42,
-    deletions: 7,
-    changedFiles: 3,
-  },
-  mergeAction: { kind: "none" },
   autoMergeAction: { kind: "none" },
-  canUpdateBranch: false,
   blockers: [],
+  canUpdateBranch: false,
   checks: [],
-  reviewers: [],
+  mergeAction: { kind: "none" },
   mergeQueue: null,
+  pr: {
+    additions: 42,
+    author: "koenvg",
+    baseRefName: "main",
+    changedFiles: 3,
+    deletions: 7,
+    headOid: "a",
+    headOwner: null,
+    headRefName: "kvg/fix-total",
+    isCrossRepository: false,
+    number: 25707,
+    state: "open",
+    title: "fix(libs-bound-shared): reset lifecycle chart total",
+    url: "https://github.com/o/r/pull/25707",
+  },
+  reviewers: [],
 };
 
 function check(name: string, status: Check["status"], required = false): Check {
-  return { name, status, url: null, required, failure: null };
+  return { failure: null, name, required, status, url: null };
 }
 
 function renderTab(data: PrInsight) {
-  const result: InsightResult = { kind: "ok", insight: data, refreshedAt: Date.now(), error: null };
+  const result: InsightResult = { error: null, insight: data, kind: "ok", refreshedAt: Date.now() };
   const panel = renderSlot<ExperimentalThreadActionTabProps, ReadMethods>(
     tab,
-    { threadId: "thr_layout", params: null, environment: null },
+    { environment: null, params: null, threadId: "thr_layout" },
     { rpc: { getInsight: async () => result } },
   );
   return within(panel.container);
@@ -80,7 +80,7 @@ describe("PR header", () => {
   it("names the fork owner of the head branch", async () => {
     const view = renderTab({
       ...insight,
-      pr: { ...insight.pr, headRefName: "fix", headOwner: "alice" },
+      pr: { ...insight.pr, headOwner: "alice", headRefName: "fix" },
     });
 
     expect(await view.findByText("alice:fix → main")).toBeTruthy();
@@ -142,11 +142,11 @@ describe("Merge status card", () => {
   it("does not count Draft as a blocker", async () => {
     const view = renderTab({
       ...insight,
-      pr: { ...insight.pr, state: "draft" },
       blockers: [
         { code: "review_required", text: "Review required" },
         { code: "draft", text: "Draft" },
       ],
+      pr: { ...insight.pr, state: "draft" },
     });
     await view.findByText("#25707");
 
@@ -156,8 +156,8 @@ describe("Merge status card", () => {
   it("says a draft without other blockers is not ready for review", async () => {
     const view = renderTab({
       ...insight,
-      pr: { ...insight.pr, state: "draft" },
       blockers: [{ code: "draft", text: "Draft" }],
+      pr: { ...insight.pr, state: "draft" },
     });
     await view.findByText("#25707");
 
@@ -182,8 +182,8 @@ describe("Merge status card", () => {
   it("puts Update branch on the out of date blocker", async () => {
     const view = renderTab({
       ...insight,
-      canUpdateBranch: true,
       blockers: [{ code: "behind", text: "Branch out of date" }],
+      canUpdateBranch: true,
     });
     await view.findByText("#25707");
 
@@ -209,8 +209,8 @@ describe("Merge status card", () => {
       ...insight,
       blockers: [{ code: "review_required", text: "Review required" }],
       reviewers: [
-        { name: "alice", kind: "user", state: "approved", codeOwner: false },
-        { name: "ai-governance", kind: "team", state: "pending", codeOwner: true },
+        { codeOwner: false, kind: "user", name: "alice", state: "approved" },
+        { codeOwner: true, kind: "team", name: "ai-governance", state: "pending" },
       ],
     });
     await view.findByText("#25707");
@@ -227,7 +227,7 @@ describe("Merge status card", () => {
   it("keeps the Reviewers section when no review blocker shows", async () => {
     const view = renderTab({
       ...insight,
-      reviewers: [{ name: "alice", kind: "user", state: "approved", codeOwner: false }],
+      reviewers: [{ codeOwner: false, kind: "user", name: "alice", state: "approved" }],
     });
     await view.findByText("#25707");
 
@@ -237,8 +237,8 @@ describe("Merge status card", () => {
   it("opens a check blocker in place to show its checks", async () => {
     const view = renderTab({
       ...insight,
-      checks: [check("build", "failed"), check("lint", "failed"), check("unit", "passed")],
       blockers: [{ code: "checks_failed", text: "2 checks failed" }],
+      checks: [check("build", "failed"), check("lint", "failed"), check("unit", "passed")],
     });
     await view.findByText("#25707");
     const toggle = card(view).getByRole("button", { name: /2 checks failed/ });

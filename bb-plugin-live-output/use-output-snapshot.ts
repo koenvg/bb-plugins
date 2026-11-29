@@ -7,10 +7,10 @@ interface SnapshotRpc {
   call: (method: "snapshot") => Promise<OutputSnapshot>;
 }
 const emptyState = () => ({
-  snapshot: null as OutputSnapshot | null,
   failed: false,
   now: Date.now(),
   receivedAt: Date.now(),
+  snapshot: null as OutputSnapshot | null,
 });
 
 function createPollingOwner() {
@@ -40,7 +40,7 @@ function createPollingOwner() {
       try {
         const snapshot = await rpc.call("snapshot");
         if (active) {
-          publish({ snapshot, failed: false, now: Date.now(), receivedAt: Date.now() });
+          publish({ failed: false, now: Date.now(), receivedAt: Date.now(), snapshot });
         }
       } catch {
         if (active) {
@@ -105,5 +105,5 @@ export function useOutputSnapshot(getOwner: OutputSnapshotOwner) {
     connection === "reconnecting" ||
     now - receivedAt > 5000 ||
     (snapshot !== null && connection !== "connected");
-  return { snapshot, disconnected };
+  return { disconnected, snapshot };
 }

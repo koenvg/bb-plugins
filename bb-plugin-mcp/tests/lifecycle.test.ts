@@ -16,12 +16,12 @@ async function status() {
 }
 async function stored() {
   return {
-    publicOrigin: "https://unrelated.example.net",
-    port: await freePort(),
+    controlEnabled: false,
     issuer: "https://login.example.net/realm",
     owner: "owner",
+    port: await freePort(),
+    publicOrigin: "https://unrelated.example.net",
     remoteEnabled: true,
-    controlEnabled: false,
   };
 }
 async function start() {
@@ -39,12 +39,20 @@ describe("BB settings and listener lifecycle", () => {
     host = createFakePluginHost();
     await plugin(host.bb);
     host.harness.behavior.runService("listener");
+    expect(await host.harness.behavior.runCli(["status", "--json"])).toMatchObject({
+      exitCode: 0,
+      stdout:
+        '{"url":null,"port":null,"listener":"stopped","publicReachability":"unverified",' +
+        '"configuration":"invalid","remoteEnabled":false,"authMode":null,"controlTools":"disabled",' +
+        '"reloadRequired":true,"prerequisites":' +
+        '"Existing tunnel, compatible OAuth issuer, and ChatGPT connection require operator setup."}',
+    });
     expect(await status()).toMatchObject({
-      remoteEnabled: false,
       configuration: "invalid",
+      controlTools: "disabled",
       listener: "stopped",
       publicReachability: "unverified",
-      controlTools: "disabled",
+      remoteEnabled: false,
     });
     expect(host.harness.inspection.sdk.calls).toEqual([]);
     const descriptors = host.harness.inspection.registrations.settingsDescriptors;
@@ -64,7 +72,12 @@ describe("BB settings and listener lifecycle", () => {
     await plugin(host.bb);
     await start();
     expect(await status()).toMatchObject({ configuration: "valid" });
-    expect((await (await metadata(values.port)).json()).authorization_servers).toEqual([issuer]);
+    const metadataText = await (await metadata(values.port)).text();
+    expect(metadataText).toBe(
+      `{"resource":"https://unrelated.example.net/mcp","authorization_servers":["${issuer}"],` +
+        '"scopes_supported":["bb.read","bb.control"],"bearer_methods_supported":["header"]}',
+    );
+    expect(JSON.parse(metadataText).authorization_servers).toEqual([issuer]);
     host = await host.harness.lifecycle.reload(plugin);
     await start();
     expect((await (await metadata(values.port)).json()).authorization_servers).toEqual([issuer]);
@@ -114,16 +127,16 @@ describe("BB settings and listener lifecycle", () => {
     expect((await metadata(values.port)).status).toBe(200);
     const nextPort = await freePort();
     await host.harness.behavior.setSettings({
-      publicOrigin: "https://another.example.com",
-      port: nextPort,
       controlEnabled: true,
+      port: nextPort,
+      publicOrigin: "https://another.example.com",
     });
     expect(await status()).toMatchObject({
-      url: values.publicOrigin + "/mcp",
-      port: values.port,
-      listener: "listening",
-      reloadRequired: true,
       controlTools: "enabled",
+      listener: "listening",
+      port: values.port,
+      reloadRequired: true,
+      url: values.publicOrigin + "/mcp",
     });
     expect((await metadata(values.port)).status).toBe(200);
     await expect(metadata(nextPort, "another.example.com")).rejects.toThrow();
@@ -133,20 +146,20 @@ describe("BB settings and listener lifecycle", () => {
     });
     expect(restored).toEqual({
       ...values,
-      authMode: "bearer-jwt",
       accessAudience: "",
       accessOAuthIssuer: "",
       accessPermission: "read",
-      publicOrigin: "https://another.example.com",
-      port: nextPort,
+      authMode: "bearer-jwt",
       controlEnabled: true,
+      port: nextPort,
+      publicOrigin: "https://another.example.com",
     });
     host = await host.harness.lifecycle.reload(plugin);
     await start();
     expect(await status()).toMatchObject({
-      url: "https://another.example.com/mcp",
       port: nextPort,
       reloadRequired: false,
+      url: "https://another.example.com/mcp",
     });
     await expect(metadata(values.port)).rejects.toThrow();
     expect((await metadata(nextPort, "another.example.com")).status).toBe(200);

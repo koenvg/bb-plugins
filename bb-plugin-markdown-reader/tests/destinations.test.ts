@@ -6,54 +6,54 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 const targets: ReaderTarget[] = [
   {
     path: "reports/note.md",
-    source: { kind: "workspace", threadId: "thread", environmentId: null, projectId: null },
+    source: { environmentId: null, kind: "workspace", projectId: null, threadId: "thread" },
   },
   {
     path: "/notes/note.md",
     source: {
-      kind: "host",
-      threadId: null,
       environmentId: null,
-      projectId: null,
       experimental_hostId: "remote",
+      kind: "host",
+      projectId: null,
+      threadId: null,
     },
   },
   {
     path: "reports/note.md",
-    source: { kind: "thread-storage", threadId: "thread", environmentId: null, projectId: null },
+    source: { environmentId: null, kind: "thread-storage", projectId: null, threadId: "thread" },
   },
 ];
 function setup() {
   let images = 0;
   const adapter: SourceAdapter = {
-    resolveHostRoot: vi.fn(async ({ rootPath }) => rootPath),
     environment: vi.fn(async () => ({
-      id: "env",
-      projectId: "project",
       hostId: "remote",
+      id: "env",
       path: "/work",
+      projectId: "project",
       status: "ready",
     })),
+    findByName: vi.fn(async () => []),
+    imageUrl: vi.fn(
+      async () => `/api/v1/plugins/markdown-reader/http/image?asset=image${(images += 1)}`,
+    ),
     project: vi.fn(async () => ({
       id: "project",
-      sources: [{ hostId: "remote", path: "/work", isDefault: true }],
+      sources: [{ hostId: "remote", isDefault: true, path: "/work" }],
     })),
-    thread: vi.fn(async () => ({ id: "thread", projectId: "project", environmentId: "env" })),
-    storageLocation: vi.fn(async () => ({ hostId: "remote", storageRootPath: "/actual/storage" })),
-    findByName: vi.fn(async () => []),
     read: vi.fn(async () => ({
       content: "# Note",
       contentEncoding: "utf8" as const,
       sha256: "hash",
       sizeBytes: 6,
     })),
-    imageUrl: vi.fn(
-      async () => `/api/v1/plugins/markdown-reader/http/image?asset=image${(images += 1)}`,
-    ),
+    resolveHostRoot: vi.fn(async ({ rootPath }) => rootPath),
+    storageLocation: vi.fn(async () => ({ hostId: "remote", storageRootPath: "/actual/storage" })),
+    thread: vi.fn(async () => ({ environmentId: "env", id: "thread", projectId: "project" })),
   };
   return { adapter, reader: createSourceReader(adapter) };
 }
-const request = (url: string, image = false) => ({ url, image });
+const request = (url: string, image = false) => ({ image, url });
 
 describe("source destination interface", () => {
   it.each(targets)(
@@ -61,24 +61,24 @@ describe("source destination interface", () => {
     async (target) => {
       const { reader, adapter } = setup();
       const result = await reader.destinations({
-        target,
         requests: [
           request("sibling%20file.md"),
           request("./note.md#note"),
           request("#note"),
           request("https://example.com/a?q=1#x"),
         ],
+        target,
       });
       const expected =
         target.source.kind === "workspace"
-          ? { kind: "workspace", environmentId: "env", path: "reports/sibling file.md" }
+          ? { environmentId: "env", kind: "workspace", path: "reports/sibling file.md" }
           : target.source.kind === "host"
-            ? { kind: "host", hostId: "remote", path: "/notes/sibling file.md" }
-            : { kind: "thread-storage", threadId: "thread", path: "reports/sibling file.md" };
+            ? { hostId: "remote", kind: "host", path: "/notes/sibling file.md" }
+            : { kind: "thread-storage", path: "reports/sibling file.md", threadId: "thread" };
       expect(result.destinations).toEqual([
-        { kind: "local-file", target: expected, hostId: "remote" },
-        { kind: "fragment", fragment: "#note" },
-        { kind: "fragment", fragment: "#note" },
+        { hostId: "remote", kind: "local-file", target: expected },
+        { fragment: "#note", kind: "fragment" },
+        { fragment: "#note", kind: "fragment" },
         { kind: "external-url", url: "https://example.com/a?q=1#x" },
       ]);
       expect(adapter.read).not.toHaveBeenCalled();
@@ -90,12 +90,12 @@ describe("source destination interface", () => {
     async (target) => {
       const { reader } = setup();
       expect(
-        (await reader.destinations({ target, requests: [request("../parent.md")] }))
+        (await reader.destinations({ requests: [request("../parent.md")], target }))
           .destinations[0],
       ).toMatchObject({
+        hostId: "remote",
         kind: "local-file",
         target: { kind: target.source.kind, path: "parent.md" },
-        hostId: "remote",
       });
     },
   );
@@ -129,8 +129,8 @@ describe("source destination interface", () => {
   ])("rejects %s before any content or transport effect", async (url) => {
     const { reader, adapter } = setup();
     const result = await reader.destinations({
-      target: targets[0],
       requests: [request(url), request(url, true)],
+      target: targets[0],
     });
     expect(result.destinations.every((d) => d.kind === "rejected")).toBe(true);
     expect(adapter.read).not.toHaveBeenCalled();
@@ -141,8 +141,8 @@ describe("source destination interface", () => {
     expect(
       (
         await reader.destinations({
-          target: targets[1],
           requests: [request("../parent.md"), request("../parent.png", true)],
+          target: targets[1],
         })
       ).destinations.every((d) => d.kind === "rejected"),
     ).toBe(true);
@@ -153,13 +153,13 @@ describe("source destination interface", () => {
     async (target) => {
       const { reader, adapter } = setup();
       const result = await reader.destinations({
-        target,
         requests: [
           request("picture%20one.png", true),
           request("./picture%20one.png", true),
           request("photo.jpg", true),
           request("https://images.test/a.webp", true),
         ],
+        target,
       });
       const rootPath =
         target.source.kind === "workspace"
@@ -169,20 +169,20 @@ describe("source destination interface", () => {
             : "/actual/storage";
       expect(adapter.imageUrl).toHaveBeenNthCalledWith(1, {
         hostId: "remote",
-        rootPath,
         path: `${rootPath}/${target.source.kind === "host" ? "" : "reports/"}picture one.png`,
+        rootPath,
       });
       expect(adapter.imageUrl).toHaveBeenCalledTimes(2);
       expect(result.destinations[0]).toMatchObject({
         kind: "image",
-        url: "/api/v1/plugins/markdown-reader/http/image?asset=image1",
         remote: false,
+        url: "/api/v1/plugins/markdown-reader/http/image?asset=image1",
       });
       expect(result.destinations[1]).toEqual(result.destinations[0]);
       expect(result.destinations[3]).toEqual({
         kind: "image",
-        url: "https://images.test/a.webp",
         remote: true,
+        url: "https://images.test/a.webp",
       });
       expect(adapter.read).not.toHaveBeenCalled();
     },
@@ -192,7 +192,7 @@ describe("source destination interface", () => {
     async (url) => {
       const { reader, adapter } = setup();
       expect(
-        (await reader.destinations({ target: targets[0], requests: [request(url, true)] }))
+        (await reader.destinations({ requests: [request(url, true)], target: targets[0] }))
           .destinations[0],
       ).toMatchObject({ kind: "rejected" });
       expect(adapter.imageUrl).not.toHaveBeenCalled();
@@ -204,8 +204,8 @@ describe("source destination interface", () => {
       new Error("Host disconnected"),
     );
     const result = await reader.destinations({
-      target: targets[0],
       requests: [request("image.png", true), request("next.md"), request("https://example.com")],
+      target: targets[0],
     });
     expect(result.destinations.map((d) => d.kind)).toEqual([
       "rejected",
@@ -220,20 +220,20 @@ describe("source destination interface", () => {
     const { reader, adapter } = setup();
     await expect(
       reader.destinations({
-        target: targets[0],
-        rootPath: "/",
         requests: [request("x.png", true)],
+        rootPath: "/",
+        target: targets[0],
       }),
     ).rejects.toThrow();
     await expect(
       reader.destinations({
-        target: targets[0],
         requests: Array.from({ length: 129 }, () => request("x.png", true)),
+        target: targets[0],
       }),
     ).rejects.toThrow();
     const bad = { ...targets[0], source: { ...targets[0].source, experimental_hostId: "wrong" } };
     expect(
-      (await reader.destinations({ target: bad, requests: [request("x.png", true)] }))
+      (await reader.destinations({ requests: [request("x.png", true)], target: bad }))
         .destinations[0],
     ).toMatchObject({ kind: "rejected" });
     expect(adapter.imageUrl).not.toHaveBeenCalled();
@@ -241,10 +241,10 @@ describe("source destination interface", () => {
   it("bounds image destinations at 32 and creates fresh URLs on each snapshot request", async () => {
     const { reader, adapter } = setup();
     const requests = Array.from({ length: 33 }, (_, i) => request(`${i}.png`, true));
-    const result = await reader.destinations({ target: targets[0], requests });
+    const result = await reader.destinations({ requests, target: targets[0] });
     expect(result.destinations.filter((d) => d.kind === "image")).toHaveLength(32);
     expect(result.destinations[32]).toMatchObject({ kind: "rejected" });
-    await reader.destinations({ target: targets[0], requests: [request("0.png", true)] });
+    await reader.destinations({ requests: [request("0.png", true)], target: targets[0] });
     expect(adapter.imageUrl).toHaveBeenCalledTimes(33);
   });
   it.each([
@@ -255,26 +255,26 @@ describe("source destination interface", () => {
     const { reader, adapter } = setup();
     vi.mocked(requireFixtureValue(adapter.imageUrl)).mockResolvedValue(url);
     expect(
-      (await reader.destinations({ target: targets[0], requests: [request("x.png", true)] }))
+      (await reader.destinations({ requests: [request("x.png", true)], target: targets[0] }))
         .destinations[0],
     ).toMatchObject({ kind: "rejected" });
   });
   it("keeps Windows roots confined and uses public workspace identities", async () => {
     const { reader, adapter } = setup();
     vi.mocked(adapter.environment).mockResolvedValue({
-      id: "env",
-      projectId: "project",
       hostId: "remote",
+      id: "env",
       path: "C:\\work",
+      projectId: "project",
       status: "ready",
     });
     const result = await reader.destinations({
-      target: targets[0],
       requests: [
         request("../ok.md"),
         request("../../escape.png", true),
         request("picture.png", true),
       ],
+      target: targets[0],
     });
     expect(result.destinations[0]).toMatchObject({
       kind: "local-file",
@@ -283,26 +283,26 @@ describe("source destination interface", () => {
     expect(result.destinations[1]).toMatchObject({ kind: "rejected" });
     expect(adapter.imageUrl).toHaveBeenCalledExactlyOnceWith({
       hostId: "remote",
-      rootPath: "C:\\work",
       path: "C:\\work\\reports\\picture.png",
+      rootPath: "C:\\work",
     });
   });
   it("keeps project-only workspace links inert without guessing an environment, while images retain the project host/root", async () => {
     const { reader, adapter } = setup();
     const target: ReaderTarget = {
       path: "reports/note.md",
-      source: { kind: "workspace", projectId: "project", threadId: null, environmentId: null },
+      source: { environmentId: null, kind: "workspace", projectId: "project", threadId: null },
     };
     const result = await reader.destinations({
-      target,
       requests: [request("next.md"), request("photo.png", true)],
+      target,
     });
     expect(result.destinations[0]).toMatchObject({ kind: "rejected" });
     expect(result.destinations[1]).toMatchObject({ kind: "image" });
     expect(adapter.imageUrl).toHaveBeenCalledExactlyOnceWith({
       hostId: "remote",
-      rootPath: "/work",
       path: "/work/reports/photo.png",
+      rootPath: "/work",
     });
   });
   it.each([
@@ -314,8 +314,8 @@ describe("source destination interface", () => {
     expect(
       (
         await reader.destinations({
-          target: targets[0],
           requests: [request(url), request(url, true)],
+          target: targets[0],
         })
       ).destinations.every((d) => d.kind === "rejected"),
     ).toBe(true);
@@ -327,10 +327,10 @@ describe("source destination interface", () => {
     const prefix = "https://example.com/";
     const url = prefix + "a".repeat(4096 - prefix.length);
     expect(
-      (await reader.destinations({ target: targets[0], requests: [request(url)] })).destinations[0],
+      (await reader.destinations({ requests: [request(url)], target: targets[0] })).destinations[0],
     ).toMatchObject({ kind: "external-url", url });
     await expect(
-      reader.destinations({ target: targets[0], requests: [request(url + "a")] }),
+      reader.destinations({ requests: [request(url + "a")], target: targets[0] }),
     ).rejects.toThrow();
     expect(adapter.read).not.toHaveBeenCalled();
     expect(adapter.imageUrl).not.toHaveBeenCalled();

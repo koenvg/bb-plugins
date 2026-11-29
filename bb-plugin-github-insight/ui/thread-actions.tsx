@@ -24,11 +24,11 @@ interface LocalState {
 }
 
 const IDLE: LocalState = {
-  typedText: null,
-  dismissedDraftAt: null,
   busy: false,
+  dismissedDraftAt: null,
   error: null,
   pendingReviewUrl: null,
+  typedText: null,
 };
 
 interface ThreadActions {
@@ -76,11 +76,11 @@ export const ThreadActionsProvider = ({
       const { typedText, busy, error, pendingReviewUrl } = states[reviewThreadId] ?? IDLE;
       const draft = draftOf(reviewThreadId);
       return {
-        replyText: typedText ?? draft?.body ?? "",
-        hasDraft: draft !== undefined,
         busy,
         error,
+        hasDraft: draft !== undefined,
         pendingReviewUrl,
+        replyText: typedText ?? draft?.body ?? "",
       };
     },
     [states, draftOf],
@@ -92,7 +92,7 @@ export const ThreadActionsProvider = ({
   );
   const saveDraft = useCallback(
     (reviewThreadId: string, body: string) =>
-      rpc.call("saveDraft", { threadId, reviewThreadId, body }),
+      rpc.call("saveDraft", { body, reviewThreadId, threadId }),
     [rpc, threadId],
   );
   const draftSaves = useDraftSaves(saveDraft, reportSaveError);
@@ -120,7 +120,7 @@ export const ThreadActionsProvider = ({
       return runExclusive(reviewThreadId, async () => {
         await draftSaves.flush(reviewThreadId);
         const result = await rpc
-          .call("reply", { threadId, reviewThreadId, body, resolve })
+          .call("reply", { body, resolve, reviewThreadId, threadId })
           .catch((error: unknown) => ({ kind: "post_failed" as const, message: messageOf(error) }));
         if (result.kind === "post_failed") {
           return { error: result.message, pendingReviewUrl: null };
@@ -130,10 +130,10 @@ export const ThreadActionsProvider = ({
           announceSummaryWritten(threadId);
         }
         return {
-          typedText: null,
           dismissedDraftAt: draft?.updatedAt ?? null,
           error: result.resolveError,
           pendingReviewUrl: result.pendingReviewUrl,
+          typedText: null,
         };
       });
     },
@@ -145,7 +145,7 @@ export const ThreadActionsProvider = ({
       runExclusive(reviewThreadId, async () => {
         await draftSaves.flush(reviewThreadId);
         const result = await rpc
-          .call("setResolved", { threadId, reviewThreadId, resolved })
+          .call("setResolved", { resolved, reviewThreadId, threadId })
           .catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }));
         if (result.kind === "error") {
           return { error: result.message };
@@ -163,16 +163,16 @@ export const ThreadActionsProvider = ({
       return runExclusive(reviewThreadId, async () => {
         await draftSaves.flush(reviewThreadId);
         const result = await rpc
-          .call("discardDraft", { threadId, reviewThreadId })
+          .call("discardDraft", { reviewThreadId, threadId })
           .catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }));
         if (result.kind === "error") {
           return { error: result.message };
         }
         return {
-          typedText: null,
           dismissedDraftAt: draft?.updatedAt ?? null,
           error: null,
           pendingReviewUrl: null,
+          typedText: null,
         };
       });
     },
@@ -190,7 +190,7 @@ export const ThreadActionsProvider = ({
   );
 
   const actions = useMemo<ThreadActions>(
-    () => ({ stateOf, setReplyText, post, setResolved, discardDraft }),
+    () => ({ discardDraft, post, setReplyText, setResolved, stateOf }),
     [stateOf, setReplyText, post, setResolved, discardDraft],
   );
 

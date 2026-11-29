@@ -15,35 +15,35 @@ const app = await loadPluginApp(() => import("../app"));
 const banner = prSummarySlot(app);
 const tab = requireFixtureValue(app.threadPanelActions.find((t) => t.id === "pr"));
 const base: PrInsight = {
-  pr: {
-    number: 1,
-    title: "Thread A",
-    state: "draft",
-    url: "https://github.com/o/r/pull/1",
-    headOid: "a",
-    headRefName: "feature",
-    headOwner: null,
-    isCrossRepository: false,
-    baseRefName: "main",
-    author: "koenvg",
-    additions: 1,
-    deletions: 0,
-    changedFiles: 1,
-  },
-  mergeAction: { kind: "none" },
-  blockers: [],
-  checks: [],
-  reviewers: [],
-  mergeQueue: null,
   autoMergeAction: { kind: "none" },
+  blockers: [],
   canUpdateBranch: false,
+  checks: [],
+  mergeAction: { kind: "none" },
+  mergeQueue: null,
+  pr: {
+    additions: 1,
+    author: "koenvg",
+    baseRefName: "main",
+    changedFiles: 1,
+    deletions: 0,
+    headOid: "a",
+    headOwner: null,
+    headRefName: "feature",
+    isCrossRepository: false,
+    number: 1,
+    state: "draft",
+    title: "Thread A",
+    url: "https://github.com/o/r/pull/1",
+  },
+  reviewers: [],
 };
 const refreshedAt = Date.parse("2026-10-05T09:00:00Z");
 const ok = (insight = base, error: string | null = null): InsightResult => ({
-  kind: "ok",
-  insight,
-  refreshedAt,
   error,
+  insight,
+  kind: "ok",
+  refreshedAt,
 });
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -57,13 +57,13 @@ function fixture(initial: InsightResult = ok()) {
   const read = vi.fn(async (_input: { threadId: string }): Promise<InsightResult> => current);
   const refresh = vi.fn(async (): Promise<InsightResult> => current);
   const options = {
-    rpc: { getInsight: read, refresh, getTimeline: () => ({ kind: "no_pr" as const }) },
     composer: { scope: { kind: "thread" as const, threadId: "a" } },
+    rpc: { getInsight: read, getTimeline: () => ({ kind: "no_pr" as const }), refresh },
   };
   const chat = renderSlot<object, ReadMethods>(banner, {}, options);
   const panel = renderSlot<ExperimentalThreadActionTabProps, ReadMethods>(
     tab,
-    { threadId: "a", params: null, environment: null },
+    { environment: null, params: null, threadId: "a" },
     options,
   );
   const views = [within(chat.container), within(panel.container)];
@@ -74,13 +74,13 @@ function fixture(initial: InsightResult = ok()) {
   return {
     chat,
     panel,
-    views,
     read,
     refresh,
     reload,
     set: (result: InsightResult) => {
       current = result;
     },
+    views,
   };
 }
 afterEach(() => {
@@ -90,10 +90,10 @@ afterEach(() => {
 
 describe("PR insight availability in both views", () => {
   it("shows when the shown data was read", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: refreshedAt + 3 * 3_600_000 });
+    vi.useFakeTimers({ now: refreshedAt + 3 * 3_600_000, toFake: ["Date"] });
     const panel = renderSlot(
       tab,
-      { threadId: "a", params: null, environment: null },
+      { environment: null, params: null, threadId: "a" },
       { rpc: { getInsight: async () => ok() } },
     );
 
@@ -106,7 +106,7 @@ describe("PR insight availability in both views", () => {
   it("shows that it is updating while a background load runs", async () => {
     const first = renderSlot(
       tab,
-      { threadId: "a", params: null, environment: null },
+      { environment: null, params: null, threadId: "a" },
       { rpc: { getInsight: async () => ok() } },
     );
     await within(first.container).findByText("Thread A");
@@ -115,7 +115,7 @@ describe("PR insight availability in both views", () => {
 
     const again = renderSlot(
       tab,
-      { threadId: "a", params: null, environment: null },
+      { environment: null, params: null, threadId: "a" },
       { rpc: { getInsight: () => new Promise<InsightResult>(() => {}) } },
     );
 
@@ -124,16 +124,16 @@ describe("PR insight availability in both views", () => {
 
   it("shows the last PR at once when the user returns to a thread", async () => {
     const options = {
-      rpc: { getInsight: async () => ok() },
       composer: { scope: { kind: "thread" as const, threadId: "a" } },
+      rpc: { getInsight: async () => ok() },
     };
-    const first = renderSlot(tab, { threadId: "a", params: null, environment: null }, options);
+    const first = renderSlot(tab, { environment: null, params: null, threadId: "a" }, options);
     await within(first.container).findByText("Thread A");
     cleanup();
 
     const again = renderSlot(
       tab,
-      { threadId: "a", params: null, environment: null },
+      { environment: null, params: null, threadId: "a" },
       { ...options, rpc: { getInsight: () => new Promise<InsightResult>(() => {}) } },
     );
 
@@ -144,13 +144,13 @@ describe("PR insight availability in both views", () => {
   it("shows first-load progress and hides the banner only after confirmed no-PR", async () => {
     const pending = deferred<InsightResult>();
     const options = {
-      rpc: { getInsight: () => pending.promise },
       composer: { scope: { kind: "thread" as const, threadId: "loading" } },
+      rpc: { getInsight: () => pending.promise },
     };
     const chat = renderSlot(banner, {}, options);
     const panel = renderSlot(
       tab,
-      { threadId: "loading", params: null, environment: null },
+      { environment: null, params: null, threadId: "loading" },
       options,
     );
     for (const slot of [chat, panel]) {
@@ -274,32 +274,32 @@ describe("PR insight availability in both views", () => {
       [
         {
           ...base,
-          pr: { ...base.pr, state: "open" },
           mergeQueue: { position: 2, state: "queued" },
+          pr: { ...base.pr, state: "open" },
         },
         "In merge queue (#2)",
       ],
       [
         {
           ...base,
-          pr: { ...base.pr, state: "open" },
           mergeQueue: { position: 2, state: "awaiting_checks" },
+          pr: { ...base.pr, state: "open" },
         },
         "Merge queue checks running (#2)",
       ],
       [
         {
           ...base,
-          pr: { ...base.pr, state: "open" },
           mergeQueue: { position: 2, state: "merging" },
+          pr: { ...base.pr, state: "open" },
         },
         "Merging",
       ],
       [
         {
           ...base,
-          pr: { ...base.pr, state: "open" },
           mergeQueue: { position: 2, state: "failed" },
+          pr: { ...base.pr, state: "open" },
         },
         "Merge queue failed",
       ],

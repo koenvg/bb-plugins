@@ -22,19 +22,19 @@ const { MergeActionButton } = await import("./merge-action-button");
 afterAll(() => Object.assign(realScheduler, originalScheduler));
 
 const pr = {
-  number: 7,
-  title: "Add palette commands",
-  state: "open",
-  url: "https://github.com/o/r/pull/7",
-  headOid: "abc123",
-  headRefName: "feature",
-  headOwner: null,
-  isCrossRepository: false,
-  baseRefName: "main",
-  author: "koenvg",
   additions: 1,
-  deletions: 0,
+  author: "koenvg",
+  baseRefName: "main",
   changedFiles: 1,
+  deletions: 0,
+  headOid: "abc123",
+  headOwner: null,
+  headRefName: "feature",
+  isCrossRepository: false,
+  number: 7,
+  state: "open",
+  title: "Add palette commands",
+  url: "https://github.com/o/r/pull/7",
 } as const;
 
 afterEach(() => {
@@ -81,8 +81,8 @@ it("keeps an enqueue error when the RPC finishes before the button subscribes", 
   expect(subscribe).not.toHaveBeenCalled();
   expect(slot.inspection.rpcCalls).toEqual([
     {
+      input: { action: "enqueue", expectedHeadOid: pr.headOid, threadId: "thr_early" },
       method: "runPrAction",
-      input: { threadId: "thr_early", action: "enqueue", expectedHeadOid: pr.headOid },
     },
   ]);
   scheduler.unstable_flushAllWithoutAsserting();

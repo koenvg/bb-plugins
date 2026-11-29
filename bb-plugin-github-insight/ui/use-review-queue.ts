@@ -74,5 +74,5 @@ export function useReviewQueue(): ReviewQueueState {
     void track(() => rpc.call("refreshReviewQueue", {})).finally(() => setRefreshing(false));
   }, [rpc, track]);
 
-  return { view, error, refreshing, refresh };
+  return { error, refresh, refreshing, view };
 }

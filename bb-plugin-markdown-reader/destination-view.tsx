@@ -53,13 +53,13 @@ export function DestinationProvider({
           return;
         }
         setState({
-          snapshot,
           results: new Map(
             requests.map((request, i) => [
               destinationKey(request),
               result.destinations[i] ?? { kind: "rejected", reason: "Destination unavailable." },
             ]),
           ),
+          snapshot,
         });
       },
       () => {
@@ -94,7 +94,7 @@ export function DestinationProvider({
         ) {
           return undefined;
         }
-        return { kind: "image", url: result.url, source: result.remote ? "remote" : "source" };
+        return { kind: "image", source: result.remote ? "remote" : "source", url: result.url };
       }
       if (result.kind === "fragment") {
         return result;

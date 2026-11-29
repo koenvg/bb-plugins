@@ -8,11 +8,11 @@ afterEach(async () => {
   vi.restoreAllMocks();
   await f?.close();
 });
-const input = { projectId: "proj_a", prompt: "Synthetic selection", operationKey: "select-1" };
+const input = { operationKey: "select-1", projectId: "proj_a", prompt: "Synthetic selection" };
 const defaults = {
-  providerId: "saved",
   model: "saved-model",
   permissionMode: "accept-edits" as const,
+  providerId: "saved",
   reasoningLevel: "medium" as const,
   serviceTier: "saved-tier",
 };
@@ -25,7 +25,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 async function call(name: string, args: object, credential?: string) {
-  return (await (await f.rpc("tools/call", { name, arguments: args }, credential)).json()).result;
+  return (await (await f.rpc("tools/call", { arguments: args, name }, credential)).json()).result;
 }
 const discover = (projectId = "proj_a") => call("bb_list_providers", { projectId });
 async function setup(options: Parameters<typeof fixture>[1] = {}) {
@@ -50,17 +50,17 @@ async function setup(options: Parameters<typeof fixture>[1] = {}) {
   );
   const credential = await f.token({ scope: "bb.read bb.control" });
   return {
+    credential,
     providers,
     readDefaults,
     spawn,
-    credential,
     start: (changes: object = {}) => call("bb_start_thread", { ...input, ...changes }, credential),
   };
 }
 function unavailable(result: unknown) {
   expect(result).toEqual({
+    content: [{ text: "PROVIDERS_UNAVAILABLE", type: "text" }],
     isError: true,
-    content: [{ type: "text", text: "PROVIDERS_UNAVAILABLE" }],
   });
 }
 
@@ -77,17 +77,24 @@ describe("provider discovery through MCP", () => {
       const result = await discover();
       const data = {
         providers: [
-          { id: "a", displayName: "Name a", available: true, permissionModes: ["full"] },
+          { available: true, displayName: "Name a", id: "a", permissionModes: ["full"] },
           {
-            id: "z",
-            displayName: "Name z",
             available: false,
+            displayName: "Name z",
+            id: "z",
             permissionModes: ["auto", "accept-edits", "full"],
           },
         ],
       };
       expect(result).toEqual({
-        content: [{ type: "text", text: JSON.stringify(data) }],
+        content: [
+          {
+            text:
+              '{"providers":[{"id":"a","displayName":"Name a","available":true,"permissionModes":["full"]},' +
+              '{"id":"z","displayName":"Name z","available":false,"permissionModes":["auto","accept-edits","full"]}]}',
+            type: "text",
+          },
+        ],
         structuredContent: data,
       });
       expect(list.mock.calls).toEqual([[{ signal: expect.any(AbortSignal) }]]);
@@ -167,20 +174,20 @@ describe("provider discovery through MCP", () => {
       }
       const controller = new AbortController();
       const pending = loopbackFetch(f.local + "/mcp", {
-        method: "POST",
-        signal: controller.signal,
+        body: JSON.stringify({
+          id: 1,
+          jsonrpc: "2.0",
+          method: "tools/call",
+          params: { arguments: { projectId: "proj_a" }, name: "bb_list_providers" },
+        }),
         headers: {
-          host: "mcp.example.org",
-          "content-type": "application/json",
           accept: "application/json, text/event-stream",
           authorization: "Bearer " + (await f.token()),
+          "content-type": "application/json",
+          host: "mcp.example.org",
         },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method: "tools/call",
-          params: { name: "bb_list_providers", arguments: { projectId: "proj_a" } },
-        }),
+        method: "POST",
+        signal: controller.signal,
       }).catch(() => null);
       await expect
         .poll(() => (stage === "project" ? f.list.mock.calls.length : providers.mock.calls.length))
@@ -213,13 +220,13 @@ describe("provider discovery through MCP", () => {
     const { providers } = await setup();
     const name = '\\"\n😀'.repeat(2500);
     const data = {
-      providers: [{ id: "x", displayName: name, available: true, permissionModes: ["full"] }],
+      providers: [{ available: true, displayName: name, id: "x", permissionModes: ["full"] }],
     };
     expect(Buffer.byteLength(JSON.stringify(data))).toBeLessThan(28000);
     expect(
       Buffer.byteLength(
         JSON.stringify({
-          content: [{ type: "text", text: JSON.stringify(data) }],
+          content: [{ text: JSON.stringify(data), type: "text" }],
           structuredContent: data,
         }),
       ),
@@ -230,13 +237,13 @@ describe("provider discovery through MCP", () => {
       { ...provider("x", ["full"]), displayName: '\\"\n😀'.repeat(1000) },
     ]);
     const response = await f.rpc("tools/call", {
-      name: "bb_list_providers",
       arguments: { projectId: "proj_a" },
+      name: "bb_list_providers",
     });
     const text = await response.text();
     expect(Buffer.byteLength(text)).toBeLessThan(60000);
     expect(JSON.parse(text).result.structuredContent.providers).toEqual([
-      { id: "x", displayName: '\\"\n😀'.repeat(1000), available: true, permissionModes: ["full"] },
+      { available: true, displayName: '\\"\n😀'.repeat(1000), id: "x", permissionModes: ["full"] },
     ]);
   });
   it("strictly rejects routing and control overrides before SDK reads", async () => {
@@ -262,8 +269,8 @@ describe("provider discovery through MCP", () => {
     f.host.harness.sdk.stub("providers.list", list);
     for (let i = 0; i < 2; i += 1) {
       const response = await f.rpc("tools/call", {
-        name: "bb_list_providers",
         arguments: { projectId: "proj_a" },
+        name: "bb_list_providers",
       });
       expect(response.status).toBe(504);
     }
@@ -280,21 +287,21 @@ describe("explicit provider start", () => {
       const { start, spawn, providers, readDefaults } = await setup();
       const result = await start(providerId === undefined ? {} : { providerId });
       expect(result.structuredContent).toMatchObject({
+        code: null,
         state: "accepted",
         threadId: "thr_selected",
-        code: null,
       });
       const execution =
-        providerId === "other" ? { providerId: "other", permissionMode: "accept-edits" } : defaults;
+        providerId === "other" ? { permissionMode: "accept-edits", providerId: "other" } : defaults;
       expect(spawn.mock.calls[0][0]).toEqual({
         ...execution,
-        projectId: "proj_a",
-        prompt: input.prompt,
         environment: { type: "project-default" },
-        visibility: "visible",
         origin: "plugin",
         originPluginId: "test-plugin",
         pluginMetadata: { operationId: result.structuredContent.operationId },
+        projectId: "proj_a",
+        prompt: input.prompt,
+        visibility: "visible",
       });
       expect(readDefaults).toHaveBeenCalledTimes(1);
       expect(providers).toHaveBeenCalledTimes(providerId === undefined ? 0 : 1);
@@ -308,11 +315,11 @@ describe("explicit provider start", () => {
       const result = await start({ providerId: "pi" });
       expect(result.structuredContent).toMatchObject(
         permissionMode === "full"
-          ? { state: "accepted", code: null }
-          : { state: "failed", code: "START_NOT_DISPATCHED", threadId: null },
+          ? { code: null, state: "accepted" }
+          : { code: "START_NOT_DISPATCHED", state: "failed", threadId: null },
       );
       if (permissionMode === "full") {
-        expect(spawn.mock.calls[0][0]).toMatchObject({ providerId: "pi", permissionMode: "full" });
+        expect(spawn.mock.calls[0][0]).toMatchObject({ permissionMode: "full", providerId: "pi" });
       } else {
         expect(spawn).not.toHaveBeenCalled();
       }
@@ -322,8 +329,8 @@ describe("explicit provider start", () => {
     const { start, providers, spawn } = await setup();
     providers.mockResolvedValue([provider("saved", ["full"])]);
     expect((await start({ providerId: "saved" })).structuredContent).toMatchObject({
-      state: "failed",
       code: "START_NOT_DISPATCHED",
+      state: "failed",
       threadId: null,
     });
     expect(spawn).not.toHaveBeenCalled();
@@ -363,8 +370,8 @@ describe("explicit provider start", () => {
     }
     const result = await start({ providerId: "saved" });
     expect(result.structuredContent).toMatchObject({
-      state: "failed",
       code: "START_NOT_DISPATCHED",
+      state: "failed",
       threadId: null,
     });
     expect(JSON.stringify(result)).not.toContain("private");
@@ -376,7 +383,7 @@ describe("explicit provider start", () => {
   it.each([
     { providerId: " " },
     { providerId: "x".repeat(201) },
-    { providerId: "saved", model: "override" },
+    { model: "override", providerId: "saved" },
     { providerId: "saved", reasoningLevel: "high" },
     { providerId: "saved", serviceTier: "override" },
   ])("rejects invalid selection or privileged override %j", async (change) => {
@@ -397,8 +404,8 @@ describe("explicit provider start", () => {
     expect(await start({ providerId: "saved" })).toEqual(results[0]);
     for (const change of [{}, { providerId: "other" }]) {
       expect(await start(change)).toEqual({
+        content: [{ text: "OPERATION_CONFLICT", type: "text" }],
         isError: true,
-        content: [{ type: "text", text: "OPERATION_CONFLICT" }],
       });
     }
     expect(providers).toHaveBeenCalledTimes(1);
@@ -431,12 +438,12 @@ describe("explicit provider start", () => {
         "old-generation",
       );
     expect((await start()).structuredContent).toMatchObject({
+      code: "START_NOT_DISPATCHED",
       operationId: "historical",
       state: "failed",
-      code: "START_NOT_DISPATCHED",
     });
     expect((await start({ providerId: "saved" })).content).toEqual([
-      { type: "text", text: "OPERATION_CONFLICT" },
+      { text: "OPERATION_CONFLICT", type: "text" },
     ]);
     expect(providers).not.toHaveBeenCalled();
     expect(readDefaults).not.toHaveBeenCalled();
@@ -472,8 +479,8 @@ describe("explicit provider start", () => {
       const result = await pending;
       now.mockRestore();
       expect(result.structuredContent).toMatchObject({
-        state: "failed",
         code: "START_NOT_DISPATCHED",
+        state: "failed",
       });
       expect(spawn).not.toHaveBeenCalled();
       if (stage === "defaults") {
@@ -513,7 +520,7 @@ describe("explicit provider start", () => {
         .toBe(1);
       f.change({ controlEnabled: false });
       ready.resolve(undefined);
-      expect((await pending).content).toEqual([{ type: "text", text: "OPERATION_UNAVAILABLE" }]);
+      expect((await pending).content).toEqual([{ text: "OPERATION_UNAVAILABLE", type: "text" }]);
       f.change({ controlEnabled: true });
       expect((await start({ providerId: "saved" })).structuredContent.state).toBe("failed");
       expect(spawn).not.toHaveBeenCalled();
@@ -525,8 +532,8 @@ describe("explicit provider start", () => {
   it.each(["defaults", "provider"])("blocks token expiry across the %s read", async (stage) => {
     const { providers, readDefaults, spawn } = await setup({ limits: { responseWaitMs: 3000 } });
     const credential = await f.token({
-      scope: "bb.read bb.control",
       exp: Math.floor(Date.now() / 1000) + 30,
+      scope: "bb.read bb.control",
     });
     const ready = deferred<undefined>();
     if (stage === "defaults") {
@@ -549,7 +556,7 @@ describe("explicit provider start", () => {
     const realNow = Date.now;
     const clock = vi.spyOn(Date, "now").mockImplementation(() => realNow() + 31000);
     ready.resolve(undefined);
-    expect((await pending).content).toEqual([{ type: "text", text: "OPERATION_UNAVAILABLE" }]);
+    expect((await pending).content).toEqual([{ text: "OPERATION_UNAVAILABLE", type: "text" }]);
     clock.mockRestore();
     expect(spawn).not.toHaveBeenCalled();
     if (stage === "defaults") {
@@ -576,20 +583,20 @@ describe("explicit provider start", () => {
       }
       const controller = new AbortController();
       const pending = loopbackFetch(f.local + "/mcp", {
-        method: "POST",
-        signal: controller.signal,
+        body: JSON.stringify({
+          id: 1,
+          jsonrpc: "2.0",
+          method: "tools/call",
+          params: { arguments: { ...input, providerId: "saved" }, name: "bb_start_thread" },
+        }),
         headers: {
-          host: "mcp.example.org",
-          "content-type": "application/json",
           accept: "application/json, text/event-stream",
           authorization: "Bearer " + credential,
+          "content-type": "application/json",
+          host: "mcp.example.org",
         },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method: "tools/call",
-          params: { name: "bb_start_thread", arguments: { ...input, providerId: "saved" } },
-        }),
+        method: "POST",
+        signal: controller.signal,
       }).catch(() => null);
       await expect
         .poll(() =>
@@ -630,8 +637,8 @@ describe("explicit provider start", () => {
     clock.mockReturnValue(startedAt + 5000);
     ready.resolve([provider("saved")]);
     expect((await pending).structuredContent).toMatchObject({
-      state: "failed",
       code: "START_NOT_DISPATCHED",
+      state: "failed",
     });
     expect(spawn).not.toHaveBeenCalled();
   });
@@ -646,8 +653,8 @@ describe("explicit provider start", () => {
     );
     for (const result of results) {
       expect(result.structuredContent).toMatchObject({
-        state: "pending",
         operationId: results[0].structuredContent.operationId,
+        state: "pending",
       });
     }
     expect(providers).toHaveBeenCalledTimes(1);
@@ -677,9 +684,9 @@ describe("explicit provider start", () => {
     ready.resolve([provider("saved")]);
     const replay = await start({ providerId: "saved" });
     expect(replay.structuredContent).toMatchObject({
-      state: "unknown",
       code: "PLUGIN_STOPPED",
       operationId: pending.structuredContent.operationId,
+      state: "unknown",
     });
     expect(providers).toHaveBeenCalledTimes(1);
     expect(spawn).not.toHaveBeenCalled();
@@ -690,8 +697,8 @@ describe("explicit provider start", () => {
     spawn.mockRejectedValue(new Error("private post-spawn failure"));
     const result = await start({ providerId: "other" });
     expect(result.structuredContent).toMatchObject({
-      state: "unknown",
       code: "BB_OUTCOME_UNKNOWN",
+      state: "unknown",
     });
     expect(await start({ providerId: "other" })).toEqual(result);
     expect(providers).toHaveBeenCalledTimes(1);

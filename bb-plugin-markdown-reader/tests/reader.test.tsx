@@ -7,11 +7,11 @@ import plugin from "../app";
 import type { ReadResult } from "../source";
 
 const source = {
-  kind: "workspace" as const,
-  threadId: null,
   environmentId: "env",
-  projectId: "project",
   experimental_hostId: "remote",
+  kind: "workspace" as const,
+  projectId: "project",
+  threadId: null,
 };
 const target = { path: "note.md", source };
 const props = { ...target, Original: () => <p>Bound original for note.md</p> };
@@ -19,14 +19,14 @@ function ready(text: string, path = target.path): ReadResult {
   return {
     kind: "ready",
     snapshot: {
-      text,
-      target: { ...target, path },
-      sha256: "hash",
-      sizeBytes: text.length,
+      documentDirectory: "/work",
+      documentPath: `/work/${path}`,
       hostId: "remote",
       rootPath: "/work",
-      documentPath: `/work/${path}`,
-      documentDirectory: "/work",
+      sha256: "hash",
+      sizeBytes: text.length,
+      target: { ...target, path },
+      text,
     },
   };
 }
@@ -54,7 +54,7 @@ describe("rendered reader", () => {
     expect(app.contentScripts).toHaveLength(0);
     expect(app.messageDirectives).toHaveLength(0);
     await slot.findByRole("heading", { name: "Document" });
-    expect(slot.inspection.rpcCalls).toEqual([{ method: "read_document", input: target }]);
+    expect(slot.inspection.rpcCalls).toEqual([{ input: target, method: "read_document" }]);
   });
   it("shows the path of the file found by name in the header", async () => {
     const { slot } = await mount(() => ready("# Document", "knowledge/note.md"));
@@ -174,14 +174,14 @@ describe("rendered reader", () => {
             read_document: () => ({
               kind: "ready",
               snapshot: {
-                text: "# Identity",
-                target: input,
-                sha256: "hash",
-                sizeBytes: 10,
+                documentDirectory: "/notes",
+                documentPath: path,
                 hostId: "remote",
                 rootPath: "/notes",
-                documentPath: path,
-                documentDirectory: "/notes",
+                sha256: "hash",
+                sizeBytes: 10,
+                target: input,
+                text: "# Identity",
               },
             }),
           },
@@ -194,7 +194,7 @@ describe("rendered reader", () => {
       if (directory) {
         expect(within(identity).getByText(directory, { exact: true })).toBeTruthy();
       }
-      expect(slot.inspection.rpcCalls).toEqual([{ method: "read_document", input }]);
+      expect(slot.inspection.rpcCalls).toEqual([{ input, method: "read_document" }]);
     },
   );
   it("shows loading, then exact immutable read-only Raw without a view-switch read", async () => {
@@ -221,8 +221,8 @@ describe("rendered reader", () => {
     const text =
       '# Plain **document**\n\n## Section\n\n`fulfilled` and ~~removed~~.\n\n> A quote\n\n1. First\n2. Second\n\n- [x] Done\n- [ ] Pending\n\n| Key | Value |\n| --- | --- |\n| real | inconclusive |\n\n```unknown\n  <script>bad()</script>\n{\"compact\":true}  \n```\n\n[sibling](next.md) [external](https://example.com) [unsafe](javascript:alert(1))\n\n![Local alt](image.png) ![Remote alt](https://example.com/image.png)\n\n<script>window.bad = true</script>\n<iframe src="https://example.com"></iframe>\n<img src="x" onerror="bad()">\n';
     const { slot } = await mount(() => ready(text));
-    await slot.findByRole("heading", { name: "Plain document", level: 1 });
-    expect(slot.getByRole("heading", { name: "Section", level: 2 })).toBeTruthy();
+    await slot.findByRole("heading", { level: 1, name: "Plain document" });
+    expect(slot.getByRole("heading", { level: 2, name: "Section" })).toBeTruthy();
     expect(slot.getByRole("table").textContent).toContain("inconclusive");
     expect(slot.container.querySelector("del")?.textContent).toBe("removed");
     expect(slot.container.querySelector("blockquote")?.textContent).toContain("A quote");
@@ -379,7 +379,7 @@ describe("rendered reader", () => {
           return ready("# First");
         }
         return new Promise((resolve, reject) => {
-          pending.push({ resolve, reject });
+          pending.push({ reject, resolve });
         });
       });
       if (phase === "refresh") {
@@ -452,9 +452,9 @@ describe("rendered reader", () => {
         {...props}
         source={{
           ...source,
+          environmentId: null,
           kind: "thread-storage",
           threadId: "other-thread",
-          environmentId: null,
         }}
       />,
     );

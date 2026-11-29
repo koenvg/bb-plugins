@@ -27,24 +27,24 @@ afterEach(() => {
 });
 const snapshot = (smoothBytesPerSecond = 40): OutputSnapshot => ({
   at: Date.now(),
-  startedAt: 0,
-  coverage: "live",
-  threadsDiscovered: 1,
-  streamingThreads: 1,
-  totalBytes: 800,
-  deltas: 2,
-  failures: 0,
-  recentFailures: [],
   backlog: 0,
   capacityLimited: false,
+  contributors: [],
+  coverage: "live",
+  deltas: 2,
+  failures: 0,
   rawBytesPerSecond: 80,
-  smoothBytesPerSecond,
+  recentFailures: [],
   samples: Array.from({ length: 600 }, (_, second) => ({
-    second,
     rawBytesPerSecond: 80,
+    second,
     smoothBytesPerSecond,
   })),
-  contributors: [],
+  smoothBytesPerSecond,
+  startedAt: 0,
+  streamingThreads: 1,
+  threadsDiscovered: 1,
+  totalBytes: 800,
 });
 const flush = async () => {
   await act(async () => {});
@@ -57,7 +57,7 @@ const tick = async (ms = 1000) => {
 async function setup(handler: () => OutputSnapshot | Promise<OutputSnapshot>) {
   const captured = await loadPluginApp(app);
   function mount(kind: "page" | "footer") {
-    const options = { rpc: { snapshot: handler }, realtimeConnectionState: "connected" as const };
+    const options = { realtimeConnectionState: "connected" as const, rpc: { snapshot: handler } };
     const slot =
       kind === "page"
         ? renderSlot(captured.navPanels[0], { subPath: "" }, options)

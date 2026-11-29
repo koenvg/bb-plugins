@@ -5,33 +5,33 @@ import { requireFixtureValue } from "../../require-fixture-value.test-support.js
 const cases = [
   ...[390, 760, 1440].flatMap((width) =>
     ["light", "dark"].map((theme) => ({
-      width,
+      name: `${width}-${theme}`,
       theme,
       viewport: width,
+      width,
       zoom: 1,
-      name: `${width}-${theme}`,
     })),
   ),
-  { width: 390, theme: "light", viewport: 1440, zoom: 1, name: "narrow-in-wide" },
-  { width: 760, theme: "light", viewport: 760, zoom: 2, name: "zoom-200" },
+  { name: "narrow-in-wide", theme: "light", viewport: 1440, width: 390, zoom: 1 },
+  { name: "zoom-200", theme: "light", viewport: 760, width: 760, zoom: 2 },
   ...["light", "dark"].map((theme) => ({
-    width: 390,
+    name: `390-${theme}-coarse`,
     theme,
     viewport: 390,
+    width: 390,
     zoom: 1,
-    name: `390-${theme}-coarse`,
   })),
-  { width: 320, theme: "custom", viewport: 320, zoom: 1, name: "320-custom-coarse" },
+  { name: "320-custom-coarse", theme: "custom", viewport: 320, width: 320, zoom: 1 },
 ];
 for (const { width, theme, viewport, zoom, name } of cases) {
   test.describe(`header ${name}`, () => {
     test.use({ hasTouch: name.endsWith("coarse") });
     test(`host reset lists and header ${name}`, async ({ page, pageErrors }, info) => {
-      await page.setViewportSize({ width: viewport, height: 1000 });
+      await page.setViewportSize({ height: 1000, width: viewport });
       const path = "reports/" + "directory-segment/".repeat(8) + "actual-document-name.md";
-      const query = new URLSearchParams({ width: String(width), theme, document: "lists", path });
+      const query = new URLSearchParams({ document: "lists", path, theme, width: String(width) });
       await page.goto(`/tests/presentation-preview.html?${query}`);
-      const reader = page.getByRole("region", { name: "Markdown Reader", exact: true });
+      const reader = page.getByRole("region", { exact: true, name: "Markdown Reader" });
       await reader.getByRole("heading", { name: "Visible list markers" }).waitFor();
       await page.addStyleTag({ content: RESET });
       await page.evaluate(() => {
@@ -48,7 +48,7 @@ for (const { width, theme, viewport, zoom, name } of cases) {
       }
       const measured = await reader.evaluate(measure);
       // Save the measurements even if an assertion fails.
-      await results(info, { case: name, hostReset: RESET, zoom, computed: measured });
+      await results(info, { case: name, computed: measured, hostReset: RESET, zoom });
       for (const item of measured.lists) {
         const expected = item.tag === "OL" ? "decimal" : item.nested ? "circle" : "disc";
         expect(item.type).toBe(expected);
@@ -102,7 +102,7 @@ for (const { width, theme, viewport, zoom, name } of cases) {
         expect(b.x).toBeGreaterThanOrEqual(measured.toolbar.x);
         expect(b.right).toBeLessThanOrEqual(measured.toolbar.right + 1);
       }
-      const preview = reader.getByRole("button", { name: "Preview", exact: true });
+      const preview = reader.getByRole("button", { exact: true, name: "Preview" });
       await preview.focus();
       const tooltip = reader.getByRole("tooltip");
       await expect(tooltip).toHaveText("Preview");
@@ -115,7 +115,7 @@ for (const { width, theme, viewport, zoom, name } of cases) {
       await page.keyboard.press("Tab");
       expect(
         await reader
-          .getByRole("button", { name: "Raw", exact: true })
+          .getByRole("button", { exact: true, name: "Raw" })
           .evaluate((e) => e === document.activeElement && e.matches(":focus-visible")),
       ).toBe(true);
       await expect(tooltip).toHaveText("Raw");
@@ -131,7 +131,7 @@ for (const { width, theme, viewport, zoom, name } of cases) {
       await page.keyboard.press("Tab");
       expect(
         await reader
-          .getByRole("button", { name: "Refresh", exact: true })
+          .getByRole("button", { exact: true, name: "Refresh" })
           .evaluate((e) => e === document.activeElement),
       ).toBe(true);
       await preview.click();
@@ -147,9 +147,9 @@ for (const { width, theme, viewport, zoom, name } of cases) {
           }),
         ).toBe(true);
       }
-      const raw = reader.getByRole("button", { name: "Raw", exact: true });
-      const outline = reader.getByRole("button", { name: "Outline", exact: true });
-      const refresh = reader.getByRole("button", { name: "Refresh", exact: true });
+      const raw = reader.getByRole("button", { exact: true, name: "Raw" });
+      const outline = reader.getByRole("button", { exact: true, name: "Outline" });
+      const refresh = reader.getByRole("button", { exact: true, name: "Refresh" });
       for (const action of [preview, raw, outline, refresh]) {
         const box = await action.boundingBox();
         expect(box).not.toBeNull();
@@ -212,15 +212,15 @@ for (const { width, theme, viewport, zoom, name } of cases) {
       }
       const screenshot = await capture(page, info, name);
       await results(info, {
-        case: name,
-        hostReset: RESET,
-        zoom,
-        computed: measured,
         capture: screenshot.path,
-        sha256: screenshot.sha256,
-        rawExact: true,
+        case: name,
+        computed: measured,
         focusOrder: true,
+        hostReset: RESET,
         pageErrors,
+        rawExact: true,
+        sha256: screenshot.sha256,
+        zoom,
       });
     });
   });

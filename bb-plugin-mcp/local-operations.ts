@@ -52,13 +52,34 @@ export function localOperationCommand(operations: Operations, argv: string[]) {
         })
       : operations.resolve({
           operationId,
-          projectId: values.project,
           outcome: values.outcome,
+          projectId: values.project,
           verified: values.verified,
           ...(values.thread === undefined ? {} : { threadId: values.thread }),
           ...(values.delivery === undefined ? {} : { delivery: values.delivery }),
         });
-    return { exitCode: 0, stdout: JSON.stringify(data, null, json ? undefined : 2) };
+    const stdout = JSON.stringify(
+      data,
+      [
+        "operations",
+        "operationId",
+        "issuer",
+        "owner",
+        "tool",
+        "operationKey",
+        "projectId",
+        "threadId",
+        "state",
+        "code",
+        "createdAt",
+        "updatedAt",
+        "resolvedAt",
+        "active",
+        "nextCursor",
+      ],
+      json ? undefined : 2,
+    );
+    return { exitCode: 0, stdout };
   } catch (error) {
     const code =
       error instanceof Error &&

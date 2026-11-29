@@ -12,7 +12,7 @@ async function setup(options: Parameters<typeof fixture>[0] = {}) {
   current = await fixture(options);
   return current;
 }
-const call = { name: "bb_list_projects", arguments: {} };
+const call = { arguments: {}, name: "bb_list_projects" };
 
 describe("authenticated HTTP boundary", () => {
   it("publishes cookie-free resource discovery and a usable OAuth challenge", async () => {
@@ -24,10 +24,10 @@ describe("authenticated HTTP boundary", () => {
       const response = await f.request(path);
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({
-        resource: "https://mcp.example.org/mcp",
         authorization_servers: [f.policy().issuer],
-        scopes_supported: ["bb.read", "bb.control"],
         bearer_methods_supported: ["header"],
+        resource: "https://mcp.example.org/mcp",
+        scopes_supported: ["bb.read", "bb.control"],
       });
     }
     const rejected = await f.request();
@@ -57,11 +57,11 @@ describe("authenticated HTTP boundary", () => {
         expect(tools.tools[0].annotations?.readOnlyHint).toBe(true);
         const result = await client.callTool(call);
         expect(result.structuredContent).toEqual({
+          nextCursor: null,
           projects: [
             { id: "proj_a", name: "Allowed" },
             { id: "proj_hidden", name: "Private" },
           ],
-          nextCursor: null,
         });
       } finally {
         await client.close();
@@ -85,11 +85,11 @@ describe("authenticated HTTP boundary", () => {
       const client = await f.client();
       try {
         expect((await client.callTool(call)).structuredContent).toEqual({
+          nextCursor: null,
           projects: [
             { id: "proj_a", name: "Allowed" },
             { id: "proj_hidden", name: "Private" },
           ],
-          nextCursor: null,
         });
       } finally {
         await client.close();
@@ -123,7 +123,7 @@ describe("authenticated HTTP boundary", () => {
       expect(first.projects).toHaveLength(50);
       expect(first.nextCursor).toBe("50");
       const second = (
-        await client.callTool({ name: call.name, arguments: { cursor: first.nextCursor } })
+        await client.callTool({ arguments: { cursor: first.nextCursor }, name: call.name })
       ).structuredContent as { projects: unknown[]; nextCursor: null };
       expect(second.projects).toHaveLength(16);
       expect(second.nextCursor).toBeNull();
@@ -132,15 +132,15 @@ describe("authenticated HTTP boundary", () => {
       f.list.mockResolvedValue([]);
       const calls = f.list.mock.calls.length;
       expect((await client.callTool(call)).structuredContent).toEqual({
-        projects: [],
         nextCursor: null,
+        projects: [],
       });
       expect(f.list.mock.calls).toHaveLength(calls + 1);
       f.change({ controlEnabled: true });
       expect((await client.listTools()).tools).toHaveLength(8);
       const write = await client.callTool({
-        name: "bb_start_thread",
         arguments: { projectId: "proj_a" },
+        name: "bb_start_thread",
       });
       expect(write.isError).toBe(true);
     } finally {
@@ -167,19 +167,19 @@ describe("authenticated HTTP boundary", () => {
     const f = await setup();
     const other = await generateKeyPair("RS256");
     const hs = await new SignJWT({
-      iss: f.policy().issuer,
       aud: f.policy().publicOrigin + "/mcp",
-      sub: "owner-1",
-      scope: "bb.read",
       exp: 9999999999,
+      iss: f.policy().issuer,
+      scope: "bb.read",
+      sub: "owner-1",
     })
       .setProtectedHeader({ alg: "HS256", kid: "fixture" })
       .sign(new Uint8Array(32));
     const noExpiry = await new SignJWT({
-      iss: f.policy().issuer,
       aud: f.policy().publicOrigin + "/mcp",
-      sub: "owner-1",
+      iss: f.policy().issuer,
       scope: "bb.read",
+      sub: "owner-1",
     })
       .setProtectedHeader({ alg: "RS256", kid: "fixture" })
       .sign(f.signingKey);
@@ -214,7 +214,7 @@ describe("authenticated HTTP boundary", () => {
     expect((await f.rpc("tools/list", {}, credential)).status).toBe(200);
     f.change({ owner: "someone-else" });
     expect((await f.rpc("tools/call", call, credential)).status).toBe(401);
-    f.change({ owner: "owner-1", issuer: "https://new-issuer.example.org" });
+    f.change({ issuer: "https://new-issuer.example.org", owner: "owner-1" });
     expect((await f.rpc("tools/call", call, credential)).status).toBe(401);
     f.change({ remoteEnabled: false });
     expect((await f.rpc("tools/call", call, credential)).status).toBe(503);
@@ -225,9 +225,9 @@ describe("authenticated HTTP boundary", () => {
     const f = await setup();
     expect((await f.rpc("tools/list")).status).toBe(200);
     const malformed = await f.request("/mcp", {
-      method: "POST",
-      headers: { authorization: "Bearer " + (await f.token()), "content-type": "application/json" },
       body: "{",
+      headers: { authorization: "Bearer " + (await f.token()), "content-type": "application/json" },
+      method: "POST",
     });
     expect(malformed.status).toBe(400);
     expect(
@@ -237,7 +237,7 @@ describe("authenticated HTTP boundary", () => {
     expect((await (await f.rpc("missing")).json()).error.code).toBe(-32601);
     for (const arguments_ of [{ limit: 51 }, { cursor: "../private" }, { extra: true }]) {
       const result = await (
-        await f.rpc("tools/call", { name: call.name, arguments: arguments_ })
+        await f.rpc("tools/call", { arguments: arguments_, name: call.name })
       ).json();
       expect(result.result.isError).toBe(true);
     }
@@ -246,8 +246,8 @@ describe("authenticated HTTP boundary", () => {
       expect(
         (
           await f.request("/mcp", {
+            headers: { accept: "text/event-stream", authorization: "Bearer " + (await f.token()) },
             method,
-            headers: { authorization: "Bearer " + (await f.token()), accept: "text/event-stream" },
           })
         ).status,
       ).toBe(405);
@@ -255,13 +255,13 @@ describe("authenticated HTTP boundary", () => {
     expect(
       (
         await f.request("/mcp", {
-          method: "POST",
+          body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
           headers: {
+            accept: "application/json, text/event-stream",
             authorization: "Bearer " + (await f.token()),
             "content-type": "application/json",
-            accept: "application/json, text/event-stream",
           },
-          body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
+          method: "POST",
         })
       ).status,
     ).toBe(202);
@@ -282,9 +282,9 @@ describe("authenticated HTTP boundary", () => {
     ).toBe(403);
     const response = await f.request("/.well-known/oauth-protected-resource/mcp", {
       headers: {
+        forwarded: "host=evil.example.org",
         "x-forwarded-host": "evil.example.org",
         "x-forwarded-proto": "http",
-        forwarded: "host=evil.example.org",
       },
     });
     expect((await response.json()).resource).toBe("https://mcp.example.org/mcp");
@@ -297,9 +297,9 @@ describe("authenticated HTTP boundary", () => {
     expect(
       (
         await f.request("/mcp", {
-          method: "POST",
-          headers: { authorization: "Bearer " + credential, "content-type": "application/json" },
           body: "x".repeat(65537),
+          headers: { authorization: "Bearer " + credential, "content-type": "application/json" },
+          method: "POST",
         })
       ).status,
     ).toBe(413);
@@ -307,13 +307,13 @@ describe("authenticated HTTP boundary", () => {
       const request = httpRequest(
         f.local + "/mcp",
         {
-          method: "POST",
           headers: {
-            host: "mcp.example.org",
             authorization: "Bearer " + credential,
             "content-type": "application/json",
+            host: "mcp.example.org",
             "transfer-encoding": "chunked",
           },
+          method: "POST",
         },
         (response) => {
           response.resume();
@@ -421,9 +421,9 @@ describe("authenticated HTTP boundary", () => {
     const f = await setup({ responseBytes: 100 });
     expect((await f.rpc("tools/list")).status).toBe(500);
     const response = await f.request("/mcp", {
-      method: "POST",
-      headers: { authorization: "Bearer " + (await f.token()), "content-type": "text/plain" },
       body: "{}",
+      headers: { authorization: "Bearer " + (await f.token()), "content-type": "text/plain" },
+      method: "POST",
     });
     expect(response.status).toBe(415);
     expect(f.list).not.toHaveBeenCalled();

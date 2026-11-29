@@ -42,7 +42,7 @@ function selectedLines(root: Element, range: Range, text: string) {
       break;
     }
   }
-  return { start, end };
+  return { end, start };
 }
 function quote(capture: Capture) {
   const { snapshot, text } = capture;
@@ -90,12 +90,12 @@ export const SelectionAction = ({
   const key = destination?.key;
   const available = destination?.available;
   const [selectionScope, setSelectionScope] = useState<SelectionScope>({
+    available,
+    key,
     panel,
+    revision,
     snapshot,
     view,
-    key,
-    available,
-    revision,
   });
   if (
     selectionScope.panel !== panel ||
@@ -105,7 +105,7 @@ export const SelectionAction = ({
     selectionScope.available !== available ||
     selectionScope.revision !== revision
   ) {
-    setSelectionScope({ panel, snapshot, view, key, available, revision });
+    setSelectionScope({ available, key, panel, revision, snapshot, view });
     setCapture(null);
     setFeedback(null);
   }
@@ -165,11 +165,11 @@ export const SelectionAction = ({
       }
       const rect = range.getBoundingClientRect?.() ?? element.getBoundingClientRect();
       const next = {
-        text,
-        rect,
-        snapshot,
-        scope: selectionScope,
         lines: view === "raw" ? selectedLines(root, range, snapshot.text) : undefined,
+        rect,
+        scope: selectionScope,
+        snapshot,
+        text,
       };
       pending.current = next;
       setFeedback(null);

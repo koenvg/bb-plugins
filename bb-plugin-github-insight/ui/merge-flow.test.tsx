@@ -15,35 +15,35 @@ const app = await loadPluginApp(() => import("../app"));
 const banner = prSummarySlot(app);
 const tab = requireFixtureValue(app.threadPanelActions.find((t) => t.id === "pr"));
 const pr = {
-  number: 7,
-  title: "Shared progress",
-  state: "open" as const,
-  url: "https://github.com/o/r/pull/7",
-  headOid: "a",
-  headRefName: "feature",
-  headOwner: null,
-  isCrossRepository: false,
-  baseRefName: "main",
-  author: "koenvg",
   additions: 1,
-  deletions: 0,
+  author: "koenvg",
+  baseRefName: "main",
   changedFiles: 1,
+  deletions: 0,
+  headOid: "a",
+  headOwner: null,
+  headRefName: "feature",
+  isCrossRepository: false,
+  number: 7,
+  state: "open" as const,
+  title: "Shared progress",
+  url: "https://github.com/o/r/pull/7",
 };
 const ready: PrInsight = {
-  pr,
-  mergeAction: { kind: "merge", method: "SQUASH" },
-  blockers: [],
-  checks: [],
-  reviewers: [],
-  mergeQueue: null,
   autoMergeAction: { kind: "none" },
+  blockers: [],
   canUpdateBranch: false,
+  checks: [],
+  mergeAction: { kind: "merge", method: "SQUASH" },
+  mergeQueue: null,
+  pr,
+  reviewers: [],
 };
 const ok = (insight: PrInsight = ready, error: string | null = null): InsightResult => ({
-  kind: "ok",
-  insight,
-  refreshedAt: 1,
   error,
+  insight,
+  kind: "ok",
+  refreshedAt: 1,
 });
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -58,13 +58,13 @@ function fixture(initial: InsightResult = ok()) {
   const refresh = vi.fn(async (): Promise<InsightResult> => current);
   const write = vi.fn(async (): Promise<ActionResult> => ({ kind: "ok" }));
   const options = {
+    composer: { scope: { kind: "thread" as const, threadId: "flow" } },
     rpc: {
       getInsight,
+      getTimeline: () => ({ kind: "no_pr" as const }),
       refresh,
       runPrAction: write,
-      getTimeline: () => ({ kind: "no_pr" as const }),
     },
-    composer: { scope: { kind: "thread" as const, threadId: "flow" } },
   };
   const mountBanner = () => {
     const slot = renderSlot(banner, {}, options);
@@ -72,19 +72,19 @@ function fixture(initial: InsightResult = ok()) {
     return slot;
   };
   const mountTab = () => {
-    const slot = renderSlot(tab, { threadId: "flow", params: null, environment: null }, options);
+    const slot = renderSlot(tab, { environment: null, params: null, threadId: "flow" }, options);
     mounted.push(slot);
     return slot;
   };
   return {
+    getInsight,
     mountBanner,
     mountTab,
-    getInsight,
     refresh,
-    write,
     set: (value: InsightResult) => {
       current = value;
     },
+    write,
   };
 }
 const mounted: ReturnType<typeof renderSlot>[] = [];
@@ -93,9 +93,9 @@ const openPanel = vi.fn(() => true);
 async function merge(threadId = "flow") {
   await act(async () => {
     await command.run({
-      threadId,
-      projectId: null,
       experimental_panel: experimental_makePanelController({ openTab: openPanel }),
+      projectId: null,
+      threadId,
     });
   });
 }
@@ -136,8 +136,8 @@ describe("palette command delivered during banner mount", () => {
 
       const fresh = ok({
         ...ready,
-        pr: { ...pr, headOid: "b" },
         mergeAction: action === "merge" ? { kind: "merge", method: "REBASE" } : { kind: "enqueue" },
+        pr: { ...pr, headOid: "b" },
       });
       f.set(fresh);
       await act(async () => load.resolve(fresh));
@@ -151,9 +151,9 @@ describe("palette command delivered during banner mount", () => {
       }
       await act(async () => {});
       expect(f.write).toHaveBeenCalledExactlyOnceWith({
-        threadId: "flow",
         action,
         expectedHeadOid: "b",
+        threadId: "flow",
       });
     },
   );
@@ -216,9 +216,9 @@ describe("shared tab and banner merge progress", () => {
     expect(f.write).not.toHaveBeenCalled();
     await confirm();
     expect(f.write).toHaveBeenCalledExactlyOnceWith({
-      threadId: "flow",
       action: "merge",
       expectedHeadOid: "a",
+      threadId: "flow",
     });
   });
 
@@ -234,7 +234,7 @@ describe("shared tab and banner merge progress", () => {
       "disabled",
       true,
     );
-    f.set(ok({ ...ready, pr: { ...pr, state: "merged" }, mergeAction: { kind: "none" } }));
+    f.set(ok({ ...ready, mergeAction: { kind: "none" }, pr: { ...pr, state: "merged" } }));
     await chat.behavior.emitRealtime("insight.updated", { threadIds: ["flow"] });
     await panel.behavior.emitRealtime("insight.updated", { threadIds: ["flow"] });
     await act(async () => pending.resolve({ kind: "ok" }));
@@ -247,15 +247,15 @@ describe("palette merge without side-panel navigation", () => {
   it.each([
     [
       "enqueue",
-      ok({ ...ready, pr: { ...pr, headOid: "b" }, mergeAction: { kind: "enqueue" } }),
+      ok({ ...ready, mergeAction: { kind: "enqueue" }, pr: { ...pr, headOid: "b" } }),
       null,
     ],
     [
       "blocked",
       ok({
         ...ready,
-        mergeAction: { kind: "none" },
         blockers: [{ code: "checks_failed", text: "1 check failed" }],
+        mergeAction: { kind: "none" },
       }),
       "1 check failed",
     ],
@@ -273,9 +273,9 @@ describe("palette merge without side-panel navigation", () => {
       expect(f.write).not.toHaveBeenCalled();
     } else {
       expect(f.write).toHaveBeenCalledWith({
-        threadId: "flow",
         action: "enqueue",
         expectedHeadOid: "b",
+        threadId: "flow",
       });
       expect(f.write).toHaveBeenCalledTimes(1);
     }
@@ -287,8 +287,8 @@ describe("palette merge without side-panel navigation", () => {
     await screen.findByText("Ready to merge");
     const fresh = ok({
       ...ready,
-      pr: { ...pr, headOid: "b" },
       mergeAction: { kind: "merge", method: "REBASE" },
+      pr: { ...pr, headOid: "b" },
     });
     f.set(fresh);
     await chat.behavior.emitRealtime("insight.updated", { threadIds: ["flow"] });
@@ -298,9 +298,9 @@ describe("palette merge without side-panel navigation", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Rebase and merge" }));
     await act(async () => {});
     expect(f.write).toHaveBeenCalledWith({
-      threadId: "flow",
       action: "merge",
       expectedHeadOid: "b",
+      threadId: "flow",
     });
   });
 
@@ -370,9 +370,9 @@ describe("palette merge without side-panel navigation", () => {
       });
       await act(async () => {
         await command.run({
-          threadId: "flow",
-          projectId: null,
           experimental_panel: experimental_makePanelController({ openTab: open }),
+          projectId: null,
+          threadId: "flow",
         });
       });
       await confirm();
@@ -412,7 +412,7 @@ describe("palette merge without side-panel navigation", () => {
     await merge();
     const dialog = screen.getByRole("alertdialog");
     expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Cancel" }));
-    fireEvent.keyDown(dialog, { key: "Escape", code: "Escape" });
+    fireEvent.keyDown(dialog, { code: "Escape", key: "Escape" });
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(f.write).not.toHaveBeenCalled();
     await merge();
@@ -469,8 +469,8 @@ describe("palette merge without side-panel navigation", () => {
       load.resolve(
         ok({
           ...ready,
-          pr: { ...pr, headOid: "b" },
           mergeAction: { kind: "merge", method: "REBASE" },
+          pr: { ...pr, headOid: "b" },
         }),
       ),
     );
@@ -479,9 +479,9 @@ describe("palette merge without side-panel navigation", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Rebase and merge" }));
     await act(async () => {});
     expect(f.write).toHaveBeenCalledWith({
-      threadId: "flow",
       action: "merge",
       expectedHeadOid: "b",
+      threadId: "flow",
     });
     expect(f.refresh).not.toHaveBeenCalled();
     expect(f.getInsight).toHaveBeenCalledTimes(2);
@@ -522,8 +522,8 @@ describe("palette merge without side-panel navigation", () => {
       "blocked",
       ok({
         ...ready,
-        mergeAction: { kind: "none" },
         blockers: [{ code: "checks_failed", text: "1 check failed" }],
+        mergeAction: { kind: "none" },
       }),
       "1 check failed",
     ],
@@ -588,8 +588,8 @@ describe("palette merge without side-panel navigation", () => {
       "blocked",
       ok({
         ...ready,
-        mergeAction: { kind: "none" },
         blockers: [{ code: "checks_failed", text: "1 check failed" }],
+        mergeAction: { kind: "none" },
       }),
       "1 check failed",
     ],
@@ -694,9 +694,9 @@ describe("palette merge without side-panel navigation", () => {
     await confirm();
     await act(async () => {});
     expect(f.write).toHaveBeenCalledWith({
-      threadId: "flow",
       action: "merge",
       expectedHeadOid: "b",
+      threadId: "flow",
     });
   });
 });

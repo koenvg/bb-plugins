@@ -34,20 +34,20 @@ const OPEN_STATUSES: readonly CheckStatus[] = ["failed", "cancelled", "waiting",
 const COLLAPSED_STATUSES: readonly CheckStatus[] = ["passed", "skipped"];
 
 const STATUS_ICON: Record<CheckStatus, { name: IconName; className: string }> = {
-  failed: { name: "CircleX", className: "text-destructive" },
-  cancelled: { name: "Unavailable", className: "text-muted-foreground" },
-  waiting: { name: "UserRound", className: "text-attention" },
-  running: { name: "Spinner", className: "text-attention" },
-  passed: { name: "CircleCheck", className: "text-success" },
-  skipped: { name: "Circle", className: "text-muted-foreground" },
+  cancelled: { className: "text-muted-foreground", name: "Unavailable" },
+  failed: { className: "text-destructive", name: "CircleX" },
+  passed: { className: "text-success", name: "CircleCheck" },
+  running: { className: "text-attention", name: "Spinner" },
+  skipped: { className: "text-muted-foreground", name: "Circle" },
+  waiting: { className: "text-attention", name: "UserRound" },
 };
 
 const REVIEWER_STATE_LABEL: Record<Reviewer["state"], string> = {
-  pending: "Pending",
   approved: "Approved",
   changes_requested: "Changes requested",
   commented: "Commented",
   dismissed: "Dismissed",
+  pending: "Pending",
 };
 
 function usePrCommands(
@@ -93,7 +93,7 @@ const OverviewTabContent = ({ threadId, scrollRoot }: OverviewTabProps) => {
     <PrOverview
       insight={insight}
       noPrText="No pull request for this thread"
-      controls={{ threadId, onBranchUpdated: () => setBranchUpdated(true) }}
+      controls={{ onBranchUpdated: () => setBranchUpdated(true), threadId }}
       notice={branchUpdated && <PullReminder dismiss={() => setBranchUpdated(false)} />}
       renderDetails={(details, refreshedAt) => (
         <TimelineSections
@@ -467,18 +467,18 @@ const CheckBlocker = ({ blocker, checks }: { blocker: Blocker; checks: readonly 
 };
 
 const DRAFT_VERDICT: StatusRow = {
-  text: "Draft, not ready for review",
   icon: "GitPullRequestDraft",
   iconClassName: "text-muted-foreground",
+  text: "Draft, not ready for review",
 };
 
 function verdictOf(line: SummaryLine | null, blockers: readonly Blocker[]): StatusRow {
   if (blockers.length > 0) {
     const blocking = blockers.some(({ code }) => blockerTone(code) === "text-destructive");
     return {
-      text: "Can't merge yet",
       icon: blocking ? "CircleX" : "AlertCircle",
       iconClassName: blocking ? "text-destructive" : "text-attention",
+      text: "Can't merge yet",
     };
   }
   return line ?? DRAFT_VERDICT;
@@ -552,11 +552,11 @@ const LABEL_CLASS =
   "shrink-0 rounded-full border border-border px-1.5 py-px text-[11px] leading-4 text-muted-foreground";
 
 const REVIEWER_STATE_ICON: Record<Reviewer["state"], { name: IconName; className: string }> = {
-  pending: { name: "Circle", className: "text-attention" },
-  approved: { name: "CircleCheck", className: "text-success" },
-  changes_requested: { name: "CircleX", className: "text-destructive" },
-  commented: { name: "MessageSquare", className: "text-muted-foreground" },
-  dismissed: { name: "Unavailable", className: "text-muted-foreground" },
+  approved: { className: "text-success", name: "CircleCheck" },
+  changes_requested: { className: "text-destructive", name: "CircleX" },
+  commented: { className: "text-muted-foreground", name: "MessageSquare" },
+  dismissed: { className: "text-muted-foreground", name: "Unavailable" },
+  pending: { className: "text-attention", name: "Circle" },
 };
 
 const ReviewerList = ({ reviewers }: { reviewers: readonly Reviewer[] }) => {

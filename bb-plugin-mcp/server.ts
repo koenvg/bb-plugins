@@ -15,7 +15,7 @@ export default async function plugin(bb: BbPluginApi) {
   const settings = bb.settings.define(settingsDefinition);
   let saved = await settings.get();
   const initial = readConfig(saved);
-  const connection = { publicOrigin: saved.publicOrigin, port: saved.port };
+  const connection = { port: saved.port, publicOrigin: saved.publicOrigin };
   const db = bb.storage.database();
   bb.storage.migrate(db, [
     operationMigration,
@@ -28,31 +28,31 @@ export default async function plugin(bb: BbPluginApi) {
     policy: () => readConfig(saved),
     source: {
       defaults: (args) => bb.sdk.projects.defaultExecutionOptions(args),
-      listProviders: (args) => bb.sdk.providers.list(args),
-      systemConfig: (args) => bb.sdk.system.config(args),
-      spawn: (args) => bb.sdk.threads.spawn(args),
       get: (args) => bb.sdk.threads.get(args),
-      send: (args) => bb.sdk.threads.send(args),
-      stop: (args) => bb.sdk.threads.stop(args),
-      queue: (args) => bb.sdk.threads.queuedMessages.list(args),
       interactions: (args) => bb.sdk.threads.interactions.list(args),
+      listProviders: (args) => bb.sdk.providers.list(args),
+      queue: (args) => bb.sdk.threads.queuedMessages.list(args),
+      send: (args) => bb.sdk.threads.send(args),
+      spawn: (args) => bb.sdk.threads.spawn(args),
+      stop: (args) => bb.sdk.threads.stop(args),
+      systemConfig: (args) => bb.sdk.system.config(args),
     },
   });
   operations.activate();
   const access = initial
     ? remoteAccess({
         connection,
+        log: (event) => bb.log.warn(JSON.stringify(event)),
+        operations,
         policy: () => readConfig(saved),
         projects: { list: () => bb.sdk.projects.list({ includePersonal: false }) },
         providers: { list: (args) => bb.sdk.providers.list(args) },
         threads: {
-          list: (args) => bb.sdk.threads.list(args),
           get: (args) => bb.sdk.threads.get(args),
-          output: (args) => bb.sdk.threads.output(args),
           interactions: { list: (args) => bb.sdk.threads.interactions.list(args) },
+          list: (args) => bb.sdk.threads.list(args),
+          output: (args) => bb.sdk.threads.output(args),
         },
-        operations,
-        log: (event) => bb.log.warn(JSON.stringify(event)),
       })
     : null;
 
@@ -88,12 +88,11 @@ export default async function plugin(bb: BbPluginApi) {
     },
   });
   bb.cli.register({
-    name: "mcp",
-    summary: "Show local MCP readiness. Public reachability needs an external check.",
     commands: [
       { name: "status", summary: "Show listener state", usage: "bb mcp status [--json]" },
       ...localOperationCommands,
     ],
+    name: "mcp",
     async run(argv) {
       if (argv[0] === "operations" || argv[0] === "resolve-operation") {
         return localOperationCommand(operations, argv);
@@ -108,33 +107,50 @@ export default async function plugin(bb: BbPluginApi) {
       const current = readConfig(saved);
       const status = {
         ...(access?.status() ?? {
-          url: null,
-          port: null,
           listener: "stopped",
+          port: null,
           publicReachability: "unverified",
+          url: null,
         }),
-        configuration: current ? "valid" : "invalid",
-        remoteEnabled: current?.remoteEnabled ?? false,
         authMode: current?.authMode ?? null,
-        localAppPermission:
-          current?.authMode === "cloudflare-access" ? current.accessPermission : undefined,
+        configuration: current ? "valid" : "invalid",
         controlTools:
           current?.controlEnabled &&
           (current.authMode !== "cloudflare-access" || current.accessPermission === "read-control")
             ? "enabled"
             : "disabled",
+        localAppPermission:
+          current?.authMode === "cloudflare-access" ? current.accessPermission : undefined,
+        prerequisites:
+          "Existing tunnel, compatible OAuth issuer, and ChatGPT connection require operator setup.",
         reloadRequired:
           !access ||
           connection.publicOrigin !== saved.publicOrigin ||
           connection.port !== saved.port ||
           (current?.remoteEnabled && access.status().listener === "stopped"),
-        prerequisites:
-          "Existing tunnel, compatible OAuth issuer, and ChatGPT connection require operator setup.",
+        remoteEnabled: current?.remoteEnabled ?? false,
       };
       return {
         exitCode: 0,
-        stdout: JSON.stringify(status, null, argv.includes("--json") ? undefined : 2),
+        stdout: JSON.stringify(
+          status,
+          [
+            "url",
+            "port",
+            "listener",
+            "publicReachability",
+            "configuration",
+            "remoteEnabled",
+            "authMode",
+            "localAppPermission",
+            "controlTools",
+            "reloadRequired",
+            "prerequisites",
+          ],
+          argv.includes("--json") ? undefined : 2,
+        ),
       };
     },
+    summary: "Show local MCP readiness. Public reachability needs an external check.",
   });
 }

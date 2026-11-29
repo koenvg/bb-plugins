@@ -140,18 +140,13 @@ export function usePaletteMerge(threadId: string, insight: ReturnType<typeof use
     palette.publish(IDLE);
     void run({ action: state.target.action.kind, expectedHeadOid: state.target.pr.headOid });
   };
-  return { state, operation, confirm, dismiss };
+  return { confirm, dismiss, operation, state };
 }
 
 function createPalette() {
   let snapshot = IDLE;
   const listeners = new Set<() => void>();
   return {
-    read: () => snapshot,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
     publish(next: PaletteState) {
       if (next === snapshot) {
         return;
@@ -160,6 +155,11 @@ function createPalette() {
       for (const listener of listeners) {
         listener();
       }
+    },
+    read: () => snapshot,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
   };
 }
@@ -180,7 +180,7 @@ function prepareMerge(
   const { action } = prStatusView(result.insight);
   return action === null
     ? { kind: "message", message: unavailable(result.insight), version }
-    : { kind: "confirm", target: { pr: result.insight.pr, action } };
+    : { kind: "confirm", target: { action, pr: result.insight.pr } };
 }
 
 function matchesTarget(result: InsightResult | null, target: Target): boolean {

@@ -52,14 +52,14 @@ describe("public SDK import audit scope", () => {
       expect(violations).toHaveLength(30);
       for (const file of files.slice(2)) {
         expect(violations.filter((entry) => entry.file === file)).toEqual([
-          { file, specifier: "@bb/private", reason: "private-package" },
-          { file, specifier: "../../../../outside.ts", reason: "outside-package" },
-          { file, specifier: "moduleName", reason: "dynamic-specifier" },
+          { file, reason: "private-package", specifier: "@bb/private" },
+          { file, reason: "outside-package", specifier: "../../../../outside.ts" },
+          { file, reason: "dynamic-specifier", specifier: "moduleName" },
         ]);
       }
       expect(result.privateDependencies).toEqual(["@bb/private"]);
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { force: true, recursive: true });
     }
   });
 });
@@ -71,18 +71,18 @@ describe("public server RPC", () => {
       sdk: {
         environments: {
           get: async () => ({
-            id: "env",
-            projectId: "project",
             hostId: "remote",
+            id: "env",
             path: "/work",
+            projectId: "project",
             status: "ready",
           }),
         },
         files: {
           read: async () => ({
             content: "# Remote",
-            sha256: "hash",
             contentEncoding: "utf8",
+            sha256: "hash",
             sizeBytes: 8,
           }),
         },
@@ -93,20 +93,20 @@ describe("public server RPC", () => {
     const target = {
       path: "note.md",
       source: {
-        kind: "workspace",
-        threadId: null,
         environmentId: "env",
-        projectId: "project",
         experimental_hostId: "remote",
+        kind: "workspace",
+        projectId: "project",
+        threadId: null,
       },
     };
     const result = await harness.behavior.callRpc("read_document", target);
     expect(result).toMatchObject({
       kind: "ready",
-      snapshot: { text: "# Remote", hostId: "remote", rootPath: "/work", target },
+      snapshot: { hostId: "remote", rootPath: "/work", target, text: "# Remote" },
     });
     expect(harness.inspection.sdk.callsTo("files.read")).toEqual([
-      [{ hostId: "remote", rootPath: "/work", path: "/work/note.md" }],
+      [{ hostId: "remote", path: "/work/note.md", rootPath: "/work" }],
     ]);
     expect(harness.inspection.sdk.callsTo("files.write")).toEqual([]);
     await expect(
@@ -121,31 +121,31 @@ describe("public server RPC", () => {
     "routes the narrow %s RPC through read-only SDK methods",
     async (kind) => {
       const { bb, harness } = createFakePluginHost({
-        pluginId: "markdown-reader",
         experimental_callHostRpc: async ({ input }) => input,
+        pluginId: "markdown-reader",
         sdk: {
-          threads: {
-            get: async () => ({ id: "thread", projectId: "project", environmentId: "env" }),
-            storageLocation: async () => ({
-              hostId: "remote",
-              storageRootPath: "/data/storage/actual-thread",
-            }),
-          },
           environments: {
             get: async () => ({
-              id: "env",
-              projectId: "project",
               hostId: "remote",
+              id: "env",
               path: "/unused-workspace",
+              projectId: "project",
               status: "ready",
             }),
           },
           files: {
             read: async () => ({
               content: "# Remote",
-              sha256: "hash",
               contentEncoding: "utf8",
+              sha256: "hash",
               sizeBytes: 8,
+            }),
+          },
+          threads: {
+            get: async () => ({ environmentId: "env", id: "thread", projectId: "project" }),
+            storageLocation: async () => ({
+              hostId: "remote",
+              storageRootPath: "/data/storage/actual-thread",
             }),
           },
         },
@@ -155,15 +155,15 @@ describe("public server RPC", () => {
       const path = kind === "host" ? "/notes/note.md" : "note.md";
       const target = {
         path,
-        source: { kind, threadId: "thread", environmentId: null, projectId: null },
+        source: { environmentId: null, kind, projectId: null, threadId: "thread" },
       };
       expect(await harness.behavior.callRpc("read_document", target)).toMatchObject({
         kind: "ready",
-        snapshot: { target, hostId: "remote" },
+        snapshot: { hostId: "remote", target },
       });
       const rootPath = kind === "host" ? "/notes" : "/data/storage/actual-thread";
       expect(harness.inspection.sdk.callsTo("files.read")).toEqual([
-        [{ hostId: "remote", rootPath, path: kind === "host" ? path : `${rootPath}/${path}` }],
+        [{ hostId: "remote", path: kind === "host" ? path : `${rootPath}/${path}`, rootPath }],
       ]);
       if (kind === "thread-storage") {
         expect(harness.inspection.sdk.callsTo("threads.storageLocation")).toEqual([

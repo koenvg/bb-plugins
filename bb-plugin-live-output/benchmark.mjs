@@ -8,9 +8,9 @@ if (!["idle", "active"].includes(mode) || !global.gc) {
   throw new Error("Supply idle|active, using --expose-gc");
 }
 const originals = {
-  now: Date.now,
-  interval: globalThis.setInterval,
   clear: globalThis.clearInterval,
+  interval: globalThis.setInterval,
+  now: Date.now,
   timeout: AbortSignal.timeout,
 };
 let now = 100_000;
@@ -25,17 +25,17 @@ globalThis.clearInterval = () => {
 };
 AbortSignal.timeout = () => new AbortController().signal;
 const metadata = (id) => ({
+  archivedAt: null,
+  createdAt: 90_000,
+  deletedAt: null,
   id,
+  parentThreadId: null,
+  providerId: "fixture",
+  status: "idle",
   title: id,
   titleFallback: null,
-  providerId: "fixture",
-  parentThreadId: null,
-  visibility: "visible",
-  archivedAt: null,
-  deletedAt: null,
-  status: "idle",
-  createdAt: 90_000,
   updatedAt: 90_000,
+  visibility: "visible",
 });
 const idle = Array.from({ length: 850 }, (_, i) => metadata(`idle_${i}`));
 const streams =
@@ -44,23 +44,10 @@ const rows = [...idle, ...streams];
 const events = new Map(rows.map((row) => [row.id, []]));
 const progress = new Map();
 const returned = new Set();
-const counters = { discovery: 0, identity: 0, events: 0, idleEvents: 0, hints: 0, errors: 0 };
+const counters = { discovery: 0, errors: 0, events: 0, hints: 0, identity: 0, idleEvents: 0 };
 const verified = new Set();
 let measuring = false;
 const api = {
-  list: async ({ archived, offset, limit }) => {
-    counters.discovery += 1;
-    return archived ? [] : rows.slice(offset, offset + limit);
-  },
-  get: async ({ threadId }) => {
-    counters.identity += 1;
-    const row = rows.find((entry) => entry.id === threadId);
-    if (!row) {
-      counters.errors += 1;
-      throw new Error("Unknown fixture identity");
-    }
-    return row;
-  },
   events: {
     list: async ({ threadId, afterSeq, beforeSeq, order, limit }) => {
       counters.events += 1;
@@ -90,6 +77,19 @@ const api = {
       }
       return result;
     },
+  },
+  get: async ({ threadId }) => {
+    counters.identity += 1;
+    const row = rows.find((entry) => entry.id === threadId);
+    if (!row) {
+      counters.errors += 1;
+      throw new Error("Unknown fixture identity");
+    }
+    return row;
+  },
+  list: async ({ archived, offset, limit }) => {
+    counters.discovery += 1;
+    return archived ? [] : rows.slice(offset, offset + limit);
   },
 };
 const flush = () => new Promise(setImmediate);
@@ -128,11 +128,11 @@ try {
     for (const row of streams) {
       // UTF-8 is six bytes; counts and freshness do not use smoothed rates.
       events.get(row.id).push({
-        threadId: row.id,
-        seq: second,
         createdAt: now + 100,
-        type: "item/agentMessage/delta",
         data: { delta: "é🙂" },
+        seq: second,
+        threadId: row.id,
+        type: "item/agentMessage/delta",
       });
       emittedBytes += 6;
       collector.observe(row, second);
@@ -141,11 +141,11 @@ try {
     if (second === 1) {
       // One previously observed idle thread emits without a notification.
       events.get("idle_849").push({
-        threadId: "idle_849",
-        seq: 1,
         createdAt: now + 100,
-        type: "item/agentMessage/delta",
         data: { delta: "abcd" },
+        seq: 1,
+        threadId: "idle_849",
+        type: "item/agentMessage/delta",
       });
       emittedBytes += 4;
     }
@@ -186,23 +186,23 @@ try {
   const heapRetainedMiB = (process.memoryUsage().heapUsed - heapBefore) / 1024 / 1024;
   console.log(
     JSON.stringify({
-      mode,
-      threads: rows.length,
-      measuredSeconds,
-      reads,
-      emittedBytes,
       countedBytes: final.totalBytes,
       countedDeltas: final.deltas,
-      uncountedBytes: emittedBytes - final.totalBytes,
+      emittedBytes,
+      failures: final.failures,
+      finalBacklog: final.backlog,
+      heapRetainedMiB,
+      idleMembersVerified,
       maxSequenceLag,
       maxTimestampLagMs,
+      measuredSeconds,
       missedHintCountedAfterMs: missedHintCountedAt,
+      mode,
       peakBacklog,
-      finalBacklog: final.backlog,
-      failures: final.failures,
-      idleMembersVerified,
+      reads,
       samples: final.samples.length,
-      heapRetainedMiB,
+      threads: rows.length,
+      uncountedBytes: emittedBytes - final.totalBytes,
     }),
   );
 } finally {

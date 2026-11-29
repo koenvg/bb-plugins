@@ -213,26 +213,26 @@ const SubagentSupport = () => {
 
 export default definePluginApp((app) => {
   app.slots.experimental_tab({
-    context: { kind: "thread" },
     availability: "action",
+    component: SubagentsPanel,
+    context: { kind: "thread" },
+    icon: "Users",
     id: "subagents",
     title: "Subagents",
-    icon: "Users",
-    component: SubagentsPanel,
   });
   app.contentScripts.register(nativeComposerNavigation);
   app.composer.customize({
+    banners: [{ chrome: "bare", component: NativeSubagentsContext, id: "navigation-context" }],
     id: "native-subagents-navigation",
     scopes: ["thread"],
-    banners: [{ id: "navigation-context", chrome: "bare", component: NativeSubagentsContext }],
   });
   app.slots.settingsSection({
+    component: SubagentSupport,
     id: "subagent-support",
     title: "Subagent support",
-    component: SubagentSupport,
   });
   app.slots.pendingInteraction({
-    id: PI_EXTENSION_UI_RENDERER_ID,
     component: ExtensionUiInteraction,
+    id: PI_EXTENSION_UI_RENDERER_ID,
   });
 });

@@ -17,11 +17,11 @@ if (params.has("parity")) {
 const target: ReaderTarget = {
   path: params.get("path") ?? "reports/" + "long-document-title-".repeat(12) + ".md",
   source: {
-    kind: "workspace",
-    threadId: null,
     environmentId: "fixture",
-    projectId: "fixture",
     experimental_hostId: "fixture-host",
+    kind: "workspace",
+    projectId: "fixture",
+    threadId: null,
   },
 };
 const text = params.has("parity")
@@ -32,9 +32,9 @@ const text = params.has("parity")
       ? lists
       : report;
 const identity = {
+  documentPath: "/fixture/" + target.path,
   hostId: "fixture-host",
   rootPath: "/fixture",
-  documentPath: "/fixture/" + target.path,
 };
 document.documentElement.dataset.theme = params.get("theme") ?? "light";
 const root = requireFixture(document.getElementById("root"), 'document.getElementById("root")');
@@ -67,29 +67,29 @@ const slot = renderSlot(
       read_document: async () => ({
         kind: "ready",
         snapshot: {
-          text,
-          target,
-          sha256: "unchanged",
-          sizeBytes: new TextEncoder().encode(text).length,
           ...identity,
           documentDirectory: "/fixture/reports",
+          sha256: "unchanged",
+          sizeBytes: new TextEncoder().encode(text).length,
+          target,
+          text,
         },
       }),
       resolve_destinations: async (input): Promise<DestinationResult> => {
         const { requests } = input as { requests: DestinationRequest[] };
         return {
-          identity,
           destinations: requests.map((request) =>
             params.has("parity") && !request.image && request.url === "notes.md"
               ? {
-                  kind: "local-file",
                   hostId: identity.hostId,
-                  target: { kind: "workspace", environmentId: "fixture", path: "reports/notes.md" },
+                  kind: "local-file",
+                  target: { environmentId: "fixture", kind: "workspace", path: "reports/notes.md" },
                 }
               : request.image && request.url === "https://fixture.invalid/diagram.png"
                 ? { kind: "image", remote: true, url: request.url }
                 : { kind: "rejected", reason: "Unsupported fixture destination" },
           ),
+          identity,
         };
       },
     },
@@ -99,7 +99,7 @@ const slot = renderSlot(
 slot.container.style.height = "100%";
 panel.append(slot.container);
 Object.assign(window, {
-  presentationFixture: { inspection: slot.inspection, text, panel, target },
+  presentationFixture: { inspection: slot.inspection, panel, target, text },
 });
 
 function requireFixture<T>(value: T | null | undefined, label: string): T {

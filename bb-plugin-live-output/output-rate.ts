@@ -43,18 +43,18 @@ export function projectOutputRates(history: RateHistory | null, mode: RateMode):
     );
   }
   const points = history?.samples.map((point): RatePoint => ({
+    observation: (point.second + 1) * 1000 <= history.startedAt ? "before-start" : "measured",
     second: point.second,
     value: rate(point),
-    observation: (point.second + 1) * 1000 <= history.startedAt ? "before-start" : "measured",
   }));
   const peak = points ? Math.max(...points.map((point) => point.value)) : null;
   return {
+    history: points ? { kind: "history", points } : { kind: "waiting" },
+    maximum: Math.max((peak ?? 0) * 1.2, mode.unit === "tokens" ? 20 : 80),
     mode,
+    peak,
+    rate,
     unitLabel: mode.unit === "tokens" ? "est. tokens/s" : "bytes/s",
     windowLabel: mode.window === 1 ? "Raw 1-second bucket" : "30-second average",
-    peak,
-    maximum: Math.max((peak ?? 0) * 1.2, mode.unit === "tokens" ? 20 : 80),
-    history: points ? { kind: "history", points } : { kind: "waiting" },
-    rate,
   };
 }

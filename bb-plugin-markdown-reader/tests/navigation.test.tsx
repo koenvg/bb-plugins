@@ -7,26 +7,26 @@ import plugin from "../app";
 import type { ReadResult } from "../source";
 
 const source = {
-  kind: "workspace" as const,
-  threadId: null,
   environmentId: "env",
+  kind: "workspace" as const,
   projectId: "project",
+  threadId: null,
 };
-const props = { path: "note.md", source, Original: () => <p>Bound original</p> };
+const props = { Original: () => <p>Bound original</p>, path: "note.md", source };
 const text =
   "# Title\n\n## **日本語** `code` [link](next.md)\n\n## 日本語 code link\n\n[second](#%E6%97%A5%E6%9C%AC%E8%AA%9E-code-link-1) [file](next.md#title) [bad](#%zz)\n";
 function ready(text: string): ReadResult {
   return {
     kind: "ready",
     snapshot: {
-      text,
-      target: { path: props.path, source },
-      sha256: "hash",
-      sizeBytes: text.length,
+      documentDirectory: "/work",
+      documentPath: "/work/note.md",
       hostId: "remote",
       rootPath: "/work",
-      documentPath: "/work/note.md",
-      documentDirectory: "/work",
+      sha256: "hash",
+      sizeBytes: text.length,
+      target: { path: props.path, source },
+      text,
     },
   };
 }
@@ -45,8 +45,8 @@ async function mount(content = text) {
     await slot.findByRole("article");
   }
   return {
-    slot,
     Opener: (app.fileOpeners[0] ?? missingValue("Expected app.fileOpeners[0]")).component,
+    slot,
   };
 }
 afterEach(() => {
@@ -112,7 +112,7 @@ describe("local heading navigation", () => {
     const app = await loadPluginApp(plugin);
     const Opener = (app.fileOpeners[0] ?? missingValue("Expected app.fileOpeners[0]")).component;
     let finish!: (result: ReadResult) => void;
-    const initial = { startLineNumber: 2, endLineNumber: 3 };
+    const initial = { endLineNumber: 3, startLineNumber: 2 };
     const sourceText =
       "---\r\ntitle: é\r\n---\r\n# 日本語\r\n\r\n```text\r\n  " +
       "long ".repeat(100) +
@@ -130,7 +130,7 @@ describe("local heading navigation", () => {
       },
     );
     expect(slot.getByRole("button", { name: "Raw" }).getAttribute("aria-pressed")).toBe("true");
-    const request = { startLineNumber: 7, endLineNumber: 7 };
+    const request = { endLineNumber: 7, startLineNumber: 7 };
     slot.lifecycle.rerender(<Opener {...props} experimental_lineRange={request} />);
     expect(slot.inspection.rpcCalls.filter((c) => c.method === "read_document")).toHaveLength(1);
     finish(ready(sourceText));
@@ -147,7 +147,7 @@ describe("local heading navigation", () => {
     await waitFor(() => expect(document.activeElement).toBe(line));
     expect(slot.getByLabelText("Raw Markdown")).toBe(raw);
     expect(raw.querySelector('[data-source-line="7"]')).toBe(line);
-    const changed = { startLineNumber: 100, endLineNumber: 3 };
+    const changed = { endLineNumber: 3, startLineNumber: 100 };
     slot.lifecycle.rerender(<Opener {...props} experimental_lineRange={changed} />);
     expect(raw.querySelectorAll('[data-highlighted="true"]')).toHaveLength(7);
     fireEvent.click(slot.getByRole("button", { name: "Preview" }));
@@ -196,11 +196,11 @@ describe("local heading navigation", () => {
         resize(
           [
             {
-              target: panel,
-              contentRect: DOMRectReadOnly.fromRect({ width }),
               borderBoxSize: [],
               contentBoxSize: [],
+              contentRect: DOMRectReadOnly.fromRect({ width }),
               devicePixelContentBoxSize: [],
+              target: panel,
             },
           ],
           {} as ResizeObserver,
@@ -232,7 +232,7 @@ describe("local heading navigation", () => {
     async (content) => {
       const { slot, Opener } = await mount(content);
       slot.lifecycle.rerender(
-        <Opener {...props} experimental_lineRange={{ startLineNumber: -50, endLineNumber: 500 }} />,
+        <Opener {...props} experimental_lineRange={{ endLineNumber: 500, startLineNumber: -50 }} />,
       );
       const raw = slot.getByLabelText("Raw Markdown");
       expect(raw.textContent).toBe(content);
@@ -248,7 +248,7 @@ describe("local heading navigation", () => {
     const finishes: ((result: ReadResult) => void)[] = [];
     const slot = renderSlot(
       app.fileOpeners[0] ?? missingValue("Expected app.fileOpeners[0]"),
-      { ...props, experimental_lineRange: { startLineNumber: 1, endLineNumber: 1 } },
+      { ...props, experimental_lineRange: { endLineNumber: 1, startLineNumber: 1 } },
       {
         rpc: { read_document: () => new Promise<ReadResult>((resolve) => finishes.push(resolve)) },
       },
@@ -257,7 +257,7 @@ describe("local heading navigation", () => {
       <Opener
         {...props}
         path="other.md"
-        experimental_lineRange={{ startLineNumber: 2, endLineNumber: 2 }}
+        experimental_lineRange={{ endLineNumber: 2, startLineNumber: 2 }}
       />,
     );
     (finishes[1] ?? missingValue("Expected finishes[1]"))(ready("Current\nSecond\n"));
@@ -285,7 +285,7 @@ describe("local heading navigation", () => {
     const app = await loadPluginApp(plugin);
     const Opener = (app.fileOpeners[0] ?? missingValue("Expected app.fileOpeners[0]")).component;
     let finish!: (result: ReadResult) => void;
-    const request = { startLineNumber: 2, endLineNumber: 2 };
+    const request = { endLineNumber: 2, startLineNumber: 2 };
     const slot = renderSlot(
       app.fileOpeners[0] ?? missingValue("Expected app.fileOpeners[0]"),
       { ...props, experimental_lineRange: request },
@@ -311,7 +311,7 @@ describe("local heading navigation", () => {
     async (startLineNumber) => {
       const { slot, Opener } = await mount();
       slot.lifecycle.rerender(
-        <Opener {...props} experimental_lineRange={{ startLineNumber, endLineNumber: 2 }} />,
+        <Opener {...props} experimental_lineRange={{ endLineNumber: 2, startLineNumber }} />,
       );
       const raw = slot.getByLabelText("Raw Markdown");
       expect(raw.textContent).toBe(text);
@@ -328,7 +328,7 @@ describe("local heading navigation", () => {
       const content = prefix + "Text[^1]\r\n\r\n[^1]: Note é.\r\n";
       const slot = renderSlot(
         app.fileOpeners[0] ?? missingValue("Expected app.fileOpeners[0]"),
-        { ...props, experimental_lineRange: { startLineNumber: 1, endLineNumber: 1 } },
+        { ...props, experimental_lineRange: { endLineNumber: 1, startLineNumber: 1 } },
         { rpc: { read_document: () => ready(content) } },
       );
       const raw = await slot.findByLabelText("Raw Markdown");

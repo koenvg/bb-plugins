@@ -4,7 +4,7 @@ import { OutputCollector } from "./collector";
 import { snapshotSchema } from "./contract";
 
 const epoch = 100_000;
-const row = makeThreadResponse({ id: "thr_a", createdAt: 90_000, updatedAt: 90_000 });
+const row = makeThreadResponse({ createdAt: 90_000, id: "thr_a", updatedAt: 90_000 });
 const collectors: OutputCollector[] = [];
 
 afterEach(() => {
@@ -18,18 +18,18 @@ function setup() {
   vi.useFakeTimers();
   vi.setSystemTime(epoch);
   const fake = createFakeSdk({
-    pluginId: "live-output",
     overrides: {
       threads: {
-        list: async () => [],
-        get: async () => row,
         events: { list: async () => [] },
+        get: async () => row,
+        list: async () => [],
       },
     },
+    pluginId: "live-output",
   });
   const collector = new OutputCollector(() => fake.sdk.threads);
   collectors.push(collector);
-  return { fake, collector, start: () => collector.run(new AbortController().signal) };
+  return { collector, fake, start: () => collector.run(new AbortController().signal) };
 }
 
 const step = (ms = 1000) => vi.advanceTimersByTimeAsync(ms);
@@ -39,7 +39,7 @@ describe("safe read failure diagnostics", () => {
     [new DOMException("private timeout body", "TimeoutError"), "timeout"],
     [new DOMException("private abort body", "AbortError"), "aborted"],
     [
-      Object.assign(new Error("Bearer secret"), { code: "private", cause: "transcript" }),
+      Object.assign(new Error("Bearer secret"), { cause: "transcript", code: "private" }),
       "read-error",
     ],
     ["private rejection", "read-error"],
@@ -57,7 +57,7 @@ describe("safe read failure diagnostics", () => {
       const snapshot = s.collector.snapshot();
       expect(snapshot.failures).toBe(1);
       expect(snapshot.recentFailures).toEqual([
-        { operation: "threads.events.list", category, at: epoch },
+        { at: epoch, category, operation: "threads.events.list" },
       ]);
       expect(snapshotSchema.parse(snapshot).recentFailures).toEqual(snapshot.recentFailures);
       expect(snapshot.totalBytes).toBe(0);
@@ -73,18 +73,18 @@ describe("safe read failure diagnostics", () => {
     s.start();
     await step(0);
     expect(s.collector.snapshot()).toMatchObject({
-      failures: 1,
       coverage: "degraded",
-      recentFailures: [{ operation: "threads.list", category: "read-error", at: epoch }],
+      failures: 1,
+      recentFailures: [{ at: epoch, category: "read-error", operation: "threads.list" }],
     });
     s.fake.harness.stub("threads.list", async () => []);
     await step(2000);
     expect(s.fake.harness.callsTo("threads.list")).toHaveLength(1);
     await step(2000);
     expect(s.collector.snapshot()).toMatchObject({
-      failures: 1,
       coverage: "live",
-      recentFailures: [{ operation: "threads.list", category: "read-error", at: epoch }],
+      failures: 1,
+      recentFailures: [{ at: epoch, category: "read-error", operation: "threads.list" }],
     });
   });
 
@@ -97,7 +97,7 @@ describe("safe read failure diagnostics", () => {
     s.start();
     await step(32_000);
     expect(s.collector.snapshot().recentFailures).toEqual([
-      { operation: "threads.get", category: "read-error", at: epoch + 32_000 },
+      { at: epoch + 32_000, category: "read-error", operation: "threads.get" },
     ]);
     expect(s.collector.snapshot().failures).toBe(1);
   });
@@ -106,23 +106,23 @@ describe("safe read failure diagnostics", () => {
     const s = setup();
     s.fake.harness.stub("threads.events.list", async () => [
       {
-        threadId: row.id,
-        seq: -1,
         createdAt: epoch,
-        type: "item/agentMessage/delta",
         data: { delta: "private transcript and secret" },
+        seq: -1,
+        threadId: row.id,
+        type: "item/agentMessage/delta",
       },
     ]);
     s.collector.observe(row, 1);
     s.start();
     await step(0);
     expect(s.collector.snapshot()).toMatchObject({
-      totalBytes: 0,
       deltas: 0,
       failures: 1,
       recentFailures: [
-        { operation: "threads.events.list", category: "invalid-response", at: epoch },
+        { at: epoch, category: "invalid-response", operation: "threads.events.list" },
       ],
+      totalBytes: 0,
     });
   });
 
@@ -132,7 +132,7 @@ describe("safe read failure diagnostics", () => {
     discovery.start();
     await step(0);
     expect(discovery.collector.snapshot().recentFailures).toEqual([
-      { operation: "threads.list", category: "invalid-response", at: epoch },
+      { at: epoch, category: "invalid-response", operation: "threads.list" },
     ]);
     discovery.collector.dispose();
 
@@ -145,14 +145,14 @@ describe("safe read failure diagnostics", () => {
     identity.start();
     await step(32_000);
     expect(identity.collector.snapshot().recentFailures).toEqual([
-      { operation: "threads.get", category: "invalid-response", at: epoch + 32_000 },
+      { at: epoch + 32_000, category: "invalid-response", operation: "threads.get" },
     ]);
   });
 
   it("rejects unbounded or freeform diagnostic fields at the RPC schema", () => {
     const s = setup();
     const snapshot = s.collector.snapshot();
-    const failure = { operation: "threads.list", category: "read-error", at: epoch };
+    const failure = { at: epoch, category: "read-error", operation: "threads.list" };
     expect(snapshot.recentFailures).toEqual([]);
     for (const recentFailures of [
       Array(21).fill(failure),
@@ -177,9 +177,9 @@ describe("safe read failure diagnostics", () => {
     expect(snapshot.failures).toBe(21);
     expect(snapshot.recentFailures).toEqual(
       Array.from({ length: 20 }, (_, i) => ({
-        operation: "threads.events.list",
-        category: "read-error",
         at: epoch + (i + 1) * 3000,
+        category: "read-error",
+        operation: "threads.events.list",
       })),
     );
     snapshot.recentFailures[0].at = 1;

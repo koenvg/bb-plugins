@@ -21,9 +21,9 @@ type Body = ChartTooltipBodyTarget<RatePoint, number, number>;
 type Axes = readonly { value: number; top: number }[];
 const format = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 1 });
 const waitingPoints: readonly RatePoint[] = Array.from({ length: 600 }, (_, second) => ({
+  observation: "before-start",
   second,
   value: 0,
-  observation: "before-start",
 }));
 const help =
   "Use Left/Right to step through samples, Home/End for the edges, and Escape to dismiss the tooltip. Enter and Space use native chart handling when a point is inspected.";
@@ -90,9 +90,9 @@ function mountOutputView(
     }
     cursor.setState({
       anchor: "value",
-      value: { x: point.second },
-      source: "programmatic",
       pinned: false,
+      source: "programmatic",
+      value: { x: point.second },
     });
   }
   function attach(context: ChartRendererRenderContext<RatePoint, number, number>) {
@@ -141,8 +141,8 @@ function mountOutputView(
     }
     publishAxes(
       [0, view.maximum / 2, view.maximum].map((value) => ({
-        value,
         top: (context.scene.scales.y.map(value) / context.scene.height) * 100,
+        value,
       })),
     );
     syncEscape();
@@ -157,13 +157,18 @@ function mountOutputView(
     const line = lineY(data, {
       id: "output-rate",
       key: "second",
-      x: "second",
-      y: "value",
+      lineJoin: "round",
       stroke: "currentColor",
       strokeWidth: 2,
-      lineJoin: "round",
+      x: "second",
+      y: "value",
     });
     return defineChart({
+      cursor: { controller: cursor, match: "x", mode: "focus", pin: false, use: cursorHost },
+      focus: available() ? "nearest-x" : false,
+      focusRing: { fill: "currentColor", radius: 4, strokeWidth: 0 },
+      keyboard: true,
+      margin: { bottom: 50, left: 0, right: 0, top: 30 },
       marks: [
         decorative(
           ruleY([0, view.maximum / 2, view.maximum], {
@@ -172,39 +177,29 @@ function mountOutputView(
           }),
         ),
         decorative(
-          areaY(data, { x: "second", y1: 0, y2: "value", fill: "currentColor", fillOpacity: 0.12 }),
+          areaY(data, { fill: "currentColor", fillOpacity: 0.12, x: "second", y1: 0, y2: "value" }),
         ),
         available() ? line : decorative(line),
-        crosshair({ x: true, y: false, strokeDasharray: "4 4" }),
+        crosshair({ strokeDasharray: "4 4", x: true, y: false }),
       ],
+      maxFocusDistance: Infinity,
+      pointer: available(),
       scales: {
         x: {
-          scale: scaleLinear().domain([data[0].second, last.second]),
           axis: false,
           nice: false,
+          scale: scaleLinear().domain([data[0].second, last.second]),
         },
-        y: { scale: scaleLinear().domain([0, view.maximum]), axis: false, nice: false },
+        y: { axis: false, nice: false, scale: scaleLinear().domain([0, view.maximum]) },
       },
-      margin: { left: 0, right: 0, top: 30, bottom: 50 },
       svgAnimation: false,
-      focus: available() ? "nearest-x" : false,
-      pointer: available(),
-      keyboard: true,
-      maxFocusDistance: Infinity,
-      focusRing: { radius: 4, fill: "currentColor", strokeWidth: 0 },
-      cursor: { use: cursorHost, controller: cursor, mode: "focus", match: "x", pin: false },
       tooltip: available()
         ? {
-            use: tooltip,
-            portal,
-            sticky: false,
             anchor: "point",
-            placement: "auto",
             className: "live-output-rate-tooltip",
             content: (selected) => {
               const point = selected[0].datum;
               return {
-                title: new Date(point.second * 1000).toISOString(),
                 rows: [
                   {
                     label: view.windowLabel,
@@ -214,8 +209,13 @@ function mountOutputView(
                         : `${format(point.value)} ${view.unitLabel}`,
                   },
                 ],
+                title: new Date(point.second * 1000).toISOString(),
               };
             },
+            placement: "auto",
+            portal,
+            sticky: false,
+            use: tooltip,
           }
         : false,
     });
@@ -232,13 +232,13 @@ function mountOutputView(
     }
     syncEscape();
     const options = {
-      definition: definition(),
-      renderer,
-      ariaLabel: `Observed output over the last ten minutes in ${view.unitLabel}`,
       ariaDescription: help,
-      onRender: attach,
+      ariaLabel: `Observed output over the last ten minutes in ${view.unitLabel}`,
+      definition: definition(),
       onFocusChange: syncEscape,
+      onRender: attach,
       onTooltipBodyChange: bodyChange,
+      renderer,
     };
     if (host) {
       host.update(options);
@@ -253,7 +253,6 @@ function mountOutputView(
   }
   update(view, availability);
   return {
-    update,
     destroy() {
       destroyed = true;
       detachSurface();
@@ -263,6 +262,7 @@ function mountOutputView(
       }
       host?.destroy();
     },
+    update,
   };
 }
 
@@ -301,18 +301,18 @@ export const OutputRateChart = ({
         className="pointer-events-none absolute inset-0 text-muted-foreground tabular-nums"
         style={{
           fontSize: "0.875rem",
+          inset: 0,
           lineHeight: 1.25,
           pointerEvents: "none",
           position: "absolute",
-          inset: 0,
         }}
       >
         {axes.map(({ value, top }) => (
           <span
             key={value}
             style={{
-              position: "absolute",
               left: 0,
+              position: "absolute",
               top: `${top}%`,
               transform: "translateY(calc(-100% - 6px))",
             }}
@@ -322,13 +322,13 @@ export const OutputRateChart = ({
         ))}
         <div
           style={{
-            position: "absolute",
-            left: 0,
-            right: 0,
             bottom: 0,
             display: "flex",
-            justifyContent: "space-between",
             gap: 8,
+            justifyContent: "space-between",
+            left: 0,
+            position: "absolute",
+            right: 0,
           }}
         >
           <span style={{ maxWidth: "48%" }}>10 minutes ago</span>
@@ -340,10 +340,10 @@ export const OutputRateChart = ({
             <div data-bb-plugin="live-output" className="live-output-rate-readout">
               <time dateTime={new Date(point.second * 1000).toISOString()}>
                 {new Date(point.second * 1000).toLocaleString(undefined, {
-                  month: "short",
                   day: "numeric",
                   hour: "2-digit",
                   minute: "2-digit",
+                  month: "short",
                   second: "2-digit",
                 })}
               </time>

@@ -3,23 +3,23 @@ export const RESET = "ol,ul,menu { list-style:none; padding:0; margin:0; }";
 export function measure(root: HTMLElement) {
   const rect = (e: Element) => {
     const r = e.getBoundingClientRect();
-    return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
+    return { bottom: r.bottom, height: r.height, right: r.right, width: r.width, x: r.x, y: r.y };
   };
   const lists = Array.from(
     root.querySelectorAll<HTMLOListElement | HTMLUListElement>(".mr-prose ol,.mr-prose ul"),
   ).map((e) => ({
-    tag: e.tagName,
-    start: "start" in e ? e.start : null,
-    nested: !!e.closest("li"),
-    type: getComputedStyle(e).listStyleType,
-    indent: parseFloat(getComputedStyle(e).paddingLeft),
     footnote: !!e.closest("[data-footnotes]"),
+    indent: parseFloat(getComputedStyle(e).paddingLeft),
     items: Array.from(e.children).map((li) => ({
+      disabled: li.querySelector<HTMLInputElement>('input[type="checkbox"]')?.disabled ?? null,
+      display: getComputedStyle(li).display,
       task: li.classList.contains("task-list-item"),
       type: getComputedStyle(li).listStyleType,
-      display: getComputedStyle(li).display,
-      disabled: li.querySelector<HTMLInputElement>('input[type="checkbox"]')?.disabled ?? null,
     })),
+    nested: !!e.closest("li"),
+    start: "start" in e ? e.start : null,
+    tag: e.tagName,
+    type: getComputedStyle(e).listStyleType,
   }));
   const toolbar = root.querySelector(".mr-toolbar");
   const view = root.querySelector(".mr-view-controls");
@@ -35,28 +35,28 @@ export function measure(root: HTMLElement) {
     (b) => b.getAttribute("aria-label") === "Outline",
   );
   return {
-    width: root.clientWidth,
-    scrollWidth: root.scrollWidth,
-    documentWidth: document.documentElement.scrollWidth,
-    viewport: innerWidth,
-    toolbar: rect(toolbar),
-    identity: identity ? rect(identity) : null,
-    fullPath: identity?.getAttribute("aria-label"),
-    title: identity?.title,
-    filename: filename?.textContent,
-    filenameSize: filename ? getComputedStyle(filename).fontSize : null,
-    directorySize: directory ? getComputedStyle(directory).fontSize : null,
-    view: rect(view),
     actions: actions ? rect(actions) : null,
-    outlineBackground:
-      root.querySelector('button[aria-pressed="true"]') && outline
-        ? getComputedStyle(outline).backgroundColor
-        : null,
     buttons: Array.from(toolbar.querySelectorAll("button")).map((b) => ({
       name: b.getAttribute("aria-label") || b.textContent,
       ...rect(b),
     })),
+    directorySize: directory ? getComputedStyle(directory).fontSize : null,
+    documentWidth: document.documentElement.scrollWidth,
+    filename: filename?.textContent,
+    filenameSize: filename ? getComputedStyle(filename).fontSize : null,
+    fullPath: identity?.getAttribute("aria-label"),
+    identity: identity ? rect(identity) : null,
     lists,
+    outlineBackground:
+      root.querySelector('button[aria-pressed="true"]') && outline
+        ? getComputedStyle(outline).backgroundColor
+        : null,
     outsideType: getComputedStyle(outsideList).listStyleType,
+    scrollWidth: root.scrollWidth,
+    title: identity?.title,
+    toolbar: rect(toolbar),
+    view: rect(view),
+    viewport: innerWidth,
+    width: root.clientWidth,
   };
 }

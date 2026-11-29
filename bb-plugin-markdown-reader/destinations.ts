@@ -75,7 +75,7 @@ function resolve(location: DocumentLocation, { url, image }: DestinationRequest)
   const encodedPath = hash < 0 ? url : url.slice(0, hash);
   const fragment = hash < 0 ? "" : url.slice(hash);
   if (!encodedPath) {
-    return !image && fragment ? { kind: "fragment", fragment } : rejected();
+    return !image && fragment ? { fragment, kind: "fragment" } : rejected();
   }
   let path: string;
   try {
@@ -99,7 +99,7 @@ function resolve(location: DocumentLocation, { url, image }: DestinationRequest)
     return rejected();
   }
   if (!image && absolute === location.documentPath && fragment) {
-    return { kind: "fragment", fragment };
+    return { fragment, kind: "fragment" };
   }
   if (image) {
     return !fragment && raster.test(path)
@@ -114,11 +114,11 @@ function resolve(location: DocumentLocation, { url, image }: DestinationRequest)
   if (source.kind === "workspace") {
     return location.environmentId
       ? {
-          kind: "local-file",
           hostId: location.hostId,
+          kind: "local-file",
           target: {
-            kind: "workspace",
             environmentId: location.environmentId,
+            kind: "workspace",
             path: relative.split(paths.sep).join("/"),
           },
         }
@@ -126,19 +126,19 @@ function resolve(location: DocumentLocation, { url, image }: DestinationRequest)
   }
   if (source.kind === "thread-storage" && source.threadId) {
     return {
-      kind: "local-file",
       hostId: location.hostId,
+      kind: "local-file",
       target: {
         kind: "thread-storage",
-        threadId: source.threadId,
         path: relative.split(paths.sep).join("/"),
+        threadId: source.threadId,
       },
     };
   }
   return {
-    kind: "local-file",
     hostId: location.hostId,
-    target: { kind: "host", hostId: location.hostId, path: absolute },
+    kind: "local-file",
+    target: { hostId: location.hostId, kind: "host", path: absolute },
   };
 }
 
@@ -174,8 +174,8 @@ export async function resolveDestinations(
           const paths = /^[a-z]:[\\/]|^\\\\/i.test(location.rootPath) ? win32 : posix;
           const url = await imageUrl({
             hostId: location.hostId,
-            rootPath: location.rootPath,
             path: paths.resolve(location.rootPath, ...result.relative.split("/")),
+            rootPath: location.rootPath,
           });
           if (!/^\/api\/v1\/plugins\/markdown-reader\/http\/image\?asset=[a-z\d_-]+$/i.test(url)) {
             throw new Error("Invalid image transport");

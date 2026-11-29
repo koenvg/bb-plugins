@@ -10,7 +10,7 @@ afterEach(async () => {
 });
 
 it("upgrades the BBP-81 ledger without replaying accepted or unresolved starts", async () => {
-  const input = { projectId: "proj_a", prompt: "Legacy fixture", operationKey: "legacy" };
+  const input = { operationKey: "legacy", projectId: "proj_a", prompt: "Legacy fixture" };
   f = await fixture({}, {}, (host) => {
     const db = host.bb.storage.database();
     host.bb.storage.migrate(db, [operationMigration]);
@@ -45,15 +45,15 @@ it("upgrades the BBP-81 ledger without replaying accepted or unresolved starts",
       await f.rpc(
         "tools/call",
         {
-          name: "bb_start_thread",
           arguments: { ...input, operationKey: state === "accepted" ? "legacy" : "unresolved" },
+          name: "bb_start_thread",
         },
         credential,
       )
     ).json();
     expect(result.result.structuredContent).toMatchObject({
-      state,
       operationId: "legacy-" + state,
+      state,
     });
     expect(result.result.structuredContent).not.toHaveProperty("delivery");
     for (const workspace of ["project-folder", "worktree"]) {
@@ -61,17 +61,17 @@ it("upgrades the BBP-81 ledger without replaying accepted or unresolved starts",
         await f.rpc(
           "tools/call",
           {
-            name: "bb_start_thread",
             arguments: {
               ...input,
               operationKey: state === "accepted" ? "legacy" : "unresolved",
               workspace,
             },
+            name: "bb_start_thread",
           },
           credential,
         )
       ).json();
-      expect(conflict.result.content).toEqual([{ type: "text", text: "OPERATION_CONFLICT" }]);
+      expect(conflict.result.content).toEqual([{ text: "OPERATION_CONFLICT", type: "text" }]);
     }
   }
   expect(f.host.harness.inspection.sdk.callsTo("threads.spawn")).toHaveLength(0);

@@ -6,49 +6,49 @@ import { graphSeconds } from "./timing";
 const count = z.number().finite().nonnegative();
 const sampleSchema = z
   .object({
-    second: z.number().int(),
     rawBytesPerSecond: count,
+    second: z.number().int(),
     smoothBytesPerSecond: count,
   })
   .strict();
 export const failureHistoryLimit = 20;
 const failureDiagnosticSchema = z
   .object({
-    operation: z.enum(["threads.list", "threads.get", "threads.events.list"]),
-    category: z.enum(["timeout", "aborted", "invalid-response", "read-error"]),
     at: count,
+    category: z.enum(["timeout", "aborted", "invalid-response", "read-error"]),
+    operation: z.enum(["threads.list", "threads.get", "threads.events.list"]),
   })
   .strict();
 const contributorSchema = z
   .object({
-    id: z.string(),
-    title: z.string().max(200),
-    providerId: z.string().max(200),
-    parentThreadId: z.string().nullable(),
-    hidden: z.boolean(),
     archived: z.boolean(),
+    hidden: z.boolean(),
+    id: z.string(),
+    lastAt: count,
+    parentThreadId: z.string().nullable(),
+    providerId: z.string().max(200),
     rawBytesPerSecond: count,
     smoothBytesPerSecond: count,
-    lastAt: count,
+    title: z.string().max(200),
   })
   .strict();
 export const snapshotSchema = z
   .object({
     at: count,
-    startedAt: count,
-    coverage: z.enum(["starting", "live", "degraded"]),
-    threadsDiscovered: count,
-    streamingThreads: count,
-    totalBytes: count,
-    deltas: count,
-    failures: count,
-    recentFailures: z.array(failureDiagnosticSchema).max(failureHistoryLimit),
     backlog: count,
     capacityLimited: z.boolean(),
-    rawBytesPerSecond: count,
-    smoothBytesPerSecond: count,
-    samples: z.array(sampleSchema).length(graphSeconds),
     contributors: z.array(contributorSchema).max(10),
+    coverage: z.enum(["starting", "live", "degraded"]),
+    deltas: count,
+    failures: count,
+    rawBytesPerSecond: count,
+    recentFailures: z.array(failureDiagnosticSchema).max(failureHistoryLimit),
+    samples: z.array(sampleSchema).length(graphSeconds),
+    smoothBytesPerSecond: count,
+    startedAt: count,
+    streamingThreads: count,
+    threadsDiscovered: count,
+    totalBytes: count,
   })
   .strict();
 export type OutputSnapshot = z.infer<typeof snapshotSchema>;

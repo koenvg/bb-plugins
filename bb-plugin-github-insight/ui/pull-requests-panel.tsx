@@ -112,7 +112,7 @@ const ResizeHandle = ({ overview }: { overview: OverviewLayoutControls }) => {
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     const startWidth = renderedWidth(event.currentTarget);
-    drag.current = { startX: event.clientX, startWidth, width: startWidth };
+    drag.current = { startWidth, startX: event.clientX, width: startWidth };
     setDragging(true);
   }
 

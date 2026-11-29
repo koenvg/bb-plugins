@@ -32,10 +32,10 @@ export function parsePullRequestsRoute(subPath: string): PullRequestsRoute {
     /^[1-9]\d*$/.test(number)
   ) {
     if (head === "review") {
-      return { kind: "review", repo: `${owner}/${repo}`, number: Number(number) };
+      return { kind: "review", number: Number(number), repo: `${owner}/${repo}` };
     }
     if (head === "pr") {
-      return { kind: "list", selected: { owner, repo, number: Number(number) } };
+      return { kind: "list", selected: { number: Number(number), owner, repo } };
     }
   }
   return LIST_ROUTE;
@@ -50,7 +50,7 @@ export function pullRequestsRouteToSubPath(route: PullRequestsRoute): string {
     return route.selected === null ? "" : prSubPath("pr", route.selected);
   }
   const [owner = "", repo = ""] = route.repo.split("/");
-  return prSubPath("review", { owner, repo, number: route.number });
+  return prSubPath("review", { number: route.number, owner, repo });
 }
 
 export function usePullRequestsNavigation() {

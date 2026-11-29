@@ -22,7 +22,7 @@ const expectedReferences = [
 
 afterEach(() => {
   for (const root of fixtures.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 });
 

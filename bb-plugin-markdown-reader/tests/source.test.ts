@@ -5,39 +5,39 @@ import type { SourceAdapter } from "../source";
 const target = {
   path: "reports/note.md",
   source: {
-    kind: "workspace" as const,
-    threadId: null,
     environmentId: "env",
-    projectId: "project",
     experimental_hostId: "remote",
+    kind: "workspace" as const,
+    projectId: "project",
+    threadId: null,
   },
 };
 function setup() {
   const adapter: SourceAdapter = {
-    resolveHostRoot: vi.fn(async ({ rootPath }) => rootPath),
     environment: vi.fn(async () => ({
-      id: "env",
-      projectId: "project",
       hostId: "remote",
+      id: "env",
       path: "/work/tree",
+      projectId: "project",
       status: "ready",
     })),
+    findByName: vi.fn(async () => []),
     project: vi.fn(async () => ({
       id: "project",
-      sources: [{ hostId: "remote", path: "/project", isDefault: true }],
+      sources: [{ hostId: "remote", isDefault: true, path: "/project" }],
     })),
-    thread: vi.fn(async () => ({ id: "thread", projectId: "project", environmentId: "env" })),
-    storageLocation: vi.fn(async () => ({
-      hostId: "remote",
-      storageRootPath: "/data/thread-storage/thread",
-    })),
-    findByName: vi.fn(async () => []),
     read: vi.fn(async () => ({
       content: "# Exact\r\n",
       contentEncoding: "utf8" as const,
       sha256: "hash",
       sizeBytes: 9,
     })),
+    resolveHostRoot: vi.fn(async ({ rootPath }) => rootPath),
+    storageLocation: vi.fn(async () => ({
+      hostId: "remote",
+      storageRootPath: "/data/thread-storage/thread",
+    })),
+    thread: vi.fn(async () => ({ environmentId: "env", id: "thread", projectId: "project" })),
   };
   return { adapter, reader: createSourceReader(adapter) };
 }
@@ -49,20 +49,20 @@ describe("workspace source interface", () => {
     expect(result).toEqual({
       kind: "ready",
       snapshot: {
-        text: "# Exact\r\n",
+        documentDirectory: "/work/tree/reports",
+        documentPath: "/work/tree/reports/note.md",
+        hostId: "remote",
+        rootPath: "/work/tree",
         sha256: "hash",
         sizeBytes: 9,
         target,
-        hostId: "remote",
-        rootPath: "/work/tree",
-        documentPath: "/work/tree/reports/note.md",
-        documentDirectory: "/work/tree/reports",
+        text: "# Exact\r\n",
       },
     });
     expect(adapter.read).toHaveBeenCalledWith({
       hostId: "remote",
-      rootPath: "/work/tree",
       path: "/work/tree/reports/note.md",
+      rootPath: "/work/tree",
     });
     if (result.kind === "ready") {
       expect(Object.isFrozen(result.snapshot)).toBe(true);
@@ -73,22 +73,22 @@ describe("workspace source interface", () => {
     vi.mocked(adapter.project).mockResolvedValue({
       id: "project",
       sources: [
-        { hostId: "server", path: "/wrong", isDefault: true },
-        { hostId: "remote", path: "/right", isDefault: false },
+        { hostId: "server", isDefault: true, path: "/wrong" },
+        { hostId: "remote", isDefault: false, path: "/right" },
       ],
     });
     await reader.read({ ...target, source: { ...target.source, environmentId: null } });
     expect(adapter.read).toHaveBeenCalledWith({
       hostId: "remote",
-      rootPath: "/right",
       path: "/right/reports/note.md",
+      rootPath: "/right",
     });
   });
   it("resolves thread-only workspace identity from the thread's environment", async () => {
     const { reader, adapter } = setup();
     const result = await reader.read({
       ...target,
-      source: { kind: "workspace", threadId: "thread", environmentId: null, projectId: null },
+      source: { environmentId: null, kind: "workspace", projectId: null, threadId: "thread" },
     });
     expect(result.kind).toBe("ready");
     expect(adapter.environment).toHaveBeenCalledWith("env");
@@ -122,23 +122,23 @@ describe("workspace source interface", () => {
       (
         await reader.read({
           ...target,
-          source: { kind: "workspace", threadId: null, environmentId: null, projectId: null },
+          source: { environmentId: null, kind: "workspace", projectId: null, threadId: null },
         })
       ).kind,
     ).toBe("error");
     vi.mocked(adapter.environment).mockResolvedValue({
-      id: "env",
-      projectId: "project",
       hostId: "remote",
+      id: "env",
       path: null,
+      projectId: "project",
       status: "creating",
     });
     expect((await reader.read(target)).kind).toBe("error");
     vi.mocked(adapter.project).mockResolvedValue({
       id: "project",
       sources: [
-        { hostId: "remote", path: "/one", isDefault: false },
-        { hostId: "remote", path: "/two", isDefault: false },
+        { hostId: "remote", isDefault: false, path: "/one" },
+        { hostId: "remote", isDefault: false, path: "/two" },
       ],
     });
     expect(
@@ -196,17 +196,17 @@ describe("workspace source interface", () => {
   it("uses host path semantics for a Windows workspace, not the server OS", async () => {
     const { reader, adapter } = setup();
     vi.mocked(adapter.environment).mockResolvedValue({
-      id: "env",
-      projectId: "project",
       hostId: "remote",
+      id: "env",
       path: "C:\\work\\tree",
+      projectId: "project",
       status: "ready",
     });
     expect((await reader.read(target)).kind).toBe("ready");
     expect(adapter.read).toHaveBeenCalledWith({
       hostId: "remote",
-      rootPath: "C:\\work\\tree",
       path: "C:\\work\\tree\\reports\\note.md",
+      rootPath: "C:\\work\\tree",
     });
   });
   it("counts multibyte UTF-8 content rather than source characters", async () => {

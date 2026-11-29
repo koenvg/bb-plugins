@@ -19,10 +19,10 @@ export interface ViewedEntry {
 type Save = () => Promise<ActionResult>;
 
 const EMPTY_ENTRY: ViewedEntry = {
-  seen: null,
-  overrides: new Map(),
   collapsed: new Map(),
   error: null,
+  overrides: new Map(),
+  seen: null,
 };
 
 export function effectiveMarks(entry: ViewedEntry, base: ViewedMarks): ViewedMarks {
@@ -108,12 +108,12 @@ export function createViewedStore() {
       for (const path of paths) {
         overrides.set(path, {
           identity: changes[path],
-          write,
-          state: "pending",
           previous: entry.overrides.get(path),
+          state: "pending",
+          write,
         });
       }
-      return { ...entry, overrides, collapsed: without(entry.collapsed, paths) };
+      return { ...entry, collapsed: without(entry.collapsed, paths), overrides };
     });
     return write;
   }
@@ -129,31 +129,31 @@ export function createViewedStore() {
           overrides.set(path, settled);
         }
       }
-      return { ...entry, overrides, error: error ?? entry.error };
+      return { ...entry, error: error ?? entry.error, overrides };
     });
   }
 
   const saved = (override: Override): Override => ({
     ...override,
-    state: "saved",
     previous: undefined,
+    state: "saved",
   });
 
   return {
     get,
-    subscribe(listener: () => void): () => void {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
     loaded(threadId: string, marks: ViewedMarks) {
       if (get(threadId).seen === marks) {
         return;
       }
       update(threadId, (entry) => ({
         ...entry,
-        seen: marks,
         overrides: afterLoad(entry.overrides, marks),
+        seen: marks,
       }));
+    },
+    async prune(threadId: string, paths: readonly string[], save: Save) {
+      const write = startWrite(threadId, Object.fromEntries(paths.map((path) => [path, null])));
+      settleWrite(threadId, write, saved, await saveError(save));
     },
     setCollapsed(threadId: string, path: string, collapsed: boolean) {
       update(threadId, (entry) => ({
@@ -167,9 +167,9 @@ export function createViewedStore() {
       const error = await saveError(save);
       settleWrite(threadId, write, error === null ? saved : (override) => override.previous, error);
     },
-    async prune(threadId: string, paths: readonly string[], save: Save) {
-      const write = startWrite(threadId, Object.fromEntries(paths.map((path) => [path, null])));
-      settleWrite(threadId, write, saved, await saveError(save));
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
   };
 }

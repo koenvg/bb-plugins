@@ -29,7 +29,7 @@ function page(fixture: keyof typeof timelines, olderCursor: string | null = null
     timelines[fixture],
     (markdown) => markdown,
   );
-  return { kind: "ok", ...parsed, olderCursor, newCommentIds: [] };
+  return { ...parsed, kind: "ok", newCommentIds: [], olderCursor };
 }
 
 function withEvents(
@@ -37,18 +37,18 @@ function withEvents(
   olderCursor: string | null = null,
   newCommentIds: string[] = [],
 ): LoadedTimeline {
-  return { ...page("cli-14578"), events, olderCursor, newCommentIds };
+  return { ...page("cli-14578"), events, newCommentIds, olderCursor };
 }
 
 const scrollRoot = { current: null };
 
 const at = "2026-10-01T10:00:00Z";
 const comment = (id: string, body: string): TimelineEvent => ({
-  kind: "comment",
-  id,
   actor: "alice",
   at,
   body,
+  id,
+  kind: "comment",
   url: `https://github.com/o/r/pull/1#issuecomment-${id}`,
 });
 
@@ -66,11 +66,11 @@ function renderTimeline(handlers: Handlers | TimelineResult, refreshedAt = 1) {
     typeof rpcContract
   >(
     { component: TimelineSections },
-    { threadId: "thr_1", refreshedAt, scrollRoot },
+    { refreshedAt, scrollRoot, threadId: "thr_1" },
     {
       rpc: {
-        getTimeline: getTimeline ?? (() => page("cli-14578")),
         addPrComment: addPrComment ?? (() => ({ kind: "ok" })),
+        getTimeline: getTimeline ?? (() => page("cli-14578")),
         markCommentsSeen: markCommentsSeen ?? (() => ({ kind: "ok" })),
       } as never,
     },
@@ -102,7 +102,7 @@ describe("conversation timeline", () => {
 
     await loaded(slot);
 
-    expect(timelineCalls(slot)).toEqual([{ threadId: "thr_1", before: null }]);
+    expect(timelineCalls(slot)).toEqual([{ before: null, threadId: "thr_1" }]);
   });
 
   it("shows the events oldest first, with commits in a row as one entry", async () => {
@@ -133,15 +133,15 @@ describe("conversation timeline", () => {
 
   it("shows a review verdict, body, and the number of inline comments", async () => {
     const review: TimelineEvent = {
-      kind: "review",
-      id: "R1",
       actor: "bob",
       at,
-      state: "changes_requested",
       body: "Split this",
-      url: "https://github.com/o/r/pull/1#pullrequestreview-1",
-      inlineCount: 3,
+      id: "R1",
       inlineCommentIds: ["C1", "C2", "C3"],
+      inlineCount: 3,
+      kind: "review",
+      state: "changes_requested",
+      url: "https://github.com/o/r/pull/1#pullrequestreview-1",
     };
     const slot = renderTimeline(withEvents([review]));
 
@@ -218,8 +218,8 @@ describe("conversation timeline", () => {
 
     expect(await slot.findByText("Back again")).toBeTruthy();
     expect(timelineCalls(slot)).toEqual([
-      { threadId: "thr_1", before: null },
-      { threadId: "thr_1", before: null, fresh: true },
+      { before: null, threadId: "thr_1" },
+      { before: null, fresh: true, threadId: "thr_1" },
     ]);
   });
 
@@ -268,18 +268,18 @@ describe("conversation timeline", () => {
       expect.stringContaining("Older"),
       expect.stringContaining("Newer"),
     ]);
-    expect(timelineCalls(slot).at(-1)).toEqual({ threadId: "thr_1", before: "Y3Vy" });
+    expect(timelineCalls(slot).at(-1)).toEqual({ before: "Y3Vy", threadId: "thr_1" });
     expect(slot.queryByRole("button", { name: "Load older events" })).toBeNull();
   });
 
   it("shows the new comment as the last event after a post", async () => {
     let result = withEvents([comment("1", "First")]);
     const slot = renderTimeline({
-      getTimeline: () => result,
       addPrComment: () => {
         result = withEvents([comment("1", "First"), comment("2", "Thanks, fixed")]);
         return { kind: "ok" };
       },
+      getTimeline: () => result,
     });
     fireEvent.change(await slot.findByRole("textbox", { name: "Comment" }), {
       target: { value: "Thanks, fixed" },
@@ -288,7 +288,7 @@ describe("conversation timeline", () => {
     await act(async () => fireEvent.click(slot.getByRole("button", { name: "Comment" })));
 
     expect(events(slot).at(-1)?.textContent).toContain("Thanks, fixed");
-    expect(timelineCalls(slot).at(-1)).toEqual({ threadId: "thr_1", before: null, fresh: true });
+    expect(timelineCalls(slot).at(-1)).toEqual({ before: null, fresh: true, threadId: "thr_1" });
   });
 
   it("shows a locked note instead of the comment box when the viewer cannot comment", async () => {
@@ -348,7 +348,7 @@ describe("conversation timeline", () => {
   it("shows the PR description in its own section, outside the conversation", async () => {
     const slot = renderTimeline({
       ...withEvents([comment("1", "First comment")]),
-      description: { body: "Fixes the total.", author: "koenvg", at },
+      description: { at, author: "koenvg", body: "Fixes the total." },
     });
     await loaded(slot);
 
@@ -363,7 +363,7 @@ describe("conversation timeline", () => {
   it("says when the PR has no description", async () => {
     const slot = renderTimeline({
       ...withEvents([]),
-      description: { body: "  ", author: "koenvg", at },
+      description: { at, author: "koenvg", body: "  " },
     });
 
     expect(await slot.findByText("No description provided.")).toBeTruthy();
@@ -375,7 +375,7 @@ describe("conversation timeline", () => {
     try {
       const slot = renderTimeline({
         ...withEvents([]),
-        description: { body: "A long description", author: "koenvg", at },
+        description: { at, author: "koenvg", body: "A long description" },
       });
 
       const toggle = await slot.findByRole("button", { name: /Show full description/ });
@@ -406,15 +406,15 @@ describe("new conversation comments", () => {
   }
 
   const review = (id: string, body: string): TimelineEvent => ({
-    kind: "review",
-    id,
     actor: "bob",
     at,
-    state: "commented",
     body,
-    url: `https://github.com/o/r/pull/1#pullrequestreview-${id}`,
-    inlineCount: 0,
+    id,
     inlineCommentIds: [],
+    inlineCount: 0,
+    kind: "review",
+    state: "commented",
+    url: `https://github.com/o/r/pull/1#pullrequestreview-${id}`,
   });
 
   beforeEach(() => {
@@ -442,8 +442,8 @@ describe("new conversation comments", () => {
       watched.get(element)?.(
         [
           {
-            isIntersecting: inView,
             intersectionRatio: inView ? 1 : 0,
+            isIntersecting: inView,
             target: element,
           } as unknown as IntersectionObserverEntry,
         ],
@@ -488,7 +488,7 @@ describe("new conversation comments", () => {
 
     expect(requireFixtureValue(cardOf(slot, "1")).classList).toContain("review-comment-new");
     await vi.waitFor(() =>
-      expect(seenCalls(slot)).toEqual([{ threadId: "thr_1", commentIds: ["1"] }]),
+      expect(seenCalls(slot)).toEqual([{ commentIds: ["1"], threadId: "thr_1" }]),
     );
   });
 

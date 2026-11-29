@@ -51,22 +51,28 @@ const managedCapabilitySource = capabilitySource
   .replace(snapshotReuse, freshSnapshotReuse);
 const bundled = (
   await build({
+    bundle: true,
     entryPoints: [entry],
+    format: "cjs",
+    legalComments: "none",
+    logLevel: "silent",
+    minify: true,
+    platform: "node",
     plugins: [
       {
         name: "bb-speed-profile",
         setup(builder) {
           builder.onResolve({ filter: /.*/ }, ({ path, importer, namespace, kind }) => {
             if (kind === "entry-point" && path === entry) {
-              return { path: entry, namespace: "bb-speed" };
+              return { namespace: "bb-speed", path: entry };
             }
             if (namespace === "bb-speed") {
               if (path === "node:crypto") {
-                return { path, external: true };
+                return { external: true, path };
               }
               const resolved = posix.join(posix.dirname(importer), path);
               if (path.startsWith(".") && resolved.endsWith(".js") && verifiedFiles.has(resolved)) {
-                return { path: resolved, namespace: "bb-speed" };
+                return { namespace: "bb-speed", path: resolved };
               }
             }
             throw new Error("Unverified Codex speed import rejected.");
@@ -84,15 +90,9 @@ const bundled = (
         },
       },
     ],
-    tsconfigRaw: {},
-    logLevel: "silent",
-    bundle: true,
-    platform: "node",
     target: "node24",
-    format: "cjs",
+    tsconfigRaw: {},
     write: false,
-    minify: true,
-    legalComments: "none",
   })
 ).outputFiles[0].text;
 const source = `

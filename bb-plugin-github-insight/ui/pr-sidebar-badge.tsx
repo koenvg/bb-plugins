@@ -19,7 +19,7 @@ export function usePrSidebarBadge(): ExperimentalBadge | null {
   }
   return {
     ...(badge.count === null ? {} : { text: badge.count }),
-    tone: badge.unseen || badge.returned ? "warning" : "neutral",
     label: labels.join(". "),
+    tone: badge.unseen || badge.returned ? "warning" : "neutral",
   };
 }

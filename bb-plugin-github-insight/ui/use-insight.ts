@@ -46,5 +46,5 @@ export function useInsight(threadId: string) {
     }
   });
 
-  return { ...state, result, refresh };
+  return { ...state, refresh, result };
 }

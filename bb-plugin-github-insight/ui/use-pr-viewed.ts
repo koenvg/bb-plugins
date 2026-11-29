@@ -43,22 +43,22 @@ export function usePrViewed(
     }
     const remove = [...summary.stale];
     void viewedFiles.prune(threadId, remove, () =>
-      rpc.call("updateViewed", { threadId, set: {}, remove }),
+      rpc.call("updateViewed", { remove, set: {}, threadId }),
     );
   }, [rpc, threadId, summary]);
 
   function setViewed(path: string, identity: string | null) {
     void viewedFiles.setViewed(threadId, path, identity, () =>
       rpc.call("updateViewed", {
-        threadId,
-        set: identity === null ? {} : { [path]: identity },
         remove: identity === null ? [path] : [],
+        set: identity === null ? {} : { [path]: identity },
+        threadId,
       }),
     );
   }
 
   return {
-    counts: { viewed: summary.viewed.size, markable: summary.markable },
+    counts: { markable: summary.markable, viewed: summary.viewed.size },
     error: entry.error,
     of(file) {
       const identity = identities.get(file.path) ?? null;
@@ -69,10 +69,10 @@ export function usePrViewed(
       const collapsed =
         entry.collapsed.get(file.path) ?? (viewed && !pathsWithNewComments.has(file.path));
       return {
-        viewed,
         collapsed,
-        toggleViewed: () => setViewed(file.path, viewed ? null : identity),
         toggleCollapsed: () => viewedFiles.setCollapsed(threadId, file.path, !collapsed),
+        toggleViewed: () => setViewed(file.path, viewed ? null : identity),
+        viewed,
       };
     },
   };

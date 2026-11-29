@@ -21,51 +21,51 @@ export interface PrStatusView {
 }
 
 const LIFECYCLE: Record<PrInsight["pr"]["state"], StatusRow> = {
-  open: { text: "Open", icon: "GitPullRequest", iconClassName: "text-muted-foreground" },
-  draft: { text: "Draft", icon: "GitPullRequest", iconClassName: "text-muted-foreground" },
-  closed: { text: "Closed", icon: "GitPullRequest", iconClassName: "text-muted-foreground" },
+  closed: { icon: "GitPullRequest", iconClassName: "text-muted-foreground", text: "Closed" },
+  draft: { icon: "GitPullRequest", iconClassName: "text-muted-foreground", text: "Draft" },
   merged: {
-    text: "Pull request merged",
     icon: "GitMerge",
     iconClassName: "text-violet-700 [.dark_&]:text-violet-300",
+    text: "Pull request merged",
   },
+  open: { icon: "GitPullRequest", iconClassName: "text-muted-foreground", text: "Open" },
 };
 
 const QUEUE_ROW: Record<
   NonNullable<PrInsight["mergeQueue"]>["state"],
   (position: number) => StatusDetail
 > = {
-  queued: (position) => ({
-    kind: "queue",
-    text: `In merge queue (#${position})`,
-    icon: "Circle",
-    iconClassName: "text-muted-foreground",
-  }),
   awaiting_checks: (position) => ({
-    kind: "queue",
-    text: `Merge queue checks running (#${position})`,
     icon: "Spinner",
     iconClassName: "text-attention",
-  }),
-  merging: () => ({
     kind: "queue",
-    text: "Merging",
-    icon: "CircleCheck",
-    iconClassName: "text-success",
+    text: `Merge queue checks running (#${position})`,
   }),
   failed: () => ({
-    kind: "queue",
-    text: "Merge queue failed",
     icon: "CircleX",
     iconClassName: "text-destructive",
+    kind: "queue",
+    text: "Merge queue failed",
     textClassName: "text-destructive",
+  }),
+  merging: () => ({
+    icon: "CircleCheck",
+    iconClassName: "text-success",
+    kind: "queue",
+    text: "Merging",
+  }),
+  queued: (position) => ({
+    icon: "Circle",
+    iconClassName: "text-muted-foreground",
+    kind: "queue",
+    text: `In merge queue (#${position})`,
   }),
 };
 
 /** Lifecycle governs visibility. Merge detail never changes that lifecycle. */
 export function prStatusView(insight: PrInsight): PrStatusView {
   const lifecycle = LIFECYCLE[insight.pr.state];
-  const status: PrStatusView = { lifecycle, detail: null, action: null, blockers: [] };
+  const status: PrStatusView = { action: null, blockers: [], detail: null, lifecycle };
   if (insight.pr.state === "closed" || insight.pr.state === "merged") {
     return status;
   }
@@ -76,10 +76,10 @@ export function prStatusView(insight: PrInsight): PrStatusView {
     }
     if (insight.mergeAction.kind === "queued") {
       status.detail = {
-        kind: "queue",
-        text: "In merge queue",
         icon: "Circle",
         iconClassName: "text-muted-foreground",
+        kind: "queue",
+        text: "In merge queue",
       };
       return status;
     }
@@ -90,10 +90,10 @@ export function prStatusView(insight: PrInsight): PrStatusView {
   const parts = bannerParts({ ...insight, blockers: compactBlockers });
   if (parts.length > 0) {
     status.detail = {
-      kind: "blockers",
-      text: parts.join(" · "),
       icon: "AlertCircle",
       iconClassName: blockerTone(compactBlockers[0].code),
+      kind: "blockers",
+      text: parts.join(" · "),
     };
   } else if (
     insight.pr.state === "open" &&
@@ -102,10 +102,10 @@ export function prStatusView(insight: PrInsight): PrStatusView {
   ) {
     status.action = insight.mergeAction;
     status.detail = {
-      kind: "ready",
-      text: insight.mergeAction.kind === "enqueue" ? "Ready to enqueue" : "Ready to merge",
       icon: "CircleCheck",
       iconClassName: "text-success",
+      kind: "ready",
+      text: insight.mergeAction.kind === "enqueue" ? "Ready to enqueue" : "Ready to merge",
     };
   }
   return status;
@@ -127,19 +127,19 @@ export function prSummaryLine(insight: PrInsight): SummaryLine | null {
   }
   if (insight.autoMergeAction.kind === "disable") {
     return {
-      text: `Auto-merge on (${AUTO_MERGE_METHOD_LABEL[insight.autoMergeAction.method]})`,
       icon: "GitMerge",
       iconClassName: "text-success",
       more: 0,
+      text: `Auto-merge on (${AUTO_MERGE_METHOD_LABEL[insight.autoMergeAction.method]})`,
     };
   }
   const [first, ...rest] = listedBlockers(insight.blockers);
   if (first !== undefined) {
     return {
-      text: first.text,
       icon: "AlertCircle",
       iconClassName: blockerTone(first.code),
       more: rest.length,
+      text: first.text,
     };
   }
   return detail?.kind === "ready" ? { ...detail, more: 0 } : null;

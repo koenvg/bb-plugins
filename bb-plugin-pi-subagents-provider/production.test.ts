@@ -33,8 +33,8 @@ it("builds and loads the public provider artifacts without development dependenc
   env.PI_CODING_AGENT_DIR = join(directory, "pi");
   try {
     cpSync(root, packageDir, {
-      recursive: true,
       filter: (path) => path !== join(root, "node_modules") && path !== join(root, "dist"),
+      recursive: true,
     });
     const repository = join(root, "..");
     const lock = readFileSync(join(repository, "bun.lock"), "utf8");
@@ -60,10 +60,10 @@ it("builds and loads the public provider artifacts without development dependenc
     const run = (command: string, args: string[]) => {
       const result = spawnSync(command, args, {
         cwd: packageDir,
-        env,
         encoding: "utf8",
-        timeout: 180_000,
+        env,
         maxBuffer: 4 * 1024 * 1024,
+        timeout: 180_000,
       });
       expect(result.error, `${command} ${args.join(" ")}`).toBeUndefined();
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
@@ -99,14 +99,14 @@ it("builds and loads the public provider artifacts without development dependenc
         readFileSync(join(packageDir, "dist", `${artifact}.meta.json`), "utf8"),
       );
       expect(metadata).toMatchObject({
-        pluginId: "pi-subagents-provider",
-        pluginVersion: pluginManifest.version,
         artifactFormatVersion: 1,
-        sdkVersion: pluginManifest.devDependencies["@get-bb/plugin-sdk"],
         builtWith: {
           bbVersion: pluginManifest.devDependencies["bb-app"],
           pluginSdkVersion: pluginManifest.devDependencies["@get-bb/plugin-sdk"],
         },
+        pluginId: "pi-subagents-provider",
+        pluginVersion: pluginManifest.version,
+        sdkVersion: pluginManifest.devDependencies["@get-bb/plugin-sdk"],
       });
     }
     const output = run(process.execPath, [
@@ -133,8 +133,8 @@ it("builds and loads the public provider artifacts without development dependenc
       bridge.handleLine(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "packaging/unknown", params: {} }));
     `,
     ]);
-    expect(JSON.parse(output.trim())).toMatchObject({ id: 1, error: { code: -32601 } });
+    expect(JSON.parse(output.trim())).toMatchObject({ error: { code: -32601 }, id: 1 });
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    rmSync(directory, { force: true, recursive: true });
   }
 }, 240_000);

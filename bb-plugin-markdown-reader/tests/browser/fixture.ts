@@ -50,7 +50,7 @@ export async function results(info: TestInfo, value: object) {
 export async function capture(page: Page, info: TestInfo, name: string) {
   const path = info.outputPath(`${name}.png`);
   const bytes = await page.screenshot({ path });
-  await info.attach(name, { path, contentType: "image/png" });
+  await info.attach(name, { contentType: "image/png", path });
   return { path: `${name}.png`, sha256: createHash("sha256").update(bytes).digest("hex") };
 }
 
@@ -86,19 +86,19 @@ export async function focusProof(locator: Locator) {
     const r = e.getBoundingClientRect();
     return {
       active: document.activeElement === e,
-      visible: e.matches(":focus-visible"),
-      outline: s.outlineStyle,
-      width: s.outlineWidth,
       color: s.outlineColor,
       onScreen: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth,
+      outline: s.outlineStyle,
+      visible: e.matches(":focus-visible"),
+      width: s.outlineWidth,
     };
   });
   expect(value).toMatchObject({
     active: true,
-    visible: true,
-    outline: "solid",
-    width: "2px",
     onScreen: true,
+    outline: "solid",
+    visible: true,
+    width: "2px",
   });
   return value;
 }
