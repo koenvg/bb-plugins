@@ -4,9 +4,9 @@ export const MAX_SHOWN_ANNOTATIONS = 5;
 
 const annotationNodeSchema = z.object({
   annotationLevel: z.enum(["FAILURE", "WARNING", "NOTICE"]).nullable(),
+  location: z.object({ start: z.object({ line: z.number() }) }),
   message: z.string(),
   path: z.string(),
-  location: z.object({ start: z.object({ line: z.number() }) }),
 });
 export type AnnotationNode = z.infer<typeof annotationNodeSchema>;
 
@@ -15,8 +15,8 @@ const checkRunDetailsSchema = z.object({
     nodes: z.array(
       z
         .object({
-          id: z.string(),
           annotations: z.object({ nodes: z.array(annotationNodeSchema) }),
+          id: z.string(),
         })
         .nullable(),
     ),
@@ -24,16 +24,16 @@ const checkRunDetailsSchema = z.object({
 });
 
 export const annotationSchema = z.object({
-  path: z.string(),
   line: z.number(),
   message: z.string(),
+  path: z.string(),
 });
 export type Annotation = z.infer<typeof annotationSchema>;
 
 export const checkFailureSchema = z.object({
-  reason: z.string(),
-  annotations: z.array(annotationSchema),
   annotationCount: z.number(),
+  annotations: z.array(annotationSchema),
+  reason: z.string(),
 });
 export type CheckFailure = z.infer<typeof checkFailureSchema>;
 
@@ -49,9 +49,9 @@ export function parseFailureAnnotations(response: unknown): Map<string, Annotati
       run.annotations.nodes
         .filter((node) => node.annotationLevel === "FAILURE")
         .map((node) => ({
-          path: node.path,
           line: node.location.start.line,
           message: node.message,
+          path: node.path,
         })),
     );
   }
@@ -67,8 +67,8 @@ export function checkFailure(
   annotations: readonly Annotation[],
 ): CheckFailure {
   return {
-    reason: firstNonEmpty(...reasonTexts, annotations[0]?.message),
-    annotations: annotations.slice(0, MAX_SHOWN_ANNOTATIONS),
     annotationCount: annotations.length,
+    annotations: annotations.slice(0, MAX_SHOWN_ANNOTATIONS),
+    reason: firstNonEmpty(...reasonTexts, annotations[0]?.message),
   };
 }

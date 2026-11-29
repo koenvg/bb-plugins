@@ -15,8 +15,9 @@ function setup(initial: PullRequestResult = linkedPr(7), rpcResult?: unknown) {
   const get = vi.fn(async (_request: { environmentId: string }) => ({ hostId: "host-1" }));
   const pause = createRateLimitPause();
   const lookup = createPrLookup({
+    pause,
+    readRateLimitReset,
     sdk: {
-      threads: { get: async () => ({ environmentId: "env_1" }) },
       environments: { get },
       plugins: {
         callRpc: async ({ input, outputSchema }: { input: unknown; outputSchema: z.ZodType }) => {
@@ -34,27 +35,26 @@ function setup(initial: PullRequestResult = linkedPr(7), rpcResult?: unknown) {
           );
         },
       },
+      threads: { get: async () => ({ environmentId: "env_1" }) },
     } as unknown as Parameters<typeof createPrLookup>[0]["sdk"],
-    pause,
-    readRateLimitReset,
   });
   return {
     ...lookup,
-    pause,
-    pullRequest,
-    get,
-    readRateLimitReset,
     answer(next: PullRequestResult | (() => Promise<PullRequestResult>)) {
       answer = typeof next === "function" ? next : async () => next;
     },
+    get,
+    pause,
+    pullRequest,
+    readRateLimitReset,
   };
 }
 
-const unavailable = (message: string): PullRequestResult => ({ outcome: "unavailable", message });
+const unavailable = (message: string): PullRequestResult => ({ message, outcome: "unavailable" });
 
 describe("createPrLookup", () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-12T10:00:00Z") });
+    vi.useFakeTimers({ now: new Date("2026-10-12T10:00:00Z"), toFake: ["Date"] });
   });
   afterEach(() => vi.useRealTimers());
 
@@ -63,9 +63,9 @@ describe("createPrLookup", () => {
     expect(await lookup.resolveEnvironmentPr("env_1")).toEqual({
       kind: "pr",
       target: {
-        ref: { owner: "collibra", repo: "frontend", number: 7 },
         hostId: "host-1",
         openOnBb: true,
+        ref: { number: 7, owner: "collibra", repo: "frontend" },
       },
     });
   });
@@ -144,9 +144,9 @@ describe("createPrLookup", () => {
       expect(await lookup.resolveEnvironmentPr("env_1")).toEqual({
         kind: "pr",
         target: {
-          ref: { owner: "collibra", repo: "frontend", number: 7 },
           hostId: "host-1",
           openOnBb: false,
+          ref: { number: 7, owner: "collibra", repo: "frontend" },
         },
       });
 
@@ -159,9 +159,9 @@ describe("createPrLookup", () => {
       expect(await lookup.resolveEnvironmentPr("env_1")).toEqual({
         kind: "pr",
         target: {
-          ref: { owner: "collibra", repo: "frontend", number: 15 },
           hostId: "host-1",
           openOnBb: true,
+          ref: { number: 15, owner: "collibra", repo: "frontend" },
         },
       });
     },

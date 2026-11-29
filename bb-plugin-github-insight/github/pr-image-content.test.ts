@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   calls: [] as unknown[][],
-  stdout: (_args: string[]): string | Buffer => "",
   error: null as object | null,
+  stdout: (_args: string[]): string | Buffer => "",
 }));
 vi.mock("node:child_process", async () => {
   const { promisify } = await import("node:util");
@@ -29,9 +29,9 @@ vi.stubGlobal("fetch", async (url: string) => {
 const { default: host } = await import("../host");
 const request = {
   owner: "private-owner",
+  path: "images/a b#?.png",
   repo: "private-repo",
   sha: "1111111111111111111111111111111111111111",
-  path: "images/a b#?.png",
 };
 const png = Buffer.from("89504e470d0a1a0a00000000", "hex");
 const blobSha = "2222222222222222222222222222222222222222";
@@ -42,8 +42,8 @@ function serve(contents: object, blob: object = {}) {
     JSON.stringify(args[1].includes("/git/blobs/") ? blob : { sha: blobSha, ...contents });
 }
 const readyPng = {
-  kind: "ready",
   content: "iVBORw0KGgoAAAAA",
+  kind: "ready",
   mime: "image/png",
   sizeBytes: 12,
 };
@@ -54,7 +54,7 @@ function resetGh() {
 describe("authenticated bounded image host", () => {
   it("reads base64 content from the JSON contents response at a literal immutable ref", async () => {
     resetGh();
-    serve({ size: 12, encoding: "base64", content: `${png.toString("base64")}\n` });
+    serve({ content: `${png.toString("base64")}\n`, encoding: "base64", size: 12 });
     const signal = new AbortController().signal;
     expect(await host.handlers.readPrImage(request, { signal } as never)).toEqual(readyPng);
     expect(state.calls.map((call) => call[1])).toEqual([["api", contentsUrl]]);
@@ -63,8 +63,8 @@ describe("authenticated bounded image host", () => {
   it("reads the blob when the contents response omits content for files over 1 MB", async () => {
     resetGh();
     serve(
-      { size: 12, encoding: "none", content: "" },
-      { sha: blobSha, size: 12, encoding: "base64", content: png.toString("base64") },
+      { content: "", encoding: "none", size: 12 },
+      { content: png.toString("base64"), encoding: "base64", sha: blobSha, size: 12 },
     );
     expect(
       await host.handlers.readPrImage(request, { signal: new AbortController().signal } as never),
@@ -76,18 +76,18 @@ describe("authenticated bounded image host", () => {
   });
   it("does not download content over the preview limit", async () => {
     resetGh();
-    serve({ size: 4 * 1024 * 1024 + 1, encoding: "none", content: "" });
+    serve({ content: "", encoding: "none", size: 4 * 1024 * 1024 + 1 });
     expect(
       await host.handlers.readPrImage(request, { signal: new AbortController().signal } as never),
-    ).toMatchObject({ kind: "error", code: "too_large" });
+    ).toMatchObject({ code: "too_large", kind: "error" });
     expect(state.calls).toHaveLength(1);
   });
   it("rejects content shorter than the reported size", async () => {
     resetGh();
-    serve({ size: 13, encoding: "base64", content: png.toString("base64") });
+    serve({ content: png.toString("base64"), encoding: "base64", size: 13 });
     expect(
       await host.handlers.readPrImage(request, { signal: new AbortController().signal } as never),
-    ).toMatchObject({ kind: "error", code: "read" });
+    ).toMatchObject({ code: "read", kind: "error" });
   });
   it("rejects repository and path traversal before starting gh", async () => {
     resetGh();
@@ -97,7 +97,7 @@ describe("authenticated bounded image host", () => {
     ]) {
       expect(
         await host.handlers.readPrImage(input, { signal: new AbortController().signal } as never),
-      ).toMatchObject({ kind: "error", code: "read" });
+      ).toMatchObject({ code: "read", kind: "error" });
     }
     expect(state.calls).toEqual([]);
   });
@@ -107,15 +107,15 @@ describe("authenticated bounded image host", () => {
       await host.handlers.fetchImageMergeBase(
         {
           baseRepo: { owner: "base-owner", repo: "private-repo" },
-          headRepo: { owner: "fork-owner", repo: "renamed-fork" },
           baseSha: "1111111111111111111111111111111111111111",
+          headRepo: { owner: "fork-owner", repo: "renamed-fork" },
           headSha: "2222222222222222222222222222222222222222",
         },
         { signal } as never,
       ),
     ).toEqual({
-      ok: true,
       data: { merge_base_commit: { sha: "3333333333333333333333333333333333333333" } },
+      ok: true,
     });
     expect(fetchCalls).toEqual([
       "https://api.github.com/repos/base-owner/private-repo/compare/1111111111111111111111111111111111111111...fork-owner%3A2222222222222222222222222222222222222222",
@@ -133,7 +133,7 @@ describe("authenticated bounded image host", () => {
     const result = await host.handlers.readPrImage(request, {
       signal: new AbortController().signal,
     } as never);
-    expect(result).toMatchObject({ kind: "error", code });
+    expect(result).toMatchObject({ code, kind: "error" });
     expect(JSON.stringify(result)).not.toMatch(/secret|partial|token/);
   });
 });

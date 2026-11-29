@@ -23,36 +23,14 @@ export function parseGithubRepo(remoteUrl: string | null): string | null {
   return `${match[1]}/${match[2]}`.toLowerCase();
 }
 
-export const prLabelSchema = z.object({ name: z.string(), color: z.string() });
+export const prLabelSchema = z.object({ color: z.string(), name: z.string() });
 export type PrLabel = z.infer<typeof prLabelSchema>;
 
 const rollupStateSchema = z.enum(["SUCCESS", "FAILURE", "ERROR", "PENDING", "EXPECTED"]);
 
 const prNodeSchema = z.object({
-  number: z.number(),
-  title: z.string(),
-  url: z.string(),
-  state: z.enum(["OPEN", "CLOSED", "MERGED"]),
-  mergedAt: z.string().nullable(),
-  closedAt: z.string().nullable(),
-  isDraft: z.boolean(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
   author: z.object({ login: z.string() }).nullable(),
-  repository: z.object({ nameWithOwner: z.string() }),
-  headRefName: z.string(),
-  headRefOid: z.string(),
-  reviewDecision: reviewDecisionSchema,
-  labels: z.object({ nodes: z.array(prLabelSchema) }).nullish(),
-  viewerLatestReview: z.object({ state: githubReviewStateSchema }).nullish(),
-  latestOpinionatedReviews: z.object({
-    nodes: z.array(
-      z.object({
-        state: githubReviewStateSchema,
-        author: z.object({ login: z.string() }).nullable(),
-      }),
-    ),
-  }),
+  closedAt: z.string().nullable(),
   commits: z.object({
     nodes: z.array(
       z.object({
@@ -62,25 +40,47 @@ const prNodeSchema = z.object({
       }),
     ),
   }),
+  createdAt: z.string(),
+  headRefName: z.string(),
+  headRefOid: z.string(),
+  isDraft: z.boolean(),
+  labels: z.object({ nodes: z.array(prLabelSchema) }).nullish(),
+  latestOpinionatedReviews: z.object({
+    nodes: z.array(
+      z.object({
+        author: z.object({ login: z.string() }).nullable(),
+        state: githubReviewStateSchema,
+      }),
+    ),
+  }),
+  mergedAt: z.string().nullable(),
+  number: z.number(),
+  repository: z.object({ nameWithOwner: z.string() }),
+  reviewDecision: reviewDecisionSchema,
+  state: z.enum(["OPEN", "CLOSED", "MERGED"]),
+  title: z.string(),
+  updatedAt: z.string(),
+  url: z.string(),
+  viewerLatestReview: z.object({ state: githubReviewStateSchema }).nullish(),
 });
 type PrNode = z.infer<typeof prNodeSchema>;
 
 const trackedPrNodeSchema = prNodeSchema.extend({
   comments: z.object({
-    nodes: z.array(z.object({ id: z.string(), createdAt: z.string(), author: actorSchema })),
+    nodes: z.array(z.object({ author: actorSchema, createdAt: z.string(), id: z.string() })),
   }),
   reviews: z.object({
     nodes: z.array(
       z.object({
-        id: z.string(),
-        submittedAt: z.string().nullable(),
-        body: z.string(),
         author: actorSchema,
+        body: z.string(),
         comments: z.object({
           nodes: z.array(
-            z.object({ id: z.string(), createdAt: z.string(), publishedAt: z.string().nullable() }),
+            z.object({ createdAt: z.string(), id: z.string(), publishedAt: z.string().nullable() }),
           ),
         }),
+        id: z.string(),
+        submittedAt: z.string().nullable(),
       }),
     ),
   }),
@@ -99,8 +99,8 @@ const batchResponsesSchema = z.array(z.object({ data: z.record(z.string(), z.unk
 
 const reviewQueueDataSchema = z
   .object({
-    viewer: z.object({ login: z.string() }),
     reviewRequests: searchSchema,
+    viewer: z.object({ login: z.string() }),
   })
   .catchall(z.unknown());
 
@@ -113,14 +113,14 @@ export const ciStateSchema = z.enum(["passed", "failed", "running", "none"]);
 export type CiState = z.infer<typeof ciStateSchema>;
 
 const CI_STATE: Record<z.infer<typeof rollupStateSchema>, CiState> = {
-  SUCCESS: "passed",
-  FAILURE: "failed",
   ERROR: "failed",
-  PENDING: "running",
   EXPECTED: "running",
+  FAILURE: "failed",
+  PENDING: "running",
+  SUCCESS: "passed",
 };
 
-const PR_STATE = { OPEN: "open", MERGED: "merged", CLOSED: "closed" } as const;
+const PR_STATE = { CLOSED: "closed", MERGED: "merged", OPEN: "open" } as const;
 
 export const prStateSchema = z.enum(["open", "merged", "closed"]);
 export type PrState = z.infer<typeof prStateSchema>;
@@ -135,28 +135,28 @@ const prActivitySchema = z.object({
 export type PrActivity = z.infer<typeof prActivitySchema>;
 
 export const queuePrSchema = z.object({
-  repo: z.string(),
-  number: z.number(),
-  title: z.string(),
-  author: z.string().nullable(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-  draft: z.boolean(),
-  labels: z.array(prLabelSchema).default([]),
-  ci: ciStateSchema,
-  reviewDecision: reviewDecisionSchema,
-  yourReview: reviewVerdictSchema.nullable(),
-  headRefName: z.string(),
-  headOid: z.string(),
-  url: z.string(),
-  state: prStateSchema,
-  closedAt: z.string().nullable(),
   activity: prActivitySchema.nullable().default(null),
+  author: z.string().nullable(),
+  ci: ciStateSchema,
+  closedAt: z.string().nullable(),
+  createdAt: z.string(),
+  draft: z.boolean(),
+  headOid: z.string(),
+  headRefName: z.string(),
+  labels: z.array(prLabelSchema).default([]),
+  number: z.number(),
+  repo: z.string(),
+  reviewDecision: reviewDecisionSchema,
+  state: prStateSchema,
+  title: z.string(),
+  updatedAt: z.string(),
+  url: z.string(),
+  yourReview: reviewVerdictSchema.nullable(),
 });
 export type QueuePr = z.infer<typeof queuePrSchema>;
 
 export const queueListSchema = z.object({
-  groups: z.array(z.object({ repo: z.string(), prs: z.array(queuePrSchema) })),
+  groups: z.array(z.object({ prs: z.array(queuePrSchema), repo: z.string() })),
   truncated: z.boolean(),
 });
 export type QueueList = z.infer<typeof queueListSchema>;
@@ -191,7 +191,7 @@ export function parseReviewQueue(
       tracked.push({ ...toQueuePr(node, viewer), activity: activityOf(node, viewer) });
     }
   });
-  return { requests: toQueueList(data.reviewRequests, viewer), tracked, gone };
+  return { gone, requests: toQueueList(data.reviewRequests, viewer), tracked };
 }
 
 function isViewer(login: string | undefined, viewer: string): boolean {
@@ -253,23 +253,23 @@ function activityOf(node: ActivityNode, viewer: string): PrActivity {
 function toQueuePr(node: PrNode, viewer: string): QueuePr {
   const rollup = node.commits.nodes[0]?.commit.statusCheckRollup ?? null;
   return {
-    repo: node.repository.nameWithOwner,
-    number: node.number,
-    title: node.title,
-    author: node.author?.login ?? null,
-    createdAt: node.createdAt,
-    updatedAt: node.updatedAt,
-    draft: node.isDraft,
-    labels: node.labels?.nodes ?? [],
-    ci: rollup === null ? "none" : CI_STATE[rollup.state],
-    reviewDecision: node.reviewDecision,
-    yourReview: yourReviewOf(node, viewer),
-    headRefName: node.headRefName,
-    headOid: node.headRefOid,
-    url: node.url,
-    state: PR_STATE[node.state],
-    closedAt: node.mergedAt ?? node.closedAt,
     activity: null,
+    author: node.author?.login ?? null,
+    ci: rollup === null ? "none" : CI_STATE[rollup.state],
+    closedAt: node.mergedAt ?? node.closedAt,
+    createdAt: node.createdAt,
+    draft: node.isDraft,
+    headOid: node.headRefOid,
+    headRefName: node.headRefName,
+    labels: node.labels?.nodes ?? [],
+    number: node.number,
+    repo: node.repository.nameWithOwner,
+    reviewDecision: node.reviewDecision,
+    state: PR_STATE[node.state],
+    title: node.title,
+    updatedAt: node.updatedAt,
+    url: node.url,
+    yourReview: yourReviewOf(node, viewer),
   };
 }
 
@@ -281,8 +281,8 @@ function toQueueList(search: Search, viewer: string): QueueList {
   const groups = [...byRepo]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([repo, prs]) => ({
-      repo,
       prs: prs.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)),
+      repo,
     }));
   return { groups, truncated: search.issueCount > REVIEW_QUEUE_PAGE_SIZE };
 }

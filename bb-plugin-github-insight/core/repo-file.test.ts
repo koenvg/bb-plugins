@@ -7,15 +7,15 @@ describe("repoFileFromRawUrl", () => {
   it("reads the repo, revision and path of a raw repo file URL", () => {
     expect(
       repoFileFromRawUrl(`https://github.com/collibra/frontend/raw/${sha}/ac-image-AC-1-1-top.png`),
-    ).toEqual({ owner: "collibra", repo: "frontend", sha, path: "ac-image-AC-1-1-top.png" });
+    ).toEqual({ owner: "collibra", path: "ac-image-AC-1-1-top.png", repo: "frontend", sha });
   });
 
   it("decodes each path segment", () => {
     expect(repoFileFromRawUrl(`https://github.com/o/r/raw/${sha}/docs/my%20shot%231.png`)).toEqual({
       owner: "o",
+      path: "docs/my shot#1.png",
       repo: "r",
       sha,
-      path: "docs/my shot#1.png",
     });
   });
 

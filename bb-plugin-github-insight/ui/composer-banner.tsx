@@ -120,7 +120,7 @@ const ThreadBanner = ({ threadId, insight, palette }: ComposerPrState & { thread
     const normal = prStatusView(result.insight);
     const busyText = progress ?? (preparing ? "Loading pull request…" : null);
     const detail = busyText
-      ? { text: busyText, icon: "Spinner", iconClassName: "text-muted-foreground" }
+      ? { icon: "Spinner", iconClassName: "text-muted-foreground", text: busyText }
       : normal.detail;
     return (
       <div className="flex min-w-0 items-center gap-2 pr-1">

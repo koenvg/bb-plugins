@@ -5,16 +5,16 @@ import { isSharedEnvironment } from "./review-environment";
 type Environment = NewThreadRequest["environment"];
 
 const provider = (environmentProviderId: string): Environment => ({
-  type: "provider",
   environmentProviderId,
   inputs: {},
+  type: "provider",
 });
 
 describe("isSharedEnvironment", () => {
   it.each<[string, Environment]>([
-    ["reuse", { type: "reuse", environmentId: "env_1" }],
+    ["reuse", { environmentId: "env_1", type: "reuse" }],
     ["project-default", { type: "project-default" }],
-    ["host unmanaged", { type: "host", workspace: { type: "unmanaged", path: null } }],
+    ["host unmanaged", { type: "host", workspace: { path: null, type: "unmanaged" } }],
     ["host personal", { type: "host", workspace: { type: "personal" } }],
     ["project-checkout provider", provider("project-checkout")],
     ["personal-workspace provider", provider("personal-workspace")],
@@ -25,7 +25,7 @@ describe("isSharedEnvironment", () => {
   it.each<[string, Environment]>([
     [
       "host managed-worktree",
-      { type: "host", workspace: { type: "managed-worktree", baseBranch: { kind: "default" } } },
+      { type: "host", workspace: { baseBranch: { kind: "default" }, type: "managed-worktree" } },
     ],
     ["git-worktree provider", provider("git-worktree")],
     ["unknown provider", provider("remote-sandbox")],

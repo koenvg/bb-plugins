@@ -4,10 +4,6 @@ import type { Annotation } from "./failure";
 
 export const checkRunNodeSchema = z.object({
   __typename: z.literal("CheckRun"),
-  id: z.string(),
-  databaseId: z.number(),
-  name: z.string(),
-  status: z.enum(["COMPLETED", "IN_PROGRESS", "PENDING", "QUEUED", "REQUESTED", "WAITING"]),
   conclusion: z
     .enum([
       "ACTION_REQUIRED",
@@ -21,22 +17,26 @@ export const checkRunNodeSchema = z.object({
       "TIMED_OUT",
     ])
     .nullable(),
+  databaseId: z.number(),
   detailsUrl: z.string().nullable(),
-  startedAt: z.string().nullable(),
-  title: z.string().nullable(),
-  summary: z.string().nullable(),
+  id: z.string(),
   isRequired: z.boolean(),
+  name: z.string(),
+  startedAt: z.string().nullable(),
+  status: z.enum(["COMPLETED", "IN_PROGRESS", "PENDING", "QUEUED", "REQUESTED", "WAITING"]),
+  summary: z.string().nullable(),
+  title: z.string().nullable(),
 });
 export type CheckRunNode = z.infer<typeof checkRunNodeSchema>;
 
 export const statusContextNodeSchema = z.object({
   __typename: z.literal("StatusContext"),
   context: z.string(),
-  state: z.enum(["ERROR", "EXPECTED", "FAILURE", "PENDING", "SUCCESS"]),
-  description: z.string().nullable(),
-  targetUrl: z.string().nullable(),
   createdAt: z.string(),
+  description: z.string().nullable(),
   isRequired: z.boolean(),
+  state: z.enum(["ERROR", "EXPECTED", "FAILURE", "PENDING", "SUCCESS"]),
+  targetUrl: z.string().nullable(),
 });
 export type StatusContextNode = z.infer<typeof statusContextNodeSchema>;
 
@@ -53,31 +53,31 @@ export const checkStatusSchema = z.enum([
 export type CheckStatus = z.infer<typeof checkStatusSchema>;
 
 export const checkSchema = z.object({
+  failure: checkFailureSchema.nullable(),
   name: z.string(),
+  required: z.boolean(),
   status: checkStatusSchema,
   url: z.string().nullable(),
-  required: z.boolean(),
-  failure: checkFailureSchema.nullable(),
 });
 export type Check = z.infer<typeof checkSchema>;
 
 const CONCLUSION_STATUS: Record<NonNullable<CheckRunNode["conclusion"]>, CheckStatus> = {
-  FAILURE: "failed",
-  TIMED_OUT: "failed",
   ACTION_REQUIRED: "failed",
-  STARTUP_FAILURE: "failed",
   CANCELLED: "cancelled",
-  STALE: "cancelled",
-  SUCCESS: "passed",
-  SKIPPED: "skipped",
+  FAILURE: "failed",
   NEUTRAL: "skipped",
+  SKIPPED: "skipped",
+  STALE: "cancelled",
+  STARTUP_FAILURE: "failed",
+  SUCCESS: "passed",
+  TIMED_OUT: "failed",
 };
 
 const CONTEXT_STATE_STATUS: Record<StatusContextNode["state"], CheckStatus> = {
   ERROR: "failed",
+  EXPECTED: "running",
   FAILURE: "failed",
   PENDING: "running",
-  EXPECTED: "running",
   SUCCESS: "passed",
 };
 
@@ -114,28 +114,28 @@ function toCandidate(node: CheckNode): CheckCandidate {
   if (node.__typename === "CheckRun") {
     return {
       name: node.name,
-      source: "check_run",
-      status: mapCheckRunStatus(node.status, node.conclusion),
-      url: node.detailsUrl,
-      runId: node.id,
-      required: node.isRequired,
       reasonTexts: [node.title, node.summary],
       recency: [
         node.startedAt === null ? NOT_STARTED : Date.parse(node.startedAt),
         node.databaseId,
       ],
+      required: node.isRequired,
+      runId: node.id,
+      source: "check_run",
+      status: mapCheckRunStatus(node.status, node.conclusion),
+      url: node.detailsUrl,
     };
   }
   return {
     name: node.context,
-    source: "status",
-    status: mapStatusContextState(node.state),
-    url: node.targetUrl,
-    runId: null,
-    required: node.isRequired,
     // A status context has no annotations, so its description can come first.
     reasonTexts: [node.description],
     recency: [Date.parse(node.createdAt), 0],
+    required: node.isRequired,
+    runId: null,
+    source: "status",
+    status: mapStatusContextState(node.state),
+    url: node.targetUrl,
   };
 }
 
@@ -206,10 +206,10 @@ export function toCheck(
   const { name, status, url, runId, required, reasonTexts } = candidate;
   const annotations = runId === null ? [] : (annotationsByRunId.get(runId) ?? []);
   return {
+    failure: FAILING_STATUSES.has(status) ? checkFailure(reasonTexts, annotations) : null,
     name,
+    required,
     status,
     url,
-    required,
-    failure: FAILING_STATUSES.has(status) ? checkFailure(reasonTexts, annotations) : null,
   };
 }

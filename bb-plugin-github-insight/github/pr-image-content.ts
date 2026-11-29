@@ -14,10 +14,10 @@ export function imageMergeBaseArgs(value: PrImageRefs): string[] {
   ];
 }
 const imageFailures = {
-  too_large: "Image exceeds the 4 MiB preview limit",
   auth: "GitHub credentials cannot read this image",
   missing: "Image not found at this revision",
   read: "Could not read image from GitHub. Retry or refresh the review.",
+  too_large: "Image exceeds the 4 MiB preview limit",
 } as const;
 export async function readPrImage(file: RepoFile, signal: AbortSignal): Promise<ImageWireResult> {
   const read = await readRepoFile(file, MAX_IMAGE_BYTES, signal);

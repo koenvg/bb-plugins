@@ -36,7 +36,7 @@ export function createViewedMarksStore(kv: PluginKvStorage) {
         if (Object.keys(marks).length === 0) {
           await kv.delete(key);
         } else {
-          await kv.set(key, { v: 1, marks });
+          await kv.set(key, { marks, v: 1 });
         }
         return { kind: "ok" as const };
       }).catch((error: unknown) => ({ kind: "error" as const, message: errorText(error) }));

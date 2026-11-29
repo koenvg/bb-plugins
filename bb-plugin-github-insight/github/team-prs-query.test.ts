@@ -7,7 +7,7 @@ function variable(args: string[], name: string): string | undefined {
 }
 
 describe("teamPrPageArgs", () => {
-  const request = { repo: "collibra/frontend", since: "2026-10-14T09:07:45.536Z", after: null };
+  const request = { after: null, repo: "collibra/frontend", since: "2026-10-14T09:07:45.536Z" };
 
   it("searches the PRs others wrote in one repository updated since a time, oldest update first", () => {
     expect(variable(teamPrPageArgs(request), "q")).toBe(

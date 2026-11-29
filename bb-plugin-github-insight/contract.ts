@@ -36,9 +36,9 @@ export type {
 } from "./core/review-queue-view";
 
 const prRequestFields = {
+  number: z.number().int().positive(),
   owner: z.string().min(1),
   repo: z.string().min(1),
-  number: z.number().int().positive(),
 };
 
 const prPageRequestSchema = z.object({ ...prRequestFields, after: z.string().nullable() }).strict();
@@ -51,15 +51,15 @@ export type TimelinePageRequest = z.infer<typeof timelinePageRequestSchema>;
 
 const teamPrPageRequestSchema = z
   .object({
+    after: z.string().nullable(),
     repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
     since: z.string().datetime(),
-    after: z.string().nullable(),
   })
   .strict();
 export type TeamPrPageRequest = z.infer<typeof teamPrPageRequestSchema>;
 
 const addCommentRequestSchema = z
-  .object({ subjectId: z.string().min(1), body: z.string().regex(/\S/) })
+  .object({ body: z.string().regex(/\S/), subjectId: z.string().min(1) })
   .strict();
 export type AddCommentRequest = z.infer<typeof addCommentRequestSchema>;
 
@@ -75,35 +75,35 @@ const prFilesPageRequestSchema = z
 export type PrFilesPageRequest = z.infer<typeof prFilesPageRequestSchema>;
 
 const ghResultSchema = z.discriminatedUnion("ok", [
-  z.object({ ok: z.literal(true), data: z.unknown() }),
-  z.object({ ok: z.literal(false), failure: ghFailureSchema }),
+  z.object({ data: z.unknown(), ok: z.literal(true) }),
+  z.object({ failure: ghFailureSchema, ok: z.literal(false) }),
 ]);
 export type GhResult = z.infer<typeof ghResultSchema>;
 
 const readTextFileRequestSchema = z
-  .object({ path: z.string().min(1), cwd: z.string().nullable() })
+  .object({ cwd: z.string().nullable(), path: z.string().min(1) })
   .strict();
 export type ReadTextFileRequest = z.infer<typeof readTextFileRequestSchema>;
 
 const readTextFileResultSchema = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true), text: z.string() }),
-  z.object({ ok: z.literal(false), message: z.string() }),
+  z.object({ message: z.string(), ok: z.literal(false) }),
 ]);
 export type ReadTextFileResult = z.infer<typeof readTextFileResultSchema>;
 
 const uploadImageRequestSchema = z
   .object({
-    owner: prRequestFields.owner,
-    repo: prRequestFields.repo,
-    path: z.string().min(1),
     cwd: z.string().nullable(),
+    owner: prRequestFields.owner,
+    path: z.string().min(1),
+    repo: prRequestFields.repo,
   })
   .strict();
 export type UploadImageRequest = z.infer<typeof uploadImageRequestSchema>;
 
 const uploadImageResultSchema = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true), url: z.string() }),
-  z.object({ ok: z.literal(false), message: z.string() }),
+  z.object({ message: z.string(), ok: z.literal(false) }),
 ]);
 export type UploadImageResult = z.infer<typeof uploadImageResultSchema>;
 
@@ -113,37 +113,37 @@ const renderMarkdownRequestSchema = z
 export type RenderMarkdownRequest = z.infer<typeof renderMarkdownRequestSchema>;
 
 const renderMarkdownResultSchema = z.discriminatedUnion("ok", [
-  z.object({ ok: z.literal(true), html: z.string() }),
-  z.object({ ok: z.literal(false), failure: ghFailureSchema }),
+  z.object({ html: z.string(), ok: z.literal(true) }),
+  z.object({ failure: ghFailureSchema, ok: z.literal(false) }),
 ]);
 export type RenderMarkdownResult = z.infer<typeof renderMarkdownResultSchema>;
 
 const localCommitsRequestSchema = z
-  .object({ path: z.string().min(1), branch: z.string().min(1) })
+  .object({ branch: z.string().min(1), path: z.string().min(1) })
   .strict();
 export type LocalCommitsRequest = z.infer<typeof localCommitsRequestSchema>;
 
 const localCommitsAheadSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("count"), count: z.number().int().nonnegative() }),
+  z.object({ count: z.number().int().nonnegative(), kind: z.literal("count") }),
   z.object({ kind: z.literal("unknown") }),
 ]);
 export type LocalCommitsAhead = z.infer<typeof localCommitsAheadSchema>;
 
 const replyToThreadRequestSchema = z
-  .object({ threadId: z.string().min(1), body: z.string().min(1) })
+  .object({ body: z.string().min(1), threadId: z.string().min(1) })
   .strict();
 export type ReplyToThreadRequest = z.infer<typeof replyToThreadRequestSchema>;
 
 const setThreadResolvedRequestSchema = z
-  .object({ threadId: z.string().min(1), resolved: z.boolean() })
+  .object({ resolved: z.boolean(), threadId: z.string().min(1) })
   .strict();
 export type SetThreadResolvedRequest = z.infer<typeof setThreadResolvedRequestSchema>;
 
 const mergePullRequestRequestSchema = z
   .object({
-    pullRequestId: z.string().min(1),
-    mergeMethod: mergeMethodSchema,
     expectedHeadOid: z.string().min(1),
+    mergeMethod: mergeMethodSchema,
+    pullRequestId: z.string().min(1),
   })
   .strict();
 export type MergePullRequestRequest = z.infer<typeof mergePullRequestRequestSchema>;
@@ -164,13 +164,13 @@ export type DisableAutoMergeRequest = z.infer<typeof disableAutoMergeRequestSche
 
 const addPullRequestReviewRequestSchema = z
   .object({
-    pullRequestId: z.string().min(1),
+    body: z.string(),
     commitOid: z.string().min(1),
     event: reviewEventSchema,
-    body: z.string(),
+    pullRequestId: z.string().min(1),
     threads: z.array(
       commentDraftSchema
-        .pick({ path: true, side: true, line: true, startLine: true })
+        .pick({ line: true, path: true, side: true, startLine: true })
         .extend({ body: z.string().min(1) })
         .strict(),
     ),
@@ -179,52 +179,80 @@ const addPullRequestReviewRequestSchema = z
 export type AddPullRequestReviewRequest = z.infer<typeof addPullRequestReviewRequestSchema>;
 
 export const hostContract = defineRpcContract({
-  readPrVideo: { input: repoFileSchema, output: videoResultSchema },
-  readPrImage: { input: repoFileSchema, output: imageResultSchema },
-  fetchImageMergeBase: { input: prImageRefsSchema, output: ghResultSchema },
-  fetchOverviewPage: {
-    input: prPageRequestSchema,
+  addComment: {
+    input: addCommentRequestSchema,
+    output: ghResultSchema,
+  },
+  countLocalCommitsAhead: {
+    input: localCommitsRequestSchema,
+    output: localCommitsAheadSchema,
+  },
+  disablePullRequestAutoMerge: {
+    input: disableAutoMergeRequestSchema,
+    output: ghResultSchema,
+  },
+  enablePullRequestAutoMerge: {
+    input: enableAutoMergeRequestSchema,
+    output: ghResultSchema,
+  },
+  enqueuePullRequest: {
+    input: enqueuePullRequestRequestSchema,
     output: ghResultSchema,
   },
   fetchCheckRunDetails: {
     input: checkRunDetailsRequestSchema,
     output: ghResultSchema,
   },
-  fetchPrFiles: {
-    input: prFilesPageRequestSchema,
+  fetchImageMergeBase: { input: prImageRefsSchema, output: ghResultSchema },
+  fetchOverviewPage: {
+    input: prPageRequestSchema,
     output: ghResultSchema,
   },
-  fetchReviewThreads: {
-    input: prPageRequestSchema,
+  fetchPrFiles: {
+    input: prFilesPageRequestSchema,
     output: ghResultSchema,
   },
   fetchPrHead: {
     input: prFilesRequestSchema,
     output: ghResultSchema,
   },
+  fetchReviewQueue: {
+    input: z.object({ tracked: z.array(z.object(prRequestFields).strict()) }).strict(),
+    output: ghResultSchema,
+  },
+  fetchReviewThreads: {
+    input: prPageRequestSchema,
+    output: ghResultSchema,
+  },
+  fetchTeamPrPage: {
+    input: teamPrPageRequestSchema,
+    output: ghResultSchema,
+  },
   fetchTimeline: {
     input: timelinePageRequestSchema,
     output: ghResultSchema,
   },
-  addComment: {
-    input: addCommentRequestSchema,
+  fetchViewerTeams: {
+    input: z.object({}).strict(),
     output: ghResultSchema,
+  },
+  mergePullRequest: {
+    input: mergePullRequestRequestSchema,
+    output: ghResultSchema,
+  },
+  readPrImage: { input: repoFileSchema, output: imageResultSchema },
+  readPrVideo: { input: repoFileSchema, output: videoResultSchema },
+  readRateLimitReset: {
+    input: z.object({}).strict(),
+    output: z.object({ resetAt: z.number().nullable() }).strict(),
   },
   readTextFile: {
     input: readTextFileRequestSchema,
     output: readTextFileResultSchema,
   },
-  uploadImage: {
-    input: uploadImageRequestSchema,
-    output: uploadImageResultSchema,
-  },
   renderMarkdown: {
     input: renderMarkdownRequestSchema,
     output: renderMarkdownResultSchema,
-  },
-  countLocalCommitsAhead: {
-    input: localCommitsRequestSchema,
-    output: localCommitsAheadSchema,
   },
   replyToThread: {
     input: replyToThreadRequestSchema,
@@ -234,45 +262,17 @@ export const hostContract = defineRpcContract({
     input: setThreadResolvedRequestSchema,
     output: ghResultSchema,
   },
-  fetchReviewQueue: {
-    input: z.object({ tracked: z.array(z.object(prRequestFields).strict()) }).strict(),
-    output: ghResultSchema,
-  },
-  fetchViewerTeams: {
-    input: z.object({}).strict(),
-    output: ghResultSchema,
-  },
-  fetchTeamPrPage: {
-    input: teamPrPageRequestSchema,
-    output: ghResultSchema,
-  },
-  mergePullRequest: {
-    input: mergePullRequestRequestSchema,
-    output: ghResultSchema,
-  },
-  enqueuePullRequest: {
-    input: enqueuePullRequestRequestSchema,
+  submitReview: {
+    input: addPullRequestReviewRequestSchema,
     output: ghResultSchema,
   },
   updatePullRequestBranch: {
     input: updatePullRequestBranchRequestSchema,
     output: ghResultSchema,
   },
-  enablePullRequestAutoMerge: {
-    input: enableAutoMergeRequestSchema,
-    output: ghResultSchema,
-  },
-  disablePullRequestAutoMerge: {
-    input: disableAutoMergeRequestSchema,
-    output: ghResultSchema,
-  },
-  submitReview: {
-    input: addPullRequestReviewRequestSchema,
-    output: ghResultSchema,
-  },
-  readRateLimitReset: {
-    input: z.object({}).strict(),
-    output: z.object({ resetAt: z.number().nullable() }).strict(),
+  uploadImage: {
+    input: uploadImageRequestSchema,
+    output: uploadImageResultSchema,
   },
 });
 
@@ -280,17 +280,17 @@ export const insightResultSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("no_pr") }),
   z.object({ kind: z.literal("error"), message: z.string() }),
   z.object({
-    kind: z.literal("ok"),
-    insight: prInsightSchema,
-    refreshedAt: z.number(),
     error: z.string().nullable(),
+    insight: prInsightSchema,
+    kind: z.literal("ok"),
+    refreshedAt: z.number(),
   }),
 ]);
 export type InsightResult = z.infer<typeof insightResultSchema>;
 
 const reviewDraftsSchema = z.object({
-  drafts: draftsSchema,
   commentDrafts: z.array(listedCommentDraftSchema),
+  drafts: draftsSchema,
   summaryDraft: summaryDraftSchema.nullable(),
 });
 export type ReviewDrafts = z.infer<typeof reviewDraftsSchema>;
@@ -304,13 +304,13 @@ export const reviewResultSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("no_pr") }),
   z.object({ kind: z.literal("error"), message: z.string() }),
   displayedDraftsSchema.extend({
-    kind: z.literal("ok"),
+    files: z.array(reviewFileSchema),
     head: prHeadSchema,
     imageBasis: prImageBasisSchema.nullable().optional(),
-    files: z.array(reviewFileSchema),
+    kind: z.literal("ok"),
+    newCommentIds: z.array(z.string()),
     threads: threadPlacementSchema,
     viewedMarks: viewedMarksSchema,
-    newCommentIds: z.array(z.string()),
   }),
 ]);
 export type ReviewResult = z.infer<typeof reviewResultSchema>;
@@ -329,13 +329,13 @@ const prInsightRequestSchema = z.object(prRequestFields).strict();
 export type PrInsightRequest = z.infer<typeof prInsightRequestSchema>;
 
 const sendToAgentRequestSchema = z
-  .object({ threadId: z.string().min(1), reviewThreadIds: z.array(z.string().min(1)).min(1) })
+  .object({ reviewThreadIds: z.array(z.string().min(1)).min(1), threadId: z.string().min(1) })
   .strict();
 
 export const sendToAgentResultSchema = z.discriminatedUnion("kind", [
   z.object({
-    kind: z.literal("sent"),
     delivery: z.enum(["sent", "queued"]),
+    kind: z.literal("sent"),
     threadCount: z.number(),
   }),
   z.object({ kind: z.literal("error"), message: z.string() }),
@@ -344,10 +344,10 @@ export type SendToAgentResult = z.infer<typeof sendToAgentResultSchema>;
 
 const replyRequestSchema = z
   .object({
-    threadId: z.string().min(1),
-    reviewThreadId: z.string().min(1),
     body: z.string().regex(/\S/),
     resolve: z.boolean(),
+    reviewThreadId: z.string().min(1),
+    threadId: z.string().min(1),
   })
   .strict();
 export type ReplyRequest = z.infer<typeof replyRequestSchema>;
@@ -364,9 +364,9 @@ export type ReplyResult = z.infer<typeof replyResultSchema>;
 
 const setResolvedRequestSchema = z
   .object({
-    threadId: z.string().min(1),
-    reviewThreadId: z.string().min(1),
     resolved: z.boolean(),
+    reviewThreadId: z.string().min(1),
+    threadId: z.string().min(1),
   })
   .strict();
 export type SetResolvedRequest = z.infer<typeof setResolvedRequestSchema>;
@@ -379,9 +379,9 @@ export type ActionResult = z.infer<typeof actionResultSchema>;
 
 const timelineRequestSchema = z
   .object({
-    threadId: z.string().min(1),
     before: z.string().nullable(),
     fresh: z.boolean().optional(),
+    threadId: z.string().min(1),
   })
   .strict();
 
@@ -389,84 +389,84 @@ export const timelineResultSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("no_pr") }),
   z.object({ kind: z.literal("error"), message: z.string() }),
   z.object({
-    kind: z.literal("ok"),
-    prNodeId: z.string(),
     description: prDescriptionSchema,
-    locked: z.boolean(),
-    viewerCanUpdate: z.boolean(),
     events: z.array(timelineEventSchema),
-    olderCursor: z.string().nullable(),
+    kind: z.literal("ok"),
+    locked: z.boolean(),
     newCommentIds: z.array(z.string()),
+    olderCursor: z.string().nullable(),
+    prNodeId: z.string(),
+    viewerCanUpdate: z.boolean(),
   }),
 ]);
 export type TimelineResult = z.infer<typeof timelineResultSchema>;
 
 const addPrCommentRequestSchema = z
   .object({
-    threadId: z.string().min(1),
-    prNodeId: z.string().min(1),
     body: z.string().regex(/\S/),
+    prNodeId: z.string().min(1),
+    threadId: z.string().min(1),
   })
   .strict();
 export type AddPrCommentRequest = z.infer<typeof addPrCommentRequestSchema>;
 
 const saveDraftRequestSchema = z
-  .object({ threadId: z.string().min(1), reviewThreadId: z.string().min(1), body: z.string() })
+  .object({ body: z.string(), reviewThreadId: z.string().min(1), threadId: z.string().min(1) })
   .strict();
 export type SaveDraftRequest = z.infer<typeof saveDraftRequestSchema>;
 
 const updateViewedRequestSchema = z
   .object({
-    threadId: z.string().min(1),
-    set: viewedMarksSchema,
     remove: z.array(z.string().min(1)),
+    set: viewedMarksSchema,
+    threadId: z.string().min(1),
   })
   .strict();
 export type UpdateViewedRequest = z.infer<typeof updateViewedRequestSchema>;
 
 const markCommentsSeenRequestSchema = z
-  .object({ threadId: z.string().min(1), commentIds: z.array(z.string().min(1)).min(1) })
+  .object({ commentIds: z.array(z.string().min(1)).min(1), threadId: z.string().min(1) })
   .strict();
 export type MarkCommentsSeenRequest = z.infer<typeof markCommentsSeenRequestSchema>;
 
 const discardDraftRequestSchema = z
-  .object({ threadId: z.string().min(1), reviewThreadId: z.string().min(1) })
+  .object({ reviewThreadId: z.string().min(1), threadId: z.string().min(1) })
   .strict();
 export type DiscardDraftRequest = z.infer<typeof discardDraftRequestSchema>;
 
 const createCommentDraftRequestSchema = z
   .object({
-    threadId: z.string().min(1),
+    line: z.number().int().positive(),
     path: z.string().min(1),
     side: z.enum(["LEFT", "RIGHT"]),
-    line: z.number().int().positive(),
+    threadId: z.string().min(1),
   })
   .strict();
 export type CreateCommentDraftRequest = z.infer<typeof createCommentDraftRequestSchema>;
 
 export const createCommentDraftResultSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("created"), draftId: z.string() }),
+  z.object({ draftId: z.string(), kind: z.literal("created") }),
   z.object({ kind: z.literal("error"), message: z.string() }),
 ]);
 export type CreateCommentDraftResult = z.infer<typeof createCommentDraftResultSchema>;
 
 const saveCommentDraftRequestSchema = z
-  .object({ threadId: z.string().min(1), draftId: z.string().min(1), body: z.string() })
+  .object({ body: z.string(), draftId: z.string().min(1), threadId: z.string().min(1) })
   .strict();
 export type SaveCommentDraftRequest = z.infer<typeof saveCommentDraftRequestSchema>;
 
 const deleteCommentDraftRequestSchema = z
-  .object({ threadId: z.string().min(1), draftId: z.string().min(1) })
+  .object({ draftId: z.string().min(1), threadId: z.string().min(1) })
   .strict();
 export type DeleteCommentDraftRequest = z.infer<typeof deleteCommentDraftRequestSchema>;
 
 const saveSummaryDraftRequestSchema = z
-  .object({ threadId: z.string().min(1), body: z.string() })
+  .object({ body: z.string(), threadId: z.string().min(1) })
   .strict();
 export type SaveSummaryDraftRequest = z.infer<typeof saveSummaryDraftRequestSchema>;
 
 const submitReviewRequestSchema = z
-  .object({ threadId: z.string().min(1), event: reviewEventSchema, body: z.string() })
+  .object({ body: z.string(), event: reviewEventSchema, threadId: z.string().min(1) })
   .strict();
 export type SubmitReviewRequest = z.infer<typeof submitReviewRequestSchema>;
 
@@ -477,7 +477,7 @@ export const submitReviewResultSchema = z.discriminatedUnion("kind", [
 export type SubmitReviewResult = z.infer<typeof submitReviewResultSchema>;
 
 const prRefRequestSchema = z
-  .object({ repo: z.string().min(1), number: z.number().int().positive() })
+  .object({ number: z.number().int().positive(), repo: z.string().min(1) })
   .strict();
 
 const markNeedsReviewRequestSchema = prRefRequestSchema;
@@ -516,73 +516,73 @@ export type PrAction = z.infer<typeof prActionSchema>;
 
 const runPrActionRequestSchema = z
   .object({
-    threadId: z.string().min(1),
     action: prActionSchema,
     expectedHeadOid: z.string().min(1),
+    threadId: z.string().min(1),
   })
   .strict();
 export type RunPrActionRequest = z.infer<typeof runPrActionRequestSchema>;
 
 export const rpcContract = defineRpcContract({
-  getPrVideo: {
-    input: z
-      .object({
-        threadId: z.string().min(1),
-        expectedBasisKey: z.string(),
-        path: imagePathSchema,
-        side: imageSideSchema,
-      })
-      .strict(),
-    output: videoResultSchema,
-  },
-  getPrImage: {
-    input: z
-      .object({
-        threadId: z.string().min(1),
-        expectedBasisKey: z.string(),
-        path: imagePathSchema,
-        side: imageSideSchema,
-      })
-      .strict(),
-    output: imageResultSchema,
-  },
-  getPrBodyImage: {
-    input: repoFileSchema.extend({ threadId: z.string().min(1) }).strict(),
-    output: imageResultSchema,
-  },
-  getInsight: { input: threadRequestSchema, output: insightResultSchema },
-  refresh: { input: threadRequestSchema, output: insightResultSchema },
-  getPrInsight: { input: prInsightRequestSchema, output: insightResultSchema },
-  refreshPrInsight: { input: prInsightRequestSchema, output: insightResultSchema },
-  getReview: { input: reviewRequestSchema, output: reviewResultSchema },
-  prefetchPr: { input: threadRequestSchema, output: z.object({}).strict() },
-  getDrafts: { input: threadRequestSchema, output: draftsResultSchema },
-  getTimeline: { input: timelineRequestSchema, output: timelineResultSchema },
   addPrComment: { input: addPrCommentRequestSchema, output: actionResultSchema },
-  sendToAgent: { input: sendToAgentRequestSchema, output: sendToAgentResultSchema },
-  reply: { input: replyRequestSchema, output: replyResultSchema },
-  setResolved: { input: setResolvedRequestSchema, output: actionResultSchema },
-  saveDraft: { input: saveDraftRequestSchema, output: actionResultSchema },
-  discardDraft: { input: discardDraftRequestSchema, output: actionResultSchema },
+  archiveReview: { input: threadRequestSchema, output: actionResultSchema },
   createCommentDraft: {
     input: createCommentDraftRequestSchema,
     output: createCommentDraftResultSchema,
   },
-  saveCommentDraft: { input: saveCommentDraftRequestSchema, output: actionResultSchema },
   deleteCommentDraft: { input: deleteCommentDraftRequestSchema, output: actionResultSchema },
-  saveSummaryDraft: { input: saveSummaryDraftRequestSchema, output: actionResultSchema },
-  updateViewed: { input: updateViewedRequestSchema, output: actionResultSchema },
-  markCommentsSeen: { input: markCommentsSeenRequestSchema, output: actionResultSchema },
-  submitReview: { input: submitReviewRequestSchema, output: submitReviewResultSchema },
-  getReviewQueue: { input: z.object({}).strict(), output: reviewQueueResultSchema },
-  refreshReviewQueue: { input: z.object({}).strict(), output: loadedReviewQueueSchema },
-  startReview: { input: startReviewRequestSchema, output: startReviewResultSchema },
+  discardDraft: { input: discardDraftRequestSchema, output: actionResultSchema },
+  getDrafts: { input: threadRequestSchema, output: draftsResultSchema },
+  getInsight: { input: threadRequestSchema, output: insightResultSchema },
+  getPrBodyImage: {
+    input: repoFileSchema.extend({ threadId: z.string().min(1) }).strict(),
+    output: imageResultSchema,
+  },
+  getPrImage: {
+    input: z
+      .object({
+        expectedBasisKey: z.string(),
+        path: imagePathSchema,
+        side: imageSideSchema,
+        threadId: z.string().min(1),
+      })
+      .strict(),
+    output: imageResultSchema,
+  },
+  getPrInsight: { input: prInsightRequestSchema, output: insightResultSchema },
+  getPrVideo: {
+    input: z
+      .object({
+        expectedBasisKey: z.string(),
+        path: imagePathSchema,
+        side: imageSideSchema,
+        threadId: z.string().min(1),
+      })
+      .strict(),
+    output: videoResultSchema,
+  },
   getPrimaryHost: { input: z.object({}).strict(), output: primaryHostSchema },
-  archiveReview: { input: threadRequestSchema, output: actionResultSchema },
-  markReviewed: { input: markReviewedRequestSchema, output: actionResultSchema },
+  getReview: { input: reviewRequestSchema, output: reviewResultSchema },
+  getReviewQueue: { input: z.object({}).strict(), output: reviewQueueResultSchema },
+  getTimeline: { input: timelineRequestSchema, output: timelineResultSchema },
+  localCommitsAhead: { input: threadRequestSchema, output: localCommitsAheadSchema },
+  markCommentsSeen: { input: markCommentsSeenRequestSchema, output: actionResultSchema },
   markNeedsReview: { input: markNeedsReviewRequestSchema, output: actionResultSchema },
   markQueueSeen: { input: markQueueSeenRequestSchema, output: actionResultSchema },
+  markReviewed: { input: markReviewedRequestSchema, output: actionResultSchema },
   markThreadOpened: { input: threadRequestSchema, output: actionResultSchema },
+  prefetchPr: { input: threadRequestSchema, output: z.object({}).strict() },
+  refresh: { input: threadRequestSchema, output: insightResultSchema },
+  refreshPrInsight: { input: prInsightRequestSchema, output: insightResultSchema },
+  refreshReviewQueue: { input: z.object({}).strict(), output: loadedReviewQueueSchema },
+  reply: { input: replyRequestSchema, output: replyResultSchema },
   runPrAction: { input: runPrActionRequestSchema, output: actionResultSchema },
-  localCommitsAhead: { input: threadRequestSchema, output: localCommitsAheadSchema },
+  saveCommentDraft: { input: saveCommentDraftRequestSchema, output: actionResultSchema },
+  saveDraft: { input: saveDraftRequestSchema, output: actionResultSchema },
+  saveSummaryDraft: { input: saveSummaryDraftRequestSchema, output: actionResultSchema },
+  sendToAgent: { input: sendToAgentRequestSchema, output: sendToAgentResultSchema },
+  setResolved: { input: setResolvedRequestSchema, output: actionResultSchema },
+  startReview: { input: startReviewRequestSchema, output: startReviewResultSchema },
+  submitReview: { input: submitReviewRequestSchema, output: submitReviewResultSchema },
+  updateViewed: { input: updateViewedRequestSchema, output: actionResultSchema },
 });

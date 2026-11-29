@@ -14,24 +14,24 @@ const URL_B = "https://github.com/user-attachments/assets/5676ccda-f9b1-4eb5-b1b
 describe("parseAttachSpec", () => {
   it("uses the file name without its extension as the alt text", () => {
     expect(parseAttachSpec("shots/before.png")).toEqual({
-      path: "shots/before.png",
       alt: "before",
+      path: "shots/before.png",
     });
   });
 
   it("splits the alt text at the first #", () => {
     expect(parseAttachSpec("shot.png#Step #2: the dialog")).toEqual({
-      path: "shot.png",
       alt: "Step #2: the dialog",
+      path: "shot.png",
     });
   });
 
   it("keeps an empty alt text after a trailing #", () => {
-    expect(parseAttachSpec("shot.png#")).toEqual({ path: "shot.png", alt: "" });
+    expect(parseAttachSpec("shot.png#")).toEqual({ alt: "", path: "shot.png" });
   });
 
   it("keeps a dot file name as the alt text", () => {
-    expect(parseAttachSpec(".hidden")).toEqual({ path: ".hidden", alt: ".hidden" });
+    expect(parseAttachSpec(".hidden")).toEqual({ alt: ".hidden", path: ".hidden" });
   });
 });
 

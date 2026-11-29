@@ -5,12 +5,12 @@ import type { TeamScan } from "../core/team-prs";
 
 const KEY = "team-prs";
 
-const refSchema = z.object({ owner: z.string(), repo: z.string(), number: z.number() });
+const refSchema = z.object({ number: z.number(), owner: z.string(), repo: z.string() });
 
 const teamPrsEntrySchema = z.object({
-  v: z.literal(1),
   refs: z.array(refSchema),
   scannedThrough: z.record(z.string(), z.string()),
+  v: z.literal(1),
 });
 
 export type TeamPrs = Omit<z.infer<typeof teamPrsEntrySchema>, "v">;
@@ -20,7 +20,7 @@ function teamPrKey({ owner, repo, number }: PullRequestRef): string {
 }
 
 function lowercased({ owner, repo, number }: PullRequestRef): PullRequestRef {
-  return { owner: owner.toLowerCase(), repo: repo.toLowerCase(), number };
+  return { number, owner: owner.toLowerCase(), repo: repo.toLowerCase() };
 }
 
 export function createTeamPrs(kv: Pick<PluginKvStorage, "get" | "set">) {
@@ -30,7 +30,7 @@ export function createTeamPrs(kv: Pick<PluginKvStorage, "get" | "set">) {
   }
 
   function write({ refs, scannedThrough }: TeamPrs): Promise<void> {
-    return kv.set(KEY, { v: 1, refs, scannedThrough });
+    return kv.set(KEY, { refs, scannedThrough, v: 1 });
   }
 
   return {

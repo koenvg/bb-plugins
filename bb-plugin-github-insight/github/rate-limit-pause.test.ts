@@ -5,7 +5,7 @@ describe("createRateLimitPause", () => {
   afterEach(() => vi.useRealTimers());
 
   it("is paused until the reset time", () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: 1_000 });
+    vi.useFakeTimers({ now: 1_000, toFake: ["Date"] });
     const pause = createRateLimitPause();
     expect(pause.isPaused()).toBe(false);
 
@@ -18,14 +18,14 @@ describe("createRateLimitPause", () => {
   });
 
   it("pauses for the fallback time without a reset time", () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: 1_000 });
+    vi.useFakeTimers({ now: 1_000, toFake: ["Date"] });
     const pause = createRateLimitPause();
     pause.pauseUntilReset(null);
     expect(pause.pausedUntil()).toBe(1_000 + RATE_LIMIT_FALLBACK_MS);
   });
 
   it("keeps a later pause when an earlier one arrives", () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: 1_000 });
+    vi.useFakeTimers({ now: 1_000, toFake: ["Date"] });
     const pause = createRateLimitPause();
     pause.pauseUntilReset(9_000);
     pause.pauseUntilReset(4_000);

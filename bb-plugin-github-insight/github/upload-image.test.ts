@@ -22,7 +22,7 @@ function github(answers: (Response | Error)[]) {
   const sent: Sent[] = [];
   const deps: UploadImageDeps = {
     fetch: async (url, init) => {
-      sent.push({ url: new URL(String(url)), init: init ?? {} });
+      sent.push({ init: init ?? {}, url: new URL(String(url)) });
       const answer = answers.shift() ?? respond(500, "no answer left");
       if (answer instanceof Error) {
         throw answer;
@@ -51,11 +51,11 @@ describe("uploadImage", () => {
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { force: true, recursive: true });
   });
 
   function upload(path: string, deps: UploadImageDeps) {
-    return uploadImage({ owner: "octo", repo: "app", path, cwd: dir }, signal, deps);
+    return uploadImage({ cwd: dir, owner: "octo", path, repo: "app" }, signal, deps);
   }
 
   it("posts the image to the repository's attachments and returns the asset URL", async () => {
@@ -97,17 +97,17 @@ describe("uploadImage", () => {
     await writeFile(join(dir, "shot.png"), PNG);
     const { deps, sent } = github([
       respond(422, {
-        message: "Validation Failed",
         errors: [{ message: "content_type is not included in the list of allowed content types" }],
+        message: "Validation Failed",
       }),
     ]);
 
     const result = await upload("shot.png", deps);
 
     expect(result).toEqual({
-      ok: false,
       message:
         "GitHub refused the upload (HTTP 422): Validation Failed: content_type is not included in the list of allowed content types",
+      ok: false,
     });
     expect(sent).toHaveLength(1);
   });
@@ -119,8 +119,8 @@ describe("uploadImage", () => {
     const result = await upload("shot.png", deps);
 
     expect(result).toEqual({
-      ok: false,
       message: "GitHub refused the upload (HTTP 401): Bad credentials",
+      ok: false,
     });
     expect(sent).toHaveLength(1);
   });
@@ -146,8 +146,8 @@ describe("uploadImage", () => {
     ]);
 
     expect(await upload("shot.png", deps)).toEqual({
-      ok: false,
       message: "GitHub refused the upload (HTTP 503): Service unavailable",
+      ok: false,
     });
     expect(sent).toHaveLength(3);
   });
@@ -157,8 +157,8 @@ describe("uploadImage", () => {
     const { deps } = github([respond(201, { url: "https://example.com/x.png" })]);
 
     expect(await upload("shot.png", deps)).toEqual({
-      ok: false,
       message: "GitHub answered the upload without an attachment URL",
+      ok: false,
     });
   });
 
@@ -168,8 +168,8 @@ describe("uploadImage", () => {
     const { deps, sent } = github([]);
 
     expect(await upload("big.png", deps)).toEqual({
-      ok: false,
       message: "File is larger than 10 MB",
+      ok: false,
     });
     expect(sent).toEqual([]);
   });
@@ -179,8 +179,8 @@ describe("uploadImage", () => {
     const { deps, sent } = github([]);
 
     expect(await upload("notes.png", deps)).toEqual({
-      ok: false,
       message: "Not a PNG, JPEG, or GIF image",
+      ok: false,
     });
     expect(sent).toEqual([]);
   });
@@ -188,14 +188,14 @@ describe("uploadImage", () => {
   it("names a missing file", async () => {
     const { deps, sent } = github([]);
 
-    expect(await upload("missing.png", deps)).toEqual({ ok: false, message: "File not found" });
+    expect(await upload("missing.png", deps)).toEqual({ message: "File not found", ok: false });
     expect(sent).toEqual([]);
   });
 
   it("refuses a directory", async () => {
     const { deps } = github([]);
 
-    expect(await upload(".", deps)).toEqual({ ok: false, message: "Not a regular file" });
+    expect(await upload(".", deps)).toEqual({ message: "Not a regular file", ok: false });
   });
 
   it("names a gh failure", async () => {
@@ -205,7 +205,7 @@ describe("uploadImage", () => {
       throw Object.assign(new Error("exit 4"), { code: 4, stderr: "" });
     };
 
-    expect(await upload("shot.png", deps)).toEqual({ ok: false, message: "gh not logged in" });
+    expect(await upload("shot.png", deps)).toEqual({ message: "gh not logged in", ok: false });
     expect(sent).toEqual([]);
   });
 });

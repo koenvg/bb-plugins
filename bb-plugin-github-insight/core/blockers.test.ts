@@ -5,13 +5,13 @@ import type { Check } from "./checks";
 
 function input(overrides: Partial<BlockerInput> = {}): BlockerInput {
   return {
-    prState: "open",
-    mergeable: "MERGEABLE",
-    mergeStateStatus: "BLOCKED",
-    reviewDecision: null,
-    unresolvedThreads: 0,
     checks: [],
     mergeQueue: null,
+    mergeStateStatus: "BLOCKED",
+    mergeable: "MERGEABLE",
+    prState: "open",
+    reviewDecision: null,
+    unresolvedThreads: 0,
     ...overrides,
   };
 }
@@ -44,8 +44,8 @@ describe("buildBlockers", () => {
   });
 
   it("gives an empty list for a merged or closed PR", () => {
-    expect(codes({ prState: "merged", mergeStateStatus: "DIRTY" })).toEqual([]);
-    expect(codes({ prState: "closed", mergeStateStatus: "DIRTY" })).toEqual([]);
+    expect(codes({ mergeStateStatus: "DIRTY", prState: "merged" })).toEqual([]);
+    expect(codes({ mergeStateStatus: "DIRTY", prState: "closed" })).toEqual([]);
   });
 
   it("gives an empty list for a queued PR that GitHub reports as blocked", () => {
@@ -61,9 +61,9 @@ describe("buildBlockers", () => {
   it("gives an empty list for a failed queue entry", () => {
     expect(
       codes({
+        checks,
         mergeQueue: { position: 1, state: "failed" },
         mergeable: "CONFLICTING",
-        checks,
       }),
     ).toEqual([]);
   });
@@ -79,12 +79,12 @@ describe("buildBlockers", () => {
   it("orders all codes from most to least important", () => {
     expect(
       codes({
-        prState: "draft",
-        mergeable: "CONFLICTING",
+        checks,
         mergeStateStatus: "BEHIND",
+        mergeable: "CONFLICTING",
+        prState: "draft",
         reviewDecision: "CHANGES_REQUESTED",
         unresolvedThreads: 3,
-        checks,
       }),
     ).toEqual([
       "conflicts",
@@ -95,7 +95,7 @@ describe("buildBlockers", () => {
       "checks_running",
       "draft",
     ]);
-    expect(codes({ reviewDecision: "REVIEW_REQUIRED", unresolvedThreads: 1, checks })).toEqual([
+    expect(codes({ checks, reviewDecision: "REVIEW_REQUIRED", unresolvedThreads: 1 })).toEqual([
       "checks_failed",
       "review_required",
       "unresolved_threads",
@@ -105,7 +105,7 @@ describe("buildBlockers", () => {
 
   it("counts failed checks, running checks, and unresolved threads in the text", () => {
     expect(
-      buildBlockers(input({ unresolvedThreads: 1, checks })).map((blocker) => blocker.text),
+      buildBlockers(input({ checks, unresolvedThreads: 1 })).map((blocker) => blocker.text),
     ).toEqual(["2 checks failed", "1 unresolved thread", "1 check running"]);
   });
 
@@ -124,7 +124,7 @@ describe("buildBlockers", () => {
 
   it("puts waiting checks directly after failed checks", () => {
     const mixed = [check("lint", "failed"), check("UI Review", "waiting"), check("e2e", "running")];
-    expect(codes({ reviewDecision: "CHANGES_REQUESTED", checks: mixed })).toEqual([
+    expect(codes({ checks: mixed, reviewDecision: "CHANGES_REQUESTED" })).toEqual([
       "checks_failed",
       "checks_waiting",
       "changes_requested",
@@ -133,6 +133,6 @@ describe("buildBlockers", () => {
   });
 
   it("gives conflicts when GitHub reports the merge state as dirty", () => {
-    expect(codes({ mergeable: "UNKNOWN", mergeStateStatus: "DIRTY" })).toEqual(["conflicts"]);
+    expect(codes({ mergeStateStatus: "DIRTY", mergeable: "UNKNOWN" })).toEqual(["conflicts"]);
   });
 });

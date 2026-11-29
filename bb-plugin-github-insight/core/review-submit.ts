@@ -20,8 +20,8 @@ export interface VerdictRule {
 }
 
 const STATE_REASONS: Record<Exclude<PrState, "OPEN">, string> = {
-  MERGED: "Pull request is merged",
   CLOSED: "Pull request is closed",
+  MERGED: "Pull request is merged",
 };
 
 export function closedReason(state: PrState): string | null {
@@ -32,7 +32,7 @@ export function submitRules(input: SubmitRulesInput): VerdictRule[] {
   const events: ReviewEvent[] = input.viewerIsAuthor
     ? ["COMMENT"]
     : ["COMMENT", "APPROVE", "REQUEST_CHANGES"];
-  return events.map((event) => ({ event, disabledReason: disabledReason(event, input) }));
+  return events.map((event) => ({ disabledReason: disabledReason(event, input), event }));
 }
 
 function disabledReason(

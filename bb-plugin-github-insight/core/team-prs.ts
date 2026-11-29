@@ -4,35 +4,35 @@ import type { PullRequestRef } from "./pr-ref";
 export const TEAM_SCAN_MAX_PAGES = 10;
 
 const viewerTeamsSchema = z.array(
-  z.array(z.object({ slug: z.string(), organization: z.object({ login: z.string() }) })),
+  z.array(z.object({ organization: z.object({ login: z.string() }), slug: z.string() })),
 );
 
 const requestedReviewerSchema = z
   .object({
     __typename: z.string(),
-    login: z.string().optional(),
     combinedSlug: z.string().optional(),
+    login: z.string().optional(),
   })
   .nullable();
 
 const teamPrPageSchema = z.object({
   data: z.object({
-    viewer: z.object({ login: z.string() }),
     search: z.object({
-      pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }),
       nodes: z.array(
         z
           .object({
             number: z.number(),
-            updatedAt: z.string(),
             repository: z.object({ nameWithOwner: z.string() }),
             timelineItems: z.object({
               nodes: z.array(z.object({ requestedReviewer: requestedReviewerSchema.optional() })),
             }),
+            updatedAt: z.string(),
           })
           .nullable(),
       ),
+      pageInfo: z.object({ endCursor: z.string().nullable(), hasNextPage: z.boolean() }),
     }),
+    viewer: z.object({ login: z.string() }),
   }),
 });
 type RequestedReviewer = z.infer<typeof requestedReviewerSchema>;
@@ -95,12 +95,12 @@ export function parseTeamPrPage(response: unknown, teams: ReadonlySet<string>): 
     const requested = timelineItems.nodes.some(({ requestedReviewer }) =>
       isViewerOrTeam(requestedReviewer, login, teams),
     );
-    return requested && owner && repo ? [{ owner, repo, number }] : [];
+    return requested && owner && repo ? [{ number, owner, repo }] : [];
   });
   return {
-    refs,
-    lastUpdatedAt: nodes.at(-1)?.updatedAt ?? null,
     after: search.pageInfo.hasNextPage ? search.pageInfo.endCursor : null,
+    lastUpdatedAt: nodes.at(-1)?.updatedAt ?? null,
+    refs,
   };
 }
 
@@ -114,7 +114,7 @@ async function scanRepo(
   let after: string | null = null;
   let through = since;
   for (let page = 0; page < TEAM_SCAN_MAX_PAGES; page += 1) {
-    const parsed = parseTeamPrPage(await source.fetchPage({ repo, since, after }), teams);
+    const parsed = parseTeamPrPage(await source.fetchPage({ after, repo, since }), teams);
     refs.push(...parsed.refs);
     through = parsed.lastUpdatedAt ?? through;
     if (parsed.after === null) {

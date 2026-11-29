@@ -8,39 +8,39 @@ import { createDraftStore } from "./draft-store";
 function fakeKv(rows: Record<string, unknown> = {}) {
   const data = new Map(Object.entries(rows));
   const kv: PluginKvStorage = {
-    get: async <T>(key: string) => data.get(key) as T | undefined,
-    set: async (key, value) => {
-      data.set(key, value);
-    },
     delete: async (key) => {
       data.delete(key);
     },
+    get: async <T>(key: string) => data.get(key) as T | undefined,
     list: async (prefix = "") => [...data.keys()].filter((key) => key.startsWith(prefix)),
+    set: async (key, value) => {
+      data.set(key, value);
+    },
   };
-  return { kv, data };
+  return { data, kv };
 }
 
 function thread(id: string, resolved = false): ReviewThread {
   return {
-    id,
-    resolved,
-    outdated: false,
-    path: "a.ts",
-    line: 1,
-    originalLine: 1,
-    side: "RIGHT",
     comments: [],
     hasMoreComments: false,
+    id,
+    line: 1,
+    originalLine: 1,
+    outdated: false,
+    path: "a.ts",
+    resolved,
+    side: "RIGHT",
   };
 }
 
 function allThreads(...threads: ReviewThread[]) {
-  return { threads, othersComments: [], bodyHtml: new Map(), complete: true };
+  return { bodyHtml: new Map(), complete: true, othersComments: [], threads };
 }
 
-const pr = { owner: "collibra", repo: "frontend", number: 25259 };
-const otherPr = { owner: "collibra", repo: "frontend", number: 1 };
-const draft: Draft = { body: "Renamed in abc123", updatedAt: 1, source: "agent" };
+const pr = { number: 25259, owner: "collibra", repo: "frontend" };
+const otherPr = { number: 1, owner: "collibra", repo: "frontend" };
+const draft: Draft = { body: "Renamed in abc123", source: "agent", updatedAt: 1 };
 
 describe("draft store", () => {
   it("keys a draft by PR and review thread", async () => {
@@ -97,10 +97,10 @@ describe("draft store", () => {
     await store.save(pr, "PRRT_unread", draft);
 
     const drafts = await store.liveDrafts(pr, {
-      threads: [thread("PRRT_resolved", true)],
-      othersComments: [],
       bodyHtml: new Map(),
       complete: false,
+      othersComments: [],
+      threads: [thread("PRRT_resolved", true)],
     });
 
     expect(drafts).toEqual({});
@@ -140,16 +140,16 @@ describe("draft store", () => {
 });
 
 const comment: CommentDraft = {
-  path: "src/a.ts",
-  side: "RIGHT",
-  line: 42,
-  startLine: null,
   body: "Null check missing",
   commitOid: "abc123",
-  updatedAt: 1,
+  line: 42,
+  path: "src/a.ts",
+  side: "RIGHT",
   source: "agent",
+  startLine: null,
+  updatedAt: 1,
 };
-const summary: SummaryDraft = { body: "Two issues", updatedAt: 1, source: "agent" };
+const summary: SummaryDraft = { body: "Two issues", source: "agent", updatedAt: 1 };
 
 describe("comment drafts", () => {
   it("keys a comment draft by PR and draft id, as a version 1 entry", async () => {
@@ -211,7 +211,7 @@ describe("comment drafts", () => {
 
   it("does not list a malformed entry or an entry of another version", async () => {
     const { kv } = fakeKv({
-      "comment:collibra/frontend#25259:bad": { v: 1, body: 3 },
+      "comment:collibra/frontend#25259:bad": { body: 3, v: 1 },
       "comment:collibra/frontend#25259:v2": { ...comment, v: 2 },
     });
 

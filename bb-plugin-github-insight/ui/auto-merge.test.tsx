@@ -14,28 +14,28 @@ const tab = requireFixtureValue(app.threadPanelActions.find((action) => action.i
 
 const HEAD = "head-a";
 const waiting: PrInsight = {
-  pr: {
-    number: 9,
-    title: "Waits for checks",
-    state: "open",
-    url: "https://github.com/o/r/pull/9",
-    headOid: HEAD,
-    headRefName: "feature",
-    headOwner: null,
-    isCrossRepository: false,
-    baseRefName: "main",
-    author: "koenvg",
-    additions: 1,
-    deletions: 0,
-    changedFiles: 1,
-  },
-  mergeAction: { kind: "none" },
   autoMergeAction: { kind: "enable", method: "SQUASH" },
-  canUpdateBranch: false,
   blockers: [{ code: "checks_running", text: "3 checks running" }],
+  canUpdateBranch: false,
   checks: [],
-  reviewers: [],
+  mergeAction: { kind: "none" },
   mergeQueue: null,
+  pr: {
+    additions: 1,
+    author: "koenvg",
+    baseRefName: "main",
+    changedFiles: 1,
+    deletions: 0,
+    headOid: HEAD,
+    headOwner: null,
+    headRefName: "feature",
+    isCrossRepository: false,
+    number: 9,
+    state: "open",
+    title: "Waits for checks",
+    url: "https://github.com/o/r/pull/9",
+  },
+  reviewers: [],
 };
 const autoMergeOn: PrInsight = {
   ...waiting,
@@ -48,21 +48,21 @@ function renderTab(
     kind: "ok",
   }),
 ) {
-  const result: InsightResult = { kind: "ok", insight, refreshedAt: Date.now(), error: null };
+  const result: InsightResult = { error: null, insight, kind: "ok", refreshedAt: Date.now() };
   const run = vi.fn(runPrAction);
   const slot = renderSlot<ExperimentalThreadActionTabProps, Methods>(
     tab,
-    { threadId: "thr_auto", params: null, environment: null },
+    { environment: null, params: null, threadId: "thr_auto" },
     {
       rpc: {
         getInsight: async () => result,
+        getTimeline: () => ({ kind: "no_pr" as const }),
         refresh: async () => result,
         runPrAction: run,
-        getTimeline: () => ({ kind: "no_pr" as const }),
       },
     },
   );
-  return { view: within(slot.container), run };
+  return { run, view: within(slot.container) };
 }
 
 afterEach(() => {

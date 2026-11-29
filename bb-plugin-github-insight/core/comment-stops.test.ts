@@ -8,15 +8,15 @@ const files = [{ path: "a.ts" }, { path: "b.ts" }];
 
 function thread(id: string, fields: Partial<ReviewThread> = {}): ReviewThread {
   return {
-    id,
-    resolved: false,
-    outdated: false,
-    path: "a.ts",
-    line: 1,
-    originalLine: 1,
-    side: "RIGHT",
     comments: [],
     hasMoreComments: false,
+    id,
+    line: 1,
+    originalLine: 1,
+    outdated: false,
+    path: "a.ts",
+    resolved: false,
+    side: "RIGHT",
     ...fields,
   };
 }
@@ -28,7 +28,7 @@ function placed(
   side: "additions" | "deletions" = "additions",
   fields: Partial<ReviewThread> = {},
 ): ThreadPlacement["placed"][number] {
-  return { thread: thread(id, { path, ...fields }), side, lineNumber };
+  return { lineNumber, side, thread: thread(id, { path, ...fields }) };
 }
 
 function draft(
@@ -38,71 +38,71 @@ function draft(
   side: "LEFT" | "RIGHT" = "RIGHT",
 ): ListedCommentDraft {
   return {
-    id,
-    path,
-    line,
-    side,
-    startLine: null,
     body: "",
     commitOid: "head",
-    updatedAt: 0,
+    id,
+    line,
+    path,
+    side,
     source: "agent",
+    startLine: null,
+    updatedAt: 0,
   };
 }
 
-const none = { placed: [], outdated: [] } satisfies ThreadPlacement;
+const none = { outdated: [], placed: [] } satisfies ThreadPlacement;
 const noIds: ReadonlySet<string> = new Set();
 
 describe("commentStops", () => {
   it("orders outdated threads first, then each file in file order by line", () => {
     const stops = commentStops({
-      files,
-      threads: {
-        placed: [placed("b7", "b.ts", 7), placed("a40", "a.ts", 40)],
-        outdated: [thread("old")],
-      },
-      olderDrafts: [],
       drafts: [draft("a12", "a.ts", 12)],
-      showResolved: false,
+      files,
+      olderDrafts: [],
       revealedThreadIds: noIds,
+      showResolved: false,
+      threads: {
+        outdated: [thread("old")],
+        placed: [placed("b7", "b.ts", 7), placed("a40", "a.ts", 40)],
+      },
     });
 
     expect(stops).toEqual([
-      { kind: "thread", id: "old", filePath: null },
-      { kind: "draft", id: "a12", filePath: "a.ts" },
-      { kind: "thread", id: "a40", filePath: "a.ts" },
-      { kind: "thread", id: "b7", filePath: "b.ts" },
+      { filePath: null, id: "old", kind: "thread" },
+      { filePath: "a.ts", id: "a12", kind: "draft" },
+      { filePath: "a.ts", id: "a40", kind: "thread" },
+      { filePath: "b.ts", id: "b7", kind: "thread" },
     ]);
   });
 
   it("puts older drafts before outdated threads", () => {
     const stops = commentStops({
-      files,
-      threads: { placed: [], outdated: [thread("old")] },
-      olderDrafts: [draft("stale", "a.ts", 3)],
       drafts: [],
-      showResolved: false,
+      files,
+      olderDrafts: [draft("stale", "a.ts", 3)],
       revealedThreadIds: noIds,
+      showResolved: false,
+      threads: { outdated: [thread("old")], placed: [] },
     });
 
     expect(stops.map(({ id }) => id)).toEqual(["stale", "old"]);
-    expect(stops[0]).toEqual({ kind: "draft", id: "stale", filePath: null });
+    expect(stops[0]).toEqual({ filePath: null, id: "stale", kind: "draft" });
   });
 
   it("puts the old side before the new side, and threads before drafts, on one line", () => {
     const stops = commentStops({
+      drafts: [draft("new-draft", "a.ts", 5, "RIGHT"), draft("old-draft", "a.ts", 5, "LEFT")],
       files,
+      olderDrafts: [],
+      revealedThreadIds: noIds,
+      showResolved: false,
       threads: {
+        outdated: [],
         placed: [
           placed("new-thread", "a.ts", 5, "additions"),
           placed("old-thread", "a.ts", 5, "deletions"),
         ],
-        outdated: [],
       },
-      olderDrafts: [],
-      drafts: [draft("new-draft", "a.ts", 5, "RIGHT"), draft("old-draft", "a.ts", 5, "LEFT")],
-      showResolved: false,
-      revealedThreadIds: noIds,
     });
 
     expect(stops.map(({ id }) => id)).toEqual([
@@ -115,13 +115,13 @@ describe("commentStops", () => {
 
   it("leaves out resolved threads unless show resolved is on", () => {
     const threads: ThreadPlacement = {
+      outdated: [thread("done-old", { resolved: true })],
       placed: [
         placed("open", "a.ts", 1),
         placed("done", "a.ts", 2, "additions", { resolved: true }),
       ],
-      outdated: [thread("done-old", { resolved: true })],
     };
-    const input = { files, threads, olderDrafts: [], drafts: [], revealedThreadIds: noIds };
+    const input = { drafts: [], files, olderDrafts: [], revealedThreadIds: noIds, threads };
 
     expect(commentStops({ ...input, showResolved: false }).map(({ id }) => id)).toEqual(["open"]);
     expect(commentStops({ ...input, showResolved: true }).map(({ id }) => id)).toEqual([
@@ -133,33 +133,33 @@ describe("commentStops", () => {
 
   it("keeps a resolved thread with a new comment when show resolved is off", () => {
     const threads: ThreadPlacement = {
+      outdated: [],
       placed: [
         placed("open", "a.ts", 1),
         placed("done", "a.ts", 2, "additions", { resolved: true }),
       ],
-      outdated: [],
     };
 
     expect(
       commentStops({
-        files,
-        threads,
-        olderDrafts: [],
         drafts: [],
-        showResolved: false,
+        files,
+        olderDrafts: [],
         revealedThreadIds: new Set(["done"]),
+        showResolved: false,
+        threads,
       }).map(({ id }) => id),
     ).toEqual(["open", "done"]);
   });
 
   it("leaves out drafts on a file that is not in the PR", () => {
     const stops = commentStops({
-      files,
-      threads: none,
-      olderDrafts: [],
       drafts: [draft("gone", "c.ts", 1)],
-      showResolved: false,
+      files,
+      olderDrafts: [],
       revealedThreadIds: noIds,
+      showResolved: false,
+      threads: none,
     });
 
     expect(stops).toEqual([]);

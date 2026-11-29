@@ -6,23 +6,23 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 function threadsPage(
   nodes: unknown[],
   pageInfo: { hasNextPage: boolean; endCursor: string | null } = {
-    hasNextPage: false,
     endCursor: null,
+    hasNextPage: false,
   },
 ) {
-  return { data: { repository: { pullRequest: { reviewThreads: { pageInfo, nodes } } } } };
+  return { data: { repository: { pullRequest: { reviewThreads: { nodes, pageInfo } } } } };
 }
 
 function threadNode(id: string) {
   return {
+    comments: { nodes: [], totalCount: 0 },
+    diffSide: "RIGHT",
     id,
-    isResolved: false,
     isOutdated: false,
-    path: "src/a.ts",
+    isResolved: false,
     line: 1,
     originalLine: 1,
-    diffSide: "RIGHT",
-    comments: { totalCount: 0, nodes: [] },
+    path: "src/a.ts",
   };
 }
 
@@ -35,11 +35,11 @@ function byId(id: string) {
 describe("parseReviewThreads", () => {
   it("reads an open thread with its line and side", () => {
     expect(byId("PRRT_kwDOHI7l-86jxula")).toMatchObject({
-      resolved: false,
-      outdated: false,
-      path: "apps/shell/e2e/catalog/integrations/components/asset/generic-configuration/createDatabricksOutboundSyncConfigurationComponent.ts",
       line: 46,
       originalLine: 44,
+      outdated: false,
+      path: "apps/shell/e2e/catalog/integrations/components/asset/generic-configuration/createDatabricksOutboundSyncConfigurationComponent.ts",
+      resolved: false,
       side: "RIGHT",
     });
   });
@@ -50,9 +50,9 @@ describe("parseReviewThreads", () => {
 
   it("reads an outdated thread without a line", () => {
     expect(byId("PRRT_kwDOHI7l-86jx0SN")).toMatchObject({
-      outdated: true,
       line: null,
       originalLine: 32,
+      outdated: true,
     });
   });
 
@@ -65,8 +65,8 @@ describe("parseReviewThreads", () => {
     ]);
     expect(thread.comments[0]).toMatchObject({
       body: expect.stringContaining("actionTimeout"),
-      url: expect.stringContaining("#discussion_r"),
       diffHunk: expect.stringMatching(/^@@ -10,22 \+14,31 @@/),
+      url: expect.stringContaining("#discussion_r"),
     });
   });
 
@@ -74,13 +74,13 @@ describe("parseReviewThreads", () => {
     const node = threadNode("t1");
     node.comments.nodes = [
       {
-        id: "c1",
         author: null,
         body: "hi",
         bodyHTML: "<p>hi</p>",
         createdAt: "2026-09-18T14:39:06Z",
-        url: "https://github.com/o/r/pull/1#discussion_r1",
         diffHunk: "@@ -1 +1 @@",
+        id: "c1",
+        url: "https://github.com/o/r/pull/1#discussion_r1",
       },
     ] as never[];
     node.comments.totalCount = 1;
@@ -103,7 +103,7 @@ describe("collectReviewThreads", () => {
     const { threads, complete } = await collectReviewThreads(async (after) => {
       asked.push(after);
       return after === null
-        ? threadsPage([threadNode("t1")], { hasNextPage: true, endCursor: "c1" })
+        ? threadsPage([threadNode("t1")], { endCursor: "c1", hasNextPage: true })
         : threadsPage([threadNode("t2")]);
     });
 
@@ -116,7 +116,7 @@ describe("collectReviewThreads", () => {
     let calls = 0;
     const { complete } = await collectReviewThreads(async () => {
       calls += 1;
-      return threadsPage([threadNode(`t${calls}`)], { hasNextPage: true, endCursor: "next" });
+      return threadsPage([threadNode(`t${calls}`)], { endCursor: "next", hasNextPage: true });
     });
 
     expect(calls).toBe(MAX_THREAD_PAGES);
@@ -126,14 +126,14 @@ describe("collectReviewThreads", () => {
   it("lists the comments of other people with their publish time", async () => {
     const node = threadNode("t1");
     const comment = (id: string, author: unknown, publishedAt: string | null) => ({
-      id,
       author,
       body: "hi",
       bodyHTML: "<p>hi</p>",
       createdAt: "2026-10-01T09:00:00Z",
+      diffHunk: "@@ -1 +1 @@",
+      id,
       publishedAt,
       url: `https://github.com/o/r/pull/1#discussion_${id}`,
-      diffHunk: "@@ -1 +1 @@",
     });
     node.comments.nodes = [
       comment("c1", { __typename: "User", login: "alice" }, "2026-10-01T11:00:00Z"),

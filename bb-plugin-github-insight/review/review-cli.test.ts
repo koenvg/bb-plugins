@@ -62,7 +62,7 @@ describe("review CLI", () => {
         );
       }
       if (method === "renderMarkdown") {
-        return { ok: true, html: "" };
+        return { html: "", ok: true };
       }
       if (method === "fetchPrFiles") {
         return ok(prFiles[0]);
@@ -82,16 +82,16 @@ describe("review CLI", () => {
 
   function setupWithPr(host = reviewHost()) {
     return setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25259) },
       host,
+      pullRequests: { env_1: linkedPr(25259) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
   }
 
   async function draftsOf(harness: Pick<Awaited<ReturnType<typeof setup>>, "behavior">) {
     const result = (await harness.behavior.callRpc("getReview", {
-      threadId: "thr_1",
       fresh: true,
+      threadId: "thr_1",
     })) as ReviewResult;
     if (result.kind !== "ok") {
       throw new Error(`expected ok, got ${result.kind}`);
@@ -101,8 +101,8 @@ describe("review CLI", () => {
 
   async function commentDraftsOf(harness: Awaited<ReturnType<typeof setup>>) {
     const result = (await harness.behavior.callRpc("getReview", {
-      threadId: "thr_1",
       fresh: true,
+      threadId: "thr_1",
     })) as ReviewResult;
     if (result.kind !== "ok") {
       throw new Error(`expected ok, got ${result.kind}`);
@@ -122,6 +122,29 @@ describe("review CLI", () => {
     expect(result.stdout).toContain("summary");
   });
 
+  it("keeps the published command and review comment option order in help", async () => {
+    const harness = await setupWithPr();
+    const help = await harness.behavior.runCli(["--help"]);
+    const comment = await harness.behavior.runCli(["review", "comment", "--help"]);
+
+    expect(help.exitCode).toBe(0);
+    expect(
+      Array.from(help.stdout.matchAll(/^ {2}bb github-insight (.+?) {2,}/gm), ([, name]) => name),
+    ).toEqual([
+      "queue list",
+      "review list",
+      "review draft",
+      "review comment",
+      "review comment edit",
+      "review comment delete",
+      "review summary",
+    ]);
+    expect(comment.exitCode).toBe(0);
+    expect(comment.stdout).toContain(
+      "--line <1-9007199254740991> [--start-line <1-9007199254740991>] [--side <RIGHT|LEFT>]",
+    );
+  });
+
   it.each([
     ["review", "list"],
     ["review", "draft", OPEN, "--body", "Done"],
@@ -139,7 +162,7 @@ describe("review CLI", () => {
     ["review", "list"],
     ["review", "draft", OPEN, "--body", "Done"],
   ])("fails for a thread without a PR: %s %s", async (...argv) => {
-    const harness = await setup({ threads: [{ id: "thr_1", environmentId: "env_1" }] });
+    const harness = await setup({ threads: [{ environmentId: "env_1", id: "thr_1" }] });
 
     const result = await harness.behavior.runCli(argv, { threadId: "thr_1" });
 
@@ -150,9 +173,9 @@ describe("review CLI", () => {
   it("finds the PR right after the thread's branch gets one", async () => {
     const pullRequests: Record<string, PullRequestResult> = {};
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests,
       host: reviewHost(),
+      pullRequests,
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.runCli(["review", "list"], { threadId: "thr_1" });
     pullRequests.env_1 = linkedPr(25259);
@@ -165,9 +188,9 @@ describe("review CLI", () => {
   it("drafts on the PR right after the thread's branch gets one", async () => {
     const pullRequests: Record<string, PullRequestResult> = {};
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests,
       host: reviewHost(),
+      pullRequests,
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.runCli(["review", "list"], { threadId: "thr_1" });
     pullRequests.env_1 = linkedPr(25259);
@@ -219,7 +242,7 @@ describe("review CLI", () => {
   });
 
   it("saves a draft, tells the open tab, and flags it in the list", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-09-24T10:00:00Z") });
+    vi.useFakeTimers({ now: new Date("2026-09-24T10:00:00Z"), toFake: ["Date"] });
     const harness = await setupWithPr();
 
     const saved = await harness.behavior.runCli(
@@ -236,8 +259,8 @@ describe("review CLI", () => {
     expect(await draftsOf(harness)).toEqual({
       [OPEN]: {
         body: "Renamed in abc123",
-        updatedAt: Date.parse("2026-09-24T10:00:00Z"),
         source: "agent",
+        updatedAt: Date.parse("2026-09-24T10:00:00Z"),
       },
     });
     const listed = await harness.behavior.runCli(["review", "list", "--json"], {
@@ -270,17 +293,17 @@ describe("review CLI", () => {
     const result = await harness.behavior.runCli(
       ["review", "draft", OPEN, "--body-file", "reply.md"],
       {
-        threadId: "thr_1",
         cwd: "/work/repo",
+        threadId: "thr_1",
       },
     );
 
     expect(result.exitCode).toBe(0);
     expect(harness.experimental_hostRpcCalls).toContainEqual(
       expect.objectContaining({
-        method: "readTextFile",
         hostId: "host-1",
-        input: { path: "reply.md", cwd: "/work/repo" },
+        input: { cwd: "/work/repo", path: "reply.md" },
+        method: "readTextFile",
       }),
     );
     expect(await draftsOf(harness)).toEqual({
@@ -290,7 +313,7 @@ describe("review CLI", () => {
 
   it("names the file error and saves nothing", async () => {
     const harness = await setupWithPr(
-      reviewHost({ file: { ok: false, message: "File not found: reply.md" } }),
+      reviewHost({ file: { message: "File not found: reply.md", ok: false } }),
     );
 
     const result = await harness.behavior.runCli(
@@ -423,7 +446,7 @@ describe("review CLI", () => {
             ...page,
             reviewThreads: {
               ...page.reviewThreads,
-              pageInfo: { hasNextPage: true, endCursor: "next" },
+              pageInfo: { endCursor: "next", hasNextPage: true },
             },
           },
         },
@@ -464,7 +487,7 @@ describe("review CLI", () => {
     }
 
     it("saves a comment draft at the head commit, prints its id, and tells the open tab", async () => {
-      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-09-24T10:00:00Z") });
+      vi.useFakeTimers({ now: new Date("2026-09-24T10:00:00Z"), toFake: ["Date"] });
       const harness = await setupWithPr();
 
       const result = await harness.behavior.runCli(
@@ -478,15 +501,15 @@ describe("review CLI", () => {
       const [draft] = await commentDraftsOf(harness);
       expect(result.stdout).toBe(`Saved comment draft ${draft.id}\n`);
       expect(draft).toEqual({
-        id: expect.stringMatching(/^[a-z0-9]{8}$/),
-        path: FILE,
-        side: "RIGHT",
-        line: 3,
-        startLine: null,
         body: "Null check missing",
         commitOid: "def456",
-        updatedAt: Date.parse("2026-09-24T10:00:00Z"),
+        id: expect.stringMatching(/^[a-z0-9]{8}$/),
+        line: 3,
+        path: FILE,
+        side: "RIGHT",
         source: "agent",
+        startLine: null,
+        updatedAt: Date.parse("2026-09-24T10:00:00Z"),
       });
       expect(harness.realtimeSignals).toEqual([
         { channel: "review.drafts-updated", payload: { threadId: "thr_1" } },
@@ -567,7 +590,7 @@ describe("review CLI", () => {
 
       expect(result.exitCode).toBe(0);
       expect(await commentDraftsOf(harness)).toEqual([
-        expect.objectContaining({ side: "LEFT", startLine: 146, line: 148 }),
+        expect.objectContaining({ line: 148, side: "LEFT", startLine: 146 }),
       ]);
     });
 
@@ -577,16 +600,16 @@ describe("review CLI", () => {
       const result = await harness.behavior.runCli(
         comment("--line", "3", "--body-file", "notes.md"),
         {
-          threadId: "thr_1",
           cwd: "/work/repo",
+          threadId: "thr_1",
         },
       );
 
       expect(result.exitCode).toBe(0);
       expect(harness.experimental_hostRpcCalls).toContainEqual(
         expect.objectContaining({
+          input: { cwd: "/work/repo", path: "notes.md" },
           method: "readTextFile",
-          input: { path: "notes.md", cwd: "/work/repo" },
         }),
       );
       expect(await commentDraftsOf(harness)).toEqual([
@@ -682,13 +705,13 @@ describe("review CLI", () => {
           "--attach",
           "after.png",
         ),
-        { threadId: "thr_1", cwd: "/work/repo" },
+        { cwd: "/work/repo", threadId: "thr_1" },
       );
 
       expect(result.exitCode).toBe(0);
       expect(callsTo(harness, "uploadImage")).toEqual([
-        { owner: "collibra", repo: "frontend", path: "shots/before.png", cwd: "/work/repo" },
-        { owner: "collibra", repo: "frontend", path: "after.png", cwd: "/work/repo" },
+        { cwd: "/work/repo", owner: "collibra", path: "shots/before.png", repo: "frontend" },
+        { cwd: "/work/repo", owner: "collibra", path: "after.png", repo: "frontend" },
       ]);
       expect((await commentDraftsOf(harness)).map(({ body }) => body)).toEqual([
         `Broken layout\n\n<img alt="Before: the #1 bug" src="${asset(1)}">\n<img alt="after" src="${asset(2)}">`,
@@ -713,7 +736,7 @@ describe("review CLI", () => {
         reviewHost({
           upload: ({ path }) =>
             path === "big.png"
-              ? { ok: false, message: "File is larger than 10 MB" }
+              ? { message: "File is larger than 10 MB", ok: false }
               : { ok: true, url: asset(1) },
         }),
       );
@@ -791,7 +814,7 @@ describe("review CLI", () => {
     });
 
     it("replaces the body of a comment draft, keeps its line and commit, and tells the open tab", async () => {
-      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-09-24T10:00:00Z") });
+      vi.useFakeTimers({ now: new Date("2026-09-24T10:00:00Z"), toFake: ["Date"] });
       const harness = await setupWithPr();
       const draftId = await saveComment(harness, "Wrong");
       const [before] = await commentDraftsOf(harness);
@@ -807,8 +830,8 @@ describe("review CLI", () => {
         {
           ...before,
           body: "Right",
-          updatedAt: Date.parse("2026-09-25T10:00:00Z"),
           source: "agent",
+          updatedAt: Date.parse("2026-09-25T10:00:00Z"),
         },
       ]);
       expect(harness.realtimeSignals).toHaveLength(2);
@@ -817,10 +840,10 @@ describe("review CLI", () => {
     it("edits a draft that the user wrote", async () => {
       const harness = await setupWithPr();
       const created = (await harness.behavior.callRpc("createCommentDraft", {
-        threadId: "thr_1",
+        line: 3,
         path: FILE,
         side: "RIGHT",
-        line: 3,
+        threadId: "thr_1",
       })) as { kind: "created"; draftId: string };
 
       const result = await harness.behavior.runCli(
@@ -830,7 +853,7 @@ describe("review CLI", () => {
 
       expect(result.exitCode).toBe(0);
       expect(await commentDraftsOf(harness)).toEqual([
-        expect.objectContaining({ id: created.draftId, body: "Agent text", source: "agent" }),
+        expect.objectContaining({ body: "Agent text", id: created.draftId, source: "agent" }),
       ]);
     });
 
@@ -840,7 +863,7 @@ describe("review CLI", () => {
 
       await harness.behavior.runCli(
         ["review", "comment", "edit", draftId, "--body-file", "notes.md"],
-        { threadId: "thr_1", cwd: "/work/repo" },
+        { cwd: "/work/repo", threadId: "thr_1" },
       );
 
       expect(await commentDraftsOf(harness)).toEqual([
@@ -909,7 +932,7 @@ describe("review CLI", () => {
 
     it("keeps the old text when an upload fails", async () => {
       const harness = await setupWithPr(
-        reviewHost({ upload: () => ({ ok: false, message: "Not a PNG, JPEG, or GIF image" }) }),
+        reviewHost({ upload: () => ({ message: "Not a PNG, JPEG, or GIF image", ok: false }) }),
       );
       const draftId = await saveComment(harness, "Old");
 
@@ -1008,7 +1031,7 @@ describe("review CLI", () => {
       ["edit", "abc", "--body", "Hm"],
       ["delete", "abc"],
     ])("fails for a thread without a PR: %s", async (...args) => {
-      const harness = await setup({ threads: [{ id: "thr_1", environmentId: "env_1" }] });
+      const harness = await setup({ threads: [{ environmentId: "env_1", id: "thr_1" }] });
 
       const result = await harness.behavior.runCli(["review", "comment", ...args], {
         threadId: "thr_1",
@@ -1031,7 +1054,7 @@ describe("review CLI", () => {
     }
 
     it("saves the summary draft and tells the open tab", async () => {
-      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-09-24T10:00:00Z") });
+      vi.useFakeTimers({ now: new Date("2026-09-24T10:00:00Z"), toFake: ["Date"] });
       const harness = await setupWithPr();
 
       const result = await harness.behavior.runCli(
@@ -1044,8 +1067,8 @@ describe("review CLI", () => {
       expect(result).toMatchObject({ exitCode: 0, stdout: "Saved summary draft\n" });
       expect(await summaryOf(harness)).toEqual({
         body: "Two bugs, see comments.",
-        updatedAt: Date.parse("2026-09-24T10:00:00Z"),
         source: "agent",
+        updatedAt: Date.parse("2026-09-24T10:00:00Z"),
       });
       expect(harness.realtimeSignals).toEqual([
         { channel: "review.drafts-updated", payload: { threadId: "thr_1" } },
@@ -1071,16 +1094,16 @@ describe("review CLI", () => {
       const result = await harness.behavior.runCli(
         ["review", "summary", "--body-file", "summary.md"],
         {
-          threadId: "thr_1",
           cwd: "/work/repo",
+          threadId: "thr_1",
         },
       );
 
       expect(result.exitCode).toBe(0);
       expect(harness.experimental_hostRpcCalls).toContainEqual(
         expect.objectContaining({
+          input: { cwd: "/work/repo", path: "summary.md" },
           method: "readTextFile",
-          input: { path: "summary.md", cwd: "/work/repo" },
         }),
       );
       expect(await summaryOf(harness)).toEqual(expect.objectContaining({ body: "From file" }));
@@ -1140,27 +1163,41 @@ describe("review CLI", () => {
       expect(listed.threads).toHaveLength(3);
       expect(listed.comments).toEqual([
         {
-          id: expect.any(String),
-          path: FILE,
-          side: "RIGHT",
-          line: 3,
-          startLine: null,
+          attachments: [],
           body: "First",
           commitOid: "def456",
-          attachments: [],
-        },
-        {
           id: expect.any(String),
+          line: 3,
           path: FILE,
           side: "RIGHT",
-          line: 147,
-          startLine: 146,
+          startLine: null,
+        },
+        {
+          attachments: [],
           body: "Second",
           commitOid: "def456",
-          attachments: [],
+          id: expect.any(String),
+          line: 147,
+          path: FILE,
+          side: "RIGHT",
+          startLine: 146,
         },
       ]);
       expect(listed.summary).toBe("Two notes.");
+      expect(Array.from(result.stdout.matchAll(/^ {2}"([^"]+)":/gm), ([, key]) => key)).toEqual([
+        "threads",
+        "comments",
+        "summary",
+      ]);
+      expect(result.stdout).toMatch(
+        /\n {6}"id": "[^"]+",\n {6}"path": "[^"]+",\n {6}"line": \d+,\n {6}"outdated": false,\n {6}"hasDraft": false,\n {6}"hasMoreComments": (?:true|false),\n {6}"comments": \[/,
+      );
+      expect(result.stdout).toMatch(
+        /\n {10}"author": "[^"\n]+",\n {10}"createdAt": "[^"\n]+",\n {10}"body": [^\n]+,\n {10}"url": /,
+      );
+      expect(result.stdout).toMatch(
+        /\n {6}"id": "[^"]+",\n {6}"body": "First",\n {6}"path": "[^"]+",\n {6}"side": "RIGHT",\n {6}"line": 3,\n {6}"startLine": null,\n {6}"commitOid": "def456",\n {6}"attachments": \[\]/,
+      );
     });
 
     it("lists the screenshots of a comment draft in --json without asking GitHub to render them", async () => {
@@ -1208,62 +1245,85 @@ describe("review CLI", () => {
 describe("queue CLI", () => {
   it("prints the stored review queue as JSON without calling GitHub or a thread", async () => {
     const harness = await setup({
-      threads: [],
       kv: {
         "review-queue": {
-          v: 6,
           result: okQueue(
             view([
               queuePr({
+                labels: [{ color: "D93F0B", name: "DO NOT REVIEW" }],
+                newActivity: ["new_comments"],
                 number: 15,
                 review: "updated_since_review",
-                newActivity: ["new_comments"],
-                labels: [{ name: "DO NOT REVIEW", color: "D93F0B" }],
-                thread: { ...reviewThread, status: "idle", returned: "finished" },
+                thread: { ...reviewThread, returned: "finished", status: "idle" },
               }),
               queuePr({
-                number: 16,
-                title: "Fix cache",
                 author: "bob",
-                url: "https://github.com/acme/api/pull/16",
+                number: 16,
                 review: "reviewed",
+                title: "Fix cache",
+                url: "https://github.com/acme/api/pull/16",
               }),
             ]),
           ),
+          v: 6,
         },
       },
+      threads: [],
     });
 
     const result = await harness.behavior.runCli(["queue", "list", "--json"], {});
 
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual({
-      loadedAt: "2026-10-02T09:30:00.000Z",
-      truncated: false,
       error: null,
+      loadedAt: "2026-10-02T09:30:00.000Z",
       prs: [
         {
+          author: "alice",
           key: "acme/api#15",
+          labels: ["DO NOT REVIEW"],
+          marks: ["New commits", "New comments"],
+          section: "needs_review",
+          thread: { id: "thr_review", status: "finished" },
           title: "Add rate limits",
           url: "https://github.com/acme/api/pull/15",
-          author: "alice",
-          section: "needs_review",
-          marks: ["New commits", "New comments"],
-          labels: ["DO NOT REVIEW"],
-          thread: { id: "thr_review", status: "finished" },
         },
         {
+          author: "bob",
           key: "acme/api#16",
+          labels: [],
+          marks: [],
+          section: "reviewed",
+          thread: null,
           title: "Fix cache",
           url: "https://github.com/acme/api/pull/16",
-          author: "bob",
-          section: "reviewed",
-          marks: [],
-          labels: [],
-          thread: null,
         },
       ],
+      truncated: false,
     });
+    expect(result.stdout).toContain(`{
+  "loadedAt": "2026-10-02T09:30:00.000Z",
+  "truncated": false,
+  "error": null,
+  "prs": [
+    {
+      "key": "acme/api#15",
+      "title": "Add rate limits",
+      "url": "https://github.com/acme/api/pull/15",
+      "author": "alice",
+      "section": "needs_review",
+      "marks": [
+        "New commits",
+        "New comments"
+      ],
+      "labels": [
+        "DO NOT REVIEW"
+      ],
+      "thread": {
+        "id": "thr_review",
+        "status": "finished"
+      }
+    },`);
     expect(harness.experimental_hostRpcCalls).toHaveLength(0);
   });
 

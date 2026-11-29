@@ -16,18 +16,18 @@ function kinds(events: readonly { kind: string }[]) {
 describe("parseTimelinePage", () => {
   it("reads the PR fields that the composer needs", () => {
     expect(merged).toMatchObject({
-      prNodeId: expect.stringMatching(/^PR_/),
       locked: false,
-      viewerCanUpdate: false,
       olderCursor: null,
+      prNodeId: expect.stringMatching(/^PR_/),
+      viewerCanUpdate: false,
     });
   });
 
   it("reads the PR description with its author and time", () => {
     expect(reopened.description).toEqual({
-      body: expect.any(String),
-      author: "maxbeizer",
       at: "2026-05-09T18:54:34Z",
+      author: "maxbeizer",
+      body: expect.any(String),
     });
     expect(reopened.description.body.length).toBeGreaterThan(0);
   });
@@ -67,11 +67,11 @@ describe("parseTimelinePage", () => {
 
   it("reads a comment", () => {
     expect(merged.events[2]).toEqual({
-      kind: "comment",
-      id: expect.any(String),
       actor: "BagToad",
       at: "2026-10-02T19:08:19Z",
       body: expect.any(String),
+      id: expect.any(String),
+      kind: "comment",
       url: expect.stringContaining("#issuecomment-"),
     });
   });
@@ -80,11 +80,11 @@ describe("parseTimelinePage", () => {
     const review = merged.events[1] as Extract<TimelineEvent, { kind: "review" }>;
 
     expect(review).toMatchObject({
-      kind: "review",
       actor: "copilot-pull-request-reviewer",
-      state: "commented",
       at: "2026-10-02T16:20:58Z",
       inlineCount: 3,
+      kind: "review",
+      state: "commented",
     });
     expect(review.body.length).toBeGreaterThan(0);
     expect(review.inlineCommentIds).toHaveLength(3);
@@ -92,29 +92,29 @@ describe("parseTimelinePage", () => {
 
   it("reads an approval without a body", () => {
     expect(merged.events[12]).toMatchObject({
-      kind: "review",
       actor: "BagToad",
-      state: "approved",
       body: "",
-      inlineCount: 0,
       inlineCommentIds: [],
+      inlineCount: 0,
+      kind: "review",
+      state: "approved",
     });
   });
 
   it("reads a commit with its short hash, headline, and author", () => {
     expect(merged.events[0]).toEqual({
-      kind: "commit",
-      id: expect.any(String),
       actor: "williammartin",
       at: "2026-10-02T16:14:56Z",
-      oid: "e15e40d099bb09c62c4bc549a0d58397917efb45",
       headline: "Replace extension browse with Bubble Tea",
+      id: expect.any(String),
+      kind: "commit",
+      oid: "e15e40d099bb09c62c4bc549a0d58397917efb45",
     });
   });
 
   it("reads lifecycle events with their actor", () => {
-    expect(merged.events[7]).toMatchObject({ kind: "ready_for_review", actor: "williammartin" });
-    expect(merged.events.at(-1)).toMatchObject({ kind: "merged", actor: "williammartin" });
+    expect(merged.events[7]).toMatchObject({ actor: "williammartin", kind: "ready_for_review" });
+    expect(merged.events.at(-1)).toMatchObject({ actor: "williammartin", kind: "merged" });
     expect(kinds(reopened.events)).toEqual([
       "commit",
       "commit",
@@ -218,17 +218,17 @@ describe("groupTimeline", () => {
   it("dates a commit group by its last commit", () => {
     const group = groupTimeline(merged.events)[3];
 
-    expect(group).toMatchObject({ kind: "commits", at: "2026-10-06T15:11:01Z" });
+    expect(group).toMatchObject({ at: "2026-10-06T15:11:01Z", kind: "commits" });
   });
 });
 
 describe("mergeEvents", () => {
   const event = (id: string, body = id): TimelineEvent => ({
-    kind: "comment",
-    id,
     actor: "alice",
     at: "2026-10-01T10:00:00Z",
     body,
+    id,
+    kind: "comment",
     url: "",
   });
 

@@ -22,7 +22,7 @@ export function checkOneCommit(
   }
   const commits = [...new Set(older.map((draft) => draft.commitOid))].join(", ");
   const subject = older.length === 1 ? "1 comment draft is" : `${older.length} comment drafts are`;
-  return { ok: false, message: `${subject} at commit ${commits}, but the PR head is ${headOid}` };
+  return { message: `${subject} at commit ${commits}, but the PR head is ${headOid}`, ok: false };
 }
 
 export type DraftsCommit = { ok: true; value: string } | { ok: false; message: string };
@@ -31,8 +31,8 @@ export function draftsCommit(drafts: readonly ListedCommentDraft[], headOid: str
   const commits = [...new Set(drafts.map(({ commitOid }) => commitOid))];
   if (commits.length > 1) {
     return {
-      ok: false,
       message: `Comment drafts are on more than one commit (${commits.join(", ")}). Delete the older ones.`,
+      ok: false,
     };
   }
   return { ok: true, value: commits[0] ?? headOid };

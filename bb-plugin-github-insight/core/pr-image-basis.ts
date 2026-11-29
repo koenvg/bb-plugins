@@ -10,13 +10,13 @@ export const imageRepoSchema = z.object({
 });
 export const prImageRefsSchema = z.object({
   baseRepo: imageRepoSchema,
-  headRepo: imageRepoSchema,
   baseSha: imageShaSchema,
+  headRepo: imageRepoSchema,
   headSha: imageShaSchema,
 });
 export const prImageBasisSchema = prImageRefsSchema.extend({
-  mergeBaseSha: imageShaSchema,
   hostId: z.string().min(1),
+  mergeBaseSha: imageShaSchema,
 });
 export type PrImageRefs = z.infer<typeof prImageRefsSchema>;
 export type PrImageBasis = z.infer<typeof prImageBasisSchema>;
@@ -33,15 +33,15 @@ export function imageBasisKey(basis: PrImageBasis): string {
   ]);
 }
 export function parseImageRefs(value: unknown): PrImageRefs | null {
-  const repo = z.object({ owner: z.object({ login: z.string() }), name: z.string() });
+  const repo = z.object({ name: z.string(), owner: z.object({ login: z.string() }) });
   const result = z
     .object({
       data: z.object({
         repository: z.object({
           pullRequest: z.object({
             baseRefOid: imageShaSchema,
-            headRefOid: imageShaSchema,
             baseRepository: repo,
+            headRefOid: imageShaSchema,
             headRepository: repo,
           }),
         }),
@@ -53,10 +53,10 @@ export function parseImageRefs(value: unknown): PrImageRefs | null {
   }
   const pr = result.data.data.repository.pullRequest;
   const refs = prImageRefsSchema.safeParse({
-    baseSha: pr.baseRefOid,
-    headSha: pr.headRefOid,
     baseRepo: { owner: pr.baseRepository.owner.login, repo: pr.baseRepository.name },
+    baseSha: pr.baseRefOid,
     headRepo: { owner: pr.headRepository.owner.login, repo: pr.headRepository.name },
+    headSha: pr.headRefOid,
   });
   return refs.success ? refs.data : null;
 }

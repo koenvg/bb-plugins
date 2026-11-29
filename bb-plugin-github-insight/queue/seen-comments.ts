@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createKeyedQueue } from "../core/keyed-queue";
 import type { PullRequestRef } from "../core/pr-ref";
 
-const seenEntrySchema = z.object({ v: z.literal(1), ids: z.array(z.string()) });
+const seenEntrySchema = z.object({ ids: z.array(z.string()), v: z.literal(1) });
 
 function keyOf({ owner, repo, number }: PullRequestRef): string {
   return `comment-seen:v1:${owner.toLowerCase()}/${repo.toLowerCase()}#${number}`;
@@ -18,8 +18,6 @@ export function createSeenComments(kv: Pick<PluginKvStorage, "get" | "set" | "de
   }
 
   return {
-    get: (pr: PullRequestRef) => read(keyOf(pr)),
-
     add(pr: PullRequestRef, ids: readonly string[]): Promise<void> {
       const key = keyOf(pr);
       return inOrder(key, async () => {
@@ -28,7 +26,7 @@ export function createSeenComments(kv: Pick<PluginKvStorage, "get" | "set" | "de
           seen.add(id);
         }
         if (seen.size > 0) {
-          await kv.set(key, { v: 1, ids: [...seen] });
+          await kv.set(key, { ids: [...seen], v: 1 });
         }
       });
     },
@@ -37,5 +35,7 @@ export function createSeenComments(kv: Pick<PluginKvStorage, "get" | "set" | "de
       const key = keyOf(pr);
       return inOrder(key, () => kv.delete(key));
     },
+
+    get: (pr: PullRequestRef) => read(keyOf(pr)),
   };
 }

@@ -38,11 +38,6 @@ const overviewPageSchema = z.object({
   data: z.object({
     repository: z.object({
       pullRequest: z.object({
-        number: z.number(),
-        title: z.string(),
-        state: z.enum(["OPEN", "CLOSED", "MERGED"]),
-        isDraft: z.boolean(),
-        url: z.string(),
         commits: z.object({
           nodes: z.array(
             z.object({
@@ -50,16 +45,16 @@ const overviewPageSchema = z.object({
                 statusCheckRollup: z
                   .object({
                     contexts: z.object({
-                      pageInfo: z.object({
-                        hasNextPage: z.boolean(),
-                        endCursor: z.string().nullable(),
-                      }),
                       nodes: z.array(
                         z.discriminatedUnion("__typename", [
                           checkRunNodeSchema,
                           statusContextNodeSchema,
                         ]),
                       ),
+                      pageInfo: z.object({
+                        endCursor: z.string().nullable(),
+                        hasNextPage: z.boolean(),
+                      }),
                     }),
                   })
                   .nullable(),
@@ -67,6 +62,11 @@ const overviewPageSchema = z.object({
             }),
           ),
         }),
+        isDraft: z.boolean(),
+        number: z.number(),
+        state: z.enum(["OPEN", "CLOSED", "MERGED"]),
+        title: z.string(),
+        url: z.string(),
       }),
     }),
   }),
@@ -76,34 +76,34 @@ type OverviewPage = z.infer<typeof overviewPageSchema>;
 const firstPageSchema = z.object({
   data: z.object({
     repository: z.object({
-      viewerDefaultMergeMethod: mergeMethodSchema,
-      mergeCommitAllowed: z.boolean(),
-      squashMergeAllowed: z.boolean(),
-      rebaseMergeAllowed: z.boolean(),
       autoMergeAllowed: z.boolean(),
+      mergeCommitAllowed: z.boolean(),
       pullRequest: z.object({
-        id: z.string(),
-        headRefOid: z.string(),
-        isMergeQueueEnabled: z.boolean(),
-        mergeable: mergeableSchema,
-        mergeStateStatus: mergeStateStatusSchema,
-        mergeQueueEntry: mergeQueueEntrySchema,
-        headRefName: z.string(),
-        baseRefName: z.string(),
-        isCrossRepository: z.boolean(),
-        headRepositoryOwner: z.object({ login: z.string() }).nullable(),
-        author: z.object({ login: z.string() }).nullable(),
         additions: z.number(),
-        deletions: z.number(),
-        changedFiles: z.number(),
+        author: z.object({ login: z.string() }).nullable(),
         autoMergeRequest: z.object({ mergeMethod: mergeMethodSchema }).nullable(),
+        baseRefName: z.string(),
+        changedFiles: z.number(),
+        deletions: z.number(),
+        headRefName: z.string(),
+        headRefOid: z.string(),
+        headRepositoryOwner: z.object({ login: z.string() }).nullable(),
+        id: z.string(),
+        isCrossRepository: z.boolean(),
+        isMergeQueueEnabled: z.boolean(),
+        latestOpinionatedReviews: z.object({ nodes: z.array(reviewNodeSchema) }),
+        mergeQueueEntry: mergeQueueEntrySchema,
+        mergeStateStatus: mergeStateStatusSchema,
+        mergeable: mergeableSchema,
         reviewDecision: reviewDecisionSchema,
         reviewRequests: z.object({ nodes: z.array(reviewRequestNodeSchema) }),
-        latestOpinionatedReviews: z.object({ nodes: z.array(reviewNodeSchema) }),
         reviewThreads: z.object({
           nodes: z.array(z.object({ isResolved: z.boolean() })),
         }),
       }),
+      rebaseMergeAllowed: z.boolean(),
+      squashMergeAllowed: z.boolean(),
+      viewerDefaultMergeMethod: mergeMethodSchema,
     }),
   }),
 });
@@ -115,34 +115,34 @@ const prStateSchema = z.enum(["open", "draft", "closed", "merged"]);
 type PrState = z.infer<typeof prStateSchema>;
 
 const PR_STATE: Record<OverviewPage["data"]["repository"]["pullRequest"]["state"], PrState> = {
-  OPEN: "open",
   CLOSED: "closed",
   MERGED: "merged",
+  OPEN: "open",
 };
 
 export const prInsightSchema = z.object({
-  pr: z.object({
-    number: z.number(),
-    title: z.string(),
-    state: prStateSchema,
-    url: z.string(),
-    headOid: z.string(),
-    headRefName: z.string(),
-    headOwner: z.string().nullable(),
-    isCrossRepository: z.boolean(),
-    baseRefName: z.string(),
-    author: z.string().nullable(),
-    additions: z.number(),
-    deletions: z.number(),
-    changedFiles: z.number(),
-  }),
-  mergeAction: mergeActionSchema,
   autoMergeAction: autoMergeActionSchema,
-  canUpdateBranch: z.boolean(),
   blockers: z.array(blockerSchema),
-  reviewers: z.array(reviewerSchema),
+  canUpdateBranch: z.boolean(),
   checks: z.array(checkSchema),
+  mergeAction: mergeActionSchema,
   mergeQueue: mergeQueueSchema,
+  pr: z.object({
+    additions: z.number(),
+    author: z.string().nullable(),
+    baseRefName: z.string(),
+    changedFiles: z.number(),
+    deletions: z.number(),
+    headOid: z.string(),
+    headOwner: z.string().nullable(),
+    headRefName: z.string(),
+    isCrossRepository: z.boolean(),
+    number: z.number(),
+    state: prStateSchema,
+    title: z.string(),
+    url: z.string(),
+  }),
+  reviewers: z.array(reviewerSchema),
 });
 export type PrInsight = z.infer<typeof prInsightSchema>;
 
@@ -185,7 +185,7 @@ async function readOverviewPages(fetchOverviewPage: GitHubReader["fetchOverviewP
     pages.push(page);
     after = nextContextsCursor(page);
   }
-  return { pages, reviewState, mergeSettings };
+  return { mergeSettings, pages, reviewState };
 }
 
 async function readFailureAnnotations(
@@ -202,21 +202,21 @@ function prHeader(page: OverviewPage, reviewState: ReviewState): PrInsight["pr"]
   const pr = page.data.repository.pullRequest;
   const state = pr.isDraft && pr.state === "OPEN" ? "draft" : PR_STATE[pr.state];
   return {
-    number: pr.number,
-    title: pr.title,
-    state,
-    url: pr.url,
+    additions: reviewState.additions,
+    author: reviewState.author?.login ?? null,
+    baseRefName: reviewState.baseRefName,
+    changedFiles: reviewState.changedFiles,
+    deletions: reviewState.deletions,
     headOid: reviewState.headRefOid,
-    headRefName: reviewState.headRefName,
     headOwner: reviewState.isCrossRepository
       ? (reviewState.headRepositoryOwner?.login ?? null)
       : null,
+    headRefName: reviewState.headRefName,
     isCrossRepository: reviewState.isCrossRepository,
-    baseRefName: reviewState.baseRefName,
-    author: reviewState.author?.login ?? null,
-    additions: reviewState.additions,
-    deletions: reviewState.deletions,
-    changedFiles: reviewState.changedFiles,
+    number: pr.number,
+    state,
+    title: pr.title,
+    url: pr.url,
   };
 }
 
@@ -227,14 +227,14 @@ function blockers(
   mergeQueue: PrInsight["mergeQueue"],
 ): Blocker[] {
   return buildBlockers({
-    prState,
+    checks,
     mergeQueue,
-    mergeable: reviewState.mergeable,
     mergeStateStatus: reviewState.mergeStateStatus,
+    mergeable: reviewState.mergeable,
+    prState,
     reviewDecision: reviewState.reviewDecision,
     unresolvedThreads: reviewState.reviewThreads.nodes.filter((thread) => !thread.isResolved)
       .length,
-    checks,
   });
 }
 
@@ -246,20 +246,20 @@ function mergeAction(
   mergeQueue: PrInsight["mergeQueue"],
 ): MergeAction {
   return buildMergeAction({
-    prState,
-    blockers: prBlockers,
-    isMergeQueueEnabled: reviewState.isMergeQueueEnabled,
-    isInMergeQueue: mergeQueue !== null,
-    defaultMethod: settings.viewerDefaultMergeMethod,
     allowedMethods: allowedMethods(settings),
+    blockers: prBlockers,
+    defaultMethod: settings.viewerDefaultMergeMethod,
+    isInMergeQueue: mergeQueue !== null,
+    isMergeQueueEnabled: reviewState.isMergeQueueEnabled,
+    prState,
   });
 }
 
 function allowedMethods(settings: MergeSettings) {
   return {
     MERGE: settings.mergeCommitAllowed,
-    SQUASH: settings.squashMergeAllowed,
     REBASE: settings.rebaseMergeAllowed,
+    SQUASH: settings.squashMergeAllowed,
   };
 }
 
@@ -270,13 +270,13 @@ function autoMergeAction(
   prBlockers: readonly Blocker[],
 ): AutoMergeAction {
   return buildAutoMergeAction({
-    prState,
-    blockers: prBlockers,
-    isMergeQueueEnabled: reviewState.isMergeQueueEnabled,
+    allowedMethods: allowedMethods(settings),
     autoMergeAllowed: settings.autoMergeAllowed,
     autoMergeMethod: reviewState.autoMergeRequest?.mergeMethod ?? null,
+    blockers: prBlockers,
     defaultMethod: settings.viewerDefaultMergeMethod,
-    allowedMethods: allowedMethods(settings),
+    isMergeQueueEnabled: reviewState.isMergeQueueEnabled,
+    prState,
   });
 }
 
@@ -299,22 +299,22 @@ export async function collectInsight(
   const prBlockers = blockers(reviewState, pr.state, checks, mergeQueue);
   return {
     insight: {
-      pr,
-      mergeAction: mergeAction(reviewState, mergeSettings, pr.state, prBlockers, mergeQueue),
       autoMergeAction: autoMergeAction(reviewState, mergeSettings, pr.state, prBlockers),
-      canUpdateBranch: canUpdateBranch({
-        prState: pr.state,
-        mergeable: reviewState.mergeable,
-        mergeStateStatus: reviewState.mergeStateStatus,
-        mergeQueue,
-      }),
       blockers: prBlockers,
+      canUpdateBranch: canUpdateBranch({
+        mergeQueue,
+        mergeStateStatus: reviewState.mergeStateStatus,
+        mergeable: reviewState.mergeable,
+        prState: pr.state,
+      }),
+      checks,
+      mergeAction: mergeAction(reviewState, mergeSettings, pr.state, prBlockers, mergeQueue),
+      mergeQueue,
+      pr,
       reviewers: buildReviewers(
         reviewState.reviewRequests.nodes,
         reviewState.latestOpinionatedReviews.nodes,
       ),
-      checks,
-      mergeQueue,
     },
     pullRequestId: reviewState.id,
   };

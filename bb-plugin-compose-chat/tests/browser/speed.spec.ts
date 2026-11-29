@@ -3,16 +3,16 @@ import { requireFixtureValue } from "../../require-fixture-value.test-support.js
 
 const cases = [
   ...["dark", "light", "custom"].flatMap((theme) =>
-    ["expanded", "compact", "new"].map((layout) => ({ theme, layout, mobile: false })),
+    ["expanded", "compact", "new"].map((layout) => ({ layout, mobile: false, theme })),
   ),
-  ...["expanded", "compact", "new"].map((layout) => ({ theme: "dark", layout, mobile: true })),
+  ...["expanded", "compact", "new"].map((layout) => ({ layout, mobile: true, theme: "dark" })),
 ];
 for (const { theme, layout, mobile } of cases) {
   test.describe(`speed border ${theme} ${layout} ${mobile ? "mobile" : "desktop"}`, () => {
     test.use({
-      viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 1046 },
       hasTouch: mobile,
       isMobile: mobile,
+      viewport: mobile ? { height: 844, width: 390 } : { height: 1046, width: 1440 },
     });
     test("tracks tiers and settings without changing the native composer", async ({ page }) => {
       await page.goto(`/tests/preview.html?theme=${theme}&layout=${layout}`);
@@ -25,9 +25,9 @@ for (const { theme, layout, mobile } of cases) {
       const title = composer.locator('button[aria-label^="Provider, model and reasoning"] [title]');
       await field.fill("Keep my speed-mode draft");
       const native = await frame.evaluate((el) => ({
+        background: getComputedStyle(el).backgroundImage,
         html: el.innerHTML,
         rect: JSON.stringify(el.getBoundingClientRect()),
-        background: getComputedStyle(el).backgroundImage,
       }));
       await composer.evaluate((el) => {
         const span = document.createElement("span");
@@ -133,7 +133,7 @@ test("Electric motion stays bounded, stops on switch, hide and reduced motion", 
   page,
 }) => {
   await page.addInitScript(() => {
-    const state = { draws: 0, deleted: 0 };
+    const state = { deleted: 0, draws: 0 };
     (window as unknown as { speedProbe: typeof state }).speedProbe = state;
     const draw = WebGL2RenderingContext.prototype.drawArrays;
     const del = WebGL2RenderingContext.prototype.deleteProgram;

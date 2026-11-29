@@ -7,12 +7,12 @@ import type { RepoFile } from "../core/repo-file";
 
 const run = promisify(execFile);
 const contentsSchema = z.object({
-  size: z.number().int().nonnegative(),
-  sha: imageShaSchema,
-  encoding: z.string(),
   content: z.string(),
+  encoding: z.string(),
+  sha: imageShaSchema,
+  size: z.number().int().nonnegative(),
 });
-const blobSchema = z.object({ encoding: z.literal("base64"), content: z.string() });
+const blobSchema = z.object({ content: z.string(), encoding: z.literal("base64") });
 interface GhOptions {
   signal: AbortSignal;
   maxBuffer: number;
@@ -38,7 +38,7 @@ export async function readRepoFile(
   maxBytes: number,
   signal: AbortSignal,
 ): Promise<RepoFileRead> {
-  const options = { signal, maxBuffer: base64JsonBudget(maxBytes), timeout: 20_000 };
+  const options = { maxBuffer: base64JsonBudget(maxBytes), signal, timeout: 20_000 };
   try {
     const { owner, repo, sha, path } = repoFileSchema.parse(file);
     const contentsPath = path.split("/").map(encodeURIComponent).join("/");
@@ -48,7 +48,7 @@ export async function readRepoFile(
       options,
     );
     if (contents.size > maxBytes) {
-      return { ok: false, code: "too_large" };
+      return { code: "too_large", ok: false };
     }
     const inline = contents.encoding === "base64" && contents.content !== "";
     const content = inline
@@ -56,19 +56,19 @@ export async function readRepoFile(
       : (await ghJson(`repos/${owner}/${repo}/git/blobs/${contents.sha}`, blobSchema, options))
           .content;
     const bytes = Buffer.from(content, "base64");
-    return bytes.length === contents.size ? { ok: true, bytes } : { ok: false, code: "read" };
+    return bytes.length === contents.size ? { bytes, ok: true } : { code: "read", ok: false };
   } catch (error) {
     const fields = typeof error === "object" && error !== null ? error : {};
     if ("code" in fields && fields.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") {
-      return { ok: false, code: "too_large" };
+      return { code: "too_large", ok: false };
     }
     const stderr = "stderr" in fields ? String(fields.stderr) : "";
     if (/\b(401|403)\b|authentication|not logged/i.test(stderr)) {
-      return { ok: false, code: "auth" };
+      return { code: "auth", ok: false };
     }
     if (/\b404\b/.test(stderr)) {
-      return { ok: false, code: "missing" };
+      return { code: "missing", ok: false };
     }
-    return { ok: false, code: "read" };
+    return { code: "read", ok: false };
   }
 }

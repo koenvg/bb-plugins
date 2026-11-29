@@ -28,9 +28,9 @@ function reviewHost({ method }: HostCall) {
 
 function setupWithPr(host: (call: HostCall) => unknown = reviewHost) {
   return setup({
-    threads: [{ id: "thr_1", environmentId: "env_1" }],
-    pullRequests: { env_1: linkedPr(25259) },
     host,
+    pullRequests: { env_1: linkedPr(25259) },
+    threads: [{ environmentId: "env_1", id: "thr_1" }],
   });
 }
 
@@ -46,17 +46,17 @@ describe("sendToAgent", () => {
     const harness = await setupWithPr();
 
     const result = await harness.behavior.callRpc("sendToAgent", {
-      threadId: "thr_1",
       reviewThreadIds: [PLACED, OUTDATED],
+      threadId: "thr_1",
     });
 
-    expect(result).toEqual({ kind: "sent", delivery: "sent", threadCount: 2 });
+    expect(result).toEqual({ delivery: "sent", kind: "sent", threadCount: 2 });
     expect(harness.sdk.callsTo("threads.send")).toEqual([
       [
         expect.objectContaining({
-          threadId: "thr_1",
-          mode: "auto",
           input: [expect.objectContaining({ type: "text" })],
+          mode: "auto",
+          threadId: "thr_1",
         }),
       ],
     ]);
@@ -72,7 +72,7 @@ describe("sendToAgent", () => {
       call.method === "fetchReviewThreads" ? ok(reviewThreadsWithAttachment()) : reviewHost(call),
     );
 
-    await harness.behavior.callRpc("sendToAgent", { threadId: "thr_1", reviewThreadIds: [PLACED] });
+    await harness.behavior.callRpc("sendToAgent", { reviewThreadIds: [PLACED], threadId: "thr_1" });
 
     expect(sentText(harness)).toContain(ATTACHMENT_URL);
     expect(sentText(harness)).not.toContain(SIGNED_ATTACHMENT_URL);
@@ -81,28 +81,28 @@ describe("sendToAgent", () => {
   it("says when the message is queued behind a busy agent", async () => {
     const harness = await setupWithPr();
     harness.sdk.stub("threads.send", async () => ({
-      ok: true,
       delivery: "queued",
+      ok: true,
       queuedMessage: { content: [] },
     }));
 
     const result = await harness.behavior.callRpc("sendToAgent", {
-      threadId: "thr_1",
       reviewThreadIds: [PLACED],
+      threadId: "thr_1",
     });
 
-    expect(result).toMatchObject({ kind: "sent", delivery: "queued", threadCount: 1 });
+    expect(result).toMatchObject({ delivery: "queued", kind: "sent", threadCount: 1 });
   });
 
   it("leaves out review threads that are resolved or gone since the tab loaded", async () => {
     const harness = await setupWithPr();
 
     const result = await harness.behavior.callRpc("sendToAgent", {
-      threadId: "thr_1",
       reviewThreadIds: [PLACED, RESOLVED, "PRRT_gone"],
+      threadId: "thr_1",
     });
 
-    expect(result).toEqual({ kind: "sent", delivery: "sent", threadCount: 1 });
+    expect(result).toEqual({ delivery: "sent", kind: "sent", threadCount: 1 });
     expect(sentText(harness)).not.toContain(RESOLVED);
   });
 
@@ -110,8 +110,8 @@ describe("sendToAgent", () => {
     const harness = await setupWithPr();
 
     const result = await harness.behavior.callRpc("sendToAgent", {
-      threadId: "thr_1",
       reviewThreadIds: [RESOLVED, "PRRT_gone"],
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({
@@ -123,13 +123,13 @@ describe("sendToAgent", () => {
 
   it("sends nothing when the thread has no pull request", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
       host: reviewHost,
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const result = await harness.behavior.callRpc("sendToAgent", {
-      threadId: "thr_1",
       reviewThreadIds: [PLACED],
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "error", message: "No pull request for this thread" });
@@ -140,8 +140,8 @@ describe("sendToAgent", () => {
     const harness = await setupWithPr(() => failed({ kind: "gh_logged_out" }));
 
     const result = await harness.behavior.callRpc("sendToAgent", {
-      threadId: "thr_1",
       reviewThreadIds: [PLACED],
+      threadId: "thr_1",
     });
 
     expect(result).toMatchObject({ kind: "error", message: expect.stringContaining("gh") });

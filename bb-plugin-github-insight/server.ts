@@ -48,40 +48,40 @@ export default async function plugin(bb: BbPluginApi) {
   const pause = createRateLimitPause();
   const primaryHostId = async () => (await bb.sdk.system.config()).primaryHostId;
   const { resolvePr, resolveEnvironmentPr } = createPrLookup({
-    sdk: bb.sdk,
     pause,
     readRateLimitReset: async (hostId) =>
       (await host.call("readRateLimitReset", {}, { hostId })).resetAt,
+    sdk: bb.sdk,
   });
 
   const service = createInsightService({
+    fetchInsight: ({ ref, hostId }) =>
+      collectInsight({
+        fetchCheckRunDetails: async (ids) =>
+          unwrap(await host.call("fetchCheckRunDetails", { ids }, { hostId })),
+        fetchOverviewPage: async (after) =>
+          unwrap(await host.call("fetchOverviewPage", { ...ref, after }, { hostId })),
+      }),
+    kv: bb.storage.kv,
     listThreads: async () =>
       (await bb.sdk.threads.list({ includeHidden: true })).filter(
         (thread) => thread.archivedAt === null,
       ),
-    resolvePr,
-    resolveEnvironmentPr,
-    fetchInsight: ({ ref, hostId }) =>
-      collectInsight({
-        fetchOverviewPage: async (after) =>
-          unwrap(await host.call("fetchOverviewPage", { ...ref, after }, { hostId })),
-        fetchCheckRunDetails: async (ids) =>
-          unwrap(await host.call("fetchCheckRunDetails", { ids }, { hostId })),
-      }),
+    pause,
     primaryHostId,
     publish: (update: InsightUpdated) => bb.realtime.publish(INSIGHT_UPDATED_CHANNEL, update),
+    removeSummary: async (threadId) => {
+      await bb.sdk.threads.updatePluginMetadata({ remove: [SUMMARY_METADATA_KEY], threadId });
+    },
+    resolveEnvironmentPr,
+    resolvePr,
+    warn: (message) => bb.log.warn(message),
     writeSummary: async (threadId, summary) => {
       await bb.sdk.threads.updatePluginMetadata({
-        threadId,
         set: { [SUMMARY_METADATA_KEY]: { ...summary } },
+        threadId,
       });
     },
-    removeSummary: async (threadId) => {
-      await bb.sdk.threads.updatePluginMetadata({ threadId, remove: [SUMMARY_METADATA_KEY] });
-    },
-    kv: bb.storage.kv,
-    pause,
-    warn: (message) => bb.log.warn(message),
   });
 
   const drafts = createDraftStore(bb.storage.kv);
@@ -93,8 +93,23 @@ export default async function plugin(bb: BbPluginApi) {
   const signMedia = createMediaSigner(Date.now);
 
   const review = createReviewService({
-    resolvePr,
-    signMedia,
+    drafts,
+    fetchImageMergeBase: async ({ hostId }, refs) =>
+      unwrap(await host.call("fetchImageMergeBase", refs, { hostId })),
+    fetchPrFilesPage: async ({ ref, hostId }, page) =>
+      unwrap(await host.call("fetchPrFiles", { ...ref, page }, { hostId })),
+    fetchPrHead: async ({ ref, hostId }) => unwrap(await host.call("fetchPrHead", ref, { hostId })),
+    fetchReviewThreadsPage: async ({ ref, hostId }, after) =>
+      unwrap(await host.call("fetchReviewThreads", { ...ref, after }, { hostId })),
+    markCommentsSeen: (pr, ids) => reviewQueue.markCommentsSeen(pr, ids),
+    newCommentBasis: (pr) => reviewQueue.newCommentBasis(pr),
+    newDraftId: newCommentDraftId,
+    now: () => Date.now(),
+    publishDrafts: publishDraftsUpdate,
+    publishReview: publishReviewUpdate,
+    readPrImage: async ({ hostId }, request) => host.call("readPrImage", request, { hostId }),
+    readPrVideo: async ({ hostId }, request) =>
+      host.call("readPrVideo", request, { hostId, timeoutMs: 45_000 }),
     renderMarkdown: async ({ ref, hostId }, text) => {
       const result = await host.call(
         "renderMarkdown",
@@ -106,132 +121,117 @@ export default async function plugin(bb: BbPluginApi) {
       }
       return result.html;
     },
-    now: () => Date.now(),
-    newDraftId: newCommentDraftId,
-    fetchPrFilesPage: async ({ ref, hostId }, page) =>
-      unwrap(await host.call("fetchPrFiles", { ...ref, page }, { hostId })),
-    fetchReviewThreadsPage: async ({ ref, hostId }, after) =>
-      unwrap(await host.call("fetchReviewThreads", { ...ref, after }, { hostId })),
-    fetchPrHead: async ({ ref, hostId }) => unwrap(await host.call("fetchPrHead", ref, { hostId })),
-    fetchImageMergeBase: async ({ hostId }, refs) =>
-      unwrap(await host.call("fetchImageMergeBase", refs, { hostId })),
-    readPrVideo: async ({ hostId }, request) =>
-      host.call("readPrVideo", request, { hostId, timeoutMs: 45_000 }),
-    readPrImage: async ({ hostId }, request) => host.call("readPrImage", request, { hostId }),
-    drafts,
-    publishDrafts: publishDraftsUpdate,
-    publishReview: publishReviewUpdate,
-    viewed: createViewedMarksStore(bb.storage.kv),
-    newCommentBasis: (pr) => reviewQueue.newCommentBasis(pr),
-    markCommentsSeen: (pr, ids) => reviewQueue.markCommentsSeen(pr, ids),
+    resolvePr,
     sendMessage: async (threadId, text) => {
       const result = await bb.sdk.threads.send({
-        threadId,
+        input: [{ mentions: [], text, type: "text" }],
         mode: "auto",
-        input: [{ type: "text", text, mentions: [] }],
+        threadId,
       });
       return result.delivery;
     },
+    signMedia,
+    viewed: createViewedMarksStore(bb.storage.kv),
   });
 
   const writes = createReviewWrites({
-    resolvePr,
-    replyToThread: async ({ hostId }, threadId, body) =>
-      unwrap(await host.call("replyToThread", { threadId, body }, { hostId })),
-    setThreadResolved: async ({ hostId }, threadId, resolved) =>
-      unwrap(await host.call("setThreadResolved", { threadId, resolved }, { hostId })),
-    loadReview: (threadId) => review.load(threadId),
-    loadBasis: (threadId) => review.loadBasis(threadId),
-    submitReview: async ({ hostId }, request) =>
-      unwrap(await host.call("submitReview", request, { hostId })),
+    createLocalCommentDraft: review.createCommentDraft,
     drafts,
+    loadBasis: (threadId) => review.loadBasis(threadId),
+    loadReview: (threadId) => review.load(threadId),
+    markReviewed: ({ owner, repo, number }, headOid) =>
+      reviewQueue.markReviewed({ headOid, number, repo: `${owner}/${repo}` }),
+    now: Date.now,
     publish: publishReviewUpdate,
     publishDrafts: publishDraftsUpdate,
     refreshAfterWrite: (threadId) => service.refreshAfterWrite(threadId),
-    markReviewed: ({ owner, repo, number }, headOid) =>
-      reviewQueue.markReviewed({ repo: `${owner}/${repo}`, number, headOid }),
-    now: Date.now,
-    createLocalCommentDraft: review.createCommentDraft,
+    replyToThread: async ({ hostId }, threadId, body) =>
+      unwrap(await host.call("replyToThread", { body, threadId }, { hostId })),
+    resolvePr,
+    setThreadResolved: async ({ hostId }, threadId, resolved) =>
+      unwrap(await host.call("setThreadResolved", { resolved, threadId }, { hostId })),
+    submitReview: async ({ hostId }, request) =>
+      unwrap(await host.call("submitReview", request, { hostId })),
     warn: (message) => bb.log.warn(message),
   });
 
   const reviewQueue = createReviewQueueService({
-    primaryHostId,
+    archiveThread: async (threadId) => {
+      await bb.sdk.threads.archive({ threadId });
+    },
     fetchReviewQueue: async (hostId, tracked) =>
       parseReviewQueue(
         unwrap(await host.call("fetchReviewQueue", { tracked }, { hostId })),
         tracked,
         Date.now(),
       ),
+    kv: bb.storage.kv,
+    listProjects: () => bb.sdk.projects.list(),
+    listReviewThreads: () =>
+      bb.sdk.threads.list({ includeHidden: true, originPluginId: bb.pluginId }),
+    listThreads: () => bb.sdk.threads.list({ includeHidden: true }),
+    now: Date.now,
+    primaryHostId,
+    publish: (result) => bb.realtime.publish(REVIEW_QUEUE_UPDATED_CHANNEL, result),
+    readPluginMetadata: (threadId) => bb.sdk.threads.getPluginMetadata({ threadId }),
+    resolveEnvironmentPr,
     scanTeamPrs: (hostId, request) =>
       scanTeamPrs(
         {
-          fetchViewerTeams: async () => unwrap(await host.call("fetchViewerTeams", {}, { hostId })),
           fetchPage: async (page) => unwrap(await host.call("fetchTeamPrPage", page, { hostId })),
+          fetchViewerTeams: async () => unwrap(await host.call("fetchViewerTeams", {}, { hostId })),
         },
         request,
       ),
-    listProjects: () => bb.sdk.projects.list(),
-    listThreads: () => bb.sdk.threads.list({ includeHidden: true }),
-    listReviewThreads: () =>
-      bb.sdk.threads.list({ includeHidden: true, originPluginId: bb.pluginId }),
-    readPluginMetadata: (threadId) => bb.sdk.threads.getPluginMetadata({ threadId }),
     spawnReviewThread: async (pr, request) => {
       const thread = await bb.sdk.threads.spawn({
         ...request,
-        visibility: "hidden",
         pluginMetadata: reviewPrMetadata(pr),
+        visibility: "hidden",
       });
       return thread.id;
     },
-    archiveThread: async (threadId) => {
-      await bb.sdk.threads.archive({ threadId });
-    },
-    resolveEnvironmentPr,
-    kv: bb.storage.kv,
-    publish: (result) => bb.realtime.publish(REVIEW_QUEUE_UPDATED_CHANNEL, result),
     warn: (message) => bb.log.warn(message),
-    now: Date.now,
   });
 
   const prWrites = createPrWrites({
     cachedPr: (threadId) => service.cachedPr(threadId),
-    mergePullRequest: async ({ hostId }, request) =>
-      unwrap(await host.call("mergePullRequest", request, { hostId })),
-    enqueuePullRequest: async ({ hostId }, request) =>
-      unwrap(await host.call("enqueuePullRequest", request, { hostId })),
-    updatePullRequestBranch: async ({ hostId }, request) =>
-      unwrap(await host.call("updatePullRequestBranch", request, { hostId })),
-    enablePullRequestAutoMerge: async ({ hostId }, request) =>
-      unwrap(await host.call("enablePullRequestAutoMerge", request, { hostId })),
     disablePullRequestAutoMerge: async ({ hostId }, request) =>
       unwrap(await host.call("disablePullRequestAutoMerge", request, { hostId })),
+    enablePullRequestAutoMerge: async ({ hostId }, request) =>
+      unwrap(await host.call("enablePullRequestAutoMerge", request, { hostId })),
+    enqueuePullRequest: async ({ hostId }, request) =>
+      unwrap(await host.call("enqueuePullRequest", request, { hostId })),
+    mergePullRequest: async ({ hostId }, request) =>
+      unwrap(await host.call("mergePullRequest", request, { hostId })),
     refreshAfterWrite: (threadId) => service.refreshAfterWrite(threadId),
+    updatePullRequestBranch: async ({ hostId }, request) =>
+      unwrap(await host.call("updatePullRequestBranch", request, { hostId })),
     warn: (message) => bb.log.warn(message),
   });
 
   const localCommits = createLocalCommitsLookup({
     cachedPr: (threadId) => service.cachedPr(threadId),
-    environmentIdOf: async (threadId) => (await bb.sdk.threads.get({ threadId })).environmentId,
+    countLocalCommitsAhead: (hostId, request) =>
+      host.call("countLocalCommitsAhead", request, { hostId }),
     environment: async (environmentId) => {
       const { hostId, path } = await bb.sdk.environments.get({ environmentId });
       return { hostId, path: path ?? null };
     },
-    countLocalCommitsAhead: (hostId, request) =>
-      host.call("countLocalCommitsAhead", request, { hostId }),
+    environmentIdOf: async (threadId) => (await bb.sdk.threads.get({ threadId })).environmentId,
     warn: (message) => bb.log.warn(message),
   });
 
   const timeline = createTimelineService({
-    resolvePr,
-    fetchTimelinePage: async ({ ref, hostId }, before) =>
-      unwrap(await host.call("fetchTimeline", { ...ref, before }, { hostId })),
     addComment: async ({ hostId }, request) =>
       unwrap(await host.call("addComment", request, { hostId })),
+    fetchTimelinePage: async ({ ref, hostId }, before) =>
+      unwrap(await host.call("fetchTimeline", { ...ref, before }, { hostId })),
     newCommentBasis: (pr) => reviewQueue.newCommentBasis(pr),
-    signMedia,
-    publish: (update: ReviewUpdated) => bb.realtime.publish(TIMELINE_UPDATED_CHANNEL, update),
     now: () => Date.now(),
+    publish: (update: ReviewUpdated) => bb.realtime.publish(TIMELINE_UPDATED_CHANNEL, update),
+    resolvePr,
+    signMedia,
   });
 
   async function getReview(threadId: string, fresh?: boolean): Promise<ReviewResult> {
@@ -256,58 +256,58 @@ export default async function plugin(bb: BbPluginApi) {
   }
 
   bb.rpc.register(rpcContract, {
-    getPrVideo: ({ threadId, expectedBasisKey, path, side }) =>
-      review.getPrVideo(threadId, expectedBasisKey, path, side),
+    addPrComment: (request) => timeline.addPrComment(request),
+    archiveReview: ({ threadId }) => reviewQueue.archiveReview(threadId),
+    createCommentDraft: (request) => writes.createCommentDraft(request),
+    deleteCommentDraft: (request) => writes.deleteCommentDraft(request),
+    discardDraft: (request) => writes.discardDraft(request),
+    getDrafts: ({ threadId }) => getDrafts(threadId),
+    getInsight: ({ threadId }) => service.getInsight(threadId),
+    getPrBodyImage: ({ threadId, ...file }) => getPrBodyImage(threadId, file),
     getPrImage: ({ threadId, expectedBasisKey, path, side }) =>
       review.getPrImage(threadId, expectedBasisKey, path, side),
-    getPrBodyImage: ({ threadId, ...file }) => getPrBodyImage(threadId, file),
-    getInsight: ({ threadId }) => service.getInsight(threadId),
-    refresh: ({ threadId }) => service.refresh(threadId),
     getPrInsight: (ref) => service.getPrInsight(ref),
-    refreshPrInsight: (ref) => service.refreshPrInsight(ref),
+    getPrVideo: ({ threadId, expectedBasisKey, path, side }) =>
+      review.getPrVideo(threadId, expectedBasisKey, path, side),
+    getPrimaryHost: async () => ({ hostId: await primaryHostId() }),
     getReview: ({ threadId, fresh }) => getReview(threadId, fresh),
+    getReviewQueue: () => reviewQueue.getReviewQueue(),
+    getTimeline: ({ threadId, before, fresh }) => timeline.getTimeline(threadId, before, fresh),
+    localCommitsAhead: ({ threadId }) => localCommits.localCommitsAhead(threadId),
+    markCommentsSeen: (request) => review.markCommentsSeen(request),
+    markNeedsReview: (request) => reviewQueue.markNeedsReview(request),
+    markQueueSeen: (request) => reviewQueue.markQueueSeen(request),
+    markReviewed: (request) => reviewQueue.markReviewed(request),
+    markThreadOpened: (request) => reviewQueue.markThreadOpened(request),
     prefetchPr: async ({ threadId }) => {
       await Promise.all([review.prefetch(threadId), timeline.prefetch(threadId)]);
       return {};
     },
-    getDrafts: ({ threadId }) => getDrafts(threadId),
-    getTimeline: ({ threadId, before, fresh }) => timeline.getTimeline(threadId, before, fresh),
-    addPrComment: (request) => timeline.addPrComment(request),
-    sendToAgent: ({ threadId, reviewThreadIds }) => review.sendToAgent(threadId, reviewThreadIds),
-    reply: (request) => writes.reply(request),
-    setResolved: (request) => writes.setResolved(request),
-    saveDraft: (request) => writes.saveDraft(request),
-    discardDraft: (request) => writes.discardDraft(request),
-    createCommentDraft: (request) => writes.createCommentDraft(request),
-    saveCommentDraft: (request) => writes.saveCommentDraft(request),
-    deleteCommentDraft: (request) => writes.deleteCommentDraft(request),
-    saveSummaryDraft: (request) => writes.saveSummaryDraft(request),
-    updateViewed: (request) => review.updateViewed(request),
-    markCommentsSeen: (request) => review.markCommentsSeen(request),
-    submitReview: (request) => writes.submitReview(request),
-    getReviewQueue: () => reviewQueue.getReviewQueue(),
+    refresh: ({ threadId }) => service.refresh(threadId),
+    refreshPrInsight: (ref) => service.refreshPrInsight(ref),
     refreshReviewQueue: () => reviewQueue.refreshReviewQueue(),
+    reply: (request) => writes.reply(request),
+    runPrAction: (request) => prWrites.runPrAction(request),
+    saveCommentDraft: (request) => writes.saveCommentDraft(request),
+    saveDraft: (request) => writes.saveDraft(request),
+    saveSummaryDraft: (request) => writes.saveSummaryDraft(request),
+    sendToAgent: ({ threadId, reviewThreadIds }) => review.sendToAgent(threadId, reviewThreadIds),
+    setResolved: (request) => writes.setResolved(request),
     startReview: async ({ pr, request }) => ({
       threadId: await reviewQueue.startReview(pr, request),
     }),
-    getPrimaryHost: async () => ({ hostId: await primaryHostId() }),
-    archiveReview: ({ threadId }) => reviewQueue.archiveReview(threadId),
-    markReviewed: (request) => reviewQueue.markReviewed(request),
-    markNeedsReview: (request) => reviewQueue.markNeedsReview(request),
-    markQueueSeen: (request) => reviewQueue.markQueueSeen(request),
-    markThreadOpened: (request) => reviewQueue.markThreadOpened(request),
-    runPrAction: (request) => prWrites.runPrAction(request),
-    localCommitsAhead: ({ threadId }) => localCommits.localCommitsAhead(threadId),
+    submitReview: (request) => writes.submitReview(request),
+    updateViewed: (request) => review.updateViewed(request),
   });
 
   bb.cli.register(
     createReviewCli({
-      review,
+      now: Date.now,
+      readReviewQueue: () => reviewQueue.getReviewQueue(),
       readTextFile: (hostId, request) => host.call("readTextFile", request, { hostId }),
+      review,
       uploadImage: (hostId, request) =>
         host.call("uploadImage", request, { hostId, timeoutMs: 150_000 }),
-      readReviewQueue: () => reviewQueue.getReviewQueue(),
-      now: Date.now,
     }),
   );
 

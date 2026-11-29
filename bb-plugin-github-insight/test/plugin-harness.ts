@@ -30,7 +30,6 @@ export function linkedPr(
     pullRequest: {
       attention: "checks_failed",
       autoMerge: false,
-      inMergeQueue: null,
       baseRefName: "main",
       checks: {
         failedCount: 1,
@@ -40,6 +39,7 @@ export function linkedPr(
         totalCount: 108,
       },
       headRefName: "feature",
+      inMergeQueue: null,
       mergeability: {
         mergeStateStatus: "BLOCKED",
         mergeable: "MERGEABLE",
@@ -56,11 +56,11 @@ export function linkedPr(
 }
 
 export function ok(data: unknown) {
-  return { ok: true as const, data };
+  return { data, ok: true as const };
 }
 
 export function failed(failure: GhFailure) {
-  return { ok: false as const, failure };
+  return { failure, ok: false as const };
 }
 
 export function prHeadResponse({
@@ -92,27 +92,14 @@ export async function setup(options: {
     return makeThreadResponse(thread);
   };
   const { bb, harness } = createFakePluginHost({
+    experimental_callHostRpc: (call) => {
+      if (options.host === undefined) {
+        throw new Error("unexpected call");
+      }
+      return options.host(call);
+    },
     pluginId: "github-insight",
     sdk: {
-      threads: {
-        get: async ({ threadId }) => threadResponse(threadId),
-        list: async (args) =>
-          options.threads
-            .filter((thread) => args?.includeHidden === true || thread.visibility !== "hidden")
-            .filter(
-              (thread) =>
-                args?.originPluginId === undefined || thread.originPluginId === args.originPluginId,
-            )
-            .map(({ id }) => threadResponse(id) as unknown as ThreadListItem),
-        getPluginMetadata: async ({ threadId }) =>
-          (options.pluginMetadata?.[threadId] ?? {}) as Awaited<
-            ReturnType<BbPluginApi["sdk"]["threads"]["getPluginMetadata"]>
-          >,
-        archive: async ({ threadId }) => threadResponse(threadId),
-        spawn: options.spawn ?? (async () => makeThreadResponse({ id: "thr_spawned" })),
-        updatePluginMetadata: async () => ({}),
-        send: async () => ({ ok: true as const, delivery: "sent" as const }),
-      },
       environments: {
         get: async ({ environmentId }) =>
           ({ hostId: "host-1", ...options.environments?.[environmentId] }) as Environment,
@@ -142,12 +129,25 @@ export async function setup(options: {
             primaryHostId: options.primaryHostId === undefined ? "host-1" : options.primaryHostId,
           }) as SystemConfig,
       },
-    },
-    experimental_callHostRpc: (call) => {
-      if (options.host === undefined) {
-        throw new Error("unexpected call");
-      }
-      return options.host(call);
+      threads: {
+        archive: async ({ threadId }) => threadResponse(threadId),
+        get: async ({ threadId }) => threadResponse(threadId),
+        getPluginMetadata: async ({ threadId }) =>
+          (options.pluginMetadata?.[threadId] ?? {}) as Awaited<
+            ReturnType<BbPluginApi["sdk"]["threads"]["getPluginMetadata"]>
+          >,
+        list: async (args) =>
+          options.threads
+            .filter((thread) => args?.includeHidden === true || thread.visibility !== "hidden")
+            .filter(
+              (thread) =>
+                args?.originPluginId === undefined || thread.originPluginId === args.originPluginId,
+            )
+            .map(({ id }) => threadResponse(id) as unknown as ThreadListItem),
+        send: async () => ({ delivery: "sent" as const, ok: true as const }),
+        spawn: options.spawn ?? (async () => makeThreadResponse({ id: "thr_spawned" })),
+        updatePluginMetadata: async () => ({}),
+      },
     },
   });
   for (const [key, value] of Object.entries(options.kv ?? {})) {

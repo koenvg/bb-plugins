@@ -69,30 +69,30 @@ export function buildSummary({
   const pending = reviewers.filter((reviewer) => reviewer.state === "pending");
 
   const summary: PrSummary = {
-    version: 1,
-    updatedAt: new Date(refreshedAt).toISOString(),
-    pr: { number: pr.number, url: pr.url, state: pr.state },
+    blockers: blockers.map((blocker) => blocker.code),
     checks: {
-      failed: countChecks("failed"),
-      waiting: countChecks("waiting"),
-      running: countChecks("running"),
       cancelled: countChecks("cancelled"),
-      passed: countChecks("passed"),
-      skipped: countChecks("skipped"),
+      failed: countChecks("failed"),
       failedNames: checks
         .filter((check) => check.status === "failed")
         .slice(0, MAX_NAMES)
         .map((check) => shorten(check.name)),
+      passed: countChecks("passed"),
+      running: countChecks("running"),
+      skipped: countChecks("skipped"),
+      waiting: countChecks("waiting"),
     },
+    error: error === null ? null : shorten(error),
+    mergeQueue,
+    pr: { number: pr.number, state: pr.state, url: pr.url },
     reviewers: {
-      pending: pending.length,
       approved: countReviewers("approved"),
       changesRequested: countReviewers("changes_requested"),
+      pending: pending.length,
       pendingNames: pending.slice(0, MAX_NAMES).map(reviewerLabel),
     },
-    blockers: blockers.map((blocker) => blocker.code),
-    mergeQueue,
-    error: error === null ? null : shorten(error),
+    updatedAt: new Date(refreshedAt).toISOString(),
+    version: 1,
   };
 
   const bytes = jsonBytes(summary);

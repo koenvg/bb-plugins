@@ -2,8 +2,8 @@ import { z } from "zod";
 
 export const draftSchema = z.object({
   body: z.string(),
-  updatedAt: z.number(),
   source: z.enum(["agent", "user"]),
+  updatedAt: z.number(),
 });
 export type Draft = z.infer<typeof draftSchema>;
 

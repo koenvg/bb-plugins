@@ -103,16 +103,16 @@ const PrPreviewFile = ({
     async (side: ImageSide, signal: AbortSignal) => {
       if (!basis || !threadId) {
         return {
-          kind: "error" as const,
           code: "stale" as const,
+          kind: "error" as const,
           message: "Preview revision unavailable. Refresh the review.",
         };
       }
       const result = await rpc.call(video ? "getPrVideo" : "getPrImage", {
-        threadId,
         expectedBasisKey: imageBasisKey(basis),
         path: file.path,
         side,
+        threadId,
       });
       signal.throwIfAborted();
       return imageBlobResult(result);
@@ -205,14 +205,14 @@ const LazyFileDiff = ({
   const lineAnnotations = useMemo(
     (): DiffLineAnnotation<Annotation>[] => [
       ...threads.map(({ thread, side, lineNumber }) => ({
-        side,
         lineNumber,
         metadata: { kind: "thread" as const, thread },
+        side,
       })),
       ...commentDrafts.map((draft) => ({
-        side: toPierreSide(draft.side),
         lineNumber: draft.line,
-        metadata: { kind: "comment-draft" as const, draft },
+        metadata: { draft, kind: "comment-draft" as const },
+        side: toPierreSide(draft.side),
       })),
     ],
     [threads, commentDrafts],
@@ -312,5 +312,5 @@ function useVisibleOnce<T extends Element>() {
     observer.observe(element);
     return () => observer.disconnect();
   }, [visible]);
-  return { visible, ref };
+  return { ref, visible };
 }

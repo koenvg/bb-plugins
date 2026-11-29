@@ -16,7 +16,7 @@ export function reviewBadge(view: ReviewQueueView | null): ReviewBadge | null {
   }
   return {
     count: waiting === 0 ? null : view.truncated ? "50+" : String(waiting),
-    unseen: view.hasUnseen,
     returned: view.hasReturned,
+    unseen: view.hasUnseen,
   };
 }

@@ -19,8 +19,8 @@ const server = createServer((request, response) => {
     return;
   }
   response.writeHead(200, {
-    "Content-Type": `${asset.type}; charset=utf-8`,
     "Cache-Control": "no-store",
+    "Content-Type": `${asset.type}; charset=utf-8`,
   });
   response.end(request.method === "HEAD" ? undefined : asset.body);
 });
@@ -31,11 +31,11 @@ process.on("SIGTERM", cancel);
 try {
   const bundle = await build({
     absWorkingDir: fileURLToPath(root),
-    entryPoints: ["tests/effects-fixture.tsx"],
-    outfile: "dist/app.js",
     bundle: true,
-    platform: "browser",
+    entryPoints: ["tests/effects-fixture.tsx"],
     format: "esm",
+    outfile: "dist/app.js",
+    platform: "browser",
     target: "es2022",
     write: false,
   });

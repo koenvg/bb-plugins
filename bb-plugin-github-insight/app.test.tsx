@@ -24,127 +24,127 @@ afterEach(() => {
 });
 
 function check(name: string, status: Check["status"], failure: Check["failure"] = null): Check {
-  return { name, status, url: `https://github.com/o/r/runs/${name}`, required: false, failure };
+  return { failure, name, required: false, status, url: `https://github.com/o/r/runs/${name}` };
 }
 
 const pr = {
-  number: 25337,
-  title: "feat(*): add ootbDomainTypesIds constants",
-  state: "open",
-  url: "https://github.com/collibra/frontend/pull/25337",
-  headOid: "2c850077d3529aa67c8178c80d09517377124ea9",
-  headRefName: "feature",
-  headOwner: null,
-  isCrossRepository: false,
-  baseRefName: "main",
-  author: "koenvg",
   additions: 1,
-  deletions: 0,
+  author: "koenvg",
+  baseRefName: "main",
   changedFiles: 1,
+  deletions: 0,
+  headOid: "2c850077d3529aa67c8178c80d09517377124ea9",
+  headOwner: null,
+  headRefName: "feature",
+  isCrossRepository: false,
+  number: 25337,
+  state: "open",
+  title: "feat(*): add ootbDomainTypesIds constants",
+  url: "https://github.com/collibra/frontend/pull/25337",
 } as const;
 
 const queuePrRow = {
-  repo: "acme/api",
-  number: 15,
-  title: "Add rate limits",
   author: "alice",
-  createdAt: "2026-10-01T10:00:00Z",
-  updatedAt: "2026-10-01T10:00:00Z",
-  draft: false,
   ci: "passed",
-  reviewDecision: "REVIEW_REQUIRED",
-  yourReview: null,
-  headRefName: "rate-limits",
-  headOid: "head-15",
-  url: "https://github.com/acme/api/pull/15",
-  state: "open",
   closedAt: null,
-  requested: true,
+  createdAt: "2026-10-01T10:00:00Z",
+  draft: false,
+  headOid: "head-15",
+  headRefName: "rate-limits",
+  number: 15,
   projectIds: [],
+  repo: "acme/api",
+  requested: true,
   review: "needs_review",
+  reviewDecision: "REVIEW_REQUIRED",
+  state: "open",
+  title: "Add rate limits",
+  updatedAt: "2026-10-01T10:00:00Z",
+  url: "https://github.com/acme/api/pull/15",
+  yourReview: null,
 } as const;
 
 const emptyInsight: PrInsight = {
-  pr,
-  mergeAction: { kind: "none" },
-  blockers: [],
-  reviewers: [],
-  checks: [],
-  mergeQueue: null,
   autoMergeAction: { kind: "none" },
+  blockers: [],
   canUpdateBranch: false,
+  checks: [],
+  mergeAction: { kind: "none" },
+  mergeQueue: null,
+  pr,
+  reviewers: [],
 };
 
 const unusedReviewRpc = {
-  getPrVideo: () => ({ kind: "error" as const, code: "read" as const, message: "unavailable" }),
-  getPrImage: () => ({ kind: "error" as const, code: "read" as const, message: "unavailable" }),
-  getPrBodyImage: () => ({ kind: "error" as const, code: "read" as const, message: "unavailable" }),
-  getReview: () => ({ kind: "no_pr" as const }),
-  getDrafts: () => ({ kind: "no_pr" as const }),
-  prefetchPr: () => ({}),
-  getTimeline: () => ({ kind: "no_pr" as const }),
   addPrComment: () => ({ kind: "error" as const, message: "unused" }),
-  sendToAgent: () => ({ kind: "error" as const, message: "unused" }),
-  reply: () => ({ kind: "post_failed" as const, message: "unused" }),
-  setResolved: () => ({ kind: "error" as const, message: "unused" }),
-  saveDraft: () => ({ kind: "error" as const, message: "unused" }),
-  discardDraft: () => ({ kind: "error" as const, message: "unused" }),
-  createCommentDraft: () => ({ kind: "error" as const, message: "unused" }),
-  saveCommentDraft: () => ({ kind: "error" as const, message: "unused" }),
-  deleteCommentDraft: () => ({ kind: "error" as const, message: "unused" }),
-  saveSummaryDraft: () => ({ kind: "error" as const, message: "unused" }),
-  updateViewed: () => ({ kind: "error" as const, message: "unused" }),
-  markCommentsSeen: () => ({ kind: "error" as const, message: "unused" }),
-  submitReview: () => ({ kind: "error" as const, message: "unused", url: null }),
-  getReviewQueue: () => ({ kind: "error" as const, message: "unused", lastGood: null }),
-  refreshReviewQueue: () => ({ kind: "error" as const, message: "unused", lastGood: null }),
-  startReview: () => ({ threadId: "unused" }),
-  getPrimaryHost: () => ({ hostId: null }),
   archiveReview: () => ({ kind: "error" as const, message: "unused" }),
-  markReviewed: () => ({ kind: "error" as const, message: "unused" }),
+  createCommentDraft: () => ({ kind: "error" as const, message: "unused" }),
+  deleteCommentDraft: () => ({ kind: "error" as const, message: "unused" }),
+  discardDraft: () => ({ kind: "error" as const, message: "unused" }),
+  getDrafts: () => ({ kind: "no_pr" as const }),
+  getPrBodyImage: () => ({ code: "read" as const, kind: "error" as const, message: "unavailable" }),
+  getPrImage: () => ({ code: "read" as const, kind: "error" as const, message: "unavailable" }),
+  getPrInsight: () => ({ kind: "no_pr" as const }),
+  getPrVideo: () => ({ code: "read" as const, kind: "error" as const, message: "unavailable" }),
+  getPrimaryHost: () => ({ hostId: null }),
+  getReview: () => ({ kind: "no_pr" as const }),
+  getReviewQueue: () => ({ kind: "error" as const, lastGood: null, message: "unused" }),
+  getTimeline: () => ({ kind: "no_pr" as const }),
+  localCommitsAhead: () => ({ kind: "unknown" as const }),
+  markCommentsSeen: () => ({ kind: "error" as const, message: "unused" }),
   markNeedsReview: () => ({ kind: "error" as const, message: "unused" }),
   markQueueSeen: () => ({ kind: "error" as const, message: "unused" }),
+  markReviewed: () => ({ kind: "error" as const, message: "unused" }),
   markThreadOpened: () => ({ kind: "error" as const, message: "unused" }),
-  runPrAction: () => ({ kind: "error" as const, message: "unused" }),
-  localCommitsAhead: () => ({ kind: "unknown" as const }),
-  getPrInsight: () => ({ kind: "no_pr" as const }),
+  prefetchPr: () => ({}),
   refreshPrInsight: () => ({ kind: "no_pr" as const }),
+  refreshReviewQueue: () => ({ kind: "error" as const, lastGood: null, message: "unused" }),
+  reply: () => ({ kind: "post_failed" as const, message: "unused" }),
+  runPrAction: () => ({ kind: "error" as const, message: "unused" }),
+  saveCommentDraft: () => ({ kind: "error" as const, message: "unused" }),
+  saveDraft: () => ({ kind: "error" as const, message: "unused" }),
+  saveSummaryDraft: () => ({ kind: "error" as const, message: "unused" }),
+  sendToAgent: () => ({ kind: "error" as const, message: "unused" }),
+  setResolved: () => ({ kind: "error" as const, message: "unused" }),
+  startReview: () => ({ threadId: "unused" }),
+  submitReview: () => ({ kind: "error" as const, message: "unused", url: null }),
+  updateViewed: () => ({ kind: "error" as const, message: "unused" }),
 };
 
 const REFRESHED_AT = Date.parse("2026-09-24T10:00:00Z");
 
 function ok(insight: PrInsight, error: string | null = null): InsightResult {
-  return { kind: "ok", insight, refreshedAt: REFRESHED_AT, error };
+  return { error, insight, kind: "ok", refreshedAt: REFRESHED_AT };
 }
 
 const insight = ok({
-  pr,
-  mergeAction: { kind: "none" },
+  autoMergeAction: { kind: "none" },
   blockers: [
     { code: "checks_failed", text: "1 check failed" },
     { code: "review_required", text: "Review required" },
   ],
-  reviewers: [
-    { name: "ai-governance", kind: "team", state: "pending", codeOwner: true },
-    { name: "alice", kind: "user", state: "approved", codeOwner: false },
-  ],
+  canUpdateBranch: false,
   checks: [
     check("lint", "passed"),
     check("a11y-test", "failed", {
-      reason: "Process completed with exit code 1.",
-      annotations: [
-        { path: ".github", line: 4092, message: "Process completed with exit code 1." },
-      ],
       annotationCount: 1,
+      annotations: [
+        { line: 4092, message: "Process completed with exit code 1.", path: ".github" },
+      ],
+      reason: "Process completed with exit code 1.",
     }),
-    check("e2e", "cancelled", { reason: "", annotations: [], annotationCount: 0 }),
+    check("e2e", "cancelled", { annotationCount: 0, annotations: [], reason: "" }),
     check("build", "running"),
     check("container", "skipped"),
     check("typecheck", "passed"),
   ],
+  mergeAction: { kind: "none" },
   mergeQueue: null,
-  autoMergeAction: { kind: "none" },
-  canUpdateBranch: false,
+  pr,
+  reviewers: [
+    { codeOwner: true, kind: "team", name: "ai-governance", state: "pending" },
+    { codeOwner: false, kind: "user", name: "alice", state: "approved" },
+  ],
 });
 
 function insightMethods(slot: { inspection: { rpcCalls: { method: string }[] } }) {
@@ -160,7 +160,7 @@ function renderTab(
   const getInsight = typeof result === "function" ? result : () => result;
   return renderSlot<ExperimentalThreadActionTabProps, typeof rpcContract>(
     prTab,
-    { threadId: "thr_1", params: null, environment: null },
+    { environment: null, params: null, threadId: "thr_1" },
     { rpc: { getInsight, refresh, ...unusedReviewRpc } },
   );
 }
@@ -189,8 +189,8 @@ describe("PR tab", () => {
     await slot.findByText("No pull request for this thread");
     expect(slot.inspection.rpcCalls).toEqual([
       expect.objectContaining({
-        method: "getInsight",
         input: { threadId: "thr_1" },
+        method: "getInsight",
       }),
     ]);
   });
@@ -210,8 +210,8 @@ describe("PR tab", () => {
     const slot = renderTab(
       ok({
         ...emptyInsight,
-        pr: { ...pr, state: "merged" },
         checks: [check("lint", "passed")],
+        pr: { ...pr, state: "merged" },
       }),
     );
 
@@ -352,18 +352,18 @@ describe("PR tab", () => {
 
   it("says how many more annotations there are", async () => {
     const annotations = Array.from({ length: 5 }, (_, index) => ({
-      path: "src/app.ts",
       line: index + 1,
       message: `error ${index + 1}`,
+      path: "src/app.ts",
     }));
     const slot = renderTab(
       ok({
         ...emptyInsight,
         checks: [
           check("lint", "failed", {
-            reason: "error 1",
-            annotations,
             annotationCount: 12,
+            annotations,
+            reason: "error 1",
           }),
         ],
       }),
@@ -499,7 +499,7 @@ function renderMergeTab({
 } = {}) {
   return renderSlot<ExperimentalThreadActionTabProps, typeof rpcContract>(
     prTab,
-    { threadId: "thr_1", params: null, environment: null },
+    { environment: null, params: null, threadId: "thr_1" },
     {
       rpc: {
         getInsight: result,
@@ -583,7 +583,7 @@ describe("PR tab merge", () => {
 
     expect(mergeCalls(slot)).toEqual([
       expect.objectContaining({
-        input: { threadId: "thr_1", action: "merge", expectedHeadOid: pr.headOid },
+        input: { action: "merge", expectedHeadOid: pr.headOid, threadId: "thr_1" },
       }),
     ]);
   });
@@ -619,15 +619,15 @@ describe("PR tab merge", () => {
 
   it("drops the merge error once the tab shows a new head commit", async () => {
     let current = readyInsight;
-    const slot = renderMergeTab({ runPrAction: () => rejectedMerge, result: () => current });
+    const slot = renderMergeTab({ result: () => current, runPrAction: () => rejectedMerge });
     const dialog = await openMergeDialog(slot);
     fireEvent.click(within(dialog).getByRole("button", { name: "Squash and merge" }));
     await slot.findByRole("alert");
 
     current = ok({
       ...emptyInsight,
-      pr: { ...pr, headOid: "9f1e" },
       mergeAction: { kind: "merge", method: "SQUASH" },
+      pr: { ...pr, headOid: "9f1e" },
     });
     await slot.behavior.emitRealtime("insight.updated", { threadIds: ["thr_1"] });
 
@@ -657,7 +657,7 @@ describe("PR tab enqueue", () => {
     expect(slot.queryByRole("alertdialog")).toBeNull();
     expect(mergeCalls(slot)).toEqual([
       expect.objectContaining({
-        input: { threadId: "thr_1", action: "enqueue", expectedHeadOid: pr.headOid },
+        input: { action: "enqueue", expectedHeadOid: pr.headOid, threadId: "thr_1" },
       }),
     ]);
   });
@@ -712,8 +712,8 @@ describe("PR tab enqueue", () => {
       result: () =>
         ok({
           ...emptyInsight,
-          mergeAction: { kind: "queued" },
           checks: [check("build", "running")],
+          mergeAction: { kind: "queued" },
           mergeQueue: { position: 2, state: "awaiting_checks" },
         }),
     });
@@ -738,9 +738,9 @@ function renderBanner(
     banner,
     {},
     {
-      rpc: { getInsight, refresh: getInsight, ...unusedReviewRpc, runPrAction },
       composer: { scope: { kind: "thread", threadId: "thr_1" } },
       experimental_panel: { openTab: () => true },
+      rpc: { getInsight, refresh: getInsight, ...unusedReviewRpc, runPrAction },
     },
   );
 }
@@ -752,7 +752,7 @@ const blocked: PrInsight = {
     { code: "behind", text: "Branch out of date" },
     { code: "review_required", text: "Review required" },
   ],
-  reviewers: [{ name: "ai-governance", kind: "team", state: "pending", codeOwner: true }],
+  reviewers: [{ codeOwner: true, kind: "team", name: "ai-governance", state: "pending" }],
 };
 const blockedInsight = ok(blocked);
 
@@ -779,15 +779,15 @@ describe("Composer banner", () => {
   }
 
   function queueWithThread(status: "idle" | "needs_you", returned: ReturnedReason | null) {
-    const pr = { ...queuePrRow, thread: { id: "thr_1", status, isReviewThread: true, returned } };
+    const pr = { ...queuePrRow, thread: { id: "thr_1", isReviewThread: true, returned, status } };
     return {
+      hasReturned: returned !== null,
+      hasUnseen: false,
       kind: "ok",
-      needsReview: [{ repo: "acme/api", prs: [pr] }],
+      loadedAt: 1,
+      needsReview: [{ prs: [pr], repo: "acme/api" }],
       reviewed: [],
       truncated: false,
-      loadedAt: 1,
-      hasUnseen: false,
-      hasReturned: returned !== null,
     };
   }
 
@@ -838,7 +838,7 @@ describe("Composer banner", () => {
     expect(slot.inspection.experimental_panelCalls).toEqual([
       {
         method: "openTab",
-        options: { tab: { id: "pr", context: { kind: "thread" }, availability: "action" } },
+        options: { tab: { availability: "action", context: { kind: "thread" }, id: "pr" } },
       },
     ]);
   });
@@ -860,7 +860,7 @@ describe("Composer banner", () => {
 
     await slot.findByRole("button");
     expect(insightCalls(slot)).toEqual([
-      expect.objectContaining({ method: "getInsight", input: { threadId: "thr_1" } }),
+      expect.objectContaining({ input: { threadId: "thr_1" }, method: "getInsight" }),
     ]);
   });
 
@@ -888,7 +888,7 @@ describe("Composer banner", () => {
     expect(slot.inspection.experimental_panelCalls).toEqual([
       {
         method: "openTab",
-        options: { tab: { id: "pr", context: { kind: "thread" }, availability: "action" } },
+        options: { tab: { availability: "action", context: { kind: "thread" }, id: "pr" } },
       },
     ]);
     expect(slot.inspection.rpcCalls.some(({ method }) => method === "runPrAction")).toBe(false);
@@ -951,14 +951,14 @@ describe("Composer banner merge action", () => {
       const contexts = pullRequest.commits.nodes[0].commit.statusCheckRollup.contexts;
       const cancelled = {
         ...contexts.nodes[0],
-        name: "CI",
         conclusion: "CANCELLED",
         isRequired,
+        name: "CI",
       };
       contexts.nodes = [cancelled];
       const github = {
-        fetchOverviewPage: async () => page,
         fetchCheckRunDetails: async () => ({ data: { nodes: [] } }),
+        fetchOverviewPage: async () => page,
       };
       let current = ok((await collectInsight(github)).insight);
       const slot = renderBanner(() => current);
@@ -973,9 +973,9 @@ describe("Composer banner merge action", () => {
         cancelled,
         {
           ...cancelled,
-          id: "newer-ci",
-          databaseId: cancelled.databaseId + 1,
           conclusion: "SUCCESS",
+          databaseId: cancelled.databaseId + 1,
+          id: "newer-ci",
         },
       ];
       current = ok((await collectInsight(github)).insight);
@@ -1007,7 +1007,7 @@ describe("Composer banner merge action", () => {
     expect(slot.inspection.experimental_panelCalls).toEqual([
       {
         method: "openTab",
-        options: { tab: { id: "pr", context: { kind: "thread" }, availability: "action" } },
+        options: { tab: { availability: "action", context: { kind: "thread" }, id: "pr" } },
       },
     ]);
     expect(bannerMergeCalls(slot)).toEqual([]);
@@ -1027,7 +1027,7 @@ describe("Composer banner merge action", () => {
 
     expect(bannerMergeCalls(slot)).toEqual([
       expect.objectContaining({
-        input: { threadId: "thr_1", action: "merge", expectedHeadOid: pr.headOid },
+        input: { action: "merge", expectedHeadOid: pr.headOid, threadId: "thr_1" },
       }),
     ]);
   });
@@ -1042,7 +1042,7 @@ describe("Composer banner merge action", () => {
     expect(slot.queryByRole("alertdialog")).toBeNull();
     expect(bannerMergeCalls(slot)).toEqual([
       expect.objectContaining({
-        input: { threadId: "thr_1", action: "enqueue", expectedHeadOid: pr.headOid },
+        input: { action: "enqueue", expectedHeadOid: pr.headOid, threadId: "thr_1" },
       }),
     ]);
   });
@@ -1051,8 +1051,8 @@ describe("Composer banner merge action", () => {
     const slot = renderBanner(
       ok({
         ...emptyInsight,
-        mergeAction: { kind: "queued" },
         checks: [check("build", "running")],
+        mergeAction: { kind: "queued" },
         mergeQueue: { position: 2, state: "awaiting_checks" },
       }),
     );
@@ -1106,9 +1106,9 @@ describe("palette command availability", () => {
   const listed = (threadId: string) =>
     GITHUB_COMMANDS.filter((entry) =>
       entry.isAvailable?.({
-        threadId,
-        projectId: null,
         experimental_panel: experimental_makePanelController({ openTab: () => true }),
+        projectId: null,
+        threadId,
       }),
     ).map(({ id }) => id);
 
@@ -1117,8 +1117,8 @@ describe("palette command availability", () => {
       banner,
       {},
       {
-        rpc: { getInsight: () => readyBanner, refresh: () => readyBanner, ...unusedReviewRpc },
         composer: { scope: { kind: "thread", threadId: "thr_banner" } },
+        rpc: { getInsight: () => readyBanner, refresh: () => readyBanner, ...unusedReviewRpc },
       },
     );
     expect(listed("thr_banner")).toEqual([]);
@@ -1137,8 +1137,8 @@ describe("palette command availability", () => {
       banner,
       {},
       {
-        rpc: { getInsight, refresh: getInsight, ...unusedReviewRpc },
         composer: { scope: { kind: "thread", threadId } },
+        rpc: { getInsight, refresh: getInsight, ...unusedReviewRpc },
       },
     );
   }

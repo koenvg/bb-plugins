@@ -16,7 +16,7 @@ describe("replyToThreadArgs", () => {
   const body = `=Say "zq-unique" and 'bye'\na=b next line $(rm -rf /) @file`;
 
   it("passes the body as one raw GraphQL variable, unchanged", () => {
-    const args = replyToThreadArgs({ threadId: THREAD, body });
+    const args = replyToThreadArgs({ body, threadId: THREAD });
 
     expect(args).toEqual(
       expect.arrayContaining(["-f", `body=${body}`, "-f", `threadId=${THREAD}`]),
@@ -25,7 +25,7 @@ describe("replyToThreadArgs", () => {
   });
 
   it("keeps the body and the thread id out of the query text", () => {
-    const query = queryOf(replyToThreadArgs({ threadId: THREAD, body }));
+    const query = queryOf(replyToThreadArgs({ body, threadId: THREAD }));
 
     expect(query).toContain("addPullRequestReviewThreadReply");
     expect(query).not.toContain(THREAD);
@@ -35,8 +35,8 @@ describe("replyToThreadArgs", () => {
 
 describe("setThreadResolvedArgs", () => {
   it("resolves or unresolves the thread passed as a variable", () => {
-    const resolve = setThreadResolvedArgs({ threadId: THREAD, resolved: true });
-    const unresolve = setThreadResolvedArgs({ threadId: THREAD, resolved: false });
+    const resolve = setThreadResolvedArgs({ resolved: true, threadId: THREAD });
+    const unresolve = setThreadResolvedArgs({ resolved: false, threadId: THREAD });
 
     expect(queryOf(resolve)).toContain("resolveReviewThread(");
     expect(queryOf(unresolve)).toContain("unresolveReviewThread(");

@@ -22,16 +22,16 @@ vi.mock("node:child_process", async () => {
 const { default: host } = await import("../host");
 const request = {
   owner: "private-owner",
+  path: "videos/a b#?.mp4",
   repo: "private-fork",
   sha: "1111111111111111111111111111111111111111",
-  path: "videos/a b#?.mp4",
 };
 function serve(size: number) {
   state.contents = {
+    content: mp4.toString("base64"),
+    encoding: "base64",
     sha: "2222222222222222222222222222222222222222",
     size,
-    encoding: "base64",
-    content: mp4.toString("base64"),
   };
 }
 beforeEach(() => {
@@ -59,7 +59,7 @@ describe("authenticated bounded video host", () => {
     serve(8 * 1024 * 1024 + 1);
     expect(
       await host.handlers.readPrVideo(request, { signal: new AbortController().signal } as never),
-    ).toMatchObject({ kind: "error", code: "too_large" });
+    ).toMatchObject({ code: "too_large", kind: "error" });
     expect(state.calls).toHaveLength(1);
   });
   it("rejects unsafe input before spawning gh and rejects partial content", async () => {
@@ -67,12 +67,12 @@ describe("authenticated bounded video host", () => {
       await host.handlers.readPrVideo({ ...request, path: "../secret.mp4" }, {
         signal: new AbortController().signal,
       } as never),
-    ).toMatchObject({ kind: "error", code: "read" });
+    ).toMatchObject({ code: "read", kind: "error" });
     expect(state.calls).toHaveLength(0);
     serve(25);
     expect(
       await host.handlers.readPrVideo(request, { signal: new AbortController().signal } as never),
-    ).toMatchObject({ kind: "error", code: "read" });
+    ).toMatchObject({ code: "read", kind: "error" });
   });
   it.each([
     [{ code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER", stdout: "partial" }, "too_large"],
@@ -86,7 +86,7 @@ describe("authenticated bounded video host", () => {
       const result = await host.handlers.readPrVideo(request, {
         signal: new AbortController().signal,
       } as never);
-      expect(result).toMatchObject({ kind: "error", code });
+      expect(result).toMatchObject({ code, kind: "error" });
       expect(JSON.stringify(result)).not.toMatch(/secret|partial/);
     },
   );

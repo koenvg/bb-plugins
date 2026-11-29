@@ -8,71 +8,71 @@ export const MAX_COMMENT_BODY_CHARS = 4000;
 
 const threadsPageSchema = z.object({
   data: z.object({
-    viewer: z.object({ login: z.string() }).optional(),
     repository: z.object({
       pullRequest: z.object({
         reviewThreads: z.object({
-          pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }),
           nodes: z.array(
             z.object({
-              id: z.string(),
-              isResolved: z.boolean(),
-              isOutdated: z.boolean(),
-              path: z.string(),
-              line: z.number().nullable(),
-              originalLine: z.number().nullable(),
-              diffSide: z.enum(["LEFT", "RIGHT"]),
               comments: z.object({
-                totalCount: z.number(),
                 nodes: z.array(
                   z.object({
-                    id: z.string(),
                     author: z
                       .object({
                         __typename: z.string().optional(),
-                        login: z.string(),
                         avatarUrl: z.string().optional(),
+                        login: z.string(),
                       })
                       .nullable(),
                     body: z.string(),
                     bodyHTML: z.string(),
                     createdAt: z.string(),
+                    diffHunk: z.string(),
+                    id: z.string(),
                     publishedAt: z.string().nullable().optional(),
                     url: z.string(),
-                    diffHunk: z.string(),
                   }),
                 ),
+                totalCount: z.number(),
               }),
+              diffSide: z.enum(["LEFT", "RIGHT"]),
+              id: z.string(),
+              isOutdated: z.boolean(),
+              isResolved: z.boolean(),
+              line: z.number().nullable(),
+              originalLine: z.number().nullable(),
+              path: z.string(),
             }),
           ),
+          pageInfo: z.object({ endCursor: z.string().nullable(), hasNextPage: z.boolean() }),
         }),
       }),
     }),
+    viewer: z.object({ login: z.string() }).optional(),
   }),
 });
 type ThreadsPage = z.infer<typeof threadsPageSchema>;
 
 export const reviewCommentSchema = z.object({
-  id: z.string(),
   author: z.string(),
   avatarUrl: z.string().nullable(),
   body: z.string(),
   createdAt: z.string(),
-  url: z.string(),
   diffHunk: z.string(),
+  id: z.string(),
+  url: z.string(),
 });
 export type ReviewComment = z.infer<typeof reviewCommentSchema>;
 
 export const reviewThreadSchema = z.object({
-  id: z.string(),
-  resolved: z.boolean(),
-  outdated: z.boolean(),
-  path: z.string(),
-  line: z.number().nullable(),
-  originalLine: z.number().nullable(),
-  side: z.enum(["LEFT", "RIGHT"]),
   comments: z.array(reviewCommentSchema),
   hasMoreComments: z.boolean(),
+  id: z.string(),
+  line: z.number().nullable(),
+  originalLine: z.number().nullable(),
+  outdated: z.boolean(),
+  path: z.string(),
+  resolved: z.boolean(),
+  side: z.enum(["LEFT", "RIGHT"]),
 });
 export type ReviewThread = z.infer<typeof reviewThreadSchema>;
 
@@ -90,23 +90,23 @@ type ThreadNode =
 
 function toReviewThread(node: ThreadNode): ReviewThread {
   return {
-    id: node.id,
-    resolved: node.isResolved,
-    outdated: node.isOutdated,
-    path: node.path,
-    line: node.line,
-    originalLine: node.originalLine,
-    side: node.diffSide,
     comments: node.comments.nodes.map(({ id, author, body, createdAt, url, diffHunk }) => ({
-      id,
       author: author?.login ?? GHOST_AUTHOR,
       avatarUrl: author?.avatarUrl ?? null,
       body,
       createdAt,
-      url,
       diffHunk,
+      id,
+      url,
     })),
     hasMoreComments: node.comments.totalCount > node.comments.nodes.length,
+    id: node.id,
+    line: node.line,
+    originalLine: node.originalLine,
+    outdated: node.isOutdated,
+    path: node.path,
+    resolved: node.isResolved,
+    side: node.diffSide,
   };
 }
 
@@ -151,8 +151,6 @@ export async function collectReviewThreads(
     after = pageInfo.hasNextPage ? pageInfo.endCursor : null;
   } while (after !== null && pages.length < MAX_THREAD_PAGES);
   return {
-    threads: pages.flatMap((page) => threadsOf(page).nodes.map(toReviewThread)),
-    othersComments: pages.flatMap(othersCommentsOf),
     bodyHtml: new Map(
       pages.flatMap((page) =>
         threadsOf(page).nodes.flatMap((thread) =>
@@ -161,5 +159,7 @@ export async function collectReviewThreads(
       ),
     ),
     complete: after === null,
+    othersComments: pages.flatMap(othersCommentsOf),
+    threads: pages.flatMap((page) => threadsOf(page).nodes.map(toReviewThread)),
   };
 }

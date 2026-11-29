@@ -36,7 +36,7 @@ type GitHubWrite = (deps: PrWritesDeps) => Promise<unknown>;
 
 const NO_PR_MESSAGE = "No pull request for this thread";
 const NOT_READ_MESSAGE = "Refresh the PR and try again.";
-const STALE: Written<never> = { ok: false, message: "The PR changed. Refresh and try again." };
+const STALE: Written<never> = { message: "The PR changed. Refresh and try again.", ok: false };
 
 type Cached = Extract<CachedPr, { kind: "cached" }>;
 
@@ -49,30 +49,30 @@ function writeFor(cached: Cached, request: RunPrActionRequest): GitHubWrite | nu
       return mergeAction.kind === "merge"
         ? (deps) =>
             deps.mergePullRequest(target, {
-              pullRequestId,
-              mergeMethod: mergeAction.method,
               expectedHeadOid,
+              mergeMethod: mergeAction.method,
+              pullRequestId,
             })
         : null;
     case "enqueue":
       return mergeAction.kind === "enqueue"
-        ? (deps) => deps.enqueuePullRequest(target, { pullRequestId, expectedHeadOid })
+        ? (deps) => deps.enqueuePullRequest(target, { expectedHeadOid, pullRequestId })
         : null;
     case "update-merge":
     case "update-rebase": {
       const updateMethod = request.action === "update-merge" ? "MERGE" : "REBASE";
       return insight.canUpdateBranch
         ? (deps) =>
-            deps.updatePullRequestBranch(target, { pullRequestId, expectedHeadOid, updateMethod })
+            deps.updatePullRequestBranch(target, { expectedHeadOid, pullRequestId, updateMethod })
         : null;
     }
     case "enable-auto-merge":
       return autoMergeAction.kind === "enable"
         ? (deps) =>
             deps.enablePullRequestAutoMerge(target, {
-              pullRequestId,
-              mergeMethod: autoMergeAction.method,
               expectedHeadOid,
+              mergeMethod: autoMergeAction.method,
+              pullRequestId,
             })
         : null;
     case "disable-auto-merge":
@@ -84,13 +84,13 @@ function writeFor(cached: Cached, request: RunPrActionRequest): GitHubWrite | nu
 
 function gitHubWriteOf(cached: CachedPr, request: RunPrActionRequest): Written<GitHubWrite> {
   if (cached.kind === "no_pr") {
-    return { ok: false, message: NO_PR_MESSAGE };
+    return { message: NO_PR_MESSAGE, ok: false };
   }
   if (cached.kind === "error") {
-    return { ok: false, message: cached.message };
+    return { message: cached.message, ok: false };
   }
   if (cached.kind === "not_cached") {
-    return { ok: false, message: NOT_READ_MESSAGE };
+    return { message: NOT_READ_MESSAGE, ok: false };
   }
   const headGuarded = request.action !== "disable-auto-merge";
   if (headGuarded && cached.insight.pr.headOid !== request.expectedHeadOid) {

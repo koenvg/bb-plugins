@@ -21,7 +21,7 @@ export function parsePullRequestUrl(url: string): PullRequestRef | null {
     return null;
   }
   const [, owner, repo, number] = match;
-  return { owner: owner, repo: repo, number: Number(number) };
+  return { number: Number(number), owner: owner, repo: repo };
 }
 
 export function prKey({ owner, repo, number }: PullRequestRef): string {

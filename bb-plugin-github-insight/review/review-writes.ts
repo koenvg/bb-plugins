@@ -62,16 +62,16 @@ function reviewInput(
   const { viewerIsAuthor, state } = head;
   const comments = commentDrafts.filter((draft) => hasText(draft.body));
   const rule = submitRules({
-    viewerIsAuthor,
-    state,
     body,
     commentCount: comments.length,
+    state,
+    viewerIsAuthor,
   }).find((candidate) => candidate.event === event);
   if (rule === undefined) {
-    return { ok: false, message: OWN_PR_MESSAGE };
+    return { message: OWN_PR_MESSAGE, ok: false };
   }
   if (rule.disabledReason !== null) {
-    return { ok: false, message: rule.disabledReason };
+    return { message: rule.disabledReason, ok: false };
   }
   const commit = draftsCommit(commentDrafts, head.oid);
   if (!commit.ok) {
@@ -80,16 +80,16 @@ function reviewInput(
   return {
     ok: true,
     value: {
-      pullRequestId: head.prNodeId,
+      body,
       commitOid: commit.value,
       event,
-      body,
+      pullRequestId: head.prNodeId,
       threads: comments.map(({ path, side, line, startLine, body }) => ({
+        body,
+        line,
         path,
         side,
-        line,
         startLine,
-        body,
       })),
     },
   };
@@ -101,7 +101,7 @@ export function createReviewWrites(deps: ReviewWritesDeps) {
     if (resolution.kind === "pr") {
       return { ok: true, value: resolution.target };
     }
-    return { ok: false, message: resolution.kind === "error" ? resolution.message : NO_PR_MESSAGE };
+    return { message: resolution.kind === "error" ? resolution.message : NO_PR_MESSAGE, ok: false };
   }
 
   async function refreshAfterWrite(threadId: string) {
@@ -173,8 +173,8 @@ export function createReviewWrites(deps: ReviewWritesDeps) {
     }
     await deps.drafts.save(target.value.ref, reviewThreadId, {
       body,
-      updatedAt: deps.now(),
       source: "user",
+      updatedAt: deps.now(),
     });
     return { kind: "ok" };
   }
@@ -208,7 +208,7 @@ export function createReviewWrites(deps: ReviewWritesDeps) {
       return { kind: "error", message: closed };
     }
     const created = await deps.createLocalCommentDraft(threadId, target.ref, basis, {
-      anchor: { path, side, line, startLine: null },
+      anchor: { line, path, side, startLine: null },
       source: "user",
     });
     return created.kind === "error" ? { kind: "error", message: created.message } : created;
@@ -225,8 +225,8 @@ export function createReviewWrites(deps: ReviewWritesDeps) {
     }
     const edited = await deps.drafts.editComment(target.value.ref, draftId, {
       body,
-      updatedAt: deps.now(),
       source: "user",
+      updatedAt: deps.now(),
     });
     return edited ? { kind: "ok" } : { kind: "error", message: `Comment draft ${draftId} is gone` };
   }
@@ -254,8 +254,8 @@ export function createReviewWrites(deps: ReviewWritesDeps) {
     }
     await deps.drafts.saveSummary(target.value.ref, {
       body,
-      updatedAt: deps.now(),
       source: "user",
+      updatedAt: deps.now(),
     });
     return { kind: "ok" };
   }
@@ -299,14 +299,14 @@ export function createReviewWrites(deps: ReviewWritesDeps) {
   }
 
   return {
-    reply,
-    setResolved,
-    saveDraft,
-    discardDraft,
     createCommentDraft,
-    saveCommentDraft,
     deleteCommentDraft,
+    discardDraft,
+    reply,
+    saveCommentDraft,
+    saveDraft,
     saveSummaryDraft,
+    setResolved,
     submitReview,
   };
 }

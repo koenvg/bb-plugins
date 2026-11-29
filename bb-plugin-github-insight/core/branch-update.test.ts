@@ -3,10 +3,10 @@ import { canUpdateBranch } from "./branch-update";
 import type { BranchUpdateInput } from "./branch-update";
 
 const behind: BranchUpdateInput = {
-  prState: "open",
-  mergeable: "MERGEABLE",
-  mergeStateStatus: "BEHIND",
   mergeQueue: null,
+  mergeStateStatus: "BEHIND",
+  mergeable: "MERGEABLE",
+  prState: "open",
 };
 
 describe("canUpdateBranch", () => {

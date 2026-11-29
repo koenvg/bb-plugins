@@ -4,35 +4,35 @@ import { GhFailureError } from "../github/gh-failure";
 import type { CachedPr } from "../refresh/insight-service";
 import { createPrWrites } from "./pr-writes";
 
-const target = { ref: { owner: "o", repo: "r", number: 7 }, hostId: "host-1", openOnBb: true };
+const target = { hostId: "host-1", openOnBb: true, ref: { number: 7, owner: "o", repo: "r" } };
 const HEAD = "2c850077d3529aa67c8178c80d09517377124ea9";
 
 const insight: PrInsight = {
-  pr: {
-    number: 7,
-    title: "t",
-    state: "open",
-    url: "https://github.com/o/r/pull/7",
-    headOid: HEAD,
-    headRefName: "feature",
-    headOwner: null,
-    isCrossRepository: false,
-    baseRefName: "main",
-    author: "koenvg",
-    additions: 1,
-    deletions: 0,
-    changedFiles: 1,
-  },
-  mergeAction: { kind: "merge", method: "REBASE" },
-  blockers: [],
-  reviewers: [],
-  checks: [],
-  mergeQueue: null,
   autoMergeAction: { kind: "none" },
+  blockers: [],
   canUpdateBranch: false,
+  checks: [],
+  mergeAction: { kind: "merge", method: "REBASE" },
+  mergeQueue: null,
+  pr: {
+    additions: 1,
+    author: "koenvg",
+    baseRefName: "main",
+    changedFiles: 1,
+    deletions: 0,
+    headOid: HEAD,
+    headOwner: null,
+    headRefName: "feature",
+    isCrossRepository: false,
+    number: 7,
+    state: "open",
+    title: "t",
+    url: "https://github.com/o/r/pull/7",
+  },
+  reviewers: [],
 };
 
-const cached: CachedPr = { kind: "cached", target, insight, pullRequestId: "PR_7" };
+const cached: CachedPr = { insight, kind: "cached", pullRequestId: "PR_7", target };
 
 type Deps = Parameters<typeof createPrWrites>[0];
 
@@ -45,36 +45,36 @@ function writesWith(overrides: Partial<Deps> = {}) {
   const warnings: string[] = [];
   const writes = createPrWrites({
     cachedPr: async () => cached,
-    mergePullRequest: async (...args) => {
-      merges.push(args);
-      return { data: {} };
-    },
-    enqueuePullRequest: async (...args) => {
-      enqueues.push(args);
-      return { data: {} };
-    },
-    updatePullRequestBranch: async (...args) => {
-      updates.push(args);
+    disablePullRequestAutoMerge: async (...args) => {
+      autoMerges.push(["disable", ...args]);
       return { data: {} };
     },
     enablePullRequestAutoMerge: async (...args) => {
       autoMerges.push(["enable", ...args]);
       return { data: {} };
     },
-    disablePullRequestAutoMerge: async (...args) => {
-      autoMerges.push(["disable", ...args]);
+    enqueuePullRequest: async (...args) => {
+      enqueues.push(args);
+      return { data: {} };
+    },
+    mergePullRequest: async (...args) => {
+      merges.push(args);
       return { data: {} };
     },
     refreshAfterWrite: async (threadId) => {
       refreshed.push(threadId);
     },
+    updatePullRequestBranch: async (...args) => {
+      updates.push(args);
+      return { data: {} };
+    },
     warn: (message) => warnings.push(message),
     ...overrides,
   });
-  return { writes, merges, enqueues, updates, autoMerges, refreshed, warnings };
+  return { autoMerges, enqueues, merges, refreshed, updates, warnings, writes };
 }
 
-const request = { threadId: "thr_1", action: "merge", expectedHeadOid: HEAD } as const;
+const request = { action: "merge", expectedHeadOid: HEAD, threadId: "thr_1" } as const;
 
 describe("runPrAction", () => {
   it("merges with the cached PR id and method and the head commit the tab showed", async () => {
@@ -84,7 +84,7 @@ describe("runPrAction", () => {
 
     expect(result).toEqual({ kind: "ok" });
     expect(merges).toEqual([
-      [target, { pullRequestId: "PR_7", mergeMethod: "REBASE", expectedHeadOid: HEAD }],
+      [target, { expectedHeadOid: HEAD, mergeMethod: "REBASE", pullRequestId: "PR_7" }],
     ]);
     expect(refreshed).toEqual(["thr_1"]);
   });
@@ -100,7 +100,7 @@ describe("runPrAction", () => {
     const result = await writes.runPrAction({ ...request, action: "enqueue" });
 
     expect(result).toEqual({ kind: "ok" });
-    expect(enqueues).toEqual([[target, { pullRequestId: "PR_7", expectedHeadOid: HEAD }]]);
+    expect(enqueues).toEqual([[target, { expectedHeadOid: HEAD, pullRequestId: "PR_7" }]]);
     expect(merges).toEqual([]);
     expect(refreshed).toEqual(["thr_1"]);
   });
@@ -202,7 +202,7 @@ describe("runPrAction branch update and auto-merge", () => {
 
       expect(result).toEqual({ kind: "ok" });
       expect(updates).toEqual([
-        [target, { pullRequestId: "PR_7", expectedHeadOid: HEAD, updateMethod }],
+        [target, { expectedHeadOid: HEAD, pullRequestId: "PR_7", updateMethod }],
       ]);
       expect(refreshed).toEqual(["thr_1"]);
     },
@@ -242,7 +242,7 @@ describe("runPrAction branch update and auto-merge", () => {
 
     expect(result).toEqual({ kind: "ok" });
     expect(autoMerges).toEqual([
-      ["enable", target, { pullRequestId: "PR_7", mergeMethod: "SQUASH", expectedHeadOid: HEAD }],
+      ["enable", target, { expectedHeadOid: HEAD, mergeMethod: "SQUASH", pullRequestId: "PR_7" }],
     ]);
   });
 

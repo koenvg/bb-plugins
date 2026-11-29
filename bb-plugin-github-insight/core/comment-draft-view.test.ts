@@ -5,15 +5,15 @@ import { splitByCommit } from "./draft-commits";
 
 function draft(id: string, overrides: Partial<ListedCommentDraft> = {}): ListedCommentDraft {
   return {
-    id,
-    path: "src/a.ts",
-    side: "RIGHT",
-    line: 42,
-    startLine: null,
     body: "Null check missing",
     commitOid: "def456",
-    updatedAt: 1,
+    id,
+    line: 42,
+    path: "src/a.ts",
+    side: "RIGHT",
     source: "agent",
+    startLine: null,
+    updatedAt: 1,
     ...overrides,
   };
 }

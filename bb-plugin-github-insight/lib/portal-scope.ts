@@ -7,8 +7,8 @@ export function usePortalScopeProps(): {
 } {
   const pluginId = typeof __BB_PLUGIN_ID__ === "string" ? __BB_PLUGIN_ID__ : undefined;
   return {
-    "data-bb-portaled-overlay": "",
     "data-bb-plugin-root": "",
+    "data-bb-portaled-overlay": "",
     ...(pluginId !== undefined ? { "data-bb-plugin": pluginId } : {}),
   };
 }

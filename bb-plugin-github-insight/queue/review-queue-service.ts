@@ -102,7 +102,7 @@ function refOf(repo: string, number: number): PullRequestRef | null {
   if (!owner || !name || rest.length > 0) {
     return null;
   }
-  return { owner, repo: name, number };
+  return { number, owner, repo: name };
 }
 
 function uniqueRefs(refs: readonly (PullRequestRef | null)[]): PullRequestRef[] {
@@ -129,9 +129,9 @@ function trackedRefsOf(
 
 function withMoreTracked(fetched: FetchedQueue, more: FetchedQueue): FetchedQueue {
   return {
+    gone: [...fetched.gone, ...more.gone],
     requests: fetched.requests,
     tracked: [...fetched.tracked, ...more.tracked],
-    gone: [...fetched.gone, ...more.gone],
   };
 }
 
@@ -152,7 +152,7 @@ function threadStatus(thread: QueueThread): ReviewThreadStatus {
   return "running";
 }
 
-const storedReviewQueueSchema = z.object({ v: z.literal(6), result: loadedReviewQueueSchema });
+const storedReviewQueueSchema = z.object({ result: loadedReviewQueueSchema, v: z.literal(6) });
 
 function viewOf(result: LoadedReviewQueue): ReviewQueueView | null {
   if (result.kind === "error") {
@@ -239,12 +239,12 @@ function sectionOf(prs: LinkedQueuePr[]): QueueSection {
   }
   return [...byRepo]
     .map(([repo, group]) => ({
-      repo,
-      prs: group.sort(byAttentionThenUpdate),
       attention: group.some(needsYou),
+      prs: group.sort(byAttentionThenUpdate),
+      repo,
     }))
     .sort((a, b) => Number(b.attention) - Number(a.attention) || a.repo.localeCompare(b.repo))
-    .map(({ repo, prs: group }) => ({ repo, prs: group }));
+    .map(({ repo, prs: group }) => ({ prs: group, repo }));
 }
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
@@ -274,7 +274,7 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
   }
 
   async function store(result: LoadedReviewQueue): Promise<void> {
-    await deps.kv.set(REVIEW_QUEUE_STORAGE_KEY, { v: 6, result });
+    await deps.kv.set(REVIEW_QUEUE_STORAGE_KEY, { result, v: 6 });
     deps.publish(result);
   }
 
@@ -294,7 +294,7 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
 
   async function readStartedReview(thread: QueueThread): Promise<StartedReview | null> {
     const pr = readReviewPr(await deps.readPluginMetadata(thread.id).catch(() => null));
-    return pr === null ? null : { thread, pr };
+    return pr === null ? null : { pr, thread };
   }
 
   async function liveReviewThreads(): Promise<QueueThread[]> {
@@ -314,7 +314,7 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
     const threads = (await deps.listThreads())
       .flatMap((thread) =>
         thread.archivedAt === null && thread.environmentId !== null
-          ? [{ thread, environmentId: thread.environmentId }]
+          ? [{ environmentId: thread.environmentId, thread }]
           : [],
       )
       .sort((a, b) => b.thread.updatedAt - a.thread.updatedAt);
@@ -332,8 +332,8 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
     };
     const linked = await Promise.all(
       threads.map(async ({ thread, environmentId }) => ({
-        thread,
         resolution: await resolve(environmentId),
+        thread,
       })),
     );
     const links = [
@@ -383,9 +383,9 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
       const isReviewThread = reviewThreadIds.has(thread.id);
       return {
         id: thread.id,
-        status,
         isReviewThread,
         returned: isReviewThread ? returnedReason(status, returned.has(thread.id)) : null,
+        status,
       };
     };
     const linked = rows.flatMap((row): LinkedQueuePr[] => {
@@ -397,12 +397,12 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
       return [
         {
           ...row,
-          projectIds: projectIds.get(row.repo.toLowerCase()) ?? [],
-          review: reviewState(mark?.headOid ?? null, row.headOid),
           newActivity:
             mark === undefined
               ? []
               : newActivitySince(row.activity, mark.markedAt, seenByPr.get(key) ?? new Set()),
+          projectIds: projectIds.get(row.repo.toLowerCase()) ?? [],
+          review: reviewState(mark?.headOid ?? null, row.headOid),
           thread: linkThread(threads.get(key)),
         },
       ];
@@ -410,17 +410,17 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
     const needsReview = linked.filter((pr) => !isReviewed(pr));
     const needsReviewKeys = new Set(needsReview.map((pr) => prKey(pr.repo, pr.number)));
     return {
-      view: {
-        needsReview: sectionOf(needsReview),
-        reviewed: sectionOf(linked.filter(isReviewed)),
-        truncated,
-        loadedAt,
-        hasUnseen: [...needsReviewKeys].some((key) => !seen.has(key)),
-        hasReturned: linked.some((pr) => pr.thread?.returned != null),
-      },
       stale: {
         returnedThreadIds: [...returned].filter((id) => !liveIds.has(id)),
         seenKeys: [...seen].filter((key) => !needsReviewKeys.has(key)),
+      },
+      view: {
+        hasReturned: linked.some((pr) => pr.thread?.returned != null),
+        hasUnseen: [...needsReviewKeys].some((key) => !seen.has(key)),
+        loadedAt,
+        needsReview: sectionOf(needsReview),
+        reviewed: sectionOf(linked.filter(isReviewed)),
+        truncated,
       },
     };
   }
@@ -538,7 +538,7 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
       result = { kind: "ok", ...(await load()) };
     } catch (error) {
       const previous = await readStored().catch(() => null);
-      result = { kind: "error", message: errorText(error), lastGood: previous && viewOf(previous) };
+      result = { kind: "error", lastGood: previous && viewOf(previous), message: errorText(error) };
     }
     await store(result).catch((error) =>
       deps.warn(`Review queue store failed: ${errorText(error)}`),
@@ -759,18 +759,18 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
   }
 
   return {
-    getReviewQueue,
-    refreshReviewQueue,
-    startReview,
     archiveReview,
-    markReviewed,
+    getReviewQueue,
+    markCommentsSeen,
     markNeedsReview,
     markQueueSeen,
+    markReviewed,
+    markThreadOpened,
     newCommentBasis,
-    markCommentsSeen,
+    refreshReviewQueue,
+    run,
+    startReview,
     threadActive,
     threadStopped,
-    markThreadOpened,
-    run,
   };
 }

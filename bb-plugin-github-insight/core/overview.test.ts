@@ -8,12 +8,12 @@ import requiredChecksPage from "../test/fixtures/pr-cli-14583-overview-required-
 import { MAX_CONTEXT_PAGES, collectInsight } from "./overview";
 import type { GitHubReader } from "./overview";
 
-const recordedPages: Record<string, unknown> = { start: pageOne, MTAw: pageTwo };
+const recordedPages: Record<string, unknown> = { MTAw: pageTwo, start: pageOne };
 
 function recordedGitHub(overrides: Partial<GitHubReader> = {}): GitHubReader {
   return {
-    fetchOverviewPage: async (after) => recordedPages[after ?? "start"],
     fetchCheckRunDetails: async () => checkRunDetails,
+    fetchOverviewPage: async (after) => recordedPages[after ?? "start"],
     ...overrides,
   };
 }
@@ -31,13 +31,13 @@ function onlyPassingChecksPage(extraNodes: readonly unknown[] = []) {
                 commit: {
                   statusCheckRollup: {
                     contexts: {
-                      pageInfo: { hasNextPage: false, endCursor: null },
                       nodes: [
                         ...pageOne.data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup.contexts.nodes.filter(
                           (node) => node.conclusion === "SUCCESS",
                         ),
                         ...extraNodes,
                       ],
+                      pageInfo: { endCursor: null, hasNextPage: false },
                     },
                   },
                 },
@@ -57,8 +57,8 @@ function queuedPage(mergeQueueEntry: { position: number; state: string }) {
         ...pageOne.data.repository,
         pullRequest: {
           ...pageOne.data.repository.pullRequest,
-          mergeStateStatus: "BLOCKED",
           mergeQueueEntry,
+          mergeStateStatus: "BLOCKED",
         },
       },
     },
@@ -77,19 +77,19 @@ describe("collectInsight on PR 25337", () => {
     const { insight } = await collectInsight(recordedGitHub());
 
     expect(insight.pr).toEqual({
-      number: 25337,
-      title: "feat(*): add ootbDomainTypesIds constants and replace hardcoded domain type UUIDs",
-      state: "open",
-      url: "https://github.com/collibra/frontend/pull/25337",
-      headOid: "2c850077d3529aa67c8178c80d09517377124ea9",
-      headRefName: "feat/ootb-domain-type-ids",
-      headOwner: null,
-      isCrossRepository: false,
-      baseRefName: "master",
-      author: "koenvg",
       additions: 120,
-      deletions: 30,
+      author: "koenvg",
+      baseRefName: "master",
       changedFiles: 12,
+      deletions: 30,
+      headOid: "2c850077d3529aa67c8178c80d09517377124ea9",
+      headOwner: null,
+      headRefName: "feat/ootb-domain-type-ids",
+      isCrossRepository: false,
+      number: 25337,
+      state: "open",
+      title: "feat(*): add ootbDomainTypesIds constants and replace hardcoded domain type UUIDs",
+      url: "https://github.com/collibra/frontend/pull/25337",
     });
   });
 
@@ -160,17 +160,17 @@ describe("collectInsight on PR 25337", () => {
     );
 
     expect(a11y).toEqual({
+      failure: {
+        annotationCount: 1,
+        annotations: [
+          { line: 4092, message: "Process completed with exit code 1.", path: ".github" },
+        ],
+        reason: "Process completed with exit code 1.",
+      },
       name: "trigger-testing / a11y-test (1) / a11y-test",
+      required: false,
       status: "failed",
       url: "https://github.com/collibra/frontend/actions/runs/35973768789/job/107549950702",
-      required: false,
-      failure: {
-        reason: "Process completed with exit code 1.",
-        annotations: [
-          { path: ".github", line: 4092, message: "Process completed with exit code 1." },
-        ],
-        annotationCount: 1,
-      },
     });
   });
 
@@ -179,9 +179,9 @@ describe("collectInsight on PR 25337", () => {
     const e2e = insight.checks.find((check) => check.name === "run-e2e-tests-v4");
 
     expect(e2e).toMatchObject({
+      failure: { annotationCount: 0, annotations: [], reason: "" },
       status: "cancelled",
       url: expect.stringContaining("/job/107549298505"),
-      failure: { reason: "", annotations: [], annotationCount: 0 },
     });
   });
 
@@ -189,19 +189,19 @@ describe("collectInsight on PR 25337", () => {
     const { insight } = await collectInsight(recordedGitHub());
 
     expect(insight.reviewers.slice(0, 2)).toEqual([
-      { name: "workflows-frontend", kind: "team", state: "pending", codeOwner: true },
+      { codeOwner: true, kind: "team", name: "workflows-frontend", state: "pending" },
       {
-        name: "semantic-model-ontology-frontend",
-        kind: "team",
-        state: "pending",
         codeOwner: true,
+        kind: "team",
+        name: "semantic-model-ontology-frontend",
+        state: "pending",
       },
     ]);
     expect(insight.reviewers).toContainEqual({
-      name: "koenvangeert",
-      kind: "user",
-      state: "approved",
       codeOwner: false,
+      kind: "user",
+      name: "koenvangeert",
+      state: "approved",
     });
     expect(insight.reviewers).toHaveLength(11);
   });
@@ -221,11 +221,11 @@ describe("collectInsight on PR 25337", () => {
 
     const { insight } = await collectInsight(
       recordedGitHub({
-        fetchOverviewPage: async () => onlyPassingChecksPage(),
         fetchCheckRunDetails: async () => {
           detailCalls += 1;
           return checkRunDetails;
         },
+        fetchOverviewPage: async () => onlyPassingChecksPage(),
       }),
     );
 
@@ -238,11 +238,11 @@ describe("collectInsight waiting checks", () => {
   const uiReview = {
     __typename: "StatusContext",
     context: "UI Review",
-    state: "PENDING",
-    description: "Go review the new and updated UI",
-    targetUrl: "https://www.chromatic.com/review",
     createdAt: "2026-10-08T13:45:13Z",
+    description: "Go review the new and updated UI",
     isRequired: false,
+    state: "PENDING",
+    targetUrl: "https://www.chromatic.com/review",
   };
   const github = recordedGitHub({
     fetchOverviewPage: async () => onlyPassingChecksPage([uiReview]),
@@ -292,13 +292,13 @@ describe("collectInsight merge queue", () => {
     const requests = async (github: GitHubReader) => {
       const sent: string[] = [];
       await collectInsight({
-        fetchOverviewPage: (after) => {
-          sent.push(`overview:${after}`);
-          return github.fetchOverviewPage(after);
-        },
         fetchCheckRunDetails: (ids) => {
           sent.push(`details:${ids.join(",")}`);
           return github.fetchCheckRunDetails(ids);
+        },
+        fetchOverviewPage: (after) => {
+          sent.push(`overview:${after}`);
+          return github.fetchOverviewPage(after);
         },
       });
       return sent;
@@ -335,15 +335,15 @@ describe("collectInsight merge action", () => {
       data: {
         repository: {
           ...repository,
-          viewerDefaultMergeMethod: "SQUASH",
-          squashMergeAllowed: true,
           autoMergeAllowed: true,
           pullRequest: {
             ...repository.pullRequest,
-            mergeStateStatus: "CLEAN",
             isMergeQueueEnabled: false,
+            mergeStateStatus: "CLEAN",
             ...overrides,
           },
+          squashMergeAllowed: true,
+          viewerDefaultMergeMethod: "SQUASH",
         },
       },
     };
@@ -352,11 +352,11 @@ describe("collectInsight merge action", () => {
   const cancelledRun = {
     ...requiredChecksPage.data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup
       .contexts.nodes[0],
-    id: "cancelled-ci",
-    databaseId: 1,
-    name: "CI",
     conclusion: "CANCELLED",
+    databaseId: 1,
+    id: "cancelled-ci",
     isRequired: false,
+    name: "CI",
   };
 
   it.each([
@@ -371,22 +371,22 @@ describe("collectInsight merge action", () => {
       const nodes = [
         ...Array.from({ length: failed }, (_, index) => ({
           ...cancelledRun,
-          id: `failed-${index}`,
-          name: `failed-${index}`,
           conclusion: "FAILURE",
+          id: `failed-${index}`,
           isRequired,
+          name: `failed-${index}`,
         })),
         ...Array.from({ length: cancelled }, (_, index) => ({
           ...cancelledRun,
           id: `cancelled-${index}`,
-          name: `cancelled-${index}`,
           isRequired,
+          name: `cancelled-${index}`,
         })),
       ];
       const { insight } = await collectInsight(
         recordedGitHub({
           fetchOverviewPage: async () =>
-            readyPage({ mergeStateStatus, isMergeQueueEnabled, reviewDecision: "APPROVED" }, nodes),
+            readyPage({ isMergeQueueEnabled, mergeStateStatus, reviewDecision: "APPROVED" }, nodes),
         }),
       );
 
@@ -413,7 +413,7 @@ describe("collectInsight merge action", () => {
           recordedGitHub({
             fetchOverviewPage: async () =>
               readyPage(
-                { mergeStateStatus, isMergeQueueEnabled, reviewDecision: "APPROVED" },
+                { isMergeQueueEnabled, mergeStateStatus, reviewDecision: "APPROVED" },
                 nodes,
               ),
           }),
@@ -425,13 +425,13 @@ describe("collectInsight merge action", () => {
       expect.soft(initial.mergeAction).toEqual({ kind: "none" });
       expect.soft(initial.autoMergeAction).toEqual({ kind: "none" });
 
-      const rerun = { ...cancelled, id: "newer-ci", databaseId: 2 };
-      nodes = [cancelled, { ...rerun, status: "QUEUED", conclusion: null, startedAt: null }];
+      const rerun = { ...cancelled, databaseId: 2, id: "newer-ci" };
+      nodes = [cancelled, { ...rerun, conclusion: null, startedAt: null, status: "QUEUED" }];
       const queued = (await read()).insight;
       expect.soft(queued.blockers).toEqual([{ code: "checks_running", text: "1 check running" }]);
       expect.soft(queued.mergeAction).toEqual({ kind: "none" });
 
-      nodes = [cancelled, { ...rerun, status: "IN_PROGRESS", conclusion: null }];
+      nodes = [cancelled, { ...rerun, conclusion: null, status: "IN_PROGRESS" }];
       const running = (await read()).insight;
       expect.soft(running.blockers).toEqual([{ code: "checks_running", text: "1 check running" }]);
       expect.soft(running.mergeAction).toEqual({ kind: "none" });
@@ -449,11 +449,11 @@ describe("collectInsight merge action", () => {
         {
           __typename: "StatusContext",
           context: "UI Review",
-          state: "PENDING",
-          description: "Review the UI",
-          targetUrl: "https://example.com/review",
           createdAt: "2026-10-08T13:45:00Z",
+          description: "Review the UI",
           isRequired,
+          state: "PENDING",
+          targetUrl: "https://example.com/review",
         },
       ];
       const waiting = (await read()).insight;
@@ -462,7 +462,7 @@ describe("collectInsight merge action", () => {
         .toEqual([{ code: "checks_waiting", text: "UI Review waiting for you" }]);
       expect.soft(waiting.mergeAction).toEqual({ kind: "none" });
 
-      nodes = [cancelled, passed, { ...cancelled, name: "not-needed", conclusion: "SKIPPED" }];
+      nodes = [cancelled, passed, { ...cancelled, conclusion: "SKIPPED", name: "not-needed" }];
       const successful = (await read()).insight;
       expect.soft(successful.blockers).toEqual([]);
       expect.soft(successful.mergeAction).toEqual(readyAction);
@@ -549,21 +549,21 @@ describe("collectInsight on cli/cli PR 14583", () => {
     const { insight } = await collectInsight(cliGitHub());
 
     expect(insight.pr).toMatchObject({
-      headRefName: "bagtoad/add-accessibility-md",
-      headOwner: null,
-      isCrossRepository: false,
-      baseRefName: "trunk",
-      author: "BagToad",
       additions: 122,
-      deletions: 0,
+      author: "BagToad",
+      baseRefName: "trunk",
       changedFiles: 1,
+      deletions: 0,
+      headOwner: null,
+      headRefName: "bagtoad/add-accessibility-md",
+      isCrossRepository: false,
     });
   });
 
   it("names the fork owner of a fork PR", async () => {
     const { insight } = await collectInsight(
       cliGitHub(
-        withPullRequest({ isCrossRepository: true, headRepositoryOwner: { login: "alice" } }),
+        withPullRequest({ headRepositoryOwner: { login: "alice" }, isCrossRepository: true }),
       ),
     );
 
@@ -583,11 +583,11 @@ describe("collectInsight on cli/cli PR 14583", () => {
     );
 
     expect(required).toEqual({
+      "build (macos-latest)": true,
       "build (ubuntu-latest)": true,
       "build (windows-latest)": true,
-      "build (macos-latest)": true,
-      "label-external / label_issues": false,
       "close-from-default-branch / close-from-default-branch": false,
+      "label-external / label_issues": false,
     });
   });
 

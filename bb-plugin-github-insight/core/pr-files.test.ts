@@ -5,13 +5,13 @@ import type { ReviewFile } from "./pr-files";
 
 function restFile(fields: Record<string, unknown>) {
   return {
-    sha: "abc",
     additions: 1,
-    deletions: 1,
-    changes: 2,
     blob_url: "https://github.com/o/r/blob/abc/a.ts",
-    raw_url: "https://github.com/o/r/raw/abc/a.ts",
+    changes: 2,
     contents_url: "https://api.github.com/repos/o/r/contents/a.ts",
+    deletions: 1,
+    raw_url: "https://github.com/o/r/raw/abc/a.ts",
+    sha: "abc",
     ...fields,
   };
 }
@@ -19,14 +19,14 @@ function restFile(fields: Record<string, unknown>) {
 describe("parsePrFiles", () => {
   it("reads path, status, and patch of a normal file", () => {
     const [file] = parsePrFiles([
-      [restFile({ filename: "src/a.ts", status: "modified", patch: "@@ -1 +1 @@\n-a\n+b" })],
+      [restFile({ filename: "src/a.ts", patch: "@@ -1 +1 @@\n-a\n+b", status: "modified" })],
     ]);
 
     expect(file).toEqual({
+      patch: "@@ -1 +1 @@\n-a\n+b",
       path: "src/a.ts",
       previousPath: null,
       status: "modified",
-      patch: "@@ -1 +1 @@\n-a\n+b",
     });
   });
 
@@ -35,9 +35,9 @@ describe("parsePrFiles", () => {
       [
         restFile({
           filename: "src/b.ts",
+          patch: "@@ -1 +1 @@\n-a\n+b",
           previous_filename: "src/a.ts",
           status: "renamed",
-          patch: "@@ -1 +1 @@\n-a\n+b",
         }),
       ],
     ]);
@@ -47,10 +47,10 @@ describe("parsePrFiles", () => {
 
   it("gives a null patch for a file that GitHub sends without one", () => {
     const [file] = parsePrFiles([
-      [restFile({ filename: "logo.png", status: "added", changes: 0 })],
+      [restFile({ changes: 0, filename: "logo.png", status: "added" })],
     ]);
 
-    expect(file).toMatchObject({ path: "logo.png", patch: null });
+    expect(file).toMatchObject({ patch: null, path: "logo.png" });
   });
 
   it("joins all pages in the order GitHub returns them", () => {
@@ -155,7 +155,7 @@ describe("gitPatch", () => {
   const hunk = "@@ -1 +1 @@\n-a\n+b";
 
   function file(fields: Partial<ReviewFile>): ReviewFile {
-    return { path: "src/a.ts", previousPath: null, status: "modified", patch: hunk, ...fields };
+    return { patch: hunk, path: "src/a.ts", previousPath: null, status: "modified", ...fields };
   }
 
   it("adds the file headers to a modified file", () => {

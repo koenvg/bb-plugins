@@ -3,15 +3,15 @@ import { createReviewedMarks } from "./reviewed-marks";
 
 function fakeKv(entries = new Map<string, unknown>()) {
   return {
-    entries,
-    get: async <T>(key: string) => entries.get(key) as T | undefined,
-    set: async (key: string, value: unknown) => {
-      entries.set(key, structuredClone(value));
-    },
     delete: async (key: string) => {
       entries.delete(key);
     },
+    entries,
+    get: async <T>(key: string) => entries.get(key) as T | undefined,
     list: async (prefix: string) => [...entries.keys()].filter((key) => key.startsWith(prefix)),
+    set: async (key: string, value: unknown) => {
+      entries.set(key, structuredClone(value));
+    },
   };
 }
 
@@ -19,10 +19,10 @@ describe("reviewed marks", () => {
   it("lists a saved mark with its head commit", async () => {
     const marks = createReviewedMarks(fakeKv(), () => 7);
 
-    await marks.save({ owner: "acme", repo: "api", number: 15 }, "abc123");
+    await marks.save({ number: 15, owner: "acme", repo: "api" }, "abc123");
 
     expect(await marks.list()).toEqual([
-      { ref: { owner: "acme", repo: "api", number: 15 }, headOid: "abc123", markedAt: 7 },
+      { headOid: "abc123", markedAt: 7, ref: { number: 15, owner: "acme", repo: "api" } },
     ]);
   });
 
@@ -30,20 +30,20 @@ describe("reviewed marks", () => {
     const kv = fakeKv();
     const marks = createReviewedMarks(kv, () => 1);
 
-    await marks.save({ owner: "Acme", repo: "API", number: 15 }, "abc123");
-    await marks.save({ owner: "acme", repo: "api", number: 15 }, "def456");
+    await marks.save({ number: 15, owner: "Acme", repo: "API" }, "abc123");
+    await marks.save({ number: 15, owner: "acme", repo: "api" }, "def456");
 
     expect([...kv.entries.keys()]).toEqual(["reviewed:acme/api#15"]);
     expect(await marks.list()).toEqual([
-      { ref: { owner: "acme", repo: "api", number: 15 }, headOid: "def456", markedAt: 1 },
+      { headOid: "def456", markedAt: 1, ref: { number: 15, owner: "acme", repo: "api" } },
     ]);
   });
 
   it("deletes a mark", async () => {
     const marks = createReviewedMarks(fakeKv(), () => 1);
-    await marks.save({ owner: "acme", repo: "api", number: 15 }, "abc123");
+    await marks.save({ number: 15, owner: "acme", repo: "api" }, "abc123");
 
-    await marks.delete({ owner: "ACME", repo: "api", number: 15 });
+    await marks.delete({ number: 15, owner: "ACME", repo: "api" });
 
     expect(await marks.list()).toEqual([]);
   });
@@ -53,7 +53,7 @@ describe("reviewed marks", () => {
       new Map<string, unknown>([
         [
           "reviewed:acme/api#15",
-          { v: 2, owner: "acme", repo: "api", number: 15, headOid: "abc123", markedAt: 1 },
+          { headOid: "abc123", markedAt: 1, number: 15, owner: "acme", repo: "api", v: 2 },
         ],
         ["summary:acme/api#15", { body: "x" }],
       ]),
@@ -64,13 +64,13 @@ describe("reviewed marks", () => {
 
   it("reads the mark of one PR without regard to case", async () => {
     const marks = createReviewedMarks(fakeKv(), () => 7);
-    await marks.save({ owner: "acme", repo: "api", number: 15 }, "abc123");
+    await marks.save({ number: 15, owner: "acme", repo: "api" }, "abc123");
 
-    expect(await marks.get({ owner: "Acme", repo: "API", number: 15 })).toEqual({
-      ref: { owner: "acme", repo: "api", number: 15 },
+    expect(await marks.get({ number: 15, owner: "Acme", repo: "API" })).toEqual({
       headOid: "abc123",
       markedAt: 7,
+      ref: { number: 15, owner: "acme", repo: "api" },
     });
-    expect(await marks.get({ owner: "acme", repo: "api", number: 16 })).toBeNull();
+    expect(await marks.get({ number: 16, owner: "acme", repo: "api" })).toBeNull();
   });
 });

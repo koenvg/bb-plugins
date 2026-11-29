@@ -7,9 +7,9 @@ import type { PrResolution } from "../pr-lookup";
 import { createTimelineService } from "./timeline-service";
 
 const target = {
-  ref: { owner: "cli", repo: "cli", number: 14578 },
   hostId: "host-1",
   openOnBb: true,
+  ref: { number: 14578, owner: "cli", repo: "cli" },
 };
 
 type Deps = Parameters<typeof createTimelineService>[0];
@@ -20,22 +20,22 @@ function serviceWith(overrides: Partial<Deps> = {}) {
   const published: unknown[] = [];
   const clock = { now: 0 };
   const service = createTimelineService({
-    publish: (update) => published.push(update),
-    now: () => clock.now,
-    resolvePr: async (): Promise<PrResolution> => ({ kind: "pr", target }),
-    fetchTimelinePage: async (prTarget, before) => {
-      pages.push([prTarget, before]);
-      return timelines["cli-14578"];
-    },
     addComment: async (prTarget, request) => {
       comments.push([prTarget, request]);
       return { data: {} };
     },
+    fetchTimelinePage: async (prTarget, before) => {
+      pages.push([prTarget, before]);
+      return timelines["cli-14578"];
+    },
     newCommentBasis: async () => ({ markedAt: null, seen: new Set<string>() }),
+    now: () => clock.now,
+    publish: (update) => published.push(update),
+    resolvePr: async (): Promise<PrResolution> => ({ kind: "pr", target }),
     signMedia: (markdown) => markdown,
     ...overrides,
   });
-  return { service, pages, comments, published, clock };
+  return { clock, comments, pages, published, service };
 }
 
 function withoutLastReply() {
@@ -56,7 +56,7 @@ describe("timeline service", () => {
     const result = await service.getTimeline("thr_1", null);
 
     expect(pages).toEqual([[target, null]]);
-    expect(result).toMatchObject({ kind: "ok", olderCursor: null, locked: false });
+    expect(result).toMatchObject({ kind: "ok", locked: false, olderCursor: null });
     expect(result.kind === "ok" && result.events.at(-1)?.kind).toBe("merged");
   });
 
@@ -184,13 +184,13 @@ describe("timeline service", () => {
     const { service, comments } = serviceWith();
 
     const result = await service.addPrComment({
-      threadId: "thr_1",
-      prNodeId: "PR_1",
       body: "Thanks, fixed",
+      prNodeId: "PR_1",
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "ok" });
-    expect(comments).toEqual([[target, { subjectId: "PR_1", body: "Thanks, fixed" }]]);
+    expect(comments).toEqual([[target, { body: "Thanks, fixed", subjectId: "PR_1" }]]);
   });
 
   it("returns a GitHub rejection of a comment as an error", async () => {
@@ -201,7 +201,7 @@ describe("timeline service", () => {
     });
 
     expect(
-      await service.addPrComment({ threadId: "thr_1", prNodeId: "PR_1", body: "Thanks" }),
+      await service.addPrComment({ body: "Thanks", prNodeId: "PR_1", threadId: "thr_1" }),
     ).toEqual({ kind: "error", message: expect.stringMatching(/rate limit/i) });
   });
 
@@ -209,7 +209,7 @@ describe("timeline service", () => {
     const { service, comments } = serviceWith({ resolvePr: async () => ({ kind: "no_pr" }) });
 
     expect(
-      await service.addPrComment({ threadId: "thr_1", prNodeId: "PR_1", body: "Thanks" }),
+      await service.addPrComment({ body: "Thanks", prNodeId: "PR_1", threadId: "thr_1" }),
     ).toEqual({ kind: "error", message: "No pull request for this thread" });
     expect(comments).toEqual([]);
   });
@@ -224,7 +224,7 @@ describe("timeline service", () => {
           return current;
         },
       });
-      return { ...deps, reads, change: () => (current = withoutLastReply()) };
+      return { ...deps, change: () => (current = withoutLastReply()), reads };
     }
 
     async function settle() {

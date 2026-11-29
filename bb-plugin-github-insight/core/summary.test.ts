@@ -14,49 +14,49 @@ import {
 } from "./summary";
 import type { PrSummary } from "./summary";
 
-const recordedPages: Record<string, unknown> = { start: pageOne, MTAw: pageTwo };
+const recordedPages: Record<string, unknown> = { MTAw: pageTwo, start: pageOne };
 const refreshedAt = Date.parse("2026-09-24T10:00:00Z");
 
 async function recordedInsight(): Promise<PrInsight> {
   const { insight } = await collectInsight({
-    fetchOverviewPage: async (after) => recordedPages[after ?? "start"],
     fetchCheckRunDetails: async () => checkRunDetails,
+    fetchOverviewPage: async (after) => recordedPages[after ?? "start"],
   });
   return insight;
 }
 
 function check(name: string, status: Check["status"]): Check {
-  return { name, status, url: null, required: false, failure: null };
+  return { failure: null, name, required: false, status, url: null };
 }
 
 function reviewer(name: string, overrides: Partial<Reviewer> = {}): Reviewer {
-  return { name, kind: "user", state: "pending", codeOwner: false, ...overrides };
+  return { codeOwner: false, kind: "user", name, state: "pending", ...overrides };
 }
 
 function insight(overrides: Partial<PrInsight> = {}): PrInsight {
   return {
-    pr: {
-      number: 1,
-      title: "t",
-      state: "open",
-      url: "https://github.com/o/r/pull/1",
-      headOid: "abc",
-      headRefName: "feature",
-      headOwner: null,
-      isCrossRepository: false,
-      baseRefName: "main",
-      author: "koenvg",
-      additions: 1,
-      deletions: 0,
-      changedFiles: 1,
-    },
-    mergeAction: { kind: "none" },
-    blockers: [],
-    reviewers: [],
-    checks: [],
-    mergeQueue: null,
     autoMergeAction: { kind: "none" },
+    blockers: [],
     canUpdateBranch: false,
+    checks: [],
+    mergeAction: { kind: "none" },
+    mergeQueue: null,
+    pr: {
+      additions: 1,
+      author: "koenvg",
+      baseRefName: "main",
+      changedFiles: 1,
+      deletions: 0,
+      headOid: "abc",
+      headOwner: null,
+      headRefName: "feature",
+      isCrossRepository: false,
+      number: 1,
+      state: "open",
+      title: "t",
+      url: "https://github.com/o/r/pull/1",
+    },
+    reviewers: [],
     ...overrides,
   };
 }
@@ -64,9 +64,9 @@ function insight(overrides: Partial<PrInsight> = {}): PrInsight {
 describe("buildSummary on PR 25337", () => {
   it("gives the version 1 summary with counts, names, and blocker codes", async () => {
     const summary = buildSummary({
+      error: null,
       insight: await recordedInsight(),
       refreshedAt,
-      error: null,
     });
 
     expect(summary).toMatchInlineSnapshot(`
@@ -114,7 +114,7 @@ describe("buildSummary on PR 25337", () => {
 
   it("stays under 4 KiB and holds no annotation text", async () => {
     const recorded = await recordedInsight();
-    const json = JSON.stringify(buildSummary({ insight: recorded, refreshedAt, error: null }));
+    const json = JSON.stringify(buildSummary({ error: null, insight: recorded, refreshedAt }));
 
     expect(new TextEncoder().encode(json).length).toBeLessThan(MAX_SUMMARY_BYTES);
     const failureTexts = recorded.checks
@@ -135,7 +135,7 @@ describe("buildSummary", () => {
   it("keeps the first 5 failed check names", () => {
     const checks = [1, 2, 3, 4, 5, 6].map((index) => check(`check ${index}`, "failed"));
 
-    const summary = buildSummary({ insight: insight({ checks }), refreshedAt, error: null });
+    const summary = buildSummary({ error: null, insight: insight({ checks }), refreshedAt });
 
     expect(summary.checks.failed).toBe(6);
     expect(summary.checks.failedNames).toEqual([
@@ -149,12 +149,12 @@ describe("buildSummary", () => {
 
   it("counts waiting checks apart from running checks and keeps the blocker code", () => {
     const summary = buildSummary({
+      error: null,
       insight: insight({
-        checks: [check("UI Review", "waiting"), check("lint", "passed")],
         blockers: [{ code: "checks_waiting", text: "UI Review waiting for you" }],
+        checks: [check("UI Review", "waiting"), check("lint", "passed")],
       }),
       refreshedAt,
-      error: null,
     });
 
     expect(summary.version).toBe(1);
@@ -165,19 +165,19 @@ describe("buildSummary", () => {
 
   it("marks pending teams and counts reviewers by state", () => {
     const reviewers = [
-      reviewer("ai-governance", { kind: "team", codeOwner: true }),
+      reviewer("ai-governance", { codeOwner: true, kind: "team" }),
       reviewer("alice"),
       reviewer("bob", { state: "approved" }),
       reviewer("carol", { state: "changes_requested" }),
       reviewer("dave", { state: "commented" }),
     ];
 
-    const summary = buildSummary({ insight: insight({ reviewers }), refreshedAt, error: null });
+    const summary = buildSummary({ error: null, insight: insight({ reviewers }), refreshedAt });
 
     expect(summary.reviewers).toEqual({
-      pending: 2,
       approved: 1,
       changesRequested: 1,
+      pending: 2,
       pendingNames: ["ai-governance (team)", "alice"],
     });
   });
@@ -192,9 +192,9 @@ describe("buildSummary", () => {
     const reviewers = [1, 2, 3, 4, 5].map((index) => reviewer(`${index}${long}`));
 
     const summary = buildSummary({
+      error: long,
       insight: insight({ checks, reviewers }),
       refreshedAt,
-      error: long,
     });
 
     expect(new TextEncoder().encode(JSON.stringify(summary)).length).toBeLessThan(
@@ -204,31 +204,31 @@ describe("buildSummary", () => {
 
   it("gives the queue entry and no blockers for a queued PR", () => {
     const summary = buildSummary({
+      error: null,
       insight: insight({ mergeQueue: { position: 2, state: "queued" } }),
       refreshedAt,
-      error: null,
     });
 
     expect(summary).toMatchObject({
-      version: 1,
-      mergeQueue: { position: 2, state: "queued" },
       blockers: [],
+      mergeQueue: { position: 2, state: "queued" },
+      version: 1,
     });
   });
 
   it("gives a null queue entry for a PR not in a queue", () => {
-    expect(buildSummary({ insight: insight(), refreshedAt, error: null }).mergeQueue).toBeNull();
+    expect(buildSummary({ error: null, insight: insight(), refreshedAt }).mergeQueue).toBeNull();
   });
 
   it("keeps the time of the last good refresh and the error", () => {
-    const summary = buildSummary({ insight: insight(), refreshedAt, error: "rate limited" });
+    const summary = buildSummary({ error: "rate limited", insight: insight(), refreshedAt });
 
-    expect(summary).toMatchObject({ updatedAt: "2026-09-24T10:00:00.000Z", error: "rate limited" });
+    expect(summary).toMatchObject({ error: "rate limited", updatedAt: "2026-09-24T10:00:00.000Z" });
   });
 });
 
 describe("shouldWriteSummary", () => {
-  const written = buildSummary({ insight: insight(), refreshedAt, error: null });
+  const written = buildSummary({ error: null, insight: insight(), refreshedAt });
   const later = (ms: number) => refreshedAt + ms;
   const refreshedLater = (ms: number): PrSummary => ({
     ...written,

@@ -8,7 +8,7 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 const PATCH = "@@ -1,3 +1,3 @@\n keep\n-old\n+new\n keep";
 
 function file(path: string, patch: string | null = PATCH): ReviewFile {
-  return { path, previousPath: null, status: "modified", patch };
+  return { patch, path, previousPath: null, status: "modified" };
 }
 
 function identityOf(reviewFile: ReviewFile): string {

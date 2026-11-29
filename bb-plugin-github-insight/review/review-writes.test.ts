@@ -4,30 +4,30 @@ import type { ReviewLoad } from "./review-service";
 import { createReviewWrites } from "./review-writes";
 
 const target = {
-  ref: { owner: "collibra", repo: "frontend", number: 25259 },
   hostId: "host-1",
   openOnBb: true,
+  ref: { number: 25259, owner: "collibra", repo: "frontend" },
 };
 const loaded: ReviewLoad = {
-  kind: "ok",
-  target,
   allThreadsRead: true,
+  kind: "ok",
   review: {
+    commentDrafts: [],
+    drafts: {},
+    files: [],
     head: {
-      prNodeId: "PR_1",
       oid: "def456",
+      prNodeId: "PR_1",
       state: "OPEN",
       viewerIsAuthor: false,
       viewerReview: null,
     },
-    files: [],
-    threads: { placed: [], outdated: [] },
-    drafts: {},
-    commentDrafts: [],
-    summaryDraft: null,
-    viewedMarks: {},
     newCommentIds: [],
+    summaryDraft: null,
+    threads: { outdated: [], placed: [] },
+    viewedMarks: {},
   },
+  target,
 };
 
 type Deps = Parameters<typeof createReviewWrites>[0];
@@ -36,28 +36,28 @@ function writesWith(overrides: Partial<Deps> = {}) {
   const refreshed: string[] = [];
   const marked: unknown[] = [];
   const writes = createReviewWrites({
-    resolvePr: async () => ({ kind: "pr" as const, target }),
-    replyToThread: async () => ({ data: {} }),
-    setThreadResolved: async () => ({ data: {} }),
-    loadReview: async () => loaded,
-    submitReview: async () => ({ data: {} }),
+    createLocalCommentDraft: async () => ({ draftId: "n1", kind: "created" }),
     drafts: { delete: async () => {} } as unknown as DraftStore,
-    publish: () => {},
-    publishDrafts: () => {},
     loadBasis: async () => ({ kind: "no_pr" as const }),
-    refreshAfterWrite: async (threadId) => {
-      refreshed.push(threadId);
-    },
+    loadReview: async () => loaded,
     markReviewed: async (ref, commitOid) => {
       marked.push([ref, commitOid]);
       return { kind: "ok" };
     },
     now: () => 1,
-    createLocalCommentDraft: async () => ({ kind: "created", draftId: "n1" }),
+    publish: () => {},
+    publishDrafts: () => {},
+    refreshAfterWrite: async (threadId) => {
+      refreshed.push(threadId);
+    },
+    replyToThread: async () => ({ data: {} }),
+    resolvePr: async () => ({ kind: "pr" as const, target }),
+    setThreadResolved: async () => ({ data: {} }),
+    submitReview: async () => ({ data: {} }),
     warn: () => {},
     ...overrides,
   });
-  return { writes, refreshed, marked };
+  return { marked, refreshed, writes };
 }
 
 const failing = async () => {
@@ -73,10 +73,10 @@ describe("review writes", () => {
     });
 
     const result = await writes.reply({
-      threadId: "thr_1",
-      reviewThreadId: "PRRT_a",
       body: "Done",
       resolve: false,
+      reviewThreadId: "PRRT_a",
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "posted", pendingReviewUrl: null, resolveError: null });
@@ -90,7 +90,7 @@ describe("review writes", () => {
     async (resolved) => {
       const { writes, refreshed } = writesWith();
 
-      await writes.setResolved({ threadId: "thr_1", reviewThreadId: "PRRT_a", resolved });
+      await writes.setResolved({ resolved, reviewThreadId: "PRRT_a", threadId: "thr_1" });
 
       expect(refreshed).toEqual(["thr_1"]);
     },
@@ -100,10 +100,10 @@ describe("review writes", () => {
     const { writes, refreshed } = writesWith();
 
     await writes.reply({
-      threadId: "thr_1",
-      reviewThreadId: "PRRT_a",
       body: "Done",
       resolve: true,
+      reviewThreadId: "PRRT_a",
+      threadId: "thr_1",
     });
 
     expect(refreshed).toEqual(["thr_1"]);
@@ -113,10 +113,10 @@ describe("review writes", () => {
     const { writes, refreshed } = writesWith();
 
     await writes.reply({
-      threadId: "thr_1",
-      reviewThreadId: "PRRT_a",
       body: "Done",
       resolve: false,
+      reviewThreadId: "PRRT_a",
+      threadId: "thr_1",
     });
 
     expect(refreshed).toEqual([]);
@@ -125,12 +125,12 @@ describe("review writes", () => {
   it("does not refresh the PR insight when the resolve fails", async () => {
     const { writes, refreshed } = writesWith({ setThreadResolved: failing });
 
-    await writes.setResolved({ threadId: "thr_1", reviewThreadId: "PRRT_a", resolved: true });
+    await writes.setResolved({ resolved: true, reviewThreadId: "PRRT_a", threadId: "thr_1" });
     await writes.reply({
-      threadId: "thr_1",
-      reviewThreadId: "PRRT_a",
       body: "Done",
       resolve: true,
+      reviewThreadId: "PRRT_a",
+      threadId: "thr_1",
     });
 
     expect(refreshed).toEqual([]);
@@ -140,10 +140,10 @@ describe("review writes", () => {
     const { writes, refreshed } = writesWith({ replyToThread: failing });
 
     await writes.reply({
-      threadId: "thr_1",
-      reviewThreadId: "PRRT_a",
       body: "Done",
       resolve: true,
+      reviewThreadId: "PRRT_a",
+      threadId: "thr_1",
     });
 
     expect(refreshed).toEqual([]);
@@ -153,15 +153,15 @@ describe("review writes", () => {
     const { writes } = writesWith({ refreshAfterWrite: failing });
 
     const resolved = await writes.setResolved({
-      threadId: "thr_1",
-      reviewThreadId: "PRRT_a",
       resolved: true,
+      reviewThreadId: "PRRT_a",
+      threadId: "thr_1",
     });
     const posted = await writes.reply({
-      threadId: "thr_1",
-      reviewThreadId: "PRRT_a",
       body: "Done",
       resolve: true,
+      reviewThreadId: "PRRT_a",
+      threadId: "thr_1",
     });
 
     expect(resolved).toEqual({ kind: "ok" });
@@ -177,7 +177,7 @@ describe("review writes", () => {
       warn: (message) => warnings.push(message),
     });
 
-    const result = await writes.submitReview({ threadId: "thr_1", event: "APPROVE", body: "" });
+    const result = await writes.submitReview({ body: "", event: "APPROVE", threadId: "thr_1" });
 
     expect(result).toEqual({ kind: "submitted" });
     expect(refreshed).toEqual(["thr_1"]);
@@ -192,7 +192,7 @@ describe("review writes", () => {
       refreshAfterWrite: failing,
     });
 
-    expect(await writes.submitReview({ threadId: "thr_1", event: "APPROVE", body: "" })).toEqual({
+    expect(await writes.submitReview({ body: "", event: "APPROVE", threadId: "thr_1" })).toEqual({
       kind: "submitted",
     });
   });
@@ -202,22 +202,22 @@ describe("review writes", () => {
   it("marks the PR reviewed at the head after a submit without comment drafts", async () => {
     const { writes, marked } = writesWith({ drafts: noDraftsLeft });
 
-    await writes.submitReview({ threadId: "thr_1", event: "APPROVE", body: "" });
+    await writes.submitReview({ body: "", event: "APPROVE", threadId: "thr_1" });
 
     expect(marked).toEqual([[target.ref, "def456"]]);
   });
 
   it("marks the PR reviewed at the commit of older comment drafts", async () => {
     const commentDraft = {
-      id: "d1",
-      path: "a.ts",
-      side: "RIGHT",
-      line: 3,
-      startLine: null,
       body: "Nit",
       commitOid: "abc123",
-      updatedAt: 1,
+      id: "d1",
+      line: 3,
+      path: "a.ts",
+      side: "RIGHT",
       source: "agent",
+      startLine: null,
+      updatedAt: 1,
     };
     const { writes, marked } = writesWith({
       drafts: noDraftsLeft,
@@ -227,7 +227,7 @@ describe("review writes", () => {
           : loaded) as ReviewLoad,
     });
 
-    await writes.submitReview({ threadId: "thr_1", event: "COMMENT", body: "" });
+    await writes.submitReview({ body: "", event: "COMMENT", threadId: "thr_1" });
 
     expect(marked).toEqual([[target.ref, "abc123"]]);
   });
@@ -244,7 +244,7 @@ describe("review writes", () => {
           : loaded) as ReviewLoad,
     });
 
-    await writes.submitReview({ threadId: "thr_1", event: "COMMENT", body: "Thanks" });
+    await writes.submitReview({ body: "Thanks", event: "COMMENT", threadId: "thr_1" });
 
     expect(marked).toEqual([]);
   });
@@ -252,7 +252,7 @@ describe("review writes", () => {
   it("does not mark the PR reviewed when GitHub rejects the submit", async () => {
     const { writes, marked } = writesWith({ drafts: noDraftsLeft, submitReview: failing });
 
-    await writes.submitReview({ threadId: "thr_1", event: "APPROVE", body: "" });
+    await writes.submitReview({ body: "", event: "APPROVE", threadId: "thr_1" });
 
     expect(marked).toEqual([]);
   });
@@ -263,7 +263,7 @@ describe("review writes", () => {
       markReviewed: async () => ({ kind: "error", message: "disk full" }),
     });
 
-    expect(await writes.submitReview({ threadId: "thr_1", event: "APPROVE", body: "" })).toEqual({
+    expect(await writes.submitReview({ body: "", event: "APPROVE", threadId: "thr_1" })).toEqual({
       kind: "submitted",
       markError: "disk full",
     });
