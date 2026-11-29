@@ -37,17 +37,17 @@ export function renderSidebarSlot<Props extends object>(
           ["archive", "archive", {}],
           ["delete", "requestDelete", {}],
         ].map(([id, method, fields]) => ({
-          key: `bb--core/${id}`,
-          pluginId: "bb--core",
-          group: "",
           action: {
-            label: String(id),
             icon: "Pin" as const,
+            label: String(id),
             run: () =>
               Promise.try(() => {
                 calls.push({ method: String(method), threadId: thread.id, ...(fields as object) });
               }),
           },
+          group: "",
+          key: `bb--core/${id}`,
+          pluginId: "bb--core",
         }))),
   });
   return {

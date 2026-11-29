@@ -28,11 +28,11 @@ function setup() {
   const store = createStore(bb);
   registerTasksApi(bb, store);
   const db = bb.storage.database();
-  const project = store.tasks.createProject({ name: "Duration", prefix: "DUR", color: "blue" });
-  const task = store.tasks.createTask({ projectId: project.id, title: "Elapsed", status: "todo" });
+  const project = store.tasks.createProject({ color: "blue", name: "Duration", prefix: "DUR" });
+  const task = store.tasks.createTask({ projectId: project.id, status: "todo", title: "Elapsed" });
   const call = (method: string, input: unknown) => harness.behavior.callRpc(method, input);
   const transition = async (status: TaskStatus, changedAt: string) => {
-    await call("updateTask", { taskId: task.id, status });
+    await call("updateTask", { status, taskId: task.id });
     db.prepare(`UPDATE task_status_transitions SET changed_at = ?
       WHERE id = (SELECT MAX(id) FROM task_status_transitions WHERE task_id = ?)`).run(
       changedAt,
@@ -42,15 +42,15 @@ function setup() {
   const lookup = async () =>
     tasksRpcContract.getTaskByKey.output.parse(await call("getTaskByKey", { taskKey: task.key }))
       .task ?? missingValue("Expected a non-null value");
-  return { store, db, project, task, call, transition, lookup };
+  return { call, db, lookup, project, store, task, transition };
 }
 
 const completed = {
-  kind: "completed",
-  startedAt: "2026-10-19T09:00:00.000Z",
   completedAt: "2026-10-21T17:00:00.000Z",
-  milliseconds: 201_600_000,
   interrupted: false,
+  kind: "completed",
+  milliseconds: 201_600_000,
+  startedAt: "2026-10-19T09:00:00.000Z",
   statisticsEligible: true,
 } as const;
 
@@ -109,30 +109,30 @@ describe("single-task duration from persisted status history", () => {
       }),
     );
     expect(created.ok && created.task.duration).toEqual({
+      interrupted: false,
       kind: "unavailable",
       reason: "missing-start",
-      interrupted: false,
       statisticsEligible: false,
     });
     await f.transition("in_progress", completed.startedAt);
     const unfinished = await f.lookup();
     expect(unfinished.duration).toEqual({
+      interrupted: false,
       kind: "unfinished",
       startedAt: completed.startedAt,
-      interrupted: false,
       statisticsEligible: false,
     });
     const done = tasksRpcContract.boardMove.output.parse(
-      await f.call("boardMove", { taskId: f.task.id, status: "done" }),
+      await f.call("boardMove", { status: "done", taskId: f.task.id }),
     );
     expect(done.ok && done.task.duration.kind).toBe("completed");
     const canceled = tasksRpcContract.updateTask.output.parse(
-      await f.call("updateTask", { taskId: f.task.id, status: "canceled" }),
+      await f.call("updateTask", { status: "canceled", taskId: f.task.id }),
     );
     expect(canceled.ok && canceled.task.duration).toEqual({
+      interrupted: false,
       kind: "excluded",
       reason: "canceled",
-      interrupted: false,
       statisticsEligible: false,
     });
     await f.transition("in_progress", "2026-10-21T10:00:00.000Z");
@@ -177,11 +177,11 @@ describe("single-task duration from persisted status history", () => {
       f.store.tasks.createTask({ projectId: f.project.id, title: `Bulk ${index}` });
     }
     f.store.tasks.upsertTaskThread({
+      liveStatus: "idle",
+      presetName: "Fixture",
       taskId: f.task.id,
       threadId: "thr_fixture",
-      presetName: "Fixture",
       title: "Worker",
-      liveStatus: "idle",
     });
     const list = tasksRpcContract.listTasks.output.parse(
       await f.call("listTasks", { projectId: f.project.id }),
@@ -207,8 +207,8 @@ describe("duration transport invariants", () => {
     expect(
       taskDurationSchema.parse({
         ...completed,
-        milliseconds: 0,
         interrupted: true,
+        milliseconds: 0,
         statisticsEligible: false,
       }),
     ).toMatchObject({ milliseconds: 0 });
@@ -226,15 +226,15 @@ describe("duration transport invariants", () => {
     expect(taskDurationSchema.safeParse({ ...completed, ...patch }).success).toBe(false);
   });
   it.each([
-    { kind: "unfinished", startedAt: "start", interrupted: false, statisticsEligible: true },
-    { kind: "excluded", reason: "missing-start", interrupted: false, statisticsEligible: false },
-    { kind: "unavailable", reason: "unknown", interrupted: false, statisticsEligible: false },
+    { interrupted: false, kind: "unfinished", startedAt: "start", statisticsEligible: true },
+    { interrupted: false, kind: "excluded", reason: "missing-start", statisticsEligible: false },
+    { interrupted: false, kind: "unavailable", reason: "unknown", statisticsEligible: false },
     {
-      kind: "unavailable",
-      reason: "missing-start",
       interrupted: false,
-      statisticsEligible: false,
+      kind: "unavailable",
       milliseconds: 0,
+      reason: "missing-start",
+      statisticsEligible: false,
     },
   ])("rejects invalid non-completed result %j", (value) => {
     expect(taskDurationSchema.safeParse(value).success).toBe(false);
@@ -254,7 +254,7 @@ describe("duration transport invariants", () => {
       expect(schema.safeParse({ ok: true, task }).success).toBe(false);
     }
     expect(
-      tasksRpcContract.listTasks.output.safeParse({ tasks: [task], nextCursor: null }).success,
+      tasksRpcContract.listTasks.output.safeParse({ nextCursor: null, tasks: [task] }).success,
     ).toBe(true);
   });
 });

@@ -7,23 +7,23 @@ import type { PrSummary } from "./pr-insight";
 import { tabFor, threadsWithActiveDescendant } from "./tabs";
 
 const defaults: ListOptions = {
-  tab: "all",
-  mode: "project",
-  lifecycles: ["active"],
-  sort: "updated",
-  direction: "desc",
   collapsedGroups: [],
   collapsedThreads: [],
+  direction: "desc",
+  lifecycles: ["active"],
+  mode: "project",
+  sort: "updated",
+  tab: "all",
 };
 const titles = (items: ReturnType<typeof visibleItems>) =>
   items.filter((item) => item.kind === "thread").map((item) => item.thread.displayTitle);
 
 const rows = [
-  thread({ id: "parent", displayTitle: "Parent", updatedAt: 300 }),
-  thread({ id: "child", displayTitle: "Child", parentThreadId: "parent", updatedAt: 400 }),
-  thread({ id: "pin", displayTitle: "Pin", isPinned: true, pinnedAt: 10, pinSortKey: "a" }),
-  thread({ id: "hidden", displayTitle: "Hidden", isHidden: true }),
-  thread({ id: "arch", displayTitle: "Archived", isArchived: true, archivedAt: 400 }),
+  thread({ displayTitle: "Parent", id: "parent", updatedAt: 300 }),
+  thread({ displayTitle: "Child", id: "child", parentThreadId: "parent", updatedAt: 400 }),
+  thread({ displayTitle: "Pin", id: "pin", isPinned: true, pinSortKey: "a", pinnedAt: 10 }),
+  thread({ displayTitle: "Hidden", id: "hidden", isHidden: true }),
+  thread({ archivedAt: 400, displayTitle: "Archived", id: "arch", isArchived: true }),
 ];
 
 describe("visibleItems", () => {
@@ -49,8 +49,8 @@ describe("visibleItems", () => {
 
   it("groups by machine, projects, and custom sections with stable fallback", () => {
     const scoped = [
-      thread({ id: "machine", host: { id: "m1", name: "Mac" }, sectionId: "s1" }),
-      thread({ id: "loose", displayTitle: "Loose", projectId: "missing", updatedAt: 1 }),
+      thread({ host: { id: "m1", name: "Mac" }, id: "machine", sectionId: "s1" }),
+      thread({ displayTitle: "Loose", id: "loose", projectId: "missing", updatedAt: 1 }),
     ];
     expect(
       visibleItems(scoped, [project], [], defaults).map((x) =>
@@ -63,7 +63,7 @@ describe("visibleItems", () => {
       ),
     ).toBe(true);
     expect(
-      visibleItems(scoped, [project], [{ id: "s1", name: "Later", createdAt: 1, updatedAt: 1 }], {
+      visibleItems(scoped, [project], [{ createdAt: 1, id: "s1", name: "Later", updatedAt: 1 }], {
         ...defaults,
         mode: "section",
       }).map((x) => (x.kind === "group" ? x.label : x.thread.id)),
@@ -73,17 +73,17 @@ describe("visibleItems", () => {
   it("supports sorting and archive lifecycle without duplicating pinned children", () => {
     const items = visibleItems(rows, [project], [], {
       ...defaults,
-      sort: "title",
       direction: "asc",
       lifecycles: ["active", "archived"],
+      sort: "title",
     });
     expect(titles(items)).toContain("Archived");
     expect(titles(items)).not.toContain("Hidden");
     const pinnedChild = thread({
-      id: "pinnedChild",
       displayTitle: "Pinned child",
-      parentThreadId: "parent",
+      id: "pinnedChild",
       isPinned: true,
+      parentThreadId: "parent",
       pinnedAt: 11,
     });
     expect(
@@ -94,56 +94,56 @@ describe("visibleItems", () => {
   });
   it("retains empty sections for scoped creation and collapse", () => {
     const sections = [
-      { id: "s1", name: "Empty", createdAt: 1, updatedAt: 1 },
-      { id: "s2", name: "Populated", createdAt: 2, updatedAt: 2 },
+      { createdAt: 1, id: "s1", name: "Empty", updatedAt: 1 },
+      { createdAt: 2, id: "s2", name: "Populated", updatedAt: 2 },
     ];
     const items = visibleItems([thread({ sectionId: "s2" })], [project], sections, {
       ...defaults,
       mode: "section",
     });
     expect(items.filter((item) => item.kind === "group")).toMatchObject([
-      { id: "section:s1", label: "Empty", count: 0 },
-      { id: "section:s2", label: "Populated", count: 1 },
+      { count: 0, id: "section:s1", label: "Empty" },
+      { count: 1, id: "section:s2", label: "Populated" },
     ]);
     expect(
       visibleItems([], [project], sections, {
         ...defaults,
-        mode: "section",
         collapsedGroups: ["section:s1"],
+        mode: "section",
       }),
     ).toMatchObject([
-      { kind: "group", id: "section:s1", count: 0, collapsed: true },
-      { kind: "group", id: "section:s2", count: 0, collapsed: false },
+      { collapsed: true, count: 0, id: "section:s1", kind: "group" },
+      { collapsed: false, count: 0, id: "section:s2", kind: "group" },
     ]);
   });
   it("derives thousands of rows without losing entries or mutating host arrays", () => {
     const many = Array.from({ length: 3000 }, (_, index) =>
-      thread({ id: `t${index}`, displayTitle: `Thread ${index}`, updatedAt: index }),
+      thread({ displayTitle: `Thread ${index}`, id: `t${index}`, updatedAt: index }),
     );
     const items = visibleItems(many, [project], [], defaults);
-    expect(items[0]).toMatchObject({ kind: "group", count: 3000 });
+    expect(items[0]).toMatchObject({ count: 3000, kind: "group" });
     expect(items).toHaveLength(3001);
-    expect(items[1]).toMatchObject({ kind: "thread", id: "t2999" });
+    expect(items[1]).toMatchObject({ id: "t2999", kind: "thread" });
     expect(many[0]?.id).toBe("t0");
   });
   it("lifts whole trees with a thread that needs the user into a first Needs you group", () => {
     const other = { ...project, id: "p2", name: "Other project" };
     const items = visibleItems(
       [
-        thread({ id: "parent", displayTitle: "Parent", isUnread: true }),
+        thread({ displayTitle: "Parent", id: "parent", isUnread: true }),
         thread({
-          id: "asks",
           displayTitle: "Asks",
-          parentThreadId: "parent",
+          id: "asks",
           indicator: "waiting-for-input",
+          parentThreadId: "parent",
         }),
-        thread({ id: "failed", displayTitle: "Failed", projectId: "p2", queuedWork: "failed" }),
+        thread({ displayTitle: "Failed", id: "failed", projectId: "p2", queuedWork: "failed" }),
         thread({
-          id: "approval",
           displayTitle: "Approval",
+          hasPendingInteraction: true,
+          id: "approval",
           isPinned: true,
           pinnedAt: 1,
-          hasPendingInteraction: true,
         }),
       ],
       [project, other],
@@ -151,10 +151,10 @@ describe("visibleItems", () => {
       defaults,
     );
     expect(items[0]).toMatchObject({
-      kind: "group",
-      id: "attention",
-      label: "Needs you",
       count: 4,
+      id: "attention",
+      kind: "group",
+      label: "Needs you",
     });
     expect(
       items.slice(1).map((item) => (item.kind === "thread" ? [item.thread.id, item.depth] : null)),
@@ -232,7 +232,7 @@ describe("visibleItems", () => {
     it("shows a loaded ancestor that the lifecycle selection leaves out as an uncounted context row", () => {
       const rows = [
         thread({ id: "live" }),
-        thread({ id: "done", parentThreadId: "live", isArchived: true, archivedAt: 1 }),
+        thread({ archivedAt: 1, id: "done", isArchived: true, parentThreadId: "live" }),
       ];
       const items = visibleItems(rows, [project], [], { ...defaults, lifecycles: ["archived"] });
       expect(shape(items)).toEqual(["#project:p1", "live?", "-done"]);
@@ -246,8 +246,8 @@ describe("visibleItems", () => {
 
     it("drops a tree with no thread that the selection shows", () => {
       const rows = [
-        thread({ id: "gone", isArchived: true, archivedAt: 1 }),
-        thread({ id: "goneChild", parentThreadId: "gone", isArchived: true, archivedAt: 1 }),
+        thread({ archivedAt: 1, id: "gone", isArchived: true }),
+        thread({ archivedAt: 1, id: "goneChild", isArchived: true, parentThreadId: "gone" }),
       ];
       expect(shape(visibleItems(rows, [project], [], defaults))).toEqual([]);
     });
@@ -255,12 +255,12 @@ describe("visibleItems", () => {
     it("lets the top thread decide the pinned and organization group", () => {
       const other = { ...project, id: "p2", name: "Other project" };
       const sections = [
-        { id: "s1", name: "One", createdAt: 1, updatedAt: 1 },
-        { id: "s2", name: "Two", createdAt: 2, updatedAt: 2 },
+        { createdAt: 1, id: "s1", name: "One", updatedAt: 1 },
+        { createdAt: 2, id: "s2", name: "Two", updatedAt: 2 },
       ];
       const rows = [
         thread({ id: "root", sectionId: "s1" }),
-        thread({ id: "pinnedChild", parentThreadId: "root", isPinned: true, pinnedAt: 1 }),
+        thread({ id: "pinnedChild", isPinned: true, parentThreadId: "root", pinnedAt: 1 }),
         thread({ id: "elsewhere", parentThreadId: "root", projectId: "p2", sectionId: "s2" }),
         thread({ id: "pinnedRoot", isPinned: true, pinnedAt: 2, projectId: "p2" }),
         thread({ id: "pinnedRootChild", parentThreadId: "pinnedRoot" }),
@@ -307,33 +307,33 @@ describe("visibleItems", () => {
 
   describe("attention tabs", () => {
     const running: PrSummary = {
-      number: 1,
-      url: "https://example.com/pull/1",
-      state: "open",
-      failedChecks: 0,
-      passedChecks: 0,
-      runningChecks: 1,
-      waitingChecks: 0,
-      pendingReviews: 0,
       blockers: ["checks_running"],
+      failedChecks: 0,
       failedNames: [],
-      pendingNames: [],
       mergeQueue: null,
+      number: 1,
+      passedChecks: 0,
+      pendingNames: [],
+      pendingReviews: 0,
+      runningChecks: 1,
+      state: "open",
+      url: "https://example.com/pull/1",
+      waitingChecks: 0,
     };
     const other = { ...project, id: "p2", name: "Other project" };
     const tabRows = [
-      thread({ id: "idle", displayTitle: "Idle" }),
-      thread({ id: "busy", displayTitle: "Busy", status: "active" }),
-      thread({ id: "waits", displayTitle: "Waits on CI", projectId: "p2" }),
+      thread({ displayTitle: "Idle", id: "idle" }),
+      thread({ displayTitle: "Busy", id: "busy", status: "active" }),
+      thread({ displayTitle: "Waits on CI", id: "waits", projectId: "p2" }),
       thread({
-        id: "child",
         displayTitle: "Child asks",
-        parentThreadId: "busy",
+        id: "child",
         indicator: "waiting-for-input",
+        parentThreadId: "busy",
       }),
-      thread({ id: "pin", displayTitle: "Pin", isPinned: true, pinnedAt: 1, isUnread: true }),
-      thread({ id: "arch", displayTitle: "Archived", isArchived: true, archivedAt: 1 }),
-      thread({ id: "hidden", displayTitle: "Hidden", isHidden: true }),
+      thread({ displayTitle: "Pin", id: "pin", isPinned: true, isUnread: true, pinnedAt: 1 }),
+      thread({ archivedAt: 1, displayTitle: "Archived", id: "arch", isArchived: true }),
+      thread({ displayTitle: "Hidden", id: "hidden", isHidden: true }),
     ];
     const prs = new Map([["waits", running]]);
     const tab = (name: "attention" | "inflight", extra: Partial<ListOptions> = {}) =>
@@ -356,9 +356,9 @@ describe("visibleItems", () => {
     });
     it("moves a whole tree to the tab of its most urgent member", () => {
       const tree = (leaf: Partial<Parameters<typeof thread>[0]>) => [
-        thread({ id: "top", displayTitle: "Top", status: "active" }),
-        thread({ id: "mid", displayTitle: "Mid", parentThreadId: "top", status: "active" }),
-        thread({ id: "leaf", displayTitle: "Leaf", parentThreadId: "mid", ...leaf }),
+        thread({ displayTitle: "Top", id: "top", status: "active" }),
+        thread({ displayTitle: "Mid", id: "mid", parentThreadId: "top", status: "active" }),
+        thread({ displayTitle: "Leaf", id: "leaf", parentThreadId: "mid", ...leaf }),
       ];
       const view = (rows: ReturnType<typeof tree>, name: "attention" | "inflight") =>
         titles(
@@ -378,29 +378,29 @@ describe("visibleItems", () => {
     describe("a running parent with finished children", () => {
       const settled = (pr: Partial<PrSummary>): PrSummary => ({
         ...running,
-        runningChecks: 0,
         blockers: [],
+        runningChecks: 0,
         ...pr,
       });
       const rows = [
         thread({
-          id: "parent",
-          displayTitle: "Parent",
           activity: {
-            workflows: 0,
             backgroundAgents: 0,
             backgroundCommands: 1,
             planMode: 0,
+            workflows: 0,
           },
+          displayTitle: "Parent",
+          id: "parent",
         }),
         thread({
-          id: "working",
           displayTitle: "Working",
+          id: "working",
           parentThreadId: "parent",
           status: "active",
         }),
-        thread({ id: "noPr", displayTitle: "No PR", parentThreadId: "parent" }),
-        thread({ id: "done", displayTitle: "Done", parentThreadId: "parent" }),
+        thread({ displayTitle: "No PR", id: "noPr", parentThreadId: "parent" }),
+        thread({ displayTitle: "Done", id: "done", parentThreadId: "parent" }),
       ];
       const tree = ["Parent", "Working", "Done", "No PR"];
       const view = (name: "attention" | "inflight", donePr: PrSummary) =>
@@ -427,7 +427,7 @@ describe("visibleItems", () => {
       });
       it.each([
         ["conflicts", settled({ blockers: ["conflicts"] })],
-        ["failed checks", settled({ failedChecks: 1, blockers: ["checks_failed"] })],
+        ["failed checks", settled({ blockers: ["checks_failed"], failedChecks: 1 })],
         ["requested changes", settled({ blockers: ["changes_requested"] })],
         ["unresolved comments", settled({ blockers: ["unresolved_threads"] })],
         ["a failed merge queue entry", settled({ mergeQueue: { position: 1, state: "failed" } })],
@@ -438,8 +438,8 @@ describe("visibleItems", () => {
     });
     it("lets an idle top thread without a PR decide Needs attention", () => {
       const rows = [
-        thread({ id: "top", displayTitle: "Top" }),
-        thread({ id: "kid", displayTitle: "Kid", parentThreadId: "top" }),
+        thread({ displayTitle: "Top", id: "top" }),
+        thread({ displayTitle: "Kid", id: "kid", parentThreadId: "top" }),
       ];
       expect(titles(visibleItems(rows, [project], [], { ...defaults, tab: "attention" }))).toEqual([
         "Top",
@@ -451,12 +451,12 @@ describe("visibleItems", () => {
     });
     it("shows a parent whose own tab is In flight in Needs attention with its child that needs the user", () => {
       const rows = [
-        thread({ id: "parent", displayTitle: "Parent" }),
+        thread({ displayTitle: "Parent", id: "parent" }),
         thread({
-          id: "asks",
           displayTitle: "Asks",
-          parentThreadId: "parent",
           hasPendingInteraction: true,
+          id: "asks",
+          parentThreadId: "parent",
         }),
       ];
       expect(
@@ -476,17 +476,17 @@ describe("visibleItems", () => {
     });
     it("puts a parent in flight while a descendant is active, and ignores archived descendants", () => {
       const rows = [
-        thread({ id: "parent", displayTitle: "Parent" }),
-        thread({ id: "mid", displayTitle: "Mid", parentThreadId: "parent" }),
-        thread({ id: "leaf", displayTitle: "Leaf", parentThreadId: "mid", status: "active" }),
-        thread({ id: "lonely", displayTitle: "Lonely" }),
+        thread({ displayTitle: "Parent", id: "parent" }),
+        thread({ displayTitle: "Mid", id: "mid", parentThreadId: "parent" }),
+        thread({ displayTitle: "Leaf", id: "leaf", parentThreadId: "mid", status: "active" }),
+        thread({ displayTitle: "Lonely", id: "lonely" }),
         thread({
-          id: "gone",
+          archivedAt: 1,
           displayTitle: "Gone",
+          id: "gone",
+          isArchived: true,
           parentThreadId: "lonely",
           status: "active",
-          isArchived: true,
-          archivedAt: 1,
         }),
       ];
       const view = (name: "attention" | "inflight") =>
@@ -515,9 +515,9 @@ describe("snoozed threads", () => {
 
   it("show only in a Snoozed group at the bottom of All", () => {
     const threads = [
-      thread({ id: "plain", displayTitle: "Plain" }),
-      thread({ id: "snoozed", displayTitle: "Snoozed one" }),
-      thread({ id: "loose", displayTitle: "Loose", projectId: "missing" }),
+      thread({ displayTitle: "Plain", id: "plain" }),
+      thread({ displayTitle: "Snoozed one", id: "snoozed" }),
+      thread({ displayTitle: "Loose", id: "loose", projectId: "missing" }),
     ];
 
     expect(labels(visibleItems(threads, [project], [], defaults, new Map(), snoozed))).toEqual([
@@ -532,7 +532,7 @@ describe("snoozed threads", () => {
 
   it("leave the Pinned group when pinned", () => {
     const threads = [
-      thread({ id: "snoozed", displayTitle: "Snoozed pin", isPinned: true, pinnedAt: 1 }),
+      thread({ displayTitle: "Snoozed pin", id: "snoozed", isPinned: true, pinnedAt: 1 }),
     ];
 
     expect(labels(visibleItems(threads, [project], [], defaults, new Map(), snoozed))).toEqual([
@@ -542,7 +542,7 @@ describe("snoozed threads", () => {
   });
 
   it("collapse with the Snoozed group", () => {
-    const threads = [thread({ id: "snoozed", displayTitle: "Snoozed one" })];
+    const threads = [thread({ displayTitle: "Snoozed one", id: "snoozed" })];
 
     expect(
       labels(
@@ -560,9 +560,9 @@ describe("snoozed threads", () => {
 
   it.each(["attention", "inflight"] as const)("do not show in the %s tab", (tab) => {
     const threads = [
-      thread({ id: "snoozed", displayTitle: "Snoozed one" }),
-      thread({ id: "busy", status: "active", displayTitle: "Busy" }),
-      thread({ id: "snoozedBusy", status: "active", displayTitle: "Snoozed busy" }),
+      thread({ displayTitle: "Snoozed one", id: "snoozed" }),
+      thread({ displayTitle: "Busy", id: "busy", status: "active" }),
+      thread({ displayTitle: "Snoozed busy", id: "snoozedBusy", status: "active" }),
     ];
     const both = new Map([
       ["snoozed", 9_000],
@@ -576,8 +576,8 @@ describe("snoozed threads", () => {
 
   it("leave the tree of an awake parent, which shows as a dimmed row in Snoozed", () => {
     const threads = [
-      thread({ id: "parent", displayTitle: "Parent" }),
-      thread({ id: "snoozed", displayTitle: "Snoozed child", parentThreadId: "parent" }),
+      thread({ displayTitle: "Parent", id: "parent" }),
+      thread({ displayTitle: "Snoozed child", id: "snoozed", parentThreadId: "parent" }),
     ];
     const items = visibleItems(threads, [project], [], defaults, new Map(), snoozed);
 
@@ -597,8 +597,8 @@ describe("snoozed threads", () => {
 
   it("show as a dimmed parent above an awake child in its tab", () => {
     const threads = [
-      thread({ id: "snoozed", displayTitle: "Snoozed parent" }),
-      thread({ id: "child", displayTitle: "Child", parentThreadId: "snoozed", isUnread: true }),
+      thread({ displayTitle: "Snoozed parent", id: "snoozed" }),
+      thread({ displayTitle: "Child", id: "child", isUnread: true, parentThreadId: "snoozed" }),
     ];
     const items = visibleItems(
       threads,
@@ -624,9 +624,9 @@ describe("snoozed threads", () => {
   });
   it("keeps an entire captured subtree nested only in Snoozed, then restores normal tab classification", () => {
     const threads = [
-      thread({ id: "parent", displayTitle: "Parent", status: "active", isPinned: true }),
-      thread({ id: "child", displayTitle: "Child", parentThreadId: "parent", projectId: "other" }),
-      thread({ id: "grandchild", displayTitle: "Grandchild", parentThreadId: "child" }),
+      thread({ displayTitle: "Parent", id: "parent", isPinned: true, status: "active" }),
+      thread({ displayTitle: "Child", id: "child", parentThreadId: "parent", projectId: "other" }),
+      thread({ displayTitle: "Grandchild", id: "grandchild", parentThreadId: "child" }),
     ];
     const group = new Map(threads.map(({ id }) => [id, 9_000]));
     const view = (tab: ListOptions["tab"], snoozed = group, extra: Partial<ListOptions> = {}) =>
@@ -653,9 +653,9 @@ describe("snoozed threads", () => {
 
   it("keeps ancestor context for an awake child outside the captured group", () => {
     const threads = [
-      thread({ id: "parent", displayTitle: "Parent" }),
-      thread({ id: "child", displayTitle: "Child", parentThreadId: "parent" }),
-      thread({ id: "new", displayTitle: "New child", parentThreadId: "child", isUnread: true }),
+      thread({ displayTitle: "Parent", id: "parent" }),
+      thread({ displayTitle: "Child", id: "child", parentThreadId: "parent" }),
+      thread({ displayTitle: "New child", id: "new", isUnread: true, parentThreadId: "child" }),
     ];
     const group = new Map([
       ["parent", 9_000],

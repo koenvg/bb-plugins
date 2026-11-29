@@ -7,18 +7,18 @@ const pr = (
   blockers: BlockerCode[] = [],
   overrides: Partial<PrSummary> = {},
 ): PrSummary => ({
-  number: 42,
-  url: "https://example.com/pull/42",
-  state,
-  failedChecks: 0,
-  passedChecks: 0,
-  runningChecks: 0,
-  waitingChecks: 0,
-  pendingReviews: 0,
   blockers,
+  failedChecks: 0,
   failedNames: [],
-  pendingNames: [],
   mergeQueue: null,
+  number: 42,
+  passedChecks: 0,
+  pendingNames: [],
+  pendingReviews: 0,
+  runningChecks: 0,
+  state,
+  url: "https://example.com/pull/42",
+  waitingChecks: 0,
   ...overrides,
 });
 
@@ -56,14 +56,14 @@ describe("pull request presentation", () => {
     "maps %s with blockers %j to its icons and words",
     (state, blockers, lead, marks, word, status) => {
       const view = presentPullRequest(pr(state, [...blockers]));
-      expect(view).toMatchObject({ lead, word, label: `PR #42: ${status}` });
+      expect(view).toMatchObject({ label: `PR #42: ${status}`, lead, word });
       expect(icons(view)).toEqual(marks);
     },
   );
   it.each([
     [{ passedChecks: 4 }, "passed", "PR #42\nAll checks passed"],
     [{ passedChecks: 4, runningChecks: 1 }, "running", "PR #42\nChecks running"],
-    [{ passedChecks: 4, failedChecks: 1 }, "failed", "PR #42\nChecks failed"],
+    [{ failedChecks: 1, passedChecks: 4 }, "failed", "PR #42\nChecks failed"],
     [{ passedChecks: 5, waitingChecks: 1 }, "waiting", "PR #42\nChecks waiting for you"],
     [{}, "unknown", "PR #42"],
   ] as const)("colours the PR icon for counts %j as checks %s", (counts, checks, leadTitle) => {
@@ -77,41 +77,41 @@ describe("pull request presentation", () => {
     const view = presentPullRequest(
       pr("open", ["review_required", "checks_waiting", "checks_failed"], {
         failedChecks: 1,
-        waitingChecks: 1,
         pendingReviews: 1,
+        waitingChecks: 1,
       }),
     );
     expect(view.label).toBe("PR #42: 1 failed check, 1 check waiting for you, 1 review pending");
     expect(view.marks[1]).toEqual({
-      icon: "UserRound",
       count: 1,
+      icon: "UserRound",
       spin: false,
-      tone: "waiting",
       title: "1 check waiting for you",
+      tone: "waiting",
     });
   });
   it("shows every blocker, problems first, each with its own tooltip", () => {
     const view = presentPullRequest(
       pr("open", ["behind", "review_required", "checks_running", "conflicts"], {
-        runningChecks: 6,
-        pendingReviews: 2,
         pendingNames: ["ana", "core-team (team)"],
+        pendingReviews: 2,
+        runningChecks: 6,
       }),
     );
     expect(view).toMatchObject({
-      word: "Conflicts",
-      tone: "problem",
       label: "PR #42: merge conflicts, 6 checks running, 2 reviews pending, branch out of date",
+      tone: "problem",
+      word: "Conflicts",
     });
     expect(view.marks).toEqual([
-      { icon: "AlertCircle", count: null, spin: false, tone: "problem", title: "Merge conflicts" },
-      { icon: "Spinner", count: 6, spin: true, tone: "waiting", title: "6 checks running" },
+      { count: null, icon: "AlertCircle", spin: false, title: "Merge conflicts", tone: "problem" },
+      { count: 6, icon: "Spinner", spin: true, title: "6 checks running", tone: "waiting" },
       {
-        icon: "Eye",
         count: 2,
+        icon: "Eye",
         spin: false,
-        tone: "waiting",
         title: "2 reviews pending\nWaiting on: ana, core-team (team)",
+        tone: "waiting",
       },
     ]);
   });
@@ -124,13 +124,13 @@ describe("pull request presentation", () => {
     "maps merge queue state %s to its word, tone, and marks",
     (state, word, tone, marks, status) => {
       const view = presentPullRequest(
-        pr("open", [], { passedChecks: 4, mergeQueue: { position: 3, state } }),
+        pr("open", [], { mergeQueue: { position: 3, state }, passedChecks: 4 }),
       );
       expect(view).toMatchObject({
-        lead: "GitPullRequest",
-        word,
-        tone,
         label: `PR #42: ${status}`,
+        lead: "GitPullRequest",
+        tone,
+        word,
       });
       expect(icons(view)).toEqual(marks);
     },
@@ -144,15 +144,15 @@ describe("pull request presentation", () => {
     );
     expect(running.marks).toEqual([
       {
-        icon: "Spinner",
         count: null,
+        icon: "Spinner",
         spin: true,
-        tone: "waiting",
         title: "Queue checks running #3",
+        tone: "waiting",
       },
     ]);
     expect(failed.marks).toEqual([
-      { icon: "CircleX", count: null, spin: false, tone: "problem", title: "Merge queue failed" },
+      { count: null, icon: "CircleX", spin: false, title: "Merge queue failed", tone: "problem" },
     ]);
   });
   it("shows a queued PR as queued, not ready or blocked", () => {
@@ -160,10 +160,10 @@ describe("pull request presentation", () => {
       pr("open", ["blocked", "review_required"], { mergeQueue: { position: 1, state: "queued" } }),
     );
     expect(view).toMatchObject({
-      word: "Queued #1",
-      tone: "waiting",
-      marks: [],
       label: "PR #42: queued #1",
+      marks: [],
+      tone: "waiting",
+      word: "Queued #1",
     });
   });
   it("counts failed checks and lists their names", () => {
@@ -172,11 +172,11 @@ describe("pull request presentation", () => {
     );
     expect(failed.marks).toEqual([
       {
-        icon: "CircleX",
         count: 2,
+        icon: "CircleX",
         spin: false,
-        tone: "problem",
         title: "2 failed checks\nFailed: lint, e2e",
+        tone: "problem",
       },
     ]);
     expect(failed.label).toBe("PR #42: 2 failed checks");

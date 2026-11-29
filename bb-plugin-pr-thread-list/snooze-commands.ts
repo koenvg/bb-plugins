@@ -4,9 +4,9 @@ import { activeSnoozes, canSnooze, snoozePresets } from "./snooze-model";
 import type { SnoozeClient, SnoozeSnapshot } from "./snooze-client";
 
 const COMMANDS = [
-  { id: "snooze-tomorrow", title: "Threads: Snooze until tomorrow", preset: "tomorrow" },
-  { id: "snooze-next-week", title: "Threads: Snooze until next week", preset: "next-week" },
-  { id: "wake-now", title: "Threads: Wake now", preset: null },
+  { id: "snooze-tomorrow", preset: "tomorrow", title: "Threads: Snooze until tomorrow" },
+  { id: "snooze-next-week", preset: "next-week", title: "Threads: Snooze until next week" },
+  { id: "wake-now", preset: null, title: "Threads: Wake now" },
 ] as const;
 
 type Command = (typeof COMMANDS)[number];
@@ -31,21 +31,20 @@ function applicable(
     snapshot.groups,
   ).has(thread.id);
   if (command.preset === null) {
-    return active ? { threadId: thread.id, controls: snapshot.controls, wakeAt: null } : null;
+    return active ? { controls: snapshot.controls, threadId: thread.id, wakeAt: null } : null;
   }
   if (active || !snapshot.controls.canSnooze(thread.id)) {
     return null;
   }
   const preset = snoozePresets(now).find(({ id }) => id === command.preset);
   return preset
-    ? { threadId: thread.id, controls: snapshot.controls, wakeAt: preset.wakeAt }
+    ? { controls: snapshot.controls, threadId: thread.id, wakeAt: preset.wakeAt }
     : null;
 }
 
 export function snoozeCommands(client: SnoozeClient): PluginCommandRegistration[] {
   return COMMANDS.map((command) => ({
     id: command.id,
-    title: command.title,
     isAvailable: (context) =>
       applicable(client.getSnapshot(), context, command, new Date()) !== null,
     async run(context) {
@@ -65,5 +64,6 @@ export function snoozeCommands(client: SnoozeClient): PluginCommandRegistration[
         );
       }
     },
+    title: command.title,
   }));
 }

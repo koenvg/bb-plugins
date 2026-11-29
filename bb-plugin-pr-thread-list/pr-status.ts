@@ -52,65 +52,65 @@ const REASONS: Record<
     numbered?: true;
   }
 > = {
-  draft: { status: "draft", tone: "neutral", lead: "GitPullRequestDraft" },
-  merged: { status: "merged", tone: "merged", lead: "GitMerge", word: "Merged" },
-  closed: { status: "closed", tone: "neutral", lead: "GitPullRequestClosed" },
-  checks_running: { status: "checks running", tone: "waiting", mark: "Spinner", spin: true },
-  checks_failed: {
-    status: "checks failed",
-    tone: "problem",
-    mark: "CircleX",
-    word: "Checks failed",
-  },
-  checks_waiting: { status: "waiting for you", tone: "waiting", mark: "UserRound" },
-  review: { status: "awaiting review", tone: "waiting", mark: "Eye" },
+  behind: { status: "branch out of date", tone: "waiting" },
+  blocked: { mark: "Lock", status: "merge blocked", tone: "problem", word: "Blocked" },
   changes_requested: {
+    mark: "Edit",
     status: "changes requested",
     tone: "problem",
-    mark: "Edit",
     word: "Changes requested",
   },
-  unresolved_threads: { status: "unresolved comments", tone: "waiting", mark: "MessageSquare" },
-  conflicts: { status: "merge conflicts", tone: "problem", mark: "AlertCircle", word: "Conflicts" },
-  behind: { status: "branch out of date", tone: "waiting" },
-  blocked: { status: "merge blocked", tone: "problem", mark: "Lock", word: "Blocked" },
-  ready: { status: "ready to merge", tone: "ready", word: "Ready" },
-  queued: { status: "queued", tone: "waiting", word: "Queued", numbered: true },
+  checks_failed: {
+    mark: "CircleX",
+    status: "checks failed",
+    tone: "problem",
+    word: "Checks failed",
+  },
+  checks_running: { mark: "Spinner", spin: true, status: "checks running", tone: "waiting" },
+  checks_waiting: { mark: "UserRound", status: "waiting for you", tone: "waiting" },
+  closed: { lead: "GitPullRequestClosed", status: "closed", tone: "neutral" },
+  conflicts: { mark: "AlertCircle", status: "merge conflicts", tone: "problem", word: "Conflicts" },
+  draft: { lead: "GitPullRequestDraft", status: "draft", tone: "neutral" },
+  merged: { lead: "GitMerge", status: "merged", tone: "merged", word: "Merged" },
+  merging: { status: "merging", tone: "ready", word: "Merging" },
   queue_checks_running: {
+    mark: "Spinner",
+    numbered: true,
+    spin: true,
     status: "queue checks running",
     tone: "waiting",
-    mark: "Spinner",
-    spin: true,
     word: "Queued",
-    numbered: true,
   },
-  merging: { status: "merging", tone: "ready", word: "Merging" },
   queue_failed: {
+    mark: "CircleX",
     status: "merge queue failed",
     tone: "problem",
-    mark: "CircleX",
     word: "Queue failed",
   },
+  queued: { numbered: true, status: "queued", tone: "waiting", word: "Queued" },
+  ready: { status: "ready to merge", tone: "ready", word: "Ready" },
+  review: { mark: "Eye", status: "awaiting review", tone: "waiting" },
+  unresolved_threads: { mark: "MessageSquare", status: "unresolved comments", tone: "waiting" },
 };
 
 const QUEUE_REASON: Record<MergeQueueState, Reason> = {
-  queued: "queued",
   awaiting_checks: "queue_checks_running",
-  merging: "merging",
   failed: "queue_failed",
+  merging: "merging",
+  queued: "queued",
 };
 
 const BLOCKER_REASON: Record<BlockerCode, Reason> = {
-  conflicts: "conflicts",
-  checks_failed: "checks_failed",
-  checks_waiting: "checks_waiting",
-  changes_requested: "changes_requested",
+  behind: "behind",
   blocked: "blocked",
+  changes_requested: "changes_requested",
+  checks_failed: "checks_failed",
   checks_running: "checks_running",
+  checks_waiting: "checks_waiting",
+  conflicts: "conflicts",
+  draft: "draft",
   review_required: "review",
   unresolved_threads: "unresolved_threads",
-  behind: "behind",
-  draft: "draft",
 };
 const REASON_ORDER: Reason[] = [
   "conflicts",
@@ -155,23 +155,23 @@ interface Counted {
 const COUNTS: Partial<Record<Reason, (pr: PrSummary) => Counted>> = {
   checks_failed: (pr) => ({
     count: pr.failedChecks,
-    text: plural(pr.failedChecks, "failed check", "failed checks"),
     details: names("Failed", pr.failedNames),
-  }),
-  checks_waiting: (pr) => ({
-    count: pr.waitingChecks,
-    text: plural(pr.waitingChecks, "check waiting for you", "checks waiting for you"),
-    details: [],
+    text: plural(pr.failedChecks, "failed check", "failed checks"),
   }),
   checks_running: (pr) => ({
     count: pr.runningChecks,
-    text: plural(pr.runningChecks, "check running", "checks running"),
     details: [],
+    text: plural(pr.runningChecks, "check running", "checks running"),
+  }),
+  checks_waiting: (pr) => ({
+    count: pr.waitingChecks,
+    details: [],
+    text: plural(pr.waitingChecks, "check waiting for you", "checks waiting for you"),
   }),
   review: (pr) => ({
     count: pr.pendingReviews,
-    text: plural(pr.pendingReviews, "review pending", "reviews pending"),
     details: names("Waiting on", pr.pendingNames),
+    text: plural(pr.pendingReviews, "review pending", "reviews pending"),
   }),
 };
 
@@ -181,11 +181,11 @@ function counted(reason: Reason, pr: PrSummary): Counted | null {
 }
 
 const CHECKS_TEXT: Record<ChecksState, string | null> = {
-  passed: "All checks passed",
-  waiting: "Checks waiting for you",
-  running: "Checks running",
   failed: "Checks failed",
+  passed: "All checks passed",
+  running: "Checks running",
   unknown: null,
+  waiting: "Checks waiting for you",
 };
 
 function checksState(pr: PrSummary): ChecksState {
@@ -213,26 +213,26 @@ export function presentPullRequest(pr: PrSummary): PrView {
     const count = counted(reason, pr);
     const text = count?.text ?? numbered(reason, status, pr);
     return {
-      text,
       mark: mark
         ? {
-            icon: mark,
             count: count?.count ?? null,
+            icon: mark,
             spin,
-            tone,
             title: [sentence(text), ...(count?.details ?? [])].join("\n"),
+            tone,
           }
         : null,
+      text,
     };
   });
   const checks = checksState(pr);
   return {
-    lead: first.lead ?? "GitPullRequest",
     checks,
-    leadTitle: [`PR #${pr.number}`, CHECKS_TEXT[checks]].filter(Boolean).join("\n"),
-    word: first.word ? numbered(firstReason, first.word, pr) : null,
-    tone: first.tone,
-    marks: parts.flatMap((part) => (part.mark ? [part.mark] : [])),
     label: `PR #${pr.number}: ${parts.map((part) => part.text).join(", ")}`,
+    lead: first.lead ?? "GitPullRequest",
+    leadTitle: [`PR #${pr.number}`, CHECKS_TEXT[checks]].filter(Boolean).join("\n"),
+    marks: parts.flatMap((part) => (part.mark ? [part.mark] : [])),
+    tone: first.tone,
+    word: first.word ? numbered(firstReason, first.word, pr) : null,
   };
 }

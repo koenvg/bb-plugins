@@ -15,19 +15,19 @@ describe("Tasks RPC domain API", () => {
     const store = createStore(bb);
     registerTasksApi(bb, store);
     const project = store.tasks.createProject({
+      color: "blue",
       name: "Correlation",
       prefix: "COR",
-      color: "blue",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
-      title: "Correlated",
       status: "todo",
+      title: "Correlated",
     });
     const ids = new Set<string>();
     await Array.fromAsync(["in_progress", "done"] as const, async (status) => {
       const result = tasksRpcContract.updateTask.output.parse(
-        await harness.callRpc("updateTask", { taskId: task.id, status }),
+        await harness.callRpc("updateTask", { status, taskId: task.id }),
       );
       expect(result.ok).toBe(true);
       if (!result.ok) {
@@ -37,13 +37,13 @@ describe("Tasks RPC domain API", () => {
       ids.add(result.changeId ?? missingValue("Expected result.changeId"));
       expect(harness.realtimeSignals.at(-1)).toEqual({
         channel: "tasks:changed",
-        payload: { taskId: task.id, projectId: project.id, changeId: result.changeId },
+        payload: { changeId: result.changeId, projectId: project.id, taskId: task.id },
       });
     });
     expect(ids.size).toBe(2);
     const signals = harness.realtimeSignals.length;
     await expect(
-      harness.callRpc("updateTask", { taskId: task.id, parentTaskId: task.id }),
+      harness.callRpc("updateTask", { parentTaskId: task.id, taskId: task.id }),
     ).resolves.toMatchObject({ ok: false });
     expect(harness.realtimeSignals).toHaveLength(signals);
     await harness.lifecycle.dispose();
@@ -54,19 +54,19 @@ describe("Tasks RPC domain API", () => {
     const store = createStore(bb);
     registerTasksApi(bb, store);
     const mixed = store.tasks.createProject({
+      color: "blue",
       name: "Mixed",
       prefix: "MIX",
-      color: "blue",
     });
     const other = store.tasks.createProject({
+      color: "blue",
       name: "Other",
       prefix: "OTH",
-      color: "blue",
     });
     const empty = store.tasks.createProject({
+      color: "blue",
       name: "Empty",
       prefix: "EMP",
-      color: "blue",
     });
     for (const status of [
       "backlog",
@@ -78,52 +78,52 @@ describe("Tasks RPC domain API", () => {
     ] as const) {
       const task = store.tasks.createTask({
         projectId: mixed.id,
-        title: status,
         status,
+        title: status,
       });
       const subtask = store.tasks.createTask({
-        projectId: mixed.id,
         parentTaskId: task.id,
-        title: `Unfinished subtask of ${status}`,
+        projectId: mixed.id,
         status: "todo",
+        title: `Unfinished subtask of ${status}`,
       });
       store.tasks.upsertTaskThread({
+        liveStatus: "working",
+        presetName: "Default",
         taskId: subtask.id,
         threadId: `thr_subtask_${status}`,
-        presetName: "Default",
         title: "Subtask worker",
-        liveStatus: "working",
       });
       if (status === "todo" || status === "done" || status === "canceled") {
         store.tasks.upsertTaskThread({
+          liveStatus: "working",
+          presetName: "Default",
           taskId: task.id,
           threadId: `thr_${status}`,
-          presetName: "Default",
           title: "Worker",
-          liveStatus: "working",
         });
       }
       if (status === "todo") {
         store.tasks.upsertTaskThread({
+          liveStatus: "starting",
+          presetName: "Default",
           taskId: task.id,
           threadId: "thr_second_todo_worker",
-          presetName: "Default",
           title: "Second worker",
-          liveStatus: "starting",
         });
       }
     }
     store.tasks.createTask({
       projectId: other.id,
-      title: "Other project's unfinished task",
       status: "todo",
+      title: "Other project's unfinished task",
     });
 
     await expect(harness.behavior.callRpc("sidebarSummary", null)).resolves.toEqual({
       projects: [
-        { projectId: empty.id, taskCount: 0, activeAgentCount: 0 },
-        { projectId: mixed.id, taskCount: 4, activeAgentCount: 4 },
-        { projectId: other.id, taskCount: 1, activeAgentCount: 0 },
+        { activeAgentCount: 0, projectId: empty.id, taskCount: 0 },
+        { activeAgentCount: 4, projectId: mixed.id, taskCount: 4 },
+        { activeAgentCount: 0, projectId: other.id, taskCount: 1 },
       ],
     });
     await harness.lifecycle.dispose();
@@ -136,31 +136,31 @@ describe("Tasks RPC domain API", () => {
       const store = createStore(bb);
       registerTasksApi(bb, store);
       const project = store.tasks.createProject({
+        color: "blue",
         name: "Finished",
         prefix: "FIN",
-        color: "blue",
       });
       const task = store.tasks.createTask({
         projectId: project.id,
-        title: "Finished parent",
         status,
+        title: "Finished parent",
       });
       store.tasks.createTask({
-        projectId: project.id,
         parentTaskId: task.id,
-        title: "Unfinished subtask",
+        projectId: project.id,
         status: "todo",
+        title: "Unfinished subtask",
       });
       store.tasks.upsertTaskThread({
+        liveStatus: "working",
+        presetName: "Default",
         taskId: task.id,
         threadId: "thr_working",
-        presetName: "Default",
         title: "Still working",
-        liveStatus: "working",
       });
 
       await expect(harness.behavior.callRpc("sidebarSummary", null)).resolves.toEqual({
-        projects: [{ projectId: project.id, taskCount: 0, activeAgentCount: 1 }],
+        projects: [{ activeAgentCount: 1, projectId: project.id, taskCount: 0 }],
       });
       await harness.lifecycle.dispose();
     },
@@ -172,32 +172,32 @@ describe("Tasks RPC domain API", () => {
       const { bb, harness } = createFakePluginHost({ pluginId: "tasks" });
       harness.sdk.stub("threads.get", (input) =>
         Promise.try(
-          ({ threadId }) => makeThreadResponse({ id: threadId, environmentId: null }),
+          ({ threadId }) => makeThreadResponse({ environmentId: null, id: threadId }),
           input,
         ),
       );
       const store = createStore(bb);
       registerTasksApi(bb, store);
       const project = store.tasks.createProject({
+        color: "blue",
         name: "Transitions",
         prefix: "TRN",
-        color: "blue",
       });
       const task = store.tasks.createTask({
         projectId: project.id,
-        title: "Changing status",
         status: "todo",
+        title: "Changing status",
       });
       store.tasks.upsertTaskThread({
+        liveStatus: "working",
+        presetName: "Default",
         taskId: task.id,
         threadId: "thr_working",
-        presetName: "Default",
         title: "Still working",
-        liveStatus: "working",
       });
 
       await expect(harness.behavior.callRpc("sidebarSummary", null)).resolves.toEqual({
-        projects: [{ projectId: project.id, taskCount: 1, activeAgentCount: 1 }],
+        projects: [{ activeAgentCount: 1, projectId: project.id, taskCount: 1 }],
       });
       await Array.fromAsync(
         [
@@ -209,10 +209,10 @@ describe("Tasks RPC domain API", () => {
         async ([status, taskCount]) => {
           const signalsBefore = harness.inspection.realtimeSignals.length;
           await expect(
-            harness.behavior.callRpc(method, { taskId: task.id, status }),
+            harness.behavior.callRpc(method, { status, taskId: task.id }),
           ).resolves.toMatchObject({ ok: true, task: { status } });
           await expect(harness.behavior.callRpc("sidebarSummary", null)).resolves.toEqual({
-            projects: [{ projectId: project.id, taskCount, activeAgentCount: 1 }],
+            projects: [{ activeAgentCount: 1, projectId: project.id, taskCount }],
           });
           await expect(
             harness.behavior.callRpc("listTasks", { projectId: project.id }),
@@ -220,8 +220,8 @@ describe("Tasks RPC domain API", () => {
           expect(harness.inspection.realtimeSignals.slice(signalsBefore)).toContainEqual({
             channel: "tasks:changed",
             payload: {
-              taskId: task.id,
               projectId: project.id,
+              taskId: task.id,
               ...(method === "updateTask" ? { changeId: expect.any(String) } : {}),
             },
           });
@@ -237,9 +237,9 @@ describe("Tasks RPC domain API", () => {
     registerAttachments(bb, store.tasks);
     registerTasksApi(bb, store);
     const project = store.tasks.createProject({
+      color: "blue",
       name: "Attachments",
       prefix: "ATT",
-      color: "blue",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
@@ -262,12 +262,12 @@ describe("Tasks RPC domain API", () => {
       await harness.callRpc("deleteAttachment", { attachmentId }),
     );
     expect(conflict).toEqual({
-      ok: false,
       error: {
         code: "attachment_referenced",
         message:
           'Attachment "diagram.png" is used in the task description. Remove it from the description before deleting the attachment.',
       },
+      ok: false,
     });
     expect(store.tasks.getAttachment(attachmentId)).toBeDefined();
     expect(harness.realtimeSignals).toHaveLength(signalsBeforeConflict);
@@ -279,21 +279,21 @@ describe("Tasks RPC domain API", () => {
       }),
     );
     expect(deleted).toMatchObject({
-      ok: true,
-      deleted: true,
       attachment: { id: attachmentId },
+      deleted: true,
+      ok: true,
     });
     expect(store.tasks.getAttachment(attachmentId)).toBeUndefined();
     expect(store.tasks.getTask(task.id)?.description).toBe("");
     expect(harness.realtimeSignals.at(-1)).toEqual({
       channel: "tasks:changed",
-      payload: { taskId: task.id, projectId: project.id, resource: "attachments" },
+      payload: { projectId: project.id, resource: "attachments", taskId: task.id },
     });
 
     await expect(harness.callRpc("deleteAttachment", { attachmentId })).resolves.toEqual({
-      ok: true,
-      deleted: false,
       attachment: null,
+      deleted: false,
+      ok: true,
     });
     await harness.dispose();
   });
@@ -305,7 +305,7 @@ describe("Tasks RPC domain API", () => {
         projects: {
           list: () =>
             Promise.resolve([
-              { id: "proj_personal", name: "Personal", extra: "dropped" },
+              { extra: "dropped", id: "proj_personal", name: "Personal" },
               { id: "proj_bb", name: "bb" },
             ]),
         },
@@ -365,11 +365,16 @@ describe("Tasks RPC domain API", () => {
       titleFallback: string | null,
       updatedAt: number,
       status: string,
-    ) => ({ id, title, titleFallback, updatedAt, status });
+    ) => ({ id, status, title, titleFallback, updatedAt });
     const { bb, harness } = createFakePluginHost({
       pluginId: "tasks",
       sdk: {
         threads: {
+          list: () =>
+            Promise.try(() => [
+              thread("thr_recent_old", "Recent old", null, 40, "idle"),
+              thread("thr_recent_new", null, "Recent new", 50, "starting"),
+            ]),
           search: () =>
             Promise.try(() => ({
               active: {
@@ -390,30 +395,25 @@ describe("Tasks RPC domain API", () => {
                 ],
               },
             })),
-          list: () =>
-            Promise.try(() => [
-              thread("thr_recent_old", "Recent old", null, 40, "idle"),
-              thread("thr_recent_new", null, "Recent new", 50, "starting"),
-            ]),
         },
       },
     });
     registerTasksApi(bb, createStore(bb));
 
-    await expect(harness.callRpc("searchThreads", { query: "match", limit: 2 })).resolves.toEqual({
+    await expect(harness.callRpc("searchThreads", { limit: 2, query: "match" })).resolves.toEqual({
       threads: [
-        { id: "thr_new", title: "New fallback", status: "active" },
-        { id: "thr_middle", title: "Middle match", status: "error" },
+        { id: "thr_new", status: "active", title: "New fallback" },
+        { id: "thr_middle", status: "error", title: "Middle match" },
       ],
     });
     await expect(harness.callRpc("searchThreads", { query: "" })).resolves.toEqual({
       threads: [
-        { id: "thr_recent_new", title: "Recent new", status: "starting" },
-        { id: "thr_recent_old", title: "Recent old", status: "idle" },
+        { id: "thr_recent_new", status: "starting", title: "Recent new" },
+        { id: "thr_recent_old", status: "idle", title: "Recent old" },
       ],
     });
     expect(harness.sdk.callsTo("threads.search")).toEqual([
-      [{ query: "match", limitPerGroup: "10" }],
+      [{ limitPerGroup: "10", query: "match" }],
     ]);
     expect(harness.sdk.callsTo("threads.list")).toEqual([[{ limit: 10 }]]);
     await harness.dispose();
@@ -425,9 +425,9 @@ describe("Tasks RPC domain API", () => {
     registerTasksApi(bb, store);
     registerAttachments(bb, store.tasks);
     const project = store.tasks.createProject({
+      color: "blue",
       name: "Cleanup",
       prefix: "CLN",
-      color: "blue",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
@@ -484,9 +484,9 @@ describe("Tasks RPC domain API", () => {
     registerTasksApi(bb, store);
     registerAttachments(bb, store.tasks);
     const project = store.tasks.createProject({
+      color: "blue",
       name: "Project cleanup",
       prefix: "PRJ",
-      color: "blue",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
@@ -516,10 +516,10 @@ describe("Tasks RPC domain API", () => {
 
       await expect(
         harness.callRpc("deleteProject", {
-          projectId: project.id,
           force: true,
+          projectId: project.id,
         }),
-      ).resolves.toEqual({ ok: true, deleted: true });
+      ).resolves.toEqual({ deleted: true, ok: true });
       await expect(stat(blobDirectory)).rejects.toMatchObject({
         code: "ENOENT",
       });
@@ -535,17 +535,17 @@ describe("Tasks RPC domain API", () => {
 
     const projectResult = tasksRpcContract.createProject.output.parse(
       await harness.callRpc("createProject", {
+        color: "blue",
         name: "Plugin",
         prefix: "PLUG",
-        color: "blue",
       }),
     );
     const project = projectResult.project;
     const labelResult = tasksRpcContract.createLabel.output.parse(
       await harness.callRpc("createLabel", {
-        projectId: project.id,
-        name: "Backend",
         color: "green",
+        name: "Backend",
+        projectId: project.id,
       }),
     );
 
@@ -562,11 +562,11 @@ describe("Tasks RPC domain API", () => {
 
     const updateResult = tasksRpcContract.updateTask.output.parse(
       await harness.callRpc("updateTask", {
-        taskId: createResult.task.id,
-        status: "in_review",
-        priority: "high",
         dueDate: "2026-07-20",
         labelIds: [labelResult.label.id],
+        priority: "high",
+        status: "in_review",
+        taskId: createResult.task.id,
       }),
     );
     expect(updateResult).toMatchObject({
@@ -579,18 +579,18 @@ describe("Tasks RPC domain API", () => {
 
     const moveResult = tasksRpcContract.boardMove.output.parse(
       await harness.callRpc("boardMove", {
-        taskId: createResult.task.id,
         status: "done",
+        taskId: createResult.task.id,
       }),
     );
     expect(moveResult).toMatchObject({ ok: true, task: { status: "done" } });
 
     store.tasks.upsertTaskThread({
+      liveStatus: "working",
+      presetName: "Default",
       taskId: createResult.task.id,
       threadId: "thr_worker",
-      presetName: "Default",
       title: "Implement API",
-      liveStatus: "working",
     });
 
     const listResult = tasksRpcContract.listTasks.output.parse(
@@ -603,32 +603,32 @@ describe("Tasks RPC domain API", () => {
       expect.objectContaining({
         id: createResult.task.id,
         key: "PLUG-1",
-        status: "done",
         labelIds: [labelResult.label.id],
+        status: "done",
       }),
     ]);
 
     const subtask = store.tasks.createTask({
-      projectId: project.id,
       parentTaskId: createResult.task.id,
+      projectId: project.id,
       title: "Nested implementation detail",
     });
     store.tasks.upsertTaskThread({
+      liveStatus: "working",
+      presetName: "Default",
       taskId: subtask.id,
       threadId: "thr_subtask_worker",
-      presetName: "Default",
       title: "Implement nested detail",
-      liveStatus: "working",
     });
     store.tasks.createTask({
       projectId: project.id,
-      title: "Open top-level follow-up",
       status: "todo",
+      title: "Open top-level follow-up",
     });
     store.tasks.createTask({
       projectId: project.id,
-      title: "Canceled top-level follow-up",
       status: "canceled",
+      title: "Canceled top-level follow-up",
     });
 
     const openCount = tasksRpcContract.sidebarOpenTaskCount.output.parse(
@@ -642,19 +642,19 @@ describe("Tasks RPC domain API", () => {
     expect(summary).toEqual({
       projects: [
         {
+          activeAgentCount: 1,
           projectId: project.id,
           taskCount: 1,
-          activeAgentCount: 1,
         },
       ],
     });
     await expect(harness.callRpc("deleteProject", { projectId: project.id })).resolves.toEqual({
-      ok: false,
       error: {
         code: "project_not_empty",
         message:
           "A project must be empty before it can be deleted; pass force: true to delete its tasks",
       },
+      ok: false,
     });
     expect(harness.realtimeSignals).toEqual(
       expect.arrayContaining([
@@ -664,15 +664,15 @@ describe("Tasks RPC domain API", () => {
         },
         {
           channel: "tasks:changed",
-          payload: { taskId: createResult.task.id, projectId: project.id },
+          payload: { projectId: project.id, taskId: createResult.task.id },
         },
       ]),
     );
 
     await expect(
       harness.callRpc("updateProject", {
-        projectId: project.id,
         prefix: "NEW",
+        projectId: project.id,
       }),
     ).rejects.toMatchObject({ code: "invalid_input" });
 
@@ -684,14 +684,14 @@ describe("Tasks RPC domain API", () => {
     const store = createStore(bb);
     registerTasksApi(bb, store);
     const project = store.tasks.createProject({
+      color: "blue",
       name: "Plugin",
       prefix: "PLUG",
-      color: "blue",
     });
     const label = store.tasks.createLabel({
-      projectId: project.id,
-      name: "Backend",
       color: "green",
+      name: "Backend",
+      projectId: project.id,
     });
     const task = store.tasks.createTask({
       projectId: project.id,
@@ -728,27 +728,27 @@ describe("Tasks RPC domain API", () => {
     const store = createStore(bb);
     registerTasksApi(bb, store);
     const project = store.tasks.createProject({
+      color: "blue",
       name: "Header",
       prefix: "HDR",
-      color: "blue",
     });
     const label = store.tasks.createLabel({
-      projectId: project.id,
-      name: "UI",
       color: "green",
+      name: "UI",
+      projectId: project.id,
     });
     const task = store.tasks.createTask({
       projectId: project.id,
-      title: "Show the task chip",
       status: "in_review",
+      title: "Show the task chip",
     });
     store.tasks.addTaskLabel(task.id, label.id);
     store.tasks.upsertTaskThread({
+      liveStatus: "working",
+      presetName: "Default",
       taskId: task.id,
       threadId: "thr_header",
-      presetName: "Default",
       title: "Header work",
-      liveStatus: "working",
     });
 
     const linked = tasksRpcContract.getTasksForThread.output.parse(
@@ -758,8 +758,8 @@ describe("Tasks RPC domain API", () => {
       expect.objectContaining({
         id: task.id,
         key: task.key,
-        status: "in_review",
         labelIds: [label.id],
+        status: "in_review",
       }),
     ]);
 
@@ -775,9 +775,9 @@ describe("Tasks RPC domain API", () => {
 
     const projectResult = tasksRpcContract.createProject.output.parse(
       await harness.callRpc("createProject", {
+        color: "purple",
         name: "Depth",
         prefix: "DEP",
-        color: "purple",
       }),
     );
     const parentResult = tasksRpcContract.createTask.output.parse(
@@ -791,9 +791,9 @@ describe("Tasks RPC domain API", () => {
     }
     const childResult = tasksRpcContract.createTask.output.parse(
       await harness.callRpc("createTask", {
+        parentTaskId: parentResult.task.id,
         projectId: projectResult.project.id,
         title: "Child",
-        parentTaskId: parentResult.task.id,
       }),
     );
     if (!childResult.ok) {
@@ -802,16 +802,16 @@ describe("Tasks RPC domain API", () => {
 
     await expect(
       harness.callRpc("createTask", {
+        parentTaskId: childResult.task.id,
         projectId: projectResult.project.id,
         title: "Grandchild",
-        parentTaskId: childResult.task.id,
       }),
     ).resolves.toEqual({
-      ok: false,
       error: {
         code: "subtask_depth_exceeded",
         message: "Tasks support at most one level of sub-tasks",
       },
+      ok: false,
     });
 
     await harness.dispose();
@@ -822,31 +822,31 @@ describe("Tasks RPC domain API", () => {
     const store = createStore(bb);
     registerTasksApi(bb, store);
     const preset = store.tasks.createPreset({
-      name: "Sonnet · high",
-      providerId: "claude-code",
+      baseBranch: null,
+      builtin: true,
+      environmentKind: "project-default",
+      instructions: "",
+      machineId: null,
       modelId: "claude-sonnet-5",
+      name: "Sonnet · high",
+      permissionMode: "full",
+      providerId: "claude-code",
       reasoningLevel: "high",
       serviceTier: null,
-      permissionMode: "full",
-      environmentKind: "project-default",
-      baseBranch: null,
-      machineId: null,
-      instructions: "",
-      builtin: true,
     });
 
     const updated = await harness.callRpc("updatePreset", {
-      presetId: preset.id,
-      name: "Renamed",
       modelId: "claude-sonnet-6",
+      name: "Renamed",
       permissionMode: "accept-edits",
+      presetId: preset.id,
     });
     expect(updated).toMatchObject({
       preset: {
-        name: "Renamed",
-        modelId: "claude-sonnet-6",
-        permissionMode: "accept-edits",
         builtin: true,
+        modelId: "claude-sonnet-6",
+        name: "Renamed",
+        permissionMode: "accept-edits",
       },
     });
     await expect(harness.callRpc("deletePreset", { presetId: preset.id })).resolves.toEqual({
@@ -859,49 +859,37 @@ describe("Tasks RPC domain API", () => {
 
   it("resolves task pull requests from environment metadata, deduped by URL", async () => {
     const pullRequestsByEnvironment: Record<string, PullRequestLookup> = {
-      env_shared: {
-        outcome: "available",
-        pullRequest: makePullRequest({
-          number: 12,
-          url: "https://github.com/acme/bb/pull/12",
-          state: "open",
-          updatedAt: "2026-07-15T10:00:00.000Z",
-        }),
-      },
       env_merged: {
         outcome: "available",
         pullRequest: makePullRequest({
           number: 9,
-          title: "Older merged work",
-          url: "https://github.com/acme/bb/pull/9",
           state: "merged",
+          title: "Older merged work",
           updatedAt: "2026-07-16T09:00:00.000Z",
+          url: "https://github.com/acme/bb/pull/9",
         }),
       },
       env_no_pr: { outcome: "absent" },
+      env_shared: {
+        outcome: "available",
+        pullRequest: makePullRequest({
+          number: 12,
+          state: "open",
+          updatedAt: "2026-07-15T10:00:00.000Z",
+          url: "https://github.com/acme/bb/pull/12",
+        }),
+      },
     };
     const environmentByThread: Record<string, string | null> = {
-      thr_writer00: "env_shared",
-      thr_reviewer0: "env_shared",
       thr_merger000: "env_merged",
       thr_no_env000: null,
       thr_no_pr0000: "env_no_pr",
+      thr_reviewer0: "env_shared",
+      thr_writer00: "env_shared",
     };
     const { bb, harness } = createFakePluginHost({
       pluginId: "tasks",
       sdk: {
-        threads: {
-          get: (input: { threadId: string }) =>
-            Promise.try(({ threadId }: { threadId: string }) => {
-              if (threadId === "thr_deleted00") {
-                throw new Error("thread_not_found");
-              }
-              return makeThreadResponse({
-                id: threadId,
-                environmentId: environmentByThread[threadId] ?? null,
-              });
-            }, input),
-        },
         plugins: {
           callRpc: mockPrStatusRpc((input) =>
             Promise.try(
@@ -912,14 +900,26 @@ describe("Tasks RPC domain API", () => {
             ),
           ),
         },
+        threads: {
+          get: (input: { threadId: string }) =>
+            Promise.try(({ threadId }: { threadId: string }) => {
+              if (threadId === "thr_deleted00") {
+                throw new Error("thread_not_found");
+              }
+              return makeThreadResponse({
+                environmentId: environmentByThread[threadId] ?? null,
+                id: threadId,
+              });
+            }, input),
+        },
       },
     });
     const store = createStore(bb);
     registerTasksApi(bb, store);
     const project = store.tasks.createProject({
+      color: "blue",
       name: "PRs",
       prefix: "PR",
-      color: "blue",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
@@ -927,11 +927,11 @@ describe("Tasks RPC domain API", () => {
     });
     for (const threadId of [...Object.keys(environmentByThread), "thr_deleted00"]) {
       store.tasks.upsertTaskThread({
+        liveStatus: "working",
+        presetName: "Default",
         taskId: task.id,
         threadId,
-        presetName: "Default",
         title: threadId,
-        liveStatus: "working",
       });
     }
 
@@ -946,20 +946,20 @@ describe("Tasks RPC domain API", () => {
       })),
     ).toEqual([
       {
-        url: "https://github.com/acme/bb/pull/9",
         number: 9,
-        title: "Older merged work",
         state: "merged",
-        updatedAt: "2026-07-16T09:00:00.000Z",
         threadIds: ["thr_merger000"],
+        title: "Older merged work",
+        updatedAt: "2026-07-16T09:00:00.000Z",
+        url: "https://github.com/acme/bb/pull/9",
       },
       {
-        url: "https://github.com/acme/bb/pull/12",
         number: 12,
-        title: "Fix the pill",
         state: "open",
-        updatedAt: "2026-07-15T10:00:00.000Z",
         threadIds: ["thr_reviewer0", "thr_writer00"],
+        title: "Fix the pill",
+        updatedAt: "2026-07-15T10:00:00.000Z",
+        url: "https://github.com/acme/bb/pull/12",
       },
     ]);
     expect(result.unavailableThreadIds).toEqual(["thr_deleted00"]);
@@ -977,22 +977,6 @@ describe("Tasks RPC domain API", () => {
     const { bb, harness } = createFakePluginHost({
       pluginId: "tasks",
       sdk: {
-        threads: {
-          get: (input: { threadId: string }) =>
-            Promise.try(
-              ({ threadId }: { threadId: string }) =>
-                makeThreadResponse({
-                  id: threadId,
-                  environmentId:
-                    threadId === "thr_absent000"
-                      ? "env_absent"
-                      : threadId === "thr_crash0000"
-                        ? "env_crash"
-                        : "env_no_auth",
-                }),
-              input,
-            ),
-        },
         plugins: {
           callRpc: mockPrStatusRpc((input: { environmentId: string }): Promise<PullRequestLookup> =>
             Promise.try(({ environmentId }: { environmentId: string }) => {
@@ -1003,20 +987,36 @@ describe("Tasks RPC domain API", () => {
                 throw new Error("host offline");
               }
               return {
-                outcome: "unavailable",
                 message: "gh pr view failed: authentication required",
+                outcome: "unavailable",
               };
             }, input),
           ),
+        },
+        threads: {
+          get: (input: { threadId: string }) =>
+            Promise.try(
+              ({ threadId }: { threadId: string }) =>
+                makeThreadResponse({
+                  environmentId:
+                    threadId === "thr_absent000"
+                      ? "env_absent"
+                      : threadId === "thr_crash0000"
+                        ? "env_crash"
+                        : "env_no_auth",
+                  id: threadId,
+                }),
+              input,
+            ),
         },
       },
     });
     const store = createStore(bb);
     registerTasksApi(bb, store);
     const project = store.tasks.createProject({
+      color: "blue",
       name: "PRs",
       prefix: "PR",
-      color: "blue",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
@@ -1024,11 +1024,11 @@ describe("Tasks RPC domain API", () => {
     });
     for (const threadId of ["thr_no_auth00", "thr_no_auth01", "thr_absent000", "thr_crash0000"]) {
       store.tasks.upsertTaskThread({
+        liveStatus: "working",
+        presetName: "Default",
         taskId: task.id,
         threadId,
-        presetName: "Default",
         title: threadId,
-        liveStatus: "working",
       });
     }
 
@@ -1050,17 +1050,6 @@ describe("Tasks RPC domain API", () => {
     const { bb, harness } = createFakePluginHost({
       pluginId: "tasks",
       sdk: {
-        threads: {
-          get: (input: { threadId: string }) =>
-            Promise.try(
-              ({ threadId }: { threadId: string }) =>
-                makeThreadResponse({
-                  id: threadId,
-                  environmentId: threadId === "thr_beta00000" ? "env_b" : "env_a",
-                }),
-              input,
-            ),
-        },
         plugins: {
           callRpc: mockPrStatusRpc(({ environmentId }) =>
             (() => {
@@ -1074,14 +1063,25 @@ describe("Tasks RPC domain API", () => {
             })(),
           ),
         },
+        threads: {
+          get: (input: { threadId: string }) =>
+            Promise.try(
+              ({ threadId }: { threadId: string }) =>
+                makeThreadResponse({
+                  environmentId: threadId === "thr_beta00000" ? "env_b" : "env_a",
+                  id: threadId,
+                }),
+              input,
+            ),
+        },
       },
     });
     const store = createStore(bb);
     registerTasksApi(bb, store);
     const project = store.tasks.createProject({
+      color: "blue",
       name: "PRs",
       prefix: "PR",
-      color: "blue",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
@@ -1089,11 +1089,11 @@ describe("Tasks RPC domain API", () => {
     });
     for (const threadId of ["thr_alpha0000", "thr_alpha0001", "thr_beta00000"]) {
       store.tasks.upsertTaskThread({
+        liveStatus: "working",
+        presetName: "Default",
         taskId: task.id,
         threadId,
-        presetName: "Default",
         title: threadId,
-        liveStatus: "working",
       });
     }
 
@@ -1131,41 +1131,30 @@ describe("Tasks RPC domain API", () => {
 
   it("keeps the freshest payload when two environments share a PR URL", async () => {
     const lookupByEnvironment: Record<string, PullRequestLookup> = {
-      env_stale: {
-        outcome: "available",
-        pullRequest: makePullRequest({
-          number: 30,
-          title: "Before merge",
-          state: "open",
-          url: "https://github.com/acme/bb/pull/30",
-          updatedAt: "2026-07-15T08:00:00.000Z",
-        }),
-      },
       env_fresh: {
         outcome: "available",
         pullRequest: makePullRequest({
           number: 30,
-          title: "After merge",
           state: "merged",
-          url: "https://github.com/acme/bb/pull/30",
+          title: "After merge",
           updatedAt: "2026-07-16T12:00:00.000Z",
+          url: "https://github.com/acme/bb/pull/30",
+        }),
+      },
+      env_stale: {
+        outcome: "available",
+        pullRequest: makePullRequest({
+          number: 30,
+          state: "open",
+          title: "Before merge",
+          updatedAt: "2026-07-15T08:00:00.000Z",
+          url: "https://github.com/acme/bb/pull/30",
         }),
       },
     };
     const { bb, harness } = createFakePluginHost({
       pluginId: "tasks",
       sdk: {
-        threads: {
-          get: (input: { threadId: string }) =>
-            Promise.try(
-              ({ threadId }: { threadId: string }) =>
-                makeThreadResponse({
-                  id: threadId,
-                  environmentId: threadId === "thr_stale0000" ? "env_stale" : "env_fresh",
-                }),
-              input,
-            ),
-        },
         plugins: {
           callRpc: mockPrStatusRpc((input) =>
             Promise.try(
@@ -1175,14 +1164,25 @@ describe("Tasks RPC domain API", () => {
             ),
           ),
         },
+        threads: {
+          get: (input: { threadId: string }) =>
+            Promise.try(
+              ({ threadId }: { threadId: string }) =>
+                makeThreadResponse({
+                  environmentId: threadId === "thr_stale0000" ? "env_stale" : "env_fresh",
+                  id: threadId,
+                }),
+              input,
+            ),
+        },
       },
     });
     const store = createStore(bb);
     registerTasksApi(bb, store);
     const project = store.tasks.createProject({
+      color: "blue",
       name: "PRs",
       prefix: "PR",
-      color: "blue",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
@@ -1190,11 +1190,11 @@ describe("Tasks RPC domain API", () => {
     });
     for (const threadId of ["thr_stale0000", "thr_fresh0000"]) {
       store.tasks.upsertTaskThread({
+        liveStatus: "working",
+        presetName: "Default",
         taskId: task.id,
         threadId,
-        presetName: "Default",
         title: threadId,
-        liveStatus: "working",
       });
     }
 
@@ -1208,12 +1208,12 @@ describe("Tasks RPC domain API", () => {
       })),
     ).toEqual([
       {
-        url: "https://github.com/acme/bb/pull/30",
         number: 30,
-        title: "After merge",
         state: "merged",
-        updatedAt: "2026-07-16T12:00:00.000Z",
         threadIds: ["thr_fresh0000", "thr_stale0000"],
+        title: "After merge",
+        updatedAt: "2026-07-16T12:00:00.000Z",
+        url: "https://github.com/acme/bb/pull/30",
       },
     ]);
 
@@ -1236,27 +1236,27 @@ function makePullRequest(
   }> = {},
 ) {
   return {
-    number: 12,
-    title: "Fix the pill",
-    state: "open" as const,
-    url: "https://github.com/acme/bb/pull/12",
+    attention: "none" as const,
     baseRefName: "main",
-    headRefName: "bb/fix-the-pill",
-    updatedAt: "2026-07-15T10:00:00.000Z",
     checks: {
+      failedCount: 0,
+      passedCount: 1,
+      pendingCount: 0,
       state: "passing" as const,
       totalCount: 1,
-      passedCount: 1,
-      failedCount: 0,
-      pendingCount: 0,
     },
-    review: { state: "none" as const, reviewRequestCount: 0 },
+    headRefName: "bb/fix-the-pill",
     mergeability: {
-      state: "mergeable" as const,
       mergeStateStatus: null,
       mergeable: null,
+      state: "mergeable" as const,
     },
-    attention: "none" as const,
+    number: 12,
+    review: { reviewRequestCount: 0, state: "none" as const },
+    state: "open" as const,
+    title: "Fix the pill",
+    updatedAt: "2026-07-15T10:00:00.000Z",
+    url: "https://github.com/acme/bb/pull/12",
     ...overrides,
   };
 }

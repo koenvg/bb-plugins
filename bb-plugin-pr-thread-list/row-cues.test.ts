@@ -33,7 +33,7 @@ describe("thread indicator", () => {
     expect(relativeTime(now - 800 * 86_400_000, now)).toBe("2y");
   });
   it("states what the thread is doing, with a raised hand above live work", () => {
-    expect(rowState(thread({ status: "active", hasPendingInteraction: true }), false)).toEqual({
+    expect(rowState(thread({ hasPendingInteraction: true, status: "active" }), false)).toEqual({
       label: "Needs you",
       title: "Thread needs user input",
       tone: "danger",
@@ -46,7 +46,7 @@ describe("thread indicator", () => {
       label: "Not sent",
       tone: "danger",
     });
-    expect(rowState(thread({ status: "active", runtimeStatus: "active" }), false)).toEqual({
+    expect(rowState(thread({ runtimeStatus: "active", status: "active" }), false)).toEqual({
       label: "Working",
       title: "Thread active",
       tone: "live",
@@ -60,10 +60,10 @@ describe("thread indicator", () => {
       rowState(
         thread({
           activity: {
-            workflows: 1,
             backgroundAgents: 0,
             backgroundCommands: 0,
             planMode: 0,
+            workflows: 1,
           },
         }),
         false,
@@ -78,48 +78,48 @@ describe("thread indicator", () => {
       title: "Unsent draft",
       tone: "muted",
     });
-    expect(rowState(thread({ isUnread: true, indicator: "unread-success" }), false)).toBeNull();
+    expect(rowState(thread({ indicator: "unread-success", isUnread: true }), false)).toBeNull();
     expect(rowState(thread(), false)).toBeNull();
   });
   it("lists queued and background work as icon items", () => {
     expect(
       workItems(
         thread({
-          queuedWork: "failed",
           activity: {
-            workflows: 2,
             backgroundAgents: 1,
             backgroundCommands: 3,
             planMode: 1,
+            workflows: 2,
           },
+          queuedWork: "failed",
         }),
       ),
     ).toEqual([
       {
-        key: "queued",
+        error: true,
         icon: "AlertCircle",
+        key: "queued",
         text: "Not sent",
         title: "Queued message failed",
-        error: true,
       },
-      { key: "workflows", icon: "Workflow", text: "2", title: "2 workflows", error: false },
-      { key: "agents", icon: "Bot", text: "1", title: "1 background agent", error: false },
+      { error: false, icon: "Workflow", key: "workflows", text: "2", title: "2 workflows" },
+      { error: false, icon: "Bot", key: "agents", text: "1", title: "1 background agent" },
       {
-        key: "commands",
+        error: false,
         icon: "Terminal",
+        key: "commands",
         text: "3",
         title: "3 background commands",
-        error: false,
       },
-      { key: "plan", icon: "ListTodo", text: "Plan", title: "Plan mode", error: false },
+      { error: false, icon: "ListTodo", key: "plan", text: "Plan", title: "Plan mode" },
     ]);
     expect(workItems(thread({ queuedWork: "waiting" }))).toEqual([
       {
-        key: "queued",
+        error: false,
         icon: "Clock",
+        key: "queued",
         text: "Queued",
         title: "Queued message waiting",
-        error: false,
       },
     ]);
     expect(workItems(thread())).toEqual([]);
@@ -127,10 +127,10 @@ describe("thread indicator", () => {
 });
 
 const activity = {
-  workflows: 0,
   backgroundAgents: 1,
   backgroundCommands: 0,
   planMode: 0,
+  workflows: 0,
 };
 
 describe("isActive", () => {
@@ -140,7 +140,7 @@ describe("isActive", () => {
     ["has a queued message", { queuedWork: "waiting" }, true],
     ["waits for an approval", { hasPendingInteraction: true }, true],
     ["has an unread error", { indicator: "unread-error", isUnread: true }, true],
-    ["only has unread output", { isUnread: true, indicator: "unread-success" }, false],
+    ["only has unread output", { indicator: "unread-success", isUnread: true }, false],
     ["is idle", {}, false],
   ])("a thread that %s is active: %s", (_name, overrides, active) => {
     expect(isActive(thread(overrides))).toBe(active);

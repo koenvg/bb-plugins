@@ -32,19 +32,19 @@ function pullRequest(state: "open" | "draft" | "merged" | "closed") {
   return {
     outcome: "available",
     pullRequest: {
-      number: 321,
-      url: "https://github.com/acme/bb/pull/321",
-      title: "Completion guard",
-      state,
-      baseRefName: "main",
-      headRefName: "fix/completion",
-      updatedAt: "2026-10-19T10:00:00.000Z",
-      checks: { state: "passing", totalCount: 1, passedCount: 1, failedCount: 0, pendingCount: 0 },
-      review: { state: "none", reviewRequestCount: 0 },
-      mergeability: { state: "mergeable", mergeStateStatus: null, mergeable: null },
       attention: "none",
       autoMerge: false,
+      baseRefName: "main",
+      checks: { failedCount: 0, passedCount: 1, pendingCount: 0, state: "passing", totalCount: 1 },
+      headRefName: "fix/completion",
       inMergeQueue: false,
+      mergeability: { mergeStateStatus: null, mergeable: null, state: "mergeable" },
+      number: 321,
+      review: { reviewRequestCount: 0, state: "none" },
+      state,
+      title: "Completion guard",
+      updatedAt: "2026-10-19T10:00:00.000Z",
+      url: "https://github.com/acme/bb/pull/321",
     },
   } satisfies Lookup;
 }
@@ -53,36 +53,36 @@ async function setup(lookup: Lookup = pullRequest("open")) {
   const { bb, harness } = createFakePluginHost({
     pluginId: "tasks",
     sdk: {
+      plugins: { callRpc: mockPrStatusRpc(() => Promise.try(() => lookup)) },
       threads: {
         get: (input) =>
           Promise.try(
             ({ threadId }) =>
-              makeThreadResponse({ id: threadId, environmentId: "env_work", archivedAt: 1 }),
+              makeThreadResponse({ archivedAt: 1, environmentId: "env_work", id: threadId }),
             input,
           ),
       },
-      plugins: { callRpc: mockPrStatusRpc(() => Promise.try(() => lookup)) },
     },
   });
   disposers.push(() => harness.dispose());
   await plugin(bb);
   const store = createStore(bb);
-  const project = store.tasks.createProject({ name: "Completion", prefix: "CMP", color: "blue" });
+  const project = store.tasks.createProject({ color: "blue", name: "Completion", prefix: "CMP" });
   const task = store.tasks.createTask({
     projectId: project.id,
-    title: "Original",
     status: "in_review",
+    title: "Original",
   });
   const attach = (threadId: string) =>
     store.tasks.upsertTaskThread({
+      liveStatus: "completed",
+      presetName: "Attached",
       taskId: task.id,
       threadId,
       title: "Worker",
-      presetName: "Attached",
-      liveStatus: "completed",
     });
   attach("thr_work");
-  return { harness, store, task, project, attach };
+  return { attach, harness, project, store, task };
 }
 
 const openError = {
@@ -99,17 +99,17 @@ describe("task completion PR gate", () => {
         const { harness, store, task, project } = await setup(pullRequest(state));
         const before = store.tasks.getTask(task.id);
         const signalsBefore = harness.inspection.realtimeSignals.length;
-        const extra = method === "updateTask" ? { title: "Must not save", priority: "urgent" } : {};
+        const extra = method === "updateTask" ? { priority: "urgent", title: "Must not save" } : {};
         expect(
-          await harness.behavior.callRpc(method, { taskId: task.id, status: "done", ...extra }),
+          await harness.behavior.callRpc(method, { status: "done", taskId: task.id, ...extra }),
         ).toEqual({
-          ok: false,
           error: openError,
+          ok: false,
         });
         expect(store.tasks.getTask(task.id)).toEqual(before);
         expect(harness.inspection.realtimeSignals.slice(signalsBefore)).toEqual([]);
         expect(await harness.behavior.callRpc("sidebarSummary", null)).toEqual({
-          projects: [{ projectId: project.id, taskCount: 1, activeAgentCount: 0 }],
+          projects: [{ activeAgentCount: 0, projectId: project.id, taskCount: 1 }],
         });
       },
     );
@@ -121,7 +121,7 @@ describe("task completion PR gate", () => {
           state === "absent" ? { outcome: "absent" } : pullRequest(state),
         );
         expect(
-          await harness.behavior.callRpc(method, { taskId: task.id, status: "done" }),
+          await harness.behavior.callRpc(method, { status: "done", taskId: task.id }),
         ).toMatchObject({
           ok: true,
           task: { id: task.id, status: "done" },
@@ -132,22 +132,22 @@ describe("task completion PR gate", () => {
 
     it(`allows unavailable lookup through ${method} and permits in_review`, async () => {
       const { harness, store, task } = await setup({
-        outcome: "unavailable",
         message: "GitHub offline",
+        outcome: "unavailable",
       });
       expect(await harness.behavior.callRpc("listTaskPullRequests", { taskId: task.id })).toEqual({
         pullRequests: [],
         unavailableThreadIds: ["thr_work"],
       });
       expect(
-        await harness.behavior.callRpc(method, { taskId: task.id, status: "done" }),
+        await harness.behavior.callRpc(method, { status: "done", taskId: task.id }),
       ).toMatchObject({
         ok: true,
         task: { id: task.id, status: "done" },
       });
       expect(store.tasks.getTask(task.id)?.status).toBe("done");
       expect(
-        await harness.behavior.callRpc(method, { taskId: task.id, status: "in_review" }),
+        await harness.behavior.callRpc(method, { status: "in_review", taskId: task.id }),
       ).toMatchObject({
         ok: true,
         task: { status: "in_review" },
@@ -160,17 +160,17 @@ describe("task completion PR gate", () => {
       const { harness, store, task } = await setup(environmentGone);
       recordPr(harness, { state: "merged" });
       expect(
-        await harness.behavior.callRpc("updateTask", { taskId: task.id, status: "done" }),
+        await harness.behavior.callRpc("updateTask", { status: "done", taskId: task.id }),
       ).toMatchObject({ ok: true, task: { status: "done" } });
       expect(await harness.behavior.callRpc("listTaskPullRequests", { taskId: task.id })).toEqual({
         pullRequests: [
           {
-            url: "https://github.com/acme/bb/pull/321",
             number: 321,
-            title: "",
             state: "merged",
-            updatedAt: "2026-10-28T17:12:26.653Z",
             threadIds: ["thr_work"],
+            title: "",
+            updatedAt: "2026-10-28T17:12:26.653Z",
+            url: "https://github.com/acme/bb/pull/321",
           },
         ],
         unavailableThreadIds: [],
@@ -187,20 +187,20 @@ describe("task completion PR gate", () => {
         }),
       );
       expect(
-        await harness.behavior.callRpc("updateTask", { taskId: task.id, status: "done" }),
+        await harness.behavior.callRpc("updateTask", { status: "done", taskId: task.id }),
       ).toMatchObject({ ok: true, task: { status: "done" } });
     });
 
     it.each([
       ["open", { state: "open" }],
       ["closed", { state: "closed" }],
-      ["merged but failed to refresh", { state: "merged", error: "GitHub offline" }],
+      ["merged but failed to refresh", { error: "GitHub offline", state: "merged" }],
       ["merged in an unknown packet version", { state: "merged", version: 2 }],
     ])("completes an archived thread whose recorded PR is %s", async (_name, packet) => {
       const { harness, store, task } = await setup(environmentGone);
       recordPr(harness, packet);
       expect(
-        await harness.behavior.callRpc("updateTask", { taskId: task.id, status: "done" }),
+        await harness.behavior.callRpc("updateTask", { status: "done", taskId: task.id }),
       ).toMatchObject({ ok: true, task: { status: "done" } });
       expect(store.tasks.getTask(task.id)?.status).toBe("done");
     });
@@ -211,12 +211,12 @@ describe("task completion PR gate", () => {
       harness.sdk.stub("threads.get", (input) =>
         Promise.try(
           ({ threadId }) =>
-            makeThreadResponse({ id: threadId, environmentId: "env_work", archivedAt: null }),
+            makeThreadResponse({ archivedAt: null, environmentId: "env_work", id: threadId }),
           input,
         ),
       );
       expect(
-        await harness.behavior.callRpc("updateTask", { taskId: task.id, status: "done" }),
+        await harness.behavior.callRpc("updateTask", { status: "done", taskId: task.id }),
       ).toMatchObject({ ok: true, task: { status: "done" } });
       expect(store.tasks.getTask(task.id)?.status).toBe("done");
     });
@@ -229,9 +229,9 @@ describe("task completion PR gate", () => {
         Promise.try(
           ({ threadId }) =>
             makeThreadResponse({
-              id: threadId,
-              environmentId: "env_work",
               archivedAt: threadId === "thr_active" ? null : 1,
+              environmentId: "env_work",
+              id: threadId,
             }),
           input,
         ),
@@ -241,7 +241,7 @@ describe("task completion PR gate", () => {
         unavailableThreadIds: ["thr_active"],
       });
       expect(
-        await harness.behavior.callRpc("updateTask", { taskId: task.id, status: "done" }),
+        await harness.behavior.callRpc("updateTask", { status: "done", taskId: task.id }),
       ).toMatchObject({ ok: true, task: { status: "done" } });
       expect(store.tasks.getTask(task.id)?.status).toBe("done");
     });
@@ -254,14 +254,14 @@ describe("task completion PR gate", () => {
         }),
       );
       expect(
-        await harness.behavior.callRpc("updateTask", { taskId: task.id, status: "done" }),
+        await harness.behavior.callRpc("updateTask", { status: "done", taskId: task.id }),
       ).toMatchObject({ ok: true, task: { status: "done" } });
       expect(store.tasks.getTask(task.id)?.status).toBe("done");
     });
 
     const environmentGone = {
-      outcome: "unavailable",
       message: "Environment is not ready",
+      outcome: "unavailable",
     } as const;
 
     function recordPr(
@@ -275,22 +275,22 @@ describe("task completion PR gate", () => {
       harness.sdk.stub("threads.getPluginMetadata", () =>
         Promise.try(() => ({
           prSummary: {
-            version,
-            updatedAt: "2026-10-28T17:12:26.653Z",
-            pr: { number: 321, url: "https://github.com/acme/bb/pull/321", state },
-            checks: {
-              failed: 0,
-              waiting: 0,
-              running: 0,
-              cancelled: 0,
-              passed: 1,
-              skipped: 0,
-              failedNames: [],
-            },
-            reviewers: { pending: 0, approved: 1, changesRequested: 0, pendingNames: [] },
             blockers: [],
-            mergeQueue: null,
+            checks: {
+              cancelled: 0,
+              failed: 0,
+              failedNames: [],
+              passed: 1,
+              running: 0,
+              skipped: 0,
+              waiting: 0,
+            },
             error,
+            mergeQueue: null,
+            pr: { number: 321, state, url: "https://github.com/acme/bb/pull/321" },
+            reviewers: { approved: 1, changesRequested: 0, pending: 0, pendingNames: [] },
+            updatedAt: "2026-10-28T17:12:26.653Z",
+            version,
           },
         })),
       );
@@ -299,7 +299,7 @@ describe("task completion PR gate", () => {
 
   it("rejects CLI done in text and JSON, without saving labels, blockers, or fields", async () => {
     const { harness, store, task, project } = await setup();
-    const label = store.tasks.createLabel({ projectId: project.id, name: "Guard", color: "blue" });
+    const label = store.tasks.createLabel({ color: "blue", name: "Guard", projectId: project.id });
     const blocker = store.tasks.createTask({ projectId: project.id, title: "Blocker" });
     store.tasks.addTaskDependency(blocker.id, task.id);
     const before = store.tasks.getTask(task.id);
@@ -320,7 +320,7 @@ describe("task completion PR gate", () => {
       expect(result.exitCode).toBe(1);
       expect(result.stderr).toContain(openError.message);
       if (json) {
-        expect(JSON.parse(result.stdout)).toEqual({ ok: false, error: openError });
+        expect(JSON.parse(result.stdout)).toEqual({ error: openError, ok: false });
       }
       expect(store.tasks.getTask(task.id)).toEqual(before);
       expect(store.tasks.listBlockers(task.id).map((t) => t.key)).toEqual([blocker.key]);
@@ -335,13 +335,13 @@ describe("task completion PR gate", () => {
     "allows CLI done with unavailable lookup and persists changes with JSON=%s",
     async (json) => {
       const { harness, store, task, project } = await setup({
-        outcome: "unavailable",
         message: "GitHub offline",
+        outcome: "unavailable",
       });
       const label = store.tasks.createLabel({
-        projectId: project.id,
-        name: "Guard",
         color: "blue",
+        name: "Guard",
+        projectId: project.id,
       });
       const blocker = store.tasks.createTask({ projectId: project.id, title: "Blocker" });
       store.tasks.addTaskDependency(blocker.id, task.id);
@@ -385,8 +385,8 @@ describe("task completion PR gate", () => {
           throw new Error("offline");
         }
         return makeThreadResponse({
-          id: threadId,
           environmentId: threadId === "thr_open" ? "env_open" : "env_work",
+          id: threadId,
         });
       }, input),
     );
@@ -410,24 +410,24 @@ describe("task completion PR gate", () => {
       ),
     );
     expect(
-      await harness.behavior.callRpc("updateTask", { taskId: task.id, status: "done" }),
+      await harness.behavior.callRpc("updateTask", { status: "done", taskId: task.id }),
     ).toMatchObject({
-      ok: false,
       error: { code: "task_pr_open", message: expect.stringContaining("/pull/322") },
+      ok: false,
     });
   });
 
   it("rechecks after an open PR merges rather than using an earlier result", async () => {
     const { harness, store, task } = await setup();
     expect(
-      await harness.behavior.callRpc("updateTask", { taskId: task.id, status: "done" }),
+      await harness.behavior.callRpc("updateTask", { status: "done", taskId: task.id }),
     ).toMatchObject({ ok: false });
     harness.sdk.stub(
       "plugins.callRpc",
       mockPrStatusRpc(() => Promise.try(() => pullRequest("merged"))),
     );
     expect(
-      await harness.behavior.callRpc("updateTask", { taskId: task.id, status: "done" }),
+      await harness.behavior.callRpc("updateTask", { status: "done", taskId: task.id }),
     ).toMatchObject({
       ok: true,
       task: { status: "done" },
@@ -449,7 +449,7 @@ describe("task completion PR gate", () => {
         unavailableThreadIds: ["thr_work"],
       });
       expect(
-        await harness.behavior.callRpc("updateTask", { taskId: task.id, status: "done" }),
+        await harness.behavior.callRpc("updateTask", { status: "done", taskId: task.id }),
       ).toMatchObject({
         ok: true,
         task: { id: task.id, status: "done" },
@@ -470,7 +470,7 @@ describe("task completion PR gate", () => {
       ),
     );
     expect(
-      await harness.behavior.callRpc("updateTask", { taskId: task.id, status: "done" }),
+      await harness.behavior.callRpc("updateTask", { status: "done", taskId: task.id }),
     ).toMatchObject({ ok: true, task: { status: "done" } });
     expect(store.tasks.getTask(task.id)?.status).toBe("done");
   });
@@ -479,19 +479,19 @@ describe("task completion PR gate", () => {
     const { harness, store, task, project } = await setup();
     const unattached = store.tasks.createTask({ projectId: project.id, title: "Report only" });
     expect(
-      await harness.behavior.callRpc("updateTask", { taskId: unattached.id, status: "done" }),
+      await harness.behavior.callRpc("updateTask", { status: "done", taskId: unattached.id }),
     ).toMatchObject({
       ok: true,
       task: { status: "done" },
     });
     harness.sdk.stub("threads.get", (input) =>
       Promise.try(
-        ({ threadId }) => makeThreadResponse({ id: threadId, environmentId: null }),
+        ({ threadId }) => makeThreadResponse({ environmentId: null, id: threadId }),
         input,
       ),
     );
     expect(
-      await harness.behavior.callRpc("boardMove", { taskId: task.id, status: "done" }),
+      await harness.behavior.callRpc("boardMove", { status: "done", taskId: task.id }),
     ).toMatchObject({
       ok: true,
       task: { status: "done" },
@@ -503,13 +503,13 @@ describe("task completion PR gate", () => {
     const callsBefore = harness.sdk.calls.length;
     expect(
       await harness.behavior.callRpc("updateTask", {
+        status: "in_progress",
         taskId: task.id,
         title: "Edited",
-        status: "in_progress",
       }),
     ).toMatchObject({
       ok: true,
-      task: { title: "Edited", status: "in_progress" },
+      task: { status: "in_progress", title: "Edited" },
     });
     expect(store.tasks.getTask(task.id)?.title).toBe("Edited");
     expect(harness.sdk.calls.slice(callsBefore)).toEqual([]);
@@ -538,14 +538,14 @@ describe("task completion PR gate", () => {
           Promise.try(
             ({ threadId }) =>
               makeThreadResponse({
-                id: threadId,
                 environmentId: threadId === "thr_new" ? "env_open" : "env_work",
+                id: threadId,
               }),
             input,
           ),
         );
         const before = store.tasks.getTask(task.id);
-        const pending = harness.behavior.callRpc(method, { taskId: task.id, status: "done" });
+        const pending = harness.behavior.callRpc(method, { status: "done", taskId: task.id });
         await lookupStarted.promise;
         if (change === "attach") {
           await harness.behavior.callRpc("taskThreadsAttach", {
@@ -561,25 +561,25 @@ describe("task completion PR gate", () => {
         const signalsBeforeCommit = harness.inspection.realtimeSignals.length;
         lookup.resolve({ outcome: "absent" });
         expect(await pending).toEqual({
-          ok: false,
           error: {
             code: "task_pr_unavailable",
             message:
               "Attached threads changed while checking CMP-1. Retry completion or use in_review.",
           },
+          ok: false,
         });
         expect(store.tasks.getTask(task.id)).toEqual(before);
         expect(harness.inspection.realtimeSignals.slice(signalsBeforeCommit)).toEqual([]);
         if (change === "attach") {
           expect(
-            await harness.behavior.callRpc(method, { taskId: task.id, status: "done" }),
+            await harness.behavior.callRpc(method, { status: "done", taskId: task.id }),
           ).toEqual({
-            ok: false,
             error: openError,
+            ok: false,
           });
         } else {
           expect(
-            await harness.behavior.callRpc(method, { taskId: task.id, status: "done" }),
+            await harness.behavior.callRpc(method, { status: "done", taskId: task.id }),
           ).toMatchObject({
             ok: true,
             task: { status: "done" },

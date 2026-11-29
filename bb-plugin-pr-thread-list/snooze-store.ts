@@ -56,34 +56,34 @@ export function createSnoozeStore(db: Database.Database) {
     "SELECT 1 FROM snoozes WHERE thread_id = ? AND group_id = ?",
   );
   return {
-    snapshot(): Snoozes {
-      const rows = all.all();
-      return {
-        snoozes: Object.fromEntries(rows.map((row) => [row.thread_id, row.wake_at])),
-        groups: Object.fromEntries(rows.map((row) => [row.thread_id, row.group_id])),
-      };
-    },
-    replaceGroup(ids: readonly string[], wakeAt: number, snoozedAt: number): string {
-      const id = randomUUID();
-      replace(ids, wakeAt, snoozedAt, id);
-      return id;
-    },
     delete: (threadId: string) => remove.run(threadId).changes > 0,
-    endGroup: (threadId: string) => endGroup.run(threadId).changes > 0,
-    owns: (threadId: string, groupId: string) => owns.get(threadId, groupId) !== undefined,
+    deleteDue: (groupId: string, now: number) => removeDue.run(groupId, now).changes > 0,
     due(now: number): DueSnoozeGroup[] {
       const groups = new Map<string, DueSnoozeGroup>();
       for (const row of due.all(now)) {
         const group = groups.get(row.group_id) ?? {
           id: row.group_id,
-          wakeAt: row.wake_at,
           threadIds: [],
+          wakeAt: row.wake_at,
         };
         group.threadIds.push(row.thread_id);
         groups.set(row.group_id, group);
       }
       return [...groups.values()];
     },
-    deleteDue: (groupId: string, now: number) => removeDue.run(groupId, now).changes > 0,
+    endGroup: (threadId: string) => endGroup.run(threadId).changes > 0,
+    owns: (threadId: string, groupId: string) => owns.get(threadId, groupId) !== undefined,
+    replaceGroup(ids: readonly string[], wakeAt: number, snoozedAt: number): string {
+      const id = randomUUID();
+      replace(ids, wakeAt, snoozedAt, id);
+      return id;
+    },
+    snapshot(): Snoozes {
+      const rows = all.all();
+      return {
+        groups: Object.fromEntries(rows.map((row) => [row.thread_id, row.group_id])),
+        snoozes: Object.fromEntries(rows.map((row) => [row.thread_id, row.wake_at])),
+      };
+    },
   };
 }

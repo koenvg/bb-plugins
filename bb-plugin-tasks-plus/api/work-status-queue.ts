@@ -7,8 +7,8 @@ type Queue = NonNullable<
 const states = ["queued", "awaiting_checks", "merging", "failed"] as const;
 const schema = z
   .object({
-    state: z.enum(states),
     position: z.number().int().positive().nullable(),
+    state: z.enum(states),
   })
   .strict();
 
@@ -31,9 +31,9 @@ export function normalizeQueue(value: unknown): {
   const reported = JSON.stringify(value);
   return {
     queue: {
-      state,
       position: parsed.success ? parsed.data.position : null,
       reported,
+      state,
     },
     ...(parsed.success ? {} : { reason: "unsupported_queue" }),
   };

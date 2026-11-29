@@ -12,7 +12,7 @@ export const MAX_SNOOZE_MS = 30 * 86_400_000;
 
 const threadId = z.string().min(1);
 const snoozesSchema = z
-  .object({ snoozes: z.record(threadId, z.number().int()), groups: z.record(threadId, threadId) })
+  .object({ groups: z.record(threadId, threadId), snoozes: z.record(threadId, z.number().int()) })
   .refine(({ snoozes, groups }) => {
     if (Object.keys(snoozes).length !== Object.keys(groups).length) {
       return false;
@@ -30,8 +30,8 @@ const snoozesSchema = z
 export type Snoozes = z.infer<typeof snoozesSchema>;
 
 export const rpcContract = defineRpcContract({
-  listSummaries: { input: z.object({}).strict(), output: summariesSchema },
   listSnoozes: { input: z.object({}).strict(), output: snoozesSchema },
+  listSummaries: { input: z.object({}).strict(), output: summariesSchema },
   snooze: {
     input: z.object({ threadId, wakeAt: z.number().int() }).strict(),
     output: z.object({}),

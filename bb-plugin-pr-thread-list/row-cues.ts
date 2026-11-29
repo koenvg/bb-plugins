@@ -83,19 +83,19 @@ export function workItems(thread: PluginSidebarThread): WorkItem[] {
   const items: WorkItem[] = [];
   if (thread.queuedWork === "failed") {
     items.push({
-      key: "queued",
+      error: true,
       icon: "AlertCircle",
+      key: "queued",
       text: "Not sent",
       title: "Queued message failed",
-      error: true,
     });
   } else if (thread.queuedWork !== "none") {
     items.push({
-      key: "queued",
+      error: false,
       icon: "Clock",
+      key: "queued",
       text: "Queued",
       title: "Queued message waiting",
-      error: false,
     });
   }
   const { workflows, backgroundAgents, backgroundCommands, planMode } = thread.activity;
@@ -106,11 +106,11 @@ export function workItems(thread: PluginSidebarThread): WorkItem[] {
   ];
   for (const [key, icon, count, noun] of counts) {
     if (count > 0) {
-      items.push({ key, icon, text: String(count), title: plural(count, noun), error: false });
+      items.push({ error: false, icon, key, text: String(count), title: plural(count, noun) });
     }
   }
   if (planMode > 0) {
-    items.push({ key: "plan", icon: "ListTodo", text: "Plan", title: "Plan mode", error: false });
+    items.push({ error: false, icon: "ListTodo", key: "plan", text: "Plan", title: "Plan mode" });
   }
   return items;
 }
@@ -140,12 +140,12 @@ export interface RowState {
 }
 
 const LIVE_INDICATORS: Partial<Record<PluginSidebarThread["indicator"], string>> = {
-  runtime: "Working",
-  "working-draft": "Drafting",
-  workflow: "Workflow",
   "background-agent": "Agent",
   "background-command": "Command",
   "plan-mode": "Planning",
+  runtime: "Working",
+  workflow: "Workflow",
+  "working-draft": "Drafting",
 };
 
 function baseState(thread: PluginSidebarThread, hasDraft: boolean): RowState | null {

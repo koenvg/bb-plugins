@@ -3,45 +3,45 @@ import { expect, it } from "vitest";
 import { restoreViewHistory } from "./view-history.js";
 
 const state = (rows: unknown[]) => ({
-  kind: "pi-subagents-view",
-  version: 1,
-  updatedAt: 1,
   availability: "available",
-  reason: "",
+  kind: "pi-subagents-view",
   omitted: 0,
+  reason: "",
   rows,
+  updatedAt: 1,
+  version: 1,
 });
 const row = {
-  id: "owned",
-  runId: "r",
-  sessionId: "pi",
   generation: 1,
-  source: "background",
+  id: "owned",
+  incomplete: false,
   kind: "subagent",
   label: "reviewer",
-  state: "complete",
-  incomplete: false,
   observedAt: 1,
+  runId: "r",
+  sessionId: "pi",
+  source: "background",
+  state: "complete",
 };
 it("restores final output and original capture time after refresh, missing artifacts and replacement", () => {
   const before = state([
-    { ...row, capture: { status: "captured", capturedAt: 1, finalOutput: "answer" } },
+    { ...row, capture: { capturedAt: 1, finalOutput: "answer", status: "captured" } },
   ]);
   const after = state([
     {
       ...row,
+      capture: { capturedAt: 20, reason: "Missing artifact", status: "unavailable" },
       generation: 2,
-      capture: { status: "unavailable", capturedAt: 20, reason: "Missing artifact" },
     },
   ]);
   const restored =
     restoreViewHistory(JSON.parse(JSON.stringify([after, before]))) ??
     missingValue("Expected a non-null value");
   expect((restored.rows[0] ?? missingValue("Expected restored.rows[0]")).capture).toMatchObject({
-    status: "unavailable",
-    finalOutput: "answer",
-    capturedAt: 1,
     attemptedAt: 20,
+    capturedAt: 1,
+    finalOutput: "answer",
+    status: "unavailable",
   });
   expect((restored.rows[0] ?? missingValue("Expected restored.rows[0]")).state).toBe("complete");
 });
@@ -49,36 +49,36 @@ it("preserves older terminal evidence but does not fabricate survival of an abse
   const restored =
     restoreViewHistory([state([]), state([{ ...row, state: "running" }])]) ??
     missingValue("Expected a non-null value");
-  expect(restored.rows[0]).toMatchObject({ state: "unknown", incomplete: true });
+  expect(restored.rows[0]).toMatchObject({ incomplete: true, state: "unknown" });
   expect(restoreViewHistory([{ ...state([]), version: 2 }])).toBeUndefined();
 });
 
 it("retains enriched model provenance and tools through failed and successful newer captures", () => {
-  const model = { provider: "child-provider", model: "child-model", capturedAt: 2 };
+  const model = { capturedAt: 2, model: "child-model", provider: "child-provider" };
   const messages = [
-    { role: "toolResult", kind: "toolResult", text: "failed", name: "bash", isError: true },
+    { isError: true, kind: "toolResult", name: "bash", role: "toolResult", text: "failed" },
   ];
   const old = state([
     {
       ...row,
       capture: {
-        status: "captured",
         capturedAt: 2,
-        task: "task",
         finalOutput: "answer",
-        resolvedModel: model,
         messages,
-        truncated: { task: true, finalOutput: true, messages: 3 },
+        resolvedModel: model,
+        status: "captured",
+        task: "task",
+        truncated: { finalOutput: true, messages: 3, task: true },
       },
     },
   ]);
   for (const capture of [
-    { status: "timeout", capturedAt: 10 },
+    { capturedAt: 10, status: "timeout" },
     {
-      status: "captured",
       capturedAt: 10,
       messages: [],
-      truncated: { task: false, finalOutput: false, messages: 0 },
+      status: "captured",
+      truncated: { finalOutput: false, messages: 0, task: false },
     },
   ]) {
     const restored =
@@ -89,16 +89,16 @@ it("retains enriched model provenance and tools through failed and successful ne
         ).rows[0] ?? missingValue("Expected a non-null value")
       ).capture ?? missingValue("Expected a non-null value");
     expect(restored).toMatchObject({
-      truncated: { task: true, finalOutput: true, messages: 3 },
-      resolvedModel: model,
-      messages,
-      task: "task",
       finalOutput: "answer",
+      messages,
+      resolvedModel: model,
+      task: "task",
+      truncated: { finalOutput: true, messages: 3, task: true },
     });
     expect(restored.capturedAt).toBe(capture.status === "timeout" ? 2 : 10);
     expect(restored.attemptedAt).toBe(capture.status === "timeout" ? 10 : undefined);
   }
-  const replacement = { ...model, model: "new-model", capturedAt: 12 };
+  const replacement = { ...model, capturedAt: 12, model: "new-model" };
   expect(
     (
       (
@@ -107,7 +107,7 @@ it("retains enriched model provenance and tools through failed and successful ne
             state([
               {
                 ...row,
-                capture: { status: "captured", capturedAt: 12, resolvedModel: replacement },
+                capture: { capturedAt: 12, resolvedModel: replacement, status: "captured" },
               },
             ]),
             old,
@@ -125,8 +125,8 @@ it.each(["timeout", "captured"] as const)(
       {
         ...row,
         capture: {
-          status: oldestStatus,
           capturedAt: 3,
+          status: oldestStatus,
           ...(oldestStatus === "captured" ? { finalOutput: "older answer" } : {}),
         },
       },
@@ -135,43 +135,43 @@ it.each(["timeout", "captured"] as const)(
       {
         ...row,
         capture: {
-          status: "captured",
           capturedAt: 10,
           finalOutput: "new answer",
-          resolvedModel: { provider: "child-provider", model: "child-model", capturedAt: 10 },
+          resolvedModel: { capturedAt: 10, model: "child-model", provider: "child-provider" },
+          status: "captured",
         },
       },
     ]);
     const failed = state([
       {
         ...row,
-        label: "newest identity",
-        observedAt: 12,
-        generation: 2,
         capture: {
-          status: "timeout",
-          capturedAt: 10,
           attemptedAt: 12,
+          capturedAt: 10,
           finalOutput: "new answer",
           reason: "No reply",
-          resolvedModel: { provider: "child-provider", model: "child-model", capturedAt: 10 },
+          resolvedModel: { capturedAt: 10, model: "child-model", provider: "child-provider" },
+          status: "timeout",
         },
+        generation: 2,
+        label: "newest identity",
+        observedAt: 12,
       },
     ]);
     const restored =
       restoreViewHistory([failed, accepted, oldest]) ?? missingValue("Expected a non-null value");
     expect((restored.rows[0] ?? missingValue("Expected restored.rows[0]")).capture).toMatchObject({
-      status: "timeout",
-      capturedAt: 10,
       attemptedAt: 12,
+      capturedAt: 10,
       finalOutput: "new answer",
       reason: "No reply",
-      resolvedModel: { provider: "child-provider", model: "child-model", capturedAt: 10 },
+      resolvedModel: { capturedAt: 10, model: "child-model", provider: "child-provider" },
+      status: "timeout",
     });
     expect(restored.rows[0]).toMatchObject({
+      generation: 2,
       label: "newest identity",
       observedAt: 12,
-      generation: 2,
       state: "complete",
     });
   },
@@ -184,13 +184,13 @@ it("keeps only task text and its clipping flag from the previous reader snapshot
         {
           ...row,
           capture: {
-            status: "captured",
             capturedAt: 1,
-            task: "Previously captured task",
             finalOutput: "Old output",
-            resolvedModel: { provider: "old", model: "old", capturedAt: 1 },
-            messages: [{ role: "assistant", kind: "text", text: "Old transcript" }],
-            truncated: { task: true, finalOutput: true, messages: 5 },
+            messages: [{ kind: "text", role: "assistant", text: "Old transcript" }],
+            resolvedModel: { capturedAt: 1, model: "old", provider: "old" },
+            status: "captured",
+            task: "Previously captured task",
+            truncated: { finalOutput: true, messages: 5, task: true },
           },
         },
       ]),
@@ -198,27 +198,27 @@ it("keeps only task text and its clipping flag from the previous reader snapshot
   const current = state([
     {
       ...row,
+      capture: {
+        attemptedAt: 20,
+        capturedAt: 10,
+        reason: "No reply",
+        status: "timeout",
+        truncated: { finalOutput: false, messages: 2, task: false },
+      },
       observedAt: 20,
       state: "failed",
-      capture: {
-        status: "timeout",
-        capturedAt: 10,
-        attemptedAt: 20,
-        reason: "No reply",
-        truncated: { task: false, finalOutput: false, messages: 2 },
-      },
     },
   ]);
   const result =
     restoreViewHistory([current], previous) ?? missingValue("Expected a non-null value");
-  expect(result.rows[0]).toMatchObject({ state: "failed", observedAt: 20 });
+  expect(result.rows[0]).toMatchObject({ observedAt: 20, state: "failed" });
   expect((result.rows[0] ?? missingValue("Expected result.rows[0]")).capture).toEqual({
-    status: "timeout",
-    capturedAt: 10,
     attemptedAt: 20,
+    capturedAt: 10,
     reason: "No reply",
+    status: "timeout",
     task: "Previously captured task",
-    truncated: { task: true, finalOutput: false, messages: 2 },
+    truncated: { finalOutput: false, messages: 2, task: true },
   });
   expect(
     (
@@ -228,21 +228,21 @@ it("keeps only task text and its clipping flag from the previous reader snapshot
       ).rows[0] ?? missingValue("Expected a non-null value")
     ).capture,
   ).toEqual({
-    status: "not-captured",
     capturedAt: 1,
+    status: "not-captured",
     task: "Previously captured task",
-    truncated: { task: true, finalOutput: false, messages: 0 },
+    truncated: { finalOutput: false, messages: 0, task: true },
   });
   for (const task of ["New task", ""]) {
-    const next = state([{ ...row, capture: { status: "captured", capturedAt: 30, task } }]);
+    const next = state([{ ...row, capture: { capturedAt: 30, status: "captured", task } }]);
     expect(
       (
         (restoreViewHistory([next], result) ?? missingValue("Expected a non-null value")).rows[0] ??
         missingValue("Expected a non-null value")
       ).capture,
     ).toEqual({
-      status: "captured",
       capturedAt: 30,
+      status: "captured",
       task,
     });
   }
@@ -251,7 +251,7 @@ it("keeps only task text and its clipping flag from the previous reader snapshot
 it("drops absent rows and does not attribute repeated local step IDs to another run or session", () => {
   const previous =
     restoreViewHistory([
-      state([{ ...row, capture: { status: "captured", capturedAt: 1, task: "Original task" } }]),
+      state([{ ...row, capture: { capturedAt: 1, status: "captured", task: "Original task" } }]),
     ]) ?? missingValue("Expected a non-null value");
   expect(
     (restoreViewHistory([state([])], previous) ?? missingValue("Expected a non-null value")).rows,
@@ -286,14 +286,14 @@ it("preserves row metadata and useful excerpts within the publication budget aft
       state(
         rows.map((item) => ({
           ...item,
-          capture: { status: "captured", capturedAt: 1, task: "t".repeat(2000) },
+          capture: { capturedAt: 1, status: "captured", task: "t".repeat(2000) },
         })),
       ),
     ]) ?? missingValue("Expected a non-null value");
   const current = state(
     rows.map((item) => ({
       ...item,
-      capture: { status: "captured", capturedAt: 2, finalOutput: "o".repeat(3000) },
+      capture: { capturedAt: 2, finalOutput: "o".repeat(3000), status: "captured" },
     })),
   );
   expect(previous.rows).toHaveLength(64);
@@ -306,9 +306,9 @@ it("preserves row metadata and useful excerpts within the publication budget aft
   expect(retained.omitted).toBe(0);
   expect(Buffer.byteLength(JSON.stringify(retained))).toBeLessThanOrEqual(65536);
   expect((retained.rows[0] ?? missingValue("Expected retained.rows[0]")).capture).toMatchObject({
-    task: "t".repeat(128),
     finalOutput: "o".repeat(512),
-    truncated: { task: true, finalOutput: true, messages: 0 },
+    task: "t".repeat(128),
+    truncated: { finalOutput: true, messages: 0, task: true },
   });
   expect(restoreViewHistory([retained], retained)).toEqual(retained);
   const large =

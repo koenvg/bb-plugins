@@ -17,7 +17,7 @@ const row = (
   parentThreadId: string | null = null,
   archivedAt: number | null = null,
   visibility: "visible" | "hidden" = "visible",
-) => ({ id, parentThreadId, archivedAt, visibility });
+) => ({ archivedAt, id, parentThreadId, visibility });
 const family = [
   row("parent"),
   row("child", "parent"),
@@ -39,6 +39,14 @@ function setup(
     pluginId: "pr-thread-list",
     sdk: {
       threads: {
+        get: (input: { threadId: string }) =>
+          Promise.try(({ threadId }: { threadId: string }) => {
+            const found = rows.find(({ id }) => id === threadId);
+            if (!found) {
+              throw new Error("not found");
+            }
+            return makeThreadResponse({ archivedAt: found.archivedAt, id: threadId });
+          }, input),
         list: (input: { archived: boolean; offset?: number; limit?: number }) =>
           Promise.try(
             ({
@@ -55,14 +63,6 @@ function setup(
                 .slice(offset, offset + limit),
             input,
           ),
-        get: (input: { threadId: string }) =>
-          Promise.try(({ threadId }: { threadId: string }) => {
-            const found = rows.find(({ id }) => id === threadId);
-            if (!found) {
-              throw new Error("not found");
-            }
-            return makeThreadResponse({ id: threadId, archivedAt: found.archivedAt });
-          }, input),
         markRead: () => Promise.resolve({}),
         markUnread: options.markUnread ?? (() => Promise.resolve({})),
       },
@@ -154,8 +154,8 @@ describe("snoozes", () => {
   it("runs the wake sweep every minute", () => {
     const harness = setup();
 
-    expect(harness.registrations.schedules.map(({ name, cron }) => ({ name, cron }))).toEqual([
-      { name: SNOOZE_WAKE_SCHEDULE, cron: "* * * * *" },
+    expect(harness.registrations.schedules.map(({ name, cron }) => ({ cron, name }))).toEqual([
+      { cron: "* * * * *", name: SNOOZE_WAKE_SCHEDULE },
     ]);
   });
 
@@ -278,11 +278,11 @@ describe("snoozes", () => {
     await harness.callRpc("snooze", { threadId: "parent", wakeAt: NOW + HOUR });
     const result = (await harness.callRpc("listSnoozes", {})) as Snoozes;
     expect(result.snoozes).toEqual({
-      parent: NOW + HOUR,
       child: NOW + HOUR,
-      grandchild: NOW + HOUR,
-      sibling: NOW + HOUR,
       deep: NOW + HOUR,
+      grandchild: NOW + HOUR,
+      parent: NOW + HOUR,
+      sibling: NOW + HOUR,
     });
     expect(new Set(Object.values(result.groups)).size).toBe(1);
     expect(harness.sdk.callsTo("threads.markRead").flat()).toEqual(
@@ -340,25 +340,25 @@ describe("snoozes", () => {
   it("preserves membership through restart and wakes overdue groups", async () => {
     const dataDir = mkdtempSync(join(tmpdir(), "snooze-restart-"));
     const databasePath = join(dataDir, "snoozes.db");
-    let harness = setup({ rows: family, databasePath });
+    let harness = setup({ databasePath, rows: family });
     try {
       await harness.callRpc("snooze", { threadId: "parent", wakeAt: NOW + HOUR });
       await harness.lifecycle.dispose();
-      harness = setup({ rows: family, databasePath });
+      harness = setup({ databasePath, rows: family });
       await harness.emitThreadEvent("thread.failed", thread("child"));
       const result = await list(harness);
       expect(result.snoozes).toEqual({});
       await harness.callRpc("snooze", { threadId: "parent", wakeAt: NOW + HOUR });
       await harness.lifecycle.dispose();
       vi.setSystemTime(NOW + 2 * HOUR);
-      harness = setup({ rows: family, databasePath });
+      harness = setup({ databasePath, rows: family });
       await harness.runSchedule(SNOOZE_WAKE_SCHEDULE);
       const result2 = await list(harness);
       expect(result2.snoozes).toEqual({});
       expect(harness.sdk.callsTo("threads.markUnread")).toHaveLength(4);
     } finally {
       await harness.lifecycle.dispose();
-      rmSync(dataDir, { recursive: true, force: true });
+      rmSync(dataDir, { force: true, recursive: true });
     }
   });
 
@@ -399,8 +399,8 @@ describe("snoozes", () => {
     await harness.callRpc("snooze", { threadId: "parent", wakeAt: NOW + HOUR });
     const result2 = await list(harness);
     expect(result2.snoozes).toEqual({
-      parent: NOW + HOUR,
       grandchild: NOW + HOUR,
+      parent: NOW + HOUR,
       sibling: NOW + HOUR,
     });
   });
@@ -427,7 +427,6 @@ describe("snoozes", () => {
     const read = new Map<string, boolean>();
     let finishUnread: () => void = () => {};
     const harness = setup({
-      rows: family,
       markUnread: async ({ threadId }) => {
         if (threadId === "child") {
           await (() => {
@@ -439,6 +438,7 @@ describe("snoozes", () => {
         read.set(threadId, false);
         return {};
       },
+      rows: family,
     });
     harness.sdk.stub("threads.markRead", (input: { threadId: string }) =>
       Promise.try(({ threadId }: { threadId: string }) => {
@@ -466,9 +466,9 @@ describe("snoozes", () => {
     await Promise.all([sweep, replacement]);
     const result = await list(harness);
     expect(result.snoozes).toEqual({
-      parent: NOW + 5 * HOUR,
       child: NOW + 5 * HOUR,
       grandchild: NOW + 5 * HOUR,
+      parent: NOW + 5 * HOUR,
       sibling: NOW + 5 * HOUR,
     });
     expect([...read.values()]).toEqual([true, true, true, true]);
@@ -531,8 +531,8 @@ describe("snoozes", () => {
     await harness.callRpc("snooze", { threadId: "parent", wakeAt: NOW + HOUR });
     const result = await list(harness);
     expect(result.snoozes).toEqual({
-      parent: NOW + HOUR,
       grandchild: NOW + HOUR,
+      parent: NOW + HOUR,
       sibling: NOW + HOUR,
     });
     expect(harness.sdk.callsTo("threads.markRead")).not.toContainEqual([{ threadId: "child" }]);
@@ -540,7 +540,6 @@ describe("snoozes", () => {
   it("captures terminal signals while a snooze waits behind a sweep", async () => {
     let finishUnread: () => void = () => {};
     const harness = setup({
-      rows: family,
       markUnread: async ({ threadId }) => {
         if (threadId === "child") {
           await (() => {
@@ -551,6 +550,7 @@ describe("snoozes", () => {
         }
         return {};
       },
+      rows: family,
     });
     await harness.callRpc("snooze", { threadId: "parent", wakeAt: NOW + HOUR });
     vi.setSystemTime(NOW + HOUR);

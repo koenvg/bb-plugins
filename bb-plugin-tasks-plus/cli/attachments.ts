@@ -10,6 +10,7 @@ import {
 import { tasksRpcContract } from "../shared/contract";
 import { attachmentDownloadUrl } from "../shared/attachments";
 import {
+  orderedCliFields,
   CliError,
   JSON_OPTION,
   MACHINE_OPTION,
@@ -36,31 +37,36 @@ export function attachmentCommands(bb: BbPluginApi, store: TasksApiStore, domain
       ["remove", "Remove an attachment"],
     ]),
     "attachment add": cliCommand({
-      summary: "Attach a file to a task",
       description:
         "File paths are read from the invoking machine: the thread's machine inside an agent thread, otherwise the server's.",
+      options: orderedCliFields([
+        [
+          "file",
+          {
+            aliases: ["path", "attach"],
+            description: "Source file to upload, at most 25 MB",
+            placeholder: "path",
+            required: true,
+            type: "string",
+          },
+        ],
+        [
+          "name",
+          {
+            description: "Stored file name; defaults to the source basename",
+            type: "string",
+          },
+        ],
+        ["machine", MACHINE_OPTION],
+        ["json", JSON_OPTION],
+      ]),
       positionals: [
         {
-          name: "key-or-id",
           description: "Task key such as ABC-12 or a task ULID",
+          name: "key-or-id",
           required: true,
         },
       ],
-      options: {
-        file: {
-          type: "string",
-          required: true,
-          placeholder: "path",
-          aliases: ["path", "attach"],
-          description: "Source file to upload, at most 25 MB",
-        },
-        name: {
-          type: "string",
-          description: "Stored file name; defaults to the source basename",
-        },
-        machine: MACHINE_OPTION,
-        json: JSON_OPTION,
-      },
       run(input, ctx) {
         return guard(async () => {
           const ownerAddress = input.positionals["key-or-id"];
@@ -82,30 +88,33 @@ export function attachmentCommands(bb: BbPluginApi, store: TasksApiStore, domain
             : `Added attachment ${attachment.fileName}  ${attachment.id}`;
         });
       },
+      summary: "Attach a file to a task",
     }),
     "attachment get": cliCommand({
-      summary: "Download an attachment to a path",
       description:
         "The file is written on the invoking machine: the thread's machine inside an agent thread, otherwise the server's.",
+      options: orderedCliFields([
+        [
+          "out",
+          {
+            aliases: ["output", "to"],
+            description: "Destination path; missing parent directories are created",
+            placeholder: "path",
+            required: true,
+            short: "o",
+            type: "string",
+          },
+        ],
+        ["machine", MACHINE_OPTION],
+        ["json", JSON_OPTION],
+      ]),
       positionals: [
         {
-          name: "attachment-id",
           description: "Attachment ULID from bb tasks attachment list",
+          name: "attachment-id",
           required: true,
         },
       ],
-      options: {
-        out: {
-          type: "string",
-          required: true,
-          placeholder: "path",
-          short: "o",
-          aliases: ["output", "to"],
-          description: "Destination path; missing parent directories are created",
-        },
-        machine: MACHINE_OPTION,
-        json: JSON_OPTION,
-      },
       run(input, ctx) {
         return guard(async () => {
           const outPath = resolve(ctx.cwd ?? process.cwd(), input.options.out);
@@ -120,17 +129,22 @@ export function attachmentCommands(bb: BbPluginApi, store: TasksApiStore, domain
             : `Saved ${attachment.fileName}  ${outPath}`;
         });
       },
+      summary: "Download an attachment to a path",
     }),
     "attachment list": cliCommand({
-      summary: "List a task's attachments",
-      positionals: [KEY_POSITIONAL],
       options: { json: JSON_OPTION },
+      positionals: [KEY_POSITIONAL],
       run(input) {
         return guard(async () => {
           const task = await resolveTask(domain, input.positionals["key-or-id"]);
           const attachments = store.tasks.listTaskAttachments(task.id);
           return input.options.json
-            ? JSON.stringify({ task, attachments })
+            ? JSON.stringify(
+                orderedCliFields([
+                  ["task", task],
+                  ["attachments", attachments],
+                ]),
+              )
             : table(
                 ["ID", "NAME", "TYPE", "SIZE"],
                 attachments.map((attachment) => [
@@ -143,23 +157,26 @@ export function attachmentCommands(bb: BbPluginApi, store: TasksApiStore, domain
               );
         });
       },
+      summary: "List a task's attachments",
     }),
     "attachment remove": cliCommand({
-      summary: "Remove an attachment",
+      options: orderedCliFields([
+        [
+          "remove-references",
+          {
+            description: "Also strip the attachment's links from the task description",
+            type: "boolean",
+          },
+        ],
+        ["json", JSON_OPTION],
+      ]),
       positionals: [
         {
-          name: "attachment-id",
           description: "Attachment ULID from bb tasks attachment list",
+          name: "attachment-id",
           required: true,
         },
       ],
-      options: {
-        "remove-references": {
-          type: "boolean",
-          description: "Also strip the attachment's links from the task description",
-        },
-        json: JSON_OPTION,
-      },
       run(input) {
         return guard(async () => {
           const attachmentId = input.positionals["attachment-id"];
@@ -180,13 +197,16 @@ export function attachmentCommands(bb: BbPluginApi, store: TasksApiStore, domain
             });
           }
           return input.options.json
-            ? JSON.stringify({
-                deleted: true,
-                attachment: result.attachment,
-              })
+            ? JSON.stringify(
+                orderedCliFields([
+                  ["deleted", true],
+                  ["attachment", result.attachment],
+                ]),
+              )
             : `Removed attachment ${result.attachment.fileName}  ${result.attachment.id}`;
         });
       },
+      summary: "Remove an attachment",
     }),
   };
 }

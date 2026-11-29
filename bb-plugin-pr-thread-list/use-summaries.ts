@@ -11,7 +11,7 @@ export interface SummariesState extends Summaries {
   loaded: boolean;
 }
 
-const INITIAL: SummariesState = { loaded: false, insightAvailable: true, summaries: {} };
+const INITIAL: SummariesState = { insightAvailable: true, loaded: false, summaries: {} };
 
 function pollAndListen(reload: () => void): () => void {
   const timer = setInterval(reload, POLL_MS);

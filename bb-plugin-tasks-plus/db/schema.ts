@@ -51,7 +51,7 @@ const backfillCreatorThreads = function backfillCreatorThreads(
       update.run(source.threadId, row.id);
       report.backfilled += 1;
     } else {
-      report.skipped.push({ taskId: row.id, reason: source.reason });
+      report.skipped.push({ reason: source.reason, taskId: row.id });
     }
   }
   return report;

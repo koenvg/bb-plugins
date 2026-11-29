@@ -15,6 +15,7 @@ import type {
 import { errorMessage } from "../shared/errors";
 import { TASK_SORTS, TASKS_PAGE_DEFAULT_LIMIT, TASKS_PAGE_MAX_LIMIT } from "../shared/pagination";
 import {
+  orderedCliFields,
   CliError,
   JSON_OPTION,
   PROJECT_OPTION,
@@ -117,70 +118,92 @@ export const taskCommands = function taskCommands(
 ) {
   return {
     create: cliCommand({
-      summary: "Create a task",
-      unexpectedPositionalHint: "the task title belongs in --title <title>.",
-      options: {
-        project: PROJECT_OPTION,
-        title: {
-          type: "string",
-          required: true,
-          aliases: ["name", "subject"],
-          description: "Task title",
-        },
-        description: {
-          type: "string",
-          placeholder: "markdown",
-          aliases: ["body", "details", "text", "content"],
-          description: "Markdown description; use --description-file for long text",
-        },
-        "description-file": {
-          type: "string",
-          placeholder: "path",
-          description:
-            "Read the description from this regular UTF-8 file on the invoking machine; stdin paths are not supported",
-        },
-        priority: {
-          type: "enum",
-          values: TASK_PRIORITIES,
-          default: "none",
-          description: "Task priority",
-        },
-        label: {
-          type: "string",
-          repeatable: true,
-          split: ",",
-          placeholder: "name",
-          aliases: ["labels"],
-          description: "Existing label name; repeat the flag or pass a comma-separated list",
-        },
-        due: {
-          type: "string",
-          placeholder: "YYYY-MM-DD",
-          aliases: ["due-date"],
-          description: "Due date as a calendar date, YYYY-MM-DD",
-        },
-        parent: {
-          type: "string",
-          placeholder: "key-or-id",
-          description: "Parent task key or id; tasks support at most one level of sub-tasks",
-        },
-        attach: {
-          type: "string",
-          repeatable: true,
-          placeholder: "path",
-          aliases: ["file", "attachment"],
-          description:
-            "File to attach, repeatable; read from the invoking machine, at most 25 MB each",
-        },
-        machine: MACHINE_OPTION,
-        json: JSON_OPTION,
-      },
       constraints: [
         {
           kind: "at-most-one",
           options: ["description", "description-file"],
         },
       ],
+      options: orderedCliFields([
+        ["project", PROJECT_OPTION],
+        [
+          "title",
+          {
+            aliases: ["name", "subject"],
+            description: "Task title",
+            required: true,
+            type: "string",
+          },
+        ],
+        [
+          "description",
+          {
+            aliases: ["body", "details", "text", "content"],
+            description: "Markdown description; use --description-file for long text",
+            placeholder: "markdown",
+            type: "string",
+          },
+        ],
+        [
+          "description-file",
+          {
+            description:
+              "Read the description from this regular UTF-8 file on the invoking machine; stdin paths are not supported",
+            placeholder: "path",
+            type: "string",
+          },
+        ],
+        [
+          "priority",
+          {
+            default: "none",
+            description: "Task priority",
+            type: "enum",
+            values: TASK_PRIORITIES,
+          },
+        ],
+        [
+          "label",
+          {
+            aliases: ["labels"],
+            description: "Existing label name; repeat the flag or pass a comma-separated list",
+            placeholder: "name",
+            repeatable: true,
+            split: ",",
+            type: "string",
+          },
+        ],
+        [
+          "due",
+          {
+            aliases: ["due-date"],
+            description: "Due date as a calendar date, YYYY-MM-DD",
+            placeholder: "YYYY-MM-DD",
+            type: "string",
+          },
+        ],
+        [
+          "parent",
+          {
+            description: "Parent task key or id; tasks support at most one level of sub-tasks",
+            placeholder: "key-or-id",
+            type: "string",
+          },
+        ],
+        [
+          "attach",
+          {
+            aliases: ["file", "attachment"],
+            description:
+              "File to attach, repeatable; read from the invoking machine, at most 25 MB each",
+            placeholder: "path",
+            repeatable: true,
+            type: "string",
+          },
+        ],
+        ["machine", MACHINE_OPTION],
+        ["json", JSON_OPTION],
+      ]),
       run(input, ctx) {
         return guard(async () => {
           const attachPaths = input.options.attach.map((path) =>
@@ -197,8 +220,8 @@ export const taskCommands = function taskCommands(
           const attachSources: { path: string; bytes: Buffer }[] = [];
           await Array.fromAsync(attachPaths, async (path) => {
             attachSources.push({
-              path,
               bytes: await readAttachmentSource(bb, clientHostId, path),
+              path,
             });
           });
           const project = await selectedProject(domain, ctx, input.options.project, true);
@@ -210,8 +233,6 @@ export const taskCommands = function taskCommands(
           const parentAddress = input.options.parent;
           const parent = parentAddress ? await resolveTask(domain, parentAddress) : undefined;
           const created = tasksRpcContract.createTask.input.parse({
-            projectId: project.id,
-            title: input.options.title,
             createdByThreadId: ctx.threadId ?? null,
             description:
               (await readTextOption(
@@ -221,10 +242,12 @@ export const taskCommands = function taskCommands(
                 input.options.description,
                 descriptionFile,
               )) ?? "",
-            priority: input.options.priority,
             dueDate: input.options.due ?? null,
-            parentTaskId: parent?.id ?? null,
             labelIds,
+            parentTaskId: parent?.id ?? null,
+            priority: input.options.priority,
+            projectId: project.id,
+            title: input.options.title,
           });
           const task = unwrapTask(
             tasksRpcContract.createTask.output.parse(await domain.createTask(created)),
@@ -234,20 +257,26 @@ export const taskCommands = function taskCommands(
           await Array.fromAsync(attachSources, async (source) => {
             try {
               const attachment = await saveAttachmentFromBytes(store.tasks, source.bytes, {
-                taskId: task.id,
                 fileName: attachmentFileName(source.path),
+                taskId: task.id,
               });
               publishAttachmentChanged(bb, store.tasks, attachment);
               attachments.push(attachment);
             } catch (error) {
               failedAttachments.push({
-                path: source.path,
                 error: errorMessage(error),
+                path: source.path,
               });
             }
           });
           const stdout = input.options.json
-            ? JSON.stringify({ task, attachments, failedAttachments })
+            ? JSON.stringify(
+                orderedCliFields([
+                  ["task", task],
+                  ["attachments", attachments],
+                  ["failedAttachments", failedAttachments],
+                ]),
+              )
             : [
                 `Created ${task.key}  ${task.title}`,
                 ...attachments.map(
@@ -265,81 +294,113 @@ export const taskCommands = function taskCommands(
           }
           return {
             exitCode: 1,
-            stdout,
             stderr: `created ${task.key}, but ${failedAttachments.length} of ${attachPaths.length} attachments failed; see stdout for per-file recovery commands`,
+            stdout,
           };
         });
       },
+      summary: "Create a task",
+      unexpectedPositionalHint: "the task title belongs in --title <title>.",
     }),
 
     list: cliCommand({
-      summary: "List and filter tasks",
-      options: {
-        project: PROJECT_OPTION,
-        status: {
-          type: "enum",
-          values: TASK_STATUSES,
-          repeatable: true,
-          split: ",",
-          aliases: ["statuses", "state"],
-          description:
-            "Keep only these workflow statuses; repeat the flag or pass a comma-separated list",
-        },
-        priority: {
-          type: "enum",
-          values: TASK_PRIORITIES,
-          repeatable: true,
-          split: ",",
-          aliases: ["priorities"],
-          description: "Keep only these priorities; repeat the flag or pass a comma-separated list",
-        },
-        label: {
-          type: "string",
-          repeatable: true,
-          split: ",",
-          placeholder: "name",
-          aliases: ["labels"],
-          description: "Keep only tasks carrying these label names; repeat or comma-separate",
-        },
-        active: {
-          type: "boolean",
-          description: "Keep only tasks with a live agent thread",
-        },
-        ready: {
-          type: "boolean",
-          description: "Keep only tasks with no open blocker",
-        },
-        blocked: {
-          type: "boolean",
-          description: "Keep only tasks with an open blocker",
-        },
-        search: {
-          type: "string",
-          placeholder: "query",
-          aliases: ["query", "q"],
-          description: "Match title and description text",
-        },
-        sort: {
-          type: "enum",
-          values: TASK_SORTS,
-          default: "manual",
-          description: "Row order",
-        },
-        limit: {
-          type: "integer",
-          min: 1,
-          max: TASKS_PAGE_MAX_LIMIT,
-          default: TASKS_PAGE_DEFAULT_LIMIT,
-          description: "Rows per page",
-        },
-        cursor: {
-          type: "string",
-          placeholder: "opaque",
-          description: "Continue from a previous page's nextCursor with identical filters",
-        },
-        json: JSON_OPTION,
-      },
       constraints: [{ kind: "at-most-one", options: ["ready", "blocked"] }],
+      options: orderedCliFields([
+        ["project", PROJECT_OPTION],
+        [
+          "status",
+          {
+            aliases: ["statuses", "state"],
+            description:
+              "Keep only these workflow statuses; repeat the flag or pass a comma-separated list",
+            repeatable: true,
+            split: ",",
+            type: "enum",
+            values: TASK_STATUSES,
+          },
+        ],
+        [
+          "priority",
+          {
+            aliases: ["priorities"],
+            description:
+              "Keep only these priorities; repeat the flag or pass a comma-separated list",
+            repeatable: true,
+            split: ",",
+            type: "enum",
+            values: TASK_PRIORITIES,
+          },
+        ],
+        [
+          "label",
+          {
+            aliases: ["labels"],
+            description: "Keep only tasks carrying these label names; repeat or comma-separate",
+            placeholder: "name",
+            repeatable: true,
+            split: ",",
+            type: "string",
+          },
+        ],
+        [
+          "active",
+          {
+            description: "Keep only tasks with a live agent thread",
+            type: "boolean",
+          },
+        ],
+        [
+          "ready",
+          {
+            description: "Keep only tasks with no open blocker",
+            type: "boolean",
+          },
+        ],
+        [
+          "blocked",
+          {
+            description: "Keep only tasks with an open blocker",
+            type: "boolean",
+          },
+        ],
+        [
+          "search",
+          {
+            aliases: ["query", "q"],
+            description: "Match title and description text",
+            placeholder: "query",
+            type: "string",
+          },
+        ],
+        [
+          "sort",
+          {
+            default: "manual",
+            description: "Row order",
+            type: "enum",
+            values: TASK_SORTS,
+          },
+        ],
+        [
+          "limit",
+          {
+            default: TASKS_PAGE_DEFAULT_LIMIT,
+            description: "Rows per page",
+            max: TASKS_PAGE_MAX_LIMIT,
+            min: 1,
+            type: "integer",
+          },
+        ],
+        [
+          "cursor",
+          {
+            description: "Continue from a previous page's nextCursor with identical filters",
+            placeholder: "opaque",
+            type: "string",
+          },
+        ],
+        ["json", JSON_OPTION],
+      ]),
       run(input, ctx) {
         return guard(async () => {
           const project = await selectedProject(domain, ctx, input.options.project, false);
@@ -370,20 +431,20 @@ export const taskCommands = function taskCommands(
           const result = tasksRpcContract.listTasks.output.parse(
             await domain.listTasks(
               tasksRpcContract.listTasks.input.parse({
-                projectId: project?.id,
-                statuses: input.options.status.length > 0 ? input.options.status : undefined,
-                priorities: input.options.priority.length > 0 ? input.options.priority : undefined,
-                labelIds: labelIds.length > 0 ? labelIds : undefined,
                 activeOnly: input.options.active,
-                search: input.options.search,
+                cursor: input.options.cursor,
                 dependency: input.options.ready
                   ? "ready"
                   : input.options.blocked
                     ? "blocked"
                     : undefined,
-                sort: input.options.sort,
+                labelIds: labelIds.length > 0 ? labelIds : undefined,
                 limit,
-                cursor: input.options.cursor,
+                priorities: input.options.priority.length > 0 ? input.options.priority : undefined,
+                projectId: project?.id,
+                search: input.options.search,
+                sort: input.options.sort,
+                statuses: input.options.status.length > 0 ? input.options.status : undefined,
               }),
             ),
           );
@@ -397,18 +458,20 @@ export const taskCommands = function taskCommands(
             );
             return {
               ...task,
-              labels: task.labelIds.map((id) => labelById.get(id)?.name ?? id),
               agentsWorking: threadResult.taskThreads.filter((thread) =>
                 ACTIVE_THREAD_STATUSES.has(thread.liveStatus),
               ).length,
+              labels: task.labelIds.map((id) => labelById.get(id)?.name ?? id),
             };
           });
           if (input.options.json) {
-            return JSON.stringify({
-              tasks,
-              nextCursor: result.nextCursor,
-              limit,
-            });
+            return JSON.stringify(
+              orderedCliFields([
+                ["tasks", tasks],
+                ["nextCursor", result.nextCursor],
+                ["limit", limit],
+              ]),
+            );
           }
           const output = table(
             ["KEY", "STATUS", "PRIORITY", "DUE", "TITLE", "LABELS", "AGENTS", "BLOCKED BY"],
@@ -429,14 +492,13 @@ export const taskCommands = function taskCommands(
             : `${output}\n\nMore results are available. Re-run with the same filters and add: --limit ${limit} --cursor ${result.nextCursor}`;
         });
       },
+      summary: "List and filter tasks",
     }),
 
     show: cliCommand({
-      summary: "Show full task details",
       aliases: ["get"],
-      suggestFor: ["view", "read", "info", "detail", "details", "describe"],
-      positionals: [KEY_POSITIONAL],
       options: { json: JSON_OPTION },
+      positionals: [KEY_POSITIONAL],
       run(input) {
         return guard(async () => {
           const task = await resolveTask(domain, input.positionals["key-or-id"]);
@@ -470,19 +532,21 @@ export const taskCommands = function taskCommands(
               ),
             );
           if (input.options.json) {
-            return JSON.stringify({
-              task,
-              project,
-              labels,
-              blockedBy: task.blockedBy ?? [],
-              blocks: task.blocks ?? [],
-              blocked: task.blocked ?? false,
-              subtasks,
-              attachments,
-              taskThreads,
-              pullRequests,
-              pullRequestUnavailableThreadIds: unavailableThreadIds,
-            });
+            return JSON.stringify(
+              orderedCliFields([
+                ["task", task],
+                ["project", project],
+                ["labels", labels],
+                ["blockedBy", task.blockedBy ?? []],
+                ["blocks", task.blocks ?? []],
+                ["blocked", task.blocked ?? false],
+                ["subtasks", subtasks],
+                ["attachments", attachments],
+                ["taskThreads", taskThreads],
+                ["pullRequests", pullRequests],
+                ["pullRequestUnavailableThreadIds", unavailableThreadIds],
+              ]),
+            );
           }
           return [
             detail([
@@ -548,88 +612,11 @@ export const taskCommands = function taskCommands(
           ].join("\n\n");
         });
       },
+      suggestFor: ["view", "read", "info", "detail", "details", "describe"],
+      summary: "Show full task details",
     }),
 
     update: cliCommand({
-      summary: "Update task fields and labels",
-      positionals: [KEY_POSITIONAL],
-      options: {
-        status: {
-          type: "enum",
-          values: TASK_STATUSES,
-          aliases: ["state"],
-          description:
-            "New workflow status; use in_review while a linked PR is open or draft; done checks linked PRs and requires all criteria met",
-        },
-        priority: {
-          type: "enum",
-          values: TASK_PRIORITIES,
-          description: "New priority",
-        },
-        title: {
-          type: "string",
-          aliases: ["name", "subject"],
-          description: "New title",
-        },
-        description: {
-          type: "string",
-          placeholder: "markdown",
-          aliases: ["body", "details", "text", "content"],
-          description: "Replacement markdown description; use --description-file for long text",
-        },
-        "description-file": {
-          type: "string",
-          placeholder: "path",
-          description:
-            "Read the replacement description from this regular UTF-8 file on the invoking machine; stdin paths are not supported",
-        },
-        due: {
-          type: "string",
-          placeholder: "YYYY-MM-DD",
-          aliases: ["due-date"],
-          description: "New due date as a calendar date, YYYY-MM-DD",
-        },
-        "no-due": { type: "boolean", description: "Clear the due date" },
-        parent: {
-          type: "string",
-          placeholder: "key-or-id",
-          description: "New parent task key or id; tasks support at most one level of sub-tasks",
-        },
-        "no-parent": {
-          type: "boolean",
-          description: "Promote the task to the top level",
-        },
-        "add-label": {
-          type: "string",
-          repeatable: true,
-          split: ",",
-          placeholder: "name",
-          description: "Existing label name to add; repeat or comma-separate",
-        },
-        "remove-label": {
-          type: "string",
-          repeatable: true,
-          split: ",",
-          placeholder: "name",
-          description: "Label name to remove; repeat or comma-separate",
-        },
-        "blocked-by": {
-          type: "string",
-          repeatable: true,
-          split: ",",
-          placeholder: "key-or-id",
-          description: "Task that must be done before this task; repeat or comma-separate",
-        },
-        "unblocked-by": {
-          type: "string",
-          repeatable: true,
-          split: ",",
-          placeholder: "key-or-id",
-          description: "Remove this task from the blockers; repeat or comma-separate",
-        },
-        machine: MACHINE_OPTION,
-        json: JSON_OPTION,
-      },
       constraints: [
         {
           kind: "at-most-one",
@@ -639,10 +626,124 @@ export const taskCommands = function taskCommands(
         { kind: "at-most-one", options: ["parent", "no-parent"] },
         {
           kind: "requires",
-          option: "machine",
           needs: ["description-file"],
+          option: "machine",
         },
       ],
+      options: orderedCliFields([
+        [
+          "status",
+          {
+            aliases: ["state"],
+            description:
+              "New workflow status; use in_review while a linked PR is open or draft; done checks linked PRs and requires all criteria met",
+            type: "enum",
+            values: TASK_STATUSES,
+          },
+        ],
+        [
+          "priority",
+          {
+            description: "New priority",
+            type: "enum",
+            values: TASK_PRIORITIES,
+          },
+        ],
+        [
+          "title",
+          {
+            aliases: ["name", "subject"],
+            description: "New title",
+            type: "string",
+          },
+        ],
+        [
+          "description",
+          {
+            aliases: ["body", "details", "text", "content"],
+            description: "Replacement markdown description; use --description-file for long text",
+            placeholder: "markdown",
+            type: "string",
+          },
+        ],
+        [
+          "description-file",
+          {
+            description:
+              "Read the replacement description from this regular UTF-8 file on the invoking machine; stdin paths are not supported",
+            placeholder: "path",
+            type: "string",
+          },
+        ],
+        [
+          "due",
+          {
+            aliases: ["due-date"],
+            description: "New due date as a calendar date, YYYY-MM-DD",
+            placeholder: "YYYY-MM-DD",
+            type: "string",
+          },
+        ],
+        ["no-due", { description: "Clear the due date", type: "boolean" }],
+        [
+          "parent",
+          {
+            description: "New parent task key or id; tasks support at most one level of sub-tasks",
+            placeholder: "key-or-id",
+            type: "string",
+          },
+        ],
+        [
+          "no-parent",
+          {
+            description: "Promote the task to the top level",
+            type: "boolean",
+          },
+        ],
+        [
+          "add-label",
+          {
+            description: "Existing label name to add; repeat or comma-separate",
+            placeholder: "name",
+            repeatable: true,
+            split: ",",
+            type: "string",
+          },
+        ],
+        [
+          "remove-label",
+          {
+            description: "Label name to remove; repeat or comma-separate",
+            placeholder: "name",
+            repeatable: true,
+            split: ",",
+            type: "string",
+          },
+        ],
+        [
+          "blocked-by",
+          {
+            description: "Task that must be done before this task; repeat or comma-separate",
+            placeholder: "key-or-id",
+            repeatable: true,
+            split: ",",
+            type: "string",
+          },
+        ],
+        [
+          "unblocked-by",
+          {
+            description: "Remove this task from the blockers; repeat or comma-separate",
+            placeholder: "key-or-id",
+            repeatable: true,
+            split: ",",
+            type: "string",
+          },
+        ],
+        ["machine", MACHINE_OPTION],
+        ["json", JSON_OPTION],
+      ]),
+      positionals: [KEY_POSITIONAL],
       run(input, ctx) {
         return guard(async () => {
           const task = await resolveTask(domain, input.positionals["key-or-id"]);
@@ -696,17 +797,17 @@ export const taskCommands = function taskCommands(
           const result = tasksRpcContract.updateTask.output.parse(
             await domain.updateTask(
               tasksRpcContract.updateTask.input.parse({
-                taskId: task.id,
-                status: input.options.status,
-                priority: input.options.priority,
-                title: input.options.title,
+                addBlockerTaskIds,
                 description,
                 dueDate: noDue ? null : dueDate,
+                labelIds: labelsChanged ? [...nextLabels] : undefined,
                 parentTaskId:
                   parentAddress === undefined && !noParent ? undefined : (parent?.id ?? null),
-                labelIds: labelsChanged ? [...nextLabels] : undefined,
-                addBlockerTaskIds,
+                priority: input.options.priority,
                 removeBlockerTaskIds,
+                status: input.options.status,
+                taskId: task.id,
+                title: input.options.title,
               }),
             ),
           );
@@ -720,6 +821,7 @@ export const taskCommands = function taskCommands(
           return withWarnings(`Updated ${updated.key}  ${updated.title}`, warnings);
         });
       },
+      summary: "Update task fields and labels",
     }),
   };
 };

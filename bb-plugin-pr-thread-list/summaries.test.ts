@@ -5,17 +5,17 @@ import { listSummaries, summariesFingerprint } from "./summaries";
 type Sdk = Parameters<typeof listSummaries>[0];
 
 function fakeSdk({
-  plugins = [{ id: "github-insight", enabled: true, status: "running" }],
+  plugins = [{ enabled: true, id: "github-insight", status: "running" }],
   listPlugins,
 }: {
   plugins?: { id: string; enabled: boolean; status: string }[];
   listPlugins?: () => Promise<unknown>;
 } = {}) {
   const metadata: Record<string, Record<string, unknown> | Error> = {
-    withPr: { prSummary: { version: 1 } },
-    withoutPr: {},
     broken: new Error("read failed"),
     old: { prSummary: { version: 1 } },
+    withPr: { prSummary: { version: 1 } },
+    withoutPr: {},
   };
   const getPluginMetadata = vi.fn((input: { threadId: string }) =>
     Promise.try(({ threadId }: { threadId: string }) => {
@@ -29,18 +29,18 @@ function fakeSdk({
   const sdk = {
     plugins: { list: listPlugins ?? (() => Promise.try(() => ({ plugins }))) },
     threads: {
+      getPluginMetadata,
       list: vi.fn(() =>
         Promise.resolve([
-          { id: "withPr", archivedAt: null },
-          { id: "withoutPr", archivedAt: null },
-          { id: "broken", archivedAt: null },
-          { id: "old", archivedAt: 5 },
+          { archivedAt: null, id: "withPr" },
+          { archivedAt: null, id: "withoutPr" },
+          { archivedAt: null, id: "broken" },
+          { archivedAt: 5, id: "old" },
         ]),
       ),
-      getPluginMetadata,
     },
   } as unknown as Sdk;
-  return { sdk, getPluginMetadata };
+  return { getPluginMetadata, sdk };
 }
 
 describe("listSummaries", () => {
@@ -51,8 +51,8 @@ describe("listSummaries", () => {
       summaries: { withPr: { version: 1 } },
     });
     expect(getPluginMetadata).toHaveBeenCalledWith({
-      threadId: "withPr",
       pluginId: "github-insight",
+      threadId: "withPr",
     });
     expect(getPluginMetadata).not.toHaveBeenCalledWith(
       expect.objectContaining({ threadId: "old" }),
@@ -60,7 +60,7 @@ describe("listSummaries", () => {
   });
   it("reports github-insight as unavailable when it is missing or disabled", async () => {
     await Array.fromAsync(
-      [[], [{ id: "github-insight", enabled: false, status: "disabled" }]],
+      [[], [{ enabled: false, id: "github-insight", status: "disabled" }]],
       async (plugins) => {
         const { sdk, getPluginMetadata } = fakeSdk({ plugins });
         await expect(listSummaries(sdk)).resolves.toEqual({
@@ -84,11 +84,32 @@ describe("summariesFingerprint", () => {
   it("is the same for the same summaries in a different key order", () => {
     const one = {
       insightAvailable: true,
-      summaries: { a: { version: 1, pr: { number: 1, url: "u" } }, b: { version: 1 } },
+      summaries: Object.fromEntries([
+        [
+          "a",
+          Object.fromEntries([
+            ["version", 1],
+            ["pr", { number: 1, url: "u" }],
+          ]),
+        ],
+        ["b", { version: 1 }],
+      ]),
     };
     const two = {
       insightAvailable: true,
-      summaries: { b: { version: 1 }, a: { pr: { url: "u", number: 1 }, version: 1 } },
+      summaries: Object.fromEntries([
+        ["b", { version: 1 }],
+        [
+          "a",
+          {
+            pr: Object.fromEntries([
+              ["url", "u"],
+              ["number", 1],
+            ]),
+            version: 1,
+          },
+        ],
+      ]),
     };
     expect(summariesFingerprint(one)).toBe(summariesFingerprint(two));
   });

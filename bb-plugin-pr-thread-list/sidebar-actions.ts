@@ -28,7 +28,7 @@ export function useThreadListNavigation(): ThreadListNavigation {
     openNewThread: ({ sectionId, ...scope }) =>
       navigate.toCompose({
         ...scope,
-        ...(sectionId === undefined ? {} : { placement: { sectionId, pinned: false } }),
+        ...(sectionId === undefined ? {} : { placement: { pinned: false, sectionId } }),
       }),
   };
 }
@@ -52,10 +52,10 @@ export function useThreadListActions(thread: PluginSidebarThread): ThreadListAct
   };
   return {
     ...navigate,
+    archive: () => run("archive"),
+    rename: (title) => sdk.threads.update({ threadId: thread.id, title }),
+    requestDelete: () => run("delete"),
     togglePinned: () => run("pin"),
     toggleRead: () => run("read"),
-    rename: (title) => sdk.threads.update({ threadId: thread.id, title }),
-    archive: () => run("archive"),
-    requestDelete: () => run("delete"),
   };
 }

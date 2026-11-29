@@ -7,7 +7,7 @@ import { useLiveRpc } from "./live-rpc";
 afterEach(cleanup);
 const deferred = <T,>() => {
   const { promise, resolve, reject } = Promise.withResolvers<T>();
-  return { promise, resolve, reject };
+  return { promise, reject, resolve };
 };
 
 it("distinguishes loading and failed loads from successful empty results and recovers", async () => {

@@ -12,13 +12,13 @@ describe("lookupPullRequest", () => {
             ({ environmentId }) => ({
               outcome: "available",
               pullRequest: {
-                url: "https://github.com/acme/bb/pull/321",
-                number: 321,
-                title: environmentId,
-                state: "open",
-                updatedAt: "2026-10-19T10:00:00.000Z",
-                headRefName: "fix/completion",
                 checks: { state: "passing", totalCount: 1 },
+                headRefName: "fix/completion",
+                number: 321,
+                state: "open",
+                title: environmentId,
+                updatedAt: "2026-10-19T10:00:00.000Z",
+                url: "https://github.com/acme/bb/pull/321",
               },
             }),
             input,
@@ -31,18 +31,18 @@ describe("lookupPullRequest", () => {
     expect(result).toEqual({
       outcome: "available",
       pullRequest: {
-        url: "https://github.com/acme/bb/pull/321",
-        number: 321,
-        title: "env_work",
-        state: "open",
-        updatedAt: "2026-10-19T10:00:00.000Z",
-        headRefName: "fix/completion",
         checks: { state: "passing", totalCount: 1 },
+        headRefName: "fix/completion",
+        number: 321,
+        state: "open",
+        title: "env_work",
+        updatedAt: "2026-10-19T10:00:00.000Z",
+        url: "https://github.com/acme/bb/pull/321",
       },
     });
   });
 
-  it.each([{ outcome: "absent" }, { outcome: "unavailable", message: "GitHub offline" }])(
+  it.each([{ outcome: "absent" }, { message: "GitHub offline", outcome: "unavailable" }])(
     "returns the $outcome outcome",
     async (response) => {
       expect(
@@ -61,8 +61,8 @@ describe("lookupPullRequest", () => {
         "env_missing",
       ),
     ).toEqual({
-      outcome: "unavailable",
       message: "No pull request status returned for environment env_missing",
+      outcome: "unavailable",
     });
   });
 

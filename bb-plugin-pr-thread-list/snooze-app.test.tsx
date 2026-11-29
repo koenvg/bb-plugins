@@ -36,9 +36,9 @@ const app = await loadPluginApp(
 const Owner = (app.appOverlays[0] ?? missingValue("Expected app.appOverlays[0]")).component;
 const List = (app.threadLists[0] ?? missingValue("Expected app.threadLists[0]")).component;
 const context = (threadId: string | null = "t1"): PluginCommandContext => ({
-  threadId,
-  projectId: "p1",
   experimental_panel: experimental_makePanelController(),
+  projectId: "p1",
+  threadId,
 });
 const available = (ctx = context()) =>
   commands
@@ -75,18 +75,18 @@ function mount(options: Options = {}, list = false, Observer?: ComponentType) {
     {},
     {
       ...extras,
-      sidebarThreads: {
-        threads: [thread()],
-        projects: [project],
-        experimental_archived: archivedReady,
-        ...extras.sidebarThreads,
-      },
       rpc: {
         listSnoozes: () => snoozeSnapshot(),
         listSummaries: () => ({ insightAvailable: true, summaries: {} }),
         snooze: () => ({}),
         wake: () => ({}),
         ...rpc,
+      },
+      sidebarThreads: {
+        experimental_archived: archivedReady,
+        projects: [project],
+        threads: [thread()],
+        ...extras.sidebarThreads,
       },
     },
   );
@@ -132,11 +132,7 @@ it("excludes hidden focused threads without blocking an unrelated selected threa
   let snoozes: Record<string, number> = {};
   const slot = mount(
     {
-      context: { threadId: "t1", projectId: "p1" },
-      sidebarThreads: {
-        threads: [thread(), thread({ id: "t2", displayTitle: "Hidden", isHidden: true })],
-        projects: [project],
-      },
+      context: { projectId: "p1", threadId: "t1" },
       rpc: {
         listSnoozes: () => snoozeSnapshot(snoozes),
         listSummaries: () => ({ insightAvailable: true, summaries: {} }),
@@ -144,6 +140,10 @@ it("excludes hidden focused threads without blocking an unrelated selected threa
           snoozes = { [threadId]: wakeAt };
           return {};
         },
+      },
+      sidebarThreads: {
+        projects: [project],
+        threads: [thread(), thread({ displayTitle: "Hidden", id: "t2", isHidden: true })],
       },
     },
     true,
@@ -196,9 +196,9 @@ it("keeps the sidebar and commands in sync after snooze, wake, and another clien
 });
 describe("captured subtree in the sidebar", () => {
   const family = () => [
-    thread({ status: "active", runtimeStatus: "active", isPinned: true, pinnedAt: 1 }),
-    thread({ id: "child", displayTitle: "Child", parentThreadId: "t1" }),
-    thread({ id: "grandchild", displayTitle: "Grandchild", parentThreadId: "child" }),
+    thread({ isPinned: true, pinnedAt: 1, runtimeStatus: "active", status: "active" }),
+    thread({ displayTitle: "Child", id: "child", parentThreadId: "t1" }),
+    thread({ displayTitle: "Grandchild", id: "grandchild", parentThreadId: "child" }),
   ];
 
   it.each(["menu", "palette"] as const)(
@@ -208,14 +208,13 @@ describe("captured subtree in the sidebar", () => {
       let stored = snoozeSnapshot();
       const slot = mount(
         {
-          sidebarThreads: { threads: rows, projects: [project] },
           rpc: {
             listSnoozes: () => stored,
             snooze: ({ wakeAt }) => {
               stored = snoozeSnapshot(Object.fromEntries(rows.map(({ id }) => [id, wakeAt])), {
-                t1: "family",
                 child: "family",
                 grandchild: "family",
+                t1: "family",
               });
               return {};
             },
@@ -224,6 +223,7 @@ describe("captured subtree in the sidebar", () => {
               return {};
             },
           },
+          sidebarThreads: { projects: [project], threads: rows },
         },
         true,
       );
@@ -277,15 +277,15 @@ describe("captured subtree in the sidebar", () => {
     const later = Date.now() + 100_000;
     const slot = mount(
       {
-        sidebarThreads: { threads: rows, projects: [project] },
         rpc: {
           listSnoozes: () =>
             snoozeSnapshot(
-              { t1: later, child: later, grandchild: later },
-              { t1: "g", child: "g", grandchild: "g" },
+              { child: later, grandchild: later, t1: later },
+              { child: "g", grandchild: "g", t1: "g" },
             ),
           wake: () => Promise.withResolvers<Record<string, never>>().promise,
         },
+        sidebarThreads: { projects: [project], threads: rows },
       },
       true,
     );
@@ -305,27 +305,27 @@ describe("captured subtree in the sidebar", () => {
     let summaries = {};
     const slot = mount(
       {
-        sidebarThreads: { threads: rows, projects: [project] },
         rpc: {
           listSnoozes: () =>
             snoozeSnapshot(
-              { t1: later, child: later, grandchild: later },
-              { t1: "g", child: "g", grandchild: "g" },
+              { child: later, grandchild: later, t1: later },
+              { child: "g", grandchild: "g", t1: "g" },
             ),
           listSummaries: () => ({ insightAvailable: true, summaries }),
         },
+        sidebarThreads: { projects: [project], threads: rows },
       },
       true,
     );
     await waitFor(() => expect(available()).toEqual(["wake-now"]));
     summaries = {
       child: {
-        version: 1,
-        updatedAt: new Date().toISOString(),
-        pr: { number: 1, url: "https://example.com/pr/1", state: "open" },
-        checks: { failed: 1, passed: 0, running: 0 },
-        reviewers: { pending: 0 },
         blockers: ["checks_failed"],
+        checks: { failed: 1, passed: 0, running: 0 },
+        pr: { number: 1, state: "open", url: "https://example.com/pr/1" },
+        reviewers: { pending: 0 },
+        updatedAt: new Date().toISOString(),
+        version: 1,
       },
     };
     await slot.behavior.emitRealtime("summaries.changed", {});
@@ -339,7 +339,7 @@ describe("unavailable state and failures", () => {
   it.each(["loading", "error"] as const)(
     "hides all commands when thread state is %s",
     async (status) => {
-      mount({ sidebarThreads: { threads: [thread()], status } });
+      mount({ sidebarThreads: { status, threads: [thread()] } });
       await act(async () => {});
       expect(available()).toEqual([]);
       await command("snooze-tomorrow").run(context());

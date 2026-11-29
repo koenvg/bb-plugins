@@ -27,7 +27,7 @@ export function restoreViewHistory(
           structuredClone({
             ...original,
             capture: undefined,
-            ...(olderLive ? { state: "unknown" as const, incomplete: true } : {}),
+            ...(olderLive ? { incomplete: true, state: "unknown" as const } : {}),
           }),
         );
       }
@@ -55,20 +55,20 @@ export function restoreViewHistory(
       continue;
     }
     row.capture = {
-      ...(row.capture ?? { status: "not-captured", capturedAt: prior.capture.capturedAt }),
+      ...(row.capture ?? { capturedAt: prior.capture.capturedAt, status: "not-captured" }),
       task: prior.capture.task,
       ...(row.capture?.truncated || prior.capture.truncated
         ? {
             truncated: {
-              task: prior.capture.truncated?.task ?? false,
               finalOutput: row.capture?.truncated?.finalOutput ?? false,
               messages: row.capture?.truncated?.messages ?? 0,
+              task: prior.capture.truncated?.task ?? false,
             },
           }
         : {}),
     };
   }
   return parseViewState(
-    fitViewState({ ...latest, rows: [...rows.values()], omitted: latest.omitted }),
+    fitViewState({ ...latest, omitted: latest.omitted, rows: [...rows.values()] }),
   );
 }

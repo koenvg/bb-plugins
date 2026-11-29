@@ -26,8 +26,8 @@ describe("snooze store", () => {
     const unrelated = store.replaceGroup(["other"], 2_000, 1_000);
     const group = store.replaceGroup(["parent", "child", "grandchild"], 2_000, 1_500);
     expect(store.snapshot()).toEqual({
-      snoozes: { parent: 2_000, child: 2_000, grandchild: 2_000, other: 2_000 },
-      groups: { parent: group, child: group, grandchild: group, other: unrelated },
+      groups: { child: group, grandchild: group, other: unrelated, parent: group },
+      snoozes: { child: 2_000, grandchild: 2_000, other: 2_000, parent: 2_000 },
     });
     expect(store.endGroup("grandchild")).toBe(true);
     expect(store.endGroup("grandchild")).toBe(false);
@@ -38,7 +38,7 @@ describe("snooze store", () => {
     const group = store.replaceGroup(["parent", "child", "grandchild"], 2_000, 1_000);
     expect(store.delete("parent")).toBe(true);
     expect(store.due(2_000)).toEqual([
-      { id: group, wakeAt: 2_000, threadIds: ["child", "grandchild"] },
+      { id: group, threadIds: ["child", "grandchild"], wakeAt: 2_000 },
     ]);
     store.endGroup("child");
     expect(store.snapshot().snoozes).toEqual({});
@@ -48,7 +48,7 @@ describe("snooze store", () => {
     const old = store.replaceGroup(["parent", "child"], 2_000, 1_000);
     const replacement = store.replaceGroup(["parent", "child"], 3_000, 2_500);
     expect(store.deleteDue(old, 4_000)).toBe(false);
-    expect(store.snapshot().groups).toEqual({ parent: replacement, child: replacement });
+    expect(store.snapshot().groups).toEqual({ child: replacement, parent: replacement });
     expect(store.deleteDue(replacement, 4_000)).toBe(true);
   });
 
@@ -56,13 +56,13 @@ describe("snooze store", () => {
     const group = store.replaceGroup(["parent", "child"], 2_000, 1_000);
     store.replaceGroup(["later"], 3_000, 1_000);
     expect(store.due(2_000)).toEqual([
-      { id: group, wakeAt: 2_000, threadIds: ["child", "parent"] },
+      { id: group, threadIds: ["child", "parent"], wakeAt: 2_000 },
     ]);
   });
 
   it("preserves captured membership across store recreation", () => {
     const group = store.replaceGroup(["parent", "child"], 2_000, 1_000);
-    expect(createSnoozeStore(db).snapshot().groups).toEqual({ parent: group, child: group });
+    expect(createSnoozeStore(db).snapshot().groups).toEqual({ child: group, parent: group });
   });
 });
 
@@ -110,10 +110,10 @@ describe("group membership migration", () => {
         );
         const upgraded = createSnoozeStore(db);
         expect(upgraded.snapshot().snoozes).toEqual({
-          parent: 2_000,
           child: wakeAt,
           grandchild: 2_000,
           other: 4_000,
+          parent: 2_000,
         });
         expect(
           new Set(["parent", "child", "grandchild"].map((id) => upgraded.snapshot().groups[id]))
@@ -126,9 +126,9 @@ describe("group membership migration", () => {
         expect(rpcContract.listSnoozes.output.safeParse(upgraded.snapshot()).success).toBe(true);
         upgraded.endGroup("child");
         expect(upgraded.snapshot().snoozes).toEqual({
-          parent: 2_000,
           grandchild: 2_000,
           other: 4_000,
+          parent: 2_000,
         });
       } finally {
         db.close();

@@ -6,34 +6,34 @@ import type { TreePlacement, ListOptions } from "./list-model";
 import type { PrSummary } from "./pr-insight";
 
 const options: ListOptions = {
-  tab: "attention",
-  mode: "project",
-  lifecycles: ["active"],
-  sort: "title",
-  direction: "asc",
   collapsedGroups: [],
   collapsedThreads: [],
+  direction: "asc",
+  lifecycles: ["active"],
+  mode: "project",
+  sort: "title",
+  tab: "attention",
 };
 const conflicts: PrSummary = {
-  number: 42,
-  url: "https://example.com/pull/42",
-  state: "open",
-  failedChecks: 0,
-  passedChecks: 0,
-  runningChecks: 0,
-  waitingChecks: 0,
-  pendingReviews: 0,
   blockers: ["conflicts"],
+  failedChecks: 0,
   failedNames: [],
-  pendingNames: [],
   mergeQueue: null,
+  number: 42,
+  passedChecks: 0,
+  pendingNames: [],
+  pendingReviews: 0,
+  runningChecks: 0,
+  state: "open",
+  url: "https://example.com/pull/42",
+  waitingChecks: 0,
 };
 const prs = new Map([["problem", conflicts]]);
 const activity = (changes: Partial<PluginSidebarThread["activity"]>) => ({
-  workflows: 0,
   backgroundAgents: 0,
   backgroundCommands: 0,
   planMode: 0,
+  workflows: 0,
   ...changes,
 });
 const work: [string, Partial<PluginSidebarThread>][] = [
@@ -55,10 +55,10 @@ const directAttention: [string, Partial<PluginSidebarThread>][] = [
   ["a queued failure indicator", { indicator: "queued-failed" }],
 ];
 const rows = (changes: Record<string, Partial<PluginSidebarThread>> = {}) => [
-  thread({ id: "top", displayTitle: "A top", ...changes.top }),
-  thread({ id: "mid", displayTitle: "B mid", parentThreadId: "top", ...changes.mid }),
-  thread({ id: "leaf", displayTitle: "C leaf", parentThreadId: "mid", ...changes.leaf }),
-  thread({ id: "problem", displayTitle: "D problem", parentThreadId: "top", ...changes.problem }),
+  thread({ displayTitle: "A top", id: "top", ...changes.top }),
+  thread({ displayTitle: "B mid", id: "mid", parentThreadId: "top", ...changes.mid }),
+  thread({ displayTitle: "C leaf", id: "leaf", parentThreadId: "mid", ...changes.leaf }),
+  thread({ displayTitle: "D problem", id: "problem", parentThreadId: "top", ...changes.problem }),
 ];
 const shape = (
   threads: PluginSidebarThread[],
@@ -105,7 +105,7 @@ describe("tree-wide tab priority", () => {
 
   it.each([
     ["snoozed", {}, new Map([["excluded", 9_000]])],
-    ["archived", { isArchived: true, archivedAt: 1 }, new Map<string, number>()],
+    ["archived", { archivedAt: 1, isArchived: true }, new Map<string, number>()],
     ["hidden", { isHidden: true }, new Map<string, number>()],
   ] as const)("ignores %s work when an awake child has conflicts", (_, changes, snoozed) => {
     const threads = [
@@ -118,7 +118,7 @@ describe("tree-wide tab priority", () => {
 
   it.each([
     ["snoozed", {}, new Map([["top", 9_000]])],
-    ["archived", { isArchived: true, archivedAt: 1 }, new Map<string, number>()],
+    ["archived", { archivedAt: 1, isArchived: true }, new Map<string, number>()],
   ] as const)("ignores a working %s ancestor rendered only as context", (_, changes, snoozed) => {
     const threads = rows({ top: { status: "active", ...changes } });
     expect(shape(threads, "attention", waitingTop, snoozed)).toEqual([
@@ -133,7 +133,7 @@ describe("tree-wide tab priority", () => {
   it("does not let work in an unrelated tree hide conflicts", () => {
     const threads = [
       ...rows(),
-      thread({ id: "elsewhere", displayTitle: "Elsewhere", status: "active" }),
+      thread({ displayTitle: "Elsewhere", id: "elsewhere", status: "active" }),
     ];
     expect(shape(threads, "attention", waitingTop)).toEqual(tree);
     expect(shape(threads, "inflight", waitingTop)).toEqual([["elsewhere", 0, false]]);
@@ -149,7 +149,7 @@ describe("tree-wide tab priority", () => {
   });
 
   it("returns to In flight when unread output clears while conflicts and work remain", () => {
-    const unread = rows({ top: { status: "active" }, leaf: { isUnread: true } });
+    const unread = rows({ leaf: { isUnread: true }, top: { status: "active" } });
     expect(shape(unread, "attention")).toEqual(tree);
     expect(shape(unread, "inflight")).toEqual([]);
     const read = rows({ top: { status: "active" } });
@@ -195,7 +195,7 @@ describe("held tree placement", () => {
   });
 
   it("resolves eligible selections through hidden parents and loaded context ancestors", () => {
-    const threads = rows({ top: { isArchived: true }, mid: { status: "active" } });
+    const threads = rows({ mid: { status: "active" }, top: { isArchived: true } });
     const placements = naturalTreePlacements(threads, prs, new Map([["leaf", 9_000]]));
     expect([...placements.keys()]).toEqual(["mid", "problem"]);
     expect(placements.get("mid")).toEqual({ rootId: "top", tab: "inflight" });

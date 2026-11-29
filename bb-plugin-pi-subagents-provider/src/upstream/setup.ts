@@ -96,14 +96,14 @@ export async function planWeeklyCheck(
       throw new Error("Source inspection did not return a valid revision");
     }
     const plan: Plan = {
+      cron: "0 9 * * 1",
+      interpreter: "bash",
+      name: `${marker} ${input.projectId}`,
       projectId: input.projectId,
+      script: weeklyWrapper(input.projectId, inspection.root),
       source: inspection.root,
       sourceRevision: inspection.sourceRevision,
-      name: `${marker} ${input.projectId}`,
-      cron: "0 9 * * 1",
       timezone: "UTC",
-      script: weeklyWrapper(input.projectId, inspection.root),
-      interpreter: "bash",
       workingDirectory: "automation-storage",
     };
     const schedules = await ports.schedules(input.projectId);
@@ -143,7 +143,7 @@ export async function planWeeklyCheck(
           "Owned record needs explicit review or wrapper refresh; no replacement will be planned",
       };
     }
-    return { ...plan, action: "reuse", id: r.id, enabled: r.enabled };
+    return { ...plan, action: "reuse", enabled: r.enabled, id: r.id };
   } catch {
     return { action: "blocked", reason: "Source or ownership lookup failed" };
   }

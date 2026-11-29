@@ -167,11 +167,11 @@ describe("comment-removal forward migration", () => {
       db.exec(`CREATE TRIGGER fail_removal BEFORE INSERT ON schema_version
         WHEN NEW.version = 12 BEGIN SELECT RAISE(ABORT, 'forced migration failure'); END;`);
       const read = () => ({
-        retained: snapshot(db),
-        comments: db.prepare("SELECT * FROM comments ORDER BY id").all(),
         attachments: db.prepare("SELECT * FROM attachments ORDER BY id").all(),
-        versions: db.prepare("SELECT * FROM schema_version ORDER BY version").all(),
+        comments: db.prepare("SELECT * FROM comments ORDER BY id").all(),
+        retained: snapshot(db),
         schema: db.prepare("SELECT * FROM sqlite_master ORDER BY name").all(),
+        versions: db.prepare("SELECT * FROM schema_version ORDER BY version").all(),
       });
       const before = read();
       expect(() => initializeTasksSchema(db)).toThrow("forced migration failure");

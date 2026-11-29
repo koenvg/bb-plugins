@@ -28,8 +28,8 @@ async function setup() {
   await plugin(bb);
   const store = createStore(bb);
   const db = bb.storage.database();
-  const alpha = store.tasks.createProject({ name: "Alpha", prefix: "A", color: "blue" });
-  const beta = store.tasks.createProject({ name: "Beta", prefix: "B", color: "green" });
+  const alpha = store.tasks.createProject({ color: "blue", name: "Alpha", prefix: "A" });
+  const beta = store.tasks.createProject({ color: "green", name: "Beta", prefix: "B" });
   function task(
     projectId: string,
     title: string,
@@ -37,7 +37,7 @@ async function setup() {
     milliseconds: number,
     parentTaskId?: string,
   ) {
-    const created = store.tasks.createTask({ projectId, title, status: "todo", parentTaskId });
+    const created = store.tasks.createTask({ parentTaskId, projectId, status: "todo", title });
     for (const status of statuses) {
       store.tasks.updateTask(created.id, { status });
     }
@@ -50,7 +50,7 @@ async function setup() {
     }
     return created;
   }
-  return { harness, store, db, alpha, beta, task };
+  return { alpha, beta, db, harness, store, task };
 }
 
 describe("public getTaskStats RPC", () => {
@@ -73,22 +73,22 @@ describe("public getTaskStats RPC", () => {
       await f.harness.behavior.callRpc("getTaskStats", {}),
     );
     expect(all).toMatchObject({
-      summary: { count: 502, medianMs: 10, averageMs: 5030 / 502 },
       byProject: [
-        { id: f.alpha.id, count: 501, medianMs: 10, averageMs: 10 },
-        { id: f.beta.id, count: 1, medianMs: 20, averageMs: 20 },
+        { averageMs: 10, count: 501, id: f.alpha.id, medianMs: 10 },
+        { averageMs: 20, count: 1, id: f.beta.id, medianMs: 20 },
       ],
-      interrupted: { count: 0 },
       canceledCount: 0,
+      interrupted: { count: 0 },
+      summary: { averageMs: 5030 / 502, count: 502, medianMs: 10 },
       unavailableCompletedCount: 0,
     });
     const beta = tasksRpcContract.getTaskStats.output.parse(
       await f.harness.behavior.callRpc("getTaskStats", { projectId: f.beta.id }),
     );
     expect(beta).toMatchObject({
-      summary: { count: 1, medianMs: 20, averageMs: 20 },
-      byProject: [{ id: f.beta.id, count: 1 }],
+      byProject: [{ count: 1, id: f.beta.id }],
       slowest: [{ key: "B-1", milliseconds: 20 }],
+      summary: { averageMs: 20, count: 1, medianMs: 20 },
     });
     expect(beta.byProject).toHaveLength(1);
     expect(all.slowest).toHaveLength(5);
@@ -114,8 +114,8 @@ describe("public getTaskStats RPC", () => {
     f.task(f.beta.id, "Missing all history", [], 0);
     const legacy = f.store.tasks.createTask({
       projectId: f.beta.id,
-      title: "Legacy done",
       status: "done",
+      title: "Legacy done",
     });
     f.store.tasks.updateTask(legacy.id, { status: "in_progress" });
     f.store.tasks.updateTask(legacy.id, { status: "done" });
@@ -126,10 +126,10 @@ describe("public getTaskStats RPC", () => {
       await f.harness.behavior.callRpc("getTaskStats", { includeInterrupted: true }),
     );
     expect(hidden).toMatchObject({
-      summary: { count: 2, medianMs: 20, averageMs: 20 },
       canceledCount: 1,
-      unavailableCompletedCount: 2,
       interrupted: { count: 1 },
+      summary: { averageMs: 20, count: 2, medianMs: 20 },
+      unavailableCompletedCount: 2,
     });
     expect(
       hidden.slowest.map((row: { title: string; milliseconds: number }) => [
@@ -145,43 +145,43 @@ describe("public getTaskStats RPC", () => {
     expect(
       await f.harness.behavior.callRpc("getTaskStats", { projectId: f.beta.id }),
     ).toMatchObject({
-      summary: { count: 0, medianMs: null, averageMs: null },
-      slowest: [],
-      interrupted: { count: 1 },
       canceledCount: 1,
+      interrupted: { count: 1 },
+      slowest: [],
+      summary: { averageMs: null, count: 0, medianMs: null },
     });
   });
 
   it("attributes persisted work to current project metadata and priority", async () => {
     const f = await setup();
     const task = f.task(f.alpha.id, "Reprioritized", ["in_progress", "done"], 12);
-    await f.harness.behavior.callRpc("updateTask", { taskId: task.id, priority: "high" });
+    await f.harness.behavior.callRpc("updateTask", { priority: "high", taskId: task.id });
     await f.harness.behavior.callRpc("updateProject", {
-      projectId: f.alpha.id,
-      name: "Renamed project",
       color: "purple",
+      name: "Renamed project",
+      projectId: f.alpha.id,
     });
     const stats = tasksRpcContract.getTaskStats.output.parse(
       await f.harness.behavior.callRpc("getTaskStats", { projectId: f.alpha.id }),
     );
     expect(stats.byProject).toEqual([
       {
-        id: f.alpha.id,
-        name: "Renamed project",
+        averageMs: 12,
         color: "purple",
         count: 1,
+        id: f.alpha.id,
         medianMs: 12,
-        averageMs: 12,
+        name: "Renamed project",
       },
     ]);
     expect(stats.byPriority).toEqual([
-      { priority: "urgent", count: 0, medianMs: null, averageMs: null },
-      { priority: "high", count: 1, medianMs: 12, averageMs: 12 },
-      { priority: "medium", count: 0, medianMs: null, averageMs: null },
-      { priority: "low", count: 0, medianMs: null, averageMs: null },
-      { priority: "none", count: 0, medianMs: null, averageMs: null },
+      { averageMs: null, count: 0, medianMs: null, priority: "urgent" },
+      { averageMs: 12, count: 1, medianMs: 12, priority: "high" },
+      { averageMs: null, count: 0, medianMs: null, priority: "medium" },
+      { averageMs: null, count: 0, medianMs: null, priority: "low" },
+      { averageMs: null, count: 0, medianMs: null, priority: "none" },
     ]);
-    expect(stats.slowest).toMatchObject([{ id: task.id, priority: "high", milliseconds: 12 }]);
+    expect(stats.slowest).toMatchObject([{ id: task.id, milliseconds: 12, priority: "high" }]);
   });
 
   it("validates optional filters and returns explicit empty measures", async () => {
@@ -193,14 +193,14 @@ describe("public getTaskStats RPC", () => {
       f.harness.behavior.callRpc("getTaskStats", { includeInterrupted: "yes" }),
     ).rejects.toThrow();
     expect(await f.harness.behavior.callRpc("getTaskStats", {})).toMatchObject({
-      summary: { count: 0, medianMs: null, averageMs: null },
       byPriority: [
-        { priority: "urgent", count: 0 },
-        { priority: "high", count: 0 },
-        { priority: "medium", count: 0 },
-        { priority: "low", count: 0 },
-        { priority: "none", count: 0 },
+        { count: 0, priority: "urgent" },
+        { count: 0, priority: "high" },
+        { count: 0, priority: "medium" },
+        { count: 0, priority: "low" },
+        { count: 0, priority: "none" },
       ],
+      summary: { averageMs: null, count: 0, medianMs: null },
     });
   });
 });

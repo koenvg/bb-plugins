@@ -20,11 +20,22 @@ export function createSnoozeLifecycle() {
 
   return {
     exclusive,
+    remove(threadId: string) {
+      for (const action of pending) {
+        action.removed.add(threadId);
+        action.members.delete(threadId);
+      }
+    },
+    signal(threadId: string) {
+      for (const action of pending) {
+        action.signals.add(threadId);
+      }
+    },
     async snooze(select: () => Promise<string[]>, apply: (action: SnoozeAction) => Promise<void>) {
       const action = {
         members: new Set<string>(),
-        signals: new Set<string>(),
         removed: new Set<string>(),
+        signals: new Set<string>(),
       };
       pending.add(action);
       try {
@@ -43,17 +54,6 @@ export function createSnoozeLifecycle() {
         });
       } finally {
         pending.delete(action);
-      }
-    },
-    signal(threadId: string) {
-      for (const action of pending) {
-        action.signals.add(threadId);
-      }
-    },
-    remove(threadId: string) {
-      for (const action of pending) {
-        action.removed.add(threadId);
-        action.members.delete(threadId);
       }
     },
   };

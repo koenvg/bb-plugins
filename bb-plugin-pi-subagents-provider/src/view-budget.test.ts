@@ -5,47 +5,47 @@ import { parseViewState } from "./subagents-contract.js";
 import type { ViewRow, ViewState } from "./subagents-contract.js";
 
 const row: ViewRow = {
+  generation: 1,
   id: "run",
+  incomplete: false,
+  kind: "subagent",
+  label: "reader",
+  observedAt: 1,
   runId: "run",
   sessionId: "pi",
-  generation: 1,
   source: "background",
-  label: "reader",
-  kind: "subagent",
   state: "complete",
-  incomplete: false,
-  observedAt: 1,
 };
 const state = (rows: ViewRow[]): ViewState => ({
-  kind: "pi-subagents-view",
-  version: 1,
   availability: "available",
-  reason: "",
+  kind: "pi-subagents-view",
   omitted: 3,
-  updatedAt: 1,
+  reason: "",
   rows,
+  updatedAt: 1,
+  version: 1,
 });
 
 it("fits nonmutating and idempotently with task prefixes, output tails and error evidence", () => {
   const candidate = state(
     Array.from({ length: 20 }, (_, i) => ({
       ...row,
-      id: `run-${i}`,
       activity: "Last observed activity: Needs attention · Reported tool: " + "界".repeat(160),
       capture: {
-        status: "captured",
-        capturedAt: 7,
         attemptedAt: 8,
-        task: `TASK-${i} ` + "😀".repeat(990),
+        capturedAt: 7,
         finalOutput: "😀".repeat(3900) + ` RESULT-${i}`,
         messages: Array.from({ length: 20 }, (_, index) => ({
-          role: "toolResult",
           kind: "toolResult",
+          role: "toolResult",
           text: `message-${index} ` + "😀".repeat(480),
           ...(index === 0 ? { isError: true } : {}),
         })),
-        truncated: { task: false, finalOutput: false, messages: 5 },
+        status: "captured",
+        task: `TASK-${i} ` + "😀".repeat(990),
+        truncated: { finalOutput: false, messages: 5, task: false },
       },
+      id: `run-${i}`,
     })),
   );
   const before = structuredClone(candidate);
@@ -63,9 +63,9 @@ it("fits nonmutating and idempotently with task prefixes, output tails and error
     expect(item.capture?.task?.startsWith(`TASK-${i} `)).toBe(true);
     expect(item.capture?.finalOutput?.endsWith(` RESULT-${i}`)).toBe(true);
     expect(item.capture).toMatchObject({
-      capturedAt: 7,
       attemptedAt: 8,
-      truncated: { task: true, finalOutput: true },
+      capturedAt: 7,
+      truncated: { finalOutput: true, task: true },
     });
     expect(item.capture?.messages?.[0]).toMatchObject({ isError: true, textTruncated: true });
     expect(item.capture?.truncated?.messages).toBe(
@@ -83,8 +83,8 @@ it("enforces the row count without destroying detail that already fits the byte 
     state(
       Array.from({ length: 129 }, (_, i) => ({
         ...row,
+        capture: { capturedAt: 1, finalOutput: "useful answer", status: "captured" },
         id: `run-${i}`,
-        capture: { status: "captured", capturedAt: 1, finalOutput: "useful answer" },
       })),
     ),
   );
@@ -105,11 +105,11 @@ it("evicts metadata deterministically without clipping identities or dangling pa
       sessionId: "s".repeat(4096),
       ...(i === 0 ? { parentId: "127-" + "i".repeat(1790) } : {}),
       capture: {
-        status: "captured",
         capturedAt: 1,
-        task: "task",
         finalOutput: "answer",
-        messages: [{ role: "assistant", kind: "text", text: "text" }],
+        messages: [{ kind: "text", role: "assistant", text: "text" }],
+        status: "captured",
+        task: "task",
       },
     })),
   );
@@ -122,10 +122,10 @@ it("evicts metadata deterministically without clipping identities or dangling pa
   );
   expect((fitted.rows[0] ?? missingValue("Expected fitted.rows[0]")).parentId).toBeUndefined();
   expect((fitted.rows[0] ?? missingValue("Expected fitted.rows[0]")).capture).toMatchObject({
-    task: "task",
     finalOutput: "answer",
     messages: [],
-    truncated: { task: false, finalOutput: false, messages: 1 },
+    task: "task",
+    truncated: { finalOutput: false, messages: 1, task: false },
   });
   expect(fitted.omitted).toBe(3 + 128 - fitted.rows.length);
   expect(Buffer.byteLength(JSON.stringify(fitted))).toBeLessThanOrEqual(65536);
@@ -138,13 +138,13 @@ it("keeps useful excerpts for a larger retained history rather than clearing all
     state(
       Array.from({ length: 100 }, (_, index) => ({
         ...row,
-        id: `run-${index}`,
         capture: {
-          status: "captured",
           capturedAt: 1,
-          task: `Review ${index}`,
           finalOutput: "😀".repeat(3990) + ` RESULT-${index}`,
+          status: "captured",
+          task: `Review ${index}`,
         },
+        id: `run-${index}`,
       })),
     ),
   );

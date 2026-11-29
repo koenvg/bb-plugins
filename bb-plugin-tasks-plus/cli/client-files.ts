@@ -74,10 +74,10 @@ async function writeClientFile(
 ): Promise<void> {
   await bb.sdk.files.write({
     ...(hostId ? { hostId } : {}),
-    path,
     content: content.toString("base64"),
     contentEncoding: "base64",
     createParents: true,
+    path,
   });
 }
 

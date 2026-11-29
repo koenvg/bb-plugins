@@ -8,9 +8,9 @@ import { snoozeCommands } from "./snooze-commands";
 import { thread, snoozeSnapshot } from "./fixtures";
 
 const context = (threadId: string | null = "t1"): PluginCommandContext => ({
-  threadId,
-  projectId: "p1",
   experimental_panel: experimental_makePanelController(),
+  projectId: "p1",
+  threadId,
 });
 const now = new Date(2026, 9, 7, 15);
 afterEach(() => vi.useRealTimers());
@@ -22,12 +22,12 @@ function setup() {
   const snooze = vi.fn().mockResolvedValue(undefined);
   const wake = vi.fn().mockResolvedValue(undefined);
   const initial: SnoozeSnapshot = {
+    controls: { canSnooze: () => true, snooze, snoozed: new Map(), wake },
+    groups: {},
+    snoozes: {},
+    snoozesReady: true,
     threads: [thread()],
     threadsReady: true,
-    snoozes: {},
-    groups: {},
-    snoozesReady: true,
-    controls: { snoozed: new Map(), canSnooze: () => true, snooze, wake },
   };
   const update = (changes: Partial<SnoozeSnapshot> = {}) =>
     owner.update({
@@ -39,7 +39,7 @@ function setup() {
   const commands = snoozeCommands(client);
   const visible = (ctx = context()) =>
     commands.filter((command) => command.isAvailable?.(ctx)).map(({ id }) => id);
-  return { client, owner, update, commands, visible, snooze, wake };
+  return { client, commands, owner, snooze, update, visible, wake };
 }
 const SNOOZE_IDS = ["snooze-tomorrow", "snooze-next-week"];
 
@@ -57,7 +57,7 @@ describe("command registration and availability", () => {
   });
   it.each<Partial<PluginSidebarThread>>([
     {},
-    { status: "active", runtimeStatus: "active" },
+    { runtimeStatus: "active", status: "active" },
     { isUnread: true },
   ])("offers snooze for an eligible idle, running, or unread thread: %j", (changes) => {
     const { update, visible } = setup();
@@ -73,7 +73,7 @@ describe("command registration and availability", () => {
     { isArchived: true },
   ])("hides every action for a blocker or archived thread: %j", (changes) => {
     const { update, visible } = setup();
-    update({ threads: [thread(changes)], snoozes: { t1: now.getTime() + 100_000 } });
+    update({ snoozes: { t1: now.getTime() + 100_000 }, threads: [thread(changes)] });
     expect(visible()).toEqual([]);
     update({ threads: [thread(changes)] });
     expect(visible()).toEqual([]);
@@ -143,8 +143,8 @@ describe("direct command invocation", () => {
         { snoozes: {} },
         { snoozes: { t1: now.getTime() } },
         {
-          threads: [thread({ hasPendingInteraction: true })],
           snoozes: { t1: now.getTime() + 100_000 },
+          threads: [thread({ hasPendingInteraction: true })],
         },
       ],
       async (changes: Partial<SnoozeSnapshot>) => {
@@ -218,8 +218,8 @@ describe("direct command invocation", () => {
     const { update, visible, commands, wake } = setup();
     const rows = [thread(), thread({ id: "child", parentThreadId: "t1" })];
     const state = {
-      snoozes: { t1: now.getTime() + 100_000, child: now.getTime() + 100_000 },
-      groups: { t1: "g", child: "g" },
+      groups: { child: "g", t1: "g" },
+      snoozes: { child: now.getTime() + 100_000, t1: now.getTime() + 100_000 },
     };
     update({ threads: rows, ...state });
     expect(visible(context("child"))).toEqual(["wake-now"]);

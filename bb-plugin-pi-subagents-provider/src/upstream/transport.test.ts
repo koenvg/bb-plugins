@@ -16,12 +16,12 @@ it("uses bounded credential-free GET requests and checks page links", async () =
   );
   const transport = githubTransport(fetcher);
   expect(await transport(path, new AbortController().signal)).toMatchObject({
-    status: 200,
     next: true,
+    status: 200,
   });
   expect(fetcher.mock.calls[0]).toMatchObject([
     `https://api.github.com${path}`,
-    { method: "GET", redirect: "error", credentials: "omit" },
+    { credentials: "omit", method: "GET", redirect: "error" },
   ]);
 });
 
@@ -34,12 +34,12 @@ it("accepts GitHub's observed numeric comparison pagination hints", async () => 
   const fetcher = vi.fn(() => Promise.try(() => new Response("{}", { headers: { link } })));
   const transport = githubTransport(fetcher);
   expect(await transport(path, new AbortController().signal)).toMatchObject({
-    status: 200,
     next: true,
+    status: 200,
   });
   expect(fetcher.mock.calls[0]).toMatchObject([
     `https://api.github.com${path}`,
-    { method: "GET", redirect: "error", credentials: "omit" },
+    { credentials: "omit", method: "GET", redirect: "error" },
   ]);
 });
 
@@ -122,7 +122,7 @@ describe.each(["/repos/get-bb/bb", "/repositories/1166119443"])("%s pagination h
             `/repos/get-bb/bb/${endpoint}?per_page=100&page=${currentPage}`,
             new AbortController().signal,
           ),
-        ).toMatchObject({ status: 200, next });
+        ).toMatchObject({ next, status: 200 });
       },
     );
   });
@@ -150,11 +150,11 @@ it("keeps comparison requests pinned after alias hints and reports exhausted bou
   const head = "72279d019a9ac82351dd3f7bd70862cbd050a02e";
   const range = `${baseline}...${head}`;
   const comparison = {
+    ahead_by: 101,
     base_commit: { sha: baseline },
     merge_base_commit: { sha: baseline },
     status: "ahead",
     total_commits: 101,
-    ahead_by: 101,
   };
   const alias = `https://api.github.com/repositories/1166119443/compare/${range}`;
   const fetcher = vi
@@ -184,25 +184,25 @@ it("keeps comparison requests pinned after alias hints and reports exhausted bou
     );
   const result = await checkUpstream(
     {
-      schemaVersion: 1,
-      repository: "https://github.com/get-bb/bb.git",
       branch: "main",
+      repository: "https://github.com/get-bb/bb.git",
       revision: baseline,
+      schemaVersion: 1,
       sourcePath: "plugins/provider-pi",
       watchedContractPaths: ["packages/plugin-sdk"],
     },
     {
-      transport: githubTransport(fetcher),
-      now: () => 0,
       bounds: { requests: 3 },
+      now: () => 0,
+      transport: githubTransport(fetcher),
     },
   );
   expect(result).toEqual({
-    status: "inconclusive",
-    reason: "Comparison bound exhausted",
-    stage: "commit-files",
     baseline,
     head,
+    reason: "Comparison bound exhausted",
+    stage: "commit-files",
+    status: "inconclusive",
   });
   expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
     "https://api.github.com/repos/get-bb/bb/branches/main",
@@ -228,7 +228,7 @@ it.each([
       `/repos/get-bb/bb/${endpoint}/${revision}?per_page=100&page=4`,
       new AbortController().signal,
     ),
-  ).toMatchObject({ status: 200, next: false });
+  ).toMatchObject({ next: false, status: 200 });
 });
 
 it.each([

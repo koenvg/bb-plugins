@@ -23,13 +23,13 @@ try {
   root = await mkdtemp(join(process.env.BB_FIXTURE_RUN_DIR ?? tmpdir(), "pi-subagents-preview-"));
   cancellation.signal.throwIfAborted();
   await build({
-    entryPoints: [join(tests, "preview.tsx")],
-    outfile: join(root, "app.js"),
     bundle: true,
-    platform: "browser",
+    define: { "process.env.NODE_ENV": '"development"' },
+    entryPoints: [join(tests, "preview.tsx")],
     format: "esm",
     jsx: "automatic",
-    define: { "process.env.NODE_ENV": '"development"' },
+    outfile: join(root, "app.js"),
+    platform: "browser",
   });
   cancellation.signal.throwIfAborted();
   await writeFile(
@@ -78,10 +78,10 @@ html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; backgr
       const body = await readFile(join(root, asset[0]));
       response
         .writeHead(200, {
-          "Content-Type": asset[1],
           "Cache-Control": "no-store",
           "Content-Security-Policy":
             "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:; object-src 'none'; base-uri 'none'",
+          "Content-Type": asset[1],
         })
         .end(request.method === "HEAD" ? undefined : body);
     } catch {
@@ -124,7 +124,7 @@ html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; backgr
     }
   } finally {
     if (root) {
-      await rm(root, { recursive: true, force: true });
+      await rm(root, { force: true, recursive: true });
     }
     process.off("SIGINT", cancel);
     process.off("SIGTERM", cancel);

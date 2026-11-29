@@ -9,14 +9,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "./popover.js";
 let compact = false;
 beforeEach(() => {
   window.matchMedia = (query: string) => ({
+    addEventListener: () => {},
+    addListener: () => {},
+    dispatchEvent: () => false,
     matches: compact && query === COMPACT_VIEWPORT_QUERY,
     media: query,
     onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
     removeEventListener: () => {},
-    dispatchEvent: () => false,
+    removeListener: () => {},
   });
 });
 afterEach(cleanup);

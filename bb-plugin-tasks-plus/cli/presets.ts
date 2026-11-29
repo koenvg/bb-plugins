@@ -5,7 +5,7 @@ import {
   PRESET_PERMISSION_MODES,
 } from "../shared/contract";
 import type { Preset } from "../shared/contract";
-import { JSON_OPTION, CliError, guard, groupCommand } from "./common";
+import { orderedCliFields, JSON_OPTION, CliError, guard, groupCommand } from "./common";
 import type { TasksDomain } from "./common";
 import { listPresets, resolvePreset, resolveMachineId } from "./boundary";
 import { detail, table } from "./format";
@@ -52,308 +52,395 @@ const validatePresetTargetOptions = function validatePresetTargetOptions(input: 
 };
 
 export const presetCommands = function presetCommands(domain: TasksDomain) {
-  return {
-    preset: groupCommand("preset", "List, show, create, update, or delete dispatch presets", [
-      ["list", "List dispatch presets"],
-      ["show", "Show one preset"],
-      ["create", "Create a preset"],
-      ["update", "Update a preset"],
-      ["delete", "Delete a preset"],
-    ]),
-    "preset list": cliCommand({
-      summary: "List dispatch presets",
-      options: { json: JSON_OPTION },
-      run(input) {
-        return guard(async () => {
-          const presets = await listPresets(domain);
-          return input.options.json
-            ? JSON.stringify({ presets })
-            : table(
-                [
-                  "NAME",
-                  "PROVIDER",
-                  "MODEL",
-                  "REASONING",
-                  "SERVICE TIER",
-                  "PERMISSION",
-                  "ENVIRONMENT",
-                  "BASE BRANCH",
-                  "MACHINE",
-                  "BUILTIN",
-                  "ID",
-                ],
-                presets.map((preset) => [
-                  preset.name,
-                  preset.providerId,
-                  preset.modelId,
-                  preset.reasoningLevel,
-                  preset.serviceTier ?? "-",
-                  preset.permissionMode,
-                  presetEnvironmentLabel(preset),
-                  preset.baseBranch ?? "-",
-                  preset.machineId ?? "-",
-                  preset.builtin ? "yes" : "no",
-                  preset.id,
-                ]),
-                "No presets.",
-              );
-        });
-      },
-    }),
-    "preset show": cliCommand({
-      summary: "Show one dispatch preset",
-      positionals: [
-        {
-          name: "name-or-id",
-          description: "Preset name (case-insensitive) or its ULID",
-          required: true,
-        },
-      ],
-      options: { json: JSON_OPTION },
-      run(input) {
-        return guard(async () => {
-          const preset = resolvePreset(await listPresets(domain), input.positionals["name-or-id"]);
-          return input.options.json
-            ? JSON.stringify({ preset })
-            : detail([
-                ["Name", preset.name],
-                ["Provider", preset.providerId],
-                ["Model", preset.modelId],
-                ["Reasoning", preset.reasoningLevel],
-                ["Service tier", preset.serviceTier ?? "-"],
-                ["Permission", preset.permissionMode],
-                ["Environment", presetEnvironmentLabel(preset)],
-                ["Base branch", preset.baseBranch ?? "-"],
-                ["Machine", preset.machineId ?? "-"],
-                ["Instructions", preset.instructions || "-"],
-                ["Built in", preset.builtin ? "yes" : "no"],
-                ["ID", preset.id],
-              ]);
-        });
-      },
-    }),
-    "preset create": cliCommand({
-      summary: "Create a dispatch preset",
-      options: {
-        name: {
-          type: "string",
-          required: true,
-          description: "Preset name shown in dispatch menus",
-        },
-        provider: {
-          type: "string",
-          required: true,
-          placeholder: "id",
-          description: "Provider id such as codex or claude-code",
-        },
-        model: {
-          type: "string",
-          required: true,
-          placeholder: "id",
-          description: "Model id as the provider spells it",
-        },
-        reasoning: {
-          type: "enum",
-          values: presetReasoningLevelSchema.options,
-          required: true,
-          description: "Reasoning level the provider supports",
-        },
-        permission: {
-          type: "enum",
-          values: PRESET_PERMISSION_MODES,
-          required: true,
-          description: "Permission mode for the dispatched thread",
-        },
-        "service-tier": {
-          type: "string",
-          placeholder: "id",
-          description: "Provider service tier id; none clears it",
-        },
-        environment: {
-          type: "enum",
-          values: PRESET_ENVIRONMENTS,
-          default: "project-default",
-          description: "Where the thread runs; --base-branch and --machine require worktree",
-        },
-        "base-branch": {
-          type: "string",
-          placeholder: "branch",
-          description: "Branch new worktrees start from",
-        },
-        machine: {
-          type: "string",
-          placeholder: "id-or-name",
-          description: "Enrolled machine that hosts the worktree",
-        },
-        instructions: {
-          type: "string",
-          placeholder: "text",
-          description: "Extra instructions prepended to every dispatch",
-        },
-        json: JSON_OPTION,
-      },
-      run(input) {
-        return guard(async () => {
-          const environmentKind = presetEnvironmentKind(
-            input.options.environment,
-            "project-default",
-          );
-          const baseBranch = input.options["base-branch"];
-          const machine = input.options.machine;
-          validatePresetTargetOptions({
-            environmentKind,
-            baseBranch,
-            machine,
+  return orderedCliFields([
+    [
+      "preset",
+      groupCommand("preset", "List, show, create, update, or delete dispatch presets", [
+        ["list", "List dispatch presets"],
+        ["show", "Show one preset"],
+        ["create", "Create a preset"],
+        ["update", "Update a preset"],
+        ["delete", "Delete a preset"],
+      ]),
+    ],
+    [
+      "preset list",
+      cliCommand({
+        options: { json: JSON_OPTION },
+        run(input) {
+          return guard(async () => {
+            const presets = await listPresets(domain);
+            return input.options.json
+              ? JSON.stringify({ presets })
+              : table(
+                  [
+                    "NAME",
+                    "PROVIDER",
+                    "MODEL",
+                    "REASONING",
+                    "SERVICE TIER",
+                    "PERMISSION",
+                    "ENVIRONMENT",
+                    "BASE BRANCH",
+                    "MACHINE",
+                    "BUILTIN",
+                    "ID",
+                  ],
+                  presets.map((preset) => [
+                    preset.name,
+                    preset.providerId,
+                    preset.modelId,
+                    preset.reasoningLevel,
+                    preset.serviceTier ?? "-",
+                    preset.permissionMode,
+                    presetEnvironmentLabel(preset),
+                    preset.baseBranch ?? "-",
+                    preset.machineId ?? "-",
+                    preset.builtin ? "yes" : "no",
+                    preset.id,
+                  ]),
+                  "No presets.",
+                );
           });
-          const result = tasksRpcContract.createPreset.output.parse(
-            await domain.createPreset(
-              tasksRpcContract.createPreset.input.parse({
-                name: input.options.name,
-                providerId: input.options.provider,
-                modelId: input.options.model,
-                reasoningLevel: input.options.reasoning,
-                serviceTier: presetServiceTier(input.options["service-tier"]) ?? null,
-                permissionMode: input.options.permission,
-                environmentKind,
-                baseBranch: baseBranch ?? null,
-                machineId: machine === undefined ? null : await resolveMachineId(domain, machine),
-                instructions: input.options.instructions ?? "",
-              }),
-            ),
-          );
-          return input.options.json
-            ? JSON.stringify(result)
-            : `Created preset ${result.preset.name}  ${result.preset.id}`;
-        });
-      },
-    }),
-    "preset update": cliCommand({
-      summary: "Update a dispatch preset",
-      positionals: [
-        {
-          name: "name-or-id",
-          description: "Preset name (case-insensitive) or its ULID",
-          required: true,
         },
-      ],
-      options: {
-        name: { type: "string", description: "New preset name" },
-        provider: {
-          type: "string",
-          placeholder: "id",
-          description: "Provider id such as codex or claude-code",
-        },
-        model: {
-          type: "string",
-          placeholder: "id",
-          description: "Model id as the provider spells it",
-        },
-        reasoning: {
-          type: "enum",
-          values: presetReasoningLevelSchema.options,
-          description: "Reasoning level the provider supports",
-        },
-        permission: {
-          type: "enum",
-          values: PRESET_PERMISSION_MODES,
-          description: "Permission mode for the dispatched thread",
-        },
-        "service-tier": {
-          type: "string",
-          placeholder: "id",
-          description: "Provider service tier id; none clears it",
-        },
-        environment: {
-          type: "enum",
-          values: PRESET_ENVIRONMENTS,
-          description:
-            "Where the thread runs; switching to project-default clears --base-branch and --machine",
-        },
-        "base-branch": {
-          type: "string",
-          placeholder: "branch",
-          description: "Branch new worktrees start from",
-        },
-        machine: {
-          type: "string",
-          placeholder: "id-or-name",
-          description: "Enrolled machine that hosts the worktree",
-        },
-        instructions: {
-          type: "string",
-          placeholder: "text",
-          description: "Extra instructions prepended to every dispatch",
-        },
-        json: JSON_OPTION,
-      },
-      run(input) {
-        return guard(async () => {
-          const preset = resolvePreset(await listPresets(domain), input.positionals["name-or-id"]);
-          const environmentOption = input.options.environment;
-          const environmentKind = presetEnvironmentKind(environmentOption, preset.environmentKind);
-          const baseBranch = input.options["base-branch"];
-          const machine = input.options.machine;
-          validatePresetTargetOptions({
-            environmentKind,
-            baseBranch,
-            machine,
+        summary: "List dispatch presets",
+      }),
+    ],
+    [
+      "preset show",
+      cliCommand({
+        options: { json: JSON_OPTION },
+        positionals: [
+          {
+            description: "Preset name (case-insensitive) or its ULID",
+            name: "name-or-id",
+            required: true,
+          },
+        ],
+        run(input) {
+          return guard(async () => {
+            const preset = resolvePreset(
+              await listPresets(domain),
+              input.positionals["name-or-id"],
+            );
+            return input.options.json
+              ? JSON.stringify({ preset })
+              : detail([
+                  ["Name", preset.name],
+                  ["Provider", preset.providerId],
+                  ["Model", preset.modelId],
+                  ["Reasoning", preset.reasoningLevel],
+                  ["Service tier", preset.serviceTier ?? "-"],
+                  ["Permission", preset.permissionMode],
+                  ["Environment", presetEnvironmentLabel(preset)],
+                  ["Base branch", preset.baseBranch ?? "-"],
+                  ["Machine", preset.machineId ?? "-"],
+                  ["Instructions", preset.instructions || "-"],
+                  ["Built in", preset.builtin ? "yes" : "no"],
+                  ["ID", preset.id],
+                ]);
           });
-          const result = tasksRpcContract.updatePreset.output.parse(
-            await domain.updatePreset(
-              tasksRpcContract.updatePreset.input.parse({
-                presetId: preset.id,
-                name: input.options.name,
-                providerId: input.options.provider,
-                modelId: input.options.model,
-                reasoningLevel: input.options.reasoning,
-                serviceTier: presetServiceTier(input.options["service-tier"]),
-                permissionMode: input.options.permission,
-                environmentKind: environmentOption === undefined ? undefined : environmentKind,
-                baseBranch:
-                  environmentOption !== undefined && environmentKind === "project-default"
-                    ? null
-                    : baseBranch,
-                machineId:
-                  environmentOption !== undefined && environmentKind === "project-default"
-                    ? null
-                    : machine === undefined
-                      ? undefined
-                      : await resolveMachineId(domain, machine),
-                instructions: input.options.instructions,
-              }),
-            ),
-          );
-          return input.options.json
-            ? JSON.stringify(result)
-            : `Updated preset ${result.preset.name}  ${result.preset.id}`;
-        });
-      },
-    }),
-    "preset delete": cliCommand({
-      summary: "Delete a dispatch preset",
-      positionals: [
-        {
-          name: "name-or-id",
-          description: "Preset name (case-insensitive) or its ULID",
-          required: true,
         },
-      ],
-      options: { json: JSON_OPTION },
-      run(input) {
-        return guard(async () => {
-          const preset = resolvePreset(await listPresets(domain), input.positionals["name-or-id"]);
-          const result = tasksRpcContract.deletePreset.output.parse(
-            await domain.deletePreset(
-              tasksRpcContract.deletePreset.input.parse({
-                presetId: preset.id,
-              }),
-            ),
-          );
-          return input.options.json
-            ? JSON.stringify({ ...result, preset })
-            : `Deleted preset ${preset.name}`;
-        });
-      },
-    }),
-  };
+        summary: "Show one dispatch preset",
+      }),
+    ],
+    [
+      "preset create",
+      cliCommand({
+        options: orderedCliFields([
+          [
+            "name",
+            {
+              description: "Preset name shown in dispatch menus",
+              required: true,
+              type: "string",
+            },
+          ],
+          [
+            "provider",
+            {
+              description: "Provider id such as codex or claude-code",
+              placeholder: "id",
+              required: true,
+              type: "string",
+            },
+          ],
+          [
+            "model",
+            {
+              description: "Model id as the provider spells it",
+              placeholder: "id",
+              required: true,
+              type: "string",
+            },
+          ],
+          [
+            "reasoning",
+            {
+              description: "Reasoning level the provider supports",
+              required: true,
+              type: "enum",
+              values: presetReasoningLevelSchema.options,
+            },
+          ],
+          [
+            "permission",
+            {
+              description: "Permission mode for the dispatched thread",
+              required: true,
+              type: "enum",
+              values: PRESET_PERMISSION_MODES,
+            },
+          ],
+          [
+            "service-tier",
+            {
+              description: "Provider service tier id; none clears it",
+              placeholder: "id",
+              type: "string",
+            },
+          ],
+          [
+            "environment",
+            {
+              default: "project-default",
+              description: "Where the thread runs; --base-branch and --machine require worktree",
+              type: "enum",
+              values: PRESET_ENVIRONMENTS,
+            },
+          ],
+          [
+            "base-branch",
+            {
+              description: "Branch new worktrees start from",
+              placeholder: "branch",
+              type: "string",
+            },
+          ],
+          [
+            "machine",
+            {
+              description: "Enrolled machine that hosts the worktree",
+              placeholder: "id-or-name",
+              type: "string",
+            },
+          ],
+          [
+            "instructions",
+            {
+              description: "Extra instructions prepended to every dispatch",
+              placeholder: "text",
+              type: "string",
+            },
+          ],
+          ["json", JSON_OPTION],
+        ]),
+        run(input) {
+          return guard(async () => {
+            const environmentKind = presetEnvironmentKind(
+              input.options.environment,
+              "project-default",
+            );
+            const baseBranch = input.options["base-branch"];
+            const machine = input.options.machine;
+            validatePresetTargetOptions({
+              baseBranch,
+              environmentKind,
+              machine,
+            });
+            const result = tasksRpcContract.createPreset.output.parse(
+              await domain.createPreset(
+                tasksRpcContract.createPreset.input.parse({
+                  baseBranch: baseBranch ?? null,
+                  environmentKind,
+                  instructions: input.options.instructions ?? "",
+                  machineId: machine === undefined ? null : await resolveMachineId(domain, machine),
+                  modelId: input.options.model,
+                  name: input.options.name,
+                  permissionMode: input.options.permission,
+                  providerId: input.options.provider,
+                  reasoningLevel: input.options.reasoning,
+                  serviceTier: presetServiceTier(input.options["service-tier"]) ?? null,
+                }),
+              ),
+            );
+            return input.options.json
+              ? JSON.stringify(result)
+              : `Created preset ${result.preset.name}  ${result.preset.id}`;
+          });
+        },
+        summary: "Create a dispatch preset",
+      }),
+    ],
+    [
+      "preset update",
+      cliCommand({
+        options: orderedCliFields([
+          ["name", { description: "New preset name", type: "string" }],
+          [
+            "provider",
+            {
+              description: "Provider id such as codex or claude-code",
+              placeholder: "id",
+              type: "string",
+            },
+          ],
+          [
+            "model",
+            {
+              description: "Model id as the provider spells it",
+              placeholder: "id",
+              type: "string",
+            },
+          ],
+          [
+            "reasoning",
+            {
+              description: "Reasoning level the provider supports",
+              type: "enum",
+              values: presetReasoningLevelSchema.options,
+            },
+          ],
+          [
+            "permission",
+            {
+              description: "Permission mode for the dispatched thread",
+              type: "enum",
+              values: PRESET_PERMISSION_MODES,
+            },
+          ],
+          [
+            "service-tier",
+            {
+              description: "Provider service tier id; none clears it",
+              placeholder: "id",
+              type: "string",
+            },
+          ],
+          [
+            "environment",
+            {
+              description:
+                "Where the thread runs; switching to project-default clears --base-branch and --machine",
+              type: "enum",
+              values: PRESET_ENVIRONMENTS,
+            },
+          ],
+          [
+            "base-branch",
+            {
+              description: "Branch new worktrees start from",
+              placeholder: "branch",
+              type: "string",
+            },
+          ],
+          [
+            "machine",
+            {
+              description: "Enrolled machine that hosts the worktree",
+              placeholder: "id-or-name",
+              type: "string",
+            },
+          ],
+          [
+            "instructions",
+            {
+              description: "Extra instructions prepended to every dispatch",
+              placeholder: "text",
+              type: "string",
+            },
+          ],
+          ["json", JSON_OPTION],
+        ]),
+        positionals: [
+          {
+            description: "Preset name (case-insensitive) or its ULID",
+            name: "name-or-id",
+            required: true,
+          },
+        ],
+        run(input) {
+          return guard(async () => {
+            const preset = resolvePreset(
+              await listPresets(domain),
+              input.positionals["name-or-id"],
+            );
+            const environmentOption = input.options.environment;
+            const environmentKind = presetEnvironmentKind(
+              environmentOption,
+              preset.environmentKind,
+            );
+            const baseBranch = input.options["base-branch"];
+            const machine = input.options.machine;
+            validatePresetTargetOptions({
+              baseBranch,
+              environmentKind,
+              machine,
+            });
+            const result = tasksRpcContract.updatePreset.output.parse(
+              await domain.updatePreset(
+                tasksRpcContract.updatePreset.input.parse({
+                  baseBranch:
+                    environmentOption !== undefined && environmentKind === "project-default"
+                      ? null
+                      : baseBranch,
+                  environmentKind: environmentOption === undefined ? undefined : environmentKind,
+                  instructions: input.options.instructions,
+                  machineId:
+                    environmentOption !== undefined && environmentKind === "project-default"
+                      ? null
+                      : machine === undefined
+                        ? undefined
+                        : await resolveMachineId(domain, machine),
+                  modelId: input.options.model,
+                  name: input.options.name,
+                  permissionMode: input.options.permission,
+                  presetId: preset.id,
+                  providerId: input.options.provider,
+                  reasoningLevel: input.options.reasoning,
+                  serviceTier: presetServiceTier(input.options["service-tier"]),
+                }),
+              ),
+            );
+            return input.options.json
+              ? JSON.stringify(result)
+              : `Updated preset ${result.preset.name}  ${result.preset.id}`;
+          });
+        },
+        summary: "Update a dispatch preset",
+      }),
+    ],
+    [
+      "preset delete",
+      cliCommand({
+        options: { json: JSON_OPTION },
+        positionals: [
+          {
+            description: "Preset name (case-insensitive) or its ULID",
+            name: "name-or-id",
+            required: true,
+          },
+        ],
+        run(input) {
+          return guard(async () => {
+            const preset = resolvePreset(
+              await listPresets(domain),
+              input.positionals["name-or-id"],
+            );
+            const result = tasksRpcContract.deletePreset.output.parse(
+              await domain.deletePreset(
+                tasksRpcContract.deletePreset.input.parse({
+                  presetId: preset.id,
+                }),
+              ),
+            );
+            return input.options.json
+              ? JSON.stringify({ ...result, preset })
+              : `Deleted preset ${preset.name}`;
+          });
+        },
+        summary: "Delete a dispatch preset",
+      }),
+    ],
+  ]);
 };

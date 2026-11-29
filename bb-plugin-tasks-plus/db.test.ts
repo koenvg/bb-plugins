@@ -16,9 +16,9 @@ const createProject = function createProject(
   prefix: string,
 ) {
   return store.createProject({
+    color: "blue",
     name: `${prefix} project`,
     prefix,
-    color: "blue",
   });
 };
 
@@ -31,16 +31,7 @@ const cursorForEmptyArrayFilter = function cursorForEmptyArrayFilter(
   if (typeof decoded !== "object" || decoded === null) {
     throw new Error("expected an object cursor fixture");
   }
-  const normalized = JSON.stringify({
-    projectId,
-    statuses: filter === "statuses" ? [] : null,
-    priorities: filter === "priorities" ? [] : null,
-    labelIds: filter === "labelIds" ? [] : null,
-    activeOnly: false,
-    parentTaskId: { specified: false, value: null },
-    search: null,
-    sort: "manual",
-  });
+  const normalized = `{"projectId":${JSON.stringify(projectId)},"statuses":${filter === "statuses" ? "[]" : "null"},"priorities":${filter === "priorities" ? "[]" : "null"},"labelIds":${filter === "labelIds" ? "[]" : "null"},"activeOnly":false,"parentTaskId":{"specified":false,"value":null},"search":null,"sort":"manual"}`;
   const query = createHash("sha256").update(normalized).digest("base64url");
   return Buffer.from(JSON.stringify({ ...decoded, query }), "utf8").toString("base64url");
 };
@@ -88,8 +79,8 @@ describe("tasks storage", () => {
       const migrated = createTasksStore(db).getPreset("01J00000000000000000000000");
 
       expect(migrated).toMatchObject({
-        environmentKind: "project-default",
         baseBranch: null,
+        environmentKind: "project-default",
         machineId: null,
         serviceTier: null,
       });
@@ -190,20 +181,20 @@ describe("tasks storage", () => {
         title: "Legacy attachment",
       });
       const svg = store.createAttachment({
-        taskId: task.id,
+        blobPath: "blobs/svg/active.svg",
         fileName: "active.svg",
+        isImage: true,
         mime: "image/svg+xml",
         sizeBytes: 1,
-        blobPath: "blobs/svg/active.svg",
-        isImage: true,
+        taskId: task.id,
       });
       const png = store.createAttachment({
-        taskId: task.id,
+        blobPath: "blobs/png/safe.png",
         fileName: "safe.png",
+        isImage: false,
         mime: "image/png",
         sizeBytes: 1,
-        blobPath: "blobs/png/safe.png",
-        isImage: false,
+        taskId: task.id,
       });
       db.prepare("DELETE FROM schema_version WHERE version = 2").run();
 
@@ -226,16 +217,16 @@ describe("tasks storage", () => {
       });
       const other = store.createFolder({ name: "Other" });
       const filed = store.createProject({
-        name: "Filed",
-        prefix: "FIL",
         color: "blue",
         folderId: parent.id,
+        name: "Filed",
+        prefix: "FIL",
       });
       const elsewhere = store.createProject({
-        name: "Elsewhere",
-        prefix: "ELS",
         color: "blue",
         folderId: other.id,
+        name: "Elsewhere",
+        prefix: "ELS",
       });
       const task = store.createTask({
         projectId: filed.id,
@@ -244,8 +235,8 @@ describe("tasks storage", () => {
 
       expect(store.deleteFolder(parent.id)).toEqual({
         deleted: true,
-        movedProjectIds: [filed.id],
         movedFolderIds: [child.id],
+        movedProjectIds: [filed.id],
       });
       expect(store.getFolder(child.id)?.parentFolderId).toBeNull();
       expect(store.getProject(filed.id)?.folderId).toBeNull();
@@ -254,8 +245,8 @@ describe("tasks storage", () => {
 
       expect(store.deleteFolder(parent.id)).toEqual({
         deleted: false,
-        movedProjectIds: [],
         movedFolderIds: [],
+        movedProjectIds: [],
       });
     } finally {
       await harness.dispose();
@@ -285,16 +276,16 @@ describe("tasks storage", () => {
       const project = createProject(store, "SUB");
       const root = store.createTask({ projectId: project.id, title: "Root" });
       const child = store.createTask({
+        parentTaskId: root.id,
         projectId: project.id,
         title: "Child",
-        parentTaskId: root.id,
       });
 
       expect(() =>
         store.createTask({
+          parentTaskId: child.id,
           projectId: project.id,
           title: "Grandchild",
-          parentTaskId: child.id,
         }),
       ).toThrow("Tasks support at most one level of sub-tasks");
 
@@ -303,9 +294,9 @@ describe("tasks storage", () => {
         title: "Second root",
       });
       store.createTask({
+        parentTaskId: secondRoot.id,
         projectId: project.id,
         title: "Second child",
-        parentTaskId: secondRoot.id,
       });
       expect(() => store.updateTask(secondRoot.id, { parentTaskId: root.id })).toThrow(
         "A task with sub-tasks cannot itself become a sub-task",
@@ -320,48 +311,48 @@ describe("tasks storage", () => {
     try {
       const project = createProject(store, "FLT");
       const label = store.createLabel({
-        projectId: project.id,
-        name: "Bug",
         color: "red",
+        name: "Bug",
+        projectId: project.id,
       });
       const active = store.createTask({
-        projectId: project.id,
-        title: "Active match",
-        status: "todo",
         priority: "high",
+        projectId: project.id,
+        status: "todo",
+        title: "Active match",
       });
       const inactive = store.createTask({
-        projectId: project.id,
-        title: "Inactive",
-        status: "todo",
         priority: "high",
+        projectId: project.id,
+        status: "todo",
+        title: "Inactive",
       });
       const wrongStatus = store.createTask({
-        projectId: project.id,
-        title: "Done active",
-        status: "done",
         priority: "high",
+        projectId: project.id,
+        status: "done",
+        title: "Done active",
       });
       for (const task of [active, inactive, wrongStatus]) {
         store.addTaskLabel(task.id, label.id);
       }
       for (const task of [active, wrongStatus]) {
         store.upsertTaskThread({
+          liveStatus: "working",
+          presetName: "Default",
           taskId: task.id,
           threadId: `thr_${task.number}`,
-          presetName: "Default",
           title: task.title,
-          liveStatus: "working",
         });
       }
 
       expect(
         store.listTasks({
+          activeOnly: true,
+          labelIds: [label.id],
+          priorities: ["high"],
           projectId: project.id,
           statuses: ["todo"],
-          priorities: ["high"],
-          labelIds: [label.id],
-          activeOnly: true,
         }),
       ).toEqual([active]);
     } finally {
@@ -401,35 +392,35 @@ describe("tasks storage", () => {
     try {
       const project = createProject(store, "PAG");
       const bug = store.createLabel({
-        projectId: project.id,
-        name: "Bug",
         color: "red",
+        name: "Bug",
+        projectId: project.id,
       });
       const fixtures = [
-        { title: "Low later", priority: "low" as const, dueDate: "2026-08-03" },
-        { title: "Urgent undated", priority: "urgent" as const, dueDate: null },
+        { dueDate: "2026-08-03", priority: "low" as const, title: "Low later" },
+        { dueDate: null, priority: "urgent" as const, title: "Urgent undated" },
         {
-          title: "High soon",
-          priority: "high" as const,
           dueDate: "2026-08-01",
-        },
-        {
-          title: "High later",
           priority: "high" as const,
-          dueDate: "2026-08-02",
+          title: "High soon",
         },
         {
-          title: "Ignored",
-          priority: "urgent" as const,
+          dueDate: "2026-08-02",
+          priority: "high" as const,
+          title: "High later",
+        },
+        {
           dueDate: "2026-07-01",
+          priority: "urgent" as const,
+          title: "Ignored",
         },
       ].map((fixture, index) =>
         store.createTask({
-          projectId: project.id,
-          title: fixture.title,
-          status: index === 4 ? "done" : "todo",
-          priority: fixture.priority,
           dueDate: fixture.dueDate,
+          priority: fixture.priority,
+          projectId: project.id,
+          status: index === 4 ? "done" : "todo",
+          title: fixture.title,
         }),
       );
       for (const task of fixtures.slice(0, 4)) {
@@ -441,13 +432,13 @@ describe("tasks storage", () => {
         let cursor: string | undefined;
         do {
           const page = store.listTasksPage({
-            projectId: project.id,
-            statuses: ["todo"],
-            priorities: ["urgent", "high", "low"],
             labelIds: [bug.id],
+            limit: 1,
+            priorities: ["urgent", "high", "low"],
+            projectId: project.id,
             search: "later",
             sort,
-            limit: 1,
+            statuses: ["todo"],
             ...(cursor === undefined ? {} : { cursor }),
           });
           keys.push(...page.tasks.map((task) => task.key));
@@ -480,14 +471,14 @@ describe("tasks storage", () => {
       const tasks = Array.from({ length: 5 }, (_, index) =>
         store.createTask({
           projectId: project.id,
-          title: `Task ${index + 1}`,
           status: "todo",
+          title: `Task ${index + 1}`,
         }),
       );
       const firstCursor = () => {
         const cursor = store.listTasksPage({
-          projectId: project.id,
           limit: 2,
+          projectId: project.id,
         }).nextCursor;
         expect(cursor).not.toBeNull();
         if (cursor === null) {
@@ -497,7 +488,7 @@ describe("tasks storage", () => {
       };
       const expectStale = (cursor: string) => {
         try {
-          store.listTasksPage({ projectId: project.id, limit: 2, cursor });
+          store.listTasksPage({ cursor, limit: 2, projectId: project.id });
           throw new Error("expected stale cursor failure");
         } catch (error) {
           if (!(error instanceof TasksPageCursorError)) {
@@ -510,8 +501,8 @@ describe("tasks storage", () => {
       let cursor = firstCursor();
       store.createTask({
         projectId: project.id,
-        title: "Added",
         status: "todo",
+        title: "Added",
       });
       expectStale(cursor);
 
@@ -521,9 +512,9 @@ describe("tasks storage", () => {
 
       cursor = firstCursor();
       store.updatePosition((tasks[3] ?? missingValue("Expected tasks[3]")).id, {
-        status: "in_progress",
-        beforeTaskId: null,
         afterTaskId: null,
+        beforeTaskId: null,
+        status: "in_progress",
       });
       expectStale(cursor);
 
@@ -542,14 +533,14 @@ describe("tasks storage", () => {
       for (let index = 0; index < 3; index += 1) {
         store.createTask({
           projectId: project.id,
-          title: `Task ${index + 1}`,
           status: "todo",
+          title: `Task ${index + 1}`,
         });
       }
       const cursor = store.listTasksPage({
+        limit: 1,
         projectId: project.id,
         statuses: ["todo"],
-        limit: 1,
       }).nextCursor;
       if (cursor === null) {
         throw new Error("expected another task page");
@@ -557,19 +548,19 @@ describe("tasks storage", () => {
 
       expect(() =>
         store.listTasksPage({
+          cursor,
+          limit: 1,
           projectId: project.id,
           statuses: ["done"],
-          limit: 1,
-          cursor,
         }),
       ).toThrow("does not match the current filters");
       expect(() =>
         store.listTasksPage({
-          projectId: project.id,
-          statuses: ["todo"],
-          sort: "due",
-          limit: 1,
           cursor,
+          limit: 1,
+          projectId: project.id,
+          sort: "due",
+          statuses: ["todo"],
         }),
       ).toThrow("does not match --sort");
     } finally {
@@ -584,14 +575,14 @@ describe("tasks storage", () => {
       for (let index = 0; index < 3; index += 1) {
         store.createTask({
           projectId: project.id,
-          title: `Task ${index + 1}`,
           status: "todo",
+          title: `Task ${index + 1}`,
         });
       }
       const cursor = store.listTasksPage({
+        limit: 1,
         projectId: project.id,
         statuses: ["todo"],
-        limit: 1,
       }).nextCursor;
       if (cursor === null) {
         throw new Error("expected another task page");
@@ -609,7 +600,7 @@ describe("tasks storage", () => {
             ...emptyFilter,
             cursor: matchingCursors.get(filter),
           }),
-        ).toEqual({ tasks: [], nextCursor: null });
+        ).toEqual({ nextCursor: null, tasks: [] });
         expect(() =>
           store.listTasksPage({
             projectId: project.id,
@@ -627,23 +618,23 @@ describe("tasks storage", () => {
       }
       expect(() =>
         store.listTasksPage({
+          limit: 0,
           projectId: project.id,
           statuses: [],
-          limit: 0,
         }),
       ).toThrow("Task page limit must be an integer");
 
       store.createTask({
         projectId: project.id,
-        title: "Mutation",
         status: "todo",
+        title: "Mutation",
       });
       for (const filter of filters) {
         expect(() =>
           store.listTasksPage({
+            cursor: matchingCursors.get(filter),
             projectId: project.id,
             [filter]: [],
-            cursor: matchingCursors.get(filter),
           }),
         ).toThrow("task-list data changed after this cursor was issued");
       }
@@ -658,18 +649,18 @@ describe("tasks storage", () => {
       const project = createProject(store, "ORD");
       const first = store.createTask({
         projectId: project.id,
-        title: "First",
         status: "todo",
+        title: "First",
       });
       const second = store.createTask({
         projectId: project.id,
-        title: "Second",
         status: "todo",
+        title: "Second",
       });
       const moved = store.createTask({
         projectId: project.id,
-        title: "Moved",
         status: "todo",
+        title: "Moved",
       });
       const setPosition = db.prepare<[number, string]>(
         "UPDATE tasks SET position = ? WHERE id = ?",
@@ -678,9 +669,9 @@ describe("tasks storage", () => {
       setPosition.run(1 + 1e-12, second.id);
 
       const reordered = store.updatePosition(moved.id, {
-        status: "todo",
-        beforeTaskId: first.id,
         afterTaskId: second.id,
+        beforeTaskId: first.id,
+        status: "todo",
       });
       const tasks = store.listTasks({
         projectId: project.id,
@@ -709,11 +700,11 @@ describe("tasks storage", () => {
         attachedAt: string,
       ) => {
         const row = store.upsertTaskThread({
+          liveStatus,
+          presetName: "Attached",
           taskId: task.id,
           threadId,
-          presetName: "Attached",
           title: threadId,
-          liveStatus,
         });
         setAttachedAt.run(attachedAt, row.id);
       };
@@ -753,11 +744,11 @@ describe("tasks storage", () => {
       );
       const attach = (taskId: string, threadId: string, attachedAt: string) => {
         const row = store.upsertTaskThread({
+          liveStatus: "working",
+          presetName: "Attached",
           taskId,
           threadId,
-          presetName: "Attached",
           title: threadId,
-          liveStatus: "working",
         });
         setAttachedAt.run(attachedAt, row.id);
       };
@@ -776,16 +767,16 @@ describe("tasks storage", () => {
     const { harness, store } = setup();
     try {
       const preset: CreatePresetInput = {
-        name: "Default",
-        providerId: "openai",
+        baseBranch: null,
+        environmentKind: "project-default",
+        instructions: "Work the task.",
+        machineId: null,
         modelId: "gpt-5",
+        name: "Default",
+        permissionMode: "accept-edits",
+        providerId: "openai",
         reasoningLevel: "high",
         serviceTier: null,
-        permissionMode: "accept-edits",
-        environmentKind: "project-default",
-        baseBranch: null,
-        machineId: null,
-        instructions: "Work the task.",
       };
       store.createPreset(preset);
       expect(() => store.createPreset(preset)).toThrow(/UNIQUE constraint failed: presets.name/);

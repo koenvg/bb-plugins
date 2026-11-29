@@ -28,7 +28,7 @@ describe("creator source parsing", () => {
     try {
       const db = bb.storage.database();
       const store = createTasksStore(db);
-      const project = store.createProject({ name: "Legacy", prefix: "LEG", color: "blue" });
+      const project = store.createProject({ color: "blue", name: "Legacy", prefix: "LEG" });
       const descriptions = [
         "Body\r\nSource bbthread://thr_one\r\n",
         "No source",
@@ -36,7 +36,7 @@ describe("creator source parsing", () => {
         "Source bbthread://thr_",
       ];
       const tasks = descriptions.map((description) =>
-        store.createTask({ projectId: project.id, title: "Legacy", description }),
+        store.createTask({ description, projectId: project.id, title: "Legacy" }),
       );
       db.exec(`DROP TRIGGER task_list_revision_creator_insert;
         DROP TRIGGER task_list_revision_creator_update;
@@ -48,9 +48,9 @@ describe("creator source parsing", () => {
       expect(report).toEqual({
         backfilled: 1,
         skipped: expect.arrayContaining([
-          { taskId: (tasks[1] ?? missingValue("Expected tasks[1]")).id, reason: "missing" },
-          { taskId: (tasks[2] ?? missingValue("Expected tasks[2]")).id, reason: "ambiguous" },
-          { taskId: (tasks[3] ?? missingValue("Expected tasks[3]")).id, reason: "malformed" },
+          { reason: "missing", taskId: (tasks[1] ?? missingValue("Expected tasks[1]")).id },
+          { reason: "ambiguous", taskId: (tasks[2] ?? missingValue("Expected tasks[2]")).id },
+          { reason: "malformed", taskId: (tasks[3] ?? missingValue("Expected tasks[3]")).id },
         ]),
       });
       expect((report ?? missingValue("Expected report")).skipped).toHaveLength(3);

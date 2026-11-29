@@ -28,8 +28,8 @@ describe("snooze subtree selection", () => {
   it("traverses excluded intermediates without including them", () => {
     const rows = [
       thread({ id: "parent" }),
-      thread({ id: "archived", parentThreadId: "parent", isArchived: true }),
-      thread({ id: "hidden", parentThreadId: "archived", isHidden: true }),
+      thread({ id: "archived", isArchived: true, parentThreadId: "parent" }),
+      thread({ id: "hidden", isHidden: true, parentThreadId: "archived" }),
       thread({ id: "grandchild", parentThreadId: "hidden" }),
     ];
     expect(subtreeMembers(rows, "parent").map(({ id }) => id)).toEqual(["parent", "grandchild"]);
@@ -75,8 +75,8 @@ describe("snooze subtree selection", () => {
 describe("server hierarchy adapter", () => {
   it("uses the SDK's lifecycle and visibility fields", () => {
     expect(
-      snoozeThreadFromServer({ id: "a", parentThreadId: "p", archivedAt: 1, visibility: "hidden" }),
-    ).toEqual({ id: "a", parentThreadId: "p", isArchived: true, isHidden: true });
+      snoozeThreadFromServer({ archivedAt: 1, id: "a", parentThreadId: "p", visibility: "hidden" }),
+    ).toEqual({ id: "a", isArchived: true, isHidden: true, parentThreadId: "p" });
   });
 
   it("pages active and archived threads, including hidden relationship records", async () => {
@@ -87,9 +87,9 @@ describe("server hierarchy adapter", () => {
       Promise.try(() => {
         calls.push(args);
         const rows = Array.from({ length: args.archived ? 1 : 101 }, (_, i) => ({
+          archivedAt: args.archived ? 1 : null,
           id: `${args.archived ? "archived" : "active"}-${i}`,
           parentThreadId: null,
-          archivedAt: args.archived ? 1 : null,
           visibility: "visible" as const,
         }));
         return rows.slice(args.offset, (args.offset ?? 0) + (args.limit ?? 100));

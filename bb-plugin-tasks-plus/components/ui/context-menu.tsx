@@ -78,8 +78,8 @@ const ContextMenuSubTrigger = React.forwardRef<
   ref,
 ) {
   const { hoverProps } = useMenuItemHover({
-    onPointerEnter: callerPointerEnter,
     onKeyDown: callerKeyDown,
+    onPointerEnter: callerPointerEnter,
   });
 
   return (
@@ -148,8 +148,8 @@ const ContextMenuItem = React.forwardRef<ContextMenuItemElement, ContextMenuItem
   ref,
 ) {
   const { hoverProps } = useMenuItemHover({
-    onPointerEnter: callerPointerEnter,
     onKeyDown: callerKeyDown,
+    onPointerEnter: callerPointerEnter,
   });
 
   return (
@@ -184,8 +184,8 @@ const ContextMenuCheckboxItem = React.forwardRef<
   ref,
 ) {
   const { hoverProps } = useMenuItemHover({
-    onPointerEnter: callerPointerEnter,
     onKeyDown: callerKeyDown,
+    onPointerEnter: callerPointerEnter,
   });
 
   return (
@@ -225,8 +225,8 @@ const ContextMenuRadioItem = React.forwardRef<
   ref,
 ) {
   const { hoverProps } = useMenuItemHover({
-    onPointerEnter: callerPointerEnter,
     onKeyDown: callerKeyDown,
+    onPointerEnter: callerPointerEnter,
   });
 
   return (

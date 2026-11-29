@@ -4,18 +4,18 @@ import { presentPullRequest } from "./pr-status";
 import { Tip } from "./tip";
 
 const CHECKS_TONE = {
-  passed: "text-success",
-  waiting: "text-warning-text",
-  running: "text-warning-text",
   failed: "text-destructive",
+  passed: "text-success",
+  running: "text-warning-text",
   unknown: "text-muted-foreground",
+  waiting: "text-warning-text",
 };
 const TONE = {
   merged: "text-violet-600 dark:text-violet-400",
+  neutral: "text-muted-foreground",
   problem: "text-destructive",
   ready: "text-primary",
   waiting: "text-muted-foreground",
-  neutral: "text-muted-foreground",
 };
 
 export const PrBadgeView = ({

@@ -37,10 +37,10 @@ function repo() {
       path,
       file === "UPSTREAM.json"
         ? JSON.stringify({
-            schemaVersion: 1,
-            repository: "https://github.com/get-bb/bb.git",
             branch: "main",
+            repository: "https://github.com/get-bb/bb.git",
             revision: "a".repeat(40),
+            schemaVersion: 1,
             sourcePath: "plugins/provider-pi",
             watchedContractPaths: ["packages/plugin-sdk"],
           })
@@ -50,7 +50,7 @@ function repo() {
   writeFileSync(join(root, "settings.json"), '{"owned":true}\n');
   git("add", ".");
   git("commit", "-qm", "fixture");
-  return { root, pkg, git };
+  return { git, pkg, root };
 }
 function bytes(root: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -72,22 +72,22 @@ async function plannedWrapper(root: string) {
   const plan = await planWeeklyCheck(
     { projectId: "proj_fixture", serverHostId: "host_fixture" },
     {
+      inspect: inspectStableSource,
+      schedules: () => Promise.resolve({ complete: true, records: [] }),
       sources: () =>
         Promise.try(() => ({
           complete: true,
           records: [
             {
-              projectId: "proj_fixture",
-              hostId: "host_fixture",
-              path: root,
-              kind: "project-source",
-              expiresAt: null,
               durable: true,
+              expiresAt: null,
+              hostId: "host_fixture",
+              kind: "project-source",
+              path: root,
+              projectId: "proj_fixture",
             },
           ],
         })),
-      inspect: inspectStableSource,
-      schedules: () => Promise.resolve({ complete: true, records: [] }),
     },
   );
   if (plan.action !== "create-after-approval") {
@@ -98,7 +98,7 @@ async function plannedWrapper(root: string) {
 afterEach(() => {
   vi.unstubAllEnvs();
   for (const path of owned.splice(0)) {
-    rmSync(path, { recursive: true, force: true });
+    rmSync(path, { force: true, recursive: true });
   }
 });
 
@@ -120,9 +120,9 @@ it("accepts a committed ordinary checkout and rejects missing or uncommitted pre
   const r = repo();
   const before = bytes(r.root);
   expect(await inspectStableSource(r.root)).toMatchObject({
+    packageDir: r.pkg,
     ready: true,
     root: r.root,
-    packageDir: r.pkg,
   });
   expect(bytes(r.root)).toEqual(before);
   await Array.fromAsync(["UPSTREAM.json", "src/upstream/checker.ts"], async (file) => {
@@ -149,25 +149,25 @@ it("runs the checker against committed data without changing dirty source, depen
   const { checkerCommand } = await import("./cli.ts");
   const revision = "a".repeat(40);
   const output = await checkerCommand(["--source", r.pkg, "--project", "proj_fixture"], {
-    now: () => 0,
     nodeVersion: "26.12.1",
+    now: () => 0,
     transport: (p) =>
       Promise.try(() => ({
-        status: 200,
-        next: false,
         data: p.includes("branches")
           ? { commit: { sha: revision } }
           : {
-              status: "identical",
-              base_commit: { sha: revision },
-              merge_base_commit: { sha: revision },
-              total_commits: 0,
               ahead_by: 0,
+              base_commit: { sha: revision },
               commits: [],
+              merge_base_commit: { sha: revision },
+              status: "identical",
+              total_commits: 0,
             },
+        next: false,
+        status: 200,
       })),
   });
-  expect(output).toEqual({ exitCode: 0, stdout: "", stderr: "" });
+  expect(output).toEqual({ exitCode: 0, stderr: "", stdout: "" });
   expect(bytes(r.root)).toEqual(before);
 });
 
@@ -190,20 +190,20 @@ it("validates the copied wrapper before invoking only an owned fake Bun command"
   chmodSync(fakeBun, 0o700);
   const env = { ...process.env, BB_PROJECT_ID: "proj_fixture", PATH: `${bin}:${process.env.PATH}` };
   const before = bytes(r.root);
-  const ok = spawnSync("bash", [wrapper], { env, encoding: "utf8" });
+  const ok = spawnSync("bash", [wrapper], { encoding: "utf8", env });
   expect(ok.status).toBe(0);
   expect(ok.stdout).toBe("fixture-checker-only\n");
   expect(bytes(r.root)).toEqual(before);
   writeFileSync(join(r.pkg, "src/upstream/checker.ts"), "dirty checker");
   const dirtyBefore = bytes(r.root);
-  const blocked = spawnSync("bash", [wrapper], { env, encoding: "utf8" });
+  const blocked = spawnSync("bash", [wrapper], { encoding: "utf8", env });
   expect(blocked.status).toBe(1);
   expect(blocked.stdout).toBe("");
   expect(blocked.stderr).toContain("inconclusive");
   expect(bytes(r.root)).toEqual(dirtyBefore);
   const wrong = spawnSync("bash", [wrapper], {
-    env: { ...env, BB_PROJECT_ID: "proj_other" },
     encoding: "utf8",
+    env: { ...env, BB_PROJECT_ID: "proj_other" },
   });
   expect(wrong.status).toBe(1);
   expect(wrong.stdout).toBe("");
@@ -232,12 +232,12 @@ it("uses only the requested checkout despite inherited Git repository and object
   other.git("commit", "-qm", "foreign baseline");
   const environment = {
     ...process.env,
-    GIT_DIR: join(other.root, ".git"),
-    GIT_WORK_TREE: r.root,
-    GIT_COMMON_DIR: join(other.root, ".git"),
-    GIT_OBJECT_DIRECTORY: join(other.root, ".git/objects"),
     GIT_ALTERNATE_OBJECT_DIRECTORIES: join(other.root, ".git/objects"),
+    GIT_COMMON_DIR: join(other.root, ".git"),
+    GIT_DIR: join(other.root, ".git"),
     GIT_NAMESPACE: "foreign",
+    GIT_OBJECT_DIRECTORY: join(other.root, ".git/objects"),
+    GIT_WORK_TREE: r.root,
   };
   const before = bytes(r.root);
   const foreignBefore = bytes(other.root);
@@ -287,17 +287,17 @@ it("copied wrappers ignore foreign Git contexts and use the real source index", 
   const environment = {
     ...process.env,
     BB_PROJECT_ID: "proj_fixture",
-    PATH: `${bin}:${process.env.PATH}`,
-    GIT_DIR: join(other.root, ".git"),
-    GIT_WORK_TREE: r.root,
-    GIT_COMMON_DIR: join(other.root, ".git"),
-    GIT_OBJECT_DIRECTORY: join(other.root, ".git/objects"),
     GIT_ALTERNATE_OBJECT_DIRECTORIES: join(other.root, ".git/objects"),
+    GIT_COMMON_DIR: join(other.root, ".git"),
+    GIT_DIR: join(other.root, ".git"),
     GIT_FUTURE_SELECTION: "foreign",
+    GIT_OBJECT_DIRECTORY: join(other.root, ".git/objects"),
+    GIT_WORK_TREE: r.root,
+    PATH: `${bin}:${process.env.PATH}`,
   };
   const before = bytes(r.root);
   const foreignBefore = bytes(other.root);
-  const ok = spawnSync("bash", [wrapper], { env: environment, encoding: "utf8" });
+  const ok = spawnSync("bash", [wrapper], { encoding: "utf8", env: environment });
   expect(ok.status).toBe(0);
   expect(ok.stdout).toBe("fixture-checker-only\n");
   expect(bytes(r.root)).toEqual(before);
@@ -310,8 +310,8 @@ it("copied wrappers ignore foreign Git contexts and use the real source index", 
   writeFileSync(join(r.pkg, "UPSTREAM.json"), original);
   const dirtyBefore = bytes(r.root);
   const blocked = spawnSync("bash", [wrapper], {
-    env: { ...environment, GIT_INDEX_FILE: alternateIndex },
     encoding: "utf8",
+    env: { ...environment, GIT_INDEX_FILE: alternateIndex },
   });
   expect(blocked.status).toBe(1);
   expect(blocked.stdout).toBe("");

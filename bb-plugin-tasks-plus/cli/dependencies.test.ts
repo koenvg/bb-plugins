@@ -27,12 +27,12 @@ async function setup() {
     pluginId: "tasks",
     sdk: {
       threads: {
-        spawn: () => Promise.resolve({ id: "thr_worker" }),
         get: (input) =>
           Promise.try(
             ({ threadId }) => makeThreadResponse({ id: threadId, status: "starting" }),
             input,
           ),
+        spawn: () => Promise.resolve({ id: "thr_worker" }),
       },
     },
   });
@@ -40,20 +40,20 @@ async function setup() {
   await plugin(bb);
   const store = createStore(bb);
   const project = store.tasks.createProject({
-    name: "ABC project",
-    prefix: "ABC",
     color: "blue",
     linkedBbProjectId: "proj_bb",
+    name: "ABC project",
+    prefix: "ABC",
   });
   const task = (title: string, status: TaskStatus = "todo") =>
-    store.tasks.createTask({ projectId: project.id, title, status });
+    store.tasks.createTask({ projectId: project.id, status, title });
   const cli = (...args: string[]) => harness.runCli(args);
   const ok = async (...args: string[]) => {
     const result = await cli(...args);
     expect(result, result.stderr).toMatchObject({ exitCode: 0 });
     return result;
   };
-  return { store, task, cli, ok };
+  return { cli, ok, store, task };
 }
 
 describe("bb tasks dependencies", () => {
@@ -137,7 +137,7 @@ describe("bb tasks dependencies", () => {
       blocked: true,
       blockedBy: [{ key: "ABC-1", status: "todo", title: "Blocker" }],
       blocks: [{ key: "ABC-3", status: "todo", title: "Downstream" }],
-      task: { openBlockerCount: 1, openBlockedCount: 1 },
+      task: { openBlockedCount: 1, openBlockerCount: 1 },
     });
   });
 
@@ -189,17 +189,17 @@ describe("bb tasks dependencies", () => {
     const [abc1, abc2] = [task("Blocker"), task("Blocked")];
     store.tasks.addTaskDependency(abc1.id, abc2.id);
     store.tasks.createPreset({
-      name: "Worker",
-      providerId: "claude-code",
+      baseBranch: null,
+      builtin: false,
+      environmentKind: "project-default",
+      instructions: "",
+      machineId: null,
       modelId: "claude-sonnet-5",
+      name: "Worker",
+      permissionMode: "full",
+      providerId: "claude-code",
       reasoningLevel: "high",
       serviceTier: "default",
-      permissionMode: "full",
-      environmentKind: "project-default",
-      baseBranch: null,
-      machineId: null,
-      instructions: "",
-      builtin: false,
     });
 
     const human = await ok("dispatch", "ABC-2", "--preset", "Worker");

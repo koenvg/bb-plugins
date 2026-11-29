@@ -63,8 +63,8 @@ export async function listSummaries(sdk: Sdk): Promise<Summaries> {
     async ({ id }) => {
       try {
         const metadata = await sdk.threads.getPluginMetadata({
-          threadId: id,
           pluginId: INSIGHT_PLUGIN_ID,
+          threadId: id,
         });
         if (metadata[INSIGHT_METADATA_KEY] !== undefined) {
           summaries[id] = metadata[INSIGHT_METADATA_KEY];

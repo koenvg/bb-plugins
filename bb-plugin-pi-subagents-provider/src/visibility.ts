@@ -253,15 +253,14 @@ function parsePiRawEvent(event: JsonRpcMessage): PiRawEvent {
       const payload = getRecordProperty(message, "message");
       return {
         kind: "sdk/message-boundary",
-        sdkType,
         role: toPiMessageBoundaryRole(payload ? getStringProperty(payload, "role") : undefined),
+        sdkType,
       };
     }
 
     case "message_update": {
       const assistantMessageEvent = getRecordProperty(message, "assistantMessageEvent");
       return {
-        kind: "sdk/message_update",
         assistantEventType: toPiAssistantEventType(
           assistantMessageEvent ? getStringProperty(assistantMessageEvent, "type") : undefined,
         ),
@@ -272,6 +271,7 @@ function parsePiRawEvent(event: JsonRpcMessage): PiRawEvent {
           ? getStringProperty(assistantMessageEvent, "delta")
           : undefined,
         hasThinkingStartContent: hasPiThinkingStartContent(event),
+        kind: "sdk/message_update",
       };
     }
 
@@ -304,25 +304,25 @@ function parsePiRawEvent(event: JsonRpcMessage): PiRawEvent {
 function describeParsedPiRawEvent(event: PiRawEvent): ProviderRawEventDescription {
   switch (event.kind) {
     case "thread/identity":
-      return { kind: "thread/identity", coverage: "normalized" };
+      return { coverage: "normalized", kind: "thread/identity" };
 
     case "thread/contextWindowUsage/updated":
       return {
-        kind: "thread/contextWindowUsage/updated",
         coverage: "normalized",
+        kind: "thread/contextWindowUsage/updated",
       };
 
     case "error":
-      return { kind: "error", coverage: "normalized" };
+      return { coverage: "normalized", kind: "error" };
 
     case "non-sdk":
-      return { kind: event.method, coverage: "unknown" };
+      return { coverage: "unknown", kind: event.method };
 
     case "sdk/unknown":
-      return { kind: "sdk/unknown", coverage: "unknown" };
+      return { coverage: "unknown", kind: "sdk/unknown" };
 
     case "sdk/entry_appended:bookkeeping":
-      return { kind: "sdk/entry_appended:bookkeeping", coverage: "noise" };
+      return { coverage: "noise", kind: "sdk/entry_appended:bookkeeping" };
 
     case "sdk/simple":
       switch (event.sdkType) {
@@ -332,12 +332,12 @@ function describeParsedPiRawEvent(event: PiRawEvent): ProviderRawEventDescriptio
         case "compaction_start":
         case "tool_execution_end":
         case "tool_execution_update":
-          return { kind: `sdk/${event.sdkType}`, coverage: "normalized" };
+          return { coverage: "normalized", kind: `sdk/${event.sdkType}` };
         case "auto_retry_end":
         case "auto_retry_start":
         case "turn_end":
         case "turn_start":
-          return { kind: `sdk/${event.sdkType}`, coverage: "noise" };
+          return { coverage: "noise", kind: `sdk/${event.sdkType}` };
         default:
           return assertNever(event);
       }
@@ -348,31 +348,31 @@ function describeParsedPiRawEvent(event: PiRawEvent): ProviderRawEventDescriptio
         "",
       );
       return event.role === "unknown"
-        ? { kind: `sdk/${event.sdkType}`, coverage: "unknown" }
-        : { kind, coverage: "noise" };
+        ? { coverage: "unknown", kind: `sdk/${event.sdkType}` }
+        : { coverage: "noise", kind };
     }
 
     case "sdk/message_update":
       switch (event.assistantEventType) {
         case "text_delta":
           return {
-            kind: "sdk/message_update:text_delta",
             coverage: "normalized",
+            kind: "sdk/message_update:text_delta",
           };
         case "thinking_start":
           return {
-            kind: "sdk/message_update:thinking_start",
             coverage: event.hasThinkingStartContent ? "normalized" : "noise",
+            kind: "sdk/message_update:thinking_start",
           };
         case "thinking_delta":
           return {
-            kind: "sdk/message_update:thinking_delta",
             coverage: event.delta && event.delta.length > 0 ? "normalized" : "noise",
+            kind: "sdk/message_update:thinking_delta",
           };
         case "thinking_end":
           return {
-            kind: "sdk/message_update:thinking_end",
             coverage: event.content && event.content.length > 0 ? "normalized" : "noise",
+            kind: "sdk/message_update:thinking_end",
           };
         case "text_end":
         case "text_start":
@@ -380,17 +380,17 @@ function describeParsedPiRawEvent(event: PiRawEvent): ProviderRawEventDescriptio
         case "toolcall_end":
         case "toolcall_start":
           return {
-            kind: `sdk/message_update:${event.assistantEventType}`,
             coverage: "noise",
+            kind: `sdk/message_update:${event.assistantEventType}`,
           };
         case "unknown":
-          return { kind: "sdk/message_update", coverage: "unknown" };
+          return { coverage: "unknown", kind: "sdk/message_update" };
         default:
           return assertNever(event.assistantEventType);
       }
 
     case "sdk/tool_execution_start":
-      return { kind: "sdk/tool_execution_start", coverage: "normalized" };
+      return { coverage: "normalized", kind: "sdk/tool_execution_start" };
 
     default:
       return assertNever(event);
@@ -399,6 +399,6 @@ function describeParsedPiRawEvent(event: PiRawEvent): ProviderRawEventDescriptio
 
 export const piVisibilityMetadata: ProviderVisibilityMetadata<PiRawEvent> =
   createProviderVisibilityMetadata({
-    parseRawEvent: parsePiRawEvent,
     describeParsedRawEvent: describeParsedPiRawEvent,
+    parseRawEvent: parsePiRawEvent,
   });

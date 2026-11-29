@@ -33,11 +33,11 @@ export function normalizeHostPr(result: PullRequestResult): PrObservation {
     return {
       outcome: "found",
       pullRequest: {
-        url,
         number: pr.number,
-        title: pr.title,
         state: pr.state,
+        title: pr.title,
         updatedAt: pr.updatedAt,
+        url,
       },
     };
   } catch {
@@ -99,12 +99,12 @@ export function taskPullRequests(
       continue;
     }
     const group = byUrl.get(identity.url) ?? {
-      threadIds: [],
+      association: "verified" as const,
       hosts: [],
+      identity,
       lifecycle: [],
       rich: [],
-      association: "verified" as const,
-      identity,
+      threadIds: [],
     };
     group.threadIds.push(threadId);
     if (!hostPr) {
@@ -142,11 +142,11 @@ export function taskPullRequests(
     )[0];
     const pr: WorkPr = {
       ...group.identity,
-      title: representative?.title ?? "",
-      updatedAt: representative?.updatedAt ?? "",
+      details: "unavailable",
       state: lifecycle(group.lifecycle),
       threadIds: group.threadIds,
-      details: "unavailable",
+      title: representative?.title ?? "",
+      updatedAt: representative?.updatedAt ?? "",
     };
     return richDetails(pr, group.rich, now, group.association);
   });

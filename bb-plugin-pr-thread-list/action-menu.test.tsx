@@ -15,15 +15,15 @@ function openWithTriggerAt(top: number, bottom: number, innerHeight = 1000) {
   render(<ActionMenu label="Actions" items={[{ label: "Pin", run: () => {} }]} />);
   const trigger = screen.getByRole("button", { name: "Actions" });
   vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue({
-    top,
     bottom,
+    height: bottom - top,
     left: 360,
     right: 384,
+    toJSON: () => ({}),
+    top,
     width: 24,
-    height: bottom - top,
     x: 360,
     y: top,
-    toJSON: () => ({}),
   });
   fireEvent.click(trigger);
   return screen.getByRole("menu").style;

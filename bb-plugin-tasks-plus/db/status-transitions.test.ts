@@ -26,9 +26,9 @@ const setup = function setup() {
   disposers.push(() => harness.dispose());
   const db = bb.storage.database();
   const store = createTasksStore(db);
-  const project = store.createProject({ name: "Transitions", prefix: "TRN", color: "blue" });
+  const project = store.createProject({ color: "blue", name: "Transitions", prefix: "TRN" });
   const task = (status?: TaskStatus, createdByThreadId?: string) =>
-    store.createTask({ projectId: project.id, title: "Task", status, createdByThreadId });
+    store.createTask({ createdByThreadId, projectId: project.id, status, title: "Task" });
   const rows = () =>
     db
       .prepare<[], TaskStatusTransition>(`SELECT id, task_id AS taskId,
@@ -41,7 +41,7 @@ const setup = function setup() {
         .prepare<[], { time: string }>("SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now') AS time")
         .get() ?? missingValue("Expected a non-null value")
     ).time;
-  return { bb, harness, db, store, project, task, rows, now };
+  return { bb, db, harness, now, project, rows, store, task };
 };
 
 type Fixture = ReturnType<typeof setup>;
@@ -53,11 +53,11 @@ const expectRows = function expectRows(
   const rows = f.rows();
   expect(rows).toEqual(
     expected.map(([taskId, fromStatus, toStatus], index) => ({
+      changedAt: rows[index]?.changedAt,
+      fromStatus,
       id: firstId + index,
       taskId,
-      fromStatus,
       toStatus,
-      changedAt: rows[index]?.changedAt,
     })),
   );
   for (const row of rows) {
@@ -97,8 +97,8 @@ describe("persisted task status transitions", () => {
         f.store[writer](
           task.id,
           writer === "updateTask"
-            ? { status: "done", parentTaskId: task.id }
-            : { status: "done", beforeTaskId: task.id },
+            ? { parentTaskId: task.id, status: "done" }
+            : { beforeTaskId: task.id, status: "done" },
         ),
       ).toThrow();
       expect(() =>
@@ -160,13 +160,13 @@ describe("persisted task status transitions", () => {
       .prepare("UPDATE tasks SET position = 0 WHERE id = ?")
       .run((tasks[2] ?? missingValue("Expected tasks[2]")).id);
     f.store.updatePosition(task.id, {
-      status: "backlog",
       afterTaskId: (tasks[2] ?? missingValue("Expected tasks[2]")).id,
+      status: "backlog",
     });
     expect(f.store.getTask(task.id)).toMatchObject({
-      title: "Edited",
-      status: "backlog",
       position: 512,
+      status: "backlog",
+      title: "Edited",
     });
     expect(f.store.getTask((tasks[2] ?? missingValue("Expected tasks[2]")).id)?.position).toBe(
       1024,
@@ -215,11 +215,11 @@ describe("persisted task status transitions", () => {
     expect(f.rows()).toEqual([
       initial[0],
       {
+        changedAt: (f.rows()[1] ?? missingValue("Expected f.rows()[1]")).changedAt,
+        fromStatus: "in_progress",
         id: 3,
         taskId: remaining,
-        fromStatus: "in_progress",
         toStatus: "in_review",
-        changedAt: (f.rows()[1] ?? missingValue("Expected f.rows()[1]")).changedAt,
       },
     ]);
   });
@@ -286,11 +286,11 @@ describe("persisted task status transitions", () => {
     expect(read()).toEqual([
       ...before,
       {
+        changedAt: (read()[1] as TaskStatusTransition).changedAt,
+        fromStatus: "in_progress",
         id: 2,
         taskId: task.id,
-        fromStatus: "in_progress",
         toStatus: "done",
-        changedAt: (read()[1] as TaskStatusTransition).changedAt,
       },
     ]);
   });
@@ -328,8 +328,8 @@ describe("status transition migration 14", () => {
       WHEN NEW.version = 14 BEGIN SELECT RAISE(ABORT, 'forced version failure'); END;`);
     const snapshot = () => ({
       schema: f.db.prepare("SELECT * FROM sqlite_master ORDER BY name").all(),
-      versions: f.db.prepare("SELECT * FROM schema_version ORDER BY version").all(),
       tasks: f.db.prepare("SELECT * FROM tasks ORDER BY id").all(),
+      versions: f.db.prepare("SELECT * FROM schema_version ORDER BY version").all(),
     });
     const before = snapshot();
     expect(() => initializeTasksSchema(f.db)).toThrow("forced version failure");

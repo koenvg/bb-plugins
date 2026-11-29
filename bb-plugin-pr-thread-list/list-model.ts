@@ -44,12 +44,12 @@ const groupKey = (scope: GroupScope): string => {
 
 const GROUP_RANKS: Record<GroupScope["kind"], number> = {
   attention: 0,
+  machine: 2,
   pinned: 1,
   project: 2,
   section: 2,
-  machine: 2,
-  threads: 3,
   snoozed: 4,
+  threads: 3,
 };
 
 export type ListItem =
@@ -157,9 +157,9 @@ export function buildForest(threads: readonly PluginSidebarThread[]): Forest {
     }
   }
   return {
+    childrenOf: (thread) => children.get(thread.id) ?? [],
     parentOf: (thread) => parents.get(thread.id),
     rootOf: (thread) => roots.get(thread.id) ?? thread,
-    childrenOf: (thread) => children.get(thread.id) ?? [],
   };
 }
 
@@ -175,7 +175,7 @@ function collectTrees(forest: Forest, members: readonly PluginSidebarThread[]): 
     const root = forest.rootOf(member);
     let tree = trees.get(root.id);
     if (!tree) {
-      tree = { root, members: [], rows: new Set() };
+      tree = { members: [], root, rows: new Set() };
       trees.set(root.id, tree);
     }
     tree.members.push(member);
@@ -282,7 +282,7 @@ export function visibleItems(
     }
     if (options.mode === "machine") {
       return root.host
-        ? { kind: "machine", hostId: root.host.id, name: root.host.name }
+        ? { hostId: root.host.id, kind: "machine", name: root.host.name }
         : { kind: "threads" };
     }
     return projectNames.has(root.projectId)
@@ -318,7 +318,7 @@ export function visibleItems(
     const key = groupKey(scope);
     let group = groups.get(key);
     if (!group) {
-      group = { scope, roots: [], rows: new Set(), count: 0 };
+      group = { count: 0, roots: [], rows: new Set(), scope };
       groups.set(key, group);
     }
     group.roots.push(root);
@@ -331,7 +331,7 @@ export function visibleItems(
   if (options.mode === "section") {
     for (const section of sections) {
       const scope: GroupScope = { kind: "section", sectionId: section.id };
-      groups.set(groupKey(scope), { scope, roots: [], rows: new Set(), count: 0 });
+      groups.set(groupKey(scope), { count: 0, roots: [], rows: new Set(), scope });
     }
   }
   for (const tree of collectTrees(forest, threads.filter(isMember))) {
@@ -361,7 +361,7 @@ export function visibleItems(
   for (const { scope, roots, rows, count } of groupOrder) {
     const key = groupKey(scope);
     const collapsed = options.collapsedGroups.includes(key);
-    result.push({ kind: "group", id: key, scope, label: labelOf(scope), count, collapsed });
+    result.push({ collapsed, count, id: key, kind: "group", label: labelOf(scope), scope });
     if (collapsed) {
       continue;
     }
@@ -369,13 +369,13 @@ export function visibleItems(
       const descendants = forest.childrenOf(thread).filter((child) => rows.has(child.id));
       const folded = options.collapsedThreads.includes(thread.id);
       result.push({
-        kind: "thread",
-        id: thread.id,
-        thread,
-        depth,
-        hasChildren: descendants.length > 0,
         collapsed: folded,
         context: !(scope.kind === "snoozed" ? isSnoozedMember : isMember)(thread),
+        depth,
+        hasChildren: descendants.length > 0,
+        id: thread.id,
+        kind: "thread",
+        thread,
       });
       if (!folded) {
         for (const child of descendants.sort((a, b) => compare(a, b, options))) {

@@ -41,6 +41,21 @@ const createTestPreset = function createTestPreset(
 };
 
 describe("task delegation", () => {
+  it("reports invalid delegate fields in schema order", async () => {
+    const { bb, harness } = createFakePluginHost({ pluginId: "tasks" });
+    try {
+      registerDelegation(bb, createStore(bb));
+      await expect(
+        harness.behavior.callRpc("delegate", { extraInstructions: 3, presetId: 10, taskId: 42 }),
+      ).rejects.toMatchObject({
+        code: "invalid_input",
+        issues: [{ path: ["taskId"] }, { path: ["presetId"] }, { path: ["extraInstructions"] }],
+      });
+    } finally {
+      await harness.lifecycle.dispose();
+    }
+  });
+
   it.each(["working", "completed", "replacement"] as const)(
     "preserves %s observed during post-delegate initialization",
     async (outcome) => {

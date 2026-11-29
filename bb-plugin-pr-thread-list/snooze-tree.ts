@@ -14,9 +14,9 @@ type ServerThread = Pick<
 
 export const snoozeThreadFromServer = (row: ServerThread): SnoozeThread => ({
   id: row.id,
-  parentThreadId: row.parentThreadId,
   isArchived: row.archivedAt !== null,
   isHidden: row.visibility === "hidden",
+  parentThreadId: row.parentThreadId,
 });
 
 /** Fetch both lifecycles: excluded parents can still connect active descendants. */

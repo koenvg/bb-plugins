@@ -5,18 +5,18 @@ function sdkMessage(message: unknown) {
   return {
     jsonrpc: "2.0" as const,
     method: "sdk/message",
-    params: { threadId: "pi-thread-1", message },
+    params: { message, threadId: "pi-thread-1" },
   };
 }
 
 function customEntry(overrides: Record<string, unknown> = {}) {
   return {
-    type: "custom",
+    customType: "codemode-store",
+    data: { stored: "retained in Pi" },
     id: "c0de1234",
     parentId: "abcd1234",
     timestamp: "2026-06-29T10:00:00.000Z",
-    customType: "codemode-store",
-    data: { stored: "retained in Pi" },
+    type: "custom",
     ...overrides,
   };
 }
@@ -34,7 +34,7 @@ const malformedEntries = [
   [],
   "codemode-store",
   {},
-  { type: "custom", customType: "codemode-store" },
+  { customType: "codemode-store", type: "custom" },
   customEntry({ type: null }),
   customEntry({ id: null }),
   customEntry({ id: "" }),
@@ -72,55 +72,55 @@ describe("reviewed bookkeeping visibility", () => {
     for (const parentId of ["abcd1234", null]) {
       expect(
         piVisibilityMetadata.describeRawEvent(
-          sdkMessage({ type: "entry_appended", entry: customEntry({ customType, parentId }) }),
+          sdkMessage({ entry: customEntry({ customType, parentId }), type: "entry_appended" }),
         ),
-      ).toEqual({ kind: "sdk/entry_appended:bookkeeping", coverage: "noise" });
+      ).toEqual({ coverage: "noise", kind: "sdk/entry_appended:bookkeeping" });
     }
     expect(
       piVisibilityMetadata.describeRawEvent(
-        sdkMessage({ type: "entry_appended", entry: customEntry({ customType: "visible-state" }) }),
+        sdkMessage({ entry: customEntry({ customType: "visible-state" }), type: "entry_appended" }),
       ),
-    ).toEqual({ kind: "sdk/unknown", coverage: "unknown" });
+    ).toEqual({ coverage: "unknown", kind: "sdk/unknown" });
   });
 
   it.each(malformedEntries)("preserves malformed entry %#", (entry) => {
     expect(
-      piVisibilityMetadata.describeRawEvent(sdkMessage({ type: "entry_appended", entry })),
-    ).toEqual({ kind: "sdk/unknown", coverage: "unknown" });
+      piVisibilityMetadata.describeRawEvent(sdkMessage({ entry, type: "entry_appended" })),
+    ).toEqual({ coverage: "unknown", kind: "sdk/unknown" });
   });
 
   it.each([
     { type: "entry_appended" },
-    { type: "entry_appended", entry: customEntry({ parent: "abcd1234", parentId: false }) },
-    { type: "entry_appended", customType: "codemode-store", entry: { type: "custom" } },
-    { type: "future_entry_appended", entry: customEntry() },
+    { entry: customEntry({ parent: "abcd1234", parentId: false }), type: "entry_appended" },
+    { customType: "codemode-store", entry: { type: "custom" }, type: "entry_appended" },
+    { entry: customEntry(), type: "future_entry_appended" },
     { entry: customEntry() },
     null,
     [],
   ])("preserves malformed or different SDK envelope %#", (message) => {
     expect(piVisibilityMetadata.describeRawEvent(sdkMessage(message))).toEqual({
-      kind: "sdk/unknown",
       coverage: "unknown",
+      kind: "sdk/unknown",
     });
   });
 
   it.each(preservedCustomTypes)("preserves unreviewed %s", (customType) => {
     expect(
       piVisibilityMetadata.describeRawEvent(
-        sdkMessage({ type: "entry_appended", entry: customEntry({ customType }) }),
+        sdkMessage({ entry: customEntry({ customType }), type: "entry_appended" }),
       ),
-    ).toEqual({ kind: "sdk/unknown", coverage: "unknown" });
+    ).toEqual({ coverage: "unknown", kind: "sdk/unknown" });
   });
 
   it.each(preservedEntryTypes)("preserves %s appends even with a reviewed customType", (type) => {
     expect(
       piVisibilityMetadata.describeRawEvent(
         sdkMessage({
+          entry: customEntry({ content: "Visible result", type }),
           type: "entry_appended",
-          entry: customEntry({ type, content: "Visible result" }),
         }),
       ),
-    ).toEqual({ kind: "sdk/unknown", coverage: "unknown" });
+    ).toEqual({ coverage: "unknown", kind: "sdk/unknown" });
   });
 
   it("preserves missing persisted fields", () => {
@@ -132,9 +132,9 @@ describe("reviewed bookkeeping visibility", () => {
     ]) {
       expect(
         piVisibilityMetadata.describeRawEvent(
-          sdkMessage({ type: "entry_appended", entry: incomplete }),
+          sdkMessage({ entry: incomplete, type: "entry_appended" }),
         ),
-      ).toEqual({ kind: "sdk/unknown", coverage: "unknown" });
+      ).toEqual({ coverage: "unknown", kind: "sdk/unknown" });
     }
   });
 });

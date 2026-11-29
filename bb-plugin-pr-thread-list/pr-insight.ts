@@ -93,17 +93,17 @@ export function readSummary(value: unknown, now: number): PrSummary | null {
   }
   const blockers = Array.isArray(summary.blockers) ? summary.blockers : [];
   return {
-    number,
-    url: pr.url,
-    state: pr.state,
-    failedChecks,
-    passedChecks,
-    runningChecks,
-    waitingChecks: count(checks.waiting) ?? 0,
-    pendingReviews,
     blockers: blockers.filter(isBlocker),
+    failedChecks,
     failedNames: strings(checks.failedNames),
-    pendingNames: strings(reviewers.pendingNames),
     mergeQueue: pr.state === "open" ? readMergeQueue(summary.mergeQueue) : null,
+    number,
+    passedChecks,
+    pendingNames: strings(reviewers.pendingNames),
+    pendingReviews,
+    runningChecks,
+    state: pr.state,
+    url: pr.url,
+    waitingChecks: count(checks.waiting) ?? 0,
   };
 }

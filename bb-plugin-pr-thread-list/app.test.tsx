@@ -18,8 +18,8 @@ import "../bb-plugin-code-cleanup/dialog-test-support";
 
 // The SDK harness ignores query options. Supply host-shaped snapshots for lifecycle regressions.
 const lifecycleViews = vi.hoisted(() => ({
-  snapshots: undefined as Record<string, AppSdk.PluginSidebarThread[]> | undefined,
   copyThreadsOnRead: false,
+  snapshots: undefined as Record<string, AppSdk.PluginSidebarThread[]> | undefined,
   splitStarts: [] as string[],
 }));
 vi.mock("@get-bb/plugin-sdk/app", async (importOriginal) => {
@@ -90,13 +90,13 @@ function optionChecked(slot: ReturnType<typeof renderSlot>, name: string) {
 
 function prSummary(overrides: Record<string, unknown> = {}) {
   return {
-    version: 1,
-    updatedAt: new Date().toISOString(),
-    pr: { number: 42, url: "https://example.com/pull/42", state: "open" },
-    checks: { failed: 0, running: 0, cancelled: 0, passed: 0, skipped: 0, failedNames: [] },
-    reviewers: { pending: 0, approved: 0, changesRequested: 0, pendingNames: [] },
     blockers: [],
+    checks: { cancelled: 0, failed: 0, failedNames: [], passed: 0, running: 0, skipped: 0 },
     error: null,
+    pr: { number: 42, state: "open", url: "https://example.com/pull/42" },
+    reviewers: { approved: 0, changesRequested: 0, pending: 0, pendingNames: [] },
+    updatedAt: new Date().toISOString(),
+    version: 1,
     ...overrides,
   };
 }
@@ -123,8 +123,8 @@ function mount(
   const Owner = (app.appOverlays[0] ?? missingValue("Expected app.appOverlays[0]")).component;
   let observed: AppSdk.PluginSidebarThreadsState;
   let currentProps: AppSdk.PluginThreadListProps = {
-    activeThreadId: null,
     activeProjectId: null,
+    activeThreadId: null,
     isCompactViewport: false,
     onNavigate: () => {},
     searchQuery: "",
@@ -143,10 +143,10 @@ function mount(
   };
   mounted = renderSlot(slot, currentProps, {
     sidebarThreads: {
-      threads,
+      experimental_archived: archivedReady,
       projects: [project],
       sections: [],
-      experimental_archived: archivedReady,
+      threads,
       ...state,
     },
     ...extras,
@@ -176,19 +176,19 @@ const heldTabs = [
 function family(tab: "attention" | "inflight", changed = false): AppSdk.PluginSidebarThread[] {
   return [
     thread({
-      id: "parent",
       displayTitle: "Parent",
+      id: "parent",
       status: tab === "inflight" && changed ? "idle" : "active",
     }),
     thread({
-      id: "child",
       displayTitle: "Child",
-      parentThreadId: "parent",
+      id: "child",
       isUnread: tab === "attention" && !changed,
+      parentThreadId: "parent",
     }),
-    thread({ id: "grandchild", displayTitle: "Grandchild", parentThreadId: "child" }),
-    thread({ id: "sibling", displayTitle: "Sibling", parentThreadId: "parent" }),
-    thread({ id: "outside", displayTitle: "Outside" }),
+    thread({ displayTitle: "Grandchild", id: "grandchild", parentThreadId: "child" }),
+    thread({ displayTitle: "Sibling", id: "sibling", parentThreadId: "parent" }),
+    thread({ displayTitle: "Outside", id: "outside" }),
   ];
 }
 
@@ -200,7 +200,7 @@ function expectFamily(slot: ReturnType<typeof mount>, shown: boolean) {
 
 it("shows sidebar rows when the SDK supplies a fresh array on each read", () => {
   lifecycleViews.copyThreadsOnRead = true;
-  const slot = mount([thread({ id: "fresh", displayTitle: "Fresh snapshot" })]);
+  const slot = mount([thread({ displayTitle: "Fresh snapshot", id: "fresh" })]);
   showTab(slot, "All");
   expect(slot.getByRole("link", { name: "Fresh snapshot" })).toBeTruthy();
 });
@@ -216,7 +216,7 @@ describe.each(heldTabs)("selected tree in %s", (tab, heldTab, naturalTab) => {
         if (!combined) {
           slot.update({ activeThreadId: selected });
         }
-        slot.update({ threads: family(tab, true), activeThreadId: selected });
+        slot.update({ activeThreadId: selected, threads: family(tab, true) });
         expectFamily(slot, true);
         expect(
           slot
@@ -293,8 +293,8 @@ describe.each(heldTabs)("selected tree in %s", (tab, heldTab, naturalTab) => {
           row.id === "parent" ? { ...row, parentThreadId: "old-parent" } : row,
         );
       const oldParent = thread({
-        id: "old-parent",
         displayTitle: "Archived ancestor",
+        id: "old-parent",
         isArchived: true,
       });
       lifecycleViews.snapshots = { active: withAncestor(family(tab)) };
@@ -303,8 +303,8 @@ describe.each(heldTabs)("selected tree in %s", (tab, heldTab, naturalTab) => {
       slot.update({ activeThreadId: "child" });
       lifecycleViews.snapshots = {
         active: withAncestor(family(tab, true)),
-        archived: [oldParent],
         "active,archived": [oldParent, ...withAncestor(family(tab, true))],
+        archived: [oldParent],
       };
       slot.update({ activeThreadId: "child" });
       expectFamily(slot, true);
@@ -434,7 +434,7 @@ describe("new attention in a selected In flight tree", () => {
   it("shows changed PR badges while held and releases to current PR placement", async () => {
     let summary = prSummary({
       blockers: ["checks_running"],
-      checks: { failed: 0, running: 1, cancelled: 0, passed: 0, skipped: 0, failedNames: [] },
+      checks: { cancelled: 0, failed: 0, failedNames: [], passed: 0, running: 1, skipped: 0 },
     });
     const slot = mount(
       family("inflight"),
@@ -463,9 +463,9 @@ describe("new attention in a selected In flight tree", () => {
 describe("thread list slot", () => {
   it("keeps a parent aligned with its siblings and indents its child under the parent title", () => {
     const slot = mount([
-      thread({ id: "parent", displayTitle: "Parent" }),
-      thread({ id: "child", displayTitle: "Child", parentThreadId: "parent" }),
-      thread({ id: "sibling", displayTitle: "Sibling" }),
+      thread({ displayTitle: "Parent", id: "parent" }),
+      thread({ displayTitle: "Child", id: "child", parentThreadId: "parent" }),
+      thread({ displayTitle: "Sibling", id: "sibling" }),
     ]);
     const row = (title: string) =>
       slot.getByRole("link", { name: title }).closest<HTMLElement>(".group\\/row") ??
@@ -481,13 +481,13 @@ describe("thread list slot", () => {
 
   it("dims an ancestor that the archived selection leaves out and still opens it", () => {
     const slot = mount([
-      thread({ id: "live", displayTitle: "Live parent" }),
+      thread({ displayTitle: "Live parent", id: "live" }),
       thread({
-        id: "done",
-        displayTitle: "Done child",
-        parentThreadId: "live",
-        isArchived: true,
         archivedAt: 1,
+        displayTitle: "Done child",
+        id: "done",
+        isArchived: true,
+        parentThreadId: "live",
       }),
     ]);
     showLifecycle(slot, "Archived");
@@ -539,11 +539,11 @@ describe("thread list slot", () => {
   it("pages archived threads and handles loading, errors, emptiness and exhaustion", () => {
     const fetchNextPage = vi.fn().mockResolvedValue(undefined);
     const page = {
-      status: "ready" as const,
-      hasNextPage: true,
-      isFetchingNextPage: false,
-      isFetchNextPageError: false,
       fetchNextPage,
+      hasNextPage: true,
+      isFetchNextPageError: false,
+      isFetchingNextPage: false,
+      status: "ready" as const,
     };
     const first = mount([thread({ isArchived: true })], { experimental_archived: page });
     showLifecycle(first, "Archived");
@@ -554,14 +554,14 @@ describe("thread list slot", () => {
     expect(fetchNextPage).toHaveBeenCalledTimes(2);
     first.lifecycle.unmount();
     const loading = mount([], {
-      experimental_archived: { ...page, status: "loading", isFetchingNextPage: true },
+      experimental_archived: { ...page, isFetchingNextPage: true, status: "loading" },
     });
     showLifecycle(loading, "Archived");
     expect(loading.getByRole("status").textContent).toContain("Loading archived");
     expect(loading.queryByRole("button", { name: "Show more" })).toBeNull();
     loading.lifecycle.unmount();
     const error = mount([], {
-      experimental_archived: { ...page, status: "error", isFetchNextPageError: true },
+      experimental_archived: { ...page, isFetchNextPageError: true, status: "error" },
     });
     showLifecycle(error, "Archived");
     expect(error.getByRole("alert").textContent).toContain("Archived threads");
@@ -569,8 +569,8 @@ describe("thread list slot", () => {
     expect(fetchNextPage).toHaveBeenCalledTimes(3);
     error.lifecycle.unmount();
     const initialError = mount([], {
+      experimental_archived: { ...page, hasNextPage: false, status: "error" },
       status: "error",
-      experimental_archived: { ...page, status: "error", hasNextPage: false },
     });
     showLifecycle(initialError, "Archived");
     fireEvent.click(initialError.getByRole("button", { name: "Retry archive" }));
@@ -584,10 +584,10 @@ describe("thread list slot", () => {
   it("windows large lists and excludes offscreen and collapsed PR consumers", () => {
     const rows = Array.from({ length: 240 }, (_, index) =>
       thread({
-        id: `t${index}`,
         displayTitle: `Thread ${index}`,
-        updatedAt: 240 - index,
+        id: `t${index}`,
         isUnread: true,
+        updatedAt: 240 - index,
       }),
     );
     const slot = mount(rows);
@@ -604,13 +604,13 @@ describe("thread list slot", () => {
   });
   it("shows activity, selected/unread, draft or plugin status, and shortcut cues", () => {
     const busy = thread({
-      status: "active",
-      runtimeStatus: "active",
-      isUnread: true,
+      activity: { backgroundAgents: 1, backgroundCommands: 0, planMode: 0, workflows: 2 },
       indicator: "waiting-for-input",
       indicatorLabel: "Thread needs user input",
+      isUnread: true,
       queuedWork: "waiting",
-      activity: { workflows: 2, backgroundAgents: 1, backgroundCommands: 0, planMode: 0 },
+      runtimeStatus: "active",
+      status: "active",
     });
     const slot = mount(
       [busy],
@@ -618,7 +618,7 @@ describe("thread list slot", () => {
       {
         sidebarDraftThreadIds: ["t1"],
         sidebarRowStatuses: { t1: { icon: "Clock", label: "Scheduled", tone: "running" } },
-        sidebarShortcuts: { t1: { label: "⌘1", ariaKeyshortcuts: "Meta+1" } },
+        sidebarShortcuts: { t1: { ariaKeyshortcuts: "Meta+1", label: "⌘1" } },
       },
       { activeThreadId: "t1" },
     );
@@ -638,15 +638,15 @@ describe("thread list slot", () => {
   });
   it("marks a running thread and shows its branch when nothing else needs saying", () => {
     const environment = {
-      id: "e1",
-      name: "Worktree",
       branchName: "feature/sidebar",
-      path: "/tmp/feature",
+      id: "e1",
       isWorktree: true,
+      name: "Worktree",
+      path: "/tmp/feature",
       providerId: null,
       workspaceDisplayKind: null,
     };
-    const slot = mount([thread({ status: "active", runtimeStatus: "active", environment })]);
+    const slot = mount([thread({ environment, runtimeStatus: "active", status: "active" })]);
     showTab(slot, "All");
     const working = slot.getByTitle("Thread active");
     expect(working.querySelector(".sr-only")?.textContent).toBe("Working");
@@ -696,7 +696,7 @@ describe("thread list slot", () => {
   it("badges project headers and scopes new threads to projects only", () => {
     const onNavigate = vi.fn();
     const slot = mount(
-      [thread(), thread({ id: "t2", displayTitle: "Asks", indicator: "waiting-for-input" })],
+      [thread(), thread({ displayTitle: "Asks", id: "t2", indicator: "waiting-for-input" })],
       {},
       {},
       { onNavigate },
@@ -705,7 +705,7 @@ describe("thread list slot", () => {
     fireEvent.click(slot.getByRole("button", { name: "New thread in Sample project" }));
     expect(slot.inspection.threadActionCalls).toContainEqual({
       method: "openNewThread",
-      options: { projectId: "p1", focusPrompt: true },
+      options: { focusPrompt: true, projectId: "p1" },
     });
     expect(onNavigate).toHaveBeenCalledOnce();
     expect(slot.queryByRole("button", { name: "New thread in Needs you" })).toBeNull();
@@ -715,7 +715,7 @@ describe("thread list slot", () => {
   it("lists quiet threads with the others and counts only the Needs you group", () => {
     const slot = mount([
       thread(),
-      thread({ id: "t2", displayTitle: "Asks", hasPendingInteraction: true }),
+      thread({ displayTitle: "Asks", hasPendingInteraction: true, id: "t2" }),
     ]);
     showTab(slot, "All");
     expect(slot.getByRole("link", { name: /Prepare release/ })).toBeTruthy();
@@ -740,8 +740,8 @@ describe("thread list slot", () => {
       },
     };
     const pinned = [
-      thread({ id: "t1", isPinned: true, pinnedAt: 10, pinSortKey: "a" }),
-      thread({ id: "t2", displayTitle: "Second", isPinned: true, pinnedAt: 9, pinSortKey: "b" }),
+      thread({ id: "t1", isPinned: true, pinSortKey: "a", pinnedAt: 10 }),
+      thread({ displayTitle: "Second", id: "t2", isPinned: true, pinSortKey: "b", pinnedAt: 9 }),
     ];
     const slot = mount(pinned, {}, { sdk });
     const open = () =>
@@ -749,9 +749,9 @@ describe("thread list slot", () => {
     open();
     fireEvent.click(screen.getByRole("menuitem", { name: "Move down" }));
     expect(sdk.threads.reorderPinned).toHaveBeenCalledWith({
-      threadId: "t1",
-      previousThreadId: "t2",
       nextThreadId: null,
+      previousThreadId: "t2",
+      threadId: "t1",
     });
     open();
     fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
@@ -769,8 +769,8 @@ describe("thread list slot", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Mark unread" }));
     expect(slot.inspection.threadActionCalls).toContainEqual({
       method: "setRead",
-      threadId: "t1",
       read: false,
+      threadId: "t1",
     });
     open();
     fireEvent.click(screen.getByRole("menuitem", { name: "Archive" }));
@@ -790,22 +790,22 @@ describe("thread list slot", () => {
     const slot = mount(
       [
         thread({
-          id: "first",
           displayTitle: "First",
+          id: "first",
           isPinned: true,
-          pinnedAt: 3,
           pinSortKey: "a",
+          pinnedAt: 3,
         }),
-        thread({ id: "parent", displayTitle: "Parent" }),
+        thread({ displayTitle: "Parent", id: "parent" }),
         thread({
-          id: "child",
           displayTitle: "Pinned child",
-          parentThreadId: "parent",
+          id: "child",
           isPinned: true,
-          pinnedAt: 2,
+          parentThreadId: "parent",
           pinSortKey: "b",
+          pinnedAt: 2,
         }),
-        thread({ id: "last", displayTitle: "Last", isPinned: true, pinnedAt: 1, pinSortKey: "c" }),
+        thread({ displayTitle: "Last", id: "last", isPinned: true, pinSortKey: "c", pinnedAt: 1 }),
       ],
       {},
       { sdk },
@@ -813,9 +813,9 @@ describe("thread list slot", () => {
     fireEvent.click(slot.getByRole("button", { name: "Actions for First" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Move down" }));
     expect(sdk.threads.reorderPinned).toHaveBeenCalledWith({
-      threadId: "first",
-      previousThreadId: "last",
       nextThreadId: null,
+      previousThreadId: "last",
+      threadId: "first",
     });
     fireEvent.click(slot.getByRole("button", { name: "Actions for Pinned child" }));
     expect(screen.queryByRole("menuitem", { name: "Move up" })).toBeNull();
@@ -840,19 +840,19 @@ describe("thread list slot", () => {
   });
   it("uses public SDK operations for section changes and unarchiving", () => {
     const sdk = {
-      threads: {
-        update: vi.fn(() => Promise.resolve({} as never)),
-        unarchive: vi.fn(() => Promise.resolve({} as never)),
-      },
       threadSections: {
         create: vi.fn(() => Promise.resolve({} as never)),
+        update: vi.fn(() => Promise.resolve({} as never)),
+      },
+      threads: {
+        unarchive: vi.fn(() => Promise.resolve({} as never)),
         update: vi.fn(() => Promise.resolve({} as never)),
       },
     };
     const slot = mount(
       [thread({ isArchived: true })],
       {
-        sections: [{ id: "s1", name: "Later", createdAt: 1, updatedAt: 1 }],
+        sections: [{ createdAt: 1, id: "s1", name: "Later", updatedAt: 1 }],
       },
       { sdk },
     );
@@ -860,7 +860,7 @@ describe("thread list slot", () => {
     chooseOption(slot, "Section");
     fireEvent.click(slot.getByRole("button", { name: "Actions for Prepare release" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Move to Later" }));
-    expect(sdk.threads.update).toHaveBeenCalledWith({ threadId: "t1", sectionId: "s1" });
+    expect(sdk.threads.update).toHaveBeenCalledWith({ sectionId: "s1", threadId: "t1" });
     fireEvent.click(slot.getByRole("button", { name: "Actions for Prepare release" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Unarchive" }));
     expect(sdk.threads.unarchive).toHaveBeenCalledWith({ threadId: "t1" });
@@ -876,7 +876,7 @@ describe("thread list slot", () => {
     const sdk = { threadSections: { update: vi.fn(() => Promise.resolve({} as never)) } };
     const slot = mount(
       [],
-      { sections: [{ id: "s1", name: "Later", createdAt: 1, updatedAt: 1 }] },
+      { sections: [{ createdAt: 1, id: "s1", name: "Later", updatedAt: 1 }] },
       { sdk },
     );
     chooseOption(slot, "Section");
@@ -891,7 +891,7 @@ describe("thread list slot", () => {
     fireEvent.click(slot.getByRole("button", { name: "New thread in Later" }));
     expect(slot.inspection.threadActionCalls).toContainEqual({
       method: "openNewThread",
-      options: { sectionId: "s1", focusPrompt: true },
+      options: { focusPrompt: true, sectionId: "s1" },
     });
   });
   it("keeps native link semantics, keyboard targets, split drag and compact navigation", () => {
@@ -919,8 +919,8 @@ describe("thread list slot", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Open in split" }));
     expect(slot.inspection.threadActionCalls).toContainEqual({
       method: "open",
-      threadId: "t1",
       options: { split: true },
+      threadId: "t1",
     });
   });
   it("opens the badge's thread and requests its PR tab without an external link", async () => {
@@ -952,8 +952,8 @@ describe("thread list slot", () => {
       withSummaries({
         t1: prSummary({
           blockers: ["conflicts", "checks_running", "review_required"],
-          checks: { failed: 0, running: 1, cancelled: 0, passed: 0, skipped: 0, failedNames: [] },
-          reviewers: { pending: 2, approved: 0, changesRequested: 0, pendingNames: ["ana", "bob"] },
+          checks: { cancelled: 0, failed: 0, failedNames: [], passed: 0, running: 1, skipped: 0 },
+          reviewers: { approved: 0, changesRequested: 0, pending: 2, pendingNames: ["ana", "bob"] },
         }),
       }),
       { onNavigate },
@@ -1003,7 +1003,7 @@ describe("thread list slot", () => {
   it("targets the clicked row when several threads share a PR", async () => {
     const shared = prSummary({ blockers: ["checks_failed"] });
     const slot = mount(
-      [thread({ id: "t1" }), thread({ id: "t2", displayTitle: "Second" })],
+      [thread({ id: "t1" }), thread({ displayTitle: "Second", id: "t2" })],
       {},
       withSummaries({ t1: shared, t2: shared }),
     );
@@ -1041,8 +1041,8 @@ describe("thread list slot", () => {
     const slot = mount(
       [
         thread({ id: "t1" }),
-        thread({ id: "t2", displayTitle: "Second" }),
-        thread({ id: "t3", displayTitle: "No PR" }),
+        thread({ displayTitle: "Second", id: "t2" }),
+        thread({ displayTitle: "No PR", id: "t3" }),
       ],
       {},
       withSummaries({ t1: shared, t2: shared }),
@@ -1063,8 +1063,8 @@ describe("thread list slot", () => {
       withSummaries({
         t1: prSummary({
           blockers: ["review_required"],
-          checks: { failed: 0, running: 0, cancelled: 0, passed: 4, skipped: 0, failedNames: [] },
-          reviewers: { pending: 1, approved: 0, changesRequested: 0, pendingNames: ["ana"] },
+          checks: { cancelled: 0, failed: 0, failedNames: [], passed: 4, running: 0, skipped: 0 },
+          reviewers: { approved: 0, changesRequested: 0, pending: 1, pendingNames: ["ana"] },
         }),
       }),
     );
@@ -1118,9 +1118,9 @@ describe("thread list slot", () => {
   it("shows three tabs without counts and only the threads of the selected tab", async () => {
     const slot = mount(
       [
-        thread({ id: "t1", displayTitle: "Idle" }),
-        thread({ id: "t2", displayTitle: "Busy", status: "active" }),
-        thread({ id: "t3", displayTitle: "Waits on CI" }),
+        thread({ displayTitle: "Idle", id: "t1" }),
+        thread({ displayTitle: "Busy", id: "t2", status: "active" }),
+        thread({ displayTitle: "Waits on CI", id: "t3" }),
       ],
       {},
       withSummaries({ t3: prSummary({ blockers: ["checks_running"] }) }),
@@ -1183,8 +1183,8 @@ describe("thread list slot", () => {
   });
   it("keeps a parent in flight only while its child runs", () => {
     const rows = (status: "active" | "idle") => [
-      thread({ id: "t1", displayTitle: "Parent" }),
-      thread({ id: "t2", displayTitle: "Child", parentThreadId: "t1", status }),
+      thread({ displayTitle: "Parent", id: "t1" }),
+      thread({ displayTitle: "Child", id: "t2", parentThreadId: "t1", status }),
     ];
     const running = mount(rows("active"));
     expect(running.queryByRole("link", { name: "Parent" })).toBeNull();
@@ -1197,8 +1197,8 @@ describe("thread list slot", () => {
   });
   it("offers the archived selection only in All, and ignores it in the other tabs", () => {
     const rows = [
-      thread({ id: "t1", displayTitle: "Active work" }),
-      thread({ id: "t2", displayTitle: "Old work", isArchived: true }),
+      thread({ displayTitle: "Active work", id: "t1" }),
+      thread({ displayTitle: "Old work", id: "t2", isArchived: true }),
     ];
     const slot = mount(rows);
     fireEvent.click(slot.getByRole("button", { name: "List options" }));
@@ -1219,7 +1219,7 @@ describe("thread list slot", () => {
     const pending = (count: number) =>
       prSummary({
         blockers: ["review_required"],
-        reviewers: { pending: count, approved: 0, changesRequested: 0, pendingNames: [] },
+        reviewers: { approved: 0, changesRequested: 0, pending: count, pendingNames: [] },
       });
     const announce = () => {
       const channel = new BroadcastChannel("github-insight.summary-written");
@@ -1369,11 +1369,11 @@ describe("thread list slot", () => {
     const slot = mount([
       thread(),
       thread({
-        id: "t2",
         displayTitle: "Busy",
-        status: "active",
-        runtimeStatus: "active",
+        id: "t2",
         isUnread: true,
+        runtimeStatus: "active",
+        status: "active",
       }),
     ]);
     showTab(slot, "All");
@@ -1394,8 +1394,8 @@ describe("thread list slot", () => {
 
   it("keeps the right-hand lattice when a running parent's children collapse", () => {
     const slot = mount([
-      thread({ status: "active", runtimeStatus: "active" }),
-      thread({ id: "child", displayTitle: "Child", parentThreadId: "t1" }),
+      thread({ runtimeStatus: "active", status: "active" }),
+      thread({ displayTitle: "Child", id: "child", parentThreadId: "t1" }),
     ]);
     showTab(slot, "All");
     fireEvent.click(slot.getByRole("button", { name: "Collapse Prepare release" }));
@@ -1410,7 +1410,7 @@ describe("thread list slot", () => {
   it.each(["starting", "active", "stopping"] as const)(
     "animates the %s lifecycle state",
     (status) => {
-      const slot = mount([thread({ status, runtimeStatus: status })]);
+      const slot = mount([thread({ runtimeStatus: status, status })]);
       showTab(slot, "All");
       expect(slot.container.querySelector("[data-running-glyph]")).toBeTruthy();
     },
@@ -1418,7 +1418,7 @@ describe("thread list slot", () => {
 
   it("keeps attention cues ahead of the running animation", () => {
     const slot = mount([
-      thread({ status: "active", runtimeStatus: "active", indicator: "waiting-for-input" }),
+      thread({ indicator: "waiting-for-input", runtimeStatus: "active", status: "active" }),
     ]);
     expect(slot.container.querySelector("[data-running-glyph]")).toBeNull();
     expect(slot.container.querySelector("[data-provider-glyph]")).toBeTruthy();
@@ -1430,10 +1430,10 @@ describe("thread list slot", () => {
     const slot = mount([
       thread({
         activity: {
-          workflows: 0,
           backgroundAgents: 1,
           backgroundCommands: 0,
           planMode: 0,
+          workflows: 0,
         },
       }),
     ]);
@@ -1449,13 +1449,13 @@ describe("thread list slot", () => {
       mounted = renderSlot(
         app.threadLists[0] ?? missingValue("Missing fixture value"),
         {
-          activeThreadId: null,
           activeProjectId: null,
+          activeThreadId: null,
           isCompactViewport: false,
           onNavigate: () => {},
           searchQuery: "",
         },
-        { sidebarThreads: { threads: [thread()], projects: [project] } },
+        { sidebarThreads: { projects: [project], threads: [thread()] } },
       );
       expect(
         mounted.inspection.rpcCalls.filter(({ method }) => method === "listSnoozes"),
@@ -1465,8 +1465,8 @@ describe("thread list slot", () => {
     const withSnoozes = (snoozes: Record<string, number>, handlers: Record<string, unknown> = {}) =>
       ({
         rpc: {
-          listSummaries: () => ({ insightAvailable: true, summaries: {} }),
           listSnoozes: () => snoozeSnapshot(snoozes),
+          listSummaries: () => ({ insightAvailable: true, summaries: {} }),
           snooze: () => ({}),
           wake: () => ({}),
           ...handlers,
@@ -1497,7 +1497,7 @@ describe("thread list slot", () => {
     it("offers no snooze for a thread that needs the user or is archived", () => {
       const slot = mount([
         thread({ hasPendingInteraction: true }),
-        thread({ id: "t2", displayTitle: "Old", isArchived: true }),
+        thread({ displayTitle: "Old", id: "t2", isArchived: true }),
       ]);
       openMenu(slot);
       expect(screen.queryByRole("group", { name: "Snooze" })).toBeNull();

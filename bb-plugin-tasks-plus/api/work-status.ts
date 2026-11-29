@@ -80,11 +80,11 @@ export function createWorkStatusReader({
     const timer = setTimeout(() => closeRefresh(refresh.id), WORK_STATUS_REFRESH_TTL);
     timer.unref?.();
     const session: RefreshSession = {
-      id: refresh.id,
-      expiresAt: now().getTime() + WORK_STATUS_REFRESH_TTL,
-      reads: new Map(),
       environmentReads: new Map(),
+      expiresAt: now().getTime() + WORK_STATUS_REFRESH_TTL,
+      id: refresh.id,
       metadataReads: new Map(),
+      reads: new Map(),
       timer,
     };
     sessions.set(refresh.id, session);
@@ -139,9 +139,9 @@ export function createWorkStatusReader({
             thread.deletedAt >= 0
           ) {
             return {
-              title: thread.title,
-              execution: "removed",
               archive: "unknown",
+              execution: "removed",
+              title: thread.title,
             };
           }
           if (thread.deletedAt !== null) {
@@ -149,9 +149,6 @@ export function createWorkStatusReader({
           }
           const execution = projectThreadActivity(thread) ?? "unavailable";
           return {
-            title: thread.title,
-            execution,
-            environmentId: thread.environmentId,
             archive:
               thread.archivedAt === null
                 ? "unarchived"
@@ -160,6 +157,9 @@ export function createWorkStatusReader({
                     thread.archivedAt >= 0
                   ? "archived"
                   : "unknown",
+            environmentId: thread.environmentId,
+            execution,
+            title: thread.title,
           };
         } catch (error) {
           // Only the SDK's explicit code proves absence, never message text.
@@ -169,7 +169,7 @@ export function createWorkStatusReader({
             "code" in error &&
             error.code === "thread_not_found"
           ) {
-            return { title: null, execution: "removed", archive: "unknown" };
+            return { archive: "unknown", execution: "removed", title: null };
           }
           return null;
         }
@@ -308,8 +308,8 @@ export function createWorkStatusReader({
         try {
           return normalizeRichMetadata(
             await metadata.getPluginMetadata({
-              threadId,
               pluginId: "github-insight",
+              threadId,
             }),
           );
         } catch {
@@ -338,13 +338,13 @@ export function createWorkStatusReader({
       for (const taskId of new Set(taskIds)) {
         byTaskId[taskId] = {
           availability: "unavailable",
-          threads: [],
           observedAt: now().toISOString(),
           pullRequests: {
             availability: "unavailable",
             items: [],
             unavailableThreadIds: [],
           },
+          threads: [],
         };
         try {
           if (!store.getTask(taskId)) {
@@ -408,11 +408,11 @@ export function createWorkStatusReader({
           threads: attached.map((attachment) => {
             const observation = observations.get(attachment.threadId);
             return {
+              archive: observation?.archive ?? "unknown",
+              execution: observation?.execution ?? "unavailable",
+              presetName: attachment.presetName,
               threadId: attachment.threadId,
               title: observation?.title || attachment.title,
-              presetName: attachment.presetName,
-              execution: observation?.execution ?? "unavailable",
-              archive: observation?.archive ?? "unknown",
             };
           }),
         };

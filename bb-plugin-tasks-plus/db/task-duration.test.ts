@@ -26,15 +26,15 @@ const setup = function setup() {
   disposers.push(() => harness.dispose());
   const db = bb.storage.database();
   const store = createTasksStore(db);
-  const project = store.createProject({ name: "Duration", prefix: "DUR", color: "blue" });
+  const project = store.createProject({ color: "blue", name: "Duration", prefix: "DUR" });
   const task = (status: TaskStatus = "todo") =>
-    store.createTask({ projectId: project.id, title: "Task", status });
+    store.createTask({ projectId: project.id, status, title: "Task" });
   const duration = (taskId: string) =>
     calculateTaskDuration({
       status: (store.getTask(taskId) ?? missingValue("Expected store.getTask(taskId)")).status,
       transitions: store.listTaskStatusTransitions(taskId),
     });
-  return { db, store, task, duration };
+  return { db, duration, store, task };
 };
 
 describe("task duration through persisted history", () => {
@@ -70,57 +70,57 @@ describe("task duration through persisted history", () => {
         .run("2026-01-03T08:00:00.000Z", 6);
       expect(f.store.listTaskStatusTransitions(task.id)).toEqual([
         {
+          changedAt: "2026-01-01T00:00:00.000Z",
+          fromStatus: "todo",
           id: 1,
           taskId: task.id,
-          fromStatus: "todo",
           toStatus: "in_progress",
-          changedAt: "2026-01-01T00:00:00.000Z",
         },
         {
+          changedAt: "2026-01-04T00:00:00.000Z",
+          fromStatus: "in_progress",
           id: 3,
           taskId: task.id,
-          fromStatus: "in_progress",
           toStatus: "in_review",
-          changedAt: "2026-01-04T00:00:00.000Z",
         },
         {
+          changedAt: "2026-01-02T00:00:00.000Z",
+          fromStatus: "in_review",
           id: 4,
           taskId: task.id,
-          fromStatus: "in_review",
           toStatus: "done",
-          changedAt: "2026-01-02T00:00:00.000Z",
         },
         {
+          changedAt: "2026-01-02T00:00:00.000Z",
+          fromStatus: "done",
           id: 5,
           taskId: task.id,
-          fromStatus: "done",
           toStatus: "in_progress",
-          changedAt: "2026-01-02T00:00:00.000Z",
         },
         {
+          changedAt: "2026-01-03T08:00:00.000Z",
+          fromStatus: "in_progress",
           id: 6,
           taskId: task.id,
-          fromStatus: "in_progress",
           toStatus: "done",
-          changedAt: "2026-01-03T08:00:00.000Z",
         },
       ]);
       expect(f.store.listTaskStatusTransitions(other.id)).toEqual([
         {
+          changedAt: "2026-01-03T08:00:00.000Z",
+          fromStatus: "todo",
           id: 2,
           taskId: other.id,
-          fromStatus: "todo",
           toStatus: "in_progress",
-          changedAt: "2026-01-03T08:00:00.000Z",
         },
       ]);
       expect(f.store.listTaskStatusTransitions("missing' OR 1 = 1 --")).toEqual([]);
       expect(f.duration(task.id)).toEqual({
-        kind: "completed",
-        startedAt: "2026-01-01T00:00:00.000Z",
         completedAt: "2026-01-03T08:00:00.000Z",
-        milliseconds: 201600000,
         interrupted: false,
+        kind: "completed",
+        milliseconds: 201600000,
+        startedAt: "2026-01-01T00:00:00.000Z",
         statisticsEligible: true,
       });
     });
@@ -143,17 +143,17 @@ describe("task duration through persisted history", () => {
       expect(f.store.getTask(task.id)?.status).toBe("in_progress");
       expect(f.store.listTaskStatusTransitions(task.id)).toEqual([
         {
+          changedAt: "2026-01-01T00:00:00.000Z",
+          fromStatus: "todo",
           id: 1,
           taskId: task.id,
-          fromStatus: "todo",
           toStatus: "in_progress",
-          changedAt: "2026-01-01T00:00:00.000Z",
         },
       ]);
       expect(f.duration(task.id)).toEqual({
+        interrupted: false,
         kind: "unfinished",
         startedAt: "2026-01-01T00:00:00.000Z",
-        interrupted: false,
         statisticsEligible: false,
       });
     });
@@ -173,11 +173,11 @@ describe("task duration through persisted history", () => {
       .prepare("UPDATE task_status_transitions SET changed_at = ? WHERE id = ?")
       .run("2026-01-08T08:00:00.000Z", 4);
     expect(f.duration(task.id)).toEqual({
-      kind: "completed",
-      startedAt: "2026-01-01T00:00:00.000Z",
       completedAt: "2026-01-08T08:00:00.000Z",
-      milliseconds: 633600000,
       interrupted: true,
+      kind: "completed",
+      milliseconds: 633600000,
+      startedAt: "2026-01-01T00:00:00.000Z",
       statisticsEligible: false,
     });
   });
@@ -189,23 +189,23 @@ describe("task duration through persisted history", () => {
       .prepare("UPDATE tasks SET created_at = ?, updated_at = ? WHERE id = ?")
       .run("1900-01-01T00:00:00.000Z", "2999-01-01T00:00:00.000Z", task.id);
     expect(f.store.getTask(task.id)).toMatchObject({
-      status: "done",
       createdAt: "1900-01-01T00:00:00.000Z",
+      status: "done",
       updatedAt: "2999-01-01T00:00:00.000Z",
     });
     expect(f.store.listTaskStatusTransitions(task.id)).toEqual([]);
     expect(f.duration(task.id)).toEqual({
+      interrupted: false,
       kind: "unavailable",
       reason: "missing-start",
-      interrupted: false,
       statisticsEligible: false,
     });
     f.store.updateTask(task.id, { status: "in_progress" });
     f.store.updatePosition(task.id, { status: "done" });
     expect(f.duration(task.id)).toEqual({
+      interrupted: false,
       kind: "unavailable",
       reason: "missing-start",
-      interrupted: false,
       statisticsEligible: false,
     });
     const recorded = f.task();
@@ -221,11 +221,11 @@ describe("task duration through persisted history", () => {
       .prepare("UPDATE tasks SET created_at = ?, updated_at = ? WHERE id = ?")
       .run("1900-01-01T00:00:00.000Z", "2999-01-01T00:00:00.000Z", recorded.id);
     expect(f.duration(recorded.id)).toEqual({
-      kind: "completed",
-      startedAt: "2026-01-01T00:00:00.000Z",
       completedAt: "2026-01-01T02:00:00.000Z",
-      milliseconds: 7200000,
       interrupted: false,
+      kind: "completed",
+      milliseconds: 7200000,
+      startedAt: "2026-01-01T00:00:00.000Z",
       statisticsEligible: true,
     });
   });

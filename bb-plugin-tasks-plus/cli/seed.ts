@@ -63,25 +63,25 @@ export const seedDemo = async function seedDemo(
   const projects = await Array.fromAsync(
     [
       {
-        name: "Tasks Plugin",
-        prefix: nextPrefix("TASKS", prefixes),
         color: "blue",
         folderId: productFolder.id,
         linkedBbProjectId: linkedBbProjectId ?? null,
+        name: "Tasks Plugin",
+        prefix: nextPrefix("TASKS", prefixes),
       },
       {
-        name: "Operations",
-        prefix: nextPrefix("OPS", prefixes),
         color: "orange",
         folderId: productFolder.id,
         linkedBbProjectId: null,
+        name: "Operations",
+        prefix: nextPrefix("OPS", prefixes),
       },
       {
-        name: "Personal",
-        prefix: nextPrefix("HOME", prefixes),
         color: "violet",
         folderId: lifeFolder.id,
         linkedBbProjectId: null,
+        name: "Personal",
+        prefix: nextPrefix("HOME", prefixes),
       },
     ],
     async (input) => {
@@ -106,7 +106,7 @@ export const seedDemo = async function seedDemo(
   const labels = await Array.fromAsync(labelSpecs, async ([project, name, color]) => {
     return tasksRpcContract.createLabel.output.parse(
       await domain.createLabel(
-        tasksRpcContract.createLabel.input.parse({ projectId: project.id, name, color }),
+        tasksRpcContract.createLabel.input.parse({ color, name, projectId: project.id }),
       ),
     ).label;
   });
@@ -117,132 +117,132 @@ export const seedDemo = async function seedDemo(
   }
   const tasks: Task[] = [];
   const taskOne = await createTask(domain, {
-    projectId: tasksProject.id,
-    title: "Polish the task detail panel",
     description: "Finish the detail view and verify markdown rendering.",
-    status: "in_progress",
-    priority: "urgent",
     dueDate: "2026-07-18",
     labelIds: [ux.id],
+    priority: "urgent",
+    projectId: tasksProject.id,
+    status: "in_progress",
+    title: "Polish the task detail panel",
   });
   tasks.push(taskOne);
   tasks.push(
     await createTask(domain, {
-      projectId: tasksProject.id,
-      title: "Add CLI smoke coverage",
       description: "Cover the canonical create, list, show, and update flow.",
-      status: "in_review",
-      priority: "high",
       labelIds: [backend.id],
+      priority: "high",
+      projectId: tasksProject.id,
+      status: "in_review",
+      title: "Add CLI smoke coverage",
     }),
   );
   tasks.push(
     await createTask(domain, {
-      projectId: tasksProject.id,
-      title: "Document project linking",
-      status: "todo",
-      priority: "medium",
-      parentTaskId: taskOne.id,
       labelIds: [backend.id, ux.id],
+      parentTaskId: taskOne.id,
+      priority: "medium",
+      projectId: tasksProject.id,
+      status: "todo",
+      title: "Document project linking",
     }),
   );
   tasks.push(
     await createTask(domain, {
-      projectId: tasksProject.id,
-      title: "Archive the old prototype notes",
-      status: "done",
       priority: "low",
+      projectId: tasksProject.id,
+      status: "done",
+      title: "Archive the old prototype notes",
     }),
   );
 
   const opsParent = await createTask(domain, {
-    projectId: operationsProject.id,
-    title: "Prepare the weekly release",
     description: "Coordinate checks, notes, and the rollout window.",
-    status: "in_progress",
-    priority: "high",
     dueDate: "2026-07-19",
     labelIds: [automation.id],
+    priority: "high",
+    projectId: operationsProject.id,
+    status: "in_progress",
+    title: "Prepare the weekly release",
   });
   tasks.push(opsParent);
   tasks.push(
     await createTask(domain, {
-      projectId: operationsProject.id,
-      title: "Confirm CI is green",
-      status: "todo",
-      priority: "urgent",
+      labelIds: [automation.id],
       parentTaskId: opsParent.id,
-      labelIds: [automation.id],
+      priority: "urgent",
+      projectId: operationsProject.id,
+      status: "todo",
+      title: "Confirm CI is green",
     }),
   );
   tasks.push(
     await createTask(domain, {
-      projectId: operationsProject.id,
-      title: "Rotate staging credentials",
-      status: "backlog",
-      priority: "medium",
       labelIds: [blocked.id],
+      priority: "medium",
+      projectId: operationsProject.id,
+      status: "backlog",
+      title: "Rotate staging credentials",
     }),
   );
   tasks.push(
     await createTask(domain, {
-      projectId: operationsProject.id,
-      title: "Publish release notes",
-      status: "done",
-      priority: "low",
       labelIds: [automation.id],
+      priority: "low",
+      projectId: operationsProject.id,
+      status: "done",
+      title: "Publish release notes",
     }),
   );
 
   const homeParent = await createTask(domain, {
-    projectId: personalProject.id,
-    title: "Plan the weekend reset",
     description: "A short list for getting the house back in shape.",
-    status: "todo",
-    priority: "medium",
     labelIds: [home.id],
+    priority: "medium",
+    projectId: personalProject.id,
+    status: "todo",
+    title: "Plan the weekend reset",
   });
   tasks.push(homeParent);
   tasks.push(
     await createTask(domain, {
-      projectId: personalProject.id,
-      title: "Pick up groceries",
-      status: "todo",
-      priority: "high",
       dueDate: "2026-07-17",
+      labelIds: [errand.id],
       parentTaskId: homeParent.id,
-      labelIds: [errand.id],
+      priority: "high",
+      projectId: personalProject.id,
+      status: "todo",
+      title: "Pick up groceries",
     }),
   );
   tasks.push(
     await createTask(domain, {
-      projectId: personalProject.id,
-      title: "Repair the hallway shelf",
-      status: "backlog",
-      priority: "low",
       labelIds: [home.id],
+      priority: "low",
+      projectId: personalProject.id,
+      status: "backlog",
+      title: "Repair the hallway shelf",
     }),
   );
   tasks.push(
     await createTask(domain, {
-      projectId: personalProject.id,
-      title: "Book a dentist appointment",
-      status: "canceled",
-      priority: "none",
       labelIds: [errand.id],
+      priority: "none",
+      projectId: personalProject.id,
+      status: "canceled",
+      title: "Book a dentist appointment",
     }),
   );
 
   return {
     foldersCreated: 2,
-    projectsCreated: projects.length,
     labelsCreated: labels.length,
-    tasksCreated: tasks.length,
     linkedBbProjectId: linkedBbProjectId ?? null,
     projects: projects.map((project) => ({
       id: project.id,
       keyPrefix: project.prefix,
       name: project.name,
     })),
+    projectsCreated: projects.length,
+    tasksCreated: tasks.length,
   };
 };

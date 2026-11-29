@@ -30,13 +30,13 @@ describe("retired Orchestrator storage compatibility", () => {
       expect(updated.id).toBe(fixture.association.id);
       expect(
         db.prepare("SELECT role, primary_owner FROM task_threads WHERE id = ?").get(updated.id),
-      ).toEqual({ role: "implementation", primary_owner: 1 });
+      ).toEqual({ primary_owner: 1, role: "implementation" });
       expect(store.deleteTaskThread(updated.id)).toBe(true);
       expect(store.listTaskThreads(fixture.task.id)).toEqual([]);
       expect(readHistory(db)).toEqual(before);
     } finally {
       db.close();
-      rmSync(directory, { recursive: true, force: true });
+      rmSync(directory, { force: true, recursive: true });
     }
   });
 });
