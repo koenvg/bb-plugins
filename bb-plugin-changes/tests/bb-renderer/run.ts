@@ -49,16 +49,16 @@ const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 const checks: string[] = [];
 const candidateTargets: { targetId: string; bundleSha256: string }[] = [];
 const report: Record<string, unknown> = {
-  origin,
-  threadId,
-  environmentId: expectedEnvironment,
-  checkout: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
-  bundleSha256: hash(bundle),
-  checks,
-  browserExecutable: chromium.executablePath(),
-  candidateTargets,
   boundaries:
     "Only the candidate frontend, other plugin frontend enablement, Changes RPC responses, and panel-tab persistence are page-local fixtures. BB supplies React, Pierre, native navigation, and actual workspace reads.",
+  browserExecutable: chromium.executablePath(),
+  bundleSha256: hash(bundle),
+  candidateTargets,
+  checkout: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+  checks,
+  environmentId: expectedEnvironment,
+  origin,
+  threadId,
 };
 
 async function json<T>(path: string): Promise<T> {
@@ -73,11 +73,11 @@ function installed(list: PluginList) {
     "An enabled, compatible Changes plugin must already be running. This check never installs or reloads it.",
   );
   return {
+    app: plugin.app,
+    enabled: plugin.enabled,
     id: plugin.id,
     source: plugin.source,
-    enabled: plugin.enabled,
     status: plugin.status,
-    app: plugin.app,
   };
 }
 const before = installed(await json<PluginList>("/api/v1/plugins"));
@@ -97,13 +97,13 @@ report.savedTabsBefore = savedTabsBefore;
 
 async function candidate(browser: Browser, code: string) {
   const context = await browser.newContext({
-    viewport: { width: 1800, height: 1100 },
     serviceWorkers: "block",
+    viewport: { height: 1100, width: 1800 },
   });
   const page = await context.newPage();
   const session = await context.newCDPSession(page);
   const { targetInfo } = await session.send("Target.getTargetInfo");
-  candidateTargets.push({ targetId: targetInfo.targetId, bundleSha256: hash(code) });
+  candidateTargets.push({ bundleSha256: hash(code), targetId: targetInfo.targetId });
   await session.detach();
   const fixture = rendererFixture(
     requireFixtureValue(threadId),
@@ -133,15 +133,15 @@ async function candidate(browser: Browser, code: string) {
           item.app.bundle.jsUrl = "/__bbp215/candidate.js";
           item.app.bundle.cssUrl = "/__bbp215/candidate.css";
         } else if (item.app) {
-          item.app = { ...item.app, hasApp: false, bundle: null };
+          item.app = { ...item.app, bundle: null, hasApp: false };
         }
       }
       await route.fulfill({ json: list });
     } else if (url.pathname === "/__bbp215/candidate.js") {
       loads += 1;
-      await route.fulfill({ contentType: "text/javascript", body: code });
+      await route.fulfill({ body: code, contentType: "text/javascript" });
     } else if (url.pathname === "/__bbp215/candidate.css") {
-      await route.fulfill({ contentType: "text/css", body: css });
+      await route.fulfill({ body: css, contentType: "text/css" });
     } else if (url.pathname.startsWith("/api/v1/plugins/changes/rpc/")) {
       try {
         const result = await fixture.rpc(
@@ -174,16 +174,16 @@ async function candidate(browser: Browser, code: string) {
   await page.goto(threadUrl);
   await page.getByRole("button", { name: /^Show right panel/ }).click();
   await page.getByRole("button", { name: /^Open new tab/ }).click();
-  await page.getByRole("button", { name: "Changes", exact: true }).click();
-  const section = page.getByRole("region", { name: WORKSPACE_PATH, exact: true });
+  await page.getByRole("button", { exact: true, name: "Changes" }).click();
+  const section = page.getByRole("region", { exact: true, name: WORKSPACE_PATH });
   await expect(section.locator("diffs-container")).toBeVisible();
   assert.equal(loads, 1, "This page must load exactly the current checkout's candidate bundle");
-  return { page, context, fixture, unexpected, fileReads, section };
+  return { context, fileReads, fixture, page, section, unexpected };
 }
 
 async function filenameControl(page: Page, path: string, timeout = 10_000) {
-  const section = page.getByRole("region", { name: path, exact: true });
-  const button = section.getByRole("button", { name: `Open ${path} in file viewer`, exact: true });
+  const section = page.getByRole("region", { exact: true, name: path });
+  const button = section.getByRole("button", { exact: true, name: `Open ${path} in file viewer` });
   await expect(button).toBeVisible({ timeout });
   return button;
 }
@@ -201,7 +201,7 @@ try {
   try {
     const open = await filenameControl(good.page, WORKSPACE_PATH);
     await expect(
-      good.section.getByRole("checkbox", { name: `Viewed ${WORKSPACE_PATH}`, exact: true }),
+      good.section.getByRole("checkbox", { exact: true, name: `Viewed ${WORKSPACE_PATH}` }),
     ).not.toBeChecked();
     await good.section.screenshot({ path: resolve(evidenceDir, "filename-controls.png") });
     await expect(bad.section.locator("[data-diffs-header]")).toBeVisible();
@@ -215,8 +215,8 @@ try {
     assert(rejected, "The visibility gate accepted the unsupported filename slot");
     await expect(
       bad.section.getByRole("button", {
-        name: `Open ${WORKSPACE_PATH} in file viewer`,
         exact: true,
+        name: `Open ${WORKSPACE_PATH} in file viewer`,
       }),
     ).toHaveCount(0);
     checks.push(
@@ -244,15 +244,15 @@ try {
           .getByText(WORKSPACE_TEXT, { exact: true })
           .screenshot({ path: resolve(evidenceDir, "native-file-content.png") });
       }
-      await good.page.getByRole("button", { name: "Changes", exact: true }).click();
+      await good.page.getByRole("button", { exact: true, name: "Changes" }).click();
       await expect(
         good.section.getByRole("button", {
-          name: `Toggle diff for ${WORKSPACE_PATH}`,
           exact: true,
+          name: `Toggle diff for ${WORKSPACE_PATH}`,
         }),
       ).toHaveAttribute("aria-expanded", "true");
       await expect(
-        good.section.getByRole("checkbox", { name: `Viewed ${WORKSPACE_PATH}`, exact: true }),
+        good.section.getByRole("checkbox", { exact: true, name: `Viewed ${WORKSPACE_PATH}` }),
       ).not.toBeChecked();
     }
     checks.push("Open-file activation preserves expanded and unviewed state.");
@@ -262,12 +262,12 @@ try {
     );
     await expect(patchLine).toBeVisible();
     const viewed = good.section.getByRole("checkbox", {
-      name: `Viewed ${WORKSPACE_PATH}`,
       exact: true,
+      name: `Viewed ${WORKSPACE_PATH}`,
     });
     await viewed.check();
     await expect(
-      good.section.getByRole("button", { name: `Expand ${WORKSPACE_PATH}`, exact: true }),
+      good.section.getByRole("button", { exact: true, name: `Expand ${WORKSPACE_PATH}` }),
     ).toBeVisible();
     await expect(patchLine).not.toBeVisible();
     await open.click();
@@ -276,17 +276,17 @@ try {
         .locator("[data-file-preview-scroll-container]")
         .getByText(WORKSPACE_TEXT, { exact: true }),
     ).toBeVisible();
-    await good.page.getByRole("button", { name: "Changes", exact: true }).click();
+    await good.page.getByRole("button", { exact: true, name: "Changes" }).click();
     await expect(viewed).toBeChecked();
     await expect(
-      good.section.getByRole("button", { name: `Expand ${WORKSPACE_PATH}`, exact: true }),
+      good.section.getByRole("button", { exact: true, name: `Expand ${WORKSPACE_PATH}` }),
     ).toBeVisible();
     await good.section
-      .getByRole("button", { name: `Toggle diff for ${WORKSPACE_PATH}`, exact: true })
+      .getByRole("button", { exact: true, name: `Toggle diff for ${WORKSPACE_PATH}` })
       .click();
     await expect(viewed).toBeChecked();
     await expect(
-      good.section.getByRole("button", { name: `Collapse ${WORKSPACE_PATH}`, exact: true }),
+      good.section.getByRole("button", { exact: true, name: `Collapse ${WORKSPACE_PATH}` }),
     ).toBeVisible();
     await expect(patchLine).toBeVisible();
     await viewed.uncheck();
@@ -294,7 +294,7 @@ try {
       "Viewed collapses the real diff. Filename expansion preserves Viewed. Unchecking restores the diff.",
     );
     await good.page
-      .getByRole("combobox", { name: "Diff target", exact: true })
+      .getByRole("combobox", { exact: true, name: "Diff target" })
       .selectOption("branch_committed");
     await expect
       .poll(
@@ -308,7 +308,7 @@ try {
         .locator("[data-file-preview-scroll-container]")
         .getByText(WORKSPACE_TEXT, { exact: true }),
     ).toBeVisible();
-    await good.page.getByRole("button", { name: "Changes", exact: true }).click();
+    await good.page.getByRole("button", { exact: true, name: "Changes" }).click();
     checks.push("A historical diff target still opens the live workspace file, not patch content.");
     const deleted = await filenameControl(good.page, DELETED_PATH);
     await expect(deleted).toBeDisabled();
@@ -321,28 +321,28 @@ try {
     checks.push(
       "Deleted-file activation is disabled. Renamed files open the current path and actual content.",
     );
-    await good.page.getByRole("button", { name: "Changes", exact: true }).click();
-    const contextSection = good.page.getByRole("region", { name: CONTEXT_PATH, exact: true });
+    await good.page.getByRole("button", { exact: true, name: "Changes" }).click();
+    const contextSection = good.page.getByRole("region", { exact: true, name: CONTEXT_PATH });
     await contextSection.locator('[data-column-number="200"]').last().hover();
     await contextSection.locator("[data-utility-button]").click();
     await contextSection
-      .getByRole("textbox", { name: "Comment", exact: true })
+      .getByRole("textbox", { exact: true, name: "Comment" })
       .fill("Original diff comment survives context loading.");
-    await contextSection.getByRole("button", { name: "Add to review", exact: true }).click();
+    await contextSection.getByRole("button", { exact: true, name: "Add to review" }).click();
     const existingComment = contextSection.getByText(
       "Original diff comment survives context loading.",
       { exact: true },
     );
     await expect(existingComment).toBeVisible();
     for (const view of ["Unified view", "Split view"] as const) {
-      await good.page.getByRole("button", { name: view, exact: true }).click();
-      await good.page.getByRole("button", { name: "Refresh", exact: true }).click();
-      const load = contextSection.getByRole("button", { name: "Load context", exact: true });
+      await good.page.getByRole("button", { exact: true, name: view }).click();
+      await good.page.getByRole("button", { exact: true, name: "Refresh" }).click();
+      const load = contextSection.getByRole("button", { exact: true, name: "Load context" });
       await expect(load).toBeEnabled();
       await expect(contextSection.locator("[data-expand-button]")).toHaveCount(0);
       good.fixture.failNextContext("read");
       await load.click();
-      const retry = contextSection.getByRole("button", { name: "Retry context", exact: true });
+      const retry = contextSection.getByRole("button", { exact: true, name: "Retry context" });
       await expect(retry).toBeEnabled();
       await expect(contextSection.getByRole("status")).toHaveText("Could not load context. Retry.");
       await expect(contextSection.getByText("new value", { exact: true }).first()).toBeVisible();
@@ -350,10 +350,10 @@ try {
       await good.page.keyboard.press("Enter");
       await expect(contextSection.getByText("unchanged line 1", { exact: true })).toHaveCount(0);
       const above = contextSection
-        .getByRole("button", { name: "Expand unchanged lines above", exact: true })
+        .getByRole("button", { exact: true, name: "Expand unchanged lines above" })
         .first();
       const below = contextSection
-        .getByRole("button", { name: "Expand unchanged lines below", exact: true })
+        .getByRole("button", { exact: true, name: "Expand unchanged lines below" })
         .first();
       await expect(above).toBeVisible();
       await expect(below).toBeVisible();
@@ -380,7 +380,7 @@ try {
       await contextSection.locator("[data-utility-button]").click();
       await expect(existingComment).toBeVisible();
       await expect(
-        good.page.getByRole("button", { name: "Send feedback (1)", exact: true }),
+        good.page.getByRole("button", { exact: true, name: "Send feedback (1)" }),
       ).toBeVisible();
       await expect(contextSection.getByRole("status")).toHaveText(
         "Revealed context is read-only. Comment on a line in the original diff.",
@@ -391,22 +391,22 @@ try {
         path: resolve(evidenceDir, `${view === "Unified view" ? "unified" : "split"}-context.png`),
       });
       const collapseLoaded = contextSection.getByRole("button", {
-        name: `Collapse ${CONTEXT_PATH}`,
         exact: true,
+        name: `Collapse ${CONTEXT_PATH}`,
       });
       await collapseLoaded.focus();
       await good.page.keyboard.press("Enter");
       const expandLoaded = contextSection.getByRole("button", {
-        name: `Expand ${CONTEXT_PATH}`,
         exact: true,
+        name: `Expand ${CONTEXT_PATH}`,
       });
       await expect(expandLoaded).toBeFocused();
       await good.page.keyboard.press("Enter");
-      await contextSection.getByRole("button", { name: "Load context", exact: true }).click();
+      await contextSection.getByRole("button", { exact: true, name: "Load context" }).click();
       await expect(above).toBeVisible();
       const viewedLoaded = contextSection.getByRole("checkbox", {
-        name: `Viewed ${CONTEXT_PATH}`,
         exact: true,
+        name: `Viewed ${CONTEXT_PATH}`,
       });
       await viewedLoaded.focus();
       await good.page.keyboard.press("Space");
@@ -419,8 +419,8 @@ try {
         `${view} loads lazily, retains the partial diff on failure, retries with Enter, and expands native above/below controls using keyboard and pointer. Revealed lines refuse comments with visible feedback. Loaded-context Collapse and Viewed controls retain keyboard focus.`,
       );
     }
-    await good.page.getByRole("button", { name: "Refresh", exact: true }).click();
-    const loadContext = contextSection.getByRole("button", { name: "Load context", exact: true });
+    await good.page.getByRole("button", { exact: true, name: "Refresh" }).click();
+    const loadContext = contextSection.getByRole("button", { exact: true, name: "Load context" });
     await expect(loadContext).toBeEnabled();
     const release = good.fixture.deferNextContext();
     const previousCalls = good.fixture.calls.filter(
@@ -430,7 +430,7 @@ try {
     await expect
       .poll(() => good.fixture.calls.filter((call) => call.method === "getTextContext").length)
       .toBe(previousCalls + 1);
-    await good.page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await good.page.getByRole("button", { exact: true, name: "Refresh" }).click();
     await expect(loadContext).toBeEnabled();
     const lateResponse = good.page.waitForResponse((response) =>
       response.url().endsWith("/rpc/getTextContext"),
@@ -445,7 +445,7 @@ try {
       "Context does not match this diff. Refresh changes.",
     );
     await expect(
-      contextSection.getByRole("button", { name: "Load context", exact: true }),
+      contextSection.getByRole("button", { exact: true, name: "Load context" }),
     ).toBeDisabled();
     checks.push(
       "Refresh invalidates an in-flight context response. A stale snapshot retains the partial diff and asks for refresh.",

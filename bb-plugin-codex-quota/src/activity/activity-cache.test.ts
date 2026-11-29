@@ -6,7 +6,7 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const time = Date.UTC(2026, 3, 23, 12);
 const snapshot = requireFixtureValue(normalizeActivity({ stats: { lifetime_tokens: 12 } }, time));
-const ok = async (): Promise<ActivityRead> => ({ status: "ok", snapshot });
+const ok = async (): Promise<ActivityRead> => ({ snapshot, status: "ok" });
 const same = async () => "a";
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -23,12 +23,12 @@ describe("independent host-private activity cache", () => {
     now += 300_000;
     expect(cache.peek("a").state).toBe("stale");
     expect(
-      (await cache.read("a", async () => ({ status: "service", snapshot: null }), same)).snapshot
+      (await cache.read("a", async () => ({ snapshot: null, status: "service" }), same)).snapshot
         ?.observedAt,
     ).toBe(snapshot.observedAt);
     expect(cache.peek("a").reason).toBe("service");
     now = time + 86_400_000;
-    expect(cache.peek("a")).toEqual({ state: "unavailable", reason: "expired", snapshot: null });
+    expect(cache.peek("a")).toEqual({ reason: "expired", snapshot: null, state: "unavailable" });
   });
   it("coalesces forced reads, throttles failures, and rechecks every cached/coalesced return", async () => {
     let now = time;
@@ -46,7 +46,7 @@ describe("independent host-private activity cache", () => {
     };
     const first = cache.read("a", load, recheck, true);
     const second = cache.read("a", load, recheck, true);
-    delayed.resolve({ status: "ok", snapshot });
+    delayed.resolve({ snapshot, status: "ok" });
     await Promise.all([first, second]);
     expect(calls).toBe(1);
     expect(checks).toBeGreaterThanOrEqual(2);
@@ -57,7 +57,7 @@ describe("independent host-private activity cache", () => {
       "a",
       async () => {
         calls += 1;
-        return { status: "network", snapshot: null };
+        return { snapshot: null, status: "network" };
       },
       recheck,
       true,
@@ -91,7 +91,7 @@ describe("independent host-private activity cache", () => {
     const first = cache.read("a", () => held.promise, same);
     now += 30_000;
     await cache.read("b", ok, async () => "b");
-    held.resolve({ status: "ok", snapshot });
+    held.resolve({ snapshot, status: "ok" });
     expect((await first).snapshot).toBeNull();
     expect(cache.peek("b").snapshot).toEqual(snapshot);
   });
@@ -105,7 +105,7 @@ describe("independent host-private activity cache", () => {
     expect((await second).reason).toBe("selection-changed");
     cache.dispose();
     expect((await first).snapshot).toBeNull();
-    held.resolve({ status: "ok", snapshot });
+    held.resolve({ snapshot, status: "ok" });
     expect((await cache.read("a", ok, same)).snapshot).toBeNull();
   });
   it("disposes a pending cached-return identity check immediately", async () => {

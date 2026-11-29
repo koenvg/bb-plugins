@@ -24,10 +24,10 @@ try {
     join(agentDir, "auth.json"),
     JSON.stringify({
       "openai-codex": {
-        type: "oauth",
         access,
-        refresh: "synthetic-refresh-token",
         expires: Date.now() + (refresh ? 1000 : 3_600_000),
+        refresh: "synthetic-refresh-token",
+        type: "oauth",
       },
     }),
     { mode: 0o600 },
@@ -44,8 +44,8 @@ try {
       return new Response(
         JSON.stringify({
           access_token: refreshedAccess,
-          refresh_token: "synthetic-rotated-refresh",
           expires_in: 3600,
+          refresh_token: "synthetic-rotated-refresh",
         }),
       );
     }

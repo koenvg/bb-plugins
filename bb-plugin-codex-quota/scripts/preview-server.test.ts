@@ -14,10 +14,10 @@ test("owned preview shutdown and occupied-port failure preserve other receipts",
     spawn(process.execPath, ["scripts/preview-server.mjs"], {
       env: {
         ...process.env,
-        TMPDIR: parent,
-        TMP: parent,
-        TEMP: parent,
         CODEX_QUOTA_PREVIEW_PORT: port,
+        TEMP: parent,
+        TMP: parent,
+        TMPDIR: parent,
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -88,6 +88,6 @@ test("owned preview shutdown and occupied-port failure preserve other receipts",
       server.kill("SIGTERM");
       await closed;
     }
-    await rm(parent, { recursive: true, force: true });
+    await rm(parent, { force: true, recursive: true });
   }
 }, 20_000);

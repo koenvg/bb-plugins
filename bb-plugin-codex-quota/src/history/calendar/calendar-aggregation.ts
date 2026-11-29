@@ -165,21 +165,21 @@ export function aggregateDays(
     }
     row.capturedCost = safeCapturedSum(row.capturedCost);
     return {
-      date: day.date,
-      totalTokens: row.totalTokens,
-      capturedCost: row.capturedCost,
-      pricedEvents: row.pricedEvents,
-      events: row.events,
-      pricedEntities: row.pricedEntities,
       activeEntities: row.activeEntities,
-      detailMissing: row.detailMissing,
-      input: row.input,
-      output: row.output,
-      reasoning: row.reasoning,
       cacheRead: row.cacheRead,
       cacheWrite: row.cacheWrite,
-      models,
+      capturedCost: row.capturedCost,
+      date: day.date,
+      detailMissing: row.detailMissing,
+      events: row.events,
+      input: row.input,
       modelCosts,
+      models,
+      output: row.output,
+      pricedEntities: row.pricedEntities,
+      pricedEvents: row.pricedEvents,
+      reasoning: row.reasoning,
+      totalTokens: row.totalTokens,
     };
   });
 }

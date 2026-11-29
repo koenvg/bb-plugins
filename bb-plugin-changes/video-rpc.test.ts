@@ -5,15 +5,15 @@ import plugin from "./server";
 const head = "1111111111111111111111111111111111111111";
 const base = "2222222222222222222222222222222222222222";
 const file = {
+  additions: 0,
+  binary: true,
+  deletions: 0,
+  loadMode: "auto",
   path: "new.mp4",
   previousPath: "old.mp4",
   status: "renamed",
-  binary: true,
-  additions: 0,
-  deletions: 0,
-  loadMode: "auto",
 };
-const ready = { kind: "ready", mime: "video/mp4", content: "AAAAAGZ0eXBpc29t", sizeBytes: 12 };
+const ready = { content: "AAAAAGZ0eXBpc29t", kind: "ready", mime: "video/mp4", sizeBytes: 12 };
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
   await Promise.all(disposers.splice(0).map((dispose) => dispose()));
@@ -21,16 +21,16 @@ afterEach(async () => {
 async function setup() {
   const read = vi.fn(async () => ready);
   const { bb, harness } = createFakePluginHost({
+    experimental_callHostRpc: read,
     pluginId: "changes",
     sdk: {
-      threads: {
-        get: async ({ threadId }) => makeThreadResponse({ id: threadId, environmentId: "env-1" }),
-      },
       environments: {
         get: async () => ({ hostId: "remote-host", path: "/remote/worktree" }) as never,
       },
+      threads: {
+        get: async ({ threadId }) => makeThreadResponse({ environmentId: "env-1", id: threadId }),
+      },
     },
-    experimental_callHostRpc: read,
   });
   await plugin(bb);
   disposers.push(() => harness.dispose());
@@ -38,19 +38,18 @@ async function setup() {
 }
 describe("Changes video public RPC", () => {
   it.each([
-    ["all", "before", { kind: "commit", sha: base, firstParent: false }, "old.mp4"],
+    ["all", "before", { firstParent: false, kind: "commit", sha: base }, "old.mp4"],
     ["all", "after", { kind: "working-tree" }, "new.mp4"],
-    ["uncommitted", "before", { kind: "commit", sha: head, firstParent: false }, "old.mp4"],
+    ["uncommitted", "before", { firstParent: false, kind: "commit", sha: head }, "old.mp4"],
     ["uncommitted", "after", { kind: "working-tree" }, "new.mp4"],
-    ["branch_committed", "before", { kind: "commit", sha: base, firstParent: false }, "old.mp4"],
-    ["branch_committed", "after", { kind: "commit", sha: head, firstParent: false }, "new.mp4"],
-    ["commit", "before", { kind: "commit", sha: base, firstParent: true }, "old.mp4"],
-    ["commit", "after", { kind: "commit", sha: base, firstParent: false }, "new.mp4"],
+    ["branch_committed", "before", { firstParent: false, kind: "commit", sha: base }, "old.mp4"],
+    ["branch_committed", "after", { firstParent: false, kind: "commit", sha: head }, "new.mp4"],
+    ["commit", "before", { firstParent: true, kind: "commit", sha: base }, "old.mp4"],
+    ["commit", "after", { firstParent: false, kind: "commit", sha: base }, "new.mp4"],
   ])("pins %s %s on the actual host", async (kind, side, revision, path) => {
     const { harness } = await setup();
     expect(
       await harness.behavior.callRpc("getVideo", {
-        threadId: "thread",
         basis: {
           environmentId: "env-1",
           headSha: head,
@@ -59,19 +58,20 @@ describe("Changes video public RPC", () => {
         },
         file,
         side,
+        threadId: "thread",
       }),
     ).toEqual(ready);
     expect(
       harness.experimental_hostRpcCalls.map(({ method, input, hostId }) => ({
-        method,
-        input,
         hostId,
+        input,
+        method,
       })),
     ).toEqual([
       {
-        method: "readVideo",
-        input: { root: "/remote/worktree", path, revision },
         hostId: "remote-host",
+        input: { path, revision, root: "/remote/worktree" },
+        method: "readVideo",
       },
     ]);
     expect(harness.inspection.sdk.callsTo("environments.diffFile")).toHaveLength(0);
@@ -84,7 +84,6 @@ describe("Changes video public RPC", () => {
     const { harness, read } = await setup();
     expect(
       await harness.behavior.callRpc("getVideo", {
-        threadId: "thread",
         basis: {
           environmentId: "env-1",
           headSha: head,
@@ -93,6 +92,7 @@ describe("Changes video public RPC", () => {
         },
         file: { ...file, status },
         side,
+        threadId: "thread",
       }),
     ).toEqual({ kind: "absent" });
     expect(read).not.toHaveBeenCalled();
@@ -105,10 +105,10 @@ describe("Changes video public RPC", () => {
     ]) {
       expect(
         await harness.behavior.callRpc("getVideo", {
-          threadId: "thread",
           basis: { environmentId, headSha: head, mergeBaseRef: base, target: { kind: "all" } },
           file: { ...file, path },
           side: "after",
+          threadId: "thread",
         }),
       ).toMatchObject({ kind: "error" });
     }

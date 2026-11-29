@@ -15,8 +15,8 @@ afterEach(async () => {
 });
 const projects = ["enabled", "disabled", "prompt_only", "absent", "new_prompt"].map((id) => ({
   id,
-  name: id,
   kind: "standard",
+  name: id,
 }));
 function fixture() {
   const host = createFakePluginHost({
@@ -34,11 +34,11 @@ describe("enablement inheritance through the official host", () => {
     await plugin(host.bb);
     expect(host.harness.inspection.registrations.settingsDescriptors).toEqual({
       enableByDefault: {
-        type: "boolean",
         default: false,
-        label: "Enable for projects without an override",
         description:
           "Includes new standard projects. Explicit project choices stay unchanged. This does not turn the BB plugin on or off.",
+        label: "Enable for projects without an override",
+        type: "boolean",
       },
     });
     await host.harness.behavior.setSettings({ enableByDefault: false });
@@ -50,12 +50,12 @@ describe("enablement inheritance through the official host", () => {
     await expect(host.harness.behavior.setSettings({ enableByDefault: "true" })).rejects.toThrow();
     expect(
       await host.harness.behavior.callRpc("getProject", { projectId: "absent" }),
-    ).toMatchObject({ enabled: true, enabledOverride: null, enableByDefault: true });
+    ).toMatchObject({ enableByDefault: true, enabled: true, enabledOverride: null });
     expect(host.harness.inspection.realtimeSignals).toHaveLength(1);
     await host.harness.behavior.setSettings({ enableByDefault: null });
     expect(
       await host.harness.behavior.callRpc("getProject", { projectId: "absent" }),
-    ).toMatchObject({ enabled: false, enabledOverride: null, enableByDefault: false });
+    ).toMatchObject({ enableByDefault: false, enabled: false, enabledOverride: null });
   });
 
   it("does not report a persisted default as failed when notification delivery fails", async () => {
@@ -74,7 +74,7 @@ describe("enablement inheritance through the official host", () => {
     ).resolves.toBeUndefined();
     expect(
       await host.harness.behavior.callRpc("getProject", { projectId: "absent" }),
-    ).toMatchObject({ enabled: true, enabledOverride: null, enableByDefault: true });
+    ).toMatchObject({ enableByDefault: true, enabled: true, enabledOverride: null });
     expect(host.harness.inspection.logEntries).toContainEqual(
       expect.objectContaining({
         level: "warn",
@@ -111,16 +111,16 @@ describe("enablement inheritance through the official host", () => {
     await plugin(host.bb);
     expect(
       await host.harness.behavior.callRpc("getProject", { projectId: "absent" }),
-    ).toMatchObject({ enabled: false, enabledOverride: null, enableByDefault: false });
+    ).toMatchObject({ enableByDefault: false, enabled: false, enabledOverride: null });
     for (const [projectId, enabled] of [
       ["enabled", true],
       ["disabled", false],
       ["prompt_only", false],
     ] as const) {
       expect(await host.harness.behavior.callRpc("getProject", { projectId })).toMatchObject({
+        enableByDefault: false,
         enabled,
         enabledOverride: enabled,
-        enableByDefault: false,
       });
     }
     await host.harness.behavior.setSettings({ enableByDefault: true });
@@ -161,13 +161,13 @@ describe("enablement inheritance through the official host", () => {
     const rpc = host.harness.behavior.callRpc;
     const cli = host.harness.behavior.runCli;
     expect(await rpc("getProject", { projectId: "absent" })).toMatchObject({
+      enableByDefault: false,
       enabled: false,
       enabledOverride: null,
-      enableByDefault: false,
     });
     for (const enableByDefault of [false, true]) {
       await host.harness.behavior.setSettings({ enableByDefault });
-      await rpc("setPrompt", { projectId: "new_prompt", prompt: exact, expectedPrompt: null });
+      await rpc("setPrompt", { expectedPrompt: null, projectId: "new_prompt", prompt: exact });
       expect(await rpc("getProject", { projectId: "new_prompt" })).toMatchObject({
         enabled: enableByDefault,
         enabledOverride: null,
@@ -180,12 +180,12 @@ describe("enablement inheritance through the official host", () => {
         prompt: null,
       });
     }
-    await rpc("setPrompt", { projectId: "absent", prompt: exact, expectedPrompt: null });
-    await rpc("setEnablement", { projectId: "absent", enabledOverride: false });
+    await rpc("setPrompt", { expectedPrompt: null, projectId: "absent", prompt: exact });
+    await rpc("setEnablement", { enabledOverride: false, projectId: "absent" });
     expect((await cli(["show", "--project", "absent"])).stdout).toContain(
       "disabled; prompt: custom; enablement: project override",
     );
-    await rpc("setEnablement", { projectId: "absent", enabledOverride: null });
+    await rpc("setEnablement", { enabledOverride: null, projectId: "absent" });
     expect(await rpc("getProject", { projectId: "absent" })).toMatchObject({
       enabled: true,
       enabledOverride: null,
@@ -226,8 +226,8 @@ describe("enablement inheritance through the official host", () => {
         context(""),
         makePluginAgentConfigurationContext({ project: { id: "absent", kind: "personal" } }),
         makePluginAgentConfigurationContext({
-          project: { id: "absent" },
           origin: { kind: "fork", pluginId: "side-chat" },
+          project: { id: "absent" },
         }),
       ]) {
         expect((await resolve(excluded)).instructions).toBeNull();
@@ -243,6 +243,6 @@ describe("enablement inheritance through the official host", () => {
     ).toBe(exact);
     expect(
       await host.harness.behavior.callRpc("getProject", { projectId: "disabled" }),
-    ).toMatchObject({ enabled: false, enabledOverride: false, enableByDefault: true });
+    ).toMatchObject({ enableByDefault: true, enabled: false, enabledOverride: false });
   });
 });

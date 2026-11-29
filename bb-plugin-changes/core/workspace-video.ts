@@ -39,8 +39,8 @@ export async function readWorkspaceVideo(
       }
       const { stdout } = await run("git", ["cat-file", "blob", object], {
         ...options,
-        maxBuffer: MAX_VIDEO_BYTES,
         encoding: "buffer",
+        maxBuffer: MAX_VIDEO_BYTES,
       });
       return videoBytes(stdout);
     }

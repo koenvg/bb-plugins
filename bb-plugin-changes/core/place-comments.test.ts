@@ -15,7 +15,7 @@ function place(anchors: CommentAnchor[], files: Record<string, FileLines>) {
 }
 
 function anchor(path: string, side: CommentAnchor["side"], line: number): CommentAnchor {
-  return { path, side, line };
+  return { line, path, side };
 }
 
 describe("placeByAnchor", () => {

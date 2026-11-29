@@ -16,14 +16,14 @@ for (const width of sizes) {
           await page
             .getByRole("group", { name: "Chart metric" })
             .getByRole("button", {
-              name: metric === "tokens" ? "Tokens" : "Estimated cost",
               exact: true,
+              name: metric === "tokens" ? "Tokens" : "Estimated cost",
             })
             .click();
         }
         await chart(page);
         const name = `Daily usage chart: ${metric === "tokens" ? "Tokens" : "USD estimate"}`;
-        const application = page.getByRole("img", { name, exact: true });
+        const application = page.getByRole("img", { exact: true, name });
         await expect(application).toHaveCount(1);
         expect(await application.evaluate((element) => element.tagName.toLowerCase())).toBe("svg");
         await expect(application).toHaveAttribute("tabindex", "0");
@@ -135,20 +135,20 @@ for (const width of sizes) {
         verifyTooltip(row, metric, pointerDate, definitions, [], keyboardDate);
         expect(definitions).toEqual(expect.arrayContaining(tooltipDefinitions(row, metric)));
         receipts.push({
-          metric,
           applications,
-          table,
-          keyboardDate,
-          pointerDate,
-          definitions,
           dailyRows,
+          definitions,
+          keyboardDate,
+          metric,
+          pointerDate,
+          table,
         });
       }
       await jsonEvidence(info, "chart-accessibility.json", {
+        limits: "Synthetic Chromium only. No screen-reader speech or installed BB host check.",
+        receipts,
         scope,
         width,
-        receipts,
-        limits: "Synthetic Chromium only. No screen-reader speech or installed BB host check.",
       });
     });
   }
@@ -163,17 +163,17 @@ for (const width of sizes) {
       const daily = await rows(page);
       if (state === "model-totals") {
         for (const button of await page
-          .getByRole("group", { name: "Models", exact: true })
+          .getByRole("group", { exact: true, name: "Models" })
           .getByRole("button")
           .all()) {
           await button.click();
         }
         await expect(
-          page.getByRole("group", { name: "Daily recorded values", exact: true }).locator("output"),
+          page.getByRole("group", { exact: true, name: "Daily recorded values" }).locator("output"),
         ).toContainText("All model series hidden. Recorded usage is not zero.");
       }
       const requests = await calls(page);
-      const surface = page.getByRole("img", { name: "Daily usage chart: Tokens", exact: true });
+      const surface = page.getByRole("img", { exact: true, name: "Daily usage chart: Tokens" });
       await surface.scrollIntoViewIfNeeded();
       await page.mouse.move(0, 0);
       await surface.focus();
@@ -237,7 +237,7 @@ for (const width of sizes) {
             [],
             fromDate,
           );
-          pointer.push({ position, fromDate, date: daily[index][0], definitions });
+          pointer.push({ date: daily[index][0], definitions, fromDate, position });
         }
       }
       const axis = await surface.evaluate((svg) => ({
@@ -260,12 +260,12 @@ for (const width of sizes) {
       expect(await calls(page)).toEqual(requests);
       await axFacts(page, daily, "tokens");
       await jsonEvidence(info, "native-inspection.json", {
-        state,
-        width,
+        axis,
         daily,
         pointer,
-        axis,
         requests,
+        state,
+        width,
       });
     });
   }
@@ -276,7 +276,7 @@ test("native pinned date identity survives filtering, metric switches and same-q
 }) => {
   await page.goto("/calendar.html?state=stale");
   await chart(page);
-  const surface = page.getByRole("img", { name: "Daily usage chart: Tokens", exact: true });
+  const surface = page.getByRole("img", { exact: true, name: "Daily usage chart: Tokens" });
   const node = await surface.elementHandle();
   await page.mouse.move(0, 0);
   await surface.focus();
@@ -287,15 +287,15 @@ test("native pinned date identity survives filtering, metric switches and same-q
   await page.keyboard.press("Enter");
   await expect(page.locator(".calendar-tooltip")).toHaveAttribute("data-sticky", "true");
   const model = page
-    .getByRole("group", { name: "Models", exact: true })
-    .getByRole("button", { name: "Unknown model", exact: true });
+    .getByRole("group", { exact: true, name: "Models" })
+    .getByRole("button", { exact: true, name: "Unknown model" });
   await model.focus();
   await page.keyboard.press("Space");
   await expect(model).toBeFocused();
   await expect(date).toHaveAttribute("datetime", daily[29][0]);
   await page
     .getByRole("group", { name: "Chart metric" })
-    .getByRole("button", { name: "Estimated cost", exact: true })
+    .getByRole("button", { exact: true, name: "Estimated cost" })
     .focus();
   await page.keyboard.press("Enter");
   await expect(date).toHaveAttribute("datetime", daily[29][0]);
@@ -305,15 +305,15 @@ test("native pinned date identity survives filtering, metric switches and same-q
   );
   await page
     .getByRole("group", { name: "Chart metric" })
-    .getByRole("button", { name: "Tokens", exact: true })
+    .getByRole("button", { exact: true, name: "Tokens" })
     .focus();
   await page.keyboard.press("Enter");
   await expect(model).toHaveAttribute("aria-pressed", "false");
   await expect(date).toHaveAttribute("datetime", daily[29][0]);
-  const refresh = page.getByRole("button", { name: "Refresh chart", exact: true });
+  const refresh = page.getByRole("button", { exact: true, name: "Refresh chart" });
   await refresh.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Retry chart", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { exact: true, name: "Retry chart" })).toBeEnabled();
   await expect(model).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByText("Recorded values are out of date.", { exact: false })).toBeVisible();
   await expect(date).toHaveAttribute("datetime", daily[29][0]);

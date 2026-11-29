@@ -22,7 +22,7 @@ const chartInPanel = (page: Page) =>
   page.getByRole("region", { name: "All-machine recorded usage" }).evaluate((panel) => {
     const outer = panel.getBoundingClientRect();
     const inner = panel.querySelector(".ts-chart-host")!.getBoundingClientRect();
-    return { x: inner.x - outer.x, y: inner.y - outer.y, width: inner.width, height: inner.height };
+    return { height: inner.height, width: inner.width, x: inner.x - outer.x, y: inner.y - outer.y };
   });
 for (const width of sizes) {
   test(`saved opening ${width} shows literal totals before held work and revalidates`, async ({
@@ -57,7 +57,7 @@ for (const width of sizes) {
     expect(panelBefore?.width).toBe(width === 375 ? 335 : 960);
     await chart(page);
     const chartBefore = await chartInPanel(page);
-    await page.getByRole("button", { name: "Estimated cost", exact: true }).click();
+    await page.getByRole("button", { exact: true, name: "Estimated cost" }).click();
     expect(await receipts(page)).toEqual(held);
     await page.getByRole("button", { name: "Previous 30 days" }).click();
     await expect(page.getByText("2026-08-03 – 2026-09-01", { exact: true })).toBeVisible();
@@ -77,7 +77,7 @@ for (const width of sizes) {
     expect(refreshed.some((row) => row.event === "preparation-response")).toBe(false);
     await release(page, "preparation");
     await expect(page.getByLabel("Recorded token subtotal")).toHaveText("1.8 thousand");
-    await page.getByRole("button", { name: "Latest", exact: true }).click();
+    await page.getByRole("button", { exact: true, name: "Latest" }).click();
     await expect(page.getByText("2026-09-02 – 2026-10-01", { exact: true })).toBeVisible();
     await expect(page.getByLabel("Recorded token subtotal")).toHaveText("1.8 thousand");
     await page.reload();
@@ -94,14 +94,14 @@ for (const width of sizes) {
     expect(panelAfter?.width).toBe(panelBefore?.width);
     await capture(page, info, "live-after-reopen");
     await jsonEvidence(info, "request-order.json", {
-      synthetic: true,
-      held,
-      refreshed,
-      final: await receipts(page),
-      chartBefore,
       chartAfter,
-      panelBefore,
+      chartBefore,
+      final: await receipts(page),
+      held,
       panelAfter,
+      panelBefore,
+      refreshed,
+      synthetic: true,
     });
     expect(
       await page.evaluate(
@@ -140,10 +140,10 @@ for (const width of sizes) {
     await noOverflow(page);
     await capture(page, info, "cold-live-before-snapshot");
     await jsonEvidence(info, "request-order.json", {
-      synthetic: true,
-      held,
       beforeSaved,
       final: await receipts(page),
+      held,
+      synthetic: true,
     });
     expect(
       await page.evaluate(

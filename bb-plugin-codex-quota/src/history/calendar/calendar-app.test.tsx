@@ -12,7 +12,7 @@ it("keeps the chart clear of generic notices during preparation", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-01T12:00:00Z"));
   const f = await dashboardFixture();
-  f.machinePreparation.mockResolvedValue({ state: "pending", progress: "synthetic-pending" });
+  f.machinePreparation.mockResolvedValue({ progress: "synthetic-pending", state: "pending" });
   const page = f.page();
   const q = within(page.container);
   await q.findByRole("table", { name: "Daily recorded usage" });
@@ -32,7 +32,7 @@ async function pageFixture() {
   vi.setSystemTime(new Date("2026-10-01T12:00:00Z"));
   const f = await dashboardFixture();
   const page = f.page();
-  return { ...f, view: page, q: within(page.container) };
+  return { ...f, q: within(page.container), view: page };
 }
 it("opens the latest thirty dates through today", async () => {
   const f = await pageFixture();
@@ -97,7 +97,7 @@ it("hides the previous date range immediately and ignores its late response", as
   fireEvent.click(f.q.getByRole("button", { name: "Latest" }));
   await f.q.findByRole("group", { name: "Daily recorded values" });
   const old = reportsFixture(oldQuery);
-  old.machines[0].report = { state: "unavailable", reason: "host-offline" };
+  old.machines[0].report = { reason: "host-offline", state: "unavailable" };
   await act(async () => {
     done(old);
   });
@@ -169,7 +169,7 @@ it("does not turn absent history into zero, or hide independently available acco
   f.machineReports.mockImplementation(async (input) => {
     const data = reportsFixture(requested(input));
     for (const row of data.machines) {
-      row.report = { state: "unavailable", reason: "host-offline" };
+      row.report = { reason: "host-offline", state: "unavailable" };
     }
     return data;
   });
@@ -196,15 +196,15 @@ it("retries a chart failure without refreshing allowance or installing collectio
 it("keeps stopped preparation visible after a successful report and offers manual retry", async () => {
   const f = await dashboardFixture();
   f.machinePreparation.mockResolvedValue({
-    state: "unavailable",
-    reason: "unsupported",
     progress: "",
+    reason: "unsupported",
+    state: "unavailable",
   });
   const page = f.page();
   const q = within(page.container);
   await q.findByRole("group", { name: "Daily recorded values" });
   await q.findByRole("button", { name: "Retry preparation" });
-  f.machinePreparation.mockResolvedValue({ state: "settled", progress: "ready" });
+  f.machinePreparation.mockResolvedValue({ progress: "ready", state: "settled" });
   fireEvent.click(q.getByRole("button", { name: "Retry preparation" }));
   await waitFor(() => expect(q.queryByRole("button", { name: "Retry preparation" })).toBeNull());
   expect(f.historyReadiness).not.toHaveBeenCalled();
@@ -244,7 +244,7 @@ it("keeps a previous valid subtotal after a malformed response for the same rang
   const q = within(page.container);
   await q.findByRole("group", { name: "Daily recorded values" });
   await act(async () => {
-    finish({ state: "settled", progress: "ready" });
+    finish({ progress: "ready", state: "settled" });
   });
   await q.findByRole("button", { name: "Retry chart" });
   expect(q.getByLabelText("Recorded token subtotal").textContent).toBe("1.2 thousand");

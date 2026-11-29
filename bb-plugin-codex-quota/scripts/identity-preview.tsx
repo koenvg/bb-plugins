@@ -7,65 +7,65 @@ import type { HistoryReadiness } from "../src/history/history-contract.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
 
 export const syntheticHistory: HistoryReadiness = {
-  state: "available",
-  reason: "ok",
-  storage: "compatible",
-  collector: "compatible-v1",
-  writer: "observed",
   collection: {
-    enabled: true,
-    firstObservedAt: "2026-10-01T00:00:00.000Z",
-    pauseCount: 0,
-    backlog: false,
-    invalidRecords: 0,
-    unconfirmedEvents: 0,
-    conflictingEntries: 0,
-    workspaces: [
-      { workspace: "/synthetic/shared/" + "long-path-".repeat(12), totalTokens: 18, events: 6 },
-    ],
-    truncated: false,
     attribution: {
-      discovery: "complete",
       backlog: false,
+      discovery: "complete",
       grades: [
-        { grade: "exact-thread", totalTokens: 12, events: 4 },
-        { grade: "workspace-only", totalTokens: 3, events: 1 },
-        { grade: "ambiguous", totalTokens: 3, events: 1 },
-        { grade: "unattributed", totalTokens: 0, events: 0 },
+        { events: 4, grade: "exact-thread", totalTokens: 12 },
+        { events: 1, grade: "workspace-only", totalTokens: 3 },
+        { events: 1, grade: "ambiguous", totalTokens: 3 },
+        { events: 0, grade: "unattributed", totalTokens: 0 },
       ],
       threads: [
         {
-          threadId: "thr_exact",
+          events: 1,
           label: "Synthetic verified title " + "long-title-".repeat(16),
           state: "available",
+          threadId: "thr_exact",
           totalTokens: 3,
-          events: 1,
         },
         {
-          threadId: "thr_archived",
+          events: 1,
           label: "Archived thread thr_archived",
           state: "archived",
+          threadId: "thr_archived",
           totalTokens: 3,
-          events: 1,
         },
         {
-          threadId: "thr_deleted",
+          events: 1,
           label: "Deleted thread thr_deleted",
           state: "deleted",
+          threadId: "thr_deleted",
           totalTokens: 3,
-          events: 1,
         },
         {
-          threadId: "thr_missing",
+          events: 1,
           label: "Unavailable thread thr_missing",
           state: "missing",
+          threadId: "thr_missing",
           totalTokens: 3,
-          events: 1,
         },
       ],
       truncated: false,
     },
+    backlog: false,
+    conflictingEntries: 0,
+    enabled: true,
+    firstObservedAt: "2026-10-01T00:00:00.000Z",
+    invalidRecords: 0,
+    pauseCount: 0,
+    truncated: false,
+    unconfirmedEvents: 0,
+    workspaces: [
+      { events: 6, totalTokens: 18, workspace: "/synthetic/shared/" + "long-path-".repeat(12) },
+    ],
   },
+  collector: "compatible-v1",
+  reason: "ok",
+  state: "available",
+  storage: "compatible",
+  writer: "observed",
 };
 const Preview = ({ now }: { now: number }) => {
   const [hostId, setHostId] = useState<string | null>("synthetic-host");
@@ -81,10 +81,10 @@ const Preview = ({ now }: { now: number }) => {
         ]}
         onHostChange={setHostId}
         onRefresh={() => {}}
-        view={{ state: "unavailable", reason: "auth-required", snapshot: null }}
+        view={{ reason: "auth-required", snapshot: null, state: "unavailable" }}
         history={
           <HistoryReadinessPanel
-            selection={{ hostId, generation: 1 }}
+            selection={{ generation: 1, hostId }}
             read={async () =>
               hostId === "partial-host"
                 ? {
@@ -92,8 +92,8 @@ const Preview = ({ now }: { now: number }) => {
                     collection: {
                       ...requireFixtureValue(syntheticHistory.collection),
                       attribution: {
-                        discovery: "partial",
                         backlog: true,
+                        discovery: "partial",
                         grades: [],
                         threads: [],
                         truncated: false,

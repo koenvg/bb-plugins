@@ -23,12 +23,12 @@ const choices = [
   { id: "proj_b", name: "Beta" },
 ];
 const state = (projectId: string, prompt: string | null = "Loaded\n"): ProjectState => ({
-  projectId,
-  prompt,
   effectivePrompt: prompt ?? "Factory",
+  enableByDefault: false,
   enabled: false,
   enabledOverride: null,
-  enableByDefault: false,
+  projectId,
+  prompt,
 });
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -37,7 +37,7 @@ function deferred<T>() {
     resolve = r;
     reject = j;
   });
-  return { promise, resolve, reject };
+  return { promise, reject, resolve };
 }
 async function mount(overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {}) {
   const app = await loadPluginApp(() => import("./app"));
@@ -46,24 +46,24 @@ async function mount(overrides: Partial<PluginRpcTestHandlers<SettingsContract>>
     {},
     {
       rpc: {
-        listProjects: () => choices,
+        getProject: ({ projectId }) => state(projectId),
         listProjectSummaries: () =>
           choices.map(({ id, name }) => ({
-            id,
-            name,
             enabled: false,
             enabledOverride: null,
+            id,
+            name,
             promptSource: "custom",
           })),
-        getProject: ({ projectId }) => state(projectId),
+        listProjects: () => choices,
         setEnablement: ({ projectId, enabledOverride }) => ({
           ...state(projectId),
-          enabledOverride,
           enabled: enabledOverride ?? false,
+          enabledOverride,
         }),
         setPrompt: ({ projectId, prompt }) => ({
-          status: "saved",
           state: state(projectId, prompt),
+          status: "saved",
         }),
         ...overrides,
       },
@@ -99,14 +99,14 @@ async function setupHost() {
   await plugin(host.bb);
   const call = host.harness.behavior.callRpc;
   const handlers: PluginRpcTestHandlers<SettingsContract> = {
-    listProjects: async (input) => (await call("listProjects", input)) as typeof choices,
+    getProject: async (input) => (await call("getProject", input)) as ProjectState,
     listProjectSummaries: async (input) =>
       (await call("listProjectSummaries", input)) as ProjectSummary[],
-    getProject: async (input) => (await call("getProject", input)) as ProjectState,
+    listProjects: async (input) => (await call("listProjects", input)) as typeof choices,
     setEnablement: async (input) => (await call("setEnablement", input)) as ProjectState,
     setPrompt: async (input) => (await call("setPrompt", input)) as PromptResult,
   };
-  return { host, handlers };
+  return { handlers, host };
 }
 
 describe("Settings invalidation and conflict recovery", () => {
@@ -135,9 +135,9 @@ describe("Settings invalidation and conflict recovery", () => {
     await userEvent.click(uiB.getByRole("button", { name: "Save" }));
     await uiB.findByText(/Prompt conflict/);
     expect(b.inspection.rpcCalls.filter((c) => c.method === "setPrompt").at(-1)?.input).toEqual({
+      expectedPrompt: null,
       projectId: "proj_a",
       prompt: "Client B\n",
-      expectedPrompt: null,
     });
     expect(draftB.value).toBe("Client B\n");
     expect((uiB.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
@@ -258,9 +258,9 @@ describe("Settings invalidation and conflict recovery", () => {
     expect((ui.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Typed during refresh");
     await userEvent.click(ui.getByRole("button", { name: "Save" }));
     expect(view.inspection.rpcCalls.find((c) => c.method === "setPrompt")?.input).toEqual({
+      expectedPrompt: "Loaded\n",
       projectId: "proj_a",
       prompt: "Typed during refresh",
-      expectedPrompt: "Loaded\n",
     });
   });
 
@@ -285,7 +285,7 @@ describe("Settings invalidation and conflict recovery", () => {
     await act(async () => oldRead.resolve(state("proj_a", "Old read")));
     expect(editor.value).toBe("Saved draft");
     await act(async () =>
-      saved.resolve({ status: "saved", state: state("proj_a", "Saved draft") }),
+      saved.resolve({ state: state("proj_a", "Saved draft"), status: "saved" }),
     );
     expect(ui.queryByRole("dialog")).toBeNull();
     await select(view);
@@ -345,7 +345,7 @@ describe("Settings invalidation and conflict recovery", () => {
     const fresh = await mount();
     await select(fresh, "Beta");
     await act(async () =>
-      save.resolve({ status: "saved", state: state("proj_a", "Old client draft") }),
+      save.resolve({ state: state("proj_a", "Old client draft"), status: "saved" }),
     );
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Loaded\n");
     expect(screen.queryByText("Saved prompt for Alpha.")).toBeNull();
@@ -376,9 +376,9 @@ describe("Settings invalidation and conflict recovery", () => {
     await userEvent.click(ui.getByRole("button", { name: "Confirm reset" }));
     await ui.findByText(/Prompt conflict/);
     expect(view.inspection.rpcCalls.find((c) => c.method === "setPrompt")?.input).toEqual({
+      expectedPrompt: "Before dialog",
       projectId: "proj_a",
       prompt: null,
-      expectedPrompt: "Before dialog",
     });
     expect(
       await host.harness.behavior.callRpc("getProject", { projectId: "proj_a" }),
@@ -396,7 +396,7 @@ describe("Settings invalidation and conflict recovery", () => {
         if ((writes += 1) === 1) {
           return late.promise;
         }
-        return { status: "conflict", state: state("proj_a", "Changed externally") };
+        return { state: state("proj_a", "Changed externally"), status: "conflict" };
       },
     });
     const ui = await select(view);
@@ -412,7 +412,7 @@ describe("Settings invalidation and conflict recovery", () => {
     expect(
       view.inspection.rpcCalls.filter((c) => c.method === "setPrompt").map((c) => c.input),
     ).toEqual(
-      Array(2).fill({ projectId: "proj_a", prompt: "Retry draft", expectedPrompt: "Loaded\n" }),
+      Array(2).fill({ expectedPrompt: "Loaded\n", projectId: "proj_a", prompt: "Retry draft" }),
     );
   });
 
@@ -420,7 +420,7 @@ describe("Settings invalidation and conflict recovery", () => {
     let mismatch = true;
     const view = await mount({
       getProject: ({ projectId }) => state(mismatch ? "proj_b" : projectId),
-      setPrompt: () => ({ status: "saved", state: state("proj_b", "Wrong project") }),
+      setPrompt: () => ({ state: state("proj_b", "Wrong project"), status: "saved" }),
     });
     await userEvent.click(await screen.findByRole("button", { name: "Edit prompt for Alpha" }));
     await screen.findByText(/Project response did not match the selection/);
@@ -471,7 +471,7 @@ describe("Settings invalidation and conflict recovery", () => {
           if (outcome === "failed") {
             throw new Error("Save offline");
           }
-          return { status: "saved", state: state(projectId, prompt) };
+          return { state: state(projectId, prompt), status: "saved" };
         },
       });
       const ui = await select(view);

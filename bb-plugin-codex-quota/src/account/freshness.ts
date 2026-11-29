@@ -10,10 +10,10 @@ export function visibleView(view: QuotaStatus, now: number): QuotaStatus {
   }
   const age = now - Date.parse(view.snapshot.observedAt);
   if (!Number.isFinite(age) || age < 0 || age >= MAX_AGE_MS) {
-    return { state: "unavailable", reason: "expired", snapshot: null };
+    return { reason: "expired", snapshot: null, state: "unavailable" };
   }
   if (age >= FRESH_MS && view.state === "fresh") {
-    return { ...view, state: "stale", reason: "aged" };
+    return { ...view, reason: "aged", state: "stale" };
   }
   return view;
 }

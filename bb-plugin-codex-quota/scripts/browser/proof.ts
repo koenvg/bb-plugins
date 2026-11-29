@@ -78,12 +78,12 @@ export function accessibleFacts(
     assert.equal(role(cells[0]), "rowheader", "Missing accessible date");
     assert.deepEqual(cells.map(name), rows[index], "Inaccessible or misplaced daily facts");
   });
-  return { table: "Daily recorded usage", dates: rows.length, metric, caption };
+  return { caption, dates: rows.length, metric, table: "Daily recorded usage" };
 }
 const tooltipTokens = new Intl.NumberFormat("en-US", {
-  notation: "compact",
   compactDisplay: "long",
   maximumFractionDigits: 2,
+  notation: "compact",
 });
 function readableTokens(exact: string) {
   return exact === "Unavailable" ? exact : tooltipTokens.format(Number(exact.replaceAll(",", "")));

@@ -6,12 +6,12 @@ import type { FileTreeRow } from "./file-tree";
 
 function file(path: string, previousPath: string | null = null): ChangedFile {
   return {
+    additions: 1,
+    binary: false,
+    deletions: 0,
+    loadMode: "auto",
     path,
     previousPath,
-    additions: 1,
-    deletions: 0,
-    binary: false,
-    loadMode: "auto",
     status: "modified",
   };
 }
@@ -69,7 +69,7 @@ describe("buildFileTree", () => {
     const rows = buildFileTree([file("src/new.ts", "old/old.ts")]);
 
     expect(labels(rows)).toEqual(["0:src/", "1:new.ts"]);
-    expect(rows[1]).toMatchObject({ kind: "file", file: { path: "src/new.ts" } });
+    expect(rows[1]).toMatchObject({ file: { path: "src/new.ts" }, kind: "file" });
   });
 });
 

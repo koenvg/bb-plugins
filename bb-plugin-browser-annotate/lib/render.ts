@@ -60,14 +60,14 @@ export function drawAnnotation(
   ctx.font = `bold ${LABEL_FONT_SIZE * scale}px system-ui, sans-serif`;
   ctx.textBaseline = "middle";
   const label = {
-    width: ctx.measureText(text).width + 2 * LABEL_PADDING_X * scale,
     height: LABEL_HEIGHT * scale,
+    width: ctx.measureText(text).width + 2 * LABEL_PADDING_X * scale,
   };
   const outline = {
+    height: box.height + 4 * lineWidth,
+    width: box.width + 4 * lineWidth,
     x: box.x - 2 * lineWidth,
     y: box.y - 2 * lineWidth,
-    width: box.width + 4 * lineWidth,
-    height: box.height + 4 * lineWidth,
   };
   const at = placeLabel(outline, label, source, LABEL_GAP * scale);
   ctx.fillStyle = OUTLINE_LIGHT;
@@ -92,7 +92,7 @@ export async function renderAnnotatedJpeg(
       throw new Error("Canvas drawing is not available.");
     }
     drawAnnotation(ctx as unknown as DrawingContext, image, plan, number);
-    const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.9 });
+    const blob = await canvas.convertToBlob({ quality: 0.9, type: "image/jpeg" });
     return toBase64(new Uint8Array(await blob.arrayBuffer()));
   } finally {
     image.close();

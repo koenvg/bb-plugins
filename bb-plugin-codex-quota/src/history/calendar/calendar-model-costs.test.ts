@@ -7,39 +7,39 @@ import type { CapturedSubtotal } from "./calendar-model-costs.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
 
 const query: CalendarQuery = {
-  startDate: "2026-09-01",
-  timezone: "UTC",
   group: "workspace",
   scope: { kind: "host" },
+  startDate: "2026-09-01",
+  timezone: "UTC",
 };
 const empty: CapturedSubtotal = {
-  state: "unavailable",
   capturedCost: null,
-  records: 0,
   pricedRecords: 0,
   reason: "missing-prices",
+  records: 0,
+  state: "unavailable",
 };
 function day(cost = 4, model = "A") {
   const value = calendarSnapshot(query).days[14];
   value.activeEntities = 1;
   value.money = {
-    state: "available",
     capturedCost: cost,
-    records: 1,
-    pricedRecords: 1,
     pricedEntities: 1,
+    pricedRecords: 1,
     reason: "ok",
+    records: 1,
+    state: "available",
   };
   value.modelCosts = {
     named: [
       {
         model,
         money: {
-          state: "available",
           capturedCost: cost,
-          records: 1,
           pricedRecords: 1,
           reason: "ok",
+          records: 1,
+          state: "available",
         },
       },
     ],
@@ -57,11 +57,11 @@ it("puts old money entirely in Unknown even when retained token models have name
   expect(result.rows[0].modelFacts).toEqual({ unknown: 3 });
   expect(result.rows[0].modelHeights).toEqual({ unknown: 1 });
   expect(result.rows[0].costFacts.unknown).toEqual({
-    state: "available",
     capturedCost: 3,
-    records: 1,
     pricedRecords: 1,
     reason: "ok",
+    records: 1,
+    state: "available",
   });
 });
 it("caps displayed-window money independently and folds displaced dollars directly into Other", () => {
@@ -79,11 +79,11 @@ it("caps displayed-window money independently and folds displaced dollars direct
     "Other models",
   ]);
   expect(result.rows[0].costFacts.other).toEqual({
-    state: "available",
     capturedCost: 1,
-    records: 1,
     pricedRecords: 1,
     reason: "ok",
+    records: 1,
+    state: "available",
   });
   expect(result.rows[1].costFacts.other.capturedCost).toBe(2);
   expect(result.rows[9].modelFacts.c7).toBe(10);
@@ -103,11 +103,11 @@ it("suppresses every monetary stack on unsafe daily totals while preserving toke
   const value = day(Number.MAX_SAFE_INTEGER);
   value.money = {
     ...value.money,
-    records: 2,
-    pricedRecords: 2,
     capturedCost: null,
-    state: "unavailable",
+    pricedRecords: 2,
     reason: "unsafe-sum",
+    records: 2,
+    state: "unavailable",
   };
   requireFixtureValue(value.modelCosts).named.push({
     model: "B",

@@ -2,13 +2,13 @@ import { z } from "zod";
 import { branchCommitSchema, changedFileSchema } from "./core/changes";
 
 const notApplicable = z.object({
+  message: z.string(),
   outcome: z.literal("not_applicable"),
   reason: z.literal("non_git_environment"),
-  message: z.string(),
 });
 const unavailable = z.object({
+  failure: z.object({ code: z.string(), message: z.string(), workspacePath: z.string() }),
   outcome: z.literal("unavailable"),
-  failure: z.object({ code: z.string(), workspacePath: z.string(), message: z.string() }),
 });
 
 export const gitStatusSchema = z.discriminatedUnion("outcome", [
@@ -18,11 +18,11 @@ export const gitStatusSchema = z.discriminatedUnion("outcome", [
       branch: z.object({ currentBranch: z.string().nullable(), defaultBranch: z.string() }),
       checkout: z.discriminatedUnion("kind", [
         z.object({
-          kind: z.literal("branch"),
           branchName: z.string(),
           headSha: z.string().nullable(),
+          kind: z.literal("branch"),
         }),
-        z.object({ kind: z.literal("detached"), headSha: z.string().nullable() }),
+        z.object({ headSha: z.string().nullable(), kind: z.literal("detached") }),
         z.object({ kind: z.literal("unborn") }),
         z.object({ kind: z.literal("unknown") }),
       ]),
@@ -36,11 +36,10 @@ export type GitStatus = z.infer<typeof gitStatusSchema>;
 
 export const gitBranchesSchema = z.object({ remoteBranches: z.array(z.string()) });
 
-const patchSchema = z.object({ path: z.string(), patch: z.string(), truncated: z.boolean() });
+const patchSchema = z.object({ patch: z.string(), path: z.string(), truncated: z.boolean() });
 const { status: changeStatus, ...fileShape } = changedFileSchema.shape;
 export const gitFilesSchema = z.discriminatedUnion("outcome", [
   z.object({
-    outcome: z.literal("available"),
     files: z.array(
       z.object({
         ...fileShape,
@@ -51,6 +50,7 @@ export const gitFilesSchema = z.discriminatedUnion("outcome", [
     ),
     initialPatches: z.array(patchSchema),
     mergeBaseRef: z.string().nullable(),
+    outcome: z.literal("available"),
     shortstat: z.string(),
     truncated: z.boolean(),
   }),
@@ -71,19 +71,19 @@ export type GitPatches = z.infer<typeof gitPatchesSchema>;
 
 export const gitFileSideSchema = z.discriminatedUnion("outcome", [
   z.object({
-    outcome: z.literal("available"),
     file: z.object({
-      path: z.string(),
       content: z.string(),
       contentEncoding: z.enum(["base64", "utf8"]),
-      sizeBytes: z.number().int().nonnegative(),
       mimeType: z.string().optional(),
+      path: z.string(),
+      sizeBytes: z.number().int().nonnegative(),
     }),
+    outcome: z.literal("available"),
   }),
   z.object({
-    outcome: z.literal("unavailable"),
     code: z.enum(["ENOENT", "invalid_path", "file_too_large"]),
     message: z.string(),
+    outcome: z.literal("unavailable"),
   }),
 ]);
 export type GitFileSide = z.infer<typeof gitFileSideSchema>;

@@ -8,8 +8,8 @@ import type { ExperimentalIconProps } from "@get-bb/plugin-sdk/app";
 const icons = {
   Edit: Edit02Icon,
   Eye: ViewIcon,
-  RotateCcw: Refresh01Icon,
   Info: InformationCircleIcon,
+  RotateCcw: Refresh01Icon,
 };
 export const FixtureIcon = ({ name, fallback: _fallback, ...props }: ExperimentalIconProps) => {
   const icon = icons[name as keyof typeof icons];

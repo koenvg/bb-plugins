@@ -21,7 +21,7 @@ it("refreshes the visible graph on its own cadence without adding account owners
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-10-01T12:00:00Z"));
   const f = await dashboardFixture();
-  f.data.accounts[0].quota = { state: "unavailable", reason: "auth-required", snapshot: null };
+  f.data.accounts[0].quota = { reason: "auth-required", snapshot: null, state: "unavailable" };
   const page = f.page();
   const settings = f.settings();
   await flush();
@@ -59,9 +59,9 @@ it("ages the last report while preparation is stopped, supports manual reread, a
   vi.setSystemTime(new Date("2026-10-01T12:00:00Z"));
   const f = await dashboardFixture();
   f.machinePreparation.mockResolvedValue({
-    state: "unavailable",
-    reason: "storage-unavailable",
     progress: "",
+    reason: "storage-unavailable",
+    state: "unavailable",
   });
   f.machineReports.mockImplementation(async (input) =>
     reportsFixture((input as { query: CalendarQuery }).query, Date.now()),

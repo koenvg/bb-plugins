@@ -62,10 +62,10 @@ async function tooltipFacts(page: Page, metric: Metric, row: string[], fromDate?
   const date = await page.locator(".calendar-tooltip time").getAttribute("datetime");
   verifyTooltip(row, metric, date, definitions, lines, fromDate);
   return {
+    definitions,
+    lines,
     row,
     tooltip: await page.locator(".calendar-tooltip").textContent(),
-    lines,
-    definitions,
     ...(fromDate === undefined ? {} : { fromDate }),
   };
 }
@@ -157,7 +157,7 @@ export async function axFacts(page: Page, dailyRows: string[][], metric: Metric)
   }
 }
 export async function interactions(page: Page, state: string, suite: string) {
-  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  const click = (name: string) => page.getByRole("button", { exact: true, name }).click();
   const daily = page.locator('table[aria-label="Daily recorded usage"]');
   const chartReads = async () =>
     (await calls(page)).filter(
@@ -172,7 +172,7 @@ export async function interactions(page: Page, state: string, suite: string) {
       await expect(daily).toContainText(date);
     }
     await expect(
-      page.getByRole("button", { name: "Previous 30 days", exact: true }),
+      page.getByRole("button", { exact: true, name: "Previous 30 days" }),
     ).toBeDisabled();
     for (const date of ["2026-08-03", "2026-09-02"]) {
       await click("Next 30 days");
@@ -192,7 +192,7 @@ export async function interactions(page: Page, state: string, suite: string) {
     await expect(
       page.getByText("Recorded values are out of date.", { exact: false }),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Retry chart", exact: true })).toBeEnabled();
+    await expect(page.getByRole("button", { exact: true, name: "Retry chart" })).toBeEnabled();
     expect(await chartReads()).toBe(start + 1);
     expect((await rows(page))[14][1]).not.toMatch(/^(Unavailable|0)$/);
   }
@@ -238,7 +238,7 @@ export async function interactions(page: Page, state: string, suite: string) {
     expect(await managementReads()).toHaveLength(0);
     await page.locator("summary", { hasText: "Machine status and collection settings" }).click();
     expect(await managementReads()).toHaveLength(0);
-    const management = page.getByRole("button", { name: "Manage history", exact: true });
+    const management = page.getByRole("button", { exact: true, name: "Manage history" });
     await management.nth(0).click();
     await page.waitForFunction(() => window.calendarFixture.pending() === 2);
     await management.nth(0).click();

@@ -39,18 +39,18 @@ for (const width of sizes) {
   test(`identity ${width} complete and partial navigation`, async ({ page }, info) => {
     await viewport(page, width);
     await page.goto("/identity.html");
-    const exact = page.getByRole("button", { name: "Open thread thr_exact", exact: true });
+    const exact = page.getByRole("button", { exact: true, name: "Open thread thr_exact" });
     await expect(exact).toBeVisible();
     await noOverflow(page);
     await exact.focus();
     await page.keyboard.press("Enter");
     await expect(page.locator("body")).toHaveAttribute("data-opened-thread", "thr_exact");
-    await page.getByRole("button", { name: "Open thread thr_archived", exact: true }).focus();
+    await page.getByRole("button", { exact: true, name: "Open thread thr_archived" }).focus();
     await page.keyboard.press("Space");
     await expect(page.locator("body")).toHaveAttribute("data-opened-thread", "thr_archived");
     for (const id of ["deleted", "missing"]) {
       await expect(
-        page.getByRole("button", { name: `Open thread thr_${id}`, exact: true }),
+        page.getByRole("button", { exact: true, name: `Open thread thr_${id}` }),
       ).toHaveCount(0);
     }
     await officialLink(page);
@@ -78,12 +78,12 @@ for (const width of sizes) {
     await page.getByText(`Historical import`, { exact: true }).click();
     await expect(page.getByText("Import stopped.", { exact: false })).toBeVisible();
     await noOverflow(page);
-    await page.getByRole("button", { name: `Resume import`, exact: true }).focus();
+    await page.getByRole("button", { exact: true, name: `Resume import` }).focus();
     await page.keyboard.press("Enter");
     await expect(page.locator("body")).toHaveAttribute("data-action", "resume");
-    await expect(page.getByRole("button", { name: `Start import`, exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { exact: true, name: `Start import` })).toBeDisabled();
     await expect(
-      page.getByRole("textbox", { name: "BB Pi source root", exact: true }),
+      page.getByRole("textbox", { exact: true, name: "BB Pi source root" }),
     ).toBeDisabled();
     await officialLink(page);
     await capture(page, info, `early-${width}`);
@@ -202,15 +202,15 @@ for (const width of sizes) {
 
   const combined = [
     ...["healthy", "maintenance", "recovered", "unavailable", "incompatible"].map((state) => ({
-      state,
-      legacy: "",
       job: "stopped",
-    })),
-    ...phases.map((legacy) => ({ state: "maintenance", legacy, job: "stopped" })),
-    ...["configured", "completed", "canceled"].map((job) => ({
-      state: "healthy",
       legacy: "",
+      state,
+    })),
+    ...phases.map((legacy) => ({ job: "stopped", legacy, state: "maintenance" })),
+    ...["configured", "completed", "canceled"].map((job) => ({
       job,
+      legacy: "",
+      state: "healthy",
     })),
   ];
   for (const { state, legacy, job } of combined) {

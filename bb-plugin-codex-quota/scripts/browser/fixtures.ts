@@ -32,16 +32,16 @@ export async function reportTheme(page: Page, theme: "light" | "dark") {
     root.colorScheme = theme;
     if (theme === "light") {
       for (const [name, value] of Object.entries({
-        background: "#ffffff",
-        foreground: "oklch(32.11% 0 0)",
-        "muted-foreground": "oklch(44% 0 0)",
-        muted: "#eeeeee",
-        border: "#dddddd",
         accent: "#eeeeee",
-        primary: "oklch(27% 0 0)",
-        ring: "oklch(27% 0 0)",
+        background: "#ffffff",
+        border: "#dddddd",
+        foreground: "oklch(32.11% 0 0)",
+        muted: "#eeeeee",
+        "muted-foreground": "oklch(44% 0 0)",
         popover: "#ffffff",
         "popover-foreground": "oklch(32.11% 0 0)",
+        primary: "oklch(27% 0 0)",
+        ring: "oklch(27% 0 0)",
       })) {
         root.setProperty("--" + name, value);
       }
@@ -54,7 +54,7 @@ export async function reportTheme(page: Page, theme: "light" | "dark") {
 }
 export const sizes = [1280, 375];
 export async function viewport(page: Page, width: number) {
-  await page.setViewportSize({ width, height: width === 375 ? 812 : 1100 });
+  await page.setViewportSize({ height: width === 375 ? 812 : 1100, width });
 }
 export async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -68,7 +68,7 @@ export async function officialLink(page: Page) {
 export async function jsonEvidence(info: TestInfo, name: string, value: unknown) {
   const path = info.outputPath(name);
   await writeFile(path, JSON.stringify(value, null, 2) + "\n");
-  await info.attach(name, { path, contentType: "application/json" });
+  await info.attach(name, { contentType: "application/json", path });
 }
 export async function decodedPng(page: Page, data: Buffer) {
   const facts = await page.evaluate(async (base64) => {
@@ -95,7 +95,7 @@ export async function decodedPng(page: Page, data: Buffer) {
         break;
       }
     }
-    return { width: image.width, height: image.height, nonSolid };
+    return { height: image.height, nonSolid, width: image.width };
   }, data.toString("base64"));
   expect(data.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
   expect(facts.width).toBeGreaterThanOrEqual(300);
@@ -110,16 +110,16 @@ interface CaptureTile {
 }
 
 export async function capture(page: Page, info: TestInfo, name: string, fullPage = true) {
-  await page.evaluate(() => window.scrollTo({ left: 0, top: 0, behavior: "instant" }));
+  await page.evaluate(() => window.scrollTo({ behavior: "instant", left: 0, top: 0 }));
   const path = info.outputPath(`${name}.png`);
   const viewport = requireFixtureValue(page.viewportSize());
   const content = await page.evaluate(() => ({
-    width: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth, innerWidth),
     height: Math.max(
       document.documentElement.scrollHeight,
       document.body.scrollHeight,
       innerHeight,
     ),
+    width: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth, innerWidth),
   }));
   if (fullPage) {
     expect(content.width, "Full-page evidence must not clip horizontal content").toBe(
@@ -133,7 +133,7 @@ export async function capture(page: Page, info: TestInfo, name: string, fullPage
     try {
       for (let top = 0; ; top = Math.min(top + viewport.height, content.height - viewport.height)) {
         const position = await page.evaluate(async (top) => {
-          window.scrollTo({ left: 0, top, behavior: "instant" });
+          window.scrollTo({ behavior: "instant", left: 0, top });
           await new Promise<void>((resolve) =>
             requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
           );
@@ -166,27 +166,27 @@ export async function capture(page: Page, info: TestInfo, name: string, fullPage
           }
           return canvas.toDataURL("image/png").split(",")[1];
         },
-        { tiles, width: viewport.width, height: content.height },
+        { height: content.height, tiles, width: viewport.width },
       );
       data = Buffer.from(base64, "base64");
     } finally {
-      await page.evaluate(() => window.scrollTo({ left: 0, top: 0, behavior: "instant" }));
+      await page.evaluate(() => window.scrollTo({ behavior: "instant", left: 0, top: 0 }));
     }
     await writeFile(path, data);
   } else {
-    data = await page.screenshot({ path, fullPage: false, scale: "css" });
+    data = await page.screenshot({ fullPage: false, path, scale: "css" });
   }
   const coverage = {
-    mode: tiled ? "viewport-tiles" : "viewport",
     document: content,
-    tiles: tiled ? tiles.map(({ x, y }) => ({ x, y, ...viewport })) : [{ x: 0, y: 0, ...viewport }],
     limitations: tiled
       ? ["Scroll-composited evidence. Fixed and sticky content can repeat at tile boundaries."]
       : [],
+    mode: tiled ? "viewport-tiles" : "viewport",
+    tiles: tiled ? tiles.map(({ x, y }) => ({ x, y, ...viewport })) : [{ x: 0, y: 0, ...viewport }],
   };
   const facts = { file: `${name}.png`, ...(await decodedPng(page, data)), coverage };
   expect(facts.width).toBe(requireFixtureValue(page.viewportSize()).width);
-  await info.attach(name, { path, contentType: "image/png" });
+  await info.attach(name, { contentType: "image/png", path });
   await jsonEvidence(info, `${name}.json`, facts);
   return facts;
 }

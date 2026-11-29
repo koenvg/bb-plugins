@@ -4,7 +4,7 @@ import { chart } from "./calendar-driver.js";
 
 for (const coarse of [false, true]) {
   test.describe(coarse ? "coarse capture" : "fine capture", () => {
-    test.use({ hasTouch: coarse, viewport: { width: 375, height: 600 } });
+    test.use({ hasTouch: coarse, viewport: { height: 600, width: 375 } });
 
     for (const pageHeight of [400, 1800, 1900]) {
       for (const fullPage of [false, true]) {
@@ -28,26 +28,26 @@ for (const coarse of [false, true]) {
           );
           const identity = await page.evaluateHandle(() => {
             const media = matchMedia("(pointer:coarse)");
-            const events = { resize: 0, media: 0 };
+            const events = { media: 0, resize: 0 };
             addEventListener("resize", () => {
               events.resize += 1;
             });
             media.addEventListener("change", () => {
               events.media += 1;
             });
-            return { document, target: document.querySelector("button"), events };
+            return { document, events, target: document.querySelector("button") };
           });
           const before = {
-            viewport: page.viewportSize(),
-            url: page.url(),
-            pages: context.pages(),
             box: await page.getByRole("button", { name: "Target" }).boundingBox(),
+            pages: context.pages(),
+            url: page.url(),
+            viewport: page.viewportSize(),
           };
           expect(before.box).toEqual({
+            height: coarse ? 44 : 16,
+            width: 100,
             x: 0,
             y: 0,
-            width: 100,
-            height: coarse ? 44 : 16,
           });
           expect(await page.evaluate(() => matchMedia("(pointer:coarse)").matches)).toBe(coarse);
           const facts = await capture(page, info, "pointer-capture", fullPage);
@@ -56,11 +56,11 @@ for (const coarse of [false, true]) {
               requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
             );
             return {
-              document: original.document === document,
-              target: original.target === document.querySelector("button"),
-              events: original.events,
               coarse: matchMedia("(pointer:coarse)").matches,
+              document: original.document === document,
+              events: original.events,
               scroll: { x: scrollX, y: scrollY },
+              target: original.target === document.querySelector("button"),
             };
           });
           const png = await readFile(info.outputPath(facts.file));
@@ -88,43 +88,43 @@ for (const coarse of [false, true]) {
               height += 1;
             }
             return {
-              width: image.width,
-              height: image.height,
-              target: { x: 0, y: 0, width, height },
               background: rgb(200, 100),
               bottom: rgb(200, image.height - 1),
-              shortEnd: rgb(200, 399),
-              seam:
-                image.height > 610
-                  ? [rgb(200, 589), rgb(200, 590), rgb(200, 609), rgb(200, 610)]
-                  : null,
+              height: image.height,
               middle:
                 image.height > 1210
                   ? [rgb(200, 1189), rgb(200, 1190), rgb(200, 1209), rgb(200, 1210)]
                   : null,
+              seam:
+                image.height > 610
+                  ? [rgb(200, 589), rgb(200, 590), rgb(200, 609), rgb(200, 610)]
+                  : null,
+              shortEnd: rgb(200, 399),
+              target: { height, width, x: 0, y: 0 },
+              width: image.width,
             };
           }, png.toString("base64"));
           await jsonEvidence(info, "pointer-observations.json", {
-            coarse,
-            pageHeight,
-            fullPage,
-            facts,
-            pixels,
             after,
+            coarse,
+            facts,
+            fullPage,
+            pageHeight,
+            pixels,
           });
           const background = coarse ? [0, 0, 255] : [255, 0, 0];
           const height = fullPage ? Math.max(600, pageHeight) : 600;
           expect(facts).toMatchObject({
             file: "pointer-capture.png",
-            width: 375,
             height,
             nonSolid: true,
+            width: 375,
           });
           expect(pixels).toMatchObject({
-            width: 375,
+            background,
             height,
             target: before.box,
-            background,
+            width: 375,
           });
           expect(pixels.bottom).toEqual(
             pageHeight === 400 ? background : fullPage ? [0, 255, 255] : [255, 255, 0],
@@ -133,8 +133,8 @@ for (const coarse of [false, true]) {
             expect(pixels.shortEnd).toEqual([0, 255, 255]);
           }
           expect(facts.coverage.document).toEqual({
-            width: 375,
             height: Math.max(600, pageHeight),
+            width: 375,
           });
           expect(facts.coverage.mode).toBe(
             fullPage && pageHeight > 600 ? "viewport-tiles" : "viewport",
@@ -144,24 +144,24 @@ for (const coarse of [false, true]) {
               "Scroll-composited evidence. Fixed and sticky content can repeat at tile boundaries.",
             ]);
             expect(facts.coverage.tiles.at(-1)).toEqual({
+              height: 600,
+              width: 375,
               x: 0,
               y: pageHeight - 600,
-              width: 375,
-              height: 600,
             });
           } else {
-            expect(facts.coverage.tiles).toEqual([{ x: 0, y: 0, width: 375, height: 600 }]);
+            expect(facts.coverage.tiles).toEqual([{ height: 600, width: 375, x: 0, y: 0 }]);
           }
           if (fullPage && pageHeight >= 1800) {
             expect(pixels.seam).toEqual([background, [255, 255, 0], [255, 255, 0], background]);
             expect(pixels.middle).toEqual([background, [255, 0, 255], [255, 0, 255], background]);
           }
           expect(after).toEqual({
-            document: true,
-            target: true,
-            events: { resize: 0, media: 0 },
             coarse,
+            document: true,
+            events: { media: 0, resize: 0 },
             scroll: { x: 0, y: 0 },
+            target: true,
           });
           expect(page.viewportSize()).toEqual(before.viewport);
           expect(page.url()).toBe(before.url);
@@ -201,17 +201,17 @@ for (const coarse of [false, true]) {
         x: 0,
         y: 0,
       });
-      expect(page.viewportSize()).toEqual({ width: 375, height: 600 });
+      expect(page.viewportSize()).toEqual({ height: 600, width: 375 });
       expect(await page.evaluate(() => matchMedia("(pointer:coarse)").matches)).toBe(coarse);
       expect(context.pages()).toEqual(pages);
       expect(await target.evaluate((node) => node === document.querySelector("button"))).toBe(true);
       const recovered = await capture(page, info, "recovered");
-      expect(recovered).toMatchObject({ width: 375, height: 1900, nonSolid: true });
+      expect(recovered).toMatchObject({ height: 1900, nonSolid: true, width: 375 });
       expect(recovered.coverage.tiles).toEqual([
-        { x: 0, y: 0, width: 375, height: 600 },
-        { x: 0, y: 600, width: 375, height: 600 },
-        { x: 0, y: 1200, width: 375, height: 600 },
-        { x: 0, y: 1300, width: 375, height: 600 },
+        { height: 600, width: 375, x: 0, y: 0 },
+        { height: 600, width: 375, x: 0, y: 600 },
+        { height: 600, width: 375, x: 0, y: 1200 },
+        { height: 600, width: 375, x: 0, y: 1300 },
       ]);
       await page.getByRole("button", { name: "Target" }).click();
       await expect(page.getByRole("button", { name: "Target" })).toBeFocused();

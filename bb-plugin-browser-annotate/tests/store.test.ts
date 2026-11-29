@@ -19,16 +19,16 @@ function annotation(
   overrides: Partial<NewAnnotation> = {},
 ): NewAnnotation {
   return {
+    comment: "Too much padding",
     id,
+    imagePath: `/data/${id}.jpg`,
+    isFixed: false,
+    kind: "button",
     number,
+    rect: { height: 40, width: 100, x: 10, y: 20 },
     threadId: "thr",
     url: "https://example.com/a",
-    kind: "button",
-    comment: "Too much padding",
-    rect: { x: 10, y: 20, width: 100, height: 40 },
-    isFixed: false,
-    viewport: { width: 1440, height: 900 },
-    imagePath: `/data/${id}.jpg`,
+    viewport: { height: 900, width: 1440 },
     ...overrides,
   };
 }

@@ -24,7 +24,7 @@ export function useChanges(threadId: string, target: DiffTarget): ChangesState {
     setGeneration(request);
     setLoading(true);
     const next = await rpc
-      .call("getChanges", { threadId, target })
+      .call("getChanges", { target, threadId })
       .catch((error: unknown): ChangesResult => ({ kind: "error", message: messageOf(error) }));
     if (request !== latestRequest.current) {
       return;
@@ -41,10 +41,10 @@ export function useChanges(threadId: string, target: DiffTarget): ChangesState {
   }, [load]);
 
   return {
-    result: loaded?.result ?? null,
+    generation,
     loadedTarget: loaded?.target ?? null,
     loading,
-    generation,
     refresh: () => void load(),
+    result: loaded?.result ?? null,
   };
 }

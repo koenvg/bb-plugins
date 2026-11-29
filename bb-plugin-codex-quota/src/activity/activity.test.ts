@@ -11,11 +11,11 @@ describe("independent account activity normalization", () => {
         {
           profile: {
             stats: {
-              lifetime_tokens: 0,
-              peak_daily_tokens: -1,
-              longest_running_turn_sec: 1.5,
               current_streak_days: "3",
+              lifetime_tokens: 0,
+              longest_running_turn_sec: 1.5,
               longest_streak_days: Infinity,
+              peak_daily_tokens: -1,
             },
           },
         },
@@ -23,16 +23,16 @@ describe("independent account activity normalization", () => {
       ),
     );
     expect(snapshot.summary).toEqual({
-      lifetimeTokens: 0,
-      peakDailyTokens: null,
-      longestTurnSeconds: 1.5,
       currentStreakDays: null,
+      lifetimeTokens: 0,
       longestStreakDays: null,
+      longestTurnSeconds: 1.5,
+      peakDailyTokens: null,
     });
     expect(snapshot.daily).toBeNull();
     expect(snapshot.weekly).toBeNull();
     expect(snapshot.cumulative).toBeNull();
-    expect(activityViewSchema.safeParse({ state: "fresh", reason: "ok", snapshot }).success).toBe(
+    expect(activityViewSchema.safeParse({ reason: "ok", snapshot, state: "fresh" }).success).toBe(
       true,
     );
   });
@@ -85,7 +85,7 @@ describe("independent account activity normalization", () => {
     "does not claim complete derived data from malformed/duplicate/oversize buckets",
     (daily_usage_buckets) => {
       const snapshot = requireFixtureValue(
-        normalizeActivity({ stats: { lifetime_tokens: 4, daily_usage_buckets } }, time),
+        normalizeActivity({ stats: { daily_usage_buckets, lifetime_tokens: 4 } }, time),
       );
       expect(snapshot.summary.lifetimeTokens).toBe(4);
       expect(snapshot.daily).toBeNull();
@@ -117,9 +117,9 @@ describe("independent account activity normalization", () => {
       normalizeActivity(
         {
           email: secret,
+          metadata: { generated_at: secret },
           profile: { email: secret },
           stats: { lifetime_tokens: 4, raw: secret },
-          metadata: { generated_at: secret },
         },
         time,
       ),
@@ -127,13 +127,13 @@ describe("independent account activity normalization", () => {
     expect(JSON.stringify(snapshot)).not.toContain(secret);
     expect(
       activityViewSchema.safeParse({
-        state: "fresh",
         reason: "ok",
         snapshot: { ...snapshot, raw: secret },
+        state: "fresh",
       }).success,
     ).toBe(false);
     expect(
-      activityViewSchema.safeParse({ state: "unavailable", reason: "ok", snapshot }).success,
+      activityViewSchema.safeParse({ reason: "ok", snapshot, state: "unavailable" }).success,
     ).toBe(false);
   });
 });

@@ -51,8 +51,8 @@ it("keeps quota details described through native tooltip open/close and removes 
   const expectQuotaDescription = () =>
     expect(
       within(sidebar).getByRole("button", {
-        name: "Codex quota",
         description: /My Mac; 7 days; fresh; 72% remaining; observed/,
+        name: "Codex quota",
       }),
     ).toBe(button);
   expectQuotaDescription();

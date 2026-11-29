@@ -7,7 +7,7 @@ for (const width of [375, 1280]) {
     test(`tiny recorded days remain visible and reachable at ${width}px ${theme}`, async ({
       page,
     }, info) => {
-      await page.setViewportSize({ width, height: 1100 });
+      await page.setViewportSize({ height: 1100, width });
       await page.emulateMedia({ colorScheme: theme });
       await page.goto("/calendar.html?state=mixed-magnitude");
       await reportTheme(page, theme);
@@ -76,15 +76,15 @@ for (const width of [375, 1280]) {
               .locator("dd"),
           ).toHaveText("1");
         }
-        receipts.push({ date: daily[index][0], box, color, keyboardAndHover: "passed" });
+        receipts.push({ box, color, date: daily[index][0], keyboardAndHover: "passed" });
       }
       await capture(page, info, `small-days-${width}-${theme}`);
       await jsonEvidence(info, "visibility.json", {
-        width,
-        theme,
-        receipts,
         daily,
         limit: "Synthetic Chromium. Not installed BB or screen-reader speech proof.",
+        receipts,
+        theme,
+        width,
       });
     });
   }
@@ -95,14 +95,14 @@ for (const width of [375, 1280]) {
     test(`underflowed captured cost remains visible ${width}px ${theme}`, async ({
       page,
     }, info) => {
-      await page.setViewportSize({ width, height: 1100 });
+      await page.setViewportSize({ height: 1100, width });
       await page.emulateMedia({ colorScheme: theme });
       await page.goto("/calendar.html?state=cost-underflow");
       await reportTheme(page, theme);
       await chart(page);
       await page
         .getByRole("group", { name: "Chart metric" })
-        .getByRole("button", { name: "Estimated cost", exact: true })
+        .getByRole("button", { exact: true, name: "Estimated cost" })
         .click();
       const daily = await rows(page);
       expect(daily[14][1]).toBe("$9,007,199,254,740,991.00");
@@ -114,8 +114,8 @@ for (const width of [375, 1280]) {
       await expect(marker).toHaveAttribute("height", "2");
       await expect(marker).toHaveAttribute("aria-hidden", "true");
       const surface = page.getByRole("img", {
-        name: "Daily usage chart: USD estimate",
         exact: true,
+        name: "Daily usage chart: USD estimate",
       });
       for (const position of ["top", "baseline"] as const) {
         await surface.focus();

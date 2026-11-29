@@ -33,12 +33,12 @@ try {
   bundled = await import(pathToFileURL(artifact).href);
   const signal = new AbortController().signal;
   const context = {
-    signal,
-    lifecycle: { signal },
     experimental_paths: { dataDir: join(root, "data"), tempDir: join(root, "temp") },
+    lifecycle: { signal },
+    signal,
   };
   await mkdir(context.experimental_paths.dataDir);
-  const identities = { hostId: "host_fixture", generation: 1, offset: 0, total: 0, rows: [] };
+  const identities = { generation: 1, hostId: "host_fixture", offset: 0, rows: [], total: 0 };
   async function prepare(ctx = context) {
     for (let i = 0; i < 100; i += 1) {
       const value = await bundled.default.handlers.reportPreparation({ identities }, ctx);
@@ -50,10 +50,10 @@ try {
     throw new Error("Preparation did not settle");
   }
   const query = {
-    startDate: "2026-09-02",
-    timezone: "UTC",
     group: "workspace",
     scope: { kind: "host" },
+    startDate: "2026-09-02",
+    timezone: "UTC",
   };
   await prepare();
   const legacyNative = await bundled.default.handlers.calendarReport(query, context);
@@ -68,8 +68,8 @@ try {
   db.prepare("INSERT INTO collector_meta VALUES (1,?)").run(new Date(now).toISOString());
   db.close();
   const control = JSON.stringify({
-    protocol: 2,
     enabled: false,
+    protocol: 2,
     revision: "00000000-0000-4000-8000-000000000099",
   });
   await writeFile(join(directory, "collector-control-v1.json"), control);
@@ -131,14 +131,14 @@ try {
   );
   console.log(
     JSON.stringify({
-      passed: true,
+      capturedPiCost: 0.03,
       entry: "dist/host.js handlers.reportPreparation/calendarReport",
       models: modelRows,
-      totalTokens: 450,
-      capturedPiCost: 0.03,
       nativeOnlyTokens: normal.summary.totalTokens,
+      passed: true,
       readOnly: true,
       replaySafe: true,
+      totalTokens: 450,
     }),
   );
 } finally {
@@ -150,5 +150,5 @@ try {
   } else {
     process.env.CODEX_HOME = priorHome;
   }
-  await rm(root, { recursive: true, force: true });
+  await rm(root, { force: true, recursive: true });
 }

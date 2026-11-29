@@ -5,10 +5,10 @@ import { requireFixtureValue } from "../../src/require-fixture-value.test-suppor
 
 const series = (page: Page, name: string) =>
   page
-    .getByRole("group", { name: "Models", exact: true })
-    .getByRole("button", { name, exact: true });
+    .getByRole("group", { exact: true, name: "Models" })
+    .getByRole("button", { exact: true, name });
 const restore = (page: Page) =>
-  page.getByRole("button", { name: "Restore all series", exact: true });
+  page.getByRole("button", { exact: true, name: "Restore all series" });
 const bars = (page: Page) =>
   page.locator(".ts-chart__bar :is(rect,path)").evaluateAll((nodes) => {
     const groups = new Map<
@@ -27,10 +27,10 @@ const bars = (page: Page) =>
       const identity = JSON.parse(key.slice(key.indexOf("[")))[1];
       const group = groups.get(identity) ?? [];
       group.push({
-        height,
-        y: Number(node.getAttribute("y")),
         fill: getComputedStyle(node).fill,
+        height,
         uncertain: node.getAttribute("stroke-dasharray") === "3 2",
+        y: Number(node.getAttribute("y")),
       });
       groups.set(identity, group);
     }
@@ -40,7 +40,7 @@ const axis = (page: Page) => page.locator("[data-ts-key^='y-tick-label:']").allT
 async function expectedStack(page: Page, values: number[], maximum: number) {
   const bounds = await page.locator(".ts-chart__grid line").evaluateAll((lines) => {
     const positions = lines.map((line) => Number(line.getAttribute("y1")));
-    return { top: Math.min(...positions), bottom: Math.max(...positions) };
+    return { bottom: Math.max(...positions), top: Math.min(...positions) };
   });
   let cumulative = 0;
   const paint = (value: number) => Math.round(value * 100) / 100;
@@ -77,7 +77,7 @@ for (const width of [375, 1280]) {
           return original.call(this, key, value);
         };
       });
-      await page.setViewportSize({ width, height: 1100 });
+      await page.setViewportSize({ height: 1100, width });
       await page.emulateMedia({ colorScheme: theme });
       await page.goto("/calendar.html?state=model-totals");
       await reportTheme(page, theme);
@@ -103,25 +103,25 @@ for (const width of [375, 1280]) {
       const stored = [...writes];
       const allowance = await page.getByLabel("Shared account allowance").textContent();
       const summary = await page.getByLabel("Recorded token subtotal").textContent();
-      const legend = page.getByRole("group", { name: "Models", exact: true });
+      const legend = page.getByRole("group", { exact: true, name: "Models" });
       expect(
         await legend.evaluate((node) => ({
           column: getComputedStyle(node).columnGap,
-          row: getComputedStyle(node).rowGap,
           margin: getComputedStyle(node).marginTop,
+          row: getComputedStyle(node).rowGap,
         })),
-      ).toEqual({ column: "16px", row: "4px", margin: "0px" });
+      ).toEqual({ column: "16px", margin: "0px", row: "4px" });
       for (const node of [
         page.getByRole("group", { name: "Daily recorded values" }).locator("output"),
         page.locator(`[id="${await legend.getAttribute("aria-describedby")}"]`),
       ]) {
         expect(
           await node.evaluate((node) => ({
+            height: getComputedStyle(node).height,
             position: getComputedStyle(node).position,
             width: getComputedStyle(node).width,
-            height: getComputedStyle(node).height,
           })),
-        ).toEqual({ position: "absolute", width: "1px", height: "1px" });
+        ).toEqual({ height: "1px", position: "absolute", width: "1px" });
       }
       const fast = series(page, names[1]);
       await fast.focus();
@@ -136,27 +136,27 @@ for (const width of [375, 1280]) {
             }
             const swatch = getComputedStyle(element);
             return {
-              border: style.borderWidth,
               background: style.backgroundColor,
-              padding: style.padding,
-              margin: style.margin,
+              border: style.borderWidth,
               font: style.fontSize,
-              lineHeight: style.lineHeight,
               gap: style.gap,
-              swatchWidth: swatch.width,
+              lineHeight: style.lineHeight,
+              margin: style.margin,
+              padding: style.padding,
               swatchHeight: swatch.height,
+              swatchWidth: swatch.width,
             };
           }),
         ).toEqual({
-          border: "0px",
           background: "rgba(0, 0, 0, 0)",
-          padding: "0px",
-          margin: "0px",
+          border: "0px",
           font: "12px",
-          lineHeight: "16px",
           gap: "8px",
-          swatchWidth: "10px",
+          lineHeight: "16px",
+          margin: "0px",
+          padding: "0px",
           swatchHeight: "10px",
+          swatchWidth: "10px",
         });
       }
       await capture(page, info, `compact-default-${width}-${theme}`);
@@ -170,7 +170,7 @@ for (const width of [375, 1280]) {
             throw new Error("Missing fixture chart host");
           }
           const rect = chartHost.getBoundingClientRect();
-          return { x: rect.x - base.x, y: rect.y - base.y, width: rect.width, height: rect.height };
+          return { height: rect.height, width: rect.width, x: rect.x - base.x, y: rect.y - base.y };
         });
       const plot = await plotWithinPanel();
       await page.keyboard.press("Space");
@@ -189,10 +189,10 @@ for (const width of [375, 1280]) {
       expect(await plotWithinPanel()).toEqual(plot);
       expect(
         await fast.evaluate((node) => ({
-          visible: node.matches(":focus-visible"),
           outline: getComputedStyle(node).outlineWidth,
+          visible: node.matches(":focus-visible"),
         })),
-      ).toEqual({ visible: true, outline: "2px" });
+      ).toEqual({ outline: "2px", visible: true });
       const filteredStack = await expectedStack(page, [100], 100);
       await expect.poll(() => bars(page)).toEqual([[{ ...initial[0][0], ...filteredStack[0] }]]);
       expect(await axis(page)).toEqual(["0", "25", "50", "75", "100"]);
@@ -237,25 +237,25 @@ for (const width of [375, 1280]) {
       await expect(fast).toBeFocused();
       await page
         .getByRole("group", { name: "Chart metric" })
-        .getByRole("button", { name: "Estimated cost", exact: true })
+        .getByRole("button", { exact: true, name: "Estimated cost" })
         .click();
       const cost = await bars(page);
       const costFacts = await rows(page);
       await page
         .getByRole("group", { name: "Chart metric" })
-        .getByRole("button", { name: "Tokens", exact: true })
+        .getByRole("button", { exact: true, name: "Tokens" })
         .click();
       await expect(fast).toHaveAttribute("aria-pressed", "false");
       await restore(page).click();
       await page
         .getByRole("group", { name: "Chart metric" })
-        .getByRole("button", { name: "Estimated cost", exact: true })
+        .getByRole("button", { exact: true, name: "Estimated cost" })
         .click();
       expect(await bars(page)).toEqual(cost);
       expect(await rows(page)).toEqual(costFacts);
       await page
         .getByRole("group", { name: "Chart metric" })
-        .getByRole("button", { name: "Tokens", exact: true })
+        .getByRole("button", { exact: true, name: "Tokens" })
         .click();
       for (let cycle = 0; cycle < 2; cycle += 1) {
         for (const name of names) {
@@ -290,19 +290,19 @@ for (const width of [375, 1280]) {
       expect(await page.getByLabel("Shared account allowance").textContent()).toBe(allowance);
       expect(await page.getByLabel("Recorded token subtotal").textContent()).toBe(summary);
       await series(page, names[1]).click();
-      await page.getByRole("button", { name: "Estimated cost", exact: true }).click();
-      await page.getByRole("button", { name: "Tokens", exact: true }).click();
+      await page.getByRole("button", { exact: true, name: "Estimated cost" }).click();
+      await page.getByRole("button", { exact: true, name: "Tokens" }).click();
       await expect(series(page, names[1])).toHaveAttribute("aria-pressed", "false");
       await noOverflow(page);
       await capture(page, info, `filtered-${width}-${theme}`);
       await jsonEvidence(info, "filter-geometry.json", {
-        initial,
-        filtered: await bars(page),
-        ticks,
         daily,
+        filtered: await bars(page),
         fullTip,
+        initial,
         requests,
         stored,
+        ticks,
       });
       await page.reload();
       await settled(page);
@@ -336,7 +336,7 @@ test("uncertainty restacks unfiltered on the visible daily scale", async ({ page
   await expect(page.getByRole("tooltip")).toContainText("Uncertain estimate300 tokens");
   await restore(page).click();
   expect(await bars(page)).toEqual(initial);
-  await jsonEvidence(info, "uncertainty.json", { initial, filtered, ticks, daily });
+  await jsonEvidence(info, "uncertainty.json", { daily, filtered, initial, ticks });
 });
 
 test("unknown model filter keeps complete attribution", async ({ page }) => {
@@ -359,7 +359,7 @@ test("failed same-query refresh keeps selection, range navigation resets it", as
   await page.goto("/calendar.html?state=stale");
   await settled(page);
   await series(page, "Unknown model").click();
-  await page.getByRole("button", { name: "Refresh chart", exact: true }).click();
+  await page.getByRole("button", { exact: true, name: "Refresh chart" }).click();
   await expect(page.getByText("Recorded values are out of date.", { exact: false })).toBeVisible();
   await expect(series(page, "Unknown model")).toHaveAttribute("aria-pressed", "false");
   await page.goto("/calendar.html?state=model-totals");
@@ -374,7 +374,7 @@ test("failed same-query refresh keeps selection, range navigation resets it", as
 for (const width of [375, 1280]) {
   for (const theme of ["light", "dark"] as const) {
     test(`tiny and reserved-name series ${width}px ${theme}`, async ({ page }, info) => {
-      await page.setViewportSize({ width, height: 1100 });
+      await page.setViewportSize({ height: 1100, width });
       await page.emulateMedia({ colorScheme: theme });
       await page.goto("/calendar.html?state=filter-edges");
       await reportTheme(page, theme);
@@ -389,7 +389,7 @@ for (const width of [375, 1280]) {
         "Other models",
         "Unknown model",
       ];
-      const legend = page.getByRole("group", { name: "Models", exact: true });
+      const legend = page.getByRole("group", { exact: true, name: "Models" });
       await expect(legend.getByRole("button")).toHaveCount(7);
       const daily = await rows(page);
       expect(daily[14].slice(-7)).toEqual(["100", "100", "199", "1", "100", "50", "50"]);
@@ -457,7 +457,7 @@ for (const width of [375, 1280]) {
         await page.getByRole("main").evaluate((node) => node.scrollWidth - node.clientWidth),
       ).toBe(0);
       await capture(page, info, `filter-edges-${width}-${theme}`);
-      await jsonEvidence(info, "tiny-series.json", { initial, filtered, daily, long: box });
+      await jsonEvidence(info, "tiny-series.json", { daily, filtered, initial, long: box });
     });
   }
 }
@@ -469,7 +469,7 @@ for (const state of ["unknown", "inactive", "filter-uncertain-only"]) {
     const daily = await rows(page);
     expect(daily[14][1]).toBe(state === "inactive" ? "0" : "Unavailable");
     await expect(
-      page.getByRole("group", { name: "Models", exact: true }).getByRole("button"),
+      page.getByRole("group", { exact: true, name: "Models" }).getByRole("button"),
     ).toHaveCount(0);
     await expect(
       page.getByRole("group", { name: "Daily recorded values" }).locator("output"),

@@ -48,11 +48,16 @@ export function createPendingReviewStore(newId: () => string = () => crypto.rand
   }
 
   return {
-    get: (threadId: string): PendingReview => reviews.get(threadId) ?? EMPTY_REVIEW,
-    subscribe(listener: () => void): () => void {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
+    addComment(threadId: string, anchor: CommentAnchor, body: string) {
+      update(threadId, (review) => ({
+        comments: [...review.comments, { ...anchor, body, id: newId() }],
+        openForms: withForms(review, (forms) => forms.delete(anchorKey(anchor))).openForms,
+      }));
     },
+    closeForm(threadId: string, anchor: CommentAnchor) {
+      update(threadId, (review) => withForms(review, (forms) => forms.delete(anchorKey(anchor))));
+    },
+    get: (threadId: string): PendingReview => reviews.get(threadId) ?? EMPTY_REVIEW,
     openForm(threadId: string, anchor: CommentAnchor) {
       const key = anchorKey(anchor);
       if (reviews.get(threadId)?.openForms.has(key)) {
@@ -62,26 +67,21 @@ export function createPendingReviewStore(newId: () => string = () => crypto.rand
         withForms(review, (forms) => forms.set(key, { anchor, text: "" })),
       );
     },
-    setFormText(threadId: string, anchor: CommentAnchor, text: string) {
-      update(threadId, (review) =>
-        withForms(review, (forms) => forms.set(anchorKey(anchor), { anchor, text })),
-      );
-    },
-    closeForm(threadId: string, anchor: CommentAnchor) {
-      update(threadId, (review) => withForms(review, (forms) => forms.delete(anchorKey(anchor))));
-    },
-    addComment(threadId: string, anchor: CommentAnchor, body: string) {
-      update(threadId, (review) => ({
-        comments: [...review.comments, { ...anchor, id: newId(), body }],
-        openForms: withForms(review, (forms) => forms.delete(anchorKey(anchor))).openForms,
-      }));
-    },
     removeComments(threadId: string, ids: readonly string[]) {
       const removed = new Set(ids);
       update(threadId, (review) => ({
         ...review,
         comments: review.comments.filter((comment) => !removed.has(comment.id)),
       }));
+    },
+    setFormText(threadId: string, anchor: CommentAnchor, text: string) {
+      update(threadId, (review) =>
+        withForms(review, (forms) => forms.set(anchorKey(anchor), { anchor, text })),
+      );
+    },
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
   };
 }

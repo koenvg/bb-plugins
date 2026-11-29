@@ -19,7 +19,7 @@ interface State {
 }
 /** Per disclosure. The host cache coalesces clients; no quota or history calls exist here. */
 export class ActivityRequestState {
-  private selection: ActivitySelection = { hostId: null, generation: 0 };
+  private selection: ActivitySelection = { generation: 0, hostId: null };
   private active = false;
   private sequence = 0;
   private controller: AbortController | null = null;
@@ -34,7 +34,7 @@ export class ActivityRequestState {
   constructor(read?: ActivityApi, now: () => number = Date.now) {
     this.read = read;
     this.now = now;
-    this.state = { view: emptyActivity(), loading: false, now: now() };
+    this.state = { loading: false, now: now(), view: emptyActivity() };
   }
   setReader(read: ActivityApi): void {
     this.read = read;
@@ -59,9 +59,9 @@ export class ActivityRequestState {
     this.lastAttempt = -Infinity;
     this.dueAt = 0;
     this.publish({
-      view: emptyActivity(selection.hostId ? "unavailable" : "no-selection"),
       loading: false,
       now: this.now(),
+      view: emptyActivity(selection.hostId ? "unavailable" : "no-selection"),
     });
   }
   close(): void {
@@ -70,7 +70,7 @@ export class ActivityRequestState {
     this.controller?.abort();
     this.controller = null;
     this.pending = null;
-    this.publish({ view: emptyActivity(), loading: false, now: this.now() });
+    this.publish({ loading: false, now: this.now(), view: emptyActivity() });
   }
   tick(): void {
     this.publish({
@@ -93,8 +93,8 @@ export class ActivityRequestState {
     this.lastAttempt = now;
     const sequence = (this.sequence += 1);
     const input = {
-      hostId: this.selection.hostId,
       generation: this.selection.generation,
+      hostId: this.selection.hostId,
       refresh: force,
     };
     const controller = new AbortController();
@@ -127,7 +127,7 @@ export class ActivityRequestState {
         view.state === "fresh" && view.snapshot
           ? Date.parse(view.snapshot.observedAt) + FRESH_MS
           : this.now() + 30_000;
-      this.publish({ view, loading: false, now: this.now() });
+      this.publish({ loading: false, now: this.now(), view });
     })();
     this.pending = task;
     void task.then(() => {

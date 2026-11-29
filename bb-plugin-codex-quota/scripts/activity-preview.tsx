@@ -14,23 +14,23 @@ const read: ActivityApi = async () => {
   activityCalls += 1;
   document.body.dataset.activityCalls = String(activityCalls);
   return {
-    state: "fresh",
     reason: "ok",
     snapshot: normalizeActivity(
       {
         stats: {
-          lifetime_tokens: Number.MAX_SAFE_INTEGER,
-          peak_daily_tokens: 150000,
-          longest_running_turn_sec: 12.5,
           current_streak_days: 4,
           daily_usage_buckets: Array.from({ length: 30 }, (_, index) => ({
             date: new Date(Date.UTC(2026, 8, index + 1)).toISOString().slice(0, 10),
             tokens: Number.MAX_SAFE_INTEGER,
           })),
+          lifetime_tokens: Number.MAX_SAFE_INTEGER,
+          longest_running_turn_sec: 12.5,
+          peak_daily_tokens: 150000,
         },
       },
       now,
     ),
+    state: "fresh",
   };
 };
 const Preview = () => {
@@ -43,19 +43,19 @@ const Preview = () => {
       <QuotaDashboard
         now={now}
         view={{
-          state: "fresh",
           reason: "ok",
           snapshot: {
-            observedAt: new Date(now).toISOString(),
-            plan: "plus",
+            additional: [],
+            bankedResets: 0,
+            bindingRemainingPercent: 42,
+            bindingWindowId: "primary_window",
             general: [
               { id: "primary_window", name: "5 hours", remainingPercent: 42, resetAt: null },
             ],
-            additional: [],
-            bindingWindowId: "primary_window",
-            bindingRemainingPercent: 42,
-            bankedResets: 0,
+            observedAt: new Date(now).toISOString(),
+            plan: "plus",
           },
+          state: "fresh",
         }}
         selectedHostId={hostId}
         hosts={[{ id: "synthetic-host", name: "Synthetic host", status: "connected" }]}
@@ -63,18 +63,18 @@ const Preview = () => {
         onRefresh={() => {}}
         history={
           <HistoryReadinessPanel
-            selection={{ hostId, generation: 1 }}
+            selection={{ generation: 1, hostId }}
             read={async () => ({
-              state: "not-configured",
-              reason: "not-configured",
-              storage: "unconfigured",
               collector: "missing",
+              reason: "not-configured",
+              state: "not-configured",
+              storage: "unconfigured",
               writer: "unconfirmed",
             })}
           />
         }
       >
-        <AccountActivity selection={{ hostId, generation: 1 }} read={read} />
+        <AccountActivity selection={{ generation: 1, hostId }} read={read} />
       </QuotaDashboard>
     </>
   );

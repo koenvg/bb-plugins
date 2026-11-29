@@ -37,13 +37,13 @@ async function backupDirectory(path) {
 }
 
 const { values } = parseArgs({
+  allowPositionals: false,
   options: {
-    "data-dir": { type: "string" },
-    apply: { type: "boolean", default: false },
+    apply: { default: false, type: "boolean" },
     backup: { type: "string" },
+    "data-dir": { type: "string" },
   },
   strict: true,
-  allowPositionals: false,
 });
 const controller = new AbortController();
 process.once("SIGINT", () => controller.abort());
@@ -71,7 +71,7 @@ try {
     if (!(within === ".." || within.startsWith(`..${sep}`) || isAbsolute(within))) {
       throw new Error("Keep the backup outside the live history directory.");
     }
-    await mkdir(dirname(destination), { recursive: true, mode: 0o700 });
+    await mkdir(dirname(destination), { mode: 0o700, recursive: true });
     if ((await realpath(dirname(destination))) !== parent) {
       throw new Error("Backup directory changed before creation.");
     }

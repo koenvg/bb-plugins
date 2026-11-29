@@ -15,12 +15,12 @@ const choices = [
 ];
 const source = `  # Saved\n\n\`$(name)\` and \${HOME}\n`;
 const state = (projectId: string, prompt: string | null = source): ProjectState => ({
-  projectId,
+  effectivePrompt: prompt ?? "# Factory\nRecord cleanup through BB Tasks.\n",
+  enableByDefault: false,
   enabled: false,
   enabledOverride: null,
-  enableByDefault: false,
+  projectId,
   prompt,
-  effectivePrompt: prompt ?? "# Factory\nRecord cleanup through BB Tasks.\n",
 });
 async function mount(overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {}) {
   const app = await loadPluginApp(() => import("./app"));
@@ -29,24 +29,24 @@ async function mount(overrides: Partial<PluginRpcTestHandlers<SettingsContract>>
     {},
     {
       rpc: {
-        listProjects: () => choices,
+        getProject: ({ projectId }) => state(projectId),
         listProjectSummaries: () =>
           choices.map(({ id, name }) => ({
-            id,
-            name,
             enabled: false,
             enabledOverride: null,
+            id,
+            name,
             promptSource: "custom",
           })),
-        getProject: ({ projectId }) => state(projectId),
+        listProjects: () => choices,
         setEnablement: ({ projectId, enabledOverride }) => ({
           ...state(projectId),
-          enabledOverride,
           enabled: enabledOverride ?? false,
+          enabledOverride,
         }),
         setPrompt: ({ projectId, prompt }) => ({
-          status: "saved",
           state: state(projectId, prompt),
+          status: "saved",
         }),
         ...overrides,
       },
@@ -111,8 +111,8 @@ describe("Markdown prompt editor in its dialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(view.inspection.rpcCalls.filter((call) => call.method === "setPrompt").at(-1)).toEqual({
+      input: { expectedPrompt: source, projectId: "proj_a", prompt: draft },
       method: "setPrompt",
-      input: { projectId: "proj_a", prompt: draft, expectedPrompt: source },
     });
     expect(
       screen
@@ -129,9 +129,9 @@ describe("Markdown prompt editor in its dialog", () => {
     await edit(text);
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(view.inspection.rpcCalls.filter((c) => c.method === "setPrompt").at(-1)?.input).toEqual({
+      expectedPrompt: source,
       projectId: "proj_a",
       prompt: text,
-      expectedPrompt: source,
     });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -143,7 +143,7 @@ describe("Markdown prompt editor in its dialog", () => {
         if (fail) {
           throw new Error("reset failed");
         }
-        return { status: "saved", state: state(projectId, prompt) };
+        return { state: state(projectId, prompt), status: "saved" };
       },
     });
     await select();
@@ -166,8 +166,8 @@ describe("Markdown prompt editor in its dialog", () => {
     expect(
       view.inspection.rpcCalls.filter((c) => c.method === "setPrompt").map((c) => c.input),
     ).toEqual([
-      { projectId: "proj_a", prompt: null, expectedPrompt: source },
-      { projectId: "proj_a", prompt: null, expectedPrompt: source },
+      { expectedPrompt: source, projectId: "proj_a", prompt: null },
+      { expectedPrompt: source, projectId: "proj_a", prompt: null },
     ]);
     expect(
       screen

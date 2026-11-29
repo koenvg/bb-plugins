@@ -24,8 +24,8 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 const options = {
+  rpc: { selection: async () => ({ generation: 0, hostId: null }) },
   sdk: { hosts: { list: async () => [] } },
-  rpc: { selection: async () => ({ hostId: null, generation: 0 }) },
 };
 function mountRefresh(config: Parameters<typeof renderSlot>[2]) {
   const owner = renderSlot(
@@ -39,17 +39,17 @@ function mountRefresh(config: Parameters<typeof renderSlot>[2]) {
 const footerSlot = requireFixtureValue(app.appOverlays.find((slot) => slot.id === "quota-footer"));
 const host = makeHostResponse({ id: "host_1", name: "My Mac", status: "connected" });
 const fresh = (remainingPercent: number) => ({
-  state: "fresh" as const,
   reason: "ok" as const,
   snapshot: {
+    additional: [],
+    bankedResets: 0,
+    bindingRemainingPercent: remainingPercent,
+    bindingWindowId: "primary_window",
+    general: [{ id: "primary_window", name: "5 hours", remainingPercent, resetAt: null }],
     observedAt: new Date(Date.now() - 1000).toISOString(),
     plan: "plus" as const,
-    bankedResets: 0,
-    general: [{ id: "primary_window", name: "5 hours", remainingPercent, resetAt: null }],
-    additional: [],
-    bindingWindowId: "primary_window",
-    bindingRemainingPercent: remainingPercent,
   },
+  state: "fresh" as const,
 });
 
 function accountResult(quota: QuotaStatus) {
@@ -99,7 +99,7 @@ describe("Codex quota footer integration", () => {
     expect(getComputedStyle(row).display).not.toBe("none");
     await scripts.lifecycle.dispose();
     footer.onActivate({ openPluginDetails: vi.fn() });
-    const next = await mountPluginContentScripts(app, { pluginId: "codex-quota", generation: 2 });
+    const next = await mountPluginContentScripts(app, { generation: 2, pluginId: "codex-quota" });
     disposers.push(() => next.lifecycle.dispose());
     const replacement = renderSlot(footerSlot, {}, options);
     await waitFor(() => expect(getComputedStyle(row).display).toBe("none"));
@@ -128,8 +128,8 @@ describe("Codex quota footer integration", () => {
       expect(getComputedStyle(value).whiteSpace).toBe("nowrap");
       expect(
         within(sidebar).getByRole("button", {
-          name: "Codex quota",
           description: new RegExp(`My Mac.*fresh.*${percentage}% remaining.*5 hours.*observed`),
+          name: "Codex quota",
         }),
       ).toBe(button);
       await act(async () => {
@@ -153,9 +153,9 @@ describe("Codex quota footer integration", () => {
       const scripts = await mountPluginContentScripts(app, { pluginId: "codex-quota" });
       disposers.push(() => scripts.lifecycle.dispose());
       const data = accountResult({
-        state,
         reason,
         snapshot: state === "stale" ? fresh(72).snapshot : null,
+        state,
       });
       data.accounts[0].identity = identity;
       if (reason === "host-offline") {
@@ -167,8 +167,8 @@ describe("Codex quota footer integration", () => {
       await waitFor(() =>
         expect(
           within(sidebar).getByRole("button", {
-            name: "Codex quota",
             description: new RegExp(`${state}; ${explanation};`),
+            name: "Codex quota",
           }),
         ).toBe(button),
       );
@@ -178,8 +178,8 @@ describe("Codex quota footer integration", () => {
       if (identity === "unknown") {
         expect(
           within(sidebar).getByRole("button", {
-            name: "Codex quota",
             description: /account identity unverified/,
+            name: "Codex quota",
           }),
         ).toBe(button);
       }
@@ -208,9 +208,9 @@ describe("Codex quota footer integration", () => {
           {
             ...accountResult(fresh(72)).accounts[0],
             quota: {
-              state: "unavailable",
               reason: "private-error-secret-sentinel",
               snapshot: null,
+              state: "unavailable",
             },
           },
         ],
@@ -226,8 +226,8 @@ describe("Codex quota footer integration", () => {
     await waitFor(() =>
       expect(
         within(sidebar).getByRole("button", {
-          name: "Codex quota",
           description: /stale; Allowance refresh failed;/,
+          name: "Codex quota",
         }),
       ).toBe(button),
     );
@@ -271,8 +271,8 @@ describe("Codex quota footer integration", () => {
     expect(tooltip.textContent).not.toMatch(/\bok\b|refresh failed|sign-in required|Observation/);
     expect(
       within(document.body).getByRole("button", {
-        name: "Codex quota",
         description: /My Mac; fresh; 72% remaining; 5 hours;.*observed/,
+        name: "Codex quota",
       }),
     ).toBe(button);
     expect(
@@ -293,8 +293,8 @@ describe("Codex quota footer integration", () => {
     expect(within(tooltip).getByText("72%").textContent).toBe("72%");
     expect(
       within(document.body).getByRole("button", {
-        name: "Codex quota",
         description: /stale; Observation at least 5 minutes old; 72% remaining;.*observed/,
+        name: "Codex quota",
       }),
     ).toBe(button);
     clock.mockReturnValue(initial + 86_400_001);
@@ -306,8 +306,8 @@ describe("Codex quota footer integration", () => {
     expect(tooltip.textContent).not.toContain("72%");
     expect(
       within(document.body).getByRole("button", {
-        name: "Codex quota",
         description: /unavailable; Observation expired; unknown% remaining;.*no observation/,
+        name: "Codex quota",
       }),
     ).toBe(button);
     expect(button.querySelector("[data-codex-quota-badge] > [title]")?.textContent).toBe("—");

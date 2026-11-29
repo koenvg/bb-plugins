@@ -22,16 +22,21 @@ const path = z
   // oxlint-disable-next-line no-control-regex -- Reject control characters in untrusted input.
   .regex(/^\/[^\u0000-\u001f\u007f]*$/u);
 const thread = z.string().regex(/^thr_[A-Za-z0-9_-]{1,124}$/);
+// Query identity is serialized by the panel and host. Keep its existing field order.
 export const calendarQuerySchema = z
   .object({
     startDate: z.string().refine(validDate),
     timezone: z.string().refine(validTimezone),
+  })
+  .extend({
     group: z.enum(["workspace", "thread"]),
     scope: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("host") }).strict(),
       z.object({ kind: z.literal("workspace"), workspace: path }).strict(),
       z.object({ kind: z.literal("thread"), threadId: thread }).strict(),
     ]),
+  })
+  .extend({
     comparison: z.boolean().optional(),
     includeUncertain: z.boolean().optional(),
   })
@@ -41,6 +46,10 @@ export const calendarQuerySchema = z
 export type CalendarQuery = z.infer<typeof calendarQuerySchema>;
 export const calendarCoverageSchema = z
   .object({
+    backlog: z.boolean(),
+    omissions: count,
+    pauses: count,
+    recoveryGap: z.boolean(),
     state: z.enum([
       "unavailable",
       "incomplete",
@@ -49,14 +58,10 @@ export const calendarCoverageSchema = z
       "observed",
       "uncovered",
     ]),
-    zero: z.boolean(),
-    writerActive: z.boolean(),
-    pauses: count,
-    omissions: count,
-    uncertain: z.boolean(),
-    backlog: z.boolean(),
-    recoveryGap: z.boolean(),
     truncated: z.boolean(),
+    uncertain: z.boolean(),
+    writerActive: z.boolean(),
+    zero: z.boolean(),
   })
   .strict()
   .refine(
@@ -74,12 +79,12 @@ export const calendarCoverageSchema = z
   );
 export const calendarMoneySchema = z
   .object({
-    state: z.enum(["available", "partial", "unavailable"]),
     capturedCost: z.number().finite().positive().max(Number.MAX_SAFE_INTEGER).nullable(),
-    pricedRecords: count,
-    records: count,
     pricedEntities: count,
+    pricedRecords: count,
     reason: z.enum(["ok", "missing-prices", "unsafe-sum"]),
+    records: count,
+    state: z.enum(["available", "partial", "unavailable"]),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -106,28 +111,28 @@ const classes = z.discriminatedUnion("state", [
   z.object({ state: z.literal("unavailable") }).strict(),
   z
     .object({
-      state: z.literal("available"),
+      cacheRead: count,
+      cacheWrite: count,
       input: count,
       output: count,
       reasoning: count,
-      cacheRead: count,
-      cacheWrite: count,
+      state: z.literal("available"),
     })
     .strict(),
 ]);
 
 export const calendarDaySchema = z
   .object({
-    date: z.string().refine(validDate),
-    totalTokens: count,
     activeEntities: count,
-    excludedTokens: count,
-    uncertain: z.object({ totalTokens: count, records: count }).strict().optional(),
-    coverage: calendarCoverageSchema,
-    money: calendarMoneySchema,
     classes,
-    models: dayModelsSchema.optional(),
+    coverage: calendarCoverageSchema,
+    date: z.string().refine(validDate),
+    excludedTokens: count,
     modelCosts: dayModelCostsSchema.optional(),
+    models: dayModelsSchema.optional(),
+    money: calendarMoneySchema,
+    totalTokens: count,
+    uncertain: z.object({ records: count, totalTokens: count }).strict().optional(),
   })
   .strict()
   .refine(
@@ -146,16 +151,15 @@ export const calendarDaySchema = z
   .refine(validModelCosts, "Model cost partition mismatch");
 export const calendarSummarySchema = z
   .object({
-    uncertain: z.object({ totalTokens: count, records: count }).strict().optional(),
-    totalTokens: count,
     activeEntities: count,
     excludedTokens: count,
     money: calendarMoneySchema,
+    totalTokens: count,
+    uncertain: z.object({ records: count, totalTokens: count }).strict().optional(),
   })
   .strict();
 const unavailableSchema = z
   .object({
-    state: z.literal("unavailable"),
     reason: z.enum([
       "no-selection",
       "selection-changed",
@@ -168,34 +172,35 @@ const unavailableSchema = z
       "identity-unavailable",
       "unsupported",
     ]),
+    state: z.literal("unavailable"),
   })
   .strict();
 const priorSchema = z.discriminatedUnion("state", [
   unavailableSchema,
   z
     .object({
-      state: z.enum(["partial", "unknown", "observed-inactivity"]),
-      summary: calendarSummarySchema,
-      coverage: calendarCoverageSchema,
       capture: z.enum(["observed", "unconfirmed"]),
+      coverage: calendarCoverageSchema,
       identity: z.enum(["complete", "partial", "unknown"]),
       identityPending: z.boolean(),
+      state: z.enum(["partial", "unknown", "observed-inactivity"]),
+      summary: calendarSummarySchema,
     })
     .strict(),
 ]);
 const comparisonSchema = z
   .object({
-    query: calendarQuerySchema,
     observedAt: z.iso.datetime(),
-    prior: priorSchema,
     percentage: z.null(),
+    prior: priorSchema,
+    query: calendarQuerySchema,
     reasons: z
       .object({
-        tokens: z.enum(comparisonReasonCodes),
-        entities: z.enum(comparisonReasonCodes),
-        "per-entity": z.enum(comparisonReasonCodes),
         cost: z.enum(comparisonReasonCodes),
         "cost-per-entity": z.enum(comparisonReasonCodes),
+        entities: z.enum(comparisonReasonCodes),
+        "per-entity": z.enum(comparisonReasonCodes),
+        tokens: z.enum(comparisonReasonCodes),
       })
       .strict(),
   })
@@ -205,25 +210,25 @@ export const calendarReportSchema = z
     unavailableSchema,
     z
       .object({
-        state: z.enum(["partial", "unknown", "observed-inactivity"]),
-        reason: z.literal("ok"),
-        query: calendarQuerySchema,
-        observedAt: z.iso.datetime(),
-        compactFrom: z.iso.datetime(),
         capture: z.enum(["observed", "unconfirmed"]),
-        previous: z.boolean(),
-        next: z.boolean(),
-        summary: calendarSummarySchema,
+        compactFrom: z.iso.datetime(),
         comparison: comparisonSchema.optional(),
         days: z.array(calendarDaySchema).length(30),
+        identity: z.enum(["complete", "partial", "unknown"]),
+        identityPending: z.boolean(),
+        next: z.boolean(),
+        observedAt: z.iso.datetime(),
+        previous: z.boolean(),
+        query: calendarQuerySchema,
         // Older hosts and cache entries still send calendar ranking rows. Never forward them.
         ranking: z
           .array(z.unknown())
           .max(50)
           .transform((): [] => []),
+        reason: z.literal("ok"),
+        state: z.enum(["partial", "unknown", "observed-inactivity"]),
+        summary: calendarSummarySchema,
         truncated: z.boolean(),
-        identity: z.enum(["complete", "partial", "unknown"]),
-        identityPending: z.boolean(),
       })
       .strict(),
   ])
@@ -313,5 +318,5 @@ export type CalendarSnapshot = Exclude<CalendarReport, { state: "unavailable" }>
 export function calendarUnavailable(
   reason: Extract<CalendarReport, { state: "unavailable" }>["reason"],
 ): CalendarReport {
-  return { state: "unavailable", reason };
+  return { reason, state: "unavailable" };
 }

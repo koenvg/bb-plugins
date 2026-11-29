@@ -10,7 +10,7 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const time = Date.UTC(2026, 3, 23, 12);
 const snapshot = requireFixtureValue(normalizeActivity({ stats: { lifetime_tokens: 12 } }, time));
-const fresh = { state: "fresh", reason: "ok", snapshot };
+const fresh = { reason: "ok", snapshot, state: "fresh" };
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => {
@@ -22,12 +22,12 @@ describe("activity host and server boundaries", () => {
   it("keeps failed activity separate from quota, and cached auth checks remain host-private", async () => {
     const harness = experimental_createHostEntryHarness(
       createQuotaHostEntry({
-        auth: async () => ({ status: "ok", token: "private-token", identity: "private-identity" }),
-        now: () => time,
-        read: async () => ({ status: "ok", snapshot: quotaFixture(time).snapshot }),
         activityRead: async () => {
           throw new Error("private@example.invalid");
         },
+        auth: async () => ({ identity: "private-identity", status: "ok", token: "private-token" }),
+        now: () => time,
+        read: async () => ({ snapshot: quotaFixture(time).snapshot, status: "ok" }),
       }),
     );
     expect((await harness.experimental_call("quota", {})).state).toBe("fresh");
@@ -46,16 +46,16 @@ describe("activity host and server boundaries", () => {
     const started = deferred<undefined>();
     const harness = experimental_createHostEntryHarness(
       createQuotaHostEntry({
-        auth: async () => ({ status: "ok", token: "private-token", identity }),
-        now: () => now,
-        read: async () => ({ status: "service", snapshot: null }),
         activityRead: async () => {
           if ((calls += 1) === 2) {
             started.resolve(undefined);
             await held.promise;
           }
-          return { status: "ok", snapshot };
+          return { snapshot, status: "ok" };
         },
+        auth: async () => ({ identity, status: "ok", token: "private-token" }),
+        now: () => now,
+        read: async () => ({ snapshot: null, status: "service" }),
       }),
     );
     expect((await harness.experimental_call("activity", {})).state).toBe("fresh");
@@ -73,12 +73,12 @@ describe("activity host and server boundaries", () => {
     let called = false;
     const harness = experimental_createHostEntryHarness(
       createQuotaHostEntry({
-        auth: async () => ({ status: "auth-required" }),
-        read: async () => ({ status: "network", snapshot: null }),
         activityRead: async () => {
           called = true;
-          return { status: "ok", snapshot };
+          return { snapshot, status: "ok" };
         },
+        auth: async () => ({ status: "auth-required" }),
+        read: async () => ({ snapshot: null, status: "network" }),
       }),
     );
     expect((await harness.experimental_call("activity", {})).reason).toBe("auth-required");
@@ -88,6 +88,10 @@ describe("activity host and server boundaries", () => {
   it("rejects invalid/foreign/offline inputs and only routes to the selected enrolled host", async () => {
     let connected = true;
     const { bb, harness } = createFakePluginHost({
+      experimental_callHostRpc: async ({ method }) => {
+        expect(method).toBe("activity");
+        return fresh;
+      },
       pluginId: "codex-quota",
       sdk: {
         hosts: {
@@ -95,14 +99,10 @@ describe("activity host and server boundaries", () => {
             makeHostResponse({ id: hostId, status: connected ? "connected" : "disconnected" }),
         },
       },
-      experimental_callHostRpc: async ({ method }) => {
-        expect(method).toBe("activity");
-        return fresh;
-      },
     });
     await plugin(bb);
     expect(
-      ((await harness.behavior.callRpc("activity", { hostId: "a", generation: 0 })) as ActivityView)
+      ((await harness.behavior.callRpc("activity", { generation: 0, hostId: "a" })) as ActivityView)
         .reason,
     ).toBe("no-selection");
     const selected = (await harness.behavior.callRpc("selectHost", { hostId: "a" })) as {
@@ -111,28 +111,28 @@ describe("activity host and server boundaries", () => {
     expect(
       (
         (await harness.behavior.callRpc("activity", {
-          hostId: "b",
           generation: selected.generation,
+          hostId: "b",
         })) as ActivityView
       ).reason,
     ).toBe("foreign-host");
     expect(
-      await harness.behavior.callRpc("activity", { hostId: "a", generation: selected.generation }),
+      await harness.behavior.callRpc("activity", { generation: selected.generation, hostId: "a" }),
     ).toEqual(fresh);
     connected = false;
     expect(
       (
         (await harness.behavior.callRpc("activity", {
-          hostId: "a",
           generation: selected.generation,
+          hostId: "a",
         })) as ActivityView
       ).reason,
     ).toBe("host-offline");
     await expect(
       harness.behavior.callRpc("activity", {
-        hostId: "a",
-        generation: selected.generation,
         arbitrary: true,
+        generation: selected.generation,
+        hostId: "a",
       }),
     ).rejects.toThrow();
     expect(harness.experimental_hostRpcCalls).toHaveLength(1);
@@ -143,13 +143,13 @@ describe("activity host and server boundaries", () => {
     const started = deferred<undefined>();
     const held = deferred<unknown>();
     const { bb, harness } = createFakePluginHost({
-      pluginId: "codex-quota",
-      sdk: {
-        hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-      },
       experimental_callHostRpc: async () => {
         started.resolve(undefined);
         return held.promise;
+      },
+      pluginId: "codex-quota",
+      sdk: {
+        hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
       },
     });
     await plugin(bb);
@@ -157,8 +157,8 @@ describe("activity host and server boundaries", () => {
       generation: number;
     };
     const pending = harness.behavior.callRpc("activity", {
-      hostId: "a",
       generation: selected.generation,
+      hostId: "a",
     });
     await started.promise;
     await harness.behavior.callRpc("selectHost", { hostId: "b" });
@@ -169,22 +169,22 @@ describe("activity host and server boundaries", () => {
   });
   it("rejects extra raw output fields without logs", async () => {
     const { bb, harness } = createFakePluginHost({
-      pluginId: "codex-quota",
-      sdk: {
-        hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-      },
       experimental_callHostRpc: async () => ({
         ...fresh,
         snapshot: { ...snapshot, email: "private@example.invalid" },
       }),
+      pluginId: "codex-quota",
+      sdk: {
+        hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+      },
     });
     await plugin(bb);
     const selected = (await harness.behavior.callRpc("selectHost", { hostId: "a" })) as {
       generation: number;
     };
     const result = await harness.behavior.callRpc("activity", {
-      hostId: "a",
       generation: selected.generation,
+      hostId: "a",
     });
     expect((result as ActivityView).snapshot).toBeNull();
     expect(JSON.stringify(result) + JSON.stringify(harness.logEntries)).not.toContain("private");
@@ -196,15 +196,15 @@ describe("activity host and server boundaries", () => {
     let readSignal: AbortSignal | undefined;
     const harness = experimental_createHostEntryHarness(
       createQuotaHostEntry({
-        auth: async () => ({ status: "ok", token: "private-token", identity: "a" }),
-        now: () => time,
-        read: async () => ({ status: "network", snapshot: null }),
         activityRead: async (_token, signal) => {
           readSignal = signal;
           started.resolve(undefined);
           await held.promise;
-          return { status: "ok", snapshot };
+          return { snapshot, status: "ok" };
         },
+        auth: async () => ({ identity: "a", status: "ok", token: "private-token" }),
+        now: () => time,
+        read: async () => ({ snapshot: null, status: "network" }),
       }),
     );
     const pending = harness.experimental_call("activity", {});
@@ -212,9 +212,9 @@ describe("activity host and server boundaries", () => {
     await harness.experimental_dispose();
     expect(readSignal?.aborted).toBe(true);
     expect(await pending).toEqual({
-      state: "unavailable",
       reason: "selection-changed",
       snapshot: null,
+      state: "unavailable",
     });
     held.resolve(undefined);
     await Promise.resolve();
@@ -224,13 +224,13 @@ describe("activity host and server boundaries", () => {
     const started = deferred<undefined>();
     const held = deferred<unknown>();
     const { bb, harness } = createFakePluginHost({
-      pluginId: "codex-quota",
-      sdk: {
-        hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-      },
       experimental_callHostRpc: async () => {
         started.resolve(undefined);
         return held.promise;
+      },
+      pluginId: "codex-quota",
+      sdk: {
+        hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
       },
     });
     await plugin(bb);
@@ -238,21 +238,21 @@ describe("activity host and server boundaries", () => {
       generation: number;
     };
     const pending = harness.behavior.callRpc("activity", {
-      hostId: "a",
       generation: selected.generation,
+      hostId: "a",
     });
     await started.promise;
     await harness.lifecycle.dispose();
     expect(requireFixtureValue(harness.experimental_hostRpcCalls[0].signal).aborted).toBe(true);
     expect(await pending).toEqual({
-      state: "unavailable",
       reason: "selection-changed",
       snapshot: null,
+      state: "unavailable",
     });
     held.resolve(fresh);
     await Promise.resolve();
     expect(
-      await harness.behavior.callRpc("activity", { hostId: "a", generation: selected.generation }),
-    ).toMatchObject({ state: "unavailable", snapshot: null });
+      await harness.behavior.callRpc("activity", { generation: selected.generation, hostId: "a" }),
+    ).toMatchObject({ snapshot: null, state: "unavailable" });
   });
 });

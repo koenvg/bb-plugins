@@ -25,12 +25,12 @@ import {
 
 export const workspaceVideoRequestSchema = z
   .object({
-    root: z.string().min(1),
     path: imagePathSchema,
     revision: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("working-tree") }),
-      z.object({ kind: z.literal("commit"), sha: imageShaSchema, firstParent: z.boolean() }),
+      z.object({ firstParent: z.boolean(), kind: z.literal("commit"), sha: imageShaSchema }),
     ]),
+    root: z.string().min(1),
   })
   .strict();
 export const hostContract = defineRpcContract({
@@ -38,21 +38,34 @@ export const hostContract = defineRpcContract({
 });
 
 export const rpcContract = defineRpcContract({
-  getVideo: {
+  getChanges: {
+    input: z.object({ target: diffTargetSchema, threadId: z.string().min(1) }).strict(),
+    output: changesResultSchema,
+  },
+  getImage: {
     input: z
       .object({
-        threadId: z.string().min(1),
         basis: changesBasisSchema,
         file: changedFileSchema,
         side: imageSideSchema,
+        threadId: z.string().min(1),
       })
       .strict(),
-    output: videoResultSchema,
+    output: imageResultSchema,
+  },
+  getPatches: {
+    input: z
+      .object({
+        paths: z.array(z.string()).min(1),
+        query: diffQuerySchema,
+        threadId: z.string().min(1),
+      })
+      .strict(),
+    output: patchesResultSchema,
   },
   getTextContext: {
     input: z
       .object({
-        threadId: z.string().min(1),
         basis: changesBasisSchema,
         file: changedFileSchema
           .extend({ path: imagePathSchema, previousPath: imagePathSchema.nullable() })
@@ -61,50 +74,37 @@ export const rpcContract = defineRpcContract({
           .string()
           .max(MAX_CONTEXT_BYTES)
           .refine((patch) => new TextEncoder().encode(patch).length <= MAX_CONTEXT_BYTES),
+        threadId: z.string().min(1),
       })
       .strict(),
     output: textContextResultSchema,
   },
-  getImage: {
+  getVideo: {
     input: z
       .object({
-        threadId: z.string().min(1),
         basis: changesBasisSchema,
         file: changedFileSchema,
         side: imageSideSchema,
-      })
-      .strict(),
-    output: imageResultSchema,
-  },
-  getChanges: {
-    input: z.object({ threadId: z.string().min(1), target: diffTargetSchema }).strict(),
-    output: changesResultSchema,
-  },
-  getPatches: {
-    input: z
-      .object({
         threadId: z.string().min(1),
-        query: diffQuerySchema,
-        paths: z.array(z.string()).min(1),
       })
       .strict(),
-    output: patchesResultSchema,
-  },
-  sendFeedback: {
-    input: z.object({ threadId: z.string().min(1), text: z.string().regex(/\S/) }).strict(),
-    output: sendFeedbackResultSchema,
+    output: videoResultSchema,
   },
   getViewed: {
-    input: z.object({ threadId: z.string().min(1), target: diffTargetSchema }).strict(),
+    input: z.object({ target: diffTargetSchema, threadId: z.string().min(1) }).strict(),
     output: getViewedResultSchema,
+  },
+  sendFeedback: {
+    input: z.object({ text: z.string().regex(/\S/), threadId: z.string().min(1) }).strict(),
+    output: sendFeedbackResultSchema,
   },
   updateViewed: {
     input: z
       .object({
-        threadId: z.string().min(1),
-        target: diffTargetSchema,
-        set: viewedMarksSchema,
         remove: z.array(z.string()),
+        set: viewedMarksSchema,
+        target: diffTargetSchema,
+        threadId: z.string().min(1),
       })
       .strict(),
     output: updateViewedResultSchema,

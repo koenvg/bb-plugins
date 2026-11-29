@@ -42,18 +42,18 @@ function createControllerSlot() {
   const listeners = new Set<() => void>();
   return {
     getSnapshot: () => controller,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
     publish(next: AnnotateController | null) {
       if (controller === next) {
         return;
       }
       controller = next;
       listeners.forEach((listener) => listener());
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
   };
 }
@@ -86,12 +86,11 @@ export const AnnotateControl = ({
       return;
     }
     const created = createAnnotateController({
-      threadId,
-      tabId,
-      page,
-      rpc,
       capture: (tab) => capturer.capture(tab),
-      render: renderAnnotatedJpeg,
+      isHidden: (id) => hiddenPins.has(id),
+      onError: reportError,
+      onModeChange: setOn,
+      page,
       pills: () => {
         const current = composer.current;
         return (
@@ -101,9 +100,10 @@ export const AnnotateControl = ({
           }
         );
       },
-      isHidden: (id) => hiddenPins.has(id),
-      onModeChange: setOn,
-      onError: reportError,
+      render: renderAnnotatedJpeg,
+      rpc,
+      tabId,
+      threadId,
     });
     controllerSlot.publish(created);
     return () => {
@@ -211,18 +211,18 @@ export const PillSync = ({ hiddenPins }: { hiddenPins: HiddenPins }) => {
   const tracker = useMemo(
     () =>
       createPillTracker({
-        remove: (threadId, id) => rpc.call("remove", { threadId, id }),
         clearResolved: (threadId) => rpc.call("clearResolved", { threadId }),
         hide: (id) => hiddenPins.hide(id),
+        remove: (threadId, id) => rpc.call("remove", { id, threadId }),
         show: (id) => hiddenPins.show(id),
       }),
     [rpc, hiddenPins],
   );
   const threadComposers = useComposers().filter(isThreadComposer);
   const drafts = threadComposers.map((composer) => ({
-    threadId: composer.scope.threadId,
     ids: annotationIdsInDraft(composer.draft),
     isSubmitting: composer.isSubmitting,
+    threadId: composer.scope.threadId,
   }));
   const draftKey = JSON.stringify(drafts);
   const composerKey = threadComposers.map((composer) => composer.key).join("\u0000");
@@ -264,12 +264,12 @@ export const PillSync = ({ hiddenPins }: { hiddenPins: HiddenPins }) => {
 export default definePluginApp((app) => {
   const hiddenPins = createHiddenPins();
   registerBrowserToolbarAction(app, {
+    component: (props) => <AnnotateControl {...props} hiddenPins={hiddenPins} />,
     id: "annotate",
     title: "Annotate page",
-    component: (props) => <AnnotateControl {...props} hiddenPins={hiddenPins} />,
   });
   registerHeadlessOverlay(app, {
-    id: "pill-sync",
     component: () => <PillSync hiddenPins={hiddenPins} />,
+    id: "pill-sync",
   });
 });

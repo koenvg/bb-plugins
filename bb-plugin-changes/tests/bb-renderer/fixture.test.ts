@@ -38,31 +38,31 @@ describe("BB renderer fixture boundary", () => {
   it("uses the supplied workspace and distinct current paths for renamed and deleted files", () => {
     const fixture = rendererFixture("thr-owned", "env-worktree");
     const result = fixture.rpc("getChanges", {
-      threadId: "thr-owned",
       target: { kind: "branch_committed" },
+      threadId: "thr-owned",
     });
     expect(result).toMatchObject({
-      kind: "ok",
       environmentId: "env-worktree",
-      query: { target: "branch_committed", mergeBaseBranch: "origin/main" },
       files: [
-        { path: WORKSPACE_PATH, status: "modified", previousPath: null },
-        { path: RENAMED_PATH, status: "renamed", previousPath: "bbp-215-previous-name.txt" },
-        { path: DELETED_PATH, status: "deleted", previousPath: null },
-        { path: CONTEXT_PATH, status: "modified", previousPath: null },
+        { path: WORKSPACE_PATH, previousPath: null, status: "modified" },
+        { path: RENAMED_PATH, previousPath: "bbp-215-previous-name.txt", status: "renamed" },
+        { path: DELETED_PATH, previousPath: null, status: "deleted" },
+        { path: CONTEXT_PATH, previousPath: null, status: "modified" },
       ],
+      kind: "ok",
+      query: { mergeBaseBranch: "origin/main", target: "branch_committed" },
     });
   });
 
   it("keeps Viewed writes local to one fixture and target", () => {
     const fixture = rendererFixture("thr-owned", "env-worktree");
     const other = rendererFixture("thr-owned", "env-worktree");
-    const all = { threadId: "thr-owned", target: { kind: "all" } };
+    const all = { target: { kind: "all" }, threadId: "thr-owned" };
     expect(
       fixture.rpc("updateViewed", {
         ...all,
-        set: { [WORKSPACE_PATH]: "patch-identity" },
         remove: [],
+        set: { [WORKSPACE_PATH]: "patch-identity" },
       }),
     ).toEqual({ kind: "ok" });
     expect(fixture.rpc("getViewed", all)).toEqual({
@@ -74,7 +74,7 @@ describe("BB renderer fixture boundary", () => {
       kind: "ok",
       marks: {},
     });
-    fixture.rpc("updateViewed", { ...all, set: {}, remove: [WORKSPACE_PATH] });
+    fixture.rpc("updateViewed", { ...all, remove: [WORKSPACE_PATH], set: {} });
     expect(fixture.rpc("getViewed", all)).toEqual({ kind: "ok", marks: {} });
   });
 
@@ -114,14 +114,12 @@ describe("BB renderer fixture boundary", () => {
       "Unexpected RPC thread",
     );
     expect(() =>
-      fixture.rpc("sendFeedback", { threadId: "thr-owned", text: "must not send" }),
+      fixture.rpc("sendFeedback", { text: "must not send", threadId: "thr-owned" }),
     ).toThrow("Unexpected Changes RPC: sendFeedback");
   });
   it("provides exact context, recoverable failure and delayed-response fixtures", async () => {
     const fixture = rendererFixture("thr-owned", "env-worktree");
     const snapshot: Snapshot = {
-      threadId: "thr-owned",
-      generation: 1,
       basis: {
         environmentId: "env-worktree",
         headSha: "a".repeat(40),
@@ -129,15 +127,17 @@ describe("BB renderer fixture boundary", () => {
         target: { kind: "all" },
       },
       file: {
+        additions: 1,
+        binary: false,
+        deletions: 1,
+        loadMode: "auto",
         path: CONTEXT_PATH,
         previousPath: null,
         status: "modified",
-        binary: false,
-        loadMode: "auto",
-        additions: 1,
-        deletions: 1,
       },
+      generation: 1,
       patch: CONTEXT_PATCH,
+      threadId: "thr-owned",
     };
     const texts = validateContext(snapshot, fixture.rpc("getTextContext", snapshot));
     expect(texts.new.split("\n").slice(197, 202)).toEqual([
@@ -149,8 +149,8 @@ describe("BB renderer fixture boundary", () => {
     ]);
     fixture.failNextContext("read");
     expect(fixture.rpc("getTextContext", snapshot)).toEqual({
-      kind: "error",
       code: "read",
+      kind: "error",
       message: "Could not load context. Retry.",
     });
     const release = fixture.deferNextContext();
@@ -161,8 +161,8 @@ describe("BB renderer fixture boundary", () => {
     );
     fixture.failNextContext("stale");
     expect(fixture.rpc("getTextContext", snapshot)).toEqual({
-      kind: "error",
       code: "stale",
+      kind: "error",
       message: "Context does not match this diff. Refresh changes.",
     });
   });

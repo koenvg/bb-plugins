@@ -38,9 +38,9 @@ try {
   const bundled = await import(pathToFileURL(artifact).href);
   const signal = new AbortController().signal;
   const context = {
-    signal,
-    lifecycle: { signal },
     experimental_paths: { dataDir, tempDir: join(root, "temp") },
+    lifecycle: { signal },
+    signal,
   };
   const initial = await bundled.default.handlers.historyReadiness(null, context);
   assert.equal(initial.state, "not-configured");
@@ -107,8 +107,8 @@ try {
     'export default function other(pi) { pi.on("session_shutdown", () => {}); }\n';
   writeFileSync(unrelated, unrelatedSource);
   const settings = JSON.stringify({
-    extensions: ["./extensions/unrelated.js"],
     customSetting: "preserved",
+    extensions: ["./extensions/unrelated.js"],
   });
   writeFileSync(join(agentDir, "settings.json"), settings);
   const installed = await bundled.default.handlers.collectorControl({ action: "install" }, context);
@@ -124,7 +124,7 @@ try {
       cwd,
       dataDir,
     ],
-    { stdio: "pipe", env: { ...process.env, HOME: root, PI_CODING_AGENT_DIR: agentDir } },
+    { env: { ...process.env, HOME: root, PI_CODING_AGENT_DIR: agentDir }, stdio: "pipe" },
   );
   console.log(loaderOutput.toString("utf8").trim());
   assert.equal(readFileSync(unrelated, "utf8"), unrelatedSource);
@@ -210,8 +210,8 @@ try {
     JSON.stringify({
       ...original,
       eventId: conflictId,
-      workspace: "/synthetic-conflict",
       totalTokens: 9,
+      workspace: "/synthetic-conflict",
     }) + "\n",
   );
   appendFileSync(confirmationLog, JSON.stringify({ ...binding, eventId: conflictId }) + "\n");
@@ -261,11 +261,11 @@ try {
   // Approved retirement control, only against the owned legacy fixture below.
   const legacyEvent = {
     ...original,
-    eventId: "00000000-0000-4000-8000-000000000301",
-    sessionId: "synthetic-legacy",
-    occurredAt: new Date(Date.now() - 3600000).toISOString(),
-    workspace: "/legacy-original",
     capturedCost: 0.456,
+    eventId: "00000000-0000-4000-8000-000000000301",
+    occurredAt: new Date(Date.now() - 3600000).toISOString(),
+    sessionId: "synthetic-legacy",
+    workspace: "/legacy-original",
   };
   const expiredLegacy = {
     ...legacyEvent,
@@ -280,19 +280,19 @@ try {
   writeFileSync(legacyEvents, legacyBody + expiredBody);
   const keptConfirmation =
     JSON.stringify({
-      version: 1,
+      entryId: "retained-entry",
       eventId: legacyEvent.eventId,
       sessionId: legacyEvent.sessionId,
-      entryId: "retained-entry",
+      version: 1,
     }) + "\n";
   writeFileSync(
     legacyConfirmations,
     keptConfirmation +
       JSON.stringify({
-        version: 1,
+        entryId: "expired-entry",
         eventId: expiredLegacy.eventId,
         sessionId: expiredLegacy.sessionId,
-        entryId: "expired-entry",
+        version: 1,
       }) +
       "\n",
   );
@@ -308,8 +308,8 @@ try {
         {
           action: "retire-legacy",
           confirmation: {
-            token: "00000000-0000-4000-8000-000000000399",
             legacyWritersStopped: true,
+            token: "00000000-0000-4000-8000-000000000399",
           },
         },
         context,
@@ -321,7 +321,7 @@ try {
   let retired = await reopened.default.handlers.collectorControl(
     {
       action: "retire-legacy",
-      confirmation: { token: prepared.health.legacyRetirement.token, legacyWritersStopped: true },
+      confirmation: { legacyWritersStopped: true, token: prepared.health.legacyRetirement.token },
     },
     context,
   );
@@ -353,7 +353,7 @@ try {
         .prepare("SELECT occurred_at,workspace,captured_cost FROM usage_compact WHERE event_id=?")
         .get(legacyEvent.eventId),
     },
-    { occurred_at: legacyEvent.occurredAt, workspace: legacyEvent.workspace, captured_cost: 0.456 },
+    { captured_cost: 0.456, occurred_at: legacyEvent.occurredAt, workspace: legacyEvent.workspace },
   );
   assert.equal(
     legacyDb
@@ -373,12 +373,12 @@ try {
     eventLog,
     JSON.stringify({
       ...original,
-      eventId: oldId,
-      sessionId: "retained-session",
-      workspace: "/retained-original",
-      occurredAt: oldTime,
-      totalTokens: 17,
       capturedCost: 0.321,
+      eventId: oldId,
+      occurredAt: oldTime,
+      sessionId: "retained-session",
+      totalTokens: 17,
+      workspace: "/retained-original",
     }) + "\n",
   );
   const retained = await reopened.default.handlers.historyReadiness(null, context);
@@ -442,5 +442,5 @@ try {
   } else {
     process.env.CODEX_HOME = previousCodexHome;
   }
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { force: true, recursive: true });
 }

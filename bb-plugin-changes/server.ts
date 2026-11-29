@@ -67,17 +67,17 @@ async function workspaceBasis(
   environmentId: string,
 ): Promise<{ baseBranch: string; headSha: string | null }> {
   const branches = sdk.plugins.callRpc<{ remoteBranches: string[] }>({
-    pluginId: "bb--git",
-    method: "branches",
     input: { environmentId },
+    method: "branches",
     outputSchema: gitBranchesSchema,
+    pluginId: "bb--git",
   });
   branches.catch(() => undefined);
   const status = await sdk.plugins.callRpc<GitStatus>({
-    pluginId: "bb--git",
-    method: "workspaceStatus",
     input: { environmentId },
+    method: "workspaceStatus",
     outputSchema: gitStatusSchema,
+    pluginId: "bb--git",
   });
   if (status.outcome === "not_applicable") {
     throw new ChangesUnavailableError(status.message, true);
@@ -104,10 +104,10 @@ async function branchCommits(
 ): Promise<BranchCommit[]> {
   try {
     const status = await sdk.plugins.callRpc<GitStatus>({
-      pluginId: "bb--git",
-      method: "workspaceStatus",
       input: { environmentId, mergeBaseBranch: baseBranch },
+      method: "workspaceStatus",
       outputSchema: gitStatusSchema,
+      pluginId: "bb--git",
     });
     const commits =
       status.outcome === "available" ? (status.workspace.mergeBase?.commits ?? []) : [];
@@ -129,10 +129,10 @@ function failure(error: unknown): { kind: "no_git" } | { kind: "error"; message:
 async function checkoutHead(sdk: Sdk, environmentId: string): Promise<string | null> {
   try {
     const status = await sdk.plugins.callRpc<GitStatus>({
-      pluginId: "bb--git",
-      method: "workspaceStatus",
       input: { environmentId },
+      method: "workspaceStatus",
       outputSchema: gitStatusSchema,
+      pluginId: "bb--git",
     });
     return status.outcome === "available" && "headSha" in status.workspace.checkout
       ? status.workspace.checkout.headSha
@@ -167,18 +167,18 @@ async function getTextContext(
         return revision;
       }
       const response = await sdk.plugins.callRpc<GitFileSide>({
-        pluginId: "bb--git",
-        method: "fileSide",
-        outputSchema: gitFileSideSchema,
         input: {
           environmentId: basis.environmentId,
           query: {
             path: revision.path,
             ...(revision.kind === "working_tree"
-              ? { target: "uncommitted" as const, side: "new" as const }
-              : { target: "commit" as const, sha: revision.sha, side: revision.side }),
+              ? { side: "new" as const, target: "uncommitted" as const }
+              : { sha: revision.sha, side: revision.side, target: "commit" as const }),
           },
         },
+        method: "fileSide",
+        outputSchema: gitFileSideSchema,
+        pluginId: "bb--git",
       });
       if (response.outcome === "unavailable") {
         throw new ContextError(
@@ -187,7 +187,7 @@ async function getTextContext(
         );
       }
       const result = response.file;
-      const expectedPath = experimental_joinHostPath({ rootPath, relativePath: revision.path });
+      const expectedPath = experimental_joinHostPath({ relativePath: revision.path, rootPath });
       if (
         expectedPath === null ||
         experimental_getHostPathComparisonKey(result.path) !==
@@ -218,12 +218,12 @@ async function getTextContext(
         throw new ContextError("unsupported", "Context is not valid UTF-8 text.");
       }
       validateText(contents, result.sizeBytes);
-      return { kind: "text", revision, contents, sizeBytes: result.sizeBytes };
+      return { contents, kind: "text", revision, sizeBytes: result.sizeBytes };
     };
     const [old, after] = await Promise.all([read(revisions.old), read(revisions.new)]);
     await ownsEnvironment();
-    const result = { kind: "ready" as const, old, new: after };
-    validateContext({ threadId, basis, file, patch, generation: 0 }, result);
+    const result = { kind: "ready" as const, new: after, old };
+    validateContext({ basis, file, generation: 0, patch, threadId }, result);
     return result;
   } catch (error) {
     return contextFailure(error);
@@ -257,25 +257,25 @@ async function getImage(
       return imageError("stale", "Image revision unavailable. Refresh changes.");
     }
     const response = await sdk.plugins.callRpc<GitFileSide>({
-      pluginId: "bb--git",
-      method: "fileSide",
-      outputSchema: gitFileSideSchema,
       input: {
         environmentId: basis.environmentId,
         query: {
           path,
           ...(live
-            ? { target: "uncommitted" as const, side: "new" as const }
+            ? { side: "new" as const, target: "uncommitted" as const }
             : {
-                target: "commit" as const,
                 sha,
                 side:
                   target.kind === "commit" && side === "before"
                     ? ("old" as const)
                     : ("new" as const),
+                target: "commit" as const,
               }),
         },
       },
+      method: "fileSide",
+      outputSchema: gitFileSideSchema,
+      pluginId: "bb--git",
     });
     if (response.outcome === "unavailable") {
       return imageError("read", response.message);
@@ -306,19 +306,19 @@ async function getChanges(
       (async () => {
         let headSha = startHead;
         let diff = await sdk.plugins.callRpc<GitFiles>({
-          pluginId: "bb--git",
+          input: { environmentId, ignoreWhitespace: false, target: patchTarget(query) },
           method: "files",
-          input: { environmentId, target: patchTarget(query), ignoreWhitespace: false },
           outputSchema: gitFilesSchema,
+          pluginId: "bb--git",
         });
         let endHead = await checkoutHead(sdk, environmentId);
         if (headSha !== endHead) {
           headSha = endHead;
           diff = await sdk.plugins.callRpc<GitFiles>({
-            pluginId: "bb--git",
+            input: { environmentId, ignoreWhitespace: false, target: patchTarget(query) },
             method: "files",
-            input: { environmentId, target: patchTarget(query), ignoreWhitespace: false },
             outputSchema: gitFilesSchema,
+            pluginId: "bb--git",
           });
           endHead = await checkoutHead(sdk, environmentId);
         }
@@ -332,29 +332,29 @@ async function getChanges(
       return { kind: "error", message: diff.failure.message };
     }
     return {
-      kind: "ok",
+      commits,
       environmentId,
+      kind: "ok",
       query,
       ...(target.kind === "branch_committed" && target.mergeBaseBranch === baseBranch
         ? { viewedTarget: { kind: "branch_committed" as const } }
         : {}),
+      files: diff.files.map(
+        ({ path, previousPath, additions, deletions, binary, loadMode, changeKind, origin }) => ({
+          additions,
+          binary,
+          deletions,
+          loadMode,
+          path,
+          previousPath,
+          status: origin === "untracked" ? ("untracked" as const) : changeKind,
+        }),
+      ),
       imageBasis:
         stable && headSha !== null
           ? { environmentId, headSha, mergeBaseRef: diff.mergeBaseRef ?? null, target }
           : null,
-      files: diff.files.map(
-        ({ path, previousPath, additions, deletions, binary, loadMode, changeKind, origin }) => ({
-          path,
-          previousPath,
-          additions,
-          deletions,
-          binary,
-          loadMode,
-          status: origin === "untracked" ? ("untracked" as const) : changeKind,
-        }),
-      ),
       patches: Object.fromEntries(diff.initialPatches.map(({ path, patch }) => [path, patch])),
-      commits,
     };
   } catch (error) {
     return failure(error);
@@ -371,10 +371,10 @@ async function getPatches(
     const environmentId = await environmentIdOf(sdk, threadId);
     const target = patchTarget(query);
     const files = await sdk.plugins.callRpc<GitFiles>({
-      pluginId: "bb--git",
+      input: { environmentId, ignoreWhitespace: false, target },
       method: "files",
-      input: { environmentId, target, ignoreWhitespace: false },
       outputSchema: gitFilesSchema,
+      pluginId: "bb--git",
     });
     if (files.outcome === "not_applicable") {
       return { kind: "error", message: files.message };
@@ -393,10 +393,10 @@ async function getPatches(
     for (let offset = 0; offset < keys.length; offset += 50) {
       const batch = keys.slice(offset, offset + 50);
       const result = await sdk.plugins.callRpc<GitPatches>({
-        pluginId: "bb--git",
-        method: "patches",
         input: { keys: batch },
+        method: "patches",
         outputSchema: gitPatchesSchema,
+        pluginId: "bb--git",
       });
       for (const key of batch) {
         const row = result[key];
@@ -421,11 +421,11 @@ async function getPatches(
 async function sendFeedback(sdk: Sdk, threadId: string, text: string): Promise<SendFeedbackResult> {
   try {
     const result = await sdk.threads.send({
-      threadId,
+      input: [{ mentions: [], text, type: "text" }],
       mode: "auto",
-      input: [{ type: "text", text, mentions: [] }],
+      threadId,
     });
-    return { kind: "sent", delivery: result.delivery };
+    return { delivery: result.delivery, kind: "sent" };
   } catch (error) {
     return { kind: "error", message: messageOf(error) };
   }
@@ -478,7 +478,7 @@ function createViewedMarksKv(kv: Kv) {
         if (Object.keys(marks).length === 0) {
           await kv.delete(key);
         } else {
-          await kv.set(key, { v: 1, marks });
+          await kv.set(key, { marks, v: 1 });
         }
         return { kind: "ok" as const };
       }).catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }));
@@ -490,6 +490,12 @@ export default async function plugin(bb: BbPluginApi) {
   const viewed = createViewedMarksKv(bb.storage.kv);
   const host = bb.hosts.experimental_client({ contract: hostContract });
   bb.rpc.register(rpcContract, {
+    getChanges: ({ threadId, target }) =>
+      getChanges(bb.sdk, (message) => bb.log.warn(message), threadId, target),
+    getImage: ({ threadId, basis, file, side }) => getImage(bb.sdk, threadId, basis, file, side),
+    getPatches: ({ threadId, query, paths }) => getPatches(bb.sdk, threadId, query, paths),
+    getTextContext: ({ threadId, basis, file, patch }) =>
+      getTextContext(bb.sdk, threadId, basis, file, patch),
     getVideo: async ({ threadId, basis, file, side }): Promise<VideoWireResult> => {
       try {
         if ((await environmentIdOf(bb.sdk, threadId)) !== basis.environmentId) {
@@ -519,9 +525,9 @@ export default async function plugin(bb: BbPluginApi) {
           : sha === null
             ? null
             : {
+                firstParent: target.kind === "commit" && side === "before",
                 kind: "commit" as const,
                 sha,
-                firstParent: target.kind === "commit" && side === "before",
               };
         if (
           !revision ||
@@ -532,9 +538,9 @@ export default async function plugin(bb: BbPluginApi) {
         const result = await host.call(
           "readVideo",
           {
-            root: environment.path,
             path,
             revision,
+            root: environment.path,
           },
           { hostId: environment.hostId, timeoutMs: 25_000 },
         );
@@ -548,14 +554,8 @@ export default async function plugin(bb: BbPluginApi) {
         );
       }
     },
-    getTextContext: ({ threadId, basis, file, patch }) =>
-      getTextContext(bb.sdk, threadId, basis, file, patch),
-    getImage: ({ threadId, basis, file, side }) => getImage(bb.sdk, threadId, basis, file, side),
-    getChanges: ({ threadId, target }) =>
-      getChanges(bb.sdk, (message) => bb.log.warn(message), threadId, target),
-    getPatches: ({ threadId, query, paths }) => getPatches(bb.sdk, threadId, query, paths),
-    sendFeedback: ({ threadId, text }) => sendFeedback(bb.sdk, threadId, text),
     getViewed: ({ threadId, target }) => viewed.get(threadId, target),
+    sendFeedback: ({ threadId, text }) => sendFeedback(bb.sdk, threadId, text),
     updateViewed: ({ threadId, target, set, remove }) =>
       viewed.update(threadId, target, set, remove),
   });

@@ -25,6 +25,16 @@ export function createPillTracker(deps: PillTrackerDeps) {
   };
 
   return {
+    dispose() {
+      for (const timers of pending.values()) {
+        for (const timer of timers.values()) {
+          clearTimeout(timer);
+        }
+      }
+      pending.clear();
+      seen.clear();
+      submitting.clear();
+    },
     observe(threadId: string, ids: readonly string[], isSubmitting = false) {
       const present = new Set(ids);
       const known = seen.get(threadId) ?? new Set<string>();
@@ -84,16 +94,6 @@ export function createPillTracker(deps: PillTrackerDeps) {
       // Accepted queued messages can resolve mentions after this event.
       // Resolution cleanup must not restore their pins or delete their captures.
       void deps.clearResolved(threadId).catch(() => undefined);
-    },
-    dispose() {
-      for (const timers of pending.values()) {
-        for (const timer of timers.values()) {
-          clearTimeout(timer);
-        }
-      }
-      pending.clear();
-      seen.clear();
-      submitting.clear();
     },
   };
 }

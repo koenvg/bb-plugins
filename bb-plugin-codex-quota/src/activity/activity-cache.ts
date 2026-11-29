@@ -12,7 +12,7 @@ export function visibleActivity(view: ActivityView, now: number): ActivityView {
     return emptyActivity("expired");
   }
   return age >= FRESH_MS && view.state === "fresh"
-    ? { ...view, state: "stale", reason: "aged" }
+    ? { ...view, reason: "aged", state: "stale" }
     : view;
 }
 /** One selected host worker. Never persist or publish identities or credentials. */
@@ -50,9 +50,9 @@ export class ActivityCache {
     }
     const view = visibleActivity(
       {
-        state: this.failure ? "stale" : "fresh",
         reason: this.failure ?? "ok",
         snapshot: this.snapshot,
+        state: this.failure ? "stale" : "fresh",
       },
       this.now(),
     );
@@ -93,9 +93,9 @@ export class ActivityCache {
       const promise = abortable(
         Promise.resolve().then(() => load(combined)),
         combined,
-        { status: "network", snapshot: null } as ActivityRead,
+        { snapshot: null, status: "network" } as ActivityRead,
       );
-      const pending = { promise, controller };
+      const pending = { controller, promise };
       this.pending = pending;
       void promise.then(() => {
         if (this.pending === pending) {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 export const OUTLINE_WIDTH_KEY = "bb-changes:outline-width";
-export const OUTLINE_WIDTH = { min: 240, max: 520, default: 320 } as const;
+export const OUTLINE_WIDTH = { default: 320, max: 520, min: 240 } as const;
 
 export function useOutlineWidth() {
   const [width, setWidth] = useState(readWidth);
@@ -29,7 +29,7 @@ export function useOutlineWidth() {
     }
   }
 
-  return { width, preview, commit, reset };
+  return { commit, preview, reset, width };
 }
 
 function readWidth(): number {

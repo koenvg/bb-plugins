@@ -7,45 +7,45 @@ const bars = (page: Page) =>
     nodes
       .filter((node) => Number(node.getAttribute("height")) > 0)
       .map((node) => ({
-        key: node.getAttribute("data-ts-key"),
         height: Number(node.getAttribute("height")),
+        key: node.getAttribute("data-ts-key"),
       })),
   );
 
 for (const scenario of [
   {
-    metric: "Tokens",
-    state: "model-totals",
+    filteredTicks: ["0", "25", "50", "75", "100"],
+    fullTicks: ["0", "150", "300", "450", "600"],
+    growth: 6,
     hide: "gpt-6.1-sol",
+    metric: "Tokens",
+    modelFacts: ["100", "500"],
+    state: "model-totals",
     subtotal: "Recorded token subtotal",
     total: "600",
-    modelFacts: ["100", "500"],
-    fullTicks: ["0", "150", "300", "450", "600"],
-    filteredTicks: ["0", "25", "50", "75", "100"],
-    growth: 6,
   },
   {
-    metric: "Estimated cost",
-    state: "model-costs",
+    filteredTicks: ["$0", "$1", "$2", "$3", "$4"],
+    fullTicks: ["$0", "$3", "$5", "$8", "$10"],
+    growth: 2.5,
     hide: "B",
-    subtotal: "Captured cost subtotal",
-    total: "$10.00",
+    metric: "Estimated cost",
     modelFacts: [
       "$4.00 · 1 of 59 records priced · pricing partial",
       "$6.00 · 1 of 1 records priced · pricing available",
     ],
-    fullTicks: ["$0", "$3", "$5", "$8", "$10"],
-    filteredTicks: ["$0", "$1", "$2", "$3", "$4"],
-    growth: 2.5,
+    state: "model-costs",
+    subtotal: "Captured cost subtotal",
+    total: "$10.00",
   },
 ]) {
   test(`model filtering rescales and restores ${scenario.metric}`, async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 1100 });
+    await page.setViewportSize({ height: 1100, width: 1280 });
     await page.goto(`/calendar.html?state=${scenario.state}`);
     await chart(page);
     await page
       .getByRole("group", { name: "Chart metric" })
-      .getByRole("button", { name: scenario.metric, exact: true })
+      .getByRole("button", { exact: true, name: scenario.metric })
       .click();
     const ticks = page.locator("[data-ts-key^='y-tick-label:']");
     await expect(ticks).toHaveText(scenario.fullTicks);
@@ -57,8 +57,8 @@ for (const scenario of [
     expect(initial).toHaveLength(2);
 
     const model = page
-      .getByRole("group", { name: "Models", exact: true })
-      .getByRole("button", { name: scenario.hide, exact: true });
+      .getByRole("group", { exact: true, name: "Models" })
+      .getByRole("button", { exact: true, name: scenario.hide });
     await model.click();
     await expect(model).toHaveAttribute("aria-pressed", "false");
     await expect(ticks).toHaveText(scenario.filteredTicks);
@@ -69,7 +69,7 @@ for (const scenario of [
     expect(await rows(page)).toEqual(daily);
     await expect(subtotal).toHaveText(scenario.total);
 
-    await page.getByRole("button", { name: "Restore all series", exact: true }).click();
+    await page.getByRole("button", { exact: true, name: "Restore all series" }).click();
     await expect(model).toHaveAttribute("aria-pressed", "true");
     await expect(ticks).toHaveText(scenario.fullTicks);
     await expect.poll(() => bars(page)).toEqual(initial);

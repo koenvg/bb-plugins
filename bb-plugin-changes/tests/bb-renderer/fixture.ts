@@ -45,13 +45,13 @@ function file(
   previousPath: string | null = null,
 ): ChangedFile {
   return {
+    additions: 1,
+    binary: false,
+    deletions: 1,
+    loadMode: "auto",
     path,
     previousPath,
     status,
-    additions: 1,
-    deletions: 1,
-    binary: false,
-    loadMode: "auto",
   };
 }
 
@@ -84,16 +84,6 @@ export function rendererFixture(threadId: string, environmentId: string) {
   let nextContextDelay: Promise<void> | null = null;
   return {
     calls,
-    failNextContext(code: "read" | "stale") {
-      nextContextError = {
-        kind: "error",
-        code,
-        message:
-          code === "read"
-            ? "Could not load context. Retry."
-            : "Context does not match this diff. Refresh changes.",
-      };
-    },
     deferNextContext() {
       let release!: () => void;
       nextContextDelay = new Promise<void>((resolve) => {
@@ -101,28 +91,27 @@ export function rendererFixture(threadId: string, environmentId: string) {
       });
       return () => release();
     },
-    tabs(method: string, input?: { expectedRevision: number; tabs: unknown[] }) {
-      if (method === "GET") {
-        return tabs;
-      }
-      if (method !== "PUT" || input?.expectedRevision !== tabs.revision) {
-        throw new Error("Unexpected tab write");
-      }
-      tabs = { revision: tabs.revision + 1, tabs: input.tabs };
-      return tabs;
+    failNextContext(code: "read" | "stale") {
+      nextContextError = {
+        code,
+        kind: "error",
+        message:
+          code === "read"
+            ? "Could not load context. Retry."
+            : "Context does not match this diff. Refresh changes.",
+      };
     },
     rpc(method: string, input: Record<string, unknown>): unknown {
       if (input.threadId !== threadId) {
         throw new Error("Unexpected RPC thread");
       }
-      calls.push({ method, input });
+      calls.push({ input, method });
       const target = input.target as DiffTarget;
       switch (method) {
         case "getChanges":
           return {
-            kind: "ok",
+            commits: [],
             environmentId,
-            query: diffQuery(target, "origin/main"),
             files,
             imageBasis: {
               environmentId,
@@ -130,8 +119,9 @@ export function rendererFixture(threadId: string, environmentId: string) {
               mergeBaseRef: "b".repeat(40),
               target,
             },
+            kind: "ok",
             patches,
-            commits: [],
+            query: diffQuery(target, "origin/main"),
           };
         case "getTextContext": {
           const snapshot = input as unknown as Snapshot;
@@ -145,17 +135,17 @@ export function rendererFixture(threadId: string, environmentId: string) {
           const revisions = textRevisions(snapshot.basis, snapshot.file);
           const result = nextContextError ?? {
             kind: "ready",
-            old: {
-              kind: "text",
-              revision: revisions.old,
-              contents: CONTEXT_OLD,
-              sizeBytes: new TextEncoder().encode(CONTEXT_OLD).length,
-            },
             new: {
+              contents: CONTEXT_NEW,
               kind: "text",
               revision: revisions.new,
-              contents: CONTEXT_NEW,
               sizeBytes: new TextEncoder().encode(CONTEXT_NEW).length,
+            },
+            old: {
+              contents: CONTEXT_OLD,
+              kind: "text",
+              revision: revisions.old,
+              sizeBytes: new TextEncoder().encode(CONTEXT_OLD).length,
             },
           };
           nextContextError = null;
@@ -180,6 +170,16 @@ export function rendererFixture(threadId: string, environmentId: string) {
         default:
           throw new Error(`Unexpected Changes RPC: ${method}`);
       }
+    },
+    tabs(method: string, input?: { expectedRevision: number; tabs: unknown[] }) {
+      if (method === "GET") {
+        return tabs;
+      }
+      if (method !== "PUT" || input?.expectedRevision !== tabs.revision) {
+        throw new Error("Unexpected tab write");
+      }
+      tabs = { revision: tabs.revision + 1, tabs: input.tabs };
+      return tabs;
     },
   };
 }

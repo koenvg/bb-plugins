@@ -18,7 +18,7 @@ let browser;
 let server;
 let failure;
 const reads = [];
-const report = { kind: "local-component-fixture", evidence, cases: [], reads, cleanup: false };
+const report = { cases: [], cleanup: false, evidence, kind: "local-component-fixture", reads };
 try {
   for (const [name, color, videoCodec, audioCodec] of [
     ["before.mp4", "red", "libx264", "aac"],
@@ -54,7 +54,6 @@ try {
   }
   const built = await Bun.build({
     entrypoints: [new URL("./fixture.tsx", import.meta.url).pathname],
-    target: "browser",
     plugins: [
       {
         name: "fixture-react",
@@ -65,12 +64,11 @@ try {
         },
       },
     ],
+    target: "browser",
   });
   assert(built.success, built.logs.map(String).join("\n"));
   const bundle = await built.outputs[0].text();
   server = Bun.serve({
-    hostname: "127.0.0.1",
-    port: 0,
     async fetch(request) {
       const url = new URL(request.url);
       if (url.pathname === "/fixture.js") {
@@ -88,7 +86,7 @@ try {
               : "after.webm";
         return Response.json(
           await readWorkspaceVideo(
-            { root, path, revision: { kind: "working-tree" } },
+            { path, revision: { kind: "working-tree" }, root },
             request.signal,
           ),
         );
@@ -101,6 +99,8 @@ try {
         { headers: { "content-type": "text/html" } },
       );
     },
+    hostname: "127.0.0.1",
+    port: 0,
   });
   const origin = `http://127.0.0.1:${server.port}`;
   browser = await chromium.launch();
@@ -124,7 +124,7 @@ try {
   })();
   for (const width of [960, 320]) {
     for (const codec of ["vp9", "vp8"]) {
-      const context = await browser.newContext({ viewport: { width, height: 900 } });
+      const context = await browser.newContext({ viewport: { height: 900, width } });
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
@@ -183,11 +183,11 @@ try {
         if (width === 320) {
           assert.equal(boxes[0].x, boxes[1].x, "Narrow preview sides stack");
         }
-        await page.screenshot({ path: join(evidence, `${width}-${codec}.png`), fullPage: true });
+        await page.screenshot({ fullPage: true, path: join(evidence, `${width}-${codec}.png`) });
         await page.getByRole("button", { name: "Unload before video" }).click();
         await expect(videos).toHaveCount(1);
         assert.deepEqual(errors, []);
-        report.cases.push({ width, codec, passed: true, colors, boxes });
+        report.cases.push({ boxes, codec, colors, passed: true, width });
       } finally {
         await context.close();
       }
@@ -199,7 +199,7 @@ try {
 } finally {
   await browser?.close();
   await server?.stop(true);
-  await rm(root, { recursive: true, force: true });
+  await rm(root, { force: true, recursive: true });
   report.cleanup = true;
   await Bun.write(join(evidence, "report.json"), JSON.stringify(report, null, 2));
 }

@@ -39,7 +39,7 @@ export function usePatches(threadId: string, changes: LoadedChanges | null): Pat
   const flush = useCallback(
     async (source: LoadedChanges, paths: string[]) => {
       const result = await rpc
-        .call("getPatches", { threadId, query: source.query, paths })
+        .call("getPatches", { paths, query: source.query, threadId })
         .catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }));
       if (!mounted.current) {
         return;
@@ -54,7 +54,7 @@ export function usePatches(threadId: string, changes: LoadedChanges | null): Pat
               : patch === undefined
                 ? { kind: "error", message: "Diff not available" }
                 : { kind: "loaded", patch };
-          next.set(path, { state, changes: source });
+          next.set(path, { changes: source, state });
         }
         return next;
       });
@@ -120,5 +120,5 @@ export function usePatches(threadId: string, changes: LoadedChanges | null): Pat
     [changes, entries],
   );
 
-  return useMemo(() => ({ stateOf, currentPatch, load }), [stateOf, currentPatch, load]);
+  return useMemo(() => ({ currentPatch, load, stateOf }), [stateOf, currentPatch, load]);
 }

@@ -73,7 +73,7 @@ for (const [suite, states] of Object.entries(matrices)) {
           await chart(page);
         }
         if (state === "partial" && suite === "calendar") {
-          const allowance = page.getByRole("region", { name: "Account allowance", exact: true });
+          const allowance = page.getByRole("region", { exact: true, name: "Account allowance" });
           await expect(allowance.getByText("2 available")).toBeVisible();
           await expect(allowance.getByText("1 Oct, 14:00 UTC")).toHaveAttribute(
             "datetime",
@@ -83,7 +83,7 @@ for (const [suite, states] of Object.entries(matrices)) {
           await expect(page.getByText("Machine status and collection settings")).toHaveCount(0);
           const allowanceBox = await allowance.boundingBox();
           const chartBox = await page
-            .getByRole("region", { name: "Recorded usage", exact: true })
+            .getByRole("region", { exact: true, name: "Recorded usage" })
             .boundingBox();
           expect(
             requireFixtureValue(allowanceBox).y + requireFixtureValue(allowanceBox).height,
@@ -96,8 +96,8 @@ for (const [suite, states] of Object.entries(matrices)) {
           await page
             .getByRole("group", { name: "Chart metric" })
             .getByRole("button", {
-              name: metric === "tokens" ? "Tokens" : "Estimated cost",
               exact: true,
+              name: metric === "tokens" ? "Tokens" : "Estimated cost",
             })
             .click();
           expect(await calls(page), "Metric switch must not send an RPC").toEqual(before);
@@ -106,20 +106,20 @@ for (const [suite, states] of Object.entries(matrices)) {
             const dailyRows = await rows(page);
             expect(dailyRows).toHaveLength(30);
             const values: Record<string, Record<string, string>> = {
-              tokens: {
-                unknown: "Unavailable",
-                inactive: "0",
-                huge: "9,007,199,254,740,991",
-                offline: "1,200",
-              },
               cost: {
-                partial: "$287.24",
-                unknown: "Unavailable",
+                huge: "$9,007,199,254,740,991.00",
                 inactive: "Unavailable",
                 "no-prices": "Unavailable",
-                huge: "$9,007,199,254,740,991.00",
-                tiny: "<$0.01",
                 offline: "$0.80",
+                partial: "$287.24",
+                tiny: "<$0.01",
+                unknown: "Unavailable",
+              },
+              tokens: {
+                huge: "9,007,199,254,740,991",
+                inactive: "0",
+                offline: "1,200",
+                unknown: "Unavailable",
               },
             };
             const expected = values[metric][state] ?? (metric === "cost" ? "$0.40" : "600");
@@ -157,9 +157,9 @@ for (const [suite, states] of Object.entries(matrices)) {
               metric === "cost" ? "USD estimate" : "Tokens",
             );
             await expect(
-              page.getByRole("button", { name: "Next 30 days", exact: true }),
+              page.getByRole("button", { exact: true, name: "Next 30 days" }),
             ).toBeDisabled();
-            facts.push({ ...tip, accessibility, theme, layout: measurements });
+            facts.push({ ...tip, accessibility, layout: measurements, theme });
           }
           await expect(page.locator('input[type="checkbox"]')).toHaveCount(0);
           await expect(page.getByLabel("Estimated token summary")).toHaveCount(0);
@@ -220,20 +220,20 @@ for (const [suite, states] of Object.entries(matrices)) {
         }
         expect(await page.evaluate("calendarFixture.errors")).toEqual([]);
         await jsonEvidence(info, "result.json", {
-          suite,
-          width,
-          states: [state],
-          status: "passed",
           captures,
           native:
             "Synthetic Chromium only. Not installed BB, screen-reader speech, real collection or billing proof.",
+          states: [state],
+          status: "passed",
+          suite,
+          width,
         });
         await jsonEvidence(info, "checks.json", {
-          width,
-          state,
-          facts,
           calls: requests,
+          facts,
           layout: await layout(page),
+          state,
+          width,
         });
       });
     }

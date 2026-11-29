@@ -20,9 +20,9 @@ async function setup() {
       projects: {
         list: async () =>
           [
-            { id: "proj_a", name: "Alpha", kind: "standard" },
-            { id: "proj_b", name: "Beta", kind: "standard" },
-            { id: "personal", name: "Personal", kind: "personal" },
+            { id: "proj_a", kind: "standard", name: "Alpha" },
+            { id: "proj_b", kind: "standard", name: "Beta" },
+            { id: "personal", kind: "personal", name: "Personal" },
           ] as never,
       },
     },
@@ -38,25 +38,25 @@ describe("prompt Settings through public RPC and real storage", () => {
     const call = host.harness.behavior.callRpc;
     await host.harness.behavior.runCli(["enable", "--project", "proj_b"]);
     await call("setPrompt", {
+      expectedPrompt: null,
       projectId: "proj_b",
       prompt: "Other project\n",
-      expectedPrompt: null,
     });
     const db = host.bb.storage.database();
     const other = db.prepare("SELECT * FROM project_settings WHERE project_id = ?").get("proj_b");
     const text = `  # Guidance\r\n\n- \`$(name)\` and \${HOME} <script>literal</script>\n\`\`\`sh\necho "$HOME"\n\`\`\`\n\n `;
     expect(
-      await call("setPrompt", { projectId: "proj_a", prompt: text, expectedPrompt: null }),
+      await call("setPrompt", { expectedPrompt: null, projectId: "proj_a", prompt: text }),
     ).toEqual({
-      status: "saved",
       state: {
-        projectId: "proj_a",
+        effectivePrompt: text,
+        enableByDefault: false,
         enabled: false,
         enabledOverride: null,
-        enableByDefault: false,
+        projectId: "proj_a",
         prompt: text,
-        effectivePrompt: text,
       },
+      status: "saved",
     });
     expect((await host.harness.behavior.runCli(["show", "--project", "proj_a"])).stdout).toContain(
       "disabled; prompt: custom",
@@ -67,30 +67,30 @@ describe("prompt Settings through public RPC and real storage", () => {
       text,
     );
     expect(
-      await call("setPrompt", { projectId: "proj_a", prompt: null, expectedPrompt: text }),
+      await call("setPrompt", { expectedPrompt: text, projectId: "proj_a", prompt: null }),
     ).toEqual({
-      status: "saved",
       state: {
-        projectId: "proj_a",
+        effectivePrompt: defaultGuidance("proj_a"),
+        enableByDefault: false,
         enabled: true,
         enabledOverride: true,
-        enableByDefault: false,
+        projectId: "proj_a",
         prompt: null,
-        effectivePrompt: defaultGuidance("proj_a"),
       },
+      status: "saved",
     });
     expect((await host.harness.behavior.resolveAgentConfiguration(context)).instructions).toBe(
       defaultGuidance("proj_a"),
     );
     await host.harness.behavior.runCli(["disable", "--project", "proj_a"]);
-    await call("setPrompt", { projectId: "proj_a", prompt: null, expectedPrompt: null });
+    await call("setPrompt", { expectedPrompt: null, projectId: "proj_a", prompt: null });
     expect(await call("getProject", { projectId: "proj_a" })).toEqual({
-      projectId: "proj_a",
+      effectivePrompt: defaultGuidance("proj_a"),
+      enableByDefault: false,
       enabled: false,
       enabledOverride: false,
-      enableByDefault: false,
+      projectId: "proj_a",
       prompt: null,
-      effectivePrompt: defaultGuidance("proj_a"),
     });
     expect(db.prepare("SELECT * FROM project_settings WHERE project_id = ?").get("proj_b")).toEqual(
       other,
@@ -124,15 +124,15 @@ describe("prompt Settings through public RPC and real storage", () => {
     const host = await setup();
     const call = host.harness.behavior.callRpc;
     await call("setPrompt", {
+      expectedPrompt: null,
       projectId: "proj_a",
       prompt: "x".repeat(4096),
-      expectedPrompt: null,
     });
     const db = host.bb.storage.database();
     const before = db.prepare("SELECT * FROM project_settings").all();
     for (const prompt of ["", " \n\t\r", "x".repeat(4097)]) {
       await expect(
-        call("setPrompt", { projectId: "proj_a", prompt, expectedPrompt: "x".repeat(4096) }),
+        call("setPrompt", { expectedPrompt: "x".repeat(4096), projectId: "proj_a", prompt }),
       ).rejects.toThrow();
       expect(
         (
@@ -150,14 +150,14 @@ describe("prompt Settings through public RPC and real storage", () => {
     for (const projectId of ["missing", "personal", ""]) {
       for (const prompt of [null, "valid"]) {
         await expect(
-          call("setPrompt", { projectId, prompt, expectedPrompt: null }),
+          call("setPrompt", { expectedPrompt: null, projectId, prompt }),
         ).rejects.toThrow();
       }
     }
     for (const input of [
       { projectId: "proj_a" },
       { projectId: "proj_a", prompt: 1 },
-      { projectId: "proj_a", prompt: "valid", enabled: true },
+      { enabled: true, projectId: "proj_a", prompt: "valid" },
       null,
     ]) {
       await expect(call("setPrompt", input)).rejects.toThrow();
@@ -168,8 +168,8 @@ describe("prompt Settings through public RPC and real storage", () => {
   it("failed Save and Reset retain exact stored source and enablement", async () => {
     const host = await setup();
     const call = host.harness.behavior.callRpc;
-    await call("setPrompt", { projectId: "proj_a", prompt: "Saved\n", expectedPrompt: null });
-    await call("setEnablement", { projectId: "proj_a", enabledOverride: true });
+    await call("setPrompt", { expectedPrompt: null, projectId: "proj_a", prompt: "Saved\n" });
+    await call("setEnablement", { enabledOverride: true, projectId: "proj_a" });
     const db = host.bb.storage.database();
     const before = db.prepare("SELECT * FROM project_settings").all();
     db.exec(
@@ -177,7 +177,7 @@ describe("prompt Settings through public RPC and real storage", () => {
     );
     for (const prompt of ["Draft\n", null]) {
       await expect(
-        call("setPrompt", { projectId: "proj_a", prompt, expectedPrompt: "Saved\n" }),
+        call("setPrompt", { expectedPrompt: "Saved\n", projectId: "proj_a", prompt }),
       ).rejects.toThrow("fixture storage failure");
     }
     expect(db.prepare("SELECT * FROM project_settings").all()).toEqual(before);

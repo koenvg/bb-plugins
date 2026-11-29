@@ -17,12 +17,12 @@ const source = `  # Saved\n\nLiteral \${HOME}\n`;
 const factory = "# Factory\nRecord cleanup through BB Tasks.\n";
 function state(projectId: string, prompt: string | null = source): ProjectState {
   return {
-    projectId,
-    prompt,
     effectivePrompt: prompt ?? factory,
+    enableByDefault: true,
     enabled: false,
     enabledOverride: false,
-    enableByDefault: true,
+    projectId,
+    prompt,
   };
 }
 function deferred<T>() {
@@ -32,7 +32,7 @@ function deferred<T>() {
     resolve = ok;
     reject = fail;
   });
-  return { promise, resolve, reject };
+  return { promise, reject, resolve };
 }
 async function mount(overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {}) {
   const states = new Map([
@@ -45,30 +45,30 @@ async function mount(overrides: Partial<PluginRpcTestHandlers<SettingsContract>>
     {},
     {
       rpc: {
+        getProject: ({ projectId }) => requireFixtureValue(states.get(projectId)),
+        listProjectSummaries: () =>
+          [...states].map(([id, s]) => ({
+            enabled: s.enabled,
+            enabledOverride: s.enabledOverride,
+            id,
+            name: id === "proj_a" ? "Alpha" : "Beta",
+            promptSource: s.prompt === null ? "default" : "custom",
+          })),
         listProjects: () => [
           { id: "proj_a", name: "Alpha" },
           { id: "proj_b", name: "Beta" },
         ],
-        listProjectSummaries: () =>
-          [...states].map(([id, s]) => ({
-            id,
-            name: id === "proj_a" ? "Alpha" : "Beta",
-            enabled: s.enabled,
-            enabledOverride: s.enabledOverride,
-            promptSource: s.prompt === null ? "default" : "custom",
-          })),
-        getProject: ({ projectId }) => requireFixtureValue(states.get(projectId)),
         setEnablement: () => {
           throw new Error("Dialog must not write enablement");
         },
         setPrompt: ({ projectId, prompt, expectedPrompt }) => {
           const current = requireFixtureValue(states.get(projectId));
           if (current.prompt !== expectedPrompt) {
-            return { status: "conflict", state: current };
+            return { state: current, status: "conflict" };
           }
-          const next = { ...current, prompt, effectivePrompt: prompt ?? factory };
+          const next = { ...current, effectivePrompt: prompt ?? factory, prompt };
           states.set(projectId, next);
-          return { status: "saved", state: next };
+          return { state: next, status: "saved" };
         },
         ...overrides,
       },
@@ -76,9 +76,9 @@ async function mount(overrides: Partial<PluginRpcTestHandlers<SettingsContract>>
   );
   const trigger = await screen.findByRole("button", { name: "Open cleanup prompt for Alpha" });
   return {
-    view,
     states,
     trigger,
+    view,
     writes: () => view.inspection.rpcCalls.filter((c) => c.method.startsWith("set")),
   };
 }
@@ -131,8 +131,8 @@ describe("project-bound native prompt dialog", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(client.writes()).toEqual([
       {
+        input: { expectedPrompt: source, projectId: "proj_a", prompt: exact },
         method: "setPrompt",
-        input: { projectId: "proj_a", prompt: exact, expectedPrompt: source },
       },
     ]);
     expect(client.states.get("proj_a")?.enabledOverride).toBe(false);
@@ -191,7 +191,7 @@ describe("project-bound native prompt dialog", () => {
         if ((calls += 1) === 1) {
           return pending.promise;
         }
-        return { status: "saved", state: state(projectId, prompt) };
+        return { state: state(projectId, prompt), status: "saved" };
       },
     });
     const modal = await open(client.trigger);
@@ -232,7 +232,7 @@ describe("project-bound native prompt dialog", () => {
     expect(client.states.get("proj_a")?.enabledOverride).toBe(false);
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(client.writes()).toEqual([
-      { method: "setPrompt", input: { projectId: "proj_a", prompt: null, expectedPrompt: source } },
+      { input: { expectedPrompt: source, projectId: "proj_a", prompt: null }, method: "setPrompt" },
     ]);
     const row = requireFixtureValue(client.trigger.closest("tr"));
     expect(within(row).getByText("Plugin default")).toBeTruthy();
@@ -298,7 +298,7 @@ describe("project-bound native prompt dialog", () => {
     await screen.findByText(/Prompt conflict/);
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(source);
     expect(client.writes()).toEqual([
-      { method: "setPrompt", input: { projectId: "proj_a", prompt: null, expectedPrompt: source } },
+      { input: { expectedPrompt: source, projectId: "proj_a", prompt: null }, method: "setPrompt" },
     ]);
     expect(client.states.get("proj_a")?.prompt).toBe("External saved text");
   });
@@ -345,7 +345,7 @@ describe("project-bound native prompt dialog", () => {
     fireEvent.click(modal);
     expect(screen.getByRole("dialog")).toBe(modal);
     expect(client.writes()).toHaveLength(1);
-    await act(async () => gate.resolve({ status: "saved", state: state("proj_a", null) }));
+    await act(async () => gate.resolve({ state: state("proj_a", null), status: "saved" }));
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(factory);
     expect(screen.getByRole("dialog")).toBe(modal);
   });
@@ -423,7 +423,7 @@ describe("project-bound native prompt dialog", () => {
     expect(fireEvent.keyDown(title, { key: "Tab" })).toBe(false);
     expect(document.activeElement).toBe(title);
     await act(async () => {
-      gate.resolve({ status: "conflict", state: state("proj_a", "External prompt") });
+      gate.resolve({ state: state("proj_a", "External prompt"), status: "conflict" });
     });
     await within(dialog).findByText(/Prompt conflict/);
     expect(document.activeElement).toBe(title);

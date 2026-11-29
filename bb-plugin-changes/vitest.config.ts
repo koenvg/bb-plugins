@@ -3,12 +3,12 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
-    dedupe: ["react", "react-dom", "@get-bb/plugin-sdk", "@pierre/diffs", "@testing-library/react"],
     alias: { "@": fileURLToPath(new URL(".", import.meta.url)) },
+    dedupe: ["react", "react-dom", "@get-bb/plugin-sdk", "@pierre/diffs", "@testing-library/react"],
   },
   server: { fs: { allow: [".."] } },
   test: {
-    include: ["**/*.test.{ts,tsx}", "../review-ui/**/*.test.{ts,tsx}"],
     exclude: ["node_modules/**", "dist/**"],
+    include: ["**/*.test.{ts,tsx}", "../review-ui/**/*.test.{ts,tsx}"],
   },
 });

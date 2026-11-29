@@ -13,11 +13,11 @@ describe("readHostTheme", () => {
     const theme = readHostTheme();
 
     expect(theme).toMatchObject({
+      accent: "oklch(27% 0 0)",
+      danger: "",
+      ring: "oklch(27% 0 0)",
       surface: "#0b0b0c",
       text: "#f4f4f5",
-      accent: "oklch(27% 0 0)",
-      ring: "oklch(27% 0 0)",
-      danger: "",
     });
   });
 });

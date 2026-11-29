@@ -35,8 +35,8 @@ describe("viewed store", () => {
     await store.setViewed(ALL_A, "src/a.ts", null, failed);
 
     expect(store.get(ALL_A)).toMatchObject({
-      marks: { "src/a.ts": "5:aaaa" },
       error: "Could not save viewed state: disk full",
+      marks: { "src/a.ts": "5:aaaa" },
     });
   });
 
@@ -91,9 +91,9 @@ describe("viewed store", () => {
     await store.prune(ALL_A, ["src/a.ts"], failed);
 
     expect(store.get(ALL_A)).toEqual({
-      marks: { "src/b.ts": "5:bbbb" },
       collapsed: new Map(),
       error: "Could not save viewed state: disk full",
+      marks: { "src/b.ts": "5:bbbb" },
     });
   });
 

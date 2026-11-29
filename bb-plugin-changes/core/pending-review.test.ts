@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createPendingReviewStore } from "./pending-review";
 
-const LINE_42 = { path: "src/a.ts", side: "additions", line: 42 } as const;
-const OLD_10 = { path: "src/a.ts", side: "deletions", line: 10 } as const;
+const LINE_42 = { line: 42, path: "src/a.ts", side: "additions" } as const;
+const OLD_10 = { line: 10, path: "src/a.ts", side: "deletions" } as const;
 
 function store() {
   let next = 0;
@@ -16,7 +16,7 @@ describe("pending review store", () => {
     reviews.addComment("thr_a", LINE_42, "Null check missing");
 
     expect(reviews.get("thr_a").comments).toEqual([
-      { ...LINE_42, id: "c1", body: "Null check missing" },
+      { ...LINE_42, body: "Null check missing", id: "c1" },
     ]);
     expect(reviews.get("thr_b").comments).toEqual([]);
   });

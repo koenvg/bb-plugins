@@ -46,19 +46,19 @@ function observation(query: CalendarQuery, tokens: number, cached: boolean) {
     if (modelTransition) {
       const day = report.days[14];
       const empty = {
-        state: "unavailable" as const,
         capturedCost: null,
-        records: 0,
         pricedRecords: 0,
         reason: "missing-prices" as const,
+        records: 0,
+        state: "unavailable" as const,
       };
       const models = cached ? ["A"] : fixtureState === "model-replacement" ? ["B"] : ["B", "C"];
       const money = models.map((_, index) => ({
-        state: "available" as const,
         capturedCost: cached ? 3 : models.length === 1 ? 4.5 : index === 0 ? 1.5 : 3,
-        records: 1,
         pricedRecords: 1,
         reason: "ok" as const,
+        records: 1,
+        state: "available" as const,
       }));
       day.models = {
         named: models.map((model) => ({ model, totalTokens: day.totalTokens / models.length })),
@@ -69,7 +69,7 @@ function observation(query: CalendarQuery, tokens: number, cached: boolean) {
         other: empty,
         unknown: empty,
       };
-      day.money = { ...day.money, records: models.length, pricedRecords: models.length };
+      day.money = { ...day.money, pricedRecords: models.length, records: models.length };
       report.summary.money = { ...day.money };
     }
   }
@@ -84,12 +84,12 @@ const ObservedPanel = (props: { subPath: string }) => {
       id="cost-tooltip-coherence"
       onRender={() => {
         tooltipCommits.push({
-          subtotal:
-            document.querySelector('[aria-label="Captured cost subtotal"]')?.textContent ?? null,
           models: Array.from(
             document.querySelectorAll('[aria-label="Captured cost by model"] li'),
             (row) => row.textContent ?? "",
           ),
+          subtotal:
+            document.querySelector('[aria-label="Captured cost subtotal"]')?.textContent ?? null,
         });
       }}
     >
@@ -107,7 +107,7 @@ const options = {
       events.push({ event: "preparation-request" });
       await preparation.promise;
       events.push({ event: "preparation-response" });
-      return { state: "settled", progress: "synthetic-ready" };
+      return { progress: "synthetic-ready", state: "settled" };
     },
     machineReportSnapshot: async (input: unknown) => {
       const { query } = input as { query: CalendarQuery };
@@ -137,12 +137,12 @@ requireFixtureValue(document.getElementById("root")).append(page.container);
 events.push({ event: "opened" });
 Object.assign(window, {
   savedFixture: {
-    events,
-    tooltipCommits,
     errors,
+    events,
     release: (name: "live" | "preparation" | "saved") => {
       events.push({ event: `release-${name}` });
       ({ live, preparation, saved })[name].release();
     },
+    tooltipCommits,
   },
 });

@@ -9,7 +9,7 @@ export function createBundleFixture(prefix) {
   // process first; no async writer can run once the exit event starts.
   process.once("exit", () => {
     try {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { force: true, recursive: true });
     } catch (error) {
       console.error(`Could not remove owned bundle fixture ${root}:`, error);
       // Report cleanup failure without replacing an existing check failure.

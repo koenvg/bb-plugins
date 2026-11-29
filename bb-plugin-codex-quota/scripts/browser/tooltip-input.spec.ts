@@ -4,7 +4,7 @@ import { layout } from "./chart-layout.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
 
 test("large mobile token tooltip fits when the cost subtotal wraps", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
+  await page.setViewportSize({ height: 812, width: 375 });
   await page.goto("/calendar.html?state=huge");
   // Reproduce CI's wider system-font metrics wrapping the subtotal onto two lines.
   await page.addStyleTag({
@@ -19,7 +19,7 @@ test("large mobile token tooltip fits when the cost subtotal wraps", async ({ pa
 });
 
 test("large-value hover proof keeps the chart in the viewport", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 900 });
+  await page.setViewportSize({ height: 900, width: 375 });
   await page.goto("/calendar.html?state=huge");
   await chart(page);
   await page.getByRole("img", { name: /^Daily usage chart:/ }).scrollIntoViewIfNeeded();
@@ -41,7 +41,7 @@ test("metric switch waits for keyboard frames before proving hover", async ({ pa
   await tooltip(page, "tokens", await rows(page));
   await page
     .getByRole("group", { name: "Chart metric" })
-    .getByRole("button", { name: "Estimated cost", exact: true })
+    .getByRole("button", { exact: true, name: "Estimated cost" })
     .click();
   await chart(page);
   const dailyRows = await rows(page);
@@ -109,7 +109,7 @@ for (const metric of ["tokens", "cost"] as const) {
     ).toBeVisible();
     await page
       .getByRole("group", { name: "Chart metric" })
-      .getByRole("button", { name: metric === "tokens" ? "Tokens" : "Estimated cost", exact: true })
+      .getByRole("button", { exact: true, name: metric === "tokens" ? "Tokens" : "Estimated cost" })
       .click();
     await chart(page);
     const dailyRows = await rows(page);
@@ -136,8 +136,8 @@ for (const metric of ["tokens", "cost"] as const) {
         }
         parentElement2.style.paddingTop = "60px";
         window.tooltipLayoutShift = {
-          before,
           after: container.getBoundingClientRect().top,
+          before,
           trusted: event.isTrusted,
         };
         document.removeEventListener("keydown", shift, true);
@@ -156,6 +156,6 @@ for (const metric of ["tokens", "cost"] as const) {
       "datetime",
       dailyRows[14][0],
     );
-    await jsonEvidence(info, "layout-shift-tooltip.json", { metric, shift, facts });
+    await jsonEvidence(info, "layout-shift-tooltip.json", { facts, metric, shift });
   });
 }

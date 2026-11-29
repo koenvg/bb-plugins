@@ -102,7 +102,7 @@ export function useProjectOverview(editorLock: RefObject<boolean>, editorPending
     setPending(row.id);
     setWriteError(null);
     setSaved(null);
-    await (async () => rpc.call("setEnablement", { projectId: row.id, enabledOverride }))()
+    await (async () => rpc.call("setEnablement", { enabledOverride, projectId: row.id }))()
       .then((state) => {
         if (state.projectId !== row.id) {
           throw new Error("Project response did not match the save target.");
@@ -154,15 +154,15 @@ export function useProjectOverview(editorLock: RefObject<boolean>, editorPending
     refresh();
   }
   return {
-    rows,
-    reading,
-    readError,
-    pending,
-    writeError,
-    saved,
-    writeLock,
-    refresh,
-    persist,
     confirmPrompt,
+    pending,
+    persist,
+    readError,
+    reading,
+    refresh,
+    rows,
+    saved,
+    writeError,
+    writeLock,
   };
 }

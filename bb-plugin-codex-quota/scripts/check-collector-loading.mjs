@@ -34,21 +34,21 @@ let leaf = null;
 const context = {
   cwd,
   sessionManager: {
-    getSessionId: () => "synthetic-session",
-    getSessionFile: () => join(cwd, "synthetic-provider.jsonl"),
-    getLeafId: () => leaf,
     getEntry: (id) => entries.get(id),
+    getLeafId: () => leaf,
+    getSessionFile: () => join(cwd, "synthetic-provider.jsonl"),
+    getSessionId: () => "synthetic-session",
   },
 };
 const event = {
   message: {
-    role: "assistant",
-    provider: "openai-codex",
-    model: "synthetic",
-    timestamp: Date.now(),
-    usage: { input: 1, output: 2, cacheRead: 0, cacheWrite: 0, totalTokens: 3, cost: { total: 0 } },
     content: "private-content-sentinel",
+    model: "synthetic",
+    provider: "openai-codex",
+    role: "assistant",
+    timestamp: Date.now(),
     toolArgs: "private-credentials-sentinel",
+    usage: { cacheRead: 0, cacheWrite: 0, cost: { total: 0 }, input: 1, output: 2, totalTokens: 3 },
   },
 };
 const control = join(dataDir, "history/collector-control-v1.json");
@@ -62,7 +62,7 @@ for (const handler of collector.handlers.get("message_end")) {
 assert.equal(existsSync(logs), false, "Missing control must not start a writer");
 writeFileSync(
   control,
-  JSON.stringify({ protocol: 2, revision: "00000000-0000-4000-8000-000000000001", enabled: true }),
+  JSON.stringify({ enabled: true, protocol: 2, revision: "00000000-0000-4000-8000-000000000001" }),
 );
 for (let i = 0; i < 3; i += 1) {
   const message = {
@@ -72,7 +72,7 @@ for (let i = 0; i < 3; i += 1) {
   for (const handler of collector.handlers.get("message_end")) {
     handler({ message }, context);
   }
-  entries.set("entry-" + i, { type: "message", id: "entry-" + i, parentId: leaf, message });
+  entries.set("entry-" + i, { id: "entry-" + i, message, parentId: leaf, type: "message" });
   leaf = "entry-" + i;
 }
 for (const handler of collector.handlers.get("session_shutdown")) {
@@ -107,7 +107,7 @@ assert.equal(
 );
 writeFileSync(
   control,
-  JSON.stringify({ protocol: 2, revision: "00000000-0000-4000-8000-000000000001", enabled: false }),
+  JSON.stringify({ enabled: false, protocol: 2, revision: "00000000-0000-4000-8000-000000000001" }),
 );
 for (const handler of collector.handlers.get("message_end")) {
   await handler(event, context);

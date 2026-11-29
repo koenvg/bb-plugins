@@ -24,41 +24,41 @@ describe("PillSync submission lifecycle", () => {
     const remove = vi.fn(async () => ({ removed: [] }));
     const clearResolved = vi.fn(async () => ({ removed: [] }));
     const draft = {
-      text: "1 · button",
+      attachments: [],
       mentions: [
         {
+          from: 0,
+          id: "a",
           kind: "plugin" as const,
+          label: "1 · button",
           pluginId: "browser-annotate",
           provider: "annotation",
-          id: "a",
-          from: 0,
           to: 10,
-          label: "1 · button",
         },
       ],
-      attachments: [],
+      text: "1 · button",
     };
     const composer = {
-      key: "thread:thr",
-      scope: { kind: "thread", threadId: "thr" },
       draft,
       isSubmitting: false,
+      key: "thread:thr",
       onSubmitted: () => () => {},
+      scope: { kind: "thread", threadId: "thr" },
     } as unknown as PluginComposerApi;
     host.composers = [composer];
     const view = renderSlot(
       { component: PillSync },
       { hiddenPins },
       {
-        rpc: { remove, clearResolved },
+        rpc: { clearResolved, remove },
       },
     );
     const update = (isSubmitting: boolean, present: boolean) => {
       host.composers = [
         {
           ...composer,
+          draft: present ? draft : { attachments: [], mentions: [], text: "" },
           isSubmitting,
-          draft: present ? draft : { text: "", mentions: [], attachments: [] },
         },
       ];
       act(() => view.lifecycle.rerender(<PillSync hiddenPins={hiddenPins} />));
@@ -87,7 +87,7 @@ describe("PillSync submission lifecycle", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3100);
     });
-    expect(remove).toHaveBeenCalledExactlyOnceWith({ threadId: "thr", id: "a" });
+    expect(remove).toHaveBeenCalledExactlyOnceWith({ id: "a", threadId: "thr" });
   });
 
   it("keeps the next draft visible across successful submission callbacks and subsequent sends", () => {
@@ -98,30 +98,30 @@ describe("PillSync submission lifecycle", () => {
     const listeners = new Set<() => void>();
     const composer = {
       key: "thread:thr",
-      scope: { kind: "thread", threadId: "thr" },
       onSubmitted: (listener: () => void) => {
         listeners.add(listener);
         return () => listeners.delete(listener);
       },
+      scope: { kind: "thread", threadId: "thr" },
     };
     const update = (ids: string[], isSubmitting: boolean) => {
       host.composers = [
         {
           ...composer,
-          isSubmitting,
           draft: {
-            text: ids.join(" "),
             attachments: [],
             mentions: ids.map((id) => ({
+              from: 0,
+              id,
               kind: "plugin",
+              label: id,
               pluginId: "browser-annotate",
               provider: "annotation",
-              id,
-              from: 0,
               to: 1,
-              label: id,
             })),
+            text: ids.join(" "),
           },
+          isSubmitting,
         } as unknown as PluginComposerApi,
       ];
     };
@@ -129,7 +129,7 @@ describe("PillSync submission lifecycle", () => {
     const view = renderSlot(
       { component: PillSync },
       { hiddenPins },
-      { rpc: { remove, clearResolved } },
+      { rpc: { clearResolved, remove } },
     );
     const observe = (ids: string[], isSubmitting: boolean) => {
       update(ids, isSubmitting);

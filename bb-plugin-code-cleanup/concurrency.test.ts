@@ -21,8 +21,8 @@ async function setup() {
       projects: {
         list: async () =>
           [
-            { id: "proj_a", name: "Alpha", kind: "standard" },
-            { id: "proj_b", name: "Beta", kind: "standard" },
+            { id: "proj_a", kind: "standard", name: "Alpha" },
+            { id: "proj_b", kind: "standard", name: "Beta" },
           ] as never,
       },
     },
@@ -40,7 +40,7 @@ describe("concurrent public configuration writes", () => {
     const loaded = (await rpc("getProject", { projectId: "proj_a" })) as ProjectState;
     const results = await Promise.all(
       ["First\n", "Second\n"].map((prompt) =>
-        rpc("setPrompt", { projectId: "proj_a", prompt, expectedPrompt: loaded.prompt }),
+        rpc("setPrompt", { expectedPrompt: loaded.prompt, projectId: "proj_a", prompt }),
       ),
     );
     expect(results.map((r) => (r as { status: string }).status).sort()).toEqual([
@@ -54,20 +54,20 @@ describe("concurrent public configuration writes", () => {
     const signals = host.harness.inspection.realtimeSignals.length;
     for (const prompt of ["Stale save", null]) {
       expect(
-        await rpc("setPrompt", { projectId: "proj_a", prompt, expectedPrompt: before.prompt }),
+        await rpc("setPrompt", { expectedPrompt: before.prompt, projectId: "proj_a", prompt }),
       ).toEqual({
+        state: { ...before, effectivePrompt: exact, prompt: exact },
         status: "conflict",
-        state: { ...before, prompt: exact, effectivePrompt: exact },
       });
     }
     expect(host.harness.inspection.realtimeSignals).toHaveLength(signals);
     expect(await rpc("getProject", { projectId: "proj_b" })).toMatchObject({
-      prompt: null,
       enabledOverride: null,
+      prompt: null,
     });
     expect(
-      await rpc("setPrompt", { projectId: "proj_a", prompt: null, expectedPrompt: exact }),
-    ).toMatchObject({ status: "saved", state: { prompt: null, enabledOverride: true } });
+      await rpc("setPrompt", { expectedPrompt: exact, projectId: "proj_a", prompt: null }),
+    ).toMatchObject({ state: { enabledOverride: true, prompt: null }, status: "saved" });
   });
 
   it("requires an exact nullable precondition, preserves inheritance, and emits only confirmed changes", async () => {
@@ -75,12 +75,12 @@ describe("concurrent public configuration writes", () => {
     const rpc = host.harness.behavior.callRpc;
     for (const expectedPrompt of [undefined, false, 1]) {
       await expect(
-        rpc("setPrompt", { projectId: "proj_a", prompt: "Draft", expectedPrompt }),
+        rpc("setPrompt", { expectedPrompt, projectId: "proj_a", prompt: "Draft" }),
       ).rejects.toThrow();
     }
     await host.harness.behavior.setSettings({ enableByDefault: true });
-    await rpc("setPrompt", { projectId: "proj_a", prompt: "Exact\n ", expectedPrompt: null });
-    await rpc("setEnablement", { projectId: "proj_b", enabledOverride: false });
+    await rpc("setPrompt", { expectedPrompt: null, projectId: "proj_a", prompt: "Exact\n " });
+    await rpc("setEnablement", { enabledOverride: false, projectId: "proj_b" });
     expect(host.harness.inspection.realtimeSignals.map((s) => s.payload)).toEqual([
       { kind: "default" },
       { kind: "project", projectId: "proj_a" },
@@ -91,7 +91,7 @@ describe("concurrent public configuration writes", () => {
       enabledOverride: null,
     });
     expect(
-      await rpc("setPrompt", { projectId: "proj_a", prompt: "Wrong", expectedPrompt: "Exact\n" }),
+      await rpc("setPrompt", { expectedPrompt: "Exact\n", projectId: "proj_a", prompt: "Wrong" }),
     ).toMatchObject({ status: "conflict" });
     const context = makePluginAgentConfigurationContext({ project: { id: "proj_a" } });
     expect((await host.harness.behavior.resolveAgentConfiguration(context)).instructions).toBe(
@@ -106,22 +106,22 @@ describe("concurrent public configuration writes", () => {
     });
     const rpc = host.harness.behavior.callRpc;
     expect(
-      await rpc("setPrompt", { projectId: "proj_a", prompt: "Saved", expectedPrompt: null }),
-    ).toMatchObject({ status: "saved", state: { prompt: "Saved" } });
+      await rpc("setPrompt", { expectedPrompt: null, projectId: "proj_a", prompt: "Saved" }),
+    ).toMatchObject({ state: { prompt: "Saved" }, status: "saved" });
     expect((await host.harness.behavior.runCli(["enable", "--project", "proj_a"])).exitCode).toBe(
       0,
     );
     await host.harness.behavior.setSettings({ enableByDefault: true });
     expect(await rpc("getProject", { projectId: "proj_a" })).toMatchObject({
+      enableByDefault: true,
       enabled: true,
       prompt: "Saved",
-      enableByDefault: true,
     });
     const replacement = await host.harness.lifecycle.reload(plugin);
     hosts.pop();
     hosts.push(replacement.harness);
     expect(
       await replacement.harness.behavior.callRpc("getProject", { projectId: "proj_a" }),
-    ).toMatchObject({ enabled: true, prompt: "Saved", enableByDefault: true });
+    ).toMatchObject({ enableByDefault: true, enabled: true, prompt: "Saved" });
   });
 });

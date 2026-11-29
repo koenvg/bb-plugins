@@ -37,27 +37,27 @@ function fakePage() {
       return match ? [`${match[1]}(${match[2]})`] : [];
     });
   return {
-    page,
     calls,
     emit: (data: unknown) => listener?.(data),
     navigateAway: () => {
       installed = false;
     },
+    page,
   };
 }
 
 function stored(overrides: Partial<Annotation> = {}): Annotation {
   return {
+    comment: "Too much padding",
     id: "a",
+    isFixed: false,
+    kind: "button",
+    number: 1,
+    rect: { height: 40, width: 100, x: 10, y: 320 },
     threadId: "thr",
     url: "https://example.com/a",
     urlKey: "https://example.com/a",
-    number: 1,
-    kind: "button",
-    comment: "Too much padding",
-    rect: { x: 10, y: 320, width: 100, height: 40 },
-    isFixed: false,
-    viewport: { width: 1440, height: 900 },
+    viewport: { height: 900, width: 1440 },
     ...overrides,
   };
 }
@@ -76,10 +76,10 @@ function setup(options: { pills?: PillWriter | null; capture?: () => Promise<nev
       annotations.push(created);
       return { ...created, label: `${input.number} · ${input.kind}` };
     }),
-    update: vi.fn(async () => ({})),
-    remove: vi.fn(async () => ({ removed: [] })),
-    listForUrl: vi.fn(async () => annotations),
     listForThread: vi.fn(async () => annotations),
+    listForUrl: vi.fn(async () => annotations),
+    remove: vi.fn(async () => ({ removed: [] })),
+    update: vi.fn(async () => ({})),
   };
   const rpc = {
     call: (method: keyof typeof api, input: never) => api[method](input),
@@ -90,34 +90,34 @@ function setup(options: { pills?: PillWriter | null; capture?: () => Promise<nev
   const onModeChange = vi.fn();
   const onError = vi.fn();
   const controller = createAnnotateController({
-    threadId: "thr",
-    tabId: "tab",
-    page: fake.page,
-    rpc,
     capture:
       options.capture ??
       (async () => {
         order.push(`capture after ${fake.calls().at(-1)}`);
-        return { base64: "AAA", width: 2880, height: 1800 };
+        return { base64: "AAA", height: 1800, width: 2880 };
       }),
-    render: vi.fn(async () => "JPEG"),
-    pills: () => (options.pills === undefined ? pills : options.pills),
     isHidden: (id) => hidden.has(id),
-    onModeChange,
     onError,
+    onModeChange,
+    page: fake.page,
+    pills: () => (options.pills === undefined ? pills : options.pills),
+    render: vi.fn(async () => "JPEG"),
+    rpc,
+    tabId: "tab",
+    threadId: "thr",
   });
-  return { ...fake, api, pills, controller, order, onModeChange, onError, hidden, annotations };
+  return { ...fake, annotations, api, controller, hidden, onError, onModeChange, order, pills };
 }
 
 const saveMessage = {
+  comment: "Too much padding",
+  isFixed: false,
+  kind: "button",
+  rect: { height: 40, width: 100, x: 10, y: 20 },
+  scroll: { x: 0, y: 300 },
   type: "save",
   url: "https://example.com/a",
-  kind: "button",
-  comment: "Too much padding",
-  rect: { x: 10, y: 20, width: 100, height: 40 },
-  scroll: { x: 0, y: 300 },
-  isFixed: false,
-  viewport: { width: 1440, height: 900 },
+  viewport: { height: 900, width: 1440 },
 };
 
 async function flush(controller: { refreshPins: () => Promise<void> }) {
@@ -245,9 +245,9 @@ describe("annotate controller", () => {
     expect(order).toEqual(["capture after hide()"]);
     expect(api.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        number: 1,
-        rect: { x: 10, y: 320, width: 100, height: 40 },
         imageBase64: "JPEG",
+        number: 1,
+        rect: { height: 40, width: 100, x: 10, y: 320 },
       }),
     );
     expect(pills.insert).toHaveBeenCalledWith({ id: "id-1", label: "1 · button" });
@@ -287,10 +287,10 @@ describe("annotate controller", () => {
     const { controller, emit, api, pills } = setup();
     await controller.attach("https://example.com/a");
 
-    emit({ type: "update", id: "a", comment: "Use 8px" });
+    emit({ comment: "Use 8px", id: "a", type: "update" });
     await flush(controller);
 
-    expect(api.update).toHaveBeenCalledWith({ threadId: "thr", id: "a", comment: "Use 8px" });
+    expect(api.update).toHaveBeenCalledWith({ comment: "Use 8px", id: "a", threadId: "thr" });
     expect(pills.insert).not.toHaveBeenCalled();
     expect(pills.remove).not.toHaveBeenCalled();
   });
@@ -299,10 +299,10 @@ describe("annotate controller", () => {
     const { controller, emit, api, pills } = setup();
     await controller.attach("https://example.com/a");
 
-    emit({ type: "delete", id: "a" });
+    emit({ id: "a", type: "delete" });
     await flush(controller);
 
-    expect(api.remove).toHaveBeenCalledWith({ threadId: "thr", id: "a" });
+    expect(api.remove).toHaveBeenCalledWith({ id: "a", threadId: "thr" });
     expect(pills.remove).toHaveBeenCalledWith("a");
   });
 
@@ -322,16 +322,16 @@ describe("annotate controller", () => {
   it("passes the BB theme to the page and keeps it after a reinstall", async () => {
     const { controller, calls, navigateAway, page } = setup();
     const theme = {
-      surface: "#111",
-      text: "#eee",
-      mutedText: "#999",
-      border: "#333",
-      input: "#000",
       accent: "#eee",
       accentText: "#111",
-      ring: "#888",
+      border: "#333",
       danger: "#f55",
       font: "Inter",
+      input: "#000",
+      mutedText: "#999",
+      ring: "#888",
+      surface: "#111",
+      text: "#eee",
     };
     await controller.attach("https://example.com/a");
 
@@ -352,7 +352,7 @@ describe("annotate controller", () => {
     await controller.setMode(true);
     expect(onModeChange).toHaveBeenLastCalledWith(true);
 
-    emit({ type: "mode", on: false });
+    emit({ on: false, type: "mode" });
     await flush(controller);
 
     expect(onModeChange).toHaveBeenLastCalledWith(false);
@@ -362,7 +362,7 @@ describe("annotate controller", () => {
     const { controller, emit, api, calls } = setup();
     await controller.attach("https://example.com/a");
 
-    emit({ ...saveMessage, rect: { x: 10, y: -500, width: 100, height: 40 } });
+    emit({ ...saveMessage, rect: { height: 40, width: 100, x: 10, y: -500 } });
     await flush(controller);
 
     expect(api.create).not.toHaveBeenCalled();
@@ -384,7 +384,7 @@ describe("annotate controller", () => {
     await controller.attach("https://example.com/a");
 
     emit({ type: "delete" });
-    emit({ type: "save", rect: "everything" });
+    emit({ rect: "everything", type: "save" });
     await flush(controller);
 
     expect(api.remove).not.toHaveBeenCalled();

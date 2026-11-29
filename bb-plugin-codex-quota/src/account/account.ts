@@ -14,9 +14,9 @@ export interface AccountDependencies {
   now?: () => number;
 }
 const unavailable = (reason: QuotaReason): QuotaView => ({
-  state: "unavailable",
   reason,
   snapshot: null,
+  state: "unavailable",
 });
 
 /** Own account checks, independent feed caches, and their complete lifetime. */
@@ -40,6 +40,32 @@ export function createAccount(deps: AccountDependencies) {
     return auth?.status === "ok" ? auth.identity : null;
   };
   return {
+    async activity(refresh: boolean, request: AbortSignal) {
+      const signal = readSignal(request);
+      const auth = await authenticate(signal);
+      if (signal.aborted) {
+        return emptyActivity("selection-changed");
+      }
+      if (!auth || auth.status !== "ok") {
+        activity.invalidate();
+        return emptyActivity(auth?.status ?? "auth-check-failed");
+      }
+      return activity.read(
+        auth.identity,
+        (loadSignal) =>
+          deps.activityRead
+            ? deps.activityRead(auth.token, loadSignal)
+            : Promise.resolve({ snapshot: null, status: "unsupported" }),
+        () => recheck(signal),
+        refresh,
+        signal,
+      );
+    },
+    dispose() {
+      lifecycle.abort();
+      quota.invalidate();
+      activity.dispose();
+    },
     async observation(
       challenge: string,
       refresh: boolean,
@@ -49,9 +75,9 @@ export function createAccount(deps: AccountDependencies) {
       const signal = readSignal(request);
       const auth = await authenticate(signal);
       const empty = (reason: QuotaReason) => ({
+        activity: emptyActivity(reason),
         proof: null,
         quota: unavailable(reason),
-        activity: emptyActivity(reason),
       });
       if (!auth || auth.status !== "ok") {
         quota.invalidate();
@@ -71,7 +97,7 @@ export function createAccount(deps: AccountDependencies) {
               auth.identity,
               (loadSignal) =>
                 deps.activityRead?.(auth.token, loadSignal) ??
-                Promise.resolve({ status: "unsupported", snapshot: null }),
+                Promise.resolve({ snapshot: null, status: "unsupported" }),
               () => recheck(signal),
               refresh,
               signal,
@@ -82,15 +108,10 @@ export function createAccount(deps: AccountDependencies) {
         return empty("identity-changed");
       }
       return {
+        activity: activityView,
         proof: accountProof(auth.token, challenge),
         quota: quotaView,
-        activity: activityView,
       };
-    },
-    dispose() {
-      lifecycle.abort();
-      quota.invalidate();
-      activity.dispose();
     },
     async quota(refresh: boolean, request: AbortSignal): Promise<QuotaView> {
       const signal = readSignal(request);
@@ -112,27 +133,6 @@ export function createAccount(deps: AccountDependencies) {
         ),
         signal,
         unavailable("selection-changed"),
-      );
-    },
-    async activity(refresh: boolean, request: AbortSignal) {
-      const signal = readSignal(request);
-      const auth = await authenticate(signal);
-      if (signal.aborted) {
-        return emptyActivity("selection-changed");
-      }
-      if (!auth || auth.status !== "ok") {
-        activity.invalidate();
-        return emptyActivity(auth?.status ?? "auth-check-failed");
-      }
-      return activity.read(
-        auth.identity,
-        (loadSignal) =>
-          deps.activityRead
-            ? deps.activityRead(auth.token, loadSignal)
-            : Promise.resolve({ status: "unsupported", snapshot: null }),
-        () => recheck(signal),
-        refresh,
-        signal,
       );
     },
   };

@@ -22,11 +22,12 @@ export function createImageStore(root: string) {
   }
 
   return {
-    async write(threadId: string, id: string, bytes: Uint8Array): Promise<string> {
-      const path = pathFor(threadId, id);
-      await mkdir(dirname(path), { recursive: true });
-      await writeFile(path, bytes, { mode: 0o600 });
-      return path;
+    async exists(path: string): Promise<boolean> {
+      try {
+        return (await stat(inside(path))).isFile();
+      } catch {
+        return false;
+      }
     },
     async remove(path: string): Promise<void> {
       await rm(inside(path), { force: true });
@@ -50,12 +51,11 @@ export function createImageStore(root: string) {
         }
       }
     },
-    async exists(path: string): Promise<boolean> {
-      try {
-        return (await stat(inside(path))).isFile();
-      } catch {
-        return false;
-      }
+    async write(threadId: string, id: string, bytes: Uint8Array): Promise<string> {
+      const path = pathFor(threadId, id);
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, bytes, { mode: 0o600 });
+      return path;
     },
   };
 }

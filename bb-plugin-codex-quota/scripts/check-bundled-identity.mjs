@@ -43,32 +43,32 @@ try {
   const bundled = await import(pathToFileURL(artifact).href);
   const signal = new AbortController().signal;
   const context = {
-    signal,
-    lifecycle: { signal },
     experimental_paths: { dataDir, tempDir: join(root, "temp") },
+    lifecycle: { signal },
+    signal,
   };
   assert.equal(
     (await bundled.default.handlers.collectorControl({ action: "install" }, context)).state,
     "available",
   );
   const event = (n, key, claim = null) => ({
-    version: 1,
-    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
-    provenance: "observed",
-    occurredAt,
-    sessionId: "pi-not-provider",
-    workspace: "/original",
-    providerSessionKey: key,
-    claimedThreadId: claim,
-    provider: "openai-codex",
-    model: "synthetic",
-    inputTokens: 1,
-    outputTokens: 2,
     cacheReadTokens: 0,
     cacheWriteTokens: 0,
-    reasoningTokens: 1,
-    totalTokens: 3,
     capturedCost: 0.001,
+    claimedThreadId: claim,
+    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+    inputTokens: 1,
+    model: "synthetic",
+    occurredAt,
+    outputTokens: 2,
+    provenance: "observed",
+    provider: "openai-codex",
+    providerSessionKey: key,
+    reasoningTokens: 1,
+    sessionId: "pi-not-provider",
+    totalTokens: 3,
+    version: 1,
+    workspace: "/original",
   });
   const records = [
     event(1, "provider-a.jsonl"),
@@ -81,24 +81,24 @@ try {
   );
   const rows = [
     {
-      threadId: "thr_a",
       providerIdentity: "provider-a",
-      title: "Synthetic thread",
       state: "available",
+      threadId: "thr_a",
+      title: "Synthetic thread",
     },
     {
-      threadId: "thr_a",
       providerIdentity: "provider-b",
-      title: "Synthetic thread",
       state: "available",
+      threadId: "thr_a",
+      title: "Synthetic thread",
     },
-    { threadId: "thr_b", providerIdentity: null, title: "Shared path thread", state: "available" },
+    { providerIdentity: null, state: "available", threadId: "thr_b", title: "Shared path thread" },
   ];
   const batch = (generation, rows, offset = 0, total = rows.length) => ({
-    hostId: "host_synthetic",
     generation,
-    rows,
+    hostId: "host_synthetic",
     offset,
+    rows,
     total,
   });
   let view = await bundled.default.handlers.historyReadiness(
@@ -151,7 +151,7 @@ try {
   );
   const stable = [
     { ...rows[0], threadId: "thr_b" },
-    { ...rows[0], threadId: "thr_c", providerIdentity: "provider-c" },
+    { ...rows[0], providerIdentity: "provider-c", threadId: "thr_c" },
   ];
   for (let generation = 4; generation <= 10; generation += 1) {
     view = await reopened.default.handlers.historyReadiness(
@@ -193,11 +193,11 @@ try {
       identities: batch(17, [
         ...stable,
         {
-          threadId: "thr_unknown",
-          providerIdentity: "provider-c",
-          title: null,
-          state: "archived",
           ownershipUnknown: true,
+          providerIdentity: "provider-c",
+          state: "archived",
+          threadId: "thr_unknown",
+          title: null,
         },
       ]),
     },
@@ -209,11 +209,11 @@ try {
         identities: batch(17, [
           ...stable,
           {
-            threadId: "thr_unknown",
-            providerIdentity: "provider-c",
-            title: null,
-            state: "archived",
             ownershipUnknown: true,
+            providerIdentity: "provider-c",
+            state: "archived",
+            threadId: "thr_unknown",
+            title: null,
           },
         ]),
       },
@@ -252,5 +252,5 @@ try {
   } else {
     process.env.CODEX_HOME = previousCodexHome;
   }
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { force: true, recursive: true });
 }

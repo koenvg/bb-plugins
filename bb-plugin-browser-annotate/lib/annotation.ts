@@ -10,14 +10,14 @@ const idSchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 const sizeSchema = z.number().finite().nonnegative();
 
 export const rectSchema = z.object({
+  height: sizeSchema,
+  width: sizeSchema,
   x: z.number().finite(),
   y: z.number().finite(),
-  width: sizeSchema,
-  height: sizeSchema,
 });
 export const viewportSchema = z.object({
-  width: z.number().positive(),
   height: z.number().positive(),
+  width: z.number().positive(),
 });
 export const commentSchema = z
   .string()
@@ -29,33 +29,33 @@ export type Rect = z.infer<typeof rectSchema>;
 export type Viewport = z.infer<typeof viewportSchema>;
 
 export const annotationSchema = z.object({
+  comment: z.string(),
   id: z.string(),
+  isFixed: z.boolean(),
+  kind: z.string(),
+  number: z.number().int(),
+  rect: rectSchema,
   threadId: z.string(),
   url: z.string(),
   urlKey: z.string(),
-  number: z.number().int(),
-  kind: z.string(),
-  comment: z.string(),
-  rect: rectSchema,
-  isFixed: z.boolean(),
   viewport: viewportSchema,
 });
 export type Annotation = z.infer<typeof annotationSchema>;
 
 export const createInputSchema = z.object({
+  comment: commentSchema,
+  imageBase64: z.string().min(1).max(MAX_IMAGE_BASE64_LENGTH),
+  isFixed: z.boolean(),
+  kind: kindSchema,
+  number: z.number().int().positive(),
+  rect: rectSchema,
   threadId: idSchema,
   url: z.string().min(1).max(8192),
-  number: z.number().int().positive(),
-  kind: kindSchema,
-  comment: commentSchema,
-  rect: rectSchema,
-  isFixed: z.boolean(),
   viewport: viewportSchema,
-  imageBase64: z.string().min(1).max(MAX_IMAGE_BASE64_LENGTH),
 });
 export type CreateInput = z.infer<typeof createInputSchema>;
 
-export const threadScopedIdSchema = z.object({ threadId: idSchema, id: idSchema });
+export const threadScopedIdSchema = z.object({ id: idSchema, threadId: idSchema });
 
 export function pillLabel(annotation: Pick<Annotation, "number" | "kind">): string {
   return `${annotation.number} · ${annotation.kind}`;

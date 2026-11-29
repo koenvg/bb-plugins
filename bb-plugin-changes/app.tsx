@@ -11,20 +11,20 @@ import {
 
 export default definePluginApp((app) => {
   app.slots.experimental_threadContextSegment({
-    id: "workspace-changes",
-    title: "Workspace changes",
-    group: experimental_THREAD_CONTEXT_SEGMENT_GROUPS.git,
-    summary: WorkspaceSummary,
     details: WorkspaceFiles,
+    group: experimental_THREAD_CONTEXT_SEGMENT_GROUPS.git,
+    id: "workspace-changes",
+    summary: WorkspaceSummary,
+    title: "Workspace changes",
     useVisible: useWorkspaceSummaryVisible,
   });
   app.slots.experimental_tab({
-    context: { kind: "thread" },
     availability: "action",
+    component: ChangesTab,
+    context: { kind: "thread" },
     icon: "GitCompare",
     id: "changes",
-    title: "Changes",
     layout: "flush",
-    component: ChangesTab,
+    title: "Changes",
   });
 });

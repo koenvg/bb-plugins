@@ -76,8 +76,8 @@ const ProjectSettings = () => {
 
 export default definePluginApp((app) => {
   app.slots.settingsSection({
+    component: ProjectSettings,
     id: "project-settings",
     title: "Project guidance",
-    component: ProjectSettings,
   });
 });

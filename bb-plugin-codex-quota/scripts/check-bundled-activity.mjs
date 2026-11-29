@@ -16,10 +16,10 @@ const writeAuth = (token) =>
     join(agentDir, "auth.json"),
     JSON.stringify({
       "openai-codex": {
-        type: "oauth",
         access: token,
-        refresh: "synthetic-refresh",
         expires: now + 3_600_000,
+        refresh: "synthetic-refresh",
+        type: "oauth",
       },
     }),
     { mode: 0o600 },
@@ -51,9 +51,9 @@ try {
           JSON.stringify({
             email: "synthetic-private@example.invalid",
             stats: {
+              daily_usage_buckets: [{ start_date: "2026-04-20", tokens: 12 }],
               lifetime_tokens: 123,
               peak_daily_tokens: 42,
-              daily_usage_buckets: [{ start_date: "2026-04-20", tokens: 12 }],
             },
           }),
         );

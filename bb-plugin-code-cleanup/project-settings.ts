@@ -46,6 +46,13 @@ export function openProjectSettings(bb: BbPluginApi) {
     },
   );
   return {
+    comparePrompt(
+      projectId: string,
+      prompt: string | null,
+      expectedPrompt: string | null,
+    ): boolean {
+      return comparePrompt.immediate(projectId, prompt, expectedPrompt);
+    },
     get(projectId: string, enableByDefault = false): ProjectSettings {
       const row = getRow.get(projectId) as Row | undefined;
       const enabledOverride = row?.enabled_override == null ? null : row.enabled_override === 1;
@@ -54,6 +61,9 @@ export function openProjectSettings(bb: BbPluginApi) {
         enabledOverride,
         prompt: row?.prompt ?? null,
       };
+    },
+    resetPrompt(projectId: string): void {
+      setPrompt.run(projectId, null);
     },
     setEnabled(projectId: string, enabled: boolean | null): void {
       if (enabled === null) {
@@ -64,16 +74,6 @@ export function openProjectSettings(bb: BbPluginApi) {
     },
     setPrompt(projectId: string, prompt: string): void {
       setPrompt.run(projectId, prompt);
-    },
-    resetPrompt(projectId: string): void {
-      setPrompt.run(projectId, null);
-    },
-    comparePrompt(
-      projectId: string,
-      prompt: string | null,
-      expectedPrompt: string | null,
-    ): boolean {
-      return comparePrompt.immediate(projectId, prompt, expectedPrompt);
     },
   };
 }

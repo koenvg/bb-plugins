@@ -19,29 +19,29 @@ class FixtureDate extends NativeDate {
   }
 }
 const query = {
-  startDate: "2026-09-01",
-  timezone: "UTC",
   group: "workspace",
   scope: { kind: "host" },
+  startDate: "2026-09-01",
+  timezone: "UTC",
 };
 const event = (n, cost, at = "2026-09-15T12:00:00.000Z", workspace = `/workspace-${n % 60}`) => ({
-  version: 1,
-  eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
-  provenance: "observed",
-  occurredAt: at,
-  sessionId: "synthetic",
-  workspace,
-  providerSessionKey: null,
-  claimedThreadId: null,
-  provider: "openai-codex",
-  model: "synthetic",
-  inputTokens: 4,
-  outputTokens: 6,
   cacheReadTokens: 2,
   cacheWriteTokens: 0,
-  reasoningTokens: 3,
-  totalTokens: 10,
   capturedCost: cost,
+  claimedThreadId: null,
+  eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+  inputTokens: 4,
+  model: "synthetic",
+  occurredAt: at,
+  outputTokens: 6,
+  provenance: "observed",
+  provider: "openai-codex",
+  providerSessionKey: null,
+  reasoningTokens: 3,
+  sessionId: "synthetic",
+  totalTokens: 10,
+  version: 1,
+  workspace,
 });
 const previousCodexHome = process.env.CODEX_HOME;
 try {
@@ -61,9 +61,9 @@ try {
   const dataDir = join(root, "data");
   mkdirSync(dataDir);
   const context = {
-    signal,
-    lifecycle: { signal },
     experimental_paths: { dataDir, tempDir: join(root, "temp") },
+    lifecycle: { signal },
+    signal,
   };
   await bundled.default.handlers.collectorControl({ action: "install" }, context);
   const historyDir = join(dataDir, "history");
@@ -91,12 +91,12 @@ try {
   assert.equal(report.summary.totalTokens, 120600);
   assert.equal(report.summary.activeEntities, 60);
   assert.deepEqual(report.summary.money, {
-    state: "partial",
     capturedCost: 11859000000000,
-    pricedRecords: 11859,
-    records: 12060,
     pricedEntities: 59,
+    pricedRecords: 11859,
     reason: "missing-prices",
+    records: 12060,
+    state: "partial",
   });
   assert.deepEqual(report.days[14].money, report.summary.money);
   const compared = await bundled.default.handlers.calendarReport(
@@ -105,8 +105,8 @@ try {
   );
   assert.deepEqual(compared.comparison.query, {
     ...query,
-    startDate: "2026-08-02",
     comparison: true,
+    startDate: "2026-08-02",
   });
   assert.equal(compared.comparison.observedAt, compared.observedAt);
   assert.equal(compared.comparison.percentage, null);
@@ -117,17 +117,17 @@ try {
   assert.deepEqual(compared.summary.money, report.summary.money);
   const tinyQuery = {
     ...query,
-    startDate: "2026-08-02",
     scope: { kind: "workspace", workspace: "/tiny-original" },
+    startDate: "2026-08-02",
   };
   const tiny = await bundled.default.handlers.calendarReport(tinyQuery, context);
   assert.deepEqual(tiny.summary.money, {
-    state: "available",
     capturedCost: Number.MIN_VALUE,
-    pricedRecords: 1,
-    records: 1,
     pricedEntities: 1,
+    pricedRecords: 1,
     reason: "ok",
+    records: 1,
+    state: "available",
   });
   assert.deepEqual(tiny.days[3].classes, { state: "unavailable" });
   bundled = await import(pathToFileURL(artifact).href + "?reopen=1");
@@ -145,8 +145,8 @@ try {
   );
   assert.deepEqual(expiredPrior.summary.money, report.summary.money);
   assert.deepEqual(expiredPrior.comparison.prior, {
-    state: "unavailable",
     reason: "range-unavailable",
+    state: "unavailable",
   });
   assert.equal(expiredPrior.comparison.reasons.tokens, "prior-unavailable");
   assert.deepEqual(readFileSync(path), bytes);
@@ -175,7 +175,7 @@ try {
     experimental_paths: { dataDir: importedDir, tempDir: join(root, "import-temp") },
     experimental_retainWorker: () => ({ dispose: async () => {} }),
   };
-  const command = (command) => ({ hostId: "host_synthetic", knownWorkspaces: workspaces, command });
+  const command = (command) => ({ command, hostId: "host_synthetic", knownWorkspaces: workspaces });
   assert.equal(
     (
       await bundled.default.handlers.historicalImport(
@@ -189,33 +189,33 @@ try {
     "ok",
   );
   await bundled.default.handlers.historyReadiness(
-    { identities: { hostId: "host_synthetic", generation: 1, offset: 0, total: 0, rows: [] } },
+    { identities: { generation: 1, hostId: "host_synthetic", offset: 0, rows: [], total: 0 } },
     importedContext,
   );
   prices.forEach((cost, n) =>
     writeFileSync(
       join(source, `owned-${n}.jsonl`),
       [
-        { type: "session", version: 3, id: `owned-session-${n}`, cwd: workspaces[n] },
+        { cwd: workspaces[n], id: `owned-session-${n}`, type: "session", version: 3 },
         {
-          type: "message",
           id: `entry-${n}`,
-          parentId: null,
           message: {
-            role: "assistant",
-            provider: "openai-codex",
+            content: "OWNED_SYNTHETIC_CONTENT",
             model: "synthetic",
+            provider: "openai-codex",
+            role: "assistant",
             timestamp: NativeDate.parse("2026-09-15T12:00:00Z"),
             usage: {
-              input: 4,
-              output: 6,
               cacheRead: 0,
               cacheWrite: 0,
-              totalTokens: 10,
               cost: { total: cost },
+              input: 4,
+              output: 6,
+              totalTokens: 10,
             },
-            content: "OWNED_SYNTHETIC_CONTENT",
           },
+          parentId: null,
+          type: "message",
         },
       ]
         .map((value) => JSON.stringify(value))
@@ -238,12 +238,12 @@ try {
   assert.equal(known.summary.activeEntities, 6);
   assert.equal(known.capture, "unconfirmed");
   assert.deepEqual(known.summary.money, {
-    state: "partial",
     capturedCost: 10,
-    pricedRecords: 2,
-    records: 6,
     pricedEntities: 2,
+    pricedRecords: 2,
     reason: "missing-prices",
+    records: 6,
+    state: "partial",
   });
   assert.equal(known.days[14].coverage.state, "imported");
   const importedComparison = await bundled.default.handlers.calendarReport(
@@ -284,5 +284,5 @@ try {
   } else {
     process.env.CODEX_HOME = previousCodexHome;
   }
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { force: true, recursive: true });
 }

@@ -13,12 +13,12 @@ afterEach(async () => {
   }
 });
 const projects = [
-  { id: "proj_z", name: "Zulu", kind: "standard" },
-  { id: "proj_b", name: "Alpha", kind: "standard" },
-  { id: "proj_a", name: "Alpha", kind: "standard" },
-  { id: "proj_c", name: "Custom disabled", kind: "standard" },
-  { id: "proj_d", name: "Default custom", kind: "standard" },
-  { id: "personal", name: "Personal", kind: "personal" },
+  { id: "proj_z", kind: "standard", name: "Zulu" },
+  { id: "proj_b", kind: "standard", name: "Alpha" },
+  { id: "proj_a", kind: "standard", name: "Alpha" },
+  { id: "proj_c", kind: "standard", name: "Custom disabled" },
+  { id: "proj_d", kind: "standard", name: "Default custom" },
+  { id: "personal", kind: "personal", name: "Personal" },
 ];
 async function setup() {
   const host = createFakePluginHost({
@@ -39,56 +39,56 @@ describe("read-only project summaries", () => {
       const host = await setup();
       const rpc = host.harness.behavior.callRpc;
       await host.harness.behavior.setSettings({ enableByDefault });
-      await rpc("setEnablement", { projectId: "proj_a", enabledOverride: true });
-      await rpc("setEnablement", { projectId: "proj_b", enabledOverride: false });
-      await rpc("setEnablement", { projectId: "proj_c", enabledOverride: false });
+      await rpc("setEnablement", { enabledOverride: true, projectId: "proj_a" });
+      await rpc("setEnablement", { enabledOverride: false, projectId: "proj_b" });
+      await rpc("setEnablement", { enabledOverride: false, projectId: "proj_c" });
       await rpc("setPrompt", {
+        expectedPrompt: null,
         projectId: "proj_c",
         prompt: "  Exact\ncustom ",
-        expectedPrompt: null,
       });
       await rpc("setPrompt", {
+        expectedPrompt: null,
         projectId: "proj_d",
         prompt: "Inherited custom",
-        expectedPrompt: null,
       });
       const db = host.bb.storage.database();
       const before = db.prepare("SELECT * FROM project_settings ORDER BY project_id").all();
       const notifications = host.harness.inspection.realtimeSignals.length;
       const expected = [
         {
-          id: "proj_a",
-          name: "Alpha",
           enabled: true,
           enabledOverride: true,
+          id: "proj_a",
+          name: "Alpha",
           promptSource: "default",
         },
         {
+          enabled: false,
+          enabledOverride: false,
           id: "proj_b",
           name: "Alpha",
-          enabled: false,
-          enabledOverride: false,
           promptSource: "default",
         },
         {
-          id: "proj_c",
-          name: "Custom disabled",
           enabled: false,
           enabledOverride: false,
+          id: "proj_c",
+          name: "Custom disabled",
           promptSource: "custom",
         },
         {
+          enabled: enableByDefault,
+          enabledOverride: null,
           id: "proj_d",
           name: "Default custom",
-          enabled: enableByDefault,
-          enabledOverride: null,
           promptSource: "custom",
         },
         {
-          id: "proj_z",
-          name: "Zulu",
           enabled: enableByDefault,
           enabledOverride: null,
+          id: "proj_z",
+          name: "Zulu",
           promptSource: "default",
         },
       ];

@@ -24,19 +24,19 @@ const choices = [
 ];
 const exact = "  Exact\n\npolicy ";
 const state = (projectId: string): ProjectState => ({
-  projectId,
+  effectivePrompt: exact,
+  enableByDefault: false,
   enabled: false,
   enabledOverride: false,
-  enableByDefault: false,
+  projectId,
   prompt: exact,
-  effectivePrompt: exact,
 });
 const summaries = (enabled = false): ProjectSummary[] =>
   choices.map(({ id, name }) => ({
-    id,
-    name,
     enabled,
     enabledOverride: null,
+    id,
+    name,
     promptSource: "custom",
   }));
 function deferred<T>() {
@@ -58,17 +58,17 @@ async function mount(
     {
       realtimeConnectionState: initialConnection,
       rpc: {
-        listProjects: () => choices,
-        listProjectSummaries: () => summaries(),
         getProject: ({ projectId }) => state(projectId),
-        setPrompt: ({ projectId, prompt }) => ({
-          status: "saved",
-          state: { ...state(projectId), prompt, effectivePrompt: prompt ?? "Factory guidance" },
-        }),
+        listProjectSummaries: () => summaries(),
+        listProjects: () => choices,
         setEnablement: ({ projectId, enabledOverride }) => ({
           ...state(projectId),
-          enabledOverride,
           enabled: enabledOverride ?? false,
+          enabledOverride,
+        }),
+        setPrompt: ({ projectId, prompt }) => ({
+          state: { ...state(projectId), effectivePrompt: prompt ?? "Factory guidance", prompt },
+          status: "saved",
         }),
         ...overrides,
       },
@@ -87,13 +87,13 @@ describe("project Settings", () => {
       let enableByDefault = false;
       const view = await mount(
         {
-          listProjectSummaries: () => summaries(enableByDefault),
           getProject: ({ projectId }) => ({
             ...state(projectId),
+            enableByDefault,
             enabled: enableByDefault,
             enabledOverride: null,
-            enableByDefault,
           }),
+          listProjectSummaries: () => summaries(enableByDefault),
         },
         reason === "first connection" ? "connecting" : "connected",
       );
@@ -123,7 +123,7 @@ describe("project Settings", () => {
       getProject: ({ projectId }) =>
         (reads += 1) === 1
           ? initial.promise
-          : { ...state(projectId), prompt: "Latest", effectivePrompt: "Latest" },
+          : { ...state(projectId), effectivePrompt: "Latest", prompt: "Latest" },
     });
     await open();
     await screen.findByText("Loading project settings…");
@@ -140,7 +140,7 @@ describe("project Settings", () => {
           list: async () =>
             [
               ...choices.map((p) => ({ ...p, kind: "standard" })),
-              { id: "personal", name: "Personal", kind: "personal" },
+              { id: "personal", kind: "personal", name: "Personal" },
             ] as never,
         },
       },
@@ -148,13 +148,13 @@ describe("project Settings", () => {
     hosts.push(host.harness);
     await plugin(host.bb);
     const call = host.harness.behavior.callRpc;
-    await call("setPrompt", { projectId: "proj_a", prompt: exact, expectedPrompt: null });
+    await call("setPrompt", { expectedPrompt: null, projectId: "proj_a", prompt: exact });
     const before = host.bb.storage.database().prepare("SELECT * FROM project_settings").all();
     const view = await mount({
-      listProjects: async () => (await call("listProjects", {})) as typeof choices,
+      getProject: async (input) => (await call("getProject", input)) as ProjectState,
       listProjectSummaries: async () =>
         (await call("listProjectSummaries", {})) as ProjectSummary[],
-      getProject: async (input) => (await call("getProject", input)) as ProjectState,
+      listProjects: async () => (await call("listProjects", {})) as typeof choices,
       setEnablement: async (input) => (await call("setEnablement", input)) as ProjectState,
       setPrompt: async (input) => (await call("setPrompt", input)) as PromptResult,
     });
@@ -176,9 +176,9 @@ describe("project Settings", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(view.inspection.rpcCalls.filter((c) => c.method === "setPrompt").at(-1)?.input).toEqual({
+      expectedPrompt: exact,
       projectId: "proj_a",
       prompt: draft,
-      expectedPrompt: exact,
     });
     expect(await call("getProject", { projectId: "proj_a" })).toMatchObject({
       enabled: false,
@@ -191,9 +191,9 @@ describe("project Settings", () => {
     await userEvent.click(screen.getByRole("button", { name: "Confirm reset" }));
     await screen.findByText("Reset prompt for Alpha to plugin default.");
     expect(view.inspection.rpcCalls.filter((c) => c.method === "setPrompt").at(-1)?.input).toEqual({
+      expectedPrompt: draft,
       projectId: "proj_a",
       prompt: null,
-      expectedPrompt: draft,
     });
     expect(await call("getProject", { projectId: "proj_a" })).toMatchObject({
       enabled: false,

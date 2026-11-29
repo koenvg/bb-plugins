@@ -13,8 +13,8 @@ export { resolvePiAuth };
 let runtimePromise: ReturnType<typeof ModelRuntime.create> | undefined;
 function runtime() {
   runtimePromise ??= ModelRuntime.create({
-    authPath: join(getAgentDir(), "auth.json"),
     allowModelNetwork: false,
+    authPath: join(getAgentDir(), "auth.json"),
     refreshOnCreate: false,
   })
     .then((model) => {
@@ -92,5 +92,5 @@ async function resolvePiAuth(signal: AbortSignal): Promise<AuthState> {
     return { status: "auth-no-token" };
   }
   // Never return this fingerprint in the host RPC or persist it on the BB server.
-  return { status: "ok", token, identity: createHash("sha256").update(token).digest("hex") };
+  return { identity: createHash("sha256").update(token).digest("hex"), status: "ok", token };
 }

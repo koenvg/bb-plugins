@@ -12,45 +12,45 @@ import type { ChangedFile } from "./changes";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const file: ChangedFile = {
+  additions: 1,
+  binary: false,
+  deletions: 1,
+  loadMode: "auto",
   path: "a.txt",
   previousPath: null,
   status: "modified",
-  binary: false,
-  loadMode: "auto",
-  additions: 1,
-  deletions: 1,
 };
 const header = "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n";
 const patch = header + "@@ -2,3 +2,3 @@\n before\n-old\n+new\n after\n";
 const oldText = "prefix\nbefore\nold\nafter\nsuffix\n";
 const newText = "prefix\nbefore\nnew\nafter\nsuffix\n";
 const snapshot: Snapshot = {
-  threadId: "thread",
   basis: {
     environmentId: "env",
     headSha: "a".repeat(40),
     mergeBaseRef: "b".repeat(40),
     target: { kind: "all" },
   },
-  generation: 1,
   file,
+  generation: 1,
   patch,
+  threadId: "thread",
 };
 function pair(old = oldText, after = newText) {
   const refs = textRevisions(snapshot.basis, file);
   return {
     kind: "ready",
-    old: {
-      kind: "text",
-      revision: refs.old,
-      contents: old,
-      sizeBytes: new TextEncoder().encode(old).length,
-    },
     new: {
+      contents: after,
       kind: "text",
       revision: refs.new,
-      contents: after,
       sizeBytes: new TextEncoder().encode(after).length,
+    },
+    old: {
+      contents: old,
+      kind: "text",
+      revision: refs.old,
+      sizeBytes: new TextEncoder().encode(old).length,
     },
   };
 }
@@ -69,17 +69,17 @@ describe("complete text context", () => {
     const texts = validateContext(snapshot, pair());
     const diff = requireFixtureValue(
       processFile(patch, {
-        oldFile: { name: "a.txt", contents: texts.old },
-        newFile: { name: "a.txt", contents: texts.new },
+        newFile: { contents: texts.new, name: "a.txt" },
+        oldFile: { contents: texts.old, name: "a.txt" },
         throwOnError: true,
       }),
     );
     expect({
-      partial: diff.isPartial,
-      old: diff.deletionLines.join(""),
       new: diff.additionLines.join(""),
+      old: diff.deletionLines.join(""),
+      partial: diff.isPartial,
       start: diff.hunks[0].additionStart,
-    }).toEqual({ partial: false, old: oldText, new: newText, start: 2 });
+    }).toEqual({ new: newText, old: oldText, partial: false, start: 2 });
   });
   it.each(["prefix", "gap", "suffix"])("rejects drift outside the patch in the %s", (position) => {
     const p =
@@ -155,7 +155,7 @@ describe("complete text context", () => {
     );
     expect(
       validateContext({ ...snapshot, patch: header + "@@ -0,0 +1 @@\n+new\n" }, pair("", "new\n")),
-    ).toEqual({ old: "", new: "new\n" });
+    ).toEqual({ new: "new\n", old: "" });
   });
   it("validates response paths, revisions, actual UTF-8 bytes and limits without truncation", () => {
     expect(
@@ -165,6 +165,16 @@ describe("complete text context", () => {
           new: { ...pair().new, revision: { kind: "working_tree", path: "wrong" } },
         }),
       ),
+    ).toBe(STALE);
+    expect(
+      rejected(() => {
+        const response = pair();
+        return validateContext(snapshot, {
+          ...response,
+          new: { ...response.new, sizeBytes: 0 },
+          old: { kind: "absent" },
+        });
+      }),
     ).toBe(STALE);
     expect(
       rejected(() =>
@@ -180,6 +190,6 @@ describe("complete text context", () => {
     expect(rejected(() => validateText("x\n".repeat(20_001), 40_002))).toBe(
       "Context exceeds the 1 MiB or 20,000 line limit.",
     );
-    expect(validateContext(snapshot, pair())).toEqual({ old: oldText, new: newText });
+    expect(validateContext(snapshot, pair())).toEqual({ new: newText, old: oldText });
   });
 });

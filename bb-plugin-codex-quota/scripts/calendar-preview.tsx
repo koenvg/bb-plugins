@@ -33,8 +33,8 @@ const calls: { method: string; input: unknown }[] = [];
 const pending: (() => void)[] = [];
 let generation = 1;
 let reportCalls = 0;
-let selection = { hostId: "host_a" as string | null, generation };
-const record = (method: string, input: unknown) => calls.push({ method, input });
+let selection = { generation, hostId: "host_a" as string | null };
+const record = (method: string, input: unknown) => calls.push({ input, method });
 const accounts = accountsFixture(now);
 accounts.machines = [
   { id: "host_a", name: "Host A", status: "connected" },
@@ -46,14 +46,14 @@ const allowanceCases: Record<
   string,
   { balance: string; windows: typeof allowance.snapshot.general }
 > = {
-  "allowance-zero": { balance: "000.0000", windows: [] },
-  "allowance-weekly": { balance: "40247.4094100000", windows: allowance.snapshot.general.slice(1) },
   "allowance-large": {
     balance: "12345678901234567890123456789012.9999999999999",
     windows: allowance.snapshot.general.map((window, index) =>
       index === 0 ? { ...window, name: "W" + "w".repeat(23) } : window,
     ),
   },
+  "allowance-weekly": { balance: "40247.4094100000", windows: allowance.snapshot.general.slice(1) },
+  "allowance-zero": { balance: "000.0000", windows: [] },
 };
 const allowanceCase = allowanceCases[state];
 const general = allowanceCase?.windows ?? allowance.snapshot.general;
@@ -61,11 +61,6 @@ accounts.accounts[0].quota = {
   ...allowance,
   snapshot: {
     ...allowance.snapshot,
-    bankedResets: 2,
-    credits: { kind: "balance", balance: allowanceCase?.balance ?? "740.25" },
-    general,
-    bindingWindowId: general[0]?.id ?? null,
-    bindingRemainingPercent: general[0]?.remainingPercent ?? null,
     additional: [
       {
         name: "GPT-5.3-Codex-Spark",
@@ -76,6 +71,11 @@ accounts.accounts[0].quota = {
         })),
       },
     ],
+    bankedResets: 2,
+    bindingRemainingPercent: general[0]?.remainingPercent ?? null,
+    bindingWindowId: general[0]?.id ?? null,
+    credits: { balance: allowanceCase?.balance ?? "740.25", kind: "balance" },
+    general,
   },
 };
 const emptySnapshot = (query: CalendarQuery) => {
@@ -99,8 +99,8 @@ function snapshot(query: CalendarQuery) {
   }
   if (state === "filter-uncertain-only") {
     const view = emptySnapshot(query);
-    view.days[14].uncertain = { totalTokens: 300, records: 1 };
-    view.summary.uncertain = { totalTokens: 300, records: 1 };
+    view.days[14].uncertain = { records: 1, totalTokens: 300 };
+    view.summary.uncertain = { records: 1, totalTokens: 300 };
     return view;
   }
   if (state === "unknown" || state === "inactive") {
@@ -108,8 +108,8 @@ function snapshot(query: CalendarQuery) {
   }
   const view = calendarSnapshot(query, state === "stale" ? now - 600000 : now);
   if (query.includeUncertain && state === "partial") {
-    view.days[14].uncertain = { totalTokens: 300, records: 3 };
-    view.summary.uncertain = { totalTokens: 300, records: 3 };
+    view.days[14].uncertain = { records: 3, totalTokens: 300 };
+    view.summary.uncertain = { records: 3, totalTokens: 300 };
   }
   const amount =
     state === "tiny"
@@ -121,12 +121,12 @@ function snapshot(query: CalendarQuery) {
           : 0.39813160000000003;
   if (state !== "no-prices") {
     view.days[14].money = {
-      state: "partial",
       capturedCost: amount,
-      pricedRecords: 1,
-      records: 60,
       pricedEntities: 1,
+      pricedRecords: 1,
       reason: "missing-prices",
+      records: 60,
+      state: "partial",
     };
     view.summary.money = { ...view.days[14].money };
   }
@@ -137,7 +137,7 @@ function snapshot(query: CalendarQuery) {
       money: { ...view.days[14].money, capturedCost: Number.MIN_VALUE },
     };
     view.summary.totalTokens = 1200;
-    view.summary.money = { ...view.summary.money, records: 120, pricedRecords: 2 };
+    view.summary.money = { ...view.summary.money, pricedRecords: 2, records: 120 };
   }
   if (state === "expired") {
     view.days[14].classes = { state: "unavailable" };
@@ -156,54 +156,54 @@ function snapshot(query: CalendarQuery) {
       day.totalTokens = total;
       day.excludedTokens = 0;
       day.activeEntities = total > 0 ? 1 : 0;
-      day.uncertain = { totalTokens: 0, records: 0 };
+      day.uncertain = { records: 0, totalTokens: 0 };
       if (total > 0) {
         const input = Math.floor(total * 0.032);
         const output = Math.floor(total * 0.008);
         const cacheWrite = Math.floor(total * 0.0005);
         day.classes = {
-          state: "available",
+          cacheRead: total - input - output - cacheWrite,
+          cacheWrite,
           input,
           output,
-          cacheWrite,
-          cacheRead: total - input - output - cacheWrite,
           reasoning: Math.floor(output * 0.4),
+          state: "available",
         };
         day.coverage = { ...view.days[14].coverage, state: "observed", zero: false };
         day.money = {
-          state: "available",
           capturedCost: total / 1_000_000,
-          pricedRecords: 1,
-          records: 1,
           pricedEntities: 1,
+          pricedRecords: 1,
           reason: "ok",
+          records: 1,
+          state: "available",
         };
       } else {
         day.classes = { state: "unavailable" };
         day.money = {
-          state: "unavailable",
           capturedCost: null,
-          pricedRecords: 0,
-          records: 0,
           pricedEntities: 0,
+          pricedRecords: 0,
           reason: "missing-prices",
+          records: 0,
+          state: "unavailable",
         };
       }
     });
     const records = totals.filter((total) => total > 0).length;
     view.summary = {
-      totalTokens: totals.reduce((sum, total) => sum + total, 0) * 1_000_000,
       activeEntities: 1,
       excludedTokens: 0,
-      uncertain: { totalTokens: 0, records: 0 },
       money: {
-        state: "available",
         capturedCost: totals.reduce((sum, total) => sum + total, 0),
-        pricedRecords: records,
-        records,
         pricedEntities: 1,
+        pricedRecords: records,
         reason: "ok",
+        records,
+        state: "available",
       },
+      totalTokens: totals.reduce((sum, total) => sum + total, 0) * 1_000_000,
+      uncertain: { records: 0, totalTokens: 0 },
     };
   }
   view.previous = query.startDate > shiftDate(latestRange, -60);
@@ -259,8 +259,8 @@ function snapshot(query: CalendarQuery) {
       ],
       otherTokens: 50,
     };
-    day.uncertain = { totalTokens: 300, records: 1 };
-    view.summary.uncertain = { totalTokens: 300, records: 1 };
+    day.uncertain = { records: 1, totalTokens: 300 };
+    view.summary.uncertain = { records: 1, totalTokens: 300 };
     view.days[0].coverage = { ...view.days[0].coverage, state: "observed-inactivity", zero: true };
   }
   if (state === "tooltip-max") {
@@ -273,46 +273,46 @@ function snapshot(query: CalendarQuery) {
       })),
       otherTokens: 300,
     };
-    day.uncertain = { totalTokens: 300, records: 1 };
+    day.uncertain = { records: 1, totalTokens: 300 };
     view.summary.uncertain = { ...day.uncertain };
   }
   if (state === "model-costs") {
     const day = view.days[14];
     day.money = {
-      state: "partial",
       capturedCost: 10,
-      records: 60,
-      pricedRecords: 2,
       pricedEntities: 2,
+      pricedRecords: 2,
       reason: "missing-prices",
+      records: 60,
+      state: "partial",
     };
     const empty = {
-      state: "unavailable" as const,
       capturedCost: null,
-      records: 0,
       pricedRecords: 0,
       reason: "missing-prices" as const,
+      records: 0,
+      state: "unavailable" as const,
     };
     day.modelCosts = {
       named: [
         {
           model: "A",
           money: {
-            state: "partial",
             capturedCost: 4,
-            records: 59,
             pricedRecords: 1,
             reason: "missing-prices",
+            records: 59,
+            state: "partial",
           },
         },
         {
           model: "B",
           money: {
-            state: "available",
             capturedCost: 6,
-            records: 1,
             pricedRecords: 1,
             reason: "ok",
+            records: 1,
+            state: "available",
           },
         },
       ],
@@ -331,43 +331,36 @@ function snapshot(query: CalendarQuery) {
   return view;
 }
 const missing = {
-  state: "not-configured",
-  reason: "not-configured",
-  storage: "unconfigured",
   collector: "missing",
+  reason: "not-configured",
+  state: "not-configured",
+  storage: "unconfigured",
   writer: "unconfirmed",
 };
 const preparation: MachineReports["machines"][number]["preparation"] = ["stale", "retry"].includes(
   state,
 )
-  ? { state: "unavailable" as const, reason: "storage-unavailable" as const, progress: "" }
-  : { state: "settled" as const, progress: "ready" };
+  ? { progress: "", reason: "storage-unavailable" as const, state: "unavailable" as const }
+  : { progress: "ready", state: "settled" as const };
 const options = {
-  sdk: {
-    hosts: {
-      list: async () =>
-        ["a", "b"].map((id) => ({
-          id: `host_${id}`,
-          name: `Host ${id.toUpperCase()}`,
-          type: "persistent" as const,
-          status: "connected" as const,
-          machineProviderId: null,
-          lifecycle: {
-            phase: "active" as const,
-            suspendedAt: null,
-            message: null,
-            pendingLog: "",
-            teardown: null,
-          },
-          maxPermissionMode: "full" as const,
-          lastSeenAt: null,
-          lastRejectedProtocolVersion: null,
-          createdAt: 0,
-          updatedAt: 0,
-        })),
-    },
-  },
   rpc: {
+    historicalImport: async (input: unknown) => {
+      record("historicalImport", input);
+      if ((input as { command: { action: string } }).command.action !== "status") {
+        throw new Error("Only synthetic import status is allowed");
+      }
+      if (state === "settings") {
+        await new Promise<void>((resolve) => pending.push(resolve));
+      }
+      return importUnavailable("not-configured");
+    },
+    historyReadiness: async (input: unknown) => {
+      record("historyReadiness", input);
+      if (state === "settings") {
+        await new Promise<void>((resolve) => pending.push(resolve));
+      }
+      return missing;
+    },
     machineAccountsV2: async (input: unknown) => {
       record("machineAccountsV2", input);
       return accounts;
@@ -378,7 +371,7 @@ const options = {
     },
     machineReportSnapshot: async (input: unknown): Promise<MachineReports> => {
       record("machineReportSnapshot", input);
-      return { machines: [], truncated: false, cache: "saved" };
+      return { cache: "saved", machines: [], truncated: false };
     },
     machineReports: async (input: unknown): Promise<MachineReports> => {
       record("machineReports", input);
@@ -398,55 +391,62 @@ const options = {
         (state === "retry" && reportCalls === 1) ||
         (state === "latest" && query.startDate !== latestRange);
       return {
+        cache: "saved",
         machines: accounts.machines.map((machine, index) => ({
-          machine,
           cached: state === "offline" && index === 1,
+          machine,
           preparation,
           report: unavailable
             ? {
-                state: "unavailable",
                 reason:
                   state === "unavailable"
                     ? "storage-incompatible"
                     : state === "latest"
                       ? "range-unavailable"
                       : "host-offline",
+                state: "unavailable",
               }
             : index === 0 || state === "offline"
               ? snapshot(query)
               : emptySnapshot(query),
         })),
         truncated: false,
-        cache: "saved",
       };
+    },
+    selectHost: async (input: unknown) => {
+      record("selectHost", input);
+      return (selection = {
+        generation: (generation += 1),
+        hostId: (input as { hostId: string | null }).hostId,
+      });
     },
     selection: async (input: unknown) => {
       record("selection", input);
       return selection;
     },
-    selectHost: async (input: unknown) => {
-      record("selectHost", input);
-      return (selection = {
-        hostId: (input as { hostId: string | null }).hostId,
-        generation: (generation += 1),
-      });
-    },
-    historyReadiness: async (input: unknown) => {
-      record("historyReadiness", input);
-      if (state === "settings") {
-        await new Promise<void>((resolve) => pending.push(resolve));
-      }
-      return missing;
-    },
-    historicalImport: async (input: unknown) => {
-      record("historicalImport", input);
-      if ((input as { command: { action: string } }).command.action !== "status") {
-        throw new Error("Only synthetic import status is allowed");
-      }
-      if (state === "settings") {
-        await new Promise<void>((resolve) => pending.push(resolve));
-      }
-      return importUnavailable("not-configured");
+  },
+  sdk: {
+    hosts: {
+      list: async () =>
+        ["a", "b"].map((id) => ({
+          createdAt: 0,
+          id: `host_${id}`,
+          lastRejectedProtocolVersion: null,
+          lastSeenAt: null,
+          lifecycle: {
+            message: null,
+            pendingLog: "",
+            phase: "active" as const,
+            suspendedAt: null,
+            teardown: null,
+          },
+          machineProviderId: null,
+          maxPermissionMode: "full" as const,
+          name: `Host ${id.toUpperCase()}`,
+          status: "connected" as const,
+          type: "persistent" as const,
+          updatedAt: 0,
+        })),
     },
   },
 };
@@ -482,12 +482,12 @@ document.body.prepend(controls);
 Object.assign(window, {
   calendarFixture: {
     calls,
-    errors,
-    pending: () => pending.length,
     dispose: () => {
       page.lifecycle.unmount();
       owner.lifecycle.unmount();
     },
+    errors,
+    pending: () => pending.length,
   },
 });
 show(false);

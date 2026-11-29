@@ -22,7 +22,7 @@ for (const width of sizes) {
       await viewport(page, width);
       await page.goto(`/footer.html?state=${scenario}`);
       await expect(page).toHaveTitle("Codex quota footer fixture");
-      const button = page.getByRole("button", { name: "Codex quota", exact: true });
+      const button = page.getByRole("button", { exact: true, name: "Codex quota" });
       const badge = button.locator("[data-codex-quota-badge] > [title]");
       await expect(badge).toHaveText(allowance);
       const detail = observation.replace(" · ", "; ");
@@ -43,7 +43,7 @@ for (const width of sizes) {
       await page.keyboard.press("Escape");
       await expect(tooltip).toHaveCount(0);
       await page.mouse.move(width - 1, 1);
-      await page.getByRole("link", { name: "Settings", exact: true }).focus();
+      await page.getByRole("link", { exact: true, name: "Settings" }).focus();
       await page.keyboard.press("Tab");
       await expect(button).toBeFocused();
       await expect(tooltip.getByText(observation, { exact: true })).toBeVisible();
@@ -51,14 +51,14 @@ for (const width of sizes) {
       const layout = await tooltip.evaluate((element) => {
         const box = element.getBoundingClientRect();
         return {
-          left: box.left,
-          right: box.right,
-          top: box.top,
           bottom: box.bottom,
-          viewport: { width: innerWidth, height: innerHeight },
+          left: box.left,
           overflowing: Array.from(element.querySelectorAll("p")).some(
             (p) => p.scrollWidth > p.clientWidth,
           ),
+          right: box.right,
+          top: box.top,
+          viewport: { height: innerHeight, width: innerWidth },
         };
       });
       expect(layout.left).toBeGreaterThanOrEqual(0);
@@ -68,18 +68,18 @@ for (const width of sizes) {
       expect(layout.overflowing).toBe(false);
       await noOverflow(page);
       await jsonEvidence(info, "footer-facts.json", {
-        scenario,
-        observation,
+        accessible: await button.ariaSnapshot(),
         allowance,
-        retained,
+        description: await button.getAttribute("aria-describedby"),
         identity,
         layout,
-        description: await button.getAttribute("aria-describedby"),
-        accessible: await button.ariaSnapshot(),
-        tooltip: await tooltip.ariaSnapshot(),
         limits: [
           "Synthetic host/RPC/clock and native DOM fixture. Not installed BB or screen-reader speech acceptance.",
         ],
+        observation,
+        retained,
+        scenario,
+        tooltip: await tooltip.ariaSnapshot(),
       });
       await capture(page, info, `footer-${scenario}-${width}`);
     });

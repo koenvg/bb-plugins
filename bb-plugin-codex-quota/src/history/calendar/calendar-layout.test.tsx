@@ -9,10 +9,10 @@ import { requireFixtureValue } from "../../require-fixture-value.test-support.js
 
 const now = Date.parse("2026-10-01T12:00:00Z");
 const query = {
-  startDate: "2026-09-01",
-  timezone: "UTC",
   group: "workspace" as const,
   scope: { kind: "host" as const },
+  startDate: "2026-09-01",
+  timezone: "UTC",
 };
 afterEach(cleanup);
 it("renders the real library's axes and keyboard-accessible chart", () => {
@@ -47,7 +47,7 @@ it("names the focusable chart for the current metric without replacing it", () =
 it("keeps just date navigation and two local metrics", async () => {
   const read = vi.fn(async ({ query }) => calendarSnapshot(query));
   render(
-    <CalendarReportPanel selection={{ hostId: "host_a", generation: 1 }} now={now} read={read} />,
+    <CalendarReportPanel selection={{ generation: 1, hostId: "host_a" }} now={now} read={read} />,
   );
   await screen.findByRole("group", { name: "Daily recorded values" });
   const metric = screen.getByRole("combobox", { name: "Report metric" });
@@ -79,12 +79,12 @@ it("keeps missing data null rather than drawing invented usage", () => {
 it("stacks models separately from uncertainty and retains token class facts", () => {
   const view = calendarSnapshot({ ...query, includeUncertain: true });
   view.days[14].classes = {
-    state: "available",
-    input: 40,
-    output: 340,
     cacheRead: 200,
     cacheWrite: 20,
+    input: 40,
+    output: 340,
     reasoning: 100,
+    state: "available",
   };
   view.days[14].models = {
     named: [
@@ -93,7 +93,7 @@ it("stacks models separately from uncertainty and retains token class facts", ()
     ],
     otherTokens: 0,
   };
-  view.days[14].uncertain = { totalTokens: 300, records: 1 };
+  view.days[14].uncertain = { records: 1, totalTokens: 300 };
   const data = chartData(view.days, "tokens");
   expect(data.maximum).toBe(900);
   expect(data.rows[14].modelHeights).toEqual({
@@ -125,10 +125,10 @@ it("stacks models separately from uncertainty and retains token class facts", ()
   ]);
 });
 it.each([
-  { state: "inconsistent", total: 500, available: false, remainder: 500 },
-  { state: "partial", total: 800, available: true, remainder: 200 },
-  { state: "missing", total: 800, available: false, remainder: 800 },
-  { state: "complete", total: 600, available: true, remainder: 0 },
+  { available: false, remainder: 500, state: "inconsistent", total: 500 },
+  { available: true, remainder: 200, state: "partial", total: 800 },
+  { available: false, remainder: 800, state: "missing", total: 800 },
+  { available: true, remainder: 0, state: "complete", total: 600 },
 ])(
   "preserves $total recorded tokens with $state category detail",
   ({ state, total, available, remainder }) => {
@@ -210,12 +210,12 @@ it("rounds captured prices and keeps model pricing details in the title", () => 
   const view = calendarSnapshot(query);
   const day = view.days[14];
   day.money = {
-    state: "partial",
     capturedCost: 0.39813160000000003,
-    pricedRecords: 1,
-    records: 3,
     pricedEntities: 1,
+    pricedRecords: 1,
     reason: "missing-prices",
+    records: 3,
+    state: "partial",
   };
   render(<UsageTooltip day={day} metric="cost" />);
   expect(screen.getAllByText("$0.40", { exact: true })).toHaveLength(2);
@@ -232,7 +232,7 @@ it("rounds captured prices and keeps model pricing details in the title", () => 
 });
 it("shows weekdays and exact values without zero-estimate clutter", () => {
   const day = calendarSnapshot(query).days[14];
-  day.uncertain = { totalTokens: 0, records: 0 };
+  day.uncertain = { records: 0, totalTokens: 0 };
   render(<UsageTooltip day={day} metric="tokens" />);
   const tip = screen.getByRole("tooltip");
   expect(tip.querySelector("time")?.dateTime).toBe("2026-09-15");
@@ -248,7 +248,7 @@ it.each(["tokens", "cost"] as const)(
   "keeps positive estimates distinct and token-only for %s",
   (metric) => {
     const day = calendarSnapshot(query).days[14];
-    day.uncertain = { totalTokens: 350, records: 1 };
+    day.uncertain = { records: 1, totalTokens: 350 };
     render(<UsageTooltip day={day} metric={metric} />);
     const tip = screen.getByRole("tooltip");
     expect(!!within(tip).queryByText("350 tokens")).toBe(metric === "tokens");
@@ -268,12 +268,12 @@ it.each([
   expect(axisValue(value, "cost")).toBe(expected);
   const view = calendarSnapshot(query);
   view.days[14].money = {
-    state: "available",
     capturedCost: value,
-    pricedRecords: 1,
-    records: 1,
     pricedEntities: 1,
+    pricedRecords: 1,
     reason: "ok",
+    records: 1,
+    state: "available",
   };
   const data = chartData(view.days, "cost");
   expect(data.maximum).toBe(value);
@@ -289,12 +289,12 @@ it("keeps billing limits and daily attribution exclusions in the screen-reader t
   const view = calendarSnapshot(query);
   const day = view.days[14];
   day.money = {
-    state: "partial",
     capturedCost: 0.39813160000000003,
-    pricedRecords: 1,
-    records: 60,
     pricedEntities: 1,
+    pricedRecords: 1,
     reason: "missing-prices",
+    records: 60,
+    state: "partial",
   };
   day.excludedTokens = 2;
   render(<CalendarValues view={view} metric="cost" />);
@@ -313,7 +313,7 @@ it("keeps billing limits and daily attribution exclusions in the screen-reader t
 it("keeps date arrows visually compact with larger coarse-pointer hit areas", async () => {
   render(
     <CalendarReportPanel
-      selection={{ hostId: "host_a", generation: 1 }}
+      selection={{ generation: 1, hostId: "host_a" }}
       now={now}
       read={async ({ query }) => calendarSnapshot(query)}
     />,

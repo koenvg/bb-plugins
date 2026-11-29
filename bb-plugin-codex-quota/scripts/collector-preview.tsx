@@ -8,10 +8,10 @@ import type { HistoryReadiness } from "../src/history/history-contract.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
 
 const missing: HistoryReadiness = {
-  state: "not-configured",
-  reason: "not-configured",
-  storage: "unconfigured",
   collector: "missing",
+  reason: "not-configured",
+  state: "not-configured",
+  storage: "unconfigured",
   writer: "unconfirmed",
 };
 const parameters = new URLSearchParams(location.search);
@@ -29,11 +29,12 @@ const Preview = () => {
       <QuotaDashboard
         now={now}
         view={{
-          state: "fresh",
           reason: "ok",
           snapshot: {
-            observedAt: new Date(now).toISOString(),
-            plan: "plus",
+            additional: [],
+            bankedResets: 0,
+            bindingRemainingPercent: 42,
+            bindingWindowId: "primary_window",
             general: [
               {
                 id: "primary_window",
@@ -42,11 +43,10 @@ const Preview = () => {
                 resetAt: new Date(now + 3600000).toISOString(),
               },
             ],
-            additional: [],
-            bindingWindowId: "primary_window",
-            bindingRemainingPercent: 42,
-            bankedResets: 0,
+            observedAt: new Date(now).toISOString(),
+            plan: "plus",
           },
+          state: "fresh",
         }}
         selectedHostId={hostId}
         hosts={[{ id: "synthetic-host", name: "Synthetic host", status: "connected" }]}
@@ -54,7 +54,7 @@ const Preview = () => {
         onRefresh={() => {}}
         history={
           <HistoryReadinessPanel
-            selection={{ hostId, generation: 1 }}
+            selection={{ generation: 1, hostId }}
             read={async () => history}
             onOpenThread={(threadId) => {
               document.body.dataset.openedThread = threadId;
@@ -62,7 +62,6 @@ const Preview = () => {
             importCall={async ({ command }) => {
               document.body.dataset.importAction = command.action;
               return {
-                reason: "ok",
                 configuration: {
                   bbRoot: "/synthetic/provider-sessions",
                   ordinaryRoots: [],
@@ -72,26 +71,27 @@ const Preview = () => {
                   parameters.get("job") === "configured"
                     ? null
                     : {
+                        bytes: 128,
+                        candidates: 12,
+                        coverage: "partial",
+                        diagnostics: ["unresolved-overlap"],
+                        endAt: "2026-10-01T00:00:00.000Z",
+                        finished: 4,
                         id: "00000000-0000-4000-8000-000000000077",
+                        omissions: 1,
+                        records: 1,
+                        replayed: 3,
+                        sourceRoots: ["/synthetic/provider-sessions"],
+                        startAt: "2026-08-01T00:00:00.000Z",
                         state:
                           parameters.get("job") === "completed"
                             ? "completed"
                             : parameters.get("job") === "canceled"
                               ? "canceled"
                               : "stopped",
-                        startAt: "2026-08-01T00:00:00.000Z",
-                        endAt: "2026-10-01T00:00:00.000Z",
                         workspaces: ["/synthetic/shared-workspace"],
-                        sourceRoots: ["/synthetic/provider-sessions"],
-                        candidates: 12,
-                        finished: 4,
-                        bytes: 128,
-                        records: 1,
-                        replayed: 3,
-                        omissions: 1,
-                        coverage: "partial",
-                        diagnostics: ["unresolved-overlap"],
                       },
+                reason: "ok",
               };
             }}
             control={async ({ action, confirmation }) => {
@@ -102,62 +102,62 @@ const Preview = () => {
                 Number(document.body.dataset.collectorActions ?? "0") + 1,
               );
               history = {
-                state: "available",
-                reason: "ok",
-                storage: "compatible",
-                collector: "compatible-v1",
-                writer: "observed",
                 collection: {
-                  enabled:
-                    action !== "pause" && action !== "prepare-legacy" && action !== "retire-legacy",
-                  firstObservedAt: "2026-10-01T00:00:00.000Z",
-                  pauseCount: 1,
-                  backlog: true,
-                  invalidRecords: 2,
-                  unconfirmedEvents: 3,
-                  conflictingEntries: 1,
-                  workspaces: [
-                    {
-                      workspace: "/synthetic/shared-workspace/" + "long-path-".repeat(16),
-                      totalTokens: Number.MAX_SAFE_INTEGER,
-                      events: 2,
-                    },
-                  ],
-                  truncated: false,
                   attribution: {
-                    discovery: "complete",
                     backlog: false,
-                    grades: [{ grade: "exact-thread", totalTokens: 5, events: 1 }],
+                    discovery: "complete",
+                    grades: [{ events: 1, grade: "exact-thread", totalTokens: 5 }],
                     threads: [
                       {
-                        threadId: "thr_synthetic",
+                        events: 1,
                         label: "Synthetic verified thread",
                         state: "available",
+                        threadId: "thr_synthetic",
                         totalTokens: 5,
-                        events: 1,
                       },
                     ],
                     truncated: false,
                   },
-                },
-                health: {
-                  state: "recovered",
-                  detailFrom: "2026-08-17T12:00:00.000Z",
-                  compactFrom: "2026-06-22T00:00:00.000Z",
-                  pending: true,
-                  legacyLogsPending: true,
-                  recoveryGaps: [
-                    { start: "2026-06-22T00:00:00.000Z", end: "2026-10-01T12:00:00.000Z" },
+                  backlog: true,
+                  conflictingEntries: 1,
+                  enabled:
+                    action !== "pause" && action !== "prepare-legacy" && action !== "retire-legacy",
+                  firstObservedAt: "2026-10-01T00:00:00.000Z",
+                  invalidRecords: 2,
+                  pauseCount: 1,
+                  truncated: false,
+                  unconfirmedEvents: 3,
+                  workspaces: [
+                    {
+                      events: 2,
+                      totalTokens: Number.MAX_SAFE_INTEGER,
+                      workspace: "/synthetic/shared-workspace/" + "long-path-".repeat(16),
+                    },
                   ],
                 },
+                collector: "compatible-v1",
+                health: {
+                  compactFrom: "2026-06-22T00:00:00.000Z",
+                  detailFrom: "2026-08-17T12:00:00.000Z",
+                  legacyLogsPending: true,
+                  pending: true,
+                  recoveryGaps: [
+                    { end: "2026-10-01T12:00:00.000Z", start: "2026-06-22T00:00:00.000Z" },
+                  ],
+                  state: "recovered",
+                },
+                reason: "ok",
+                state: "available",
+                storage: "compatible",
+                writer: "observed",
               };
               if (previewState === "healthy" || previewState === "maintenance") {
                 history.health = {
                   ...requireFixtureValue(history.health),
-                  state: previewState,
-                  pending: previewState === "maintenance",
                   legacyLogsPending: previewState === "maintenance",
+                  pending: previewState === "maintenance",
                   recoveryGaps: [],
+                  state: previewState,
                 };
               }
               if (
@@ -186,8 +186,8 @@ const Preview = () => {
                     >["phase"],
                     ...(phase === "awaiting-confirmation"
                       ? {
-                          token: "00000000-0000-4000-8000-000000000123",
                           expiresAt: new Date(now + 15 * 60000).toISOString(),
+                          token: "00000000-0000-4000-8000-000000000123",
                         }
                       : {}),
                     ...(phase === "blocked" ? { reason: "source-changed" as const } : {}),
@@ -202,13 +202,13 @@ const Preview = () => {
               }
               if (previewState === "unavailable" || previewState === "incompatible") {
                 history = {
-                  state: "unavailable",
+                  collector: "compatible-v1",
                   reason:
                     previewState === "incompatible"
                       ? "storage-incompatible"
                       : "storage-unavailable",
+                  state: "unavailable",
                   storage: previewState === "incompatible" ? "incompatible" : "unavailable",
-                  collector: "compatible-v1",
                   writer: "unconfirmed",
                 };
               }
@@ -218,8 +218,8 @@ const Preview = () => {
         }
       >
         <AccountActivity
-          selection={{ hostId, generation: 1 }}
-          read={async () => ({ state: "unavailable", reason: "unsupported", snapshot: null })}
+          selection={{ generation: 1, hostId }}
+          read={async () => ({ reason: "unsupported", snapshot: null, state: "unavailable" })}
         />
       </QuotaDashboard>
     </>

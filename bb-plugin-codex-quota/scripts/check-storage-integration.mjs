@@ -34,8 +34,6 @@ try {
     mkdirSync(dataDir);
     const signal = new AbortController().signal;
     return {
-      signal,
-      lifecycle: { signal },
       experimental_paths: { dataDir, tempDir: join(root, "temp") },
       experimental_retainWorker() {
         leases += 1;
@@ -49,6 +47,8 @@ try {
           },
         };
       },
+      lifecycle: { signal },
+      signal,
     };
   };
   const setup = async (name) => {
@@ -89,7 +89,7 @@ try {
         assert.equal(
           (
             await bundle.default.handlers.historicalImport(
-              { hostId: "host-proof", knownWorkspaces: [], command: { action: "status" } },
+              { command: { action: "status" }, hostId: "host-proof", knownWorkspaces: [] },
               ctx,
             )
           ).reason,
@@ -129,7 +129,7 @@ try {
         assert.equal(
           (
             await bundle.default.handlers.historicalImport(
-              { hostId: "host-proof", knownWorkspaces: [], command: { action: "status" } },
+              { command: { action: "status" }, hostId: "host-proof", knownWorkspaces: [] },
               ctx,
             )
           ).reason,
@@ -150,38 +150,38 @@ try {
     const time = new Date(Date.now() - 60 * 86400000).toISOString();
     const eventId = "00000000-0000-4000-8000-000000000001";
     const event = {
-      version: 1,
-      eventId,
-      provenance: "observed",
-      occurredAt: time,
-      sessionId: "original-pi",
-      workspace,
-      providerSessionKey: "provider-owned.jsonl",
-      claimedThreadId: null,
-      provider: "openai-codex",
-      model: "synthetic",
-      inputTokens: 2,
-      outputTokens: 3,
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
-      reasoningTokens: 0,
-      totalTokens: 5,
       capturedCost: 0.02,
+      claimedThreadId: null,
+      eventId,
+      inputTokens: 2,
+      model: "synthetic",
+      occurredAt: time,
+      outputTokens: 3,
+      provenance: "observed",
+      provider: "openai-codex",
+      providerSessionKey: "provider-owned.jsonl",
+      reasoningTokens: 0,
+      sessionId: "original-pi",
+      totalTokens: 5,
+      version: 1,
+      workspace,
     };
     writeFileSync(join(directory, "events-v1.jsonl"), JSON.stringify(event) + "\n");
     const identities = {
-      hostId: "host-proof",
       generation: 1,
+      hostId: "host-proof",
       offset: 0,
-      total: 1,
       rows: [
         {
           providerIdentity: "provider-owned",
+          state: "available",
           threadId: "thr_owned",
           title: "Owned",
-          state: "available",
         },
       ],
+      total: 1,
     };
     const ready = await bundle.default.handlers.historyReadiness({ identities }, ctx);
     assert.equal(ready.collection.workspaces[0].totalTokens, 5);
@@ -190,32 +190,32 @@ try {
     assert.equal(db.prepare("SELECT total,confirmed FROM usage_compact").get().confirmed, 0);
     db.close();
     const header = {
+      cwd: workspace,
+      id: "original-pi",
+      timestamp: time,
       type: "session",
       version: 3,
-      id: "original-pi",
-      cwd: workspace,
-      timestamp: time,
     };
     const message = {
-      type: "message",
       id: "entry-one",
-      parentId: null,
-      timestamp: time,
       message: {
-        role: "assistant",
-        provider: "openai-codex",
-        model: "synthetic",
-        timestamp: Date.parse(time),
         content: "OWNED_SYNTHETIC_TEXT",
+        model: "synthetic",
+        provider: "openai-codex",
+        role: "assistant",
+        timestamp: Date.parse(time),
         usage: {
-          input: 2,
-          output: 3,
           cacheRead: 0,
           cacheWrite: 0,
-          totalTokens: 5,
           cost: { total: 0.02 },
+          input: 2,
+          output: 3,
+          totalTokens: 5,
         },
       },
+      parentId: null,
+      timestamp: time,
+      type: "message",
     };
     writeFileSync(
       join(source, "provider-owned.jsonl"),
@@ -223,7 +223,7 @@ try {
     );
     const call = (command) =>
       bundle.default.handlers.historicalImport(
-        { hostId: "host-proof", knownWorkspaces: [workspace], command },
+        { command, hostId: "host-proof", knownWorkspaces: [workspace] },
         ctx,
       );
     assert.equal(
@@ -246,7 +246,7 @@ try {
     db = await bundle.openHistoryDatabase(pathFor(ctx), true);
     assert.deepEqual(
       { ...db.prepare("SELECT total_tokens,events FROM workspace_totals").get() },
-      { total_tokens: 5, events: 1 },
+      { events: 1, total_tokens: 5 },
     );
     assert.equal(db.prepare("SELECT count(*) AS n FROM usage_compact").get().n, 1);
     db.close();
@@ -271,5 +271,5 @@ try {
   } else {
     process.env.CODEX_HOME = previousCodexHome;
   }
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { force: true, recursive: true });
 }

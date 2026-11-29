@@ -332,9 +332,9 @@ function useSendFeedback(threadId: string) {
     setStatus(null);
     setDialog({
       comments: snapshot,
+      error: null,
       prompt: buildReviewPrompt(snapshot),
       sending: false,
-      error: null,
     });
   }
 
@@ -343,12 +343,12 @@ function useSendFeedback(threadId: string) {
       return;
     }
     const { comments } = dialog;
-    setDialog({ ...dialog, sending: true, error: null });
+    setDialog({ ...dialog, error: null, sending: true });
     const result = await rpc
-      .call("sendFeedback", { threadId, text })
+      .call("sendFeedback", { text, threadId })
       .catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }));
     if (result.kind === "error") {
-      setDialog((current) => current && { ...current, sending: false, error: result.message });
+      setDialog((current) => current && { ...current, error: result.message, sending: false });
       return;
     }
     pendingReviews.removeComments(
@@ -360,18 +360,18 @@ function useSendFeedback(threadId: string) {
   }
 
   return {
+    close: () => setDialog(null),
     dialog,
-    status,
     open,
     send: (text: string) => void send(text),
-    close: () => setDialog(null),
+    status,
   };
 }
 
 const STATIC_TARGETS = [
-  { value: "all", label: "All changes" },
-  { value: "uncommitted", label: "Uncommitted" },
-  { value: "branch_committed", label: "Committed on branch" },
+  { label: "All changes", value: "all" },
+  { label: "Uncommitted", value: "uncommitted" },
+  { label: "Committed on branch", value: "branch_committed" },
 ] as const;
 
 function parseTarget(value: string): DiffTarget {
@@ -424,8 +424,8 @@ const ICON_BUTTON =
   "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50";
 
 const VIEWS = [
-  { view: "unified", label: "Unified view", icon: "ListView" },
-  { view: "split", label: "Split view", icon: "Columns2" },
+  { icon: "ListView", label: "Unified view", view: "unified" },
+  { icon: "Columns2", label: "Split view", view: "split" },
 ] as const;
 
 const ViewToggle = ({ view, onChange }: { view: DiffView; onChange: (view: DiffView) => void }) => {
