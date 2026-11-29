@@ -67,10 +67,16 @@ test(
     let guard;
     let guardClosed;
     t.after(async () => {
-      if (dummy.exitCode === null && dummy.signalCode === null) dummy.kill("SIGTERM");
+      if (dummy.exitCode === null && dummy.signalCode === null) {
+        dummy.kill("SIGTERM");
+      }
       await dummyClosed;
-      if (guard && guard.exitCode === null && guard.signalCode === null) guard.kill("SIGTERM");
-      if (guardClosed) await guardClosed;
+      if (guard && guard.exitCode === null && guard.signalCode === null) {
+        guard.kill("SIGTERM");
+      }
+      if (guardClosed) {
+        await guardClosed;
+      }
       await rm(root, { recursive: true, force: true });
     });
     const result2 = await execFile("ps", ["-p", String(dummy.pid), "-o", "lstart="]);
@@ -114,8 +120,9 @@ test(
             completionNoticeObserved: true,
             parentResponseHasOwnedResult: true,
           },
-        ])
+        ]) {
           guard.stdin.write(`${JSON.stringify(packet)}\n`);
+        }
       }
     });
     assert.equal(await guardClosed, 0, errors);

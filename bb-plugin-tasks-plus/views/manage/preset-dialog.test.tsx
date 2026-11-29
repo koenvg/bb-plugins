@@ -215,7 +215,9 @@ describe("PresetDialog environment section", () => {
       });
       // The SDK test picker has fixed default/fast options, not a provider catalog.
       const tierPicker = slot.getByLabelText("Service tier") as HTMLSelectElement;
-      if (serviceTier === "priority") tierPicker.add(new Option("Priority", serviceTier));
+      if (serviceTier === "priority") {
+        tierPicker.add(new Option("Priority", serviceTier));
+      }
       fireEvent.change(slot.getByLabelText("Service tier"), {
         target: { value: serviceTier },
       });

@@ -22,13 +22,17 @@ export function diffLines(patch: string): DiffLines {
       oldLine = Number(header[1]);
       newLine = Number(header[2]);
     } else if (text.startsWith("+")) {
-      lines.additions.add(newLine++);
+      lines.additions.add(newLine);
+      newLine += 1;
     } else if (text.startsWith("-")) {
-      lines.deletions.add(oldLine++);
+      lines.deletions.add(oldLine);
+      oldLine += 1;
     } else if (text.startsWith(" ")) {
       lines.contextOldToNew.set(oldLine, newLine);
-      lines.additions.add(newLine++);
-      lines.deletions.add(oldLine++);
+      lines.additions.add(newLine);
+      newLine += 1;
+      lines.deletions.add(oldLine);
+      oldLine += 1;
     }
   }
   return lines;

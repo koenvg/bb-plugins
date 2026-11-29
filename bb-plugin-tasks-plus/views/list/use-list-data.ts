@@ -5,13 +5,10 @@ import { useProjects } from "../../shell/data.js";
 import { useDetailToasts } from "../detail/toast.js";
 import { useBlockedWorkConfirm } from "../dependencies.js";
 import { useLabels, useListTasks } from "./data.js";
-import { hasActiveFilters, type ListFilterState } from "./filter-bar.js";
-import {
-  listPreferenceScope,
-  loadListPreference,
-  storeListPreference,
-  type ListPreference,
-} from "./list-preference.js";
+import { hasActiveFilters } from "./filter-bar.js";
+import type { ListFilterState } from "./filter-bar.js";
+import { listPreferenceScope, loadListPreference, storeListPreference } from "./list-preference.js";
+import type { ListPreference } from "./list-preference.js";
 import { listScrollScopeKey } from "./scroll-restoration.js";
 import { buildListTree, groupListTree, labelFilterOptions, selectedLabelIds } from "./lib.js";
 import { editedTasks, matchesFilters } from "./optimistic.js";
@@ -47,7 +44,9 @@ export function useListData({
   const preference = scopedPreference.value;
   const updatePreference = (change: (current: ListPreference) => ListPreference) => {
     setScopedPreference((current) => {
-      if (current.scope !== preferenceScope) return current;
+      if (current.scope !== preferenceScope) {
+        return current;
+      }
       const value = change(current.value);
       storeListPreference(current.scope, value);
       return { scope: current.scope, value };
@@ -77,7 +76,9 @@ export function useListData({
   );
   const toggleSection = (status: TaskStatus, collapsed: boolean) => {
     onRequestContextChange(() => {
-      if (collapsed) sectionFocus.current = { scope: preferenceScope, status };
+      if (collapsed) {
+        sectionFocus.current = { scope: preferenceScope, status };
+      }
       updatePreference((current) => ({
         ...current,
         collapsedStatuses: collapsed
@@ -94,8 +95,12 @@ export function useListData({
   const labels = useLabels(labelProjectIds);
   const labelOptions = useMemo(() => labelFilterOptions(labels.data ?? []), [labels.data]);
   const labelIds = useMemo((): readonly string[] | null => {
-    if (filters.labelNames.length === 0) return null;
-    if (labels.data === undefined) return null;
+    if (filters.labelNames.length === 0) {
+      return null;
+    }
+    if (labels.data === undefined) {
+      return null;
+    }
     return selectedLabelIds(labelOptions, filters.labelNames);
   }, [filters.labelNames, labelOptions, labels.data]);
 
@@ -123,7 +128,9 @@ export function useListData({
         return;
       }
       void confirmBlockedWork(task).then((confirmed) => {
-        if (confirmed) onRequestContextChange(() => editTask(task, patch));
+        if (confirmed) {
+          onRequestContextChange(() => editTask(task, patch));
+        }
         return;
       });
     },
@@ -134,8 +141,11 @@ export function useListData({
     const map = new Map<string, Label[]>();
     for (const label of labels.data ?? []) {
       const bucket = map.get(label.projectId);
-      if (bucket) bucket.push(label);
-      else map.set(label.projectId, [label]);
+      if (bucket) {
+        bucket.push(label);
+      } else {
+        map.set(label.projectId, [label]);
+      }
     }
     return map;
   }, [labels.data]);
@@ -145,7 +155,9 @@ export function useListData({
   );
 
   const displayTasks = useMemo(() => {
-    if (tasksQuery.data === undefined) return undefined;
+    if (tasksQuery.data === undefined) {
+      return undefined;
+    }
     return editedTasks(tasksQuery.data, entries).filter((task) =>
       matchesFilters(task, filters.statuses, filters.priorities, labelIds ?? []),
     );
@@ -250,9 +262,15 @@ function mergeTasks(
   matches: readonly Task[] | undefined,
   scope: readonly Task[] | undefined,
 ): readonly Task[] | undefined {
-  if (matches === undefined || scope === undefined) return matches;
-  if (matches === scope) return matches;
+  if (matches === undefined || scope === undefined) {
+    return matches;
+  }
+  if (matches === scope) {
+    return matches;
+  }
   const byId = new Map(scope.map((task) => [task.id, task]));
-  for (const task of matches) byId.set(task.id, task);
+  for (const task of matches) {
+    byId.set(task.id, task);
+  }
   return [...byId.values()];
 }

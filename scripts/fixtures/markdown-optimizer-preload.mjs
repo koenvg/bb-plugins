@@ -15,7 +15,9 @@ const gates = {
 };
 const reported = new Set();
 const report = (event) => {
-  if (reported.has(event)) return;
+  if (reported.has(event)) {
+    return;
+  }
   reported.add(event);
   console.error(`OPTIMIZER ${JSON.stringify({ event })}`);
 };
@@ -63,7 +65,9 @@ const instrumentedContext = async (options) => {
       await gates.scan.promise;
       report("scan-delivered");
     }
-    if (writing) report("writer-finished");
+    if (writing) {
+      report("writer-finished");
+    }
     return result;
   };
   return context;
@@ -97,7 +101,9 @@ mock.module(vitePath, () => ({
             let scanProcessing;
             Object.defineProperty(optimizer, "scanProcessing", {
               get() {
-                if (stopping && scanProcessing) report("shutdown-scan-read");
+                if (stopping && scanProcessing) {
+                  report("shutdown-scan-read");
+                }
                 return scanProcessing;
               },
               set(value) {
@@ -107,7 +113,9 @@ mock.module(vitePath, () => ({
                     let processing = info.processing;
                     Object.defineProperty(info, "processing", {
                       get() {
-                        if (stopping) report("processing-read");
+                        if (stopping) {
+                          report("processing-read");
+                        }
                         return processing;
                       },
                       set(value) {
@@ -136,9 +144,13 @@ mock.module(vitePath, () => ({
 const originalRm = fsp.rm;
 const observedRm = async (path, options) => {
   const owned = /\/(?:markdown-reader|tasks)-preview-[^/]+$/.test(String(path));
-  if (owned) report("cache-removing");
+  if (owned) {
+    report("cache-removing");
+  }
   await originalRm(path, options);
-  if (owned) report("cache-removed");
+  if (owned) {
+    report("cache-removed");
+  }
 };
 mock.module("node:fs/promises", () => ({
   ...fsp,

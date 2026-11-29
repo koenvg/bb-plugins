@@ -18,7 +18,9 @@ class FakeResizeObserver {
 }
 
 function resize() {
-  for (const onResize of resizeCallbacks) onResize([], {} as ResizeObserver);
+  for (const onResize of resizeCallbacks) {
+    onResize([], {} as ResizeObserver);
+  }
 }
 
 function placeAt(element: HTMLElement, contentTop: () => number, area: HTMLElement) {

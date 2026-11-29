@@ -1,14 +1,9 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import type { TasksApiStore } from "../api";
-import { WebhookError, type Webhooks } from "./index";
-import {
-  addInput,
-  byId,
-  renameInput,
-  webhookRpcContract,
-  type WebhookActionError,
-  type WebhookSettings,
-} from "./contract";
+import { WebhookError } from "./index";
+import type { Webhooks } from "./index";
+import { addInput, byId, renameInput, webhookRpcContract } from "./contract";
+import type { WebhookActionError, WebhookSettings } from "./contract";
 
 function failure(code: WebhookActionError) {
   return { ok: false, code } as const;
@@ -32,14 +27,17 @@ export function registerWebhookSettings(bb: BbPluginApi, store: TasksApiStore, w
           .map(({ id, prefix, name }) => ({ id, prefix, name }));
         return { state: "healthy", endpoints, trackers };
       } catch (error) {
-        if (error instanceof WebhookError && error.code === "invalid_stored")
+        if (error instanceof WebhookError && error.code === "invalid_stored") {
           return { state: "blocked" };
+        }
       }
       throw new Error("Could not load webhook settings");
     },
     async addWebhook(input) {
       const parsed = addInput.safeParse(input);
-      if (!parsed.success || !/^https:\/\//i.test(parsed.data.url)) return failure("invalid_input");
+      if (!parsed.success || !/^https:\/\//i.test(parsed.data.url)) {
+        return failure("invalid_input");
+      }
       const { scope, ...secret } = parsed.data;
       try {
         if (scope.kind === "tracker" && !store.tasks.getProject(scope.projectId)) {
@@ -56,7 +54,9 @@ export function registerWebhookSettings(bb: BbPluginApi, store: TasksApiStore, w
     renameWebhook(input) {
       return Promise.try(() => {
         const parsed = renameInput.safeParse(input);
-        if (!parsed.success) return failure("invalid_input");
+        if (!parsed.success) {
+          return failure("invalid_input");
+        }
         return action(async () => ({
           endpoint: await webhooks.rename(parsed.data.id, parsed.data.name),
         }));
@@ -65,7 +65,9 @@ export function registerWebhookSettings(bb: BbPluginApi, store: TasksApiStore, w
     testWebhook(input) {
       return Promise.try(() => {
         const parsed = byId.safeParse(input);
-        if (!parsed.success) return failure("invalid_input");
+        if (!parsed.success) {
+          return failure("invalid_input");
+        }
         return action(async () => {
           const result = await webhooks.test(parsed.data.id);
           return { outcome: result.outcome };
@@ -75,7 +77,9 @@ export function registerWebhookSettings(bb: BbPluginApi, store: TasksApiStore, w
     deleteWebhook(input) {
       return Promise.try(() => {
         const parsed = byId.safeParse(input);
-        if (!parsed.success) return failure("invalid_input");
+        if (!parsed.success) {
+          return failure("invalid_input");
+        }
         return action(async () => ({ endpoint: await webhooks.delete(parsed.data.id) }));
       });
     },

@@ -14,6 +14,7 @@ import { ListView } from "./index.js";
 import { registerLifecycle } from "../../lifecycle/index.js";
 
 import { ThreadSummary } from "./thread-summary.js";
+
 const disposers: (() => Promise<void>)[] = [];
 window.matchMedia ??= (query: string) => ({
   matches: false,
@@ -131,7 +132,9 @@ it("shares thread reads across sequential visible chunks, retains every associat
   let unreadable = true;
   const get = vi.fn((input: { threadId: string }) =>
     Promise.try(({ threadId }: { threadId: string }) => {
-      if (threadId === "thr_unreadable" && unreadable) throw new Error("offline");
+      if (threadId === "thr_unreadable" && unreadable) {
+        throw new Error("offline");
+      }
       return makeThreadResponse({ id: threadId, status });
     }, input),
   );
@@ -154,8 +157,8 @@ it("shares thread reads across sequential visible chunks, retains every associat
     }),
     labelIds: [],
   }));
-  for (const task of tasks)
-    for (const threadId of ["thr_shared", "thr_unreadable"])
+  for (const task of tasks) {
+    for (const threadId of ["thr_shared", "thr_unreadable"]) {
       store.tasks.upsertTaskThread({
         taskId: task.id,
         threadId,
@@ -163,6 +166,8 @@ it("shares thread reads across sequential visible chunks, retains every associat
         title: threadId,
         liveStatus: "completed",
       });
+    }
+  }
   registerTasksApi(bb, store);
   let latest: Map<string, TaskWorkStatus> | undefined;
   const Probe = ({ rows }: { rows: Task[] }) => {
@@ -196,8 +201,9 @@ it("shares thread reads across sequential visible chunks, retains every associat
   );
   await waitFor(() => expect(latest?.size).toBe(501));
   expect(get).toHaveBeenCalledTimes(2);
-  for (const id of ["thr_shared", "thr_unreadable"])
+  for (const id of ["thr_shared", "thr_unreadable"]) {
     expect(get.mock.calls.filter(([input]) => input.threadId === id)).toHaveLength(1);
+  }
   for (const task of tasks) {
     expect(
       (
@@ -240,8 +246,9 @@ it("shares thread reads across sequential visible chunks, retains every associat
     ).toBe("idle"),
   );
   expect(get).toHaveBeenCalledTimes(4);
-  for (const id of ["thr_shared", "thr_unreadable"])
+  for (const id of ["thr_shared", "thr_unreadable"]) {
     expect(get.mock.calls.filter(([input]) => input.threadId === id)).toHaveLength(2);
+  }
   for (const task of tasks) {
     expect(
       (
@@ -381,8 +388,12 @@ it("shares settled environment successes, absence and failures across 501 sequen
   );
   const pullRequest = vi.fn((input: { environmentId: string }) =>
     Promise.try(({ environmentId }: { environmentId: string }) => {
-      if (environmentId === "env_thr_none") return { outcome: "absent" as const };
-      if (environmentId === "env_thr_bad" && phase === 0) throw new Error("offline");
+      if (environmentId === "env_thr_none") {
+        return { outcome: "absent" as const };
+      }
+      if (environmentId === "env_thr_bad" && phase === 0) {
+        throw new Error("offline");
+      }
       return {
         outcome: "available" as const,
         pullRequest: {
@@ -414,8 +425,8 @@ it("shares settled environment successes, absence and failures across 501 sequen
     }),
     labelIds: [],
   }));
-  for (const task of tasks)
-    for (const threadId of ["thr_a", "thr_b", "thr_bad", "thr_none"])
+  for (const task of tasks) {
+    for (const threadId of ["thr_a", "thr_b", "thr_bad", "thr_none"]) {
       store.tasks.upsertTaskThread({
         taskId: task.id,
         threadId,
@@ -423,6 +434,8 @@ it("shares settled environment successes, absence and failures across 501 sequen
         presetName: "Worker",
         liveStatus: "completed",
       });
+    }
+  }
   const before = store.tasks.listTaskThreads((tasks[0] ?? missingValue("Expected tasks[0]")).id);
   registerTasksApi(bb, store);
   let latest: Map<string, TaskWorkStatus> | undefined;
@@ -456,7 +469,7 @@ it("shares settled environment successes, absence and failures across 501 sequen
   await waitFor(() => expect(latest?.size).toBe(501));
   expect(pullRequest).toHaveBeenCalledTimes(3);
   expect(get).toHaveBeenCalledTimes(4);
-  for (const task of tasks)
+  for (const task of tasks) {
     expect((latest ?? missingValue("Expected latest")).get(task.id)).toMatchObject({
       pullRequests: {
         availability: "partial",
@@ -471,6 +484,7 @@ it("shares settled environment successes, absence and failures across 501 sequen
         unavailableThreadIds: ["thr_bad"],
       },
     });
+  }
   phase = 1;
   fireEvent.click(slot.getByText("Refresh PRs"));
   await waitFor(() => expect(pullRequest).toHaveBeenCalledTimes(6));
@@ -497,13 +511,14 @@ it("shares settled environment successes, absence and failures across 501 sequen
       },
     }),
   );
-  for (const task of tasks)
+  for (const task of tasks) {
     expect(
       (
         (latest ?? missingValue("Expected latest")).get(task.id) ??
         missingValue("Expected a non-null value")
       ).pullRequests.items,
     ).toHaveLength(2);
+  }
   expect(get).toHaveBeenCalledTimes(8);
   expect(store.tasks.listTaskThreads((tasks[0] ?? missingValue("Expected tasks[0]")).id)).toEqual(
     before,
@@ -667,7 +682,7 @@ it("keeps remaining work metadata without rereads when a status filter removes a
   for (const [task, threadId] of [
     [removed, "thr_removed"],
     [remaining, "thr_remaining"],
-  ] as const)
+  ] as const) {
     store.tasks.upsertTaskThread({
       taskId: task.id,
       threadId,
@@ -675,6 +690,7 @@ it("keeps remaining work metadata without rereads when a status filter removes a
       title: "Worker",
       liveStatus: "completed",
     });
+  }
   registerTasksApi(bb, store);
   const workStatusInputs: string[][] = [];
   const slot = renderSlot(

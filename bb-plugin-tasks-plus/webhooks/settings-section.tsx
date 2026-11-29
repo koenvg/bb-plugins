@@ -1,14 +1,6 @@
 import { useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ComponentProps,
-  type FormEvent,
-} from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { ComponentProps, FormEvent } from "react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Icon } from "../components/ui/icon";
@@ -21,16 +13,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../components/ui/dialog";
-import {
-  WEBHOOKS_CHANGED,
-  WEBHOOK_NAME_MAX_LENGTH,
-  type DeliveryOutcome,
-  type EndpointSummary,
-  type Tracker,
-  type WebhookActionError,
-  type WebhookScope,
-  type WebhookSettings,
-  type webhookRpcContract,
+import { WEBHOOKS_CHANGED, WEBHOOK_NAME_MAX_LENGTH } from "./contract";
+import type {
+  DeliveryOutcome,
+  EndpointSummary,
+  Tracker,
+  WebhookActionError,
+  WebhookScope,
+  WebhookSettings,
+  webhookRpcContract,
 } from "./contract";
 import "./settings-section.css";
 
@@ -46,7 +37,9 @@ const actionErrors: Record<WebhookActionError, string> = {
 };
 
 function scopeLabel(scope: WebhookScope, trackers: Tracker[]) {
-  if (scope.kind === "global") return "All trackers";
+  if (scope.kind === "global") {
+    return "All trackers";
+  }
   const tracker = trackers.find(({ id }) => id === scope.projectId);
   return tracker
     ? `${tracker.prefix} · ${tracker.name}`
@@ -113,7 +106,7 @@ export const WebhookSettingsSection = () => {
   const sectionId = useId();
   const latestRead = useRef(0);
   const invalidateReads = useCallback(() => {
-    latestRead.current++;
+    latestRead.current += 1;
   }, []);
   const operation = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -133,16 +126,19 @@ export const WebhookSettingsSection = () => {
   const [scope, setScope] = useState("");
 
   const refresh = useCallback(async (fromSettingChange = false) => {
-    const request = ++latestRead.current;
-    if (fromSettingChange && !operation.current)
+    const request = (latestRead.current += 1);
+    if (fromSettingChange && !operation.current) {
       setSelection((current) => (current?.kind === "delete" ? null : current));
+    }
     let next: WebhookSettings | "unavailable";
     try {
       next = await rpcRef.current.call("listWebhooks", null);
     } catch {
       next = "unavailable";
     }
-    if (request !== latestRead.current) return;
+    if (request !== latestRead.current) {
+      return;
+    }
     setSettings(next);
     if (next !== "unavailable" && next.state === "healthy") {
       const ids = new Set(next.endpoints.map(({ id }) => id));
@@ -175,7 +171,9 @@ export const WebhookSettingsSection = () => {
   const savedId = addFeedback?.savedId;
 
   function start(next: Pending) {
-    if (operation.current || !healthy) return false;
+    if (operation.current || !healthy) {
+      return false;
+    }
     operation.current = true;
     setPending(next);
     return true;
@@ -203,7 +201,9 @@ export const WebhookSettingsSection = () => {
     const url = String(fields.get("url") ?? "");
     const authorization = String(fields.get("authorization") ?? "");
     const name = String(fields.get("name") ?? "");
-    if (!selectedScope || !start({ kind: "add" })) return;
+    if (!selectedScope || !start({ kind: "add" })) {
+      return;
+    }
     setAddFeedback(undefined);
     try {
       const result = await rpc.call("addWebhook", {
@@ -230,7 +230,9 @@ export const WebhookSettingsSection = () => {
   }
 
   async function test(id: string) {
-    if (!start({ kind: "test", id })) return;
+    if (!start({ kind: "test", id })) {
+      return;
+    }
     let feedback: Feedback;
     try {
       const result = await rpc.call("testWebhook", { id });
@@ -246,9 +248,13 @@ export const WebhookSettingsSection = () => {
 
   async function rename(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!renameSelection) return;
+    if (!renameSelection) {
+      return;
+    }
     const name = String(new FormData(event.currentTarget).get("name") ?? "");
-    if (!start({ kind: "rename", id: renameSelection.id })) return;
+    if (!start({ kind: "rename", id: renameSelection.id })) {
+      return;
+    }
     setRenameFeedback(undefined);
     try {
       const result = await rpc.call("renameWebhook", { id: renameSelection.id, name });
@@ -265,7 +271,9 @@ export const WebhookSettingsSection = () => {
   }
 
   async function remove() {
-    if (!selected || !healthy || !start({ kind: "delete", id: selected.id })) return;
+    if (!selected || !healthy || !start({ kind: "delete", id: selected.id })) {
+      return;
+    }
     setDeleteFeedback(undefined);
     try {
       const result = await rpc.call("deleteWebhook", { id: selected.id });
@@ -367,7 +375,9 @@ export const WebhookSettingsSection = () => {
                           icon="Edit"
                           aria-disabled={locked}
                           onClick={(event) => {
-                            if (operation.current) return;
+                            if (operation.current) {
+                              return;
+                            }
                             setRenameFeedback(undefined);
                             dialogTrigger.current = event.currentTarget;
                             setSelection({ kind: "rename", endpoint });
@@ -388,7 +398,9 @@ export const WebhookSettingsSection = () => {
                           data-webhook-delete
                           aria-disabled={locked}
                           onClick={(event) => {
-                            if (operation.current) return;
+                            if (operation.current) {
+                              return;
+                            }
                             setDeleteFeedback(undefined);
                             dialogTrigger.current = event.currentTarget;
                             setSelection({ kind: "delete", endpoint });
@@ -515,7 +527,9 @@ export const WebhookSettingsSection = () => {
       <Dialog
         open={Boolean(selected)}
         onOpenChange={(open) => {
-          if (!open && !operation.current) setSelection(null);
+          if (!open && !operation.current) {
+            setSelection(null);
+          }
         }}
       >
         <DialogContent
@@ -560,7 +574,9 @@ export const WebhookSettingsSection = () => {
               variant="outline"
               aria-disabled={locked}
               onClick={() => {
-                if (!operation.current) setSelection(null);
+                if (!operation.current) {
+                  setSelection(null);
+                }
               }}
             >
               Cancel
@@ -579,7 +595,9 @@ export const WebhookSettingsSection = () => {
       <Dialog
         open={renameSelection !== null}
         onOpenChange={(open) => {
-          if (!open && !operation.current) setSelection(null);
+          if (!open && !operation.current) {
+            setSelection(null);
+          }
         }}
       >
         <DialogContent
@@ -634,7 +652,9 @@ export const WebhookSettingsSection = () => {
                 variant="outline"
                 aria-disabled={locked}
                 onClick={() => {
-                  if (!operation.current) setSelection(null);
+                  if (!operation.current) {
+                    setSelection(null);
+                  }
                 }}
               >
                 Cancel

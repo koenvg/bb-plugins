@@ -51,7 +51,9 @@ describe("Manage folders", () => {
           Promise.try(() => {
             const input = rpcInput(raw);
             renameCalls.push(input);
-            if (renameCalls.length === 1) throw new Error("Folder rename unavailable");
+            if (renameCalls.length === 1) {
+              throw new Error("Folder rename unavailable");
+            }
             return { folder: { ...parentFolder, name: input.name } };
           }),
       });
@@ -60,8 +62,11 @@ describe("Manage folders", () => {
       const panel = within(slot.getByRole("tabpanel"));
       fireEvent.change(panel.getByRole("textbox"), { target: { value: "  Planning  " } });
       const submit = () => {
-        if (submitWith === "Enter") fireEvent.keyDown(panel.getByRole("textbox"), { key: "Enter" });
-        else fireEvent.click(panel.getByRole("button", { name: "Save" }));
+        if (submitWith === "Enter") {
+          fireEvent.keyDown(panel.getByRole("textbox"), { key: "Enter" });
+        } else {
+          fireEvent.click(panel.getByRole("button", { name: "Save" }));
+        }
       };
 
       submit();
@@ -157,7 +162,9 @@ describe("Manage folders", () => {
     const deleteCalls: Record<string, unknown>[] = [];
     const slot = renderFolders({
       listProjects: () => {
-        if (projectsUnavailable) throw new Error("projects unavailable");
+        if (projectsUnavailable) {
+          throw new Error("projects unavailable");
+        }
         return { projects: [{ ...project, folderId: parentFolder.id }] };
       },
       deleteFolder: (input: Record<string, unknown>) => {

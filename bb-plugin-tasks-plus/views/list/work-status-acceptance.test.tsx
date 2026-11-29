@@ -82,7 +82,9 @@ function host(
       list: () =>
         Promise.try(() => {
           reads.push("plugins");
-          if (integration === "error") throw new Error("offline");
+          if (integration === "error") {
+            throw new Error("offline");
+          }
           return {
             plugins:
               integration === "absent"
@@ -111,7 +113,9 @@ function host(
       getPluginMetadata: (input: { threadId: string }) =>
         Promise.try(({ threadId }: { threadId: string }) => {
           reads.push(`metadata:${threadId}`);
-          if (metadataError) throw new Error("offline");
+          if (metadataError) {
+            throw new Error("offline");
+          }
           return { prSummary: packet };
         }, input),
     },
@@ -129,7 +133,7 @@ function host(
     title: "Preserve workflow",
     status: "in_review",
   });
-  for (const threadId of ["thr_a", "thr_b"])
+  for (const threadId of ["thr_a", "thr_b"]) {
     store.tasks.upsertTaskThread({
       taskId: task.id,
       threadId,
@@ -137,6 +141,7 @@ function host(
       presetName: "Worker",
       liveStatus: "working",
     });
+  }
   registerTasksApi(bb, store);
   const call = (method: string, input: unknown) => harness.behavior.callRpc(method, input);
   return { harness, store, project, task, reads, call };
@@ -279,10 +284,15 @@ it.each([
       name: `PRs for ${task.key}`,
     });
     expect(within(dialog).getAllByRole("link", { name: /Open thread/ })).toHaveLength(2);
-    if (integration === "absent")
+    if (integration === "absent") {
       expect(dialog.textContent).toContain("GitHub Insight is not installed");
-    if (_name === "unknown queue") expect(dialog.textContent).toContain("FUTURE");
-    if (_name === "queue failed") expect(dialog.textContent).toContain("Queue failed");
+    }
+    if (_name === "unknown queue") {
+      expect(dialog.textContent).toContain("FUTURE");
+    }
+    if (_name === "queue failed") {
+      expect(dialog.textContent).toContain("Queue failed");
+    }
     expect(onOpen).not.toHaveBeenCalled();
     expect(store.tasks.getTask(task.id)?.status).toBe("in_review");
     expect(store.tasks.listTaskThreads(task.id)).toEqual(before);
@@ -363,10 +373,11 @@ it.each(["all", "project", "active"])(
         .closest("[data-task-key]") ?? missingValue("Expected a non-null value");
     expect(parentRow.getAttribute("data-dimmed")).toBe("true");
     expect(childRow.getAttribute("data-dimmed")).toBeNull();
-    for (const row of [parentRow, childRow])
+    for (const row of [parentRow, childRow]) {
       expect(
         within(row as HTMLElement).getByRole("link", { name: /Open GitHub PR/ }).textContent,
       ).toContain("Conflicts");
+    }
     fireEvent.click(childControl);
     const dialog = await slot.findByRole("dialog", {
       name: `PRs for ${child.key}`,
@@ -393,13 +404,13 @@ it.each(["all", "project", "active"])(
 );
 
 it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures and mounted updates with read-only lookup counts and global concurrency", async () => {
-  let phase = 0,
-    active = 0,
-    peak = 0;
+  let phase = 0;
+  let active = 0;
+  let peak = 0;
   const counts = { threads: 0, environments: 0, metadata: 0, plugins: 0 };
   const sdkRead = async <T,>(kind: keyof typeof counts, read: () => T): Promise<T> => {
-    counts[kind]++;
-    active++;
+    counts[kind] += 1;
+    active += 1;
     peak = Math.max(peak, active);
     try {
       await (() => {
@@ -413,7 +424,7 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
       })();
       return read();
     } finally {
-      active--;
+      active -= 1;
     }
   };
   const ids = [
@@ -473,7 +484,9 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
         get: ({ threadId }: { threadId: string }) =>
           sdkRead("threads", () => {
             const id = threadId.slice(4);
-            if (id === "error") throw new Error("offline");
+            if (id === "error") {
+              throw new Error("offline");
+            }
             return makeThreadResponse({
               id: threadId,
               status: id === "conflict" ? "error" : id === "ready_a" ? "active" : "idle",
@@ -517,8 +530,8 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
     [mixed, ids],
     [terminal, ["merged"]],
     [shared, ["ready_a", "ready_b"]],
-  ] as const)
-    for (const id of attached)
+  ] as const) {
+    for (const id of attached) {
       store.tasks.upsertTaskThread({
         taskId: task.id,
         threadId: `thr_${id}`,
@@ -526,6 +539,8 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
         presetName: "Worker",
         liveStatus: "completed",
       });
+    }
+  }
   const tasks = [mixed, terminal, shared].map((task) => ({
     ...task,
     labelIds: [],
@@ -615,7 +630,7 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
   expect(dialog.textContent).toContain("thr_ready_a");
   expect(dialog.textContent).toContain("thr_ready_b");
   fireEvent.keyDown(dialog, { key: "Escape" });
-  phase++;
+  phase += 1;
   await slot.behavior.emitRealtime("threads:changed", {
     taskId: shared.id,
     projectId: project.id,

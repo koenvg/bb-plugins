@@ -46,7 +46,9 @@ export const ProjectDeleteDialog = ({
   useEffect(() => {
     let active = true;
     const settle = (result: { count: number } | { countError: string }) => {
-      if (!active) return;
+      if (!active) {
+        return;
+      }
       setTaskCount((current) =>
         current.attempt === attempt ? { ...current, ...result } : current,
       );
@@ -65,11 +67,15 @@ export const ProjectDeleteDialog = ({
   }, [rpc, project.id, attempt]);
 
   function close() {
-    if (!submitting.current && !isLocked()) onClose();
+    if (!submitting.current && !isLocked()) {
+      onClose();
+    }
   }
 
   async function submit() {
-    if (!confirmed || !canDelete || submitting.current || isLocked()) return;
+    if (!confirmed || !canDelete || submitting.current || isLocked()) {
+      return;
+    }
     submitting.current = true;
     await Promise.try(onDelete)
       .catch((error: unknown) => setDeleteError(errorMessage(error)))
@@ -82,7 +88,9 @@ export const ProjectDeleteDialog = ({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) close();
+        if (!open) {
+          close();
+        }
       }}
     >
       <DialogContent
@@ -121,7 +129,9 @@ export const ProjectDeleteDialog = ({
               variant="outline"
               disabled={pending}
               onClick={() => {
-                if (isLocked()) return;
+                if (isLocked()) {
+                  return;
+                }
                 setTaskCount((current) => ({
                   count: null,
                   countError: null,
@@ -144,7 +154,9 @@ export const ProjectDeleteDialog = ({
             autoComplete="off"
             spellCheck={false}
             onChange={(event) => {
-              if (!submitting.current && !isLocked()) setPrefix(event.target.value);
+              if (!submitting.current && !isLocked()) {
+                setPrefix(event.target.value);
+              }
             }}
           />
         </div>

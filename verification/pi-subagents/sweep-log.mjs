@@ -1,6 +1,5 @@
-import { watch as watchFile } from "node:fs";
+import { watch as watchFile, constants } from "node:fs";
 import { readdir, open, lstat } from "node:fs/promises";
-import { constants } from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 
@@ -25,11 +24,11 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
     throw new Error("INVALID_SWEEP_LOG_PLAN");
   }
   const started = performance.now();
-  let timer,
-    closed = false,
-    scanning = false,
-    dirty = false,
-    readBytes = 0;
+  let timer;
+  let closed = false;
+  let scanning = false;
+  let dirty = false;
+  let readBytes = 0;
   let directorySource;
   const checkDirectory = async () => {
     const source = await lstat(directory);
@@ -53,7 +52,9 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
   const close = () => {
     closed = true;
     clearTimeout(timer);
-    for (const h of handles.values()) h.close();
+    for (const h of handles.values()) {
+      h.close();
+    }
     handles.clear();
   };
   const fail = (code) => {
@@ -73,10 +74,12 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
       log?.msg !== "Reaped idle provider sessions" ||
       !Number.isSafeInteger(log.time) ||
       log.time < afterMs
-    )
+    ) {
       return;
-    if (!Array.isArray(log.sessions) || log.sessions.length > 128)
+    }
+    if (!Array.isArray(log.sessions) || log.sessions.length > 128) {
       throw new Error("INVALID_SWEEP_LOG_LINE");
+    }
     if (
       log.sessions.some(
         (s) =>
@@ -88,7 +91,9 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
       throw new Error("SWEEP_TARGET_RELEASED");
     }
     const matches = log.sessions.filter((s) => s?.threadId === scope.controlThreadId);
-    if (matches.length > 1) throw new Error("INVALID_SWEEP_LOG_LINE");
+    if (matches.length > 1) {
+      throw new Error("INVALID_SWEEP_LOG_LINE");
+    }
     const control = matches[0];
     if (
       !control ||
@@ -98,8 +103,9 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
       log.time < afterMs ||
       !Number.isFinite(control.idleForMs) ||
       control.idleForMs < 1_800_000
-    )
+    ) {
       return;
+    }
     if (performance.now() - started >= timeoutMs) {
       fail("SWEEP_LOG_TIMEOUT");
       return;
@@ -120,7 +126,9 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
     await checkDirectory();
     const result = await readdir(directory);
     const names = result.filter(filename);
-    if (names.length > 32) throw new Error("SWEEP_LOG_FILE_LIMIT");
+    if (names.length > 32) {
+      throw new Error("SWEEP_LOG_FILE_LIMIT");
+    }
     for (const file of states.keys()) {
       if (!names.includes(path.basename(file))) {
         handles.get(file)?.close();
@@ -129,12 +137,17 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
       }
     }
     const scanFile = async (name) => {
-      if (closed) return false;
+      if (closed) {
+        return false;
+      }
       const file = path.join(directory, name);
       const entry = await lstat(file);
-      if (!entry.isFile() || entry.uid !== process.getuid())
+      if (!entry.isFile() || entry.uid !== process.getuid()) {
         throw new Error("INVALID_SWEEP_LOG_SOURCE");
-      if (closed) return false;
+      }
+      if (closed) {
+        return false;
+      }
       const handle = await open(
         file,
         constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
@@ -142,10 +155,15 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
       try {
         let source = await handle.stat();
         await checkDirectory();
-        if (closed) return false;
-        if (!source.isFile() || source.uid !== process.getuid())
+        if (closed) {
+          return false;
+        }
+        if (!source.isFile() || source.uid !== process.getuid()) {
           throw new Error("INVALID_SWEEP_LOG_SOURCE");
-        if (source.size > 64 * 1024 * 1024) throw new Error("SWEEP_LOG_BYTE_LIMIT");
+        }
+        if (source.size > 64 * 1024 * 1024) {
+          throw new Error("SWEEP_LOG_BYTE_LIMIT");
+        }
         let state = states.get(file);
         if (state?.ino === source.ino && state.checkpoint?.length && source.size >= state.offset) {
           const bytes = Buffer.alloc(state.checkpoint.length);
@@ -156,8 +174,12 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
             state.offset - bytes.length,
           );
           readBytes += bytesRead;
-          if (readBytes > 16 * 1024 * 1024) throw new Error("SWEEP_LOG_BYTE_LIMIT");
-          if (bytesRead !== bytes.length || !bytes.equals(state.checkpoint)) state = undefined;
+          if (readBytes > 16 * 1024 * 1024) {
+            throw new Error("SWEEP_LOG_BYTE_LIMIT");
+          }
+          if (bytesRead !== bytes.length || !bytes.equals(state.checkpoint)) {
+            state = undefined;
+          }
         }
         if (!state || state.ino !== source.ino || source.size < state.offset) {
           handles.get(file)?.close();
@@ -167,9 +189,12 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
           // Drain bytes appended while the file watcher was arming.
           source = await handle.stat();
           await checkDirectory();
-          if (!source.isFile() || source.uid !== process.getuid())
+          if (!source.isFile() || source.uid !== process.getuid()) {
             throw new Error("INVALID_SWEEP_LOG_SOURCE");
-          if (source.size > 64 * 1024 * 1024) throw new Error("SWEEP_LOG_BYTE_LIMIT");
+          }
+          if (source.size > 64 * 1024 * 1024) {
+            throw new Error("SWEEP_LOG_BYTE_LIMIT");
+          }
           const offset = Math.max(0, source.size - 65_536);
           state = { ino: source.ino, offset, pending: Buffer.alloc(0), skipPrefix: offset > 0 };
           states.set(file, state);
@@ -178,9 +203,13 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
         const readChunk = async () => {
           const chunk = Buffer.alloc(Math.min(65_536, end - state.offset));
           const { bytesRead } = await handle.read(chunk, 0, chunk.length, state.offset);
-          if (!bytesRead) return false;
+          if (!bytesRead) {
+            return false;
+          }
           readBytes += bytesRead;
-          if (readBytes > 16 * 1024 * 1024) throw new Error("SWEEP_LOG_BYTE_LIMIT");
+          if (readBytes > 16 * 1024 * 1024) {
+            throw new Error("SWEEP_LOG_BYTE_LIMIT");
+          }
           state.offset += bytesRead;
           state.checkpoint = Buffer.from(
             Buffer.concat([
@@ -200,7 +229,9 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
           }
           let from = 0;
           const inspectFrame = async (frame) => {
-            if (frame.length > 32_768) throw new Error("SWEEP_LOG_LINE_LIMIT");
+            if (frame.length > 32_768) {
+              throw new Error("SWEEP_LOG_LINE_LIMIT");
+            }
             let raw;
             try {
               raw = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(frame);
@@ -209,7 +240,9 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
             }
             if (raw.trim()) {
               await checkDirectory();
-              if (!closed) accept(raw, frame, file, source);
+              if (!closed) {
+                accept(raw, frame, file, source);
+              }
             }
           };
           async function* frameReads() {
@@ -223,14 +256,20 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
             continue;
           }
           state.pending = Buffer.from(bytes.subarray(from));
-          if (!closed && state.pending.length > 32_768) throw new Error("SWEEP_LOG_LINE_LIMIT");
+          if (!closed && state.pending.length > 32_768) {
+            throw new Error("SWEEP_LOG_LINE_LIMIT");
+          }
           return true;
         };
         async function* chunks() {
-          while (state.offset < end && !closed) yield readChunk();
+          while (state.offset < end && !closed) {
+            yield readChunk();
+          }
         }
         for await (const hasMore of chunks()) {
-          if (!hasMore) break;
+          if (!hasMore) {
+            break;
+          }
         }
         return true;
       } finally {
@@ -238,15 +277,21 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
       }
     };
     async function* files() {
-      for (const name of names) yield scanFile(name);
+      for (const name of names) {
+        yield scanFile(name);
+      }
     }
     for await (const keepScanning of files()) {
-      if (!keepScanning) break;
+      if (!keepScanning) {
+        break;
+      }
     }
   };
   const scan = () => {
     dirty = true;
-    if (scanning || closed) return Promise.resolve();
+    if (scanning || closed) {
+      return Promise.resolve();
+    }
     scanning = true;
     const work = Promise.withResolvers();
     const scanNext = async () => {

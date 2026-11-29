@@ -29,7 +29,9 @@ export const ReviewImageDiff = ({ before, after, active, load }: ReviewImageDiff
   const [near, setNear] = useState(false);
   useEffect(() => {
     const element = ref.current;
-    if (!element) return;
+    if (!element) {
+      return;
+    }
     const observer = new IntersectionObserver(
       (entries) => setNear(entries.some((entry) => entry.isIntersecting)),
       { rootMargin: "800px 0px" },
@@ -75,27 +77,36 @@ const ImageFigure = ({
     null,
   );
   useEffect(() => {
-    if (!request) return;
+    if (!request) {
+      return;
+    }
     const controller = new AbortController();
     let url: string | null = null;
     const release = () => {
-      if (url !== null) URL.revokeObjectURL(url);
+      if (url !== null) {
+        URL.revokeObjectURL(url);
+      }
       url = null;
     };
     const settle = (result: ImageState) => setSettled({ request, result });
     const { load: loadSide, side: requestedSide } = request;
     void loadSide(requestedSide, controller.signal)
       .then((result) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          return;
+        }
         if (result.kind === "ready") {
           url = URL.createObjectURL(result.blob);
           settle({ kind: "ready", url, release });
-        } else settle(result);
+        } else {
+          settle(result);
+        }
         return;
       })
       .catch(() => {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
           settle({ kind: "error", code: "read", message: "Could not load image" });
+        }
       });
     return () => {
       controller.abort();
@@ -169,7 +180,9 @@ export function imageBlobResult(
     | { kind: "ready"; content: string; mime: string }
     | Exclude<ImageResult, { kind: "ready" }>,
 ): ImageResult {
-  if (result.kind !== "ready") return result;
+  if (result.kind !== "ready") {
+    return result;
+  }
   const bytes = Uint8Array.from(atob(result.content), (character) => character.charCodeAt(0));
   return { kind: "ready", blob: new Blob([bytes], { type: result.mime }) };
 }

@@ -1,18 +1,10 @@
-import {
-  createContext,
-  useContext,
-  useState,
-  type ComponentProps,
-  type MouseEvent,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, useState } from "react";
+import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import { ImagePresentation } from "./image-preview.js";
-import {
-  destination,
-  type Destination,
-  type DestinationPolicy as NativePolicy,
-} from "./destination-policy.js";
-import { RemoteImage, type RemoteImages } from "./remote-images.js";
+import { destination } from "./destination-policy.js";
+import type { Destination, DestinationPolicy as NativePolicy } from "./destination-policy.js";
+import { RemoteImage } from "./remote-images.js";
+import type { RemoteImages } from "./remote-images.js";
 
 export const MAX_DESTINATIONS = 128;
 export const MAX_IMAGES = 32;
@@ -53,7 +45,9 @@ export const HeadingLink = ({
   const { navigate } = useContext(DestinationContext);
   const handleActivate = (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
-    if (event.button < 2) navigate?.(target);
+    if (event.button < 2) {
+      navigate?.(target);
+    }
   };
   return (
     <a
@@ -81,8 +75,9 @@ export function checkedDestination(url: string, image: boolean): boolean {
       (character) =>
         character.charCodeAt(0) <= 32 || character.charCodeAt(0) === 127 || character === "\\",
     )
-  )
+  ) {
     return false;
+  }
   let decoded: string;
   try {
     decoded = decodeURIComponent(url);
@@ -96,12 +91,19 @@ export function checkedDestination(url: string, image: boolean): boolean {
     ) ||
     /[\ud800-\udfff]/u.test(decoded) ||
     decoded.includes("%")
-  )
+  ) {
     return false;
-  if (url.startsWith("#")) return !image;
+  }
+  if (url.startsWith("#")) {
+    return !image;
+  }
   const remote = /^https?:\/\/[^/?#]+(?:[/?#]|$)/i.test(url);
-  if (/^[a-z][a-z\d+.-]*:/i.test(decoded) && !remote) return false;
-  if (decoded.startsWith("/") || (!remote && decoded.includes("?"))) return false;
+  if (/^[a-z][a-z\d+.-]*:/i.test(decoded) && !remote) {
+    return false;
+  }
+  if (decoded.startsWith("/") || (!remote && decoded.includes("?"))) {
+    return false;
+  }
   const path = remote
     ? url
         .replace(/^https?:\/\/[^/?#]+/i, "")
@@ -113,9 +115,12 @@ export function checkedDestination(url: string, image: boolean): boolean {
     path
       .split("/")
       .some((part) => part.includes("%") && [".", ".."].includes(decodeURIComponent(part)))
-  )
+  ) {
     return false;
-  if (!remote) return !decodeURIComponent(path).includes(":");
+  }
+  if (!remote) {
+    return !decodeURIComponent(path).includes(":");
+  }
   try {
     const parsed = new URL(url);
     return (
@@ -134,8 +139,9 @@ function grant(scope: DestinationScope, url: string, image: boolean) {
     !checkedDestination(url, image) ||
     scope.policy.kind !== "delegated" ||
     !scope.requests.has(destinationKey({ url, image }))
-  )
+  ) {
     return undefined;
+  }
   return scope.policy.resolve(Object.freeze({ url, image }));
 }
 
@@ -153,18 +159,20 @@ const NativeLink = ({
     parsed.kind === "external" && policy.kind !== "deny" ? policy.openExternal : undefined;
   const source =
     parsed.kind === "source" && policy.kind === "bound-source" ? policy.activateSource : undefined;
-  if ((!open || parsed.kind !== "external") && (!source || parsed.kind !== "source"))
+  if ((!open || parsed.kind !== "external") && (!source || parsed.kind !== "source")) {
     return (
       <span {...references} className="mr-inert-link">
         {children}
       </span>
     );
+  }
   const activate = async (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (
       parsed.kind === "external" &&
       (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
-    )
+    ) {
       return;
+    }
     event.preventDefault();
     try {
       const result =
@@ -231,13 +239,14 @@ export const DestinationLink = ({
       ? result.fragment
       : "";
   const target = fragmentTarget(fragment);
-  if (target)
+  if (target) {
     return (
       <HeadingLink {...references} target={target}>
         {children}
       </HeadingLink>
     );
-  if (native)
+  }
+  if (native) {
     return (
       <NativeLink
         {...references}
@@ -247,7 +256,10 @@ export const DestinationLink = ({
         {children}
       </NativeLink>
     );
-  if (result?.kind === "bound-link") return result.render({ ...references, children });
+  }
+  if (result?.kind === "bound-link") {
+    return result.render({ ...references, children });
+  }
   return (
     <span
       {...references}
@@ -269,13 +281,14 @@ const LoadedImage = ({
   title?: string;
 }) => {
   const [failed, setFailed] = useState(false);
-  if (failed)
+  if (failed) {
     return (
       <span className="mr-image-placeholder">
         {alt || "Image"}
         <span className="mr-image-error"> Image unavailable. Refresh to retry.</span>
       </span>
     );
+  }
   return (
     <ImagePresentation
       key={result.url}

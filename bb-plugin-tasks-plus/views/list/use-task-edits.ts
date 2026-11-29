@@ -15,9 +15,8 @@ import {
   reconcileEntries,
   settleFailure,
   settleSuccess,
-  type TaskEdit,
-  type TaskEntries,
 } from "./optimistic.js";
+import type { TaskEdit, TaskEntries } from "./optimistic.js";
 
 interface ListTaskEditController {
   entries: TaskEntries;
@@ -38,7 +37,9 @@ function createListEditStore() {
     },
     update(change: (previous: TaskEntries) => TaskEntries) {
       const next = change(entries);
-      if (next === entries) return;
+      if (next === entries) {
+        return;
+      }
       entries = next;
       listeners.forEach((listener) => listener());
     },
@@ -59,7 +60,9 @@ export function useListTaskEdits(
   }, [onError]);
 
   useEffect(() => {
-    if (serverTasks !== undefined) store.update((prev) => reconcileEntries(prev, serverTasks));
+    if (serverTasks !== undefined) {
+      store.update((prev) => reconcileEntries(prev, serverTasks));
+    }
   }, [serverTasks, store]);
 
   const edit = useCallback(

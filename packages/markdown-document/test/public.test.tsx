@@ -7,8 +7,8 @@ import {
   createDocumentModel,
   denyDestinations,
   localDestinations,
-  type DestinationPolicy,
 } from "@bb-plugins/markdown-document";
+import type { DestinationPolicy } from "@bb-plugins/markdown-document";
 import { readFileSync } from "node:fs";
 
 afterEach(cleanup);
@@ -48,8 +48,9 @@ describe("public document interface", () => {
       expect(container.querySelectorAll("[data-source-line]").length).toBe(
         annotateSourceLines ? 8 : 0,
       );
-      if (annotateSourceLines)
+      if (annotateSourceLines) {
         expect(container.querySelector('[data-source-line="8"]')?.textContent).toBe("");
+      }
       rerender(<MarkdownDocument model={model} view="preview" />);
       expect(container.textContent).toBe("\t x  \n");
       rerender(
@@ -232,14 +233,17 @@ describe("public document interface", () => {
     const policy: DestinationPolicy = {
       kind: "delegated",
       resolve(request) {
-        if (request.url === "plot.png")
+        if (request.url === "plot.png") {
           return {
             kind: "image",
             source: "source",
             url: "/api/v1/plugins/reader/http/image?asset=opaque",
           };
-        if (request.url === "notes.md") return { kind: "image", source: "source", url: "/bad" };
-        if (request.url === "wrong.png")
+        }
+        if (request.url === "notes.md") {
+          return { kind: "image", source: "source", url: "/bad" };
+        }
+        if (request.url === "wrong.png") {
           return {
             kind: "bound-link",
             render: (props) => (
@@ -248,6 +252,7 @@ describe("public document interface", () => {
               </a>
             ),
           };
+        }
         return undefined;
       },
     };
@@ -373,8 +378,11 @@ describe("public document interface", () => {
       expect(outside.scrollTop).toBe(64);
       expect(document.documentElement.scrollTop).toBe(240);
     } finally {
-      if (previous) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", previous);
-      else delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollIntoView;
+      if (previous) {
+        Object.defineProperty(HTMLElement.prototype, "scrollIntoView", previous);
+      } else {
+        delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollIntoView;
+      }
       document.documentElement.scrollTop = pageScroll;
     }
   });

@@ -3,8 +3,10 @@ import { fail as missingValue } from "node:assert/strict";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { parsePatchFiles, type DiffLineAnnotation, type SelectedLineRange } from "@pierre/diffs";
-import { ReviewFileDiff, type ReviewFileDiffProps } from "./review-file-diff";
+import { parsePatchFiles } from "@pierre/diffs";
+import type { DiffLineAnnotation, SelectedLineRange } from "@pierre/diffs";
+import { ReviewFileDiff } from "./review-file-diff";
+import type { ReviewFileDiffProps } from "./review-file-diff";
 
 const receivedOptions: unknown[] = [];
 

@@ -14,7 +14,9 @@ const cancellation = new AbortController();
 const cancel = () => {
   cancellation.abort();
   for (const run of processes) {
-    if (run.child.exitCode === null && run.child.signalCode === null) run.child.kill("SIGTERM");
+    if (run.child.exitCode === null && run.child.signalCode === null) {
+      run.child.kill("SIGTERM");
+    }
   }
 };
 process.on("SIGINT", cancel);
@@ -54,7 +56,9 @@ const plugins = [
     path: "/tests/preview.html",
   },
 ].filter((plugin) => !process.argv[3] || plugin.name === process.argv[3]);
-if (!plugins.length) throw new Error("Unknown browser fixture package");
+if (!plugins.length) {
+  throw new Error("Unknown browser fixture package");
+}
 const dependencies = new Set(plugins.map((plugin) => `bb-plugin-${plugin.name}`));
 if (plugins.some((plugin) => plugin.name === "tasks-plus")) {
   dependencies.add("packages/markdown-document");
@@ -91,7 +95,9 @@ try {
     const runs = [];
     await Array.fromAsync(
       (function* () {
-        for (let index = 0; index < worktrees.length; index++) yield index;
+        for (let index = 0; index < worktrees.length; index += 1) {
+          yield index;
+        }
       })(),
       async (index) => {
         const side = index === 0 ? "left" : "right";
@@ -148,8 +154,9 @@ test('own changed checkout on simultaneous browser runs',async({page,context,bas
           "BB_BROWSER_BASE_URL",
           "BB_FIXTURE_RUN_DIR",
           "BB_FIXTURE_PORT",
-        ])
+        ]) {
           Reflect.deleteProperty(env, key);
+        }
         cancellation.signal.throwIfAborted();
         const child = spawn(
           process.execPath,
@@ -192,7 +199,9 @@ test('own changed checkout on simultaneous browser runs',async({page,context,bas
       }),
     );
     const rejected = outcomes.find((outcome) => outcome.status === "rejected");
-    if (rejected) throw rejected.reason;
+    if (rejected) {
+      throw rejected.reason;
+    }
     const results = outcomes.map((outcome) => outcome.value);
     assert.notEqual(results[0].origin, results[1].origin);
     assert.notEqual(results[0].sourceHash, results[1].sourceHash);
@@ -209,7 +218,9 @@ test('own changed checkout on simultaneous browser runs',async({page,context,bas
       await run.exited;
     }
   });
-  for (const tree of worktrees.reverse()) git(["worktree", "remove", "--force", tree]);
+  for (const tree of worktrees.reverse()) {
+    git(["worktree", "remove", "--force", tree]);
+  }
   console.log(`Evidence retained at ${evidence}; removed ${worktrees.length} owned worktrees`);
   process.off("SIGINT", cancel);
   process.off("SIGTERM", cancel);

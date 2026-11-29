@@ -66,7 +66,9 @@ describe("webhook owner public boundary", () => {
     const reads = vi
       .spyOn(settings, "get")
       .mockRejectedValue(new Error("no settings reads during publish"));
-    for (let i = 0; i < 129; i++) webhooks.taskCreated(task, "TEST");
+    for (let i = 0; i < 129; i += 1) {
+      webhooks.taskCreated(task, "TEST");
+    }
     expect(signals.length).toBe(4);
     expect(reads.mock.calls.length).toBe(0);
     expect(harness.logEntries.map((r) => r.message)).toEqual([
@@ -112,8 +114,9 @@ describe("webhook owner public boundary", () => {
       { kind: "global" },
       JSON.stringify({ url: "https://example.test/private" }),
     );
-    for (let i = 0; i < 128; i++)
+    for (let i = 0; i < 128; i += 1) {
       webhooks.taskCreated({ ...task, title: "x".repeat(16_000) }, "TEST");
+    }
     expect(signals.length).toBe(4);
     expect(
       harness.logEntries.some(

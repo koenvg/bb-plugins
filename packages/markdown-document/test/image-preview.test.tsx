@@ -2,22 +2,19 @@
 import { fail as missingValue } from "node:assert/strict";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import {
-  MarkdownDocument,
-  createDocumentModel,
-  type DestinationPolicy,
-} from "@bb-plugins/markdown-document";
+import { MarkdownDocument, createDocumentModel } from "@bb-plugins/markdown-document";
+import type { DestinationPolicy } from "@bb-plugins/markdown-document";
 
 beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
     configurable: true,
-    value: function (this: HTMLDialogElement) {
+    value(this: HTMLDialogElement) {
       this.open = true;
     },
   });
   Object.defineProperty(HTMLDialogElement.prototype, "close", {
     configurable: true,
-    value: function (this: HTMLDialogElement) {
+    value(this: HTMLDialogElement) {
       this.open = false;
     },
   });
@@ -72,7 +69,9 @@ it.each(["raw", "model", "policy", "source", "deny"])(
       <MarkdownDocument model={model} view="preview" destinations={mutable} />,
     );
     open();
-    if (change === "source") url = "/approved/new.png";
+    if (change === "source") {
+      url = "/approved/new.png";
+    }
     rerender(
       <MarkdownDocument
         model={

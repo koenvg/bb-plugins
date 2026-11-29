@@ -1,6 +1,9 @@
-import { useCallback, useInsertionEffect, useMemo, useRef, type ReactNode } from "react";
-import { DIFFS_TAG_NAME, type DiffLineAnnotation, type FileDiffMetadata } from "@pierre/diffs";
-import { FileDiff, type FileDiffProps } from "@pierre/diffs/react";
+import { useCallback, useInsertionEffect, useMemo, useRef } from "react";
+import type { ReactNode } from "react";
+import { DIFFS_TAG_NAME } from "@pierre/diffs";
+import type { DiffLineAnnotation, FileDiffMetadata } from "@pierre/diffs";
+import { FileDiff } from "@pierre/diffs/react";
+import type { FileDiffProps } from "@pierre/diffs/react";
 import type { DiffSide } from "./diff-lines";
 
 type FileDiffOptions<T> = NonNullable<FileDiffProps<T>["options"]>;
@@ -69,9 +72,13 @@ export const ReviewFileDiff = <T,>({
           filename.onclick = togglable ? toggle : null;
           filename.onkeydown = togglable
             ? (event) => {
-                if (event.key !== "Enter" && event.key !== " ") return;
+                if (event.key !== "Enter" && event.key !== " ") {
+                  return;
+                }
                 event.preventDefault();
-                if (!event.repeat) toggle();
+                if (!event.repeat) {
+                  toggle();
+                }
               }
             : null;
           if (togglable) {

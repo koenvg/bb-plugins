@@ -5,7 +5,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { createStore, registerTasksApi } from "../../api/index.js";
-import { tasksRpcContract, type TaskWorkStatus } from "../../shared/contract.js";
+import { tasksRpcContract } from "../../shared/contract.js";
+import type { TaskWorkStatus } from "../../shared/contract.js";
 import { TasksRefreshProvider } from "../../shell/refresh.js";
 import { mockPrStatusRpc } from "../../test-fixtures.js";
 import { useTaskListMeta } from "./data.js";
@@ -38,10 +39,11 @@ it.each(["environment", "thread", "removed", "shared", "distinct"] as const)(
         plugins: {
           callRpc: mockPrStatusRpc((input) =>
             Promise.try(({ environmentId }) => {
-              reads.environments++;
+              reads.environments += 1;
               const id = environmentId.slice(4);
-              if (["environment", "shared", "distinct"].includes(failure) && affected(id))
+              if (["environment", "shared", "distinct"].includes(failure) && affected(id)) {
                 throw new Error("offline");
+              }
               return {
                 outcome: "available",
                 pullRequest: {
@@ -54,7 +56,7 @@ it.each(["environment", "thread", "removed", "shared", "distinct"] as const)(
           ),
           list: () =>
             Promise.try(() => {
-              reads.plugins++;
+              reads.plugins += 1;
               return {
                 plugins: [{ id: "github-insight", enabled: true, status: "running" }],
               };
@@ -63,8 +65,10 @@ it.each(["environment", "thread", "removed", "shared", "distinct"] as const)(
         threads: {
           get: (input: { threadId: string }) =>
             Promise.try(({ threadId }: { threadId: string }) => {
-              reads.threads++;
-              if (failure === "thread" && affected(threadId)) throw new Error("offline");
+              reads.threads += 1;
+              if (failure === "thread" && affected(threadId)) {
+                throw new Error("offline");
+              }
               return makeThreadResponse({
                 id: threadId,
                 environmentId: `env_${threadId}`,
@@ -75,7 +79,7 @@ it.each(["environment", "thread", "removed", "shared", "distinct"] as const)(
             }, input),
           getPluginMetadata: (input: { threadId: string }) =>
             Promise.try(({ threadId }: { threadId: string }) => {
-              reads.metadata++;
+              reads.metadata += 1;
               return {
                 prSummary: {
                   version: 1,
@@ -116,7 +120,7 @@ it.each(["environment", "thread", "removed", "shared", "distinct"] as const)(
       title: "Preserve workflow",
       status: "in_review",
     });
-    for (const id of ["thr_a", "thr_b"])
+    for (const id of ["thr_a", "thr_b"]) {
       store.tasks.upsertTaskThread({
         taskId: task.id,
         threadId: id,
@@ -124,6 +128,7 @@ it.each(["environment", "thread", "removed", "shared", "distinct"] as const)(
         presetName: "Worker",
         liveStatus: "completed",
       });
+    }
     const before = store.tasks.listTaskThreads(task.id);
     registerTasksApi(bb, store);
     window.matchMedia = (media) => ({
@@ -230,16 +235,18 @@ it.each(["environment", "thread", "removed", "shared", "distinct"] as const)(
     expect(within(dialog).getAllByRole("link", { name: /Open GitHub PR/ })).toHaveLength(
       failure === "distinct" ? 2 : 1,
     );
-    if (failure === "removed")
+    if (failure === "removed") {
       expect((latest ?? missingValue("Expected latest")).threads.map((t) => t.execution)).toEqual([
         "removed",
         "removed",
       ]);
-    if (failure === "thread")
+    }
+    if (failure === "thread") {
       expect((latest ?? missingValue("Expected latest")).threads.map((t) => t.execution)).toEqual([
         "unavailable",
         "unavailable",
       ]);
+    }
     expect(reads).toEqual({
       threads: 2,
       environments: ["thread", "removed"].includes(failure) ? 0 : 2,

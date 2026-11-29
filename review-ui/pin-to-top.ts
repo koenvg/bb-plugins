@@ -19,25 +19,37 @@ export function pinToTop(
     clearTimeout(timer);
     timer = setTimeout(stop, PIN_SETTLE_MS);
   });
-  if (content !== null) observer.observe(content);
-  for (const event of POINTER_SCROLL_EVENTS) area.addEventListener(event, stop, { passive: true });
+  if (content !== null) {
+    observer.observe(content);
+  }
+  for (const event of POINTER_SCROLL_EVENTS) {
+    area.addEventListener(event, stop, { passive: true });
+  }
   document.addEventListener("keydown", stop);
   align();
   return stop;
 
   function align() {
-    if (stopped) return;
+    if (stopped) {
+      return;
+    }
     const pinned = target();
-    if (pinned === null || !pinned.element.isConnected) return stop();
+    if (pinned === null || !pinned.element.isConnected) {
+      return stop();
+    }
     area.scrollTop += offsetFromTop(area, pinned);
   }
 
   function stop() {
-    if (stopped) return;
+    if (stopped) {
+      return;
+    }
     stopped = true;
     clearTimeout(timer);
     observer.disconnect();
-    for (const event of POINTER_SCROLL_EVENTS) area.removeEventListener(event, stop);
+    for (const event of POINTER_SCROLL_EVENTS) {
+      area.removeEventListener(event, stop);
+    }
     document.removeEventListener("keydown", stop);
     onStop();
   }

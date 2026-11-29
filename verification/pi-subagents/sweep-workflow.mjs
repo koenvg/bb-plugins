@@ -119,9 +119,10 @@ function isClosed(s, observation, guard) {
 }
 
 async function within(ms, code, work, parent, clock) {
-  const started = clock.now(),
-    abort = new AbortController();
-  let reject, timer;
+  const started = clock.now();
+  const abort = new AbortController();
+  let reject;
+  let timer;
   const expired = (() => {
     const { promise, reject: no } = Promise.withResolvers();
     try {
@@ -144,11 +145,15 @@ async function within(ms, code, work, parent, clock) {
     const value = await Promise.race([
       expired,
       Promise.resolve().then(() => {
-        if (parent.aborted) throw new Error("SWEEP_SIGNAL_CANCELLED");
+        if (parent.aborted) {
+          throw new Error("SWEEP_SIGNAL_CANCELLED");
+        }
         return work(abort.signal);
       }),
     ]);
-    if (clock.now() - started >= ms) throw new Error(code);
+    if (clock.now() - started >= ms) {
+      throw new Error(code);
+    }
     return value;
   } finally {
     clock.cancel(timer);
@@ -189,12 +194,14 @@ export function createSweepCoordinator({
   }
   const anchor = clock.now();
   const epoch = () => nowMs + clock.now() - anchor;
-  let promise, fingerprint;
+  let promise;
+  let fingerprint;
   let guard = { state: "not-started" };
   const run = (release) => {
     if (promise) {
-      if (fingerprint !== release?.source?.sha256)
+      if (fingerprint !== release?.source?.sha256) {
         return Promise.reject(new Error("FOREIGN_SWEEP_REPLAY"));
+      }
       return promise;
     }
     fingerprint = release?.source?.sha256;
@@ -205,15 +212,16 @@ export function createSweepCoordinator({
       timing.phaseDeadlineMs - actionStartedAtMs,
     );
     const reserve = Math.max(timing.signalReserveMs, timing.targetReserveMs);
-    if (limitMs <= reserve || actionStartedAtMs >= planned.targetCutoffMs)
+    if (limitMs <= reserve || actionStartedAtMs >= planned.targetCutoffMs) {
       return Promise.reject(new Error("SWEEP_SIGNAL_TOO_LATE"));
-    const stopAtMs = actionStartedAtMs + limitMs - reserve,
-      deadlineMs = actionStartedAtMs + limitMs;
-    let closed,
-      proof,
-      failure,
-      normal,
-      signalAttempted = false;
+    }
+    const stopAtMs = actionStartedAtMs + limitMs - reserve;
+    const deadlineMs = actionStartedAtMs + limitMs;
+    let closed;
+    let proof;
+    let failure;
+    let normal;
+    let signalAttempted = false;
     const completionAbort = new AbortController();
     const completion = Promise.resolve()
       .then(() => ports.waitForCompletion(scope, completionAbort.signal))
@@ -223,8 +231,9 @@ export function createSweepCoordinator({
           !acceptsReceipt({ caseKind: "native", threadId: scope.targetThreadId }, scope, r) ||
           r.ownedResult !== scope.expectedResult ||
           r.detailPersisted !== true
-        )
+        ) {
           throw new Error("NORMAL_OWNED_COMPLETION_MISSING");
+        }
         normal = r;
         return r;
       });
@@ -240,12 +249,16 @@ export function createSweepCoordinator({
             timing.proofBudgetMs,
             "SWEEP_PROOF_TIMEOUT",
             async (proofSignal) => {
-              if ((await ports.authenticateRelease(release, proofSignal)) !== scope.daemonIdentity)
+              if (
+                (await ports.authenticateRelease(release, proofSignal)) !== scope.daemonIdentity
+              ) {
                 throw new Error("DAEMON_AUTHENTICATION_FAILED");
+              }
               const snapshot = await ports.readTarget(scope, proofSignal);
               proof = proveSweepTarget(scope, release, snapshot);
-              if (!proof.proved || snapshot.atMs > epoch())
+              if (!proof.proved || snapshot.atMs > epoch()) {
                 throw new Error("SWEEP_TARGET_UNPROVED");
+              }
               await ports.completeControl(
                 {
                   type: "complete",
@@ -282,15 +295,17 @@ export function createSweepCoordinator({
                 !armed.start ||
                 armed.stopAtMs !== stopAtMs ||
                 armed.deadlineMs !== deadlineMs
-              )
+              ) {
                 throw new Error("SIGNAL_GUARD_UNPROVED");
+              }
               guard = { state: "bound", pid: armed.pid, start: armed.start };
             },
             signal,
             clock,
           );
-          if (signal.aborted || epoch() >= stopAtMs || epoch() >= timing.childExpiryMs)
+          if (signal.aborted || epoch() >= stopAtMs || epoch() >= timing.childExpiryMs) {
             throw new Error("SWEEP_SIGNAL_TOO_LATE");
+          }
           const writeDeadlineMs = Math.min(stopAtMs, timing.childExpiryMs);
           await within(
             writeDeadlineMs - epoch(),
@@ -345,14 +360,21 @@ export function createSweepCoordinator({
   };
   let archivePromise;
   const archive = () => {
-    if (archivePromise) return archivePromise;
+    if (archivePromise) {
+      return archivePromise;
+    }
     archivePromise = (async () => {
-      if (!promise) throw new Error("PRE_ARCHIVE_ABSENCE_UNPROVED");
-      const result = await promise;
-      if (result.cleanup !== "verified" || !result.timelyCleanup)
+      if (!promise) {
         throw new Error("PRE_ARCHIVE_ABSENCE_UNPROVED");
+      }
+      const result = await promise;
+      if (result.cleanup !== "verified" || !result.timelyCleanup) {
+        throw new Error("PRE_ARCHIVE_ABSENCE_UNPROVED");
+      }
       const remaining = Math.floor(result.deadlineMs - epoch());
-      if (remaining <= 0) throw new Error("PRE_ARCHIVE_TOO_LATE");
+      if (remaining <= 0) {
+        throw new Error("PRE_ARCHIVE_TOO_LATE");
+      }
       return within(
         remaining,
         "PRE_ARCHIVE_TOO_LATE",
@@ -367,8 +389,9 @@ export function createSweepCoordinator({
             throw new Error("PRE_ARCHIVE_ABSENCE_UNPROVED");
           }
           const audit = { ...structuredClone(observation), observedAtMs: epoch() };
-          if (signal.aborted || epoch() >= result.deadlineMs)
+          if (signal.aborted || epoch() >= result.deadlineMs) {
             throw new Error("PRE_ARCHIVE_TOO_LATE");
+          }
           await ports.archive(scope.targetThreadId, signal);
           return audit;
         },

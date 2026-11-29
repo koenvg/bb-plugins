@@ -21,7 +21,7 @@ function clock() {
       time = to;
     },
     later: (fn, ms) => {
-      const id = ++next;
+      const id = (next += 1);
       timers.set(id, { at: time + ms, fn });
       return id;
     },
@@ -32,16 +32,22 @@ function clock() {
           const due = [...timers.entries()]
             .filter(([, t]) => t.at <= to)
             .sort((a, b) => a[1].at - b[1].at)[0];
-          if (!due) return { kind: "break" };
+          if (!due) {
+            return { kind: "break" };
+          }
           time = due[1].at;
           timers.delete(due[0]);
           due[1].fn();
           await flush();
         };
         for await (const stepResult of (async function* () {
-          while (true) yield runStep();
+          while (true) {
+            yield runStep();
+          }
         })()) {
-          if (stepResult?.kind === "break") break;
+          if (stepResult?.kind === "break") {
+            break;
+          }
         }
       }
       time = to;
@@ -175,7 +181,7 @@ test("valid normal completion stops once, verifies absence and cancels later tim
     stop: (input) =>
       Promise.try(({ threadId }) => {
         assert.equal(threadId, "thr_owned");
-        stops++;
+        stops += 1;
       }, input),
     verifyAbsence: () => Promise.resolve(true),
   });
@@ -220,7 +226,9 @@ test("a failed stop or unproved absence cannot become a cleanup pass", async () 
       acceptCompletion: () => true,
       stop: () =>
         Promise.try(() => {
-          if (failStop) throw new Error("stop unavailable");
+          if (failStop) {
+            throw new Error("stop unavailable");
+          }
         }),
       verifyAbsence: () => Promise.resolve(false),
     });
@@ -248,7 +256,7 @@ test("late completion cannot rewrite an already stopped action", async () => {
     acceptCompletion: () => true,
     stop: () =>
       Promise.try(() => {
-        stops++;
+        stops += 1;
       }),
     verifyAbsence: () => Promise.resolve(true),
   });
@@ -318,7 +326,7 @@ test("completion failure stops even if the dispatch acknowledgement is still pen
     acceptCompletion: () => true,
     stop: () =>
       Promise.try(() => {
-        stops++;
+        stops += 1;
       }),
     verifyAbsence: () => Promise.resolve(true),
   });

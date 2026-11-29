@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
-import { ReviewImageDiff, type ImageResult, type ReviewImageDiffProps } from "./image-diff";
+import { ReviewImageDiff } from "./image-diff";
+import type { ImageResult, ReviewImageDiffProps } from "./image-diff";
 
 let visible: ((near: boolean) => void)[];
 const create = vi.fn(() => "blob:preview");
@@ -38,7 +39,9 @@ const labels = {
 };
 function near(value: boolean) {
   act(() => {
-    for (const onVisibilityChange of visible) onVisibilityChange(value);
+    for (const onVisibilityChange of visible) {
+      onVisibilityChange(value);
+    }
   });
 }
 describe("inline image comparison", () => {
@@ -101,7 +104,9 @@ describe("inline image comparison", () => {
     expect(load.mock.calls.every(([, signal]) => signal.aborted)).toBe(true);
     await act(() =>
       Promise.try(() => {
-        for (const resolve of pending) resolve(ready);
+        for (const resolve of pending) {
+          resolve(ready);
+        }
       }),
     );
     expect(create).not.toHaveBeenCalled();

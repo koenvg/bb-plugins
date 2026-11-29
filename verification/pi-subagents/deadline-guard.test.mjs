@@ -48,7 +48,9 @@ test("queue inspection failure must not prevent the owned stop attempt", async (
     stopOwnedThread(plan(), (args) =>
       Promise.try(() => {
         calls.push(args);
-        if (args.includes("queue")) throw new Error("queue unavailable");
+        if (args.includes("queue")) {
+          throw new Error("queue unavailable");
+        }
         return {};
       }),
     ),

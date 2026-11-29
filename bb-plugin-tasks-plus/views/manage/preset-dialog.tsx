@@ -2,8 +2,8 @@ import { useState } from "react";
 import {
   experimental_PermissionModePicker as PermissionModePicker,
   experimental_ProviderModelPicker as ProviderModelPicker,
-  type ExperimentalProviderModelPickerValue,
 } from "@get-bb/plugin-sdk/app";
+import type { ExperimentalProviderModelPickerValue } from "@get-bb/plugin-sdk/app";
 import type { Preset, PresetPermissionMode } from "../../shared/contract.js";
 import { PRESET_ENVIRONMENT_KINDS, presetReasoningLevelSchema } from "../../shared/contract.js";
 import { errorMessage } from "../../shared/errors.js";
@@ -52,7 +52,9 @@ export function describePresetEnvironment(
   preset: Pick<Preset, "environmentKind" | "baseBranch" | "machineId">,
   machines: readonly MachineOption[],
 ): string {
-  if (preset.environmentKind !== "new-worktree") return "Project default";
+  if (preset.environmentKind !== "new-worktree") {
+    return "Project default";
+  }
   const branch = preset.baseBranch ?? "default";
   const machine =
     preset.machineId === null

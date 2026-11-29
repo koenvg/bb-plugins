@@ -13,7 +13,7 @@ afterEach(() => {
 });
 function blobs() {
   let next = 0;
-  const create = vi.fn(() => `blob:owned-${++next}`);
+  const create = vi.fn(() => `blob:owned-${(next += 1)}`);
   const revoke = vi.fn();
   vi.stubGlobal(
     "URL",
@@ -146,7 +146,9 @@ it("bounds concurrency and total requests while keeping rejected image labels", 
     async (batch) => {
       await act(() =>
         Promise.try(() => {
-          for (const request of requests.slice(batch * 4, batch * 4 + 4)) request.resolve(image());
+          for (const request of requests.slice(batch * 4, batch * 4 + 4)) {
+            request.resolve(image());
+          }
         }),
       );
       await waitFor(() => expect(requests.length).toBe(Math.min((batch + 2) * 4, 32)));
@@ -195,8 +197,10 @@ it("enforces streamed per-image and aggregate limits without Content-Length and 
   let cancelled = false;
   const fetch = vi.fn((url: string) =>
     Promise.try(() => {
-      if (url.includes("cors")) throw new TypeError("CORS failure");
-      if (url.includes("oversize"))
+      if (url.includes("cors")) {
+        throw new TypeError("CORS failure");
+      }
+      if (url.includes("oversize")) {
         return new Response(
           new ReadableStream({
             start(controller) {
@@ -209,6 +213,7 @@ it("enforces streamed per-image and aggregate limits without Content-Length and 
           }),
           { headers: { "content-type": "image/png" } },
         );
+      }
       return image(new Uint8Array(4 * 1024 * 1024));
     }),
   );

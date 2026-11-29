@@ -1,19 +1,22 @@
-import Markdown, { type Components } from "react-markdown";
+import Markdown from "react-markdown";
+import type { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkFrontmatter from "remark-frontmatter";
 import GithubSlugger from "github-slugger";
 import { visit } from "unist-util-visit";
 import type { Element as HastElement, Root, RootContent } from "hast";
 import type { ReactNode } from "react";
-import { createSourceLines, type SourceLines } from "./source-lines.js";
-import { DestinationLink, DestinationImage } from "./destinations.js";
+import { createSourceLines } from "./source-lines.js";
+import type { SourceLines } from "./source-lines.js";
 import {
+  DestinationLink,
+  DestinationImage,
   MAX_DESTINATIONS,
   MAX_IMAGES,
   checkedDestination,
   destinationKey,
-  type DestinationRequest,
 } from "./destinations.js";
+import type { DestinationRequest } from "./destinations.js";
 import { boundedCode } from "./code.js";
 
 export interface DocumentHeading {
@@ -33,9 +36,15 @@ export interface DocumentModel {
 }
 
 function headingText(node: RootContent): string {
-  if (node.type === "text") return node.value;
-  if (node.type !== "element") return "";
-  if (node.tagName === "img") return String(node.properties.alt || "Image");
+  if (node.type === "text") {
+    return node.value;
+  }
+  if (node.type !== "element") {
+    return "";
+  }
+  if (node.tagName === "img") {
+    return String(node.properties.alt || "Image");
+  }
   return node.children.map(headingText).join("");
 }
 
@@ -47,12 +56,15 @@ function containsImage(node: RootContent): boolean {
 function scopeGeneratedIds(tree: Root, namespace: string) {
   const ids = new Map<string, string>();
   visit(tree, "element", (node) => {
-    if (node.properties.id)
+    if (node.properties.id) {
       ids.set(String(node.properties.id), `${namespace}-generated-${ids.size}`);
+    }
   });
   visit(tree, "element", (node) => {
     const properties = node.properties;
-    if (properties.id) properties.id = ids.get(String(properties.id));
+    if (properties.id) {
+      properties.id = ids.get(String(properties.id));
+    }
     if (properties.ariaDescribedBy) {
       const references = Array.isArray(properties.ariaDescribedBy)
         ? properties.ariaDescribedBy
@@ -65,8 +77,9 @@ function scopeGeneratedIds(tree: Root, namespace: string) {
       href.startsWith("#") &&
       ids.has(href.slice(1)) &&
       (properties.dataFootnoteRef !== undefined || properties.dataFootnoteBackref !== undefined)
-    )
+    ) {
       properties.href = `#${ids.get(href.slice(1))}`;
+    }
   });
   return ids;
 }
@@ -77,11 +90,13 @@ export function createDocumentModel(text: string, namespace: string): DocumentMo
   const fragments = new Map<string, string>();
   const used = new Map<string, number>();
   const legacySlugger = new GithubSlugger();
-  const scope = `${namespace.replace(/[^\w-]/g, "-")}-${++modelSequence}`;
+  const scope = `${namespace.replace(/[^\w-]/g, "-")}-${(modelSequence += 1)}`;
   const requests: DestinationRequest[] = [];
   const requested = new Set<string>();
   const fragmentTarget = (fragment: string) => {
-    if (!fragment.startsWith("#")) return null;
+    if (!fragment.startsWith("#")) {
+      return null;
+    }
     try {
       return fragments.get(decodeURIComponent(fragment.slice(1)).normalize("NFC")) ?? null;
     } catch {
@@ -137,7 +152,9 @@ export function createDocumentModel(text: string, namespace: string): DocumentMo
         fragments.set(id, id);
       }
       visit(tree, "element", (node: HastElement) => {
-        if (node.properties.id) node.properties.tabIndex = -1;
+        if (node.properties.id) {
+          node.properties.tabIndex = -1;
+        }
         const url =
           node.tagName === "a"
             ? node.properties.href
@@ -162,7 +179,9 @@ export function createDocumentModel(text: string, namespace: string): DocumentMo
         }
         // Only source-backed headings belong in the document outline. The parser
         // also emits a positionless accessibility label for used footnotes.
-        if (!/^h[1-6]$/.test(node.tagName) || !node.position) return;
+        if (!/^h[1-6]$/.test(node.tagName) || !node.position) {
+          return;
+        }
         const label = headingText(node).normalize("NFC").replace(/\s+/gu, " ").trim();
         const base =
           label
@@ -171,7 +190,10 @@ export function createDocumentModel(text: string, namespace: string): DocumentMo
             .replace(/\s+/gu, "-") || "section";
         let fragment = base;
         let suffix = used.get(base) ?? 1;
-        while (used.has(fragment)) fragment = `${base}-${suffix++}`;
+        while (used.has(fragment)) {
+          fragment = `${base}-${suffix}`;
+          suffix += 1;
+        }
         used.set(base, suffix);
         used.set(fragment, 1);
         const id = `${scope}-heading-${fragment}`;
@@ -179,7 +201,9 @@ export function createDocumentModel(text: string, namespace: string): DocumentMo
         node.properties.tabIndex = -1;
         fragments.set(fragment, id);
         const legacy = legacySlugger.slug(headingText(node)).normalize("NFC");
-        if (!fragments.has(legacy)) fragments.set(legacy, id);
+        if (!fragments.has(legacy)) {
+          fragments.set(legacy, id);
+        }
         headings.push({
           level: Number(node.tagName[1]),
           text: label,

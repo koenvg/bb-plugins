@@ -28,7 +28,9 @@ Preview may query npm publication metadata. Neither command activates plugins.`;
 
 function request(args) {
   const mode = args.shift();
-  if (!["audit", "align"].includes(mode)) throw new Error(usage);
+  if (!["audit", "align"].includes(mode)) {
+    throw new Error(usage);
+  }
   const values = { packages: [] };
   while (args.length) {
     const flag = args.shift();
@@ -40,12 +42,18 @@ function request(args) {
       throw new Error(`Unknown or duplicate argument: ${flag}`);
     }
     const value = args.shift();
-    if (!value || value.startsWith("--")) throw new Error(`Missing value for ${flag}`);
+    if (!value || value.startsWith("--")) {
+      throw new Error(`Missing value for ${flag}`);
+    }
     if (flag === "--package") {
-      if (values.packages.includes(value)) throw new Error(`Duplicate package: ${value}`);
+      if (values.packages.includes(value)) {
+        throw new Error(`Duplicate package: ${value}`);
+      }
       values.packages.push(value);
     } else {
-      if (values[flag] !== undefined) throw new Error(`Duplicate argument: ${flag}`);
+      if (values[flag] !== undefined) {
+        throw new Error(`Duplicate argument: ${flag}`);
+      }
       values[flag] = value;
     }
   }
@@ -55,11 +63,19 @@ function request(args) {
     }
     return { kind: "audit", allWorktrees: !!values["--all-worktrees"], packages: values.packages };
   }
-  if (values["--all-worktrees"]) throw new Error("Alignment cannot target other worktrees");
-  if (!values.packages.length) throw new Error("Alignment requires explicit --package selections");
+  if (values["--all-worktrees"]) {
+    throw new Error("Alignment cannot target other worktrees");
+  }
+  if (!values.packages.length) {
+    throw new Error("Alignment requires explicit --package selections");
+  }
   if (!values["--apply"]) {
-    if (values["--evidence"]) throw new Error("Evidence is an apply-only option");
-    if (values["--owned-checkout"]) throw new Error("Ownership is an apply-only option");
+    if (values["--evidence"]) {
+      throw new Error("Evidence is an apply-only option");
+    }
+    if (values["--owned-checkout"]) {
+      throw new Error("Ownership is an apply-only option");
+    }
     return { kind: "preview", packages: values.packages };
   }
   if (!values["--owned-checkout"] || !values["--evidence"]) {
@@ -100,7 +116,9 @@ function git(path, ...args) {
 }
 
 function manifest(path) {
-  if (!lstatSync(path).isFile()) throw new Error(`Manifest must be a regular file: ${path}`);
+  if (!lstatSync(path).isFile()) {
+    throw new Error(`Manifest must be a regular file: ${path}`);
+  }
   return JSON.parse(readFileSync(path, "utf8"));
 }
 
@@ -108,7 +126,9 @@ function discover(path, selections, purpose) {
   const workspace = manifest(join(path, "package.json"));
   let patterns = workspace.workspaces;
   if (!Object.hasOwn(workspace, "workspaces")) {
-    if (purpose !== "audit") throw new Error(`Missing workspaces in ${path}`);
+    if (purpose !== "audit") {
+      throw new Error(`Missing workspaces in ${path}`);
+    }
     patterns = ["bb-plugin-*"];
   }
   if (
@@ -214,8 +234,12 @@ function applyAuthority(input) {
   const requested = resolve(input.evidence);
   input.evidence = join(realpathSync(dirname(requested)), basename(requested));
   outsideCheckouts(input.evidence);
-  if (existsSync(input.evidence)) throw new Error("Evidence must be a new directory");
-  if (!lstatSync(join(root, "bun.lock")).isFile()) throw new Error("Missing regular root bun.lock");
+  if (existsSync(input.evidence)) {
+    throw new Error("Evidence must be a new directory");
+  }
+  if (!lstatSync(join(root, "bun.lock")).isFile()) {
+    throw new Error("Missing regular root bun.lock");
+  }
 }
 
 function reconcileAlias(pkg, original) {
@@ -282,8 +306,9 @@ function project(packages, report) {
         changes: [],
       };
       report.projections.push(projection);
-      if (!passed(projection.official))
+      if (!passed(projection.official)) {
         throw new Error(`Official projection failed: ${pkg.directory}`);
+      }
       const intended = manifest(join(path, "package.json"));
       reconcileAlias(intended, pkg.manifest);
       projection.changes = changes(pkg.manifest, intended);
@@ -395,20 +420,30 @@ function alignmentStages(packages, evidence) {
 
 function align(input, report) {
   const packages = discover(root, input.packages, input.kind);
-  if (input.kind === "apply") applyAuthority(input);
+  if (input.kind === "apply") {
+    applyAuthority(input);
+  }
   report.stages = alignmentStages(packages, input.evidence);
   report.checkouts.push(observe(root, packages));
   report.lockfile = "resolution-required-on-apply";
   const projected = project(packages, report);
-  if (input.kind === "preview") return true;
+  if (input.kind === "preview") {
+    return true;
+  }
   try {
     for (const stage of report.stages) {
       const env = { ...process.env, NODE_ENV: "development" };
-      if (stage.packageCli) delete env.BB_CLI;
+      if (stage.packageCli) {
+        delete env.BB_CLI;
+      }
       stage.result = run(stage.command, stage.cwd, env);
       stage.status = "failed";
-      if (stage.id === "lockfile") report.lockfile = "reconciliation-started";
-      if (!passed(stage.result)) throw new Error(`Stage failed: ${stage.id}`);
+      if (stage.id === "lockfile") {
+        report.lockfile = "reconciliation-started";
+      }
+      if (!passed(stage.result)) {
+        throw new Error(`Stage failed: ${stage.id}`);
+      }
       if (stage.expectedVersion && stage.result.stdout.trim() !== stage.expectedVersion) {
         throw new Error(
           `Stage failed: ${stage.id}, expected bb-app ${stage.expectedVersion}, got ${stage.result.stdout.trim()}`,
@@ -429,7 +464,9 @@ function align(input, report) {
         }
       }
       stage.status = "passed";
-      if (stage.id === "lockfile") report.lockfile = "reconciled";
+      if (stage.id === "lockfile") {
+        report.lockfile = "reconciled";
+      }
     }
     return true;
   } finally {
@@ -446,8 +483,12 @@ function main(report) {
   const input = request(process.argv.slice(2));
   report.kind = input.kind;
   report.host = run(["bb", "--version"]);
-  if (!passed(report.host)) throw new Error("Cannot read official BB version");
-  if (input.kind !== "audit") return align(input, report);
+  if (!passed(report.host)) {
+    throw new Error("Cannot read official BB version");
+  }
+  if (input.kind !== "audit") {
+    return align(input, report);
+  }
   for (const path of input.allWorktrees ? worktrees() : [root]) {
     try {
       report.checkouts.push(

@@ -13,13 +13,16 @@ export class RemoteImages {
   private assets = new Set<() => void>();
 
   async load(url: string, signal: AbortSignal): Promise<Asset> {
-    if (new URL(url).origin === window.location.origin || ++this.requests > 32)
+    if (new URL(url).origin === window.location.origin || (this.requests += 1) > 32) {
       throw new Error("Image denied");
+    }
     const controller = new AbortController();
     this.controllers.add(controller);
     const abort = () => controller.abort();
     signal.addEventListener("abort", abort, { once: true });
-    if (signal.aborted) abort();
+    if (signal.aborted) {
+      abort();
+    }
     let size = 0;
     let acquired = false;
     try {
@@ -32,7 +35,7 @@ export class RemoteImages {
               reject(new Error("Image cancelled"));
             } else if (this.active < 4) {
               this.queue.delete(ready);
-              this.active++;
+              this.active += 1;
               acquired = true;
               resolve();
             }
@@ -67,7 +70,9 @@ export class RemoteImages {
       try {
         const runStep = async () => {
           const { value, done } = await reader.read();
-          if (done) return { kind: "break" } as const;
+          if (done) {
+            return { kind: "break" } as const;
+          }
           if (
             controller.signal.aborted ||
             size + value.byteLength > imageLimit ||
@@ -81,19 +86,27 @@ export class RemoteImages {
           chunks.push(new Uint8Array(value));
         };
         for await (const stepResult of (async function* () {
-          while (true) yield runStep();
+          while (true) {
+            yield runStep();
+          }
         })()) {
-          if (stepResult?.kind === "break") break;
+          if (stepResult?.kind === "break") {
+            break;
+          }
         }
       } finally {
         reader.releaseLock();
       }
-      if (controller.signal.aborted) throw new Error("Image cancelled");
+      if (controller.signal.aborted) {
+        throw new Error("Image cancelled");
+      }
       const src = URL.createObjectURL(new Blob(chunks, { type }));
       const retained = size;
       size = 0;
       const release = () => {
-        if (!this.assets.delete(release)) return;
+        if (!this.assets.delete(release)) {
+          return;
+        }
         URL.revokeObjectURL(src);
         this.bytes -= retained;
       };
@@ -103,13 +116,21 @@ export class RemoteImages {
       this.bytes -= size;
       signal.removeEventListener("abort", abort);
       this.controllers.delete(controller);
-      if (acquired) this.active--;
-      for (const ready of this.queue) ready();
+      if (acquired) {
+        this.active -= 1;
+      }
+      for (const ready of this.queue) {
+        ready();
+      }
     }
   }
   dispose() {
-    for (const controller of this.controllers) controller.abort();
-    for (const release of this.assets) release();
+    for (const controller of this.controllers) {
+      controller.abort();
+    }
+    for (const release of this.assets) {
+      release();
+    }
   }
 }
 export const RemoteImage = ({
@@ -127,8 +148,9 @@ export const RemoteImage = ({
     asset: Asset | null;
     broken: boolean;
   }>({ url, resources, asset: null, broken: false });
-  if (image.url !== url || image.resources !== resources)
+  if (image.url !== url || image.resources !== resources) {
     setImage({ url, resources, asset: null, broken: false });
+  }
   const { asset, broken } = image;
   useEffect(() => {
     const controller = new AbortController();
@@ -136,15 +158,18 @@ export const RemoteImage = ({
     void resources
       .load(url, controller.signal)
       .then((loaded) => {
-        if (controller.signal.aborted) loaded.release();
-        else {
+        if (controller.signal.aborted) {
+          loaded.release();
+        } else {
           current = loaded;
           setImage({ url, resources, asset: loaded, broken: false });
         }
         return;
       })
       .catch(() => {
-        if (!controller.signal.aborted) setImage({ url, resources, asset: null, broken: true });
+        if (!controller.signal.aborted) {
+          setImage({ url, resources, asset: null, broken: true });
+        }
       });
     return () => {
       controller.abort();

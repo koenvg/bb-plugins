@@ -67,7 +67,9 @@ export const ColorSwatchPicker = ({
           title={swatch.label}
           onChange={() => onChange(swatch.value, "activate")}
           onClick={() => {
-            if (value === swatch.value) onChange(swatch.value, "activate");
+            if (value === swatch.value) {
+              onChange(swatch.value, "activate");
+            }
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
@@ -81,13 +83,17 @@ export const ColorSwatchPicker = ({
                 : event.key === "ArrowLeft" || event.key === "ArrowUp"
                   ? -1
                   : 0;
-            if (step === 0 || event.currentTarget.matches(":disabled")) return;
+            if (step === 0 || event.currentTarget.matches(":disabled")) {
+              return;
+            }
             event.preventDefault();
             event.stopPropagation();
             const nextIndex = (index + step + COLOR_PALETTE.length) % COLOR_PALETTE.length;
             buttons.current[nextIndex]?.focus();
             const next = COLOR_PALETTE[nextIndex];
-            if (!next) throw new Error("Color palette index out of range");
+            if (!next) {
+              throw new Error("Color palette index out of range");
+            }
             onChange(next.value, "navigate");
           }}
           className={cn(

@@ -9,7 +9,9 @@ const release = Promise.withResolvers();
 const report = (event) => console.error(`TRANSFORM ${JSON.stringify({ event })}`);
 const commands = createInterface({ input: process.stdin });
 commands.on("line", (command) => {
-  if (command !== "release") return;
+  if (command !== "release") {
+    return;
+  }
   release.resolve();
   commands.close();
   process.stdin.pause();
@@ -38,7 +40,9 @@ mock.module(vitePath, () => ({
     let watcherClosing = false;
     const add = server.watcher.add.bind(server.watcher);
     server.watcher.add = (...paths) => {
-      if (watcherClosing) report("late-watch-add");
+      if (watcherClosing) {
+        report("late-watch-add");
+      }
       return add(...paths);
     };
     const closeWatcher = server.watcher.close.bind(server.watcher);

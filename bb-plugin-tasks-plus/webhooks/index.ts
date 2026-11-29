@@ -2,15 +2,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
-import {
-  endpointId,
-  scopeSchema,
-  WEBHOOKS_CHANGED,
-  WEBHOOK_NAME_MAX_LENGTH,
-  type DeliveryOutcome,
-  type EndpointSummary,
-  type WebhookScope,
-} from "./contract";
+import { endpointId, scopeSchema, WEBHOOKS_CHANGED, WEBHOOK_NAME_MAX_LENGTH } from "./contract";
+import type { DeliveryOutcome, EndpointSummary, WebhookScope } from "./contract";
 
 export type { WebhookScope } from "./contract";
 interface Endpoint {
@@ -121,7 +114,9 @@ const inputName = z.string().trim().max(WEBHOOK_NAME_MAX_LENGTH);
 
 function displayName(value: unknown): string | undefined {
   const parsed = inputName.safeParse(value);
-  if (!parsed.success) throw new WebhookError("invalid_name");
+  if (!parsed.success) {
+    throw new WebhookError("invalid_name");
+  }
   return parsed.data || undefined;
 }
 
@@ -145,9 +140,12 @@ const documentSchema = z
 
 function readDocument(value: string | undefined): EndpointDocument {
   try {
-    if (value === undefined) return { version: 1, endpoints: [] };
-    if (Buffer.byteLength(value) > MAX_CONFIG_BYTES)
+    if (value === undefined) {
+      return { version: 1, endpoints: [] };
+    }
+    if (Buffer.byteLength(value) > MAX_CONFIG_BYTES) {
       throw new Error("Stored webhook configuration is too large");
+    }
     return documentSchema.parse(JSON.parse(value));
   } catch {
     throw new WebhookError("invalid_stored");
@@ -199,11 +197,15 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
     }
   }
   function update(value: string | undefined): void {
-    if (disposed) return;
+    if (disposed) {
+      return;
+    }
     try {
       snapshot = readDocument(value);
     } catch {
-      if (snapshot !== "invalid_stored") warn(messages.invalid_stored);
+      if (snapshot !== "invalid_stored") {
+        warn(messages.invalid_stored);
+      }
       snapshot = "invalid_stored";
     }
   }
@@ -216,11 +218,15 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
     } catch {
       throw new WebhookError("storage_error");
     }
-    if (revision === settingsRevision) update(value);
+    if (revision === settingsRevision) {
+      update(value);
+    }
   }
   settings.onChange((next) => {
-    if (disposed) return;
-    settingsRevision++;
+    if (disposed) {
+      return;
+    }
+    settingsRevision += 1;
     update(next.taskWebhooks);
     bb.realtime.publish(WEBHOOKS_CHANGED, {});
   });
@@ -231,15 +237,21 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
   }
 
   function configured(): EndpointDocument {
-    if (typeof snapshot === "string") throw new WebhookError(snapshot);
+    if (typeof snapshot === "string") {
+      throw new WebhookError(snapshot);
+    }
     return snapshot;
   }
   function live(): void {
-    if (disposed) throw new WebhookError("disposed");
+    if (disposed) {
+      throw new WebhookError("disposed");
+    }
   }
   function endpointById(id: string): Endpoint {
     const endpoint = configured().endpoints.find((e) => e.id === id);
-    if (!endpoint) throw new WebhookError("not_found");
+    if (!endpoint) {
+      throw new WebhookError("not_found");
+    }
     return endpoint;
   }
   function withSettings<T>(run: (document: EndpointDocument) => T | Promise<T>): Promise<T> {
@@ -261,8 +273,9 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
     return withSettings(async (document) => {
       const changed = change(document);
       const json = JSON.stringify(changed.document);
-      if (Buffer.byteLength(json) > MAX_CONFIG_BYTES || changed.document.endpoints.length > 32)
+      if (Buffer.byteLength(json) > MAX_CONFIG_BYTES || changed.document.endpoints.length > 32) {
         throw new WebhookError("limit");
+      }
       try {
         await managedWrite.run(json, () => settings.experimental_set({ taskWebhooks: json }));
       } catch {
@@ -282,7 +295,9 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
     }
   }
   function finish(job: DeliveryJob, outcome: DeliveryOutcome): void {
-    if (!jobs.delete(job)) return;
+    if (!jobs.delete(job)) {
+      return;
+    }
     pendingBytes -= job.bytes;
     clearTimeout(job.deadline);
     clearTimeout(job.retry);
@@ -300,7 +315,7 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
       timedOut = true;
       controller.abort();
     }, REQUEST_MS);
-    job.attempts++;
+    job.attempts += 1;
     try {
       const response = await fetch(job.endpoint.url, {
         method: "POST",
@@ -330,7 +345,9 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
   async function deliver(job: DeliveryJob): Promise<void> {
     try {
       const outcome = await request(job);
-      if (!jobs.has(job)) return;
+      if (!jobs.has(job)) {
+        return;
+      }
       const retryable =
         outcome.code === "network_error" ||
         outcome.code === "timeout" ||
@@ -341,24 +358,32 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
       if (retryable && job.attempts <= BACKOFF_MS.length) {
         job.retry = setTimeout(
           () => {
-            if (!jobs.has(job)) return;
+            if (!jobs.has(job)) {
+              return;
+            }
             ready.push(job);
             pump();
           },
           BACKOFF_MS[job.attempts - 1],
         );
-      } else finish(job, outcome);
+      } else {
+        finish(job, outcome);
+      }
     } finally {
-      active--;
+      active -= 1;
       pump();
     }
   }
   function pump(): void {
     while (!disposed && active < CONCURRENCY && ready.length) {
       const job = ready.shift();
-      if (!job) throw new Error("Delivery queue is empty");
-      if (!jobs.has(job)) continue;
-      active++;
+      if (!job) {
+        throw new Error("Delivery queue is empty");
+      }
+      if (!jobs.has(job)) {
+        continue;
+      }
+      active += 1;
       void deliver(job);
     }
   }
@@ -412,7 +437,9 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
       return mutate((document) => {
         let input: z.infer<typeof createInput>;
         try {
-          if (Buffer.byteLength(json) > 8192) throw new Error("Webhook input is too large");
+          if (Buffer.byteLength(json) > 8192) {
+            throw new Error("Webhook input is too large");
+          }
           input = createInput.parse(JSON.parse(json));
           scope = scopeSchema.parse(scope);
         } catch {
@@ -438,13 +465,20 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
     rename(id, draft) {
       return mutate((document) => {
         const index = document.endpoints.findIndex((endpoint) => endpoint.id === id);
-        if (index === -1) throw new WebhookError("not_found");
+        if (index === -1) {
+          throw new WebhookError("not_found");
+        }
         const name = displayName(draft);
         const existing = document.endpoints[index];
-        if (!existing) throw new WebhookError("not_found");
+        if (!existing) {
+          throw new WebhookError("not_found");
+        }
         const endpoint = { ...existing };
-        if (name === undefined) delete endpoint.name;
-        else endpoint.name = name;
+        if (name === undefined) {
+          delete endpoint.name;
+        } else {
+          endpoint.name = name;
+        }
         const endpoints = [...document.endpoints];
         endpoints[index] = endpoint;
         return {
@@ -456,7 +490,9 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
     delete(id) {
       return mutate((document) => {
         const endpoint = document.endpoints.find((e) => e.id === id);
-        if (!endpoint) throw new WebhookError("not_found");
+        if (!endpoint) {
+          throw new WebhookError("not_found");
+        }
         return {
           document: { version: 1, endpoints: document.endpoints.filter((e) => e.id !== id) },
           result: summary(endpoint),
@@ -476,7 +512,9 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
       return { endpoint: summary(endpoint), outcome: await enqueue(endpoint, body) };
     },
     taskCreated(task, project) {
-      if (disposed || typeof snapshot === "string") return;
+      if (disposed || typeof snapshot === "string") {
+        return;
+      }
       try {
         const body = encode({
           event: "task.created",
@@ -486,17 +524,22 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
           createdAt: task.createdAt,
         });
         for (const endpoint of snapshot.endpoints) {
-          if (endpoint.scope.kind === "global" || endpoint.scope.projectId === task.projectId)
+          if (endpoint.scope.kind === "global" || endpoint.scope.projectId === task.projectId) {
             void enqueue(endpoint, body);
+          }
         }
       } catch {
         warn("Webhook notification failed");
       }
     },
     dispose() {
-      if (disposed) return;
+      if (disposed) {
+        return;
+      }
       disposed = true;
-      for (const job of jobs) finish(job, { code: "disposed", attempts: job.attempts });
+      for (const job of jobs) {
+        finish(job, { code: "disposed", attempts: job.attempts });
+      }
       ready = [];
     },
   };
