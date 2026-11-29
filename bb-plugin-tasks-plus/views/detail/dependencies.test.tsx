@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fail as missingValue } from "node:assert/strict";
 import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import type { Task } from "../../shared/contract.js";
@@ -18,9 +18,9 @@ window.matchMedia ??= (query: string) => ({
   removeListener: () => {},
 });
 window.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 };
 Element.prototype.scrollIntoView ??= () => {};
 
@@ -30,7 +30,7 @@ afterEach(cleanup);
 
 const PROJECT_ID = "01HZZZZZZZZZZZZZZZZZZZZZP1";
 
-function baseTask(number: number): Task {
+const baseTask = function baseTask(number: number): Task {
   return makeTask({
     id: `01HZZZZZZZZZZZZZZZZZZZZZT${number}`,
     key: `ABC-${number}`,
@@ -39,9 +39,13 @@ function baseTask(number: number): Task {
     projectId: PROJECT_ID,
     title: `Task ${number}`,
   });
-}
+};
 
-function renderDetail(
+const isCatalogRead = function isCatalogRead(input: unknown): boolean {
+  return Object.keys(input as object).every((key) => key === "limit" || key === "cursor");
+};
+
+const renderDetail = function renderDetail(
   initialLinks: [number, number][] = [],
   options: {
     cycleOn?: [number, number];
@@ -88,6 +92,11 @@ function renderDetail(
   const cycle = options.cycleOn?.map(
     (n) => (base.find((t) => t.number === n) ?? missingValue("Expected a non-null value")).id,
   );
+  const find = (id: unknown) =>
+    withLinks(
+      base.find((t) => t.id === id) ?? missingValue("Expected base.find((t) => t.id === id)"),
+    );
+
   return renderSlot(
     app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
     { subPath: "task/ABC-5" },
@@ -106,11 +115,6 @@ function renderDetail(
             };
           }
           links.push([input.blockerTaskId as string, input.blockedTaskId as string]);
-          const find = (id: unknown) =>
-            withLinks(
-              base.find((t) => t.id === id) ??
-                missingValue("Expected base.find((t) => t.id === id)"),
-            );
           return {
             added: true,
             blocked: find(input.blockedTaskId),
@@ -176,37 +180,36 @@ function renderDetail(
       },
     },
   );
-}
+};
 
-async function section(slot: ReturnType<typeof renderDetail>, name: string) {
+const section = async function section(slot: ReturnType<typeof renderDetail>, name: string) {
   return within(await slot.findByRole("region", { name }));
-}
+};
 
-function isCatalogRead(input: unknown): boolean {
-  return Object.keys(input as object).every((key) => key === "limit" || key === "cursor");
-}
-
-function catalogReads(slot: ReturnType<typeof renderDetail>) {
+const catalogReads = function catalogReads(slot: ReturnType<typeof renderDetail>) {
   return slot.rpcCalls.filter(
     ({ method, input }) => method === "listTasks" && isCatalogRead(input),
   );
-}
+};
 
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve, reject } = Promise.withResolvers<T>();
   return { promise, reject, resolve };
-}
+};
 
-async function pickerStatus(slot: ReturnType<typeof renderDetail>) {
+const pickerStatus = async function pickerStatus(slot: ReturnType<typeof renderDetail>) {
   return within(await slot.findByRole("listbox")).findByRole("status");
-}
+};
 
-async function closePicker(slot: ReturnType<typeof renderDetail>) {
+const closePicker = async function closePicker(slot: ReturnType<typeof renderDetail>) {
   fireEvent.keyDown(slot.getByRole("combobox"), { key: "Escape" });
   await waitFor(() => expect(slot.queryByRole("combobox")).toBeNull());
-}
+};
 
-async function selectTask(slot: ReturnType<typeof renderDetail>, number: number) {
+const selectTask = async function selectTask(
+  slot: ReturnType<typeof renderDetail>,
+  number: number,
+) {
   const Panel = (app.navPanels[0] ?? missingValue("Expected app.navPanels[0]")).component;
   slot.lifecycle.rerender(<Panel subPath={`task/ABC-${number}`} />);
   await waitFor(() =>
@@ -215,7 +218,7 @@ async function selectTask(slot: ReturnType<typeof renderDetail>, number: number)
       `Task ${number}`,
     ),
   );
-}
+};
 
 describe("task detail dependency sections", () => {
   it("does not look up absent creators", async () => {

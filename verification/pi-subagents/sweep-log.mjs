@@ -8,7 +8,13 @@ const ownedId = (value, prefix) => new RegExp(`^${prefix}_[a-z0-9]{1,64}$`).test
 
 /** A positive log receipt, not daemon authentication or approval. Run in a
  * separate controller. Notification names are hints, never ingestion filters. */
-export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch = watchFile }) {
+export const openSweepLog = async function openSweepLog({
+  directory,
+  scope,
+  afterMs,
+  timeoutMs,
+  watch = watchFile,
+}) {
   if (
     typeof directory !== "string" ||
     !ownedId(scope?.controlThreadId, "thr") ||
@@ -46,7 +52,7 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
   };
   const { promise: receipt, resolve, reject } = Promise.withResolvers();
   // Observe failure while the caller is still arming.
-  receipt.catch(() => {});
+  receipt.catch(() => undefined);
   const handles = new Map();
   const states = new Map();
   const close = () => {
@@ -245,13 +251,13 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
               }
             }
           };
-          async function* frameReads() {
+          const frameReads = async function* frameReads() {
             let newline;
             while ((newline = bytes.indexOf(10, from)) >= 0 && !closed) {
               yield inspectFrame(bytes.subarray(from, newline));
               from = newline + 1;
             }
-          }
+          };
           for await (const _ of frameReads()) {
             continue;
           }
@@ -261,11 +267,11 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
           }
           return true;
         };
-        async function* chunks() {
+        const chunks = async function* chunks() {
           while (state.offset < end && !closed) {
             yield readChunk();
           }
-        }
+        };
         for await (const hasMore of chunks()) {
           if (!hasMore) {
             break;
@@ -276,11 +282,11 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
         await handle.close();
       }
     };
-    async function* files() {
+    const files = async function* files() {
       for (const name of names) {
         yield scanFile(name);
       }
-    }
+    };
     for await (const keepScanning of files()) {
       if (!keepScanning) {
         break;
@@ -340,4 +346,4 @@ export async function openSweepLog({ directory, scope, afterMs, timeoutMs, watch
     fail(error.message === "INVALID_SWEEP_LOG_SOURCE" ? error.message : "SWEEP_LOG_WATCH_FAILED");
   }
   return { receipt, close: () => fail("SWEEP_LOG_CLOSED") };
-}
+};

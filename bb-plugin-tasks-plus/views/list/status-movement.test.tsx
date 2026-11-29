@@ -21,9 +21,9 @@ window.matchMedia = (query: string) => ({
   dispatchEvent: () => false,
 });
 window.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 };
 
 const List = (props: ComponentProps<typeof ListView>) => {
@@ -40,7 +40,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function fixture(projectId: string | null, status: Task["status"] = "backlog") {
+const fixture = function fixture(projectId: string | null, status: Task["status"] = "backlog") {
   const moved = makeTask({
     id: "a-moving",
     projectId: "a",
@@ -134,9 +134,9 @@ function fixture(projectId: string | null, status: Task["status"] = "backlog") {
       );
     },
   };
-}
+};
 
-async function changeStatus(f: ReturnType<typeof fixture>) {
+const changeStatus = async function changeStatus(f: ReturnType<typeof fixture>) {
   await f.slot.findByRole("button", { name: "Open A-1: Task 1" });
   const row =
     f.slot.container.querySelector<HTMLElement>('[data-task-key="A-1"]') ??
@@ -148,7 +148,7 @@ async function changeStatus(f: ReturnType<typeof fixture>) {
   fireEvent.click(
     await f.slot.findByRole("menuitem", { name: f.destination === "done" ? /Done/ : /Backlog/ }),
   );
-}
+};
 
 it.each([null, "a"])(
   "keeps Manual placement stable through save and delayed refresh in scope %s",

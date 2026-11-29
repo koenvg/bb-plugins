@@ -23,13 +23,13 @@ if (ambient.error?.code !== "ENOENT") {
   throw new Error("Ambient BB remains available");
 }
 console.log("PASS minimal PATH has no desktop/global BB; isolated temporary BB_DATA_DIR");
-function run(command, args, cwd = checkout) {
+const run = function run(command, args, cwd = checkout) {
   console.log(`$ ${command} ${args.join(" ")} [${cwd}]`);
   const result = spawnSync(command, args, { cwd, stdio: "inherit", env: process.env });
   if (result.status !== 0) {
     throw new Error(`${command} exited ${result.status}`);
   }
-}
+};
 run("git", ["clone", "--no-hardlinks", "--quiet", source, checkout], source);
 const patch = execFileSync("git", ["diff", "--binary", "HEAD"], { cwd: source });
 const apply = spawnSync("git", ["apply", "--binary"], { cwd: checkout, input: patch });

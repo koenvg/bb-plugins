@@ -27,7 +27,7 @@ interface StoredDocumentV1 {
   scopes: Record<string, unknown>;
 }
 
-export function listPreferenceScope(
+export const listPreferenceScope = function listPreferenceScope(
   projectId: string | null,
   activeOnly: boolean,
 ): ListPreferenceScope {
@@ -38,13 +38,16 @@ export function listPreferenceScope(
     return `project:${projectId}`;
   }
   return "all";
-}
+};
 
 const STATUS_SET = new Set<string>(TASK_STATUSES);
 const PRIORITY_SET = new Set<string>(TASK_PRIORITIES);
 const SORT_SET = new Set<string>(TASK_SORTS);
 
-function uniqueValidValues<T extends string>(values: unknown, allowed: ReadonlySet<string>): T[] {
+const uniqueValidValues = function uniqueValidValues<T extends string>(
+  values: unknown,
+  allowed: ReadonlySet<string>,
+): T[] {
   if (!Array.isArray(values)) {
     return [];
   }
@@ -61,9 +64,9 @@ function uniqueValidValues<T extends string>(values: unknown, allowed: ReadonlyS
     result.push(value as T);
   }
   return result;
-}
+};
 
-function uniqueLabelNames(values: unknown): string[] {
+const uniqueLabelNames = function uniqueLabelNames(values: unknown): string[] {
   if (!Array.isArray(values)) {
     return [];
   }
@@ -81,20 +84,24 @@ function uniqueLabelNames(values: unknown): string[] {
     result.push(name);
   }
   return result;
-}
+};
 
-function sanitizeDependency(value: unknown): { dependency?: DependencyFilter } {
+const sanitizeDependency = function sanitizeDependency(value: unknown): {
+  dependency?: DependencyFilter;
+} {
   return value === "ready" || value === "blocked" ? { dependency: value } : {};
-}
+};
 
-function sanitizeSort(value: unknown): TaskSort {
+const sanitizeSort = function sanitizeSort(value: unknown): TaskSort {
   if (typeof value === "string" && SORT_SET.has(value)) {
     return value as TaskSort;
   }
   return DEFAULT_LIST_PREFERENCE.sort;
-}
+};
 
-export function sanitizeListPreference(raw: unknown): ListPreference {
+export const sanitizeListPreference = function sanitizeListPreference(
+  raw: unknown,
+): ListPreference {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
     return {
       filters: { ...EMPTY_FILTERS },
@@ -120,14 +127,14 @@ export function sanitizeListPreference(raw: unknown): ListPreference {
     sort: sanitizeSort(record.sort),
     collapsedStatuses: uniqueValidValues<TaskStatus>(record.collapsedStatuses, STATUS_SET),
   };
-}
+};
 
 interface ParsedStorage {
   scopes: Record<string, unknown>;
   isFutureVersion: boolean;
 }
 
-function readStorage(): ParsedStorage | null {
+const readStorage = function readStorage(): ParsedStorage | null {
   try {
     const raw = window.localStorage.getItem(LIST_PREFERENCE_STORAGE_KEY);
     if (raw === null) {
@@ -159,9 +166,11 @@ function readStorage(): ParsedStorage | null {
   } catch {
     return null;
   }
-}
+};
 
-export function loadListPreference(scope: ListPreferenceScope): ListPreference {
+export const loadListPreference = function loadListPreference(
+  scope: ListPreferenceScope,
+): ListPreference {
   const document = readStorage();
   if (document === null) {
     return {
@@ -171,16 +180,19 @@ export function loadListPreference(scope: ListPreferenceScope): ListPreference {
     };
   }
   return sanitizeListPreference(document.scopes[scope]);
-}
+};
 
-export function storeListPreference(scope: ListPreferenceScope, preference: ListPreference): void {
+export const storeListPreference = function storeListPreference(
+  scope: ListPreferenceScope,
+  preference: ListPreference,
+): void {
   const sanitized = sanitizeListPreference(preference);
   try {
     const existing = readStorage();
     if (existing?.isFutureVersion) {
       return;
     }
-    const scopes = { ...(existing?.scopes ?? {}) };
+    const scopes = { ...existing?.scopes };
     scopes[scope] = sanitized;
     const document: StoredDocumentV1 = {
       version: LIST_PREFERENCE_VERSION,
@@ -190,4 +202,4 @@ export function storeListPreference(scope: ListPreferenceScope, preference: List
   } catch {
     // Keep list preferences in memory when persistence fails.
   }
-}
+};

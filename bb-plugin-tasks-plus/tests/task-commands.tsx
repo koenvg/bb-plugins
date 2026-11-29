@@ -4,7 +4,7 @@ import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { PluginCommandContext } from "@get-bb/plugin-sdk/app";
 import { TasksAppShell } from "../shell/app-shell";
 import { TASKS_COMMANDS } from "../shell/commands";
-import { makeTask, rpcInput } from "../test-fixtures";
+import { makeTask, rpcInput, requireFixture } from "../test-fixtures";
 import { tasksRpcContract } from "../shared/contract";
 import "./preview.css";
 
@@ -13,7 +13,7 @@ if (durationTransport) {
   document.documentElement.dataset.theme =
     new URLSearchParams(window.location.search).get("theme") ?? "light";
 }
-async function durationRequest(method: string, input: unknown) {
+const durationRequest = async function durationRequest(method: string, input: unknown) {
   const response = await fetch(`/__task_duration_rpc/${method}`, {
     body: JSON.stringify(input ?? null),
     headers: { "Content-Type": "application/json" },
@@ -23,7 +23,7 @@ async function durationRequest(method: string, input: unknown) {
     throw new Error(`Fixture RPC ${method}: ${response.status}`);
   }
   return response.json();
-}
+};
 
 const context: PluginCommandContext = {
   experimental_panel: {
@@ -70,6 +70,7 @@ const bbProjects = [
 const refreshOrder = new URLSearchParams(window.location.search).get("refreshOrder");
 let previewReads = 0;
 let deliveredEvents = 0;
+let slot: ReturnType<typeof renderSlot>;
 const pause = () =>
   (() => {
     const { promise, resolve, reject } = Promise.withResolvers<void>();
@@ -80,14 +81,15 @@ const pause = () =>
     }
     return promise;
   })();
-async function deliverChange(changeId?: string) {
+
+const deliverChange = async function deliverChange(changeId?: string) {
   await slot.behavior.emitRealtime("tasks:changed", {
     taskId: "task-1",
     ...(changeId ? { changeId } : {}),
   });
   deliveredEvents += 1;
   window.dispatchEvent(new Event("fixture-update"));
-}
+};
 const label = {
   color: "blue",
   createdAt: project.createdAt,
@@ -172,6 +174,14 @@ const Fixture = () => {
     pendingRunRef.current = command ? () => void command.run(context) : null;
     setOpen(false);
   };
+  const handoff = () => {
+    const pending = pendingRunRef.current;
+    pendingRunRef.current = null;
+    returnFocus.current?.focus();
+    setPaletteHandoffs((value) => value + 1);
+    pending?.();
+  };
+
   return (
     <>
       <div style={{ height: "90vh", width: "100vw" }}>
@@ -214,13 +224,6 @@ const Fixture = () => {
             }}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
-              const handoff = () => {
-                const pending = pendingRunRef.current;
-                pendingRunRef.current = null;
-                returnFocus.current?.focus();
-                setPaletteHandoffs((value) => value + 1);
-                pending?.();
-              };
               if (new URLSearchParams(window.location.search).has("delayedPaletteHandoff")) {
                 window.setTimeout(handoff, 150);
               } else {
@@ -252,7 +255,7 @@ const Fixture = () => {
     </>
   );
 };
-const slot = renderSlot(
+slot = renderSlot(
   { component: Fixture },
   {},
   {
@@ -342,11 +345,4 @@ if (mentionRefresh) {
     tasks[0] = { ...task, description: "## before\n\n@" };
     void deliverChange();
   });
-}
-
-function requireFixture<T>(value: T | null | undefined, label: string): T {
-  if (value == null) {
-    throw new Error(`Missing fixture value: ${label}`);
-  }
-  return value;
 }

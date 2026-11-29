@@ -21,7 +21,7 @@ const press = (key: string, extra: KeyboardEventInit = {}) =>
   fireEvent.keyDown(document.activeElement ?? window, { key, ...extra });
 const detail = (slot: ReturnType<typeof setup>) =>
   slot.getByRole("region", { name: "Selected ticket" });
-async function move(slot: ReturnType<typeof setup>, key: string, n: number) {
+const move = async function move(slot: ReturnType<typeof setup>, key: string, n: number) {
   press(key);
   await acceptNavigation(slot);
   await waitFor(() => expect(document.activeElement).toBe(row(slot, n)));
@@ -29,7 +29,7 @@ async function move(slot: ReturnType<typeof setup>, key: string, n: number) {
   await waitFor(() =>
     expect(slot.getByRole("textbox", { name: "Task title" })).toHaveProperty("value", `Title ${n}`),
   );
-}
+};
 
 describe("browse keyboard selection", () => {
   it.each(["j", "k", "ArrowDown", "ArrowUp"])(

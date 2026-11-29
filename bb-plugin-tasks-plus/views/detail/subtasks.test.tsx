@@ -3,7 +3,7 @@ import { fail as missingValue } from "node:assert/strict";
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { createStore, registerTasksApi } from "../../api";
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { Task, TaskDependencyRef } from "../../shared/contract.js";
 import { makeTask, rpcInput } from "../../test-fixtures.js";
@@ -19,9 +19,9 @@ window.matchMedia ??= (query: string) => ({
   removeListener: () => {},
 });
 window.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 };
 Element.prototype.scrollIntoView ??= () => {};
 
@@ -31,7 +31,7 @@ afterEach(cleanup);
 
 const PROJECT_ID = "01HZZZZZZZZZZZZZZZZZZZZZP1";
 
-function task(number: number, overrides: Partial<Task> = {}): Task {
+const task = function task(number: number, overrides: Partial<Task> = {}): Task {
   return makeTask({
     id: `01HZZZZZZZZZZZZZZZZZZZZZT${number}`,
     key: `ABC-${number}`,
@@ -41,18 +41,18 @@ function task(number: number, overrides: Partial<Task> = {}): Task {
     title: `Task ${number}`,
     ...overrides,
   });
-}
+};
 
-function ref(number: number, status: Task["status"]): TaskDependencyRef {
+const ref = function ref(number: number, status: Task["status"]): TaskDependencyRef {
   return {
     id: `01HZZZZZZZZZZZZZZZZZZZZZT${number}`,
     key: `ABC-${number}`,
     status,
     title: `Task ${number}`,
   };
-}
+};
 
-function renderParent(
+const renderParent = function renderParent(
   subtasks: () => Task[],
   parent = task(1),
   createTask?: (raw: unknown) => Promise<unknown>,
@@ -104,13 +104,13 @@ function renderParent(
       },
     },
   );
-}
+};
 
-async function subtaskRow(slot: ReturnType<typeof renderParent>, key: string) {
+const subtaskRow = async function subtaskRow(slot: ReturnType<typeof renderParent>, key: string) {
   const byText = await slot.findByText(key);
   const row = byText.closest("button");
   return within(row ?? missingValue("Expected row"));
-}
+};
 
 const blockedSubtask = task(2, {
   blocked: true,

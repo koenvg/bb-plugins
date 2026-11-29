@@ -10,7 +10,7 @@ const STATUS_CLASS: Record<TaskStatus, string> = {
   todo: "text-muted-foreground",
 };
 
-function statusArtwork(status: TaskStatus) {
+const statusArtwork = function statusArtwork(status: TaskStatus) {
   switch (status) {
     case "backlog":
       return (
@@ -66,7 +66,7 @@ function statusArtwork(status: TaskStatus) {
         </>
       );
   }
-}
+};
 
 export const StatusIcon = ({ status, className }: { status: TaskStatus; className?: string }) => {
   return (

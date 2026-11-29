@@ -29,7 +29,7 @@ interface Session {
 const sessions = new Set<Session>();
 const TaskCommandContext = createContext<Session | null>(null);
 
-function isShown(root: HTMLElement | null): boolean {
+const isShown = function isShown(root: HTMLElement | null): boolean {
   if (!root?.isConnected || root.getClientRects().length === 0) {
     return false;
   }
@@ -46,9 +46,11 @@ function isShown(root: HTMLElement | null): boolean {
     }
   }
   return true;
-}
+};
 
-function resolve(action: TaskDetailAction): { session: Session; handler: () => void } | null {
+const resolve = function resolve(
+  action: TaskDetailAction,
+): { session: Session; handler: () => void } | null {
   const eligible = [...sessions].filter(
     (session) => session.isReady() && isShown(session.rootRef.current),
   );
@@ -70,20 +72,22 @@ function resolve(action: TaskDetailAction): { session: Session; handler: () => v
     });
   const [handler] = handlers;
   return handlers.length === 1 ? { handler, session } : null;
-}
+};
 
-export function canRunTaskDetailAction(action: TaskDetailAction): boolean {
+export const canRunTaskDetailAction = function canRunTaskDetailAction(
+  action: TaskDetailAction,
+): boolean {
   return resolve(action) !== null;
-}
+};
 
-function cancelActivation(session: Session): void {
+const cancelActivation = function cancelActivation(session: Session): void {
   if (session.activationFrame !== null) {
     cancelAnimationFrame(session.activationFrame);
   }
   session.activationFrame = null;
-}
+};
 
-export function runTaskDetailAction(action: TaskDetailAction): void {
+export const runTaskDetailAction = function runTaskDetailAction(action: TaskDetailAction): void {
   const target = resolve(action);
   if (!target) {
     return;
@@ -100,7 +104,7 @@ export function runTaskDetailAction(action: TaskDetailAction): void {
       }
     });
   });
-}
+};
 
 export const TaskCommandProvider = ({
   taskKey,
@@ -140,7 +144,10 @@ export const TaskCommandProvider = ({
   return <TaskCommandContext.Provider value={session}>{children}</TaskCommandContext.Provider>;
 };
 
-export function useTaskCommandReadiness(taskKey: string, ready: boolean): void {
+export const useTaskCommandReadiness = function useTaskCommandReadiness(
+  taskKey: string,
+  ready: boolean,
+): void {
   const session = useContext(TaskCommandContext);
   useLayoutEffect(() => {
     if (!session || session.taskKey !== taskKey || !ready) {
@@ -152,9 +159,12 @@ export function useTaskCommandReadiness(taskKey: string, ready: boolean): void {
       session.setReady(false);
     };
   }, [session, taskKey, ready]);
-}
+};
 
-export function useTaskCommandActions(taskKey: string, actions: Actions): void {
+export const useTaskCommandActions = function useTaskCommandActions(
+  taskKey: string,
+  actions: Actions,
+): void {
   const session = useContext(TaskCommandContext);
   useLayoutEffect(() => {
     if (!session || session.taskKey !== taskKey) {
@@ -166,4 +176,4 @@ export function useTaskCommandActions(taskKey: string, actions: Actions): void {
       session.registrations.delete(entry);
     };
   }, [session, taskKey, actions]);
-}
+};

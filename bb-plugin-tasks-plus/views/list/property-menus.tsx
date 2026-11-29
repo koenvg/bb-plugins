@@ -43,15 +43,15 @@ export const PRIORITY_MENU_ORDER: readonly TaskPriority[] = [
   "low",
 ];
 
-export function statusForShortcut(key: string): TaskStatus | null {
+export const statusForShortcut = function statusForShortcut(key: string): TaskStatus | null {
   if (!/^[0-9]$/.test(key)) {
     return null;
   }
   const index = Number(key) - 1;
   return index >= 0 && index < TASK_STATUSES.length ? (TASK_STATUSES[index] ?? null) : null;
-}
+};
 
-export function priorityForShortcut(key: string): TaskPriority | null {
+export const priorityForShortcut = function priorityForShortcut(key: string): TaskPriority | null {
   if (!/^[0-9]$/.test(key)) {
     return null;
   }
@@ -59,16 +59,16 @@ export function priorityForShortcut(key: string): TaskPriority | null {
   return index >= 0 && index < PRIORITY_MENU_ORDER.length
     ? (PRIORITY_MENU_ORDER[index] ?? null)
     : null;
-}
+};
 
-export function isBareKey(event: {
+export const isBareKey = function isBareKey(event: {
   metaKey: boolean;
   ctrlKey: boolean;
   altKey: boolean;
   shiftKey: boolean;
 }): boolean {
   return !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
-}
+};
 
 const MenuHeading = ({ label, shortcut }: { label: string; shortcut: string }) => {
   return (
@@ -266,32 +266,6 @@ export const PriorityEditor = ({
   );
 };
 
-export const TaskContextMenu = ({
-  task,
-  onEdit,
-  projectLabels,
-  children,
-  referenceDate = localIsoDate(0),
-}: {
-  task: Task;
-  onEdit: EditFn;
-  projectLabels: readonly Label[];
-  children: ReactNode;
-  referenceDate?: string;
-}) => {
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-      <TaskContextMenuContents
-        task={task}
-        onEdit={onEdit}
-        projectLabels={projectLabels}
-        referenceDate={referenceDate}
-      />
-    </ContextMenu>
-  );
-};
-
 const TaskContextMenuContents = memo(function TaskContextMenuContents({
   task,
   onEdit,
@@ -428,3 +402,29 @@ const TaskContextMenuContents = memo(function TaskContextMenuContents({
     </ContextMenuContent>
   );
 });
+
+export const TaskContextMenu = ({
+  task,
+  onEdit,
+  projectLabels,
+  children,
+  referenceDate = localIsoDate(0),
+}: {
+  task: Task;
+  onEdit: EditFn;
+  projectLabels: readonly Label[];
+  children: ReactNode;
+  referenceDate?: string;
+}) => {
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <TaskContextMenuContents
+        task={task}
+        onEdit={onEdit}
+        projectLabels={projectLabels}
+        referenceDate={referenceDate}
+      />
+    </ContextMenu>
+  );
+};

@@ -31,7 +31,7 @@ const readyInventory = (): Inventory => ({
   refresh: vi.fn(),
   revision: 1,
 });
-function setupPicker(inventory = readyInventory(), compact = false) {
+const setupPicker = function setupPicker(inventory = readyInventory(), compact = false) {
   const onSelect = vi.fn();
   const backgroundAction = vi.fn();
   const Background = () => {
@@ -98,15 +98,15 @@ function setupPicker(inventory = readyInventory(), compact = false) {
     rerenderInventory: (inventory: Inventory) =>
       slot.lifecycle.rerender(<Picker inventory={inventory} />),
   };
-}
+};
 
 beforeEach(() => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
     },
   );
 });

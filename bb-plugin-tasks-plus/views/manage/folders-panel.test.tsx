@@ -22,7 +22,7 @@ describe("Manage folders", () => {
     createdAt: "2026-07-15T00:00:00.000Z",
   };
 
-  function renderFolders(overrides: Record<string, unknown> = {}) {
+  const renderFolders = function renderFolders(overrides: Record<string, unknown> = {}) {
     return renderSlot(
       app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
       { subPath: "manage" },
@@ -40,7 +40,7 @@ describe("Manage folders", () => {
         },
       },
     );
-  }
+  };
 
   it.each(["button", "Enter"])(
     "keeps the rename editor and draft after a rejected save and closes it after retry via %s",

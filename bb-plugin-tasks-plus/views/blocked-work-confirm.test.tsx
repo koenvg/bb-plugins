@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fail as missingValue } from "node:assert/strict";
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { Task, TaskDependencyRef } from "../shared/contract.js";
 import { makeTask, rpcInput } from "../test-fixtures.js";
@@ -17,9 +17,9 @@ window.matchMedia = (query: string) => ({
   removeListener: () => {},
 });
 window.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 };
 Element.prototype.scrollIntoView ??= () => {};
 
@@ -31,16 +31,16 @@ afterEach(cleanup);
 const PROJECT_ID = "01HZZZZZZZZZZZZZZZZZZZZZP1";
 const PRESET_ID = "01HZZZZZZZZZZZZZZZZZZZZZR1";
 
-function ref(number: number, status: Task["status"] = "todo") {
+const ref = function ref(number: number, status: Task["status"] = "todo") {
   return {
     id: `01HZZZZZZZZZZZZZZZZZZZZZT${number}`,
     key: `ABC-${number}`,
     status,
     title: `Task ${number}`,
   } satisfies TaskDependencyRef;
-}
+};
 
-function task(number: number, blockedBy: TaskDependencyRef[] = []): Task {
+const task = function task(number: number, blockedBy: TaskDependencyRef[] = []): Task {
   const open = blockedBy.filter((r) => r.status !== "done" && r.status !== "canceled").length;
   return makeTask({
     ...ref(number),
@@ -53,12 +53,12 @@ function task(number: number, blockedBy: TaskDependencyRef[] = []): Task {
     position: number,
     projectId: PROJECT_ID,
   });
-}
+};
 
 const blocked = task(5, [ref(3), ref(4, "in_review"), ref(2, "done")]);
 const ready = task(8, [ref(2, "done")]);
 
-function render(subPath: string, detailTask: Task = blocked) {
+const render = function render(subPath: string, detailTask: Task = blocked) {
   const tasks = [blocked, ready];
   return renderSlot(
     app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
@@ -128,48 +128,48 @@ function render(subPath: string, detailTask: Task = blocked) {
       },
     },
   );
-}
+};
 
 type Slot = ReturnType<typeof render>;
 
-function called(slot: Slot, method: string): boolean {
+const called = function called(slot: Slot, method: string): boolean {
   return slot.rpcCalls.some((call) => call.method === method);
-}
+};
 
-async function confirmDialog(slot: Slot) {
+const confirmDialog = async function confirmDialog(slot: Slot) {
   return within(await slot.findByRole("dialog", { name: /is blocked/ }));
-}
+};
 
-async function expectListedBlockers(slot: Slot) {
+const expectListedBlockers = async function expectListedBlockers(slot: Slot) {
   const dialog = await confirmDialog(slot);
   expect(dialog.getByText("ABC-5 is blocked")).toBeTruthy();
   const keys = [...document.querySelectorAll<HTMLElement>("[data-blocker-key]")].map(
     (item) => item.dataset.blockerKey,
   );
   expect(keys).toEqual(["ABC-3", "ABC-4"]);
-}
+};
 
-async function itemFor(slot: Slot, key: string) {
+const itemFor = async function itemFor(slot: Slot, key: string) {
   await slot.findByText(key);
   const item = slot.container.querySelector(`[data-task-key="${key}"]`);
   if (item === null) {
     throw new Error(`${key} not found`);
   }
   return item as HTMLElement;
-}
+};
 
-async function pickListStatus(slot: Slot, key: string) {
+const pickListStatus = async function pickListStatus(slot: Slot, key: string) {
   const row = await itemFor(slot, key);
   fireEvent.pointerDown(
     within(row).getByRole("button", { name: /Change status, currently Todo/ }),
     { button: 0, ctrlKey: false },
   );
   fireEvent.click(await slot.findByRole("menuitem", { name: /In Progress/ }));
-}
+};
 
-function layOutBoardColumns() {
+const layOutBoardColumns = function layOutBoardColumns() {
   const original = Element.prototype.getBoundingClientRect;
-  Element.prototype.getBoundingClientRect = function (this: Element) {
+  Element.prototype.getBoundingClientRect = function getBoundingClientRect(this: Element) {
     const columns = [...document.querySelectorAll("[data-board-column]")];
     const index = columns.indexOf(this);
     const left = index >= 0 ? index * 300 : 0;
@@ -179,9 +179,9 @@ function layOutBoardColumns() {
   return () => {
     Element.prototype.getBoundingClientRect = original;
   };
-}
+};
 
-async function dragToInProgress(slot: Slot, key: string) {
+const dragToInProgress = async function dragToInProgress(slot: Slot, key: string) {
   const card = await itemFor(slot, key);
   const column =
     slot.container.querySelector('[data-board-column="in_progress"]') ??
@@ -191,18 +191,18 @@ async function dragToInProgress(slot: Slot, key: string) {
   fireEvent.pointerDown(card, { button: 0, clientX: 10, clientY: 10 });
   fireEvent.pointerMove(window, { clientX: x, clientY: 500 });
   fireEvent.pointerUp(window, { clientX: x, clientY: 500 });
-}
+};
 
-async function openDetailStatus(slot: Slot) {
+const openDetailStatus = async function openDetailStatus(slot: Slot) {
   const [trigger] = await slot.findAllByRole("button", { name: "Todo" });
   fireEvent.pointerDown(trigger ?? missingValue("Expected trigger"), { button: 0, ctrlKey: false });
   fireEvent.click(await slot.findByRole("menuitem", { name: /In Progress/ }));
-}
+};
 
-async function dispatch(slot: Slot) {
+const dispatch = async function dispatch(slot: Slot) {
   const [button] = await slot.findAllByRole("button", { name: "Worker" });
   fireEvent.click(button ?? missingValue("Expected button"));
-}
+};
 
 describe("blocked work confirm in the list status menu", () => {
   it("asks and lists the open blockers", async () => {

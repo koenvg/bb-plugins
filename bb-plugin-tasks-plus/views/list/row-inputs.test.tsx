@@ -21,9 +21,9 @@ window.matchMedia = (query: string) => ({
   dispatchEvent: () => false,
 });
 window.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 };
 
 const List = (props: ComponentProps<typeof ListView>) => {

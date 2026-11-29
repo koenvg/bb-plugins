@@ -19,9 +19,9 @@ if (!window.matchMedia) {
   });
 }
 window.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 };
 Element.prototype.scrollIntoView ??= () => {};
 
@@ -68,7 +68,7 @@ const preset = {
   serviceTier: null,
 };
 
-function task(number: number, status: Task["status"]): Task {
+const task = function task(number: number, status: Task["status"]): Task {
   return makeTask({
     id: `01HZZZZZZZZZZZZZZZZZZZZZT${number}`,
     key: `TSK-${number}`,
@@ -78,11 +78,11 @@ function task(number: number, status: Task["status"]): Task {
     status,
     title: `Title ${number}`,
   });
-}
+};
 
 const TASKS = [task(1, "todo"), task(2, "todo"), task(3, "in_progress")];
 
-function render(
+const render = function render(
   taskKey: string,
   {
     presets = [preset],
@@ -137,11 +137,11 @@ function render(
       },
     },
   );
-}
+};
 
-async function ready(slot: ReturnType<typeof render>, position: string) {
+const ready = async function ready(slot: ReturnType<typeof render>, position: string) {
   await slot.findByText(position);
-}
+};
 
 describe("task detail pager keys", () => {
   it("opens the next task on ]", async () => {
@@ -180,6 +180,7 @@ describe("task detail pager keys", () => {
   });
 });
 
+const ignoreUnstartedDispatch = () => undefined;
 describe("task detail property keys", () => {
   it("opens one status menu on s", async () => {
     const slot = render("TSK-1");
@@ -218,7 +219,7 @@ describe("task detail property keys", () => {
   });
 
   it("does not open the preset menu later when d was pressed during a dispatch", async () => {
-    let finish: (value: unknown) => void = () => {};
+    let finish: (value: unknown) => void = ignoreUnstartedDispatch;
     const slot = render("TSK-1", {
       delegate: () =>
         (() => {

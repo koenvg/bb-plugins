@@ -1,5 +1,5 @@
 // Measurement evidence only. No application cache, task mutation or synthetic signal.
-export function createWarmthLedger({ now, expectedRevisions }) {
+export const createWarmthLedger = function createWarmthLedger({ now, expectedRevisions }) {
   let epoch = 0;
   let nextRead = 0;
   const entries = new Map();
@@ -8,10 +8,10 @@ export function createWarmthLedger({ now, expectedRevisions }) {
   const mutations = [];
   const errors = [];
   const messageTypes = {};
-  function invalidate(reason, channel = null) {
+  const invalidate = function invalidate(reason, channel = null) {
     invalidations.push({ channel, epoch: (epoch += 1), reason, time: now() });
-  }
-  function inspect(key) {
+  };
+  const inspect = function inspect(key) {
     const entry = entries.get(key);
     const current = Boolean(
       entry && entry.epoch === epoch && entry.revision === expectedRevisions[key],
@@ -24,7 +24,7 @@ export function createWarmthLedger({ now, expectedRevisions }) {
       previsited: Boolean(entry),
       revision: entry?.revision ?? null,
     };
-  }
+  };
   return {
     beginRead(key) {
       return { epoch, id: (nextRead += 1), key, startTime: now() };
@@ -94,9 +94,12 @@ export function createWarmthLedger({ now, expectedRevisions }) {
       };
     },
   };
-}
+};
 
-export function installQualificationObservers(win, expectedRevisions) {
+export const installQualificationObservers = function installQualificationObservers(
+  win,
+  expectedRevisions,
+) {
   const ledger = createWarmthLedger({ expectedRevisions, now: () => win.performance.now() });
   const OriginalSocket = win.WebSocket;
   const originalFetch = win.fetch;
@@ -104,20 +107,21 @@ export function installQualificationObservers(win, expectedRevisions) {
   const cleanup = [];
   let disposed = false;
   let sockets = 0;
-  function listen(target, name, listener) {
+  const listen = function listen(target, name, listener) {
     target.addEventListener(name, listener, true);
     cleanup.push(() => target.removeEventListener?.(name, listener, true));
-  }
+  };
+  const onConnection = (name) => () => {
+    if (!disposed) {
+      ledger.invalidate("connection-" + name);
+    }
+  };
   class ObservedSocket extends OriginalSocket {
     constructor(...args) {
       super(...args);
       sockets += 1;
       for (const name of ["open", "close", "error"]) {
-        listen(this, name, () => {
-          if (!disposed) {
-            ledger.invalidate("connection-" + name);
-          }
-        });
+        listen(this, name, onConnection(name));
       }
       listen(this, "message", (event) => {
         if (disposed) {
@@ -131,7 +135,7 @@ export function installQualificationObservers(win, expectedRevisions) {
       });
     }
   }
-  const observedFetch = async function (input, options) {
+  const observedFetch = async function observedFetch(input, options) {
     const url = typeof input === "string" ? input : input.url;
     const method = url?.split("/api/v1/plugins/tasks-plus/rpc/")[1]?.split("?")[0];
     let token = null;
@@ -219,4 +223,4 @@ export function installQualificationObservers(win, expectedRevisions) {
     settle: () => Promise.all(pending),
     sockets: () => sockets,
   };
-}
+};

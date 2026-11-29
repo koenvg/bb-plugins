@@ -5,21 +5,24 @@ import { describe, expect, it } from "vitest";
 import { createTasksStore, TasksPageCursorError } from "./db";
 import type { CreatePresetInput } from "./db";
 
-function setup() {
+const setup = function setup() {
   const { bb, harness } = createFakePluginHost({ pluginId: "tasks-db-test" });
   const db = bb.storage.database();
   return { db, harness, store: createTasksStore(db) };
-}
+};
 
-function createProject(store: ReturnType<typeof createTasksStore>, prefix: string) {
+const createProject = function createProject(
+  store: ReturnType<typeof createTasksStore>,
+  prefix: string,
+) {
   return store.createProject({
     name: `${prefix} project`,
     prefix,
     color: "blue",
   });
-}
+};
 
-function cursorForEmptyArrayFilter(
+const cursorForEmptyArrayFilter = function cursorForEmptyArrayFilter(
   cursor: string,
   projectId: string,
   filter: "statuses" | "priorities" | "labelIds",
@@ -40,7 +43,7 @@ function cursorForEmptyArrayFilter(
   });
   const query = createHash("sha256").update(normalized).digest("base64url");
   return Buffer.from(JSON.stringify({ ...decoded, query }), "utf8").toString("base64url");
-}
+};
 
 describe("tasks storage", () => {
   it("initializes its versioned schema idempotently", async () => {

@@ -27,9 +27,9 @@ beforeEach(() => {
     dispatchEvent: () => false,
   });
   window.ResizeObserver ??= class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
+    observe = vi.fn();
+    unobserve = vi.fn();
+    disconnect = vi.fn();
   };
   Element.prototype.scrollIntoView ??= () => {};
 });
@@ -56,7 +56,7 @@ const clear = (overrides: Record<string, unknown> = {}) => ({
   error: null,
   ...overrides,
 });
-function host(
+const host = function host(
   packet: unknown,
   integration: "present" | "absent" | "disabled" | "error" = "present",
   metadataError = false,
@@ -145,7 +145,7 @@ function host(
   registerTasksApi(bb, store);
   const call = (method: string, input: unknown) => harness.behavior.callRpc(method, input);
   return { harness, store, project, task, reads, call };
-}
+};
 
 it.each([
   ["complete", {}, "present", false, true],
@@ -403,6 +403,8 @@ it.each(["all", "project", "active"])(
   },
 );
 
+const repo = (id: string) => (id.startsWith("ready") ? "ready" : id);
+
 it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures and mounted updates with read-only lookup counts and global concurrency", async () => {
   let phase = 0;
   let active = 0;
@@ -439,7 +441,6 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
     "removed",
     "idle",
   ];
-  const repo = (id: string) => (id.startsWith("ready") ? "ready" : id);
   const packet = (id: string) =>
     clear({
       pr: {

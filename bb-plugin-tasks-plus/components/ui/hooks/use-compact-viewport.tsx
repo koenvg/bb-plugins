@@ -23,11 +23,11 @@ export const CompactViewportOverrideProvider = ({
   );
 };
 
-export function useIsCompactViewport(): boolean {
+export const useIsCompactViewport = function useIsCompactViewport(): boolean {
   const override = useContext(CompactViewportOverrideContext);
   const isCompactViewport = useMediaQuery(COMPACT_VIEWPORT_QUERY);
   if (override !== null) {
     return override;
   }
   return isCompactViewport;
-}
+};

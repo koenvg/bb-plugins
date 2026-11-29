@@ -109,21 +109,21 @@ const ThreadCard = ({
 
 const LAST_PRESET_STORAGE_KEY = "bb-tasks:last-dispatch-preset";
 
-function loadLastPresetId(): string | null {
+const loadLastPresetId = function loadLastPresetId(): string | null {
   try {
     return window.localStorage.getItem(LAST_PRESET_STORAGE_KEY);
   } catch {
     return null;
   }
-}
+};
 
-function storeLastPresetId(presetId: string): void {
+const storeLastPresetId = function storeLastPresetId(presetId: string): void {
   try {
     window.localStorage.setItem(LAST_PRESET_STORAGE_KEY, presetId);
   } catch {
     // Remembering the preset is optional when storage is unavailable.
   }
-}
+};
 
 interface DispatchControlProps {
   task: Task;

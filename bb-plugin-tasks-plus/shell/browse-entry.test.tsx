@@ -48,7 +48,7 @@ const rpc = {
   listProjects: () => ({ projects: [project, other] }),
   listTasks: () => ({ nextCursor: null, tasks: [] }),
 };
-function open(subPath = "", overrides = {}, bbProject = "proj_one") {
+const open = function open(subPath = "", overrides = {}, bbProject = "proj_one") {
   return renderSlot(
     panel,
     { subPath },
@@ -57,19 +57,19 @@ function open(subPath = "", overrides = {}, bbProject = "proj_one") {
       rpc: { ...rpc, ...overrides },
     },
   );
-}
-function remembered() {
+};
+const remembered = function remembered() {
   return JSON.parse(window.localStorage.getItem(storageKey) ?? "null")?.scope;
-}
-function destination(subPath: string, replace = false) {
+};
+const destination = function destination(subPath: string, replace = false) {
   return {
     method: "toPluginPanel",
     options: { subPath, ...(replace ? { replace: true } : {}) },
     path: "tasks",
   };
-}
+};
 
-function rememberProject() {
+const rememberProject = function rememberProject() {
   window.localStorage.setItem(
     storageKey,
     JSON.stringify({
@@ -77,11 +77,11 @@ function rememberProject() {
       version: 1,
     }),
   );
-}
-function deferred<T>() {
+};
+const deferred = function deferred<T>() {
   const { promise, resolve, reject } = Promise.withResolvers<T>();
   return { promise, reject, resolve };
-}
+};
 describe("remembered Tasks entry", () => {
   it("reopens a project across BB projects, respects its board preference and replaces entry only once", async () => {
     storeViewMode(project.id, "board");

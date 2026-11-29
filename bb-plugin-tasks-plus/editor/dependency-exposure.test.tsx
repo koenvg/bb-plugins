@@ -9,11 +9,11 @@ import { TasksEditor } from "./tasks-editor";
 
 afterEach(cleanup);
 
-function expectNoInjectedAttributes(surface: Element): void {
+const expectNoInjectedAttributes = function expectNoInjectedAttributes(surface: Element): void {
   expect(
     surface.querySelector("[onerror], [onclick], [data-inherited-canary], [__proto__]"),
   ).toBeNull();
-}
+};
 
 describe("Tiptap advisory input boundaries", () => {
   it("keeps JSON-origin prototype attributes out of DOM serialization", () => {

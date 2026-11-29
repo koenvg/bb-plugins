@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const originKey = "BB_BROWSER_BASE_URL";
 const readyPrefix = "BB_FIXTURE_READY ";
-function parseOrigin(input) {
+const parseOrigin = function parseOrigin(input) {
   const url = new URL(input);
   if (
     url.protocol !== "http:" ||
@@ -23,21 +23,21 @@ function parseOrigin(input) {
     throw new Error("Expected an actual bare loopback HTTP origin");
   }
   return url.origin;
-}
-export function browserFixtureOrigin() {
+};
+export const browserFixtureOrigin = function browserFixtureOrigin() {
   if (!process.env[originKey]) {
     throw new Error("Use bun run test:browser to start this checkout's owned fixture");
   }
   return parseOrigin(process.env[originKey]);
-}
-export function reportPreviewReady(origin) {
+};
+export const reportPreviewReady = function reportPreviewReady(origin) {
   const actual = parseOrigin(origin);
   if (process.env.BB_FIXTURE_RUN_DIR) {
     console.log(readyPrefix + JSON.stringify({ version: 1, origin: actual }));
   }
-}
+};
 
-function spawnOwned(args, env, executable = process.execPath) {
+const spawnOwned = function spawnOwned(args, env, executable = process.execPath) {
   const child = spawn(executable, args, {
     cwd: process.cwd(),
     env,
@@ -139,9 +139,9 @@ function spawnOwned(args, env, executable = process.execPath) {
       })());
     },
   };
-}
+};
 
-async function run() {
+const run = async function run() {
   const [entry, deadlineText, ...args] = process.argv.slice(2);
   if (!entry || !/^\d+$/.test(deadlineText ?? "") || Number(deadlineText) < 1) {
     throw new Error("Expected preview entry and startup deadline");
@@ -299,7 +299,7 @@ async function run() {
       : failure
         ? 1
         : result;
-}
+};
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   process.exitCode = await run().catch((error) => {
     console.error(error);

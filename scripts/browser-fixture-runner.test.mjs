@@ -43,7 +43,7 @@ test("config accepts only the runner's actual bare origin", () => {
   }
 });
 const runner = fileURLToPath(new URL("./browser-fixture-runner.mjs", import.meta.url));
-async function scenario(mode, args = [], viaPackage = false, runtime) {
+const scenario = async function scenario(mode, args = [], viaPackage = false, runtime) {
   const root = await mkdtemp(join(tmpdir(), "browser-runner-contract-"));
   await mkdir(join(root, "node_modules/@playwright/test"), { recursive: true });
   await mkdir(join(root, "temporary"));
@@ -166,7 +166,7 @@ process.on('SIGINT',()=>{server.closeAllConnections();server.close()});
       await rm(root, { recursive: true, force: true });
     },
   };
-}
+};
 
 for (const [mode, runtime] of [
   ["success"],

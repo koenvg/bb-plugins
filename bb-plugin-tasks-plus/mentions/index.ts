@@ -17,7 +17,7 @@ interface MentionTaskRow {
   status: Task["status"];
 }
 
-function searchTasks(
+const searchTasks = function searchTasks(
   database: PluginDatabase,
   query: string,
   bbProjectId: string | null,
@@ -57,9 +57,9 @@ function searchTasks(
     subtitle: `${row.project_name} · ${displayName(row.status)}`,
     title: `${row.key} · ${row.title}`,
   }));
-}
+};
 
-function buildTaskContext(store: TasksApiStore, taskId: string): string {
+const buildTaskContext = function buildTaskContext(store: TasksApiStore, taskId: string): string {
   const task = store.tasks.getTask(taskId);
   if (!task) {
     throw new Error(`Task not found: ${taskId}`);
@@ -73,9 +73,12 @@ ${task.description || "No description provided."}
 
 Current details, if needed: bb tasks show ${task.key} --json.
 `;
-}
+};
 
-export function registerMentions(bb: BbPluginApi, store: TasksApiStore): void {
+export const registerMentions = function registerMentions(
+  bb: BbPluginApi,
+  store: TasksApiStore,
+): void {
   const database = bb.storage.database();
 
   bb.ui.registerMentionProvider({
@@ -88,4 +91,4 @@ export function registerMentions(bb: BbPluginApi, store: TasksApiStore): void {
       return searchTasks(database, query, projectId);
     },
   });
-}
+};

@@ -4,10 +4,10 @@ import { createTaskEditSession } from "./edit-session.js";
 import type { SaveOutcome, TaskEditPatch } from "./edit-session.js";
 import { createSafeTaskTransition } from "./safe-transition.js";
 
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
-}
+};
 
 describe("task edits and safe transitions", () => {
   it("never exposes the old saved title when retiring a draft with a server confirmation", async () => {

@@ -20,8 +20,9 @@ const repository = dirname(dirname(fileURLToPath(import.meta.url)));
 const sdk = "@get-bb/plugin-sdk";
 const alias = "@get-bb/plugin-sdk-runtime";
 const names = ["bb-plugin-alpha", "bb-plugin-beta"];
+const json = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
 
-function fixture(t) {
+const fixture = function fixture(t) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "bb sdk ")));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const root = join(home, "owned checkout with spaces");
@@ -31,7 +32,6 @@ function fixture(t) {
   if (existsSync(join(repository, "scripts/sdk.mjs"))) {
     copyFileSync(join(repository, "scripts/sdk.mjs"), join(root, "scripts/sdk.mjs"));
   }
-  const json = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
   json(join(root, "package.json"), {
     private: true,
     workspaces: ["bb-plugin-*", "packages/*"],
@@ -226,9 +226,9 @@ if (command === "bb" && args.join(" ") === "--version") {
       );
     },
   };
-}
+};
 
-function runtimeContract(f) {
+const runtimeContract = function runtimeContract(f) {
   writeFileSync(
     join(f.root, names[0], "app.tsx"),
     'import { contract } from "./.contracts/rpc.js";\nexport { contract };\n',
@@ -238,13 +238,13 @@ function runtimeContract(f) {
     join(f.root, names[0], ".contracts/rpc.ts"),
     'import { defineRpcContract } from "@get-bb/plugin-sdk";\nexport const contract = defineRpcContract({});\n',
   );
-}
+};
 
-function success(result) {
+const success = function success(result) {
   assert.equal(result.error, undefined);
   assert.equal(result.status, 0, result.stderr + result.stdout);
   assert.equal(result.report.error, null);
-}
+};
 
 test("audit retains matching official diagnostics and committed checkout identity without writes", (t) => {
   const f = fixture(t);

@@ -10,7 +10,7 @@ import {
   wordCount,
 } from "../agent-context-test-support";
 
-function setup() {
+const setup = function setup() {
   const { bb, harness } = createFakePluginHost({ pluginId: "tasks" });
   const store = createStore(bb);
   registerMentions(bb, store);
@@ -19,7 +19,7 @@ function setup() {
     throw new Error("task mention provider was not registered");
   }
   return { bb, harness, provider, store };
-}
+};
 
 describe("@task mention provider", () => {
   it("searches partial keys and title words, ranks the composer's linked project first, and caps results", async () => {

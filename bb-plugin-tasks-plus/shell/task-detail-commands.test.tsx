@@ -60,22 +60,22 @@ const propertyIds = [
 const navigationIds = ["task-previous", "task-next", "task-back"];
 const taskCommandIds = [...propertyIds, ...navigationIds];
 
-function command(id: string) {
+const command = function command(id: string) {
   const entry = TASKS_COMMANDS.find((item) => item.id === id);
   if (!entry) {
     throw new Error(`Missing command ${id}`);
   }
   return entry;
-}
-function available(id: string) {
+};
+const available = function available(id: string) {
   return command(id).isAvailable?.(context);
-}
-function run(id: string) {
+};
+const run = function run(id: string) {
   act(() => {
     void command(id).run(context);
   });
-}
-function fixture({
+};
+const fixture = function fixture({
   lookup,
   projectLookup,
   siblingLookup,
@@ -134,16 +134,16 @@ function fixture({
   const render = (subPath = "task/TSK-1") =>
     renderSlot(app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"), { subPath }, { rpc });
   return { projectUpdates, render, rpc, tracker, updates };
-}
+};
 
 beforeEach(() => {
   window.localStorage.clear();
   vi.stubGlobal(
     "ResizeObserver",
     class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
     },
   );
   vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
@@ -156,7 +156,7 @@ beforeEach(() => {
     removeEventListener() {},
     removeListener() {},
   }));
-  vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(function (
+  vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(function getClientRects(
     this: HTMLElement,
   ) {
     const layout = this.closest<HTMLElement>("[data-properties-layout]");
@@ -172,11 +172,14 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-async function ready(slot: ReturnType<ReturnType<typeof fixture>["render"]>, key = "TSK-1") {
+const ready = async function ready(
+  slot: ReturnType<ReturnType<typeof fixture>["render"]>,
+  key = "TSK-1",
+) {
   await slot.findByRole("textbox", { name: "Task title" });
   await waitFor(() => expect(available("task-change-status")).toBe(true));
   expect(slot.container.textContent).toContain(key);
-}
+};
 
 describe("task-detail command registration and targeting", () => {
   it("registers exactly nine stable detail commands without defaults or a comment command", () => {
@@ -378,6 +381,12 @@ describe("task-detail command registration and targeting", () => {
   });
 });
 
+const expectNoWrites = ({ updates, projectUpdates, rpc }: ReturnType<typeof fixture>) => {
+  expect(updates).toEqual([]);
+  expect(projectUpdates).toEqual([]);
+  expect(rpc.delegate).not.toHaveBeenCalled();
+};
+
 describe("task navigation commands", () => {
   let frames: FrameRequestCallback[];
   beforeEach(() => {
@@ -393,11 +402,6 @@ describe("task navigation commands", () => {
         (frames.shift() ?? missingValue("Expected frames.shift()"))(0);
       }
     });
-  const expectNoWrites = ({ updates, projectUpdates, rpc }: ReturnType<typeof fixture>) => {
-    expect(updates).toEqual([]);
-    expect(projectUpdates).toEqual([]);
-    expect(rpc.delegate).not.toHaveBeenCalled();
-  };
 
   it("shares status-grouped pager order and retargets after the panel actually changes task", async () => {
     const taskRecords = [
@@ -544,7 +548,7 @@ describe("task navigation commands", () => {
       slot.getByRole("button", { name: "Next task" }).parentElement ??
       missingValue("Expected a non-null value");
     pager.style.display = "none";
-    vi.mocked(HTMLElement.prototype.getClientRects).mockImplementation(function (
+    vi.mocked(HTMLElement.prototype.getClientRects).mockImplementation(function getClientRects(
       this: HTMLElement,
     ) {
       return (this.closest(".tabular-nums, [data-properties-layout='rail']")
@@ -831,7 +835,7 @@ describe("linked BB project command", () => {
   });
 
   it.each(["inline", "rail"])("edits only the shared tracker link in %s", async (layout) => {
-    vi.mocked(HTMLElement.prototype.getClientRects).mockImplementation(function (
+    vi.mocked(HTMLElement.prototype.getClientRects).mockImplementation(function getClientRects(
       this: HTMLElement,
     ) {
       const owner = this.closest<HTMLElement>("[data-properties-layout]");
@@ -908,7 +912,7 @@ describe("property command keyboard workflow", () => {
     async (layout) => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date(2026, 6, 15, 12));
-      vi.mocked(HTMLElement.prototype.getClientRects).mockImplementation(function (
+      vi.mocked(HTMLElement.prototype.getClientRects).mockImplementation(function getClientRects(
         this: HTMLElement,
       ) {
         const owner = this.closest<HTMLElement>("[data-properties-layout]");
@@ -1071,7 +1075,7 @@ describe("property command keyboard workflow", () => {
   it.each(["inline", "rail"])(
     "opens only visible %s controls, focuses, cancels and saves the open task",
     async (layout) => {
-      vi.mocked(HTMLElement.prototype.getClientRects).mockImplementation(function (
+      vi.mocked(HTMLElement.prototype.getClientRects).mockImplementation(function getClientRects(
         this: HTMLElement,
       ) {
         const owner = this.closest<HTMLElement>("[data-properties-layout]");

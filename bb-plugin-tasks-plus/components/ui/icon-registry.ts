@@ -124,7 +124,7 @@ export type ExtendedIconMap = Readonly<Record<ExtendedIconName, IconSvgElement>>
 let extendedIcons: ExtendedIconMap | null = null;
 const listeners = new Set<() => void>();
 
-export function registerExtendedIcons(map: ExtendedIconMap): void {
+export const registerExtendedIcons = function registerExtendedIcons(map: ExtendedIconMap): void {
   if (extendedIcons === map) {
     return;
   }
@@ -132,18 +132,20 @@ export function registerExtendedIcons(map: ExtendedIconMap): void {
   for (const listener of listeners) {
     listener();
   }
-}
+};
 
-export function getExtendedIcons(): ExtendedIconMap | null {
+export const getExtendedIcons = function getExtendedIcons(): ExtendedIconMap | null {
   return extendedIcons;
-}
+};
 
-export function subscribeExtendedIcons(listener: () => void): () => void {
+export const subscribeExtendedIcons = function subscribeExtendedIcons(
+  listener: () => void,
+): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
   };
-}
+};
 
 interface AppIconDefinition {
   component: ComponentType<{ className?: string }>;
@@ -153,41 +155,47 @@ interface AppIconDefinition {
 let appIcons: ReadonlyMap<string, AppIconDefinition> = new Map();
 const appIconListeners = new Set<() => void>();
 
-export function setAppIcons(next: ReadonlyMap<string, AppIconDefinition>): void {
+export const setAppIcons = function setAppIcons(
+  next: ReadonlyMap<string, AppIconDefinition>,
+): void {
   appIcons = next;
   for (const listener of appIconListeners) {
     listener();
   }
-}
+};
 
-export function getAppIcon(name: string): AppIconDefinition | undefined {
+export const getAppIcon = function getAppIcon(name: string): AppIconDefinition | undefined {
   return appIcons.get(name);
-}
+};
 
-export function subscribeAppIcons(listener: () => void): () => void {
+export const subscribeAppIcons = function subscribeAppIcons(listener: () => void): () => void {
   appIconListeners.add(listener);
   return () => {
     appIconListeners.delete(listener);
   };
-}
+};
 
 let pluginAssetIcons: ReadonlyMap<string, string> = new Map();
 const pluginAssetIconListeners = new Set<() => void>();
 
-export function setPluginAssetIcons(next: ReadonlyMap<string, string>): void {
+export const setPluginAssetIcons = function setPluginAssetIcons(
+  next: ReadonlyMap<string, string>,
+): void {
   pluginAssetIcons = next;
   for (const listener of pluginAssetIconListeners) {
     listener();
   }
-}
+};
 
-export function getPluginAssetIcon(glyph: string): string | undefined {
+export const getPluginAssetIcon = function getPluginAssetIcon(glyph: string): string | undefined {
   return pluginAssetIcons.get(glyph);
-}
+};
 
-export function subscribePluginAssetIcons(listener: () => void): () => void {
+export const subscribePluginAssetIcons = function subscribePluginAssetIcons(
+  listener: () => void,
+): () => void {
   pluginAssetIconListeners.add(listener);
   return () => {
     pluginAssetIconListeners.delete(listener);
   };
-}
+};

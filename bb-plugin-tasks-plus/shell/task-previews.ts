@@ -29,7 +29,7 @@ interface Request {
 }
 
 /** One RPC binding and mounted session. Editors and drafts never enter this store. */
-export function createTaskPreviews(
+export const createTaskPreviews = function createTaskPreviews(
   fetchTask: (key: string) => Promise<SingleTask | null>,
   readEpoch: () => number = () => 0,
 ) {
@@ -45,26 +45,18 @@ export function createTaskPreviews(
   let bytes = 0;
   let disposed = false;
 
-  function drop(key: string) {
+  const drop = function drop(key: string) {
     const entry = retained.get(key);
     if (!entry) {
       return;
     }
     bytes -= entry.bytes;
     retained.delete(key);
-  }
-  function notify(key: string) {
+  };
+  const notify = function notify(key: string) {
     listeners.get(key)?.forEach((listener) => listener());
-  }
-  function read(key: string): TaskPreviewSnapshot {
-    if (disposed) {
-      return empty;
-    }
-    synchronize();
-    key = normalizeTaskKey(key);
-    return active.get(key) ?? retained.get(key)?.snapshot ?? empty;
-  }
-  function publish(key: string, snapshot: TaskPreviewSnapshot) {
+  };
+  const publish = function publish(key: string, snapshot: TaskPreviewSnapshot) {
     if (listeners.has(key)) {
       active.set(key, snapshot);
     }
@@ -88,8 +80,12 @@ export function createTaskPreviews(
       }
     }
     notify(key);
-  }
-  function invalidateKeys(keys: Iterable<string>, emit = true, changeId?: string) {
+  };
+  const invalidateKeys = function invalidateKeys(
+    keys: Iterable<string>,
+    emit = true,
+    changeId?: string,
+  ) {
     let invalidated = changeId ? invalidatedChanges.get(changeId) : undefined;
     if (changeId && !invalidated) {
       invalidated = new Set();
@@ -123,11 +119,11 @@ export function createTaskPreviews(
         notify(key);
       }
     }
-  }
-  function allKeys() {
+  };
+  const allKeys = function allKeys() {
     return new Set([...retained.keys(), ...active.keys(), ...requests.keys()]);
-  }
-  function synchronize() {
+  };
+  const synchronize = function synchronize() {
     const next = readEpoch();
     if (epoch === next) {
       return;
@@ -135,15 +131,23 @@ export function createTaskPreviews(
     epoch = next;
     // External generations also guard reuse when no subscriber has rendered yet.
     invalidateKeys(allKeys(), false);
-  }
-  function invalidate(key?: string, changeId?: string) {
+  };
+  const read = function read(key: string): TaskPreviewSnapshot {
+    if (disposed) {
+      return empty;
+    }
+    synchronize();
+    key = normalizeTaskKey(key);
+    return active.get(key) ?? retained.get(key)?.snapshot ?? empty;
+  };
+  const invalidate = function invalidate(key?: string, changeId?: string) {
     if (disposed) {
       return;
     }
     synchronize();
     invalidateKeys(key === undefined ? allKeys() : [normalizeTaskKey(key)], true, changeId);
-  }
-  function invalidateTask(taskId: string, changeId?: string) {
+  };
+  const invalidateTask = function invalidateTask(taskId: string, changeId?: string) {
     if (disposed) {
       return;
     }
@@ -160,87 +164,89 @@ export function createTaskPreviews(
       );
     });
     invalidateKeys(keys, true, changeId);
-  }
-  function load(rawKey: string, speculate = false): Promise<void> {
-    if (disposed) {
-      return Promise.resolve();
-    }
-    synchronize();
-    const key = normalizeTaskKey(rawKey);
-    const snapshot = read(key);
-    if (snapshot.current) {
-      const entry = retained.get(key);
-      if (entry) {
-        retained.delete(key);
-        retained.set(key, entry);
+  };
+  const scheduler = {
+    load(rawKey: string, speculate = false): Promise<void> {
+      if (disposed) {
+        return Promise.resolve();
       }
-      return Promise.resolve();
-    }
-    const existing = requests.get(key);
-    if (existing) {
-      return existing.promise;
-    }
-    const request: Request = { epoch, promise: Promise.resolve() };
-    requests.set(key, request);
-    if (speculate) {
-      speculative.add(request);
-    }
-    // Do not reserialize retained descriptions on request start.
-    const loading = { ...snapshot, current: false, error: null, isLoading: true };
-    if (listeners.has(key)) {
-      active.set(key, loading);
-    }
-    const canPublish = () =>
-      !disposed && requests.get(key) === request && readEpoch() === request.epoch;
-    request.promise = Promise.resolve()
-      .then(() => (canPublish() ? fetchTask(key) : null))
-      .then((data) => {
-        if (!canPublish()) {
-          return;
+      synchronize();
+      const key = normalizeTaskKey(rawKey);
+      const snapshot = read(key);
+      if (snapshot.current) {
+        const entry = retained.get(key);
+        if (entry) {
+          retained.delete(key);
+          retained.set(key, entry);
         }
-        // A transport result with the wrong key is not usable matching data.
-        if (data && normalizeTaskKey(data.key) !== key) {
-          throw new Error(`Task lookup did not match ${key}`);
-        }
-        return void publish(key, { current: true, data, error: null, isLoading: false });
-      })
-      .catch((previewError: unknown) => {
-        if (canPublish()) {
-          publish(key, {
-            ...snapshot,
-            current: false,
-            error: errorMessage(previewError),
-            isLoading: false,
-          });
-        }
-      })
-      .finally(() => {
-        if (requests.get(key) === request) {
-          requests.delete(key);
-        }
-        speculative.delete(request);
-        pump();
-      });
-    notify(key);
-    return request.promise;
-  }
-  function pump() {
-    if (disposed) {
-      return;
-    }
-    synchronize();
-    while (queued.length && speculative.size < TASK_PREVIEW_SPECULATION) {
-      const key = queued.shift();
-      if (key === undefined) {
-        break;
+        return Promise.resolve();
       }
-      // Already-issued foreground reads are shared without consuming a new slot.
-      if (!requests.has(key) && !read(key).current) {
-        void load(key, true);
+      const existing = requests.get(key);
+      if (existing) {
+        return existing.promise;
       }
-    }
-  }
-  function warm(keys: readonly string[]) {
+      const request: Request = { epoch, promise: Promise.resolve() };
+      requests.set(key, request);
+      if (speculate) {
+        speculative.add(request);
+      }
+      // Do not reserialize retained descriptions on request start.
+      const loading = { ...snapshot, current: false, error: null, isLoading: true };
+      if (listeners.has(key)) {
+        active.set(key, loading);
+      }
+      const canPublish = () =>
+        !disposed && requests.get(key) === request && readEpoch() === request.epoch;
+      request.promise = Promise.resolve()
+        .then(() => (canPublish() ? fetchTask(key) : null))
+        .then((data) => {
+          if (!canPublish()) {
+            return;
+          }
+          // A transport result with the wrong key is not usable matching data.
+          if (data && normalizeTaskKey(data.key) !== key) {
+            throw new Error(`Task lookup did not match ${key}`);
+          }
+          return void publish(key, { current: true, data, error: null, isLoading: false });
+        })
+        .catch((previewError: unknown) => {
+          if (canPublish()) {
+            publish(key, {
+              ...snapshot,
+              current: false,
+              error: errorMessage(previewError),
+              isLoading: false,
+            });
+          }
+        })
+        .finally(() => {
+          if (requests.get(key) === request) {
+            requests.delete(key);
+          }
+          speculative.delete(request);
+          scheduler.pump();
+        });
+      notify(key);
+      return request.promise;
+    },
+    pump(): void {
+      if (disposed) {
+        return;
+      }
+      synchronize();
+      while (queued.length && speculative.size < TASK_PREVIEW_SPECULATION) {
+        const key = queued.shift();
+        if (key === undefined) {
+          break;
+        }
+        // Already-issued foreground reads are shared without consuming a new slot.
+        if (!requests.has(key) && !read(key).current) {
+          void scheduler.load(key, true);
+        }
+      }
+    },
+  };
+  const warm = function warm(keys: readonly string[]) {
     if (disposed) {
       return;
     }
@@ -249,8 +255,8 @@ export function createTaskPreviews(
       0,
       TASK_PREVIEW_SPECULATION,
     );
-    pump();
-  }
+    scheduler.pump();
+  };
   return {
     dispose() {
       disposed = true;
@@ -279,12 +285,12 @@ export function createTaskPreviews(
       requests.delete(key);
     },
     invalidateTask,
-    load: (key: string) => load(key),
+    load: (key: string) => scheduler.load(key),
     read,
     retention: () => ({ bytes, entries: retained.size }),
     subscribe(rawKey: string, listener: () => void) {
       if (disposed) {
-        return () => {};
+        return () => undefined;
       }
       const key = normalizeTaskKey(rawKey);
       const callbacks = listeners.get(key) ?? new Set<() => void>();
@@ -303,6 +309,6 @@ export function createTaskPreviews(
     },
     warm,
   };
-}
+};
 
 export type TaskPreviews = ReturnType<typeof createTaskPreviews>;

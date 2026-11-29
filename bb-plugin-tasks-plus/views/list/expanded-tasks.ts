@@ -14,7 +14,7 @@ interface ParsedStorage {
   isFutureVersion: boolean;
 }
 
-function readStorage(): ParsedStorage | null {
+const readStorage = function readStorage(): ParsedStorage | null {
   try {
     const raw = window.localStorage.getItem(EXPANDED_TASKS_STORAGE_KEY);
     if (raw === null) {
@@ -41,20 +41,20 @@ function readStorage(): ParsedStorage | null {
   } catch {
     return null;
   }
-}
+};
 
-function validIds(value: unknown): string[] {
+const validIds = function validIds(value: unknown): string[] {
   if (!Array.isArray(value)) {
     return [];
   }
   return [...new Set(value.filter((id): id is string => typeof id === "string"))];
-}
+};
 
-export function loadExpandedTasks(scope: string): Set<string> {
+export const loadExpandedTasks = function loadExpandedTasks(scope: string): Set<string> {
   return new Set(validIds(readStorage()?.scopes[scope]));
-}
+};
 
-export function storeExpandedTasks(
+export const storeExpandedTasks = function storeExpandedTasks(
   scope: string,
   ids: ReadonlySet<string>,
   knownIds: ReadonlySet<string>,
@@ -77,7 +77,7 @@ export function storeExpandedTasks(
   } catch {
     // The current expansion state remains usable without persistence.
   }
-}
+};
 
 interface SessionToggles {
   filterKey: string | null;
@@ -86,7 +86,7 @@ interface SessionToggles {
 
 const NO_OVERRIDES: ReadonlyMap<string, boolean> = new Map();
 
-export function useExpandedTasks(
+export const useExpandedTasks = function useExpandedTasks(
   scope: string,
   filterKey: string | null,
   knownIds: ReadonlySet<string>,
@@ -135,4 +135,4 @@ export function useExpandedTasks(
   );
 
   return { isExpanded, toggle };
-}
+};

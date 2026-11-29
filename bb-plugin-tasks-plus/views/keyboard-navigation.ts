@@ -1,38 +1,42 @@
 const NAV_ITEM = "[data-nav-item]";
 const COLUMN = "[data-board-column]";
 
-function navItems(scope: ParentNode): HTMLElement[] {
+const navItems = function navItems(scope: ParentNode): HTMLElement[] {
   return [...scope.querySelectorAll<HTMLElement>(NAV_ITEM)];
-}
+};
 
-function focusItem(item: HTMLElement | undefined): boolean {
+const focusItem = function focusItem(item: HTMLElement | undefined): boolean {
   if (item === undefined) {
     return false;
   }
   item.focus();
   item.scrollIntoView({ block: "nearest", inline: "nearest" });
   return true;
-}
+};
 
-function clamp(index: number, length: number): number {
+const clamp = function clamp(index: number, length: number): number {
   return Math.min(Math.max(index, 0), length - 1);
-}
+};
 
-export function focusedNavItem(container: HTMLElement | null): HTMLElement | null {
+export const focusedNavItem = function focusedNavItem(
+  container: HTMLElement | null,
+): HTMLElement | null {
   const active = document.activeElement;
   if (!(active instanceof HTMLElement) || !active.matches(NAV_ITEM)) {
     return null;
   }
   return container?.contains(active) ? active : null;
-}
+};
 
-export function focusedTaskKey(container: HTMLElement | null): string | null {
+export const focusedTaskKey = function focusedTaskKey(
+  container: HTMLElement | null,
+): string | null {
   return (
     focusedNavItem(container)?.closest<HTMLElement>("[data-task-key]")?.dataset.taskKey ?? null
   );
-}
+};
 
-function currentItem(
+const currentItem = function currentItem(
   container: HTMLElement,
   items: readonly HTMLElement[],
 ): HTMLElement | undefined {
@@ -42,9 +46,12 @@ function currentItem(
   }
   const task = active.closest("[data-task-key]");
   return items.find((item) => item === active || item.closest("[data-task-key]") === task);
-}
+};
 
-export function moveFocusInList(container: HTMLElement | null, delta: 1 | -1): boolean {
+export const moveFocusInList = function moveFocusInList(
+  container: HTMLElement | null,
+  delta: 1 | -1,
+): boolean {
   if (container === null) {
     return false;
   }
@@ -56,9 +63,12 @@ export function moveFocusInList(container: HTMLElement | null, delta: 1 | -1): b
   return focusItem(
     current === undefined ? items[0] : items[clamp(items.indexOf(current) + delta, items.length)],
   );
-}
+};
 
-export function moveFocusAcrossColumns(container: HTMLElement | null, delta: 1 | -1): boolean {
+export const moveFocusAcrossColumns = function moveFocusAcrossColumns(
+  container: HTMLElement | null,
+  delta: 1 | -1,
+): boolean {
   if (container === null) {
     return false;
   }
@@ -81,9 +91,12 @@ export function moveFocusAcrossColumns(container: HTMLElement | null, delta: 1 |
   const row = navItems(source).indexOf(current);
   const targetItems = navItems(target);
   return focusItem(targetItems[clamp(row, targetItems.length)]);
-}
+};
 
-export function moveFocusInColumn(container: HTMLElement | null, delta: 1 | -1): boolean {
+export const moveFocusInColumn = function moveFocusInColumn(
+  container: HTMLElement | null,
+  delta: 1 | -1,
+): boolean {
   if (container === null) {
     return false;
   }
@@ -94,4 +107,4 @@ export function moveFocusInColumn(container: HTMLElement | null, delta: 1 | -1):
   }
   const items = navItems(column);
   return focusItem(items[clamp(items.indexOf(current) + delta, items.length)]);
-}
+};

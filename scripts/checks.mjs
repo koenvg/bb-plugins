@@ -25,7 +25,7 @@ const rootScripts = [
 ];
 const command = ["bun", "--no-install", "run"];
 
-function options(args) {
+const options = function options(args) {
   const mode = args.shift();
   if (mode === "root" && args.length === 0) {
     return { packages: [], evidence: null };
@@ -67,9 +67,9 @@ function options(args) {
     throw new Error("Evidence must be outside the checkout");
   }
   return { packages, evidence };
-}
+};
 
-function runCheck(check, evidence) {
+const runCheck = function runCheck(check, evidence) {
   const result = { id: check.id, log: check.log, exitCode: null, signal: null, error: null };
   let log;
   try {
@@ -109,9 +109,9 @@ function runCheck(check, evidence) {
     }
   }
   return result;
-}
+};
 
-function main() {
+const main = function main() {
   const { packages, evidence } = options(process.argv.slice(2));
   const checks = [
     ...rootScripts.map((script) => ({ id: `root:${script}`, cwd: root, script })),
@@ -171,7 +171,7 @@ function main() {
     );
   }
   return passed ? 0 : 1;
-}
+};
 
 try {
   process.exitCode = main();

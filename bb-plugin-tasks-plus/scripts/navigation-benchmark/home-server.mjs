@@ -73,7 +73,7 @@ await runLocalHarness({
       await write("build.json", graph.metafile);
       const css = await compile(await readFile(join(tasks, "tests/preview.css"), "utf8"), {
         base: join(tasks, "tests"),
-        onDependency() {},
+        onDependency: () => undefined,
       });
       const scanner = new Scanner({
         sources: [
@@ -105,6 +105,7 @@ await runLocalHarness({
         rows: 413,
       });
       let signalIndex = backend.harness.realtimeSignals.length;
+      let origin;
       server = createServer(async (req, res) => {
         try {
           if (req.headers.host !== new URL(origin).host) {
@@ -171,7 +172,7 @@ await runLocalHarness({
         }
         return promise;
       })();
-      const origin = `http://127.0.0.1:${server.address().port}`;
+      origin = `http://127.0.0.1:${server.address().port}`;
       await write("ownership.json", {
         database: backend.databasePath,
         origin,

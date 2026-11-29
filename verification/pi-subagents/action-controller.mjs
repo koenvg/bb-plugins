@@ -10,7 +10,7 @@ const systemClock = {
  * validator must check canonical session/run/item identity and normal outcomes.
  * Timely cleanup is a controller result, never an installed acceptance claim.
  */
-export async function controlAction({
+export const controlAction = async function controlAction({
   threadId,
   limitMs,
   stopReserveMs,
@@ -95,4 +95,4 @@ export async function controlAction({
     dispatchAbort.abort();
     cleanupAbort.abort();
   }
-}
+};

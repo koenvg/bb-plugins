@@ -9,7 +9,7 @@ export interface CreatorBackfillReport {
   skipped: { taskId: string; reason: string }[];
 }
 
-export function parseCreatorSource(description: string): CreatorSource {
+export const parseCreatorSource = function parseCreatorSource(description: string): CreatorSource {
   const sources = description
     .split(/\r?\n/)
     .filter((line) => /^\s*Source(?: discussion)?:?\s+/i.test(line));
@@ -32,9 +32,11 @@ export function parseCreatorSource(description: string): CreatorSource {
   }
   const [threadId] = ids;
   return ids.size === 1 && threadId ? { threadId } : { reason: "ambiguous" };
-}
+};
 
-function backfillCreatorThreads(db: PluginDatabase): CreatorBackfillReport {
+const backfillCreatorThreads = function backfillCreatorThreads(
+  db: PluginDatabase,
+): CreatorBackfillReport {
   const report: CreatorBackfillReport = { backfilled: 0, skipped: [] };
   const update = db.prepare<[string, string]>(
     "UPDATE tasks SET created_by_thread_id = ? WHERE id = ?",
@@ -53,7 +55,7 @@ function backfillCreatorThreads(db: PluginDatabase): CreatorBackfillReport {
     }
   }
   return report;
-}
+};
 
 const MIGRATIONS = [
   `
@@ -472,7 +474,9 @@ const MIGRATIONS = [
   `,
 ] as const;
 
-export function initializeTasksSchema(db: PluginDatabase): CreatorBackfillReport | undefined {
+export const initializeTasksSchema = function initializeTasksSchema(
+  db: PluginDatabase,
+): CreatorBackfillReport | undefined {
   db.pragma("foreign_keys = ON");
   db.exec(`
     CREATE TABLE IF NOT EXISTS schema_version (
@@ -505,4 +509,4 @@ export function initializeTasksSchema(db: PluginDatabase): CreatorBackfillReport
 
   migrate();
   return backfill;
-}
+};

@@ -5,7 +5,9 @@ type SdkThread = Awaited<ReturnType<BbPluginApi["sdk"]["threads"]["get"]>>;
 export type ThreadActivity = Pick<SdkThread, "status" | "activeBackgroundAgentCount">;
 type ActivityExecution = Exclude<TaskThreadLiveStatus, "completed">;
 
-export function projectThreadActivity(thread: ThreadActivity): ActivityExecution {
+export const projectThreadActivity = function projectThreadActivity(
+  thread: ThreadActivity,
+): ActivityExecution {
   switch (thread.status) {
     case "error":
       return "failed";
@@ -18,4 +20,4 @@ export function projectThreadActivity(thread: ThreadActivity): ActivityExecution
     case "idle":
       return thread.activeBackgroundAgentCount > 0 ? "working" : "idle";
   }
-}
+};

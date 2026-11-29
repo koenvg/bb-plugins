@@ -25,7 +25,7 @@ const keys = (slot: ReturnType<typeof setup>) =>
     (el) => el.dataset.taskKey,
   );
 const title = (slot: ReturnType<typeof setup>) => slot.getByRole("textbox", { name: "Task title" });
-async function cleared(slot: ReturnType<typeof setup>) {
+const cleared = async function cleared(slot: ReturnType<typeof setup>) {
   await waitFor(() =>
     expect(slot.inspection.navigateCalls.at(-1)).toMatchObject({
       options: { replace: true, subPath: "all" },
@@ -34,14 +34,14 @@ async function cleared(slot: ReturnType<typeof setup>) {
   await acceptNavigation(slot);
   expect(slot.getByText(prompt)).toBeTruthy();
   expect(slot.container.querySelector('[aria-current="true"]')).toBeNull();
-}
-function statusFilter() {
+};
+const statusFilter = function statusFilter() {
   storeListPreference("all", {
     collapsedStatuses: [],
     filters: { labelNames: [], priorities: [], statuses: ["todo"] },
     sort: "priority",
   });
-}
+};
 const parent = { ...(tasks[0] ?? missingValue("Expected tasks[0]")), status: "done" as const };
 const child = {
   ...(tasks[1] ?? missingValue("Expected tasks[1]")),
@@ -49,7 +49,7 @@ const child = {
   priority: "urgent" as const,
 };
 const nested = [parent, child, tasks[2] ?? missingValue("Expected tasks[2]")];
-function nestedRpc(raw: unknown) {
+const nestedRpc = function nestedRpc(raw: unknown) {
   const input = rpcInput(raw);
   return {
     nextCursor: null,
@@ -59,7 +59,7 @@ function nestedRpc(raw: unknown) {
         ? [child, tasks[2] ?? missingValue("Expected tasks[2]")]
         : nested,
   };
-}
+};
 
 describe("ongoing browse selection", () => {
   it("selects a child without changing custom sort, dimmed parent grouping or counts, then clears on collapse", async () => {

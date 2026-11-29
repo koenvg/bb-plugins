@@ -25,14 +25,16 @@ const LABELS: Record<ThreadExecution, string> = {
 };
 const CHIP = `rounded-md border border-border px-1.5 py-px text-muted-foreground ${COARSE_POINTER_TEXT_SM_CLASS}`;
 
-export function threadBuckets(threads: TaskWorkStatus["threads"]) {
+export const threadBuckets = function threadBuckets(threads: TaskWorkStatus["threads"]) {
   return EXECUTION_ORDER.flatMap((execution) => {
     const count = threads.filter((thread) => thread.execution === execution).length;
     return count ? [{ execution, count, text: `${count} ${LABELS[execution]}` }] : [];
   });
-}
+};
 /** Only current observations may claim activity. Removed threads are not idle agents. */
-export function threadActivity(meta: TaskWorkStatus | undefined): "running" | "idle" | undefined {
+export const threadActivity = function threadActivity(
+  meta: TaskWorkStatus | undefined,
+): "running" | "idle" | undefined {
   if (meta?.availability !== "available") {
     return undefined;
   }
@@ -43,7 +45,7 @@ export function threadActivity(meta: TaskWorkStatus | undefined): "running" | "i
   return existing.length > 0 && existing.every((thread) => thread.execution === "idle")
     ? "idle"
     : undefined;
-}
+};
 
 export const ThreadActivitySummary = ({
   statuses,

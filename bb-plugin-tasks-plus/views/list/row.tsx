@@ -42,98 +42,6 @@ interface TaskRowProps {
   onOpenMenuChange: (menu: RowMenu | null) => void;
 }
 
-export const TaskRow = memo(function TaskRow({
-  task,
-  meta,
-  project,
-  showProject,
-  projectLabels,
-  onEdit,
-  onOpen,
-  pending,
-  referenceDate = localIsoDate(0),
-  selected = false,
-  depth = 0,
-  dimmed = false,
-  expanded = false,
-  onToggleExpanded,
-  subProgress,
-  openMenu,
-  onOpenMenuChange,
-}: TaskRowProps) {
-  const openButtonRef = useRef<HTMLButtonElement>(null);
-
-  return (
-    <TaskContextMenu
-      task={task}
-      onEdit={onEdit}
-      projectLabels={projectLabels}
-      referenceDate={referenceDate}
-    >
-      <div
-        data-task-key={task.key}
-        data-selected={selected || undefined}
-        data-dimmed={dimmed || undefined}
-        data-agent-state={threadActivity(meta)}
-        data-depth={depth}
-        aria-busy={pending || undefined}
-        className={cn(
-          "task-list-row relative grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 border-b border-border-hairline px-3.5 py-1.5 text-left transition-opacity hover:bg-state-hover",
-          "pointer-coarse:min-h-11",
-          onToggleExpanded !== undefined && "pointer-coarse:pl-12",
-          depth === 1 && "pl-9 pointer-coarse:pl-14",
-          dimmed && "opacity-50",
-          pending && "opacity-70",
-          selected && "bg-state-active",
-        )}
-      >
-        <button
-          ref={openButtonRef}
-          type="button"
-          data-nav-item
-          aria-label={`Open ${task.key}: ${task.title}`}
-          aria-current={selected ? "true" : undefined}
-          onClick={onOpen}
-          className="absolute inset-0 rounded-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
-        />
-        {onToggleExpanded !== undefined ? (
-          <button
-            type="button"
-            aria-expanded={expanded}
-            aria-label={`${expanded ? "Collapse" : "Expand"} subtasks of ${task.key}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              onToggleExpanded();
-            }}
-            className="absolute left-0.5 top-1/2 z-10 flex size-3.5 pointer-coarse:size-11 -translate-y-1/2 items-center justify-center rounded-sm text-subtle-foreground hover:bg-state-active hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          >
-            <Icon
-              name="ChevronRight"
-              className={cn(
-                "task-list-expand-icon size-3 transition-transform motion-reduce:transition-none",
-                expanded && "rotate-90",
-              )}
-            />
-          </button>
-        ) : null}
-        <RowContents
-          task={task}
-          meta={meta}
-          project={project}
-          showProject={showProject}
-          projectLabels={projectLabels}
-          onEdit={onEdit}
-          subProgress={subProgress}
-          referenceDate={referenceDate}
-          openMenu={openMenu}
-          onOpenMenuChange={onOpenMenuChange}
-          openButtonRef={openButtonRef}
-        />
-      </div>
-    </TaskContextMenu>
-  );
-});
-
 const RowContents = memo(function RowContents({
   task,
   meta,
@@ -256,6 +164,98 @@ const RowContents = memo(function RowContents({
         </span>
       </div>
     </>
+  );
+});
+
+export const TaskRow = memo(function TaskRow({
+  task,
+  meta,
+  project,
+  showProject,
+  projectLabels,
+  onEdit,
+  onOpen,
+  pending,
+  referenceDate = localIsoDate(0),
+  selected = false,
+  depth = 0,
+  dimmed = false,
+  expanded = false,
+  onToggleExpanded,
+  subProgress,
+  openMenu,
+  onOpenMenuChange,
+}: TaskRowProps) {
+  const openButtonRef = useRef<HTMLButtonElement>(null);
+
+  return (
+    <TaskContextMenu
+      task={task}
+      onEdit={onEdit}
+      projectLabels={projectLabels}
+      referenceDate={referenceDate}
+    >
+      <div
+        data-task-key={task.key}
+        data-selected={selected || undefined}
+        data-dimmed={dimmed || undefined}
+        data-agent-state={threadActivity(meta)}
+        data-depth={depth}
+        aria-busy={pending || undefined}
+        className={cn(
+          "task-list-row relative grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 border-b border-border-hairline px-3.5 py-1.5 text-left transition-opacity hover:bg-state-hover",
+          "pointer-coarse:min-h-11",
+          onToggleExpanded !== undefined && "pointer-coarse:pl-12",
+          depth === 1 && "pl-9 pointer-coarse:pl-14",
+          dimmed && "opacity-50",
+          pending && "opacity-70",
+          selected && "bg-state-active",
+        )}
+      >
+        <button
+          ref={openButtonRef}
+          type="button"
+          data-nav-item
+          aria-label={`Open ${task.key}: ${task.title}`}
+          aria-current={selected ? "true" : undefined}
+          onClick={onOpen}
+          className="absolute inset-0 rounded-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+        />
+        {onToggleExpanded !== undefined ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-label={`${expanded ? "Collapse" : "Expand"} subtasks of ${task.key}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleExpanded();
+            }}
+            className="absolute left-0.5 top-1/2 z-10 flex size-3.5 pointer-coarse:size-11 -translate-y-1/2 items-center justify-center rounded-sm text-subtle-foreground hover:bg-state-active hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            <Icon
+              name="ChevronRight"
+              className={cn(
+                "task-list-expand-icon size-3 transition-transform motion-reduce:transition-none",
+                expanded && "rotate-90",
+              )}
+            />
+          </button>
+        ) : null}
+        <RowContents
+          task={task}
+          meta={meta}
+          project={project}
+          showProject={showProject}
+          projectLabels={projectLabels}
+          onEdit={onEdit}
+          subProgress={subProgress}
+          referenceDate={referenceDate}
+          openMenu={openMenu}
+          onOpenMenuChange={onOpenMenuChange}
+          openButtonRef={openButtonRef}
+        />
+      </div>
+    </TaskContextMenu>
   );
 });
 // Bind per-task actions here. All meaningful action inputs stay explicit.

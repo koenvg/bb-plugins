@@ -30,15 +30,15 @@ export type ResolvedTasksRoute =
       taskKey?: string;
     };
 
-function decodeSegment(segment: string): string {
+const decodeSegment = function decodeSegment(segment: string): string {
   try {
     return decodeURIComponent(segment);
   } catch {
     return segment;
   }
-}
+};
 
-export function parseTasksRoute(rawSubPath: string): TasksRoute {
+export const parseTasksRoute = function parseTasksRoute(rawSubPath: string): TasksRoute {
   const subPath = rawSubPath.split("/").map(decodeSegment).join("/");
   const queryIndex = subPath.indexOf("?");
   const path = queryIndex === -1 ? subPath : subPath.slice(0, queryIndex);
@@ -78,9 +78,9 @@ export function parseTasksRoute(rawSubPath: string): TasksRoute {
     view: view === "board" || view === "list" ? view : null,
     ...(view === "board" ? {} : selection),
   };
-}
+};
 
-export function tasksRouteToSubPath(route: TasksRoute): string {
+export const tasksRouteToSubPath = function tasksRouteToSubPath(route: TasksRoute): string {
   if (route.kind === "entry") {
     return "";
   }
@@ -106,7 +106,7 @@ export function tasksRouteToSubPath(route: TasksRoute): string {
   }
   const path = route.kind === "project" ? route.projectId : route.kind;
   return query.size ? `${path}?${query}` : path;
-}
+};
 
 /** Only embedded task links are adapted; every other destination keeps host navigation. */
 export const TaskLinkNavigationContext = createContext<((taskKey: string) => void) | null>(null);
@@ -115,7 +115,7 @@ export interface TasksNavigation {
   go: (route: TasksRoute, options?: { replace?: boolean }) => void;
 }
 
-export function useTasksNavigation(): TasksNavigation {
+export const useTasksNavigation = function useTasksNavigation(): TasksNavigation {
   const navigate = useBbNavigate();
   const transition = useTasksSession();
   const openTask = useContext(TaskLinkNavigationContext);
@@ -140,9 +140,9 @@ export function useTasksNavigation(): TasksNavigation {
     }),
     [navigate, transition, openTask],
   );
-}
+};
 
-export function openTaskInSidePanel(
+export const openTaskInSidePanel = function openTaskInSidePanel(
   navigate: ReturnType<typeof useBbNavigate>,
   panel: ExperimentalPanelController,
   taskKey: string,
@@ -157,4 +157,4 @@ export function openTaskInSidePanel(
       subPath: tasksRouteToSubPath({ kind: "task", taskKey }),
     });
   }
-}
+};

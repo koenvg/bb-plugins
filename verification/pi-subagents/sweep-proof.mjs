@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { assessSweepWitness } from "./sweep-witness.mjs";
+const no = (reason) => ({ proved: false, reason });
 
 /** Derive proof from raw public events and correlated process rows. These are
  * trusted coordinator inputs, not authenticated by this data-only function. */
-export function proveSweepTarget(scope, receipt, snapshot) {
-  const no = (reason) => ({ proved: false, reason });
+export const proveSweepTarget = function proveSweepTarget(scope, receipt, snapshot) {
   if (
     typeof receipt?.raw !== "string" ||
     Buffer.byteLength(receipt.raw) > 32_768 ||
@@ -95,4 +95,4 @@ export function proveSweepTarget(scope, receipt, snapshot) {
         roots?.length === 1,
     },
   });
-}
+};

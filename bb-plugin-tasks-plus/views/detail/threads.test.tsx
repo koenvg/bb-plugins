@@ -44,7 +44,7 @@ const task = makeTask({
   title: "Ship the PR pill",
 });
 
-function taskThreadRow(id: string, threadId: string, title: string) {
+const taskThreadRow = function taskThreadRow(id: string, threadId: string, title: string) {
   return {
     attachedAt: "2026-07-15T00:00:00.000Z",
     id,
@@ -55,9 +55,9 @@ function taskThreadRow(id: string, threadId: string, title: string) {
     title,
     updatedAt: "2026-07-15T00:00:00.000Z",
   };
-}
+};
 
-function detailRpc(overrides: Record<string, unknown> = {}) {
+const detailRpc = function detailRpc(overrides: Record<string, unknown> = {}) {
   return {
     getTaskByKey: () => ({ task }),
     listAttachments: () => ({ attachments: [] }),
@@ -91,7 +91,7 @@ function detailRpc(overrides: Record<string, unknown> = {}) {
     sidebarSummary: () => ({ projects: [] }),
     ...overrides,
   };
-}
+};
 
 describe("task detail pull request pills", () => {
   it("links a thread's pull request as a keyboard-reachable anchor", async () => {
@@ -230,10 +230,10 @@ describe("task detail pull request pills", () => {
   });
 });
 
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
-}
+};
 
 interface RefreshObservation {
   stage: string;

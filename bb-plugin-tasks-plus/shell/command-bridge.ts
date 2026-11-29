@@ -10,19 +10,19 @@ const navigators: BbNavigate[] = [];
 let intentListener: IntentListener | null = null;
 let pendingIntent: PanelIntent | null = null;
 
-function currentNavigator(): BbNavigate | undefined {
+const currentNavigator = function currentNavigator(): BbNavigate | undefined {
   return navigators[navigators.length - 1];
-}
+};
 
-export function canRunTasksCommand(): boolean {
+export const canRunTasksCommand = function canRunTasksCommand(): boolean {
   return currentNavigator() !== undefined;
-}
+};
 
-export function openTasksPanel(subPath: string): void {
+export const openTasksPanel = function openTasksPanel(subPath: string): void {
   currentNavigator()?.toPluginPanel("tasks", { subPath });
-}
+};
 
-export function sendPanelIntent(intent: PanelIntent): void {
+export const sendPanelIntent = function sendPanelIntent(intent: PanelIntent): void {
   if (intentListener !== null) {
     intentListener(intent);
     return;
@@ -33,9 +33,9 @@ export function sendPanelIntent(intent: PanelIntent): void {
   }
   pendingIntent = intent;
   navigate.toPluginPanel("tasks");
-}
+};
 
-export function useCommandNavigator(): void {
+export const useCommandNavigator = function useCommandNavigator(): void {
   const navigate = useBbNavigate();
   useEffect(() => {
     navigators.push(navigate);
@@ -43,9 +43,9 @@ export function useCommandNavigator(): void {
       navigators.splice(navigators.lastIndexOf(navigate), 1);
     };
   }, [navigate]);
-}
+};
 
-export function usePanelIntents(listener: IntentListener): void {
+export const usePanelIntents = function usePanelIntents(listener: IntentListener): void {
   useEffect(() => {
     intentListener = listener;
     if (pendingIntent !== null) {
@@ -59,4 +59,4 @@ export function usePanelIntents(listener: IntentListener): void {
       }
     };
   }, [listener]);
-}
+};

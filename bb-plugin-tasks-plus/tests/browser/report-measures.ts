@@ -1,4 +1,4 @@
-export function reportMeasures() {
+export const reportMeasures = function reportMeasures() {
   const root = document.querySelector<HTMLElement>(".md-document");
   const prose = root?.querySelector<HTMLElement>(".mr-prose");
   const panel = root?.closest(".attachment-preview");
@@ -9,11 +9,12 @@ export function reportMeasures() {
   }
   const codeStyle = getComputedStyle(code);
   const styles = getComputedStyle(prose);
-  const local = (element: Element) => ({
-    overflow: getComputedStyle(element).overflowX,
-    scrollWidth: element.scrollWidth,
-    width: element.clientWidth,
-  });
+  const measure = (selector: string) =>
+    Array.from(prose.querySelectorAll(selector), (element) => ({
+      overflow: getComputedStyle(element).overflowX,
+      scrollWidth: element.scrollWidth,
+      width: element.clientWidth,
+    }));
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
   const context = canvas.getContext("2d", { willReadFrequently: true });
@@ -34,13 +35,13 @@ export function reportMeasures() {
     }
     return Array.from(context.getImageData(0, 0, 1, 1).data);
   };
+  const channelWeights = [0.2126, 0.7152, 0.0722];
   const luminance = (rgba: number[]) =>
     rgba.slice(0, 3).reduce((sum, value, index) => {
       const v = value / 255;
       return (
         sum +
-        (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) *
-          ([0.2126, 0.7152, 0.0722][index] ?? 0)
+        (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) * (channelWeights[index] ?? 0)
       );
     }, 0);
   const contrast = (element: Element) => {
@@ -65,7 +66,7 @@ export function reportMeasures() {
       scrollHeight: body.scrollHeight,
     },
     bodyContrast: contrast(prose),
-    code: Array.from(prose.querySelectorAll("pre")).map(local),
+    code: measure("pre"),
     codeFont: codeStyle.fontFamily,
     codeLineHeight: codeStyle.lineHeight,
     codeSize: codeStyle.fontSize,
@@ -99,7 +100,7 @@ export function reportMeasures() {
       width: prose.clientWidth,
     },
     radius: codeStyle.borderRadius,
-    tables: Array.from(prose.querySelectorAll(".mr-table-scroll")).map(local),
+    tables: measure(".mr-table-scroll"),
     tokens: Array.from(prose.querySelectorAll("pre .token")).map((token) => ({
       class: token.className,
       text: token.textContent,
@@ -107,9 +108,9 @@ export function reportMeasures() {
     })),
     viewport: innerWidth,
   };
-}
+};
 
-export function sentinelMeasures() {
+export const sentinelMeasures = function sentinelMeasures() {
   return Array.from(
     document.querySelectorAll(
       ".fixture-editor h2, .fixture-editor p, .fixture-editor code, .fixture-chat h2, .fixture-chat pre, .fixture-chat code, .fixture-chat td",
@@ -127,4 +128,4 @@ export function sentinelMeasures() {
       weight: style.fontWeight,
     };
   });
-}
+};

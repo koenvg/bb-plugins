@@ -22,7 +22,7 @@ afterEach(async () => {
   }
 });
 
-async function fixture() {
+const fixture = async function fixture() {
   const get = vi.fn(() =>
     Promise.try(() => makeThreadResponse({ id: "thr_creator", status: "idle" })),
   );
@@ -53,7 +53,7 @@ async function fixture() {
     ).tasks;
   };
   return { ...host, store, project, cli, create, list, get };
-}
+};
 
 describe("creator attribution without dependency policy", () => {
   it("captures open CLI context, retains full attribution and allows todo", async () => {

@@ -26,7 +26,7 @@ const usage = `Use Bun to run scripts/sdk.mjs:
 Alignment previews by default. Apply requires separate dependency-write approval.
 Preview may query npm publication metadata. Neither command activates plugins.`;
 
-function request(args) {
+const request = function request(args) {
   const mode = args.shift();
   if (!["audit", "align"].includes(mode)) {
     throw new Error(usage);
@@ -87,9 +87,9 @@ function request(args) {
     ownedCheckout: values["--owned-checkout"],
     evidence: values["--evidence"],
   };
-}
+};
 
-function run(command, cwd = root, env = process.env) {
+const run = function run(command, cwd = root, env = process.env) {
   const child = spawnSync(command[0], command.slice(1), {
     cwd,
     env,
@@ -105,24 +105,24 @@ function run(command, cwd = root, env = process.env) {
     stdout: child.stdout ?? "",
     stderr: child.stderr ?? "",
   };
-}
+};
 
-function passed(result) {
+const passed = function passed(result) {
   return result.exitCode === 0 && result.signal === null && result.error === null;
-}
+};
 
-function git(path, ...args) {
+const git = function git(path, ...args) {
   return execFileSync("git", args, { cwd: path, encoding: "utf8" });
-}
+};
 
-function manifest(path) {
+const manifest = function manifest(path) {
   if (!lstatSync(path).isFile()) {
     throw new Error(`Manifest must be a regular file: ${path}`);
   }
   return JSON.parse(readFileSync(path, "utf8"));
-}
+};
 
-function discover(path, selections, purpose) {
+const discover = function discover(path, selections, purpose) {
   const workspace = manifest(join(path, "package.json"));
   let patterns = workspace.workspaces;
   if (!Object.hasOwn(workspace, "workspaces")) {
@@ -162,17 +162,17 @@ function discover(path, selections, purpose) {
   return selections.length
     ? selections.map((name) => packages.find(({ directory }) => directory === name))
     : packages;
-}
+};
 
-function declarations(pkg) {
+const declarations = function declarations(pkg) {
   return {
     sdk: pkg.devDependencies?.[sdk] ?? pkg.dependencies?.[sdk] ?? null,
     runtimeAlias: pkg.dependencies?.[runtime] ?? pkg.devDependencies?.[runtime] ?? null,
     engines: pkg.engines ?? {},
   };
-}
+};
 
-function observe(path, packages) {
+const observe = function observe(path, packages) {
   const status = git(path, "status", "--porcelain=v1", "--untracked-files=all");
   return {
     path,
@@ -193,22 +193,22 @@ function observe(path, packages) {
       };
     }),
   };
-}
+};
 
-function worktrees() {
+const worktrees = function worktrees() {
   return git(root, "worktree", "list", "--porcelain", "-z")
     .split("\0")
     .filter((field) => field.startsWith("worktree "))
     .map((field) => field.slice(9));
-}
+};
 
-function outsideCheckouts(path) {
+const outsideCheckouts = function outsideCheckouts(path) {
   if (worktrees().some((checkout) => path === checkout || path.startsWith(checkout + sep))) {
     throw new Error(`Path must be outside all checkouts: ${path}`);
   }
-}
+};
 
-function applyAuthority(input) {
+const applyAuthority = function applyAuthority(input) {
   if (
     realpathSync(input.ownedCheckout) !== root ||
     realpathSync(git(process.cwd(), "rev-parse", "--show-toplevel").trim()) !== root
@@ -240,9 +240,9 @@ function applyAuthority(input) {
   if (!lstatSync(join(root, "bun.lock")).isFile()) {
     throw new Error("Missing regular root bun.lock");
   }
-}
+};
 
-function reconcileAlias(pkg, original) {
+const reconcileAlias = function reconcileAlias(pkg, original) {
   const version = declarations(pkg).sdk;
   if (typeof version !== "string" || !Bun.semver.satisfies(version, "*")) {
     throw new Error("Official projection did not produce an SDK version");
@@ -252,13 +252,13 @@ function reconcileAlias(pkg, original) {
       pkg[group][runtime] = `npm:${sdk}@${version}`;
     }
   }
-}
+};
+const rest = (pkg) =>
+  Object.fromEntries(
+    Object.entries(pkg).filter(([key]) => !["dependencies", "devDependencies"].includes(key)),
+  );
 
-function changes(original, projected) {
-  const rest = (pkg) =>
-    Object.fromEntries(
-      Object.entries(pkg).filter(([key]) => !["dependencies", "devDependencies"].includes(key)),
-    );
+const changes = function changes(original, projected) {
   if (!isDeepStrictEqual(rest(original), rest(projected))) {
     throw new Error("Official projection changed engines or unrelated manifest fields");
   }
@@ -271,9 +271,9 @@ function changes(original, projected) {
         return from === to ? [] : [{ field: `${group}.${name}`, from, to }];
       }),
   );
-}
+};
 
-function project(packages, report) {
+const project = function project(packages, report) {
   const temporaryRoot = realpathSync(tmpdir());
   outsideCheckouts(temporaryRoot);
   const scratch = mkdtempSync(join(temporaryRoot, "bb-sdk-preview-"));
@@ -335,13 +335,13 @@ function project(packages, report) {
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
-}
+};
+const localCli = (pkg) => join(pkg.path, "node_modules/.bin/bb");
 
-function alignmentStages(packages, evidence) {
+const alignmentStages = function alignmentStages(packages, evidence) {
   const localCliPackages = packages.filter(
     (pkg) => pkg.manifest.devDependencies?.["bb-app"] ?? pkg.manifest.dependencies?.["bb-app"],
   );
-  const localCli = (pkg) => join(pkg.path, "node_modules/.bin/bb");
   const stages = [
     ...packages.map((pkg) => ({
       id: `sync:${pkg.directory}`,
@@ -416,9 +416,9 @@ function alignmentStages(packages, evidence) {
     })),
   );
   return stages.map((stage) => ({ cwd: root, ...stage, status: "skipped", result: null }));
-}
+};
 
-function align(input, report) {
+const align = function align(input, report) {
   const packages = discover(root, input.packages, input.kind);
   if (input.kind === "apply") {
     applyAuthority(input);
@@ -473,9 +473,9 @@ function align(input, report) {
     report.diff = git(root, "diff", "--binary");
     report.finalStatus = git(root, "status", "--porcelain=v1", "--untracked-files=all");
   }
-}
+};
 
-function main(report) {
+const main = function main(report) {
   if (process.argv.slice(2).join(" ") === "--help") {
     report.usage = usage;
     return true;
@@ -501,7 +501,7 @@ function main(report) {
   return report.checkouts.every(
     (checkout) => !checkout.error && checkout.packages.every((pkg) => pkg.status === "current"),
   );
-}
+};
 
 const report = { kind: null, host: null, checkouts: [], projections: [], stages: [], error: null };
 try {

@@ -46,7 +46,7 @@ const previews = [
     marker: "/app.js",
   },
 ];
-function start(preview, parent, port, args = [], preload, runtime) {
+const start = function start(preview, parent, port, args = [], preload, runtime) {
   const env = { ...process.env, TMPDIR: parent, TMP: parent, TEMP: parent };
   delete env.BB_FIXTURE_RUN_DIR;
   delete env.BB_FIXTURE_PORT;
@@ -114,7 +114,7 @@ function start(preview, parent, port, args = [], preload, runtime) {
       }
     },
   };
-}
+};
 for (const preview of previews) {
   test(`${preview.name} real ephemeral bind, strict refusal and owned cleanup`, async () => {
     const parent = await mkdtemp(join(tmpdir(), "preview-contract-"));

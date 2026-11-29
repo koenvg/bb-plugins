@@ -1,11 +1,12 @@
 import type { Folder } from "../shared/contract.js";
 
-export function folderPath(folder: Folder, folders: Folder[]): string {
+export const folderPath = function folderPath(folder: Folder, folders: Folder[]): string {
   const names = [folder.name];
   const seen = new Set([folder.id]);
   let parentId = folder.parentFolderId;
   while (parentId !== null && !seen.has(parentId)) {
-    const parent = folders.find((candidate) => candidate.id === parentId);
+    const id = parentId;
+    const parent = folders.find((candidate) => candidate.id === id);
     if (!parent) {
       break;
     }
@@ -14,4 +15,4 @@ export function folderPath(folder: Folder, folders: Folder[]): string {
     parentId = parent.parentFolderId;
   }
   return names.join(" / ");
-}
+};

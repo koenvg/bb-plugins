@@ -21,9 +21,9 @@ const stopActivation = (event: React.KeyboardEvent) => {
     event.stopPropagation();
   }
 };
-function identity(pr: WorkPr) {
+const identity = function identity(pr: WorkPr) {
   return `${new URL(pr.url).pathname.split("/").slice(1, 3).join("/")} #${pr.number}`;
-}
+};
 const GitHubLink = ({ pr, compact = false }: { pr: WorkPr; compact?: boolean }) => {
   return (
     <a
@@ -61,16 +61,16 @@ const freshnessSubscriptions = new Set<FreshnessSubscription>();
 let freshnessTimer: ReturnType<typeof setTimeout> | undefined;
 let scheduledChange = Infinity;
 
-function scheduleFreshnessCheck(at: number) {
+const scheduleFreshnessCheck = function scheduleFreshnessCheck(at: number) {
   if (at >= scheduledChange) {
     return;
   }
   clearTimeout(freshnessTimer);
   scheduledChange = at;
   freshnessTimer = setTimeout(recheckFreshness, Math.min(at - Date.now(), 2 ** 31 - 1));
-}
+};
 
-function recheckFreshness() {
+const recheckFreshness = function recheckFreshness() {
   scheduledChange = Infinity;
   freshnessTimer = undefined;
   let nextChange = Infinity;
@@ -79,13 +79,13 @@ function recheckFreshness() {
     subscription.notify();
   }
   scheduleFreshnessCheck(nextChange);
-}
+};
 
-function createFreshnessSnapshot(items: readonly WorkPr[]) {
+const createFreshnessSnapshot = function createFreshnessSnapshot(items: readonly WorkPr[]) {
   let sampledAt = -Infinity;
   let nextChange = -Infinity;
   let snapshot = items;
-  function read() {
+  const read = function read() {
     const now = Date.now();
     if (now >= sampledAt && now < nextChange) {
       return snapshot;
@@ -105,7 +105,7 @@ function createFreshnessSnapshot(items: readonly WorkPr[]) {
       Infinity,
     );
     return snapshot;
-  }
+  };
   return {
     read,
     subscribe(notify: () => void) {
@@ -129,12 +129,14 @@ function createFreshnessSnapshot(items: readonly WorkPr[]) {
       };
     },
   };
-}
+};
 
-function useAgedDetails(items: readonly WorkPr[] | undefined): readonly WorkPr[] {
+const useAgedDetails = function useAgedDetails(
+  items: readonly WorkPr[] | undefined,
+): readonly WorkPr[] {
   const freshness = useMemo(() => createFreshnessSnapshot(items ?? []), [items]);
   return useSyncExternalStore(freshness.subscribe, freshness.read);
-}
+};
 
 /** Read-only lifecycle, check/review conditions, bounded aggregates and drill-down. */
 export const PrSummary = ({

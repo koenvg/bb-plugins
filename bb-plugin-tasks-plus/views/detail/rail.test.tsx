@@ -41,7 +41,7 @@ afterEach(cleanup);
 const PROJECT_ID = "01HZZZZZZZZZZZZZZZZZZZZZP1";
 const BB_PROJECT_ID = "proj_bb0000000000000000000001";
 
-function projectRow(linkedBbProjectId: string | null) {
+const projectRow = function projectRow(linkedBbProjectId: string | null) {
   return {
     color: "blue",
     createdAt: "2026-07-15T00:00:00.000Z",
@@ -52,7 +52,7 @@ function projectRow(linkedBbProjectId: string | null) {
     nextTaskNumber: 6,
     prefix: "TSK",
   };
-}
+};
 
 const task = makeTask({
   id: "01HZZZZZZZZZZZZZZZZZZZZZT5",
@@ -63,7 +63,7 @@ const task = makeTask({
   title: "Ship the rail",
 });
 
-function railProps(linkedBbProjectId: string | null) {
+const railProps = function railProps(linkedBbProjectId: string | null) {
   return {
     bbProjects: [{ id: BB_PROJECT_ID, name: "bb monorepo" }],
     labels: [],
@@ -76,7 +76,7 @@ function railProps(linkedBbProjectId: string | null) {
     task,
     threads: [],
   };
-}
+};
 
 describe("dispatch target rail control", () => {
   it("links a discovered bb project", async () => {

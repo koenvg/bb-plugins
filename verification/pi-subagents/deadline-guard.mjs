@@ -8,7 +8,7 @@ import { controlAction } from "./action-controller.mjs";
 const execFile = promisify(execute);
 const id = (value) => typeof value === "string" && /^thr_[a-z0-9]{1,64}$/.test(value);
 
-export function validatePlan(p, now = Date.now()) {
+export const validatePlan = function validatePlan(p, now = Date.now()) {
   if (
     !p ||
     !id(p.threadId) ||
@@ -34,10 +34,10 @@ export function validatePlan(p, now = Date.now()) {
     throw new Error("Missing fresh bounded plan or owned scope");
   }
   return p.startedAtMs + p.limitMs - now;
-}
+};
 
 const textId = (value) => typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
-export function validBinding(p, scope, environmentId) {
+export const validBinding = function validBinding(p, scope, environmentId) {
   return Boolean(
     scope &&
     textId(scope.sessionId) &&
@@ -48,9 +48,9 @@ export function validBinding(p, scope, environmentId) {
         Number.isSafeInteger(scope.generation) &&
         scope.generation >= 1)),
   );
-}
+};
 
-export function acceptsReceipt(p, scope, r) {
+export const acceptsReceipt = function acceptsReceipt(p, scope, r) {
   if (
     !validBinding(p, scope, scope?.environmentId) ||
     r?.threadId !== p.threadId ||
@@ -81,11 +81,11 @@ export function acceptsReceipt(p, scope, r) {
     r.completionNoticeObserved === true &&
     r.parentResponseHasOwnedResult === true
   );
-}
+};
 
 // Input is a trusted controller channel, NEVER a child/model output stream.
 // Receipt fields must be backed by separately retained public events/logs.
-export async function stopOwnedThread(p, api, signal) {
+export const stopOwnedThread = async function stopOwnedThread(p, api, signal) {
   let queueFailed = false;
   try {
     const queue = await api(["thread", "queue", "list", p.threadId, "--json"], signal);
@@ -102,13 +102,13 @@ export async function stopOwnedThread(p, api, signal) {
   if (queueFailed) {
     throw new Error("Owned queue cleanup is unproved");
   }
-}
+};
+const normalize = (value) => value.trim().replace(/\s+/g, " ");
 
-export function processesAbsent(pids, rows) {
+export const processesAbsent = function processesAbsent(pids, rows) {
   if (!pids.size || typeof rows !== "string") {
     return false;
   }
-  const normalize = (value) => value.trim().replace(/\s+/g, " ");
   const seen = new Set();
   for (const line of rows.split("\n").filter((value) => value.trim())) {
     const match = /^\s*(\d+)\s+(.+)$/.exec(line);
@@ -125,18 +125,18 @@ export function processesAbsent(pids, rows) {
     }
   }
   return true;
-}
+};
+const api = async (args, signal) => {
+  const result = await execFile("bb", args, {
+    timeout: 2000,
+    maxBuffer: 1024 * 1024,
+    signal,
+  });
+  return JSON.parse(result.stdout);
+};
 
-async function run(p) {
+const run = async function run(p) {
   validatePlan(p);
-  const api = async (args, signal) => {
-    const result = await execFile("bb", args, {
-      timeout: 2000,
-      maxBuffer: 1024 * 1024,
-      signal,
-    });
-    return JSON.parse(result.stdout);
-  };
   const { thread } = await api(["thread", "show", p.threadId, "--json"]);
   if (
     thread.providerId !== "pi-subagents" ||
@@ -202,7 +202,7 @@ async function run(p) {
       threadId: p.threadId,
       limitMs: remaining,
       stopReserveMs: p.stopReserveMs,
-      dispatch: async () => {},
+      dispatch: async () => undefined,
       completion,
       acceptCompletion: (r) => acceptsReceipt(p, scope, r),
       stop: ({ signal }) => stopOwnedThread(p, api, signal),
@@ -258,7 +258,7 @@ async function run(p) {
   } finally {
     input.close();
   }
-}
+};
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (process.argv[2] === "--run" && process.argv.length === 4) {

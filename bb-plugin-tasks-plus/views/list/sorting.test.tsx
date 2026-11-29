@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fail as missingValue } from "node:assert/strict";
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { COMPACT_VIEWPORT_QUERY } from "@/components/ui/hooks/use-compact-viewport";
 import type { Task } from "../../shared/contract.js";
@@ -18,9 +18,9 @@ window.matchMedia = (query: string) => ({
   dispatchEvent: () => false,
 });
 window.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 };
 Element.prototype.scrollIntoView ??= () => {};
 
@@ -45,7 +45,7 @@ const project = {
   createdAt: "2026-07-15T00:00:00.000Z",
 };
 
-function task(
+const task = function task(
   number: number,
   status: Task["status"],
   priority: Task["priority"],
@@ -62,7 +62,7 @@ function task(
     dueDate,
     position: number,
   });
-}
+};
 
 const tasks = [
   task(1, "todo", "none", "2026-07-20"),
@@ -71,7 +71,7 @@ const tasks = [
   task(4, "done", "high", "2026-07-18"),
 ];
 
-function renderList() {
+const renderList = function renderList() {
   return renderSlot(
     app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
     { subPath: PROJECT_ID },
@@ -88,22 +88,22 @@ function renderList() {
       },
     },
   );
-}
+};
 
-async function rowOrder(slot: ReturnType<typeof renderList>) {
+const rowOrder = async function rowOrder(slot: ReturnType<typeof renderList>) {
   await slot.findByText("TSK-1");
   const keys = Array.from(slot.container.querySelectorAll("[data-task-key]")).map((row) =>
     row.getAttribute("data-task-key"),
   );
   expect(keys).toHaveLength(tasks.length);
   return keys;
-}
+};
 
-async function selectSort(slot: ReturnType<typeof renderList>, label: string) {
+const selectSort = async function selectSort(slot: ReturnType<typeof renderList>, label: string) {
   fireEvent.click(slot.getByRole("button", { name: /Sort/ }));
   const drawer = await slot.findByRole("dialog", { name: "Sort tasks" });
   fireEvent.click(await within(drawer).findByRole("menuitemcheckbox", { name: label }));
-}
+};
 
 describe("list sorting (compact viewport)", () => {
   it("renders manual order, then reorders within status groups", async () => {

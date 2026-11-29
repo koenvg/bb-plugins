@@ -9,7 +9,10 @@ interface ExecutedStatement {
   sql: string;
 }
 
-function recordStatements(db: Database.Database, executed: ExecutedStatement[]): void {
+const recordStatements = function recordStatements(
+  db: Database.Database,
+  executed: ExecutedStatement[],
+): void {
   const prepare = db.prepare.bind(db);
   Object.defineProperty(db, "prepare", {
     configurable: true,
@@ -35,9 +38,9 @@ function recordStatements(db: Database.Database, executed: ExecutedStatement[]):
     },
     writable: true,
   });
-}
+};
 
-function fixture(taskCount: number, mappingCount: number) {
+const fixture = function fixture(taskCount: number, mappingCount: number) {
   const queries: ExecutedStatement[] = [];
   const host = createFakePluginHost({
     pluginId: "tasks",
@@ -85,9 +88,12 @@ function fixture(taskCount: number, mappingCount: number) {
     store,
     tasks,
   };
-}
+};
 
-async function emitAllEvents(f: ReturnType<typeof fixture>, threadId: string) {
+const emitAllEvents = async function emitAllEvents(
+  f: ReturnType<typeof fixture>,
+  threadId: string,
+) {
   const thread = makeThreadResponse({ id: threadId, status: "active" });
   await f.harness.emitThreadEvent("thread.created", { thread });
   await f.harness.emitThreadEvent("thread.active", { thread });
@@ -101,7 +107,7 @@ async function emitAllEvents(f: ReturnType<typeof fixture>, threadId: string) {
     sequence: 1,
     thread: makeThreadResponse({ activeBackgroundAgentCount: 1, id: threadId, status: "idle" }),
   });
-}
+};
 
 describe("lifecycle SQL scope", () => {
   it.each([

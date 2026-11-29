@@ -5,11 +5,11 @@ import { InlineCommentForm } from "./inline-comment-form";
 
 afterEach(cleanup);
 
-function renderForm(text: string) {
+const renderForm = function renderForm(text: string) {
   const handlers = { onTextChange: vi.fn(), onSubmit: vi.fn(), onCancel: vi.fn() };
   const view = render(<InlineCommentForm text={text} {...handlers} />);
   return { ...view, ...handlers, box: view.getByRole("textbox", { name: "Comment" }) };
-}
+};
 
 describe("InlineCommentForm", () => {
   it("reports typed text", () => {

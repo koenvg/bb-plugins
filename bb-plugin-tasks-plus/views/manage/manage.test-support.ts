@@ -3,10 +3,11 @@ import type { Task } from "../../shared/contract.js";
 import { makeTask } from "../../test-fixtures.js";
 
 if (!globalThis.ResizeObserver) {
+  const noop = () => undefined;
   globalThis.ResizeObserver = class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
+    observe = noop;
+    unobserve = noop;
+    disconnect = noop;
   };
 }
 
@@ -26,7 +27,7 @@ export const project = {
   createdAt: "2026-07-15T00:00:00.000Z",
 };
 
-export function createdTask(input: Record<string, unknown>): Task {
+export const createdTask = function createdTask(input: Record<string, unknown>): Task {
   return makeTask({
     id: TASK_ID,
     projectId: PROJECT_ID,
@@ -41,4 +42,4 @@ export function createdTask(input: Record<string, unknown>): Task {
     position: 1,
     labelIds: (input.labelIds as string[]) ?? [],
   });
-}
+};

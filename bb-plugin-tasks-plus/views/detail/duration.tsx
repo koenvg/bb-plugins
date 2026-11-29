@@ -1,7 +1,7 @@
 import { Icon } from "@/components/ui/icon";
 import type { TaskDurationResult } from "../../shared/task-duration.js";
 
-function formatDuration(milliseconds: number) {
+const formatDuration = function formatDuration(milliseconds: number) {
   const minutes = Math.floor(milliseconds / 60_000);
   if (minutes < 1) {
     return { accessible: "Less than one minute", compact: "<1m" };
@@ -19,7 +19,7 @@ function formatDuration(milliseconds: number) {
       .join(" "),
     compact: units.map(({ value, short }) => `${value}${short}`).join(" "),
   };
-}
+};
 
 const unavailableReasons = {
   "invalid-timestamp": "Status history has invalid or out-of-order timestamps.",
@@ -27,7 +27,7 @@ const unavailableReasons = {
   "missing-start": "No recorded first start in status history.",
 };
 
-function durationDisplay(duration: TaskDurationResult): {
+const durationDisplay = function durationDisplay(duration: TaskDurationResult): {
   value: { compact: string; accessible?: string };
   interrupted?: boolean;
   explanation: string;
@@ -60,7 +60,7 @@ function durationDisplay(duration: TaskDurationResult): {
         value: { compact: "Duration unavailable" },
       };
   }
-}
+};
 
 export const TaskDurationStrip = ({
   duration,

@@ -3,14 +3,14 @@ import { createTaskEditSession } from "./edit-session.js";
 import type { SaveOutcome } from "./edit-session.js";
 import { createSafeTaskTransition } from "./safe-transition.js";
 
-function setup() {
+const setup = function setup() {
   const { promise: reply, resolve } = Promise.withResolvers<SaveOutcome>();
   const save = vi.fn().mockReturnValueOnce(reply).mockResolvedValue({ ok: true });
   const edit = createTaskEditSession("A", { save, schedule: () => () => {} });
   const transition = createSafeTaskTransition();
   transition.register(edit);
   return { edit, resolve, save, transition };
-}
+};
 
 const diagnostic =
   "Safe task transition cannot request a destination during another request or commit";

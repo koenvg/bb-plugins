@@ -57,11 +57,13 @@ interface DetailViewProps {
 
 type PropertiesLayout = "inline" | "rail";
 
-function shownPropertiesLayout(root: HTMLElement | null): PropertiesLayout {
+const shownPropertiesLayout = function shownPropertiesLayout(
+  root: HTMLElement | null,
+): PropertiesLayout {
   const layouts = [...(root?.querySelectorAll<HTMLElement>("[data-properties-layout]") ?? [])];
   const shown = layouts.find((layout) => layout.getClientRects().length > 0) ?? layouts[0];
   return shown?.dataset.propertiesLayout === "rail" ? "rail" : "inline";
-}
+};
 
 const DESCRIPTION_SAVE_DELAY_MS = 800;
 const ACTIVE_PULL_REQUEST_REFRESH_MS = 60_000;
@@ -228,7 +230,7 @@ interface DetailSaveConfirmation {
   changeId?: string;
 }
 
-function createDetailEditor(taskId: string) {
+const createDetailEditor = function createDetailEditor(taskId: string) {
   let input: DetailSaveInput | undefined;
   const edits = createTaskEditSession<DetailSaveConfirmation>(taskId, {
     save: async (taskId, patch) => {
@@ -253,7 +255,7 @@ function createDetailEditor(taskId: string) {
     },
     edits,
   };
-}
+};
 
 const TaskDetail = ({
   task: savedTask,
@@ -381,23 +383,24 @@ const TaskDetail = ({
   const railDispatchReadiness = useCallback((ready: boolean) => {
     dispatchReadiness.current.rail = ready;
   }, []);
+  const [openMenu, setOpenMenu] = useState<{
+    menu: DetailMenu;
+    layout: PropertiesLayout;
+  } | null>(null);
   const canOpenDispatch = () => dispatchReadiness.current[shownPropertiesLayout(detailRef.current)];
+  const openPropertyMenu = (menu: DetailMenu) => () =>
+    setOpenMenu({ layout: shownPropertiesLayout(detailRef.current), menu });
+
   const openDispatchMenu = () => {
     if (canOpenDispatch()) {
       openPropertyMenu("dispatch")();
     }
   };
-  const [openMenu, setOpenMenu] = useState<{
-    menu: DetailMenu;
-    layout: PropertiesLayout;
-  } | null>(null);
   const menuControl = (layout: PropertiesLayout) => ({
     onOpenMenuChange: (menu: DetailMenu | null) =>
       setOpenMenu(menu === null ? null : { layout, menu }),
     openMenu: openMenu?.layout === layout ? openMenu.menu : null,
   });
-  const openPropertyMenu = (menu: DetailMenu) => () =>
-    setOpenMenu({ layout: shownPropertiesLayout(detailRef.current), menu });
   const propertyActions = {
     dispatch: { isAvailable: canOpenDispatch, run: openDispatchMenu },
     dueDate: openPropertyMenu("dueDate"),
@@ -679,24 +682,6 @@ const TaskDetail = ({
   );
 };
 
-export const DetailView = (props: DetailViewProps) => {
-  const session = useTasksSession();
-  const detail = <SessionDetailView {...props} />;
-  return session ? detail : <TasksSessionProvider>{detail}</TasksSessionProvider>;
-};
-
-const SessionDetailView = ({ taskKey, onMissing, reconcileRevision, onReady }: DetailViewProps) => {
-  const committedKey = useSafeTaskTarget(taskKey);
-  return (
-    <DetailQuery
-      key={committedKey}
-      taskKey={committedKey}
-      onMissing={onMissing}
-      reconcileRevision={reconcileRevision}
-      onReady={onReady}
-    />
-  );
-};
 const DetailQuery = ({ taskKey, onMissing, reconcileRevision, onReady }: DetailViewProps) => {
   const query = useTaskPreview(taskKey);
   useTaskCommandReadiness(
@@ -790,4 +775,23 @@ const DetailQuery = ({ taskKey, onMissing, reconcileRevision, onReady }: DetailV
       <TaskDetail key={task.id} task={task} onTaskChanged={handleRefresh} />
     </>
   );
+};
+
+const SessionDetailView = ({ taskKey, onMissing, reconcileRevision, onReady }: DetailViewProps) => {
+  const committedKey = useSafeTaskTarget(taskKey);
+  return (
+    <DetailQuery
+      key={committedKey}
+      taskKey={committedKey}
+      onMissing={onMissing}
+      reconcileRevision={reconcileRevision}
+      onReady={onReady}
+    />
+  );
+};
+
+export const DetailView = (props: DetailViewProps) => {
+  const session = useTasksSession();
+  const detail = <SessionDetailView {...props} />;
+  return session ? detail : <TasksSessionProvider>{detail}</TasksSessionProvider>;
 };

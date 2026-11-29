@@ -3,9 +3,9 @@ import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import type { CreatorBackfillReport } from "./schema";
 import { z } from "zod";
 import { initializeTasksSchema } from "./schema";
+import { TaskDependencyError } from "./task-dependency-error.js";
 import { TASKS_PAGE_DEFAULT_LIMIT, TASKS_PAGE_MAX_LIMIT } from "../shared/pagination.js";
 import type { TaskSort } from "../shared/pagination.js";
-import type { Attachment as AttachmentMetadata, PresetServiceTier } from "../shared/contract.js";
 import {
   ISO_DATE_PATTERN,
   PROJECT_PREFIX_PATTERN,
@@ -14,6 +14,7 @@ import {
   presetServiceTierSchema,
   ULID_PATTERN,
 } from "../shared/contract.js";
+import type { Attachment as AttachmentMetadata, PresetServiceTier } from "../shared/contract.js";
 import type { StatsProject, StatsTaskInput } from "../shared/task-stats.js";
 import type {
   Attachment,
@@ -195,26 +196,24 @@ export class TasksPageCursorError extends Error {
   }
 }
 
-export class TaskDependencyError extends Error {
-  readonly code: "dependency_self" | "dependency_cycle";
-  constructor(code: "dependency_self" | "dependency_cycle", message: string) {
-    super(message);
-    this.code = code;
-    this.name = "TaskDependencyError";
-  }
-}
+export { TaskDependencyError };
 
 const OPEN_STATUS_SQL = "NOT IN ('done', 'canceled')";
 
-function isOpenStatus(status: Task["status"]): boolean {
+const isOpenStatus = function isOpenStatus(status: Task["status"]): boolean {
   return status !== "done" && status !== "canceled";
-}
+};
 
-function normalizedFilterValues(values: readonly string[] | undefined) {
+const normalizedFilterValues = function normalizedFilterValues(
+  values: readonly string[] | undefined,
+) {
   return values === undefined ? null : [...new Set(values)].sort();
-}
+};
 
-function taskQueryFingerprint(filters: ListTasksFilters, sort: TaskSort): string {
+const taskQueryFingerprint = function taskQueryFingerprint(
+  filters: ListTasksFilters,
+  sort: TaskSort,
+): string {
   const normalized = JSON.stringify({
     projectId: filters.projectId ?? null,
     statuses: normalizedFilterValues(filters.statuses),
@@ -230,9 +229,9 @@ function taskQueryFingerprint(filters: ListTasksFilters, sort: TaskSort): string
     sort,
   });
   return createHash("sha256").update(normalized).digest("base64url");
-}
+};
 
-function decodeTaskCursor(value: string): TaskCursor {
+const decodeTaskCursor = function decodeTaskCursor(value: string): TaskCursor {
   try {
     const decoded = Buffer.from(value, "base64url").toString("utf8");
     const parsed: unknown = JSON.parse(decoded);
@@ -247,16 +246,16 @@ function decodeTaskCursor(value: string): TaskCursor {
     "invalid_cursor",
     "invalid task-list cursor; start again without --cursor",
   );
-}
+};
 
-function encodeTaskCursor(cursor: TaskCursor): string {
+const encodeTaskCursor = function encodeTaskCursor(cursor: TaskCursor): string {
   return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
-}
+};
 
 let lastUlidMs = -1;
 let lastUlidRandom = 0n;
 
-function createUlid(now = Date.now()): string {
+const createUlid = function createUlid(now = Date.now()): string {
   let random: bigint;
   if (now === lastUlidMs) {
     random = lastUlidRandom + 1n;
@@ -276,13 +275,13 @@ function createUlid(now = Date.now()): string {
     value >>= 5n;
   }
   return id;
-}
+};
 
-function nowIso(): string {
+const nowIso = function nowIso(): string {
   return new Date().toISOString();
-}
+};
 
-function createOrValidateUlid(id: string | undefined): string {
+const createOrValidateUlid = function createOrValidateUlid(id: string | undefined): string {
   if (id === undefined) {
     return createUlid();
   }
@@ -290,26 +289,26 @@ function createOrValidateUlid(id: string | undefined): string {
     throw new Error(`Invalid ULID: ${id}`);
   }
   return id;
-}
+};
 
-function requireNonEmpty(value: string, field: string): string {
+const requireNonEmpty = function requireNonEmpty(value: string, field: string): string {
   const trimmed = value.trim();
   if (!trimmed) {
     throw new Error(`${field} must not be empty`);
   }
   return trimmed;
-}
+};
 
-function validatePrefix(prefix: string): string {
+const validatePrefix = function validatePrefix(prefix: string): string {
   if (!PROJECT_PREFIX_PATTERN.test(prefix)) {
     throw new Error(
       "Project prefix must be uppercase alphanumeric, start with a letter, and contain at most 10 characters",
     );
   }
   return prefix;
-}
+};
 
-function validateDueDate(dueDate: string | null): string | null {
+const validateDueDate = function validateDueDate(dueDate: string | null): string | null {
   if (dueDate === null) {
     return null;
   }
@@ -321,14 +320,16 @@ function validateDueDate(dueDate: string | null): string | null {
     throw new Error("dueDate must be a valid calendar date");
   }
   return dueDate;
-}
+};
 
-function validateLinkedBbProjectId(id: string | null): string | null {
+const validateLinkedBbProjectId = function validateLinkedBbProjectId(
+  id: string | null,
+): string | null {
   if (id !== null && !id.startsWith("proj_")) {
     throw new Error("linkedBbProjectId must be a bb proj_* id");
   }
   return id;
-}
+};
 
 function validateThreadId(id: string): string;
 function validateThreadId(id: null): null;
@@ -340,7 +341,7 @@ function validateThreadId(id: string | null): string | null {
   return id;
 }
 
-function validateBlobPath(blobPath: string): string {
+const validateBlobPath = function validateBlobPath(blobPath: string): string {
   const path = requireNonEmpty(blobPath, "Attachment blobPath");
   const segments = path.split(/[\\/]/);
   if (
@@ -352,18 +353,18 @@ function validateBlobPath(blobPath: string): string {
     throw new Error("Attachment blobPath must be relative to the plugin data directory");
   }
   return path;
-}
+};
 
-function folderFromRow(row: FolderRow): Folder {
+const folderFromRow = function folderFromRow(row: FolderRow): Folder {
   return {
     id: row.id,
     name: row.name,
     parentFolderId: row.parent_folder_id,
     createdAt: row.created_at,
   };
-}
+};
 
-function projectFromRow(row: ProjectRow): Project {
+const projectFromRow = function projectFromRow(row: ProjectRow): Project {
   return {
     id: row.id,
     name: row.name,
@@ -374,9 +375,9 @@ function projectFromRow(row: ProjectRow): Project {
     linkedBbProjectId: row.linked_bb_project_id,
     createdAt: row.created_at,
   };
-}
+};
 
-function taskFromRow(row: TaskRow): Task {
+const taskFromRow = function taskFromRow(row: TaskRow): Task {
   return {
     id: row.id,
     projectId: row.project_id,
@@ -393,22 +394,24 @@ function taskFromRow(row: TaskRow): Task {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
-}
+};
 
-function labelFromRow(row: LabelRow): Label {
+const labelFromRow = function labelFromRow(row: LabelRow): Label {
   return {
     id: row.id,
     projectId: row.project_id,
     name: row.name,
     color: row.color,
   };
-}
+};
 
-function taskLabelFromRow(row: TaskLabelRow): TaskLabel {
+const taskLabelFromRow = function taskLabelFromRow(row: TaskLabelRow): TaskLabel {
   return { taskId: row.task_id, labelId: row.label_id };
-}
+};
 
-function attachmentMetadataFromRow(row: Omit<AttachmentRow, "blob_path">): AttachmentMetadata {
+const attachmentMetadataFromRow = function attachmentMetadataFromRow(
+  row: Omit<AttachmentRow, "blob_path">,
+): AttachmentMetadata {
   return {
     id: row.id,
     taskId: row.task_id,
@@ -418,13 +421,13 @@ function attachmentMetadataFromRow(row: Omit<AttachmentRow, "blob_path">): Attac
     isImage: row.is_image === 1,
     createdAt: row.created_at,
   };
-}
+};
 
-function attachmentFromRow(row: AttachmentRow): Attachment {
+const attachmentFromRow = function attachmentFromRow(row: AttachmentRow): Attachment {
   return { ...attachmentMetadataFromRow(row), blobPath: row.blob_path };
-}
+};
 
-function taskThreadFromRow(row: TaskThreadRow): TaskThread {
+const taskThreadFromRow = function taskThreadFromRow(row: TaskThreadRow): TaskThread {
   return {
     id: row.id,
     taskId: row.task_id,
@@ -435,9 +438,9 @@ function taskThreadFromRow(row: TaskThreadRow): TaskThread {
     attachedAt: row.attached_at,
     updatedAt: row.updated_at,
   };
-}
+};
 
-function presetFromRow(row: PresetRow): Preset {
+const presetFromRow = function presetFromRow(row: PresetRow): Preset {
   return {
     id: row.id,
     name: row.name,
@@ -453,9 +456,9 @@ function presetFromRow(row: PresetRow): Preset {
     builtin: row.builtin === 1,
     createdAt: row.created_at,
   };
-}
+};
 
-function validatePresetEnvironment(input: {
+const validatePresetEnvironment = function validatePresetEnvironment(input: {
   environmentKind: PresetEnvironmentKind;
   baseBranch: string | null;
   machineId: string | null;
@@ -472,18 +475,21 @@ function validatePresetEnvironment(input: {
     throw new Error("Preset baseBranch and machineId require environmentKind new-worktree");
   }
   return { environmentKind: input.environmentKind, baseBranch, machineId };
-}
+};
 
-export function escapeLike(value: string): string {
+export const escapeLike = function escapeLike(value: string): string {
   return value.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_");
-}
+};
 
 export interface TasksStoreOptions {
   onTasksUnblocked?: (taskIds: readonly string[]) => void;
   onCreatorBackfill?: (report: CreatorBackfillReport) => void;
 }
 
-export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions = {}) {
+export const createTasksStore = function createTasksStore(
+  db: PluginDatabase,
+  options: TasksStoreOptions = {},
+) {
   const backfill = initializeTasksSchema(db);
   if (backfill) {
     options.onCreatorBackfill?.(backfill);
@@ -511,20 +517,23 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
   );
   const getPresetRow = db.prepare<[string], PresetRow>("SELECT * FROM presets WHERE id = ?");
 
-  function getFolder(id: string): Folder | undefined {
+  const getFolder = function getFolder(id: string): Folder | undefined {
     const row = getFolderRow.get(id);
     return row ? folderFromRow(row) : undefined;
-  }
+  };
 
-  function requireFolder(id: string): Folder {
+  const requireFolder = function requireFolder(id: string): Folder {
     const folder = getFolder(id);
     if (!folder) {
       throw new Error(`Folder not found: ${id}`);
     }
     return folder;
-  }
+  };
 
-  function validateFolderParent(folderId: string | null, ownId?: string): void {
+  const validateFolderParent = function validateFolderParent(
+    folderId: string | null,
+    ownId?: string,
+  ): void {
     if (folderId === null) {
       return;
     }
@@ -545,9 +554,9 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
         throw new Error("A folder with children cannot be nested");
       }
     }
-  }
+  };
 
-  function createFolder(input: CreateFolderInput): Folder {
+  const createFolder = function createFolder(input: CreateFolderInput): Folder {
     const id = createOrValidateUlid(input.id);
     const parentFolderId = input.parentFolderId ?? null;
     validateFolderParent(parentFolderId, id);
@@ -555,18 +564,18 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       "INSERT INTO folders (id, name, parent_folder_id, created_at) VALUES (?, ?, ?, ?)",
     ).run(id, requireNonEmpty(input.name, "Folder name"), parentFolderId, nowIso());
     return requireFolder(id);
-  }
+  };
 
-  function listFolders(): Folder[] {
+  const listFolders = function listFolders(): Folder[] {
     return db
       .prepare<[], FolderRow>(
         "SELECT * FROM folders ORDER BY parent_folder_id IS NOT NULL, name COLLATE NOCASE, id",
       )
       .all()
       .map(folderFromRow);
-  }
+  };
 
-  function updateFolder(id: string, input: UpdateFolderInput): Folder {
+  const updateFolder = function updateFolder(id: string, input: UpdateFolderInput): Folder {
     const current = requireFolder(id);
     const parentFolderId =
       input.parentFolderId === undefined ? current.parentFolderId : input.parentFolderId;
@@ -579,7 +588,7 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       id,
     );
     return requireFolder(id);
-  }
+  };
 
   const selectFolderProjectIds = db.prepare<[string], { id: string }>(
     "SELECT id FROM projects WHERE folder_id = ? ORDER BY name COLLATE NOCASE, id",
@@ -598,24 +607,24 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       : { deleted, movedProjectIds: [], movedFolderIds: [] };
   });
 
-  function deleteFolder(id: string): DeleteFolderResult {
+  const deleteFolder = function deleteFolder(id: string): DeleteFolderResult {
     return deleteFolderTransaction(id);
-  }
+  };
 
-  function getProject(id: string): Project | undefined {
+  const getProject = function getProject(id: string): Project | undefined {
     const row = getProjectRow.get(id);
     return row ? projectFromRow(row) : undefined;
-  }
+  };
 
-  function requireProject(id: string): Project {
+  const requireProject = function requireProject(id: string): Project {
     const project = getProject(id);
     if (!project) {
       throw new Error(`Project not found: ${id}`);
     }
     return project;
-  }
+  };
 
-  function createProject(input: CreateProjectInput): Project {
+  const createProject = function createProject(input: CreateProjectInput): Project {
     const id = createOrValidateUlid(input.id);
     const folderId = input.folderId ?? null;
     if (folderId !== null) {
@@ -637,9 +646,9 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       nowIso(),
     );
     return requireProject(id);
-  }
+  };
 
-  function listProjects(folderId?: string | null): Project[] {
+  const listProjects = function listProjects(folderId?: string | null): Project[] {
     if (folderId === undefined) {
       return db
         .prepare<[], ProjectRow>("SELECT * FROM projects ORDER BY name COLLATE NOCASE, id")
@@ -659,9 +668,9 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
             )
             .all(folderId);
     return rows.map(projectFromRow);
-  }
+  };
 
-  function updateProject(id: string, input: UpdateProjectInput): Project {
+  const updateProject = function updateProject(id: string, input: UpdateProjectInput): Project {
     const current = requireProject(id);
     const folderId = input.folderId === undefined ? current.folderId : input.folderId;
     if (folderId !== null) {
@@ -684,20 +693,22 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       id,
     );
     return requireProject(id);
-  }
+  };
 
-  function deleteProject(id: string): boolean {
+  const deleteProject = function deleteProject(id: string): boolean {
     return db.prepare<[string]>("DELETE FROM projects WHERE id = ?").run(id).changes > 0;
-  }
+  };
 
-  function getTask(id: string): Task | undefined {
+  const getTask = function getTask(id: string): Task | undefined {
     const row = getTaskRow.get(id);
     return row ? taskFromRow(row) : undefined;
-  }
+  };
 
-  function listTaskStatusTransitions(taskId: string): TaskStatusTransition[] {
+  const listTaskStatusTransitions = function listTaskStatusTransitions(
+    taskId: string,
+  ): TaskStatusTransition[] {
     return taskStatusTransitions.all(taskId);
-  }
+  };
 
   const readTaskStatsInputs = db.transaction(
     (
@@ -761,7 +772,7 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
     `${taskSelect} WHERE p.prefix = ? COLLATE NOCASE AND t.number = ?`,
   );
 
-  function getTaskByKey(key: string): Task | undefined {
+  const getTaskByKey = function getTaskByKey(key: string): Task | undefined {
     const match = /^([A-Za-z][A-Za-z0-9]{0,9})-(\d+)$/.exec(key.trim());
     if (!match) {
       return undefined;
@@ -772,17 +783,17 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
     }
     const row = getTaskByKeyRow.get(prefix, Number(number));
     return row ? taskFromRow(row) : undefined;
-  }
+  };
 
-  function requireTask(id: string): Task {
+  const requireTask = function requireTask(id: string): Task {
     const task = getTask(id);
     if (!task) {
       throw new Error(`Task not found: ${id}`);
     }
     return task;
-  }
+  };
 
-  function validateTaskParent(
+  const validateTaskParent = function validateTaskParent(
     projectId: string,
     parentTaskId: string | null,
     ownId?: string,
@@ -810,7 +821,7 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
         throw new Error("A task with sub-tasks cannot itself become a sub-task");
       }
     }
-  }
+  };
 
   const createTaskTransaction = db.transaction((input: CreateTaskInput): Task => {
     const project = requireProject(input.projectId);
@@ -888,11 +899,11 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
     return requireTask(id);
   });
 
-  function createTask(input: CreateTaskInput): Task {
+  const createTask = function createTask(input: CreateTaskInput): Task {
     return createTaskTransaction(input);
-  }
+  };
 
-  function listTasksPage(filters: ListTasksFilters = {}): ListTasksPage {
+  const listTasksPage = function listTasksPage(filters: ListTasksFilters = {}): ListTasksPage {
     const clauses: string[] = [];
     const parameters: Record<string, SqlParameter> = {};
 
@@ -1100,9 +1111,9 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
     });
 
     return readPage();
-  }
+  };
 
-  function listTasks(filters: ListTasksFilters = {}): Task[] {
+  const listTasks = function listTasks(filters: ListTasksFilters = {}): Task[] {
     const unpagedFilters: ListTasksFilters = { ...filters };
     delete unpagedFilters.limit;
     delete unpagedFilters.cursor;
@@ -1118,9 +1129,9 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       cursor = page.nextCursor ?? undefined;
     } while (cursor !== undefined);
     return tasks;
-  }
+  };
 
-  function listSubtasks(parentTaskId: string): Task[] {
+  const listSubtasks = function listSubtasks(parentTaskId: string): Task[] {
     requireTask(parentTaskId);
     return db
       .prepare<[string], TaskRow>(
@@ -1132,7 +1143,7 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       )
       .all(parentTaskId)
       .map(taskFromRow);
-  }
+  };
 
   const selectNewlyReadyTaskIds = db.prepare<[string], { id: string }>(
     `
@@ -1149,7 +1160,7 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
   `,
   );
 
-  function publishUnblockedTasks(before: Task, after: Task): void {
+  const publishUnblockedTasks = function publishUnblockedTasks(before: Task, after: Task): void {
     if (!isOpenStatus(before.status) || isOpenStatus(after.status)) {
       return;
     }
@@ -1157,7 +1168,7 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
     if (taskIds.length > 0) {
       options.onTasksUnblocked?.(taskIds);
     }
-  }
+  };
 
   const updateTaskTransaction = db.transaction((id: string, input: UpdateTaskInput): Task => {
     const current = requireTask(id);
@@ -1214,11 +1225,11 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
     return updated;
   });
 
-  function updateTask(id: string, input: UpdateTaskInput): Task {
+  const updateTask = function updateTask(id: string, input: UpdateTaskInput): Task {
     return updateTaskTransaction(id, input);
-  }
+  };
 
-  function renormalizeColumn(
+  const renormalizeColumn = function renormalizeColumn(
     projectId: string,
     status: Task["status"],
     excludedTaskId: string,
@@ -1234,7 +1245,7 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       .all(projectId, status, excludedTaskId);
     const update = db.prepare<[number, string]>("UPDATE tasks SET position = ? WHERE id = ?");
     rows.forEach((row, index) => update.run((index + 1) * POSITION_STEP, row.id));
-  }
+  };
 
   const updatePositionTransaction = db.transaction(
     (id: string, input: UpdateTaskPositionInput): Task => {
@@ -1302,13 +1313,13 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
     },
   );
 
-  function updatePosition(id: string, input: UpdateTaskPositionInput): Task {
+  const updatePosition = function updatePosition(id: string, input: UpdateTaskPositionInput): Task {
     return updatePositionTransaction(id, input);
-  }
+  };
 
-  function deleteTask(id: string): boolean {
+  const deleteTask = function deleteTask(id: string): boolean {
     return db.prepare<[string]>("DELETE FROM tasks WHERE id = ?").run(id).changes > 0;
-  }
+  };
 
   const findBlockerChain = db.prepare<{ blocker: string; blocked: string }, { path: string }>(
     `
@@ -1362,11 +1373,17 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
     },
   );
 
-  function addTaskDependency(blockerTaskId: string, blockedTaskId: string): boolean {
+  const addTaskDependency = function addTaskDependency(
+    blockerTaskId: string,
+    blockedTaskId: string,
+  ): boolean {
     return addTaskDependencyTransaction(blockerTaskId, blockedTaskId);
-  }
+  };
 
-  function removeTaskDependency(blockerTaskId: string, blockedTaskId: string): boolean {
+  const removeTaskDependency = function removeTaskDependency(
+    blockerTaskId: string,
+    blockedTaskId: string,
+  ): boolean {
     return (
       db
         .prepare<[string, string]>(
@@ -1374,9 +1391,9 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
         )
         .run(blockerTaskId, blockedTaskId).changes > 0
     );
-  }
+  };
 
-  function listBlockers(taskId: string): Task[] {
+  const listBlockers = function listBlockers(taskId: string): Task[] {
     return db
       .prepare<[string], TaskRow>(
         `
@@ -1388,9 +1405,9 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       )
       .all(taskId)
       .map(taskFromRow);
-  }
+  };
 
-  function listBlockedTasks(taskId: string): Task[] {
+  const listBlockedTasks = function listBlockedTasks(taskId: string): Task[] {
     return db
       .prepare<[string], TaskRow>(
         `
@@ -1402,9 +1419,11 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       )
       .all(taskId)
       .map(taskFromRow);
-  }
+  };
 
-  function dependencyState(taskIds: readonly string[]): Map<string, TaskDependencyState> {
+  const dependencyState = function dependencyState(
+    taskIds: readonly string[],
+  ): Map<string, TaskDependencyState> {
     const states = new Map<string, TaskDependencyState>();
     for (const taskId of taskIds) {
       states.set(taskId, {
@@ -1471,22 +1490,22 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       }
     }
     return states;
-  }
+  };
 
-  function getLabel(id: string): Label | undefined {
+  const getLabel = function getLabel(id: string): Label | undefined {
     const row = getLabelRow.get(id);
     return row ? labelFromRow(row) : undefined;
-  }
+  };
 
-  function requireLabel(id: string): Label {
+  const requireLabel = function requireLabel(id: string): Label {
     const label = getLabel(id);
     if (!label) {
       throw new Error(`Label not found: ${id}`);
     }
     return label;
-  }
+  };
 
-  function createLabel(input: CreateLabelInput): Label {
+  const createLabel = function createLabel(input: CreateLabelInput): Label {
     const id = createOrValidateUlid(input.id);
     requireProject(input.projectId);
     db.prepare<[string, string, string, string]>(
@@ -1500,18 +1519,18 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       requireNonEmpty(input.color, "Label color"),
     );
     return requireLabel(id);
-  }
+  };
 
-  function listLabels(projectId: string): Label[] {
+  const listLabels = function listLabels(projectId: string): Label[] {
     return db
       .prepare<[string], LabelRow>(
         "SELECT * FROM labels WHERE project_id = ? ORDER BY name COLLATE NOCASE, id",
       )
       .all(projectId)
       .map(labelFromRow);
-  }
+  };
 
-  function updateLabel(id: string, input: UpdateLabelInput): Label {
+  const updateLabel = function updateLabel(id: string, input: UpdateLabelInput): Label {
     const current = requireLabel(id);
     db.prepare<[string, string, string]>("UPDATE labels SET name = ?, color = ? WHERE id = ?").run(
       input.name === undefined ? current.name : requireNonEmpty(input.name, "Label name"),
@@ -1519,13 +1538,13 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       id,
     );
     return requireLabel(id);
-  }
+  };
 
-  function deleteLabel(id: string): boolean {
+  const deleteLabel = function deleteLabel(id: string): boolean {
     return db.prepare<[string]>("DELETE FROM labels WHERE id = ?").run(id).changes > 0;
-  }
+  };
 
-  function addTaskLabel(taskId: string, labelId: string): TaskLabel {
+  const addTaskLabel = function addTaskLabel(taskId: string, labelId: string): TaskLabel {
     const task = requireTask(taskId);
     const label = requireLabel(labelId);
     if (task.projectId !== label.projectId) {
@@ -1538,26 +1557,26 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
     `,
     ).run(taskId, labelId);
     return { taskId, labelId };
-  }
+  };
 
-  function removeTaskLabel(taskId: string, labelId: string): boolean {
+  const removeTaskLabel = function removeTaskLabel(taskId: string, labelId: string): boolean {
     return (
       db
         .prepare<[string, string]>("DELETE FROM task_labels WHERE task_id = ? AND label_id = ?")
         .run(taskId, labelId).changes > 0
     );
-  }
+  };
 
-  function listTaskLabels(taskId: string): TaskLabel[] {
+  const listTaskLabels = function listTaskLabels(taskId: string): TaskLabel[] {
     return db
       .prepare<[string], TaskLabelRow>(
         "SELECT task_id, label_id FROM task_labels WHERE task_id = ? ORDER BY label_id",
       )
       .all(taskId)
       .map(taskLabelFromRow);
-  }
+  };
 
-  function listLabelsForTask(taskId: string): Label[] {
+  const listLabelsForTask = function listLabelsForTask(taskId: string): Label[] {
     return db
       .prepare<[string], LabelRow>(
         `
@@ -1569,22 +1588,22 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       )
       .all(taskId)
       .map(labelFromRow);
-  }
+  };
 
-  function getAttachment(id: string): Attachment | undefined {
+  const getAttachment = function getAttachment(id: string): Attachment | undefined {
     const row = getAttachmentRow.get(id);
     return row ? attachmentFromRow(row) : undefined;
-  }
+  };
 
-  function requireAttachment(id: string): Attachment {
+  const requireAttachment = function requireAttachment(id: string): Attachment {
     const attachment = getAttachment(id);
     if (!attachment) {
       throw new Error(`Attachment not found: ${id}`);
     }
     return attachment;
-  }
+  };
 
-  function createAttachment(input: CreateAttachmentInput): Attachment {
+  const createAttachment = function createAttachment(input: CreateAttachmentInput): Attachment {
     requireTask(input.taskId);
     const id = createOrValidateUlid(input.id);
     db.prepare<[string, string, string, string, number, string, number, string]>(
@@ -1604,11 +1623,7 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       nowIso(),
     );
     return requireAttachment(id);
-  }
-
-  function listAttachmentsForTask(taskId: string): Attachment[] {
-    return listTaskAttachments(taskId, { includeBlobPath: true });
-  }
+  };
 
   function listTaskAttachments(taskId: string): AttachmentMetadata[];
   function listTaskAttachments(taskId: string, options: { includeBlobPath: true }): Attachment[];
@@ -1630,7 +1645,13 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       .map(attachmentMetadataFromRow);
   }
 
-  function updateAttachment(id: string, input: UpdateAttachmentInput): Attachment {
+  const listAttachmentsForTask = function listAttachmentsForTask(taskId: string): Attachment[] {
+    return listTaskAttachments(taskId, { includeBlobPath: true });
+  };
+  const updateAttachment = function updateAttachment(
+    id: string,
+    input: UpdateAttachmentInput,
+  ): Attachment {
     const current = requireAttachment(id);
     db.prepare<[string, string, number, string, number, string]>(
       `
@@ -1649,18 +1670,21 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       id,
     );
     return requireAttachment(id);
-  }
+  };
 
-  function deleteAttachment(id: string): boolean {
+  const deleteAttachment = function deleteAttachment(id: string): boolean {
     return db.prepare<[string]>("DELETE FROM attachments WHERE id = ?").run(id).changes > 0;
-  }
+  };
 
-  function getTaskThread(id: string): TaskThread | undefined {
+  const getTaskThread = function getTaskThread(id: string): TaskThread | undefined {
     const row = getTaskThreadRow.get(id);
     return row ? taskThreadFromRow(row) : undefined;
-  }
+  };
 
-  function getTaskThreadByThreadId(taskId: string, threadId: string): TaskThread | undefined {
+  const getTaskThreadByThreadId = function getTaskThreadByThreadId(
+    taskId: string,
+    threadId: string,
+  ): TaskThread | undefined {
     const row = db
       .prepare<[string, string], TaskThreadRow>(
         `
@@ -1669,9 +1693,11 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       )
       .get(taskId, threadId);
     return row ? taskThreadFromRow(row) : undefined;
-  }
+  };
 
-  function listTaskThreadsByThreadId(threadId: string): TaskThread[] {
+  const listTaskThreadsByThreadId = function listTaskThreadsByThreadId(
+    threadId: string,
+  ): TaskThread[] {
     return db
       .prepare<[string], TaskThreadRow>(
         `
@@ -1682,9 +1708,9 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       )
       .all(threadId)
       .map(taskThreadFromRow);
-  }
+  };
 
-  function listTasksForThread(threadId: string): Task[] {
+  const listTasksForThread = function listTasksForThread(threadId: string): Task[] {
     return db
       .prepare<[string], TaskRow>(
         `
@@ -1696,17 +1722,17 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       )
       .all(threadId)
       .map(taskFromRow);
-  }
+  };
 
-  function requireTaskThread(id: string): TaskThread {
+  const requireTaskThread = function requireTaskThread(id: string): TaskThread {
     const thread = getTaskThread(id);
     if (!thread) {
       throw new Error(`Task thread not found: ${id}`);
     }
     return thread;
-  }
+  };
 
-  function upsertTaskThread(input: UpsertTaskThreadInput): TaskThread {
+  const upsertTaskThread = function upsertTaskThread(input: UpsertTaskThreadInput): TaskThread {
     requireTask(input.taskId);
     const id = createOrValidateUlid(input.id);
     const timestamp = nowIso();
@@ -1736,9 +1762,9 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       throw new Error("Task thread upsert failed");
     }
     return thread;
-  }
+  };
 
-  function listTaskThreads(taskId: string): TaskThread[] {
+  const listTaskThreads = function listTaskThreads(taskId: string): TaskThread[] {
     return db
       .prepare<[string], TaskThreadRow>(
         `
@@ -1752,9 +1778,12 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       )
       .all(taskId)
       .map(taskThreadFromRow);
-  }
+  };
 
-  function updateTaskThreadStatus(id: string, liveStatus: TaskThreadLiveStatus): TaskThread {
+  const updateTaskThreadStatus = function updateTaskThreadStatus(
+    id: string,
+    liveStatus: TaskThreadLiveStatus,
+  ): TaskThread {
     const current = requireTaskThread(id);
     db.prepare<[string, string, TaskThreadLiveStatus, string, string]>(
       `
@@ -1764,26 +1793,26 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
     `,
     ).run(current.presetName, current.title, liveStatus, nowIso(), id);
     return requireTaskThread(id);
-  }
+  };
 
-  function deleteTaskThread(id: string): boolean {
+  const deleteTaskThread = function deleteTaskThread(id: string): boolean {
     return db.prepare<[string]>("DELETE FROM task_threads WHERE id = ?").run(id).changes > 0;
-  }
+  };
 
-  function getPreset(id: string): Preset | undefined {
+  const getPreset = function getPreset(id: string): Preset | undefined {
     const row = getPresetRow.get(id);
     return row ? presetFromRow(row) : undefined;
-  }
+  };
 
-  function requirePreset(id: string): Preset {
+  const requirePreset = function requirePreset(id: string): Preset {
     const preset = getPreset(id);
     if (!preset) {
       throw new Error(`Preset not found: ${id}`);
     }
     return preset;
-  }
+  };
 
-  function createPreset(input: CreatePresetInput): Preset {
+  const createPreset = function createPreset(input: CreatePresetInput): Preset {
     const id = createOrValidateUlid(input.id);
     const environment = validatePresetEnvironment(input);
     db.prepare<
@@ -1827,18 +1856,18 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       nowIso(),
     );
     return requirePreset(id);
-  }
+  };
 
-  function listPresets(): Preset[] {
+  const listPresets = function listPresets(): Preset[] {
     return db
       .prepare<[], PresetRow>(
         "SELECT * FROM presets ORDER BY builtin DESC, name COLLATE NOCASE, id",
       )
       .all()
       .map(presetFromRow);
-  }
+  };
 
-  function updatePreset(id: string, input: UpdatePresetInput): Preset {
+  const updatePreset = function updatePreset(id: string, input: UpdatePresetInput): Preset {
     const current = requirePreset(id);
     const environment = validatePresetEnvironment({
       environmentKind: input.environmentKind ?? current.environmentKind,
@@ -1891,11 +1920,11 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       id,
     );
     return requirePreset(id);
-  }
+  };
 
-  function deletePreset(id: string): boolean {
+  const deletePreset = function deletePreset(id: string): boolean {
     return db.prepare<[string]>("DELETE FROM presets WHERE id = ?").run(id).changes > 0;
-  }
+  };
 
   return {
     createFolder,
@@ -1953,6 +1982,6 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
     updatePreset,
     deletePreset,
   };
-}
+};
 
 export type TasksStore = ReturnType<typeof createTasksStore>;

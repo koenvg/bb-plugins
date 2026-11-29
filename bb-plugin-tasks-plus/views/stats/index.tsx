@@ -15,7 +15,11 @@ import {
 import { EmptyState } from "../../components/empty-state.js";
 import "./stats.css";
 
-export function formatStatsDuration(milliseconds: number | null): string {
+const rounded = (value: number) => Number(value.toFixed(1)).toString();
+
+export const formatStatsDuration = function formatStatsDuration(
+  milliseconds: number | null,
+): string {
   if (milliseconds === null) {
     return "No data";
   }
@@ -26,7 +30,6 @@ export function formatStatsDuration(milliseconds: number | null): string {
     return "<1s";
   }
   const seconds = milliseconds / 1000;
-  const rounded = (value: number) => Number(value.toFixed(1)).toString();
   if (seconds < 60) {
     return `${rounded(seconds)}s`;
   }
@@ -40,7 +43,7 @@ export function formatStatsDuration(milliseconds: number | null): string {
   const days = Math.floor(hours / 24);
   const remainder = Number((hours % 24).toFixed(1));
   return remainder ? `${days}d ${remainder}h` : `${days}d`;
-}
+};
 
 const Summary = ({ measures }: { measures: StatsMeasures | undefined }) => {
   const items = [

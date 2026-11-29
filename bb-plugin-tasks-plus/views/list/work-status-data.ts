@@ -8,14 +8,14 @@ import { ageRichDetails } from "../../shared/work-status-freshness.js";
 
 export type TaskRowMeta = TaskWorkStatus;
 
-function ageStatus(status: TaskWorkStatus): TaskWorkStatus {
+const ageStatus = function ageStatus(status: TaskWorkStatus): TaskWorkStatus {
   const items = status.pullRequests.items.map((pr) => ageRichDetails(pr, Date.now()));
   if (items.every((pr, index) => pr === status.pullRequests.items[index])) {
     return status;
   }
   return { ...status, pullRequests: { ...status.pullRequests, items } };
-}
-function unavailable(previous?: TaskWorkStatus): TaskWorkStatus {
+};
+const unavailable = function unavailable(previous?: TaskWorkStatus): TaskWorkStatus {
   if (previous) {
     previous = ageStatus(previous);
   }
@@ -38,7 +38,7 @@ function unavailable(previous?: TaskWorkStatus): TaskWorkStatus {
       unavailableThreadIds: (previous?.threads ?? []).map((thread) => thread.threadId),
     },
   };
-}
+};
 
 interface Observation {
   meta: TaskRowMeta;
@@ -57,16 +57,19 @@ interface ReaderSnapshot {
   refreshing: boolean;
 }
 
-function selectObservations(ids: readonly string[], previous: ReadonlyMap<string, Observation>) {
+const selectObservations = function selectObservations(
+  ids: readonly string[],
+  previous: ReadonlyMap<string, Observation>,
+) {
   return new Map(
     ids.flatMap((id) => {
       const observation = previous.get(id);
       return observation ? [[id, observation] as const] : [];
     }),
   );
-}
+};
 
-function createWorkStatusReader() {
+const createWorkStatusReader = function createWorkStatusReader() {
   let input: ReaderInput | null = null;
   let version = 0;
   let byTaskId = new Map<string, Observation>();
@@ -76,7 +79,7 @@ function createWorkStatusReader() {
   let snapshot: ReaderSnapshot = { input, observations: byTaskId, refreshing: false };
   const listeners = new Set<() => void>();
 
-  function publish() {
+  const publish = function publish() {
     for (const [id, observation] of byTaskId) {
       const meta = ageStatus(observation.meta);
       if (meta !== observation.meta) {
@@ -98,9 +101,9 @@ function createWorkStatusReader() {
     for (const listener of listeners) {
       listener();
     }
-  }
+  };
 
-  function observeGeneration() {
+  const observeGeneration = function observeGeneration() {
     const generation = readTasksRefreshGeneration();
     if (refreshes.generation === generation) {
       return false;
@@ -108,9 +111,9 @@ function createWorkStatusReader() {
     refreshes.generation = generation;
     refreshes.requested += 1;
     return true;
-  }
+  };
 
-  function drain() {
+  const drain = function drain() {
     if (!mounted || running) {
       return;
     }
@@ -213,8 +216,8 @@ function createWorkStatusReader() {
         return readChunk(0);
       });
     void refreshPass().catch(fail);
-  }
-  function refresh() {
+  };
+  const refresh = function refresh() {
     if (!mounted) {
       return;
     }
@@ -222,9 +225,9 @@ function createWorkStatusReader() {
     // Coalescing must not freeze current rich PR claims while an RPC is pending.
     publish();
     drain();
-  }
+  };
 
-  function mount() {
+  const mount = function mount() {
     mounted = true;
     const unsubscribe = subscribeTasksRefresh(() => {
       if (!observeGeneration()) {
@@ -240,7 +243,7 @@ function createWorkStatusReader() {
       unsubscribe();
       window.clearInterval(timer);
     };
-  }
+  };
 
   return {
     read: () => snapshot,
@@ -272,9 +275,12 @@ function createWorkStatusReader() {
     },
     refresh,
   };
-}
+};
 
-export function useTaskListMeta(tasks: readonly Task[] | undefined, scope = "") {
+export const useTaskListMeta = function useTaskListMeta(
+  tasks: readonly Task[] | undefined,
+  scope = "",
+) {
   const rpc = useTasksRpc();
   const idsKey = JSON.stringify([...new Set((tasks ?? []).map((task) => task.id))].sort());
   const input = useMemo<ReaderInput>(
@@ -310,4 +316,4 @@ export function useTaskListMeta(tasks: readonly Task[] | undefined, scope = "") 
     isLoading: snapshot.refreshing || input.ids.some((id) => !observations.has(id)),
     refresh: reader.refresh,
   };
-}
+};

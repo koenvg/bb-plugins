@@ -25,7 +25,7 @@ export interface TaskEditSession<Confirmation = undefined> {
 /** One mounted ticket's autosaves. flush confirms every edit, including edits
  * made during the request. A failed attempt retains the latest draft for retry.
  * The immutable taskId and single drain prevent cross-task and out-of-order writes. */
-export function createTaskEditSession<Confirmation = undefined>(
+export const createTaskEditSession = function createTaskEditSession<Confirmation = undefined>(
   taskId: string,
   options: {
     save: (taskId: string, patch: TaskEditPatch) => Promise<SaveOutcome<Confirmation>>;
@@ -135,4 +135,4 @@ export function createTaskEditSession<Confirmation = undefined>(
     },
     taskId,
   };
-}
+};

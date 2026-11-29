@@ -19,7 +19,7 @@ interface TaskEntry {
 
 export type TaskEntries = ReadonlyMap<string, TaskEntry>;
 
-function sameIds(
+const sameIds = function sameIds(
   a: readonly string[] | null | undefined,
   b: readonly string[] | null | undefined,
 ): boolean {
@@ -30,20 +30,20 @@ function sameIds(
   }
   const set = new Set(right);
   return left.every((id) => set.has(id));
-}
+};
 
-function hasFields(edit: TaskEdit): boolean {
+const hasFields = function hasFields(edit: TaskEdit): boolean {
   return EDIT_FIELDS.some((field) => edit[field] !== undefined);
-}
+};
 
-function fieldSettled(task: Task, field: EditField, edit: TaskEdit): boolean {
+const fieldSettled = function fieldSettled(task: Task, field: EditField, edit: TaskEdit): boolean {
   if (field === "labelIds") {
     return sameIds(edit.labelIds, task.labelIds);
   }
   return task[field] === edit[field];
-}
+};
 
-export function applyEdit(task: Task, edit: TaskEdit | undefined): Task {
+export const applyEdit = function applyEdit(task: Task, edit: TaskEdit | undefined): Task {
   if (edit === undefined || !hasFields(edit)) {
     return task;
   }
@@ -55,9 +55,12 @@ export function applyEdit(task: Task, edit: TaskEdit | undefined): Task {
     ...(edit.labelIds !== undefined ? { labelIds: edit.labelIds } : {}),
     ...(edit.position !== undefined ? { position: edit.position } : {}),
   };
-}
+};
 
-export function editedTasks(serverTasks: readonly Task[], entries: TaskEntries): Task[] {
+export const editedTasks = function editedTasks(
+  serverTasks: readonly Task[],
+  entries: TaskEntries,
+): Task[] {
   if (entries.size === 0) {
     return [...serverTasks];
   }
@@ -95,9 +98,9 @@ export function editedTasks(serverTasks: readonly Task[], entries: TaskEntries):
     }
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   });
-}
+};
 
-export function matchesFilters(
+export const matchesFilters = function matchesFilters(
   task: Task,
   statuses: readonly TaskStatus[],
   priorities: readonly TaskPriority[],
@@ -108,16 +111,16 @@ export function matchesFilters(
     (priorities.length === 0 || priorities.includes(task.priority)) &&
     (labelIds.length === 0 || task.labelIds.some((id) => labelIds.includes(id)))
   );
-}
+};
 
-function makeEntry(prev: TaskEntry | undefined): {
+const makeEntry = function makeEntry(prev: TaskEntry | undefined): {
   edit: TaskEdit;
   gens: Partial<Record<EditField, number>>;
 } {
   return { edit: { ...prev?.edit }, gens: { ...prev?.gens } };
-}
+};
 
-export function beginEdit(
+export const beginEdit = function beginEdit(
   entries: TaskEntries,
   taskId: string,
   patch: TaskEdit,
@@ -142,9 +145,9 @@ export function beginEdit(
   const next = new Map(entries);
   next.set(taskId, { edit, gens, inFlight: (prev?.inFlight ?? 0) + 1 });
   return next;
-}
+};
 
-function finalize(
+const finalize = function finalize(
   entries: TaskEntries,
   taskId: string,
   edit: TaskEdit,
@@ -158,9 +161,9 @@ function finalize(
     next.set(taskId, { edit, gens, inFlight: Math.max(0, inFlight) });
   }
   return next;
-}
+};
 
-export function settleSuccess(
+export const settleSuccess = function settleSuccess(
   entries: TaskEntries,
   taskId: string,
   patch: TaskEdit,
@@ -177,9 +180,9 @@ export function settleSuccess(
     gens.position = gen;
   }
   return finalize(entries, taskId, edit, gens, prev.inFlight - 1);
-}
+};
 
-export function settleFailure(
+export const settleFailure = function settleFailure(
   entries: TaskEntries,
   taskId: string,
   patch: TaskEdit,
@@ -197,9 +200,9 @@ export function settleFailure(
     }
   }
   return finalize(entries, taskId, edit, gens, prev.inFlight - 1);
-}
+};
 
-function sameEntry(a: TaskEntry, b: TaskEntry): boolean {
+const sameEntry = function sameEntry(a: TaskEntry, b: TaskEntry): boolean {
   if (a.inFlight !== b.inFlight) {
     return false;
   }
@@ -216,9 +219,9 @@ function sameEntry(a: TaskEntry, b: TaskEntry): boolean {
     }
   }
   return true;
-}
+};
 
-function sameEntries(a: TaskEntries, b: TaskEntries): boolean {
+const sameEntries = function sameEntries(a: TaskEntries, b: TaskEntries): boolean {
   if (a.size !== b.size) {
     return false;
   }
@@ -229,9 +232,12 @@ function sameEntries(a: TaskEntries, b: TaskEntries): boolean {
     }
   }
   return true;
-}
+};
 
-export function reconcileEntries(entries: TaskEntries, tasks: readonly Task[]): TaskEntries {
+export const reconcileEntries = function reconcileEntries(
+  entries: TaskEntries,
+  tasks: readonly Task[],
+): TaskEntries {
   if (entries.size === 0) {
     return entries;
   }
@@ -257,9 +263,9 @@ export function reconcileEntries(entries: TaskEntries, tasks: readonly Task[]): 
     }
   }
   return sameEntries(entries, next) ? entries : next;
-}
+};
 
-export function pendingIds(entries: TaskEntries): ReadonlySet<string> {
+export const pendingIds = function pendingIds(entries: TaskEntries): ReadonlySet<string> {
   const ids = new Set<string>();
   for (const [id, entry] of entries) {
     if (entry.inFlight > 0) {
@@ -267,4 +273,4 @@ export function pendingIds(entries: TaskEntries): ReadonlySet<string> {
     }
   }
   return ids;
-}
+};

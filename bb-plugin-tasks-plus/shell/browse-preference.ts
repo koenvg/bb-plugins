@@ -4,7 +4,7 @@ export type BrowseScope = { kind: "all" } | { kind: "project"; projectId: string
 const VERSION = 1;
 type StorageAccess = () => Pick<Storage, "getItem" | "setItem">;
 
-function parseScope(value: unknown): BrowseScope | null {
+const parseScope = function parseScope(value: unknown): BrowseScope | null {
   if (value === null || typeof value !== "object") {
     return null;
   }
@@ -20,9 +20,9 @@ function parseScope(value: unknown): BrowseScope | null {
     return { kind: "project", projectId: scope.projectId };
   }
   return null;
-}
+};
 
-function parseDocument(raw: string | null): Record<string, unknown> | null {
+const parseDocument = function parseDocument(raw: string | null): Record<string, unknown> | null {
   try {
     const value: unknown = JSON.parse(raw ?? "null");
     return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -31,11 +31,14 @@ function parseDocument(raw: string | null): Record<string, unknown> | null {
   } catch {
     return null;
   }
-}
+};
 
 /** Keep session choices when storage is blocked or belongs to a newer client.
  * Re-read on entry so a later choice in another tab wins over this cache. */
-export function createBrowsePreference(key: string, storage: StorageAccess) {
+export const createBrowsePreference = function createBrowsePreference(
+  key: string,
+  storage: StorageAccess,
+) {
   let lastRaw: string | null | undefined;
   let sessionScope: BrowseScope | null = null;
   return {
@@ -69,16 +72,17 @@ export function createBrowsePreference(key: string, storage: StorageAccess) {
       }
     },
   };
-}
+};
 
 // The pinned SDK has no plugin-id hook. Namespace with this package's plugin id,
 // not a BB project id. Keep one session fallback across panel mounts.
 export const BROWSE_PREFERENCE_STORAGE_KEY = "tasks-plus:browse-preference";
 let preference = createBrowsePreference(BROWSE_PREFERENCE_STORAGE_KEY, () => window.localStorage);
-export function browsePreference() {
+export const browsePreference = function browsePreference() {
   return preference;
-}
+};
 
-export function resetBrowsePreferenceStateForTest(): void {
-  preference = createBrowsePreference(BROWSE_PREFERENCE_STORAGE_KEY, () => window.localStorage);
-}
+export const resetBrowsePreferenceStateForTest =
+  function resetBrowsePreferenceStateForTest(): void {
+    preference = createBrowsePreference(BROWSE_PREFERENCE_STORAGE_KEY, () => window.localStorage);
+  };

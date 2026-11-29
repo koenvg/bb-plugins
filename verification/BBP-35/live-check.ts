@@ -15,7 +15,7 @@ const unsupported = (): never => {
   throw new Error("Operation outside live-check scope");
 };
 
-function crc32(bytes: Uint8Array) {
+const crc32 = function crc32(bytes: Uint8Array) {
   let c = ~0;
   for (const b of bytes) {
     c ^= b;
@@ -24,15 +24,15 @@ function crc32(bytes: Uint8Array) {
     }
   }
   return ~c >>> 0;
-}
-function chunk(type: string, data: Uint8Array) {
+};
+const chunk = function chunk(type: string, data: Uint8Array) {
   const body = Buffer.concat([Buffer.from(type), data]);
   const len = Buffer.alloc(4);
   len.writeUInt32BE(data.length);
   const crc = Buffer.alloc(4);
   crc.writeUInt32BE(crc32(body));
   return Buffer.concat([len, body, crc]);
-}
+};
 const w = 240;
 const h = 80;
 const raw = Buffer.alloc((w * 3 + 1) * h);

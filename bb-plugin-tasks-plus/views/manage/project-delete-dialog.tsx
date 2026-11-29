@@ -66,13 +66,13 @@ export const ProjectDeleteDialog = ({
     };
   }, [rpc, project.id, attempt]);
 
-  function close() {
+  const close = function close() {
     if (!submitting.current && !isLocked()) {
       onClose();
     }
-  }
+  };
 
-  async function submit() {
+  const submit = async function submit() {
     if (!confirmed || !canDelete || submitting.current || isLocked()) {
       return;
     }
@@ -82,7 +82,7 @@ export const ProjectDeleteDialog = ({
       .finally(() => {
         submitting.current = false;
       });
-  }
+  };
 
   return (
     <Dialog

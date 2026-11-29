@@ -16,7 +16,7 @@ export interface NavigationFixture {
 }
 
 const id = (n: number) => String(n).padStart(26, "0");
-export function createLocalBackend(owner: string, count = 100) {
+export const createLocalBackend = function createLocalBackend(owner: string, count = 100) {
   const { bb, harness } = createFakePluginHost({
     pluginId: "tasks-plus",
     sdk: {
@@ -116,4 +116,4 @@ export function createLocalBackend(owner: string, count = 100) {
     fixture,
     harness,
   };
-}
+};

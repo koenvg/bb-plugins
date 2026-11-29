@@ -12,9 +12,9 @@ export interface SourceLines {
   target: (request: unknown) => LineTarget | null;
 }
 
-export function createSourceLines(text: string): SourceLines {
+export const createSourceLines = function createSourceLines(text: string): SourceLines {
   let indexed: readonly string[] | undefined;
-  function lines(): readonly string[] {
+  const lines = function lines(): readonly string[] {
     if (indexed) {
       return indexed;
     }
@@ -32,7 +32,7 @@ export function createSourceLines(text: string): SourceLines {
     }
     indexed = Object.freeze(result);
     return indexed;
-  }
+  };
   return Object.freeze({
     text,
     get lines() {
@@ -56,4 +56,4 @@ export function createSourceLines(text: string): SourceLines {
       return { start: clamp(Math.min(start, end)), end: clamp(Math.max(start, end)) };
     },
   });
-}
+};

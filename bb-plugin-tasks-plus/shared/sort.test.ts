@@ -11,7 +11,10 @@ const ULIDS = [
   "01ARZ3NDEKTSV4RRFFQ69G5FAD",
 ] as const;
 
-function task(key: string, overrides: Partial<Pick<Task, "priority" | "dueDate">> = {}): Task {
+const task = function task(
+  key: string,
+  overrides: Partial<Pick<Task, "priority" | "dueDate">> = {},
+): Task {
   return makeTask({
     createdAt: "2026-07-01T00:00:00.000Z",
     id: ULIDS[Number(key.split("-")[1]) - 1] ?? missingValue("Expected a non-null value"),
@@ -20,7 +23,7 @@ function task(key: string, overrides: Partial<Pick<Task, "priority" | "dueDate">
     updatedAt: "2026-07-01T00:00:00.000Z",
     ...overrides,
   });
-}
+};
 
 const keys = (tasks: readonly Task[]) => tasks.map((t) => t.key);
 

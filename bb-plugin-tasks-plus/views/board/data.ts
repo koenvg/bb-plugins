@@ -18,7 +18,7 @@ interface BoardInventory {
   subProgress: Map<string, { done: number; total: number }>;
 }
 
-export function useBoardData(projectId: string) {
+export const useBoardData = function useBoardData(projectId: string) {
   const rpc = useTasksRpc();
   const scope = useMemo(() => ({ projectId, rpc }), [projectId, rpc]);
   const inventory = useTasksQuery<{
@@ -128,4 +128,4 @@ export function useBoardData(projectId: string) {
     scope,
     tasks: current?.tasks,
   };
-}
+};

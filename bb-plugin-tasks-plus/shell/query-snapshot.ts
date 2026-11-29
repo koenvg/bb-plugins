@@ -4,28 +4,30 @@ const QUERY_SNAPSHOT_STORAGE_ROOT = "bb-tasks:query-snapshot:";
 const QUERY_SNAPSHOT_STORAGE_VERSION = "v1";
 const QUERY_SNAPSHOT_STORAGE_PREFIX = `${QUERY_SNAPSHOT_STORAGE_ROOT}${QUERY_SNAPSHOT_STORAGE_VERSION}:`;
 
-export function querySnapshotStorageKey(name: string): string {
+export const querySnapshotStorageKey = function querySnapshotStorageKey(name: string): string {
   return `${QUERY_SNAPSHOT_STORAGE_PREFIX}${name}`;
-}
+};
 
 let prunedOtherVersions = false;
 
 const claimedRevisions = new Map<string, number>();
 const writtenRevisions = new Map<string, number>();
 
-export function resetQuerySnapshotStateForTest(): void {
+export const resetQuerySnapshotStateForTest = function resetQuerySnapshotStateForTest(): void {
   prunedOtherVersions = false;
   claimedRevisions.clear();
   writtenRevisions.clear();
-}
+};
 
-export function claimQuerySnapshotRevision(name: string): number {
+export const claimQuerySnapshotRevision = function claimQuerySnapshotRevision(
+  name: string,
+): number {
   const revision = (claimedRevisions.get(name) ?? 0) + 1;
   claimedRevisions.set(name, revision);
   return revision;
-}
+};
 
-function pruneOtherSnapshotVersions(): void {
+const pruneOtherSnapshotVersions = function pruneOtherSnapshotVersions(): void {
   if (prunedOtherVersions) {
     return;
   }
@@ -48,9 +50,12 @@ function pruneOtherSnapshotVersions(): void {
   } catch {
     // Cache cleanup is optional when storage is unavailable.
   }
-}
+};
 
-export function readQuerySnapshot<T>(name: string, schema: z.ZodType<T>): T | undefined {
+export const readQuerySnapshot = function readQuerySnapshot<T>(
+  name: string,
+  schema: z.ZodType<T>,
+): T | undefined {
   pruneOtherSnapshotVersions();
   try {
     const raw = window.localStorage.getItem(querySnapshotStorageKey(name));
@@ -62,9 +67,13 @@ export function readQuerySnapshot<T>(name: string, schema: z.ZodType<T>): T | un
   } catch {
     return undefined;
   }
-}
+};
 
-export function writeQuerySnapshot(name: string, value: unknown, revision: number): void {
+export const writeQuerySnapshot = function writeQuerySnapshot(
+  name: string,
+  value: unknown,
+  revision: number,
+): void {
   pruneOtherSnapshotVersions();
   if (revision < (writtenRevisions.get(name) ?? 0)) {
     return;
@@ -75,4 +84,4 @@ export function writeQuerySnapshot(name: string, value: unknown, revision: numbe
   } catch {
     // The in-memory snapshot remains usable without persistence.
   }
-}
+};

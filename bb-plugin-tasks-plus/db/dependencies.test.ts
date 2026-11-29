@@ -21,7 +21,7 @@ afterEach(async () => {
   }
 });
 
-function setup() {
+const setup = function setup() {
   const { bb, harness } = createFakePluginHost({ pluginId: "tasks-deps-test" });
   disposers.push(() => harness.dispose());
   const db = bb.storage.database();
@@ -34,9 +34,9 @@ function setup() {
   const task = (title: string, status: TaskStatus = "todo") =>
     store.createTask({ projectId: project.id, title, status });
   return { db, store, project, task };
-}
+};
 
-function dependencyError(run: () => unknown): TaskDependencyError {
+const dependencyError = function dependencyError(run: () => unknown): TaskDependencyError {
   try {
     run();
   } catch (error) {
@@ -46,7 +46,7 @@ function dependencyError(run: () => unknown): TaskDependencyError {
     throw error;
   }
   throw new Error("expected a TaskDependencyError");
-}
+};
 
 describe("task dependency schema", () => {
   it("creates the dependency table on a new database", () => {

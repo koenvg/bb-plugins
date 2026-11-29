@@ -6,15 +6,50 @@ export interface PinTarget {
   inset: number;
 }
 
-export function pinToTop(
+export const offsetFromTop = function offsetFromTop(
+  area: HTMLElement,
+  { element, inset }: PinTarget,
+): number {
+  return element.getBoundingClientRect().top - area.getBoundingClientRect().top - inset;
+};
+
+export const pinToTop = function pinToTop(
   area: HTMLElement,
   content: HTMLElement | null,
   target: () => PinTarget | null,
   onStop: () => void,
 ): () => void {
   let stopped = false;
-  let timer = setTimeout(stop, PIN_SETTLE_MS);
-  const observer = new ResizeObserver(() => {
+  let timer: ReturnType<typeof setTimeout>;
+  let observer: ResizeObserver;
+
+  const stop = () => {
+    if (stopped) {
+      return;
+    }
+    stopped = true;
+    clearTimeout(timer);
+    observer.disconnect();
+    for (const event of POINTER_SCROLL_EVENTS) {
+      area.removeEventListener(event, stop);
+    }
+    document.removeEventListener("keydown", stop);
+    onStop();
+  };
+
+  const align = () => {
+    if (stopped) {
+      return;
+    }
+    const pinned = target();
+    if (pinned === null || !pinned.element.isConnected) {
+      return stop();
+    }
+    area.scrollTop += offsetFromTop(area, pinned);
+  };
+
+  timer = setTimeout(stop, PIN_SETTLE_MS);
+  observer = new ResizeObserver(() => {
     align();
     clearTimeout(timer);
     timer = setTimeout(stop, PIN_SETTLE_MS);
@@ -28,33 +63,4 @@ export function pinToTop(
   document.addEventListener("keydown", stop);
   align();
   return stop;
-
-  function align() {
-    if (stopped) {
-      return;
-    }
-    const pinned = target();
-    if (pinned === null || !pinned.element.isConnected) {
-      return stop();
-    }
-    area.scrollTop += offsetFromTop(area, pinned);
-  }
-
-  function stop() {
-    if (stopped) {
-      return;
-    }
-    stopped = true;
-    clearTimeout(timer);
-    observer.disconnect();
-    for (const event of POINTER_SCROLL_EVENTS) {
-      area.removeEventListener(event, stop);
-    }
-    document.removeEventListener("keydown", stop);
-    onStop();
-  }
-}
-
-export function offsetFromTop(area: HTMLElement, { element, inset }: PinTarget): number {
-  return element.getBoundingClientRect().top - area.getBoundingClientRect().top - inset;
-}
+};

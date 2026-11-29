@@ -5,7 +5,7 @@ import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { createStore, registerTasksApi } from "../../api";
 import type { TaskStatus } from "../../shared/contract.js";
 
-async function setup(page: Page) {
+const setup = async function setup(page: Page) {
   const { bb, harness } = createFakePluginHost({ pluginId: "stats-browser" });
   const store = createStore(bb);
   registerTasksApi(bb, store);
@@ -20,7 +20,7 @@ async function setup(page: Page) {
     name: "Research and development experiments with a long project name",
     prefix: "LAB",
   });
-  function task(
+  const task = function task(
     projectId: string,
     title: string,
     hours: number,
@@ -37,7 +37,7 @@ async function setup(page: Page) {
       );
     }
     return task;
-  }
+  };
   task(alpha.id, "Read the request", 1);
   const slow = task(alpha.id, "Keep keyboard focus when switching between task details", 3);
   task(beta.id, "Keep long project names readable while narrowing the panel", 5);
@@ -63,7 +63,7 @@ async function setup(page: Page) {
     }
   });
   return { alpha, beta, calls, harness, slow, store };
-}
+};
 
 test("production Stats uses persisted history, filters, disclosure and save-guarded detail Back", async ({
   page,

@@ -18,7 +18,7 @@ registerWorkspaceTestLifecycle();
 
 // Captures actual component markup for an isolated browser + built-CSS inspection.
 // This is not an installed-host or hydrated browser fixture.
-function capture(slot: ReturnType<typeof setup>, width: number, pane: string) {
+const capture = function capture(slot: ReturnType<typeof setup>, width: number, pane: string) {
   const directory = process.env.TASKS_LAYOUT_CAPTURE;
   if (!directory) {
     return;
@@ -29,7 +29,7 @@ function capture(slot: ReturnType<typeof setup>, width: number, pane: string) {
     join(directory, "editor.css"),
     document.querySelector("[data-bb-tasks-editor-styles]")?.textContent ?? "",
   );
-}
+};
 
 describe("responsive browse markup", () => {
   it.each([1000, 880, 600, 320])(

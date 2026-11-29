@@ -16,7 +16,7 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-async function service(settings?: Record<string, string>) {
+const service = async function service(settings?: Record<string, string>) {
   const { bb, harness } = createFakePluginHost({ settings });
   closes.push(() => harness.dispose());
   const define = vi.spyOn(bb.settings, "define");
@@ -28,9 +28,9 @@ async function service(settings?: Record<string, string>) {
     bb,
     settings: (define.mock.results[0] ?? missingValue("Expected a non-null value")).value,
   };
-}
+};
 
-function stalledFetch() {
+const stalledFetch = function stalledFetch() {
   const signals: AbortSignal[] = [];
   vi.stubGlobal(
     "fetch",
@@ -52,7 +52,7 @@ function stalledFetch() {
     }),
   );
   return signals;
-}
+};
 
 describe("webhook owner public boundary", () => {
   it("never awaits settings or a stalled request in publish, bounds concurrency and pending count, and aborts without draining", async () => {

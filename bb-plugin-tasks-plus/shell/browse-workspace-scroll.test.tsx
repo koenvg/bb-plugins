@@ -50,7 +50,7 @@ beforeEach(() => {
   writeListScroll(scopeKey, 70);
   // jsdom has no layout. Simulate geometry at the browser boundary from actual
   // rendered controls/rows and the workspace's real hidden ancestor.
-  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (
+  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function scrollHeight(
     this: HTMLElement,
   ) {
     if (!this.hasAttribute("data-list-scroll") || this.closest("[hidden]")) {
@@ -61,14 +61,14 @@ beforeEach(() => {
       this.querySelectorAll("[data-task-key]").length * 34
     );
   });
-  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function clientHeight(
     this: HTMLElement,
   ) {
     return this.hasAttribute("data-list-scroll") && !this.closest("[hidden]") ? viewportHeight : 0;
   });
 });
 
-for (const collapsed of [true, false]) {
+const registerScrollTests = (collapsed: boolean) => {
   it(`preserves ${collapsed ? "header-only" : "row-containing"} workspace scroll after hidden recovery events and unmount, then restores visible return`, async () => {
     storeListPreference("all", {
       ...DEFAULT_LIST_PREFERENCE,
@@ -139,4 +139,7 @@ for (const collapsed of [true, false]) {
     expect(page.container.querySelectorAll("[data-task-key]")).toHaveLength(collapsed ? 0 : 6);
     expect(page.queryByText(/couldn't open the Ticket pane/)).toBeNull();
   });
+};
+for (const collapsed of [true, false]) {
+  registerScrollTests(collapsed);
 }

@@ -42,7 +42,7 @@ export type TaskDurationResult =
     };
 
 /** Uses the first recorded start, not an inferred pre-migration lifetime. */
-export function calculateTaskDuration({
+export const calculateTaskDuration = function calculateTaskDuration({
   status,
   transitions,
 }: TaskDurationInput): TaskDurationResult {
@@ -116,4 +116,4 @@ export function calculateTaskDuration({
       ? { interrupted: true, statisticsEligible: false }
       : { interrupted: false, statisticsEligible: true }),
   };
-}
+};

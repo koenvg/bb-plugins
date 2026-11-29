@@ -48,7 +48,7 @@ interface MachineOption {
   name: string;
 }
 
-export function describePresetEnvironment(
+export const describePresetEnvironment = function describePresetEnvironment(
   preset: Pick<Preset, "environmentKind" | "baseBranch" | "machineId">,
   machines: readonly MachineOption[],
 ): string {
@@ -61,7 +61,7 @@ export function describePresetEnvironment(
       ? "default"
       : (machines.find((entry) => entry.id === preset.machineId)?.name ?? preset.machineId);
   return `Worktree · ${branch} · ${machine}`;
-}
+};
 
 const DEFAULT_MACHINE_VALUE = "__default-machine__";
 
@@ -91,7 +91,7 @@ const EMPTY_PRESET_DRAFT: PresetDraft = {
   instructions: "",
 };
 
-function presetDraft(preset: Preset): PresetDraft {
+const presetDraft = function presetDraft(preset: Preset): PresetDraft {
   return {
     name: preset.name,
     providerId: preset.providerId,
@@ -104,9 +104,9 @@ function presetDraft(preset: Preset): PresetDraft {
     machineId: preset.machineId ?? "",
     instructions: preset.instructions,
   };
-}
+};
 
-export async function savePresetDraft(
+export const savePresetDraft = async function savePresetDraft(
   rpc: TasksRpc,
   editing: Preset | null,
   draft: PresetDraft,
@@ -131,7 +131,7 @@ export async function savePresetDraft(
   } else {
     await rpc.call("createPreset", fields);
   }
-}
+};
 
 export const PresetDialog = ({
   open,

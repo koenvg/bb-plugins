@@ -7,16 +7,16 @@ import {
   visibleBoardStatuses,
 } from "./drop-position.js";
 
-describe("visibleBoardStatuses", () => {
-  const columns = (canceled: number): Record<TaskStatus, unknown[]> => ({
-    backlog: [],
-    canceled: Array.from({ length: canceled }, (_, index) => `c${index}`),
-    done: [],
-    in_progress: [],
-    in_review: [],
-    todo: ["t1"],
-  });
+const columns = (canceled: number): Record<TaskStatus, unknown[]> => ({
+  backlog: [],
+  canceled: Array.from({ length: canceled }, (_, index) => `c${index}`),
+  done: [],
+  in_progress: [],
+  in_review: [],
+  todo: ["t1"],
+});
 
+describe("visibleBoardStatuses", () => {
   it("hides the Canceled column while it is empty", () => {
     expect(visibleBoardStatuses(columns(0))).toEqual([
       "backlog",
@@ -110,31 +110,31 @@ describe("dropIndexForPointer", () => {
   });
 });
 
-describe("applyBoardMove", () => {
-  const task = (id: string, status: TaskStatus) => ({ id, status });
-  const columns = () => ({
-    backlog: [task("a", "backlog"), task("b", "backlog")],
-    canceled: [],
-    done: [],
-    in_progress: [],
-    in_review: [],
-    todo: [task("c", "todo")],
-  });
+const task = (id: string, status: TaskStatus) => ({ id, status });
 
+const boardColumns = () => ({
+  backlog: [task("a", "backlog"), task("b", "backlog")],
+  canceled: [],
+  done: [],
+  in_progress: [],
+  in_review: [],
+  todo: [task("c", "todo")],
+});
+describe("applyBoardMove", () => {
   it("moves a card across columns and updates its status", () => {
-    const next = applyBoardMove(columns(), "a", "todo", 1);
+    const next = applyBoardMove(boardColumns(), "a", "todo", 1);
     expect(next.backlog.map((t) => t.id)).toEqual(["b"]);
     expect(next.todo.map((t) => t.id)).toEqual(["c", "a"]);
     expect(next.todo[1]).toEqual({ id: "a", status: "todo" });
   });
 
   it("reorders within a column using the dragged-excluded index", () => {
-    const next = applyBoardMove(columns(), "a", "backlog", 1);
+    const next = applyBoardMove(boardColumns(), "a", "backlog", 1);
     expect(next.backlog.map((t) => t.id)).toEqual(["b", "a"]);
   });
 
   it("leaves the board unchanged for an unknown task", () => {
-    const next = applyBoardMove(columns(), "nope", "todo", 0);
+    const next = applyBoardMove(boardColumns(), "nope", "todo", 0);
     expect(next.backlog.map((t) => t.id)).toEqual(["a", "b"]);
     expect(next.todo.map((t) => t.id)).toEqual(["c"]);
   });

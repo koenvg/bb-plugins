@@ -56,7 +56,7 @@ const folder = {
   parentFolderId: null,
 };
 
-function seededRpc(overrides: Record<string, unknown> = {}) {
+const seededRpc = function seededRpc(overrides: Record<string, unknown> = {}) {
   return {
     getTaskByKey: () => ({ task: null }),
     listFolders: () => ({ folders: [folder] }),
@@ -68,7 +68,7 @@ function seededRpc(overrides: Record<string, unknown> = {}) {
     }),
     ...overrides,
   };
-}
+};
 
 const emptyRpc = seededRpc({
   listFolders: () => ({ folders: [] }),
@@ -105,14 +105,14 @@ describe("tasks route grammar", () => {
   });
 });
 
-describe("project view preference", () => {
-  const openProject = (subPath: string) =>
-    renderSlot(
-      app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
-      { subPath },
-      { rpc: seededRpc({ listLabels: () => ({ labels: [] }) }) },
-    );
+const openProject = (subPath: string) =>
+  renderSlot(
+    app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
+    { subPath },
+    { rpc: seededRpc({ listLabels: () => ({ labels: [] }) }) },
+  );
 
+describe("project view preference", () => {
   it("restores the remembered view when the URL names none", async () => {
     const listed = openProject(`${PROJECT_ID}?view=list`);
     fireEvent.click(await listed.findByRole("button", { name: "Board" }));
@@ -161,7 +161,7 @@ describe("project view preference", () => {
   });
 });
 
-function pagerTask(key: string, status: Task["status"], position: number) {
+const pagerTask = function pagerTask(key: string, status: Task["status"], position: number) {
   return makeTask({
     id: `01HZZZZZZZZZZZZZZZZZZZZ${key.replace("-", "")}`,
     key,
@@ -171,7 +171,7 @@ function pagerTask(key: string, status: Task["status"], position: number) {
     status,
     title: key,
   });
-}
+};
 
 describe("task pager", () => {
   const tasks = [
@@ -225,6 +225,11 @@ describe("task pager", () => {
     });
   });
 });
+
+const deferred = function deferred<T>() {
+  const { promise, resolve } = Promise.withResolvers<T>();
+  return { promise, resolve };
+};
 
 describe("tasks app shell", () => {
   it("keeps navigation in the main panel rather than a fixed host tab", () => {
@@ -646,10 +651,6 @@ describe("tasks app shell", () => {
   describe("last-known snapshot", () => {
     const projectsKey = querySnapshotStorageKey("projects");
     const foldersKey = querySnapshotStorageKey("folders");
-    function deferred<T>() {
-      const { promise, resolve } = Promise.withResolvers<T>();
-      return { promise, resolve };
-    }
 
     it("never treats unknown or stale empty projects as settled undirected entry", async () => {
       window.localStorage.setItem(projectsKey, JSON.stringify([]));

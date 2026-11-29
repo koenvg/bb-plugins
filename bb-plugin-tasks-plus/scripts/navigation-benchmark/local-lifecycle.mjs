@@ -6,7 +6,36 @@ import { summarize } from "./report.mjs";
 
 const errorText = (error) => error?.stack ?? String(error);
 
-export async function runLocalHarness({ output, phase, execute }) {
+export const stopLocalTrace = async function stopLocalTrace(cdp, evidence) {
+  evidence.tracingRunning = false;
+  let timer;
+  let complete;
+  const ended = (() => {
+    const { promise, resolve, reject } = Promise.withResolvers();
+    try {
+      complete = resolve;
+      cdp.once("Tracing.tracingComplete", complete);
+      timer = setTimeout(
+        () => reject(new Error("Trace completion unavailable after 10 seconds")),
+        10000,
+      );
+    } catch (setupError) {
+      reject(setupError);
+    }
+    return promise;
+  })();
+  // Observe the timeout even if the command itself rejects.
+  ended.catch(() => undefined);
+  try {
+    await cdp.send("Tracing.end");
+    await ended;
+  } finally {
+    clearTimeout(timer);
+    cdp.off("Tracing.tracingComplete", complete);
+  }
+};
+
+export const runLocalHarness = async function runLocalHarness({ output, phase, execute }) {
   output = resolve(output);
   // Never merge or overwrite a run.
   await mkdir(output, { mode: 0o700 });
@@ -304,33 +333,4 @@ export async function runLocalHarness({ output, phase, execute }) {
     throw new AggregateError(errors, "Local harness cleanup or evidence failed");
   }
   return ledger;
-}
-
-export async function stopLocalTrace(cdp, evidence) {
-  evidence.tracingRunning = false;
-  let timer;
-  let complete;
-  const ended = (() => {
-    const { promise, resolve, reject } = Promise.withResolvers();
-    try {
-      complete = resolve;
-      cdp.once("Tracing.tracingComplete", complete);
-      timer = setTimeout(
-        () => reject(new Error("Trace completion unavailable after 10 seconds")),
-        10000,
-      );
-    } catch (setupError) {
-      reject(setupError);
-    }
-    return promise;
-  })();
-  // Observe the timeout even if the command itself rejects.
-  ended.catch(() => {});
-  try {
-    await cdp.send("Tracing.end");
-    await ended;
-  } finally {
-    clearTimeout(timer);
-    cdp.off("Tracing.tracingComplete", complete);
-  }
-}
+};

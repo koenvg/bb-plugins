@@ -11,39 +11,17 @@ import { CompactViewportOverrideProvider } from "../../components/ui/hooks/use-c
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 
 const openUrl = vi.fn(() => true);
-function TestTree({ children }: { children: React.ReactNode }) {
+const TestTree = function TestTree({ children }: { children: React.ReactNode }) {
   return children;
-}
-function render(ui: React.ReactNode) {
+};
+const render = function render(ui: React.ReactNode) {
   const slot = renderSlot({ component: TestTree }, { children: ui }, { openUrl });
   return {
     ...slot,
     rerender: (next: React.ReactNode) => slot.rerender(<TestTree>{next}</TestTree>),
   };
-}
+};
 
-it("uses BB URL preferences once and local heading focus without another saved-ID read", async () => {
-  deferredFetch();
-  mount();
-  openA();
-  await resolve(
-    0,
-    reply(
-      a,
-      "# Target\n\n[jump](#target) [external](https://example.org/report) [relative](../secret.md) ![alt](./secret.png)",
-    ),
-  );
-  const dialog = screen.getByRole("dialog", { name: a.fileName });
-  fireEvent.click(within(dialog).getByRole("link", { name: "external" }));
-  expect(openUrl.mock.calls).toEqual([["https://example.org/report"]]);
-  fireEvent.click(within(dialog).getByRole("link", { name: "jump" }), { ctrlKey: true });
-  expect(document.activeElement).toBe(within(dialog).getByRole("heading", { name: "Target" }));
-  expect(within(dialog).getByText("relative").tagName).toBe("SPAN");
-  expect(within(dialog).getByText("alt").textContent).toBe("alt");
-  expect(pending.map((request) => request.url)).toEqual([
-    "/api/v1/plugins/tasks-plus/http/attachments/preview?attachmentId=attachment-a",
-  ]);
-});
 const a: Attachment = {
   createdAt: "2026-07-20T00:00:00.000Z",
   fileName: "NOTES.MARKDOWN",
@@ -55,7 +33,7 @@ const a: Attachment = {
 };
 const b: Attachment = { ...a, fileName: "other.md", id: "attachment-b" };
 const pending: { resolve: (response: Response) => void; signal: AbortSignal; url: string }[] = [];
-function deferredFetch() {
+const deferredFetch = function deferredFetch() {
   pending.length = 0;
   vi.stubGlobal(
     "fetch",
@@ -71,8 +49,8 @@ function deferredFetch() {
       })(),
     ),
   );
-}
-function reply(item: Attachment, text: string, extra = {}) {
+};
+const reply = function reply(item: Attachment, text: string, extra = {}) {
   return Response.json({
     attachmentId: item.id,
     byteSize: new TextEncoder().encode(text).byteLength,
@@ -80,14 +58,14 @@ function reply(item: Attachment, text: string, extra = {}) {
     text,
     ...extra,
   });
-}
-async function resolve(index: number, response: Response) {
+};
+const resolve = async function resolve(index: number, response: Response) {
   await act(() =>
     Promise.try(() =>
       (pending[index] ?? missingValue("Expected pending[index]")).resolve(response),
     ),
   );
-}
+};
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -162,19 +140,42 @@ const Fixture = ({
     </CompactViewportOverrideProvider>
   );
 };
-function mount(props: Parameters<typeof Fixture>[0] = {}) {
+const mount = function mount(props: Parameters<typeof Fixture>[0] = {}) {
   return render(
     <StrictMode>
       <Fixture {...props} />
     </StrictMode>,
   );
-}
-function openA() {
+};
+const openA = function openA() {
   fireEvent.click(screen.getByRole("button", { name: a.fileName }));
-}
-function close() {
+};
+const close = function close() {
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
-}
+};
+
+it("uses BB URL preferences once and local heading focus without another saved-ID read", async () => {
+  deferredFetch();
+  mount();
+  openA();
+  await resolve(
+    0,
+    reply(
+      a,
+      "# Target\n\n[jump](#target) [external](https://example.org/report) [relative](../secret.md) ![alt](./secret.png)",
+    ),
+  );
+  const dialog = screen.getByRole("dialog", { name: a.fileName });
+  fireEvent.click(within(dialog).getByRole("link", { name: "external" }));
+  expect(openUrl.mock.calls).toEqual([["https://example.org/report"]]);
+  fireEvent.click(within(dialog).getByRole("link", { name: "jump" }), { ctrlKey: true });
+  expect(document.activeElement).toBe(within(dialog).getByRole("heading", { name: "Target" }));
+  expect(within(dialog).getByText("relative").tagName).toBe("SPAN");
+  expect(within(dialog).getByText("alt").textContent).toBe("alt");
+  expect(pending.map((request) => request.url)).toEqual([
+    "/api/v1/plugins/tasks-plus/http/attachments/preview?attachmentId=attachment-a",
+  ]);
+});
 
 describe("task-scoped attachment owner", () => {
   it("starts Preview, shares exact immutable Raw without refetch/write, and retains original download", async () => {

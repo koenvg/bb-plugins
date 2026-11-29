@@ -25,7 +25,7 @@ const other = {
   prefix: "SUP",
 };
 const listProjects = () => ({ projects: [project, other] });
-function openPicker() {
+const openPicker = function openPicker() {
   act(
     () =>
       void (
@@ -37,7 +37,7 @@ function openPicker() {
         threadId: null,
       }),
   );
-}
+};
 
 describe("project picker shell navigation", () => {
   it.each([1000, 320])(

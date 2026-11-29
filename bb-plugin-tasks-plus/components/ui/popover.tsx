@@ -21,12 +21,12 @@ import { usePointerCoarse } from "./hooks/use-pointer-coarse.js";
 const ResponsivePopoverContext = React.createContext<ResponsiveOverlayContextValue>({
   isCompactViewport: false,
   open: false,
-  onOpenChange: () => {},
+  onOpenChange: () => undefined,
 });
 
-function useResponsivePopover() {
+const useResponsivePopover = function useResponsivePopover() {
   return React.useContext(ResponsivePopoverContext);
-}
+};
 
 const Popover = ({
   children,

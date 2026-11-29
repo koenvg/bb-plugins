@@ -1,6 +1,6 @@
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { Project } from "../../shared/contract.js";
-import { makeTask } from "../../test-fixtures.js";
+import { makeTask, requireFixture } from "../../test-fixtures.js";
 import { ProjectsSection } from "../../views/manage/projects-section.js";
 import { TasksRefreshProvider } from "../../shell/refresh.js";
 import { querySnapshotStorageKey } from "../../shell/query-snapshot.js";
@@ -77,7 +77,7 @@ if (isTablePreview) {
     "Actual production name and colour editor and fixture RPCs. Nothing here changes live BB data or the installed plugin.";
   document.title = "Production project table";
 }
-function showEvidence() {
+const showEvidence = function showEvidence() {
   evidence.textContent = JSON.stringify(
     {
       deleteCalls,
@@ -96,7 +96,7 @@ function showEvidence() {
     null,
     2,
   );
-}
+};
 const slot = renderSlot(
   isTablePreview
     ? { component: ProductionTablePreview }
@@ -205,12 +205,12 @@ const slot = renderSlot(
   },
 );
 panel.replaceChildren(slot.container);
-function control(id: string, action: () => void) {
+const control = function control(id: string, action: () => void) {
   requireFixture(document.getElementById(id), "document.getElementById(id)").addEventListener(
     "click",
     action,
   );
-}
+};
 control("fail-post-delete", () => {
   failAfterDelete = true;
   showEvidence();
@@ -267,10 +267,3 @@ control("reset", () => {
   location.reload();
 });
 showEvidence();
-
-function requireFixture<T>(value: T | null | undefined, label: string): T {
-  if (value == null) {
-    throw new Error(`Missing fixture value: ${label}`);
-  }
-  return value;
-}

@@ -58,7 +58,10 @@ const messages: Record<PreviewFault, string> = {
     "This attachment cannot be shown as UTF-8 Markdown. Use Download for the original file.",
 };
 
-async function loadPreview(subject: Attachment, signal: AbortSignal): Promise<Resource> {
+const loadPreview = async function loadPreview(
+  subject: Attachment,
+  signal: AbortSignal,
+): Promise<Resource> {
   try {
     const response = await fetch(attachmentPreviewUrl(subject.id), { signal });
     if (!response.ok) {
@@ -150,9 +153,9 @@ async function loadPreview(subject: Attachment, signal: AbortSignal): Promise<Re
   } catch {
     return { fault: "failed", kind: "failure" };
   }
-}
+};
 
-function attachmentNavigation(body: RefObject<HTMLElement | null>) {
+const attachmentNavigation = function attachmentNavigation(body: RefObject<HTMLElement | null>) {
   return {
     container: body,
     reveal(target: HTMLElement) {
@@ -165,7 +168,7 @@ function attachmentNavigation(body: RefObject<HTMLElement | null>) {
       target.focus({ preventScroll: true });
     },
   };
-}
+};
 
 const AttachmentDocument = ({
   snapshot,
@@ -191,7 +194,7 @@ const AttachmentDocument = ({
     />
   );
 };
-function usable(element: HTMLElement | null): element is HTMLElement {
+const usable = function usable(element: HTMLElement | null): element is HTMLElement {
   if (
     element === null ||
     !element.isConnected ||
@@ -211,9 +214,9 @@ function usable(element: HTMLElement | null): element is HTMLElement {
     }
   }
   return true;
-}
+};
 
-function createPreviewStore() {
+const createPreviewStore = function createPreviewStore() {
   let snapshot: PreviewState = { kind: "closed" };
   const listeners = new Set<() => void>();
   return {
@@ -229,9 +232,9 @@ function createPreviewStore() {
       return () => listeners.delete(listener);
     },
   };
-}
+};
 
-export function useAttachmentPreview({
+export const useAttachmentPreview = function useAttachmentPreview({
   taskId,
   confirmedAttachments,
   fallbackRef,
@@ -467,4 +470,4 @@ export function useAttachmentPreview({
     open,
     removed,
   };
-}
+};

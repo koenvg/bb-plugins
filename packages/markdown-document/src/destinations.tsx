@@ -66,7 +66,10 @@ export const DestinationContext = createContext<DestinationScope>({
   resources: null,
 });
 
-export function checkedDestination(url: string, image: boolean): boolean {
+export const checkedDestination = function checkedDestination(
+  url: string,
+  image: boolean,
+): boolean {
   if (
     !url ||
     url.length > MAX_DESTINATION_URL_LENGTH ||
@@ -132,9 +135,9 @@ export function checkedDestination(url: string, image: boolean): boolean {
   } catch {
     return false;
   }
-}
+};
 
-function grant(scope: DestinationScope, url: string, image: boolean) {
+const grant = function grant(scope: DestinationScope, url: string, image: boolean) {
   if (
     !checkedDestination(url, image) ||
     scope.policy.kind !== "delegated" ||
@@ -143,7 +146,7 @@ function grant(scope: DestinationScope, url: string, image: boolean) {
     return undefined;
   }
   return scope.policy.resolve(Object.freeze({ url, image }));
-}
+};
 
 const NativeLink = ({
   parsed,

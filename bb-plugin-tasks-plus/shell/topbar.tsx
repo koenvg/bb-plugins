@@ -22,7 +22,10 @@ interface PagerPosition {
   nextKey: string | null;
 }
 
-export function pagerPosition(tasks: readonly Task[], taskKey: string): PagerPosition | null {
+export const pagerPosition = function pagerPosition(
+  tasks: readonly Task[],
+  taskKey: string,
+): PagerPosition | null {
   const ordered = groupTasksByStatus(tasks).flatMap((group) => group.tasks);
   const wanted = taskKey.toUpperCase();
   const index = ordered.findIndex((task) => task.key.toUpperCase() === wanted);
@@ -35,7 +38,7 @@ export function pagerPosition(tasks: readonly Task[], taskKey: string): PagerPos
     prevKey: ordered[index - 1]?.key ?? null,
     total: ordered.length,
   };
-}
+};
 
 const TaskPager = ({
   taskKey,

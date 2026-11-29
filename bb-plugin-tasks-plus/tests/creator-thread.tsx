@@ -1,5 +1,5 @@
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
-import { makeTask, rpcInput } from "../test-fixtures";
+import { makeTask, rpcInput, requireFixture } from "../test-fixtures";
 import { tasksRpcContract } from "../shared/contract";
 import type { Task, TaskDependencyRef } from "../shared/contract";
 import "./preview.css";
@@ -22,9 +22,9 @@ const resolvedTask = makeTask({
   status: "done",
   title: "Confirm rollback coverage",
 });
-function dependencyRef({ id, key, title, status }: Task): TaskDependencyRef {
+const dependencyRef = function dependencyRef({ id, key, title, status }: Task): TaskDependencyRef {
   return { id, key, status, title };
-}
+};
 const creatorId = params.has("long")
   ? `thr_creator_${"full_saved_identifier_".repeat(5)}`
   : "thr_creator";
@@ -83,7 +83,7 @@ const project = {
   prefix: "CRT",
 };
 let completionAttempts = 0;
-function updateStatus(status: typeof task.status | undefined) {
+const updateStatus = function updateStatus(status: typeof task.status | undefined) {
   if (
     status === "done" &&
     params.has("completion-unavailable") &&
@@ -103,7 +103,7 @@ function updateStatus(status: typeof task.status | undefined) {
     'document.getElementById("stored-status")',
   ).textContent = task.status;
   return { ok: true, task };
-}
+};
 const slot = renderSlot(
   requireFixture(app.navPanels[0], "app.navPanels[0]"),
   {
@@ -183,19 +183,20 @@ const slot = renderSlot(
     },
   },
 );
+const setCreatorArchived = (blocked: boolean) => async () => {
+  creatorArchived = !blocked;
+  await slot.behavior.emitRealtime("tasks:changed", {
+    projectId: task.projectId,
+    taskId: task.id,
+  });
+};
 for (const [id, blocked] of [
   ["archive-creator", false],
   ["unarchive-creator", true],
 ] as const) {
   requireFixture(document.getElementById(id), "document.getElementById(id)").addEventListener(
     "click",
-    async () => {
-      creatorArchived = !blocked;
-      await slot.behavior.emitRealtime("tasks:changed", {
-        projectId: task.projectId,
-        taskId: task.id,
-      });
-    },
+    setCreatorArchived(blocked),
   );
 }
 document.addEventListener("click", () => {
@@ -204,10 +205,3 @@ document.addEventListener("click", () => {
     'document.getElementById("host-navigation")',
   ).textContent = JSON.stringify(slot.inspection.navigateCalls);
 });
-
-function requireFixture<T>(value: T | null | undefined, label: string): T {
-  if (value == null) {
-    throw new Error(`Missing fixture value: ${label}`);
-  }
-  return value;
-}

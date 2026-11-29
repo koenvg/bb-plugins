@@ -42,7 +42,7 @@ const project = {
   prefix: "TSK",
 };
 
-function task(key: string, status: Task["status"], position: number): Task {
+const task = function task(key: string, status: Task["status"], position: number): Task {
   return makeTask({
     id: `01HZZZZZZZZZZZZZZZZZZZZ${key.replace("-", "")}`,
     key,
@@ -52,9 +52,9 @@ function task(key: string, status: Task["status"], position: number): Task {
     status,
     title: `Title ${key}`,
   });
-}
+};
 
-function rpc(tasks: Task[] = [], overrides: Record<string, unknown> = {}) {
+const rpc = function rpc(tasks: Task[] = [], overrides: Record<string, unknown> = {}) {
   return {
     getTaskByKey: (input: unknown) => ({
       task: tasks.find((entry) => entry.key === rpcInput(input).taskKey) ?? null,
@@ -73,15 +73,15 @@ function rpc(tasks: Task[] = [], overrides: Record<string, unknown> = {}) {
     sidebarSummary: () => ({ projects: [] }),
     ...overrides,
   };
-}
+};
 
-function open(subPath: string, tasks: Task[] = []) {
+const open = function open(subPath: string, tasks: Task[] = []) {
   return renderSlot(
     app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
     { subPath },
     { rpc: rpc(tasks) },
   );
-}
+};
 
 describe("panel shortcuts", () => {
   it("opens the help dialog on ? and lists every shortcut by scope", async () => {

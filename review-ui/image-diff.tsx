@@ -24,37 +24,6 @@ export interface ReviewImageDiffProps {
   load: (side: ImageSide, signal: AbortSignal) => Promise<ImageResult>;
 }
 
-export const ReviewImageDiff = ({ before, after, active, load }: ReviewImageDiffProps) => {
-  const ref = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(false);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) {
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => setNear(entries.some((entry) => entry.isIntersecting)),
-      { rootMargin: "800px 0px" },
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  return (
-    <div
-      ref={ref}
-      className="px-3 pb-3"
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
-        gap: 12,
-      }}
-    >
-      <ImageFigure side="before" label={before} active={active && near} load={load} />
-      <ImageFigure side="after" label={after} active={active && near} load={load} />
-    </div>
-  );
-};
-
 const ImageFigure = ({
   side,
   label,
@@ -175,7 +144,7 @@ const ImageFigure = ({
   );
 };
 
-export function imageBlobResult(
+export const imageBlobResult = function imageBlobResult(
   result:
     | { kind: "ready"; content: string; mime: string }
     | Exclude<ImageResult, { kind: "ready" }>,
@@ -185,4 +154,35 @@ export function imageBlobResult(
   }
   const bytes = Uint8Array.from(atob(result.content), (character) => character.charCodeAt(0));
   return { kind: "ready", blob: new Blob([bytes], { type: result.mime }) };
-}
+};
+
+export const ReviewImageDiff = ({ before, after, active, load }: ReviewImageDiffProps) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => setNear(entries.some((entry) => entry.isIntersecting)),
+      { rootMargin: "800px 0px" },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div
+      ref={ref}
+      className="px-3 pb-3"
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
+        gap: 12,
+      }}
+    >
+      <ImageFigure side="before" label={before} active={active && near} load={load} />
+      <ImageFigure side="after" label={after} active={active && near} load={load} />
+    </div>
+  );
+};

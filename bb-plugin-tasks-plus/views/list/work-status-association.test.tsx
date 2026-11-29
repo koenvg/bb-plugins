@@ -142,9 +142,9 @@ it.each(["environment", "thread", "removed", "shared", "distinct"] as const)(
       dispatchEvent: () => false,
     });
     window.ResizeObserver ??= class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
     };
     Element.prototype.scrollIntoView ??= () => {};
     const onOpen = vi.fn();

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { TasksAppShell } from "../shell/app-shell.js";
 import { aggregateTaskStats } from "../shared/task-stats.js";
-import { rpcInput } from "../test-fixtures.js";
+import { rpcInput, requireFixture } from "../test-fixtures.js";
 import {
   statsProjects,
   statsInputs,
@@ -23,6 +23,8 @@ const inputs =
     : [...statsInputs, canceledInput, ...(state === "interrupted" ? interruptedInputs : [])];
 const tasks = statsDetailTasks(inputs);
 let failed = state === "error";
+
+let slot: ReturnType<typeof renderSlot>;
 
 const Fixture = () => {
   const [subPath, setSubPath] = useState(params.get("subPath") ?? "stats");
@@ -103,7 +105,7 @@ const rpc = {
     return { ok: true, task: { ...task } };
   },
 };
-const slot = renderSlot(
+slot = renderSlot(
   { component: Fixture },
   {},
   {
@@ -114,10 +116,3 @@ const slot = renderSlot(
       : rpc,
   },
 );
-
-function requireFixture<T>(value: T | null | undefined, label: string): T {
-  if (value == null) {
-    throw new Error(`Missing fixture value: ${label}`);
-  }
-  return value;
-}

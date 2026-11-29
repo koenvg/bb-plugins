@@ -1,7 +1,13 @@
 import { useCallback, useRef } from "react";
 import { isLastInputKeyboard } from "@/components/ui/overlay-trigger";
 
-export function usePropertyMenuFocus(open: boolean) {
+const onOpenAutoFocus = (event: Event) => {
+  if (isLastInputKeyboard()) {
+    event.preventDefault();
+  }
+};
+
+export const usePropertyMenuFocus = function usePropertyMenuFocus(open: boolean) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const focusFrame = useRef<number | null>(null);
   const contentRef = useCallback(
@@ -21,11 +27,6 @@ export function usePropertyMenuFocus(open: boolean) {
     },
     [open],
   );
-  const onOpenAutoFocus = (event: Event) => {
-    if (isLastInputKeyboard()) {
-      event.preventDefault();
-    }
-  };
   const onCloseAutoFocus = (event: Event) => {
     if (!isLastInputKeyboard()) {
       return;
@@ -37,4 +38,4 @@ export function usePropertyMenuFocus(open: boolean) {
     }
   };
   return { contentRef, onCloseAutoFocus, onOpenAutoFocus, triggerRef };
-}
+};

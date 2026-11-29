@@ -21,7 +21,7 @@ afterEach(async () => {
   }
 });
 
-function setup() {
+const setup = function setup() {
   const { bb, harness } = createFakePluginHost({ pluginId: "status-transitions" });
   disposers.push(() => harness.dispose());
   const db = bb.storage.database();
@@ -42,10 +42,14 @@ function setup() {
         .get() ?? missingValue("Expected a non-null value")
     ).time;
   return { bb, harness, db, store, project, task, rows, now };
-}
+};
 
 type Fixture = ReturnType<typeof setup>;
-function expectRows(f: Fixture, expected: [string, TaskStatus, TaskStatus][], firstId = 1) {
+const expectRows = function expectRows(
+  f: Fixture,
+  expected: [string, TaskStatus, TaskStatus][],
+  firstId = 1,
+) {
   const rows = f.rows();
   expect(rows).toEqual(
     expected.map(([taskId, fromStatus, toStatus], index) => ({
@@ -60,13 +64,13 @@ function expectRows(f: Fixture, expected: [string, TaskStatus, TaskStatus][], fi
     expect(row.changedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
     expect(new Date(row.changedAt).toISOString()).toBe(row.changedAt);
   }
-}
+};
 
-function version13(f: Fixture) {
+const version13 = function version13(f: Fixture) {
   f.db.exec(`DROP TRIGGER IF EXISTS task_status_transitions_tasks_update;
     DROP TABLE IF EXISTS task_status_transitions;
     DELETE FROM schema_version WHERE version = 14;`);
-}
+};
 
 describe("persisted task status transitions", () => {
   for (const writer of ["updateTask", "updatePosition"] as const) {

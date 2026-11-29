@@ -4,7 +4,7 @@ import type { Task, TaskPriority, TaskStatus } from "../../shared/contract.js";
 export { useTaskListMeta, type TaskRowMeta } from "./work-status-data.js";
 
 // A task can change without a new updatedAt (for example, a dependency's status).
-function equalTask(a: Task, b: Task): boolean {
+const equalTask = function equalTask(a: Task, b: Task): boolean {
   const fields = Object.keys(a) as (keyof Task)[];
   return (
     fields.length === Object.keys(b).length &&
@@ -20,9 +20,12 @@ function equalTask(a: Task, b: Task): boolean {
       );
     })
   );
-}
+};
 
-function reuseListTasks(previous: Task[] | null | undefined, next: Task[]): Task[] {
+const reuseListTasks = function reuseListTasks(
+  previous: Task[] | null | undefined,
+  next: Task[],
+): Task[] {
   if (!previous) {
     return next;
   }
@@ -34,7 +37,7 @@ function reuseListTasks(previous: Task[] | null | undefined, next: Task[]): Task
   return previous.length === tasks.length && tasks.every((task, index) => task === previous[index])
     ? previous
     : tasks;
-}
+};
 interface ListTaskFilters {
   statuses: readonly TaskStatus[];
   priorities: readonly TaskPriority[];
@@ -42,7 +45,10 @@ interface ListTaskFilters {
   dependency?: "ready" | "blocked";
 }
 
-export function listNeedsScope(activeOnly: boolean, filters: ListTaskFilters): boolean {
+export const listNeedsScope = function listNeedsScope(
+  activeOnly: boolean,
+  filters: ListTaskFilters,
+): boolean {
   return (
     activeOnly ||
     filters.statuses.length > 0 ||
@@ -50,9 +56,9 @@ export function listNeedsScope(activeOnly: boolean, filters: ListTaskFilters): b
     filters.labelIds !== null ||
     filters.dependency !== undefined
   );
-}
+};
 
-export function useListTasks(
+export const useListTasks = function useListTasks(
   projectId: string | null,
   activeOnly: boolean,
   filters: ListTaskFilters,
@@ -82,6 +88,6 @@ export function useListTasks(
     { reconcile: (previous, next) => (next === null ? null : reuseListTasks(previous, next)) },
   );
   return { matches, needsScope, scope };
-}
+};
 
 export { useSessionLabelsForProjects as useLabels } from "../../shell/task-data.js";

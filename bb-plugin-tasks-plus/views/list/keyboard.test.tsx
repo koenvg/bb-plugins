@@ -29,7 +29,7 @@ const label = {
   name: "frontend",
   projectId: project.id,
 };
-function render(updates: Record<string, unknown>[] = []) {
+const render = function render(updates: Record<string, unknown>[] = []) {
   return setup(`${project.id}?view=list`, {
     getTaskByKey: (raw) => ({
       task: records.find((t) => t.key === rpcInput(raw).taskKey),
@@ -48,15 +48,15 @@ function render(updates: Record<string, unknown>[] = []) {
       };
     },
   });
-}
+};
 const focusedRowName = () => document.activeElement?.getAttribute("aria-label");
-async function press(slot: ReturnType<typeof setup>, key: string) {
+const press = async function press(slot: ReturnType<typeof setup>, key: string) {
   const before = slot.inspection.navigateCalls.length;
   fireEvent.keyDown(document.activeElement ?? window, { key });
   if (slot.inspection.navigateCalls.length > before) {
     await acceptNavigation(slot);
   }
-}
+};
 
 describe("list keyboard navigation", () => {
   it("selects and focuses the first row on the first press", async () => {

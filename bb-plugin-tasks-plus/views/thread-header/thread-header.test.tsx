@@ -22,7 +22,7 @@ const reviewTask = makeTask({
 });
 const laterTask = makeTask({ key: "ABC-15", number: 15, title: "Linked later", status: "todo" });
 
-function target(id: string): PluginThreadActionTarget {
+const target = function target(id: string): PluginThreadActionTarget {
   return {
     id,
     projectId: "prj_1",
@@ -35,7 +35,7 @@ function target(id: string): PluginThreadActionTarget {
     status: "idle",
     environment: null,
   };
-}
+};
 interface ProbeProps {
   threadIds: readonly string[];
   onData?: (data: ThreadTaskData) => void;
@@ -95,11 +95,15 @@ const RefreshRoot = () => {
 interface Response {
   tasks: Task[];
 }
-function deferred() {
+const deferred = function deferred() {
   const { promise, resolve, reject } = Promise.withResolvers<Response>();
   return { promise, resolve, reject };
-}
-function setup(load: (id: string) => Response | Promise<Response>, ids = ["A"], accepted = true) {
+};
+const setup = function setup(
+  load: (id: string) => Response | Promise<Response>,
+  ids = ["A"],
+  accepted = true,
+) {
   const frames: ThreadTaskData[] = [];
   const onData = (data: ThreadTaskData) => frames.push(data);
   const openTab = vi.fn(() => accepted);
@@ -119,10 +123,13 @@ function setup(load: (id: string) => Response | Promise<Response>, ids = ["A"], 
     change: (threadIds: string[]) =>
       slot.lifecycle.rerender(<Probe threadIds={threadIds} onData={onData} />),
   };
-}
-async function invalidate(slot: ReturnType<typeof setup>["slot"], channel = "tasks:changed") {
+};
+const invalidate = async function invalidate(
+  slot: ReturnType<typeof setup>["slot"],
+  channel = "tasks:changed",
+) {
   await slot.behavior.emitRealtime(channel, {});
-}
+};
 
 describe("Thread header task action", () => {
   it("registers the production semantic header action", () => {

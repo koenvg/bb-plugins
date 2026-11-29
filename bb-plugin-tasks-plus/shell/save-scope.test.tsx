@@ -44,12 +44,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
-}
+};
 
-async function editDescription(container: HTMLElement, value: string) {
+const editDescription = async function editDescription(container: HTMLElement, value: string) {
   await act(() =>
     Promise.try(() => {
       const editor =
@@ -59,7 +59,7 @@ async function editDescription(container: HTMLElement, value: string) {
       fireEvent.input(editor);
     }),
   );
-}
+};
 
 describe("save-before-switch with remembered browse scope", () => {
   it.each([

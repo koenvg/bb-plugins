@@ -59,7 +59,7 @@ beforeEach(() => {
   }
   // jsdom has no layout. Model the browser geometry from the public rendered rows
   // and controls: each header occupies 44 px, each task row occupies 34 px.
-  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (
+  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function scrollHeight(
     this: HTMLElement,
   ) {
     if (!this.hasAttribute("data-list-scroll") || this.closest("[hidden]")) {
@@ -70,7 +70,7 @@ beforeEach(() => {
       this.querySelectorAll("[data-task-key]").length * 34
     );
   });
-  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function clientHeight(
     this: HTMLElement,
   ) {
     return this.hasAttribute("data-list-scroll") && !this.closest("[hidden]") ? viewportHeight : 0;
@@ -82,7 +82,7 @@ afterEach(() => {
   window.sessionStorage.clear();
 });
 
-for (const scope of scopes) {
+const registerScopeTests = (scope: (typeof scopes)[number]) => {
   const scopeKey = scrollKey(scope);
   it(`restores and clamps ${scope.name} scroll with only collapsed headers after navigation return`, async () => {
     writeListScroll(scopeKey, 500);
@@ -189,6 +189,9 @@ for (const scope of scopes) {
     expect(scrollContainer(returned).scrollTop).toBe(0);
     expect(returned.container.querySelectorAll("[data-task-key]")).toHaveLength(0);
   });
+};
+for (const scope of scopes) {
+  registerScopeTests(scope);
 }
 
 it("restores each scope against its own saved layout during mounted transitions without overwriting hidden offsets", async () => {

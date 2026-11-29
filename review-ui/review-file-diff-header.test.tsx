@@ -11,9 +11,9 @@ beforeAll(() => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
     },
   );
 });
@@ -70,7 +70,7 @@ const Review = ({
   );
 };
 
-function header(container: HTMLElement) {
+const header = function header(container: HTMLElement) {
   return Promise.try(() => {
     return waitFor(() => {
       const root = container.querySelector("diffs-container")?.shadowRoot;
@@ -78,7 +78,7 @@ function header(container: HTMLElement) {
       return root ?? missingValue("Expected a non-null value");
     });
   });
-}
+};
 
 it.each(["data-title", "data-prev-name"])(
   "toggles from %s and keeps Viewed unchanged",

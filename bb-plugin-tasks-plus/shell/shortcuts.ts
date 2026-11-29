@@ -136,15 +136,15 @@ const KEY_LABELS: Record<string, string> = {
   Escape: "Esc",
 };
 
-export function keyLabel(key: string): string {
+export const keyLabel = function keyLabel(key: string): string {
   return KEY_LABELS[key] ?? key;
-}
+};
 
-function normalizedKey(event: Pick<KeyboardEvent, "key" | "shiftKey">) {
+const normalizedKey = function normalizedKey(event: Pick<KeyboardEvent, "key" | "shiftKey">) {
   return event.key.length === 1 && !event.shiftKey ? event.key.toLowerCase() : event.key;
-}
+};
 
-export function shortcutMatches(
+export const shortcutMatches = function shortcutMatches(
   shortcut: Shortcut,
   event: Pick<KeyboardEvent, "key" | "shiftKey" | "repeat">,
 ): boolean {
@@ -153,9 +153,9 @@ export function shortcutMatches(
     return false;
   }
   return !event.repeat || "repeatable" in shortcut;
-}
+};
 
-export function isEditableTarget(target: EventTarget | null): boolean {
+export const isEditableTarget = function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
     return false;
   }
@@ -166,9 +166,9 @@ export function isEditableTarget(target: EventTarget | null): boolean {
     target.isContentEditable ||
     target.closest('[contenteditable]:not([contenteditable="false"])') !== null
   );
-}
+};
 
-export function hasOpenOverlay(exclude: HTMLElement | null = null): boolean {
+export const hasOpenOverlay = function hasOpenOverlay(exclude: HTMLElement | null = null): boolean {
   return Array.from(
     document.querySelectorAll(
       'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], select[multiple], select[size]:not([size="1"])',
@@ -178,20 +178,23 @@ export function hasOpenOverlay(exclude: HTMLElement | null = null): boolean {
       !(exclude && (overlay.contains(exclude) || exclude.contains(overlay))) &&
       overlay.closest('[hidden], [inert], [aria-hidden="true"]') === null,
   );
-}
+};
 
 /** Recheck ownership when asynchronous work finishes, not only on keydown.
  * Mandatory focus transfer out of a hidden pane is handled separately. */
-export function canRestoreBrowseFocus(list: HTMLElement, detail?: HTMLElement): boolean {
+export const canRestoreBrowseFocus = function canRestoreBrowseFocus(
+  list: HTMLElement,
+  detail?: HTMLElement,
+): boolean {
   const active = document.activeElement;
   return (
     !hasOpenOverlay() &&
     !isEditableTarget(active) &&
     (active === document.body || list.contains(active) || detail?.contains(active) === true)
   );
-}
+};
 
-function isOutside(target: EventTarget | null, root: HTMLElement): boolean {
+const isOutside = function isOutside(target: EventTarget | null, root: HTMLElement): boolean {
   if (!(target instanceof Node)) {
     return false;
   }
@@ -199,9 +202,12 @@ function isOutside(target: EventTarget | null, root: HTMLElement): boolean {
     return false;
   }
   return !root.contains(target);
-}
+};
 
-export function shouldIgnoreKey(event: KeyboardEvent, root: HTMLElement | null): boolean {
+export const shouldIgnoreKey = function shouldIgnoreKey(
+  event: KeyboardEvent,
+  root: HTMLElement | null,
+): boolean {
   if (event.defaultPrevented) {
     return true;
   }
@@ -222,4 +228,4 @@ export function shouldIgnoreKey(event: KeyboardEvent, root: HTMLElement | null):
     return true;
   }
   return root !== null && (isOutside(event.target, root) || isOutside(active, root));
-}
+};

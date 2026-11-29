@@ -20,7 +20,7 @@ export type Destination =
   | { kind: "source"; destination: SourceDestination };
 const denied: Destination = { kind: "denied" };
 
-function decode(value: string): string | null {
+const decode = function decode(value: string): string | null {
   try {
     const decoded = decodeURIComponent(value);
     if (/[\p{Cc}\p{Cf}\\]/u.test(decoded) || value.trim() !== value) {
@@ -30,11 +30,11 @@ function decode(value: string): string | null {
   } catch {
     return null;
   }
-}
-function pathWithin(path: string, root: string): boolean {
+};
+const pathWithin = function pathWithin(path: string, root: string): boolean {
   return path === root || path.startsWith(root === "/" ? "/" : `${root}/`);
-}
-function absolutePath(value: string): string | null {
+};
+const absolutePath = function absolutePath(value: string): string | null {
   if (!value.startsWith("/") || value.startsWith("//")) {
     return null;
   }
@@ -50,8 +50,11 @@ function absolutePath(value: string): string | null {
     }
   }
   return `/${parts.join("/")}`;
-}
-export function destination(value: string, policy: DestinationPolicy): Destination {
+};
+export const destination = function destination(
+  value: string,
+  policy: DestinationPolicy,
+): Destination {
   const decoded = decode(value);
   if (decoded === null || !value || policy.kind === "deny") {
     return denied;
@@ -112,4 +115,4 @@ export function destination(value: string, policy: DestinationPolicy): Destinati
     kind: "source",
     destination: { host, path: resolved, ...(fragment ? { fragment } : {}) },
   };
-}
+};

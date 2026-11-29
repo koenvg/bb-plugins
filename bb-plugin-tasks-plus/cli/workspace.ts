@@ -4,7 +4,10 @@ import type { TasksDomain, PluginStatus } from "./common";
 import { detail } from "./format";
 import { seedDemo } from "./seed";
 
-export function workspaceCommands(domain: TasksDomain, status: PluginStatus) {
+export const workspaceCommands = function workspaceCommands(
+  domain: TasksDomain,
+  status: PluginStatus,
+) {
   return {
     status: cliCommand({
       summary: "Show the Tasks plugin name and version",
@@ -48,4 +51,4 @@ export function workspaceCommands(domain: TasksDomain, status: PluginStatus) {
       },
     }),
   };
-}
+};

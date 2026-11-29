@@ -13,7 +13,9 @@ import { STATUS_LABELS } from "../list/lib.js";
 
 export type ThreadTaskData = ReadonlyMap<string, readonly Task[]>;
 
-function useThreadTaskData({ threadIds }: PluginThreadActionDataInput): ThreadTaskData {
+const useThreadTaskData = function useThreadTaskData({
+  threadIds,
+}: PluginThreadActionDataInput): ThreadTaskData {
   const refresh = useTasksRefreshSource();
   const published = useRef<ThreadTaskData>(new Map());
   const { data } = useTasksQueryWithRefresh(
@@ -54,9 +56,9 @@ function useThreadTaskData({ threadIds }: PluginThreadActionDataInput): ThreadTa
     }
   }
   return visible;
-}
+};
 
-function threadTaskItem({
+const threadTaskItem = function threadTaskItem({
   thread,
   data,
   navigate,
@@ -74,7 +76,7 @@ function threadTaskItem({
     icon: "ListTodo",
     run: () => openTaskInSidePanel(navigate, experimental_panel, task.key),
   };
-}
+};
 
 export const threadTaskAction: PluginThreadActionRegistration<ThreadTaskData> = {
   id: "task",

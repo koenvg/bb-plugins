@@ -9,15 +9,15 @@ import { Button } from "@/components/ui/button";
 
 type ProjectInventory = ReturnType<typeof useProjects>;
 
-function resolveView(route: TasksRoute): ResolvedTasksRoute {
+const resolveView = function resolveView(route: TasksRoute): ResolvedTasksRoute {
   return route.kind === "project"
     ? { ...route, view: route.view ?? loadViewMode(route.projectId) }
     : route;
-}
+};
 
 /** Observe committed destinations, not navigation requests: edit-safety owners
  * may still reject a requested transition. Only undirected entry replaces history. */
-export function useBrowseRoute(
+export const useBrowseRoute = function useBrowseRoute(
   subPath: string,
   projects: ProjectInventory,
   navigation: TasksNavigation,
@@ -62,7 +62,7 @@ export function useBrowseRoute(
     }
   }, [requested, route, preference, navigation]);
   return route;
-}
+};
 
 export const BrowseEntryState = ({ projects }: { projects: ProjectInventory }) => {
   if (projects.isLoading || projects.error === null) {

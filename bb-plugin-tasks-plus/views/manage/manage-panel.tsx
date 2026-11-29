@@ -32,7 +32,7 @@ import { ColorSwatchPicker, DEFAULT_COLOR } from "./shared.js";
 
 import { ProjectsSection } from "./projects-section.js";
 
-function useActionError() {
+const useActionError = function useActionError() {
   const [error, setError] = useState<string | null>(null);
   const run = async (action: () => Promise<unknown>): Promise<boolean> => {
     setError(null);
@@ -45,7 +45,7 @@ function useActionError() {
     }
   };
   return { error, setError, run };
-}
+};
 
 const LabelEditorRow = ({
   initialName,
@@ -534,7 +534,7 @@ const FoldersSection = () => {
     projects.data !== undefined &&
     !projects.isLoading;
 
-  function describeDeleteImpact(folder: Folder): string {
+  const describeDeleteImpact = function describeDeleteImpact(folder: Folder): string {
     if (!impactReady) {
       return impactError !== null
         ? `Could not load the folder's contents: ${impactError}`
@@ -551,7 +551,7 @@ const FoldersSection = () => {
     return moved.length === 0
       ? "The folder is empty."
       : `${moved.join(" and ")} move to the top level. No tasks are deleted.`;
-  }
+  };
 
   return (
     <div className="space-y-3">

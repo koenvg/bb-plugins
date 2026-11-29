@@ -18,7 +18,9 @@ export interface DescriptionSaver {
 }
 
 /** Description-only adapter. Detail uses the same queue for all autosaved fields. */
-export function createDescriptionSaver(options: DescriptionSaverOptions): DescriptionSaver {
+export const createDescriptionSaver = function createDescriptionSaver(
+  options: DescriptionSaverOptions,
+): DescriptionSaver {
   const sessions = new Map<string, TaskEditSession>();
   return {
     flush: (taskId) => sessions.get(taskId)?.flush() ?? Promise.resolve({ ok: true }),
@@ -44,4 +46,4 @@ export function createDescriptionSaver(options: DescriptionSaverOptions): Descri
       session.stage({ description: markdown }, options.delayMs);
     },
   };
-}
+};

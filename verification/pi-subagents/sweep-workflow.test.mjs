@@ -39,7 +39,7 @@ test("the recorded late control plan is rejected without extending target expiry
   assert.throws(() => validateSweepTiming(plan), /INFEASIBLE_SWEEP_WINDOW/);
 });
 
-function ownedScope() {
+const ownedScope = function ownedScope() {
   return {
     ownerThreadId: "thr_owner",
     targetThreadId: "thr_target",
@@ -63,9 +63,9 @@ function ownedScope() {
     daemonIdentity: "original-daemon",
     expectedResult: "OWNED_SIGNAL_COMPLETED",
   };
-}
+};
 
-function proof(scope) {
+const proof = function proof(scope) {
   return {
     atMs: 3_200_000,
     coverageComplete: true,
@@ -115,9 +115,9 @@ function proof(scope) {
       { pid: 702, start: "original-child", ppid: 701, args: "node async-cfg-run-owned.json" },
     ],
   };
-}
+};
 
-async function setup() {
+const setup = async function setup() {
   const { createSweepCoordinator } = await import("./sweep-workflow.mjs");
   const { createHash } = await import("node:crypto");
   const scope = ownedScope();
@@ -201,7 +201,7 @@ async function setup() {
   const coordinator = (options = {}) =>
     createSweepCoordinator({ timing: timing(), scope, ports, nowMs: 3_200_000, ...options });
   return { scope, release, effects, ports, coordinator, complete };
-}
+};
 
 test("a simulated authenticated sweep arms before one signal and stops the target only once", async () => {
   const f = await setup();
@@ -215,7 +215,7 @@ test("a simulated authenticated sweep arms before one signal and stops the targe
   assert.equal(f.effects.stops, 1);
 });
 
-function stoppedClock() {
+const stoppedClock = function stoppedClock() {
   let now = 0;
   let next = 0;
   const timers = new Map();
@@ -240,7 +240,7 @@ function stoppedClock() {
       }
     },
   };
-}
+};
 
 test("late proof fails even if a timer callback is delayed, without writing a signal", async () => {
   const f = await setup();

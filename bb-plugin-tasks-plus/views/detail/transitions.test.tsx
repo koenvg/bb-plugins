@@ -18,11 +18,11 @@ const tasks = [1, 2, 3].map((n) =>
     title: `Title ${n}`,
   }),
 );
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
-}
-function setup(overrides: Record<string, (raw: unknown) => unknown> = {}) {
+};
+const setup = function setup(overrides: Record<string, (raw: unknown) => unknown> = {}) {
   return renderSlot(
     app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
     { subPath: "task/TSK-1" },
@@ -50,8 +50,11 @@ function setup(overrides: Record<string, (raw: unknown) => unknown> = {}) {
       },
     },
   );
-}
-async function changeDescription(slot: ReturnType<typeof setup>, text: string) {
+};
+const changeDescription = async function changeDescription(
+  slot: ReturnType<typeof setup>,
+  text: string,
+) {
   await act(() =>
     Promise.try(() => {
       const editor =
@@ -61,7 +64,7 @@ async function changeDescription(slot: ReturnType<typeof setup>, text: string) {
       fireEvent.input(editor);
     }),
   );
-}
+};
 
 describe("safe standalone detail navigation", () => {
   it("flushes debounced description before pager navigation, retains failure and retries the latest draft", async () => {

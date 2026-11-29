@@ -1,7 +1,7 @@
 import { expect } from "vitest";
 
 // Check emitted instructions, not model compliance or a fixed prose template.
-export function expectReportingRules(text: string): void {
+export const expectReportingRules = function expectReportingRules(text: string): void {
   const guidance = text.replace(/\s+/g, " ");
   expect(guidance).toMatch(/report useful outcomes in the linked work thread/i);
   for (const outcome of [
@@ -25,9 +25,9 @@ export function expectReportingRules(text: string): void {
   expect(guidance).not.toMatch(
     /meaningful milestones|40-80 words|up to three|parent refresh|tasks_report/i,
   );
-}
+};
 
-export function expectTaskLinkRules(text: string): void {
+export const expectTaskLinkRules = function expectTaskLinkRules(text: string): void {
   const guidance = text.replace(/\s+/g, " ");
   expect(guidance, "retain links through work changes").toMatch(
     /keep task-to-thread links (?:through all work changes|when work completes, enters review, is handed off, is replaced, fails, or moves to other work)/i,
@@ -44,4 +44,4 @@ export function expectTaskLinkRules(text: string): void {
   expect(guidance).not.toMatch(
     /work ends or is handed off, detach|detach a predecessor after handoff/i,
   );
-}
+};

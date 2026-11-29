@@ -7,15 +7,15 @@ const STORAGE_PREFIX = "bb-tasks:list-scroll:";
 
 const memoryFallback = new Map<string, number>();
 
-function storage(): Storage | null {
+const storage = function storage(): Storage | null {
   try {
     return window.sessionStorage;
   } catch {
     return null;
   }
-}
+};
 
-export function listScrollScopeKey(params: {
+export const listScrollScopeKey = function listScrollScopeKey(params: {
   projectId: string | null;
   activeOnly: boolean;
   filters: ListFilterState;
@@ -33,9 +33,9 @@ export function listScrollScopeKey(params: {
   const dependency =
     params.filters.dependency === undefined ? "" : `|d=${params.filters.dependency}`;
   return `${list}|s=${statuses}|p=${priorities}|l=${labels}${dependency}|sort=${params.sort}`;
-}
+};
 
-export function readListScroll(scopeKey: string): number | null {
+export const readListScroll = function readListScroll(scopeKey: string): number | null {
   const memory = memoryFallback.get(scopeKey);
   if (memory !== undefined) {
     return memory;
@@ -55,9 +55,9 @@ export function readListScroll(scopeKey: string): number | null {
   }
   const value = Number.parseInt(raw, 10);
   return Number.isFinite(value) ? value : null;
-}
+};
 
-export function writeListScroll(scopeKey: string, offset: number): void {
+export const writeListScroll = function writeListScroll(scopeKey: string, offset: number): void {
   const rounded = Math.max(0, Math.round(offset));
   memoryFallback.set(scopeKey, rounded);
   const store = storage();
@@ -69,16 +69,16 @@ export function writeListScroll(scopeKey: string, offset: number): void {
   } catch {
     // The current scroll position does not depend on persistence.
   }
-}
+};
 
-export function resolveRestoreTarget(
+export const resolveRestoreTarget = function resolveRestoreTarget(
   saved: number,
   scrollHeight: number,
   clientHeight: number,
 ): number {
   const max = Math.max(0, scrollHeight - clientHeight);
   return Math.min(Math.max(0, saved), max);
-}
+};
 
 interface ListScrollState {
   /** Hidden mounted panes have no measurable scroll range. */
@@ -88,7 +88,7 @@ interface ListScrollState {
   revision: number | string;
 }
 
-export function useListScrollRestoration(
+export const useListScrollRestoration = function useListScrollRestoration(
   ref: RefObject<HTMLDivElement | null>,
   scopeKey: string,
   state: ListScrollState,
@@ -178,4 +178,4 @@ export function useListScrollRestoration(
       }
     };
   }, [ref, scopeKey, visible]);
-}
+};

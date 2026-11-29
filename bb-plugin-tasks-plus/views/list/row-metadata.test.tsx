@@ -2,7 +2,7 @@
 import type { TaskWorkStatus } from "../../shared/contract.js";
 import { fail as missingValue } from "node:assert/strict";
 import { cleanup, fireEvent, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { Label, Task, TaskThread } from "../../shared/contract.js";
 import { makeTask, rpcInput } from "../../test-fixtures.js";
@@ -18,9 +18,9 @@ window.matchMedia ??= (query: string) => ({
   dispatchEvent: () => false,
 });
 window.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 };
 Element.prototype.scrollIntoView ??= () => {};
 
@@ -45,7 +45,7 @@ const project = {
   createdAt: "2026-07-15T00:00:00.000Z",
 };
 
-function task(number: number, labelIds: string[] = []): Task {
+const task = function task(number: number, labelIds: string[] = []): Task {
   return makeTask({
     id: `01HZZZZZZZZZZZZZZZZZZZZZT${number}`,
     projectId: PROJECT_ID,
@@ -55,9 +55,13 @@ function task(number: number, labelIds: string[] = []): Task {
     position: number,
     labelIds,
   });
-}
+};
 
-function thread(taskId: string, liveStatus: TaskThread["liveStatus"], suffix: string): TaskThread {
+const thread = function thread(
+  taskId: string,
+  liveStatus: TaskThread["liveStatus"],
+  suffix: string,
+): TaskThread {
   return {
     id: `01HZZZZZZZZZZZZZZZZZZZZZH${suffix}`,
     taskId,
@@ -68,16 +72,16 @@ function thread(taskId: string, liveStatus: TaskThread["liveStatus"], suffix: st
     attachedAt: "2026-07-15T00:00:00.000Z",
     updatedAt: "2026-07-15T00:00:00.000Z",
   };
-}
+};
 
-function label(suffix: string, name: string): Label {
+const label = function label(suffix: string, name: string): Label {
   return {
     id: `01HZZZZZZZZZZZZZZZZZZZZZL${suffix}`,
     projectId: PROJECT_ID,
     name,
     color: "#5e6ad2",
   };
-}
+};
 
 interface ListFixture {
   tasks: Task[];
@@ -86,7 +90,7 @@ interface ListFixture {
   prsByTask?: Record<string, TaskWorkStatus["pullRequests"]>;
 }
 
-function renderList(fixture: ListFixture) {
+const renderList = function renderList(fixture: ListFixture) {
   const calls = { listComments: 0, listAttachments: 0 };
   const slot = renderSlot(
     app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
@@ -134,7 +138,9 @@ function renderList(fixture: ListFixture) {
     },
   );
   return { slot, calls };
-}
+};
+
+const prevent = (event: Event) => event.preventDefault();
 
 describe("live thread summary", () => {
   it("counts every attachment and keeps a failure visible alongside working threads", async () => {
@@ -247,7 +253,6 @@ describe("live thread summary", () => {
     const link = await slot.findByRole("link", {
       name: "Open GitHub PR acme/bb #42, Open",
     });
-    const prevent = (event: Event) => event.preventDefault();
     link.addEventListener("click", prevent);
     link.focus();
     fireEvent.keyDown(link, { key: "Enter" });

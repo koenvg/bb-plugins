@@ -62,6 +62,14 @@ test("invalidation during presentation remains explicit, not a warm success", ()
   assert.equal(q.invalidatedDuringMovement, true);
   assert.equal(q.currentAtEnd, true);
 });
+const fetch = () =>
+  Promise.try(() => ({
+    clone: () => ({
+      json: () => Promise.resolve({ ok: true, result: { task: { key: "A", updatedAt: "a1" } } }),
+    }),
+    ok: true,
+  }));
+
 test("observer preserves response and socket semantics and restores its own wrappers", async () => {
   const listeners = new Map();
   class Socket {
@@ -73,13 +81,6 @@ test("observer preserves response and socket semantics and restores its own wrap
       this.handlers.set(k, f);
     }
   }
-  const fetch = () =>
-    Promise.try(() => ({
-      clone: () => ({
-        json: () => Promise.resolve({ ok: true, result: { task: { key: "A", updatedAt: "a1" } } }),
-      }),
-      ok: true,
-    }));
   const win = {
     WebSocket: Socket,
     addEventListener(k, f) {
@@ -124,14 +125,14 @@ test("observer preserves response and socket semantics and restores its own wrap
   assert.equal(listeners.size, 0);
 });
 
-function observerWindow(fetch) {
+const observerWindow = function observerWindow(fetch) {
   return Object.assign(new EventTarget(), {
     WebSocket: EventTarget,
     document: new EventTarget(),
     fetch,
     performance: { now: () => 10 },
   });
-}
+};
 
 test("settle waits for current reads, excludes later reads and clears completed work", async () => {
   const bodies = Object.fromEntries(["A", "B", "C"].map((key) => [key, Promise.withResolvers()]));

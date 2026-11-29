@@ -128,7 +128,10 @@ try {
       });
       const file3 = await readFile(join(quota, "scripts/preview.css"), "utf8");
       const cssSource = file3.replace(':where([data-bb-plugin="codex-quota"])', ":where(body)");
-      const css = await compile(cssSource, { base: join(quota, "scripts"), onDependency() {} });
+      const css = await compile(cssSource, {
+        base: join(quota, "scripts"),
+        onDependency: () => undefined,
+      });
       const scanner = new Scanner({
         sources: [
           {

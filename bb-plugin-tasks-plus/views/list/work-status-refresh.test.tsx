@@ -2,7 +2,7 @@
 import { fail as missingValue } from "node:assert/strict";
 import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { useLayoutEffect, type ComponentProps } from "react";
+import { createElement, useLayoutEffect, type ComponentProps } from "react";
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { createStore, registerTasksApi } from "../../api/index.js";
@@ -27,9 +27,9 @@ window.matchMedia ??= (query: string) => ({
   dispatchEvent: () => false,
 });
 window.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 };
 const List = (props: ComponentProps<typeof ListView>) => {
   return (
@@ -183,13 +183,9 @@ it("shares thread reads across sequential visible chunks, retains every associat
       </button>
     );
   };
-  const Root = ({ rows }: { rows: Task[] }) => {
-    return (
-      <TasksRefreshProvider>
-        <Probe rows={rows} />
-      </TasksRefreshProvider>
-    );
-  };
+  const Root = (props: { rows: Task[] }) => (
+    <TasksRefreshProvider>{createElement(Probe, props)}</TasksRefreshProvider>
+  );
   const slot = renderSlot(
     { component: Root },
     { rows: tasks },

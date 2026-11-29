@@ -30,7 +30,7 @@ interface ListControlOptions {
 }
 
 /** DOM controls and subscriptions follow the retained rendered tree, never the candidate. */
-export function useListControls({
+export const useListControls = function useListControls({
   data,
   rendered,
   selectedTaskKey,
@@ -144,4 +144,4 @@ export function useListControls({
   }, [visibleKeys, visibleOrderSettled, onVisibleOrderChange]);
 
   return { scrollRef, openTask, openRowMenu, setOpenRowMenu, meta, visibleTasks };
-}
+};

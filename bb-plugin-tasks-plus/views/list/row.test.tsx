@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fail as missingValue } from "node:assert/strict";
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { COMPACT_VIEWPORT_QUERY } from "@/components/ui/hooks/use-compact-viewport";
 import type { Task, TaskMutationResult } from "../../shared/contract.js";
@@ -18,9 +18,9 @@ window.matchMedia = (query: string) => ({
   dispatchEvent: () => false,
 });
 window.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 };
 Element.prototype.scrollIntoView ??= () => {};
 
@@ -48,7 +48,7 @@ const label = {
   color: "#e5484d",
 };
 
-function task(overrides: Partial<Task> & Pick<Task, "id" | "number">): Task {
+const task = function task(overrides: Partial<Task> & Pick<Task, "id" | "number">): Task {
   return makeTask({
     projectId: PROJECT_ID,
     key: `TSK-${overrides.number}`,
@@ -56,13 +56,13 @@ function task(overrides: Partial<Task> & Pick<Task, "id" | "number">): Task {
     position: overrides.number,
     ...overrides,
   });
-}
+};
 
 interface Options {
   updateTask?: (input: Record<string, unknown>) => TaskMutationResult;
 }
 
-function renderList(tasks: Task[], options: Options = {}) {
+const renderList = function renderList(tasks: Task[], options: Options = {}) {
   return renderSlot(
     app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
     { subPath: PROJECT_ID },
@@ -89,16 +89,16 @@ function renderList(tasks: Task[], options: Options = {}) {
       },
     },
   );
-}
+};
 
-async function rowFor(slot: ReturnType<typeof renderList>, key: string) {
+const rowFor = async function rowFor(slot: ReturnType<typeof renderList>, key: string) {
   await slot.findByText(key);
   const row = slot.container.querySelector(`[data-task-key="${key}"]`);
   if (row === null) {
     throw new Error(`row ${key} not found`);
   }
   return row as HTMLElement;
-}
+};
 
 describe("inline row editing", () => {
   it("keeps labeled parent and subtask rows free of label badges", async () => {

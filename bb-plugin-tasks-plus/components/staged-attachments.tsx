@@ -20,7 +20,7 @@ export interface StagedAttachment {
 
 let nextStagedId = 0;
 
-export function stageFiles(files: readonly File[]): StagedAttachment[] {
+export const stageFiles = function stageFiles(files: readonly File[]): StagedAttachment[] {
   return files.map((file) => {
     const oversized = file.size > MAX_ATTACHMENT_SIZE_BYTES;
     const id = nextStagedId;
@@ -35,9 +35,9 @@ export function stageFiles(files: readonly File[]): StagedAttachment[] {
     }
     return { id, file, status: "staged" };
   });
-}
+};
 
-export async function uploadStagedAttachments(
+export const uploadStagedAttachments = async function uploadStagedAttachments(
   staged: readonly StagedAttachment[],
   owner: AttachmentOwnerRef,
 ): Promise<StagedAttachment[]> {
@@ -55,9 +55,9 @@ export async function uploadStagedAttachments(
     }
   });
   return failed;
-}
+};
 
-export function settleStagedUploads(
+export const settleStagedUploads = function settleStagedUploads(
   files: readonly StagedAttachment[],
   staged: readonly StagedAttachment[],
   failed: readonly StagedAttachment[],
@@ -69,9 +69,9 @@ export function settleStagedUploads(
     }
     return staged.some((candidate) => candidate.id === entry.id) ? [] : [entry];
   });
-}
+};
 
-export function useStagedAttachmentRetry(
+export const useStagedAttachmentRetry = function useStagedAttachmentRetry(
   setPendingFiles: Dispatch<SetStateAction<StagedAttachment[]>>,
   onUploaded?: () => void,
 ) {
@@ -104,7 +104,7 @@ export function useStagedAttachmentRetry(
         retryingRef.current.delete(entry.id);
       });
   };
-}
+};
 
 const ChipThumbnail = ({ file }: { file: File }) => {
   const attachPreview = useCallback(

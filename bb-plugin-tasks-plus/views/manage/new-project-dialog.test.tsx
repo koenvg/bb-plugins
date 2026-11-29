@@ -20,24 +20,24 @@ describe("derivePrefix", () => {
   });
 });
 
-describe("NewProjectDialog", () => {
-  function renderEmptyState(overrides: Record<string, unknown> = {}) {
-    return renderSlot(
-      app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
-      { subPath: "" },
-      {
-        rpc: {
-          listProjects: () => ({ projects: [] }),
-          listFolders: () => ({ folders: [] }),
-          listPresets: () => ({ presets: [] }),
-          sidebarSummary: () => ({ projects: [] }),
-          listTasks: () => ({ tasks: [] }),
-          ...overrides,
-        },
+const renderEmptyState = function renderEmptyState(overrides: Record<string, unknown> = {}) {
+  return renderSlot(
+    app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
+    { subPath: "" },
+    {
+      rpc: {
+        listProjects: () => ({ projects: [] }),
+        listFolders: () => ({ folders: [] }),
+        listPresets: () => ({ presets: [] }),
+        sidebarSummary: () => ({ projects: [] }),
+        listTasks: () => ({ tasks: [] }),
+        ...overrides,
       },
-    );
-  }
+    },
+  );
+};
 
+describe("NewProjectDialog", () => {
   it("derives the prefix from the name and creates the project", async () => {
     const createCalls: Record<string, unknown>[] = [];
     const slot = renderEmptyState({

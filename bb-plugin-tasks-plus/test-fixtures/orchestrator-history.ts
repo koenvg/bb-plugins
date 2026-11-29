@@ -14,16 +14,16 @@ const historicalTables = [
   "orchestration_report_contexts",
 ] as const;
 
-export function readHistory(db: Database) {
+export const readHistory = function readHistory(db: Database) {
   return Object.fromEntries(
     historicalTables.map((table) => [
       table,
       db.prepare<[], Record<string, unknown>>(`SELECT * FROM ${table} ORDER BY rowid`).all(),
     ]),
   );
-}
+};
 
-export function seedHistory(db: Database) {
+export const seedHistory = function seedHistory(db: Database) {
   const store = createTasksStore(db);
   const project = store.createProject({
     color: "blue",
@@ -125,4 +125,4 @@ export function seedHistory(db: Database) {
     origin,
   );
   return { association, epic, task };
-}
+};

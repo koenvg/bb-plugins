@@ -48,7 +48,7 @@ test("cleanup refuses a foreign owner, changed contents, and extra files", async
     await rm(root, { force: true, recursive: true });
   }
 });
-function harness(mode = "latency", PerformanceObserver) {
+const harness = function harness(mode = "latency", PerformanceObserver) {
   let time = 0;
   let state = {
     detailKey: "A",
@@ -96,7 +96,7 @@ function harness(mode = "latency", PerformanceObserver) {
       state = s;
     },
   };
-}
+};
 const arm = (h, classification = "warm") =>
   h.probe.arm(
     Object.fromEntries([

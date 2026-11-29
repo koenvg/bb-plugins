@@ -19,11 +19,11 @@ afterEach(async () => {
     }
   }
 });
-function setup() {
+const setup = function setup() {
   const backend = createLocalBackend("bbp60-navigation-lab");
   backends.push(backend);
   return backend;
-}
+};
 describe("owned local SDK backend", () => {
   it("uses native schema-validated tasks and labels without comment fixtures", async () => {
     const backend = setup();

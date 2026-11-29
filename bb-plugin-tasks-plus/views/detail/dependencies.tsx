@@ -48,7 +48,9 @@ type CreatorMetadata =
       lifecycle: "not-archived" | "archived" | "deleted";
     };
 
-function useCreatorThreadMetadata(threadId: Task["createdByThreadId"]): CreatorMetadata {
+const useCreatorThreadMetadata = function useCreatorThreadMetadata(
+  threadId: Task["createdByThreadId"],
+): CreatorMetadata {
   const sdk = useSdk();
   const query = useTasksQuery<CreatorMetadata>(
     async () => {
@@ -79,7 +81,7 @@ function useCreatorThreadMetadata(threadId: Task["createdByThreadId"]): CreatorM
     return { kind: "unavailable", threadId };
   }
   return query.data;
-}
+};
 
 const CreatorThreadRelation = ({
   threadId,

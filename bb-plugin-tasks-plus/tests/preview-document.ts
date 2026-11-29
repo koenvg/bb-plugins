@@ -20,7 +20,7 @@ export const readingReport = {
     '";\r\n```\r\n\r\n```json\r\n{"status":"fulfilled","result":"inconclusive","count":42,"ready":true,"empty":null}\r\n```\r\n',
 } as const;
 
-export function navigationDocument(origin: string) {
+export const navigationDocument = function navigationDocument(origin: string) {
   const remoteOrigin = origin.replace("127.0.0.1", "localhost");
   return `# Investigation
 
@@ -53,4 +53,4 @@ A note[^1].
 
 [^1]: A local footnote.
 `;
-}
+};

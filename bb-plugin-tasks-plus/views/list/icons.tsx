@@ -10,18 +10,19 @@ const STATUS_COLOR_CLASS: Record<TaskStatus, string> = {
   todo: "text-subtle-foreground",
 };
 
+const ring = (dashed: boolean) => (
+  <circle
+    cx="7"
+    cy="7"
+    r="5.4"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.6"
+    {...(dashed ? { strokeDasharray: "1.8 2" } : {})}
+  />
+);
+
 export const StatusIcon = ({ status, className }: { status: TaskStatus; className?: string }) => {
-  const ring = (dashed: boolean) => (
-    <circle
-      cx="7"
-      cy="7"
-      r="5.4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      {...(dashed ? { strokeDasharray: "1.8 2" } : {})}
-    />
-  );
   const disc = <circle cx="7" cy="7" r="6" fill="currentColor" />;
   return (
     <svg

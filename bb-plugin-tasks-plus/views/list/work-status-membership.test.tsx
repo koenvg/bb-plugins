@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fail as missingValue } from "node:assert/strict";
 import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
-import { useLayoutEffect } from "react";
+import { createElement, useLayoutEffect } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { TasksRefreshProvider, useTasksRefresh } from "../../shell/refresh.js";
@@ -30,11 +30,12 @@ const result = (ids: string[], execution: "idle" | "working" | "failed" = "worki
   byTaskId: Object.fromEntries(ids.map((id) => [id, status(execution)])),
 });
 type Result = ReturnType<typeof result>;
-function deferred() {
+const deferred = function deferred() {
   const { promise, resolve, reject } = Promise.withResolvers<Result>();
   return { promise, resolve, reject };
-}
-function fixture(
+};
+
+const fixture = function fixture(
   ids: string[],
   handler: (input: Record<string, unknown>) => Result | Promise<Result>,
 ) {
@@ -59,13 +60,9 @@ function fixture(
       </button>
     );
   };
-  const Root = (props: { ids: string[]; scope: string }) => {
-    return (
-      <TasksRefreshProvider>
-        <Probe {...props} />
-      </TasksRefreshProvider>
-    );
-  };
+  const Root = (props: { ids: string[]; scope: string }) => (
+    <TasksRefreshProvider>{createElement(Probe, props)}</TasksRefreshProvider>
+  );
   const calls: Record<string, unknown>[] = [];
   const slot = renderSlot(
     { component: Root },
@@ -91,7 +88,7 @@ function fixture(
     rerender: (ids: string[], scope = "all") =>
       slot.lifecycle.rerender(<Root ids={ids} scope={scope} />),
   };
-}
+};
 afterEach(() => {
   cleanup();
   vi.useRealTimers();

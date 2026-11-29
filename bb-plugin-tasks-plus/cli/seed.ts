@@ -14,7 +14,7 @@ interface SeedDemoResult {
   projects: { id: string; keyPrefix: string; name: string }[];
 }
 
-async function createTask(
+const createTask = async function createTask(
   domain: TasksDomain,
   input: {
     projectId: string;
@@ -33,18 +33,18 @@ async function createTask(
     throw new Error(result.error.message);
   }
   return result.task;
-}
+};
 
-function nextPrefix(base: string, used: Set<string>): string {
+const nextPrefix = function nextPrefix(base: string, used: Set<string>): string {
   const prefix = allocatePrefix(base, used);
   if (prefix === null) {
     throw new Error(`Could not allocate a demo prefix from ${base}`);
   }
   used.add(prefix);
   return prefix;
-}
+};
 
-export async function seedDemo(
+export const seedDemo = async function seedDemo(
   domain: TasksDomain,
   linkedBbProjectId: string | undefined,
 ): Promise<SeedDemoResult> {
@@ -245,4 +245,4 @@ export async function seedDemo(
       name: project.name,
     })),
   };
-}
+};

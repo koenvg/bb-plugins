@@ -9,7 +9,7 @@ afterEach(() => {
   cleanup();
 });
 
-function imageAttachment(overrides: Partial<Attachment> = {}): Attachment {
+const imageAttachment = function imageAttachment(overrides: Partial<Attachment> = {}): Attachment {
   return {
     commentId: null,
     createdAt: "2026-07-16T00:00:00.000Z",
@@ -21,7 +21,7 @@ function imageAttachment(overrides: Partial<Attachment> = {}): Attachment {
     taskId: "01JTASK00000000000000000AA",
     ...overrides,
   };
-}
+};
 
 describe("AttachmentsGrid layout", () => {
   it("groups file cards before image previews regardless of input order", () => {

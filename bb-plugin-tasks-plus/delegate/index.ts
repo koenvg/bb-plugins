@@ -48,18 +48,20 @@ interface SeedPromptInput {
   extraInstructions?: string;
 }
 
-function markdownSection(title: string, body: string): string {
+const markdownSection = function markdownSection(title: string, body: string): string {
   return `## ${title}\n\n${body}`;
-}
+};
 
-function formatTaskRefs(tasks: readonly Task[]): string {
+const formatTaskRefs = function formatTaskRefs(tasks: readonly Task[]): string {
   if (tasks.length === 0) {
     return "None.";
   }
   return tasks.map((task) => `- ${task.key} · ${task.title} (${task.status})`).join("\n");
-}
+};
 
-function formatAttachments(attachments: readonly Pick<Attachment, "id" | "fileName">[]): string {
+const formatAttachments = function formatAttachments(
+  attachments: readonly Pick<Attachment, "id" | "fileName">[],
+): string {
   if (attachments.length === 0) {
     return "None.";
   }
@@ -70,9 +72,9 @@ function formatAttachments(attachments: readonly Pick<Attachment, "id" | "fileNa
         `  Fetch with: bb tasks attachment get ${attachment.id} --out <path>`,
     )
     .join("\n");
-}
+};
 
-export function buildSeedPrompt(input: SeedPromptInput): string {
+export const buildSeedPrompt = function buildSeedPrompt(input: SeedPromptInput): string {
   const sections = [
     `# ${input.task.key} · ${input.task.title}`,
     markdownSection("Description", input.task.description || "No description provided."),
@@ -102,37 +104,37 @@ export function buildSeedPrompt(input: SeedPromptInput): string {
   }
 
   return `${sections.join("\n\n")}\n`;
-}
+};
 
-function delegatedThreadTitle(task: Task): string {
+const delegatedThreadTitle = function delegatedThreadTitle(task: Task): string {
   return truncateToWidth(`${task.key} · ${task.title}`, MAX_DELEGATED_THREAD_TITLE_WIDTH);
-}
+};
 
-function requireTask(store: TasksStore, taskId: string): Task {
+const requireTask = function requireTask(store: TasksStore, taskId: string): Task {
   const task = store.getTask(taskId);
   if (!task) {
     throw new Error(`Task not found: ${taskId}`);
   }
   return task;
-}
+};
 
-function requireProject(store: TasksStore, projectId: string): Project {
+const requireProject = function requireProject(store: TasksStore, projectId: string): Project {
   const project = store.getProject(projectId);
   if (!project) {
     throw new Error(`Project not found: ${projectId}`);
   }
   return project;
-}
+};
 
-function requirePreset(store: TasksStore, presetId: string): Preset {
+const requirePreset = function requirePreset(store: TasksStore, presetId: string): Preset {
   const preset = store.getPreset(presetId);
   if (!preset) {
     throw new Error(`Preset not found: ${presetId}`);
   }
   return preset;
-}
+};
 
-function requireLinkedBbProject(project: Project): string {
+const requireLinkedBbProject = function requireLinkedBbProject(project: Project): string {
   if (project.linkedBbProjectId) {
     return project.linkedBbProjectId;
   }
@@ -140,11 +142,14 @@ function requireLinkedBbProject(project: Project): string {
     "project_not_linked",
     `Task project "${project.name}" is not linked to a bb project`,
   );
-}
+};
 
 type SpawnEnvironment = Parameters<BbPluginApi["sdk"]["threads"]["spawn"]>[0]["environment"];
 
-async function presetSpawnEnvironment(bb: BbPluginApi, preset: Preset): Promise<SpawnEnvironment> {
+const presetSpawnEnvironment = async function presetSpawnEnvironment(
+  bb: BbPluginApi,
+  preset: Preset,
+): Promise<SpawnEnvironment> {
   if (preset.environmentKind === "project-default") {
     return { type: "project-default" };
   }
@@ -171,9 +176,11 @@ async function presetSpawnEnvironment(bb: BbPluginApi, preset: Preset): Promise<
       type: "managed-worktree",
     },
   };
-}
+};
 
-function isBbHttpError(error: unknown): error is Error & { code: string | null; status: number } {
+const isBbHttpError = function isBbHttpError(
+  error: unknown,
+): error is Error & { code: string | null; status: number } {
   return (
     error instanceof Error &&
     "code" in error &&
@@ -181,7 +188,7 @@ function isBbHttpError(error: unknown): error is Error & { code: string | null; 
     "status" in error &&
     typeof error.status === "number"
   );
-}
+};
 
 const SPAWN_TARGET_ERROR_CODES = new Set([
   "host_not_found",
@@ -192,7 +199,7 @@ const SPAWN_TARGET_ERROR_CODES = new Set([
   "workspace_unavailable",
 ]);
 
-function mapSpawnTargetError(error: unknown, preset: Preset): never {
+const mapSpawnTargetError = function mapSpawnTargetError(error: unknown, preset: Preset): never {
   if (
     preset.environmentKind === "new-worktree" &&
     isBbHttpError(error) &&
@@ -208,23 +215,69 @@ function mapSpawnTargetError(error: unknown, preset: Preset): never {
     );
   }
   throw error;
-}
+};
 
-export function publishThreadsChanged(bb: BbPluginApi, taskId: string): void {
+export const publishThreadsChanged = function publishThreadsChanged(
+  bb: BbPluginApi,
+  taskId: string,
+): void {
   const payload: ThreadsChangedEvent = { taskId };
   bb.realtime.publish("threads:changed", payload);
-}
+};
 
 type SdkThread = Awaited<ReturnType<BbPluginApi["sdk"]["threads"]["get"]>>;
 
-function taskThreadLiveStatus(thread: SdkThread): TaskThreadLiveStatus {
+const taskThreadLiveStatus = function taskThreadLiveStatus(
+  thread: SdkThread,
+): TaskThreadLiveStatus {
   if (thread.deletedAt != null) {
     return "completed";
   }
   return projectThreadActivity(thread);
-}
+};
 
-export function handlers(
+export const prepareTaskWorker = async function prepareTaskWorker(
+  bb: BbPluginApi,
+  store: TasksStore,
+  taskId: string,
+  presetId: string,
+  extraInstructions?: string,
+) {
+  const task = requireTask(store, taskId);
+  const project = requireProject(store, task.projectId);
+  const projectId = requireLinkedBbProject(project);
+  const preset = requirePreset(store, presetId);
+  const execution = presetExecutionSchema.parse({
+    model: preset.modelId,
+    permissionMode: preset.permissionMode,
+    providerId: preset.providerId,
+    reasoningLevel: preset.reasoningLevel,
+    serviceTier: preset.serviceTier,
+  });
+  const prompt = buildSeedPrompt({
+    attachments: store.listTaskAttachments(task.id),
+    blockers: store.listBlockers(task.id),
+    extraInstructions,
+    presetInstructions: preset.instructions,
+    project,
+    subtasks: store.listSubtasks(task.id),
+    task,
+  });
+  const args = {
+    environment: await presetSpawnEnvironment(bb, preset),
+    model: execution.model,
+    permissionMode: execution.permissionMode,
+    projectId,
+    prompt,
+    providerId: execution.providerId,
+    reasoningLevel: execution.reasoningLevel,
+    ...(execution.serviceTier === null ? {} : { serviceTier: execution.serviceTier }),
+    title: delegatedThreadTitle(task),
+  };
+  return { args, preset, task };
+};
+
+export const handlers = function handlers(
   bb: BbPluginApi,
   store: TasksApiStore,
 ): PluginRpcHandlers<typeof delegationRpcContract> {
@@ -316,49 +369,11 @@ export function handlers(
       });
     },
   };
-}
+};
 
-export async function prepareTaskWorker(
+export const registerDelegation = function registerDelegation(
   bb: BbPluginApi,
-  store: TasksStore,
-  taskId: string,
-  presetId: string,
-  extraInstructions?: string,
-) {
-  const task = requireTask(store, taskId);
-  const project = requireProject(store, task.projectId);
-  const projectId = requireLinkedBbProject(project);
-  const preset = requirePreset(store, presetId);
-  const execution = presetExecutionSchema.parse({
-    model: preset.modelId,
-    permissionMode: preset.permissionMode,
-    providerId: preset.providerId,
-    reasoningLevel: preset.reasoningLevel,
-    serviceTier: preset.serviceTier,
-  });
-  const prompt = buildSeedPrompt({
-    attachments: store.listTaskAttachments(task.id),
-    blockers: store.listBlockers(task.id),
-    extraInstructions,
-    presetInstructions: preset.instructions,
-    project,
-    subtasks: store.listSubtasks(task.id),
-    task,
-  });
-  const args = {
-    environment: await presetSpawnEnvironment(bb, preset),
-    model: execution.model,
-    permissionMode: execution.permissionMode,
-    projectId,
-    prompt,
-    providerId: execution.providerId,
-    reasoningLevel: execution.reasoningLevel,
-    ...(execution.serviceTier === null ? {} : { serviceTier: execution.serviceTier }),
-    title: delegatedThreadTitle(task),
-  };
-  return { args, preset, task };
-}
-
-export function registerDelegation(bb: BbPluginApi, store: TasksApiStore): void {
+  store: TasksApiStore,
+): void {
   bb.rpc.register(delegationRpcContract, handlers(bb, store));
-}
+};

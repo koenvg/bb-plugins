@@ -7,7 +7,7 @@ export interface InventorySnapshot<T> {
   current: boolean;
 }
 /** Current project, label or preset inventory only. Never thread/PR lifecycle data. */
-export function createTaskInventory<T>(
+export const createTaskInventory = function createTaskInventory<T>(
   fetch: () => Promise<T>,
   readEpoch: () => number,
   initial?: T,
@@ -25,7 +25,7 @@ export function createTaskInventory<T>(
   let disposed = false;
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((listener) => listener());
-  function invalidate(emit = true) {
+  const invalidate = function invalidate(emit = true) {
     if (disposed) {
       return;
     }
@@ -36,14 +36,14 @@ export function createTaskInventory<T>(
     if (emit) {
       notify();
     }
-  }
-  function read() {
+  };
+  const read = function read() {
     if (epoch !== readEpoch()) {
       invalidate(false);
     }
     return snapshot;
-  }
-  function load(): Promise<void> {
+  };
+  const load = function load(): Promise<void> {
     read();
     if (disposed || snapshot.current) {
       return Promise.resolve();
@@ -85,7 +85,7 @@ export function createTaskInventory<T>(
       });
     notify();
     return pending;
-  }
+  };
   return {
     dispose() {
       disposed = true;
@@ -106,4 +106,4 @@ export function createTaskInventory<T>(
       };
     },
   };
-}
+};
