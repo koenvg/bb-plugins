@@ -11,8 +11,8 @@ import type {
 } from "@get-bb/plugin-sdk-runtime/provider-bridge";
 
 const NONE_REASONING_EFFORT: ModelReasoningEffort = {
-  reasoningEffort: "none",
   description: "No extended thinking",
+  reasoningEffort: "none",
 };
 
 export interface PiCatalogModel {
@@ -56,19 +56,19 @@ function buildPiAvailableModel(model: PiCatalogModel): AvailableModel {
     supportedReasoningEfforts[0]?.reasoningEffort ??
     "none";
   const availableModel = {
-    id: canonicalId,
-    model: canonicalId,
-    displayName: model.name,
-    routeProviderId: model.provider,
-    description: describePiModel(model),
-    reasoningDiscovery: "known" as const,
-    supportedReasoningEfforts,
     defaultReasoningEffort,
+    description: describePiModel(model),
+    displayName: model.name,
+    id: canonicalId,
+    isDefault: false,
+    model: canonicalId,
+    reasoningDiscovery: "known" as const,
+    routeProviderId: model.provider,
+    supportedReasoningEfforts,
     supportedServiceTiers:
       model.provider === "openai-codex"
         ? (model.supportedServiceTiers ?? []).filter((tier) => tier.id === "fast")
         : [],
-    isDefault: false,
   };
   return availableModel;
 }
@@ -152,17 +152,17 @@ function describePiModel(model: PiCatalogModel): string {
 }
 
 const PI_DEFAULT_MODEL_PER_PROVIDER: Partial<Record<string, string>> = {
-  anthropic: "claude-opus-4-8",
-  openai: "gpt-5.4",
-  "openai-codex": "gpt-5.6-sol",
   "amazon-bedrock": "us.anthropic.claude-opus-4-8",
+  anthropic: "claude-opus-4-8",
   google: "gemini-2.5-pro",
   "google-gemini-cli": "gemini-2.5-pro",
   "google-vertex": "gemini-3-pro-preview",
+  mistral: "devstral-medium-latest",
+  openai: "gpt-5.4",
+  "openai-codex": "gpt-5.6-sol",
   openrouter: "openai/gpt-5.1-codex",
   "vercel-ai-gateway": "anthropic/claude-opus-4.8",
   xai: "grok-4-fast-non-reasoning",
-  mistral: "devstral-medium-latest",
 };
 
 function resolvePiDefaultModelId(providerId: string): string | undefined {

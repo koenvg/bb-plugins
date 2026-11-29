@@ -35,13 +35,13 @@ vi.mock("@get-bb/plugin-sdk/provider-bridge", async (importOriginal) => {
 vi.mock("@get-bb/plugin-sdk-runtime/process", async (importOriginal) => ({
   ...(await importOriginal<typeof ProcessRuntime>()),
   experimental_execHostFile: vi.fn(async () => ({
-    stdout: `${probeState.version}\n`,
     stderr: "",
+    stdout: `${probeState.version}\n`,
   })),
 }));
 
 vi.mock("./rpc-child.js", () => ({
-  resolvePiLaunch: () => ({ command: "pi", args: [] }),
+  resolvePiLaunch: () => ({ args: [], command: "pi" }),
 }));
 
 const temporaryDirectories: string[] = [];
@@ -72,10 +72,10 @@ async function managedInstall(layout = "releases-v1") {
     writeFile(launcher, ""),
     writeFile(
       path.join(installRoot, "managed-install.json"),
-      `﻿${JSON.stringify({ kind: "pi-managed-install", schemaVersion: 1, layout })}`,
+      `﻿${JSON.stringify({ kind: "pi-managed-install", layout, schemaVersion: 1 })}`,
     ),
   ]);
-  return { root, agentBin, launcher };
+  return { agentBin, launcher, root };
 }
 
 async function offeredUpdate() {
@@ -88,10 +88,10 @@ async function offeredUpdate() {
 }
 
 const selfUpdate = {
-  action: { kind: "update", label: "Update", command: "pi update --self" },
+  action: { command: "pi update --self", kind: "update", label: "Update" },
   command: {
-    command: "pi",
     args: ["update", "--self"],
+    command: "pi",
     displayCommand: "pi update --self",
   },
 };
@@ -99,9 +99,9 @@ const selfUpdate = {
 const npmInstall = npmGlobalInstallCommand("@earendil-works/pi-coding-agent");
 const npmUpdate = {
   action: {
+    command: npmInstall.displayCommand,
     kind: "update",
     label: "Update",
-    command: npmInstall.displayCommand,
   },
   command: npmInstall,
 };

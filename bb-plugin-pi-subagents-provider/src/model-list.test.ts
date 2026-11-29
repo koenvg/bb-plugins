@@ -8,26 +8,26 @@ describe("pi model list", () => {
       models: [
         {
           id: "kimi-k2.7-code",
+          input: ["text"],
           name: "Kimi K2.7 Code",
           provider: "ollama-cloud",
           reasoning: true,
-          input: ["text"],
           supportedThinkingLevels: ["off", "low", "medium", "high"],
         },
         {
           id: "minimax-m2.7",
+          input: ["text"],
           name: "MiniMax M2.7",
           provider: "ollama-cloud",
           reasoning: true,
-          input: ["text"],
           supportedThinkingLevels: ["low", "medium", "high"],
         },
         {
           id: "non-reasoning-model",
+          input: ["text"],
           name: "Non-reasoning model",
           provider: "custom",
           reasoning: false,
-          input: ["text"],
           supportedThinkingLevels: ["off"],
         },
       ],
@@ -45,8 +45,8 @@ describe("pi model list", () => {
       models[1]?.supportedReasoningEfforts.map(({ reasoningEffort }) => reasoningEffort),
     ).toEqual(["low", "medium", "high"]);
     expect(models[2]).toMatchObject({
-      supportedReasoningEfforts: [{ reasoningEffort: "none" }],
       defaultReasoningEffort: "none",
+      supportedReasoningEfforts: [{ reasoningEffort: "none" }],
     });
   });
 
@@ -55,18 +55,18 @@ describe("pi model list", () => {
       models: [
         {
           id: "claude-opus-4-8",
+          input: ["text"],
           name: "Claude Opus 4.8",
           provider: "anthropic",
           reasoning: true,
-          input: ["text"],
           supportedThinkingLevels: ["low", "medium", "high", "xhigh"],
         },
         {
           id: "claude-opus-4-6-20240620",
+          input: ["text"],
           name: "Claude Opus 4.6 (2024-06-20)",
           provider: "anthropic",
           reasoning: true,
-          input: ["text"],
           supportedThinkingLevels: ["low", "medium", "high"],
         },
       ],
@@ -79,8 +79,8 @@ describe("pi model list", () => {
     expect(selectedOnlyModels[0]).toEqual(
       expect.objectContaining({
         displayName: "Claude Opus 4.6 (2024-06-20)",
-        reasoningDiscovery: "known",
         isDefault: false,
+        reasoningDiscovery: "known",
       }),
     );
   });
@@ -90,26 +90,26 @@ describe("pi model list", () => {
       models: [
         {
           id: "deepseek/deepseek-v4-flash-0731",
+          input: ["text"],
           name: "DeepSeek V4 Flash",
           provider: "openrouter",
           reasoning: true,
-          input: ["text"],
           supportedThinkingLevels: ["low", "medium", "high"],
         },
         {
           id: "openai/gpt-5.1-codex",
+          input: ["text"],
           name: "GPT-5.1 Codex",
           provider: "openrouter",
           reasoning: true,
-          input: ["text"],
           supportedThinkingLevels: ["low", "medium", "high"],
         },
         {
           id: "accounts/fireworks/models/deepseek-v4-flash",
+          input: ["text"],
           name: "DeepSeek V4 Flash",
           provider: "fireworks",
           reasoning: false,
-          input: ["text"],
           supportedThinkingLevels: [],
         },
       ],
@@ -128,23 +128,23 @@ describe("pi model list", () => {
       models: [
         {
           id: "claude-sonnet-5",
+          input: ["text"],
           name: "Claude Sonnet 5",
           provider: "anthropic",
           reasoning: true,
-          input: ["text"],
           supportedThinkingLevels: ["low", "medium", "high"],
         },
         {
           id: "gpt-5.4",
+          input: ["text"],
           name: "GPT-5.4",
           provider: "openai",
           reasoning: true,
-          input: ["text"],
           supportedThinkingLevels: ["low", "medium", "high"],
         },
       ],
-      scopedModelIds: ["openai/gpt-5.4", "anthropic/claude-sonnet-5"],
       preferredDefaultId: "openai/gpt-5.4",
+      scopedModelIds: ["openai/gpt-5.4", "anthropic/claude-sonnet-5"],
     });
 
     expect(models.map((model) => model.id)).toEqual([
@@ -160,18 +160,18 @@ describe("pi model list", () => {
       models: [
         {
           id: "claude-sonnet-5",
+          input: ["text"],
           name: "Claude Sonnet 5",
           provider: "anthropic",
           reasoning: true,
-          input: ["text"],
           supportedThinkingLevels: ["low", "medium", "high"],
         },
         {
           id: "gpt-5.4",
+          input: ["text"],
           name: "GPT-5.4",
           provider: "openai",
           reasoning: true,
-          input: ["text"],
           supportedThinkingLevels: ["low", "medium", "high"],
         },
       ],
@@ -186,23 +186,23 @@ describe("pi model list", () => {
       models: [
         {
           id: "claude-opus-4-8",
+          input: ["text"],
           name: "Claude Opus 4.8",
           provider: "anthropic",
           reasoning: true,
-          input: ["text"],
           supportedThinkingLevels: ["low", "medium", "high"],
         },
         {
           id: "claude-opus-4-8-20260115",
+          input: ["text"],
           name: "Claude Opus 4.8 (2026-01-15)",
           provider: "anthropic",
           reasoning: true,
-          input: ["text"],
           supportedThinkingLevels: ["low", "medium", "high"],
         },
       ],
-      scopedModelIds: ["anthropic/claude-opus-4-8-20260115"],
       preferredDefaultId: "anthropic/claude-opus-4-8-20260115",
+      scopedModelIds: ["anthropic/claude-opus-4-8-20260115"],
     });
 
     expect(models.map((model) => model.id)).toEqual(["anthropic/claude-opus-4-8-20260115"]);
@@ -213,20 +213,20 @@ describe("pi model list", () => {
   it("reads the context window of the provider that served the message", () => {
     const resolveContextWindow = createPiModelContextWindowResolverFrom([
       {
+        contextWindow: 1_048_575,
         id: "deepseek/deepseek-v4-flash",
         provider: "openrouter",
-        contextWindow: 1_048_575,
       },
       {
+        contextWindow: 1_000_000,
         id: "deepseek-v4-flash",
         provider: "deepseek",
-        contextWindow: 1_000_000,
       },
     ]);
 
     const assistant = (provider: string | undefined, model: string) => ({
-      role: "assistant" as const,
       content: [],
+      role: "assistant" as const,
       ...(provider === undefined ? {} : { provider }),
       model,
     });

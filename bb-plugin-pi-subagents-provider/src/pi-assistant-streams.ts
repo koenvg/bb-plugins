@@ -27,14 +27,14 @@ export class PiAssistantStreams {
     const parent = parentRef ? { parentRef } : {};
     return [
       ...[...(previous?.thinking ?? [])].map((index): ThreadDelta => ({
-        kind: "item.textClose",
-        key: { channel: thinkingStreamChannel(index), ...parent },
         channel: "reasoningText",
+        key: { channel: thinkingStreamChannel(index), ...parent },
+        kind: "item.textClose",
       })),
       {
-        kind: "item.textClose",
-        key: { channel: ASSISTANT_STREAM_KEY, ...parent },
         channel: "agentMessage",
+        key: { channel: ASSISTANT_STREAM_KEY, ...parent },
+        kind: "item.textClose",
       },
     ];
   }

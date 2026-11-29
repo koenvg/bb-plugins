@@ -15,9 +15,9 @@ const piReadArgsSchema = z.object({
 });
 
 const piImageContentBlockSchema = z.object({
-  type: z.literal("image"),
   data: z.string().trim().min(1),
   mimeType: z.string().regex(/^image\/[^\s/]+$/),
+  type: z.literal("image"),
 });
 
 const piToolResultContentSchema = z.object({
@@ -34,18 +34,18 @@ export function hasPiImageContent(result: unknown): boolean {
 
 const piFileEditArgsSchema = z
   .object({
-    path: z.string().optional(),
-    oldText: z.string().optional(),
-    newText: z.string().optional(),
     content: z.string().optional(),
     edits: z.unknown().optional(),
+    newText: z.string().optional(),
+    oldText: z.string().optional(),
+    path: z.string().optional(),
   })
   .passthrough();
 
 const piFileEditBatchSchema = z.array(
   z.object({
-    oldText: z.string(),
     newText: z.string(),
+    oldText: z.string(),
   }),
 );
 
@@ -61,48 +61,48 @@ export function classifyPiToolUse(
       (parsed.success ? toOptionalString(parsed.data.cwd) : undefined) ??
       toOptionalString(sessionCwd);
     if (!command || !cwd) {
-      return { type: "tool", tool: toolName, args };
+      return { args, tool: toolName, type: "tool" };
     }
-    return { type: "command", command, cwd };
+    return { command, cwd, type: "command" };
   }
 
   if (PI_FILE_CHANGE_TOOL_NAMES.has(toolName)) {
     const parsed = piFileEditArgsSchema.safeParse(args);
     if (!parsed.success) {
-      return { type: "tool", tool: toolName, args };
+      return { args, tool: toolName, type: "tool" };
     }
     if (!parsed.data.path) {
-      return { type: "tool", tool: toolName, args: parsed.data };
+      return { args: parsed.data, tool: toolName, type: "tool" };
     }
     const path = parsed.data.path;
     const parsedEdits = piFileEditBatchSchema.safeParse(parsed.data.edits);
     if (parsedEdits.success && parsedEdits.data.length > 0) {
       return {
-        type: "fileChange",
         changes: parsedEdits.data.map((edit) => ({
-          path,
           kind: "update",
-          oldText: edit.oldText,
           newText: edit.newText,
+          oldText: edit.oldText,
+          path,
         })),
+        type: "fileChange",
       };
     }
 
     const newText = parsed.data.newText ?? parsed.data.content;
     return {
-      type: "fileChange",
       changes: [
         {
-          path,
           kind: toolName === "edit" || parsed.data.oldText !== undefined ? "update" : "add",
+          path,
           ...(parsed.data.oldText === undefined ? {} : { oldText: parsed.data.oldText }),
           ...(newText === undefined ? {} : { newText }),
         },
       ],
+      type: "fileChange",
     };
   }
 
-  return { type: "tool", tool: toolName, args };
+  return { args, tool: toolName, type: "tool" };
 }
 
 export function resolvePiImageReadPath(
@@ -139,7 +139,7 @@ export function resolvePiImageReadPath(
 
 export function classifyPiToolResultFallback(toolName: string): DeltaItemShape {
   if (PI_FILE_CHANGE_TOOL_NAMES.has(toolName)) {
-    return { type: "fileChange", changes: [] };
+    return { changes: [], type: "fileChange" };
   }
-  return { type: "tool", tool: toolName };
+  return { tool: toolName, type: "tool" };
 }

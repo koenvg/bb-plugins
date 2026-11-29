@@ -12,7 +12,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  rmSync(homeDir, { recursive: true, force: true });
+  rmSync(homeDir, { force: true, recursive: true });
 });
 
 function writeSettings(agentDir: string, settings: unknown): void {
@@ -23,15 +23,15 @@ function writeSettings(agentDir: string, settings: unknown): void {
 async function resolvedSkillPaths(
   env: Readonly<Record<string, string | undefined>>,
 ): Promise<string[]> {
-  const answer = await resolvePiNativeRoots({ homeDir, env });
+  const answer = await resolvePiNativeRoots({ env, homeDir });
   const parsed = experimental_nativeRootsResolveOutputSchema.parse(answer);
   expect(parsed.commands).toEqual([]);
   for (const root of parsed.skills) {
     expect(root).toMatchObject({
+      namePrefix: "",
       origin: "user",
       recursive: true,
       shape: "skills",
-      namePrefix: "",
     });
   }
   return parsed.skills.map((root) => root.path);

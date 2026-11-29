@@ -14,33 +14,33 @@ export interface CaptureTarget {
   terminal?: boolean;
 }
 const replySchema = z.object({
-  kind: z.literal("pi-subagents.inspect-reply"),
-  version: z.literal(1),
-  requestId: z.string(),
   asyncId: z.string().optional(),
   childId: z.string().optional(),
-  task: z.string().max(2000).optional(),
+  error: z.object({ code: z.string().max(80), message: z.string().max(1000) }).optional(),
   finalOutput: z.string().max(8000).optional(),
+  kind: z.literal("pi-subagents.inspect-reply"),
   messages: z
     .array(
       z.object({
-        role: z.string().max(80),
-        kind: z.enum(["text", "toolCall", "toolResult"]),
-        text: z.string().max(1000),
-        name: z.string().min(1).max(160).optional(),
         isError: z.boolean().optional(),
+        kind: z.enum(["text", "toolCall", "toolResult"]),
+        name: z.string().min(1).max(160).optional(),
+        role: z.string().max(80),
+        text: z.string().max(1000),
       }),
     )
     .max(200)
     .optional(),
+  requestId: z.string(),
+  task: z.string().max(2000).optional(),
   truncated: z
     .object({
-      task: z.boolean(),
       finalOutput: z.boolean(),
       messages: z.number().int().nonnegative(),
+      task: z.boolean(),
     })
     .optional(),
-  error: z.object({ code: z.string().max(80), message: z.string().max(1000) }).optional(),
+  version: z.literal(1),
 });
 export function normalizeCapture(
   raw: unknown,
@@ -50,9 +50,9 @@ export function normalizeCapture(
 ): Capture {
   if (!boundedValue(raw, 64 * 1024)) {
     return {
-      status: "unavailable",
       capturedAt: now,
       reason: "Inspection exceeds its size or depth limit",
+      status: "unavailable",
     };
   }
   const parsed = replySchema.safeParse(raw);
@@ -62,27 +62,27 @@ export function normalizeCapture(
     parsed.data.asyncId !== target.asyncId ||
     parsed.data.childId !== target.childId
   ) {
-    return { status: "stale", capturedAt: now, reason: "Malformed or unmatched inspection reply" };
+    return { capturedAt: now, reason: "Malformed or unmatched inspection reply", status: "stale" };
   }
   const r = parsed.data;
   if (r.error) {
     return {
-      status: r.error.code === "stale" ? "stale" : "unavailable",
       capturedAt: now,
       reason: r.error.message.slice(0, 500),
+      status: r.error.code === "stale" ? "stale" : "unavailable",
     };
   }
   const omitted = Math.max(0, (r.messages?.length ?? 0) - 20);
   return {
-    status: "captured",
     capturedAt: now,
-    task: r.task,
     finalOutput: r.finalOutput,
     messages: r.messages?.slice(-20),
+    status: "captured",
+    task: r.task,
     truncated: {
-      task: r.truncated?.task ?? false,
       finalOutput: r.truncated?.finalOutput ?? false,
       messages: (r.truncated?.messages ?? 0) + omitted,
+      task: r.truncated?.task ?? false,
     },
   };
 }
@@ -215,13 +215,13 @@ export function createCaptureQueue(options: {
           } catch (error) {
             const message = error instanceof Error ? error.message : "Inspection unavailable";
             capture = {
+              capturedAt: now(),
+              reason: message.slice(0, 500),
               status: /timed out|in time/i.test(message)
                 ? "timeout"
                 : /unsupported|capability/i.test(message)
                   ? "unsupported"
                   : "unavailable",
-              capturedAt: now(),
-              reason: message.slice(0, 500),
             };
           } finally {
             clearTimeout(timeout);
@@ -241,6 +241,17 @@ export function createCaptureQueue(options: {
     void advance();
   }
   return {
+    dispose() {
+      disposed = true;
+      activeAbort?.abort();
+      queue.clear();
+      for (const finish of waiting) {
+        finish();
+      }
+    },
+    async drain() {
+      await inFlight;
+    },
     enqueue(target: CaptureTarget) {
       if (!current(target)) {
         return;
@@ -250,9 +261,9 @@ export function createCaptureQueue(options: {
           options.accept(
             target.id,
             {
-              status: "not-captured",
               capturedAt: now(),
               reason: "Inspection queue limit reached",
+              status: "not-captured",
             },
             target,
           );
@@ -263,9 +274,9 @@ export function createCaptureQueue(options: {
           options.accept(
             target.id,
             {
-              status: "not-captured",
               capturedAt: now(),
               reason: "Inspection queue limit reached",
+              status: "not-captured",
             },
             target,
           );
@@ -275,9 +286,9 @@ export function createCaptureQueue(options: {
         options.accept(
           optional.id,
           {
-            status: "not-captured",
             capturedAt: now(),
             reason: "Terminal inspection took priority",
+            status: "not-captured",
           },
           optional,
         );
@@ -285,17 +296,6 @@ export function createCaptureQueue(options: {
       queue.set(target.id, target);
       if (!inFlight) {
         start();
-      }
-    },
-    async drain() {
-      await inFlight;
-    },
-    dispose() {
-      disposed = true;
-      activeAbort?.abort();
-      queue.clear();
-      for (const finish of waiting) {
-        finish();
       }
     },
   };

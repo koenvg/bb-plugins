@@ -14,18 +14,18 @@ function forward(title: string) {
     sendInteractionRequest: (request) => sent.push(request),
   });
   coordinator.handle({
-    scope: {},
+    providerThreadId: "pi_ui",
     request: {
       id: "ui-1",
       method: "select",
-      title,
       options: ["Allow", "Deny"],
+      title,
     },
-    threadId: "thr_ui",
-    providerThreadId: "pi_ui",
     respond: (_id, fields) => responses.push(fields),
+    scope: {},
+    threadId: "thr_ui",
   });
-  return { sent, responses };
+  return { responses, sent };
 }
 
 it.each([160, 161, 200, 201, 4096])(

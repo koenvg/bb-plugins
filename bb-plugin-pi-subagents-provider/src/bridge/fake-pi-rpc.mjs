@@ -50,11 +50,11 @@ if (sessionFile !== undefined) {
   mkdirSync(dirname(sessionFile), { recursive: true });
   if (!existsSync(sessionFile)) {
     const header = {
-      type: "session",
-      version: 3,
+      cwd: process.cwd(),
       id: randomUUID(),
       timestamp: new Date().toISOString(),
-      cwd: process.cwd(),
+      type: "session",
+      version: 3,
     };
     writeFileSync(sessionFile, `${JSON.stringify(header)}\n`, "utf8");
   }
@@ -93,20 +93,20 @@ if (process.env.FAKE_PI_EXIT_BEFORE_FIRST_RESPONSE === "1") {
 
 const MODELS = [
   {
+    contextWindow: 200_000,
     id: "fake-model",
+    input: ["text"],
     name: "Fake Model",
     provider: "fake-provider",
-    input: ["text"],
     reasoning: true,
-    contextWindow: 200_000,
   },
   {
+    contextWindow: 32_000,
     id: "fake-mini",
+    input: ["text"],
     name: "Fake Mini",
     provider: "fake-provider",
-    input: ["text"],
     reasoning: false,
-    contextWindow: 32_000,
   },
   ...[
     ["fake-gateway", "vendor/slash-model"],
@@ -114,25 +114,25 @@ const MODELS = [
     ["fake-gateway", "vendor/shared-model"],
     ["other-gateway", "vendor/shared-model"],
   ].map(([provider, id]) => ({
+    contextWindow: 64_000,
     id,
+    input: ["text"],
     name: id,
     provider,
-    input: ["text"],
     reasoning: false,
-    contextWindow: 64_000,
   })),
 ];
 
 if (process.env.FAKE_PI_SPEED_STATE) {
   MODELS.push({
-    id: "gpt-5.5",
-    name: "Fixture Codex",
-    provider: "openai-codex",
     api: "openai-codex-responses",
     baseUrl: "https://chatgpt.com/backend-api",
-    input: ["text"],
-    reasoning: true,
     contextWindow: 200_000,
+    id: "gpt-5.5",
+    input: ["text"],
+    name: "Fixture Codex",
+    provider: "openai-codex",
+    reasoning: true,
   });
 }
 function loadAvailableModels() {
@@ -202,15 +202,15 @@ function holdUntilNextSend(message) {
 }
 function respond(id, command, data) {
   send({
-    id,
-    type: "response",
     command,
+    id,
     success: true,
+    type: "response",
     ...(data === undefined ? {} : { data }),
   });
 }
 function respondError(id, command, error) {
-  send({ id, type: "response", command, success: false, error });
+  send({ command, error, id, success: false, type: "response" });
 }
 function event(payload) {
   if (process.env.FAKE_PI_EVENT_LOG) {
@@ -220,9 +220,9 @@ function event(payload) {
 }
 function queueUpdate() {
   event({
-    type: "queue_update",
-    steering: [...steering],
     followUp: [...followUp],
+    steering: [...steering],
+    type: "queue_update",
   });
 }
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -250,14 +250,14 @@ const modelRegistry = {
 const speedRuntime = process.env.FAKE_PI_SPEED_STATE ? fakeSpeedRuntime(MODELS, event) : undefined;
 const extensionContext = {
   cwd: process.cwd(),
-  sessionManager: {
-    getLeafId: () => leafId,
-    getSessionId: () =>
-      sessionFile ? JSON.parse(readFileSync(sessionFile, "utf8").split("\n")[0]).id : undefined,
-    getSessionFile: () => sessionFile,
-  },
   model: scopedModel ?? model,
   scopedModels: scopedModel ? [{ model: scopedModel }] : [],
+  sessionManager: {
+    getLeafId: () => leafId,
+    getSessionFile: () => sessionFile,
+    getSessionId: () =>
+      sessionFile ? JSON.parse(readFileSync(sessionFile, "utf8").split("\n")[0]).id : undefined,
+  },
   ...(process.env.FAKE_PI_NO_MODEL_REGISTRY === "1" ? {} : { modelRegistry }),
   mode: "rpc",
   ...(speedRuntime ? { modelRegistry: speedRuntime.registry, ui: speedRuntime.ui } : {}),
@@ -266,7 +266,7 @@ await speedRuntime?.prepareSessionManager(extensionContext);
 const fakeSubagents =
   process.env.FAKE_PI_SUBAGENT_PROTOCOL === "1"
     ? fakePackageRpc(
-        () => ({ sessionId: extensionContext.sessionManager.getSessionId(), sessionFile }),
+        () => ({ sessionFile, sessionId: extensionContext.sessionManager.getSessionId() }),
         event,
       )
     : undefined;
@@ -299,7 +299,7 @@ async function prepareExtensionLoadPath(path) {
         registerHooks({
           resolve(specifier, context, nextResolve) {
             const url = aliases.get(specifier);
-            return url ? { url, shortCircuit: true } : nextResolve(specifier, context);
+            return url ? { shortCircuit: true, url } : nextResolve(specifier, context);
           },
         });
         hooksRegistered = true;
@@ -322,7 +322,7 @@ async function prepareExtensionLoadPath(path) {
     loadPath = staging + "/extension.mjs";
     process.on("exit", () => {
       try {
-        rmSync(staging, { recursive: true, force: true });
+        rmSync(staging, { force: true, recursive: true });
       } catch {
         // The test's outer cleanup can remove leftover staging files.
       }
@@ -337,27 +337,27 @@ async function loadExtension(path) {
   loadUrl.searchParams.set("generation", String((extensionGeneration += 1)));
   const module = await import(loadUrl.href);
   await module.default({
-    registerProvider: (provider) => speedRuntime?.register(provider),
     events: fakeSubagents?.events,
+    getActiveTools: () => [...activeTools],
     getCommands: () =>
       fakeSubagents && process.env.FAKE_PI_INSPECTION_UNSUPPORTED !== "1"
         ? [{ name: "subagents-inspect-rpc", source: "extension" }]
         : [],
-    registerTool(tool) {
-      extensionTools.set(tool.name, tool);
-      if (process.env.FAKE_PI_TOOLS_DUMP) {
-        appendFileSync(
-          process.env.FAKE_PI_TOOLS_DUMP,
-          `${JSON.stringify({ name: tool.name, description: tool.description, parameters: tool.parameters })}\n`,
-        );
-      }
-    },
     on(type, handler) {
       const handlers = extensionHandlers.get(type) ?? [];
       handlers.push(handler);
       extensionHandlers.set(type, handlers);
     },
-    getActiveTools: () => [...activeTools],
+    registerProvider: (provider) => speedRuntime?.register(provider),
+    registerTool(tool) {
+      extensionTools.set(tool.name, tool);
+      if (process.env.FAKE_PI_TOOLS_DUMP) {
+        appendFileSync(
+          process.env.FAKE_PI_TOOLS_DUMP,
+          `${JSON.stringify({ description: tool.description, name: tool.name, parameters: tool.parameters })}\n`,
+        );
+      }
+    },
     setActiveTools(names) {
       activeTools = [...names];
     },
@@ -371,34 +371,34 @@ async function runExtensionTool(name, toolArgs) {
   const tool = extensionTools.get(name);
   const toolCallId = `call-${turnCounter}`;
   event({
-    type: "tool_execution_start",
+    args: toolArgs,
     toolCallId,
     toolName: name,
-    args: toolArgs,
+    type: "tool_execution_start",
   });
   let result;
   let isError = false;
   try {
     result = tool
       ? await tool.execute(toolCallId, toolArgs, new AbortController().signal)
-      : { content: [{ type: "text", text: `no tool ${name}` }], details: {} };
+      : { content: [{ text: `no tool ${name}`, type: "text" }], details: {} };
   } catch (error) {
     isError = true;
     result = {
       content: [
         {
-          type: "text",
           text: error instanceof Error ? error.message : String(error),
+          type: "text",
         },
       ],
     };
   }
   event({
-    type: "tool_execution_end",
+    isError,
+    result,
     toolCallId,
     toolName: name,
-    result,
-    isError,
+    type: "tool_execution_end",
   });
   return result;
 }
@@ -420,12 +420,12 @@ async function runPrompt(text) {
   event({ type: "turn_start" });
   const nativeFailure = await speedRuntime?.runNativeFailure(model, text);
   if (nativeFailure) {
-    event({ type: "message_start", message: { role: "assistant", content: [] } });
-    event({ type: "message_end", message: nativeFailure });
-    event({ type: "turn_end", message: nativeFailure, toolResults: [] });
-    const messages = [{ role: "user", content: text }, nativeFailure];
+    event({ message: { content: [], role: "assistant" }, type: "message_start" });
+    event({ message: nativeFailure, type: "message_end" });
+    event({ message: nativeFailure, toolResults: [], type: "turn_end" });
+    const messages = [{ content: text, role: "user" }, nativeFailure];
     await emitExtensionEvent("agent_end", { messages });
-    event({ type: "agent_end", messages });
+    event({ messages, type: "agent_end" });
     isStreaming = false;
     return;
   }
@@ -435,10 +435,10 @@ async function runPrompt(text) {
   if (text === "/hold" || text === "/wait-hold") {
     if (text === "/wait-hold") {
       event({
-        type: "tool_execution_start",
+        args: {},
         toolCallId: "wait-1",
         toolName: "subagent_wait",
-        args: {},
+        type: "tool_execution_start",
       });
     }
     const released = await new Promise((resolve) => {
@@ -447,18 +447,18 @@ async function runPrompt(text) {
     holdAbort = null;
     if (text === "/wait-hold") {
       event({
-        type: "tool_execution_end",
-        toolCallId: "wait-1",
-        toolName: "subagent_wait",
+        isError: released !== "steer",
         result: {
           content: [
             {
-              type: "text",
               text: released === "steer" ? "Subagent finished" : "Wait interrupted",
+              type: "text",
             },
           ],
         },
-        isError: released !== "steer",
+        toolCallId: "wait-1",
+        toolName: "subagent_wait",
+        type: "tool_execution_end",
       });
     }
     if (released === "steer") {
@@ -469,48 +469,48 @@ async function runPrompt(text) {
       const reply =
         steerText === null || steerText === undefined ? "Held run ended" : `Steered: ${steerText}`;
       const steered = {
-        role: "assistant",
-        content: [{ type: "text", text: reply }],
-        stopReason: "stop",
-        provider: model.provider,
+        content: [{ text: reply, type: "text" }],
         model: model.id,
+        provider: model.provider,
+        role: "assistant",
+        stopReason: "stop",
         usage: { input: 12, output: 5, totalTokens: 17 },
       };
       event({
+        message: { content: [], role: "assistant" },
         type: "message_start",
-        message: { role: "assistant", content: [] },
       });
       event({
-        type: "message_update",
         assistantMessageEvent: {
-          type: "text_delta",
-          delta: reply,
           contentIndex: 0,
+          delta: reply,
+          type: "text_delta",
         },
         message: steered,
+        type: "message_update",
       });
-      event({ type: "message_end", message: steered });
-      event({ type: "turn_end", message: steered, toolResults: [] });
+      event({ message: steered, type: "message_end" });
+      event({ message: steered, toolResults: [], type: "turn_end" });
       leafCounter += 1;
       leafId = `leaf-${leafCounter}`;
-      const messages = [{ role: "user", content: text }, steered];
+      const messages = [{ content: text, role: "user" }, steered];
       await emitExtensionEvent("agent_end", { messages });
       endedWithStreamingFlag = process.env.FAKE_PI_STREAMING_AFTER_END === "1";
-      event({ type: "agent_end", messages });
+      event({ messages, type: "agent_end" });
       isStreaming = endedWithStreamingFlag;
       return;
     }
     const message = {
-      role: "assistant",
-      content: [{ type: "text", text: "" }],
-      stopReason: "aborted",
-      provider: model.provider,
+      content: [{ text: "", type: "text" }],
       model: model.id,
+      provider: model.provider,
+      role: "assistant",
+      stopReason: "aborted",
       usage: { input: 1, output: 0, totalTokens: 1 },
     };
-    event({ type: "turn_end", message, toolResults: [] });
+    event({ message, toolResults: [], type: "turn_end" });
     await emitExtensionEvent("agent_end", { messages: [message] });
-    event({ type: "agent_end", messages: [message] });
+    event({ messages: [message], type: "agent_end" });
     isStreaming = false;
     return;
   }
@@ -533,10 +533,10 @@ async function runPrompt(text) {
       : await new Promise((resolve) => {
           extensionUiWaiters.set(uiId, resolve);
           send({
-            type: "extension_ui_request",
             id: uiId,
             method: spec.method,
             title: spec.title,
+            type: "extension_ui_request",
             ...(spec.options ? { options: spec.options } : {}),
             ...(spec.message ? { message: spec.message } : {}),
             ...(spec.placeholder ? { placeholder: spec.placeholder } : {}),
@@ -545,34 +545,34 @@ async function runPrompt(text) {
         });
     const reply = `UI said: ${JSON.stringify(response)}`;
     const assistant = {
-      role: "assistant",
-      content: [{ type: "text", text: reply }],
-      provider: model.provider,
+      content: [{ text: reply, type: "text" }],
       model: model.id,
-      usage: { input: 12, output: 5, totalTokens: 17 },
+      provider: model.provider,
+      role: "assistant",
       stopReason: "stop",
+      usage: { input: 12, output: 5, totalTokens: 17 },
     };
     event({
+      message: { content: [], role: "assistant" },
       type: "message_start",
-      message: { role: "assistant", content: [] },
     });
     event({
-      type: "message_update",
       assistantMessageEvent: {
-        type: "text_delta",
-        delta: reply,
         contentIndex: 0,
+        delta: reply,
+        type: "text_delta",
       },
       message: assistant,
+      type: "message_update",
     });
-    event({ type: "message_end", message: assistant });
-    event({ type: "turn_end", message: assistant, toolResults: [] });
+    event({ message: assistant, type: "message_end" });
+    event({ message: assistant, toolResults: [], type: "turn_end" });
     tokens += 17;
     leafCounter += 1;
     leafId = `leaf-${leafCounter}`;
-    const messages = [{ role: "user", content: text }, assistant];
+    const messages = [{ content: text, role: "user" }, assistant];
     await emitExtensionEvent("agent_end", { messages });
-    event({ type: "agent_end", messages });
+    event({ messages, type: "agent_end" });
     isStreaming = false;
     return;
   }
@@ -594,14 +594,14 @@ async function runPrompt(text) {
   if (text === "/failed-then-queued") {
     const messages = [
       {
-        role: "assistant",
         content: [],
-        stopReason: "error",
         errorMessage: "scripted unrecovered failure",
+        role: "assistant",
+        stopReason: "error",
       },
     ];
     await emitExtensionEvent("agent_end", { messages });
-    event({ type: "agent_end", messages, willRetry: false });
+    event({ messages, type: "agent_end", willRetry: false });
     queueUpdate();
     await emitExtensionEvent("agent_start");
     event({ type: "agent_start" });
@@ -609,23 +609,23 @@ async function runPrompt(text) {
   if (text === "/native-retry" || text === "/native-overflow") {
     const messages = [
       {
-        role: "assistant",
         content: [],
-        stopReason: "error",
         errorMessage: "scripted recoverable failure",
+        role: "assistant",
+        stopReason: "error",
       },
     ];
     await emitExtensionEvent("agent_end", { messages });
-    event({ type: "agent_end", messages, willRetry: text === "/native-retry" });
+    event({ messages, type: "agent_end", willRetry: text === "/native-retry" });
     if (text === "/native-retry") {
-      event({ type: "auto_retry_start", attempt: 1, maxAttempts: 3 });
-      event({ type: "auto_retry_end", success: true, attempt: 1 });
+      event({ attempt: 1, maxAttempts: 3, type: "auto_retry_start" });
+      event({ attempt: 1, success: true, type: "auto_retry_end" });
     } else {
-      event({ type: "compaction_start", reason: "overflow" });
+      event({ reason: "overflow", type: "compaction_start" });
       event({
-        type: "compaction_end",
-        reason: "overflow",
         aborted: false,
+        reason: "overflow",
+        type: "compaction_end",
         willRetry: true,
       });
     }
@@ -643,65 +643,65 @@ async function runPrompt(text) {
         ? "AB"
         : `Response to: ${text}`;
   const assistant = {
-    role: "assistant",
-    content: [{ type: "text", text: reply }],
-    provider: model.provider,
+    content: [{ text: reply, type: "text" }],
     model: model.id,
+    provider: model.provider,
+    role: "assistant",
     usage: { input: 12, output: 5, totalTokens: 17 },
     ...(aborted
       ? { stopReason: "aborted" }
       : failed
-        ? { stopReason: "error", errorMessage: "scripted run failure" }
+        ? { errorMessage: "scripted run failure", stopReason: "error" }
         : { stopReason: overflowFailure ? "length" : "stop" }),
   };
-  event({ type: "message_start", message: { role: "assistant", content: [] } });
+  event({ message: { content: [], role: "assistant" }, type: "message_start" });
   if (!failed) {
     event({
-      type: "message_update",
       assistantMessageEvent: {
-        type: "text_delta",
-        delta: process.env.FAKE_PI_STREAM_SUBAGENT_INTERLEAVE === "1" ? "A" : reply,
         contentIndex: 0,
+        delta: process.env.FAKE_PI_STREAM_SUBAGENT_INTERLEAVE === "1" ? "A" : reply,
+        type: "text_delta",
       },
       message: assistant,
+      type: "message_update",
     });
     if (process.env.FAKE_PI_STREAM_SUBAGENT_INTERLEAVE === "1") {
       await new Promise((resolve) => setTimeout(resolve, 600));
       event({
-        type: "message_update",
-        assistantMessageEvent: { type: "text_delta", delta: "B", contentIndex: 0 },
+        assistantMessageEvent: { contentIndex: 0, delta: "B", type: "text_delta" },
         message: assistant,
+        type: "message_update",
       });
     }
   }
-  event({ type: "message_end", message: assistant });
-  event({ type: "turn_end", message: assistant, toolResults: [] });
+  event({ message: assistant, type: "message_end" });
+  event({ message: assistant, toolResults: [], type: "turn_end" });
   tokens += 17;
   leafCounter += 1;
   leafId = `leaf-${leafCounter}`;
-  const messages = [{ role: "user", content: text }, assistant];
+  const messages = [{ content: text, role: "user" }, assistant];
   await emitExtensionEvent("agent_end", { messages });
-  event({ type: "agent_end", messages });
+  event({ messages, type: "agent_end" });
   if (text === "/retry-exhausted") {
     event({
-      type: "auto_retry_end",
-      success: false,
       attempt: 3,
       finalError: "scripted run failure",
+      success: false,
+      type: "auto_retry_end",
     });
   }
   const optionalOverflow = text === "/stop-overflow-cancel" || text === "/stop-overflow-error";
   const compactionError = text === "/overflow-failed" || text === "/stop-overflow-error";
   if (overflowFailure || optionalOverflow || text === "/threshold-cancel") {
     event({
-      type: "compaction_start",
       reason: overflowFailure || optionalOverflow ? "overflow" : "threshold",
+      type: "compaction_start",
     });
     event({
-      type: "compaction_end",
-      reason: overflowFailure || optionalOverflow ? "overflow" : "threshold",
-      willRetry: false,
       aborted: !compactionError,
+      reason: overflowFailure || optionalOverflow ? "overflow" : "threshold",
+      type: "compaction_end",
+      willRetry: false,
       ...(compactionError ? { errorMessage: "overflow recovery exhausted" } : {}),
     });
   }
@@ -719,7 +719,7 @@ function startExtensionCompaction(mode) {
   isCompacting = true;
   const announce = () => {
     announceCompaction = null;
-    event({ type: "compaction_start", reason: "manual" });
+    event({ reason: "manual", type: "compaction_start" });
   };
   if (mode === "/compact-on-settle") {
     announce();
@@ -728,7 +728,7 @@ function startExtensionCompaction(mode) {
   }
   void waitForCompactionRelease().then(() => {
     announceCompaction?.();
-    event({ type: "compaction_end", reason: "manual", aborted: false });
+    event({ aborted: false, reason: "manual", type: "compaction_end" });
     isCompacting = false;
     leafCounter += 1;
     leafId = `leaf-${leafCounter}`;
@@ -788,17 +788,17 @@ async function handle(command) {
       return;
     case "get_state":
       respond(id, "get_state", {
-        model,
-        thinkingLevel,
-        isStreaming,
-        isCompacting,
-        steeringMode: "one-at-a-time",
+        autoCompactionEnabled: true,
         followUpMode: "one-at-a-time",
+        isCompacting,
+        isStreaming,
+        messageCount: turnCounter * 2,
+        model,
+        pendingMessageCount: followUp.length,
         sessionFile,
         sessionId: "fake-session",
-        autoCompactionEnabled: true,
-        messageCount: turnCounter * 2,
-        pendingMessageCount: followUp.length,
+        steeringMode: "one-at-a-time",
+        thinkingLevel,
       });
       return;
     case "get_available_models":
@@ -825,26 +825,26 @@ async function handle(command) {
       return;
     case "get_session_stats":
       respond(id, "get_session_stats", {
+        assistantMessages: turnCounter,
+        contextUsage: {
+          contextWindow: model.contextWindow,
+          percent: 0,
+          tokens,
+        },
+        cost: { cacheRead: 0, cacheWrite: 0, input: 0, output: 0, total: 0 },
         sessionFile,
         sessionId: "fake-session",
-        userMessages: turnCounter,
-        assistantMessages: turnCounter,
+        tokens: {
+          cacheRead: 0,
+          cacheWrite: 0,
+          input: 0,
+          output: 0,
+          total: tokens,
+        },
         toolCalls: 0,
         toolResults: 0,
         totalMessages: turnCounter * 2,
-        tokens: {
-          input: 0,
-          output: 0,
-          cacheRead: 0,
-          cacheWrite: 0,
-          total: tokens,
-        },
-        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-        contextUsage: {
-          tokens,
-          contextWindow: model.contextWindow,
-          percent: 0,
-        },
+        userMessages: turnCounter,
       });
       return;
     case "prompt": {
@@ -874,10 +874,10 @@ async function handle(command) {
         queueUpdate();
         if (process.env.FAKE_PI_BATCH_STEER_REPLY === "1" && holdAbort) {
           holdUntilNextSend({
-            id,
-            type: "response",
             command: "prompt",
+            id,
             success: true,
+            type: "response",
           });
         } else {
           respond(id, "prompt");
@@ -913,29 +913,29 @@ async function handle(command) {
       return;
     case "compact": {
       isCompacting = true;
-      event({ type: "compaction_start", reason: "manual" });
+      event({ reason: "manual", type: "compaction_start" });
       await sleep(5);
       if (turnCounter === 0) {
         const errorMessage = "Compaction failed: Nothing to compact (session too small)";
         event({
-          type: "compaction_end",
-          reason: "manual",
           aborted: false,
-          willRetry: false,
           errorMessage,
+          reason: "manual",
+          type: "compaction_end",
+          willRetry: false,
         });
         isCompacting = false;
         respondError(id, "compact", "Nothing to compact (session too small)");
         return;
       }
-      event({ type: "compaction_end", reason: "manual", aborted: false });
+      event({ aborted: false, reason: "manual", type: "compaction_end" });
       isCompacting = false;
       leafCounter += 1;
       leafId = `leaf-${leafCounter}`;
       respond(id, "compact", {
+        firstKeptEntryId: leafId,
         summary: "scripted summary",
         tokensBefore: tokens,
-        firstKeptEntryId: leafId,
       });
       return;
     }

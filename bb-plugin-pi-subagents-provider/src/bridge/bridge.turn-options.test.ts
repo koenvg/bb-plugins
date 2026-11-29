@@ -19,18 +19,18 @@ const MINI = {
 const FULL_MODEL = { ...MINI, model: "fake-provider/fake-model" };
 
 const sessionReplacedParamsSchema = z.object({
-  threadId: z.string(),
+  contextLost: z.boolean(),
   providerThreadId: z.string().nullable(),
   reason: z.string(),
-  contextLost: z.boolean(),
+  threadId: z.string(),
 });
 
 let harness: FakePiBridgeHarness;
 
 beforeEach(async () => {
   harness = await startFakePiBridge({
-    prefix: "bb-pi-turn-options-",
     initialize: true,
+    prefix: "bb-pi-turn-options-",
   });
 }, 30_000);
 
@@ -77,11 +77,11 @@ function turnStart(
   options: BridgeJsonRpcObject,
 ): Promise<BridgeJsonRpcOutputMessage> {
   return harness.request(id, "turn/start", {
-    threadId,
-    providerThreadId: providerThreadIdFor(threadId),
     clientRequestId: `creq_abcdefghi${"23456789"[id % 8] ?? "2"}`,
-    input: [{ type: "text", text, mentions: [] }],
+    input: [{ mentions: [], text, type: "text" }],
     options,
+    providerThreadId: providerThreadIdFor(threadId),
+    threadId,
   });
 }
 
@@ -126,10 +126,10 @@ it(
     expect(contextWindowSizes(threadId).at(-1)).toBe(200_000);
     expect(sessionReplacements(threadId)).toEqual([
       {
-        threadId,
+        contextLost: false,
         providerThreadId: originalProviderThreadId,
         reason: expect.stringContaining("Execution settings changed"),
-        contextLost: false,
+        threadId,
       },
     ]);
     expect(
@@ -178,31 +178,31 @@ it(
     const seen = await harness.waitForTurnBoundary(threadId, 0);
 
     const compaction = await harness.request(2, "turn/start", {
-      threadId,
-      providerThreadId: providerThreadIdFor(threadId),
       clientRequestId: "creq_abcdefghij",
       input: [
         {
-          type: "text",
-          text: "/compact",
           mentions: [
             {
-              start: 0,
               end: 8,
               resource: {
-                kind: "command",
-                trigger: "/",
-                name: "compact",
-                source: "command",
-                origin: "builtin",
-                label: "compact",
                 argumentHint: null,
+                kind: "command",
+                label: "compact",
+                name: "compact",
+                origin: "builtin",
+                source: "command",
+                trigger: "/",
               },
+              start: 0,
             },
           ],
+          text: "/compact",
+          type: "text",
         },
       ],
       options: FULL_MODEL,
+      providerThreadId: providerThreadIdFor(threadId),
+      threadId,
     });
     expect(compaction.result).toMatchObject({ threadId });
 
@@ -280,12 +280,12 @@ it(
     await harness.waitForDelta(threadId, (delta) => delta.kind === "turn.open");
 
     const steer = await harness.request(2, "turn/steer", {
-      threadId,
-      providerThreadId: providerThreadIdFor(threadId),
       clientRequestId: "creq_abcdefghik",
       expectedTurnId: "turn-1",
-      input: [{ type: "text", text: "steered", mentions: [] }],
+      input: [{ mentions: [], text: "steered", type: "text" }],
       options: FULL_MODEL,
+      providerThreadId: providerThreadIdFor(threadId),
+      threadId,
     });
     expect(steer.result).toMatchObject({ threadId });
     expect(sessionReplacements(threadId)).toEqual([]);

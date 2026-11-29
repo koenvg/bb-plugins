@@ -14,16 +14,16 @@ export const PI_EXTENSION_UI_MAX_OPTIONS = 64;
 
 const baseExtensionUiRequestSchema = z.object({
   id: z.union([z.string(), z.number()]),
+  message: boundedText(8192).optional(),
   method: dialogMethodSchema,
+  options: z.array(boundedText(512)).max(PI_EXTENSION_UI_MAX_OPTIONS).optional(),
+  placeholder: boundedText(1024).optional(),
+  prefill: boundedText(65536).optional(),
+  timeout: z.number().int().positive().optional(),
   title: boundedText(8192).refine(
     (value) => value.trim().length > 0,
     "Extension UI title cannot be blank",
   ),
-  options: z.array(boundedText(512)).max(PI_EXTENSION_UI_MAX_OPTIONS).optional(),
-  message: boundedText(8192).optional(),
-  placeholder: boundedText(1024).optional(),
-  prefill: boundedText(65536).optional(),
-  timeout: z.number().int().positive().optional(),
 });
 
 export const piExtensionUiRequestSchema = baseExtensionUiRequestSchema.refine(
@@ -34,12 +34,12 @@ export const piExtensionUiRequestSchema = baseExtensionUiRequestSchema.refine(
 export type PiExtensionUiRequest = z.infer<typeof piExtensionUiRequestSchema>;
 
 export const piExtensionUiPayloadDataSchema = z.object({
-  requestId: z.string().min(1),
   fullTitle: z.string().min(1).optional(),
+  requestId: z.string().min(1),
   ...baseExtensionUiRequestSchema.pick({
+    message: true,
     method: true,
     options: true,
-    message: true,
     placeholder: true,
     prefill: true,
   }).shape,

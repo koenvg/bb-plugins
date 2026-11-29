@@ -7,8 +7,8 @@ let harness: FakePiBridgeHarness;
 
 beforeEach(async () => {
   harness = await startFakePiBridge({
-    prefix: "bb-pi-model-resolution-",
     initialize: true,
+    prefix: "bb-pi-model-resolution-",
   });
 }, 30_000);
 
@@ -40,11 +40,11 @@ for (const warm of [false, true]) {
         .object({ providerThreadId: z.string() })
         .parse(response.result);
       const turn = await harness.request(2, "turn/start", {
-        threadId,
-        providerThreadId,
         clientRequestId: "creq_ab23456789",
-        input: [{ type: "text", text: "hello", mentions: [] }],
+        input: [{ mentions: [], text: "hello", type: "text" }],
         options: { ...FULL_PERMISSION_OPTIONS, model },
+        providerThreadId,
+        threadId,
       });
       expect(turn.error, JSON.stringify(turn)).toBeUndefined();
       await harness.waitForTurnBoundary(threadId, 0);

@@ -5,18 +5,18 @@ function sdkMessage(message: unknown) {
   return {
     jsonrpc: "2.0" as const,
     method: "sdk/message",
-    params: { threadId: "pi-thread-1", message, parent_tool_use_id: "parent-tool-1" },
+    params: { message, parent_tool_use_id: "parent-tool-1", threadId: "pi-thread-1" },
   };
 }
 
 function customEntry(overrides: Record<string, unknown> = {}) {
   return {
-    type: "custom",
+    customType: "codemode-store",
+    data: { nested: [1, "useful raw body"], stored: "retained in Pi" },
     id: "c0de1234",
     parentId: "abcd1234",
     timestamp: "2026-06-29T10:00:00.000Z",
-    customType: "codemode-store",
-    data: { stored: "retained in Pi", nested: [1, "useful raw body"] },
+    type: "custom",
     ...overrides,
   };
 }
@@ -37,23 +37,23 @@ describe("reviewed bookkeeping translation", () => {
   it.each(reviewedCustomTypes)("does not resurrect bare or wrapped %s appends", (customType) => {
     const translator = createTranslator();
     for (const parentId of ["abcd1234", null]) {
-      const message = { type: "entry_appended", entry: customEntry({ customType, parentId }) };
+      const message = { entry: customEntry({ customType, parentId }), type: "entry_appended" };
       const before = JSON.stringify(message);
       expect(translator.translate(message)).toEqual([]);
       expect(translator.translate(sdkMessage(message))).toEqual([]);
       expect(JSON.stringify(message)).toBe(before);
     }
     const unreviewed = sdkMessage({
-      type: "entry_appended",
       entry: customEntry({ customType: "future-extension:state" }),
+      type: "entry_appended",
     });
     expect(translator.translate(unreviewed)).toEqual([
       {
         kind: "unhandled",
+        parentRef: "parent-tool-1",
         raw: unreviewed,
         rawType: "sdk/unknown",
         vouchedTurn: true,
-        parentRef: "parent-tool-1",
       },
     ]);
   });
@@ -63,7 +63,7 @@ describe("reviewed bookkeeping translation", () => {
     [],
     "codemode-store",
     {},
-    { type: "custom", customType: "codemode-store" },
+    { customType: "codemode-store", type: "custom" },
     customEntry({ id: null }),
     customEntry({ id: "" }),
     customEntry({ parentId: false }),
@@ -73,63 +73,63 @@ describe("reviewed bookkeeping translation", () => {
     customEntry({ timestamp: "2026-02-30T10:00:00.000Z" }),
     customEntry({ customType: null }),
   ])("retains the full raw body for malformed entry %#", (entry) => {
-    const event = sdkMessage({ type: "entry_appended", entry });
+    const event = sdkMessage({ entry, type: "entry_appended" });
     expect(createTranslator().translate(event)).toEqual([
       {
         kind: "unhandled",
+        parentRef: "parent-tool-1",
         raw: event,
         rawType: "sdk/unknown",
         vouchedTurn: true,
-        parentRef: "parent-tool-1",
       },
     ]);
   });
 
   it.each([
     { type: "entry_appended" },
-    { type: "future_event", entry: customEntry(), useful: { result: "Do not lose me" } },
-    { type: "entry_appended", entry: customEntry({ customType: "token-audit:command" }) },
-    { type: "entry_appended", entry: customEntry({ customType: "codemode-store:visible" }) },
-    { type: "entry_appended", entry: customEntry({ customType: "token-audit:usage-extra" }) },
-    { type: "entry_appended", entry: customEntry({ customType: "codemode-store " }) },
-    { type: "entry_appended", entry: customEntry({ customType: "CODEMODE-STORE" }) },
-    { type: "entry_appended", entry: customEntry({ customType: "subagent-watchdog:warning" }) },
-    { type: "entry_appended", entry: customEntry({ customType: "intercom:supervisor-reply" }) },
-    { type: "entry_appended", entry: customEntry({ customType: "pending-completion" }) },
+    { entry: customEntry(), type: "future_event", useful: { result: "Do not lose me" } },
+    { entry: customEntry({ customType: "token-audit:command" }), type: "entry_appended" },
+    { entry: customEntry({ customType: "codemode-store:visible" }), type: "entry_appended" },
+    { entry: customEntry({ customType: "token-audit:usage-extra" }), type: "entry_appended" },
+    { entry: customEntry({ customType: "codemode-store " }), type: "entry_appended" },
+    { entry: customEntry({ customType: "CODEMODE-STORE" }), type: "entry_appended" },
+    { entry: customEntry({ customType: "subagent-watchdog:warning" }), type: "entry_appended" },
+    { entry: customEntry({ customType: "intercom:supervisor-reply" }), type: "entry_appended" },
+    { entry: customEntry({ customType: "pending-completion" }), type: "entry_appended" },
     {
-      type: "entry_appended",
       entry: customEntry({ customType: "com.openforge.codex-usage.confirmation.v3" }),
+      type: "entry_appended",
     },
     {
-      type: "entry_appended",
       entry: customEntry({
-        type: "custom_message",
-        display: true,
         content: "Visible command result",
+        display: true,
+        type: "custom_message",
       }),
+      type: "entry_appended",
     },
     {
+      entry: customEntry({ message: { content: "Result", role: "assistant" }, type: "message" }),
       type: "entry_appended",
-      entry: customEntry({ type: "message", message: { role: "assistant", content: "Result" } }),
     },
     {
-      type: "entry_appended",
       entry: customEntry({
+        message: { content: "Tool result", role: "toolResult" },
         type: "message",
-        message: { role: "toolResult", content: "Tool result" },
       }),
+      type: "entry_appended",
     },
-    { type: "entry_appended", entry: customEntry({ type: "compaction", summary: "Keep summary" }) },
-    { type: "entry_appended", entry: customEntry({ type: "context_edit", details: "Keep edit" }) },
+    { entry: customEntry({ summary: "Keep summary", type: "compaction" }), type: "entry_appended" },
+    { entry: customEntry({ details: "Keep edit", type: "context_edit" }), type: "entry_appended" },
   ])("retains unknown, unreviewed and noncustom appends with raw body %#", (message) => {
     const event = sdkMessage(message);
     expect(createTranslator().translate(event)).toEqual([
       {
         kind: "unhandled",
+        parentRef: "parent-tool-1",
         raw: event,
         rawType: "sdk/unknown",
         vouchedTurn: true,
-        parentRef: "parent-tool-1",
       },
     ]);
   });
@@ -138,17 +138,17 @@ describe("reviewed bookkeeping translation", () => {
     expect(
       createTranslator().translate(
         sdkMessage({
-          type: "message_start",
           message: {
-            role: "custom",
-            customType: "token-audit:report",
             content: "Visible token audit result",
+            customType: "token-audit:report",
             display: true,
+            role: "custom",
           },
+          type: "message_start",
         }),
       ),
     ).toEqual([
-      { kind: "input.provider", text: "Visible token audit result", parentRef: "parent-tool-1" },
+      { kind: "input.provider", parentRef: "parent-tool-1", text: "Visible token audit result" },
     ]);
   });
 });

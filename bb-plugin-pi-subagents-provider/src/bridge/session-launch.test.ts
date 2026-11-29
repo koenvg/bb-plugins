@@ -15,19 +15,19 @@ let child: PiRpcChild | undefined;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "bb-pi-session-launch-"));
   options = {
-    cwd: dir,
-    scratchDir: join(dir, "scratch"),
-    sessionFilePath: join(dir, "sessions", "session.jsonl"),
-    sessionDir: join(dir, "sessions"),
-    extensionPath: join(dir, "extension.mjs"),
-    recordThreadId: "thr_launch_test",
-    systemPrompt: "system prompt",
-    appendSystemPrompt: "append prompt",
-    model: { provider: "test", id: "model" },
-    thinkingLevel: "high",
     additionalSkillPaths: [join(dir, "skill")],
-    dynamicTools: [{ name: "probe", description: "A probe", inputSchema: { type: "object" } }],
+    appendSystemPrompt: "append prompt",
+    cwd: dir,
+    dynamicTools: [{ description: "A probe", inputSchema: { type: "object" }, name: "probe" }],
+    extensionPath: join(dir, "extension.mjs"),
+    model: { id: "model", provider: "test" },
+    recordThreadId: "thr_launch_test",
+    scratchDir: join(dir, "scratch"),
+    sessionDir: join(dir, "sessions"),
+    sessionFilePath: join(dir, "sessions", "session.jsonl"),
     shellEnvOverrides: { LAUNCH_TEST_VALUE: "present" },
+    systemPrompt: "system prompt",
+    thinkingLevel: "high",
   };
   vi.stubEnv(PI_BRIDGE_COMMAND_ENV, process.execPath);
 });
@@ -37,7 +37,7 @@ afterEach(async () => {
   await child?.waitForExit();
   child = undefined;
   vi.unstubAllEnvs();
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { force: true, recursive: true });
 });
 
 it.each([false, true])(
@@ -64,8 +64,8 @@ it.each([false, true])(
     child = spawnPiSessionChild(
       { ...options, noSession },
       {
-        onEvent: () => undefined,
         onChannelMessage: () => undefined,
+        onEvent: () => undefined,
         onExit,
       },
     );
@@ -79,6 +79,7 @@ it.each([false, true])(
       files.find((file) => file.startsWith("pi-append-")) ??
       missingValue("Expected a non-null value");
     expect(result).toEqual({
+      appendPrompt: options.appendSystemPrompt,
       args: [
         "--mode",
         "rpc",
@@ -100,10 +101,9 @@ it.each([false, true])(
         "--thinking",
         "high",
       ],
-      systemPrompt: options.systemPrompt,
-      appendPrompt: options.appendSystemPrompt,
-      tools: options.dynamicTools,
       env: "present",
+      systemPrompt: options.systemPrompt,
+      tools: options.dynamicTools,
     });
     child.closeGracefully();
     await child.waitForExit();
@@ -116,8 +116,8 @@ it("removes launch files when child construction throws synchronously", () => {
   vi.stubEnv(PI_BRIDGE_ARGS_ENV, "not-json");
   expect(() =>
     spawnPiSessionChild(options, {
-      onEvent: () => undefined,
       onChannelMessage: () => undefined,
+      onEvent: () => undefined,
       onExit: () => undefined,
     }),
   ).toThrow();

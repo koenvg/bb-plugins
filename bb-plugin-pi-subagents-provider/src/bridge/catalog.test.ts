@@ -14,7 +14,7 @@ afterEach(async () => {
   await closeAllPiCatalogs();
   process.env = { ...originalEnv };
   for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { force: true, recursive: true });
   }
 });
 
@@ -50,20 +50,20 @@ describe("pi catalog child generations", () => {
 });
 
 const FAKE_MODEL = {
+  contextWindow: 200_000,
   id: "fake-model",
+  input: ["text"],
   name: "Fake Model",
   provider: "fake-provider",
-  input: ["text"],
   reasoning: true,
-  contextWindow: 200_000,
 };
 const ADDED_MODEL = {
+  contextWindow: 64_000,
   id: "added-model",
+  input: ["text"],
   name: "Added Model",
   provider: "added-provider",
-  input: ["text"],
   reasoning: false,
-  contextWindow: 64_000,
 };
 
 interface FakeCatalogPaths {
@@ -79,12 +79,12 @@ function setUpFakeCatalog(env: Record<string, string>): FakeCatalogPaths {
   const workspace = mkdtempSync(join(tmpdir(), "bb-pi-catalog-"));
   tempDirs.push(workspace);
   const paths: FakeCatalogPaths = {
-    workspace,
     extensionPath: join(workspace, "bb-extension.mjs"),
     modelsPath: join(workspace, "models.json"),
+    processLogPath: join(workspace, "processes.txt"),
     refreshLogPath: join(workspace, "refreshes.txt"),
     spawnCounterPath: join(workspace, "spawns.txt"),
-    processLogPath: join(workspace, "processes.txt"),
+    workspace,
   };
   writeFileSync(paths.extensionPath, BB_PI_EXTENSION_SOURCE);
   writeFileSync(paths.modelsPath, JSON.stringify([FAKE_MODEL]));

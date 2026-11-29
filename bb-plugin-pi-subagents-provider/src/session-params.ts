@@ -62,8 +62,8 @@ export interface PiTurnOptions {
 export function buildPiTurnOptions(options: PiSessionOptions): PiTurnOptions {
   return {
     model: options.model ? options.model : undefined,
-    thinkingLevel: toPiThinkingLevel(options.reasoningLevel),
     serviceTier: options.serviceTier ?? "default",
+    thinkingLevel: toPiThinkingLevel(options.reasoningLevel),
   };
 }
 

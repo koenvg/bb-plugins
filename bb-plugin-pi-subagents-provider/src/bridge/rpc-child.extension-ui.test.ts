@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { PiRpcChild } from "./rpc-child.js";
 
 function childScript(script: string): { command: string; args: string[] } {
-  return { command: process.execPath, args: ["-e", script] };
+  return { args: ["-e", script], command: process.execPath };
 }
 
 it("auto-cancels extension ui requests when no handler is installed", async () => {
@@ -27,18 +27,18 @@ it("auto-cancels extension ui requests when no handler is installed", async () =
   );
   const events: Record<string, unknown>[] = [];
   const child = new PiRpcChild({
+    args: [],
     cwd: process.cwd(),
     env: process.env,
-    args: [],
-    recordThreadId: null,
-    onEvent: (event) => events.push(event),
     onChannelMessage: () => undefined,
+    onEvent: (event) => events.push(event),
     onExit: () => undefined,
+    recordThreadId: null,
   });
   await child.waitForExit();
   const probe = events.find((event) => event.type === "probe_result");
   expect(probe).toMatchObject({
-    response: { type: "extension_ui_response", id: "ui-1", cancelled: true },
+    response: { cancelled: true, id: "ui-1", type: "extension_ui_response" },
   });
   vi.unstubAllEnvs();
 });
@@ -53,18 +53,18 @@ it("forwards extension ui requests to the installed handler", async () => {
   vi.stubEnv("BB_PI_BRIDGE_COMMAND", command);
   vi.stubEnv("BB_PI_BRIDGE_ARGS", JSON.stringify(args));
   const child = new PiRpcChild({
+    args: [],
     cwd: process.cwd(),
     env: process.env,
-    args: [],
-    recordThreadId: null,
-    onEvent: () => undefined,
     onChannelMessage: () => undefined,
+    onEvent: () => undefined,
     onExit: () => undefined,
     onExtensionUiRequest: (request) => forwarded.push(request),
+    recordThreadId: null,
   });
   await child.waitForExit();
   expect(forwarded).toEqual([
-    { type: "extension_ui_request", id: "ui-2", method: "confirm", title: "Go?" },
+    { id: "ui-2", method: "confirm", title: "Go?", type: "extension_ui_request" },
   ]);
   vi.unstubAllEnvs();
 });
@@ -91,21 +91,21 @@ it("respondToExtensionUi writes the response line to pi stdin", async () => {
   );
   const events: Record<string, unknown>[] = [];
   const child = new PiRpcChild({
+    args: [],
     cwd: process.cwd(),
     env: process.env,
-    args: [],
-    recordThreadId: null,
-    onEvent: (event) => events.push(event),
     onChannelMessage: () => undefined,
+    onEvent: (event) => events.push(event),
     onExit: () => undefined,
     onExtensionUiRequest: (request) => {
       child.respondToExtensionUi(request.id as string, { value: "Allow" });
     },
+    recordThreadId: null,
   });
   await child.waitForExit();
   const probe = events.find((event) => event.type === "probe_result");
   expect(probe).toMatchObject({
-    response: { type: "extension_ui_response", id: 7, value: "Allow" },
+    response: { id: 7, type: "extension_ui_response", value: "Allow" },
   });
   vi.unstubAllEnvs();
 });

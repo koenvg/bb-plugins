@@ -32,7 +32,7 @@ vi.mock("@get-bb/plugin-sdk-runtime/provider-bridge", async (importOriginal) => 
 });
 
 vi.mock("./rpc-child.js", () => ({
-  resolvePiLaunch: () => ({ command: probeState.executablePath, args: [] }),
+  resolvePiLaunch: () => ({ args: [], command: probeState.executablePath }),
 }));
 
 const temporaryDirectories: string[] = [];
@@ -70,16 +70,16 @@ describeOnPosix("Pi provider maintenance with a Bun-managed executable", () => {
     expect(run).toMatchObject({
       available: true,
       command: {
-        command: "bun",
         args: ["add", "-g", "@earendil-works/pi-coding-agent@latest"],
+        command: "bun",
       },
     });
 
     vi.clearAllMocks();
     const compatibilityStatus = await getPiProviderInstallationStatus(false);
     expect(compatibilityStatus).toMatchObject({
-      installed: true,
       currentVersion: "0.84.0",
+      installed: true,
       latestVersion: null,
       versionUnsupported: false,
     });

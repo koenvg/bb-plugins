@@ -35,42 +35,42 @@ function openFirst(view: ReturnType<typeof render>) {
   fireEvent.click(required(within(view.getByRole("navigation")).getAllByRole("button")[0]));
 }
 const base = {
-  sessionId: "pi",
   generation: 1,
-  source: "background",
-  kind: "subagent",
-  state: "complete",
   incomplete: false,
+  kind: "subagent",
   observedAt: 10000,
+  sessionId: "pi",
+  source: "background",
+  state: "complete",
 } as const;
 const state: ViewState = {
-  kind: "pi-subagents-view",
-  version: 1,
-  updatedAt: 1,
   availability: "available",
-  reason: "",
+  kind: "pi-subagents-view",
   omitted: 1,
+  reason: "",
   rows: [
     {
       ...base,
-      id: "root",
-      runId: "r",
-      label: "Root",
+      capture: { capturedAt: 1, finalOutput: "answer", status: "captured", task: "first\nsecond" },
       durationMs: 42000,
-      capture: { status: "captured", capturedAt: 1, task: "first\nsecond", finalOutput: "answer" },
+      id: "root",
+      label: "Root",
+      runId: "r",
     },
     {
       ...base,
+      capture: { capturedAt: 2, reason: "No reply", status: "timeout" },
       id: "child",
+      incomplete: true,
+      label: "Child",
       parentId: "root",
       runId: "c",
-      label: "Child",
-      state: "running",
       startedAt: 1000,
-      incomplete: true,
-      capture: { status: "timeout", capturedAt: 2, reason: "No reply" },
+      state: "running",
     },
   ],
+  updatedAt: 1,
+  version: 1,
 };
 const rootRow = required(state.rows[0], "root row");
 const enriched: ViewState = {
@@ -78,18 +78,18 @@ const enriched: ViewState = {
   rows: [
     {
       ...rootRow,
-      source: "foreground",
       capture: {
         ...required(rootRow.capture),
-        resolvedModel: { provider: "child-provider", model: "child-model", capturedAt: 1 },
-        truncated: { task: true, finalOutput: true, messages: 3 },
         messages: [
-          { role: "assistant", kind: "text", text: "**before**", textTruncated: true },
-          { role: "assistant", kind: "toolCall", name: "bash", text: "<script>unsafe</script>" },
-          { role: "toolResult", kind: "toolResult", name: "bash", isError: true, text: "denied" },
-          { role: "assistant", kind: "text", text: "after" },
+          { kind: "text", role: "assistant", text: "**before**", textTruncated: true },
+          { kind: "toolCall", name: "bash", role: "assistant", text: "<script>unsafe</script>" },
+          { isError: true, kind: "toolResult", name: "bash", role: "toolResult", text: "denied" },
+          { kind: "text", role: "assistant", text: "after" },
         ],
+        resolvedModel: { capturedAt: 1, model: "child-model", provider: "child-provider" },
+        truncated: { finalOutput: true, messages: 3, task: true },
       },
+      source: "foreground",
     },
   ],
 };
@@ -135,8 +135,8 @@ it("keeps the reading anchor when an availability notice appears and clears", ()
   const rect = reader.getBoundingClientRect();
   vi.spyOn(reader, "getBoundingClientRect").mockImplementation(() => ({
     ...rect,
-    top: 294 + (required(view.container.textContent).includes(accountingReason) ? 50 : 0),
     bottom: 760,
+    top: 294 + (required(view.container.textContent).includes(accountingReason) ? 50 : 0),
     width: 400,
   }));
   vi.spyOn(summary, "getBoundingClientRect").mockImplementation(() => ({
@@ -175,11 +175,11 @@ it("measures the current position after manual outer scrolling, not an earlier r
   summary.focus();
   vi.spyOn(reader, "getBoundingClientRect").mockImplementation(() => ({
     ...rect,
+    bottom: 760 - root.scrollTop,
     top:
       294 -
       root.scrollTop +
       (required(view.container.textContent).includes(accountingReason) ? 50 : 0),
-    bottom: 760 - root.scrollTop,
     width: 400,
   }));
   vi.spyOn(summary, "getBoundingClientRect").mockImplementation(() => ({
@@ -219,8 +219,8 @@ it("does not compensate twice when viewport growth already clamps a reader at th
   const rect = reader.getBoundingClientRect();
   vi.spyOn(reader, "getBoundingClientRect").mockImplementation(() => ({
     ...rect,
-    top: 294 + (hasNotice() ? 50 : 0),
     bottom: 760,
+    top: 294 + (hasNotice() ? 50 : 0),
     width: 400,
   }));
   vi.spyOn(summary, "getBoundingClientRect").mockImplementation(() => ({
@@ -247,8 +247,8 @@ it("preserves the visible reading anchor without requiring focus on a tool", () 
   const rect = reader.getBoundingClientRect();
   vi.spyOn(reader, "getBoundingClientRect").mockReturnValue({
     ...rect,
-    top: 200,
     bottom: 666,
+    top: 200,
     width: 400,
   });
   vi.spyOn(anchor, "getBoundingClientRect").mockImplementation(() => ({
@@ -298,8 +298,8 @@ it("does not undo native anchoring to visible text when the focused control is o
   const rect = reader.getBoundingClientRect();
   vi.spyOn(reader, "getBoundingClientRect").mockReturnValue({
     ...rect,
-    top: 200,
     bottom: 666,
+    top: 200,
     width: 400,
   });
   vi.spyOn(summary, "getBoundingClientRect").mockImplementation(() => ({
@@ -375,14 +375,14 @@ it("leads with the agent label and keeps actual model provenance in capture deta
   expect(view.getAllByText("Captured model: child-model · child-provider")).toHaveLength(1);
 });
 it.each([
-  { task: "  **Inspect**\n\tthe   panel  ", purpose: "**Inspect** the panel" },
+  { purpose: "**Inspect** the panel", task: "  **Inspect**\n\tthe   panel  " },
   {
-    task: "Read a " + "long task ".repeat(100) + "to the end",
     purpose: "Read a " + "long task ".repeat(100) + "to the end",
+    task: "Read a " + "long task ".repeat(100) + "to the end",
   },
-  { task: "", purpose: "Foreground workflow · task unavailable" },
-  { task: " \n\t ", purpose: "Foreground workflow · task unavailable" },
-  { task: undefined, purpose: "Foreground workflow · task unavailable" },
+  { purpose: "Foreground workflow · task unavailable", task: "" },
+  { purpose: "Foreground workflow · task unavailable", task: " \n\t " },
+  { purpose: "Foreground workflow · task unavailable", task: undefined },
 ])(
   "shows truthful plain-text purpose for task case %# without changing the original attribution",
   ({ task, purpose }) => {
@@ -393,16 +393,16 @@ it.each([
           rows: [
             {
               ...rootRow,
-              source: "foreground",
-              kind: "workflow",
-              label: "  Original  agent  ",
               activity: "Not a title",
               capture: {
-                status: "captured",
                 capturedAt: 1,
-                task,
                 finalOutput: "Not a title either",
+                status: "captured",
+                task,
               },
+              kind: "workflow",
+              label: "  Original  agent  ",
+              source: "foreground",
             },
           ],
         }}
@@ -437,7 +437,7 @@ it.each([
   },
 );
 it("uses truthful source/kind fallback and Label unavailable for absent capture and blank labels", () => {
-  const row = { ...rootRow, label: " \t ", capture: undefined };
+  const row = { ...rootRow, capture: undefined, label: " \t " };
   const view = render(<SubagentsView state={{ ...state, rows: [row] }} />);
   expect(
     byCss(within(view.getByRole("navigation")).getByRole("button"), ".pi-subagents-purpose")
@@ -454,8 +454,8 @@ it("uses truthful source/kind fallback and Label unavailable for absent capture 
 });
 it("keeps duplicate tasks, labels and Child 1 roots uniquely selectable by Entry", () => {
   const rows = [
-    { ...rootRow, id: "one", runId: "private-run-one", index: 0, label: "Same" },
-    { ...rootRow, id: "two", runId: "private-run-two", index: 0, label: "Same" },
+    { ...rootRow, id: "one", index: 0, label: "Same", runId: "private-run-one" },
+    { ...rootRow, id: "two", index: 0, label: "Same", runId: "private-run-two" },
   ];
   const view = render(<SubagentsView state={{ ...state, rows }} />);
   const nav = within(view.getByRole("navigation"));
@@ -486,7 +486,7 @@ it("retains selected ID, open tool, summary focus and reading scroll when task a
   transcript.scrollTop = 120;
   summary.focus();
   vi.mocked(HTMLElement.prototype.scrollIntoView).mockClear();
-  const earlier = { ...rootRow, id: "earlier", capture: undefined };
+  const earlier = { ...rootRow, capture: undefined, id: "earlier" };
   view.rerender(<SubagentsView state={{ ...enriched, rows: [earlier, ...enriched.rows] }} />);
   expect(view.getByRole("region", { name: "Captured conversation" })).toBe(transcript);
   expect(transcript.querySelector(".pi-subagents-tool")).toBe(tool);
@@ -513,7 +513,7 @@ it("keeps missing-content notices in capture details rather than ahead of availa
         rows: [
           {
             ...rootRow,
-            capture: { status: "captured", capturedAt: 1, finalOutput: "Accepted answer" },
+            capture: { capturedAt: 1, finalOutput: "Accepted answer", status: "captured" },
           },
         ],
       }}
@@ -584,25 +584,25 @@ it("renders accepted legacy tool-result text as collapsed escaped output without
       {
         ...rootRow,
         capture: {
-          status: "captured",
           capturedAt: 1,
-          task: "Task prose",
           finalOutput: "Answer prose",
-          truncated: { task: false, finalOutput: false, messages: 2 },
           messages: [
-            { role: "user", kind: "text", text: "User prose" },
-            { role: "toolResult", kind: "text", text },
-            { role: "assistant", kind: "text", text: "Assistant prose" },
+            { kind: "text", role: "user", text: "User prose" },
+            { kind: "text", role: "toolResult", text },
+            { kind: "text", role: "assistant", text: "Assistant prose" },
             {
-              role: "toolResult",
+              isError: true,
               kind: "text",
               name: "read",
-              isError: true,
+              role: "toolResult",
               text: "x".repeat(1000),
               textTruncated: true,
             },
-            { role: "custom", kind: "text", text: "Custom prose" },
+            { kind: "text", role: "custom", text: "Custom prose" },
           ],
+          status: "captured",
+          task: "Task prose",
+          truncated: { finalOutput: false, messages: 2, task: false },
         },
       },
     ],
@@ -664,20 +664,20 @@ it("renders accepted legacy tool-result text as collapsed escaped output without
     <SubagentsView
       state={{
         ...legacy,
-        updatedAt: 20,
         rows: [
           {
             ...required(legacy.rows[0]),
-            observedAt: 20,
             capture: {
               ...required(required(legacy.rows[0]).capture),
-              status: "timeout",
               attemptedAt: 20,
-              reason: "No reply",
               messages: required(required(required(legacy.rows[0]).capture).messages).slice(1),
+              reason: "No reply",
+              status: "timeout",
             },
+            observedAt: 20,
           },
         ],
+        updatedAt: 20,
       }}
     />,
   );
@@ -695,7 +695,7 @@ it("renders accepted legacy tool-result text as collapsed escaped output without
             ...required(legacy.rows[0]),
             capture: {
               ...required(required(legacy.rows[0]).capture),
-              messages: [{ role: "toolResult", kind: "text", text: "different result" }],
+              messages: [{ kind: "text", role: "toolResult", text: "different result" }],
             },
           },
         ],
@@ -727,8 +727,8 @@ it("keeps keyboard selection without execution controls and reveals observation-
   fireEvent.keyDown(required(buttons[1]), { key: "ArrowUp" });
   expect(document.activeElement).toBe(buttons[0]);
   expect(required(buttons[0]).scrollIntoView).toHaveBeenCalledWith({
-    block: "nearest",
     behavior: "instant",
+    block: "nearest",
   });
   expect(view.queryByRole("button", { name: /spawn|stop|retry|resume|steer/i })).toBeNull();
 });
@@ -767,9 +767,9 @@ it("retains capture disclosures, omission and clipping notices separately from o
             ...enrichedRow,
             capture: {
               ...enrichedCapture,
-              status: "timeout",
               attemptedAt: 20,
               reason: "No reply",
+              status: "timeout",
             },
           },
         ],
@@ -799,17 +799,17 @@ it("preserves scroll, disclosures and focus on same-run and metadata-only refres
     <SubagentsView
       state={{
         ...enriched,
-        updatedAt: 20,
         rows: [
           {
             ...enrichedRow,
-            observedAt: 20,
             capture: {
               ...enrichedCapture,
               attemptedAt: 20,
             },
+            observedAt: 20,
           },
         ],
+        updatedAt: 20,
       }}
     />,
   );
@@ -820,8 +820,8 @@ it("preserves scroll, disclosures and focus on same-run and metadata-only refres
   fireEvent.click(view.getByRole("button", { name: "Final output" }));
   expect(document.activeElement).toBe(view.getByRole("region", { name: "Final output" }));
   expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledWith({
-    block: "start",
     behavior: "instant",
+    block: "start",
   });
 });
 it("does not transfer open tool state to different bounded-tail records or runs", () => {
@@ -836,7 +836,7 @@ it("does not transfer open tool state to different bounded-tail records or runs"
         ...enrichedRow,
         capture: {
           ...enrichedCapture,
-          messages: [{ role: "assistant", kind: "toolCall" as const, name: "read", text: "other" }],
+          messages: [{ kind: "toolCall" as const, name: "read", role: "assistant", text: "other" }],
         },
       },
     ],
@@ -858,13 +858,13 @@ it("shows unavailable models and durations for legacy/container captures with ge
         rows: [
           {
             ...rootRow,
-            kind: "workflow",
-            durationMs: undefined,
             capture: {
-              status: "captured",
               capturedAt: 1,
-              messages: [{ role: "toolResult", kind: "toolResult", text: "legacy" }],
+              messages: [{ kind: "toolResult", role: "toolResult", text: "legacy" }],
+              status: "captured",
             },
+            durationMs: undefined,
+            kind: "workflow",
           },
         ],
       }}

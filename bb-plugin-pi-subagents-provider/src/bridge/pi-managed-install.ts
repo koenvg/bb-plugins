@@ -4,8 +4,8 @@ import { z } from "zod";
 
 const managedInstallMarkerSchema = z.object({
   kind: z.literal("pi-managed-install"),
-  schemaVersion: z.literal(1),
   layout: z.literal("releases-v1"),
+  schemaVersion: z.literal(1),
 });
 
 const PI_LAUNCHER_NAMES = new Set(["pi", "pi.cmd", "pi.ps1"]);

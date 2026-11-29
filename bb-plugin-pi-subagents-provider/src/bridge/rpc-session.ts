@@ -183,8 +183,8 @@ export class PiRpcSession {
   private closed = false;
   private serviceTier = "default";
   private readonly inspections = createInspectionChannel({
+    command: (message) => this.requireChild().requestOk({ message, type: "prompt" }, 2500),
     context: () => this.channelRequest({ method: "subagent-inspection-context" }, 1500),
-    command: (message) => this.requireChild().requestOk({ type: "prompt", message }, 2500),
     current: () => !this.closed && !!this.child && !this.child.exited,
     epoch: () => this.child,
   });
@@ -205,15 +205,15 @@ export class PiRpcSession {
     this.onDone = onDone;
     this.serviceTier = options.serviceTier ?? "default";
     this.sessionModels = createSessionModelReader({
-      parentFile: options.sessionFilePath,
-      env: process.env,
-      generation: options.generation ?? -1,
+      context: () => this.channelRequest({ method: "subagent-inspection-context" }, 250),
       current: () =>
         !this.closed &&
         !!this.modelChild &&
         this.child === this.modelChild &&
         !this.modelChild.exited,
-      context: () => this.channelRequest({ method: "subagent-inspection-context" }, 250),
+      env: process.env,
+      generation: options.generation ?? -1,
+      parentFile: options.sessionFilePath,
     });
   }
 
@@ -278,14 +278,14 @@ export class PiRpcSession {
     const onExtensionUiRequest = this.options.onExtensionUiRequest;
     const channel = new PiSessionChannel((message) => child.sendChannel(message));
     const child = spawnPiSessionChild(this.options, {
-      onEvent: (event) => {
-        if (child === this.child) {
-          this.handleEvent(event);
-        }
-      },
       onChannelMessage: (message) => {
         if (child === this.child) {
           this.handleChannelMessage(message);
+        }
+      },
+      onEvent: (event) => {
+        if (child === this.child) {
+          this.handleEvent(event);
         }
       },
       onExit: (info) => {
@@ -314,14 +314,13 @@ export class PiRpcSession {
     }
     if (state.model?.provider === "unknown") {
       return {
-        ok: false,
         error: new Error("Pi has no authenticated model provider available."),
+        ok: false,
       };
     }
     const wanted = this.options.model;
     if (wanted && (state.model?.provider !== wanted.provider || state.model?.id !== wanted.id)) {
       return {
-        ok: false,
         error: new Error(
           `Pi did not start with model "${wanted.provider}/${wanted.id}"` +
             (state.model?.id
@@ -329,6 +328,7 @@ export class PiRpcSession {
               : "") +
             ". Check that the provider is authenticated.",
         ),
+        ok: false,
       };
     }
     this.modelChild ??= child;
@@ -425,8 +425,8 @@ export class PiRpcSession {
     const settled = this.dispatchPromptAfterManualCompaction(
       child,
       {
-        type: "prompt",
         message: text,
+        type: "prompt",
         ...(images && images.length > 0 ? { images } : {}),
         streamingBehavior: "followUp",
       },
@@ -459,8 +459,8 @@ export class PiRpcSession {
     const tracked = this.inputs.track("steering");
     try {
       await this.dispatchWithTransientAuthRetry(child, {
-        type: "prompt",
         message: text,
+        type: "prompt",
         ...(images && images.length > 0 ? { images } : {}),
         streamingBehavior: "steer",
       });
@@ -544,12 +544,12 @@ export class PiRpcSession {
     const session = new PiRpcSession(
       {
         cwd: args.cwd,
-        sessionFilePath: args.sourceFile,
-        sessionDir: args.sessionDir,
-        scratchDir: args.scratchDir,
         extensionPath: args.extensionPath,
-        recordThreadId: args.recordThreadId,
         noSession: true,
+        recordThreadId: args.recordThreadId,
+        scratchDir: args.scratchDir,
+        sessionDir: args.sessionDir,
+        sessionFilePath: args.sourceFile,
       },
       () => Promise.resolve({ content: "fork helper has no tools", isError: true }),
       () => undefined,
@@ -558,11 +558,11 @@ export class PiRpcSession {
     try {
       await session.start();
       await session.channelRequest({
+        cwd: args.cwd,
         method: "fork",
+        sessionDir: args.sessionDir,
         sourceFile: args.sourceFile,
         targetFile: args.targetFile,
-        cwd: args.cwd,
-        sessionDir: args.sessionDir,
         ...(args.checkpointId === undefined ? {} : { checkpointId: args.checkpointId }),
       });
     } finally {
@@ -814,9 +814,9 @@ export class PiRpcSession {
     const error = run.recoveryError ?? runSettlementError(event, messages);
     const checkpoint = leafId ?? run.leafId;
     const finalEvent: PiRpcEvent = {
-      type: "agent_end",
       messages,
       settlementOnly: true,
+      type: "agent_end",
       ...(error ? { settlementError: error } : {}),
       ...(run.recoveryError === undefined ? {} : { settlementErrorReported: true }),
       ...(checkpoint ? { providerCheckpointId: checkpoint } : {}),
@@ -850,11 +850,11 @@ export class PiRpcSession {
       return;
     }
     this.onEvent({
-      type: "agent_end",
-      messages: [],
       deferSettlement: true,
-      settlementSuperseded: true,
+      messages: [],
       settlementError: error,
+      settlementSuperseded: true,
+      type: "agent_end",
     });
   }
 
@@ -917,8 +917,8 @@ export class PiRpcSession {
     const usage = data?.contextUsage;
     if (usage && typeof usage.contextWindow === "number") {
       this.lastContextUsage = {
-        tokens: typeof usage.tokens === "number" ? usage.tokens : null,
         contextWindow: usage.contextWindow,
+        tokens: typeof usage.tokens === "number" ? usage.tokens : null,
       };
     }
   }
@@ -945,23 +945,23 @@ export class PiRpcSession {
       void this.forwardToolCall(toolName, toolArgs).then(
         (result) => {
           return void child.sendChannel({
-            kind: "tool-result",
-            id,
             content: buildBridgeToolCallContent(result),
+            id,
             isError: result.isError === true,
+            kind: "tool-result",
           });
         },
         (toolError: unknown) => {
           child.sendChannel({
-            kind: "tool-result",
-            id,
             content: [
               {
-                type: "text",
                 text: toolError instanceof Error ? toolError.message : String(toolError),
+                type: "text",
               },
             ],
+            id,
             isError: true,
+            kind: "tool-result",
           });
         },
       );

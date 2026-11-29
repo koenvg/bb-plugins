@@ -17,9 +17,9 @@ function isAlive(pid: number): boolean {
 function traceFixture(phase: string, pids: number[], workspaceDir: string): void {
   process.stderr.write(
     `${JSON.stringify({
+      alive: pids.map(isAlive),
       phase,
       pids,
-      alive: pids.map(isAlive),
       workspaceExists: existsSync(workspaceDir),
     })}\n`,
   );
@@ -27,8 +27,8 @@ function traceFixture(phase: string, pids: number[], workspaceDir: string): void
 
 it("reaps an uncooperative fixture before removing its workspace", async () => {
   const harness = await startFakePiBridge({
-    prefix: "bb-pi-teardown-",
     initialize: true,
+    prefix: "bb-pi-teardown-",
     processLog: true,
   });
   vi.stubEnv("FAKE_PI_HANG_ON_CLOSE", "1");
@@ -55,8 +55,8 @@ it("reaps an uncooperative fixture before removing its workspace", async () => {
 
 it("settles interrupted startup before removing launch files and preserves the startup error", async () => {
   const harness = await startFakePiBridge({
-    prefix: "bb-pi-startup-teardown-",
     initialize: true,
+    prefix: "bb-pi-startup-teardown-",
     processLog: true,
   });
   const preload = join(harness.workspaceDir, "hold-startup.mjs");

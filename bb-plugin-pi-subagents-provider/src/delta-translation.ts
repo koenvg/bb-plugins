@@ -66,9 +66,9 @@ const piPromptSettledEnvelopeSchema = z.object({
   jsonrpc: z.literal("2.0"),
   method: z.literal("pi/prompt/settled"),
   params: z.object({
-    threadId: z.string().min(1),
-    status: z.enum(["completed", "failed"]),
     error: z.string().optional(),
+    status: z.enum(["completed", "failed"]),
+    threadId: z.string().min(1),
   }),
 });
 
@@ -87,79 +87,79 @@ const piMessageContentBlockSchema = z
 
 const piAssistantUsageSchema = z
   .object({
-    input: z.number().optional(),
-    output: z.number().optional(),
     cacheRead: z.number().nonnegative().optional().catch(undefined),
     cacheWrite: z.number().nonnegative().optional().catch(undefined),
     cacheWrite1h: z.number().nonnegative().optional().catch(undefined),
+    input: z.number().optional(),
+    output: z.number().optional(),
     totalTokens: z.number().optional(),
   })
   .passthrough();
 
 const piConversationMessageSchema = z
   .object({
-    role: z.string(),
     content: z.union([z.string(), z.array(piMessageContentBlockSchema)]).optional(),
-    stopReason: z.string().optional(),
     errorMessage: z.string().optional(),
-    provider: z.string().optional(),
     model: z.string().optional(),
+    provider: z.string().optional(),
+    role: z.string(),
+    stopReason: z.string().optional(),
     usage: piAssistantUsageSchema.optional(),
   })
   .passthrough();
 
 const piAssistantMessageSchema = piConversationMessageSchema.extend({
-  role: z.literal("assistant"),
   content: z.array(piMessageContentBlockSchema),
+  role: z.literal("assistant"),
 });
 
 const piCustomMessageBoundaryEventSchema = z
   .object({
-    type: z.enum(["message_end", "message_start"]),
     message: z
       .object({
-        role: z.literal("custom"),
         content: z.union([z.string(), z.array(piMessageContentBlockSchema)]),
         display: z.boolean(),
+        role: z.literal("custom"),
       })
       .passthrough(),
+    type: z.enum(["message_end", "message_start"]),
   })
   .passthrough();
 
 const piAssistantMessageBoundaryEventSchema = z
   .object({
-    type: z.enum(["message_end", "message_start"]),
     message: piAssistantMessageSchema,
+    type: z.enum(["message_end", "message_start"]),
   })
   .passthrough();
 
 const piAgentEndEventSchema = z
   .object({
-    type: z.literal("agent_end"),
+    deferSettlement: z.boolean().optional(),
     messages: z.array(piConversationMessageSchema),
     providerCheckpointId: z.string().min(1).optional(),
-    willRetry: z.boolean().default(false),
-    deferSettlement: z.boolean().optional(),
-    settlementOnly: z.boolean().optional(),
     settlementError: z.string().optional(),
     settlementErrorReported: z.boolean().optional(),
+    settlementOnly: z.boolean().optional(),
     settlementSuperseded: z.boolean().optional(),
+    type: z.literal("agent_end"),
+    willRetry: z.boolean().default(false),
   })
   .passthrough();
 
 const piCompactionStartEventSchema = z
   .object({
-    type: z.literal("compaction_start"),
     reason: z.enum(["manual", "threshold", "overflow"]),
+    type: z.literal("compaction_start"),
   })
   .passthrough();
 
 const piCompactionEndEventSchema = z
   .object({
-    type: z.literal("compaction_end"),
-    reason: z.enum(["manual", "threshold", "overflow"]),
     aborted: z.boolean(),
     errorMessage: z.string().optional(),
+    reason: z.enum(["manual", "threshold", "overflow"]),
+    type: z.literal("compaction_end"),
   })
   .passthrough();
 
@@ -174,43 +174,43 @@ function isPiCompactionNoop(errorMessage: string): boolean {
 
 const piMessageUpdateEventSchema = z
   .object({
-    type: z.literal("message_update"),
     assistantMessageEvent: z
       .object({
-        type: z.string(),
         content: z.string().optional(),
         contentIndex: z.number().optional(),
         delta: z.string().optional(),
+        type: z.string(),
       })
       .passthrough(),
+    type: z.literal("message_update"),
   })
   .passthrough();
 
 const piToolExecutionStartEventSchema = z
   .object({
-    type: z.literal("tool_execution_start"),
+    args: z.unknown(),
     toolCallId: z.string(),
     toolName: z.string(),
-    args: z.unknown(),
+    type: z.literal("tool_execution_start"),
   })
   .passthrough();
 
 const piToolExecutionEndEventSchema = z
   .object({
-    type: z.literal("tool_execution_end"),
+    isError: z.boolean(),
+    result: z.unknown(),
     toolCallId: z.string(),
     toolName: z.string(),
-    result: z.unknown(),
-    isError: z.boolean(),
+    type: z.literal("tool_execution_end"),
   })
   .passthrough();
 
 const piToolExecutionUpdateEventSchema = z
   .object({
-    type: z.literal("tool_execution_update"),
+    partialResult: z.unknown(),
     toolCallId: z.string(),
     toolName: z.string(),
-    partialResult: z.unknown(),
+    type: z.literal("tool_execution_update"),
   })
   .passthrough();
 
@@ -447,11 +447,11 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
       const size = contextWindowUsage.modelContextWindow;
       return [
         {
-          kind: "contextWindow",
-          used: typeof used === "number" && Number.isFinite(used) && used >= 0 ? used : null,
-          size: toPositiveNumber(size) ?? null,
-          estimated: contextWindowUsage.estimated,
           attach: "currentOrLast",
+          estimated: contextWindowUsage.estimated,
+          kind: "contextWindow",
+          size: toPositiveNumber(size) ?? null,
+          used: typeof used === "number" && Number.isFinite(used) && used >= 0 ? used : null,
         },
       ];
     }
@@ -461,10 +461,10 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
       clearThreadToolShapes(context);
       return [
         {
-          kind: "provider.error",
-          message: "Provider error",
           detail: errorEnvelope.data.params?.message ?? "unknown error",
           errorInfo: piErrorInfo(errorEnvelope.data.params?.message ?? "unknown error"),
+          kind: "provider.error",
+          message: "Provider error",
           settlesTurn: true,
         },
       ];
@@ -511,9 +511,9 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
           }
           return [
             {
-              kind: "item.textClose",
-              key: { channel: ASSISTANT_STREAM_KEY, ...parentRefField },
               channel: "agentMessage",
+              key: { channel: ASSISTANT_STREAM_KEY, ...parentRefField },
+              kind: "item.textClose",
               text,
             },
           ];
@@ -538,9 +538,9 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
           return unexpectedSdkEventDeltas(event, context);
         }
         const open: ThreadDelta = {
-          kind: "item.open",
-          key: { channel: "compaction" },
           item: { type: "compaction" },
+          key: { channel: "compaction" },
+          kind: "item.open",
           ...(parsed.data.reason === "manual" ? {} : { attach: "currentOrLast" }),
           noTurnFallback: noTurnFallbackFor(event, context),
         };
@@ -568,10 +568,10 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
           if (compactionNoopDetail !== undefined) {
             return [
               {
-                kind: "provider.warning",
                 category: "compaction-skipped",
-                summary: "Context compaction skipped",
                 details: compactionNoopDetail,
+                kind: "provider.warning",
+                summary: "Context compaction skipped",
                 vouchedTurn: true,
               },
               { kind: "turn.boundary", status: "completed" },
@@ -595,14 +595,14 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
         }
         return [
           {
-            kind: "provider.error",
-            message: parsed.data.aborted
-              ? "Context compaction interrupted"
-              : "Context compaction failed",
             detail: parsed.data.errorMessage ?? "Automatic context compaction was interrupted",
             errorInfo: piErrorInfo(
               parsed.data.errorMessage ?? "Automatic context compaction was interrupted",
             ),
+            kind: "provider.error",
+            message: parsed.data.aborted
+              ? "Context compaction interrupted"
+              : "Context compaction failed",
           },
         ];
       }
@@ -617,10 +617,10 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
           if (lastAssistant && isPiAssistantError(lastAssistant)) {
             return [
               {
-                kind: "provider.error",
-                message: "Provider error",
                 detail: lastAssistant.errorMessage,
                 errorInfo: piErrorInfo(lastAssistant.errorMessage),
+                kind: "provider.error",
+                message: "Provider error",
                 willRetry: true,
               },
             ];
@@ -634,16 +634,16 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
           const failure: ThreadDelta[] = [];
           if (!piEvent.data.settlementErrorReported) {
             failure.push({
-              kind: "provider.error",
-              message: "Provider error",
               detail: settlementError,
               errorInfo: piErrorInfo(settlementError),
+              kind: "provider.error",
+              message: "Provider error",
             });
           }
           failure.push({
+            error: { message: settlementError },
             kind: "turn.boundary",
             status: "failed",
-            error: { message: settlementError },
             ...(piEvent.data.providerCheckpointId !== undefined
               ? { providerCheckpointId: piEvent.data.providerCheckpointId }
               : {}),
@@ -660,10 +660,10 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
           (piEvent.data.willRetry || piEvent.data.settlementSuperseded)
         ) {
           deltas.push({
-            kind: "provider.error",
-            message: "Provider error",
             detail: settlementError,
             errorInfo: piErrorInfo(settlementError),
+            kind: "provider.error",
+            message: "Provider error",
             ...(piEvent.data.willRetry ? { willRetry: true } : {}),
           });
         }
@@ -672,9 +672,9 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
           const text = extractAssistantText(lastAssistant);
           if (text) {
             deltas.push({
-              kind: "item.textClose",
-              key: { channel: ASSISTANT_STREAM_KEY, ...parentRefField },
               channel: "agentMessage",
+              key: { channel: ASSISTANT_STREAM_KEY, ...parentRefField },
+              kind: "item.textClose",
               text,
             });
           }
@@ -696,9 +696,9 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
           const promptCacheTtlMs = promptCacheTtlMsByThreadId.get(threadKey);
           deltas.push({
             kind: "usage",
-            total,
             last: usage,
             modelContextWindow: resolveModelContextWindow(lastAssistant),
+            total,
             ...(promptCacheTtlMs === undefined ? {} : { promptCacheTtlMs }),
           });
         }
@@ -729,9 +729,9 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
           }
           return [
             {
-              kind: "item.textDelta",
-              key: { channel: ASSISTANT_STREAM_KEY, ...parentRefField },
               channel: "agentMessage",
+              key: { channel: ASSISTANT_STREAM_KEY, ...parentRefField },
+              kind: "item.textDelta",
               text: delta,
             },
           ];
@@ -747,12 +747,12 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
           assistantStreams.appendThinking(context, assistantEvent.contentIndex);
           return [
             {
-              kind: "item.textDelta",
+              channel: "reasoningText",
               key: {
                 channel: thinkingStreamChannel(assistantEvent.contentIndex),
                 ...parentRefField,
               },
-              channel: "reasoningText",
+              kind: "item.textDelta",
               text: delta,
             },
           ];
@@ -768,12 +768,12 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
           assistantStreams.finishThinking(context, assistantEvent.contentIndex);
           return [
             {
-              kind: "item.textClose",
+              channel: "reasoningText",
               key: {
                 channel: thinkingStreamChannel(assistantEvent.contentIndex),
                 ...parentRefField,
               },
-              channel: "reasoningText",
+              kind: "item.textClose",
               text: content,
             },
           ];
@@ -793,20 +793,20 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
           context?.cwd,
         );
         rememberStartedToolShape(toolShapeKey(context, piEvent.data.toolCallId), {
-          shape,
           deferredImageReadPath,
+          shape,
         });
         if (deferredImageReadPath !== null) {
           return [];
         }
         return [
           {
-            kind: "item.open",
+            item: shape,
             key: {
               providerItemId: piEvent.data.toolCallId,
               ...parentRefField,
             },
-            item: shape,
+            kind: "item.open",
             noTurnFallback: noTurnFallbackFor(piEvent.data, context),
           },
         ];
@@ -829,7 +829,7 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
           deferredImageReadPath !== null &&
           !piEvent.data.isError &&
           hasPiImageContent(piEvent.data.result)
-            ? { type: "imageView", path: deferredImageReadPath }
+            ? { path: deferredImageReadPath, type: "imageView" }
             : (started?.shape ?? classifyPiToolResultFallback(piEvent.data.toolName));
         const key = {
           providerItemId: piEvent.data.toolCallId,
@@ -839,15 +839,15 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
         const deferredOpen: ThreadDelta[] =
           deferredImageReadPath === null
             ? []
-            : [{ kind: "item.open", key, item: terminalShape, noTurnFallback }];
+            : [{ item: terminalShape, key, kind: "item.open", noTurnFallback }];
         return [
           ...deferredOpen,
           {
-            kind: "item.close",
-            key,
-            status: piEvent.data.isError ? "failed" : "completed",
-            resultText,
             exitCode: piEvent.data.isError ? 1 : 0,
+            key,
+            kind: "item.close",
+            resultText,
+            status: piEvent.data.isError ? "failed" : "completed",
             ...(aggregatedOutput === undefined ? {} : { aggregatedOutput }),
             item: terminalShape,
             noTurnFallback,
@@ -871,23 +871,23 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
           }
           return [
             {
-              kind: "command.outputSnapshot",
               key: {
                 providerItemId: piEvent.data.toolCallId,
                 ...parentRefField,
               },
-              text: snapshot,
+              kind: "command.outputSnapshot",
               noTurnFallback: noTurnFallbackFor(piEvent.data, context),
+              text: snapshot,
             },
           ];
         }
         return [
           {
-            kind: "item.progress",
             key: {
               providerItemId: piEvent.data.toolCallId,
               ...parentRefField,
             },
+            kind: "item.progress",
             message: extractPiToolProgressText(piEvent.data),
             noTurnFallback: noTurnFallbackFor(piEvent.data, context),
           },
@@ -899,7 +899,7 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
     }
   }
 
-  return { translate, resetThread };
+  return { resetThread, translate };
 }
 
 function findLastAssistantMessage(
@@ -954,8 +954,8 @@ function isPiAssistantError(message: PiAssistantMessage): message is PiAssistant
 
 function extractPiCommandExecutionOutput(content: unknown): string | undefined {
   return normalizeProviderCommandOutput({
-    text: extractResultText(content),
     emptyPlaceholders: PI_EMPTY_BASH_OUTPUT_PLACEHOLDERS,
+    text: extractResultText(content),
   });
 }
 
@@ -994,9 +994,9 @@ function toAssistantUsageBreakdown(lastAssistant: PiAssistantMessage | undefined
   const totalTokens = toNonNegativeNumber(typedUsage.totalTokens);
 
   return {
-    totalTokens: totalTokens > 0 ? totalTokens : inputTokens + outputTokens + cachedInputTokens,
-    inputTokens,
     cachedInputTokens,
+    inputTokens,
+    totalTokens: totalTokens > 0 ? totalTokens : inputTokens + outputTokens + cachedInputTokens,
     ...(typedUsage.cacheRead === undefined ? {} : { cacheReadInputTokens: typedUsage.cacheRead }),
     ...(typedUsage.cacheWrite === undefined
       ? {}

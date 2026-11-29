@@ -10,8 +10,8 @@ let harness: FakePiBridgeHarness;
 
 beforeEach(async () => {
   harness = await startFakePiBridge({
-    prefix: "bb-pi-lifecycle-",
     initialize: true,
+    prefix: "bb-pi-lifecycle-",
     processLog: true,
   });
 }, 90_000);
@@ -67,12 +67,12 @@ async function startThread(threadId: string): Promise<string> {
   const response = await harness.startThread(threadId, {
     dynamicTools: [
       {
-        name: "bb_probe",
         description: "A bb tool.",
         inputSchema: {
-          type: "object",
           properties: { value: { type: "string" } },
+          type: "object",
         },
+        name: "bb_probe",
       },
     ],
   });
@@ -87,19 +87,19 @@ it("stop{release} ends the child after a local-file-only turn", async () => {
   const filePath = join(harness.workspaceDir, "notes.md");
   const providerThreadId = await startThread(threadId);
   const turn = await harness.request((nextId += 1), "turn/start", {
-    threadId,
-    providerThreadId,
     clientRequestId: "creq_ab23456789",
     input: [
       {
-        type: "localFile",
-        path: filePath,
-        name: "notes.md",
-        sizeBytes: 6,
         mimeType: "text/markdown",
+        name: "notes.md",
+        path: filePath,
+        sizeBytes: 6,
+        type: "localFile",
       },
     ],
     options: FULL_PERMISSION_OPTIONS,
+    providerThreadId,
+    threadId,
   });
   expect(turn.result).toEqual({ threadId });
   await harness.waitForTurnBoundary(threadId, 0);
@@ -113,10 +113,10 @@ it("stop{release} ends the child after a local-file-only turn", async () => {
       ),
   ).toBe(true);
   const stop = await harness.request((nextId += 1), "thread/stop", {
-    threadId,
-    providerThreadId,
-    intent: "release",
     activeTurnId: null,
+    intent: "release",
+    providerThreadId,
+    threadId,
   });
   expect(stop.result).toMatchObject({
     ok: true,
@@ -128,17 +128,17 @@ it("stop{release} ends the child after a local-file-only turn", async () => {
 it("stop{interrupt} of a live run ends the child, and the turn settled before the result", async () => {
   await startThread("thr_lc_interrupt");
   await harness.request((nextId += 1), "turn/start", {
-    threadId: "thr_lc_interrupt",
-    providerThreadId: providerThreadIdFor("thr_lc_interrupt"),
     clientRequestId: "creq_cd23456789",
-    input: [{ type: "text", text: "/hold", mentions: [] }],
+    input: [{ mentions: [], text: "/hold", type: "text" }],
     options: FULL_PERMISSION_OPTIONS,
+    providerThreadId: providerThreadIdFor("thr_lc_interrupt"),
+    threadId: "thr_lc_interrupt",
   });
   const stop = await harness.request((nextId += 1), "thread/stop", {
-    threadId: "thr_lc_interrupt",
-    providerThreadId: providerThreadIdFor("thr_lc_interrupt"),
-    intent: "interrupt",
     activeTurnId: "turn-1",
+    intent: "interrupt",
+    providerThreadId: providerThreadIdFor("thr_lc_interrupt"),
+    threadId: "thr_lc_interrupt",
   });
   expect(stop.result).toMatchObject({ ok: true });
   await expectEveryChildGone(1);
@@ -153,8 +153,8 @@ it("discard ends the child and removes the session file", async () => {
   );
   expect(existsSync(sessionFile)).toBe(true);
   const discard = await harness.request((nextId += 1), "thread/discard", {
-    threadId: "thr_lc_discard",
     providerThreadId: providerThreadIdFor("thr_lc_discard"),
+    threadId: "thr_lc_discard",
   });
   expect(discard.result).toEqual({ ok: true });
   expect(existsSync(sessionFile)).toBe(false);
@@ -164,10 +164,10 @@ it("discard ends the child and removes the session file", async () => {
 it("a failed construction leaves no child", async () => {
   vi.stubEnv("FAKE_PI_EXIT_BEFORE_FIRST_RESPONSE", "1");
   const response = await harness.request((nextId += 1), "thread/start", {
-    threadId: "thr_lc_failed",
     cwd: harness.workspaceDir,
     instructionMode: "append",
     options: FULL_PERMISSION_OPTIONS,
+    threadId: "thr_lc_failed",
   });
   expect(response.error).toMatchObject({
     message: expect.stringContaining("pi exited"),
@@ -181,34 +181,34 @@ it("the fork helper child exits once the fork is done", async () => {
   const sessionDir = join(harness.workspaceDir, "sessions");
   const { SessionManager } = await import("@earendil-works/pi-coding-agent");
   const source = SessionManager.create(harness.workspaceDir, sessionDir);
-  source.appendMessage({ role: "user", content: "first", timestamp: 1 });
+  source.appendMessage({ content: "first", role: "user", timestamp: 1 });
   source.appendMessage({
-    role: "assistant",
-    content: [{ type: "text", text: "ready" }],
     api: "openai-responses",
-    provider: "fake-provider",
+    content: [{ text: "ready", type: "text" }],
     model: "fake-model",
-    usage: {
-      input: 1,
-      output: 1,
-      cacheRead: 0,
-      cacheWrite: 0,
-      totalTokens: 2,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-    },
+    provider: "fake-provider",
+    role: "assistant",
     stopReason: "stop",
     timestamp: 2,
+    usage: {
+      cacheRead: 0,
+      cacheWrite: 0,
+      cost: { cacheRead: 0, cacheWrite: 0, input: 0, output: 0, total: 0 },
+      input: 1,
+      output: 1,
+      totalTokens: 2,
+    },
   });
   const sourceFile = source.getSessionFile() ?? missingValue("Expected source.getSessionFile()");
   const sourceBefore = readFileSync(sourceFile, "utf8");
   mkdirSync(sessionDir, { recursive: true });
   copyFileSync(sourceFile, join(sessionDir, "thr_lc_src.jsonl"));
   const forkResponse = await harness.request((nextId += 1), "thread/fork", {
-    threadId: "thr_lc_fork",
     cwd: harness.workspaceDir,
-    sourceProviderThreadId: "thr_lc_src",
-    options: FULL_PERMISSION_OPTIONS,
     instructionMode: "append",
+    options: FULL_PERMISSION_OPTIONS,
+    sourceProviderThreadId: "thr_lc_src",
+    threadId: "thr_lc_fork",
   });
   expect(forkResponse.result).toMatchObject({
     providerThreadId: "thr_lc_fork",
@@ -216,10 +216,10 @@ it("the fork helper child exits once the fork is done", async () => {
   expect(readFileSync(join(sessionDir, "thr_lc_src.jsonl"), "utf8")).toBe(sourceBefore);
   expect(existsSync(join(sessionDir, "thr_lc_fork.jsonl"))).toBe(true);
   await harness.request((nextId += 1), "thread/stop", {
-    threadId: "thr_lc_fork",
-    providerThreadId: "thr_lc_fork",
-    intent: "release",
     activeTurnId: null,
+    intent: "release",
+    providerThreadId: "thr_lc_fork",
+    threadId: "thr_lc_fork",
   });
   await expectEveryChildGone(2);
 }, 90_000);
@@ -249,10 +249,10 @@ it("start_after_release_selects_fresh_pi_session", async () => {
   expect(existsSync(oldSessionFile)).toBe(true);
 
   const released = await harness.request((nextId += 1), "thread/stop", {
-    threadId,
-    providerThreadId: oldProviderThreadId,
-    intent: "release",
     activeTurnId: null,
+    intent: "release",
+    providerThreadId: oldProviderThreadId,
+    threadId,
   });
   expect(released.result).toMatchObject({ ok: true });
   await expectEveryChildGone(1);
@@ -260,7 +260,7 @@ it("start_after_release_selects_fresh_pi_session", async () => {
 
   const { SessionManager } = await import("@earendil-works/pi-coding-agent");
   const session = SessionManager.open(oldSessionFile, harness.sessionDir, harness.workspaceDir);
-  session.appendMessage({ role: "user", content: sentinel, timestamp: 3 });
+  session.appendMessage({ content: sentinel, role: "user", timestamp: 3 });
   const reopened = SessionManager.open(oldSessionFile, harness.sessionDir, harness.workspaceDir);
   expect(reopened.getEntries().some((entry) => JSON.stringify(entry).includes(sentinel))).toBe(
     true,
@@ -299,10 +299,10 @@ it("start_after_release_selects_fresh_pi_session", async () => {
     newProviderThreadId,
   ]);
   await harness.request((nextId += 1), "thread/stop", {
-    threadId,
-    providerThreadId: newProviderThreadId,
-    intent: "release",
     activeTurnId: null,
+    intent: "release",
+    providerThreadId: newProviderThreadId,
+    threadId,
   });
   await expectEveryChildGone(2);
   await expectScratchFilesGone();
@@ -313,19 +313,19 @@ it("release_resume_preserves_pi_session_and_replaces_configuration", async () =>
   const oldInstructions = "planner instructions: only plan the work";
   const newInstructions = "orchestrator instructions: implement the approved plan";
   const oldTool = {
-    name: "planner_only_tool",
     description: "Only available to the planner facet.",
-    inputSchema: { type: "object", properties: { plan: { type: "string" } } },
+    inputSchema: { properties: { plan: { type: "string" } }, type: "object" },
+    name: "planner_only_tool",
   };
   const newTool = {
-    name: "orchestrator_only_tool",
     description: "Only available to the orchestrator facet.",
-    inputSchema: { type: "object", properties: { task: { type: "string" } } },
+    inputSchema: { properties: { task: { type: "string" } }, type: "object" },
+    name: "orchestrator_only_tool",
   };
 
   const started = await harness.startThread(threadId, {
-    options: { ...FULL_PERMISSION_OPTIONS, instructions: oldInstructions },
     dynamicTools: [oldTool],
+    options: { ...FULL_PERMISSION_OPTIONS, instructions: oldInstructions },
   });
   const providerThreadId = resultProviderThreadId(started.result);
   expect(providerThreadId).toMatch(/^pi_/u);
@@ -361,19 +361,19 @@ it("release_resume_preserves_pi_session_and_replaces_configuration", async () =>
   ).toContain(oldTool.name);
 
   const turn = await harness.request((nextId += 1), "turn/start", {
-    threadId,
-    providerThreadId,
     clientRequestId: "creq_facet23456",
-    input: [{ type: "text", text: "plan this change", mentions: [] }],
+    input: [{ mentions: [], text: "plan this change", type: "text" }],
     options: FULL_PERMISSION_OPTIONS,
+    providerThreadId,
+    threadId,
   });
   expect(turn.error).toBeUndefined();
   await harness.waitForTurnBoundary(threadId);
   const released = await harness.request((nextId += 1), "thread/stop", {
-    threadId,
-    providerThreadId,
-    intent: "release",
     activeTurnId: null,
+    intent: "release",
+    providerThreadId,
+    threadId,
   });
   expect(released.result).toMatchObject({ ok: true });
   await expectEveryChildGone(1);
@@ -382,7 +382,7 @@ it("release_resume_preserves_pi_session_and_replaces_configuration", async () =>
   const { SessionManager } = await import("@earendil-works/pi-coding-agent");
   const sentinel = "facet switch persisted sentinel";
   const seeded = SessionManager.open(sessionFile, harness.sessionDir, harness.workspaceDir);
-  seeded.appendMessage({ role: "user", content: sentinel, timestamp: 10 });
+  seeded.appendMessage({ content: sentinel, role: "user", timestamp: 10 });
   const independentlySeeded = SessionManager.open(
     sessionFile,
     harness.sessionDir,
@@ -391,12 +391,12 @@ it("release_resume_preserves_pi_session_and_replaces_configuration", async () =>
   expect(JSON.stringify(independentlySeeded.buildSessionContext().messages)).toContain(sentinel);
 
   const resumed = await harness.request((nextId += 1), "thread/resume", {
-    threadId,
-    providerThreadId,
     cwd: harness.workspaceDir,
+    dynamicTools: [newTool],
     instructionMode: "append",
     options: { ...FULL_PERMISSION_OPTIONS, instructions: newInstructions },
-    dynamicTools: [newTool],
+    providerThreadId,
+    threadId,
   });
   expect(resumed.result).toMatchObject({ providerThreadId });
   expect(existsSync(sessionFile)).toBe(true);
@@ -437,19 +437,19 @@ it("release_resume_preserves_pi_session_and_replaces_configuration", async () =>
   expect(resumedTools.map((tool: { name: string }) => tool.name)).not.toContain(oldTool.name);
 
   const resumedTurn = await harness.request((nextId += 1), "turn/start", {
-    threadId,
-    providerThreadId,
     clientRequestId: "creq_facet34567",
-    input: [{ type: "text", text: "implement the change", mentions: [] }],
+    input: [{ mentions: [], text: "implement the change", type: "text" }],
     options: FULL_PERMISSION_OPTIONS,
+    providerThreadId,
+    threadId,
   });
   expect(resumedTurn.error).toBeUndefined();
   await harness.waitForTurnBoundary(threadId);
   await harness.request((nextId += 1), "thread/stop", {
-    threadId,
-    providerThreadId,
-    intent: "release",
     activeTurnId: null,
+    intent: "release",
+    providerThreadId,
+    threadId,
   });
   await expectEveryChildGone(2);
   await expectScratchFilesGone();
@@ -461,23 +461,23 @@ it("resume_legacy_pi_session", async () => {
   const sentinel = "legacy resume sentinel";
   const { SessionManager } = await import("@earendil-works/pi-coding-agent");
   const source = SessionManager.create(harness.workspaceDir, harness.sessionDir);
-  source.appendMessage({ role: "user", content: sentinel, timestamp: 1 });
+  source.appendMessage({ content: sentinel, role: "user", timestamp: 1 });
   source.appendMessage({
-    role: "assistant",
-    content: [{ type: "text", text: "legacy answer" }],
     api: "openai-responses",
-    provider: "fake-provider",
+    content: [{ text: "legacy answer", type: "text" }],
     model: "fake-model",
-    usage: {
-      input: 1,
-      output: 1,
-      cacheRead: 0,
-      cacheWrite: 0,
-      totalTokens: 2,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-    },
+    provider: "fake-provider",
+    role: "assistant",
     stopReason: "stop",
     timestamp: 2,
+    usage: {
+      cacheRead: 0,
+      cacheWrite: 0,
+      cost: { cacheRead: 0, cacheWrite: 0, input: 0, output: 0, total: 0 },
+      input: 1,
+      output: 1,
+      totalTokens: 2,
+    },
   });
   const legacyFile = join(harness.sessionDir, `${legacyProviderThreadId}.jsonl`);
   copyFileSync(
@@ -489,11 +489,11 @@ it("resume_legacy_pi_session", async () => {
   expect(JSON.stringify(reopened.buildSessionContext().messages)).toContain(sentinel);
 
   const resumed = await harness.request((nextId += 1), "thread/resume", {
-    threadId,
-    providerThreadId: legacyProviderThreadId,
     cwd: harness.workspaceDir,
     instructionMode: "append",
     options: FULL_PERMISSION_OPTIONS,
+    providerThreadId: legacyProviderThreadId,
+    threadId,
   });
   expect(resumed.result).toMatchObject({
     providerThreadId: legacyProviderThreadId,
@@ -514,48 +514,48 @@ it("resume_legacy_pi_session", async () => {
       (message.params as { threadId?: unknown }).threadId === threadId,
   );
   expect(identity?.params).toMatchObject({
-    threadId,
     providerThreadId: legacyProviderThreadId,
+    threadId,
   });
   await harness.request((nextId += 1), "thread/stop", {
-    threadId,
-    providerThreadId: legacyProviderThreadId,
-    intent: "release",
     activeTurnId: null,
+    intent: "release",
+    providerThreadId: legacyProviderThreadId,
+    threadId,
   });
   await expectEveryChildGone(1);
 }, 90_000);
 
 it("a child's tool and prompt files go with the child after release and failed construction", async () => {
   await harness.startThread("thr_lc_scratch", {
-    options: { ...FULL_PERMISSION_OPTIONS, instructions: "be brief" },
     dynamicTools: [
       {
-        name: "bb_probe",
         description: "A bb tool.",
         inputSchema: { type: "object" },
+        name: "bb_probe",
       },
     ],
+    options: { ...FULL_PERMISSION_OPTIONS, instructions: "be brief" },
   });
   expect(scratchFiles()).toEqual([
     expect.stringMatching(/^pi-append-.*\.md$/),
     expect.stringMatching(/^pi-tools-.*\.json$/),
   ]);
   await harness.request((nextId += 1), "thread/stop", {
-    threadId: "thr_lc_scratch",
-    providerThreadId: providerThreadIdFor("thr_lc_scratch"),
-    intent: "release",
     activeTurnId: null,
+    intent: "release",
+    providerThreadId: providerThreadIdFor("thr_lc_scratch"),
+    threadId: "thr_lc_scratch",
   });
   await expectEveryChildGone(1);
   await expectScratchFilesGone();
 
   vi.stubEnv("FAKE_PI_EXIT_BEFORE_FIRST_RESPONSE", "1");
   const failed = await harness.request((nextId += 1), "thread/start", {
-    threadId: "thr_lc_scratch_failed",
     cwd: harness.workspaceDir,
     instructionMode: "append",
     options: { ...FULL_PERMISSION_OPTIONS, instructions: "be brief" },
+    threadId: "thr_lc_scratch_failed",
   });
   expect(failed.error).toMatchObject({
     message: expect.stringContaining("pi exited"),
@@ -587,10 +587,10 @@ it("a child that ignores EOF and SIGTERM is SIGKILLed", async () => {
   try {
     const stopId = (nextId += 1);
     const stopping = harness.request(stopId, "thread/stop", {
-      threadId: "thr_lc_kill",
-      providerThreadId: providerThreadIdFor("thr_lc_kill"),
-      intent: "release",
       activeTurnId: null,
+      intent: "release",
+      providerThreadId: providerThreadIdFor("thr_lc_kill"),
+      threadId: "thr_lc_kill",
     });
     await expect
       .poll(() => harness.messages.find((message) => message.id === stopId), {

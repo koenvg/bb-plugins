@@ -27,10 +27,10 @@ afterEach(() => vi.unstubAllEnvs());
 it("checks the local executable without querying npm or offering an install action", async () => {
   const status = await getPiProviderInstallationStatus(false);
   expect(status).toMatchObject({
-    installed: true,
     currentVersion: "0.84.0",
-    latestVersion: null,
     installAction: null,
+    installed: true,
+    latestVersion: null,
     versionUnsupported: false,
   });
   expect(experimental_npmLatestVersion).not.toHaveBeenCalled();
@@ -41,9 +41,9 @@ it("still reports a known unsupported executable during a local-only check", asy
   vi.stubEnv("FAKE_PI_VERSION", "0.83.0");
   expect(await getPiProviderInstallationStatus(false)).toMatchObject({
     currentVersion: "0.83.0",
+    installAction: null,
     minimumSupportedVersion: "0.84.0",
     versionUnsupported: true,
-    installAction: null,
   });
   expect(experimental_npmLatestVersion).not.toHaveBeenCalled();
   expect(experimental_probeNpmGlobalPackage).not.toHaveBeenCalled();

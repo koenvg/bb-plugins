@@ -5,7 +5,7 @@ import { restoreViewHistory } from "../../view-history.js";
 import { boundedValue, VIEW_BYTES } from "../../subagents-contract.js";
 import type { ViewState } from "../../subagents-contract.js";
 
-const owner = { sessionId: "pi", sessionFile: "/owned/session", generation: 1 };
+const owner = { generation: 1, sessionFile: "/owned/session", sessionId: "pi" };
 const node = { id: "run", kind: "subagent", label: "reviewer", state: "running" } as const;
 afterEach(() => vi.useRealTimers());
 
@@ -16,13 +16,13 @@ it("publishes oversized observations only when rows change, including an omitted
   const session = { ...owner, sessionId: "s".repeat(320) };
   const roots = Array.from({ length: 10 }, (_, i) => ({
     ...node,
-    kind: "workflow" as const,
-    id: `run-${i}`,
     children: Array.from({ length: 8 }, (_, j) => ({
       ...node,
-      kind: "step" as const,
       id: `step:${j}`,
+      kind: "step" as const,
     })),
+    id: `run-${i}`,
+    kind: "workflow" as const,
   }));
 
   view.background(session, roots, false);
@@ -65,18 +65,18 @@ it("publishes oversized observations only when rows change, including an omitted
 it("publishes the terminal step's capture when its unchanged workflow was omitted", () => {
   const states: ViewState[] = [];
   const view = createViewStore((state) => states.push(state));
-  const step = { ...node, kind: "step", id: "step:0" } as const;
+  const step = { ...node, id: "step:0", kind: "step" } as const;
   const otherStep = { ...step, id: "step:1" };
   const workflow = {
     ...node,
-    kind: "workflow" as const,
-    id: "workflow",
     children: [step, otherStep],
+    id: "workflow",
+    kind: "workflow" as const,
   };
   const otherWorkflows = Array.from({ length: 14 }, (_, i) => ({
     ...workflow,
-    id: `workflow-${i}`,
     children: Array.from({ length: 8 }, (_, j) => ({ ...step, id: `step:${j}` })),
+    id: `workflow-${i}`,
   }));
   view.background(owner, [workflow, ...otherWorkflows], false);
   expect(states[0]?.rows).toHaveLength(128);
@@ -88,17 +88,17 @@ it("publishes the terminal step's capture when its unchanged workflow was omitte
       (candidate) => candidate.asyncId === "workflow" && candidate.childId === "step:0",
     ) ?? missingValue("Expected completed step capture target");
   view.captureIfCurrent(target, {
-    status: "captured",
     capturedAt: 10,
     finalOutput: "child output",
+    status: "captured",
   });
 
   const rows = states.at(-1)?.rows ?? missingValue("Expected a published view");
   const parent = rows.find((row) => row.runId === "workflow");
   expect(rows.find((row) => row.id === target.id)).toMatchObject({
+    capture: { finalOutput: "child output" },
     parentId: parent?.id,
     state: "complete",
-    capture: { finalOutput: "child output" },
   });
   expect(parent).toBeDefined();
   expect(states).toHaveLength(3);
@@ -117,15 +117,15 @@ it("publishes all twenty useful emoji capture summaries inside the complete JSON
       view.background(owner, [{ ...node, id: `run-${i}`, state: "complete" }], false)[0] ??
       missingValue("Expected a non-null value");
     view.captureIfCurrent(target, {
-      status: "captured",
       capturedAt: 1,
-      task: "task 😀".repeat(200),
       finalOutput: "answer 😀".repeat(800),
       messages: Array.from({ length: 20 }, () => ({
-        role: "assistant",
         kind: "text",
+        role: "assistant",
         text: "detail 😀".repeat(100),
       })),
+      status: "captured",
+      task: "task 😀".repeat(200),
     });
   }
   const last = states.at(-1) ?? missingValue("Expected states.at(-1)");
@@ -156,14 +156,14 @@ it("keeps legacy-readable exact boundary and escape-heavy history but fits its r
     missingValue("Expected a non-null value");
   const state = view.snapshot();
   (state.rows[0] ?? missingValue("Expected state.rows[0]")).capture = {
-    status: "captured",
     capturedAt: 1,
     finalOutput: "",
+    status: "captured",
   };
   const rows = Array.from({ length: 11 }, (_, i) => ({
     ...(state.rows[0] ?? missingValue("Expected state.rows[0]")),
+    capture: { capturedAt: 1, finalOutput: "x".repeat(5500), status: "captured" as const },
     id: `${target.id}-${i}`,
-    capture: { status: "captured" as const, capturedAt: 1, finalOutput: "x".repeat(5500) },
   }));
   const exact = { ...state, rows };
   (rows[0] ?? missingValue("Expected rows[0]")).capture.finalOutput += "x".repeat(
@@ -217,7 +217,7 @@ it("uses a fixed progress deadline without starvation and flushes terminal and l
     view.background(owner, [{ ...node, state: "complete" }], false)[0] ??
     missingValue("Expected a non-null value");
   expect(states).toHaveLength(3);
-  view.captureIfCurrent(target, { status: "captured", capturedAt: 2, finalOutput: "final answer" });
+  view.captureIfCurrent(target, { capturedAt: 2, finalOutput: "final answer", status: "captured" });
   expect(
     (
       (states.at(-1) ?? missingValue("Expected states.at(-1)")).rows[0] ??
@@ -225,10 +225,10 @@ it("uses a fixed progress deadline without starvation and flushes terminal and l
     ).capture?.finalOutput,
   ).toBe("final answer");
   expect(states).toHaveLength(4);
-  view.captureIfCurrent(target, { status: "captured", capturedAt: 2, finalOutput: "final answer" });
+  view.captureIfCurrent(target, { capturedAt: 2, finalOutput: "final answer", status: "captured" });
   vi.advanceTimersByTime(1000);
   expect(states).toHaveLength(4);
-  view.captureIfCurrent(target, { status: "captured", capturedAt: 3, finalOutput: "final answer" });
+  view.captureIfCurrent(target, { capturedAt: 3, finalOutput: "final answer", status: "captured" });
   expect(states).toHaveLength(5);
 });
 
@@ -246,12 +246,12 @@ it("flushes current progress on old disposal without overwriting the replacement
   expect(states.at(-1)).toMatchObject({
     availability: "available",
     reason: "",
-    rows: [{ generation: 2, state: "running", label: "replacement" }],
+    rows: [{ generation: 2, label: "replacement", state: "running" }],
   });
   view.dispose(replacement, "exit");
   expect(states.at(-1)).toMatchObject({
     availability: "unavailable",
-    rows: [{ state: "unknown", incomplete: true }],
+    rows: [{ incomplete: true, state: "unknown" }],
   });
   const count = states.length;
   vi.advanceTimersByTime(1000);
@@ -290,20 +290,20 @@ it("does not revive budget-omitted messages or empty task and output excerpts du
   view.background(owner, [{ ...node, state: "complete" }], false);
   const newer = view.snapshot();
   (newer.rows[0] ?? missingValue("Expected newer.rows[0]")).capture = {
-    status: "captured",
     capturedAt: 2,
-    task: "",
     finalOutput: "",
     messages: [],
-    truncated: { task: true, finalOutput: true, messages: 2 },
+    status: "captured",
+    task: "",
+    truncated: { finalOutput: true, messages: 2, task: true },
   };
   const older = structuredClone(newer);
   (older.rows[0] ?? missingValue("Expected older.rows[0]")).capture = {
-    status: "captured",
     capturedAt: 1,
-    task: "old task",
     finalOutput: "old output",
-    messages: [{ role: "assistant", kind: "text", text: "old message" }],
+    messages: [{ kind: "text", role: "assistant", text: "old message" }],
+    status: "captured",
+    task: "old task",
   };
   expect(
     (

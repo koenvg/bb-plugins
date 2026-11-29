@@ -4,13 +4,13 @@ import { parseViewState, viewSchema } from "./subagents-contract.js";
 
 it("validates bounded versioned persisted view state", () => {
   const state = {
-    kind: "pi-subagents-view",
-    version: 1,
-    updatedAt: 1,
     availability: "available",
-    reason: "",
+    kind: "pi-subagents-view",
     omitted: 0,
+    reason: "",
     rows: [],
+    updatedAt: 1,
+    version: 1,
   };
   expect(parseViewState(state)).toEqual(state);
   expect(parseViewState({ ...state, version: 2 })).toBeUndefined();
@@ -36,38 +36,38 @@ it("qualifies public state with the owning plugin rather than the provider ID", 
 
 it("accepts optional capture enrichment and legacy version-1 captures", () => {
   const capture = {
-    status: "captured",
     capturedAt: 10,
-    messages: [{ role: "toolResult", kind: "toolResult", text: "failed" }],
+    messages: [{ kind: "toolResult", role: "toolResult", text: "failed" }],
+    status: "captured",
   };
   const state = {
-    kind: "pi-subagents-view",
-    version: 1,
-    updatedAt: 10,
     availability: "available",
-    reason: "",
+    kind: "pi-subagents-view",
     omitted: 0,
+    reason: "",
     rows: [
       {
+        capture,
+        generation: 1,
         id: "child",
+        incomplete: false,
+        kind: "subagent",
+        label: "worker",
+        observedAt: 10,
         runId: "run",
         sessionId: "session",
-        generation: 1,
         source: "foreground",
-        label: "worker",
-        kind: "subagent",
         state: "complete",
-        incomplete: false,
-        observedAt: 10,
-        capture,
       },
     ],
+    updatedAt: 10,
+    version: 1,
   };
   expect(parseViewState(state)).toEqual(state);
   const enriched = {
     ...capture,
-    resolvedModel: { provider: "child-provider", model: "child-model", capturedAt: 9 },
-    messages: [{ ...capture.messages[0], name: "bash", isError: true }],
+    messages: [{ ...capture.messages[0], isError: true, name: "bash" }],
+    resolvedModel: { capturedAt: 9, model: "child-model", provider: "child-provider" },
   };
   const withCapture = (value: unknown) => ({
     ...state,
@@ -75,12 +75,12 @@ it("accepts optional capture enrichment and legacy version-1 captures", () => {
   });
   expect(parseViewState(withCapture(enriched))?.rows[0].capture).toEqual(enriched);
   for (const resolvedModel of [
-    { provider: "p".repeat(161), model: "m", capturedAt: 9 },
-    { provider: "p", model: "m".repeat(257), capturedAt: 9 },
-    { provider: "", model: "m", capturedAt: 9 },
-    { provider: "p", model: "m", capturedAt: -1 },
-    { provider: "p", model: "m", capturedAt: "9" },
-    { provider: "p", capturedAt: 9 },
+    { capturedAt: 9, model: "m", provider: "p".repeat(161) },
+    { capturedAt: 9, model: "m".repeat(257), provider: "p" },
+    { capturedAt: 9, model: "m", provider: "" },
+    { capturedAt: -1, model: "m", provider: "p" },
+    { capturedAt: "9", model: "m", provider: "p" },
+    { capturedAt: 9, provider: "p" },
   ]) {
     expect(parseViewState(withCapture({ ...enriched, resolvedModel }))).toBeUndefined();
   }

@@ -26,35 +26,35 @@ afterEach(async () => {
 
 function root(runId = "run-1", label = "Reviewer"): ViewRow {
   return {
-    id: `session/path/${runId}`,
-    runId,
-    label,
-    sessionId: "session",
     generation: 1,
-    source: "background",
-    kind: "subagent",
-    state: "running",
+    id: `session/path/${runId}`,
     incomplete: false,
+    kind: "subagent",
+    label,
     observedAt: 1,
+    runId,
+    sessionId: "session",
+    source: "background",
+    state: "running",
   };
 }
 const roots = [root(), root("run-2", "Builder")];
 function state(rows = roots): ViewState {
   return {
-    kind: "pi-subagents-view",
-    version: 1,
-    updatedAt: 1,
     availability: "available",
-    reason: "",
+    kind: "pi-subagents-view",
     omitted: 0,
+    reason: "",
     rows,
+    updatedAt: 1,
+    version: 1,
   };
 }
 function events(rows = roots) {
   return [
     {
-      type: "thread/extensionState/updated",
       data: { kind: VIEW_EXTENSION_KIND, payload: state(rows) },
+      type: "thread/extensionState/updated",
     },
   ];
 }
@@ -144,8 +144,8 @@ function panelHandlers(open: (request: HostTabRequest) => boolean) {
     experimental_panel: {
       openTab: vi.fn((request: HostTabRequest) => {
         expect(request).toEqual({
-          tab: { id: "subagents", context: { kind: "thread" }, availability: "action" },
           params: request.params,
+          tab: { availability: "action", context: { kind: "thread" }, id: "subagents" },
         });
         return open(request);
       }),
@@ -175,8 +175,8 @@ async function mount(
   const options = {
     composer: {
       scope: { kind: "thread", threadId: "thread-1" },
-      text: "Unsent parent draft",
       selection: { providerId },
+      text: "Unsent parent draft",
     },
     sdk: { threads: { events: { list } } },
     ...handlers,
@@ -190,7 +190,7 @@ async function mount(
   if (providerId === "pi-subagents") {
     await waitFor(() => expect(list).toHaveBeenCalled());
   }
-  return { view, openTab, list, handlers };
+  return { handlers, list, openTab, view };
 }
 it("opens the overview for a current BB total-count aggregate badge", async () => {
   const { header } = fixture("aggregate");
@@ -200,8 +200,8 @@ it("opens the overview for a current BB total-count aggregate badge", async () =
   await waitFor(() => expect(header.hasAttribute("data-pi-subagents-navigation")).toBe(true));
   fireEvent.click(header);
   expect(openTab).toHaveBeenCalledExactlyOnceWith({
-    tab: { id: "subagents", context: { kind: "thread" }, availability: "action" },
     params: { overview: true },
+    tab: { availability: "action", context: { kind: "thread" }, id: "subagents" },
   });
 });
 
@@ -212,8 +212,8 @@ it("routes through the effective SDK panel handler only", async () => {
   fireEvent.click(header);
   expect(handlers.experimental_panel.openTab).toHaveBeenCalledTimes(1);
   expect(openTab).toHaveBeenCalledExactlyOnceWith({
-    tab: { id: "subagents", context: { kind: "thread" }, availability: "action" },
     params: { rowId: "session/path/run-1" },
+    tab: { availability: "action", context: { kind: "thread" }, id: "subagents" },
   });
 });
 
@@ -238,11 +238,11 @@ it.each(["singleton", "aggregate", "narrow"] as const)(
     await waitFor(() => expect(header.hasAttribute("data-pi-subagents-navigation")).toBe(true));
     fireEvent.click(header);
     expect(openTab).toHaveBeenCalledExactlyOnceWith({
-      tab: { id: "subagents", context: { kind: "thread" }, availability: "action" },
       params:
         shape === "singleton"
           ? { rowId: (roots[0] ?? missingValue("Expected roots[0]")).id }
           : { overview: true },
+      tab: { availability: "action", context: { kind: "thread" }, id: "subagents" },
     });
     expect((list.mock.calls[0] ?? missingValue("Expected list.mock.calls[0]"))[0]).toMatchObject({
       limit: "64",
@@ -285,8 +285,8 @@ describe("native composer navigation", () => {
     await waitFor(() => expect(header.getAttribute("role")).toBe("button"));
     fireEvent.click(header);
     expect(openTab).toHaveBeenCalledWith({
-      tab: { id: "subagents", context: { kind: "thread" }, availability: "action" },
       params: { rowId: (roots[0] ?? missingValue("Expected roots[0]")).id },
+      tab: { availability: "action", context: { kind: "thread" }, id: "subagents" },
     });
     expect(view.container.childNodes.length).toBe(0);
     expect(card.textContent).toBe(originalText);
@@ -320,8 +320,8 @@ describe("native composer navigation", () => {
       expect(header.getAttribute("aria-expanded")).toBe("true");
       expect(openTab).toHaveBeenCalledTimes(1);
       expect(openTab).toHaveBeenCalledWith({
-        tab: { id: "subagents", context: { kind: "thread" }, availability: "action" },
         params: { overview: true },
+        tab: { availability: "action", context: { kind: "thread" }, id: "subagents" },
       });
     },
   );
@@ -434,8 +434,8 @@ describe("native composer navigation", () => {
     fireEvent.click(header);
     expect(openTab).not.toHaveBeenCalled();
     scripts = await mountPluginContentScripts(app, {
-      pluginId: "pi-subagents-provider",
       generation: 2,
+      pluginId: "pi-subagents-provider",
     });
     await waitFor(() => expect(header.tabIndex).toBe(0));
     header.setAttribute("aria-description", "Updated host hint");
@@ -477,8 +477,8 @@ describe("native composer navigation", () => {
     await waitFor(() => expect(next.header.tabIndex).toBe(0));
     fireEvent.click(next.header);
     expect(openTab).toHaveBeenCalledWith({
-      tab: { id: "subagents", context: { kind: "thread" }, availability: "action" },
       params: { rowId: (nextRoots[0] ?? missingValue("Expected nextRoots[0]")).id },
+      tab: { availability: "action", context: { kind: "thread" }, id: "subagents" },
     });
   });
 
@@ -526,8 +526,8 @@ describe("native composer navigation", () => {
       fireEvent.click(header);
       expect(header.getAttribute("aria-expanded")).toBe("true");
       expect(openTab).toHaveBeenCalledExactlyOnceWith({
-        tab: { id: "subagents", context: { kind: "thread" }, availability: "action" },
         params: { overview: true },
+        tab: { availability: "action", context: { kind: "thread" }, id: "subagents" },
       });
       fireEvent.click(header);
       expect(openTab.mock.calls[1]).toEqual(openTab.mock.calls[0]);
@@ -622,14 +622,14 @@ describe.each([
   ({ params }) => {
     it.each([true, false])("preserves modern acceptance %s", (accepted) => {
       const request: SubagentsTabRequest = {
-        tab: { id: "subagents", context: { kind: "thread" }, availability: "action" },
         params,
+        tab: { availability: "action", context: { kind: "thread" }, id: "subagents" },
       };
       const panel = { openTab: vi.fn(() => accepted) };
       expect(openSubagentsTab(panel, request)).toBe(accepted);
       expect(panel.openTab).toHaveBeenCalledExactlyOnceWith({
-        tab: { id: "subagents", context: { kind: "thread" }, availability: "action" },
         params,
+        tab: { availability: "action", context: { kind: "thread" }, id: "subagents" },
       });
     });
   },

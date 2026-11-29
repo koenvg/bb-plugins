@@ -41,12 +41,12 @@ export class PiSessionInputs {
     this.pending.push(pending);
     void consumed.catch(() => undefined);
     return {
+      acceptLocally: () => pending.resolve(),
+      acknowledge: (error) => this.acknowledge(pending, error),
       consumed,
       get wasQueued() {
         return pending.queuedText !== null;
       },
-      acceptLocally: () => pending.resolve(),
-      acknowledge: (error) => this.acknowledge(pending, error),
     };
   }
 

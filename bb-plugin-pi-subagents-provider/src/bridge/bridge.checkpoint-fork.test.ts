@@ -11,8 +11,8 @@ let sessionDir: string;
 
 beforeEach(async () => {
   harness = await startFakePiBridge({
-    prefix: "bb-pi-checkpoint-fork-",
     initialize: true,
+    prefix: "bb-pi-checkpoint-fork-",
   });
   sessionDir = harness.sessionDir;
   mkdirSync(sessionDir, { recursive: true });
@@ -24,35 +24,35 @@ afterEach(async () => {
 
 function assistant(text: string, timestamp: number) {
   return {
-    role: "assistant" as const,
-    content: [{ type: "text" as const, text }],
     api: "openai-responses",
-    provider: "fake-provider",
+    content: [{ text, type: "text" as const }],
     model: "fake-model",
-    usage: {
-      input: 1,
-      output: 1,
-      cacheRead: 0,
-      cacheWrite: 0,
-      totalTokens: 2,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-    },
+    provider: "fake-provider",
+    role: "assistant" as const,
     stopReason: "stop" as const,
     timestamp,
+    usage: {
+      cacheRead: 0,
+      cacheWrite: 0,
+      cost: { cacheRead: 0, cacheWrite: 0, input: 0, output: 0, total: 0 },
+      input: 1,
+      output: 1,
+      totalTokens: 2,
+    },
   };
 }
 
 it("branches the source session at the checkpoint and leaves the source untouched", async () => {
   const source = SessionManager.create(harness.workspaceDir, sessionDir);
   source.appendMessage({
-    role: "user",
     content: "first question",
+    role: "user",
     timestamp: 1,
   });
   const checkpointId = source.appendMessage(assistant("first answer", 2));
   source.appendMessage({
-    role: "user",
     content: "second question",
+    role: "user",
     timestamp: 3,
   });
   source.appendMessage(assistant("second answer", 4));
@@ -64,12 +64,12 @@ it("branches the source session at the checkpoint and leaves the source untouche
   const sourceBefore = readFileSync(sourceFile, "utf8");
 
   const fork = await harness.request(1, "thread/fork", {
-    threadId: "thr_ckpt_fork",
     cwd: harness.workspaceDir,
-    sourceProviderThreadId: "thr_ckpt_src",
-    sourceProviderCheckpointId: checkpointId,
-    options: FULL_PERMISSION_OPTIONS,
     instructionMode: "append",
+    options: FULL_PERMISSION_OPTIONS,
+    sourceProviderCheckpointId: checkpointId,
+    sourceProviderThreadId: "thr_ckpt_src",
+    threadId: "thr_ckpt_fork",
   });
   expect(fork.result).toMatchObject({
     providerThreadId: "thr_ckpt_fork",
@@ -93,11 +93,11 @@ it("branches the source session at the checkpoint and leaves the source untouche
 
 it("refuses a fork whose source session is missing", async () => {
   const fork = await harness.request(1, "thread/fork", {
-    threadId: "thr_ckpt_missing",
     cwd: harness.workspaceDir,
-    sourceProviderThreadId: "thr_never_existed",
-    options: FULL_PERMISSION_OPTIONS,
     instructionMode: "append",
+    options: FULL_PERMISSION_OPTIONS,
+    sourceProviderThreadId: "thr_never_existed",
+    threadId: "thr_ckpt_missing",
   });
   expect(fork.error).toMatchObject({
     message: expect.stringContaining("source pi session file not found"),

@@ -8,8 +8,8 @@ let harness: FakePiBridgeHarness;
 
 beforeEach(async () => {
   harness = await startFakePiBridge({
-    prefix: "bb-pi-compaction-",
     initialize: true,
+    prefix: "bb-pi-compaction-",
   });
 });
 
@@ -19,37 +19,37 @@ afterEach(async () => {
 
 it("reports a refused manual compaction as skipped, after the compaction_end delivery", async () => {
   await harness.request(2, "thread/start", {
-    threadId: THREAD_ID,
     cwd: harness.workspaceDir,
     instructionMode: "append",
     options: FULL_PERMISSION_OPTIONS,
+    threadId: THREAD_ID,
   });
   await harness.request(3, "turn/start", {
-    threadId: THREAD_ID,
-    providerThreadId: THREAD_ID,
     clientRequestId: "creq_cmpctnpabc",
     input: [
       {
-        type: "text",
-        text: "/compact",
         mentions: [
           {
-            start: 0,
             end: 8,
             resource: {
-              kind: "command",
-              trigger: "/",
-              name: "compact",
-              source: "command",
-              origin: "builtin",
-              label: "compact",
               argumentHint: null,
+              kind: "command",
+              label: "compact",
+              name: "compact",
+              origin: "builtin",
+              source: "command",
+              trigger: "/",
             },
+            start: 0,
           },
         ],
+        text: "/compact",
+        type: "text",
       },
     ],
     options: FULL_PERMISSION_OPTIONS,
+    providerThreadId: THREAD_ID,
+    threadId: THREAD_ID,
   });
   await harness.waitFor(
     () => harness.deltasOf(THREAD_ID).filter((d) => d.kind === "turn.boundary").length >= 2,

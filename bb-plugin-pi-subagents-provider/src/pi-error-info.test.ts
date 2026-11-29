@@ -16,7 +16,7 @@ it.each([
   "Service unavailable: too many tokens",
   "rate limit: too many tokens",
 ])("keeps standalone overflow classification aligned with pinned Pi for %s", (errorMessage) => {
-  const message = { stopReason: "error", errorMessage, provider: "pi" } as AssistantMessage;
+  const message = { errorMessage, provider: "pi", stopReason: "error" } as AssistantMessage;
   expect(piErrorInfo(errorMessage).category === "context-window-exceeded").toBe(
     isContextOverflow(message),
   );

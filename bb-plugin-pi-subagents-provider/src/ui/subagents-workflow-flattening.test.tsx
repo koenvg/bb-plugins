@@ -13,32 +13,32 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const row = (id: string, extra: Partial<ViewRow> = {}): ViewRow => ({
+  generation: 1,
   id,
+  incomplete: false,
+  kind: "subagent",
+  label: id,
+  observedAt: 10,
   runId: `run-${id}`,
   sessionId: "pi",
-  generation: 1,
   source: "background",
-  label: id,
-  kind: "subagent",
   state: "complete",
-  incomplete: false,
-  observedAt: 10,
   ...extra,
 });
 const workflow = row("Workflow", { kind: "workflow" });
-const child = row("Child", { parentId: workflow.id, index: 2, state: "running" });
+const child = row("Child", { index: 2, parentId: workflow.id, state: "running" });
 const snapshot = (...rows: ViewRow[]): ViewState => ({
-  kind: "pi-subagents-view",
-  version: 1,
-  updatedAt: 10,
   availability: "available",
-  reason: "",
+  kind: "pi-subagents-view",
   omitted: 0,
+  reason: "",
   rows,
+  updatedAt: 10,
+  version: 1,
 });
 const capture = (extra: Partial<Capture> = {}): Capture => ({
-  status: "captured",
   capturedAt: 10,
+  status: "captured",
   ...extra,
 });
 type View = ReturnType<typeof render>;
@@ -64,11 +64,11 @@ it.each([
   [
     "whitespace and zero truncation",
     capture({
-      task: " \n ",
       finalOutput: "\t",
-      reason: " ",
       messages: [],
-      truncated: { task: false, finalOutput: false, messages: 0 },
+      reason: " ",
+      task: " \n ",
+      truncated: { finalOutput: false, messages: 0, task: false },
     }),
   ],
 ] as const)(
@@ -76,8 +76,8 @@ it.each([
   (_name, evidence) => {
     const parent = Object.freeze({
       ...workflow,
-      capture: evidence,
       activity: "Completed workflow",
+      capture: evidence,
     });
     const frozenChild = Object.freeze(child);
     const state = snapshot(parent, frozenChild);
@@ -115,13 +115,13 @@ const preservation: [string, Partial<ViewRow>][] = [
   ["output", { capture: capture({ finalOutput: "Parent result" }) }],
   [
     "blank transcript entry",
-    { capture: capture({ messages: [{ role: "assistant", kind: "text", text: "" }] }) },
+    { capture: capture({ messages: [{ kind: "text", role: "assistant", text: "" }] }) },
   ],
   [
     "tool call",
     {
       capture: capture({
-        messages: [{ role: "assistant", kind: "toolCall", name: "read", text: "" }],
+        messages: [{ kind: "toolCall", name: "read", role: "assistant", text: "" }],
       }),
     },
   ],
@@ -129,34 +129,34 @@ const preservation: [string, Partial<ViewRow>][] = [
     "tool error",
     {
       capture: capture({
-        messages: [{ role: "toolResult", kind: "toolResult", isError: true, text: "" }],
+        messages: [{ isError: true, kind: "toolResult", role: "toolResult", text: "" }],
       }),
     },
   ],
   [
     "model evidence",
     {
-      capture: capture({ resolvedModel: { provider: "openai", model: "gpt-5.4", capturedAt: 10 } }),
+      capture: capture({ resolvedModel: { capturedAt: 10, model: "gpt-5.4", provider: "openai" } }),
     },
   ],
   ["capture reason", { capture: capture({ reason: "Earlier capture failed" }) }],
   [
     "task truncation",
-    { capture: capture({ truncated: { task: true, finalOutput: false, messages: 0 } }) },
+    { capture: capture({ truncated: { finalOutput: false, messages: 0, task: true } }) },
   ],
   [
     "output truncation",
-    { capture: capture({ truncated: { task: false, finalOutput: true, messages: 0 } }) },
+    { capture: capture({ truncated: { finalOutput: true, messages: 0, task: false } }) },
   ],
   [
     "omitted messages",
-    { capture: capture({ truncated: { task: false, finalOutput: false, messages: 1 } }) },
+    { capture: capture({ truncated: { finalOutput: false, messages: 1, task: false } }) },
   ],
   [
     "message truncation",
     {
       capture: capture({
-        messages: [{ role: "assistant", kind: "text", text: "", textTruncated: true }],
+        messages: [{ kind: "text", role: "assistant", text: "", textTruncated: true }],
       }),
     },
   ],
@@ -204,10 +204,10 @@ it("promotes nested wrappers under the nearest visible parent in depth-first ord
       state={snapshot(
         row("Parent"),
         { ...workflow, parentId: "Parent" },
-        row("Nested", { kind: "workflow", parentId: "Workflow", capture: capture() }),
-        row("delegate", { parentId: "Nested", index: 0 }),
+        row("Nested", { capture: capture(), kind: "workflow", parentId: "Workflow" }),
+        row("delegate", { index: 0, parentId: "Nested" }),
         row("Sibling", { parentId: "Workflow" }),
-        row("delegate-2", { label: "delegate", parentId: "Parent", index: 1 }),
+        row("delegate-2", { index: 1, label: "delegate", parentId: "Parent" }),
         row("Leaf workflow", { kind: "workflow" }),
       )}
     />,

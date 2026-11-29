@@ -17,27 +17,27 @@ export function retainCapture(
   return {
     ...older,
     ...newer,
-    task: newer.task ?? older.task,
     finalOutput: newer.finalOutput ?? older.finalOutput,
     messages: hasMessages ? newer.messages : older.messages,
     resolvedModel: newer.resolvedModel ?? older.resolvedModel,
+    task: newer.task ?? older.task,
     ...(newer.truncated || older.truncated
       ? {
           truncated: {
-            task:
-              (newer.task !== undefined ? newer.truncated?.task : older.truncated?.task) ?? false,
             finalOutput:
               (newer.finalOutput !== undefined
                 ? newer.truncated?.finalOutput
                 : older.truncated?.finalOutput) ?? false,
             messages: (hasMessages ? newer.truncated?.messages : older.truncated?.messages) ?? 0,
+            task:
+              (newer.task !== undefined ? newer.truncated?.task : older.truncated?.task) ?? false,
           },
         }
       : {}),
     ...(newer.status !== "captured"
       ? {
-          capturedAt: older.capturedAt,
           attemptedAt: newer.attemptedAt ?? newer.capturedAt,
+          capturedAt: older.capturedAt,
         }
       : {}),
   };

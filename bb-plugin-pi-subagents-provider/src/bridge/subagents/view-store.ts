@@ -30,8 +30,8 @@ const comparable = (state: ViewState) =>
   JSON.parse(
     JSON.stringify({
       ...state,
-      updatedAt: 0,
       rows: state.rows.map((row) => ({ ...row, observedAt: 0 })),
+      updatedAt: 0,
     }),
   );
 export function createViewStore(publish: (state: ViewState) => void, now = Date.now) {
@@ -47,13 +47,13 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
   let availability: ViewState["availability"] = "unavailable";
   let reason = "No supported child observation received";
   const snapshot = (): ViewState => ({
-    kind: VIEW_KIND,
-    version: 1,
-    updatedAt: now(),
     availability,
-    reason,
+    kind: VIEW_KIND,
     omitted,
+    reason,
     rows: [...rows.values()],
+    updatedAt: now(),
+    version: 1,
   });
   function cancelTimer() {
     timerToken += 1;
@@ -182,7 +182,6 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
     }
   }
   return {
-    snapshot,
     availability(value: ViewState["availability"], detail: string, owner?: ViewOwner) {
       if (
         retired ||
@@ -222,45 +221,45 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
         const id = JSON.stringify([owner.sessionId, "background", ...path, node.id]);
         const previous = rows.get(id);
         const projection: BackgroundRow = {
-          id,
-          parentId: parent?.id,
-          runId: node.id,
-          sessionId: owner.sessionId,
-          generation: owner.generation,
-          source: "background",
-          label: node.label,
-          kind: node.kind,
-          state: node.state,
-          startedAt: node.startedAt,
-          endedAt: node.endedAt,
           activity: describeObservedActivity({
             activityState: node.activity?.state,
             currentTool: node.activity?.currentTool,
           }),
+          endedAt: node.endedAt,
+          generation: owner.generation,
+          id,
           incomplete,
+          kind: node.kind,
+          label: node.label,
+          parentId: parent?.id,
+          runId: node.id,
+          sessionId: owner.sessionId,
+          source: "background",
+          startedAt: node.startedAt,
+          state: node.state,
         };
         const row: ViewRow = {
           ...projection,
-          observedAt: now(),
           capture: previous?.capture,
+          observedAt: now(),
         };
         // A step projection can hide a materialized workflow's canonical ID.
         // Its descendants cannot inherit the enclosing workflow's inspect address.
         if (!owningRun) {
           row.capture = {
-            status: "unavailable",
             capturedAt: previous?.capture?.capturedAt ?? now(),
             reason: "Canonical inspection owner is unavailable for this projected descendant",
+            status: "unavailable",
           };
         }
         observed.set(id, projection);
         const target: CaptureTarget | undefined = owningRun
           ? {
               ...owner,
-              id,
               asyncId: owningRun,
-              kind: node.kind,
               childId: canonical ? undefined : node.id,
+              id,
+              kind: node.kind,
               terminal: terminal(node.state),
             }
           : undefined;
@@ -270,7 +269,7 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
             (node.kind === "subagent" || (node.kind === "step" && node.id === "step:0"))) ||
             (parent === undefined && options.settledRoots?.has(node.id)));
         function retain(unchanged: boolean) {
-          if (put(row, { unchanged, retainParent: parent?.retain }) && target && !recapture) {
+          if (put(row, { retainParent: parent?.retain, unchanged }) && target && !recapture) {
             targets.push(target);
           }
         }
@@ -300,19 +299,17 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
       emit(options.foreground?.some((event) => event.final));
       return targets;
     },
-    foreground(
-      owner: ViewOwner,
-      details: unknown,
-      final: boolean,
-      assessment: ViewAssessment = { availability: "available", reason: "" },
-    ) {
-      if (!acceptOwner(owner)) {
+    capture(id: string, capture: Capture) {
+      if (retired) {
         return;
       }
-      availability = assessment.availability;
-      reason = assessment.reason;
-      putForeground(owner, details, final);
-      emit(final);
+      const row = rows.get(id);
+      if (!row) {
+        return;
+      }
+      // Failure records availability without deleting an earlier accepted output.
+      row.capture = retainCapture(capture, row.capture);
+      emit();
     },
     captureIfCurrent(target: CaptureTarget, capture: Capture) {
       if (retired || disposedOwners.has(ownerKey(target))) {
@@ -329,18 +326,6 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
       ) {
         return;
       }
-      row.capture = retainCapture(capture, row.capture);
-      emit();
-    },
-    capture(id: string, capture: Capture) {
-      if (retired) {
-        return;
-      }
-      const row = rows.get(id);
-      if (!row) {
-        return;
-      }
-      // Failure records availability without deleting an earlier accepted output.
       row.capture = retainCapture(capture, row.capture);
       emit();
     },
@@ -366,9 +351,24 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
       }
       emit(true);
     },
+    foreground(
+      owner: ViewOwner,
+      details: unknown,
+      final: boolean,
+      assessment: ViewAssessment = { availability: "available", reason: "" },
+    ) {
+      if (!acceptOwner(owner)) {
+        return;
+      }
+      availability = assessment.availability;
+      reason = assessment.reason;
+      putForeground(owner, details, final);
+      emit(final);
+    },
     retire() {
       retired = true;
       cancelTimer();
     },
+    snapshot,
   };
 }

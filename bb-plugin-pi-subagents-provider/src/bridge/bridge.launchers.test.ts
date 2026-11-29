@@ -14,8 +14,8 @@ let nextTurn = 0;
 
 beforeEach(async () => {
   harness = await startFakePiBridge({
-    prefix: "bb-pi-launchers-",
     initialize: true,
+    prefix: "bb-pi-launchers-",
   });
 });
 
@@ -33,12 +33,12 @@ async function startProbeThread(threadId: string): Promise<string> {
   const started = await harness.startThread(threadId, {
     dynamicTools: [
       {
-        name: "bb_probe",
         description: "A bb tool.",
         inputSchema: {
-          type: "object",
           properties: { value: { type: "string" } },
+          type: "object",
         },
+        name: "bb_probe",
       },
     ],
   });
@@ -49,15 +49,15 @@ async function startProbeThread(threadId: string): Promise<string> {
 function startTurn(threadId: string, providerThreadId: string, text: string): void {
   handleLine(
     JSON.stringify({
-      jsonrpc: "2.0",
       id: (nextId += 1),
+      jsonrpc: "2.0",
       method: "turn/start",
       params: {
-        threadId,
-        providerThreadId,
         clientRequestId: clientRequestId(),
-        input: [{ type: "text", text, mentions: [] }],
+        input: [{ mentions: [], text, type: "text" }],
         options: FULL_PERMISSION_OPTIONS,
+        providerThreadId,
+        threadId,
       },
     }),
   );
@@ -80,10 +80,10 @@ async function expectToolRoundTrip(
     .find((message) => message.method === "item/tool/call");
   handleLine(
     JSON.stringify({
-      jsonrpc: "2.0",
       id: toolCall?.id,
+      jsonrpc: "2.0",
       result: {
-        contentItems: [{ type: "inputText", text: `result-${value}` }],
+        contentItems: [{ text: `result-${value}`, type: "inputText" }],
         success: true,
       },
     }),
@@ -109,13 +109,13 @@ async function writeFakePiPackage(packageDirectory: string): Promise<string> {
 }
 
 it("reads the configured Pi command and validates its arguments", () => {
-  expect(resolvePiLaunch({})).toEqual({ command: "pi", args: [] });
+  expect(resolvePiLaunch({})).toEqual({ args: [], command: "pi" });
   expect(
     resolvePiLaunch({
       [PI_BRIDGE_COMMAND_ENV]: "custom-pi",
       [PI_BRIDGE_ARGS_ENV]: '["--flag","value with spaces"]',
     }),
-  ).toEqual({ command: "custom-pi", args: ["--flag", "value with spaces"] });
+  ).toEqual({ args: ["--flag", "value with spaces"], command: "custom-pi" });
   expect(() =>
     resolvePiLaunch({
       [PI_BRIDGE_COMMAND_ENV]: "pi",

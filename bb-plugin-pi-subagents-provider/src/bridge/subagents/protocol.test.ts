@@ -4,32 +4,32 @@ import { boundedJson, parseStatusReceipt } from "./protocol.js";
 const file = "/owned/session.jsonl";
 function receipt() {
   return {
-    sessionId: "owned",
-    sessionFile: file,
     ping: {
-      version: 1,
-      methods: ["ping", "status"],
-      session: { sessionId: "owned", sessionFile: file },
       capabilities: {
-        status: true,
         asyncStatusSnapshot: { kind: "pi-subagents.async-status-snapshot", version: 1 },
-        statusProjection: { version: 1, untargeted: "in-memory-when-ready", targeted: "executor" },
+        status: true,
+        statusProjection: { targeted: "executor", untargeted: "in-memory-when-ready", version: 1 },
       },
+      methods: ["ping", "status"],
+      session: { sessionFile: file, sessionId: "owned" },
+      version: 1,
     },
+    sessionFile: file,
+    sessionId: "owned",
     status: {
       asyncSnapshot: {
-        kind: "pi-subagents.async-status-snapshot",
-        version: 1,
-        generatedAt: 1,
         caps: {
-          maxRuns: 20,
-          maxDepth: 3,
           maxChildrenPerNode: 8,
-          maxStringLength: 160,
+          maxDepth: 3,
+          maxRuns: 20,
           maxSerializedBytes: 32768,
+          maxStringLength: 160,
         },
-        omitted: { runs: 0, children: 0, byteLimitExceeded: false },
+        generatedAt: 1,
+        kind: "pi-subagents.async-status-snapshot",
+        omitted: { byteLimitExceeded: false, children: 0, runs: 0 },
         runs: [{ id: "owned-run", kind: "subagent", label: "reviewer", state: "running" }],
+        version: 1,
       },
     },
   };
@@ -68,16 +68,16 @@ it("rejects row/count limits, unknown execution states, and truncated identities
     {
       runs: [
         {
-          id: "run",
-          kind: "subagent",
-          label: "reviewer",
-          state: "complete",
           children: Array.from({ length: 9 }, (_, i) => ({
             id: `child-${i}`,
             kind: "subagent",
             label: "child",
             state: "running",
           })),
+          id: "run",
+          kind: "subagent",
+          label: "reviewer",
+          state: "complete",
         },
       ],
     },
@@ -96,18 +96,18 @@ it.each(["step", "host-step"])(
   (kind) => {
     const r = receipt();
     const step = (children: unknown[] = []) => ({
+      children,
       id: "step:0",
       kind,
       label: "step",
       state: "complete",
-      children,
     });
     const nested = {
+      children: [step()],
       id: "nested",
       kind: "subagent",
       label: "nested",
       state: "running",
-      children: [step()],
     };
     const parse = (children: unknown[]) =>
       parseStatusReceipt(

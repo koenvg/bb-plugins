@@ -4,8 +4,8 @@ import { createViewStore } from "./view-store.js";
 import type { ViewState } from "../../subagents-contract.js";
 
 const sessionFile = "/owned/session";
-const owner = { sessionId: "pi", sessionFile, generation: 1 };
-const node = { id: "run", label: "reader", kind: "subagent", state: "running" } as const;
+const owner = { generation: 1, sessionFile, sessionId: "pi" };
+const node = { id: "run", kind: "subagent", label: "reader", state: "running" } as const;
 
 it("cannot publish a late unavailable assessment after disposal or poison a reused store", async () => {
   const states: ViewState[] = [];
@@ -15,16 +15,16 @@ it("cannot publish a late unavailable assessment after disposal or poison a reus
   );
   let reject!: (error: Error) => void;
   const observation = createSubagentObservation({
-    generation: 1,
-    sessionFile,
-    view,
     emit() {},
+    generation: 1,
     reconcile: () =>
       (() => {
         const { promise, reject: fail } = Promise.withResolvers<unknown>();
         reject = fail;
         return promise;
       })(),
+    sessionFile,
+    view,
   });
   const pending = observation.refresh();
   observation.dispose("replacement");
@@ -47,11 +47,11 @@ it("keeps the prior owner usable after a replacement fails before receiving stat
   );
   view.background(owner, [node], false);
   const failed = createSubagentObservation({
+    emit() {},
     generation: 2,
+    reconcile: () => Promise.try(() => undefined),
     sessionFile,
     view,
-    emit() {},
-    reconcile: () => Promise.try(() => undefined),
   });
   failed.dispose("exit");
   expect(states.at(-1)).toMatchObject({

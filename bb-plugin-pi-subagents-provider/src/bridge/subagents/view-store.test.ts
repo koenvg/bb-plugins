@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import { createViewStore } from "./view-store.js";
 import { parseViewState } from "../../subagents-contract.js";
 
-const owner = { sessionId: "pi", sessionFile: "/owned/session", generation: 1 };
+const owner = { generation: 1, sessionFile: "/owned/session", sessionId: "pi" };
 
 it("preserves both maximum-length activity fields and legacy version-1 activity", () => {
   const view = createViewStore(
@@ -15,11 +15,11 @@ it("preserves both maximum-length activity fields and legacy version-1 activity"
     owner,
     [
       {
+        activity: { currentTool: "工".repeat(160), state: "界".repeat(160) },
         id: "bounded",
         kind: "subagent",
         label: "reader",
         state: "running",
-        activity: { state: "界".repeat(160), currentTool: "工".repeat(160) },
       },
     ],
     false,
@@ -30,7 +30,7 @@ it("preserves both maximum-length activity fields and legacy version-1 activity"
   expect(state).toMatchObject({
     availability: "available",
     omitted: 0,
-    rows: [{ state: "running", activity }],
+    rows: [{ activity, state: "running" }],
   });
   expect(activity.length).toBeLessThanOrEqual(384);
   expect(parseViewState(state)).toEqual(state);
@@ -56,45 +56,45 @@ it("keeps parent-scoped steps, canonical nested identities and known outcomes on
     () => 10,
   );
   const tree = {
-    id: "root",
-    kind: "workflow",
-    label: "review",
-    state: "complete",
     children: [
       {
-        id: "step:0",
-        kind: "step",
-        label: "outer",
-        state: "complete",
         children: [
           {
+            activity: { currentTool: "bash", state: "needs_attention" },
+            children: [{ id: "step:0", kind: "step", label: "inner", state: "running" }],
             id: "child",
             kind: "subagent",
             label: "nested",
             state: "running",
-            activity: { state: "needs_attention", currentTool: "bash" },
-            children: [{ id: "step:0", kind: "step", label: "inner", state: "running" }],
           },
         ],
+        id: "step:0",
+        kind: "step",
+        label: "outer",
+        state: "complete",
       },
     ],
+    id: "root",
+    kind: "workflow",
+    label: "review",
+    state: "complete",
   };
   const targets = v.background(owner, [tree as never], false);
   expect(v.snapshot().rows).toHaveLength(4);
   expect(new Set(v.snapshot().rows.map((r) => r.id)).size).toBe(4);
   expect(targets.find((t) => t.childId === "step:0" && t.asyncId === "child")).toBeDefined();
   v.capture((targets[0] ?? missingValue("Expected targets[0]")).id, {
-    status: "timeout",
     capturedAt: 10,
     reason: "No reply",
+    status: "timeout",
   });
   expect(
     (v.snapshot().rows.find((r) => r.runId === "root") ?? missingValue("Expected a non-null value"))
       .state,
   ).toBe("complete");
   expect(v.snapshot().rows.find((r) => r.runId === "child")).toMatchObject({
-    state: "running",
     activity: "Last observed activity: Needs attention · Reported tool: bash",
+    state: "running",
   });
 });
 it("foreground partial/final rows use published indices, not positions, and preserve output on disposal", () => {
@@ -104,17 +104,17 @@ it("foreground partial/final rows use published indices, not positions, and pres
   );
   const details = {
     mode: "parallel",
+    results: [{ agent: "a", exitCode: 0, finalOutput: "answer", index: 4, task: "task" }],
     runId: "fg",
-    results: [{ index: 4, agent: "a", task: "task", finalOutput: "answer", exitCode: 0 }],
   };
   v.foreground(owner, details, false);
   const id = (v.snapshot().rows[0] ?? missingValue("Expected v.snapshot().rows[0]")).id;
   v.foreground(owner, details, true);
   expect(v.snapshot().rows).toHaveLength(1);
   expect(v.snapshot().rows[0]).toMatchObject({
+    capture: { finalOutput: "answer" },
     id,
     state: "complete",
-    capture: { finalOutput: "answer" },
   });
   v.dispose(owner, "exit");
   expect(
@@ -134,20 +134,20 @@ it("coalesces equal snapshots, preserves capture time on failure and stays withi
   v.background(owner, [node], false);
   expect(states).toHaveLength(1);
   v.capture((targets[0] ?? missingValue("Expected targets[0]")).id, {
-    status: "captured",
     capturedAt: 1,
     finalOutput: "answer",
+    status: "captured",
   });
   v.capture((targets[0] ?? missingValue("Expected targets[0]")).id, {
-    status: "timeout",
     capturedAt: 2,
     reason: "No reply",
+    status: "timeout",
   });
   expect(
     (v.snapshot().rows[0] ?? missingValue("Expected v.snapshot().rows[0]")).capture,
   ).toMatchObject({
-    capturedAt: 1,
     attemptedAt: 2,
+    capturedAt: 1,
     finalOutput: "answer",
   });
   for (let i = 0; i < 150; i += 1) {
@@ -164,20 +164,20 @@ it("does not guess the owner of materialized inner workflow lanes with repeated 
   );
   const roots = [
     {
-      id: "outer",
-      kind: "workflow",
-      label: "outer",
-      state: "complete",
       children: [
         {
+          children: [{ id: "same-key", kind: "step", label: "inner", state: "complete" }],
           id: "lane",
           kind: "step",
           label: "materialized",
           state: "complete",
-          children: [{ id: "same-key", kind: "step", label: "inner", state: "complete" }],
         },
         { id: "same-key", kind: "step", label: "outer different output", state: "complete" },
       ],
+      id: "outer",
+      kind: "workflow",
+      label: "outer",
+      state: "complete",
     },
   ] as const;
   const targets = v.background(owner, roots as unknown as RunNode[], false);
@@ -185,9 +185,9 @@ it("does not guess the owner of materialized inner workflow lanes with repeated 
   const outerTarget =
     targets.find((t) => t.childId === "same-key") ?? missingValue("Expected a non-null value");
   v.capture(outerTarget.id, {
-    status: "captured",
     capturedAt: 1,
     finalOutput: "outer answer, not the inner result",
+    status: "captured",
   });
   expect(v.snapshot().rows.find((r) => r.label === "inner")?.capture?.finalOutput).toBeUndefined();
   expect(
@@ -206,45 +206,45 @@ it("preserves foreground enrichment when newer detail lacks it, and isolates ses
   );
   const details = {
     mode: "single",
-    runId: "r",
     results: [
       {
-        index: 0,
         agent: "a",
         exitCode: 0,
-        task: "task",
         finalOutput: "answer",
+        index: 0,
         messages: [
-          { role: "assistant", provider: "child-provider", model: "child-model", content: "text" },
-          { role: "toolResult", toolName: "bash", isError: true, content: "denied" },
+          { content: "text", model: "child-model", provider: "child-provider", role: "assistant" },
+          { content: "denied", isError: true, role: "toolResult", toolName: "bash" },
         ],
+        task: "task",
       },
     ],
+    runId: "r",
   };
   v.foreground(owner, details, true);
   const id = (v.snapshot().rows[0] ?? missingValue("Expected v.snapshot().rows[0]")).id;
-  const model = { provider: "child-provider", model: "child-model", capturedAt: 2 };
+  const model = { capturedAt: 2, model: "child-model", provider: "child-provider" };
   clock = 10;
-  v.foreground(owner, { ...details, results: [{ index: 0, agent: "a", exitCode: 0 }] }, true);
+  v.foreground(owner, { ...details, results: [{ agent: "a", exitCode: 0, index: 0 }] }, true);
   expect(
     (v.snapshot().rows[0] ?? missingValue("Expected v.snapshot().rows[0]")).capture,
   ).toMatchObject({
-    resolvedModel: model,
     capturedAt: 10,
     finalOutput: "answer",
+    resolvedModel: model,
   });
-  v.capture(id, { status: "timeout", capturedAt: 12 });
+  v.capture(id, { capturedAt: 12, status: "timeout" });
   expect(
     (v.snapshot().rows[0] ?? missingValue("Expected v.snapshot().rows[0]")).capture,
   ).toMatchObject({
-    resolvedModel: model,
-    capturedAt: 10,
     attemptedAt: 12,
-    messages: [{ kind: "text" }, { name: "bash", isError: true }],
+    capturedAt: 10,
+    messages: [{ kind: "text" }, { isError: true, name: "bash" }],
+    resolvedModel: model,
   });
   v.foreground(
     { ...owner, sessionId: "other" },
-    { ...details, results: [{ index: 0, agent: "a" }] },
+    { ...details, results: [{ agent: "a", index: 0 }] },
     true,
   );
   expect(
@@ -271,28 +271,28 @@ it("rejects late captures for the same row ID in a newer generation and retains 
   const old = view.background(owner, [node], false)[0] ?? missingValue("Expected a non-null value");
   view.background({ ...owner, generation: 2 }, [node], false);
   view.captureIfCurrent(old, {
-    status: "captured",
     capturedAt: 1,
-    resolvedModel: { provider: "old", model: "old", capturedAt: 1 },
+    resolvedModel: { capturedAt: 1, model: "old", provider: "old" },
+    status: "captured",
   });
   expect(
     (view.snapshot().rows[0] ?? missingValue("Expected view.snapshot().rows[0]")).capture,
   ).toBeUndefined();
   const target = { ...old, generation: 2 };
-  const model = { provider: "new", model: "new", capturedAt: 8 };
+  const model = { capturedAt: 8, model: "new", provider: "new" };
   view.captureIfCurrent(target, {
-    status: "captured",
     capturedAt: 10,
-    resolvedModel: model,
     finalOutput: "answer",
+    resolvedModel: model,
+    status: "captured",
   });
-  view.captureIfCurrent(target, { status: "timeout", capturedAt: 20 });
+  view.captureIfCurrent(target, { capturedAt: 20, status: "timeout" });
   expect(
     (view.snapshot().rows[0] ?? missingValue("Expected view.snapshot().rows[0]")).capture,
   ).toMatchObject({
-    resolvedModel: model,
-    capturedAt: 10,
     attemptedAt: 20,
+    capturedAt: 10,
     finalOutput: "answer",
+    resolvedModel: model,
   });
 });

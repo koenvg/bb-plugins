@@ -17,8 +17,8 @@ let commandLogPath: string;
 
 beforeEach(async () => {
   harness = await startFakePiBridge({
-    prefix: "bb-pi-settings-",
     initialize: true,
+    prefix: "bb-pi-settings-",
   });
   commandLogPath = join(harness.workspaceDir, "commands.log");
   vi.stubEnv("FAKE_PI_COMMAND_LOG", commandLogPath);
@@ -39,10 +39,10 @@ it(
   async () => {
     const threadId = "thr_settings";
     const start = await harness.request(1, "thread/start", {
-      threadId,
       cwd: harness.workspaceDir,
       instructionMode: "append",
       options: OPTIONS,
+      threadId,
     });
     const providerThreadId = (start.result as { providerThreadId?: unknown }).providerThreadId;
     expect(typeof providerThreadId).toBe("string");
@@ -51,45 +51,45 @@ it(
     }
     expect(providerThreadId).toMatch(/^pi_/u);
     await harness.request(2, "turn/start", {
-      threadId,
-      providerThreadId,
       clientRequestId: "creq_ab23456789",
-      input: [{ type: "text", text: "hello", mentions: [] }],
+      input: [{ mentions: [], text: "hello", type: "text" }],
       options: OPTIONS,
+      providerThreadId,
+      threadId,
     });
     let seen = await harness.waitForTurnBoundary(threadId, 0);
     await harness.request(3, "turn/start", {
-      threadId,
-      providerThreadId,
       clientRequestId: "creq_cd23456789",
-      input: [{ type: "text", text: "again", mentions: [] }],
+      input: [{ mentions: [], text: "again", type: "text" }],
       options: {
         ...OPTIONS,
         model: "fake-provider/fake-model",
         reasoningLevel: "low",
       },
+      providerThreadId,
+      threadId,
     });
     seen = await harness.waitForTurnBoundary(threadId, seen);
     await harness.request(4, "thread/stop", {
-      threadId,
-      providerThreadId,
-      intent: "release",
       activeTurnId: null,
+      intent: "release",
+      providerThreadId,
+      threadId,
     });
     const resume = await harness.request(5, "thread/resume", {
-      threadId,
-      providerThreadId,
       cwd: harness.workspaceDir,
       instructionMode: "append",
       options: { ...OPTIONS, model: "fake-provider/fake-model" },
+      providerThreadId,
+      threadId,
     });
     expect(resume.result).toMatchObject({ providerThreadId });
     const fork = await harness.request(6, "thread/fork", {
-      threadId: "thr_settings_fork",
       cwd: harness.workspaceDir,
-      sourceProviderThreadId: providerThreadId,
-      options: OPTIONS,
       instructionMode: "append",
+      options: OPTIONS,
+      sourceProviderThreadId: providerThreadId,
+      threadId: "thr_settings_fork",
     });
     void fork;
 

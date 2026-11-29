@@ -9,9 +9,9 @@ it.each([{}, { aborted: false }])("does not infer interruption from prose: %j", 
   expect(
     runSettlementError(event, [
       {
+        content: "I was aborted; continue?",
         role: "assistant",
         stopReason: "stop",
-        content: "I was aborted; continue?",
       },
     ]),
   ).toBeUndefined();
@@ -66,7 +66,7 @@ it.each([
 });
 
 it("the installed official runtime exports VERSION and types agent_settled", () => {
-  const event: AgentSessionEvent = { type: "agent_settled", aborted: false };
+  const event: AgentSessionEvent = { aborted: false, type: "agent_settled" };
   expect(event.type).toBe("agent_settled");
   const definition = BB_PI_EXTENSION_SOURCE.match(
     /function supportsAgentSettlement\(version\) \{[\s\S]*?\n\}/,

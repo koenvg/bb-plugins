@@ -6,10 +6,10 @@ it.each(["26.0.0", "26.3.0", "26.12.1", "26.99.99"])(
   async (nodeVersion) => {
     const base = "a".repeat(40);
     const baseline = {
-      schemaVersion: 1,
-      repository: "https://github.com/get-bb/bb.git",
       branch: "main",
+      repository: "https://github.com/get-bb/bb.git",
       revision: base,
+      schemaVersion: 1,
       sourcePath: "plugins/provider-pi",
       watchedContractPaths: ["packages/plugin-sdk"],
     };
@@ -17,28 +17,28 @@ it.each(["26.0.0", "26.3.0", "26.12.1", "26.99.99"])(
     const output = await checkerCommand(
       ["--source", "/owned/fixture", "--project", "proj_fixture"],
       {
-        readBaseline,
+        nodeVersion,
         now: () => 0,
         projectId: "proj_fixture",
-        nodeVersion,
+        readBaseline,
         transport: (p) =>
           Promise.try(() => ({
-            status: 200,
-            next: false,
             data: p.includes("branches")
               ? { commit: { sha: base } }
               : {
-                  status: "identical",
-                  base_commit: { sha: base },
-                  merge_base_commit: { sha: base },
-                  total_commits: 0,
                   ahead_by: 0,
+                  base_commit: { sha: base },
                   commits: [],
+                  merge_base_commit: { sha: base },
+                  status: "identical",
+                  total_commits: 0,
                 },
+            next: false,
+            status: 200,
           })),
       },
     );
-    expect(output).toEqual({ exitCode: 0, stdout: "", stderr: "" });
+    expect(output).toEqual({ exitCode: 0, stderr: "", stdout: "" });
     expect(readBaseline).toHaveBeenCalledWith("/owned/fixture");
   },
 );
@@ -56,10 +56,10 @@ it.each([
     const transport = vi.fn();
     const readBaseline = vi.fn();
     const output = await checkerCommand(args, {
-      transport,
-      readBaseline,
       nodeVersion,
       projectId: "proj_fixture",
+      readBaseline,
+      transport,
     });
     expect(output.exitCode).toBe(1);
     expect(output.stderr).toContain("inconclusive");

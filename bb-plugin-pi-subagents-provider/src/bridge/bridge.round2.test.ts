@@ -11,8 +11,8 @@ let nextId = 1000;
 
 beforeEach(async () => {
   harness = await startFakePiBridge({
-    prefix: "bb-pi-round2-",
     initialize: true,
+    prefix: "bb-pi-round2-",
     processLog: true,
   });
 });
@@ -41,15 +41,15 @@ function providerThreadIdFor(threadId: string): string {
 function turnStart(threadId: string, text: string, clientRequestId: string): void {
   handleLine(
     JSON.stringify({
-      jsonrpc: "2.0",
       id: (nextId += 1),
+      jsonrpc: "2.0",
       method: "turn/start",
       params: {
-        threadId,
-        providerThreadId: providerThreadIdFor(threadId),
         clientRequestId,
-        input: [{ type: "text", text, mentions: [] }],
+        input: [{ mentions: [], text, type: "text" }],
         options: FULL_PERMISSION_OPTIONS,
+        providerThreadId: providerThreadIdFor(threadId),
+        threadId,
       },
     }),
   );
@@ -63,12 +63,12 @@ it("a child that dies mid-run does not take the bridge down: the next write is a
   turnStart(threadId, "/die", "creq_ab23456789");
   await harness.waitForDelta(threadId, (d) => d.kind === "turn.boundary" && d.status === "failed");
   const steer = await harness.request((nextId += 1), "turn/steer", {
-    threadId,
-    providerThreadId: providerThreadIdFor(threadId),
-    expectedTurnId: "turn-1",
     clientRequestId: "creq_cd23456789",
-    input: [{ type: "text", text: "still there?", mentions: [] }],
+    expectedTurnId: "turn-1",
+    input: [{ mentions: [], text: "still there?", type: "text" }],
     options: FULL_PERMISSION_OPTIONS,
+    providerThreadId: providerThreadIdFor(threadId),
+    threadId,
   });
   expect(steer.error).toMatchObject({
     message: expect.stringMatching(/No active Pi session|pi exited/u),
@@ -97,46 +97,46 @@ it("refuses a manual compaction while pi reports a run still streaming", async (
   turnStart(threadId, "/hold", "creq_ab23456789");
   await harness.waitForDelta(threadId, (d) => d.kind === "turn.open");
   await harness.request((nextId += 1), "turn/steer", {
-    threadId,
-    providerThreadId: providerThreadIdFor(threadId),
-    expectedTurnId: "turn-1",
     clientRequestId: "creq_cd23456789",
-    input: [{ type: "text", text: "go", mentions: [] }],
+    expectedTurnId: "turn-1",
+    input: [{ mentions: [], text: "go", type: "text" }],
     options: FULL_PERMISSION_OPTIONS,
+    providerThreadId: providerThreadIdFor(threadId),
+    threadId,
   });
   await harness.waitForDelta(threadId, (d) => d.kind === "turn.boundary");
   const before = harness.deltasOf(threadId).length;
   handleLine(
     JSON.stringify({
-      jsonrpc: "2.0",
       id: (nextId += 1),
+      jsonrpc: "2.0",
       method: "turn/start",
       params: {
-        threadId,
-        providerThreadId: providerThreadIdFor(threadId),
         clientRequestId: "creq_ef23456789",
         input: [
           {
-            type: "text",
-            text: "/compact",
             mentions: [
               {
-                start: 0,
                 end: 8,
                 resource: {
-                  kind: "command",
-                  trigger: "/",
-                  name: "compact",
-                  source: "command",
-                  origin: "builtin",
-                  label: "compact",
                   argumentHint: null,
+                  kind: "command",
+                  label: "compact",
+                  name: "compact",
+                  origin: "builtin",
+                  source: "command",
+                  trigger: "/",
                 },
+                start: 0,
               },
             ],
+            text: "/compact",
+            type: "text",
           },
         ],
         options: FULL_PERMISSION_OPTIONS,
+        providerThreadId: providerThreadIdFor(threadId),
+        threadId,
       },
     }),
   );
@@ -146,10 +146,10 @@ it("refuses a manual compaction while pi reports a run still streaming", async (
     .slice(before)
     .find((d) => d.kind === "turn.boundary");
   expect(boundary).toMatchObject({
-    status: "failed",
     error: {
       message: expect.stringContaining("Cannot compact context while Pi is processing a turn"),
     },
+    status: "failed",
   });
   expect(
     harness
@@ -166,15 +166,15 @@ it("a steer consumed by the run is reported accepted and named in the reply", as
   turnStart(threadId, "/hold", "creq_ab23456789");
   await harness.waitForDelta(threadId, (d) => d.kind === "turn.open");
   const steer = await harness.request((nextId += 1), "turn/steer", {
-    threadId,
-    providerThreadId: providerThreadIdFor(threadId),
-    expectedTurnId: "turn-1",
     clientRequestId: "creq_cd23456789",
+    expectedTurnId: "turn-1",
     input: [
-      { type: "text", text: "take the left path", mentions: [] },
-      { type: "localFile", path: filePath },
+      { mentions: [], text: "take the left path", type: "text" },
+      { path: filePath, type: "localFile" },
     ],
     options: FULL_PERMISSION_OPTIONS,
+    providerThreadId: providerThreadIdFor(threadId),
+    threadId,
   });
   expect(steer.result).toMatchObject({ threadId });
   await harness.waitForDelta(threadId, (d) => d.kind === "turn.boundary");
@@ -202,12 +202,12 @@ it("a steer's ack precedes the event pi wrote in the same chunk as the prompt re
   turnStart(threadId, "/hold", "creq_ab23456789");
   await harness.waitForDelta(threadId, (d) => d.kind === "turn.open");
   const steer = await harness.request((nextId += 1), "turn/steer", {
-    threadId,
-    providerThreadId: providerThreadIdFor(threadId),
-    expectedTurnId: "turn-1",
     clientRequestId: "creq_cd23456789",
-    input: [{ type: "text", text: "take the left path", mentions: [] }],
+    expectedTurnId: "turn-1",
+    input: [{ mentions: [], text: "take the left path", type: "text" }],
     options: FULL_PERMISSION_OPTIONS,
+    providerThreadId: providerThreadIdFor(threadId),
+    threadId,
   });
   expect(steer.result).toMatchObject({ threadId });
   await harness.waitForDelta(threadId, (d) => d.kind === "turn.boundary");
@@ -248,16 +248,16 @@ it("a steer still queued when the run ends is reported dropped through the deliv
   await harness.waitForDelta(threadId, (d) => d.kind === "turn.open");
   handleLine(
     JSON.stringify({
-      jsonrpc: "2.0",
       id: (nextId += 1),
+      jsonrpc: "2.0",
       method: "turn/steer",
       params: {
-        threadId,
-        providerThreadId: providerThreadIdFor(threadId),
-        expectedTurnId: "turn-1",
         clientRequestId: "creq_cd23456789",
-        input: [{ type: "text", text: "never consumed", mentions: [] }],
+        expectedTurnId: "turn-1",
+        input: [{ mentions: [], text: "never consumed", type: "text" }],
         options: FULL_PERMISSION_OPTIONS,
+        providerThreadId: providerThreadIdFor(threadId),
+        threadId,
       },
     }),
   );
@@ -268,8 +268,8 @@ it("a steer still queued when the run ends is reported dropped through the deliv
   }
   const error = harness.messages.find((m) => m.method === "error");
   expect(error?.params).toMatchObject({
-    threadId,
     message: expect.stringContaining("Pi turn ended before steer was consumed"),
+    threadId,
   });
   expect(
     harness
@@ -356,9 +356,9 @@ it("reports a bash call's cwd as the thread's working directory, never an empty 
   await harness.waitForDelta(threadId, (d) => d.kind === "item.close");
   const opened = harness.deltasOf(threadId).find((d) => d.kind === "item.open");
   expect(opened?.item).toMatchObject({
-    type: "command",
     command: "ls",
     cwd: harness.workspaceDir,
+    type: "command",
   });
   expect(JSON.stringify(harness.deltasOf(threadId))).not.toContain('"cwd":""');
 }, 90_000);

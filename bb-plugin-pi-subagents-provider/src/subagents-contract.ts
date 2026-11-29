@@ -7,6 +7,30 @@ export const VIEW_BYTES = 65_536;
 export const LEGACY_VIEW_BYTES = 256 * 1024;
 const count = z.number().int().nonnegative().max(8_640_000_000_000_000);
 export const captureSchema = z.object({
+  attemptedAt: count.optional(),
+  capturedAt: count,
+  finalOutput: z.string().max(8000).optional(),
+  messages: z
+    .array(
+      z.object({
+        isError: z.boolean().optional(),
+        kind: z.enum(["text", "toolCall", "toolResult"]),
+        name: z.string().min(1).max(160).optional(),
+        role: z.string().max(80),
+        text: z.string().max(1000),
+        textTruncated: z.boolean().optional(),
+      }),
+    )
+    .max(20)
+    .optional(),
+  reason: z.string().max(500).optional(),
+  resolvedModel: z
+    .object({
+      capturedAt: count,
+      model: z.string().min(1).max(256),
+      provider: z.string().min(1).max(160),
+    })
+    .optional(),
   status: z.enum([
     "captured",
     "pending",
@@ -16,43 +40,27 @@ export const captureSchema = z.object({
     "timeout",
     "stale",
   ]),
-  capturedAt: count,
-  reason: z.string().max(500).optional(),
   task: z.string().max(2000).optional(),
-  attemptedAt: count.optional(),
-  finalOutput: z.string().max(8000).optional(),
-  resolvedModel: z
-    .object({
-      provider: z.string().min(1).max(160),
-      model: z.string().min(1).max(256),
-      capturedAt: count,
-    })
-    .optional(),
-  messages: z
-    .array(
-      z.object({
-        role: z.string().max(80),
-        kind: z.enum(["text", "toolCall", "toolResult"]),
-        text: z.string().max(1000),
-        textTruncated: z.boolean().optional(),
-        name: z.string().min(1).max(160).optional(),
-        isError: z.boolean().optional(),
-      }),
-    )
-    .max(20)
-    .optional(),
-  truncated: z.object({ task: z.boolean(), finalOutput: z.boolean(), messages: count }).optional(),
+  truncated: z.object({ finalOutput: z.boolean(), messages: count, task: z.boolean() }).optional(),
 });
 export type Capture = z.infer<typeof captureSchema>;
 export const rowSchema = z.object({
+  activity: z.string().max(384).optional(),
+  capture: captureSchema.optional(),
+  durationMs: count.optional(),
+  endedAt: count.optional(),
+  generation: count,
   id: z.string().min(1).max(1800),
+  incomplete: z.boolean(),
+  index: count.optional(),
+  kind: z.enum(["subagent", "workflow", "step", "host-step"]),
+  label: z.string().max(160),
+  observedAt: count,
   parentId: z.string().max(1800).optional(),
   runId: z.string().min(1).max(160),
   sessionId: z.string().min(1).max(4096),
-  generation: count,
   source: z.enum(["background", "foreground"]),
-  label: z.string().max(160),
-  kind: z.enum(["subagent", "workflow", "step", "host-step"]),
+  startedAt: count.optional(),
   state: z.enum([
     "queued",
     "running",
@@ -65,30 +73,22 @@ export const rowSchema = z.object({
     "unknown",
     "detached",
   ]),
-  index: count.optional(),
-  startedAt: count.optional(),
-  endedAt: count.optional(),
-  durationMs: count.optional(),
-  activity: z.string().max(384).optional(),
-  incomplete: z.boolean(),
-  observedAt: count,
-  capture: captureSchema.optional(),
 });
 export type ViewRow = z.infer<typeof rowSchema>;
 export const viewSchema = z.object({
-  kind: z.literal(VIEW_KIND),
-  version: z.literal(1),
-  updatedAt: count,
   availability: z.enum(["available", "unavailable", "unsupported"]),
-  reason: z.string().max(500),
+  kind: z.literal(VIEW_KIND),
   omitted: count,
+  reason: z.string().max(500),
   rows: z.array(rowSchema).max(128),
+  updatedAt: count,
+  version: z.literal(1),
 });
 export type ViewState = z.infer<typeof viewSchema>;
 /** Browser-safe validation before recursive schema parsing. Unknown fields are bounded too. */
 export function boundedValue(value: unknown, bytes: number): boolean {
   try {
-    const pending: { value: unknown; depth: number }[] = [{ value, depth: 0 }];
+    const pending: { value: unknown; depth: number }[] = [{ depth: 0, value }];
     let nodes = 0;
     while (pending.length) {
       const item = pending.pop();
@@ -101,7 +101,7 @@ export function boundedValue(value: unknown, bytes: number): boolean {
       }
       if (item.value && typeof item.value === "object") {
         for (const child of Object.values(item.value)) {
-          pending.push({ value: child, depth: item.depth + 1 });
+          pending.push({ depth: item.depth + 1, value: child });
         }
       }
     }

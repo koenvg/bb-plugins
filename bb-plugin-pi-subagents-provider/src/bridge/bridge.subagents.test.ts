@@ -22,8 +22,8 @@ async function start(hold = false) {
     vi.stubEnv("FAKE_PI_SUBAGENT_HOLD", "1");
   }
   harness = await startFakePiBridge({
-    prefix: "bb-pi-subagent-",
     initialize: true,
+    prefix: "bb-pi-subagent-",
     processLog: true,
     ...(process.env.FAKE_PI_SESSION_MODEL === "1"
       ? { sessionDir: (path: string) => join(realpathSync(path), "sessions") }
@@ -32,20 +32,20 @@ async function start(hold = false) {
   const response = await harness.startThread("thr_owned");
   const providerThreadId = (response.result as { providerThreadId: string }).providerThreadId;
   await harness.request(1001, "turn/start", {
-    threadId: "thr_owned",
-    providerThreadId,
     clientRequestId: "creq_ab23456789",
-    input: [{ type: "text", text: "/observe-background", mentions: [] }],
+    input: [{ mentions: [], text: "/observe-background", type: "text" }],
     options: FULL_PERMISSION_OPTIONS,
+    providerThreadId,
+    threadId: "thr_owned",
   });
   await harness.waitForTurnBoundary("thr_owned");
   return { harness, providerThreadId };
 }
 function assembled(h: FakePiBridgeHarness) {
-  const assembler = createAssembler({ providerId: "pi-subagents", progressThrottleMs: 0 });
+  const assembler = createAssembler({ progressThrottleMs: 0, providerId: "pi-subagents" });
   const events = assembler.assemble({
-    threadId: "thr_owned",
     deltas: h.deltasOf("thr_owned").map((d) => threadDeltaSchema.parse(d)),
+    threadId: "thr_owned",
   });
   const items = events.flatMap((e) =>
     "item" in e && e.item.type === "backgroundTask" ? [e.item] : [],
@@ -74,43 +74,43 @@ function hasOwnedFinalCapture(delta: Record<string, unknown>, sessionId: string)
 }
 it("does not let retained history, another child or partial capture satisfy the final-result wait", () => {
   const row: ViewRow = {
-    id: "old",
-    sessionId: "earlier-session",
+    capture: { capturedAt: 1, finalOutput: "Owned final answer", status: "captured" },
     generation: 1,
-    runId: "owned-run-1",
-    source: "background",
-    label: "reader",
-    kind: "subagent",
-    state: "complete",
+    id: "old",
     incomplete: false,
+    kind: "subagent",
+    label: "reader",
     observedAt: 1,
-    capture: { status: "captured", capturedAt: 1, finalOutput: "Owned final answer" },
+    runId: "owned-run-1",
+    sessionId: "earlier-session",
+    source: "background",
+    state: "complete",
   };
   const delta = {
-    kind: "extension.state",
     extensionKind: VIEW_EXTENSION_KIND,
+    kind: "extension.state",
     payload: {
-      kind: VIEW_KIND,
-      version: 1,
-      updatedAt: 1,
       availability: "available",
-      reason: "",
+      kind: VIEW_KIND,
       omitted: 0,
+      reason: "",
       rows: [row],
+      updatedAt: 1,
+      version: 1,
     },
   };
   expect(hasOwnedFinalCapture(delta, "current-session")).toBe(false);
   const current = {
     ...row,
+    capture: { capturedAt: 1, status: "captured" },
     id: "current",
     sessionId: "current-session",
-    capture: { status: "captured", capturedAt: 1 },
   } as ViewRow;
   delta.payload.rows = [row, current];
   expect(hasOwnedFinalCapture(delta, "current-session")).toBe(false);
-  delta.payload.rows = [row, { ...current, runId: "another-run", capture: row.capture }];
+  delta.payload.rows = [row, { ...current, capture: row.capture, runId: "another-run" }];
   expect(hasOwnedFinalCapture(delta, "current-session")).toBe(false);
-  delta.payload.rows = [row, { ...current, state: "running", capture: row.capture }];
+  delta.payload.rows = [row, { ...current, capture: row.capture, state: "running" }];
   expect(hasOwnedFinalCapture(delta, "current-session")).toBe(false);
   delta.payload.rows = [row, { ...current, capture: row.capture }];
   expect(hasOwnedFinalCapture(delta, "current-session")).toBe(true);
@@ -142,10 +142,10 @@ it("assembles background activity after parent idle and settles once with the sa
   }
   expect(opened.size).toBe(1);
   expect(active.items.at(-1)).toMatchObject({
+    skipTranscript: false,
     status: "pending",
     taskStatus: "running",
     taskType: "local_subagent",
-    skipTranscript: false,
   });
   expect((active.items.at(-1) ?? missingValue("Expected active.items.at(-1)")).summary).toContain(
     "read",
@@ -194,10 +194,10 @@ it.each(["release", "exit", "replacement"])(
       await h.startThread("thr_owned");
     } else {
       await h.request(1002, "thread/stop", {
-        threadId: "thr_owned",
-        providerThreadId,
-        intent: "release",
         activeTurnId: null,
+        intent: "release",
+        providerThreadId,
+        threadId: "thr_owned",
       });
     }
     const terminal = h.deltasOf("thr_owned").filter((d) => nativeStatus(d) === "interrupted");
@@ -240,8 +240,8 @@ it("captures final detail as persistent public extension state without another p
   );
   expect(final.extensionKind).toBe(VIEW_EXTENSION_KIND);
   expect(row).toMatchObject({
+    capture: { finalOutput: "Owned final answer", status: "captured" },
     state: "complete",
-    capture: { status: "captured", finalOutput: "Owned final answer" },
   });
   expect(
     ((row ?? missingValue("Expected row")).capture ?? missingValue("Expected a non-null value"))
@@ -251,10 +251,10 @@ it("captures final detail as persistent public extension state without another p
     h.deltasOf("thr_owned").findIndex((d) => hasOwnedFinalCapture(d, sessionId)),
   ).toBeGreaterThan(terminalAt);
   await h.request(1002, "thread/stop", {
-    threadId: "thr_owned",
-    providerThreadId,
-    intent: "release",
     activeTurnId: null,
+    intent: "release",
+    providerThreadId,
+    threadId: "thr_owned",
   });
   const published = h.deltasOf("thr_owned").filter((d) => d.kind === "extension.state");
   const persisted = restoreViewHistory(
@@ -321,13 +321,13 @@ it("enriches an already-captured terminal child through the scripted Pi channel 
       .filter((r) => r?.capture?.resolvedModel)
       .at(-1) ?? missingValue("Expected a non-null value");
   expect(captured.capture).toMatchObject({
-    status: "captured",
     finalOutput: "Owned final answer",
     resolvedModel: {
-      provider: "scripted-child-provider",
-      model: "scripted-child-actual",
       capturedAt: expect.any(Number),
+      model: "scripted-child-actual",
+      provider: "scripted-child-provider",
     },
+    status: "captured",
   });
   expect(assembled(h).events.filter((e) => e.type === "turn/started")).toHaveLength(1);
   expect(assembled(h).items.filter((i) => i.status === "completed")).toHaveLength(1);

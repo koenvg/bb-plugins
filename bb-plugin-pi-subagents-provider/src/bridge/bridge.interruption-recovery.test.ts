@@ -21,8 +21,8 @@ async function start(
   } = {},
 ) {
   const harness = await startFakePiBridge({
-    prefix: "bb-pi-settlement-",
     initialize: true,
+    prefix: "bb-pi-settlement-",
     processLog: true,
   });
   h = harness;
@@ -50,15 +50,15 @@ async function start(
   const providerThreadId = result.providerThreadId;
   const send = (method: string, fields: Record<string, unknown>) =>
     harness.request((nextId += 1), method, {
-      threadId: "thread",
       providerThreadId,
+      threadId: "thread",
       ...fields,
     });
   let turnCount = 0;
   const turn = async (text: string) => {
     const response = await send("turn/start", {
       clientRequestId: (turnCount += 1) === 1 ? "creq_ab23456789" : "creq_ef23456789",
-      input: [{ type: "text", text, mentions: [] }],
+      input: [{ mentions: [], text, type: "text" }],
       options: FULL_PERMISSION_OPTIONS,
     });
     expect(response.error).toBeUndefined();
@@ -82,18 +82,18 @@ async function start(
   };
   const commands = () =>
     readFileSync(join(harness.workspaceDir, "commands.log"), "utf8").trim().split("\n");
-  return { harness, send, turn, run, deltas, wireEvents, commands };
+  return { commands, deltas, harness, run, send, turn, wireEvents };
 }
 
 it.each(["0.84.0", "1.0.2"])(
   "uses authoritative settlement and its checkpoint on Pi %s",
   async (version) => {
-    const t = await start({ version, duplicate: true });
+    const t = await start({ duplicate: true, version });
     const deltas = await t.run("hello");
     expect(deltas.filter((d) => d.kind === "turn.boundary")).toEqual([
       expect.objectContaining({
-        status: "completed",
         providerCheckpointId: "settled-leaf",
+        status: "completed",
       }),
     ]);
     expect(deltas.filter((d) => d.kind === "usage")).toHaveLength(1);
@@ -124,8 +124,8 @@ it.each(["/native-retry", "/native-overflow"])(
     const deltas = await t.run(text);
     expect(deltas.filter((d) => d.kind === "turn.boundary")).toEqual([
       expect.objectContaining({
-        status: "completed",
         providerCheckpointId: "settled-leaf",
+        status: "completed",
       }),
     ]);
     expect(
@@ -141,10 +141,10 @@ it("shows a failed run's error when queued work continues to a completed turn", 
   const deltas = await t.run("/failed-then-queued");
   expect(deltas.filter((d) => d.kind === "provider.error")).toEqual([
     {
+      detail: "scripted unrecovered failure",
+      errorInfo: { category: "unknown", httpStatusCode: null, providerCode: null },
       kind: "provider.error",
       message: "Provider error",
-      detail: "scripted unrecovered failure",
-      errorInfo: { category: "unknown", providerCode: null, httpStatusCode: null },
     },
   ]);
   expect(deltas.filter((d) => d.kind === "turn.boundary")).toEqual([
@@ -206,13 +206,13 @@ it("Stop interrupts intentionally and release never starts a new run", async () 
   const t = await start();
   await t.turn("/hold");
   await t.harness.waitForDelta("thread", (d) => d.kind === "turn.open");
-  await t.send("thread/stop", { intent: "interrupt", activeTurnId: "turn-1" });
+  await t.send("thread/stop", { activeTurnId: "turn-1", intent: "interrupt" });
   expect(t.deltas().some((d) => d.kind === "turn.boundary" && d.status === "completed")).toBe(
     false,
   );
   expect(t.commands().filter((c) => c === "prompt")).toHaveLength(1);
   const count = t.deltas().length;
-  await t.send("thread/stop", { intent: "release", activeTurnId: null });
+  await t.send("thread/stop", { activeTurnId: null, intent: "release" });
   expect(
     t
       .deltas()
@@ -232,9 +232,9 @@ it.each(["/hold", "/wait-hold"])(
     }
     expect(t.deltas().some((d) => d.kind === "turn.boundary")).toBe(false);
     await t.send("turn/steer", {
-      expectedTurnId: "turn-1",
       clientRequestId: "creq_cd23456789",
-      input: [{ type: "text", text: "authorized next step", mentions: [] }],
+      expectedTurnId: "turn-1",
+      input: [{ mentions: [], text: "authorized next step", type: "text" }],
       options: FULL_PERMISSION_OPTIONS,
     });
     await t.harness.waitForTurnBoundary("thread");
@@ -262,9 +262,9 @@ it("drains queued followUp before the only final boundary", async () => {
   );
   expect(t.deltas().some((d) => d.kind === "turn.boundary")).toBe(false);
   await t.send("turn/steer", {
-    expectedTurnId: "turn-1",
     clientRequestId: "creq_cd23456789",
-    input: [{ type: "text", text: "finish hold", mentions: [] }],
+    expectedTurnId: "turn-1",
+    input: [{ mentions: [], text: "finish hold", type: "text" }],
     options: FULL_PERMISSION_OPTIONS,
   });
   await queued;
@@ -290,8 +290,8 @@ it.each(["Approved answer", "Permission refused"])(
     expect(t.deltas().some((d) => d.kind === "turn.boundary")).toBe(false);
     handleLine(
       JSON.stringify({
-        jsonrpc: "2.0",
         id: question.id,
+        jsonrpc: "2.0",
         result: { kind: "request_answer", value: answer },
       }),
     );

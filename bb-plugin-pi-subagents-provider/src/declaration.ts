@@ -5,28 +5,22 @@ import { VIEW_KIND, viewSchema } from "./subagents-contract.js";
 
 export function piProviderDeclaration(): PluginProviderDeclaration {
   return {
-    id: "pi-subagents",
-    displayName: "Pi with subagents",
-    icon: "./icons/pi.svg",
-    strings: {
-      signInHint: "Run `pi` on the machine to sign in.",
-      expiredHint: "Your Pi session expired. Run `pi`, then reload.",
-      installUrl: "https://pi.dev",
-      iconTint: { light: "#6D5DFB", dark: "#6D5DFB" },
-    },
-    maintenance: { health: true, usage: false, installation: true },
-    env: { passthrough: ["BB_PI_BRIDGE_COMMAND", "BB_PI_BRIDGE_ARGS"] },
-    extensionKinds: { [VIEW_KIND]: { state: viewSchema } },
     capabilities: {
-      supportsServiceTier: true,
-      supportsNativeUserQuestion: false,
       fork: "checkpoint",
-      supportsManualCompaction: true,
-      supportsThreadArchive: false,
-      supportsThreadRename: false,
       permissionModes: ["full"],
       reasoningLevels: ["none", "low", "medium", "high", "xhigh", "max"],
+      supportsManualCompaction: true,
+      supportsNativeUserQuestion: false,
+      supportsServiceTier: true,
+      supportsThreadArchive: false,
+      supportsThreadRename: false,
     },
+    displayName: "Pi with subagents",
+    env: { passthrough: ["BB_PI_BRIDGE_COMMAND", "BB_PI_BRIDGE_ARGS"] },
+    extensionKinds: { [VIEW_KIND]: { state: viewSchema } },
+    icon: "./icons/pi.svg",
+    id: "pi-subagents",
+    maintenance: { health: true, installation: true, usage: false },
     reasoningLevels: [
       { id: "none", label: "None" },
       { id: "low", label: "Low" },
@@ -39,6 +33,12 @@ export function piProviderDeclaration(): PluginProviderDeclaration {
       { id: "default", label: "Default" },
       { id: "fast", label: "Fast" },
     ],
+    strings: {
+      expiredHint: "Your Pi session expired. Run `pi`, then reload.",
+      iconTint: { dark: "#6D5DFB", light: "#6D5DFB" },
+      installUrl: "https://pi.dev",
+      signInHint: "Run `pi` on the machine to sign in.",
+    },
     ...PI_NATIVE_ROOTS_DECLARATION,
     composerActions: [],
   };

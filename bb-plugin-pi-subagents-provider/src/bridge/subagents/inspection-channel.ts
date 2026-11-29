@@ -31,6 +31,11 @@ export function createInspectionChannel(options: {
     );
   }
   return {
+    dispose() {
+      closed = true;
+      pending?.reject(new Error("Inspection session disposed"));
+      pending = undefined;
+    },
     async inspect(target: CaptureTarget, requestId: string): Promise<unknown> {
       const epoch = options.epoch?.();
       const current = () => options.current() && options.epoch?.() === epoch;
@@ -57,7 +62,7 @@ export function createInspectionChannel(options: {
         const reply = (() => {
           const { promise, resolve, reject } = Promise.withResolvers<unknown>();
           try {
-            pending = { requestId, resolve, reject };
+            pending = { reject, requestId, resolve };
             timer = setTimeout(() => reject(new Error("Inspection widget timed out")), 2500);
             timer.unref?.();
           } catch (setupError) {
@@ -112,11 +117,6 @@ export function createInspectionChannel(options: {
         /* Invalid data cannot supply capture evidence. */
       }
       return true;
-    },
-    dispose() {
-      closed = true;
-      pending?.reject(new Error("Inspection session disposed"));
-      pending = undefined;
     },
   };
 }

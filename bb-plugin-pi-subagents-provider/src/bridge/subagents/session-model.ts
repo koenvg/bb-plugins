@@ -11,29 +11,29 @@ import type { CaptureTarget } from "./capture.js";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const text = z.string().min(1).max(4096);
 const factSchema = z.object({
-  event: z.enum(["subagent:async-started", "subagent:async-complete"]),
-  sessionId: text,
-  sessionFile: text,
-  id: z.string().regex(uuid),
-  owner: text,
-  mode: z.string(),
-  unsupported: z.boolean(),
-  sessionRoot: text.optional(),
-  routeRootId: z.string().regex(uuid).optional(),
-  success: z.boolean().optional(),
-  state: z.string().optional(),
-  timestamp: z.number().int().nonnegative().optional(),
-  durationMs: z.number().int().nonnegative().optional(),
-  count: z.number().int().optional(),
   child: z
     .object({
-      index: z.literal(0).optional(),
       context: z.string().optional(),
-      success: z.boolean(),
+      index: z.literal(0).optional(),
       sessionFile: text.optional(),
       sessionPath: text.optional(),
+      success: z.boolean(),
     })
     .optional(),
+  count: z.number().int().optional(),
+  durationMs: z.number().int().nonnegative().optional(),
+  event: z.enum(["subagent:async-started", "subagent:async-complete"]),
+  id: z.string().regex(uuid),
+  mode: z.string(),
+  owner: text,
+  routeRootId: z.string().regex(uuid).optional(),
+  sessionFile: text,
+  sessionId: text,
+  sessionRoot: text.optional(),
+  state: z.string().optional(),
+  success: z.boolean().optional(),
+  timestamp: z.number().int().nonnegative().optional(),
+  unsupported: z.boolean(),
 });
 type Fact = z.infer<typeof factSchema>;
 type Ancestry = { path: string; stat: Stats }[];
@@ -57,62 +57,62 @@ type SessionModelEvidence =
   | { state: "rejected"; root?: string };
 
 const nonnegative = z.number().finite().nonnegative();
-const textBlock = z.object({ type: z.literal("text"), text: z.string() });
-const imageBlock = z.object({ type: z.literal("image"), data: z.string(), mimeType: z.string() });
-const thinkingBlock = z.object({ type: z.literal("thinking"), thinking: z.string() });
+const textBlock = z.object({ text: z.string(), type: z.literal("text") });
+const imageBlock = z.object({ data: z.string(), mimeType: z.string(), type: z.literal("image") });
+const thinkingBlock = z.object({ thinking: z.string(), type: z.literal("thinking") });
 const toolBlock = z.object({
-  type: z.literal("toolCall"),
+  arguments: z.record(z.string(), z.unknown()),
   id: text,
   name: text,
-  arguments: z.record(z.string(), z.unknown()),
+  type: z.literal("toolCall"),
 });
 const inputContent = z.union([z.string(), z.array(z.union([textBlock, imageBlock]))]);
 const assistantContent = z.array(z.union([textBlock, thinkingBlock, toolBlock]));
 const usageSchema = z.object({
-  input: nonnegative,
-  output: nonnegative,
   cacheRead: nonnegative,
   cacheWrite: nonnegative,
-  totalTokens: nonnegative,
   cost: z.object({
-    input: nonnegative,
-    output: nonnegative,
     cacheRead: nonnegative,
     cacheWrite: nonnegative,
+    input: nonnegative,
+    output: nonnegative,
     total: nonnegative,
   }),
+  input: nonnegative,
+  output: nonnegative,
+  totalTokens: nonnegative,
 });
 const assistantSchema = z.object({
-  role: z.literal("assistant"),
   api: text,
-  provider: z.string().min(1).max(160),
-  model: z.string().min(1).max(256),
-  stopReason: z.enum(["pending", "stop", "length", "toolUse", "error", "aborted", "deferred"]),
   content: assistantContent,
+  model: z.string().min(1).max(256),
+  provider: z.string().min(1).max(160),
+  role: z.literal("assistant"),
+  stopReason: z.enum(["pending", "stop", "length", "toolUse", "error", "aborted", "deferred"]),
   usage: usageSchema,
 });
 const messageSchema = z.discriminatedUnion("role", [
   assistantSchema,
-  z.object({ role: z.literal("system"), content: z.union([z.string(), z.array(textBlock)]) }),
-  z.object({ role: z.literal("user"), content: inputContent }),
+  z.object({ content: z.union([z.string(), z.array(textBlock)]), role: z.literal("system") }),
+  z.object({ content: inputContent, role: z.literal("user") }),
   z.object({
+    content: z.array(z.union([textBlock, imageBlock])),
+    isError: z.boolean(),
     role: z.literal("toolResult"),
     toolCallId: z.string(),
     toolName: z.string(),
-    content: z.array(z.union([textBlock, imageBlock])),
-    isError: z.boolean(),
   }),
   z.object({
-    role: z.literal("custom"),
-    customType: z.string(),
     content: inputContent,
+    customType: z.string(),
     display: z.boolean(),
+    role: z.literal("custom"),
   }),
   z.object({
-    role: z.literal("bashExecution"),
+    cancelled: z.boolean(),
     command: z.string(),
     output: z.string(),
-    cancelled: z.boolean(),
+    role: z.literal("bashExecution"),
     truncated: z.boolean(),
   }),
   z.object({
@@ -122,30 +122,30 @@ const messageSchema = z.discriminatedUnion("role", [
   }),
 ]);
 const payloadSchemas = {
-  message: z.object({ message: messageSchema }),
-  model_change: z.object({ provider: z.string(), modelId: z.string() }),
-  thinking_level_change: z.object({ thinkingLevel: z.string() }),
-  usage: z.object({
-    kind: z.string(),
-    provider: z.string(),
-    model: z.string(),
-    usage: usageSchema,
-  }),
   compaction: z.object({
-    summary: z.string(),
     firstKeptEntryId: z.string(),
+    summary: z.string(),
     tokensBefore: nonnegative,
   }),
-  custom: z.object({ customType: z.string() }),
-  custom_message: z.object({ customType: z.string(), content: inputContent, display: z.boolean() }),
-  label: z.object({ targetId: z.string(), label: z.string().optional() }),
-  session_info: z.object({ name: z.string().optional() }),
   context_edit: z.object({
-    targetId: z.string(),
     replacement: z.union([
       z.null(),
       z.object({ content: z.union([inputContent, assistantContent]) }),
     ]),
+    targetId: z.string(),
+  }),
+  custom: z.object({ customType: z.string() }),
+  custom_message: z.object({ content: inputContent, customType: z.string(), display: z.boolean() }),
+  label: z.object({ label: z.string().optional(), targetId: z.string() }),
+  message: z.object({ message: messageSchema }),
+  model_change: z.object({ modelId: z.string(), provider: z.string() }),
+  session_info: z.object({ name: z.string().optional() }),
+  thinking_level_change: z.object({ thinkingLevel: z.string() }),
+  usage: z.object({
+    kind: z.string(),
+    model: z.string(),
+    provider: z.string(),
+    usage: usageSchema,
   }),
 };
 function sameIdentity(a: Stats, b: Stats) {
@@ -354,7 +354,7 @@ function parseModel(
   if (!valid(latest.provider, 160) || !valid(latest.model, 256)) {
     return;
   }
-  return { provider: latest.provider, model: latest.model };
+  return { model: latest.model, provider: latest.provider };
 }
 
 export function createSessionModelReader(options: {
@@ -375,8 +375,8 @@ export function createSessionModelReader(options: {
   let headerId: string | undefined;
   const current = () => !closed && options.current();
   const rejection = (record?: SessionModelEvidence): SessionModelEvidence => ({
-    state: "rejected",
     root: record && (record.state === "rejected" ? record.root : record.launch.root),
+    state: "rejected",
   });
   function put(id: string, record: SessionModelEvidence) {
     let bytes = Buffer.byteLength(JSON.stringify([id, record]));
@@ -467,6 +467,11 @@ export function createSessionModelReader(options: {
   }
 
   return {
+    dispose() {
+      closed = true;
+      rejectAll();
+      records.clear();
+    },
     async observe(raw: unknown): Promise<string | undefined> {
       if (!current() || !allowed) {
         return;
@@ -527,7 +532,7 @@ export function createSessionModelReader(options: {
           rejectAll();
           saturated = true;
         } else if (observedRoot) {
-          put(fact.id, { state: "rejected", root: observedRoot });
+          put(fact.id, { root: observedRoot, state: "rejected" });
         } else if (fact.event === "subagent:async-started") {
           rejectAll();
         }
@@ -565,15 +570,15 @@ export function createSessionModelReader(options: {
           saturated = true;
           return;
         }
-        if (!put(fact.id, { state: "rejected", root })) {
+        if (!put(fact.id, { root, state: "rejected" })) {
           return;
         }
         if (!supported || reused) {
           return;
         }
         const file = join(root, "run-0", "session.jsonl");
-        const launch: Launch = { start: signature, root, file, headerId };
-        const probing: SessionModelEvidence = { state: "probing", launch };
+        const launch: Launch = { file, headerId, root, start: signature };
+        const probing: SessionModelEvidence = { launch, state: "probing" };
         if (!put(fact.id, probing)) {
           return;
         }
@@ -617,15 +622,15 @@ export function createSessionModelReader(options: {
           put(
             fact.id,
             proof && current()
-              ? { state: "absent", launch, ancestry: proof }
-              : { state: "rejected", root },
+              ? { ancestry: proof, launch, state: "absent" }
+              : { root, state: "rejected" },
           );
         }
         return;
       }
       if (!previous) {
         if (!saturated && records.size < 64) {
-          put(fact.id, { state: "rejected", root: observedRoot });
+          put(fact.id, { root: observedRoot, state: "rejected" });
         } else {
           saturated = true;
         }
@@ -661,10 +666,10 @@ export function createSessionModelReader(options: {
       if (
         !put(fact.id, {
           ...previous,
-          state: "ready",
           completion: signature,
           endedAt: fact.timestamp,
           startedAt: fact.timestamp - fact.durationMs,
+          state: "ready",
         })
       ) {
         return;
@@ -799,11 +804,6 @@ export function createSessionModelReader(options: {
       if (current() && !signal.aborted && records.get(target.asyncId) === route) {
         return result;
       }
-    },
-    dispose() {
-      closed = true;
-      rejectAll();
-      records.clear();
     },
   };
 }

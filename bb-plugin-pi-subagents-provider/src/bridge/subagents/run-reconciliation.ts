@@ -73,11 +73,11 @@ export function reconcileRunTrees(
     const covered = roots.has(id) ? complete : (previous?.covered ?? false);
     const hasLiveWork = live(merged);
     return {
-      id,
-      node: merged,
-      covered,
-      live: hasLiveWork,
       active: hasLiveWork || !covered || !complete,
+      covered,
+      id,
+      live: hasLiveWork,
+      node: merged,
     };
   });
 }

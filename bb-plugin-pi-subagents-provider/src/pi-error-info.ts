@@ -179,5 +179,5 @@ export function piErrorInfo(message: string): ProviderErrorInfo {
     }
     return "connection-failed";
   };
-  return { category: category(), providerCode: null, httpStatusCode };
+  return { category: category(), httpStatusCode, providerCode: null };
 }

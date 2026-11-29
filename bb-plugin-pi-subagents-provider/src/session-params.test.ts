@@ -5,7 +5,6 @@ describe("buildPiSessionParams", () => {
   it("injects the bb thread id into the shell env and drops invalid keys", () => {
     expect(
       buildPiSessionParams({
-        threadId: "bb-thread-1",
         cwd: "/tmp/worktree",
         instructionMode: "append",
         options: {
@@ -14,6 +13,7 @@ describe("buildPiSessionParams", () => {
             TEST_VAR: "123",
           },
         },
+        threadId: "bb-thread-1",
       }).shellEnvOverrides,
     ).toEqual({
       BB_THREAD_ID: "bb-thread-1",
@@ -24,7 +24,6 @@ describe("buildPiSessionParams", () => {
   it("passes contributed variables into Pi session parameters", () => {
     expect(
       buildPiSessionParams({
-        threadId: "bb-thread-1",
         cwd: "/tmp/worktree",
         instructionMode: "append",
         options: {
@@ -32,6 +31,7 @@ describe("buildPiSessionParams", () => {
             POOL_E2E_URL: "http://127.0.0.1:3334/plugins/pool-e2e/auth",
           },
         },
+        threadId: "bb-thread-1",
       }).shellEnvOverrides,
     ).toMatchObject({
       POOL_E2E_URL: "http://127.0.0.1:3334/plugins/pool-e2e/auth",
@@ -41,10 +41,10 @@ describe("buildPiSessionParams", () => {
   it("maps the bb reasoning ladder onto Pi thinking levels", () => {
     const params = (reasoningLevel: "none" | "high" | "ultracode") =>
       buildPiSessionParams({
-        threadId: "bb-thread-1",
         cwd: "/tmp/worktree",
         instructionMode: "append",
         options: { reasoningLevel },
+        threadId: "bb-thread-1",
       });
 
     expect(params("none").thinkingLevel).toBe("off");
@@ -55,10 +55,10 @@ describe("buildPiSessionParams", () => {
   it("routes instructions by mode", () => {
     const withMode = (instructionMode: "append" | "replace") =>
       buildPiSessionParams({
-        threadId: "bb-thread-1",
         cwd: "/tmp/worktree",
         instructionMode,
         options: { instructions: "  Focus on the failing tests first.  " },
+        threadId: "bb-thread-1",
       });
 
     expect(withMode("append")).toMatchObject({

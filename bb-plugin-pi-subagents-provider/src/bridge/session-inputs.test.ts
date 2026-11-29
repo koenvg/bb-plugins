@@ -15,21 +15,21 @@ it("consumes duplicate text one input at a time without mixing queues", async ()
   const steerConsumed = vi.fn();
   void second.consumed.then(secondConsumed);
   void steer.consumed.then(steerConsumed);
-  inputs.observe({ type: "queue_update", followUp: ["same", "same"], steering: ["same"] });
+  inputs.observe({ followUp: ["same", "same"], steering: ["same"], type: "queue_update" });
   expect(first.wasQueued).toBe(true);
   expect(second.wasQueued).toBe(true);
-  inputs.observe({ type: "queue_update", followUp: ["same"], steering: ["same"] });
+  inputs.observe({ followUp: ["same"], steering: ["same"], type: "queue_update" });
   await first.consumed;
   expect(secondConsumed).not.toHaveBeenCalled();
   expect(steerConsumed).not.toHaveBeenCalled();
   // Repeated snapshots must not consume another copy.
-  inputs.observe({ type: "queue_update", followUp: ["same"], steering: ["same"] });
+  inputs.observe({ followUp: ["same"], steering: ["same"], type: "queue_update" });
   await Promise.resolve();
   expect(secondConsumed).not.toHaveBeenCalled();
-  inputs.observe({ type: "queue_update", followUp: [], steering: ["same"] });
+  inputs.observe({ followUp: [], steering: ["same"], type: "queue_update" });
   await second.consumed;
   expect(steerConsumed).not.toHaveBeenCalled();
-  inputs.observe({ type: "queue_update", followUp: [], steering: [] });
+  inputs.observe({ followUp: [], steering: [], type: "queue_update" });
   await steer.consumed;
   expect(first.wasQueued).toBe(true);
 });
@@ -42,10 +42,10 @@ it("retains native queue correlation after accepting an input locally", async ()
   second.acceptLocally();
   await Promise.all([first.consumed, second.consumed]);
   first.acknowledge();
-  inputs.observe({ type: "queue_update", followUp: ["second"], steering: [] });
+  inputs.observe({ followUp: ["second"], steering: [], type: "queue_update" });
   expect(first.wasQueued).toBe(false);
   expect(second.wasQueued).toBe(true);
-  inputs.observe({ type: "queue_update", followUp: [], steering: [] });
+  inputs.observe({ followUp: [], steering: [], type: "queue_update" });
   expect(second.wasQueued).toBe(true);
   expect(await second.consumed).toBeUndefined();
 });
@@ -103,7 +103,7 @@ it("invalidates a terminal probe on auto retry and rejects steering if retry fai
   probe.resolve(false);
   await probe.promise;
   await Promise.resolve();
-  inputs.observe({ type: "auto_retry_end", success: false });
+  inputs.observe({ success: false, type: "auto_retry_end" });
   await dropped;
 });
 
@@ -127,9 +127,9 @@ it("keeps a consumed steer accepted if a terminal probe completes later", async 
   const probe = deferredStreaming();
   const inputs = new PiSessionInputs(() => probe.promise);
   const steer = inputs.track("steering");
-  inputs.observe({ type: "queue_update", steering: ["steer"] });
+  inputs.observe({ steering: ["steer"], type: "queue_update" });
   inputs.observe({ type: "agent_end" });
-  inputs.observe({ type: "queue_update", steering: [] });
+  inputs.observe({ steering: [], type: "queue_update" });
   await steer.consumed;
   probe.resolve(false);
   await probe.promise;

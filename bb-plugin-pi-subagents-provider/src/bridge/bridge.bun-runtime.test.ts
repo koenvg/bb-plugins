@@ -10,8 +10,8 @@ let nextId = 2000;
 
 beforeEach(async () => {
   harness = await startFakePiBridge({
-    prefix: "bb-pi-bun-",
     initialize: true,
+    prefix: "bb-pi-bun-",
   });
 });
 
@@ -39,20 +39,20 @@ it.skipIf(bunBinary() === null)(
 
     const threadId = "thr_bun_dyn_tool";
     const started = await harness.request((nextId += 1), "thread/start", {
-      threadId,
       cwd: harness.workspaceDir,
-      instructionMode: "append",
-      options: FULL_PERMISSION_OPTIONS,
       dynamicTools: [
         {
-          name: "bb_probe",
           description: "A bb tool.",
           inputSchema: {
-            type: "object",
             properties: { value: { type: "string" } },
+            type: "object",
           },
+          name: "bb_probe",
         },
       ],
+      instructionMode: "append",
+      options: FULL_PERMISSION_OPTIONS,
+      threadId,
     });
     expect(started.error, JSON.stringify(started)).toBeUndefined();
     const providerThreadId = String(
@@ -62,21 +62,21 @@ it.skipIf(bunBinary() === null)(
 
     handleLine(
       JSON.stringify({
-        jsonrpc: "2.0",
         id: (nextId += 1),
+        jsonrpc: "2.0",
         method: "turn/start",
         params: {
-          threadId,
-          providerThreadId,
           clientRequestId: "creq_bu23456789",
           input: [
             {
-              type: "text",
-              text: `/tool bb_probe ${JSON.stringify({ value: "hi" })}`,
               mentions: [],
+              text: `/tool bb_probe ${JSON.stringify({ value: "hi" })}`,
+              type: "text",
             },
           ],
           options: FULL_PERMISSION_OPTIONS,
+          providerThreadId,
+          threadId,
         },
       }),
     );
@@ -86,10 +86,10 @@ it.skipIf(bunBinary() === null)(
     );
     handleLine(
       JSON.stringify({
-        jsonrpc: "2.0",
         id: toolCall.id,
+        jsonrpc: "2.0",
         result: {
-          contentItems: [{ type: "inputText", text: "bun-result-text" }],
+          contentItems: [{ text: "bun-result-text", type: "inputText" }],
           success: true,
         },
       }),
