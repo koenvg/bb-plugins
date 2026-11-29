@@ -24,7 +24,7 @@ export function useDetailToasts() {
   const dismiss = useCallback((id: number) => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
-  return { toasts, push, dismiss };
+  return { dismiss, push, toasts };
 }
 
 export const DetailToasts = ({

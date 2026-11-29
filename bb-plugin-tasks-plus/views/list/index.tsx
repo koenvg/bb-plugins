@@ -76,7 +76,7 @@ export const ListView = memo(function ListView({
   reconcileRevision = 0,
   scopeUnavailable = false,
 }: ListViewProps) {
-  const data = useListData({ projectId, activeOnly, scopeUnavailable, onRequestContextChange });
+  const data = useListData({ activeOnly, onRequestContextChange, projectId, scopeUnavailable });
   const {
     filters,
     setFilters,
@@ -107,13 +107,13 @@ export const ListView = memo(function ListView({
     reconcileRevision,
   );
   const { scrollRef, openTask, openRowMenu, setOpenRowMenu, meta, visibleTasks } = useListControls({
+    canRestoreSectionFocus,
     data,
+    onRequestSelection,
+    onVisibleOrderChange,
     rendered,
     selectedTaskKey,
     visible,
-    onRequestSelection,
-    onVisibleOrderChange,
-    canRestoreSectionFocus,
   });
   const referenceDate = localIsoDate(0);
   const [newTaskOpen, setNewTaskOpen] = useState(false);
@@ -220,8 +220,8 @@ export const ListView = memo(function ListView({
                 <Fragment key={entry.task.id}>
                   {renderRow(entry.task, {
                     dimmed: entry.dimmed,
-                    expanded: isExpanded,
                     entry,
+                    expanded: isExpanded,
                   })}
                   {isExpanded
                     ? entry.children.map((child) => renderRow(child, { depth: 1 }))

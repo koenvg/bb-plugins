@@ -20,23 +20,23 @@ const ProductionTablePreview = () => {
 const app = await loadPluginApp(() => import("../../app.js"));
 const isTablePreview = location.pathname.endsWith("/table.html");
 const project: Project = {
-  id: "01HZZZZZZZZZZZZZZZZZZZZZP1",
-  name: "Home Lab",
-  prefix: "HOME",
-  nextTaskNumber: 7,
   color: "#ab62c0",
-  folderId: null,
-  linkedBbProjectId: "proj_fixture",
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: null,
+  id: "01HZZZZZZZZZZZZZZZZZZZZZP1",
+  linkedBbProjectId: "proj_fixture",
+  name: "Home Lab",
+  nextTaskNumber: 7,
+  prefix: "HOME",
 };
 let projects = [
   project,
   {
     ...project,
-    id: "01HZZZZZZZZZZZZZZZZZZZZZP2",
-    prefix: "WORK",
     color: "blue",
+    id: "01HZZZZZZZZZZZZZZZZZZZZZP2",
     linkedBbProjectId: null,
+    prefix: "WORK",
   },
 ];
 let failSave = false;
@@ -80,18 +80,18 @@ if (isTablePreview) {
 function showEvidence() {
   evidence.textContent = JSON.stringify(
     {
-      fixtureOnly: true,
-      saveCalls,
       deleteCalls,
+      failAfterDelete,
       failNextCount: failCount,
       failNextDelete: failDelete,
-      failAfterDelete,
-      postDeleteFailure,
-      overlapNextDelete,
-      zeroTasks,
-      failNextSave: failSave,
       failNextInventory: failInventory,
+      failNextSave: failSave,
+      fixtureOnly: true,
+      overlapNextDelete,
+      postDeleteFailure,
       projects,
+      saveCalls,
+      zeroTasks,
     },
     null,
     2,
@@ -105,52 +105,6 @@ const slot = renderSlot(
   {
     pluginId: "bbp97-isolated-preview",
     rpc: {
-      listProjects: async () => {
-        const stale = overlapSnapshot;
-        overlapSnapshot = null;
-        await delay(stale ? 1400 : 250);
-        if (postDeleteFailure) {
-          throw new Error(
-            "Fixture post-delete inventory unavailable. Allow inventory reads, then use Retry.",
-          );
-        }
-        if (failInventory) {
-          failInventory = false;
-          showEvidence();
-          throw new Error("Fixture inventory unavailable. Use Retry.");
-        }
-        return { projects: stale ?? projects };
-      },
-      listFolders: () => ({ folders: [] }),
-      listPresets: () => ({ presets: [] }),
-      listLabels: () => ({ labels: [] }),
-      listTasks: async (raw: unknown) => {
-        const input = raw as { projectId?: string; cursor?: string };
-        if (!input.projectId) {
-          return { tasks: [] };
-        }
-        await delay(350);
-        if (failCount) {
-          failCount = false;
-          showEvidence();
-          throw new Error("Fixture task count unavailable. Use Retry task count.");
-        }
-        if (zeroTasks) {
-          return { tasks: [] };
-        }
-        const tasks = Array.from({ length: 42 }, (_, index) =>
-          makeTask({
-            id: `fixture-task-${index}`,
-            projectId: input.projectId,
-            number: index + 1,
-            key: `HOME-${index + 1}`,
-            status: index % 2 === 0 ? "done" : "todo",
-            parentTaskId: index > 0 ? "fixture-task-0" : null,
-          }),
-        );
-        const start = input.cursor ? Number(input.cursor) : 0;
-        return { tasks: tasks.slice(start, start + 21), nextCursor: start === 0 ? "21" : null };
-      },
       deleteProject: async (raw: unknown) => {
         const input = raw as { projectId: string; force: boolean };
         deleteCalls += 1;
@@ -177,7 +131,53 @@ const slot = renderSlot(
         }
         showEvidence();
         await slot.emitRealtime("projects:changed", { projectId: input.projectId });
-        return { ok: true, deleted };
+        return { deleted, ok: true };
+      },
+      listFolders: () => ({ folders: [] }),
+      listLabels: () => ({ labels: [] }),
+      listPresets: () => ({ presets: [] }),
+      listProjects: async () => {
+        const stale = overlapSnapshot;
+        overlapSnapshot = null;
+        await delay(stale ? 1400 : 250);
+        if (postDeleteFailure) {
+          throw new Error(
+            "Fixture post-delete inventory unavailable. Allow inventory reads, then use Retry.",
+          );
+        }
+        if (failInventory) {
+          failInventory = false;
+          showEvidence();
+          throw new Error("Fixture inventory unavailable. Use Retry.");
+        }
+        return { projects: stale ?? projects };
+      },
+      listTasks: async (raw: unknown) => {
+        const input = raw as { projectId?: string; cursor?: string };
+        if (!input.projectId) {
+          return { tasks: [] };
+        }
+        await delay(350);
+        if (failCount) {
+          failCount = false;
+          showEvidence();
+          throw new Error("Fixture task count unavailable. Use Retry task count.");
+        }
+        if (zeroTasks) {
+          return { tasks: [] };
+        }
+        const tasks = Array.from({ length: 42 }, (_, index) =>
+          makeTask({
+            id: `fixture-task-${index}`,
+            key: `HOME-${index + 1}`,
+            number: index + 1,
+            parentTaskId: index > 0 ? "fixture-task-0" : null,
+            projectId: input.projectId,
+            status: index % 2 === 0 ? "done" : "todo",
+          }),
+        );
+        const start = input.cursor ? Number(input.cursor) : 0;
+        return { nextCursor: start === 0 ? "21" : null, tasks: tasks.slice(start, start + 21) };
       },
       sidebarSummary: () => ({ projects: [] }),
       updateProject: async (raw: unknown) => {
@@ -191,7 +191,7 @@ const slot = renderSlot(
           throw new Error("Fixture save failed. Your draft is kept; try Save again.");
         }
         projects = projects.map((row) =>
-          row.id === input.projectId ? { ...row, name: input.name, color: input.color } : row,
+          row.id === input.projectId ? { ...row, color: input.color, name: input.name } : row,
         );
         showEvidence();
         await slot.emitRealtime("projects:changed", { projectId: input.projectId });

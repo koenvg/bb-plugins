@@ -57,9 +57,9 @@ const Fixture = () => {
 };
 const request = async (method: string, input: unknown) => {
   const response = await fetch(`/__stats_rpc/${method}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input ?? {}),
+    headers: { "Content-Type": "application/json" },
+    method: "POST",
   });
   if (!response.ok) {
     throw new Error(`Fixture RPC ${method}: ${response.status}`);
@@ -67,17 +67,6 @@ const request = async (method: string, input: unknown) => {
   return response.json();
 };
 const rpc = {
-  listProjects: () => ({ projects }),
-  listFolders: () => ({ folders: [] }),
-  listPresets: () => ({ presets: [] }),
-  listLabels: () => ({ labels: [] }),
-  listTasks: (raw: unknown) => ({
-    tasks: rpcInput(raw).parentTaskId ? [] : tasks,
-    nextCursor: null,
-  }),
-  listAttachments: () => ({ attachments: [] }),
-  listTaskThreads: () => ({ taskThreads: [] }),
-  listTaskPullRequests: () => ({ pullRequests: [], unavailableThreadIds: [] }),
   getTaskByKey: (raw: unknown) => ({
     task: tasks.find((task) => task.key === rpcInput(raw).taskKey) ?? null,
   }),
@@ -93,6 +82,17 @@ const rpc = {
       includeInterrupted === true,
     );
   },
+  listAttachments: () => ({ attachments: [] }),
+  listFolders: () => ({ folders: [] }),
+  listLabels: () => ({ labels: [] }),
+  listPresets: () => ({ presets: [] }),
+  listProjects: () => ({ projects }),
+  listTaskPullRequests: () => ({ pullRequests: [], unavailableThreadIds: [] }),
+  listTaskThreads: () => ({ taskThreads: [] }),
+  listTasks: (raw: unknown) => ({
+    nextCursor: null,
+    tasks: rpcInput(raw).parentTaskId ? [] : tasks,
+  }),
   updateTask: (raw: unknown) => {
     const input = rpcInput(raw);
     const task = tasks.find((task) => task.id === input.taskId);

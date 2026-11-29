@@ -44,7 +44,7 @@ export function createLocalHost(options: LocalHostOptions) {
     | { method: "close" }
   )[] = [];
   const context = Object.freeze({ projectId: null, threadId: null, ...options.context });
-  const settings = Object.freeze({ values: undefined, isLoading: false });
+  const settings = Object.freeze({ isLoading: false, values: undefined });
   const live = () => {
     if (disposed) {
       throw new Error("Owned host disposed");
@@ -55,14 +55,10 @@ export function createLocalHost(options: LocalHostOptions) {
     let snapshot = initial;
     const listeners = new Set<() => void>();
     return {
-      get: () => snapshot,
-      subscribe(listener: () => void) {
-        live();
-        listeners.add(listener);
-        return () => {
-          listeners.delete(listener);
-        };
+      clear() {
+        listeners.clear();
       },
+      get: () => snapshot,
       set(next: T) {
         live();
         if (Object.is(snapshot, next)) {
@@ -75,8 +71,12 @@ export function createLocalHost(options: LocalHostOptions) {
           listener();
         }
       },
-      clear() {
-        listeners.clear();
+      subscribe(listener: () => void) {
+        live();
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
       },
     };
   }
@@ -114,7 +114,7 @@ export function createLocalHost(options: LocalHostOptions) {
     async call(method: string, input?: unknown) {
       live();
       const normalized = input === undefined ? null : copy(input);
-      rpcCalls.push({ method, input: normalized });
+      rpcCalls.push({ input: normalized, method });
       const result = await options.rpc(method, normalized);
       // Revoke publication rights from responses after disposal.
       live();
@@ -132,8 +132,8 @@ export function createLocalHost(options: LocalHostOptions) {
         const subPath = navigation?.subPath ?? "";
         navigateCalls.push({
           method: "toPluginPanel",
+          options: { replace: navigation?.replace ?? false, subPath },
           path,
-          options: { subPath, replace: navigation?.replace ?? false },
         });
         acceptRoute(subPath);
       },
@@ -169,6 +169,14 @@ export function createLocalHost(options: LocalHostOptions) {
     );
   }
   const panel: ExperimentalPanelController = {
+    close() {
+      live();
+      panelCalls.push({ method: "close" });
+      ticket.set(false);
+      return true;
+    },
+    closeTab: () => false,
+    getTabs: () => ({ open: false, selectedKey: null, tabs: [] }),
     openTab(input) {
       live();
       panelCalls.push({ method: "openTab", options: input });
@@ -178,6 +186,7 @@ export function createLocalHost(options: LocalHostOptions) {
       ticket.set(true);
       return true;
     },
+    selectTab: () => false,
     toggleTab(input) {
       live();
       panelCalls.push({ method: "toggleTab", options: input });
@@ -187,15 +196,6 @@ export function createLocalHost(options: LocalHostOptions) {
       ticket.set(!ticket.get());
       return true;
     },
-    close() {
-      live();
-      panelCalls.push({ method: "close" });
-      ticket.set(false);
-      return true;
-    },
-    getTabs: () => ({ open: false, selectedKey: null, tabs: [] }),
-    selectTab: () => false,
-    closeTab: () => false,
   };
   function useOwner() {
     const owner = React.useContext(Scope);
@@ -217,33 +217,22 @@ export function createLocalHost(options: LocalHostOptions) {
     return <Icon {...props} name="Bot" />;
   };
   const supported = {
-    useRpc<Contract extends PluginRpcContract>() {
+    experimental_Icon: OwnedIcon,
+    experimental_useAppPanel: function useAppPanel() {
       useOwner();
-      return rpcClient as PluginRpcClient<Contract>;
-    },
-    useBbNavigate() {
-      useOwner();
-      return navigate;
-    },
-    useSdk() {
-      useOwner();
-      return absentCreatorSdk;
-    },
-    useBbContext() {
-      useOwner();
-      return context;
-    },
-    useSettings() {
-      useOwner();
-      return settings;
+      return panel;
     },
     experimental_usePluginId: function usePluginId() {
       useOwner();
       return "tasks-plus";
     },
-    experimental_useAppPanel: function useAppPanel() {
+    useBbContext() {
       useOwner();
-      return panel;
+      return context;
+    },
+    useBbNavigate() {
+      useOwner();
+      return navigate;
     },
     useRealtime(channel: string, handler: (payload: unknown) => void) {
       useOwner();
@@ -268,7 +257,18 @@ export function createLocalHost(options: LocalHostOptions) {
       useOwner();
       return React.useSyncExternalStore(connection.subscribe, connection.get, connection.get);
     },
-    experimental_Icon: OwnedIcon,
+    useRpc<Contract extends PluginRpcContract>() {
+      useOwner();
+      return rpcClient as PluginRpcClient<Contract>;
+    },
+    useSdk() {
+      useOwner();
+      return absentCreatorSdk;
+    },
+    useSettings() {
+      useOwner();
+      return settings;
+    },
   } satisfies Partial<PluginSdkApp>;
   const runtime = new Proxy(supported, {
     get(target, name) {
@@ -278,7 +278,7 @@ export function createLocalHost(options: LocalHostOptions) {
       throw new Error(`Owned host blocks unsupported SDK operation ${String(name)}`);
     },
   });
-  const installed = { react: React, pluginSdkApp: runtime };
+  const installed = { pluginSdkApp: runtime, react: React };
   global.__bbPluginRuntime = installed;
   function dispose() {
     if (disposed) {
@@ -301,12 +301,6 @@ export function createLocalHost(options: LocalHostOptions) {
     }
   }
   return {
-    inspection: {
-      routePublications,
-      rpcCalls,
-      navigateCalls,
-      experimental_panelCalls: panelCalls,
-    },
     behavior: {
       emitRealtime(channel: string, payload: unknown) {
         return Promise.try(() => {
@@ -320,6 +314,13 @@ export function createLocalHost(options: LocalHostOptions) {
       },
       setRealtimeConnectionState: connection.set,
       setTicketVisible: ticket.set,
+    },
+    dispose,
+    inspection: {
+      experimental_panelCalls: panelCalls,
+      navigateCalls,
+      routePublications,
+      rpcCalls,
     },
     lifecycle: {
       mount(
@@ -351,6 +352,5 @@ export function createLocalHost(options: LocalHostOptions) {
       rerender: acceptRoute,
       unmount: dispose,
     },
-    dispose,
   };
 }

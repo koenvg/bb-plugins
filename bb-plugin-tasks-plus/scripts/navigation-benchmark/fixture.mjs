@@ -10,11 +10,13 @@ export function createFixture(owner, count = 100) {
   if (!/^bbp60-[a-z0-9-]{3,48}$/.test(owner)) {
     throw new Error("Use an owned bbp60- name.");
   }
-  const labels = ["Documentation", "Backend", "Review"].map((name, i) => ({
-    id: `${owner}-label-${i}`,
-    name,
-    color: ["blue", "green", "gray"][i],
-  }));
+  const labels = ["Documentation", "Backend", "Review"].map((name, i) =>
+    Object.fromEntries([
+      ["id", `${owner}-label-${i}`],
+      ["name", name],
+      ["color", ["blue", "green", "gray"][i]],
+    ]),
+  );
   const tasks = Array.from({ length: count }, (_, i) => {
     const key = `BENCH-${i + 1}`;
     const marker = `${owner} description ${key}`;
@@ -24,34 +26,39 @@ export function createFixture(owner, count = 100) {
     const description =
       intro +
       paragraph.repeat(Math.ceil((2048 - Buffer.byteLength(intro)) / Buffer.byteLength(paragraph)));
-    return {
-      id: `${owner}-task-${i + 1}`,
-      key,
-      owner,
-      title: `${owner} task ${i + 1}`,
-      status:
+    return Object.fromEntries([
+      ["id", `${owner}-task-${i + 1}`],
+      ["key", key],
+      ["owner", owner],
+      ["title", `${owner} task ${i + 1}`],
+      [
+        "status",
         i < 10 || i === 99
           ? "todo"
           : ["backlog", "todo", "in_progress", "in_review", "done"][i % 5],
-      priority: ["none", "low", "medium", "high"][i % 4],
-      dueDate: `2026-${String(10 + (i % 3)).padStart(2, "0")}-${String(1 + (i % 28)).padStart(2, "0")}`,
-      labelIds: [labels[i % 3].id],
-      description,
-      marker,
-    };
+      ],
+      ["priority", ["none", "low", "medium", "high"][i % 4]],
+      [
+        "dueDate",
+        `2026-${String(10 + (i % 3)).padStart(2, "0")}-${String(1 + (i % 28)).padStart(2, "0")}`,
+      ],
+      ["labelIds", [labels[i % 3].id]],
+      ["description", description],
+      ["marker", marker],
+    ]);
   });
   const warmKeys = tasks.slice(0, 10).map((t) => t.key);
   // Ten visits in each direction, repeated twice: 36 movements with A-B-A returns.
   const movements = [...warmKeys.slice(1), ...warmKeys.slice(0, -1).reverse()];
-  return {
-    schemaVersion: 1,
-    owner,
-    project: { name: owner, prefix: "BENCH" },
-    labels,
-    tasks,
-    warmKeys,
-    movements: [...movements, ...movements],
-  };
+  return Object.fromEntries([
+    ["schemaVersion", 1],
+    ["owner", owner],
+    ["project", { name: owner, prefix: "BENCH" }],
+    ["labels", labels],
+    ["tasks", tasks],
+    ["warmKeys", warmKeys],
+    ["movements", [...movements, ...movements]],
+  ]);
 }
 export async function writeFixture(dir, owner) {
   const fixture = serialize(createFixture(owner));

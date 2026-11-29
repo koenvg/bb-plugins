@@ -36,24 +36,24 @@ function setup() {
   const store = createStore(bb);
   registerTasksApi(bb, store);
   const project = store.tasks.createProject({
+    color: "blue",
     name: "Preview invalidation",
     prefix: "PIN",
-    color: "blue",
   });
   const blocker = store.tasks.createTask({
     projectId: project.id,
-    title: "Blocker",
     status: "todo",
+    title: "Blocker",
   });
   const blocked = store.tasks.createTask({
     projectId: project.id,
-    title: "Blocked",
     status: "todo",
+    title: "Blocked",
   });
   const unrelated = store.tasks.createTask({
     projectId: project.id,
-    title: "Unrelated",
     status: "todo",
+    title: "Unrelated",
   });
   store.tasks.addTaskDependency(blocker.id, blocked.id);
   const tasks = [blocker, blocked, unrelated];
@@ -95,7 +95,7 @@ function setup() {
       slot.behavior.emitRealtime(signal.channel, signal.payload),
     );
   }
-  return { blocker, blocked, unrelated, read, calls, change };
+  return { blocked, blocker, calls, change, read, unrelated };
 }
 
 describe("API changes invalidate linked session previews", () => {
@@ -109,25 +109,25 @@ describe("API changes invalidate linked session previews", () => {
     );
     await waitFor(() => expect(read(unrelated.key).current).toBe(true));
     const untouched = calls(unrelated.key);
-    await change("updateTask", { taskId: blocker.id, title: "Renamed blocker", status: "done" });
+    await change("updateTask", { status: "done", taskId: blocker.id, title: "Renamed blocker" });
     await waitFor(() =>
       expect(read(blocked.key)).toMatchObject({
         current: true,
         data: {
           blocked: false,
+          blockedBy: [{ id: blocker.id, status: "done", title: "Renamed blocker" }],
           openBlockerCount: 0,
-          blockedBy: [{ id: blocker.id, title: "Renamed blocker", status: "done" }],
         },
       }),
     );
-    await change("updateTask", { taskId: blocker.id, status: "todo" });
+    await change("updateTask", { status: "todo", taskId: blocker.id });
     await waitFor(() =>
       expect(read(blocked.key)).toMatchObject({
         current: true,
-        data: { blocked: true, openBlockerCount: 1, blockedBy: [{ status: "todo" }] },
+        data: { blocked: true, blockedBy: [{ status: "todo" }], openBlockerCount: 1 },
       }),
     );
-    await change("boardMove", { taskId: blocker.id, status: "canceled" });
+    await change("boardMove", { status: "canceled", taskId: blocker.id });
     await waitFor(() =>
       expect(read(blocked.key)).toMatchObject({
         current: true,
@@ -138,7 +138,7 @@ describe("API changes invalidate linked session previews", () => {
     await waitFor(() =>
       expect(read(blocked.key)).toMatchObject({
         current: true,
-        data: { blockedBy: [], blocked: false, openBlockerCount: 0 },
+        data: { blocked: false, blockedBy: [], openBlockerCount: 0 },
       }),
     );
     expect(read(unrelated.key).current).toBe(true);
@@ -156,14 +156,14 @@ describe("API changes invalidate linked session previews", () => {
     await waitFor(() => expect(read(unrelated.key).current).toBe(true));
     const untouched = calls(unrelated.key);
     await change("updateTask", {
+      status: "done",
       taskId: blocked.id,
       title: "Renamed blocked task",
-      status: "done",
     });
     await waitFor(() =>
       expect(read(blocker.key)).toMatchObject({
         current: true,
-        data: { blocks: [{ title: "Renamed blocked task", status: "done" }], openBlockedCount: 0 },
+        data: { blocks: [{ status: "done", title: "Renamed blocked task" }], openBlockedCount: 0 },
       }),
     );
     await change("deleteTask", { taskId: blocked.id });

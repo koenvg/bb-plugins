@@ -9,111 +9,111 @@ interface ShortcutDefinition {
 }
 
 export const SHORTCUTS = [
-  { id: "panel.newTask", scope: "panel", keys: ["c"], label: "New task" },
+  { id: "panel.newTask", keys: ["c"], label: "New task", scope: "panel" },
   {
     id: "panel.help",
-    scope: "panel",
     keys: ["?"],
     label: "Show keyboard shortcuts",
+    scope: "panel",
   },
   {
     id: "panel.toggleView",
-    scope: "panel",
     keys: ["v"],
     label: "Switch between list and board",
+    scope: "panel",
   },
   {
     id: "list.next",
-    scope: "list",
     keys: ["j", "ArrowDown"],
     label: "Select next preview",
     repeatable: true,
+    scope: "list",
   },
   {
     id: "list.previous",
-    scope: "list",
     keys: ["k", "ArrowUp"],
     label: "Select previous preview",
     repeatable: true,
+    scope: "list",
   },
   {
     id: "list.open",
-    scope: "list",
     keys: ["Enter", "o"],
     label: "Focus ticket preview",
+    scope: "list",
   },
-  { id: "list.status", scope: "list", keys: ["s"], label: "Change status" },
-  { id: "list.priority", scope: "list", keys: ["p"], label: "Set priority" },
-  { id: "list.labels", scope: "list", keys: ["l"], label: "Edit labels" },
+  { id: "list.status", keys: ["s"], label: "Change status", scope: "list" },
+  { id: "list.priority", keys: ["p"], label: "Set priority", scope: "list" },
+  { id: "list.labels", keys: ["l"], label: "Edit labels", scope: "list" },
   {
     id: "board.down",
-    scope: "board",
     keys: ["j", "ArrowDown"],
     label: "Next card in column",
     repeatable: true,
+    scope: "board",
   },
   {
     id: "board.up",
-    scope: "board",
     keys: ["k", "ArrowUp"],
     label: "Previous card in column",
     repeatable: true,
+    scope: "board",
   },
   {
     id: "board.right",
-    scope: "board",
     keys: ["l", "ArrowRight"],
     label: "Next column",
     repeatable: true,
+    scope: "board",
   },
   {
     id: "board.left",
-    scope: "board",
     keys: ["h", "ArrowLeft"],
     label: "Previous column",
     repeatable: true,
+    scope: "board",
   },
   {
     id: "board.open",
-    scope: "board",
     keys: ["Enter", "o"],
     label: "Open task",
+    scope: "board",
   },
-  { id: "board.status", scope: "board", keys: ["s"], label: "Change status" },
-  { id: "board.priority", scope: "board", keys: ["p"], label: "Set priority" },
+  { id: "board.status", keys: ["s"], label: "Change status", scope: "board" },
+  { id: "board.priority", keys: ["p"], label: "Set priority", scope: "board" },
   {
     id: "detail.back",
-    scope: "detail",
     keys: ["Escape"],
     label: "Return to row / back from standalone task",
+    scope: "detail",
   },
   {
     id: "detail.previous",
-    scope: "detail",
     keys: ["["],
     label: "Previous visible ticket / standalone task",
     repeatable: true,
+    scope: "detail",
   },
   {
     id: "detail.next",
-    scope: "detail",
     keys: ["]"],
     label: "Next visible ticket / standalone task",
     repeatable: true,
+    scope: "detail",
   },
-  { id: "detail.status", scope: "detail", keys: ["s"], label: "Change status" },
+  { id: "detail.status", keys: ["s"], label: "Change status", scope: "detail" },
   {
     id: "detail.priority",
-    scope: "detail",
     keys: ["p"],
     label: "Set priority",
+    scope: "detail",
   },
-  { id: "detail.labels", scope: "detail", keys: ["l"], label: "Edit labels" },
+  { id: "detail.labels", keys: ["l"], label: "Edit labels", scope: "detail" },
   {
     id: "detail.dispatch",
-    scope: "detail",
     keys: ["d"],
     label: "Choose dispatch preset",
+    scope: "detail",
   },
 ] as const satisfies readonly ShortcutDefinition[];
 
@@ -121,19 +121,19 @@ export type Shortcut = (typeof SHORTCUTS)[number];
 export type ShortcutId = Shortcut["id"];
 
 export const SHORTCUT_SCOPE_LABELS: Record<ShortcutScope, string> = {
-  panel: "Anywhere",
-  list: "List",
   board: "Board",
   detail: "Task",
+  list: "List",
+  panel: "Anywhere",
 };
 
 const KEY_LABELS: Record<string, string> = {
   ArrowDown: "↓",
-  ArrowUp: "↑",
   ArrowLeft: "←",
   ArrowRight: "→",
-  Escape: "Esc",
+  ArrowUp: "↑",
   Enter: "Enter",
+  Escape: "Esc",
 };
 
 export function keyLabel(key: string): string {

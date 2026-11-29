@@ -16,14 +16,14 @@ const app = await loadPluginApp(() => import("../app"));
 const panel = app.navPanels[0] ?? missingValue("Expected app.navPanels[0]");
 const Panel = panel.component;
 const rememberedProject: Project = {
-  id: "01HZZZZZZZZZZZZZZZZZZZZZP1",
-  name: "Tenet",
-  prefix: "TEN",
-  nextTaskNumber: 2,
   color: "blue",
-  folderId: null,
-  linkedBbProjectId: null,
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: null,
+  id: "01HZZZZZZZZZZZZZZZZZZZZZP1",
+  linkedBbProjectId: null,
+  name: "Tenet",
+  nextTaskNumber: 2,
+  prefix: "TEN",
 };
 const taskProject: Project = {
   ...rememberedProject,
@@ -32,10 +32,10 @@ const taskProject: Project = {
   prefix: "CS",
 };
 const task = makeTask({
-  projectId: taskProject.id,
-  key: "CS-1",
-  title: "Keep editing this ticket",
   description: "Original description",
+  key: "CS-1",
+  projectId: taskProject.id,
+  title: "Keep editing this ticket",
 });
 
 beforeEach(resetBrowsePreferenceStateForTest);
@@ -63,11 +63,11 @@ async function editDescription(container: HTMLElement, value: string) {
 
 describe("save-before-switch with remembered browse scope", () => {
   it.each([
-    { source: "host", destination: "project" },
-    { source: "host", destination: "all" },
-    { source: "internal", destination: "project" },
-    { source: "internal", destination: "all" },
-    { source: "menu", destination: "all" },
+    { destination: "project", source: "host" },
+    { destination: "all", source: "host" },
+    { destination: "project", source: "internal" },
+    { destination: "all", source: "internal" },
+    { destination: "all", source: "menu" },
   ] as const)(
     "keeps the committed task and scope through a failed $source request to $destination, then retries",
     async ({ source, destination }) => {
@@ -87,24 +87,24 @@ describe("save-before-switch with remembered browse scope", () => {
         { subPath: `task/${task.key}` },
         {
           rpc: {
+            getTask: () => ({ task: null }),
+            getTaskByKey: () => ({ task }),
+            listAttachments: () => ({ attachments: [] }),
+            listFolders: () => ({ folders: [] }),
+            listLabels: () => ({ labels: [] }),
+            listPresets: () => ({ presets: [] }),
             listProjects: () => ({
               projects: [rememberedProject, taskProject],
             }),
-            listTasks: (raw) => ({
-              tasks: rpcInput(raw).parentTaskId ? [] : [task],
-              nextCursor: null,
-            }),
-            listLabels: () => ({ labels: [] }),
-            listFolders: () => ({ folders: [] }),
-            listPresets: () => ({ presets: [] }),
-            getTaskByKey: () => ({ task }),
-            getTask: () => ({ task: null }),
-            listAttachments: () => ({ attachments: [] }),
             listTaskDependencies: () => ({ blockers: [], blocking: [] }),
-            listTaskThreads: () => ({ taskThreads: [] }),
             listTaskPullRequests: () => ({
               pullRequests: [],
               unavailableThreadIds: [],
+            }),
+            listTaskThreads: () => ({ taskThreads: [] }),
+            listTasks: (raw) => ({
+              nextCursor: null,
+              tasks: rpcInput(raw).parentTaskId ? [] : [task],
             }),
             updateTask: (raw) => {
               writes.push(rpcInput(raw));
@@ -154,7 +154,7 @@ describe("save-before-switch with remembered browse scope", () => {
       assertOrigin("Pending description");
       expect(slot.inspection.navigateCalls).toEqual([]);
       await act(() =>
-        Promise.try(() => firstSave.resolve({ ok: false, error: { message: "Save refused" } })),
+        Promise.try(() => firstSave.resolve({ error: { message: "Save refused" }, ok: false })),
       );
       const byRole = await slot.findByRole("alert");
       expect(byRole.textContent).toContain("Save refused");
@@ -165,8 +165,8 @@ describe("save-before-switch with remembered browse scope", () => {
       fireEvent.click(slot.getByRole("button", { name: "Retry save" }));
       await waitFor(() => expect(writes).toHaveLength(2));
       expect(writes[1]).toMatchObject({
-        taskId: task.id,
         description: "Retained latest description",
+        taskId: task.id,
       });
       assertOrigin("Retained latest description");
       expect(slot.inspection.navigateCalls).toEqual([]);
@@ -182,8 +182,8 @@ describe("save-before-switch with remembered browse scope", () => {
         expect(slot.inspection.navigateCalls).toEqual([
           {
             method: "toPluginPanel",
-            path: "tasks",
             options: { subPath: target },
+            path: "tasks",
           },
         ]);
         // The SDK harness records navigation, but does not deliver host props.
@@ -204,8 +204,8 @@ describe("save-before-switch with remembered browse scope", () => {
             missingValue("Expected a non-null value"),
         ),
       ).toEqual({
-        version: 1,
         scope: expectedScope,
+        version: 1,
       });
       const committedWrites = storageWrites.mock.calls.filter(
         ([key]) => key === BROWSE_PREFERENCE_STORAGE_KEY,

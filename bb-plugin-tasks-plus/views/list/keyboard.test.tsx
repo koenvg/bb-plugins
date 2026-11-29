@@ -18,26 +18,26 @@ const child = makeTask({
   id: "child",
   key: "TSK-4",
   number: 4,
-  title: "Title 4",
   parentTaskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id,
+  title: "Title 4",
 });
 const records = [...tasks, child];
 const label = {
-  id: "label",
-  projectId: project.id,
-  name: "frontend",
   color: "#00f",
   createdAt: project.createdAt,
+  id: "label",
+  name: "frontend",
+  projectId: project.id,
 };
 function render(updates: Record<string, unknown>[] = []) {
   return setup(`${project.id}?view=list`, {
-    listLabels: () => ({ labels: [label] }),
-    listTasks: (raw) => ({
-      tasks: rpcInput(raw).parentTaskId ? [] : records,
-      nextCursor: null,
-    }),
     getTaskByKey: (raw) => ({
       task: records.find((t) => t.key === rpcInput(raw).taskKey),
+    }),
+    listLabels: () => ({ labels: [label] }),
+    listTasks: (raw) => ({
+      nextCursor: null,
+      tasks: rpcInput(raw).parentTaskId ? [] : records,
     }),
     updateTask: (raw) => {
       const input = rpcInput(raw);
@@ -150,8 +150,8 @@ describe("list row menus from the keyboard", () => {
     fireEvent.click(await slot.findByRole("option", { name: "frontend" }));
     await waitFor(() =>
       expect(updates).toContainEqual({
-        taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id,
         labelIds: [label.id],
+        taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id,
       }),
     );
     fireEvent.keyDown(slot.getByRole("listbox"), { key: "Escape" });

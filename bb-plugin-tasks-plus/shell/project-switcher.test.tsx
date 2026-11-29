@@ -12,9 +12,9 @@ import type { useProjects } from "./data.js";
 import { TasksRefreshProvider } from "./refresh.js";
 
 const projects = [
-  { id: "one", name: "Product", prefix: "PROD", folderId: "child" },
-  { id: "two", name: "Product", prefix: "APP", folderId: null },
-  { id: "three", name: "Support", prefix: "SUP", folderId: null },
+  { folderId: "child", id: "one", name: "Product", prefix: "PROD" },
+  { folderId: null, id: "two", name: "Product", prefix: "APP" },
+  { folderId: null, id: "three", name: "Support", prefix: "SUP" },
 ].map((project) => ({
   ...project,
   color: "blue",
@@ -25,11 +25,11 @@ const projects = [
 type Inventory = ReturnType<typeof useProjects>;
 const readyInventory = (): Inventory => ({
   data: projects,
-  isLoading: false,
   error: null,
+  isLoading: false,
+  readRevision: () => 1,
   refresh: vi.fn(),
   revision: 1,
-  readRevision: () => 1,
 });
 function setupPicker(inventory = readyInventory(), compact = false) {
   const onSelect = vi.fn();
@@ -75,16 +75,16 @@ function setupPicker(inventory = readyInventory(), compact = false) {
         listFolders: () => ({
           folders: [
             {
+              createdAt: (projects[0] ?? missingValue("Expected projects[0]")).createdAt,
               id: "parent",
               name: "Work",
               parentFolderId: null,
-              createdAt: (projects[0] ?? missingValue("Expected projects[0]")).createdAt,
             },
             {
+              createdAt: (projects[0] ?? missingValue("Expected projects[0]")).createdAt,
               id: "child",
               name: "Products",
               parentFolderId: "parent",
-              createdAt: (projects[0] ?? missingValue("Expected projects[0]")).createdAt,
             },
           ],
         }),
@@ -93,8 +93,8 @@ function setupPicker(inventory = readyInventory(), compact = false) {
   );
   return {
     ...slot,
-    onSelect,
     backgroundAction,
+    onSelect,
     rerenderInventory: (inventory: Inventory) =>
       slot.lifecycle.rerender(<Picker inventory={inventory} />),
   };
@@ -137,11 +137,11 @@ describe("project picker command contract", () => {
     const selected = (name: string) =>
       expect(slot.getByRole("option", { name }).getAttribute("aria-selected")).toBe("true");
     await waitFor(() => selected("One"));
-    fireEvent.keyDown(input, { key: "n", ctrlKey: true });
+    fireEvent.keyDown(input, { ctrlKey: true, key: "n" });
     selected("Two");
-    fireEvent.keyDown(input, { key: "n", ctrlKey: true });
+    fireEvent.keyDown(input, { ctrlKey: true, key: "n" });
     selected("Two");
-    fireEvent.keyDown(input, { key: "p", ctrlKey: true });
+    fireEvent.keyDown(input, { ctrlKey: true, key: "p" });
     selected("One");
     fireEvent.keyDown(input, { key: "ArrowUp" });
     selected("One");
@@ -187,7 +187,7 @@ describe("Tasks project switcher", () => {
     const input = await slot.findByRole("combobox");
     fireEvent.change(input, { target: { value: "pRoD" } });
     await waitFor(() => expect(slot.getAllByRole("option")).toHaveLength(2));
-    fireEvent.keyDown(input, { key: "n", ctrlKey: true });
+    fireEvent.keyDown(input, { ctrlKey: true, key: "n" });
     expect(
       (slot.getAllByRole("option")[1] ?? missingValue("Expected a non-null value")).getAttribute(
         "aria-selected",
@@ -218,13 +218,13 @@ describe("Tasks project switcher", () => {
       expect(
         fireEvent.keyDown(
           document.activeElement ?? missingValue("Expected document.activeElement"),
-          { key: "n", ctrlKey: true },
+          { ctrlKey: true, key: "n" },
         ),
       ).toBe(true);
       expect(
         fireEvent.keyDown(
           document.activeElement ?? missingValue("Expected document.activeElement"),
-          { key: "p", ctrlKey: true },
+          { ctrlKey: true, key: "p" },
         ),
       ).toBe(true);
       fireEvent.click(slot.getByRole("button", { name: "Open picker" }));
@@ -254,10 +254,10 @@ describe("Tasks project switcher", () => {
     fireEvent.change(input, { target: { value: "" } });
     await waitFor(() => expect(slot.getAllByRole("option")).toHaveLength(3));
     for (const event of [
-      { key: "n", ctrlKey: true, isComposing: true },
-      { key: "Enter", isComposing: true },
-      { key: "n", ctrlKey: true, altKey: true },
-      { key: "p", ctrlKey: true, metaKey: true },
+      { ctrlKey: true, isComposing: true, key: "n" },
+      { isComposing: true, key: "Enter" },
+      { altKey: true, ctrlKey: true, key: "n" },
+      { ctrlKey: true, key: "p", metaKey: true },
       { key: "ArrowDown", shiftKey: true },
     ]) {
       expect(fireEvent.keyDown(input, event)).toBe(true);
@@ -283,16 +283,16 @@ describe("Tasks project switcher", () => {
     await slot.findByText("No matching projects");
     expect(slot.queryAllByRole("option")).toHaveLength(0);
     for (const key of ["n", "p", "Enter"]) {
-      fireEvent.keyDown(input, { key, ctrlKey: key !== "Enter" });
+      fireEvent.keyDown(input, { ctrlKey: key !== "Enter", key });
     }
     expect(slot.onSelect).not.toHaveBeenCalled();
   });
 
   it.each([
-    [{ data: undefined, isLoading: true, error: null }, "Loading projects"],
-    [{ data: projects, isLoading: true, error: null }, "Loading projects"],
-    [{ data: [], isLoading: false, error: null }, "No projects yet"],
-    [{ data: projects, isLoading: false, error: "Inventory unavailable" }, "Inventory unavailable"],
+    [{ data: undefined, error: null, isLoading: true }, "Loading projects"],
+    [{ data: projects, error: null, isLoading: true }, "Loading projects"],
+    [{ data: [], error: null, isLoading: false }, "No projects yet"],
+    [{ data: projects, error: "Inventory unavailable", isLoading: false }, "Inventory unavailable"],
   ])("prevents selection without usable inventory: %s", async (state, message) => {
     const inventory = { ...readyInventory(), ...state };
     const slot = setupPicker(inventory);
@@ -324,7 +324,7 @@ describe("Tasks project switcher", () => {
   it("removes stale choices and uses identity for pointer selection", async () => {
     const slot = setupPicker();
     const input = await slot.findByRole("combobox");
-    fireEvent.keyDown(input, { key: "n", ctrlKey: true });
+    fireEvent.keyDown(input, { ctrlKey: true, key: "n" });
     slot.rerenderInventory({
       ...readyInventory(),
       data: projects.filter((p) => p.id !== "two"),

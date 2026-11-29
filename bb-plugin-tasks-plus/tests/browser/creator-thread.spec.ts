@@ -9,18 +9,18 @@ test("a completion lookup error retains the status draft and permits manual retr
     "Creator-thread follow-up",
   );
   await page
-    .getByRole("button", { name: "Backlog", exact: true })
+    .getByRole("button", { exact: true, name: "Backlog" })
     .filter({ visible: true })
     .click();
-  await page.getByRole("menuitem", { name: "Done", exact: true }).click();
+  await page.getByRole("menuitem", { exact: true, name: "Done" }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Could not inspect attached thread pull requests",
   );
   await expect(page.getByLabel("Stored task status")).toHaveText("backlog");
   await expect(
-    page.getByRole("button", { name: "Done", exact: true }).filter({ visible: true }),
+    page.getByRole("button", { exact: true, name: "Done" }).filter({ visible: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Retry save", exact: true }).click();
+  await page.getByRole("button", { exact: true, name: "Retry save" }).click();
   await expect(page.getByLabel("Stored task status")).toHaveText("done");
   await expect(page.getByRole("alert")).toHaveCount(0);
   const attribution = page.getByRole("region", { name: "Creation attribution" });
@@ -29,10 +29,10 @@ test("a completion lookup error retains the status draft and permits manual retr
 
 test("creator attribution is visible and opens its saved ID on touch", async ({ browser }) => {
   const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    isMobile: true,
     hasTouch: true,
+    isMobile: true,
     serviceWorkers: "block",
+    viewport: { height: 844, width: 390 },
   });
   try {
     const page = await context.newPage();
@@ -49,8 +49,8 @@ test("creator attribution is visible and opens its saved ID on touch", async ({ 
     );
     await expect(page.getByLabel("Stored task status")).toHaveText("backlog");
     await page.screenshot({
-      path: test.info().outputPath("creator-attribution-touch.png"),
       fullPage: true,
+      path: test.info().outputPath("creator-attribution-touch.png"),
     });
   } finally {
     await context.close();
@@ -61,7 +61,7 @@ for (const width of [1280, 390]) {
   test(`creator attribution and immediate todo save at ${width}px`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ height: 900, width });
     await page.goto("/tests/creator-thread.html");
     await expect(page.getByRole("textbox", { name: "Task title" })).toHaveValue(
       /Creator-thread follow-up/,
@@ -75,16 +75,16 @@ for (const width of [1280, 390]) {
     await expect(blocked.getByRole("button", { name: /Open creator thread/ })).toHaveCount(0);
     await expect(creator).toBeVisible();
     await page
-      .getByRole("button", { name: "Backlog", exact: true })
+      .getByRole("button", { exact: true, name: "Backlog" })
       .filter({ visible: true })
       .click();
-    await page.getByRole("menuitem", { name: "Todo", exact: true }).click();
+    await page.getByRole("menuitem", { exact: true, name: "Todo" }).click();
     await expect(page.getByLabel("Stored task status")).toHaveText("todo");
     await expect(page.getByRole("alert")).toHaveCount(0);
-    await page.screenshot({ path: test.info().outputPath("creator-todo.png"), fullPage: true });
-    await page.getByRole("button", { name: "Archive creator", exact: true }).click();
+    await page.screenshot({ fullPage: true, path: test.info().outputPath("creator-todo.png") });
+    await page.getByRole("button", { exact: true, name: "Archive creator" }).click();
     await expect(attribution.getByText("Archived", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Unarchive creator", exact: true }).click();
+    await page.getByRole("button", { exact: true, name: "Unarchive creator" }).click();
     await expect(attribution.getByText("Not archived", { exact: true })).toBeVisible();
     await expect(blocked.getByText("No open blockers.", { exact: true })).toBeVisible();
     await expect(page.getByLabel("Stored task status")).toHaveText("todo");
@@ -92,7 +92,7 @@ for (const width of [1280, 390]) {
   });
 
   test(`full creator identifiers and repeated long titles wrap at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ height: 900, width });
     await page.goto("/tests/creator-thread.html?long");
     const id = `thr_creator_${"full_saved_identifier_".repeat(5)}`;
     const title =
@@ -103,8 +103,8 @@ for (const width of [1280, 390]) {
     await expect(region.getByText(id, { exact: true })).toBeVisible();
     await expect(region.getByText(title, { exact: true })).toBeVisible();
     const relation = region.getByRole("button", {
-      name: `Open creator thread ${id}: ${title}`,
       exact: true,
+      name: `Open creator thread ${id}: ${title}`,
     });
     await relation.focus();
     await page.keyboard.press("Enter");
@@ -118,8 +118,8 @@ for (const width of [1280, 390]) {
       JSON.stringify([{ method: "toThread", threadId: id }]),
     );
     await page.screenshot({
-      path: test.info().outputPath("creator-long-identities.png"),
       fullPage: true,
+      path: test.info().outputPath("creator-long-identities.png"),
     });
   });
 }
@@ -134,12 +134,12 @@ test("unavailable creator metadata retains identity without claiming archival", 
     attribution.getByText("Unavailable. Archive state unknown.", { exact: true }),
   ).toBeVisible();
   await attribution
-    .getByRole("button", { name: "Open creator thread thr_creator", exact: true })
+    .getByRole("button", { exact: true, name: "Open creator thread thr_creator" })
     .click();
   await expect(page.getByLabel("Host navigation")).toHaveText(
     '[{"method":"toThread","threadId":"thr_creator"}]',
   );
-  await page.getByRole("button", { name: "Archive creator", exact: true }).click();
+  await page.getByRole("button", { exact: true, name: "Archive creator" }).click();
   await expect(blocked.getByText("No open blockers.", { exact: true })).toBeVisible();
   await expect(attribution.getByText("thr_creator", { exact: true })).toBeVisible();
   await expect(
@@ -183,7 +183,7 @@ test("list subtask expansion survives reload and remains separate from the proje
 test("board drag and keyboard moves succeed with an open creator", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.setViewportSize({ height: 900, width: 1280 });
   await page.goto("/tests/creator-thread.html?board");
   const card = page.getByRole("button", { name: "Open CRT-1: Creator-thread follow-up" });
   await expect(card).toBeVisible();
@@ -198,11 +198,11 @@ test("board drag and keyboard moves succeed with an open creator", async ({ page
   await expect(page.getByLabel("Stored task status")).toHaveText("todo");
   await card.focus();
   await page.keyboard.press("s");
-  await page.getByRole("menuitem", { name: "Backlog", exact: true }).click();
+  await page.getByRole("menuitem", { exact: true, name: "Backlog" }).click();
   await expect(page.getByLabel("Stored task status")).toHaveText("backlog");
   await card.focus();
   await page.keyboard.press("s");
-  await page.getByRole("menuitem", { name: "Todo", exact: true }).click();
+  await page.getByRole("menuitem", { exact: true, name: "Todo" }).click();
   await expect(page.getByLabel("Stored task status")).toHaveText("todo");
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(
@@ -218,14 +218,14 @@ for (const relations of ["task-only", "mixed"]) {
     test(`typed task relations ${relations} at ${width}px`, async ({ page }) => {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
-      await page.setViewportSize({ width, height: 900 });
+      await page.setViewportSize({ height: 900, width });
       await page.goto(`/tests/creator-thread.html?board&relations=${relations}`);
       const card =
         width === 1280
           ? page.getByRole("button", { name: "Open CRT-1: Creator-thread follow-up" })
           : page.locator('[data-task-key="CRT-1"]');
       await expect(card.getByText("Blocked by 1 task", { exact: true })).toBeVisible();
-      await page.screenshot({ path: test.info().outputPath("typed-counts.png"), fullPage: true });
+      await page.screenshot({ fullPage: true, path: test.info().outputPath("typed-counts.png") });
       if (relations === "mixed" && width === 1280) {
         const badge = card.getByText("Blocked by 1 task", { exact: true });
         const geometry = await badge.evaluate((element) => {
@@ -234,16 +234,16 @@ for (const relations of ["task-only", "mixed"]) {
           if (!card) throw new Error("Blocker badge is outside the task card");
           const cardRect = card.getBoundingClientRect();
           return {
-            badgeWidth: element.clientWidth,
-            badgeScrollWidth: element.scrollWidth,
+            badgeBottom: rect.bottom,
             badgeLeft: rect.left,
             badgeRight: rect.right,
+            badgeScrollWidth: element.scrollWidth,
             badgeTop: rect.top,
-            badgeBottom: rect.bottom,
+            badgeWidth: element.clientWidth,
+            cardBottom: cardRect.bottom,
             cardLeft: cardRect.left,
             cardRight: cardRect.right,
             cardTop: cardRect.top,
-            cardBottom: cardRect.bottom,
           };
         });
         await test.info().attach("mixed-board-badge-geometry", {
@@ -272,14 +272,14 @@ for (const relations of ["task-only", "mixed"]) {
       await expect(page.getByRole("textbox", { name: "Task title" })).toHaveValue(
         "Creator-thread follow-up",
       );
-      const blocked = page.getByRole("region", { name: "Blocked by", exact: true });
+      const blocked = page.getByRole("region", { exact: true, name: "Blocked by" });
       const openTask = blocked.getByRole("button", {
-        name: "Open task CRT-2: Approve workspace access",
         exact: true,
+        name: "Open task CRT-2: Approve workspace access",
       });
       const resolvedTask = blocked.getByRole("button", {
-        name: "Open task CRT-3: Confirm rollback coverage",
         exact: true,
+        name: "Open task CRT-3: Confirm rollback coverage",
       });
       await expect(openTask).toBeVisible();
       await expect(
@@ -290,8 +290,8 @@ for (const relations of ["task-only", "mixed"]) {
       await expect(blocked.getByRole("button", { name: /^Remove / })).toHaveCount(2);
       const attribution = page.getByRole("region", { name: "Creation attribution" });
       const creator = attribution.getByRole("button", {
-        name: "Open creator thread thr_creator: Creator review thread",
         exact: true,
+        name: "Open creator thread thr_creator: Creator review thread",
       });
       if (relations === "mixed") {
         await expect(creator).toBeVisible();
@@ -306,7 +306,7 @@ for (const relations of ["task-only", "mixed"]) {
         await expect(creator).toHaveCount(0);
         await expect(attribution).toHaveCount(0);
       }
-      await page.screenshot({ path: test.info().outputPath("task-relations.png"), fullPage: true });
+      await page.screenshot({ fullPage: true, path: test.info().outputPath("task-relations.png") });
       await openTask.click();
       await expect(page.getByLabel("Host navigation")).toHaveText(
         '[{"method":"toPluginPanel","path":"tasks","options":{"subPath":"task/CRT-2"}}]',
@@ -314,16 +314,16 @@ for (const relations of ["task-only", "mixed"]) {
       await resolvedTask.focus();
       await page.keyboard.press("Enter");
       const navigation = [
-        { method: "toPluginPanel", path: "tasks", options: { subPath: "task/CRT-2" } },
-        { method: "toPluginPanel", path: "tasks", options: { subPath: "task/CRT-3" } },
+        '{"method":"toPluginPanel","path":"tasks","options":{"subPath":"task/CRT-2"}}',
+        '{"method":"toPluginPanel","path":"tasks","options":{"subPath":"task/CRT-3"}}',
       ];
-      await expect(page.getByLabel("Host navigation")).toHaveText(JSON.stringify(navigation));
+      await expect(page.getByLabel("Host navigation")).toHaveText(`[${navigation.join(",")}]`);
       if (relations === "mixed") {
         await creator.click();
         await expect(page.getByLabel("Host navigation")).toHaveText(
-          JSON.stringify([...navigation, { method: "toThread", threadId: "thr_creator" }]),
+          `[${navigation.join(",")},{"method":"toThread","threadId":"thr_creator"}]`,
         );
-        await page.getByRole("button", { name: "Archive creator", exact: true }).click();
+        await page.getByRole("button", { exact: true, name: "Archive creator" }).click();
         await expect(creator).toBeVisible();
         await expect(openTask).toBeVisible();
         await expect(resolvedTask).toBeVisible();
@@ -334,8 +334,8 @@ for (const relations of ["task-only", "mixed"]) {
         await expect(child.getByText("Blocked by 1 task", { exact: true })).toBeVisible();
         await expect(child.getByText("Blocks 1 task", { exact: true })).toBeVisible();
         await page.screenshot({
-          path: test.info().outputPath("archived-mixed-relations.png"),
           fullPage: true,
+          path: test.info().outputPath("archived-mixed-relations.png"),
         });
       }
       expect(errors).toEqual([]);
@@ -349,7 +349,7 @@ for (const width of [320, 390, 1280]) {
   }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ height: 900, width });
     await page.goto("/tests/creator-thread.html?relations=mixed");
     const title = page.getByText("Verify workspace permissions before release", { exact: true });
     const row = page.getByRole("button").filter({ has: title });
@@ -358,7 +358,7 @@ for (const width of [320, 390, 1280]) {
     await expect(row.getByText("Blocked by 1 task", { exact: true })).toBeVisible();
     await expect(row.getByText("Blocks 1 task", { exact: true })).toBeVisible();
     await row.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: test.info().outputPath("mixed-subtask.png"), fullPage: true });
+    await page.screenshot({ fullPage: true, path: test.info().outputPath("mixed-subtask.png") });
     const geometry = await row.evaluate((element) => {
       const title = [...element.querySelectorAll("span")].find(
         (entry) => entry.textContent === "Verify workspace permissions before release",
@@ -367,14 +367,14 @@ for (const width of [320, 390, 1280]) {
       const rect = element.getBoundingClientRect();
       const titleRect = title.getBoundingClientRect();
       return {
-        rowWidth: element.clientWidth,
-        rowScrollWidth: element.scrollWidth,
+        pageScrollWidth: document.documentElement.scrollWidth,
+        pageWidth: document.documentElement.clientWidth,
         rowLeft: rect.left,
         rowRight: rect.right,
-        titleWidth: titleRect.width,
+        rowScrollWidth: element.scrollWidth,
+        rowWidth: element.clientWidth,
         titleHeight: titleRect.height,
-        pageWidth: document.documentElement.clientWidth,
-        pageScrollWidth: document.documentElement.scrollWidth,
+        titleWidth: titleRect.width,
       };
     });
     await test.info().attach("mixed-subtask-geometry", {

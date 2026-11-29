@@ -31,9 +31,9 @@ describe("view preference storage", () => {
     window.localStorage.setItem(
       VIEW_PREFERENCE_STORAGE_KEY,
       JSON.stringify({
-        version: VIEW_PREFERENCE_VERSION,
         lastUsed: "kanban",
         projects: { [PROJECT_A]: "gallery" },
+        version: VIEW_PREFERENCE_VERSION,
       }),
     );
     expect(loadViewMode(PROJECT_A)).toBe("list");
@@ -41,10 +41,10 @@ describe("view preference storage", () => {
 
   it("leaves a document written by a newer client untouched", () => {
     const future = JSON.stringify({
-      version: VIEW_PREFERENCE_VERSION + 1,
       lastUsed: "board",
       projects: { [PROJECT_A]: "board" },
       timeline: "view a future build added",
+      version: VIEW_PREFERENCE_VERSION + 1,
     });
     window.localStorage.setItem(VIEW_PREFERENCE_STORAGE_KEY, future);
 

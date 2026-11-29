@@ -20,7 +20,7 @@ describe("task edits and safe transitions", () => {
     });
     edit.stage({ title: "Draft title" });
     const saving = edit.flush();
-    reply.resolve({ ok: true, confirmation: { title: "Server title" } });
+    reply.resolve({ confirmation: { title: "Server title" }, ok: true });
     expect(await saving).toEqual({ ok: true });
     expect(titles).not.toContain("Old saved title");
     expect(titles.at(-1)).toBe("Server title");
@@ -35,7 +35,7 @@ describe("task edits and safe transitions", () => {
     const edit = createTaskEditSession("A", {
       save: (taskId, patch) => {
         const reply = deferred<SaveOutcome>();
-        attempts.push({ taskId, patch, reply });
+        attempts.push({ patch, reply, taskId });
         return reply.promise;
       },
     });
@@ -44,19 +44,19 @@ describe("task edits and safe transitions", () => {
     const committed: string[] = [];
     edit.stage({ description: "first" }, 800);
     const switching = transition.request(() => committed.push("B"));
-    edit.stage({ title: "latest title", priority: "high", description: "second" }, 800);
+    edit.stage({ description: "second", priority: "high", title: "latest title" }, 800);
     const latest = transition.request(() => committed.push("C"));
     expect(attempts).toHaveLength(1);
     expect(committed).toEqual([]);
     (attempts[0] ?? missingValue("Expected attempts[0]")).reply.resolve({ ok: true });
     await vi.waitFor(() => expect(attempts).toHaveLength(2));
     expect(attempts[1]).toMatchObject({
-      taskId: "A",
       patch: {
-        title: "latest title",
-        priority: "high",
         description: "second",
+        priority: "high",
+        title: "latest title",
       },
+      taskId: "A",
     });
     expect(committed).toEqual([]);
     (attempts[1] ?? missingValue("Expected attempts[1]")).reply.resolve({ ok: true });
@@ -75,12 +75,12 @@ describe("task edits and safe transitions", () => {
     edit.stage({ title: "old" });
     const result = transition.request(commit);
     edit.stage({ title: "new" }, 800);
-    reply.resolve({ ok: false, errorMessage: "Rejected" });
+    reply.resolve({ errorMessage: "Rejected", ok: false });
     expect(await result).toBe(false);
     expect(edit.getSnapshot()).toMatchObject({
       draft: { title: "new" },
-      pending: true,
       error: "Rejected",
+      pending: true,
     });
     expect(commit).not.toHaveBeenCalled();
     expect(await transition.retry()).toBe(true);

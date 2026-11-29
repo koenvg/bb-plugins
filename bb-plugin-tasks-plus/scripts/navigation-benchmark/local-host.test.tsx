@@ -45,20 +45,20 @@ function setup(
     Promise.try(() => ({ input })),
   tabs: LocalHostOptions["tabs"] = app.tabs,
 ) {
-  const host = createLocalHost({ panel, tabs, rpc });
+  const host = createLocalHost({ panel, rpc, tabs });
   hosts.push(host);
   const container = document.createElement("div");
   document.body.append(container);
   containers.push(container);
-  return { host, container };
+  return { container, host };
 }
 describe("production-mounting host boundary without test renderer", () => {
   it("collects actual registrations and preserves component/context/controller identity across route and fixed-tab changes", async () => {
     expect(panel.path).toBe("tasks");
     expect(ticketRegistration).toMatchObject({
-      id: "ticket",
-      context: { kind: "nav-panel", panelId: "tasks" },
       availability: "fixed",
+      context: { kind: "nav-panel", panelId: "tasks" },
+      id: "ticket",
     });
     const { host, container } = setup();
     let created = 0;
@@ -86,13 +86,13 @@ describe("production-mounting host boundary without test renderer", () => {
           destroyed += 1;
         };
       }, []);
-      latest.snapshot = { rpc, context, navigate, controller, mount, subPath, ticketVisible };
+      latest.snapshot = { context, controller, mount, navigate, rpc, subPath, ticketVisible };
       return <output>{subPath}</output>;
     };
     host.lifecycle.mount(container, Consumer);
     await waitFor(() => expect(latest.snapshot?.subPath).toBe("all"));
     const initial = read();
-    read().navigate.toPluginPanel("tasks", { subPath: "all?task=BENCH-1", replace: true });
+    read().navigate.toPluginPanel("tasks", { replace: true, subPath: "all?task=BENCH-1" });
     await waitFor(() => expect(read().subPath).toBe("all?task=BENCH-1"));
     host.lifecycle.rerender("all?task=BENCH-2");
     host.behavior.setTicketVisible(false);
@@ -196,8 +196,8 @@ describe("production-mounting host boundary without test renderer", () => {
     const Consumer = ({ subPath }: { subPath: string; ticketVisible: boolean }) => {
       const rpc = useRpc();
       const connection = useRealtimeConnectionState();
-      useRealtime("tasks:changed", (payload) => received.push({ subPath, payload }));
-      latest.snapshot = { rpc, connection };
+      useRealtime("tasks:changed", (payload) => received.push({ payload, subPath }));
+      latest.snapshot = { connection, rpc };
       return <output>{connection}</output>;
     };
     host.lifecycle.mount(container, Consumer);
@@ -219,7 +219,7 @@ describe("production-mounting host boundary without test renderer", () => {
     await waitFor(async () => {
       received.length = 0;
       await host.behavior.emitRealtime("tasks:changed", { taskId: "owned" });
-      expect(received).toEqual([{ subPath: "all?task=BENCH-2", payload: { taskId: "owned" } }]);
+      expect(received).toEqual([{ payload: { taskId: "owned" }, subPath: "all?task=BENCH-2" }]);
     });
     host.behavior.setRealtimeConnectionState("reconnecting");
     await waitFor(() => expect(read().connection).toBe("reconnecting"));
@@ -312,7 +312,7 @@ describe("production-mounting host boundary without test renderer", () => {
     const transition = createSafeTaskTransition();
     const save = vi
       .fn()
-      .mockResolvedValueOnce({ ok: false, errorMessage: "Owned failure" })
+      .mockResolvedValueOnce({ errorMessage: "Owned failure", ok: false })
       .mockResolvedValue({ ok: true });
     const editor = createTaskEditSession("origin-task", { save, schedule: () => () => {} });
     transition.register(editor);
@@ -342,9 +342,9 @@ describe("production-mounting host boundary without test renderer", () => {
     expect(origins).toEqual(["origin-task"]);
     expect(host.inspection.navigateCalls).toEqual([]);
     expect(editor.getSnapshot()).toMatchObject({
-      pending: true,
       draft: { title: "Origin draft" },
       error: "Owned failure",
+      pending: true,
     });
     expect(await transition.retry()).toBe(true);
     await waitFor(() => expect(container.textContent).toBe("destination"));

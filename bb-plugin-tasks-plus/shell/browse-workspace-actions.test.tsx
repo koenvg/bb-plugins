@@ -21,8 +21,8 @@ registerWorkspaceTestLifecycle();
 const ref = (task: (typeof tasks)[number]) => ({
   id: task.id,
   key: task.key,
-  title: task.title,
   status: task.status,
+  title: task.title,
 });
 
 describe("embedded detail actions and links", () => {
@@ -34,8 +34,8 @@ describe("embedded detail actions and links", () => {
     const otherProject = {
       ...(tasks[1] ?? missingValue("Expected tasks[1]")),
       id: "outside",
-      projectId: "another-project",
       key: "CS-1",
+      projectId: "another-project",
     };
     const parent = {
       ...(tasks[0] ?? missingValue("Expected tasks[0]")),
@@ -43,19 +43,19 @@ describe("embedded detail actions and links", () => {
     };
     const records = [parent, tasks[1] ?? missingValue("Expected tasks[1]"), child, otherProject];
     const slot = setup(`${project.id}?view=list`, {
+      getTask: () => ({ task: parent }),
+      getTaskByKey: (raw) => ({
+        task: records.find((t) => t.key === rpcInput(raw).taskKey),
+      }),
       listTasks: (raw) => ({
+        nextCursor: null,
         tasks:
           rpcInput(raw).parentTaskId === parent.id
             ? [child]
             : rpcInput(raw).parentTaskId
               ? []
               : records.slice(0, 3),
-        nextCursor: null,
       }),
-      getTaskByKey: (raw) => ({
-        task: records.find((t) => t.key === rpcInput(raw).taskKey),
-      }),
-      getTask: () => ({ task: parent }),
     });
     fireEvent.click(await slot.findByRole("button", { name: "Expand subtasks of TSK-1" }));
     await select(slot, 1);
@@ -91,13 +91,13 @@ describe("embedded detail actions and links", () => {
     };
     const slot = setup(`${project.id}?view=list&task=TSK-1`, {
       listTasks: (raw) => ({
+        nextCursor: null,
         tasks:
           rpcInput(raw).parentTaskId === (tasks[0] ?? missingValue("Expected tasks[0]")).id
             ? [child]
             : rpcInput(raw).parentTaskId
               ? []
               : [tasks[0], tasks[1], child],
-        nextCursor: null,
       }),
     });
     await slot.findByRole("textbox", { name: "Task title" });
@@ -138,33 +138,33 @@ describe("embedded detail actions and links", () => {
     };
     const writes: Record<string, unknown>[] = [];
     const slot = setup("all?task=TSK-1", {
+      addTaskDependency: () => ({ ok: true }),
+      createTask: () => ({ ok: true, task: child }),
+      delegate: () => ({ threadId: "thr_worker" }),
       getTaskByKey: () => ({ task }),
+      listPresets: () => ({
+        presets: [{ id: "preset", modelId: "model", name: "Astra" }],
+      }),
+      listTaskThreads: () => ({
+        taskThreads: [
+          {
+            attachedAt: project.createdAt,
+            id: "link",
+            liveStatus: "working",
+            presetName: "Astra",
+            taskId: task.id,
+            threadId: "thr_worker",
+            title: "Worker",
+            updatedAt: project.createdAt,
+          },
+        ],
+      }),
       updateTask: (raw) => {
         const input = rpcInput(raw);
         writes.push(input);
         task = { ...task, ...input };
         return { ok: true, task };
       },
-      createTask: () => ({ ok: true, task: child }),
-      listPresets: () => ({
-        presets: [{ id: "preset", name: "Astra", modelId: "model" }],
-      }),
-      delegate: () => ({ threadId: "thr_worker" }),
-      listTaskThreads: () => ({
-        taskThreads: [
-          {
-            id: "link",
-            taskId: task.id,
-            threadId: "thr_worker",
-            title: "Worker",
-            presetName: "Astra",
-            liveStatus: "working",
-            attachedAt: project.createdAt,
-            updatedAt: project.createdAt,
-          },
-        ],
-      }),
-      addTaskDependency: () => ({ ok: true }),
     });
     const title = await slot.findByRole("textbox", { name: "Task title" });
     fireEvent.change(title, { target: { value: "Edited title" } });

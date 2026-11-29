@@ -5,7 +5,7 @@ for (const order of ["event-first", "reply-first"]) {
   test(`status save coalesces preview reads with ${order}`, async ({ page }, testInfo) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.setViewportSize({ height: 900, width: 1200 });
     await page.goto(`/tests/task-commands.html?refreshOrder=${order}`);
     const title = page.getByRole("textbox", { name: "Task title" });
     await expect(title).toHaveValue("Task 1");
@@ -13,9 +13,9 @@ for (const order of ["event-first", "reply-first"]) {
     const titleNode = await title.elementHandle();
     const editorNode = await page.locator(".tiptap").elementHandle();
     const layout = page.locator('[data-properties-layout="rail"]');
-    await layout.getByRole("button", { name: "Todo", exact: true }).click();
-    await page.getByRole("menuitem", { name: "In Progress", exact: true }).click();
-    await expect(layout.getByRole("button", { name: "In Progress", exact: true })).toBeVisible();
+    await layout.getByRole("button", { exact: true, name: "Todo" }).click();
+    await page.getByRole("menuitem", { exact: true, name: "In Progress" }).click();
+    await expect(layout.getByRole("button", { exact: true, name: "In Progress" })).toBeVisible();
     await expect(page.getByLabel("Delivered events")).toHaveText("1");
     await expect(page.getByText("Refreshing TSK-1", { exact: false })).toBeHidden();
     await expect(page.getByLabel("Preview reads")).toHaveText("2");

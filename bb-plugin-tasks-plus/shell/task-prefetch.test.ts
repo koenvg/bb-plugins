@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { makeTask } from "../test-fixtures.js";
 import { createTaskPreviews } from "./task-previews.js";
 
-const task = (key: string) => makeTask({ key, id: key });
+const task = (key: string) => makeTask({ id: key, key });
 function transport() {
   const pending: { key: string; resolve: (value: ReturnType<typeof task> | null) => void }[] = [];
   const fetch = vi.fn((key: string) =>
@@ -159,6 +159,6 @@ describe("adjacent preview queue", () => {
     await next.load("TSK-10");
     expect(wire.fetch).toHaveBeenCalledTimes(4);
     expect(listener).not.toHaveBeenCalled();
-    expect(next.retention()).toEqual({ entries: 0, bytes: 0 });
+    expect(next.retention()).toEqual({ bytes: 0, entries: 0 });
   });
 });

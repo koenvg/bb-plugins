@@ -26,17 +26,17 @@ function createTestPreset(
   }> = {},
 ) {
   return store.tasks.createPreset({
-    name: "Test worker",
-    providerId: "claude-code",
+    baseBranch: overrides.baseBranch ?? null,
+    builtin: false,
+    environmentKind: overrides.environmentKind ?? "project-default",
+    instructions: "",
+    machineId: overrides.machineId ?? null,
     modelId: "claude-sonnet-5",
+    name: "Test worker",
+    permissionMode: "full",
+    providerId: "claude-code",
     reasoningLevel: "high",
     serviceTier: overrides.serviceTier ?? "fast",
-    permissionMode: "full",
-    environmentKind: overrides.environmentKind ?? "project-default",
-    baseBranch: overrides.baseBranch ?? null,
-    machineId: overrides.machineId ?? null,
-    instructions: "",
-    builtin: false,
   });
 }
 
@@ -55,35 +55,35 @@ describe("task delegation", () => {
         pluginId: "tasks",
         sdk: {
           threads: {
-            spawn: () => Promise.resolve({ id: "thr_worker" }),
             get: () =>
               Promise.try(() => {
                 started();
                 return pending;
               }),
+            spawn: () => Promise.resolve({ id: "thr_worker" }),
           },
         },
       });
       try {
         const store = createStore(bb);
         const project = store.tasks.createProject({
-          name: "Initialization",
-          prefix: "INI",
           color: "blue",
           linkedBbProjectId: "proj_bb",
+          name: "Initialization",
+          prefix: "INI",
         });
         const task = store.tasks.createTask({
           projectId: project.id,
-          title: "Preserve newer work",
           status: "in_review",
+          title: "Preserve newer work",
         });
         registerDelegation(bb, store);
         registerTasksApi(bb, store);
         await registerLifecycle(bb, store);
         const preset = createTestPreset(store);
         const delegation = harness.behavior.callRpc("delegate", {
-          taskId: task.id,
           presetId: preset.id,
+          taskId: task.id,
         });
         await readStarted;
         if (outcome === "replacement") {
@@ -92,15 +92,15 @@ describe("task delegation", () => {
             threadId: "thr_worker",
           });
           store.tasks.upsertTaskThread({
+            liveStatus: "starting",
+            presetName: "Attached",
             taskId: task.id,
             threadId: "thr_worker",
             title: "Replacement",
-            presetName: "Attached",
-            liveStatus: "starting",
           });
         } else if (outcome === "completed") {
           await harness.behavior.emitThreadEvent("thread.deleted", {
-            thread: makeThreadResponse({ id: "thr_worker", deletedAt: 1 }),
+            thread: makeThreadResponse({ deletedAt: 1, id: "thr_worker" }),
           });
         } else {
           await harness.behavior.emitThreadEvent("thread.active", {
@@ -114,8 +114,8 @@ describe("task delegation", () => {
         );
         expect(result.taskThreads).toEqual([
           expect.objectContaining({
-            threadId: "thr_worker",
             liveStatus: outcome === "replacement" ? "starting" : outcome,
+            threadId: "thr_worker",
           }),
         ]);
         expect(store.tasks.getTask(task.id)?.status).toBe("in_review");
@@ -141,9 +141,9 @@ describe("task delegation", () => {
     } = fixture;
     try {
       await harness.callRpc("delegate", {
-        taskId: task.id,
-        presetId: preset.id,
         extraInstructions,
+        presetId: preset.id,
+        taskId: task.id,
       });
       const args = harness.sdk.callsTo("threads.spawn")[0]?.[0] as { prompt: string };
       const policy = reportPolicy(args.prompt);
@@ -189,29 +189,29 @@ describe("task delegation", () => {
       pluginId: "tasks",
       sdk: {
         threads: {
-          spawn: () => Promise.resolve({ id: "thr_completed" }),
           get: () => Promise.try(() => makeThreadResponse({ id: "thr_completed", status: "idle" })),
+          spawn: () => Promise.resolve({ id: "thr_completed" }),
         },
       },
     });
     try {
       const store = createStore(bb);
       const project = store.tasks.createProject({
-        name: "Completed links",
-        prefix: "KEEP",
         color: "blue",
         linkedBbProjectId: "proj_bb",
+        name: "Completed links",
+        prefix: "KEEP",
       });
       const task = store.tasks.createTask({
         projectId: project.id,
-        title: "Retain link",
         status: "todo",
+        title: "Retain link",
       });
       registerDelegation(bb, store);
       registerTasksApi(bb, store);
       if (mode === "dispatch") {
         const preset = createTestPreset(store);
-        await harness.behavior.callRpc("delegate", { taskId: task.id, presetId: preset.id });
+        await harness.behavior.callRpc("delegate", { presetId: preset.id, taskId: task.id });
       } else {
         await harness.behavior.callRpc("taskThreadsAttach", {
           taskId: task.id,
@@ -225,8 +225,8 @@ describe("task delegation", () => {
         expect.objectContaining({ taskId: task.id, threadId: "thr_completed" }),
       ]);
       const updated = await harness.behavior.callRpc("updateTask", {
-        taskId: task.id,
         status: "done",
+        taskId: task.id,
       });
       expect(updated).toMatchObject({ ok: true, task: { id: task.id, status: "done" } });
       expect(await harness.behavior.callRpc("listTaskThreads", { taskId: task.id })).toEqual(
@@ -258,33 +258,33 @@ describe("task delegation", () => {
         pluginId: "tasks",
         sdk: {
           threads: {
-            spawn: () => Promise.resolve({ id: "thr_delegated" }),
             get: () =>
               Promise.try(() => makeThreadResponse({ id: "thr_delegated", status: "starting" })),
+            spawn: () => Promise.resolve({ id: "thr_delegated" }),
           },
         },
       });
       const store = createStore(bb);
       const project = store.tasks.createProject({
-        name: "Tasks plugin",
-        prefix: "TASK",
         color: "blue",
         linkedBbProjectId: "proj_bb",
+        name: "Tasks plugin",
+        prefix: "TASK",
       });
       const task = store.tasks.createTask({
-        projectId: project.id,
-        title: "Implement delegation",
         description: "Build the core agent loop.",
+        projectId: project.id,
         status: "todo",
+        title: "Implement delegation",
       });
       registerDelegation(bb, store);
       const preset = createTestPreset(store, { serviceTier });
 
       const result = delegationRpcContract.delegate.output.parse(
         await harness.callRpc("delegate", {
-          taskId: task.id,
-          presetId: preset.id,
           extraInstructions: "Run the focused tests before reporting back.",
+          presetId: preset.id,
+          taskId: task.id,
         }),
       );
 
@@ -292,17 +292,17 @@ describe("task delegation", () => {
       expect(harness.sdk.callsTo("threads.spawn")).toEqual([
         [
           expect.objectContaining({
-            projectId: "proj_bb",
             environment: { type: "project-default" },
-            providerId: "claude-code",
             model: "claude-sonnet-5",
-            reasoningLevel: "high",
-            serviceTier,
-            permissionMode: "full",
-            title: "TASK-1 · Implement delegation",
-            prompt: expect.stringContaining("Run the focused tests before reporting back."),
             origin: "plugin",
             originPluginId: "tasks",
+            permissionMode: "full",
+            projectId: "proj_bb",
+            prompt: expect.stringContaining("Run the focused tests before reporting back."),
+            providerId: "claude-code",
+            reasoningLevel: "high",
+            serviceTier,
+            title: "TASK-1 · Implement delegation",
           }),
         ],
       ]);
@@ -313,11 +313,11 @@ describe("task delegation", () => {
       });
       expect(store.tasks.listTaskThreads(task.id)).toEqual([
         expect.objectContaining({
+          liveStatus: "starting",
+          presetName: "Test worker",
           taskId: task.id,
           threadId: "thr_delegated",
-          presetName: "Test worker",
           title: "TASK-1 · Implement delegation",
-          liveStatus: "starting",
         }),
       ]);
       expect(store.tasks.getTask(task.id)?.status).toBe("in_progress");
@@ -331,7 +331,7 @@ describe("task delegation", () => {
         { channel: "threads:changed", payload: { taskId: task.id } },
         {
           channel: "tasks:changed",
-          payload: { taskId: task.id, projectId: project.id },
+          payload: { projectId: project.id, taskId: task.id },
         },
       ]);
 
@@ -344,17 +344,17 @@ describe("task delegation", () => {
       pluginId: "tasks",
       sdk: {
         threads: {
-          spawn: () => Promise.resolve({ id: "thr_fast" }),
           get: () => Promise.try(() => makeThreadResponse({ id: "thr_fast", status: "active" })),
+          spawn: () => Promise.resolve({ id: "thr_fast" }),
         },
       },
     });
     const store = createStore(bb);
     const project = store.tasks.createProject({
-      name: "Fast delegation",
-      prefix: "FAST",
       color: "blue",
       linkedBbProjectId: "proj_bb",
+      name: "Fast delegation",
+      prefix: "FAST",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
@@ -364,15 +364,15 @@ describe("task delegation", () => {
     const preset = createTestPreset(store);
 
     await harness.callRpc("delegate", {
-      taskId: task.id,
       presetId: preset.id,
+      taskId: task.id,
     });
 
     expect(harness.sdk.callsTo("threads.get")).toEqual([[{ threadId: "thr_fast" }]]);
     expect(store.tasks.listTaskThreads(task.id)).toEqual([
       expect.objectContaining({
-        threadId: "thr_fast",
         liveStatus: "working",
+        threadId: "thr_fast",
       }),
     ]);
 
@@ -384,18 +384,18 @@ describe("task delegation", () => {
       pluginId: "tasks",
       sdk: {
         threads: {
-          spawn: () => Promise.resolve({ id: "thr_wide_title" }),
           get: () =>
             Promise.try(() => makeThreadResponse({ id: "thr_wide_title", status: "starting" })),
+          spawn: () => Promise.resolve({ id: "thr_wide_title" }),
         },
       },
     });
     const store = createStore(bb);
     const project = store.tasks.createProject({
-      name: "Tasks plugin",
-      prefix: "TASK",
       color: "blue",
       linkedBbProjectId: "proj_bb",
+      name: "Tasks plugin",
+      prefix: "TASK",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
@@ -405,8 +405,8 @@ describe("task delegation", () => {
     const preset = createTestPreset(store);
 
     await harness.callRpc("delegate", {
-      taskId: task.id,
       presetId: preset.id,
+      taskId: task.id,
     });
 
     const title = `TASK-1 · ${"调".repeat(55)}`;
@@ -421,18 +421,18 @@ describe("task delegation", () => {
       pluginId: "tasks",
       sdk: {
         threads: {
-          spawn: () => Promise.resolve({ id: "thr_worktree" }),
           get: () =>
             Promise.try(() => makeThreadResponse({ id: "thr_worktree", status: "starting" })),
+          spawn: () => Promise.resolve({ id: "thr_worktree" }),
         },
       },
     });
     const store = createStore(bb);
     const project = store.tasks.createProject({
-      name: "Worktree delegation",
-      prefix: "WT",
       color: "blue",
       linkedBbProjectId: "proj_demo",
+      name: "Worktree delegation",
+      prefix: "WT",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
@@ -440,25 +440,25 @@ describe("task delegation", () => {
     });
     registerDelegation(bb, store);
     const preset = createTestPreset(store, {
-      environmentKind: "new-worktree",
       baseBranch: "release/next",
+      environmentKind: "new-worktree",
       machineId: "host_remote",
     });
 
     await harness.callRpc("delegate", {
-      taskId: task.id,
       presetId: preset.id,
+      taskId: task.id,
     });
 
     expect(harness.sdk.callsTo("threads.spawn")).toEqual([
       [
         expect.objectContaining({
           environment: {
-            type: "host",
             hostId: "host_remote",
+            type: "host",
             workspace: {
-              type: "managed-worktree",
               baseBranch: { kind: "named", name: "release/next" },
+              type: "managed-worktree",
             },
           },
         }),
@@ -477,7 +477,6 @@ describe("task delegation", () => {
           config: () => Promise.resolve({ primaryHostId: "host_primary" }),
         },
         threads: {
-          spawn: () => Promise.resolve({ id: "thr_default_worktree" }),
           get: () =>
             Promise.try(() =>
               makeThreadResponse({
@@ -485,15 +484,16 @@ describe("task delegation", () => {
                 status: "starting",
               }),
             ),
+          spawn: () => Promise.resolve({ id: "thr_default_worktree" }),
         },
       },
     });
     const store = createStore(bb);
     const project = store.tasks.createProject({
-      name: "Default worktree target",
-      prefix: "DWT",
       color: "blue",
       linkedBbProjectId: "proj_demo",
+      name: "Default worktree target",
+      prefix: "DWT",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
@@ -505,8 +505,8 @@ describe("task delegation", () => {
     });
 
     await harness.callRpc("delegate", {
-      taskId: task.id,
       presetId: preset.id,
+      taskId: task.id,
     });
 
     expect(harness.sdk.callsTo("system.config")).toEqual([[]]);
@@ -514,11 +514,11 @@ describe("task delegation", () => {
       [
         expect.objectContaining({
           environment: {
-            type: "host",
             hostId: "host_primary",
+            type: "host",
             workspace: {
-              type: "managed-worktree",
               baseBranch: { kind: "default" },
+              type: "managed-worktree",
             },
           },
         }),
@@ -546,10 +546,10 @@ describe("task delegation", () => {
     });
     const store = createStore(bb);
     const project = store.tasks.createProject({
-      name: "Invalid target",
-      prefix: "BAD",
       color: "blue",
       linkedBbProjectId: "proj_demo",
+      name: "Invalid target",
+      prefix: "BAD",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
@@ -557,15 +557,15 @@ describe("task delegation", () => {
     });
     registerDelegation(bb, store);
     const preset = createTestPreset(store, {
-      environmentKind: "new-worktree",
       baseBranch: "missing-branch",
+      environmentKind: "new-worktree",
       machineId: "host_missing",
     });
 
     await expect(
       harness.callRpc("delegate", {
-        taskId: task.id,
         presetId: preset.id,
+        taskId: task.id,
       }),
     ).rejects.toMatchObject({
       code: "handler_error",
@@ -582,9 +582,9 @@ describe("task delegation", () => {
     });
     const store = createStore(bb);
     const project = store.tasks.createProject({
+      color: "blue",
       name: "Unlinked",
       prefix: "UNL",
-      color: "blue",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
@@ -594,7 +594,7 @@ describe("task delegation", () => {
     const preset = createTestPreset(store);
 
     await expect(
-      harness.callRpc("delegate", { taskId: task.id, presetId: preset.id }),
+      harness.callRpc("delegate", { presetId: preset.id, taskId: task.id }),
     ).rejects.toMatchObject({
       code: "handler_error",
       message: 'Task project "Unlinked" is not linked to a bb project',
@@ -612,18 +612,18 @@ describe("task delegation", () => {
           get: () =>
             Promise.try(() => ({
               id: "thr_existing",
+              status: "active",
               title: "𠮷".repeat(100),
               titleFallback: null,
-              status: "active",
             })),
         },
       },
     });
     const store = createStore(bb);
     const project = store.tasks.createProject({
+      color: "blue",
       name: "Manual",
       prefix: "MAN",
-      color: "blue",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
@@ -640,17 +640,17 @@ describe("task delegation", () => {
     expect(harness.sdk.callsTo("threads.get")).toEqual([[{ threadId: "thr_existing" }]]);
     expect(store.tasks.listTaskThreads(task.id)).toEqual([
       expect.objectContaining({
-        threadId: "thr_existing",
-        presetName: "Attached",
-        title: "𠮷".repeat(60),
         liveStatus: "working",
+        presetName: "Attached",
+        threadId: "thr_existing",
+        title: "𠮷".repeat(60),
       }),
     ]);
     expect(harness.realtimeSignals).toEqual([
       { channel: "threads:changed", payload: { taskId: task.id } },
       {
         channel: "tasks:changed",
-        payload: { taskId: task.id, projectId: project.id },
+        payload: { projectId: project.id, taskId: task.id },
       },
     ]);
 
@@ -668,9 +668,9 @@ describe("task thread detach", () => {
             Promise.try(
               ({ threadId }: { threadId: string }) => ({
                 id: threadId,
+                status: threadId === "thr_dead" ? "error" : "idle",
                 title: `Worker ${threadId}`,
                 titleFallback: null,
-                status: threadId === "thr_dead" ? "error" : "idle",
               }),
               input,
             ),
@@ -679,9 +679,9 @@ describe("task thread detach", () => {
     });
     const store = createStore(bb);
     const project = store.tasks.createProject({
+      color: "blue",
       name: "Manual",
       prefix: "MAN",
-      color: "blue",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
@@ -708,8 +708,8 @@ describe("task thread detach", () => {
     });
     expect(
       await harness.behavior.callRpc("updateTask", {
-        taskId: task.id,
         status: "done",
+        taskId: task.id,
       }),
     ).toMatchObject({ ok: true, task: { status: "done" } });
     const completedTask = store.tasks.getTask(task.id);
@@ -741,7 +741,7 @@ describe("task thread detach", () => {
       { channel: "threads:changed", payload: { taskId: task.id } },
       {
         channel: "tasks:changed",
-        payload: { taskId: task.id, projectId: project.id },
+        payload: { projectId: project.id, taskId: task.id },
       },
     ]);
 
@@ -761,15 +761,15 @@ describe("delegation seed prompt", () => {
     const { bb, harness } = createFakePluginHost({ pluginId: "tasks" });
     try {
       const { tasks } = createStore(bb);
-      const project = tasks.createProject({ name: "Links", prefix: "LINK", color: "blue" });
+      const project = tasks.createProject({ color: "blue", name: "Links", prefix: "LINK" });
       const task = tasks.createTask({ projectId: project.id, title: "Keep worker link" });
       const prompt = buildSeedPrompt({
-        task,
+        attachments: [],
+        blockers: [],
+        presetInstructions: "",
         project,
         subtasks: [],
-        blockers: [],
-        attachments: [],
-        presetInstructions: "",
+        task,
       });
       const report = prompt.split("## Report-back contract\n\n")[1]?.split("\n\n## ")[0] ?? "";
       expectTaskLinkRules(report);
@@ -785,19 +785,19 @@ describe("delegation seed prompt", () => {
     const { bb, harness } = createFakePluginHost({ pluginId: "tasks" });
     try {
       const { tasks } = createStore(bb);
-      const project = tasks.createProject({ name: "Reports", prefix: "RPT", color: "blue" });
+      const project = tasks.createProject({ color: "blue", name: "Reports", prefix: "RPT" });
       const task = tasks.createTask({ projectId: project.id, title: "Report work" });
       const subtasks = withSubtasks
-        ? [tasks.createTask({ projectId: project.id, title: "Child", parentTaskId: task.id })]
+        ? [tasks.createTask({ parentTaskId: task.id, projectId: project.id, title: "Child" })]
         : [];
       const prompt = buildSeedPrompt({
-        task,
+        attachments: [],
+        blockers: [],
+        extraInstructions: "Keep the request.",
+        presetInstructions: "Keep the preset.",
         project,
         subtasks,
-        blockers: [],
-        attachments: [],
-        presetInstructions: "Keep the preset.",
-        extraInstructions: "Keep the request.",
+        task,
       });
       const report = prompt.split("## Report-back contract\n\n")[1]?.split("\n\n## ")[0] ?? "";
       expectReportingRules(report);
@@ -813,58 +813,58 @@ describe("delegation seed prompt", () => {
 
   it("captures task context and the short report-back contract", () => {
     const project: Project = {
-      id: "01J00000000000000000000001",
-      name: "Tasks plugin",
-      prefix: "TASK",
-      nextTaskNumber: 4,
       color: "blue",
-      folderId: null,
-      linkedBbProjectId: "proj_tasks",
       createdAt: "2026-07-15T17:00:00.000Z",
+      folderId: null,
+      id: "01J00000000000000000000001",
+      linkedBbProjectId: "proj_tasks",
+      name: "Tasks plugin",
+      nextTaskNumber: 4,
+      prefix: "TASK",
     };
     const task: Task = {
-      id: "01J00000000000000000000002",
-      projectId: project.id,
-      number: 1,
-      key: "TASK-1",
-      title: "Delegate work",
-      description: "Implement **preset-driven** delegation.\n\nKeep the prompt useful.",
-      status: "todo",
-      priority: "high",
-      dueDate: null,
-      parentTaskId: null,
-      createdByThreadId: null,
-      position: 1_024,
       createdAt: "2026-07-15T17:01:00.000Z",
+      createdByThreadId: null,
+      description: "Implement **preset-driven** delegation.\n\nKeep the prompt useful.",
+      dueDate: null,
+      id: "01J00000000000000000000002",
+      key: "TASK-1",
+      number: 1,
+      parentTaskId: null,
+      position: 1_024,
+      priority: "high",
+      projectId: project.id,
+      status: "todo",
+      title: "Delegate work",
       updatedAt: "2026-07-15T17:01:00.000Z",
     };
     const subtask: Task = {
       ...task,
       id: "01J00000000000000000000003",
-      number: 2,
       key: "TASK-2",
-      title: "Add focused tests",
-      status: "in_progress",
+      number: 2,
       parentTaskId: task.id,
+      status: "in_progress",
+      title: "Add focused tests",
     };
 
     expect(
       buildSeedPrompt({
-        task,
-        project,
-        subtasks: [subtask],
-        blockers: [
-          { ...subtask, key: "TASK-3", title: "Design schema", status: "todo" },
-          { ...subtask, key: "TASK-4", title: "Pick library", status: "done" },
-        ],
         attachments: [
           {
-            id: "01J00000000000000000000006",
             fileName: "delegation-notes.md",
+            id: "01J00000000000000000000006",
           },
         ],
-        presetInstructions: "Prefer focused changes.",
+        blockers: [
+          { ...subtask, key: "TASK-3", status: "todo", title: "Design schema" },
+          { ...subtask, key: "TASK-4", status: "done", title: "Pick library" },
+        ],
         extraInstructions: "Run the backend gates.",
+        presetInstructions: "Prefer focused changes.",
+        project,
+        subtasks: [subtask],
+        task,
       }),
     ).toMatchInlineSnapshot(`
       "# TASK-1 · Delegate work

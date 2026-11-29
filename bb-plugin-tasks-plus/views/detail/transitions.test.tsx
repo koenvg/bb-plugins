@@ -11,11 +11,11 @@ const Panel = (app.navPanels[0] ?? missingValue("Expected app.navPanels[0]")).co
 afterEach(cleanup);
 const tasks = [1, 2, 3].map((n) =>
   makeTask({
+    description: `Description ${n}`,
     id: `01HZZZZZZZZZZZZZZZZZZZZZT${n}`,
     key: `TSK-${n}`,
     number: n,
     title: `Title ${n}`,
-    description: `Description ${n}`,
   }),
 );
 function deferred<T>() {
@@ -28,23 +28,23 @@ function setup(overrides: Record<string, (raw: unknown) => unknown> = {}) {
     { subPath: "task/TSK-1" },
     {
       rpc: {
-        listProjects: () => ({ projects: [] }),
-        listFolders: () => ({ folders: [] }),
-        listPresets: () => ({ presets: [] }),
-        listLabels: () => ({ labels: [] }),
-        listTasks: (raw) => ({
-          tasks: rpcInput(raw).parentTaskId ? [] : tasks,
-          nextCursor: null,
-        }),
+        getTask: () => ({ task: null }),
         getTaskByKey: (raw) => ({
           task: tasks.find((t) => t.key === rpcInput(raw).taskKey),
         }),
-        getTask: () => ({ task: null }),
         listAttachments: () => ({ attachments: [] }),
-        listTaskThreads: () => ({ taskThreads: [] }),
+        listFolders: () => ({ folders: [] }),
+        listLabels: () => ({ labels: [] }),
+        listPresets: () => ({ presets: [] }),
+        listProjects: () => ({ projects: [] }),
         listTaskPullRequests: () => ({
           pullRequests: [],
           unavailableThreadIds: [],
+        }),
+        listTaskThreads: () => ({ taskThreads: [] }),
+        listTasks: (raw) => ({
+          nextCursor: null,
+          tasks: rpcInput(raw).parentTaskId ? [] : tasks,
         }),
         ...overrides,
       },
@@ -83,7 +83,7 @@ describe("safe standalone detail navigation", () => {
     expect(slot.inspection.navigateCalls).toEqual([]);
     await changeDescription(slot, "Latest A");
     await act(() =>
-      Promise.try(() => reply.resolve({ ok: false, error: { message: "Cannot save" } })),
+      Promise.try(() => reply.resolve({ error: { message: "Cannot save" }, ok: false })),
     );
     const byRole = await slot.findByRole("alert");
     expect(byRole.textContent).toContain("Cannot save");
@@ -92,8 +92,8 @@ describe("safe standalone detail navigation", () => {
     fireEvent.click(slot.getByRole("button", { name: "Retry save" }));
     await waitFor(() => expect(slot.inspection.navigateCalls).toHaveLength(1));
     expect(writes[1]).toMatchObject({
-      taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id,
       description: "Latest A",
+      taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id,
     });
   });
 
@@ -189,7 +189,7 @@ describe("safe standalone detail navigation", () => {
     expect(slot.container.querySelector(".tiptap")?.textContent).toBe("Saved A");
     expect(slot.getByText("a.txt")).toBeTruthy();
     expect(writes).toMatchObject([
-      { taskId: (records[0] ?? missingValue("Expected records[0]")).id, description: "Saved A" },
+      { description: "Saved A", taskId: (records[0] ?? missingValue("Expected records[0]")).id },
     ]);
     expect(
       slot.inspection.rpcCalls.filter((c) => ["createComment", "delegate"].includes(c.method)),

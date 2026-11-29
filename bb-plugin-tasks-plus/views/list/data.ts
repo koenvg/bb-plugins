@@ -81,7 +81,7 @@ export function useListTasks(
     [projectId, needsScope],
     { reconcile: (previous, next) => (next === null ? null : reuseListTasks(previous, next)) },
   );
-  return { matches, scope, needsScope };
+  return { matches, needsScope, scope };
 }
 
 export { useSessionLabelsForProjects as useLabels } from "../../shell/task-data.js";

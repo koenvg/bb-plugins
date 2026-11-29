@@ -9,11 +9,11 @@ import { cn } from "@/lib/utils";
 
 const STATUS_COLORS: Record<TaskStatus, string> = {
   backlog: "var(--muted-foreground)",
-  todo: "var(--muted-foreground)",
+  canceled: "var(--muted-foreground)",
+  done: "var(--success)",
   in_progress: "var(--attention)",
   in_review: "var(--timeline-accent)",
-  done: "var(--success)",
-  canceled: "var(--muted-foreground)",
+  todo: "var(--muted-foreground)",
 };
 
 export const StatusIcon = ({ status, className }: { status: TaskStatus; className?: string }) => {
@@ -119,30 +119,30 @@ export const THREAD_STATUS_META: Record<
   TaskThread["liveStatus"],
   { label: string; dotClassName: string; textClassName: string }
 > = {
-  starting: {
-    label: "Starting",
-    dotClassName: "bg-attention animate-pulse",
-    textClassName: "text-attention",
-  },
-  working: {
-    label: "Working",
-    dotClassName: "bg-success animate-pulse",
-    textClassName: "text-success",
-  },
-  idle: {
-    label: "Idle",
-    dotClassName: "bg-muted-foreground",
-    textClassName: "text-muted-foreground",
-  },
   completed: {
-    label: "Completed",
     dotClassName: "bg-muted",
+    label: "Completed",
     textClassName: "text-muted-foreground",
   },
   failed: {
-    label: "Failed",
     dotClassName: "bg-destructive",
+    label: "Failed",
     textClassName: "text-destructive",
+  },
+  idle: {
+    dotClassName: "bg-muted-foreground",
+    label: "Idle",
+    textClassName: "text-muted-foreground",
+  },
+  starting: {
+    dotClassName: "bg-attention animate-pulse",
+    label: "Starting",
+    textClassName: "text-attention",
+  },
+  working: {
+    dotClassName: "bg-success animate-pulse",
+    label: "Working",
+    textClassName: "text-success",
   },
 };
 
@@ -150,25 +150,25 @@ export const PR_STATE_META: Record<
   TaskPullRequest["state"],
   { label: string; icon: IconName; textClassName: string }
 > = {
-  open: {
-    label: "Open",
-    icon: "GitPullRequestArrow",
-    textClassName: "text-success",
+  closed: {
+    icon: "GitPullRequestClosed",
+    label: "Closed",
+    textClassName: "text-destructive",
   },
   draft: {
-    label: "Draft",
     icon: "GitPullRequestDraft",
+    label: "Draft",
     textClassName: "text-muted-foreground",
   },
   merged: {
-    label: "Merged",
     icon: "GitMerge",
+    label: "Merged",
     textClassName: "text-pr-merged",
   },
-  closed: {
-    label: "Closed",
-    icon: "GitPullRequestClosed",
-    textClassName: "text-destructive",
+  open: {
+    icon: "GitPullRequestArrow",
+    label: "Open",
+    textClassName: "text-success",
   },
 };
 
@@ -207,8 +207,8 @@ export function formatDueDate(dueDate: string): string {
   }
   const sameYear = parsed.getFullYear() === new Date().getFullYear();
   return parsed.toLocaleDateString(undefined, {
-    month: "short",
     day: "numeric",
+    month: "short",
     ...(sameYear ? {} : { year: "numeric" }),
   });
 }

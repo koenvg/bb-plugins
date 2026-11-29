@@ -34,24 +34,24 @@ for (const width of [1280, 390]) {
   test(`tall image scroll stays inside attachment at ${width}px`, async ({ page }, info) => {
     await page.route(`${remoteOrigin}/tests/assets/image.png`, (route) =>
       route.fulfill({
+        body: png,
         contentType: "image/png",
         headers: { "access-control-allow-origin": "*" },
-        body: png,
       }),
     );
-    await page.setViewportSize({ width, height: 500 });
+    await page.setViewportSize({ height: 500, width });
     await page.goto("/tests/preview.html?state=navigation");
     await page.getByLabel("Task draft").fill("Keep the task draft while scrolling an image");
     const attachment = page.getByRole("button", {
-      name: "investigation-with-a-long-filename-and-important-observations.MARKDOWN",
       exact: true,
+      name: "investigation-with-a-long-filename-and-important-observations.MARKDOWN",
     });
     await attachment.click();
     const outer = page.getByRole("dialog", {
-      name: "investigation-with-a-long-filename-and-important-observations.MARKDOWN",
       exact: true,
+      name: "investigation-with-a-long-filename-and-important-observations.MARKDOWN",
     });
-    const trigger = outer.getByRole("button", { name: "Enlarge image: Remote chart", exact: true });
+    const trigger = outer.getByRole("button", { exact: true, name: "Enlarge image: Remote chart" });
     await expect(trigger).toBeEnabled();
     await trigger.scrollIntoViewIfNeeded();
     const inlineBounds = await trigger.getByRole("img").boundingBox();
@@ -61,12 +61,12 @@ for (const width of [1280, 390]) {
         if (!body) {
           throw new Error("Missing attachment preview body");
         }
-        return { window: scrollY, attachment: body.scrollTop };
+        return { attachment: body.scrollTop, window: scrollY };
       });
     const before = await background();
     await page.screenshot({ path: info.outputPath(`tall-image-inline-${width}.png`) });
     await trigger.click();
-    const viewer = page.getByRole("dialog", { name: "Image preview: Remote chart", exact: true });
+    const viewer = page.getByRole("dialog", { exact: true, name: "Image preview: Remote chart" });
     const image = viewer.getByRole("img");
     const close = viewer.getByRole("button", { name: "Close image preview" });
     await expect(image).toHaveJSProperty("naturalWidth", 1200);
@@ -91,9 +91,9 @@ for (const width of [1280, 390]) {
     ).toBeLessThanOrEqual(500);
     const scroll = () =>
       viewer.evaluate((element) => ({
-        top: element.scrollTop,
-        height: element.scrollHeight,
         client: element.clientHeight,
+        height: element.scrollHeight,
+        top: element.scrollTop,
       }));
     const scrollEnd = () =>
       page.evaluate(() => {
@@ -181,8 +181,8 @@ for (const width of [1280, 390]) {
     );
     await expect(page.getByLabel("Task shortcut count")).toHaveText("0");
     await info.attach("image-scroll", {
+      body: JSON.stringify({ afterPage, background: before, bounds, initial, inlineBounds }),
       contentType: "application/json",
-      body: JSON.stringify({ inlineBounds, bounds, initial, afterPage, background: before }),
     });
   });
 }

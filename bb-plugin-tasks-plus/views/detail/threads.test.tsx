@@ -7,14 +7,14 @@ import { makeTask, rpcInput } from "../../test-fixtures.js";
 
 if (!window.matchMedia) {
   window.matchMedia = (query: string) => ({
+    addEventListener: () => {},
+    addListener: () => {},
+    dispatchEvent: () => false,
     matches: false,
     media: query,
     onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
     removeEventListener: () => {},
-    dispatchEvent: () => false,
+    removeListener: () => {},
   });
 }
 
@@ -37,58 +37,58 @@ const OFFLINE_ROW_ID = "01HZZZZZZZZZZZZZZZZZZZZZR2";
 
 const task = makeTask({
   id: TASK_ID,
-  projectId: PROJECT_ID,
-  number: 5,
   key: "TSK-5",
-  title: "Ship the PR pill",
+  number: 5,
   position: 1,
+  projectId: PROJECT_ID,
+  title: "Ship the PR pill",
 });
 
 function taskThreadRow(id: string, threadId: string, title: string) {
   return {
+    attachedAt: "2026-07-15T00:00:00.000Z",
     id,
+    liveStatus: "working",
+    presetName: "Attached",
     taskId: TASK_ID,
     threadId,
-    presetName: "Attached",
     title,
-    liveStatus: "working",
-    attachedAt: "2026-07-15T00:00:00.000Z",
     updatedAt: "2026-07-15T00:00:00.000Z",
   };
 }
 
 function detailRpc(overrides: Record<string, unknown> = {}) {
   return {
+    getTaskByKey: () => ({ task }),
+    listAttachments: () => ({ attachments: [] }),
+    listBbProjects: () => ({ bbProjects: [] }),
+    listFolders: () => ({ folders: [] }),
+    listLabels: () => ({ labels: [] }),
+    listPresets: () => ({ presets: [] }),
     listProjects: () => ({
       projects: [
         {
-          id: PROJECT_ID,
-          name: "Tasks Plugin",
-          prefix: "TSK",
-          nextTaskNumber: 6,
           color: "blue",
-          folderId: null,
-          linkedBbProjectId: null,
           createdAt: "2026-07-15T00:00:00.000Z",
+          folderId: null,
+          id: PROJECT_ID,
+          linkedBbProjectId: null,
+          name: "Tasks Plugin",
+          nextTaskNumber: 6,
+          prefix: "TSK",
         },
       ],
-    }),
-    listFolders: () => ({ folders: [] }),
-    listPresets: () => ({ presets: [] }),
-    sidebarSummary: () => ({ projects: [] }),
-    getTaskByKey: () => ({ task }),
-    listTasks: (input: unknown) =>
-      input !== null && rpcInput(input).parentTaskId ? { tasks: [] } : { tasks: [task] },
-    listLabels: () => ({ labels: [] }),
-    listAttachments: () => ({ attachments: [] }),
-    listTaskThreads: () => ({
-      taskThreads: [taskThreadRow(THREAD_ROW_ID, "thr_worker000", "Worker")],
     }),
     listTaskPullRequests: () => ({
       pullRequests: [],
       unavailableThreadIds: [],
     }),
-    listBbProjects: () => ({ bbProjects: [] }),
+    listTaskThreads: () => ({
+      taskThreads: [taskThreadRow(THREAD_ROW_ID, "thr_worker000", "Worker")],
+    }),
+    listTasks: (input: unknown) =>
+      input !== null && rpcInput(input).parentTaskId ? { tasks: [] } : { tasks: [task] },
+    sidebarSummary: () => ({ projects: [] }),
     ...overrides,
   };
 }
@@ -104,12 +104,12 @@ describe("task detail pull request pills", () => {
           listTaskPullRequests: () => ({
             pullRequests: [
               {
-                url: "https://github.com/acme/bb/pull/12",
                 number: 12,
-                title: "Ship the PR pill",
                 state: "merged",
-                updatedAt: "2026-07-16T10:00:00.000Z",
                 threadIds: ["thr_worker000"],
+                title: "Ship the PR pill",
+                updatedAt: "2026-07-16T10:00:00.000Z",
+                url: "https://github.com/acme/bb/pull/12",
               },
             ],
             unavailableThreadIds: [],
@@ -135,15 +135,15 @@ describe("task detail pull request pills", () => {
       { subPath: "task/TSK-5" },
       {
         rpc: detailRpc({
+          listTaskPullRequests: () => ({
+            pullRequests: [],
+            unavailableThreadIds: ["thr_offline00"],
+          }),
           listTaskThreads: () => ({
             taskThreads: [
               taskThreadRow(THREAD_ROW_ID, "thr_worker000", "Worker"),
               taskThreadRow(OFFLINE_ROW_ID, "thr_offline00", "Offline worker"),
             ],
-          }),
-          listTaskPullRequests: () => ({
-            pullRequests: [],
-            unavailableThreadIds: ["thr_offline00"],
           }),
         }),
       },
@@ -177,8 +177,8 @@ describe("task detail pull request pills", () => {
 
     await waitFor(() => {
       expect(slot.rpcCalls).toContainEqual({
-        method: "taskThreadsDetach",
         input: { taskId: TASK_ID, threadId: "thr_worker000" },
+        method: "taskThreadsDetach",
       });
     });
     await waitFor(() => expect(slot.queryByText("Worker")).toBeNull());
@@ -186,11 +186,11 @@ describe("task detail pull request pills", () => {
 
   it("revalidates PR state on window focus without a task-thread mutation", async () => {
     const basePullRequest = {
-      url: "https://github.com/acme/bb/pull/12",
       number: 12,
+      threadIds: ["thr_worker000"],
       title: "Ship the PR pill",
       updatedAt: "2026-07-16T10:00:00.000Z",
-      threadIds: ["thr_worker000"],
+      url: "https://github.com/acme/bb/pull/12",
     };
     let lookupCount = 0;
     const slot = renderSlot(
@@ -265,24 +265,24 @@ describe("task status changes retain thread and pull request data", () => {
               experimental_panel: { openTab: () => true },
               rpc: detailRpc({
                 getTaskByKey: () => (delayReads ? read.promise : { task: current }),
-                listTasks: (input: unknown) => ({
-                  tasks: rpcInput(input).parentTaskId ? [] : [current],
-                }),
-                listTaskWorkStatus: () => ({ byTaskId: {} }),
-                updateTask: () => save.promise,
                 listTaskPullRequests: () => ({
                   pullRequests: [
                     {
-                      url: "https://github.com/acme/bb/pull/12",
                       number: 12,
-                      title: "Ship the PR pill",
                       state: "merged",
-                      updatedAt: "2026-07-16T10:00:00.000Z",
                       threadIds: ["thr_worker000"],
+                      title: "Ship the PR pill",
+                      updatedAt: "2026-07-16T10:00:00.000Z",
+                      url: "https://github.com/acme/bb/pull/12",
                     },
                   ],
                   unavailableThreadIds: [],
                 }),
+                listTaskWorkStatus: () => ({ byTaskId: {} }),
+                listTasks: (input: unknown) => ({
+                  tasks: rpcInput(input).parentTaskId ? [] : [current],
+                }),
+                updateTask: () => save.promise,
               }),
             },
           );
@@ -301,7 +301,7 @@ describe("task status changes retain thread and pull request data", () => {
           expect(worker.textContent).toBe("Worker");
           expect(pr.textContent).toBe("#12");
           expect(editor.getAttribute("contenteditable")).toBe("true");
-          const nodes = { title, editor, worker, pr };
+          const nodes = { editor, pr, title, worker };
           const removed = new Set<string>();
           const observer = new MutationObserver((records) => {
             for (const record of records) {
@@ -319,8 +319,8 @@ describe("task status changes retain thread and pull request data", () => {
           let offset = 0;
           const record = (stage: string) => {
             observations.push({
-              stage,
               methods: page.rpcCalls.slice(offset).map((call) => call.method),
+              removedNodes: [...removed],
               retainedNodes: [
                 ui.queryByRole("textbox", { name: "Task title" }) === title,
                 root.querySelector(".tiptap") === editor,
@@ -328,7 +328,7 @@ describe("task status changes retain thread and pull request data", () => {
                 ui.queryByRole("link", { name: "Pull request #12: Ship the PR pill (Merged)" }) ===
                   pr,
               ],
-              removedNodes: [...removed],
+              stage,
             });
             offset = page.rpcCalls.length;
           };
@@ -344,16 +344,16 @@ describe("task status changes retain thread and pull request data", () => {
             fireEvent.click(await page.findByRole("menuitem", { name: "In Progress" }));
             await waitFor(() =>
               expect(page.rpcCalls).toContainEqual({
+                input: { status: "in_progress", taskId: TASK_ID },
                 method: "updateTask",
-                input: { taskId: TASK_ID, status: "in_progress" },
               }),
             );
             record("save pending");
             current = updated;
             if (order === "event before save reply") {
               await page.behavior.emitRealtime("tasks:changed", {
-                taskId: TASK_ID,
                 changeId: "status-save",
+                taskId: TASK_ID,
               });
               record("event, read pending");
               if (readSettled) {
@@ -361,7 +361,7 @@ describe("task status changes retain thread and pull request data", () => {
               }
               await act(() =>
                 Promise.try(() =>
-                  save.resolve({ ok: true, task: current, changeId: "status-save" }),
+                  save.resolve({ changeId: "status-save", ok: true, task: current }),
                 ),
               );
               if (!readSettled) {
@@ -370,7 +370,7 @@ describe("task status changes retain thread and pull request data", () => {
             } else {
               await act(() =>
                 Promise.try(() =>
-                  save.resolve({ ok: true, task: current, changeId: "status-save" }),
+                  save.resolve({ changeId: "status-save", ok: true, task: current }),
                 ),
               );
               record("save resolved, read pending");
@@ -378,8 +378,8 @@ describe("task status changes retain thread and pull request data", () => {
                 await act(() => Promise.try(() => read.resolve({ task: current })));
               }
               await page.behavior.emitRealtime("tasks:changed", {
-                taskId: TASK_ID,
                 changeId: "status-save",
+                taskId: TASK_ID,
               });
               record("event, read pending");
               if (!readSettled) {
@@ -411,8 +411,8 @@ describe("task status changes retain thread and pull request data", () => {
             );
             expect([...removed]).toEqual([]);
             await page.behavior.emitRealtime("threads:changed", {
-              taskId: TASK_ID,
               changeId: "status-save",
+              taskId: TASK_ID,
             });
             record("threads event control");
             expect(

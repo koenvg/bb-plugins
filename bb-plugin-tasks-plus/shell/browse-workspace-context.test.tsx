@@ -31,18 +31,18 @@ describe("removal combined with context transitions", () => {
     let saves = 0;
     const slot = setup("all?task=TSK-1", {
       listTasks: (raw) => ({
+        nextCursor: null,
         tasks: rpcInput(raw).parentTaskId
           ? []
           : removed
             ? [parent, child]
             : [tasks[0], parent, child],
-        nextCursor: null,
       }),
       updateTask: () => {
         saves += 1;
         return canSave
           ? { ok: true, task: tasks[0] }
-          : { ok: false, error: { message: "Retain origin" } };
+          : { error: { message: "Retain origin" }, ok: false };
       },
     });
     await slot.findByRole("textbox", { name: "Task title" });
@@ -56,7 +56,7 @@ describe("removal combined with context transitions", () => {
     expect(saves).toBe(2);
     expect(loadExpandedTasks("all").has(parent.id)).toBe(false);
     expect(slot.inspection.navigateCalls[0]).toMatchObject({
-      options: { subPath: "all", replace: true },
+      options: { replace: true, subPath: "all" },
     });
     await acceptNavigation(slot);
     expect(slot.getByText(prompt)).toBeTruthy();
@@ -72,12 +72,12 @@ describe("removal combined with context transitions", () => {
     const saved = deferred<unknown>();
     const slot = setup("all?task=TSK-1", {
       listTasks: (raw) => ({
+        nextCursor: null,
         tasks: rpcInput(raw).parentTaskId
           ? []
           : removed
             ? [parent, child]
             : [tasks[0], parent, child],
-        nextCursor: null,
       }),
       updateTask: () => saved.promise,
     });
@@ -133,15 +133,15 @@ describe("removal combined with context transitions", () => {
       }),
       listAttachments: (raw) => ({ attachments: rpcInput(raw).taskId === origin.id ? [file] : [] }),
       listTasks: (raw) => ({
-        tasks: rpcInput(raw).parentTaskId ? [] : removed ? tasks.slice(1) : tasks,
         nextCursor: null,
+        tasks: rpcInput(raw).parentTaskId ? [] : removed ? tasks.slice(1) : tasks,
       }),
       updateTask: (raw) => {
         const input = rpcInput(raw);
         writes.push(input);
         return canSave
           ? { ok: true, task: Object.assign(origin, input) }
-          : { ok: false, error: { message: "Save before Back and removal" } };
+          : { error: { message: "Save before Back and removal" }, ok: false };
       },
     });
     await slot.findByRole("button", { name: "Open TSK-1: Title 1" });
@@ -218,7 +218,7 @@ describe("removal combined with context transitions", () => {
           saves += 1;
           return canSave
             ? { ok: true, task: tasks[0] }
-            : { ok: false, error: { message: "Save before no projects" } };
+            : { error: { message: "Save before no projects" }, ok: false };
         },
       });
       await slot.findByRole("textbox", { name: "Task title" });
@@ -237,7 +237,7 @@ describe("removal combined with context transitions", () => {
       await waitFor(() => expect(slot.inspection.navigateCalls).toHaveLength(1));
       expect(saves).toBe(2);
       expect(slot.inspection.navigateCalls[0]).toMatchObject({
-        options: { subPath: scope, replace: true },
+        options: { replace: true, subPath: scope },
       });
       await acceptNavigation(slot);
       expect(slot.getByText("No projects yet")).toBeTruthy();

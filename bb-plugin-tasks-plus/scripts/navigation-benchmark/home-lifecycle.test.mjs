@@ -19,8 +19,6 @@ test(
     try {
       await assert.rejects(
         runLocalHarness({
-          output,
-          phase: "home",
           execute: async ({ resources, capture }) => {
             const child = (resources.serverProcess = spawn(process.execPath, [
               "-e",
@@ -41,6 +39,8 @@ test(
               await capture("server.log", () => "Server exit 7");
             }
           },
+          output,
+          phase: "home",
         }),
         (error) => error === original,
       );
@@ -51,7 +51,7 @@ test(
       assert.equal(ledger.cleanup.serverProcess.status, "closed");
       assert.equal(await readFile(join(output, "server.log"), "utf8"), "Server exit 7");
     } finally {
-      await rm(root, { recursive: true, force: true });
+      await rm(root, { force: true, recursive: true });
     }
   },
 );
@@ -63,8 +63,6 @@ test("home calls write and endpoint close failures still dispose the backend", a
   try {
     await assert.rejects(
       runLocalHarness({
-        output,
-        phase: "home-server",
         execute: async ({ resources, capture }) => {
           resources.server = {
             close: (closed) => closed(new Error("endpoint close rejected")),
@@ -79,6 +77,8 @@ test("home calls write and endpoint close failures still dispose the backend", a
           await mkdir(join(output, "calls.json"));
           await capture("calls.json", () => resources.backend.calls);
         },
+        output,
+        phase: "home-server",
       }),
       /cleanup or evidence failed/,
     );
@@ -89,7 +89,7 @@ test("home calls write and endpoint close failures still dispose the backend", a
     assert.equal(ledger.cleanup.database.status, "closed");
     assert.equal(ledger.status, "failed");
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { force: true, recursive: true });
   }
 });
 
@@ -133,7 +133,7 @@ test(
       assert.equal(ledger.cleanup.serverProcess.status, "closed");
       assert.equal(ledger.captures["server.log"].status, "saved");
     } finally {
-      await rm(root, { recursive: true, force: true });
+      await rm(root, { force: true, recursive: true });
     }
   },
 );
@@ -199,7 +199,7 @@ test(
       assert.match(ledger.cleanup.browser.error, /browser close rejected/);
       assert.equal(ledger.cleanup.serverProcess.status, "closed");
     } finally {
-      await rm(root, { recursive: true, force: true });
+      await rm(root, { force: true, recursive: true });
     }
   },
 );

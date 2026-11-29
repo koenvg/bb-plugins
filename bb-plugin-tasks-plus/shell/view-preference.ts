@@ -44,9 +44,9 @@ function readStorage(): ParsedStorage | null {
         ? (record.projects as Record<string, unknown>)
         : {};
     return {
+      isFutureVersion: version !== null && version > VIEW_PREFERENCE_VERSION,
       lastUsed: asViewMode(record.lastUsed),
       projects,
-      isFutureVersion: version !== null && version > VIEW_PREFERENCE_VERSION,
     };
   } catch {
     return null;
@@ -76,9 +76,9 @@ export function storeViewMode(projectId: string, view: TaskViewMode): void {
     }
     projects[projectId] = view;
     const document: StoredDocumentV1 = {
-      version: VIEW_PREFERENCE_VERSION,
       lastUsed: view,
       projects,
+      version: VIEW_PREFERENCE_VERSION,
     };
     window.localStorage.setItem(VIEW_PREFERENCE_STORAGE_KEY, JSON.stringify(document));
   } catch {

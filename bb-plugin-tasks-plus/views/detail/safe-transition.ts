@@ -57,6 +57,9 @@ export function createSafeTaskTransition() {
     return running;
   };
   return {
+    cancel() {
+      destination = undefined;
+    },
     /** Let a retained editor reveal its originating view before a guarded save. */
     onPendingTransition(listener: () => void) {
       pendingListeners.add(listener);
@@ -90,8 +93,5 @@ export function createSafeTaskTransition() {
       }
     },
     retry: run,
-    cancel() {
-      destination = undefined;
-    },
   };
 }

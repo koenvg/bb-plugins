@@ -180,18 +180,18 @@ describe("browse delayed focus and save safety", () => {
     expect(
       slot.inspection.rpcCalls.filter((c) => c.method === "updateTask").map((c) => c.input),
     ).toEqual([
-      { taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id, description: "Save A first" },
+      { description: "Save A first", taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id },
     ]);
   });
 
   it("does not navigate on an unsettled refresh or retained failed-removal snapshot", async () => {
     const refresh = deferred<unknown>();
-    let response: unknown = { tasks, nextCursor: null };
+    let response: unknown = { nextCursor: null, tasks };
     const slot = setup("all?task=TSK-1", {
       listTasks: (raw) => (rpcInput(raw).parentTaskId ? { tasks: [] } : response),
       updateTask: () => ({
-        ok: false,
         error: { message: "Keep removed origin" },
+        ok: false,
       }),
     });
     await slot.findByRole("textbox", { name: "Task title" });
@@ -206,7 +206,7 @@ describe("browse delayed focus and save safety", () => {
       true,
     );
     await act(() =>
-      Promise.try(() => refresh.resolve({ tasks: tasks.slice(1), nextCursor: null })),
+      Promise.try(() => refresh.resolve({ nextCursor: null, tasks: tasks.slice(1) })),
     );
     await slot.findByRole("alert");
     const writes = slot.inspection.rpcCalls.filter((c) => c.method === "updateTask").length;
@@ -222,7 +222,7 @@ describe("browse delayed focus and save safety", () => {
     let canSave = false;
     const slot = setup("all?task=TSK-1", {
       updateTask: () =>
-        canSave ? { ok: true, task: tasks[0] } : { ok: false, error: { message: "Back blocked" } },
+        canSave ? { ok: true, task: tasks[0] } : { error: { message: "Back blocked" }, ok: false },
     });
     await slot.findByRole("textbox", { name: "Task title" });
     await edit(slot, "Keep A");
@@ -326,7 +326,7 @@ describe("browse shortcut guards and pane actions", () => {
   it("does not act on a different tab-focused row, and m/d stay detail-only without side effects", async () => {
     const slot = setup("all?task=TSK-1", {
       listPresets: () => ({
-        presets: [{ id: "preset", name: "Astra", modelId: "model" }],
+        presets: [{ id: "preset", modelId: "model", name: "Astra" }],
       }),
     });
     await slot.findByRole("textbox", { name: "Task title" });

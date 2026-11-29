@@ -21,8 +21,8 @@ const parent = { ...(tasks[0] ?? missingValue("Expected tasks[0]")), status: "do
 const child = { ...(tasks[1] ?? missingValue("Expected tasks[1]")), parentTaskId: parent.id };
 const records = [parent, child, tasks[2] ?? missingValue("Expected tasks[2]")];
 const nestedRpc = (raw: unknown) => ({
-  tasks: rpcInput(raw).parentTaskId ? [] : records,
   nextCursor: null,
+  tasks: rpcInput(raw).parentTaskId ? [] : records,
 });
 
 const sectionHeader = (slot: ReturnType<typeof setup>, name: string) =>
@@ -42,12 +42,12 @@ for (const scope of ["all", "active", project.id]) {
       storeExpandedTasks(preferenceScope, new Set([parent.id]), new Set([parent.id]));
       let canSave = false;
       const slot = setup(`${scope}?task=${selected.key}`, {
-        listTasks: nestedRpc,
         getTaskByKey: () => ({ task: selected }),
+        listTasks: nestedRpc,
         updateTask: () =>
           canSave
             ? { ok: true, task: selected }
-            : { ok: false, error: { message: "Section save failed" } },
+            : { error: { message: "Section save failed" }, ok: false },
       });
       await slot.findByRole("textbox", { name: "Task title" });
       await edit(slot, "Keep section draft");
@@ -82,8 +82,8 @@ for (const scope of ["all", "active", project.id]) {
       storeExpandedTasks(preferenceScope, new Set([parent.id]), new Set([parent.id]));
       const save = deferred<unknown>();
       const slot = setup(`${scope}?task=${selected.key}`, {
-        listTasks: nestedRpc,
         getTaskByKey: () => ({ task: selected }),
+        listTasks: nestedRpc,
         updateTask: () => save.promise,
       });
       await slot.findByRole("textbox", { name: "Task title" });
@@ -189,11 +189,11 @@ it("consumes canceled header focus before later reconciliation regains browse ow
   const save = deferred<unknown>();
   let refreshedTasks = tasks;
   const slot = setup("all?task=TSK-1", {
-    updateTask: () => save.promise,
     listTasks: (raw) => ({
-      tasks: rpcInput(raw).parentTaskId ? [] : refreshedTasks,
       nextCursor: null,
+      tasks: rpcInput(raw).parentTaskId ? [] : refreshedTasks,
     }),
+    updateTask: () => save.promise,
   });
   await slot.findByRole("textbox", { name: "Task title" });
   await edit(slot, "Do not restore a canceled focus request");
@@ -285,18 +285,18 @@ it("does not turn header Enter, Space or row-property keys into task actions", a
 
 it("hides a filtered matching child with its dimmed parent without changing counts", async () => {
   storeListPreference("all", {
-    filters: { statuses: ["todo"], priorities: [], labelNames: [] },
-    sort: "manual",
     collapsedStatuses: [],
+    filters: { labelNames: [], priorities: [], statuses: ["todo"] },
+    sort: "manual",
   });
   const slot = setup("all", {
     listTasks: (raw) => ({
+      nextCursor: null,
       tasks: rpcInput(raw).parentTaskId
         ? []
         : rpcInput(raw).statuses
           ? [child, tasks[2] ?? missingValue("Expected tasks[2]")]
           : records,
-      nextCursor: null,
     }),
   });
   await slot.findByText("TSK-2");

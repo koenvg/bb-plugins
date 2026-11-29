@@ -8,14 +8,14 @@ import type { Task } from "../../shared/contract.js";
 
 if (!window.matchMedia) {
   window.matchMedia = (query: string) => ({
+    addEventListener: () => {},
+    addListener: () => {},
+    dispatchEvent: () => false,
     matches: false,
     media: query,
     onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
     removeEventListener: () => {},
-    dispatchEvent: () => false,
+    removeListener: () => {},
   });
 }
 Element.prototype.scrollIntoView ??= () => {};
@@ -27,25 +27,25 @@ afterEach(cleanup);
 
 const PROJECT_ID = "01HZZZZZZZZZZZZZZZZZZZZZP1";
 const project = {
-  id: PROJECT_ID,
-  name: "Tasks Plugin",
-  prefix: "TSK",
-  nextTaskNumber: 9,
   color: "blue",
-  folderId: null,
-  linkedBbProjectId: null,
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: null,
+  id: PROJECT_ID,
+  linkedBbProjectId: null,
+  name: "Tasks Plugin",
+  nextTaskNumber: 9,
+  prefix: "TSK",
 };
 
 function task(number: number, status: Task["status"]): Task {
   return makeTask({
     id: `01HZZZZZZZZZZZZZZZZZZZZZT${number}`,
-    projectId: PROJECT_ID,
-    number,
     key: `TSK-${number}`,
-    title: `Title ${number}`,
+    number,
     position: number,
+    projectId: PROJECT_ID,
     status,
+    title: `Title ${number}`,
   });
 }
 
@@ -60,23 +60,23 @@ function render(
     { subPath: `${PROJECT_ID}?view=board` },
     {
       rpc: {
-        listProjects: () => ({ projects: [project] }),
-        listFolders: () => ({ folders: [] }),
-        listPresets: () => ({ presets: [] }),
-        sidebarSummary: () => ({ projects: [] }),
-        listLabels: () => ({ labels: [] }),
-        listTasks: (raw) => ({
-          tasks: rpcInput(raw).activeOnly ? [] : TASKS,
-          nextCursor: null,
-        }),
-        listAttachments: () => ({ attachments: [] }),
-        getTaskByKey: () => ({ task: null }),
         boardMove: (input) => {
-          calls.push({ method: "boardMove", input });
+          calls.push({ input, method: "boardMove" });
           return { ok: true };
         },
+        getTaskByKey: () => ({ task: null }),
+        listAttachments: () => ({ attachments: [] }),
+        listFolders: () => ({ folders: [] }),
+        listLabels: () => ({ labels: [] }),
+        listPresets: () => ({ presets: [] }),
+        listProjects: () => ({ projects: [project] }),
+        listTasks: (raw) => ({
+          nextCursor: null,
+          tasks: rpcInput(raw).activeOnly ? [] : TASKS,
+        }),
+        sidebarSummary: () => ({ projects: [] }),
         updateTask: (input) => {
-          calls.push({ method: "updateTask", input });
+          calls.push({ input, method: "updateTask" });
           return { ok: true, task: TASKS[0] };
         },
         ...overrides,
@@ -154,8 +154,8 @@ describe("board keyboard navigation", () => {
     press("o");
     expect(slot.navigateCalls).toContainEqual({
       method: "toPluginPanel",
-      path: "tasks",
       options: { subPath: "task/TSK-1" },
+      path: "tasks",
     });
   });
 });
@@ -175,11 +175,11 @@ describe("board card menus from the keyboard", () => {
     );
     await waitFor(() =>
       expect(calls).toContainEqual({
-        method: "boardMove",
         input: expect.objectContaining({
-          taskId: (TASKS[0] ?? missingValue("Expected TASKS[0]")).id,
           status: "in_review",
+          taskId: (TASKS[0] ?? missingValue("Expected TASKS[0]")).id,
         }),
+        method: "boardMove",
       }),
     );
     expect(slot.navigateCalls).toEqual([]);
@@ -189,8 +189,8 @@ describe("board card menus from the keyboard", () => {
   it("retains the card and shows a PR error when completion fails", async () => {
     const slot = render([], {
       boardMove: () => ({
-        ok: false,
         error: { code: "task_pr_open", message: "Worker pull request is still open" },
+        ok: false,
       }),
     });
     const card = await slot.findByRole("button", { name: "Open TSK-3: Title 3" });
@@ -225,8 +225,8 @@ describe("board card menus from the keyboard", () => {
     );
     await waitFor(() =>
       expect(calls).toContainEqual({
+        input: { priority: "urgent", taskId: (TASKS[0] ?? missingValue("Expected TASKS[0]")).id },
         method: "updateTask",
-        input: { taskId: (TASKS[0] ?? missingValue("Expected TASKS[0]")).id, priority: "urgent" },
       }),
     );
     await waitFor(() => expect(slot.queryByRole("menu")).toBeNull());

@@ -31,22 +31,22 @@ export function createLocalBackend(owner: string, count = 100) {
   const labelIds = new Map<string, string>();
   fixture.labels.forEach((label, i) => {
     const stored = store.tasks.createLabel({
-      id: id(10 + i),
-      projectId: project.id,
-      name: label.name,
       color: label.color,
+      id: id(10 + i),
+      name: label.name,
+      projectId: project.id,
     });
     labelIds.set(label.id, stored.id);
   });
   fixture.tasks.forEach((task, i) => {
     const stored = store.tasks.createTask({
-      id: id(100 + i),
-      projectId: project.id,
-      title: task.title,
       description: task.description,
-      status: task.status,
-      priority: task.priority,
       dueDate: task.dueDate,
+      id: id(100 + i),
+      priority: task.priority,
+      projectId: project.id,
+      status: task.status,
+      title: task.title,
     });
     if (stored.key !== task.key) {
       throw new Error("Fixture key mismatch");
@@ -69,24 +69,9 @@ export function createLocalBackend(owner: string, count = 100) {
   let saveDelay = 0;
   let failSave = false;
   return {
-    fixture,
     bb,
-    harness,
-    calls,
-    databasePath: bb.storage.database().name,
-    control(value: { failRead?: string | null; saveDelay?: number; failSave?: boolean }) {
-      if ("failRead" in value) {
-        failRead = value.failRead ?? null;
-      }
-      if ("saveDelay" in value) {
-        saveDelay = value.saveDelay ?? 0;
-      }
-      if ("failSave" in value) {
-        failSave = value.failSave ?? false;
-      }
-    },
     async call(method: string, input: unknown) {
-      calls.push({ method, input, time: Date.now() });
+      calls.push({ input, method, time: Date.now() });
       if (!Object.hasOwn(tasksRpcContract, method)) {
         throw new Error("Unknown RPC");
       }
@@ -114,6 +99,21 @@ export function createLocalBackend(owner: string, count = 100) {
       }
       return harness.behavior.callRpc(method, input);
     },
+    calls,
+    control(value: { failRead?: string | null; saveDelay?: number; failSave?: boolean }) {
+      if ("failRead" in value) {
+        failRead = value.failRead ?? null;
+      }
+      if ("saveDelay" in value) {
+        saveDelay = value.saveDelay ?? 0;
+      }
+      if ("failSave" in value) {
+        failSave = value.failSave ?? false;
+      }
+    },
+    databasePath: bb.storage.database().name,
     dispose: () => harness.lifecycle.dispose(),
+    fixture,
+    harness,
   };
 }

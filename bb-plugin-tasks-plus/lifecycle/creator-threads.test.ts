@@ -21,11 +21,11 @@ function fixture() {
     },
   });
   const store = createStore(host.bb);
-  const project = store.tasks.createProject({ name: "Lifecycle", prefix: "LC", color: "blue" });
+  const project = store.tasks.createProject({ color: "blue", name: "Lifecycle", prefix: "LC" });
   const task = store.tasks.createTask({
+    createdByThreadId: "thr_source",
     projectId: project.id,
     title: "Follow-up",
-    createdByThreadId: "thr_source",
   });
   return { ...host, store, task };
 }
@@ -67,22 +67,22 @@ describe("creator attribution and attached worker lifecycle", () => {
       const f = fixture();
       try {
         const worker = f.store.tasks.upsertTaskThread({
+          liveStatus: "starting",
+          presetName: "Fixture",
           taskId: f.task.id,
           threadId,
           title: "Worker",
-          presetName: "Fixture",
-          liveStatus: "starting",
         });
         await registerLifecycle(f.bb, f.store);
         expect(f.harness.sdk.callsTo("threads.get")).toEqual([[{ threadId }]]);
         expect(f.store.tasks.getTaskThread(worker.id)?.liveStatus).toBe("working");
         await f.harness.emitThreadEvent("thread.deleted", {
-          thread: makeThreadResponse({ id: threadId, deletedAt: 1 }),
+          thread: makeThreadResponse({ deletedAt: 1, id: threadId }),
         });
         expect(f.store.tasks.getTaskThread(worker.id)?.liveStatus).toBe("completed");
         expect(f.store.tasks.getTask(f.task.id)).toMatchObject({
-          status: "backlog",
           createdByThreadId: "thr_source",
+          status: "backlog",
         });
         expect(f.harness.realtimeSignals).toContainEqual({
           channel: "threads:changed",

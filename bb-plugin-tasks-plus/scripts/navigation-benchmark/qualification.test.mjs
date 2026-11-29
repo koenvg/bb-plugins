@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createWarmthLedger, installQualificationObservers } from "./qualification.mjs";
 
-const ledger = () => createWarmthLedger({ now: () => 10, expectedRevisions: { A: "a1", B: "b1" } });
+const ledger = () => createWarmthLedger({ expectedRevisions: { A: "a1", B: "b1" }, now: () => 10 });
 const load = (l, key, revision) => l.confirm(l.beginRead(key), revision);
 
 test("previsited and still-current loaded entries are different after invalidation", () => {
@@ -12,12 +12,12 @@ test("previsited and still-current loaded entries are different after invalidati
   assert.equal(l.inspect("A").classification, "warm");
   l.invalidate("manual-refresh");
   assert.deepEqual(l.inspect("A"), {
-    key: "A",
-    epoch: 1,
-    previsited: true,
-    current: false,
-    revision: "a1",
     classification: "cold",
+    current: false,
+    epoch: 1,
+    key: "A",
+    previsited: true,
+    revision: "a1",
   });
   load(l, "A", "a1");
   assert.equal(l.inspect("A").current, true);
@@ -42,11 +42,11 @@ test("changed revisions and attempted writes block clean qualification", () => {
 test("all own signal channels invalidate; other plugins and thread notices do not", () => {
   const l = ledger();
   load(l, "A", "a1");
-  l.message({ type: "changed", entity: "thread", id: "irrelevant" });
-  l.message({ type: "plugin-signal", pluginId: "other", channel: "tasks:changed" });
+  l.message({ entity: "thread", id: "irrelevant", type: "changed" });
+  l.message({ channel: "tasks:changed", pluginId: "other", type: "plugin-signal" });
   assert.equal(l.inspect("A").current, true);
   for (const channel of ["tasks:changed", "projects:changed", "threads:changed"]) {
-    l.message({ type: "plugin-signal", pluginId: "tasks-plus", channel });
+    l.message({ channel, pluginId: "tasks-plus", type: "plugin-signal" });
   }
   assert.equal(l.export().invalidations.length, 3);
   assert.equal(l.inspect("A").current, false);
@@ -75,15 +75,16 @@ test("observer preserves response and socket semantics and restores its own wrap
   }
   const fetch = () =>
     Promise.try(() => ({
-      ok: true,
       clone: () => ({
         json: () => Promise.resolve({ ok: true, result: { task: { key: "A", updatedAt: "a1" } } }),
       }),
+      ok: true,
     }));
   const win = {
     WebSocket: Socket,
-    fetch,
-    performance: { now: () => 10 },
+    addEventListener(k, f) {
+      listeners.set(k, f);
+    },
     document: {
       addEventListener(k, f) {
         listeners.set(k, f);
@@ -92,9 +93,8 @@ test("observer preserves response and socket semantics and restores its own wrap
         listeners.delete(k);
       },
     },
-    addEventListener(k, f) {
-      listeners.set(k, f);
-    },
+    fetch,
+    performance: { now: () => 10 },
     removeEventListener(k) {
       listeners.delete(k);
     },
@@ -112,9 +112,9 @@ test("observer preserves response and socket semantics and restores its own wrap
   assert.equal(installed.ledger.inspect("A").current, true);
   socket.handlers.get("message")({
     data: JSON.stringify({
-      type: "plugin-signal",
-      pluginId: "tasks-plus",
       channel: "tasks:changed",
+      pluginId: "tasks-plus",
+      type: "plugin-signal",
     }),
   });
   assert.equal(installed.ledger.inspect("A").current, false);
@@ -128,8 +128,8 @@ function observerWindow(fetch) {
   return Object.assign(new EventTarget(), {
     WebSocket: EventTarget,
     document: new EventTarget(),
-    performance: { now: () => 10 },
     fetch,
+    performance: { now: () => 10 },
   });
 }
 
@@ -138,7 +138,7 @@ test("settle waits for current reads, excludes later reads and clears completed 
   const win = observerWindow((_input, options) =>
     Promise.try(() => {
       const key = JSON.parse(options.body).taskKey;
-      return { ok: true, clone: () => ({ json: () => bodies[key].promise }) };
+      return { clone: () => ({ json: () => bodies[key].promise }), ok: true };
     }),
   );
   const installed = installQualificationObservers(win, { A: "a1", B: "b1", C: "c1" });
@@ -187,7 +187,7 @@ test("settle records parsing failure and preserves native fetch rejection", asyn
       if (rejectFetch) {
         throw failure;
       }
-      return { ok: true, clone: () => ({ json: () => body.promise }) };
+      return { clone: () => ({ json: () => body.promise }), ok: true };
     }),
   );
   const installed = installQualificationObservers(win, { A: "a1" });

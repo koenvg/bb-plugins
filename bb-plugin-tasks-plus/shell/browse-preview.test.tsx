@@ -63,7 +63,7 @@ describe("retained browse detail", () => {
   });
 
   it("does not bypass a failed save when the destination is retained", async () => {
-    const slot = setup("all", { updateTask: () => ({ ok: false, error: { message: "Offline" } }) });
+    const slot = setup("all", { updateTask: () => ({ error: { message: "Offline" }, ok: false }) });
     await slot.findByRole("button", { name: "Open TSK-1: Title 1" });
     await select(slot, 2);
     await select(slot, 1);

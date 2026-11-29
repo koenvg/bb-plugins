@@ -80,7 +80,7 @@ export function useBlockedWorkConfirm(): {
       const { promise, resolve, reject } = Promise.withResolvers<boolean>();
       try {
         resolveRef.current = resolve;
-        setPending({ task, blockers });
+        setPending({ blockers, task });
       } catch (setupError) {
         reject(setupError);
       }
@@ -123,5 +123,5 @@ export function useBlockedWorkConfirm(): {
     </Dialog>
   );
 
-  return { confirmBlockedWork, blockedWorkDialog };
+  return { blockedWorkDialog, confirmBlockedWork };
 }

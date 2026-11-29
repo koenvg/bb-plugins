@@ -28,8 +28,8 @@ function trackedThreadFixture(
           Promise.try(() =>
             makeThreadResponse({
               id: "thr_worker",
-              title: "Lifecycle worker",
               status: sdkStatus,
+              title: "Lifecycle worker",
             }),
           ),
       },
@@ -37,20 +37,20 @@ function trackedThreadFixture(
   });
   const store = createStore(host.bb);
   const project = store.tasks.createProject({
+    color: "blue",
     name: "Tasks plugin",
     prefix: "TASK",
-    color: "blue",
   });
   const task = store.tasks.createTask({
     projectId: project.id,
     title: "Track lifecycle",
   });
   const taskThread = store.tasks.upsertTaskThread({
+    liveStatus,
+    presetName: "GPT-5.6 · high",
     taskId: task.id,
     threadId: "thr_worker",
-    presetName: "GPT-5.6 · high",
     title: "Lifecycle worker",
-    liveStatus,
   });
 
   return {
@@ -78,9 +78,9 @@ describe("task thread lifecycle", () => {
 
     await fixture.harness.emitThreadEvent("thread.deleted", {
       thread: makeThreadResponse({
+        deletedAt: Date.now(),
         id: "thr_worker",
         title: "Lifecycle worker",
-        deletedAt: Date.now(),
       }),
     });
 
@@ -98,12 +98,12 @@ describe("task thread lifecycle", () => {
     await registerLifecycle(fixture.bb, fixture.store);
 
     await fixture.harness.emitThreadEvent("thread.failed", {
+      error: "provider exited",
       thread: makeThreadResponse({
         id: "thr_worker",
-        title: "Lifecycle worker",
         status: "error",
+        title: "Lifecycle worker",
       }),
-      error: "provider exited",
     });
 
     expect(fixture.store.tasks.getTaskThread(fixture.taskThreadId)?.liveStatus).toBe("failed");
@@ -115,8 +115,8 @@ describe("task thread lifecycle", () => {
     await fixture.harness.emitThreadEvent("thread.active", {
       thread: makeThreadResponse({
         id: "thr_worker",
-        title: "Lifecycle worker",
         status: "active",
+        title: "Lifecycle worker",
       }),
     });
     expect(fixture.store.tasks.getTaskThread(fixture.taskThreadId)?.liveStatus).toBe("working");
@@ -159,38 +159,38 @@ describe("task thread lifecycle", () => {
     });
     const store = createStore(host.bb);
     const project = store.tasks.createProject({
+      color: "blue",
       name: "Fast lifecycle",
       prefix: "FAST",
-      color: "blue",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
       title: "Catch active",
     });
     const tracked = store.tasks.upsertTaskThread({
+      liveStatus: "starting",
+      presetName: "Default",
       taskId: task.id,
       threadId: "thr_fast",
-      presetName: "Default",
       title: "Fast worker",
-      liveStatus: "starting",
     });
 
     await registerLifecycle(host.bb, store);
 
     expect(handlersAtFirstRead).toMatchObject({
-      "thread.created": 1,
-      "thread.active": 1,
-      "thread.idle": 1,
-      "thread.failed": 1,
-      "thread.deleted": 1,
       "experimental_thread.events": 1,
       "interaction.pending": 0,
-      "message.queued": 0,
-      "message.dispatched": 0,
-      "turn.failed": 0,
       "message.cancelled": 0,
+      "message.dispatched": 0,
+      "message.queued": 0,
+      "thread.active": 1,
       "thread.archived": 0,
+      "thread.created": 1,
+      "thread.deleted": 1,
+      "thread.failed": 1,
+      "thread.idle": 1,
       "thread.unarchived": 0,
+      "turn.failed": 0,
     });
     expect(host.harness.sdk.callsTo("threads.get")).toHaveLength(1);
     expect(store.tasks.getTaskThread(tracked.id)?.liveStatus).toBe("starting");
@@ -205,8 +205,8 @@ describe("task thread lifecycle", () => {
     await fixture.harness.emitThreadEvent("thread.active", {
       thread: makeThreadResponse({
         id: "thr_worker",
-        title: "Lifecycle worker",
         status: "active",
+        title: "Lifecycle worker",
       }),
     });
 
@@ -237,20 +237,20 @@ describe("task thread lifecycle", () => {
     });
     const store = createStore(host.bb);
     const project = store.tasks.createProject({
+      color: "blue",
       name: "Safety net lifecycle",
       prefix: "SAFE",
-      color: "blue",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
       title: "Recover a missed event",
     });
     const tracked = store.tasks.upsertTaskThread({
+      liveStatus: "starting",
+      presetName: "Default",
       taskId: task.id,
       threadId: "thr_safety_net",
-      presetName: "Default",
       title: "Safety net worker",
-      liveStatus: "starting",
     });
 
     try {
@@ -283,9 +283,9 @@ describe("task thread lifecycle", () => {
     });
     const store = createStore(host.bb);
     const project = store.tasks.createProject({
+      color: "blue",
       name: "Idle polling",
       prefix: "IDLE",
-      color: "blue",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
@@ -296,11 +296,11 @@ describe("task thread lifecycle", () => {
       await registerLifecycle(host.bb, store);
       const service = host.harness.runService("thread-status-reconcile");
       const tracked = store.tasks.upsertTaskThread({
+        liveStatus: "starting",
+        presetName: "Default",
         taskId: task.id,
         threadId: "thr_later",
-        presetName: "Default",
         title: "Later worker",
-        liveStatus: "starting",
       });
 
       await vi.advanceTimersByTimeAsync(THREAD_STATUS_IDLE_INTERVAL_MS);
@@ -327,8 +327,8 @@ describe("task thread lifecycle", () => {
     await registerLifecycle(bb, store);
 
     await harness.emitThreadEvent("thread.failed", {
-      thread: makeThreadResponse({ id: "thr_untracked", status: "error" }),
       error: "not ours",
+      thread: makeThreadResponse({ id: "thr_untracked", status: "error" }),
     });
 
     expect(harness.realtimeSignals).toEqual([]);
@@ -341,9 +341,9 @@ describe("task thread lifecycle", () => {
     const { bb, harness } = createFakePluginHost({ pluginId: "tasks" });
     const store = createStore(bb);
     const project = store.tasks.createProject({
+      color: "blue",
       name: "Lookup scope",
       prefix: "SCOPE",
-      color: "blue",
     });
     for (let index = 0; index < 3; index += 1) {
       store.tasks.createTask({
@@ -356,14 +356,14 @@ describe("task thread lifecycle", () => {
     const listTaskThreads = vi.spyOn(store.tasks, "listTaskThreads");
 
     await harness.emitThreadEvent("thread.idle", {
-      thread: makeThreadResponse({ id: "thr_untracked", status: "idle" }),
       lastAssistantText: null,
+      thread: makeThreadResponse({ id: "thr_untracked", status: "idle" }),
     });
 
     expect({
-      listTasks: listTasks.mock.calls.length,
       listTaskThreads: listTaskThreads.mock.calls.length,
-    }).toEqual({ listTasks: 0, listTaskThreads: 0 });
+      listTasks: listTasks.mock.calls.length,
+    }).toEqual({ listTaskThreads: 0, listTasks: 0 });
 
     await harness.dispose();
   });

@@ -11,19 +11,19 @@ const hasCreator = relations !== "task-only";
 let creatorArchived = false;
 const openTask = makeTask({
   id: "01HZZZZZZZZZZZZZZZZZZZZZT2",
-  number: 2,
   key: "CRT-2",
+  number: 2,
   title: "Approve workspace access",
 });
 const resolvedTask = makeTask({
   id: "01HZZZZZZZZZZZZZZZZZZZZZT3",
-  number: 3,
   key: "CRT-3",
-  title: "Confirm rollback coverage",
+  number: 3,
   status: "done",
+  title: "Confirm rollback coverage",
 });
 function dependencyRef({ id, key, title, status }: Task): TaskDependencyRef {
-  return { id, key, title, status };
+  return { id, key, status, title };
 }
 const creatorId = params.has("long")
   ? `thr_creator_${"full_saved_identifier_".repeat(5)}`
@@ -35,36 +35,36 @@ const creatorTitle = params.has("long")
   : "Creator review thread";
 const app = await loadPluginApp(() => import("../app"));
 let task = makeTask({
-  key: "CRT-1",
-  title: "Creator-thread follow-up",
-  status: "backlog",
-  createdByThreadId: hasCreator ? creatorId : null,
-  blockedBy: populated ? [dependencyRef(openTask), dependencyRef(resolvedTask)] : [],
-  openBlockerCount: Number(populated),
   blocked: populated,
+  blockedBy: populated ? [dependencyRef(openTask), dependencyRef(resolvedTask)] : [],
+  createdByThreadId: hasCreator ? creatorId : null,
+  key: "CRT-1",
+  openBlockerCount: Number(populated),
+  status: "backlog",
+  title: "Creator-thread follow-up",
 });
 const child = makeTask({
+  blocked: true,
+  blockedBy: [dependencyRef(openTask)],
+  createdByThreadId: creatorId,
   id: "01HZZZZZZZZZZZZZZZZZZZZZT4",
-  number: 4,
   key: "CRT-4",
-  title: "Verify workspace permissions before release",
+  number: 4,
+  openBlockedCount: 1,
+  openBlockerCount: 1,
   parentTaskId: task.id,
   status: "backlog",
-  createdByThreadId: creatorId,
-  blockedBy: [dependencyRef(openTask)],
-  openBlockerCount: 1,
-  blocked: true,
-  openBlockedCount: 1,
+  title: "Verify workspace permissions before release",
 });
 const downstreamTask = makeTask({
-  id: "01HZZZZZZZZZZZZZZZZZZZZZT5",
-  number: 5,
-  key: "CRT-5",
-  title: "Publish release checklist",
-  status: "backlog",
-  blockedBy: [dependencyRef(child)],
-  openBlockerCount: 1,
   blocked: true,
+  blockedBy: [dependencyRef(child)],
+  id: "01HZZZZZZZZZZZZZZZZZZZZZT5",
+  key: "CRT-5",
+  number: 5,
+  openBlockerCount: 1,
+  status: "backlog",
+  title: "Publish release checklist",
 });
 child.blocks = [dependencyRef(downstreamTask)];
 openTask.blocks = [dependencyRef(task), dependencyRef(child)];
@@ -73,14 +73,14 @@ resolvedTask.blocks = [dependencyRef(task)];
 resolvedTask.openBlockedCount = 0;
 const tasks = () => (populated ? [task, openTask, resolvedTask, child, downstreamTask] : [task]);
 const project = {
-  id: task.projectId,
-  name: "Creator fixture",
-  prefix: "CRT",
-  nextTaskNumber: populated ? 6 : 2,
   color: "blue",
-  folderId: null,
-  linkedBbProjectId: null,
   createdAt: task.createdAt,
+  folderId: null,
+  id: task.projectId,
+  linkedBbProjectId: null,
+  name: "Creator fixture",
+  nextTaskNumber: populated ? 6 : 2,
+  prefix: "CRT",
 };
 let completionAttempts = 0;
 function updateStatus(status: typeof task.status | undefined) {
@@ -90,11 +90,11 @@ function updateStatus(status: typeof task.status | undefined) {
     (completionAttempts += 1) === 1
   ) {
     return {
-      ok: false,
       error: {
         code: "task_pr_unavailable",
         message: "Could not inspect attached thread pull requests",
       },
+      ok: false,
     };
   }
   task = { ...task, status: status ?? task.status };
@@ -116,6 +116,31 @@ const slot = renderSlot(
         : "task/CRT-1",
   },
   {
+    rpc: {
+      boardMove: (raw) => updateStatus(tasksRpcContract.boardMove.input.parse(raw).status),
+      getTask: (raw) => ({
+        task: tasks().find((entry) => entry.id === rpcInput(raw).taskId) ?? null,
+      }),
+      getTaskByKey: (raw) => ({
+        task: tasks().find((entry) => entry.key === rpcInput(raw).taskKey) ?? null,
+      }),
+      listAttachments: () => ({ attachments: [] }),
+      listBbProjects: () => ({ bbProjects: [] }),
+      listFolders: () => ({ folders: [] }),
+      listLabels: () => ({ labels: [] }),
+      listPresets: () => ({ presets: [] }),
+      listProjects: () => ({ projects: [project] }),
+      listTaskPullRequests: () => ({ pullRequests: [], unavailableThreadIds: [] }),
+      listTaskThreads: () => ({ taskThreads: [] }),
+      listTasks: (raw) => {
+        const { parentTaskId } = rpcInput(raw);
+        return {
+          nextCursor: null,
+          tasks: tasks().filter((entry) => !parentTaskId || entry.parentTaskId === parentTaskId),
+        };
+      },
+      updateTask: (raw) => updateStatus(tasksRpcContract.updateTask.input.parse(raw).status),
+    },
     sdk: {
       threads: {
         get: (input) =>
@@ -124,13 +149,15 @@ const slot = renderSlot(
               throw new Error("Creator unavailable");
             }
             return {
-              id: creatorId,
               activeBackgroundAgentCount: 0,
+              archivedAt: creatorArchived ? 1 : null,
               canEditMessages: true,
               canRestoreEnvironment: false,
               canSpawnChild: false,
               createdAt: 1,
+              deletedAt: null,
               environmentId: null,
+              id: creatorId,
               lastReadAt: null,
               latestAttentionAt: 1,
               lifecycleOwnerThreadId: null,
@@ -146,40 +173,13 @@ const slot = renderSlot(
               sectionId: null,
               sourceThreadId: null,
               status: "idle",
-              updatedAt: 1,
-              visibility: "visible",
               title: params.has("fallback") ? " " : creatorTitle,
               titleFallback: params.has("fallback") ? "Creator fallback title" : null,
-              archivedAt: creatorArchived ? 1 : null,
-              deletedAt: null,
+              updatedAt: 1,
+              visibility: "visible",
             };
           }, input),
       },
-    },
-    rpc: {
-      listProjects: () => ({ projects: [project] }),
-      listFolders: () => ({ folders: [] }),
-      listPresets: () => ({ presets: [] }),
-      listLabels: () => ({ labels: [] }),
-      listBbProjects: () => ({ bbProjects: [] }),
-      listTasks: (raw) => {
-        const { parentTaskId } = rpcInput(raw);
-        return {
-          tasks: tasks().filter((entry) => !parentTaskId || entry.parentTaskId === parentTaskId),
-          nextCursor: null,
-        };
-      },
-      getTaskByKey: (raw) => ({
-        task: tasks().find((entry) => entry.key === rpcInput(raw).taskKey) ?? null,
-      }),
-      getTask: (raw) => ({
-        task: tasks().find((entry) => entry.id === rpcInput(raw).taskId) ?? null,
-      }),
-      listAttachments: () => ({ attachments: [] }),
-      listTaskThreads: () => ({ taskThreads: [] }),
-      listTaskPullRequests: () => ({ pullRequests: [], unavailableThreadIds: [] }),
-      updateTask: (raw) => updateStatus(tasksRpcContract.updateTask.input.parse(raw).status),
-      boardMove: (raw) => updateStatus(tasksRpcContract.boardMove.input.parse(raw).status),
     },
   },
 );
@@ -192,8 +192,8 @@ for (const [id, blocked] of [
     async () => {
       creatorArchived = !blocked;
       await slot.behavior.emitRealtime("tasks:changed", {
-        taskId: task.id,
         projectId: task.projectId,
+        taskId: task.id,
       });
     },
   );

@@ -20,9 +20,9 @@ function previewGeometry(element: Element) {
     throw new Error("Missing attachment preview body");
   }
   return {
+    body: body.getBoundingClientRect().toJSON(),
     panel: panel.getBoundingClientRect().toJSON(),
     toolbar: toolbar.getBoundingClientRect().toJSON(),
-    body: body.getBoundingClientRect().toJSON(),
   };
 }
 
@@ -39,12 +39,12 @@ for (const width of [1280, 390]) {
       }
       return route.continue();
     });
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ height: 900, width });
     await page.goto("/tests/preview.html?state=delayed");
     await page.getByLabel("Task draft").fill("Unfinished browser draft");
     await page.evaluate(() => scrollTo(0, 80));
     const taskScroll = await page.evaluate(() => scrollY);
-    const trigger = page.getByRole("button", { name: filename, exact: true });
+    const trigger = page.getByRole("button", { exact: true, name: filename });
     await trigger.focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: filename });
@@ -52,10 +52,10 @@ for (const width of [1280, 390]) {
     await page.waitForTimeout(300);
     const loadingGeometry = await dialog.evaluate(previewGeometry);
     await page.evaluate(() => window.dispatchEvent(new Event("fixture-ready")));
-    await expect(dialog.getByRole("heading", { name: "Investigation", exact: true })).toBeVisible();
+    await expect(dialog.getByRole("heading", { exact: true, name: "Investigation" })).toBeVisible();
     const readyGeometry = await dialog.evaluate(previewGeometry);
     expect(readyGeometry).toEqual(loadingGeometry);
-    await expect(dialog.getByRole("button", { name: "Preview", exact: true })).toHaveAttribute(
+    await expect(dialog.getByRole("button", { exact: true, name: "Preview" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -70,11 +70,11 @@ for (const width of [1280, 390]) {
     );
     await page.keyboard.press("]");
     await page.keyboard.press("s");
-    await dialog.getByRole("button", { name: "Raw", exact: true }).click();
+    await dialog.getByRole("button", { exact: true, name: "Raw" }).click();
     expect(await dialog.getByLabel("Raw Markdown").textContent()).toBe(source);
-    await dialog.getByRole("button", { name: "Preview", exact: true }).click();
+    await dialog.getByRole("button", { exact: true, name: "Preview" }).click();
     await page.keyboard.press("Tab");
-    await dialog.getByRole("button", { name: "Preview", exact: true }).focus();
+    await dialog.getByRole("button", { exact: true, name: "Preview" }).focus();
     const geometry = await page.evaluate(() => {
       const panel = document.querySelector(".attachment-preview");
       if (!panel) {
@@ -97,15 +97,9 @@ for (const width of [1280, 390]) {
         throw new Error("Missing focused element in preview");
       }
       return {
-        pageOverflow: document.documentElement.scrollWidth > innerWidth,
-        panelWidth: panel.getBoundingClientRect().width,
-        proseWidth: prose.getBoundingClientRect().width,
+        bodyOverflow: getComputedStyle(body).overflowY,
         codeLocal:
           code.scrollWidth > code.clientWidth && getComputedStyle(code).overflowX === "auto",
-        fontSize: getComputedStyle(prose).fontSize,
-        lineHeight: getComputedStyle(prose).lineHeight,
-        bodyOverflow: getComputedStyle(body).overflowY,
-        reads: document.documentElement.dataset.reads,
         controlsFit: [
           ...panel.querySelectorAll(
             ".attachment-preview-toolbar button, .attachment-preview-toolbar a",
@@ -121,6 +115,12 @@ for (const width of [1280, 390]) {
         }),
         focusInside: panel.contains(active),
         focusOutline: getComputedStyle(active).outlineWidth,
+        fontSize: getComputedStyle(prose).fontSize,
+        lineHeight: getComputedStyle(prose).lineHeight,
+        pageOverflow: document.documentElement.scrollWidth > innerWidth,
+        panelWidth: panel.getBoundingClientRect().width,
+        proseWidth: prose.getBoundingClientRect().width,
+        reads: document.documentElement.dataset.reads,
       };
     });
     expect(geometry.pageOverflow).toBe(false);
@@ -136,16 +136,16 @@ for (const width of [1280, 390]) {
     const directory = "../verification/BBP-53";
     if (phase !== "none") {
       await mkdir(directory, { recursive: true });
-      await page.screenshot({ path: `${directory}/${phase}-${width}.png`, fullPage: true });
+      await page.screenshot({ fullPage: true, path: `${directory}/${phase}-${width}.png` });
       await writeFile(
         `${directory}/${phase}-${width}.json`,
         JSON.stringify(
           {
-            timestamp: new Date().toISOString(),
             fixtureOnly: true,
             geometry,
             loadingGeometry,
             readyGeometry,
+            timestamp: new Date().toISOString(),
           },
           null,
           2,
@@ -160,24 +160,24 @@ for (const width of [1280, 390]) {
     await expect(page.getByLabel("Task shortcut count")).toHaveText("0");
     await trigger.click();
     await expect(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await dialog.getByRole("button", { exact: true, name: "Close" }).click();
     await expect(trigger).toBeFocused();
     await trigger.click();
     await expect(dialog).toBeVisible();
     await page.evaluate(() => window.dispatchEvent(new Event("fixture-remove")));
     await expect(dialog).not.toBeVisible();
-    await expect(page.getByRole("button", { name: "Attach file", exact: true })).toBeFocused();
+    await expect(page.getByRole("button", { exact: true, name: "Attach file" })).toBeFocused();
     await page.keyboard.press("s");
     await expect(page.getByLabel("Task shortcut count")).toHaveText("1");
     expect(external).toEqual([]);
     expect(errors).toEqual([]);
   });
   test(`new listbox owns focus after preview dismissal at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ height: 900, width });
     await page.goto("/tests/preview.html");
-    await page.getByRole("button", { name: filename, exact: true }).click();
+    await page.getByRole("button", { exact: true, name: filename }).click();
     const dialog = page.getByRole("dialog", { name: filename });
-    await expect(dialog.getByRole("heading", { name: "Investigation", exact: true })).toBeVisible();
+    await expect(dialog.getByRole("heading", { exact: true, name: "Investigation" })).toBeVisible();
     await page.evaluate(() => {
       const close = [
         ...document.querySelectorAll<HTMLButtonElement>(".attachment-preview button"),
@@ -205,31 +205,31 @@ for (const width of [1280, 390]) {
   test(`Retry recovers and Download uses local HTTP fixture at ${width}px`, async ({
     page,
   }, testInfo) => {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ height: 900, width });
     await page.goto("/tests/preview.html?state=recoverable");
-    const trigger = page.getByRole("button", { name: filename, exact: true });
+    const trigger = page.getByRole("button", { exact: true, name: filename });
     await trigger.click();
     const dialog = page.getByRole("dialog", { name: filename });
     await expect(dialog.getByRole("status").getByRole("paragraph")).toHaveText(
       "The preview could not load. Try again or use Download.",
     );
     expect(await page.locator("html").getAttribute("data-reads")).toBe("1");
-    await dialog.getByRole("button", { name: "Retry", exact: true }).click();
-    await expect(dialog.getByRole("heading", { name: "Investigation", exact: true })).toBeVisible();
+    await dialog.getByRole("button", { exact: true, name: "Retry" }).click();
+    await expect(dialog.getByRole("heading", { exact: true, name: "Investigation" })).toBeVisible();
     expect(await page.locator("html").getAttribute("data-reads")).toBe("2");
     await Array.fromAsync(
       Array.from({ length: 2 }, (_, index) => index),
       async () => {
-        await dialog.getByRole("button", { name: "Raw", exact: true }).click();
+        await dialog.getByRole("button", { exact: true, name: "Raw" }).click();
         expect(await dialog.getByLabel("Raw Markdown").textContent()).toBe(source);
-        await dialog.getByRole("button", { name: "Preview", exact: true }).click();
+        await dialog.getByRole("button", { exact: true, name: "Preview" }).click();
         await expect(
-          dialog.getByRole("heading", { name: "Investigation", exact: true }),
+          dialog.getByRole("heading", { exact: true, name: "Investigation" }),
         ).toBeVisible();
       },
     );
     expect(await page.locator("html").getAttribute("data-reads")).toBe("2");
-    const link = dialog.getByRole("link", { name: "Download", exact: true });
+    const link = dialog.getByRole("link", { exact: true, name: "Download" });
     await expect(link).toHaveAttribute("download", filename);
     const downloadEvent = page.waitForEvent("download");
     await link.click();
@@ -242,16 +242,16 @@ for (const width of [1280, 390]) {
     const saved = testInfo.outputPath("fixture-transport-download.MARKDOWN");
     await download.saveAs(saved);
     expect(await readFile(saved)).toEqual(Buffer.from(source, "utf8"));
-    await expect(dialog.getByRole("heading", { name: "Investigation", exact: true })).toBeVisible();
+    await expect(dialog.getByRole("heading", { exact: true, name: "Investigation" })).toBeVisible();
     expect(await page.locator("html").getAttribute("data-reads")).toBe("2");
-    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await dialog.getByRole("button", { exact: true, name: "Close" }).click();
     await expect(trigger).toBeFocused();
   });
   for (const mode of ["empty", "error"]) {
     test(`stable ${mode} region at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await page.setViewportSize({ height: 900, width });
       await page.goto(`/tests/preview.html?state=${mode}`);
-      await page.getByRole("button", { name: filename, exact: true }).click();
+      await page.getByRole("button", { exact: true, name: filename }).click();
       const dialog = page.getByRole("dialog", { name: filename });
       await expect(dialog.getByRole("status")).toContainText(
         mode === "empty" ? "This file is empty" : "could not load",
@@ -262,7 +262,7 @@ for (const width of [1280, 390]) {
         .evaluate((element) => element.getBoundingClientRect().height);
       expect(height).toBe(width === 390 ? 741 : 852);
       await Array.fromAsync(["Preview", "Raw", "Close"], (name) =>
-        expect(dialog.getByRole("button", { name, exact: true })).toBeInViewport(),
+        expect(dialog.getByRole("button", { exact: true, name })).toBeInViewport(),
       );
       await expect(dialog.getByRole("link", { name: "Download" })).toBeInViewport();
       if (mode === "error") {

@@ -25,14 +25,14 @@ try {
   cancellation.signal.throwIfAborted();
   const root = fileURLToPath(new URL("../", import.meta.url));
   vite = await createViteServer({
-    root,
-    configFile: join(root, "vite.config.ts"),
     cacheDir: cache,
+    configFile: join(root, "vite.config.ts"),
+    root,
     server: {
-      host: "127.0.0.1",
-      middlewareMode: { server: http },
       // Parallel tests rebuild public preview assets while other pages are open.
       hmr: false,
+      host: "127.0.0.1",
+      middlewareMode: { server: http },
     },
   });
   cancellation.signal.throwIfAborted();
@@ -90,7 +90,7 @@ try {
     }
   } finally {
     if (cache) {
-      await rm(cache, { recursive: true, force: true });
+      await rm(cache, { force: true, recursive: true });
     }
     process.off("SIGINT", cancel);
     process.off("SIGTERM", cancel);

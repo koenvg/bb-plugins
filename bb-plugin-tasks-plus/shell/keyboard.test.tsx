@@ -9,14 +9,14 @@ import { SHORTCUTS } from "./shortcuts.js";
 
 if (!window.matchMedia) {
   window.matchMedia = (query: string) => ({
+    addEventListener: () => {},
+    addListener: () => {},
+    dispatchEvent: () => false,
     matches: false,
     media: query,
     onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
     removeEventListener: () => {},
-    dispatchEvent: () => false,
+    removeListener: () => {},
   });
 }
 
@@ -32,45 +32,45 @@ afterEach(() => {
 const PROJECT_ID = "01HZZZZZZZZZZZZZZZZZZZZZP1";
 
 const project = {
-  id: PROJECT_ID,
-  name: "Tasks Plugin",
-  prefix: "TSK",
-  nextTaskNumber: 5,
   color: "blue",
-  folderId: null,
-  linkedBbProjectId: null,
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: null,
+  id: PROJECT_ID,
+  linkedBbProjectId: null,
+  name: "Tasks Plugin",
+  nextTaskNumber: 5,
+  prefix: "TSK",
 };
 
 function task(key: string, status: Task["status"], position: number): Task {
   return makeTask({
     id: `01HZZZZZZZZZZZZZZZZZZZZ${key.replace("-", "")}`,
-    projectId: PROJECT_ID,
-    number: position,
     key,
-    title: `Title ${key}`,
-    status,
+    number: position,
     position,
+    projectId: PROJECT_ID,
+    status,
+    title: `Title ${key}`,
   });
 }
 
 function rpc(tasks: Task[] = [], overrides: Record<string, unknown> = {}) {
   return {
-    listProjects: () => ({ projects: [project] }),
-    listFolders: () => ({ folders: [] }),
-    listPresets: () => ({ presets: [] }),
-    sidebarSummary: () => ({ projects: [] }),
-    listTasks: () => ({ tasks }),
-    listLabels: () => ({ labels: [] }),
     getTaskByKey: (input: unknown) => ({
       task: tasks.find((entry) => entry.key === rpcInput(input).taskKey) ?? null,
     }),
     listAttachments: () => ({ attachments: [] }),
-    listTaskThreads: () => ({ taskThreads: [] }),
+    listFolders: () => ({ folders: [] }),
+    listLabels: () => ({ labels: [] }),
+    listPresets: () => ({ presets: [] }),
+    listProjects: () => ({ projects: [project] }),
     listTaskPullRequests: () => ({
       pullRequests: [],
       unavailableThreadIds: [],
     }),
+    listTaskThreads: () => ({ taskThreads: [] }),
+    listTasks: () => ({ tasks }),
+    sidebarSummary: () => ({ projects: [] }),
     ...overrides,
   };
 }
@@ -126,8 +126,8 @@ describe("panel shortcuts", () => {
     fireEvent.keyDown(window, { key: "v" });
     expect(slot.navigateCalls).toContainEqual({
       method: "toPluginPanel",
-      path: "tasks",
       options: { subPath: `${PROJECT_ID}?view=board` },
+      path: "tasks",
     });
     expect(loadViewMode(PROJECT_ID)).toBe("board");
   });

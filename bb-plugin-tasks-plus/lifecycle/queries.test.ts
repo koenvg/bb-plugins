@@ -13,7 +13,6 @@ function recordStatements(db: Database.Database, executed: ExecutedStatement[]):
   const prepare = db.prepare.bind(db);
   Object.defineProperty(db, "prepare", {
     configurable: true,
-    writable: true,
     value(source: string): Database.Statement {
       const statement = prepare(source);
       const sql = source.replace(/\s+/gu, " ").trim();
@@ -34,6 +33,7 @@ function recordStatements(db: Database.Database, executed: ExecutedStatement[]):
       };
       return statement;
     },
+    writable: true,
   });
 }
 
@@ -57,33 +57,33 @@ function fixture(taskCount: number, mappingCount: number) {
   recordStatements(db, queries);
   const store = createStore(bb);
   const project = store.tasks.createProject({
+    color: "blue",
     name: "Query counts",
     prefix: "QUERY",
-    color: "blue",
   });
   const tasks = Array.from({ length: taskCount }, (_, index) =>
     store.tasks.createTask({ projectId: project.id, title: `Task ${index}` }),
   );
   const mappings = tasks.slice(0, mappingCount).map((task, index) =>
     store.tasks.upsertTaskThread({
+      liveStatus: "working",
+      presetName: "Default",
       taskId: task.id,
       threadId: `thr_worker_${index}`,
       title: `Worker ${index}`,
-      presetName: "Default",
-      liveStatus: "working",
     }),
   );
   return {
     ...host,
     bb,
     db,
-    store,
-    tasks,
-    mappings,
-    queries,
     async dispose() {
       await host.harness.dispose();
     },
+    mappings,
+    queries,
+    store,
+    tasks,
   };
 }
 
@@ -92,14 +92,14 @@ async function emitAllEvents(f: ReturnType<typeof fixture>, threadId: string) {
   await f.harness.emitThreadEvent("thread.created", { thread });
   await f.harness.emitThreadEvent("thread.active", { thread });
   await f.harness.emitThreadEvent("thread.idle", {
-    thread,
     lastAssistantText: null,
+    thread,
   });
-  await f.harness.emitThreadEvent("thread.failed", { thread, error: "failed" });
+  await f.harness.emitThreadEvent("thread.failed", { error: "failed", thread });
   await f.harness.emitThreadEvent("thread.deleted", { thread });
   await f.harness.emitThreadEvent("experimental_thread.events", {
-    thread: makeThreadResponse({ id: threadId, status: "idle", activeBackgroundAgentCount: 1 }),
     sequence: 1,
+    thread: makeThreadResponse({ activeBackgroundAgentCount: 1, id: threadId, status: "idle" }),
   });
 }
 
@@ -122,11 +122,11 @@ describe("lifecycle SQL scope", () => {
         await emitAllEvents(f, "thr_unrelated");
         console.log(
           JSON.stringify({
-            tasks,
-            mappings,
             events: 6,
-            statements: f.queries.length,
+            mappings,
             sql: [...new Set(f.queries.map((q) => q.sql))],
+            statements: f.queries.length,
+            tasks,
           }),
         );
         expect(f.harness.realtimeSignals).toEqual([]);
@@ -146,11 +146,11 @@ describe("lifecycle SQL scope", () => {
       try {
         for (const task of f.tasks.slice(0, count)) {
           f.store.tasks.upsertTaskThread({
+            liveStatus: "working",
+            presetName: "Default",
             taskId: task.id,
             threadId: "thr_shared",
             title: "Shared",
-            presetName: "Default",
-            liveStatus: "working",
           });
         }
         await registerLifecycle(f.bb, f.store);
@@ -162,33 +162,33 @@ describe("lifecycle SQL scope", () => {
           f.queries.length = 0;
           const signalsBefore = f.harness.realtimeSignals.length;
           const thread = makeThreadResponse({
+            activeBackgroundAgentCount: typeof status === "number" ? status : 0,
             id: "thr_shared",
             status: typeof status === "number" || status === "deleted" ? "idle" : status,
-            activeBackgroundAgentCount: typeof status === "number" ? status : 0,
           });
           if (typeof status === "number") {
-            await f.harness.emitThreadEvent("experimental_thread.events", { thread, sequence: 1 });
+            await f.harness.emitThreadEvent("experimental_thread.events", { sequence: 1, thread });
           } else if (status === "active") {
             await f.harness.emitThreadEvent("thread.active", { thread });
           } else if (status === "idle") {
             await f.harness.emitThreadEvent("thread.idle", {
-              thread,
               lastAssistantText: null,
+              thread,
             });
           } else if (status === "error") {
             await f.harness.emitThreadEvent("thread.failed", {
-              thread,
               error: "failed",
+              thread,
             });
           } else {
             await f.harness.emitThreadEvent("thread.deleted", { thread });
           }
           console.log(
             JSON.stringify({
-              status,
               expected,
               statements: f.queries.length,
               statementsPerMapping,
+              status,
             }),
           );
           expect(f.queries).toHaveLength(1 + count * statementsPerMapping);
@@ -256,7 +256,7 @@ describe("lifecycle SQL scope", () => {
         await registerLifecycle(f.bb, f.store);
         f.queries.length = 0;
         await f.harness.emitThreadEvent("thread.created", {
-          thread: makeThreadResponse({ id: "thr_worker_0", status, deletedAt }),
+          thread: makeThreadResponse({ deletedAt, id: "thr_worker_0", status }),
         });
         expect(f.queries).toHaveLength(statements);
         expect(
@@ -281,8 +281,8 @@ describe("lifecycle SQL scope", () => {
           });
           f.queries.length = 0;
           await f.harness.emitThreadEvent("thread.idle", {
-            thread: makeThreadResponse({ id: "thr_worker_0", status: "idle" }),
             lastAssistantText: null,
+            thread: makeThreadResponse({ id: "thr_worker_0", status: "idle" }),
           });
           expect(f.queries).toHaveLength(status === "todo" ? 4 : 1);
           expect(
@@ -311,8 +311,8 @@ describe("lifecycle SQL scope", () => {
         .all();
       console.log(
         JSON.stringify({
-          plan,
           indexes: f.db.pragma("index_list(task_threads)"),
+          plan,
         }),
       );
       expect(

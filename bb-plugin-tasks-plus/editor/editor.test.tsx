@@ -22,8 +22,8 @@ function getEditorSurface(container: HTMLElement): HTMLElement {
 
 function roundTrip(markdown: string): string {
   const editor = new Editor({
-    extensions: createEditorExtensions(),
     content: markdown,
+    extensions: createEditorExtensions(),
   });
   try {
     return editor.storage.markdown.getMarkdown() as string;
@@ -151,9 +151,9 @@ describe("markdown round-trip", () => {
 
   it("retains merged and multi-block table cells after an unrelated edit and reload", () => {
     const editor = new Editor({
-      extensions: createEditorExtensions(),
       content:
         '<table><tbody><tr><th colspan="2"><p>Heading</p></th></tr><tr><td><p>First</p><p>Second</p></td><td><p>Other</p></td></tr></tbody></table>\n\nEdit here',
+      extensions: createEditorExtensions(),
     });
     try {
       editor.commands.insertContentAt(editor.state.doc.content.size - 1, " elsewhere");
@@ -189,9 +189,9 @@ describe("markdown round-trip", () => {
 describe("mention extension", () => {
   it("parses a bbtask link into a pill node and serializes it back", () => {
     const editor = new Editor({
-      extensions: createEditorExtensions(),
       content:
         "Ping [TSK-42](bbtask://TSK-42) and [Review](bbthread://thr_review), see [docs](https://example.com).\n\nEdit here",
+      extensions: createEditorExtensions(),
     });
     const findMentions = () => {
       const found: Record<string, unknown>[] = [];
@@ -239,16 +239,16 @@ describe("mention extension", () => {
           Promise.resolve(
             [
               {
-                type: "task" as const,
                 id: "1",
                 key: "TSK-42",
                 title: "Round-trip review",
+                type: "task" as const,
               },
               {
-                type: "task" as const,
                 id: "2",
                 key: "TSK-7",
                 title: "Detail panel",
+                type: "task" as const,
               },
             ].filter((item) => item.key.toLowerCase().includes(query.toLowerCase())),
           )
@@ -273,7 +273,7 @@ describe("mention extension", () => {
   it("moves an open mention menu when a controlled edit moves the same suggestion", async () => {
     const instance: { editor?: Editor } = {};
     const mentionItems = vi.fn(async () => [
-      { type: "task" as const, id: "1", key: "TSK-42", title: "Round-trip review" },
+      { id: "1", key: "TSK-42", title: "Round-trip review", type: "task" as const },
     ]);
     const onChange = vi.fn();
     const editor = (value: string) => (
@@ -346,15 +346,15 @@ describe("mention extension", () => {
         mentionItems={() =>
           Promise.resolve([
             {
-              type: "task" as const,
               id: "1",
               key: "TSK-42",
               title: "Round-trip review",
+              type: "task" as const,
             },
             {
-              type: "thread" as const,
               id: "thr_a82u8wp8qq",
               title: "Fix login flow",
+              type: "thread" as const,
             },
           ])
         }
@@ -384,8 +384,8 @@ describe("mention extension", () => {
 describe("thread mention extension", () => {
   it("parses a bbthread link into a pill and serializes it back", () => {
     const editor = new Editor({
-      extensions: createEditorExtensions(),
       content: "See [Fix login flow](bbthread://thr_a82u8wp8qq).",
+      extensions: createEditorExtensions(),
     });
     try {
       const pill = editor.view.dom.querySelector('[data-thread-mention="thr_a82u8wp8qq"]');
@@ -420,8 +420,8 @@ describe("thread mention extension", () => {
 describe("heading toggle", () => {
   function editorWith(markdown: string): Editor {
     return new Editor({
-      extensions: createEditorExtensions(),
       content: markdown,
+      extensions: createEditorExtensions(),
     });
   }
 
@@ -524,36 +524,36 @@ describe("TasksEditor component", () => {
 
   it.each([
     {
-      name: "plain paste",
-      value: "",
-      text: "# literal",
-      shift: true,
-      html: "",
       expected: "\\# literal",
+      html: "",
+      name: "plain paste",
+      shift: true,
+      text: "# literal",
+      value: "",
     },
     {
-      name: "code context",
-      value: "```\ncode\n```",
-      text: " **literal**",
-      shift: false,
-      html: "",
       expected: "```\ncode **literal**\n```",
-    },
-    {
-      name: "interior whitespace",
-      value: "",
-      text: "left   right",
-      shift: false,
       html: "",
-      expected: "left   right",
+      name: "code context",
+      shift: false,
+      text: " **literal**",
+      value: "```\ncode\n```",
     },
     {
-      name: "HTML clipboard precedence",
-      value: "",
-      text: "**ignored**",
+      expected: "left   right",
+      html: "",
+      name: "interior whitespace",
       shift: false,
-      html: "<p><em>HTML</em></p>",
+      text: "left   right",
+      value: "",
+    },
+    {
       expected: "*HTML*",
+      html: "<p><em>HTML</em></p>",
+      name: "HTML clipboard precedence",
+      shift: false,
+      text: "**ignored**",
+      value: "",
     },
   ])("preserves $name at the paste boundary", async ({ value, text, shift, html, expected }) => {
     const onChange = vi.fn();
@@ -734,10 +734,10 @@ describe("TasksEditor typing", () => {
         mentionItems={() =>
           Promise.resolve([
             {
-              type: "task" as const,
               id: "1",
               key: "TSK-1",
               title: "Pick me",
+              type: "task" as const,
             },
           ])
         }

@@ -148,9 +148,9 @@ export function openTaskInSidePanel(
   taskKey: string,
 ): void {
   const opened = panel.openTab({
-    tab: { id: "task", context: { kind: "thread" }, availability: "action" },
-    title: taskKey,
     params: { taskKey },
+    tab: { availability: "action", context: { kind: "thread" }, id: "task" },
+    title: taskKey,
   });
   if (opened === false) {
     navigate.toPluginPanel(PANEL_PATH, {

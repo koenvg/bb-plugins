@@ -42,12 +42,12 @@ export function useBoardData(projectId: string) {
           subProgress.set(task.parentTaskId, entry);
         }
         return {
-          scope,
-          cards: { tasks: tasks.filter((task) => task.parentTaskId === null), subProgress },
+          cards: { subProgress, tasks: tasks.filter((task) => task.parentTaskId === null) },
           error: null,
+          scope,
         };
       } catch (error) {
-        return { scope, cards: undefined, error: errorMessage(error) };
+        return { cards: undefined, error: errorMessage(error), scope };
       }
     },
     ["tasks:changed", "projects:changed", "threads:changed"],
@@ -67,7 +67,7 @@ export function useBoardData(projectId: string) {
       if (taskIds.length === 0) {
         return byTaskId;
       }
-      const active = await listAllTasks(rpc, { projectId, activeOnly: true }).then(
+      const active = await listAllTasks(rpc, { activeOnly: true, projectId }).then(
         (tasks) => new Set(tasks.map((task) => task.id)),
         () => new Set<string>(),
       );
@@ -113,19 +113,19 @@ export function useBoardData(projectId: string) {
     current?.tasks.map((task) => [
       task.id,
       {
-        workingThreads: working.data?.get(task.id) ?? [],
         attachmentCount: attachments.data?.get(task.id) ?? 0,
         subDone: current.subProgress.get(task.id)?.done ?? 0,
         subTotal: current.subProgress.get(task.id)?.total ?? 0,
+        workingThreads: working.data?.get(task.id) ?? [],
       },
     ]),
   );
   return {
-    scope,
-    tasks: current?.tasks,
+    error: result?.error ?? null,
     labelsById: new Map(labels.data?.map((label) => [label.id, label])),
     metaByTaskId,
-    error: result?.error ?? null,
     refresh: inventory.refresh,
+    scope,
+    tasks: current?.tasks,
   };
 }

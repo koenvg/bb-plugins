@@ -11,14 +11,14 @@ afterEach(() => {
 
 function imageAttachment(overrides: Partial<Attachment> = {}): Attachment {
   return {
-    id: "01JIMAGE0000000000000000AA",
-    taskId: "01JTASK00000000000000000AA",
     commentId: null,
+    createdAt: "2026-07-16T00:00:00.000Z",
     fileName: "diagram.png",
+    id: "01JIMAGE0000000000000000AA",
+    isImage: true,
     mime: "image/png",
     sizeBytes: 1024,
-    isImage: true,
-    createdAt: "2026-07-16T00:00:00.000Z",
+    taskId: "01JTASK00000000000000000AA",
     ...overrides,
   };
 }
@@ -30,10 +30,10 @@ describe("AttachmentsGrid layout", () => {
         attachments={[
           imageAttachment({ id: "01JIMAGE0000000000000000A1" }),
           imageAttachment({
-            id: "01JFILE00000000000000000A1",
             fileName: "notes.md",
-            mime: "text/markdown",
+            id: "01JFILE00000000000000000A1",
             isImage: false,
+            mime: "text/markdown",
           }),
           imageAttachment({ id: "01JIMAGE0000000000000000A2" }),
         ]}

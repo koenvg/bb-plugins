@@ -71,7 +71,7 @@ describe("Tiptap advisory input boundaries", () => {
     const content = JSON.parse(
       '{"type":"doc","content":[{"type":"image","attrs":{"src":"https://example.com/image.png","alt":"kept","__proto__":{"data-inherited-canary":"injected","onerror":"alert(1)"},"onerror":"alert(1)"}}]}',
     );
-    const editor = new Editor({ extensions: createEditorExtensions(), content });
+    const editor = new Editor({ content, extensions: createEditorExtensions() });
     try {
       expect(editor.view.dom.querySelector("img")?.getAttribute("alt")).toBe("kept");
       expectNoInjectedAttributes(editor.view.dom);

@@ -30,23 +30,31 @@ export function summarize(run) {
   }
   const values = groups.warm.map((s) => s.latencyMs).sort((a, b) => a - b);
   const n = values.length;
-  return {
-    warm: {
-      count: n,
-      medianMs: n % 2 ? values[(n - 1) / 2] : (values[n / 2 - 1] + values[n / 2]) / 2,
-      p95Ms: values[Math.ceil(n * 0.95) - 1],
-      worstMs: values[n - 1],
-      blankMs: groups.warm.reduce((sum, s) => sum + s.blankMs, 0),
-    },
-    other: Object.fromEntries(
-      Object.entries(groups)
-        .filter(([k]) => k !== "warm")
-        .map(([k, samples]) => [k, samples]),
-    ),
-    longTasks: run.longTasks ?? null,
-    requests: run.requests ?? null,
-    dateWork: "Measure in a separate profile run.",
-    acceptance:
+  return Object.fromEntries([
+    [
+      "warm",
+      Object.fromEntries([
+        ["count", n],
+        ["medianMs", n % 2 ? values[(n - 1) / 2] : (values[n / 2 - 1] + values[n / 2]) / 2],
+        ["p95Ms", values[Math.ceil(n * 0.95) - 1]],
+        ["worstMs", values[n - 1]],
+        ["blankMs", groups.warm.reduce((sum, s) => sum + s.blankMs, 0)],
+      ]),
+    ],
+    [
+      "other",
+      Object.fromEntries(
+        Object.entries(groups)
+          .filter(([k]) => k !== "warm")
+          .map(([k, samples]) => [k, samples]),
+      ),
+    ],
+    ["longTasks", run.longTasks ?? null],
+    ["requests", run.requests ?? null],
+    ["dateWork", "Measure in a separate profile run."],
+    [
+      "acceptance",
       "Timing summary only. Source, enabled plugins, trace and manual safety checks are separate gates.",
-  };
+    ],
+  ]);
 }

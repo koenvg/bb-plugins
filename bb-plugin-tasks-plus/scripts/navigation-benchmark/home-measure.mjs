@@ -14,8 +14,6 @@ if (!process.argv[2]) {
   throw new Error("Usage: node home-measure.mjs NEW_OUTPUT_DIR [profile]");
 }
 await runLocalHarness({
-  output,
-  phase: "home",
   execute: async ({ resources, capture }) => {
     const server = spawn(
       process.execPath,
@@ -61,16 +59,16 @@ await runLocalHarness({
         return promise;
       })();
       browser = await chromium.launch({
-        headless: true,
         executablePath:
           process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ||
           "/Users/koen/Library/Caches/ms-playwright/chromium-1248/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+        headless: true,
       });
       resources.browser = browser;
       const context = await browser.newContext({
-        viewport: { width: 1920, height: 900 },
-        timezoneId: "UTC",
         serviceWorkers: "block",
+        timezoneId: "UTC",
+        viewport: { height: 900, width: 1920 },
       });
       const blocked = [];
       await context.route("**/*", (route) => {
@@ -92,10 +90,10 @@ await runLocalHarness({
         join(output, "browser.json"),
         JSON.stringify(
           {
-            version: browser.version(),
             executable: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || "cached full Chromium 1248",
             origin,
             profile,
+            version: browser.version(),
           },
           null,
           2,
@@ -104,14 +102,14 @@ await runLocalHarness({
       cdp = await context.newCDPSession(page);
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
       await page.evaluate(() => {
-        window.bench = { samples: [], errors: [], calls: [], frames: [], active: null, pending: 0 };
+        window.bench = { active: null, calls: [], errors: [], frames: [], pending: 0, samples: [] };
         const b = window.bench;
         window.addEventListener("error", (e) => b.errors.push(String(e.message)));
         window.addEventListener("unhandledrejection", (e) => b.errors.push(String(e.reason)));
         const original = window.fetch;
         window.fetch = async (...args) => {
           const method = String(args[0]).split("/").at(-1);
-          const call = { method, start: performance.now(), end: null, ok: false };
+          const call = { end: null, method, ok: false, start: performance.now() };
           b.calls.push(call);
           b.pending += 1;
           try {
@@ -187,10 +185,10 @@ await runLocalHarness({
           }
           b.active = {
             ...spec,
-            start: null,
-            gaps: [],
             callStart: b.calls.length,
+            gaps: [],
             settledFrames: 0,
+            start: null,
           };
           document.addEventListener(
             spec.kind === "switch" ? "keydown" : "click",
@@ -251,8 +249,8 @@ await runLocalHarness({
                 `[data-task-key="${i % 2 === 0 ? "BENCH-21" : "BENCH-26"}"] [data-nav-item]`,
               );
               await page.evaluate((spec) => window.bench.arm(spec), {
-                kind: "switch",
                 key,
+                kind: "switch",
                 run,
                 warmup: i < 8,
               });
@@ -281,16 +279,16 @@ await runLocalHarness({
               await page.click('[data-task-key="BENCH-11"] button[aria-label^="Change status"]');
               const status = i % 2 === 0 ? "todo" : "backlog";
               await page.evaluate((spec) => window.bench.arm(spec), {
-                kind: "status",
                 key: "BENCH-11",
-                status,
+                kind: "status",
                 run,
+                status,
                 warmup: i < 8,
               });
               await page
                 .getByRole("menuitem", {
-                  name: status === "todo" ? "Todo" : "Backlog",
                   exact: true,
+                  name: status === "todo" ? "Todo" : "Backlog",
                 })
                 .click();
               await page.waitForFunction(() => !window.bench.active);
@@ -300,27 +298,27 @@ await runLocalHarness({
             },
           );
           const raw = await page.evaluate(() => ({
-            samples: window.bench.samples,
+            browser: navigator.userAgent,
             errors: window.bench.errors,
             failedCalls: window.bench.calls.filter((c) => !c.ok),
             production: window.lab.production,
+            samples: window.bench.samples,
             viewport: [innerWidth, innerHeight],
             visibility: document.visibilityState,
-            browser: navigator.userAgent,
           }));
           await fs.writeFile(output + `/control-${run + 1}.json`, JSON.stringify(raw, null, 2));
           console.log({
-            run,
             errors: raw.errors,
-            timeouts: raw.samples.filter((s) => s.error).length,
             measured: raw.samples.filter((s) => !s.warmup).length,
+            run,
+            timeouts: raw.samples.filter((s) => s.error).length,
           });
         },
       );
       console.log(
         await page.evaluate(() => ({
-          selected: document.querySelector('[data-selected="true"]')?.getAttribute("data-task-key"),
           rows: document.querySelectorAll("[data-task-key]").length,
+          selected: document.querySelector('[data-selected="true"]')?.getAttribute("data-task-key"),
         })),
       );
       if (profile) {
@@ -360,7 +358,7 @@ await runLocalHarness({
         await fs.writeFile(join(output, "timeline.json"), trace);
       }
       await page.screenshot({ path: join(output, "fixture.png") });
-      await fs.writeFile(join(output, "errors.json"), JSON.stringify({ errors, blocked }));
+      await fs.writeFile(join(output, "errors.json"), JSON.stringify({ blocked, errors }));
       if (errors.length || blocked.length) {
         throw new Error("Browser errors/network");
       }
@@ -369,14 +367,16 @@ await runLocalHarness({
         "partial.json",
         () =>
           page.evaluate(() => ({
-            samples: window.bench?.samples,
             active: window.bench?.active,
             errors: window.bench?.errors,
+            samples: window.bench?.samples,
           })),
         Boolean(page),
       );
       await capture("server.log", () => log);
     }
   },
+  output,
+  phase: "home",
 });
 console.log(output);

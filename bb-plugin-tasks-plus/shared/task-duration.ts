@@ -65,7 +65,7 @@ export function calculateTaskDuration({
   }
 
   if (status === "canceled") {
-    return { kind: "excluded", reason: "canceled", interrupted, statisticsEligible: false };
+    return { interrupted, kind: "excluded", reason: "canceled", statisticsEligible: false };
   }
   const firstStatus = transitions[0]?.fromStatus;
   if (
@@ -74,26 +74,26 @@ export function calculateTaskDuration({
     firstStatus === "in_review" ||
     firstStatus === "done"
   ) {
-    return { kind: "unavailable", reason: "missing-start", interrupted, statisticsEligible: false };
+    return { interrupted, kind: "unavailable", reason: "missing-start", statisticsEligible: false };
   }
   const startedAt = start.changedAt;
   const startTime = Date.parse(startedAt);
   if (!Number.isFinite(startTime)) {
     return {
+      interrupted,
       kind: "unavailable",
       reason: "invalid-timestamp",
-      interrupted,
       statisticsEligible: false,
     };
   }
   if (status !== "done") {
-    return { kind: "unfinished", startedAt, interrupted, statisticsEligible: false };
+    return { interrupted, kind: "unfinished", startedAt, statisticsEligible: false };
   }
   if (!completion || transitions.at(-1)?.toStatus !== "done") {
     return {
+      interrupted,
       kind: "unavailable",
       reason: "missing-completion",
-      interrupted,
       statisticsEligible: false,
     };
   }
@@ -101,17 +101,17 @@ export function calculateTaskDuration({
   const milliseconds = Date.parse(completedAt) - startTime;
   if (!Number.isFinite(milliseconds) || milliseconds < 0) {
     return {
+      interrupted,
       kind: "unavailable",
       reason: "invalid-timestamp",
-      interrupted,
       statisticsEligible: false,
     };
   }
   return {
-    kind: "completed",
-    startedAt,
     completedAt,
+    kind: "completed",
     milliseconds,
+    startedAt,
     ...(interrupted
       ? { interrupted: true, statisticsEligible: false }
       : { interrupted: false, statisticsEligible: true }),

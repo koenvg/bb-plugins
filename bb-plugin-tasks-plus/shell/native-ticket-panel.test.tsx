@@ -88,7 +88,7 @@ describe("native Ticket tab", () => {
     const page = setup(
       "all?task=TSK-1",
       {
-        updateTask: () => ({ ok: false, error: { message: "Offline" } }),
+        updateTask: () => ({ error: { message: "Offline" }, ok: false }),
       },
       { nativeTab: false },
     );
@@ -218,7 +218,7 @@ describe("native Ticket tab", () => {
       "all?task=TSK-1",
       {
         updateTask: () =>
-          (attempts += 1) === 1 ? { ok: false, error: { message: "Offline" } } : saved.promise,
+          (attempts += 1) === 1 ? { error: { message: "Offline" }, ok: false } : saved.promise,
       },
       { nativeTab: false },
     );
@@ -245,7 +245,7 @@ describe("native Ticket tab", () => {
       "all?task=TSK-1",
       {
         updateTask: () =>
-          canSave ? { ok: true, task: tasks[0] } : { ok: false, error: { message: "Offline" } },
+          canSave ? { ok: true, task: tasks[0] } : { error: { message: "Offline" }, ok: false },
       },
       { nativeTab: false, openTab: () => canOpen },
     );

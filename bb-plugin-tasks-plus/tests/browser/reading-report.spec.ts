@@ -16,12 +16,12 @@ function previewBackgroundMatchesBody() {
 }
 
 for (const scenario of [
-  { width: 390, theme: "light" },
-  { width: 390, theme: "dark" },
-  { width: 1280, theme: "light" },
-  { width: 1280, theme: "dark" },
-  { width: 1280, theme: "custom" },
-  { width: 1280, theme: "light", documentWidth: 390 },
+  { theme: "light", width: 390 },
+  { theme: "dark", width: 390 },
+  { theme: "light", width: 1280 },
+  { theme: "dark", width: 1280 },
+  { theme: "custom", width: 1280 },
+  { documentWidth: 390, theme: "light", width: 1280 },
 ]) {
   test(`reading report ${scenario.width}px ${scenario.theme} document ${scenario.documentWidth || "auto"}`, async ({
     page,
@@ -37,7 +37,7 @@ for (const scenario of [
       }
       return route.continue();
     });
-    await page.setViewportSize({ width: scenario.width, height: 900 });
+    await page.setViewportSize({ height: 900, width: scenario.width });
     await page.goto(
       `/tests/preview.html?report&theme=${scenario.theme}&documentWidth=${scenario.documentWidth || "auto"}`,
     );
@@ -54,14 +54,14 @@ for (const scenario of [
     for (const sentinel of sentinels) {
       expect(sentinel).toMatchObject({
         background: "rgba(0, 0, 0, 0)",
-        weight: "400",
         decoration: "none",
+        weight: "400",
       });
     }
     await page.getByLabel("Task draft").fill("Unfinished report draft");
     await page.evaluate(() => scrollTo(0, 80));
     const taskScroll = await page.evaluate(() => scrollY);
-    const trigger = page.getByRole("button", { name: readingReport.fileName, exact: true });
+    const trigger = page.getByRole("button", { exact: true, name: readingReport.fileName });
     await trigger.focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: readingReport.fileName });
@@ -144,7 +144,7 @@ for (const scenario of [
       expect(token.ratio, `${token.class} ${token.text}`).toBeGreaterThanOrEqual(4.5);
     }
     expect(await page.evaluate(sentinelMeasures)).toEqual(sentinels);
-    await page.screenshot({ path: testInfo.outputPath("overlay-top.png"), fullPage: false });
+    await page.screenshot({ fullPage: false, path: testInfo.outputPath("overlay-top.png") });
 
     const themes: Record<string, ReturnType<typeof reportMeasures>> = {};
     await Array.fromAsync(["light", "dark", "custom"], async (theme) => {
@@ -157,7 +157,7 @@ for (const scenario of [
       );
       expect(await prose.textContent()).toBe(text);
       expect(await page.locator("html").getAttribute("data-reads")).toBe("1");
-      await expect(dialog.getByRole("button", { name: "Preview", exact: true })).toHaveAttribute(
+      await expect(dialog.getByRole("button", { exact: true, name: "Preview" })).toHaveAttribute(
         "aria-pressed",
         "true",
       );
@@ -184,7 +184,7 @@ for (const scenario of [
       "rgb(48, 51, 78)",
     );
     expect((themes.custom ?? missingValue("Expected themes.custom")).radius).toBe("12px");
-    await dialog.getByRole("button", { name: "Raw", exact: true }).click();
+    await dialog.getByRole("button", { exact: true, name: "Raw" }).click();
     const raw = dialog.getByLabel("Raw Markdown");
     const originalRaw = await raw.elementHandle();
     await Array.fromAsync(["dark", "light", "custom", scenario.theme], async (theme) => {
@@ -196,16 +196,16 @@ for (const scenario of [
       expect(await raw.evaluate((element, original) => element === original, originalRaw)).toBe(
         true,
       );
-      await expect(dialog.getByRole("button", { name: "Raw", exact: true })).toHaveAttribute(
+      await expect(dialog.getByRole("button", { exact: true, name: "Raw" })).toHaveAttribute(
         "aria-pressed",
         "true",
       );
       expect(await page.locator("html").getAttribute("data-reads")).toBe("1");
     });
-    await dialog.getByRole("button", { name: "Preview", exact: true }).click();
+    await dialog.getByRole("button", { exact: true, name: "Preview" }).click();
     expect(await prose.textContent()).toBe(text);
     await page.keyboard.press("Tab");
-    const table = dialog.getByRole("region", { name: "Markdown table", exact: true });
+    const table = dialog.getByRole("region", { exact: true, name: "Markdown table" });
     await table.focus();
     await expect(table).toBeFocused();
     expect(await table.evaluate((element) => getComputedStyle(element).outlineWidth)).toBe("2px");
@@ -216,7 +216,7 @@ for (const scenario of [
     expect(await code.evaluate((element) => getComputedStyle(element).outlineWidth)).toBe("2px");
     await page.keyboard.press("ArrowRight");
     await expect.poll(() => code.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
-    await page.screenshot({ path: testInfo.outputPath("overlay-code-focus.png"), fullPage: false });
+    await page.screenshot({ fullPage: false, path: testInfo.outputPath("overlay-code-focus.png") });
     await Array.fromAsync(
       Array.from({ length: 12 }, (_, index) => index),
       async () => {
@@ -233,11 +233,11 @@ for (const scenario of [
       JSON.stringify(
         {
           fixtureOnly: true,
-          scenario,
           measures,
-          themes,
-          sentinels,
           reads: await page.locator("html").getAttribute("data-reads"),
+          scenario,
+          sentinels,
+          themes,
         },
         null,
         2,

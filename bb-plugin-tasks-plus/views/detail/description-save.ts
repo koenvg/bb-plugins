@@ -21,6 +21,8 @@ export interface DescriptionSaver {
 export function createDescriptionSaver(options: DescriptionSaverOptions): DescriptionSaver {
   const sessions = new Map<string, TaskEditSession>();
   return {
+    flush: (taskId) => sessions.get(taskId)?.flush() ?? Promise.resolve({ ok: true }),
+    hasPending: () => [...sessions.values()].some((session) => session.getSnapshot().pending),
     onChange(taskId, markdown) {
       let session = sessions.get(taskId);
       if (!session) {
@@ -32,8 +34,8 @@ export function createDescriptionSaver(options: DescriptionSaverOptions): Descri
             return result.ok
               ? { ok: true }
               : {
-                  ok: false,
                   errorMessage: result.errorMessage ?? "Could not save description.",
+                  ok: false,
                 };
           },
         });
@@ -41,7 +43,5 @@ export function createDescriptionSaver(options: DescriptionSaverOptions): Descri
       }
       session.stage({ description: markdown }, options.delayMs);
     },
-    flush: (taskId) => sessions.get(taskId)?.flush() ?? Promise.resolve({ ok: true }),
-    hasPending: () => [...sessions.values()].some((session) => session.getSnapshot().pending),
   };
 }

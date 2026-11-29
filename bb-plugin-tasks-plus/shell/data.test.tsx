@@ -31,10 +31,10 @@ const Probe = ({ taskKey, onFrame }: ProbeProps) => {
   );
   const refresh = useTasksRefresh();
   const frame: Frame = {
-    taskKey,
-    resultKey: query.data?.key ?? null,
-    isLoading: query.isLoading,
     error: query.error,
+    isLoading: query.isLoading,
+    resultKey: query.data?.key ?? null,
+    taskKey,
   };
   // Capture what a caller sees before passive fetching effects can correct it.
   useLayoutEffect(() => {
@@ -63,7 +63,7 @@ const Root = (props: ProbeProps) => {
 };
 function deferred<T>() {
   const { promise, resolve, reject } = Promise.withResolvers<T>();
-  return { promise, resolve, reject };
+  return { promise, reject, resolve };
 }
 const first = makeTask();
 const second = makeTask({ key: "TSK-2", number: 2 });
@@ -75,12 +75,10 @@ function setup(load: (key: string) => Response | Promise<Response>) {
   const onFrame = (frame: Frame) => frames.push(frame);
   const slot = renderSlot(
     { component: Root },
-    { taskKey: first.key, onFrame },
+    { onFrame, taskKey: first.key },
     { rpc: { getTaskByKey: (raw) => load(rpcInput(raw).taskKey as string) } },
   );
   return {
-    slot,
-    frames,
     change(key: string) {
       slot.lifecycle.rerender(<Root taskKey={key} onFrame={onFrame} />);
     },
@@ -88,6 +86,8 @@ function setup(load: (key: string) => Response | Promise<Response>) {
       JSON.parse(
         slot.getByLabelText("Query").textContent ?? missingValue("Expected a non-null value"),
       ) as Frame,
+    frames,
+    slot,
   };
 }
 afterEach(cleanup);
@@ -100,10 +100,10 @@ describe("Tasks query identity", () => {
 
     probe.change(second.key);
     expect(probe.current()).toEqual({
-      taskKey: second.key,
-      resultKey: first.key,
-      isLoading: true,
       error: null,
+      isLoading: true,
+      resultKey: first.key,
+      taskKey: second.key,
     });
     expect(probe.frames.filter((frame) => frame.taskKey === second.key)).not.toContainEqual(
       expect.objectContaining({ isLoading: false }),
@@ -111,10 +111,10 @@ describe("Tasks query identity", () => {
 
     await act(() => Promise.try(() => pending.resolve({ task: second })));
     expect(probe.current()).toEqual({
-      taskKey: second.key,
-      resultKey: second.key,
-      isLoading: false,
       error: null,
+      isLoading: false,
+      resultKey: second.key,
+      taskKey: second.key,
     });
   });
 
@@ -130,18 +130,18 @@ describe("Tasks query identity", () => {
       expect.objectContaining({ error: "First request failed" }),
     );
     expect(probe.current()).toEqual({
-      taskKey: second.key,
-      resultKey: null,
-      isLoading: true,
       error: null,
+      isLoading: true,
+      resultKey: null,
+      taskKey: second.key,
     });
 
     await act(() => Promise.try(() => pending.reject(new Error("Second request failed"))));
     expect(probe.current()).toEqual({
-      taskKey: second.key,
-      resultKey: null,
-      isLoading: false,
       error: "Second request failed",
+      isLoading: false,
+      resultKey: null,
+      taskKey: second.key,
     });
   });
 
@@ -163,20 +163,20 @@ describe("Tasks query identity", () => {
 
       await act(() => Promise.try(() => pending.reject(new Error("Request failed"))));
       expect(probe.current()).toEqual({
-        taskKey: changed ? second.key : first.key,
-        resultKey: changed ? null : first.key,
-        isLoading: false,
         error: "Request failed",
+        isLoading: false,
+        resultKey: changed ? null : first.key,
+        taskKey: changed ? second.key : first.key,
       });
 
       response = { task: changed ? second : first };
       fireEvent.click(probe.slot.getByRole("button", { name: "Retry query" }));
       await waitFor(() =>
         expect(probe.current()).toEqual({
-          taskKey: changed ? second.key : first.key,
-          resultKey: changed ? second.key : first.key,
-          isLoading: false,
           error: null,
+          isLoading: false,
+          resultKey: changed ? second.key : first.key,
+          taskKey: changed ? second.key : first.key,
         }),
       );
     },
@@ -200,10 +200,10 @@ describe("Tasks query identity", () => {
         }),
       );
       expect(probe.current()).toEqual({
-        taskKey: second.key,
-        resultKey: second.key,
-        isLoading: false,
         error: null,
+        isLoading: false,
+        resultKey: second.key,
+        taskKey: second.key,
       });
     },
   );
@@ -221,10 +221,10 @@ describe("Tasks query identity", () => {
     expect(probe.current().resultKey).toBe(first.key);
     await act(() => Promise.try(() => pending.resolve({ task: null })));
     expect(probe.current()).toEqual({
-      taskKey: first.key,
-      resultKey: null,
-      isLoading: false,
       error: null,
+      isLoading: false,
+      resultKey: null,
+      taskKey: first.key,
     });
   });
 });
@@ -244,8 +244,8 @@ const StandaloneProbe = () => {
     <>
       <output aria-label="Standalone query">
         {JSON.stringify({
-          key: query.data?.key ?? null,
           error: query.error,
+          key: query.data?.key ?? null,
           loading: query.isLoading,
         })}
       </output>
@@ -269,19 +269,19 @@ describe("Tasks query without a context provider", () => {
         slot.getByLabelText("Standalone query").textContent ??
           missingValue("Expected a non-null value"),
       );
-    await waitFor(() => expect(current()).toEqual({ key: first.key, error: null, loading: false }));
+    await waitFor(() => expect(current()).toEqual({ error: null, key: first.key, loading: false }));
     const pending = deferred<Response>();
     response = pending.promise;
     fireEvent.click(slot.getByRole("button", { name: "Refresh standalone" }));
-    expect(current()).toEqual({ key: first.key, error: null, loading: true });
+    expect(current()).toEqual({ error: null, key: first.key, loading: true });
     expect(slot.getByRole("button").hasAttribute("disabled")).toBe(true);
     await act(() => Promise.try(() => pending.reject(new Error("offline"))));
-    expect(current()).toEqual({ key: first.key, error: "offline", loading: false });
+    expect(current()).toEqual({ error: "offline", key: first.key, loading: false });
     expect(slot.getByRole("button").hasAttribute("disabled")).toBe(false);
     response = { task: second };
     await slot.behavior.emitRealtime("tasks:changed", {});
     await waitFor(() =>
-      expect(current()).toEqual({ key: second.key, error: null, loading: false }),
+      expect(current()).toEqual({ error: null, key: second.key, loading: false }),
     );
   });
 

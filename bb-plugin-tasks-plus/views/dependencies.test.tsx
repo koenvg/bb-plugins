@@ -7,14 +7,14 @@ import type { Task, TaskDependencyRef } from "../shared/contract.js";
 import { makeTask, rpcInput } from "../test-fixtures.js";
 
 window.matchMedia = (query: string) => ({
+  addEventListener: () => {},
+  addListener: () => {},
+  dispatchEvent: () => false,
   matches: false,
   media: query,
   onchange: null,
-  addListener: () => {},
-  removeListener: () => {},
-  addEventListener: () => {},
   removeEventListener: () => {},
-  dispatchEvent: () => false,
+  removeListener: () => {},
 });
 window.ResizeObserver ??= class {
   observe() {}
@@ -31,22 +31,22 @@ afterEach(cleanup);
 const PROJECT_ID = "01HZZZZZZZZZZZZZZZZZZZZZP1";
 
 const project = {
-  id: PROJECT_ID,
-  name: "ABC project",
-  prefix: "ABC",
-  nextTaskNumber: 9,
   color: "blue",
-  folderId: null,
-  linkedBbProjectId: null,
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: null,
+  id: PROJECT_ID,
+  linkedBbProjectId: null,
+  name: "ABC project",
+  nextTaskNumber: 9,
+  prefix: "ABC",
 };
 
 function ref(number: number, status: Task["status"] = "todo") {
   return {
     id: `01HZZZZZZZZZZZZZZZZZZZZZT${number}`,
     key: `ABC-${number}`,
-    title: `Task ${number}`,
     status,
+    title: `Task ${number}`,
   } satisfies TaskDependencyRef;
 }
 
@@ -60,14 +60,14 @@ function task(
     refs.filter((r) => r.status !== "done" && r.status !== "canceled").length;
   return makeTask({
     ...ref(number),
-    projectId: PROJECT_ID,
-    number,
-    position: number,
+    blocked: open(blockedBy) > 0,
     blockedBy,
     blocks,
-    openBlockerCount: open(blockedBy),
+    number,
     openBlockedCount: open(blocks),
-    blocked: open(blockedBy) > 0,
+    openBlockerCount: open(blockedBy),
+    position: number,
+    projectId: PROJECT_ID,
   });
 }
 
@@ -77,15 +77,16 @@ function render(tasks: Task[], subPath: string) {
     { subPath },
     {
       rpc: {
-        listProjects: () => ({ projects: [project] }),
+        listAttachments: () => ({ attachments: [] }),
         listFolders: () => ({ folders: [] }),
-        listPresets: () => ({ presets: [] }),
-        sidebarSummary: () => ({ projects: [] }),
         listLabels: () => ({ labels: [] }),
+        listPresets: () => ({ presets: [] }),
+        listProjects: () => ({ projects: [project] }),
+        listTaskThreads: () => ({ taskThreads: [] }),
         listTasks: (raw) => {
           const input = rpcInput(raw);
           if (input.activeOnly === true) {
-            return { tasks: [], nextCursor: null };
+            return { nextCursor: null, tasks: [] };
           }
           const shown = tasks.filter((t) =>
             input.dependency === "ready"
@@ -94,10 +95,9 @@ function render(tasks: Task[], subPath: string) {
                 ? t.blocked
                 : true,
           );
-          return { tasks: shown, nextCursor: null };
+          return { nextCursor: null, tasks: shown };
         },
-        listTaskThreads: () => ({ taskThreads: [] }),
-        listAttachments: () => ({ attachments: [] }),
+        sidebarSummary: () => ({ projects: [] }),
       },
     },
   );

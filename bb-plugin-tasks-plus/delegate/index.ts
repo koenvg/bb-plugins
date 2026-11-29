@@ -19,11 +19,11 @@ const MANUAL_PRESET_NAME = "Attached";
 
 const presetExecutionSchema = z
   .object({
-    providerId: z.string().trim().min(1),
     model: z.string().trim().min(1),
+    permissionMode: presetPermissionModeSchema,
+    providerId: z.string().trim().min(1),
     reasoningLevel: presetReasoningLevelSchema,
     serviceTier: presetServiceTierSchema.nullable(),
-    permissionMode: presetPermissionModeSchema,
   })
   .strict();
 
@@ -161,14 +161,14 @@ async function presetSpawnEnvironment(bb: BbPluginApi, preset: Preset): Promise<
     );
   }
   return {
-    type: "host",
     hostId,
+    type: "host",
     workspace: {
-      type: "managed-worktree",
       baseBranch:
         preset.baseBranch === null
           ? { kind: "default" }
           : { kind: "named", name: preset.baseBranch },
+      type: "managed-worktree",
     },
   };
 }
@@ -245,11 +245,11 @@ export function handlers(
 
       const taskThread = store.transaction(() => {
         const attached = store.tasks.upsertTaskThread({
+          liveStatus: "starting",
+          presetName: preset.name,
           taskId: task.id,
           threadId: thread.id,
-          presetName: preset.name,
           title,
-          liveStatus: "starting",
         });
 
         if (task.status === "backlog" || task.status === "todo") {
@@ -289,11 +289,11 @@ export function handlers(
       );
 
       store.tasks.upsertTaskThread({
+        liveStatus: taskThreadLiveStatus(thread),
+        presetName: MANUAL_PRESET_NAME,
         taskId: task.id,
         threadId: thread.id,
-        presetName: MANUAL_PRESET_NAME,
         title,
-        liveStatus: taskThreadLiveStatus(thread),
       });
 
       publishThreadsChanged(bb, task.id);
@@ -330,33 +330,33 @@ export async function prepareTaskWorker(
   const projectId = requireLinkedBbProject(project);
   const preset = requirePreset(store, presetId);
   const execution = presetExecutionSchema.parse({
-    providerId: preset.providerId,
     model: preset.modelId,
+    permissionMode: preset.permissionMode,
+    providerId: preset.providerId,
     reasoningLevel: preset.reasoningLevel,
     serviceTier: preset.serviceTier,
-    permissionMode: preset.permissionMode,
   });
   const prompt = buildSeedPrompt({
-    task,
+    attachments: store.listTaskAttachments(task.id),
+    blockers: store.listBlockers(task.id),
+    extraInstructions,
+    presetInstructions: preset.instructions,
     project,
     subtasks: store.listSubtasks(task.id),
-    blockers: store.listBlockers(task.id),
-    attachments: store.listTaskAttachments(task.id),
-    presetInstructions: preset.instructions,
-    extraInstructions,
+    task,
   });
   const args = {
-    projectId,
     environment: await presetSpawnEnvironment(bb, preset),
-    providerId: execution.providerId,
     model: execution.model,
+    permissionMode: execution.permissionMode,
+    projectId,
+    prompt,
+    providerId: execution.providerId,
     reasoningLevel: execution.reasoningLevel,
     ...(execution.serviceTier === null ? {} : { serviceTier: execution.serviceTier }),
-    permissionMode: execution.permissionMode,
     title: delegatedThreadTitle(task),
-    prompt,
   };
-  return { task, preset, args };
+  return { args, preset, task };
 }
 
 export function registerDelegation(bb: BbPluginApi, store: TasksApiStore): void {

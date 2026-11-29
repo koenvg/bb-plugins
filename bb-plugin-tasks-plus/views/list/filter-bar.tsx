@@ -105,8 +105,8 @@ export interface ListFilterState {
 
 const DEPENDENCY_LABELS: Record<DependencyFilter | "all", string> = {
   all: "All",
-  ready: "Ready",
   blocked: "Blocked",
+  ready: "Ready",
 };
 
 export const DependencyChip = ({
@@ -147,9 +147,9 @@ export const DependencyChip = ({
 };
 
 export const EMPTY_FILTERS: ListFilterState = {
-  statuses: [],
-  priorities: [],
   labelNames: [],
+  priorities: [],
+  statuses: [],
 };
 
 export function hasActiveFilters(filters: ListFilterState): boolean {

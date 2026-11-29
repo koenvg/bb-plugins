@@ -8,14 +8,14 @@ import type { Task } from "../../shared/contract.js";
 import { makeTask, rpcInput } from "../../test-fixtures.js";
 
 window.matchMedia ??= (query: string) => ({
+  addEventListener: () => {},
+  addListener: () => {},
+  dispatchEvent: () => false,
   matches: false,
   media: query,
   onchange: null,
-  addListener: () => {},
-  removeListener: () => {},
-  addEventListener: () => {},
   removeEventListener: () => {},
-  dispatchEvent: () => false,
+  removeListener: () => {},
 });
 window.ResizeObserver ??= class {
   observe() {}
@@ -33,11 +33,11 @@ const PROJECT_ID = "01HZZZZZZZZZZZZZZZZZZZZZP1";
 function baseTask(number: number): Task {
   return makeTask({
     id: `01HZZZZZZZZZZZZZZZZZZZZZT${number}`,
-    projectId: PROJECT_ID,
-    number,
     key: `ABC-${number}`,
-    title: `Task ${number}`,
+    number,
     position: number,
+    projectId: PROJECT_ID,
+    title: `Task ${number}`,
   });
 }
 
@@ -63,7 +63,7 @@ function renderDetail(
   const refOf = (id: string) => {
     const task = base.find((entry) => entry.id === id) ?? missingValue("Expected a non-null value");
     const t = { ...task, ...options.taskOverrides?.(task) };
-    return { id: t.id, key: t.key, title: t.title, status: t.status };
+    return { id: t.id, key: t.key, status: t.status, title: t.title };
   };
   const withLinks = (t: Task): Task => {
     const current = { ...t, ...options.taskOverrides?.(t) };
@@ -75,14 +75,14 @@ function renderDetail(
       .map(([, b]) => refOf(b ?? missingValue("Expected b")));
     return {
       ...current,
+      blocked: blockedBy.some((ref) => ref.status !== "done" && ref.status !== "canceled"),
       blockedBy,
       blocks,
+      openBlockedCount: blocks.filter((ref) => ref.status !== "done" && ref.status !== "canceled")
+        .length,
       openBlockerCount: blockedBy.filter(
         (ref) => ref.status !== "done" && ref.status !== "canceled",
       ).length,
-      openBlockedCount: blocks.filter((ref) => ref.status !== "done" && ref.status !== "canceled")
-        .length,
-      blocked: blockedBy.some((ref) => ref.status !== "done" && ref.status !== "canceled"),
     };
   };
   const cycle = options.cycleOn?.map(
@@ -92,62 +92,17 @@ function renderDetail(
     app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
     { subPath: "task/ABC-5" },
     {
-      sdk: {
-        threads: {
-          get: async ({ threadId }) => makeThreadResponse(await options.creator?.(threadId)),
-        },
-      },
       rpc: {
-        listProjects: () => ({
-          projects: [
-            {
-              id: PROJECT_ID,
-              name: "ABC project",
-              prefix: "ABC",
-              nextTaskNumber: 6,
-              color: "blue",
-              folderId: null,
-              linkedBbProjectId: null,
-              createdAt: "2026-07-15T00:00:00.000Z",
-            },
-          ],
-        }),
-        listFolders: () => ({ folders: [] }),
-        listPresets: () => ({ presets: [] }),
-        sidebarSummary: () => ({ projects: [] }),
-        getTaskByKey: (raw) => ({
-          task: withLinks(
-            base.find((task) => task.key === rpcInput(raw).taskKey) ??
-              missingValue("Expected a non-null value"),
-          ),
-        }),
-        listTasks: (raw) => {
-          const input = rpcInput(raw);
-          if (input.parentTaskId) {
-            return { tasks: [], nextCursor: null };
-          }
-          if (isCatalogRead(input) && options.catalog) {
-            return options.catalog(input);
-          }
-          return { tasks: base.map(withLinks), nextCursor: null };
-        },
-        listLabels: () => ({ labels: [] }),
-        listAttachments: () => ({ attachments: [] }),
-        listTaskThreads: () => ({ taskThreads: [] }),
-        listTaskPullRequests: () => ({
-          pullRequests: [],
-          unavailableThreadIds: [],
-        }),
         addTaskDependency: (raw) => {
           const input = rpcInput(raw);
           if (cycle && input.blockerTaskId === cycle[0] && input.blockedTaskId === cycle[1]) {
             return {
-              ok: false,
               error: {
                 code: "dependency_cycle",
                 message:
                   "ABC-3 cannot block ABC-5: this makes a cycle (ABC-5 blocks ABC-3 blocks ABC-5)",
               },
+              ok: false,
             };
           }
           links.push([input.blockerTaskId as string, input.blockedTaskId as string]);
@@ -157,11 +112,50 @@ function renderDetail(
                 missingValue("Expected base.find((t) => t.id === id)"),
             );
           return {
-            ok: true,
             added: true,
-            blocker: find(input.blockerTaskId),
             blocked: find(input.blockedTaskId),
+            blocker: find(input.blockerTaskId),
+            ok: true,
           };
+        },
+        getTaskByKey: (raw) => ({
+          task: withLinks(
+            base.find((task) => task.key === rpcInput(raw).taskKey) ??
+              missingValue("Expected a non-null value"),
+          ),
+        }),
+        listAttachments: () => ({ attachments: [] }),
+        listFolders: () => ({ folders: [] }),
+        listLabels: () => ({ labels: [] }),
+        listPresets: () => ({ presets: [] }),
+        listProjects: () => ({
+          projects: [
+            {
+              color: "blue",
+              createdAt: "2026-07-15T00:00:00.000Z",
+              folderId: null,
+              id: PROJECT_ID,
+              linkedBbProjectId: null,
+              name: "ABC project",
+              nextTaskNumber: 6,
+              prefix: "ABC",
+            },
+          ],
+        }),
+        listTaskPullRequests: () => ({
+          pullRequests: [],
+          unavailableThreadIds: [],
+        }),
+        listTaskThreads: () => ({ taskThreads: [] }),
+        listTasks: (raw) => {
+          const input = rpcInput(raw);
+          if (input.parentTaskId) {
+            return { nextCursor: null, tasks: [] };
+          }
+          if (isCatalogRead(input) && options.catalog) {
+            return options.catalog(input);
+          }
+          return { nextCursor: null, tasks: base.map(withLinks) };
         },
         removeTaskDependency: (raw) => {
           const input = rpcInput(raw);
@@ -172,6 +166,12 @@ function renderDetail(
             links.splice(index, 1);
           }
           return { removed: index >= 0 };
+        },
+        sidebarSummary: () => ({ projects: [] }),
+      },
+      sdk: {
+        threads: {
+          get: async ({ threadId }) => makeThreadResponse(await options.creator?.(threadId)),
         },
       },
     },
@@ -194,7 +194,7 @@ function catalogReads(slot: ReturnType<typeof renderDetail>) {
 
 function deferred<T>() {
   const { promise, resolve, reject } = Promise.withResolvers<T>();
-  return { promise, resolve, reject };
+  return { promise, reject, resolve };
 }
 
 async function pickerStatus(slot: ReturnType<typeof renderDetail>) {
@@ -231,13 +231,13 @@ describe("task detail dependency sections", () => {
     let deletedAt: number | null = null;
     let fail = false;
     const slot = renderDetail([], {
-      taskOverrides: () => ({ createdByThreadId: "thr_lifecycle" }),
       creator: () => {
         if (fail) {
           throw new Error("Unavailable now");
         }
-        return { id: "thr_lifecycle", title: " ", titleFallback: " ", archivedAt, deletedAt };
+        return { archivedAt, deletedAt, id: "thr_lifecycle", title: " ", titleFallback: " " };
       },
+      taskOverrides: () => ({ createdByThreadId: "thr_lifecycle" }),
     });
     const attribution = await section(slot, "Creation attribution");
     const byText = await attribution.findByText("Not archived");
@@ -271,16 +271,16 @@ describe("task detail dependency sections", () => {
     const pending = deferred<Partial<ReturnType<typeof makeThreadResponse>>>();
     let reads = 0;
     const slot = renderDetail([], {
-      taskOverrides: () => ({ createdByThreadId: threadId }),
       creator: (id) => {
         if (id === "thr_first") {
-          return { id, title: "First title", archivedAt: null, deletedAt: null };
+          return { archivedAt: null, deletedAt: null, id, title: "First title" };
         }
         reads += 1;
         return reads === 1
           ? pending.promise
-          : { id, title: "Second title", archivedAt: null, deletedAt: null };
+          : { archivedAt: null, deletedAt: null, id, title: "Second title" };
       },
+      taskOverrides: () => ({ createdByThreadId: threadId }),
     });
     const attribution = await section(slot, "Creation attribution");
     await attribution.findByText("First title");
@@ -295,7 +295,7 @@ describe("task detail dependency sections", () => {
     await attribution.findByText("Second title");
     await act(() =>
       Promise.try(() =>
-        pending.resolve({ id: "thr_second", title: "Late title", archivedAt: 1, deletedAt: null }),
+        pending.resolve({ archivedAt: 1, deletedAt: null, id: "thr_second", title: "Late title" }),
       ),
     );
     expect(attribution.queryByText("Late title")).toBeNull();
@@ -309,13 +309,13 @@ describe("task detail dependency sections", () => {
   it("shows one creator lookup only in attribution with exact host navigation", async () => {
     const reads: string[] = [];
     const slot = renderDetail([[3, 5]], {
+      creator: (threadId) => {
+        reads.push(threadId);
+        return { archivedAt: null, deletedAt: null, id: threadId, title: "Release readiness" };
+      },
       taskOverrides: () => ({
         createdByThreadId: "thr_creator_full_id",
       }),
-      creator: (threadId) => {
-        reads.push(threadId);
-        return { id: threadId, title: "Release readiness", archivedAt: null, deletedAt: null };
-      },
     });
     const blocked = await section(slot, "Blocked by");
     const attribution = await section(slot, "Creation attribution");
@@ -338,10 +338,10 @@ describe("task detail dependency sections", () => {
   it("keeps creator identity and navigation during loading and unavailable metadata", async () => {
     const response = deferred<Partial<ReturnType<typeof makeThreadResponse>>>();
     const slot = renderDetail([], {
+      creator: () => response.promise,
       taskOverrides: () => ({
         createdByThreadId: "thr_unavailable_full_id",
       }),
-      creator: () => response.promise,
     });
     const attribution = await section(slot, "Creation attribution");
     expect(attribution.getByText("Loading thread details").textContent).toBe(
@@ -372,17 +372,17 @@ describe("task detail dependency sections", () => {
         [4, 5],
       ],
       {
+        creator: () => ({
+          archivedAt: 1,
+          deletedAt: null,
+          id: "thr_archived",
+          title: " ",
+          titleFallback: "Fallback title",
+        }),
         taskOverrides: (task) =>
           task.number === 5
             ? { createdByThreadId: "thr_archived" }
             : { status: task.number === 3 ? "done" : "canceled" },
-        creator: () => ({
-          id: "thr_archived",
-          title: " ",
-          titleFallback: "Fallback title",
-          archivedAt: 1,
-          deletedAt: null,
-        }),
       },
     );
     const blocked = await section(slot, "Blocked by");
@@ -401,8 +401,8 @@ describe("task detail dependency sections", () => {
     await waitFor(() =>
       expect(slot.inspection.navigateCalls).toContainEqual({
         method: "toPluginPanel",
-        path: "tasks",
         options: { subPath: "task/ABC-3" },
+        path: "tasks",
       }),
     );
   });
@@ -436,7 +436,7 @@ describe("task detail dependency sections", () => {
     await waitFor(() => expect(document.activeElement).toBe(input));
     fireEvent.change(input, { target: { value: "ABC-4" } });
     await act(() =>
-      Promise.try(() => page.resolve({ tasks: [baseTask(3), baseTask(4)], nextCursor: null })),
+      Promise.try(() => page.resolve({ nextCursor: null, tasks: [baseTask(3), baseTask(4)] })),
     );
     await slot.findByRole("option", { name: /ABC-4/ });
     expect(slot.queryByRole("option", { name: /ABC-3/ })).toBeNull();
@@ -448,7 +448,7 @@ describe("task detail dependency sections", () => {
     const page = deferred<{ tasks: Task[]; nextCursor: string | null }>();
     const slot = renderDetail([], {
       catalog: (input) =>
-        input.cursor ? { tasks: [baseTask(4)], nextCursor: null } : page.promise,
+        input.cursor ? { nextCursor: null, tasks: [baseTask(4)] } : page.promise,
     });
     const blockedBy = await section(slot, "Blocked by");
     fireEvent.click(blockedBy.getByRole("button", { name: "Add blocker" }));
@@ -460,7 +460,7 @@ describe("task detail dependency sections", () => {
     fireEvent.click(result2.getByRole("button", { name: "Add blocked task" }));
     expect(catalogReads(slot)).toHaveLength(1);
     await act(() =>
-      Promise.try(() => page.resolve({ tasks: [baseTask(3)], nextCursor: "page-2" })),
+      Promise.try(() => page.resolve({ nextCursor: "page-2", tasks: [baseTask(3)] })),
     );
     await slot.findByRole("option", { name: /ABC-4/ });
     expect(catalogReads(slot)).toHaveLength(2);
@@ -471,7 +471,7 @@ describe("task detail dependency sections", () => {
   });
 
   it("shows confirmed empty choices only after a successful read", async () => {
-    const slot = renderDetail([], { catalog: () => ({ tasks: [baseTask(5)], nextCursor: null }) });
+    const slot = renderDetail([], { catalog: () => ({ nextCursor: null, tasks: [baseTask(5)] }) });
     const result = await section(slot, "Blocks");
     fireEvent.click(result.getByRole("button", { name: "Add blocked task" }));
     await slot.findByText("No tasks.");
@@ -485,12 +485,12 @@ describe("task detail dependency sections", () => {
     const slot = renderDetail([], {
       catalog: (input) => {
         if (!input.cursor) {
-          return { tasks: [baseTask(3)], nextCursor: "page-2" };
+          return { nextCursor: "page-2", tasks: [baseTask(3)] };
         }
         if (fail) {
           throw new Error("Catalog offline");
         }
-        return { tasks: [baseTask(4)], nextCursor: null };
+        return { nextCursor: null, tasks: [baseTask(4)] };
       },
     });
     const result = await section(slot, "Blocked by");
@@ -515,8 +515,8 @@ describe("task detail dependency sections", () => {
   it("keeps cross-project choices and excludes self and links on both sides", async () => {
     const other = makeTask({
       id: "other-project-task",
-      projectId: "other-project",
       key: "XYZ-1",
+      projectId: "other-project",
       title: "Other project",
     });
     const slot = renderDetail(
@@ -534,8 +534,8 @@ describe("task detail dependency sections", () => {
     await blocks.findByText("XYZ-1");
     expect(slot.rpcCalls).toContainEqual(
       expect.objectContaining({
+        input: { blockedTaskId: other.id, blockerTaskId: baseTask(5).id },
         method: "addTaskDependency",
-        input: { blockerTaskId: baseTask(5).id, blockedTaskId: other.id },
       }),
     );
   });
@@ -545,14 +545,14 @@ describe("task detail dependency sections", () => {
     let reads = 0;
     const slot = renderDetail([], {
       catalog: () =>
-        (reads += 1) === 1 ? old.promise : { tasks: [baseTask(4)], nextCursor: null },
+        (reads += 1) === 1 ? old.promise : { nextCursor: null, tasks: [baseTask(4)] },
     });
     const result = await section(slot, "Blocked by");
     fireEvent.click(result.getByRole("button", { name: "Add blocker" }));
     await pickerStatus(slot);
     await slot.behavior.emitRealtime("tasks:changed", {});
     await slot.findByRole("option", { name: /ABC-4/ });
-    await act(() => Promise.try(() => old.resolve({ tasks: [baseTask(3)], nextCursor: null })));
+    await act(() => Promise.try(() => old.resolve({ nextCursor: null, tasks: [baseTask(3)] })));
     expect(slot.queryByRole("option", { name: /ABC-3/ })).toBeNull();
     expect(catalogReads(slot)).toHaveLength(2);
     await closePicker(slot);
@@ -584,7 +584,7 @@ describe("task detail dependency sections", () => {
       await act(() =>
         Promise.try(() => {
           if (result === "success") {
-            old.resolve({ tasks: [baseTask(3)], nextCursor: null });
+            old.resolve({ nextCursor: null, tasks: [baseTask(3)] });
           } else {
             old.reject(new Error("Old task failure"));
           }
@@ -596,7 +596,7 @@ describe("task detail dependency sections", () => {
         "Loading tasks",
       );
       await act(() =>
-        Promise.try(() => current.resolve({ tasks: [baseTask(5)], nextCursor: null })),
+        Promise.try(() => current.resolve({ nextCursor: null, tasks: [baseTask(5)] })),
       );
       await slot.findByRole("option", { name: /ABC-5/ });
       expect(catalogReads(slot)).toHaveLength(2);
@@ -613,11 +613,11 @@ describe("task detail dependency sections", () => {
     await waitFor(() => expect(blockedBy.getByText("ABC-3")).toBeTruthy());
     expect(slot.rpcCalls).toContainEqual(
       expect.objectContaining({
-        method: "addTaskDependency",
         input: {
-          blockerTaskId: baseTask(3).id,
           blockedTaskId: baseTask(5).id,
+          blockerTaskId: baseTask(3).id,
         },
+        method: "addTaskDependency",
       }),
     );
   });
@@ -651,8 +651,8 @@ describe("task detail dependency sections", () => {
     await waitFor(() =>
       expect(slot.navigateCalls).toContainEqual({
         method: "toPluginPanel",
-        path: "tasks",
         options: { subPath: "task/ABC-3" },
+        path: "tasks",
       }),
     );
   });

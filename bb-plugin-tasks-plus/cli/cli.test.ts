@@ -85,6 +85,18 @@ describe("bb tasks CLI", () => {
     await harness.dispose();
   });
 
+  it("reports the blank project name before the blank color", async () => {
+    const { bb, harness } = createFakePluginHost({ pluginId: "tasks" });
+    await plugin(bb);
+    try {
+      await expect(
+        harness.runCli(["project", "create", "--name", " ", "--color", " ", "--prefix", "ABC"]),
+      ).resolves.toMatchObject({ exitCode: 1, stderr: "name: must not be blank\n" });
+    } finally {
+      await harness.dispose();
+    }
+  });
+
   it("runs create, list, show, update through case-insensitive key addressing", async () => {
     const { bb, harness } = createFakePluginHost({
       pluginId: "tasks",
@@ -176,6 +188,9 @@ describe("bb tasks CLI", () => {
       attachments: [],
       taskThreads: [],
     });
+    expect(showResult.stdout).toContain(
+      `"task":{"id":"${createPayload.task.id}","projectId":"${projectPayload.project.id}","number":1,"key":"CLI-1"`,
+    );
 
     const updateResult = await harness.runCli([
       "update",

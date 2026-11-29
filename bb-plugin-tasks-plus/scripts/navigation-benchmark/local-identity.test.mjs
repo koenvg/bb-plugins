@@ -8,30 +8,30 @@ const require = createRequire(new URL("../../package.json", import.meta.url));
 const { JSDOM } = require("jsdom");
 const task = createFixture("bbp60-navigation-lab").tasks[0];
 const good = {
-  rowKey: task.key,
+  descriptionText: descriptionText(task.description),
   detailKey: task.key,
   heading: task.title,
-  rowTitle: task.title,
-  marker: task.marker,
-  visible: true,
-  rowVisible: true,
-  rendered: true,
-  descriptionText: descriptionText(task.description),
   linkHref: "https://example.com/benchmark",
+  marker: task.marker,
+  rendered: true,
+  rowKey: task.key,
+  rowTitle: task.title,
+  rowVisible: true,
+  visible: true,
 };
 test("complete matching description qualifies", () =>
   assert.equal(qualifiesContent(good, task), true));
 for (const [name, patch] of Object.entries({
-  wrongRow: { rowKey: "BENCH-2" },
-  wrongDetail: { detailKey: "BENCH-2" },
-  wrongTitle: { heading: "Wrong title" },
-  wrongRowTitle: { rowTitle: "Wrong row" },
-  wrongLink: { linkHref: "https://example.com/wrong" },
+  hidden: { visible: false },
+  hiddenRow: { rowVisible: false },
   missingTail: { descriptionText: good.descriptionText.slice(0, -120) },
   staleContent: { descriptionText: good.descriptionText.replace("before moving", "after moving") },
-  hiddenRow: { rowVisible: false },
-  hidden: { visible: false },
   unrendered: { rendered: false },
+  wrongDetail: { detailKey: "BENCH-2" },
+  wrongLink: { linkHref: "https://example.com/wrong" },
+  wrongRow: { rowKey: "BENCH-2" },
+  wrongRowTitle: { rowTitle: "Wrong row" },
+  wrongTitle: { heading: "Wrong title" },
 })) {
   test(`qualification rejects ${name}`, () =>
     assert.equal(qualifiesContent({ ...good, ...patch }, task), false));

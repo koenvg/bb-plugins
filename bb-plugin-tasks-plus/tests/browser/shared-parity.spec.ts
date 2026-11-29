@@ -6,7 +6,7 @@ import { measureDocument } from "../../../packages/markdown-document/test/parity
 for (const width of [390, 960]) {
   for (const theme of ["light", "dark"]) {
     test(`shared parity attachment ${width}-${theme}`, async ({ page }, info) => {
-      await page.setViewportSize({ width, height: 900 });
+      await page.setViewportSize({ height: 900, width });
       const external: string[] = [];
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(String(error)));
@@ -29,7 +29,7 @@ for (const width of [390, 960]) {
       await trigger.click();
       const dialog = page.getByRole("dialog");
       await expect(
-        dialog.getByRole("heading", { name: "Shared technical report", exact: true }),
+        dialog.getByRole("heading", { exact: true, name: "Shared technical report" }),
       ).toBeVisible();
       const snapshot = await page.evaluate(measureDocument);
       expect(snapshot.width).toBe(width === 390 ? 300 : 640);
@@ -39,13 +39,13 @@ for (const width of [390, 960]) {
         ["H2", "日本語 findings"],
         ["H3", "Detail"],
       ]);
-      expect(snapshot.overflow).toEqual({ page: false, code: true, table: "auto" });
+      expect(snapshot.overflow).toEqual({ code: true, page: false, table: "auto" });
       await expect(dialog.locator(".mr-prose img")).toHaveCount(0);
       await expect(
-        dialog.getByRole("link", { name: "Local heading", exact: true }),
+        dialog.getByRole("link", { exact: true, name: "Local heading" }),
       ).toHaveAttribute("href", /^#/);
       await expect(
-        dialog.getByRole("link", { name: "External reference", exact: true }),
+        dialog.getByRole("link", { exact: true, name: "External reference" }),
       ).toHaveAttribute("href", "https://example.org/report");
       expect(
         await dialog.getByText("Relative note", { exact: true }).evaluate((node) => node.tagName),
@@ -57,7 +57,7 @@ for (const width of [390, 960]) {
         .evaluateAll((nodes) => nodes.map((node) => node.id));
       expect(new Set(ids).size).toBe(ids.length);
       expect(ids.every((id) => !id.includes("fixture-task"))).toBe(true);
-      await dialog.getByRole("button", { name: "Raw", exact: true }).click();
+      await dialog.getByRole("button", { exact: true, name: "Raw" }).click();
       const raw = await dialog.getByLabel("Raw Markdown").textContent();
       if (process.env.BBP57_PARITY_DIR) {
         const reader = JSON.parse(
@@ -65,7 +65,7 @@ for (const width of [390, 960]) {
         );
         expect({ ...snapshot, raw }).toEqual(reader);
       }
-      await dialog.getByRole("button", { name: "Preview", exact: true }).click();
+      await dialog.getByRole("button", { exact: true, name: "Preview" }).click();
       const afterTheme = await page.evaluate(() => {
         document.documentElement.dataset.theme =
           document.documentElement.dataset.theme === "light" ? "dark" : "light";
@@ -78,16 +78,16 @@ for (const width of [390, 960]) {
           throw new Error("Missing preview dialog after theme change");
         }
         return {
-          color: getComputedStyle(prose).color,
           background: getComputedStyle(dialog).backgroundColor,
+          color: getComputedStyle(prose).color,
           content: prose.textContent,
           controls: Array.from(
             dialog.querySelectorAll(
               ".attachment-preview-toolbar button, .attachment-preview-toolbar a",
             ),
             (node) => ({
-              color: getComputedStyle(node).color,
               background: getComputedStyle(node).backgroundColor,
+              color: getComputedStyle(node).color,
             }),
           ),
           ids: Array.from(prose.querySelectorAll("[id]"), (node) => node.id),
@@ -110,7 +110,7 @@ for (const width of [390, 960]) {
         contentType: "application/json",
       });
       await expect(
-        dialog.getByRole("heading", { name: "Shared technical report", exact: true }),
+        dialog.getByRole("heading", { exact: true, name: "Shared technical report" }),
       ).toBeVisible();
       expect(await page.locator("html").getAttribute("data-reads")).toBe("1");
       await info.attach("parity", {
@@ -134,12 +134,12 @@ for (const width of [390, 960]) {
 }
 
 test("newline-dense attachment Raw stays exact with one text node", async ({ page }, info) => {
-  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setViewportSize({ height: 900, width: 390 });
   await page.goto("/tests/preview.html?state=dense-raw");
   const trigger = page.getByRole("button", { name: /^investigation-with-a-long-filename/ });
   await trigger.click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Raw", exact: true }).click();
+  await dialog.getByRole("button", { exact: true, name: "Raw" }).click();
   const raw = dialog.getByLabel("Raw Markdown");
   await raw.waitFor();
   expect(await raw.textContent()).toBe("\n".repeat(30_000));
@@ -147,7 +147,7 @@ test("newline-dense attachment Raw stays exact with one text node", async ({ pag
   expect(await raw.locator("[data-source-line]").count()).toBe(0);
   expect(await page.locator("html").getAttribute("data-reads")).toBe("1");
   await info.attach("raw-node-count", {
-    body: JSON.stringify({ sourceBytes: 30_000, textNodes: 1, lineAnnotations: 0 }),
+    body: JSON.stringify({ lineAnnotations: 0, sourceBytes: 30_000, textNodes: 1 }),
     contentType: "application/json",
   });
   await page.keyboard.press("Escape");

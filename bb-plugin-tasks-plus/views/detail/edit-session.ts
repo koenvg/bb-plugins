@@ -35,9 +35,9 @@ export function createTaskEditSession<Confirmation = undefined>(
 ): TaskEditSession<Confirmation> {
   let snapshot: EditSnapshot<Confirmation> = {
     draft: {},
+    error: null,
     pending: false,
     saving: false,
-    error: null,
   };
   let pending: TaskEditPatch = {};
   let running: Promise<SaveOutcome> | undefined;
@@ -65,7 +65,7 @@ export function createTaskEditSession<Confirmation = undefined>(
     if (!snapshot.pending) {
       return Promise.resolve({ ok: true });
     }
-    publish({ saving: true, error: null });
+    publish({ error: null, saving: true });
     const { promise, resolve, reject } = Promise.withResolvers<SaveOutcome>();
     const saveNext = async () => {
       try {
@@ -80,7 +80,7 @@ export function createTaskEditSession<Confirmation = undefined>(
         try {
           outcome = await options.save(taskId, attempt);
         } catch (error) {
-          outcome = { ok: false, errorMessage: errorMessage(error) };
+          outcome = { errorMessage: errorMessage(error), ok: false };
         }
         if (!outcome.ok) {
           clearTimer();
@@ -113,7 +113,8 @@ export function createTaskEditSession<Confirmation = undefined>(
     return running;
   };
   return {
-    taskId,
+    flush,
+    getSnapshot: () => snapshot,
     stage(patch, delayMs = 0) {
       pending = { ...pending, ...patch };
       publish({ draft: { ...snapshot.draft, ...patch }, pending: true });
@@ -126,13 +127,12 @@ export function createTaskEditSession<Confirmation = undefined>(
         void flush();
       }, delayMs);
     },
-    flush,
-    getSnapshot: () => snapshot,
     subscribe(listener) {
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
       };
     },
+    taskId,
   };
 }

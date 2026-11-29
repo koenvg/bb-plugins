@@ -35,8 +35,8 @@ function readStorage(): ParsedStorage | null {
       return null;
     }
     return {
-      scopes: record.scopes as Record<string, unknown>,
       isFutureVersion: record.version > EXPANDED_TASKS_VERSION,
+      scopes: record.scopes as Record<string, unknown>,
     };
   } catch {
     return null;
@@ -70,8 +70,8 @@ export function storeExpandedTasks(
     }
     scopes[scope] = [...ids].filter((id) => knownIds.has(id));
     const document: StoredDocumentV1 = {
-      version: EXPANDED_TASKS_VERSION,
       scopes,
+      version: EXPANDED_TASKS_VERSION,
     };
     window.localStorage.setItem(EXPANDED_TASKS_STORAGE_KEY, JSON.stringify(document));
   } catch {
@@ -91,10 +91,10 @@ export function useExpandedTasks(
   filterKey: string | null,
   knownIds: ReadonlySet<string>,
 ) {
-  const [expansion, setExpansion] = useState(() => ({ scope, saved: loadExpandedTasks(scope) }));
+  const [expansion, setExpansion] = useState(() => ({ saved: loadExpandedTasks(scope), scope }));
   const saved = expansion.scope === scope ? expansion.saved : loadExpandedTasks(scope);
   if (expansion.scope !== scope) {
-    setExpansion({ scope, saved });
+    setExpansion({ saved, scope });
   }
   const [session, setSession] = useState<SessionToggles>({
     filterKey,
@@ -123,7 +123,7 @@ export function useExpandedTasks(
           next.add(id);
         }
         storeExpandedTasks(scope, next, knownIds);
-        setExpansion({ scope, saved: next });
+        setExpansion({ saved: next, scope });
         return;
       }
       setSession({

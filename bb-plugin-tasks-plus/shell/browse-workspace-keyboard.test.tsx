@@ -62,12 +62,12 @@ describe("browse keyboard selection", () => {
 
   it("uses sorted filtered nested order including dimmed parents, for movement and paging", async () => {
     storeListPreference(`project:${project.id}`, {
-      filters: { statuses: ["todo"], priorities: [], labelNames: [] },
-      sort: "priority",
       collapsedStatuses: [],
+      filters: { labelNames: [], priorities: [], statuses: ["todo"] },
+      sort: "priority",
     });
     const records = [
-      { ...(tasks[0] ?? missingValue("Expected tasks[0]")), status: "done", priority: "urgent" },
+      { ...(tasks[0] ?? missingValue("Expected tasks[0]")), priority: "urgent", status: "done" },
       { ...(tasks[1] ?? missingValue("Expected tasks[1]")), priority: "high" },
       {
         ...(tasks[2] ?? missingValue("Expected tasks[2]")),
@@ -75,16 +75,16 @@ describe("browse keyboard selection", () => {
       },
     ];
     const slot = setup(`${project.id}?view=list`, {
+      getTaskByKey: (raw) => ({
+        task: records.find((t) => t.key === rpcInput(raw).taskKey),
+      }),
       listTasks: (raw) => ({
+        nextCursor: null,
         tasks: rpcInput(raw).parentTaskId
           ? []
           : rpcInput(raw).statuses
             ? records.slice(1)
             : records,
-        nextCursor: null,
-      }),
-      getTaskByKey: (raw) => ({
-        task: records.find((t) => t.key === rpcInput(raw).taskKey),
       }),
     });
     await slot.findByRole("button", { name: "Open TSK-3: Title 3" });
@@ -105,7 +105,7 @@ describe("browse keyboard selection", () => {
 
   it("does nothing on an empty list", async () => {
     const slot = setup("all", {
-      listTasks: () => ({ tasks: [], nextCursor: null }),
+      listTasks: () => ({ nextCursor: null, tasks: [] }),
     });
     await slot.findByText("No tasks yet");
     for (const key of ["j", "k", "ArrowDown", "ArrowUp", "o", "]"]) {
@@ -164,7 +164,7 @@ describe("browse focus transitions", () => {
     press("j");
     expect(slot.inspection.navigateCalls).toEqual([]);
     expect(row(slot, 1).getAttribute("aria-current")).toBe("true");
-    await act(() => Promise.try(() => saved.resolve({ ok: false, error: { message: "Offline" } })));
+    await act(() => Promise.try(() => saved.resolve({ error: { message: "Offline" }, ok: false })));
     await slot.findByRole("alert");
     expect(document.activeElement).toBe(detail(slot));
     expect(slot.container.querySelector(".tiptap")?.textContent).toBe("Keep origin");

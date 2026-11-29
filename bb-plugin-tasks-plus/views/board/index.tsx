@@ -35,10 +35,10 @@ import { cn } from "@/lib/utils";
 const DRAG_THRESHOLD_PX = 5;
 
 const EMPTY_META: BoardCardMeta = {
-  workingThreads: [],
   attachmentCount: 0,
   subDone: 0,
   subTotal: 0,
+  workingThreads: [],
 };
 
 type ColumnMap = Record<TaskStatus, Task[]>;
@@ -46,11 +46,11 @@ type ColumnMap = Record<TaskStatus, Task[]>;
 function groupColumns(tasks: readonly Task[]): ColumnMap {
   const columns: ColumnMap = {
     backlog: [],
-    todo: [],
+    canceled: [],
+    done: [],
     in_progress: [],
     in_review: [],
-    done: [],
-    canceled: [],
+    todo: [],
   };
   for (const task of tasks) {
     columns[task.status].push(task);
@@ -292,7 +292,7 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
     columns: ColumnMap;
   } | null>(null);
   useLayoutEffect(() => {
-    committedColumns.current = source && columns ? { scope, source, columns } : null;
+    committedColumns.current = source && columns ? { columns, scope, source } : null;
     return () => {
       committedColumns.current = null;
     };
@@ -351,7 +351,7 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
           const cardRect = cardElement.getBoundingClientRect();
           return cardRect.top + cardRect.height / 2;
         });
-      return { status, index: dropIndexForPointer(centers, y) };
+      return { index: dropIndexForPointer(centers, y), status };
     }
     return null;
   };
@@ -386,16 +386,16 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
     );
     setMoveFailure(null);
     setMove({
+      columns: applyBoardMove(current, taskId, toStatus, dropIndex),
       scope,
       source: ready.source,
-      columns: applyBoardMove(current, taskId, toStatus, dropIndex),
     });
     void rpc
       .call("boardMove", {
-        taskId,
-        status: toStatus,
-        beforeTaskId: neighbors.beforeTaskId,
         afterTaskId: neighbors.afterTaskId,
+        beforeTaskId: neighbors.beforeTaskId,
+        status: toStatus,
+        taskId,
       })
       .then(
         (result) => {
@@ -403,7 +403,7 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
             return;
           }
           if (!result.ok) {
-            setMoveFailure({ scope, message: result.error.message });
+            setMoveFailure({ message: result.error.message, scope });
             board.refresh();
           }
           return;
@@ -412,7 +412,7 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
           if (committedColumns.current?.scope !== scope) {
             return;
           }
-          setMoveFailure({ scope, message: errorMessage(moveError) });
+          setMoveFailure({ message: errorMessage(moveError), scope });
           board.refresh();
         },
       );
@@ -424,26 +424,26 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
     }
     const rect = event.currentTarget.getBoundingClientRect();
     const start = {
-      x: event.clientX,
-      y: event.clientY,
       offsetX: event.clientX - rect.left,
       offsetY: event.clientY - rect.top,
       width: rect.width,
+      x: event.clientX,
+      y: event.clientY,
     };
     let active = false;
 
     const updateDrag = (moveEvent: PointerEvent) => {
       const target = findDropTarget(moveEvent.clientX, moveEvent.clientY, task.id);
       setGesture({
-        scope,
-        taskId: task.id,
-        x: moveEvent.clientX,
-        y: moveEvent.clientY,
+        dropIndex: target?.index ?? 0,
         offsetX: start.offsetX,
         offsetY: start.offsetY,
-        width: start.width,
         overStatus: target?.status ?? null,
-        dropIndex: target?.index ?? 0,
+        scope,
+        taskId: task.id,
+        width: start.width,
+        x: moveEvent.clientX,
+        y: moveEvent.clientY,
       });
     };
 
@@ -505,7 +505,7 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
     if (taskKey === null) {
       return false;
     }
-    setCardMenu({ taskKey, menu });
+    setCardMenu({ menu, taskKey });
   };
   const editCard: EditFn = (task, patch) => {
     if (patch.status !== undefined) {
@@ -516,11 +516,7 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
   };
 
   useShortcuts({
-    "board.status": () => openCardMenu("status"),
-    "board.priority": () => openCardMenu("priority"),
     "board.down": () => moveFocusInColumn(boardRef.current, 1),
-    "board.up": () => moveFocusInColumn(boardRef.current, -1),
-    "board.right": () => moveFocusAcrossColumns(boardRef.current, 1),
     "board.left": () => moveFocusAcrossColumns(boardRef.current, -1),
     "board.open": () => {
       const taskKey = focusedTaskKey(boardRef.current);
@@ -529,6 +525,10 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
       }
       navigation.go({ kind: "task", taskKey });
     },
+    "board.priority": () => openCardMenu("priority"),
+    "board.right": () => moveFocusAcrossColumns(boardRef.current, 1),
+    "board.status": () => openCardMenu("status"),
+    "board.up": () => moveFocusInColumn(boardRef.current, -1),
   });
 
   if (columns === undefined) {

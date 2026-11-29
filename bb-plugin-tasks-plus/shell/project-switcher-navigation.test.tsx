@@ -32,9 +32,9 @@ function openPicker() {
         TASKS_COMMANDS.find((command) => command.id === "switch-project") ??
         missingValue("Expected a non-null value")
       ).run({
-        threadId: null,
-        projectId: null,
         experimental_panel: experimental_makePanelController(),
+        projectId: null,
+        threadId: null,
       }),
   );
 }
@@ -50,7 +50,7 @@ describe("project picker shell navigation", () => {
         `${project.id}?view=board`,
         {
           listProjects,
-          listTasks: () => ({ tasks: [], nextCursor: null }),
+          listTasks: () => ({ nextCursor: null, tasks: [] }),
         },
         { nativeTab: false },
       );
@@ -66,8 +66,8 @@ describe("project picker shell navigation", () => {
       expect(slot.inspection.navigateCalls).toEqual([
         {
           method: "toPluginPanel",
-          path: "tasks",
           options: { subPath: other.id },
+          path: "tasks",
         },
       ]);
       await waitFor(() => expect(slot.queryByRole("dialog")).toBeNull());
@@ -108,8 +108,8 @@ describe("project picker shell navigation", () => {
     const slot = setup(`${project.id}?view=list&task=TSK-1`, {
       listProjects,
       listTasks: (raw) => ({
-        tasks: (raw as { projectId?: string }).projectId === other.id ? [] : tasks,
         nextCursor: null,
+        tasks: (raw as { projectId?: string }).projectId === other.id ? [] : tasks,
       }),
       updateTask: () => ((writes += 1) === 1 ? pending.promise : { ok: true, task: tasks[0] }),
     });
@@ -128,7 +128,7 @@ describe("project picker shell navigation", () => {
       projectId: project.id,
     });
     await act(() =>
-      Promise.try(() => pending.resolve({ ok: false, error: { message: "Save refused" } })),
+      Promise.try(() => pending.resolve({ error: { message: "Save refused" }, ok: false })),
     );
     const byRole = await slot.findByRole("alert");
     expect(byRole.textContent).toContain("Save refused");
@@ -144,8 +144,8 @@ describe("project picker shell navigation", () => {
     await waitFor(() => expect(slot.inspection.navigateCalls).toHaveLength(1));
     expect(slot.inspection.navigateCalls[0]).toEqual({
       method: "toPluginPanel",
-      path: "tasks",
       options: { subPath: other.id },
+      path: "tasks",
     });
     await acceptNavigation(slot);
     await slot.findByRole("button", { name: "Project: Support" });

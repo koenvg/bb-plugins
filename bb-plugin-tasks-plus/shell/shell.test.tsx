@@ -8,14 +8,14 @@ import type { Task } from "../shared/contract.js";
 
 if (!window.matchMedia) {
   window.matchMedia = (query: string) => ({
+    addEventListener: () => {},
+    addListener: () => {},
+    dispatchEvent: () => false,
     matches: false,
     media: query,
     onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
     removeEventListener: () => {},
-    dispatchEvent: () => false,
+    removeListener: () => {},
   });
 }
 
@@ -39,40 +39,40 @@ const OTHER_PROJECT_ID = "01HZZZZZZZZZZZZZZZZZZZZZP2";
 const FOLDER_ID = "01HZZZZZZZZZZZZZZZZZZZZZF1";
 
 const project = {
-  id: PROJECT_ID,
-  name: "Tasks Plugin",
-  prefix: "TSK",
-  nextTaskNumber: 5,
   color: "blue",
-  folderId: FOLDER_ID,
-  linkedBbProjectId: null,
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: FOLDER_ID,
+  id: PROJECT_ID,
+  linkedBbProjectId: null,
+  name: "Tasks Plugin",
+  nextTaskNumber: 5,
+  prefix: "TSK",
 };
 
 const folder = {
+  createdAt: "2026-07-15T00:00:00.000Z",
   id: FOLDER_ID,
   name: "bb",
   parentFolderId: null,
-  createdAt: "2026-07-15T00:00:00.000Z",
 };
 
 function seededRpc(overrides: Record<string, unknown> = {}) {
   return {
-    listProjects: () => ({ projects: [project] }),
+    getTaskByKey: () => ({ task: null }),
     listFolders: () => ({ folders: [folder] }),
     listPresets: () => ({ presets: [] }),
-    sidebarSummary: () => ({
-      projects: [{ projectId: PROJECT_ID, taskCount: 3, activeAgentCount: 1 }],
-    }),
+    listProjects: () => ({ projects: [project] }),
     listTasks: () => ({ tasks: [] }),
-    getTaskByKey: () => ({ task: null }),
+    sidebarSummary: () => ({
+      projects: [{ activeAgentCount: 1, projectId: PROJECT_ID, taskCount: 3 }],
+    }),
     ...overrides,
   };
 }
 
 const emptyRpc = seededRpc({
-  listProjects: () => ({ projects: [] }),
   listFolders: () => ({ folders: [] }),
+  listProjects: () => ({ projects: [] }),
   sidebarSummary: () => ({ projects: [] }),
 });
 
@@ -118,8 +118,8 @@ describe("project view preference", () => {
     fireEvent.click(await listed.findByRole("button", { name: "Board" }));
     expect(listed.navigateCalls).toContainEqual({
       method: "toPluginPanel",
-      path: "tasks",
       options: { subPath: `${PROJECT_ID}?view=board` },
+      path: "tasks",
     });
     listed.lifecycle.unmount();
 
@@ -155,8 +155,8 @@ describe("project view preference", () => {
     fireEvent.click(await slot.findByRole("button", { name: "Board" }));
     expect(slot.navigateCalls).toContainEqual({
       method: "toPluginPanel",
-      path: "tasks",
       options: { subPath: `${PROJECT_ID}?view=board` },
+      path: "tasks",
     });
   });
 });
@@ -164,12 +164,12 @@ describe("project view preference", () => {
 function pagerTask(key: string, status: Task["status"], position: number) {
   return makeTask({
     id: `01HZZZZZZZZZZZZZZZZZZZZ${key.replace("-", "")}`,
-    projectId: PROJECT_ID,
-    number: position,
     key,
-    title: key,
-    status,
+    number: position,
     position,
+    projectId: PROJECT_ID,
+    status,
+    title: key,
   });
 }
 
@@ -184,9 +184,9 @@ describe("task pager", () => {
   it("orders siblings like the list view and exposes neighbors", () => {
     expect(pagerPosition(tasks, "TSK-4")).toEqual({
       index: 2,
-      total: 4,
-      prevKey: "TSK-2",
       nextKey: "TSK-1",
+      prevKey: "TSK-2",
+      total: 4,
     });
     expect(pagerPosition(tasks, "tsk-2")).toMatchObject({
       index: 1,
@@ -209,10 +209,10 @@ describe("task pager", () => {
       { subPath: "task/TSK-4" },
       {
         rpc: seededRpc({
-          listTasks: () => ({ tasks }),
-          listLabels: () => ({ labels: [] }),
           listAttachments: () => ({ attachments: [] }),
+          listLabels: () => ({ labels: [] }),
           listTaskThreads: () => ({ taskThreads: [] }),
+          listTasks: () => ({ tasks }),
         }),
       },
     );
@@ -220,8 +220,8 @@ describe("task pager", () => {
     fireEvent.click(slot.getByRole("button", { name: "Next task" }));
     expect(slot.navigateCalls).toContainEqual({
       method: "toPluginPanel",
-      path: "tasks",
       options: { subPath: "task/TSK-1" },
+      path: "tasks",
     });
   });
 });
@@ -229,7 +229,7 @@ describe("task pager", () => {
 describe("tasks app shell", () => {
   it("keeps navigation in the main panel rather than a fixed host tab", () => {
     expect(app.tabs.filter((tab) => tab.availability === "fixed")).toMatchObject([
-      { id: "ticket", context: { kind: "nav-panel", panelId: "tasks" }, availability: "fixed" },
+      { availability: "fixed", context: { kind: "nav-panel", panelId: "tasks" }, id: "ticket" },
     ]);
   });
 
@@ -247,13 +247,13 @@ describe("tasks app shell", () => {
       {
         realtimeConnectionState: "connecting",
         rpc: seededRpc({
+          listAttachments: () => ({ attachments: [] }),
+          listLabels: () => ({ labels: [] }),
+          listTaskThreads: () => ({ taskThreads: [] }),
           listTasks: () => {
             requests += 1;
             return { tasks: [{ ...task, title }] };
           },
-          listLabels: () => ({ labels: [] }),
-          listAttachments: () => ({ attachments: [] }),
-          listTaskThreads: () => ({ taskThreads: [] }),
         }),
       },
     );
@@ -275,9 +275,9 @@ describe("tasks app shell", () => {
     let serverAvailable = false;
     const task = {
       ...pagerTask("TSK-4", "todo", 1),
-      title: "Loaded after existing outage",
       description: "",
       labelIds: [],
+      title: "Loaded after existing outage",
     };
     const slot = renderSlot(
       app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
@@ -285,6 +285,9 @@ describe("tasks app shell", () => {
       {
         realtimeConnectionState: "reconnecting",
         rpc: seededRpc({
+          listAttachments: () => ({ attachments: [] }),
+          listLabels: () => ({ labels: [] }),
+          listTaskThreads: () => ({ taskThreads: [] }),
           listTasks: () =>
             Promise.try(() => {
               if (!serverAvailable) {
@@ -292,9 +295,6 @@ describe("tasks app shell", () => {
               }
               return { tasks: [task] };
             }),
-          listLabels: () => ({ labels: [] }),
-          listAttachments: () => ({ attachments: [] }),
-          listTaskThreads: () => ({ taskThreads: [] }),
         }),
       },
     );
@@ -312,19 +312,19 @@ describe("tasks app shell", () => {
     let title = "Stale list title";
     const task = {
       ...pagerTask("TSK-4", "todo", 1),
-      title,
       description: "",
       labelIds: [],
+      title,
     };
     const slot = renderSlot(
       app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
       { subPath: "all" },
       {
         rpc: seededRpc({
-          listTasks: () => ({ tasks: [{ ...task, title }] }),
-          listLabels: () => ({ labels: [] }),
           listAttachments: () => ({ attachments: [] }),
+          listLabels: () => ({ labels: [] }),
           listTaskThreads: () => ({ taskThreads: [] }),
+          listTasks: () => ({ tasks: [{ ...task, title }] }),
         }),
       },
     );
@@ -350,10 +350,6 @@ describe("tasks app shell", () => {
       { subPath: "all" },
       {
         rpc: seededRpc({
-          listTasks: () => {
-            listTaskCalls += 1;
-            return { tasks: [] };
-          },
           listFolders: async () => {
             if (holdFolders) {
               await (() => {
@@ -363,6 +359,10 @@ describe("tasks app shell", () => {
               })();
             }
             return { folders: [folder] };
+          },
+          listTasks: () => {
+            listTaskCalls += 1;
+            return { tasks: [] };
           },
         }),
       },
@@ -387,19 +387,19 @@ describe("tasks app shell", () => {
       { subPath: "all" },
       {
         rpc: seededRpc({
+          listAttachments: () => ({ attachments: [] }),
+          listLabels: () => ({ labels: [] }),
+          listTaskThreads: () => ({ taskThreads: [] }),
           listTasks: () => ({
             tasks: [
               {
                 ...pagerTask("TSK-4", "todo", 1),
-                title: "Order probe",
                 description: "",
                 labelIds: [],
+                title: "Order probe",
               },
             ],
           }),
-          listLabels: () => ({ labels: [] }),
-          listAttachments: () => ({ attachments: [] }),
-          listTaskThreads: () => ({ taskThreads: [] }),
         }),
       },
     );
@@ -441,15 +441,18 @@ describe("tasks app shell", () => {
     };
     const task = {
       ...pagerTask("TSK-4", "todo", 1),
-      title,
       description: "",
       labelIds: [],
+      title,
     };
     const slot = renderSlot(
       app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
       { subPath: "all" },
       {
         rpc: seededRpc({
+          listAttachments: () => ({ attachments: [] }),
+          listLabels: () => ({ labels: [] }),
+          listTaskThreads: () => ({ taskThreads: [] }),
           listTasks: () => {
             listTasksCalls += 1;
             if (!holdListTasks) {
@@ -465,9 +468,6 @@ describe("tasks app shell", () => {
               return promise;
             }
           },
-          listLabels: () => ({ labels: [] }),
-          listAttachments: () => ({ attachments: [] }),
-          listTaskThreads: () => ({ taskThreads: [] }),
         }),
       },
     );
@@ -558,24 +558,24 @@ describe("tasks app shell", () => {
     let title = "Stable title";
     const task = {
       ...pagerTask("TSK-4", "todo", 1),
-      title,
       description: "",
       labelIds: [],
+      title,
     };
     const slot = renderSlot(
       app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
       { subPath: "all" },
       {
         rpc: seededRpc({
+          listAttachments: () => ({ attachments: [] }),
+          listLabels: () => ({ labels: [] }),
+          listTaskThreads: () => ({ taskThreads: [] }),
           listTasks: () => {
             if (shouldFail) {
               throw new Error("refresh failed");
             }
             return { tasks: [{ ...task, title }] };
           },
-          listLabels: () => ({ labels: [] }),
-          listAttachments: () => ({ attachments: [] }),
-          listTaskThreads: () => ({ taskThreads: [] }),
         }),
       },
     );
@@ -605,9 +605,9 @@ describe("tasks app shell", () => {
     let title = "Stale detail title";
     const task = {
       ...pagerTask("TSK-4", "todo", 1),
-      title,
       description: "",
       labelIds: [],
+      title,
     };
     const slot = renderSlot(
       app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
@@ -615,10 +615,10 @@ describe("tasks app shell", () => {
       {
         rpc: seededRpc({
           getTaskByKey: () => ({ task: { ...task, title } }),
-          listTasks: () => ({ tasks: [{ ...task, title }] }),
-          listLabels: () => ({ labels: [] }),
           listAttachments: () => ({ attachments: [] }),
+          listLabels: () => ({ labels: [] }),
           listTaskThreads: () => ({ taskThreads: [] }),
+          listTasks: () => ({ tasks: [{ ...task, title }] }),
         }),
       },
     );
@@ -747,9 +747,9 @@ describe("tasks app shell", () => {
     const tasks = [
       {
         ...pagerTask("TSK-4", "todo", 1),
-        title: "Scope truth",
         description: "",
         labelIds: [],
+        title: "Scope truth",
       },
     ];
     const rpc = seededRpc({
@@ -791,9 +791,9 @@ describe("tasks app shell", () => {
     const tasks = [
       {
         ...pagerTask("TSK-4", "todo", 1),
-        title: "Scope truth",
         description: "",
         labelIds: [],
+        title: "Scope truth",
       },
     ];
     let deferAll = false;
@@ -859,8 +859,8 @@ describe("tasks app shell", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(taskSlot.navigateCalls).toContainEqual({
       method: "toPluginPanel",
-      path: "tasks",
       options: { subPath: "all" },
+      path: "tasks",
     });
   });
 
@@ -872,21 +872,21 @@ describe("tasks app shell", () => {
         { subPath },
         {
           rpc: seededRpc({
+            listAttachments: () => ({ attachments: [] }),
+            listLabels: () => ({ labels: [] }),
+            listTaskThreads: () => ({ taskThreads: [] }),
             listTasks: () => ({
               tasks: [
-                makeTask({ title: "Completed work", status: "done" }),
+                makeTask({ status: "done", title: "Completed work" }),
                 makeTask({
                   id: "01HZZZZZZZZZZZZZZZZZZZZZT2",
-                  number: 2,
                   key: "TSK-2",
-                  title: "Canceled work",
+                  number: 2,
                   status: "canceled",
+                  title: "Canceled work",
                 }),
               ],
             }),
-            listLabels: () => ({ labels: [] }),
-            listTaskThreads: () => ({ taskThreads: [] }),
-            listAttachments: () => ({ attachments: [] }),
           }),
         },
       );

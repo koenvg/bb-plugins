@@ -11,7 +11,7 @@ test("selection formatting survives menu hide, reappearance and React cleanup", 
       errors.push(message.text());
     }
   });
-  await page.setViewportSize({ width: 1200, height: 900 });
+  await page.setViewportSize({ height: 900, width: 1200 });
   await page.route("**/favicon.ico", (route) => route.fulfill({ status: 204 }));
   await page.goto("/tests/task-commands.html");
   await expect(page.getByRole("textbox", { name: "Task title" })).toHaveValue("Task 1");
@@ -28,7 +28,7 @@ test("selection formatting survives menu hide, reappearance and React cleanup", 
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(1200);
-  const bold = toolbar.getByRole("button", { name: "Bold", exact: true });
+  const bold = toolbar.getByRole("button", { exact: true, name: "Bold" });
   await expect(bold).toHaveAttribute("aria-pressed", "false");
   await bold.click();
   await expect(bold).toHaveAttribute("aria-pressed", "true");
@@ -40,7 +40,7 @@ test("selection formatting survives menu hide, reappearance and React cleanup", 
   await expect(toolbar).toBeHidden();
   await editor.press("ControlOrMeta+a");
   await expect(toolbar).toBeVisible();
-  await toolbar.getByRole("button", { name: "Italic", exact: true }).click();
+  await toolbar.getByRole("button", { exact: true, name: "Italic" }).click();
   await expect(editor.locator("strong em, em strong")).toHaveText("Alpha beta");
   await editor.press("ArrowRight");
   await expect(toolbar).toBeHidden();
@@ -48,7 +48,7 @@ test("selection formatting survives menu hide, reappearance and React cleanup", 
   await page.keyboard.press("Alt+0");
   await expect(page.getByRole("textbox", { name: "Task title" })).toHaveCount(0);
   await expect(toolbar).toHaveCount(0);
-  await page.getByRole("button", { name: "Open TSK-1: Task 1", exact: true }).click();
+  await page.getByRole("button", { exact: true, name: "Open TSK-1: Task 1" }).click();
   await page.evaluate(() => window.dispatchEvent(new Event("fixture-accept-navigation")));
   await expect(page.getByRole("textbox", { name: "Task title" })).toHaveValue("Task 1");
   await expect(editor.locator("strong em, em strong")).toHaveText("Alpha beta");
@@ -56,7 +56,7 @@ test("selection formatting survives menu hide, reappearance and React cleanup", 
   await editor.press("ControlOrMeta+a");
   await expect(toolbar).toBeVisible();
   await expect(bold).toHaveAttribute("aria-pressed", "true");
-  await expect(toolbar.getByRole("button", { name: "Italic", exact: true })).toHaveAttribute(
+  await expect(toolbar.getByRole("button", { exact: true, name: "Italic" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -108,7 +108,7 @@ test("an open mention stays 4 px below its anchor after a remote description upd
       throw new Error("Expected the task details scroll container");
     }
     const bottom = node.getBoundingClientRect().bottom;
-    scroller.scrollTo({ top: scroller.scrollTop > 20 ? 0 : 40, behavior: "instant" });
+    scroller.scrollTo({ behavior: "instant", top: scroller.scrollTop > 20 ? 0 : 40 });
     return Math.abs(node.getBoundingClientRect().bottom - bottom);
   });
   expect(scrollMovement).toBeGreaterThan(4);

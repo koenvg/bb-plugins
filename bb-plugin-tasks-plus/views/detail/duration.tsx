@@ -4,27 +4,27 @@ import type { TaskDurationResult } from "../../shared/task-duration.js";
 function formatDuration(milliseconds: number) {
   const minutes = Math.floor(milliseconds / 60_000);
   if (minutes < 1) {
-    return { compact: "<1m", accessible: "Less than one minute" };
+    return { accessible: "Less than one minute", compact: "<1m" };
   }
   const units = [
-    { value: Math.floor(minutes / 1440), short: "d", name: "day" },
-    { value: Math.floor((minutes % 1440) / 60), short: "h", name: "hour" },
-    { value: minutes % 60, short: "m", name: "minute" },
+    { name: "day", short: "d", value: Math.floor(minutes / 1440) },
+    { name: "hour", short: "h", value: Math.floor((minutes % 1440) / 60) },
+    { name: "minute", short: "m", value: minutes % 60 },
   ]
     .filter(({ value }) => value > 0)
     .slice(0, 2);
   return {
-    compact: units.map(({ value, short }) => `${value}${short}`).join(" "),
     accessible: units
       .map(({ value, name }) => `${value} ${name}${value === 1 ? "" : "s"}`)
       .join(" "),
+    compact: units.map(({ value, short }) => `${value}${short}`).join(" "),
   };
 }
 
 const unavailableReasons = {
-  "missing-start": "No recorded first start in status history.",
-  "missing-completion": "Status history is missing the final completion.",
   "invalid-timestamp": "Status history has invalid or out-of-order timestamps.",
+  "missing-completion": "Status history is missing the final completion.",
+  "missing-start": "No recorded first start in status history.",
 };
 
 function durationDisplay(duration: TaskDurationResult): {
@@ -35,29 +35,29 @@ function durationDisplay(duration: TaskDurationResult): {
   switch (duration.kind) {
     case "completed":
       return {
-        value: formatDuration(duration.milliseconds),
-        interrupted: duration.interrupted,
         explanation: duration.interrupted
           ? "Returned to todo or backlog after starting. Excluded from median and average."
           : "First start to last done. Includes review time and the reopened period.",
+        interrupted: duration.interrupted,
+        value: formatDuration(duration.milliseconds),
       };
     case "unfinished":
       return {
-        value: { compact: "Not completed" },
-        interrupted: duration.interrupted,
         explanation: "Shown when the task is done. No live timer.",
+        interrupted: duration.interrupted,
+        value: { compact: "Not completed" },
       };
     case "excluded":
       return {
-        value: { compact: "Excluded" },
-        interrupted: duration.interrupted,
         explanation: "Canceled tasks have no duration and are excluded from median and average.",
+        interrupted: duration.interrupted,
+        value: { compact: "Excluded" },
       };
     case "unavailable":
       return {
-        value: { compact: "Duration unavailable" },
-        interrupted: duration.interrupted,
         explanation: unavailableReasons[duration.reason],
+        interrupted: duration.interrupted,
+        value: { compact: "Duration unavailable" },
       };
   }
 }
@@ -71,8 +71,8 @@ export const TaskDurationStrip = ({
 }) => {
   const display = pendingStatus
     ? {
-        value: { compact: "Awaiting status save" },
         explanation: "Duration updates after the status is saved.",
+        value: { compact: "Awaiting status save" },
       }
     : durationDisplay(duration);
   return (

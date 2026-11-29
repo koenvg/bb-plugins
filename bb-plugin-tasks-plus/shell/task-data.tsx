@@ -43,9 +43,18 @@ function createSessionData(rpc: Rpc) {
   }, readTasksRefreshGeneration);
   const labels = new Map<string, ReturnType<typeof createTaskInventory<Label[]>>>();
   return {
-    previews,
-    projects,
-    presets,
+    dispose() {
+      previews.dispose();
+      projects.dispose();
+      presets.dispose();
+      labels.forEach((resource) => resource.dispose());
+      labels.clear();
+    },
+    invalidateInventories() {
+      projects.invalidate();
+      presets.invalidate();
+      labels.forEach((resource) => resource.invalidate());
+    },
     labels(projectId: string) {
       let resource = labels.get(projectId);
       if (!resource) {
@@ -57,18 +66,9 @@ function createSessionData(rpc: Rpc) {
       }
       return resource;
     },
-    invalidateInventories() {
-      projects.invalidate();
-      presets.invalidate();
-      labels.forEach((resource) => resource.invalidate());
-    },
-    dispose() {
-      previews.dispose();
-      projects.dispose();
-      presets.dispose();
-      labels.forEach((resource) => resource.dispose());
-      labels.clear();
-    },
+    presets,
+    previews,
+    projects,
   };
 }
 const TaskDataContext = createContext<ReturnType<typeof createSessionData> | null>(null);
@@ -186,8 +186,8 @@ export function useSessionProjects() {
   const resource = useSessionData().projects;
   return {
     ...useInventory(resource),
-    revision: resource.readRevision(),
     readRevision: resource.readRevision,
+    revision: resource.readRevision(),
   };
 }
 function createLabelGroup(
@@ -197,15 +197,19 @@ function createLabelGroup(
   const resources = projectIds.map((id) => data.labels(id));
   let last = resources.map((resource) => resource.read());
   const combine = () => ({
+    current: last.every((state) => state.current),
     data: last.every((state) => state.data !== undefined)
       ? last.flatMap((state) => state.data ?? [])
       : undefined,
     error: last.find((state) => state.error)?.error ?? null,
     isLoading: last.some((state) => state.isLoading),
-    current: last.every((state) => state.current),
   });
   let snapshot = combine();
   return {
+    invalidate: () => resources.forEach((resource) => resource.invalidate()),
+    load: async () => {
+      await Promise.all(resources.map((resource) => resource.load()));
+    },
     read() {
       const next = resources.map((resource) => resource.read());
       if (next.some((state, index) => state !== last[index])) {
@@ -218,10 +222,6 @@ function createLabelGroup(
       const releases = resources.map((resource) => resource.subscribe(listener));
       return () => releases.forEach((release) => release());
     },
-    load: async () => {
-      await Promise.all(resources.map((resource) => resource.load()));
-    },
-    invalidate: () => resources.forEach((resource) => resource.invalidate()),
   };
 }
 

@@ -48,12 +48,12 @@ export function readFullTicket(document, readNativeTicket) {
   );
   return {
     ...state,
-    rowVisible,
-    rowTitle: document.querySelector('[data-selected="true"] .task-list-title')?.textContent,
     descriptionText: [...(description?.querySelectorAll("h2,p,li") ?? [])]
       .filter((node) => node.tagName !== "LI" || !node.querySelector("p"))
       .map((node) => node.textContent)
       .join(" "),
     linkHref: description?.querySelector("a")?.getAttribute("href"),
+    rowTitle: document.querySelector('[data-selected="true"] .task-list-title')?.textContent,
+    rowVisible,
   };
 }

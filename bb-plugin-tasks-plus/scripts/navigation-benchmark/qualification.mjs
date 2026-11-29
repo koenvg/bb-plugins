@@ -9,7 +9,7 @@ export function createWarmthLedger({ now, expectedRevisions }) {
   const errors = [];
   const messageTypes = {};
   function invalidate(reason, channel = null) {
-    invalidations.push({ epoch: (epoch += 1), time: now(), reason, channel });
+    invalidations.push({ channel, epoch: (epoch += 1), reason, time: now() });
   }
   function inspect(key) {
     const entry = entries.get(key);
@@ -17,48 +17,55 @@ export function createWarmthLedger({ now, expectedRevisions }) {
       entry && entry.epoch === epoch && entry.revision === expectedRevisions[key],
     );
     return {
-      key,
-      epoch,
-      previsited: Boolean(entry),
-      current,
-      revision: entry?.revision ?? null,
       classification: current ? "warm" : "cold",
+      current,
+      epoch,
+      key,
+      previsited: Boolean(entry),
+      revision: entry?.revision ?? null,
     };
   }
   return {
-    invalidate,
-    inspect,
     beginRead(key) {
-      return { id: (nextRead += 1), key, epoch, startTime: now() };
+      return { epoch, id: (nextRead += 1), key, startTime: now() };
     },
     confirm(token, revision) {
       const accepted = token.epoch === epoch && revision === expectedRevisions[token.key];
-      reads.push({ ...token, revision, endTime: now(), accepted });
+      reads.push({ ...token, accepted, endTime: now(), revision });
       if (revision !== expectedRevisions[token.key]) {
         errors.push({
-          key: token.key,
-          expected: expectedRevisions[token.key],
           actual: revision,
+          expected: expectedRevisions[token.key],
+          key: token.key,
           reason: "Dataset revision changed.",
         });
       }
       // A stale completion is recorded, but cannot replace a newer current entry.
       const previous = entries.get(token.key);
       if (!previous || token.id >= previous.id) {
-        entries.set(token.key, { id: token.id, epoch: accepted ? epoch : -1, revision });
+        entries.set(token.key, { epoch: accepted ? epoch : -1, id: token.id, revision });
       }
-    },
-    failedRead(token, reason) {
-      reads.push({ ...token, endTime: now(), accepted: false, reason });
-    },
-    mutation(method) {
-      mutations.push({ method, time: now() });
-      invalidate("mutation-attempt");
     },
     coverageError(reason) {
       errors.push({ reason, time: now() });
       invalidate("coverage-error");
     },
+    export() {
+      return {
+        entries: Object.fromEntries([...entries].map(([key]) => [key, inspect(key)])),
+        epoch,
+        errors: [...errors],
+        invalidations: [...invalidations],
+        messageTypes: { ...messageTypes },
+        mutations: [...mutations],
+        reads: [...reads],
+      };
+    },
+    failedRead(token, reason) {
+      reads.push({ ...token, accepted: false, endTime: now(), reason });
+    },
+    inspect,
+    invalidate,
     message(message) {
       const type = String(message?.type ?? "unknown");
       messageTypes[type] = (messageTypes[type] ?? 0) + 1;
@@ -70,34 +77,27 @@ export function createWarmthLedger({ now, expectedRevisions }) {
         invalidate("plugin-signal", message.channel);
       }
     },
+    mutation(method) {
+      mutations.push({ method, time: now() });
+      invalidate("mutation-attempt");
+    },
     qualify(before) {
       const after = inspect(before.key);
       const invalidatedDuringMovement = before.epoch !== epoch;
       return {
         ...before,
+        classification:
+          before.current && !invalidatedDuringMovement && after.current ? "warm" : "cold",
         currentAtEnd: after.current,
         epochAtEnd: epoch,
         invalidatedDuringMovement,
-        classification:
-          before.current && !invalidatedDuringMovement && after.current ? "warm" : "cold",
-      };
-    },
-    export() {
-      return {
-        epoch,
-        entries: Object.fromEntries([...entries].map(([key]) => [key, inspect(key)])),
-        reads: [...reads],
-        invalidations: [...invalidations],
-        mutations: [...mutations],
-        errors: [...errors],
-        messageTypes: { ...messageTypes },
       };
     },
   };
 }
 
 export function installQualificationObservers(win, expectedRevisions) {
-  const ledger = createWarmthLedger({ now: () => win.performance.now(), expectedRevisions });
+  const ledger = createWarmthLedger({ expectedRevisions, now: () => win.performance.now() });
   const OriginalSocket = win.WebSocket;
   const originalFetch = win.fetch;
   const pending = new Set();
@@ -200,9 +200,6 @@ export function installQualificationObservers(win, expectedRevisions) {
     }
   });
   return {
-    ledger,
-    settle: () => Promise.all(pending),
-    sockets: () => sockets,
     dispose() {
       if (disposed) {
         return;
@@ -218,5 +215,8 @@ export function installQualificationObservers(win, expectedRevisions) {
         win.WebSocket = OriginalSocket;
       }
     },
+    ledger,
+    settle: () => Promise.all(pending),
+    sockets: () => sockets,
   };
 }

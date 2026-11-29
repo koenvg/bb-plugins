@@ -61,9 +61,9 @@ function useCreatorThreadMetadata(threadId: Task["createdByThreadId"]): CreatorM
       }
       return {
         kind: "available",
+        lifecycle: thread.deletedAt ? "deleted" : thread.archivedAt ? "archived" : "not-archived",
         threadId,
         title: [thread.title, thread.titleFallback].find((title) => title?.trim()) ?? null,
-        lifecycle: thread.deletedAt ? "deleted" : thread.archivedAt ? "archived" : "not-archived",
       };
     },
     ["tasks:changed", "threads:changed"],
@@ -294,8 +294,8 @@ export const DependencySections = ({
     [requested],
   );
   const catalog: CandidateCatalog = {
-    isLoading: allTasks.isLoading,
     error: allTasks.error,
+    isLoading: allTasks.isLoading,
     request: () => setRequested(true),
     retry: allTasks.refresh,
   };
@@ -311,8 +311,8 @@ export const DependencySections = ({
   const link = async (blockerTaskId: string, blockedTaskId: string) => {
     try {
       const result = await rpc.call("addTaskDependency", {
-        blockerTaskId,
         blockedTaskId,
+        blockerTaskId,
       });
       if (!result.ok) {
         onError(result.error.message);
@@ -326,7 +326,7 @@ export const DependencySections = ({
 
   const unlink = async (blockerTaskId: string, blockedTaskId: string) => {
     try {
-      await rpc.call("removeTaskDependency", { blockerTaskId, blockedTaskId });
+      await rpc.call("removeTaskDependency", { blockedTaskId, blockerTaskId });
       onChanged();
     } catch (error) {
       onError(errorMessage(error));

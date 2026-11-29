@@ -44,8 +44,8 @@ interface MenuControl {
 
 function menuProps(control: MenuControl, menu: DetailMenu) {
   return {
-    open: control.openMenu === menu,
     onOpenChange: (open: boolean) => control.onOpenMenuChange(open ? menu : null),
+    open: control.openMenu === menu,
   };
 }
 
@@ -276,9 +276,9 @@ const DispatchTargetMenu = ({
   const [saving, setSaving] = useState(false);
   const linkedBbProjectId = project.linkedBbProjectId;
   const linkedName = bbProjects.find((candidate) => candidate.id === linkedBbProjectId)?.name;
-  const [draft, setDraft] = useState({ open, linkedBbProjectId, selection: linkedBbProjectId });
+  const [draft, setDraft] = useState({ linkedBbProjectId, open, selection: linkedBbProjectId });
   if (open !== draft.open || linkedBbProjectId !== draft.linkedBbProjectId) {
-    setDraft({ open, linkedBbProjectId, selection: open ? linkedBbProjectId : draft.selection });
+    setDraft({ linkedBbProjectId, open, selection: open ? linkedBbProjectId : draft.selection });
   }
 
   const save = async (linkedId: string | null) => {
@@ -287,10 +287,8 @@ const DispatchTargetMenu = ({
     }
     setSaving(true);
     try {
-      await rpc.call("updateProject", {
-        projectId: project.id,
-        linkedBbProjectId: linkedId,
-      });
+      const projectAddress = { projectId: project.id };
+      await rpc.call("updateProject", { ...projectAddress, linkedBbProjectId: linkedId });
       onOpenChange(false);
     } catch (saveError) {
       setSaving(false);

@@ -33,7 +33,7 @@ interface EligibleTask {
 
 function measures(values: number[]): StatsMeasures {
   if (values.length === 0) {
-    return { count: 0, medianMs: null, averageMs: null };
+    return { averageMs: null, count: 0, medianMs: null };
   }
   values.sort((a, b) => a - b);
   const middle = Math.floor(values.length / 2);
@@ -43,15 +43,15 @@ function measures(values: number[]): StatsMeasures {
     throw new Error("Missing midpoint value");
   }
   return {
+    averageMs: values.reduce((total, value) => total + value, 0) / values.length,
     count: values.length,
     medianMs: values.length % 2 ? upper : (lower + upper) / 2,
-    averageMs: values.reduce((total, value) => total + value, 0) / values.length,
   };
 }
 
 function durationRow(task: StatsTaskInput, milliseconds: number): StatsDurationRow {
   const { id, key, title, projectId, priority } = task;
-  return { id, key, title, projectId, priority, milliseconds };
+  return { id, key, milliseconds, priority, projectId, title };
 }
 
 function rank(a: StatsDurationRow, b: StatsDurationRow): number {
@@ -70,7 +70,7 @@ export function aggregateTaskStats(
   for (const task of tasks) {
     const duration = calculateTaskDuration(task);
     if (duration.statisticsEligible) {
-      eligible.push({ task, duration });
+      eligible.push({ duration, task });
     } else if (duration.kind === "completed") {
       interrupted.push(durationRow(task, duration.milliseconds));
     } else if (duration.kind === "excluded") {
@@ -90,26 +90,26 @@ export function aggregateTaskStats(
     byPriority.set(task.priority, priorityValues);
   }
   return {
-    summary: measures(eligible.map(({ duration }) => duration.milliseconds)),
-    byProject: projects.map(({ id, name, color }) => ({
-      id,
-      name,
-      color,
-      ...measures(byProject.get(id) ?? []),
-    })),
     byPriority: TASK_PRIORITIES.map((priority) => ({
       priority,
       ...measures(byPriority.get(priority) ?? []),
     })),
-    slowest: eligible
-      .map(({ task, duration }) => durationRow(task, duration.milliseconds))
-      .sort(rank)
-      .slice(0, 5),
+    byProject: projects.map(({ id, name, color }) => ({
+      color,
+      id,
+      name,
+      ...measures(byProject.get(id) ?? []),
+    })),
+    canceledCount,
     interrupted: {
       count: interrupted.length,
       ...(includeInterrupted ? { tasks: interrupted.sort(rank) } : {}),
     },
-    canceledCount,
+    slowest: eligible
+      .map(({ task, duration }) => durationRow(task, duration.milliseconds))
+      .sort(rank)
+      .slice(0, 5),
+    summary: measures(eligible.map(({ duration }) => duration.milliseconds)),
     unavailableCompletedCount,
   };
 }

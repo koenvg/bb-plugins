@@ -36,5 +36,5 @@ export function usePropertyMenuFocus(open: boolean) {
       trigger.focus();
     }
   };
-  return { triggerRef, contentRef, onOpenAutoFocus, onCloseAutoFocus };
+  return { contentRef, onCloseAutoFocus, onOpenAutoFocus, triggerRef };
 }

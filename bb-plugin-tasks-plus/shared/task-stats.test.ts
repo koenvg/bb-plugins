@@ -3,8 +3,8 @@ import { aggregateTaskStats } from "./task-stats.js";
 import type { StatsTaskInput } from "./task-stats.js";
 
 const projects = [
-  { id: "a", name: "Alpha", color: "blue" },
-  { id: "b", name: "Beta", color: "green" },
+  { color: "blue", id: "a", name: "Alpha" },
+  { color: "green", id: "b", name: "Beta" },
 ];
 
 function task(
@@ -15,17 +15,17 @@ function task(
   return {
     id,
     key: `A-${id}`,
-    title: id,
-    projectId: "a",
     priority: "none",
+    projectId: "a",
     status: "done",
+    title: id,
     transitions: [
-      { id: 1, fromStatus: "todo", toStatus: "in_progress", changedAt: new Date(0).toISOString() },
+      { changedAt: new Date(0).toISOString(), fromStatus: "todo", id: 1, toStatus: "in_progress" },
       {
-        id: 2,
-        fromStatus: "in_progress",
-        toStatus: "done",
         changedAt: new Date(milliseconds).toISOString(),
+        fromStatus: "in_progress",
+        id: 2,
+        toStatus: "done",
       },
     ],
     ...extra,
@@ -34,11 +34,11 @@ function task(
 
 describe("task statistics", () => {
   it.each([
-    [[], { count: 0, medianMs: null, averageMs: null }],
-    [[0], { count: 1, medianMs: 0, averageMs: 0 }],
-    [[12], { count: 1, medianMs: 12, averageMs: 12 }],
-    [[2, 10, 3], { count: 3, medianMs: 3, averageMs: 5 }],
-    [[1, 3, 7, 13], { count: 4, medianMs: 5, averageMs: 6 }],
+    [[], { averageMs: null, count: 0, medianMs: null }],
+    [[0], { averageMs: 0, count: 1, medianMs: 0 }],
+    [[12], { averageMs: 12, count: 1, medianMs: 12 }],
+    [[2, 10, 3], { averageMs: 5, count: 3, medianMs: 3 }],
+    [[1, 3, 7, 13], { averageMs: 6, count: 4, medianMs: 5 }],
   ])("computes literal measures for %j", (values, expected) => {
     expect(
       aggregateTaskStats(
@@ -52,18 +52,18 @@ describe("task statistics", () => {
     const interrupted = task("interrupted", 100, {
       transitions: [
         {
-          id: 1,
-          fromStatus: "todo",
-          toStatus: "in_progress",
           changedAt: new Date(0).toISOString(),
+          fromStatus: "todo",
+          id: 1,
+          toStatus: "in_progress",
         },
         {
-          id: 2,
-          fromStatus: "in_progress",
-          toStatus: "todo",
           changedAt: new Date(20).toISOString(),
+          fromStatus: "in_progress",
+          id: 2,
+          toStatus: "todo",
         },
-        { id: 3, fromStatus: "todo", toStatus: "done", changedAt: new Date(100).toISOString() },
+        { changedAt: new Date(100).toISOString(), fromStatus: "todo", id: 3, toStatus: "done" },
       ],
     });
     const inputs = [
@@ -76,9 +76,9 @@ describe("task statistics", () => {
     const hidden = aggregateTaskStats(inputs, projects);
     const shown = aggregateTaskStats(inputs, projects, true);
     expect(hidden).toMatchObject({
-      summary: { count: 1, medianMs: 10, averageMs: 10 },
-      interrupted: { count: 1 },
       canceledCount: 1,
+      interrupted: { count: 1 },
+      summary: { averageMs: 10, count: 1, medianMs: 10 },
       unavailableCompletedCount: 1,
     });
     expect(hidden.interrupted.tasks).toBeUndefined();
@@ -86,10 +86,10 @@ describe("task statistics", () => {
       {
         id: "interrupted",
         key: "A-interrupted",
-        title: "interrupted",
-        projectId: "a",
-        priority: "none",
         milliseconds: 100,
+        priority: "none",
+        projectId: "a",
+        title: "interrupted",
       },
     ]);
     expect({ ...shown, interrupted: hidden.interrupted }).toEqual(hidden);
@@ -99,12 +99,12 @@ describe("task statistics", () => {
   it("returns only compact project metadata even when callers pass full projects", () => {
     const fullProjects = projects.map((project) => ({
       ...project,
-      prefix: "PRIVATE",
       nextTaskNumber: 123,
+      prefix: "PRIVATE",
     }));
     expect(aggregateTaskStats([task("one", 4)], fullProjects).byProject).toEqual([
-      { id: "a", name: "Alpha", color: "blue", count: 1, medianMs: 4, averageMs: 4 },
-      { id: "b", name: "Beta", color: "green", count: 0, medianMs: null, averageMs: null },
+      { averageMs: 4, color: "blue", count: 1, id: "a", medianMs: 4, name: "Alpha" },
+      { averageMs: null, color: "green", count: 0, id: "b", medianMs: null, name: "Beta" },
     ]);
   });
 
@@ -116,23 +116,23 @@ describe("task statistics", () => {
         task("d", 8),
         task("c", 8),
         task("b", 8),
-        task("a", 8, { projectId: "b", priority: "urgent" }),
+        task("a", 8, { priority: "urgent", projectId: "b" }),
         task("g", 0, { priority: "high" }),
       ],
       projects,
     );
-    expect(result.summary).toEqual({ count: 7, medianMs: 8, averageMs: 48 / 7 });
+    expect(result.summary).toEqual({ averageMs: 48 / 7, count: 7, medianMs: 8 });
     expect(result.slowest.map((row) => row.id)).toEqual(["a", "b", "c", "d", "e"]);
     expect(result.byProject).toEqual([
-      { ...projects[0], count: 6, medianMs: 8, averageMs: 40 / 6 },
-      { ...projects[1], count: 1, medianMs: 8, averageMs: 8 },
+      { ...projects[0], averageMs: 40 / 6, count: 6, medianMs: 8 },
+      { ...projects[1], averageMs: 8, count: 1, medianMs: 8 },
     ]);
     expect(result.byPriority).toEqual([
-      { priority: "urgent", count: 1, medianMs: 8, averageMs: 8 },
-      { priority: "high", count: 1, medianMs: 0, averageMs: 0 },
-      { priority: "medium", count: 0, medianMs: null, averageMs: null },
-      { priority: "low", count: 0, medianMs: null, averageMs: null },
-      { priority: "none", count: 5, medianMs: 8, averageMs: 8 },
+      { averageMs: 8, count: 1, medianMs: 8, priority: "urgent" },
+      { averageMs: 0, count: 1, medianMs: 0, priority: "high" },
+      { averageMs: null, count: 0, medianMs: null, priority: "medium" },
+      { averageMs: null, count: 0, medianMs: null, priority: "low" },
+      { averageMs: 8, count: 5, medianMs: 8, priority: "none" },
     ]);
   });
 });

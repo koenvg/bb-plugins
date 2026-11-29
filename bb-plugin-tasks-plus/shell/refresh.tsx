@@ -149,11 +149,11 @@ export function useTasksRefreshSource(): TasksRefreshState {
 
   return useMemo(
     () => ({
+      beginGenerationWork,
+      endGenerationWork,
       generation: snapshot.generation,
       isRefreshing: snapshot.isRefreshing,
       refresh: requestRefresh,
-      beginGenerationWork,
-      endGenerationWork,
     }),
     [snapshot],
   );

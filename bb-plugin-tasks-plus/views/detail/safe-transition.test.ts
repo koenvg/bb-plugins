@@ -9,7 +9,7 @@ function setup() {
   const edit = createTaskEditSession("A", { save, schedule: () => () => {} });
   const transition = createSafeTaskTransition();
   transition.register(edit);
-  return { transition, edit, save, resolve };
+  return { edit, resolve, save, transition };
 }
 
 const diagnostic =
@@ -153,14 +153,14 @@ describe("reentrant safe task transitions", () => {
       unsubscribe();
       nested = transition.request(replacement);
     });
-    resolve({ ok: false, errorMessage: "Cannot save" });
+    resolve({ errorMessage: "Cannot save", ok: false });
     expect(await flight).toBe(false);
     expect(nested).toBe(flight);
     expect(await nested).toBe(false);
     expect(original).not.toHaveBeenCalled();
     expect(replacement).not.toHaveBeenCalled();
     expect(save).toHaveBeenCalledOnce();
-    expect(edit.getSnapshot()).toMatchObject({ pending: true, draft: { title: "draft" } });
+    expect(edit.getSnapshot()).toMatchObject({ draft: { title: "draft" }, pending: true });
     expect(await transition.retry()).toBe(true);
     expect(replacement).toHaveBeenCalledOnce();
     await transition.retry();

@@ -22,7 +22,6 @@ export function readNativeTicket(document) {
   const heading = detail?.querySelector('textarea[aria-label="Task title"]');
   const description = detail?.querySelector('.bb-tasks-editor[data-variant="doc"] .tiptap');
   return {
-    rowKey: rows.length === 1 ? rows[0].dataset.taskKey : null,
     detailKey: detail?.dataset.detailKey,
     heading: heading?.value,
     marker: description?.querySelector("h2")?.textContent,
@@ -31,6 +30,7 @@ export function readNativeTicket(document) {
       description?.querySelector("ul") &&
       description?.querySelector("a"),
     ),
+    rowKey: rows.length === 1 ? rows[0].dataset.taskKey : null,
     visible: visible(heading) && visible(description),
   };
 }
@@ -67,16 +67,18 @@ export function createProbe({
       }
     };
   }
+  const resourceEntry = ({ name, startTime, duration }) =>
+    Object.fromEntries([
+      ["name", name],
+      ["startTime", startTime],
+      ["duration", duration],
+    ]);
   function collect(type, target) {
     if (!win.PerformanceObserver?.supportedEntryTypes.includes(type)) {
       return false;
     }
     const observer = new win.PerformanceObserver((list) =>
-      target.push(
-        ...list
-          .getEntries()
-          .map((e) => ({ name: e.name, startTime: e.startTime, duration: e.duration })),
-      ),
+      target.push(...list.getEntries().map(resourceEntry)),
     );
     observer.observe({ type });
     observers.push({ observer, target });
@@ -96,13 +98,15 @@ export function createProbe({
     win.performance.mark?.(`bbp60-${samples.length}-end`);
     samples.push({
       ...active,
-      status,
-      reason,
-      rowKey: state.rowKey,
-      detailKey: state.detailKey,
-      latencyMs: end - active.startTime,
-      blankMs: active.blankMs,
-      endTime: end,
+      ...Object.fromEntries([
+        ["status", status],
+        ["reason", reason],
+        ["rowKey", state.rowKey],
+        ["detailKey", state.detailKey],
+        ["latencyMs", end - active.startTime],
+        ["blankMs", active.blankMs],
+        ["endTime", end],
+      ]),
     });
     active = null;
   }
@@ -163,11 +167,13 @@ export function createProbe({
     const startTime = win.performance.now();
     active = {
       ...armed,
-      arrow: event.key,
-      startTime,
-      lastFrame: startTime,
-      readyAt: null,
-      blankMs: 0,
+      ...Object.fromEntries([
+        ["arrow", event.key],
+        ["startTime", startTime],
+        ["lastFrame", startTime],
+        ["readyAt", null],
+        ["blankMs", 0],
+      ]),
     };
     win.performance.mark?.(`bbp60-${samples.length}-start`);
     armed = null;
@@ -175,7 +181,6 @@ export function createProbe({
   }
   win.addEventListener("keydown", keydown, true);
   return {
-    samples,
     arm(sample) {
       if (disposed || active || armed) {
         throw new Error("Probe disposed or movement still pending.");
@@ -191,16 +196,6 @@ export function createProbe({
       }
       armed = { ...sample };
     },
-    export() {
-      return {
-        mode,
-        viewport: [win.innerWidth, win.innerHeight],
-        samples: [...samples],
-        longTasks: longTasksSupported ? [...longTasks] : null,
-        requests: resourcesSupported ? [...requests] : null,
-        dateWork: mode === "profile" ? { calls: dateCalls, durationMs: dateMs } : null,
-      };
-    },
     dispose() {
       if (disposed) {
         return;
@@ -212,16 +207,23 @@ export function createProbe({
       armed = null;
       win.removeEventListener("keydown", keydown, true);
       for (const { observer, target } of observers) {
-        target.push(
-          ...observer
-            .takeRecords()
-            .map((e) => ({ name: e.name, startTime: e.startTime, duration: e.duration })),
-        );
+        target.push(...observer.takeRecords().map(resourceEntry));
         observer.disconnect();
       }
       if (mode === "profile") {
         Date.prototype.toLocaleDateString = originalDate;
       }
     },
+    export() {
+      return Object.fromEntries([
+        ["mode", mode],
+        ["viewport", [win.innerWidth, win.innerHeight]],
+        ["samples", [...samples]],
+        ["longTasks", longTasksSupported ? [...longTasks] : null],
+        ["requests", resourcesSupported ? [...requests] : null],
+        ["dateWork", mode === "profile" ? { calls: dateCalls, durationMs: dateMs } : null],
+      ]);
+    },
+    samples,
   };
 }

@@ -12,21 +12,21 @@ for (const width of [1280, 390]) {
         imageRequests.push(request.url());
       }
     });
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ height: 900, width });
     await page.goto("/tests/preview.html?state=navigation");
     const attachment = page.getByRole("button", {
-      name: "investigation-with-a-long-filename-and-important-observations.MARKDOWN",
       exact: true,
+      name: "investigation-with-a-long-filename-and-important-observations.MARKDOWN",
     });
     await attachment.click();
     const outer = page.getByRole("dialog", {
       name: "investigation-with-a-long-filename-and-important-observations.MARKDOWN",
     });
-    const trigger = outer.getByRole("button", { name: "Enlarge image: Remote chart", exact: true });
+    const trigger = outer.getByRole("button", { exact: true, name: "Enlarge image: Remote chart" });
     await expect(trigger).toBeEnabled();
     await trigger.focus();
     await page.keyboard.press("Enter");
-    const viewer = page.getByRole("dialog", { name: "Image preview: Remote chart", exact: true });
+    const viewer = page.getByRole("dialog", { exact: true, name: "Image preview: Remote chart" });
     await expect(viewer).toBeVisible();
     expect(await viewer.evaluate((element) => !!element.closest(".attachment-preview-body"))).toBe(
       true,
@@ -70,7 +70,7 @@ for (const width of [1280, 390]) {
     await close.click();
     await expect(trigger).toBeFocused();
     await trigger.click();
-    await viewer.click({ position: { x: -10, y: -10 }, force: true });
+    await viewer.click({ force: true, position: { x: -10, y: -10 } });
     await expect(viewer).toHaveCount(0);
     await expect(outer).toBeVisible();
     await page.keyboard.press("Escape");
@@ -83,7 +83,7 @@ for (const width of [1280, 390]) {
     await expect(viewer).toBeVisible();
     await page.evaluate(() => window.dispatchEvent(new Event("fixture-remove")));
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Attach file", exact: true })).toBeFocused();
+    await expect(page.getByRole("button", { exact: true, name: "Attach file" })).toBeFocused();
   });
 }
 const filename = "investigation-with-a-long-filename-and-important-observations.MARKDOWN";
@@ -100,19 +100,19 @@ for (const width of [1280, 390]) {
       if (request.url().includes("/tests/assets/") || request.url().includes("private-image")) {
         pendingHeaders.push(
           request.allHeaders().then((headers) => {
-            return void requests.push({ url: request.url(), headers });
+            return void requests.push({ headers, url: request.url() });
           }),
         );
       }
     });
     await context.addCookies([
       {
-        name: "fixture-auth",
-        value: "must-not-send",
         domain: "localhost",
+        name: "fixture-auth",
         path: "/",
-        secure: true,
         sameSite: "None",
+        secure: true,
+        value: "must-not-send",
       },
     ]);
     const result = await context.cookies(remoteOrigin);
@@ -127,8 +127,8 @@ for (const width of [1280, 390]) {
     await controlPage.close();
     await context.route("https://example.org/**", (route) =>
       route.fulfill({
-        contentType: "text/html",
         body: "<title>Native destination fixture</title><p>External guide</p>",
+        contentType: "text/html",
       }),
     );
     await page.addInitScript(() => {
@@ -150,24 +150,24 @@ for (const width of [1280, 390]) {
         revoke(url);
       };
     });
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ height: 900, width });
     await page.goto("/tests/preview.html?state=navigation");
     await page.getByLabel("Task draft").fill("Keep the task draft");
     await page.evaluate(() => scrollTo(0, 80));
     const outerScroll = await page.evaluate(() => scrollY);
-    const trigger = page.getByRole("button", { name: filename, exact: true });
+    const trigger = page.getByRole("button", { exact: true, name: filename });
     await trigger.focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: filename });
-    const image = dialog.getByRole("img", { name: "Remote chart", exact: true });
+    const image = dialog.getByRole("img", { exact: true, name: "Remote chart" });
     await expect(image).toHaveJSProperty("naturalWidth", 800);
     const shape = await image.evaluate((element: HTMLImageElement) => ({
-      width: element.width,
       height: element.height,
-      naturalWidth: element.naturalWidth,
-      naturalHeight: element.naturalHeight,
       maxWidth: getComputedStyle(element).maxWidth,
+      naturalHeight: element.naturalHeight,
+      naturalWidth: element.naturalWidth,
       source: element.src,
+      width: element.width,
     }));
     expect(shape.naturalHeight).toBe(400);
     expect(shape.height / shape.width).toBeCloseTo(0.5, 2);
@@ -215,9 +215,9 @@ for (const width of [1280, 390]) {
     const outline = dialog.getByRole("navigation", { name: "Document sections" });
     await expect(outline.getByRole("link", { name: "Café bold code" })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`navigation-images-${width}.png`) });
-    const target = dialog.getByRole("heading", { name: "Findings", exact: true }).first();
+    const target = dialog.getByRole("heading", { exact: true, name: "Findings" }).first();
     await dialog
-      .getByRole("link", { name: "Local findings", exact: true })
+      .getByRole("link", { exact: true, name: "Local findings" })
       .click({ modifiers: ["ControlOrMeta"] });
     await expect(target).toBeFocused();
     expect(context.pages().length).toBe(1);
@@ -229,33 +229,33 @@ for (const width of [1280, 390]) {
     await dialog.locator(".attachment-preview-body").evaluate((element) => {
       element.scrollTop = 0;
     });
-    await outline.getByRole("link", { name: "Findings-1", exact: true }).focus();
+    await outline.getByRole("link", { exact: true, name: "Findings-1" }).focus();
     await page.keyboard.press("Enter");
-    await expect(dialog.getByRole("heading", { name: "Findings-1", exact: true })).toBeFocused();
+    await expect(dialog.getByRole("heading", { exact: true, name: "Findings-1" })).toBeFocused();
     const created: string[] = JSON.parse(
       (await page.locator("html").getAttribute("data-created-blobs")) || "[]",
     );
     expect(created.length).toBe(2);
-    await dialog.getByRole("button", { name: "Raw", exact: true }).click();
+    await dialog.getByRole("button", { exact: true, name: "Raw" }).click();
     await expect(dialog.getByRole("navigation")).toHaveCount(0);
     const revoked: string[] = JSON.parse(
       (await page.locator("html").getAttribute("data-revoked-blobs")) || "[]",
     );
     expect(revoked.sort()).toEqual(created.sort());
-    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await dialog.getByRole("button", { exact: true, name: "Close" }).click();
     await expect(trigger).toBeFocused();
     await expect(page.getByLabel("Task draft")).toHaveValue("Keep the task draft");
     await expect(page.getByLabel("Task shortcut count")).toHaveText("0");
     expect(errors).toEqual([]);
     await testInfo.attach("network-and-image-shape", {
+      body: JSON.stringify({ created, fixtureOnly: true, requests, revoked, shape }),
       contentType: "application/json",
-      body: JSON.stringify({ requests, shape, created, revoked, fixtureOnly: true }),
     });
   });
 }
 test("BB URL refusal is readable without browser navigation", async ({ page }) => {
   await page.goto("/tests/preview.html?state=navigation&open=fail");
-  await page.getByRole("button", { name: filename, exact: true }).click();
+  await page.getByRole("button", { exact: true, name: filename }).click();
   const dialog = page.getByRole("dialog", { name: filename });
   await dialog.getByRole("link", { name: "External guide" }).click();
   await expect(dialog.getByRole("status")).toHaveText("Link could not be opened.");
@@ -270,7 +270,7 @@ for (const activation of ["modifier", "middle"]) {
   }) => {
     const destination = `${remoteOrigin}/tests/native-destination.html`;
     await page.goto("/tests/preview.html?state=navigation");
-    await page.getByRole("button", { name: filename, exact: true }).click();
+    await page.getByRole("button", { exact: true, name: filename }).click();
     await page.evaluate(() => {
       for (const type of ["click", "auxclick"]) {
         document.addEventListener(type, (event) => {

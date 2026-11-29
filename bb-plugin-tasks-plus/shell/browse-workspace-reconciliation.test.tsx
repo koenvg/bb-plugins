@@ -28,7 +28,7 @@ const title = (slot: ReturnType<typeof setup>) => slot.getByRole("textbox", { na
 async function cleared(slot: ReturnType<typeof setup>) {
   await waitFor(() =>
     expect(slot.inspection.navigateCalls.at(-1)).toMatchObject({
-      options: { subPath: "all", replace: true },
+      options: { replace: true, subPath: "all" },
     }),
   );
   await acceptNavigation(slot);
@@ -37,9 +37,9 @@ async function cleared(slot: ReturnType<typeof setup>) {
 }
 function statusFilter() {
   storeListPreference("all", {
-    filters: { statuses: ["todo"], priorities: [], labelNames: [] },
-    sort: "priority",
     collapsedStatuses: [],
+    filters: { labelNames: [], priorities: [], statuses: ["todo"] },
+    sort: "priority",
   });
 }
 const parent = { ...(tasks[0] ?? missingValue("Expected tasks[0]")), status: "done" as const };
@@ -52,12 +52,12 @@ const nested = [parent, child, tasks[2] ?? missingValue("Expected tasks[2]")];
 function nestedRpc(raw: unknown) {
   const input = rpcInput(raw);
   return {
+    nextCursor: null,
     tasks: input.parentTaskId
       ? []
       : input.statuses
         ? [child, tasks[2] ?? missingValue("Expected tasks[2]")]
         : nested,
-    nextCursor: null,
   };
 }
 
@@ -65,8 +65,8 @@ describe("ongoing browse selection", () => {
   it("selects a child without changing custom sort, dimmed parent grouping or counts, then clears on collapse", async () => {
     statusFilter();
     const slot = setup("all?task=TSK-2", {
-      listTasks: nestedRpc,
       getTaskByKey: () => ({ task: child }),
+      listTasks: nestedRpc,
     });
     await slot.findByRole("textbox", { name: "Task title" });
     expect(keys(slot)).toEqual(["TSK-3", "TSK-1", "TSK-2"]);
@@ -91,8 +91,8 @@ describe("ongoing browse selection", () => {
   it("retains a visible dimmed parent through sort changes without changing group counts", async () => {
     statusFilter();
     const slot = setup("all?task=TSK-1", {
-      listTasks: nestedRpc,
       getTaskByKey: () => ({ task: parent }),
+      listTasks: nestedRpc,
     });
     await slot.findByRole("textbox", { name: "Task title" });
     expect(row(slot, 1).getAttribute("aria-current")).toBe("true");
@@ -110,9 +110,9 @@ describe("ongoing browse selection", () => {
     expect(slot.getByText("2 tasks")).toBeTruthy();
   });
   it("retains selection through deferred refresh and a failed refresh, then clears settled list removal", async () => {
-    let response: unknown = { tasks, nextCursor: null };
+    let response: unknown = { nextCursor: null, tasks };
     const slot = setup("all?task=TSK-1", {
-      listTasks: (raw) => (rpcInput(raw).parentTaskId ? { tasks: [], nextCursor: null } : response),
+      listTasks: (raw) => (rpcInput(raw).parentTaskId ? { nextCursor: null, tasks: [] } : response),
     });
     await slot.findByRole("textbox", { name: "Task title" });
     const refresh = deferred<unknown>();
@@ -121,7 +121,7 @@ describe("ongoing browse selection", () => {
     expect(row(slot, 1).getAttribute("aria-current")).toBe("true");
     expect(slot.inspection.navigateCalls).toEqual([]);
     await act(() =>
-      Promise.try(() => refresh.resolve({ tasks: [...tasks].reverse(), nextCursor: null })),
+      Promise.try(() => refresh.resolve({ nextCursor: null, tasks: [...tasks].reverse() })),
     );
     expect(title(slot).textContent).toBe("Title 1");
     const failed = deferred<unknown>();
@@ -130,7 +130,7 @@ describe("ongoing browse selection", () => {
     await act(() => Promise.try(() => failed.resolve(Promise.reject(new Error("Offline")))));
     expect(slot.inspection.navigateCalls).toEqual([]);
     expect(row(slot, 1).getAttribute("aria-current")).toBe("true");
-    response = { tasks: tasks.slice(1), nextCursor: null };
+    response = { nextCursor: null, tasks: tasks.slice(1) };
     await slot.behavior.emitRealtime("tasks:changed", {});
     await cleared(slot);
   });
@@ -139,7 +139,7 @@ describe("ongoing browse selection", () => {
     let canSave = false;
     const slot = setup("all?task=TSK-1", {
       updateTask: () =>
-        canSave ? { ok: true, task: tasks[0] } : { ok: false, error: { message: "Keep draft" } },
+        canSave ? { ok: true, task: tasks[0] } : { error: { message: "Keep draft" }, ok: false },
     });
     await slot.findByRole("textbox", { name: "Task title" });
     await edit(slot, "Draft before filter");
@@ -166,12 +166,12 @@ describe("ongoing browse selection", () => {
     storeExpandedTasks("all", new Set([parent.id]), new Set([parent.id]));
     let canSave = false;
     const slot = setup("all?task=TSK-2", {
-      listTasks: nestedRpc,
       getTaskByKey: () => ({ task: child }),
+      listTasks: nestedRpc,
       updateTask: () =>
         canSave
           ? { ok: true, task: child }
-          : { ok: false, error: { message: "Child save failed" } },
+          : { error: { message: "Child save failed" }, ok: false },
     });
     await slot.findByRole("textbox", { name: "Task title" });
     await edit(slot, "Child draft");
@@ -190,13 +190,13 @@ describe("ongoing browse selection", () => {
     let canSave = false;
     const slot = setup("all?task=TSK-1", {
       listTasks: (raw) => ({
-        tasks: rpcInput(raw).parentTaskId ? [] : removed ? tasks.slice(1) : tasks,
         nextCursor: null,
+        tasks: rpcInput(raw).parentTaskId ? [] : removed ? tasks.slice(1) : tasks,
       }),
       updateTask: () =>
         canSave
           ? { ok: true, task: tasks[0] }
-          : { ok: false, error: { message: "Removal save failed" } },
+          : { error: { message: "Removal save failed" }, ok: false },
     });
     await slot.findByRole("textbox", { name: "Task title" });
     await edit(slot, "Draft on removed task");
@@ -223,7 +223,7 @@ describe("ongoing browse selection", () => {
         writes.push(input);
         return canSave
           ? { ok: true, task: { ...tasks[0], ...input } }
-          : { ok: false, error: { message: "Save before status" } };
+          : { error: { message: "Save before status" }, ok: false };
       },
     });
     await slot.findByRole("textbox", { name: "Task title" });
@@ -240,8 +240,8 @@ describe("ongoing browse selection", () => {
     fireEvent.click(slot.getByRole("button", { name: "Retry save" }));
     await cleared(slot);
     expect(writes.at(-1)).toMatchObject({
-      taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id,
       status: "done",
+      taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id,
     });
   });
 
@@ -251,12 +251,12 @@ describe("ongoing browse selection", () => {
     const slot = setup("all?task=TSK-1", {
       getTaskByKey: () => ({ task: current }),
       listTasks: (raw) => ({
+        nextCursor: null,
         tasks: rpcInput(raw).parentTaskId
           ? []
           : rpcInput(raw).statuses && current.status !== "todo"
             ? tasks.slice(1)
             : [current, ...tasks.slice(1)],
-        nextCursor: null,
       }),
       updateTask: (raw) => {
         current = { ...current, ...rpcInput(raw) };
@@ -277,8 +277,8 @@ describe("ongoing browse selection", () => {
     const slot = setup("all?task=TSK-1", {
       getTaskByKey: () => ({ task: removed ? null : tasks[0] }),
       listTasks: (raw) => ({
-        tasks: removed || rpcInput(raw).parentTaskId ? [] : [tasks[0]],
         nextCursor: null,
+        tasks: removed || rpcInput(raw).parentTaskId ? [] : [tasks[0]],
       }),
     });
     await slot.findByRole("textbox", { name: "Task title" });
@@ -313,8 +313,8 @@ describe("ongoing browse selection", () => {
     const saved = deferred<unknown>();
     const slot = setup("all?task=TSK-1", {
       listTasks: (raw) => ({
-        tasks: rpcInput(raw).parentTaskId ? [] : removed ? tasks.slice(1) : tasks,
         nextCursor: null,
+        tasks: rpcInput(raw).parentTaskId ? [] : removed ? tasks.slice(1) : tasks,
       }),
       updateTask: () => saved.promise,
     });
@@ -335,7 +335,7 @@ describe("ongoing browse selection", () => {
       updateTask: () =>
         canSave
           ? { ok: true, task: tasks[0] }
-          : { ok: false, error: { message: "Scope save failed" } },
+          : { error: { message: "Scope save failed" }, ok: false },
     });
     await slot.findByRole("textbox", { name: "Task title" });
     await edit(slot, "Origin");

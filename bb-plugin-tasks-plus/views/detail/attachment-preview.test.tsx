@@ -45,15 +45,15 @@ it("uses BB URL preferences once and local heading focus without another saved-I
   ]);
 });
 const a: Attachment = {
-  id: "attachment-a",
-  taskId: "task-a",
+  createdAt: "2026-07-20T00:00:00.000Z",
   fileName: "NOTES.MARKDOWN",
+  id: "attachment-a",
+  isImage: false,
   mime: "application/octet-stream",
   sizeBytes: 12,
-  isImage: false,
-  createdAt: "2026-07-20T00:00:00.000Z",
+  taskId: "task-a",
 };
-const b: Attachment = { ...a, id: "attachment-b", fileName: "other.md" };
+const b: Attachment = { ...a, fileName: "other.md", id: "attachment-b" };
 const pending: { resolve: (response: Response) => void; signal: AbortSignal; url: string }[] = [];
 function deferredFetch() {
   pending.length = 0;
@@ -75,8 +75,8 @@ function deferredFetch() {
 function reply(item: Attachment, text: string, extra = {}) {
   return Response.json({
     attachmentId: item.id,
-    fileName: item.fileName,
     byteSize: new TextEncoder().encode(text).byteLength,
+    fileName: item.fileName,
     text,
     ...extra,
   });
@@ -109,9 +109,9 @@ const Fixture = ({
 }) => {
   const fallback = useRef<HTMLButtonElement>(null);
   const preview = useAttachmentPreview({
-    taskId,
     confirmedAttachments: confirmed,
     fallbackRef: fallback,
+    taskId,
   });
   const handleOpen = preview.open;
   return (
@@ -188,7 +188,7 @@ describe("task-scoped attachment owner", () => {
     const text =
       "\uFEFF---\r\ntitle: notes\r\n---\r\n\r\n# Notes\r\n\r\n```unknown\r\n\tx  \r\n```\r\n";
     await resolve(0, reply(a, text));
-    expect(screen.getByRole("heading", { name: "Notes", level: 1 }).textContent).toBe("Notes");
+    expect(screen.getByRole("heading", { level: 1, name: "Notes" }).textContent).toBe("Notes");
     expect(screen.getByRole("button", { name: "Preview" }).getAttribute("aria-pressed")).toBe(
       "true",
     );
@@ -335,10 +335,10 @@ describe("task-scoped attachment owner", () => {
       0,
       new Response(
         new ReadableStream({
+          cancel,
           start(controller) {
             controller.enqueue(new Uint8Array(6 * 1024 * 1024 + 4097));
           },
-          cancel,
         }),
       ),
     );
@@ -360,10 +360,10 @@ describe("task-scoped attachment owner", () => {
       1,
       new Response(
         new ReadableStream({
+          cancel,
           start(controller) {
             controller.enqueue(new Uint8Array(1));
           },
-          cancel,
         }),
         { headers: { "content-length": String(6 * 1024 * 1024 + 4097) } },
       ),
@@ -378,11 +378,11 @@ describe("task-scoped attachment owner", () => {
       mount({ compact });
       openA();
       await resolve(0, reply(a, "# Initial"));
-      await screen.findByRole("heading", { name: "Initial", level: 1 });
+      await screen.findByRole("heading", { level: 1, name: "Initial" });
       close();
       fireEvent.click(screen.getByText("Replace with B"));
       await resolve(1, reply(b, "# Current"));
-      const heading = await screen.findByRole("heading", { name: "Current", level: 1 });
+      const heading = await screen.findByRole("heading", { level: 1, name: "Current" });
       const dialog =
         heading.closest('dialog[open], [role="dialog"]') ??
         missingValue("Expected a non-null value");
@@ -401,7 +401,7 @@ describe("task-scoped attachment owner", () => {
       const trigger = screen.getByRole("button", { name: a.fileName });
       openA();
       await resolve(0, reply(a, "# Ready"));
-      await screen.findByRole("heading", { name: "Ready", level: 1 });
+      await screen.findByRole("heading", { level: 1, name: "Ready" });
       (trigger.parentElement ?? missingValue("Expected trigger.parentElement")).style.display =
         "none";
       close();
@@ -463,7 +463,7 @@ describe("task-scoped attachment owner", () => {
       const view = mount({ compact });
       openA();
       await resolve(0, reply(a, "# Notes"));
-      await screen.findByRole("heading", { name: "Notes", level: 1 });
+      await screen.findByRole("heading", { level: 1, name: "Notes" });
       close();
       view.rerender(
         <StrictMode>
@@ -483,7 +483,7 @@ describe("task-scoped attachment owner", () => {
       const view = mount({ compact });
       openA();
       await resolve(0, reply(a, "# Notes"));
-      await screen.findByRole("heading", { name: "Notes", level: 1 });
+      await screen.findByRole("heading", { level: 1, name: "Notes" });
       close();
       view.rerender(
         <StrictMode>
@@ -518,9 +518,9 @@ describe("saved file activation", () => {
       const fallback = { current: null };
       const Cards = () => {
         const preview = useAttachmentPreview({
-          taskId: "task-a",
           confirmedAttachments: [item],
           fallbackRef: fallback,
+          taskId: "task-a",
         });
         const handleOpen = preview.open;
         return (
