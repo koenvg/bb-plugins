@@ -80,21 +80,21 @@ export function normalizeActivity(
     return null;
   }
   const summary = {
-    lifetimeTokens: number(stats.lifetime_tokens),
-    peakDailyTokens: number(stats.peak_daily_tokens),
-    longestTurnSeconds: number(stats.longest_running_turn_sec, false),
     currentStreakDays: number(stats.current_streak_days),
+    lifetimeTokens: number(stats.lifetime_tokens),
     longestStreakDays: number(stats.longest_streak_days),
+    longestTurnSeconds: number(stats.longest_running_turn_sec, false),
+    peakDailyTokens: number(stats.peak_daily_tokens),
   };
   const daily = dailyBuckets(stats.daily_usage_buckets);
   if (daily === null && Object.values(summary).every((value) => value === null)) {
     return null;
   }
   return {
+    cumulative: daily === null ? null : cumulativeBuckets(daily),
+    daily,
     observedAt: new Date(observedAtMs).toISOString(),
     summary,
-    daily,
     weekly: daily === null ? null : weeklyBuckets(daily),
-    cumulative: daily === null ? null : cumulativeBuckets(daily),
   };
 }

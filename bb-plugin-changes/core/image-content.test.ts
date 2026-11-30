@@ -6,15 +6,15 @@ describe("raster transport policy", () => {
   it("uses bytes rather than declared MIME", () => {
     expect(
       imageWire({ content: png.toString("base64"), contentEncoding: "base64", sizeBytes: 12 }),
-    ).toEqual({ kind: "ready", content: "iVBORw0KGgoAAAAA", mime: "image/png", sizeBytes: 12 });
+    ).toEqual({ content: "iVBORw0KGgoAAAAA", kind: "ready", mime: "image/png", sizeBytes: 12 });
   });
   it("accepts exactly 4 MiB and rejects overflow", () => {
     const bytes = Buffer.alloc(MAX_IMAGE_BYTES);
     png.copy(bytes);
     expect(imageBytes(bytes).kind).toBe("ready");
     expect(imageBytes(Buffer.alloc(MAX_IMAGE_BYTES + 1))).toMatchObject({
-      kind: "error",
       code: "too_large",
+      kind: "error",
     });
     expect(
       imageWire({
@@ -42,6 +42,6 @@ describe("raster transport policy", () => {
       sizeBytes: 42,
     },
   ])("rejects malformed, inconsistent and non-raster content", (value) => {
-    expect(imageWire(value)).toMatchObject({ kind: "error", code: "unsupported" });
+    expect(imageWire(value)).toMatchObject({ code: "unsupported", kind: "error" });
   });
 });

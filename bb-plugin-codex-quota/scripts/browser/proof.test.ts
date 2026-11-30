@@ -5,11 +5,11 @@ import { requireFixtureValue } from "../../src/require-fixture-value.test-suppor
 
 function table(metric: Metric = "cost") {
   const node = (nodeId: string, role: string, name = "", childIds: string[] = []): AxNode => ({
-    nodeId,
-    ignored: false,
-    role: { value: role },
-    name: { value: name },
     childIds,
+    ignored: false,
+    name: { value: name },
+    nodeId,
+    role: { value: role },
   });
   const rows = Array.from({ length: 30 }, (_, index) => {
     const date = `2026-09-${String(index + 1).padStart(2, "0")}`;
@@ -92,7 +92,7 @@ function table(metric: Metric = "cost") {
       ...row.map((value, i) => node(`c-${index}-${i}`, i === 0 ? "rowheader" : "cell", value)),
     );
   });
-  return { rows, nodes };
+  return { nodes, rows };
 }
 for (const metric of ["tokens", "cost"] as const) {
   test(`${metric} AX own descendants exact facts`, () => {
@@ -145,9 +145,9 @@ for (const kind of ["misplaced", "hidden", "missing", "incomplete"]) {
     } else {
       requireFixtureValue(cell.name).value = "Unavailable";
       nodes.push({
+        name: { value: rows[14][1] },
         nodeId: "unrelated",
         role: { value: "StaticText" },
-        name: { value: rows[14][1] },
       });
     }
     expect(() => accessibleFacts(nodes, rows, "cost")).toThrow();
@@ -163,9 +163,9 @@ for (const caption of [
       requireFixtureValue(nodes.find((node) => node.nodeId === "caption-text")).name,
     ).value = caption;
     nodes.push({
+      name: { value: "Daily recorded usage in UTC. Captured estimate, not billed charges." },
       nodeId: "unrelated",
       role: { value: "StaticText" },
-      name: { value: "Daily recorded usage in UTC. Captured estimate, not billed charges." },
     });
     expect(() => accessibleFacts(nodes, rows, "cost")).toThrow();
   });

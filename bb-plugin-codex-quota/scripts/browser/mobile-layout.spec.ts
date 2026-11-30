@@ -5,7 +5,7 @@ import { requireFixtureValue } from "../../src/require-fixture-value.test-suppor
 
 for (const width of [320, 375, 430, 1280]) {
   test(`quota layout ${width} keeps controls readable and axes whole`, async ({ page }, info) => {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ height: 900, width });
     await page.goto("/calendar.html?state=huge");
     await chart(page);
     await expect(page.getByRole("combobox", { name: "Codex host" })).toHaveCount(0);
@@ -17,14 +17,14 @@ for (const width of [320, 375, 430, 1280]) {
             throw new Error("Missing browser fixture value: document.querySelector(selector)");
           }
           const r = element2.getBoundingClientRect();
-          return { y: r.y, right: r.right, width: r.width };
+          return { right: r.right, width: r.width, y: r.y };
         };
         return {
-          previous: rect('[aria-label="Previous 30 days"]'),
-          next: rect('[aria-label="Next 30 days"]'),
-          latest: rect('[aria-label="Previous 30 days"] + button + button'),
           chart: rect(".ts-chart"),
+          latest: rect('[aria-label="Previous 30 days"] + button + button'),
+          next: rect('[aria-label="Next 30 days"]'),
           plot: rect(".ts-chart__grid"),
+          previous: rect('[aria-label="Previous 30 days"]'),
         };
       });
       expect(boxes.next.y).toBeCloseTo(boxes.previous.y, 0);
@@ -49,7 +49,7 @@ for (const width of [320, 375, 430, 1280]) {
     for (const metric of ["Tokens", "Estimated cost"]) {
       await page
         .getByRole("group", { name: "Chart metric" })
-        .getByRole("button", { name: metric, exact: true })
+        .getByRole("button", { exact: true, name: metric })
         .click();
       const measurements = await layout(page);
       expect(measurements.y.every((label) => !label.includes("."))).toBe(true);
@@ -61,14 +61,14 @@ for (const width of [320, 375, 430, 1280]) {
 }
 
 test("coarse-pointer controls have 44px touch targets", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 900 });
+  await page.setViewportSize({ height: 900, width: 375 });
   await page.goto("/calendar.html?state=partial");
   await chart(page);
   for (const control of [
     ...(await page.getByRole("group", { name: "Chart metric" }).getByRole("button").all()),
     page.getByRole("button", { name: "Previous 30 days" }),
     page.getByRole("button", { name: "Next 30 days" }),
-    page.getByRole("button", { name: "Latest", exact: true }),
+    page.getByRole("button", { exact: true, name: "Latest" }),
     page.getByRole("button", { name: "Refresh allowance" }),
   ]) {
     expect(requireFixtureValue(await control.boundingBox()).height).toBeGreaterThanOrEqual(44);

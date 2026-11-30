@@ -162,10 +162,6 @@ export function mountFooterAdapter(document: Document, pluginId: string) {
       button.setAttribute("data-codex-quota-footer", "");
       button.append(container);
       const target: Attachment = {
-        container,
-        trigger: button,
-        descriptionId,
-        rendered: false,
         commit: () => {
           target.rendered = true;
           updateNavigation();
@@ -174,6 +170,10 @@ export function mountFooterAdapter(document: Document, pluginId: string) {
             updateNavigation();
           };
         },
+        container,
+        descriptionId,
+        rendered: false,
+        trigger: button,
       };
       attached.set(button, target);
     }
@@ -247,9 +247,6 @@ export function mountFooterAdapter(document: Document, pluginId: string) {
     const ancestors = new Set<Element>();
     for (const sidebar of sidebars) {
       sidebarObserver.observe(sidebar, {
-        childList: true,
-        subtree: true,
-        attributes: true,
         attributeFilter: [
           "hidden",
           "inert",
@@ -263,6 +260,9 @@ export function mountFooterAdapter(document: Document, pluginId: string) {
           "data-footer-item",
           "data-sidebar-navigation-item",
         ],
+        attributes: true,
+        childList: true,
+        subtree: true,
       });
       for (let node = sidebar.parentElement; node; node = node.parentElement) {
         ancestors.add(node);
@@ -270,8 +270,8 @@ export function mountFooterAdapter(document: Document, pluginId: string) {
     }
     for (const ancestor of ancestors) {
       ancestorObserver.observe(ancestor, {
-        attributes: true,
         attributeFilter: ["hidden", "inert", "style", "class"],
+        attributes: true,
       });
     }
   }
@@ -324,10 +324,10 @@ export function mountFooterAdapter(document: Document, pluginId: string) {
     }
   });
   lifecycleObserver.observe(document.documentElement, {
+    attributeFilter: ["data-sidebar"],
+    attributes: true,
     childList: true,
     subtree: true,
-    attributes: true,
-    attributeFilter: ["data-sidebar"],
   });
   const stylesheetSelector = 'style:not([data-codex-quota-style]), link[rel="stylesheet"]';
   function affectsStylesheet(node: Node): boolean {
@@ -362,10 +362,10 @@ export function mountFooterAdapter(document: Document, pluginId: string) {
     }
   });
   stylesheetObserver.observe(document.head, {
+    attributes: true,
+    characterData: true,
     childList: true,
     subtree: true,
-    characterData: true,
-    attributes: true,
   });
   const onStylesheetLoad = (event: Event) => {
     if (event.target instanceof Element && event.target.matches(stylesheetSelector)) {
@@ -376,17 +376,6 @@ export function mountFooterAdapter(document: Document, pluginId: string) {
   document.defaultView?.addEventListener("resize", schedule);
   reconcile();
   return {
-    getSnapshot: () => targets,
-    setNavigationReady: (ready: boolean) => {
-      navigationReady = ready;
-      updateNavigation();
-    },
-    subscribe: (listener: () => void) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
     dispose: () => {
       if (disposed) {
         return;
@@ -406,6 +395,17 @@ export function mountFooterAdapter(document: Document, pluginId: string) {
       style.remove();
       publish();
       listeners.clear();
+    },
+    getSnapshot: () => targets,
+    setNavigationReady: (ready: boolean) => {
+      navigationReady = ready;
+      updateNavigation();
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
   };
 }

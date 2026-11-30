@@ -74,8 +74,8 @@ try {
       ],
       {
         cwd: packageDir,
-        env: { ...process.env, TMPDIR: temp },
         encoding: "utf8",
+        env: { ...process.env, TMPDIR: temp },
         timeout: 120_000,
       },
     );
@@ -87,13 +87,13 @@ try {
     await sleep(250);
     const absentAfterDelay = owned.every(({ root }) => !existsSync(root));
     const evidence = {
-      command,
-      exitCode: result.status,
-      error: result.error?.message,
-      owned,
-      lateWrites: events.filter((event) => event.event === "late-write"),
-      absentAtCompletion,
       absentAfterDelay,
+      absentAtCompletion,
+      command,
+      error: result.error?.message,
+      exitCode: result.status,
+      lateWrites: events.filter((event) => event.event === "late-write"),
+      owned,
     };
     results.push(evidence);
     console.log(JSON.stringify(evidence));
@@ -122,5 +122,5 @@ try {
   );
 } finally {
   // This observer owns its mkdtemp root, including any regression leftovers.
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { force: true, recursive: true });
 }

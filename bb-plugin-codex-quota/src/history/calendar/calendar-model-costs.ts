@@ -7,11 +7,11 @@ const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const checkedCount = (value: number) => count.parse(value);
 export const capturedSubtotalSchema = z
   .object({
-    state: z.enum(["available", "partial", "unavailable"]),
     capturedCost: z.number().finite().positive().max(Number.MAX_SAFE_INTEGER).nullable(),
-    records: count,
     pricedRecords: count,
     reason: z.enum(["ok", "missing-prices", "unsafe-sum"]),
+    records: count,
+    state: z.enum(["available", "partial", "unavailable"]),
   })
   .strict()
   .refine((value) => {
@@ -61,8 +61,8 @@ export function capturedSubtotal(
   const { pricedEntities: _, ...money } = calendarMoney({
     capturedCost,
     events: checkedCount(records),
-    pricedEvents: checkedCount(pricedRecords),
     pricedEntities: 0,
+    pricedEvents: checkedCount(pricedRecords),
   });
   return money;
 }
@@ -165,12 +165,12 @@ export function projectCostModels(days: readonly CostDay[]) {
     .named.map((row) => row.model)
     .sort(compareId);
   const series: CostSeries[] = selected.map((model, index) => ({
-    key: `c${index}`,
-    selectionId: JSON.stringify(["cost", "model", model]),
-    label: model,
-    model,
     bucket: { kind: "named", model },
     color: modelColor(model),
+    key: `c${index}`,
+    label: model,
+    model,
+    selectionId: JSON.stringify(["cost", "model", model]),
   }));
   const facts = partitions.map((value) => {
     const result: Record<string, CapturedSubtotal> = {};
@@ -187,13 +187,13 @@ export function projectCostModels(days: readonly CostDay[]) {
   for (const kind of ["other", "unknown"] as const) {
     if (facts.some((day) => day[kind].records > 0)) {
       series.push({
-        key: kind,
-        selectionId: JSON.stringify(["cost", kind]),
-        label: kind === "other" ? "Other models" : "Unknown model",
         bucket: { kind },
         color: modelColor(kind),
+        key: kind,
+        label: kind === "other" ? "Other models" : "Unknown model",
+        selectionId: JSON.stringify(["cost", kind]),
       });
     }
   }
-  return { series, facts };
+  return { facts, series };
 }

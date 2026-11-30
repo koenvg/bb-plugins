@@ -43,12 +43,15 @@ export function projectConfiguration(
     return {
       projectId,
       ...state,
-      enableByDefault,
       effectivePrompt: state.prompt ?? defaultGuidance(projectId),
+      enableByDefault,
     };
   }
   return {
-    listProjects,
+    async getProject(projectId: string) {
+      await requireProject(projectId);
+      return snapshot(projectId);
+    },
     async listProjectSummaries() {
       const projects = await listProjects();
       const enableByDefault = getDefault();
@@ -57,18 +60,15 @@ export function projectConfiguration(
         .map(({ id, name }) => {
           const state = snapshot(id, enableByDefault);
           return {
-            id,
-            name,
             enabled: state.enabled,
             enabledOverride: state.enabledOverride,
+            id,
+            name,
             promptSource: state.prompt === null ? ("default" as const) : ("custom" as const),
           };
         });
     },
-    async getProject(projectId: string) {
-      await requireProject(projectId);
-      return snapshot(projectId);
-    },
+    listProjects,
     async setEnablement(projectId: string, enabled: boolean | null) {
       await requireProject(projectId);
       settings.setEnabled(projectId, enabled);
@@ -87,7 +87,7 @@ export function projectConfiguration(
         });
       }
       if (expected && !settings.comparePrompt(projectId, prompt, expected.prompt)) {
-        return { status: "conflict", state: snapshot(projectId) };
+        return { state: snapshot(projectId), status: "conflict" };
       }
       if (!expected) {
         if (prompt === null) {
@@ -97,7 +97,7 @@ export function projectConfiguration(
         }
       }
       notifySettings(bb, { kind: "project", projectId });
-      return { status: "saved", state: snapshot(projectId) };
+      return { state: snapshot(projectId), status: "saved" };
     },
   };
 }

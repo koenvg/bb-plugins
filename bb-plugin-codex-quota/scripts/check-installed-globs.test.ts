@@ -40,8 +40,8 @@ function run(cwd: string) {
   return spawnSync("bun", [script], {
     cwd,
     encoding: "utf8",
-    timeout: 10_000,
     maxBuffer: 64 * 1024,
+    timeout: 10_000,
   });
 }
 
@@ -50,9 +50,9 @@ beforeEach(() => {
   json(join(fixture, "package.json"), { name: "synthetic-quota", type: "module" });
   const piDir = join(fixture, "node_modules/@earendil-works/pi-coding-agent");
   json(join(piDir, "package.json"), {
+    exports: { ".": { import: "./index.js" } },
     name: "@earendil-works/pi-coding-agent",
     type: "module",
-    exports: { ".": { import: "./index.js" } },
   });
   writeFileSync(join(piDir, "index.js"), 'throw new Error("The guard must not load Pi");');
 
@@ -70,27 +70,27 @@ beforeEach(() => {
   for (const parent of [fixture, piDir]) {
     const decoy = join(parent, "node_modules/brace-expansion");
     json(join(decoy, "package.json"), {
-      name: "brace-expansion",
-      version: "5.0.12",
-      type: "module",
       exports: { ".": "./index.js", "./package.json": "./package.json" },
+      name: "brace-expansion",
+      type: "module",
+      version: "5.0.12",
     });
     writeFileSync(join(decoy, "index.js"), 'throw new Error("Wrong brace-expansion instance");');
   }
   json(join(fixture, "package-lock.json"), {
     lockfileVersion: 3,
     packages: {
-      "node_modules/brace-expansion": { version: "5.0.12" },
       "node_modules/@earendil-works/pi-coding-agent/node_modules/minimatch/node_modules/brace-expansion":
         {
           version: "5.0.12",
         },
+      "node_modules/brace-expansion": { version: "5.0.12" },
     },
   });
 });
 
 afterEach(() => {
-  rmSync(fixture, { recursive: true, force: true });
+  rmSync(fixture, { force: true, recursive: true });
 });
 
 it("passes the accepted installed production graph and ordinary glob behavior", () => {

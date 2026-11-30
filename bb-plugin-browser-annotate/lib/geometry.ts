@@ -20,7 +20,7 @@ export function clipRect(rect: Rect, bounds: Size): Rect {
   const top = Math.max(0, rect.y);
   const right = Math.min(bounds.width, rect.x + rect.width);
   const bottom = Math.min(bounds.height, rect.y + rect.height);
-  return { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+  return { height: Math.max(0, bottom - top), width: Math.max(0, right - left), x: left, y: top };
 }
 
 export function planCrop(box: Rect, viewport: Viewport, image: Size): CropPlan {
@@ -29,35 +29,35 @@ export function planCrop(box: Rect, viewport: Viewport, image: Size): CropPlan {
   const padY = Math.max(viewport.height * CROP_PADDING_RATIO, MIN_CROP_PADDING);
   let crop = clipRect(
     {
+      height: target.height + 2 * padY,
+      width: target.width + 2 * padX,
       x: target.x - padX,
       y: target.y - padY,
-      width: target.width + 2 * padX,
-      height: target.height + 2 * padY,
     },
     viewport,
   );
   if (crop.width * crop.height > FULL_VIEW_AREA_RATIO * viewport.width * viewport.height) {
-    crop = { x: 0, y: 0, width: viewport.width, height: viewport.height };
+    crop = { height: viewport.height, width: viewport.width, x: 0, y: 0 };
   }
   const scale = image.width / viewport.width;
   const source = clipRect(
     {
+      height: Math.round(crop.height * scale),
+      width: Math.round(crop.width * scale),
       x: Math.round(crop.x * scale),
       y: Math.round(crop.y * scale),
-      width: Math.round(crop.width * scale),
-      height: Math.round(crop.height * scale),
     },
     image,
   );
   return {
-    scale,
-    source,
     box: {
+      height: target.height * scale,
+      width: target.width * scale,
       x: (target.x - crop.x) * scale,
       y: (target.y - crop.y) * scale,
-      width: target.width * scale,
-      height: target.height * scale,
     },
+    scale,
+    source,
   };
 }
 

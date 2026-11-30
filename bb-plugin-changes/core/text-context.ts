@@ -36,20 +36,20 @@ const textSideSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("absent") }).strict(),
   z
     .object({
+      contents: z.string().max(MAX_CONTEXT_BYTES),
       kind: z.literal("text"),
       revision: presentRevisionSchema,
-      contents: z.string().max(MAX_CONTEXT_BYTES),
       sizeBytes: z.number().int().min(0).max(MAX_CONTEXT_BYTES),
     })
     .strict(),
 ]);
 export type TextSide = z.infer<typeof textSideSchema>;
 export const textContextResultSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("ready"), old: textSideSchema, new: textSideSchema }).strict(),
+  z.object({ kind: z.literal("ready"), new: textSideSchema, old: textSideSchema }).strict(),
   z
     .object({
-      kind: z.literal("error"),
       code: z.enum(["read", "stale", "unsupported", "too_large"]),
+      kind: z.literal("error"),
       message: z.string(),
     })
     .strict(),
@@ -68,8 +68,8 @@ export class ContextError extends Error {
 }
 export function contextFailure(error: unknown): ContextFailure {
   return error instanceof ContextError
-    ? { kind: "error", code: error.code, message: error.message }
-    : { kind: "error", code: "read", message: "Could not load context. Retry." };
+    ? { code: error.code, kind: "error", message: error.message }
+    : { code: "read", kind: "error", message: "Could not load context. Retry." };
 }
 function mismatch(): never {
   throw new ContextError("stale", "Context does not match this diff. Refresh changes.");
@@ -120,7 +120,8 @@ export function textRevisions(basis: ChangesBasis, file: ChangedFile): TextRevis
       side: target.kind === "commit" && side === "before" ? "old" : "new",
     };
   };
-  return { old: revision("before"), new: revision("after") };
+  const old = revision("before");
+  return { new: revision("after"), old };
 }
 
 export function validateText(contents: string, sizeBytes: number): void {
@@ -169,7 +170,8 @@ export function validateContext(snapshot: Snapshot, input: unknown): { old: stri
     validateText(value.contents, value.sizeBytes);
     return value.contents;
   };
-  const pair = { old: contents("old"), new: contents("new") };
+  const old = contents("old");
+  const pair = { new: contents("new"), old };
   validatePatch(snapshot.file, snapshot.patch, pair.old, pair.new);
   return pair;
 }

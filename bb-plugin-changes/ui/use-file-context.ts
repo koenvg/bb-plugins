@@ -29,10 +29,10 @@ function expandContext(
   try {
     original = parsePatchFiles(captured.patch, undefined, true).flatMap((entry) => entry.files);
     diff = processFile(captured.patch, {
-      oldFile: { name: captured.file.previousPath ?? captured.file.path, contents: texts.old },
-      newFile: { name: captured.file.path, contents: texts.new },
-      throwOnError: true,
       cacheKey,
+      newFile: { contents: texts.new, name: captured.file.path },
+      oldFile: { contents: texts.old, name: captured.file.previousPath ?? captured.file.path },
+      throwOnError: true,
     });
   } catch {
     throw new ContextError("unsupported", "Context could not be displayed. Refresh changes.");
@@ -72,7 +72,7 @@ export function useFileContext(snapshot: Snapshot | null) {
   }
   useLayoutEffect(() => {
     if (session.current?.key !== key) {
-      session.current = key === null ? null : { key, state: IDLE, requestId: 0 };
+      session.current = key === null ? null : { key, requestId: 0, state: IDLE };
     }
   }, [key]);
   useEffect(
@@ -104,13 +104,13 @@ export function useFileContext(snapshot: Snapshot | null) {
       source.state = state;
       setPublished({ key: source.key, state });
     };
-    publish({ kind: "loading", snapshot: captured, requestId });
+    publish({ kind: "loading", requestId, snapshot: captured });
     try {
       const result = await rpc.call("getTextContext", {
-        threadId: captured.threadId,
         basis: captured.basis,
         file: captured.file,
         patch: captured.patch,
+        threadId: captured.threadId,
       });
       if (!current()) {
         return;
@@ -121,14 +121,14 @@ export function useFileContext(snapshot: Snapshot | null) {
         texts,
         `context-${id}-${captured.generation}-${requestId}`,
       );
-      publish({ kind: "ready", snapshot: captured, diff });
+      publish({ diff, kind: "ready", snapshot: captured });
     } catch (error) {
-      publish({ kind: "failed", snapshot: captured, error: contextFailure(error) });
+      publish({ error: contextFailure(error), kind: "failed", snapshot: captured });
     }
   }
   return {
-    state: published?.key === key ? published.state : IDLE,
     activate: () => void activate(),
+    state: published?.key === key ? published.state : IDLE,
   };
 }
 

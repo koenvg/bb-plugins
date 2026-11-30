@@ -17,9 +17,9 @@ async function setup() {
       projects: {
         list: async () =>
           [
-            { id: "proj_a", name: "A", kind: "standard" },
-            { id: "proj_b", name: "B", kind: "standard" },
-            { id: "proj_personal", name: "Personal", kind: "personal" },
+            { id: "proj_a", kind: "standard", name: "A" },
+            { id: "proj_b", kind: "standard", name: "B" },
+            { id: "proj_personal", kind: "personal", name: "Personal" },
           ] as never,
       },
     },
@@ -99,6 +99,14 @@ describe("project management CLI", () => {
     expect(root.exitCode).toBe(0);
     expect(root.stdout).toContain("prompt set");
     expect(root.stdout).toContain("enablement reset");
+    expect(root.stdout?.match(/(?<=^\s*bb code-cleanup )\S+(?: \S+)?(?= {2,})/gm)).toEqual([
+      "enable",
+      "disable",
+      "enablement reset",
+      "show",
+      "prompt set",
+      "prompt reset",
+    ]);
     for (const args of [
       ["prompt", "set", "--help"],
       ["show", "--help"],

@@ -9,8 +9,8 @@ describe("video preview boundary", () => {
     [webm, "video/webm"],
   ])("accepts a supported container", (bytes, mime) => {
     expect(videoBytes(bytes as Buffer)).toEqual({
-      kind: "ready",
       content: (bytes as Buffer).toString("base64"),
+      kind: "ready",
       mime,
       sizeBytes: (bytes as Buffer).length,
     });
@@ -30,11 +30,11 @@ describe("video preview boundary", () => {
       Buffer.from("not a video"),
       Buffer.from("1a45dfa36d6174726f736b61", "hex"),
     ]) {
-      expect(videoBytes(bytes)).toMatchObject({ kind: "error", code: "unsupported" });
+      expect(videoBytes(bytes)).toMatchObject({ code: "unsupported", kind: "error" });
     }
     expect(videoBytes(Buffer.alloc(MAX_VIDEO_BYTES + 1))).toMatchObject({
-      kind: "error",
       code: "too_large",
+      kind: "error",
     });
   });
   it("bounds the public RPC result", () => {
@@ -44,8 +44,8 @@ describe("video preview boundary", () => {
     });
     expect(
       videoResultSchema.safeParse({
-        kind: "ready",
         content: "",
+        kind: "ready",
         mime: "video/mp4",
         sizeBytes: MAX_VIDEO_BYTES + 1,
       }).success,

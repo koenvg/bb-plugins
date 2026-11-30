@@ -9,24 +9,24 @@ export type CalendarDay = CalendarSnapshot["days"][number];
 // BB's inherited color-scheme selects the approved light/dark pairs for bars and swatches.
 export const tokenCategories = [
   {
+    color: "light-dark(#42689c, #92b4e2)",
     key: "input",
     label: "Input (uncached)",
-    color: "light-dark(#42689c, #92b4e2)",
   },
   {
+    color: "light-dark(#2c8b7d, #6ac3b0)",
     key: "output",
     label: "Output",
-    color: "light-dark(#2c8b7d, #6ac3b0)",
   },
   {
+    color: "light-dark(#555b63, #9198a2)",
     key: "cacheRead",
     label: "Cache read",
-    color: "light-dark(#555b63, #9198a2)",
   },
   {
+    color: "light-dark(#ab8b54, #d8b978)",
     key: "cacheWrite",
     label: "Cache write",
-    color: "light-dark(#ab8b54, #d8b978)",
   },
 ] as const;
 export function tokenBreakdown(day: CalendarDay) {
@@ -105,12 +105,12 @@ export function chartData(days: CalendarDay[], metric: TokenMetric) {
   // Scale only the drawing coordinates. Facts and tooltip values stay unchanged.
   // A unit domain also avoids unsafe tick arithmetic for subnormal captured prices.
   return {
-    models,
     maximum,
+    models,
     rows: days.map((day, index) => ({
+      costFacts: costs.facts[index],
       date: day.date,
       day,
-      value: values[index],
       height:
         values[index] === null
           ? metric === "tokens" && (day.uncertain?.totalTokens ?? 0) > 0
@@ -119,10 +119,7 @@ export function chartData(days: CalendarDay[], metric: TokenMetric) {
           : maximum
             ? values[index] / maximum
             : 0,
-      uncertainHeight:
-        metric === "tokens" && maximum ? (day.uncertain?.totalTokens ?? 0) / maximum : 0,
       modelFacts: facts[index],
-      costFacts: costs.facts[index],
       modelHeights: Object.fromEntries(
         Object.entries(facts[index]).map(([key, value]) => [
           key,
@@ -134,25 +131,28 @@ export function chartData(days: CalendarDay[], metric: TokenMetric) {
               : 0,
         ]),
       ),
+      uncertainHeight:
+        metric === "tokens" && maximum ? (day.uncertain?.totalTokens ?? 0) / maximum : 0,
+      value: values[index],
     })),
   };
 }
 export const dateTick = (date: string) =>
-  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(
+  new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", timeZone: "UTC" }).format(
     new Date(`${date}T12:00:00Z`),
   );
 
 export const weekdayTick = (date: string) =>
-  new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" }).format(
+  new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short" }).format(
     new Date(`${date}T12:00:00Z`),
   );
 export const dateLabel = (date: string) =>
   new Intl.DateTimeFormat("en-US", {
-    weekday: "short",
-    month: "short",
     day: "numeric",
-    year: "numeric",
+    month: "short",
     timeZone: "UTC",
+    weekday: "short",
+    year: "numeric",
   }).format(new Date(`${date}T12:00:00Z`));
 export function axisValue(value: number, metric: TokenMetric) {
   const money = metric === "cost" || metric === "cost-per-entity";
@@ -160,9 +160,9 @@ export function axisValue(value: number, metric: TokenMetric) {
     return "<$1";
   }
   return new Intl.NumberFormat("en-US", {
-    notation: "compact",
     maximumFractionDigits: 0,
-    ...(money ? { style: "currency", currency: "USD" } : {}),
+    notation: "compact",
+    ...(money ? { currency: "USD", style: "currency" } : {}),
   }).format(value);
 }
 export const metricName = (metric: TokenMetric) =>

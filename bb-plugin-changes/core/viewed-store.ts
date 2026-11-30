@@ -10,7 +10,7 @@ export interface ViewedEntry {
 
 type Save = () => Promise<UpdateViewedResult>;
 
-export const EMPTY_ENTRY: ViewedEntry = { marks: null, collapsed: new Map(), error: null };
+export const EMPTY_ENTRY: ViewedEntry = { collapsed: new Map(), error: null, marks: null };
 
 export function viewedKey(threadId: string, target: DiffTarget): string {
   return `${threadId}\n${targetKey(target)}`;
@@ -58,19 +58,28 @@ export function createViewedStore() {
   }
 
   return {
-    get,
-    subscribe(listener: () => void): () => void {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
+    failed(key: string, error: string) {
+      update(key, (entry) => ({ ...entry, error }));
     },
+    get,
     loaded(key: string, marks: ViewedMarks) {
       if (get(key).marks !== null) {
         return;
       }
-      update(key, (entry) => ({ ...entry, marks, error: null }));
+      update(key, (entry) => ({ ...entry, error: null, marks }));
     },
-    failed(key: string, error: string) {
-      update(key, (entry) => ({ ...entry, error }));
+    async prune(key: string, paths: readonly string[], save: Save) {
+      update(key, (entry) => ({
+        ...entry,
+        collapsed: withoutCollapsed(entry.collapsed, paths),
+        marks: Object.fromEntries(
+          Object.entries(entry.marks ?? {}).filter(([path]) => !paths.includes(path)),
+        ),
+      }));
+      const error = await saveError(save);
+      if (error !== null) {
+        update(key, (entry) => ({ ...entry, error }));
+      }
     },
     setCollapsed(key: string, path: string, collapsed: boolean) {
       update(key, (entry) => ({
@@ -84,9 +93,9 @@ export function createViewedStore() {
       const write = (writes.get(writeKey) ?? 0) + 1;
       writes.set(writeKey, write);
       update(key, (entry) => ({
-        marks: withMark(entry.marks, path, identity),
         collapsed: withoutCollapsed(entry.collapsed, [path]),
         error: null,
+        marks: withMark(entry.marks, path, identity),
       }));
       const error = await saveError(save);
       if (error === null) {
@@ -95,21 +104,12 @@ export function createViewedStore() {
       if (writes.get(writeKey) !== write) {
         update(key, (entry) => ({ ...entry, error }));
       } else {
-        update(key, (entry) => ({ ...entry, marks: withMark(entry.marks, path, previous), error }));
+        update(key, (entry) => ({ ...entry, error, marks: withMark(entry.marks, path, previous) }));
       }
     },
-    async prune(key: string, paths: readonly string[], save: Save) {
-      update(key, (entry) => ({
-        ...entry,
-        marks: Object.fromEntries(
-          Object.entries(entry.marks ?? {}).filter(([path]) => !paths.includes(path)),
-        ),
-        collapsed: withoutCollapsed(entry.collapsed, paths),
-      }));
-      const error = await saveError(save);
-      if (error !== null) {
-        update(key, (entry) => ({ ...entry, error }));
-      }
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
   };
 }

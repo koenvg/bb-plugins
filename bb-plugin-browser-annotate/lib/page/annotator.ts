@@ -134,14 +134,14 @@ export function installAnnotator(
     node.style.width = `${box.width}px`;
     node.style.height = `${box.height}px`;
   };
-  const viewport = () => ({ width: win.innerWidth, height: win.innerHeight });
+  const viewport = () => ({ height: win.innerHeight, width: win.innerWidth });
   const clipToViewport = (box: Box): Box => {
     const { width, height } = viewport();
     const left = Math.max(0, box.x);
     const top = Math.max(0, box.y);
     const right = Math.min(width, box.x + box.width);
     const bottom = Math.min(height, box.y + box.height);
-    return { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+    return { height: Math.max(0, bottom - top), width: Math.max(0, right - left), x: left, y: top };
   };
   const toPage = (box: Box, isFixed: boolean): Box =>
     isFixed ? box : { ...box, x: box.x + win.scrollX, y: box.y + win.scrollY };
@@ -177,7 +177,7 @@ export function installAnnotator(
     const rect = target.getBoundingClientRect();
     highlight ??= root.appendChild(element("div", "highlight"));
     tag ??= root.appendChild(element("div", "tag"));
-    place(highlight, { x: rect.left, y: rect.top, width: rect.width, height: rect.height });
+    place(highlight, { height: rect.height, width: rect.width, x: rect.left, y: rect.top });
     tag.textContent = `${target.tagName.toLowerCase()} ${Math.round(rect.width)}×${Math.round(rect.height)}`;
     tag.style.left = `${Math.max(0, rect.left)}px`;
     tag.style.top = `${rect.top >= 22 ? rect.top - 22 : rect.bottom + 4}px`;
@@ -194,10 +194,10 @@ export function installAnnotator(
         clearHover();
         dragBox ??= root.appendChild(element("div", "drag"));
         place(dragBox, {
+          height: Math.abs(dy),
+          width: Math.abs(dx),
           x: Math.min(pointerStart.x, event.clientX),
           y: Math.min(pointerStart.y, event.clientY),
-          width: Math.abs(dx),
-          height: Math.abs(dy),
         });
         return;
       }
@@ -230,12 +230,12 @@ export function installAnnotator(
       dragBox.remove();
       dragBox = null;
       const box = clipToViewport({
+        height: Math.abs(event.clientY - start.y),
+        width: Math.abs(event.clientX - start.x),
         x: Math.min(start.x, event.clientX),
         y: Math.min(start.y, event.clientY),
-        width: Math.abs(event.clientX - start.x),
-        height: Math.abs(event.clientY - start.y),
       });
-      selection = { kind: "region", pageRect: toPage(box, false), isFixed: false };
+      selection = { isFixed: false, kind: "region", pageRect: toPage(box, false) };
     } else {
       const target = hovered ?? elementAt(event.clientX, event.clientY);
       if (!target) {
@@ -244,12 +244,12 @@ export function installAnnotator(
       const rect = target.getBoundingClientRect();
       const isFixed = isFixedElement(target);
       const box = clipToViewport({
+        height: rect.height,
+        width: rect.width,
         x: rect.left,
         y: rect.top,
-        width: rect.width,
-        height: rect.height,
       });
-      selection = { kind: target.tagName.toLowerCase(), pageRect: toPage(box, isFixed), isFixed };
+      selection = { isFixed, kind: target.tagName.toLowerCase(), pageRect: toPage(box, isFixed) };
     }
     if (selection.pageRect.width <= 0 || selection.pageRect.height <= 0) {
       return;
@@ -262,13 +262,13 @@ export function installAnnotator(
       onSave: (comment) => {
         pendingSave = opened;
         post({
-          type: "save",
-          url: win.location.href,
-          kind: chosen.kind,
           comment,
+          isFixed: chosen.isFixed,
+          kind: chosen.kind,
           rect: toViewport(chosen.pageRect, chosen.isFixed),
           scroll: { x: win.scrollX, y: win.scrollY },
-          isFixed: chosen.isFixed,
+          type: "save",
+          url: win.location.href,
           viewport: viewport(),
         });
         return "pending";
@@ -311,16 +311,13 @@ export function installAnnotator(
     save.textContent = "Save";
 
     const handle: Form = {
-      submit() {
-        if (textarea.disabled || textarea.value.trim().length === 0) {
-          return;
+      close() {
+        node.remove();
+        if (form === handle) {
+          form = null;
         }
-        error.remove();
-        if (options.onSave(textarea.value) === "pending") {
-          textarea.disabled = true;
-          save.disabled = true;
-        } else {
-          handle.close();
+        if (pendingSave === handle) {
+          pendingSave = null;
         }
       },
       dismiss: () => handle.close(),
@@ -331,13 +328,16 @@ export function installAnnotator(
         node.appendChild(error);
         textarea.focus();
       },
-      close() {
-        node.remove();
-        if (form === handle) {
-          form = null;
+      submit() {
+        if (textarea.disabled || textarea.value.trim().length === 0) {
+          return;
         }
-        if (pendingSave === handle) {
-          pendingSave = null;
+        error.remove();
+        if (options.onSave(textarea.value) === "pending") {
+          textarea.disabled = true;
+          save.disabled = true;
+        } else {
+          handle.close();
         }
       },
     };
@@ -371,11 +371,11 @@ export function installAnnotator(
         openForm({
           anchor: toViewport(pin.rect, pin.isFixed),
           comment: pin.comment,
+          onDelete: () => post({ id: pin.id, type: "delete" }),
           onSave: (comment) => {
-            post({ type: "update", id: pin.id, comment });
+            post({ comment, id: pin.id, type: "update" });
             return "done";
           },
-          onDelete: () => post({ type: "delete", id: pin.id }),
         });
       });
     }
@@ -415,7 +415,7 @@ export function installAnnotator(
     event.preventDefault();
     event.stopImmediatePropagation();
     api.setMode(false);
-    post({ type: "mode", on: false });
+    post({ on: false, type: "mode" });
   }
   const keyEvents = ["keydown", "keyup", "keypress"] as const;
 
@@ -434,22 +434,26 @@ export function installAnnotator(
   ]) {
     host.addEventListener(type, stop);
   }
-  win.addEventListener("scroll", onScroll, { passive: true, capture: true });
+  win.addEventListener("scroll", onScroll, { capture: true, passive: true });
   win.addEventListener("resize", onScroll, { passive: true });
   for (const type of keyEvents) {
     win.addEventListener(type, onKey, true);
   }
 
   const api: AnnotatorApi = {
+    hide() {
+      host.style.visibility = "hidden";
+      return new Promise((resolve) =>
+        win.requestAnimationFrame(() => win.requestAnimationFrame(() => resolve())),
+      );
+    },
     ping() {},
-    setTheme(theme) {
-      for (const [key, value] of Object.entries(theme)) {
-        if (value) {
-          host.style.setProperty(`--bba-${key}`, value);
-        } else {
-          host.style.removeProperty(`--bba-${key}`);
-        }
-      }
+    saveFailed(message) {
+      pendingSave?.showError(message);
+      pendingSave = null;
+    },
+    saved() {
+      pendingSave?.close();
     },
     setMode(on) {
       modeOn = on;
@@ -481,18 +485,14 @@ export function installAnnotator(
       pins = next;
       renderPins();
     },
-    saved() {
-      pendingSave?.close();
-    },
-    saveFailed(message) {
-      pendingSave?.showError(message);
-      pendingSave = null;
-    },
-    hide() {
-      host.style.visibility = "hidden";
-      return new Promise((resolve) =>
-        win.requestAnimationFrame(() => win.requestAnimationFrame(() => resolve())),
-      );
+    setTheme(theme) {
+      for (const [key, value] of Object.entries(theme)) {
+        if (value) {
+          host.style.setProperty(`--bba-${key}`, value);
+        } else {
+          host.style.removeProperty(`--bba-${key}`);
+        }
+      }
     },
     show() {
       host.style.visibility = "visible";

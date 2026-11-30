@@ -32,8 +32,8 @@ describe("bounded profile endpoint", () => {
         () => time,
       );
       expect(result).toEqual({
-        status: status === 401 || status === 403 ? "auth-expired" : "service",
         snapshot: null,
+        status: status === 401 || status === 403 ? "auth-expired" : "service",
       });
       expect(response.body?.locked).toBe(false);
     },
@@ -48,18 +48,18 @@ describe("bounded profile endpoint", () => {
           async () => new Response(body),
           () => time,
         ),
-      ).toEqual({ status: "unsupported", snapshot: null });
+      ).toEqual({ snapshot: null, status: "unsupported" });
     },
   );
   it("cancels a stream at the byte limit, not the content-length claim", async () => {
     const cancel = vi.fn();
     let pulls = 0;
     const body = new ReadableStream<Uint8Array>({
+      cancel,
       pull(controller) {
         pulls += 1;
         controller.enqueue(new Uint8Array(16384));
       },
-      cancel,
     });
     expect(
       await fetchNormalizedActivity(
@@ -68,7 +68,7 @@ describe("bounded profile endpoint", () => {
         async () => new Response(body),
         () => time,
       ),
-    ).toEqual({ status: "unsupported", snapshot: null });
+    ).toEqual({ snapshot: null, status: "unsupported" });
     expect(cancel).toHaveBeenCalled();
     expect(pulls).toBeLessThanOrEqual(6);
   });
@@ -96,6 +96,6 @@ describe("bounded profile endpoint", () => {
         },
         () => time,
       ),
-    ).toEqual({ status: "network", snapshot: null });
+    ).toEqual({ snapshot: null, status: "network" });
   });
 });

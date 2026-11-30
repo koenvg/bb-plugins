@@ -7,7 +7,7 @@ import { createImageStore } from "../lib/images";
 
 async function setup() {
   const root = await mkdtemp(join(tmpdir(), "annotate-images-"));
-  return { root, images: createImageStore(root) };
+  return { images: createImageStore(root), root };
 }
 
 describe("image store", () => {

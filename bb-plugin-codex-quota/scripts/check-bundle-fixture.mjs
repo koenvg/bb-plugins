@@ -16,8 +16,8 @@ async function runCheck(body) {
     writeFileSync(sentinel, "unowned");
     const result = spawnSync(process.execPath, ["--input-type=module", "--eval", body], {
       cwd: scriptDir,
-      env: { ...process.env, TMPDIR: temp },
       encoding: "utf8",
+      env: { ...process.env, TMPDIR: temp },
       timeout: 10_000,
     });
     assert.ifError(result.error);
@@ -29,7 +29,7 @@ async function runCheck(body) {
     assert.equal(readFileSync(sentinel, "utf8"), "unowned");
     return { ...result, absentAtCompletion };
   } finally {
-    rmSync(temp, { recursive: true, force: true });
+    rmSync(temp, { force: true, recursive: true });
   }
 }
 
@@ -81,8 +81,8 @@ for (const status of [0, 7]) {
         ],
         {
           cwd: scriptDir,
-          env: { ...process.env, TMPDIR: temp },
           encoding: "utf8",
+          env: { ...process.env, TMPDIR: temp },
           timeout: 10_000,
         },
       );
@@ -92,7 +92,7 @@ for (const status of [0, 7]) {
       assert.ok(result.stdout.trim().startsWith(join(temp, "owned-")));
       assert.ok(existsSync(result.stdout.trim()), "Failed cleanup retains ownership evidence");
     } finally {
-      rmSync(temp, { recursive: true, force: true });
+      rmSync(temp, { force: true, recursive: true });
     }
   });
 }

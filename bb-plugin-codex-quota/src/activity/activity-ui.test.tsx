@@ -9,11 +9,11 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 const snapshot = () =>
   requireFixtureValue(
     normalizeActivity(
-      { stats: { lifetime_tokens: 42, daily_usage_buckets: [{ date: "2026-04-20", tokens: 5 }] } },
+      { stats: { daily_usage_buckets: [{ date: "2026-04-20", tokens: 5 }], lifetime_tokens: 42 } },
       Date.now(),
     ),
   );
-const fresh = () => ({ state: "fresh" as const, reason: "ok" as const, snapshot: snapshot() });
+const fresh = () => ({ reason: "ok" as const, snapshot: snapshot(), state: "fresh" as const });
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -58,7 +58,7 @@ describe("account activity disclosure and presentation", () => {
     const clear = vi.spyOn(globalThis, "clearInterval");
     const remove = vi.spyOn(window, "removeEventListener");
     const read = vi.fn(async () => fresh());
-    const page = render(<AccountActivity selection={{ hostId: "a", generation: 1 }} read={read} />);
+    const page = render(<AccountActivity selection={{ generation: 1, hostId: "a" }} read={read} />);
     expect(requireFixtureValue(page.container.querySelector("details")).open).toBe(false);
     expect(read).not.toHaveBeenCalled();
     await toggle(page.container, true);
@@ -85,7 +85,7 @@ describe("account activity disclosure and presentation", () => {
         snapshot: { ...view.snapshot, summary: { ...view.snapshot.summary, lifetimeTokens: 84 } },
       };
     });
-    const selection = { hostId: "a", generation: 1 };
+    const selection = { generation: 1, hostId: "a" };
     const page = render(<AccountActivity selection={selection} read={read} />);
     await toggle(page.container, true);
     await page.findByText("42");
@@ -113,11 +113,11 @@ describe("account activity disclosure and presentation", () => {
           resolve = done;
         }),
     );
-    const page = render(<AccountActivity selection={{ hostId: "a", generation: 1 }} read={read} />);
+    const page = render(<AccountActivity selection={{ generation: 1, hostId: "a" }} read={read} />);
     await toggle(page.container, true);
     expect(read).toHaveBeenCalledTimes(1);
     const first = resolve;
-    page.rerender(<AccountActivity selection={{ hostId: "b", generation: 2 }} read={read} />);
+    page.rerender(<AccountActivity selection={{ generation: 2, hostId: "b" }} read={read} />);
     await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
     await act(async () => first(fresh()));
     expect(page.queryByText("42")).toBeNull();
@@ -133,7 +133,7 @@ describe("account activity disclosure and presentation", () => {
       visible ? "visible" : "hidden",
     );
     const read = vi.fn(async () => fresh());
-    const page = render(<AccountActivity selection={{ hostId: "a", generation: 1 }} read={read} />);
+    const page = render(<AccountActivity selection={{ generation: 1, hostId: "a" }} read={read} />);
     await toggle(page.container, true);
     await waitFor(() => expect(page.getByText("42")).toBeTruthy());
     await act(async () => {

@@ -46,9 +46,9 @@ try {
   bundled = await import(pathToFileURL(artifact).href);
   const signal = new AbortController().signal;
   const context = {
-    signal,
-    lifecycle: { signal },
     experimental_paths: { dataDir, tempDir: join(root, "temp") },
+    lifecycle: { signal },
+    signal,
   };
   // Fixture bootstrap only. Graph checks below never call management or install anything.
   const setup = await bundled.default.handlers.collectorControl({ action: "install" }, context);
@@ -56,12 +56,12 @@ try {
   const directory = join(dataDir, "history");
   const path = join(directory, "usage-v1.sqlite");
   const control = readFileSync(join(directory, "collector-control-v1.json"));
-  const identities = { hostId: "host_synthetic", generation: 1, offset: 0, total: 0, rows: [] };
+  const identities = { generation: 1, hostId: "host_synthetic", offset: 0, rows: [], total: 0 };
   const query = {
-    startDate: "2026-09-02",
-    timezone: "UTC",
     group: "workspace",
     scope: { kind: "host" },
+    startDate: "2026-09-02",
+    timezone: "UTC",
   };
   const calls = [];
   const call = (method, input) => {
@@ -73,31 +73,31 @@ try {
   assert.equal((await prepare()).state, "available");
   assert.equal((await read()).summary.totalTokens, 0);
   const records = Array.from({ length: 501 }, (_, n) => ({
-    version: 1,
-    eventId: `00000000-0000-4000-8000-${String(n + 1).padStart(12, "0")}`,
-    provenance: "observed",
-    occurredAt: "2026-10-01T10:00:00.000Z",
-    sessionId: "synthetic",
-    workspace: "/original",
-    providerSessionKey: null,
-    claimedThreadId: null,
-    provider: "openai-codex",
-    model: "synthetic",
-    inputTokens: 4,
-    outputTokens: 3,
     cacheReadTokens: 0,
     cacheWriteTokens: 0,
-    reasoningTokens: 0,
-    totalTokens: 7,
     capturedCost: 0.125,
+    claimedThreadId: null,
+    eventId: `00000000-0000-4000-8000-${String(n + 1).padStart(12, "0")}`,
+    inputTokens: 4,
+    model: "synthetic",
+    occurredAt: "2026-10-01T10:00:00.000Z",
+    outputTokens: 3,
+    provenance: "observed",
+    provider: "openai-codex",
+    providerSessionKey: null,
+    reasoningTokens: 0,
+    sessionId: "synthetic",
+    totalTokens: 7,
+    version: 1,
+    workspace: "/original",
   }));
   const source = join(directory, "events-v1-2026-10-01.jsonl");
   const confirmations = join(directory, "confirmations-v1-2026-10-01.jsonl");
   const confirmation = (r, n) => ({
-    version: 1,
+    entryId: `entry-${n + 1}`,
     eventId: r.eventId,
     sessionId: r.sessionId,
-    entryId: `entry-${n + 1}`,
+    version: 1,
   });
   writeFileSync(source, records.map((r) => JSON.stringify(r)).join("\n") + "\n");
   writeFileSync(
@@ -257,5 +257,5 @@ try {
   } else {
     process.env.CODEX_HOME = previousCodexHome;
   }
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { force: true, recursive: true });
 }

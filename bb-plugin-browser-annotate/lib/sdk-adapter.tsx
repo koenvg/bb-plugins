@@ -40,9 +40,9 @@ export function registerBrowserToolbarAction(
     return <Component threadId={threadId} tabId={tabId} url={url} page={page} />;
   };
   app.slots.experimental_browserToolbarAction({
+    component: ToolbarAction,
     id: registration.id,
     title: registration.title,
-    component: ToolbarAction,
   });
 }
 
@@ -90,10 +90,10 @@ export function createTabCapturer(
         .listInstances({ hostId: host.id })
         .catch(() => ({ instances: [] }));
       for (const { instanceId, generation } of instances) {
-        const scope = { hostId: host.id, instanceId, generation, threadId };
+        const scope = { generation, hostId: host.id, instanceId, threadId };
         const { tabs } = await browsers.listTabs(scope).catch(() => ({ tabs: [] }));
         if (tabs.some((tab) => tab.tabId === tabId)) {
-          return { hostId: host.id, instanceId, generation };
+          return { generation, hostId: host.id, instanceId };
         }
       }
     }
@@ -101,8 +101,8 @@ export function createTabCapturer(
   }
 
   async function captureAt(location: TabLocation, threadId: string, tabId: string) {
-    const { base64, width, height } = await browsers.captureTab({ ...location, threadId, tabId });
-    return { base64, width, height };
+    const { base64, width, height } = await browsers.captureTab({ ...location, tabId, threadId });
+    return { base64, height, width };
   }
 
   return {
@@ -152,7 +152,7 @@ export function insertAnnotationPill(
   composer: PluginComposerApi,
   pill: { id: string; label: string },
 ) {
-  composer.insert([{ provider: MENTION_PROVIDER_ID, id: pill.id, label: pill.label }, " "], {
+  composer.insert([{ id: pill.id, label: pill.label, provider: MENTION_PROVIDER_ID }, " "], {
     at: "end",
   });
 }
@@ -176,7 +176,7 @@ export function withoutAnnotationPill(draft: ComposerDraft, id: string): Compose
         : mention,
     );
   }
-  return { text, mentions };
+  return { mentions, text };
 }
 
 export function removeAnnotationPill(composer: PluginComposerApi, id: string) {

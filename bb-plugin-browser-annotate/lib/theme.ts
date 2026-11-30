@@ -2,16 +2,16 @@ import { useEffect, useState } from "react";
 import type { PageTheme } from "./page/annotator";
 
 const TOKENS: Record<keyof PageTheme, readonly string[]> = {
-  surface: ["--popover", "--background"],
-  text: ["--popover-foreground", "--foreground"],
-  mutedText: ["--muted-foreground"],
-  border: ["--border"],
-  input: ["--background"],
   accent: ["--primary"],
   accentText: ["--primary-foreground"],
-  ring: ["--ring", "--primary"],
+  border: ["--border"],
   danger: ["--destructive"],
   font: ["--font-sans"],
+  input: ["--background"],
+  mutedText: ["--muted-foreground"],
+  ring: ["--ring", "--primary"],
+  surface: ["--popover", "--background"],
+  text: ["--popover-foreground", "--foreground"],
 };
 
 export function readHostTheme(root: HTMLElement = document.documentElement): PageTheme {
@@ -34,11 +34,11 @@ export function useHostTheme(): PageTheme {
     const observer = new MutationObserver(update);
     for (const node of [document.documentElement, document.body].filter(Boolean)) {
       observer.observe(node, {
-        attributes: true,
         attributeFilter: ["class", "style", "data-theme"],
+        attributes: true,
       });
     }
-    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    observer.observe(document.head, { characterData: true, childList: true, subtree: true });
     const scheme = window.matchMedia?.("(prefers-color-scheme: dark)");
     scheme?.addEventListener("change", update);
     return () => {

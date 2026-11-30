@@ -5,13 +5,13 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const time = Date.UTC(2026, 3, 23, 12);
 const snapshot = requireFixtureValue(normalizeActivity({ stats: { lifetime_tokens: 12 } }, time));
-const fresh = { state: "fresh" as const, reason: "ok" as const, snapshot };
+const fresh = { reason: "ok" as const, snapshot, state: "fresh" as const };
 describe("activity-only browser request state", () => {
   it("coalesces requests and recalculates expiry without network", async () => {
     let now = time;
     const read = vi.fn(async () => fresh);
     const store = new ActivityRequestState(read, () => now);
-    store.open({ hostId: "a", generation: 1 });
+    store.open({ generation: 1, hostId: "a" });
     await Promise.all([store.refresh(), store.refresh(true)]);
     expect(read).toHaveBeenCalledTimes(1);
     expect(store.getSnapshot().view.state).toBe("fresh");
@@ -36,7 +36,7 @@ describe("activity-only browser request state", () => {
       },
       () => now,
     );
-    store.open({ hostId: "a", generation: 1 });
+    store.open({ generation: 1, hostId: "a" });
     await store.refresh();
     now += 300_000;
     fail = true;
@@ -53,10 +53,10 @@ describe("activity-only browser request state", () => {
         }),
     );
     const store = new ActivityRequestState(read, () => time);
-    store.open({ hostId: "a", generation: 1 });
+    store.open({ generation: 1, hostId: "a" });
     const pending = store.refresh();
     await Promise.resolve();
-    store.open({ hostId: "b", generation: 2 });
+    store.open({ generation: 2, hostId: "b" });
     finish(fresh);
     await pending;
     expect(store.getSnapshot().view.snapshot).toBeNull();
@@ -70,7 +70,7 @@ describe("activity-only browser request state", () => {
     let now = time;
     const read = vi.fn(async () => ({ ...fresh, raw: "private" }));
     const store = new ActivityRequestState(read, () => now);
-    store.open({ hostId: "a", generation: 1 });
+    store.open({ generation: 1, hostId: "a" });
     await store.refresh(true);
     await store.refresh(true);
     expect(read).toHaveBeenCalledTimes(1);
@@ -90,11 +90,11 @@ describe("activity-only browser request state", () => {
         ) => fresh,
       );
       const store = new ActivityRequestState(read, () => time);
-      store.open({ hostId: "a", generation: 1 });
+      store.open({ generation: 1, hostId: "a" });
       const cancelled = store.refresh();
       store.close();
       if (reopen) {
-        store.open({ hostId: "b", generation: 2 });
+        store.open({ generation: 2, hostId: "b" });
       }
       await cancelled;
       expect(read).not.toHaveBeenCalled();
@@ -102,7 +102,7 @@ describe("activity-only browser request state", () => {
       if (reopen) {
         await store.refresh();
         expect(read).toHaveBeenCalledTimes(1);
-        expect(read.mock.calls[0][0]).toEqual({ hostId: "b", generation: 2, refresh: false });
+        expect(read.mock.calls[0][0]).toEqual({ generation: 2, hostId: "b", refresh: false });
       }
       store.close();
     },

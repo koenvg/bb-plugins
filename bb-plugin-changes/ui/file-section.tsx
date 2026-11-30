@@ -155,16 +155,16 @@ const ChangesPreview = ({
     async (side: ImageSide, signal: AbortSignal) => {
       if (!basis) {
         return {
-          kind: "error" as const,
           code: "stale" as const,
+          kind: "error" as const,
           message: "Preview revision unavailable. Refresh changes.",
         };
       }
       const result = await rpc.call(video ? "getVideo" : "getImage", {
-        threadId,
         basis,
         file,
         side,
+        threadId,
       });
       signal.throwIfAborted();
       return imageBlobResult(result);
@@ -245,7 +245,7 @@ const FileDiffWithComments = ({
   const snapshot = useMemo(
     (): Snapshot | null =>
       imageBasis && imagesActive && contextCurrent && !viewed.collapsed
-        ? { threadId, basis: imageBasis, generation: imageGeneration, file, patch }
+        ? { basis: imageBasis, file, generation: imageGeneration, patch, threadId }
         : null,
     [
       threadId,
@@ -290,17 +290,17 @@ const FileDiffWithComments = ({
       ?.focus();
   });
   const [commentNotice, setCommentNotice] = useState({
-    patch,
     imageGeneration,
-    threadId,
+    patch,
     show: false,
+    threadId,
   });
   const sameNoticeScope =
     commentNotice.patch === patch &&
     commentNotice.imageGeneration === imageGeneration &&
     commentNotice.threadId === threadId;
   if (!sameNoticeScope) {
-    setCommentNotice({ patch, imageGeneration, threadId, show: false });
+    setCommentNotice({ imageGeneration, patch, show: false, threadId });
   }
   const contextAction = unavailable === null && context.state.kind !== "ready" && (
     <button
@@ -324,14 +324,14 @@ const FileDiffWithComments = ({
   const annotations = useMemo(
     (): DiffLineAnnotation<Annotation>[] => [
       ...comments.map((comment) => ({
-        side: comment.side,
         lineNumber: comment.line,
-        metadata: { kind: "comment" as const, comment },
+        metadata: { comment, kind: "comment" as const },
+        side: comment.side,
       })),
       ...openForms.map((form) => ({
-        side: form.anchor.side,
         lineNumber: form.anchor.line,
-        metadata: { kind: "form" as const, form },
+        metadata: { form, kind: "form" as const },
+        side: form.anchor.side,
       })),
     ],
     [comments, openForms],
@@ -379,11 +379,11 @@ const FileDiffWithComments = ({
       }
       onAddComment={(side, line) => {
         if (!originalLines[side].has(line)) {
-          setCommentNotice({ patch, imageGeneration, threadId, show: true });
+          setCommentNotice({ imageGeneration, patch, show: true, threadId });
           return;
         }
         if (commentNotice.show) {
-          setCommentNotice({ patch, imageGeneration, threadId, show: false });
+          setCommentNotice({ imageGeneration, patch, show: false, threadId });
         }
         pendingReviews.openForm(threadId, {
           path: file.path,
@@ -427,8 +427,8 @@ const OpenFileButton = ({ environmentId, file }: { environmentId: string; file: 
   function open() {
     try {
       const accepted = navigate.experimental_openFilePreview({
-        target: { kind: "workspace", environmentId, path: file.path },
         location: null,
+        target: { environmentId, kind: "workspace", path: file.path },
       });
       setError(accepted ? null : `Could not open ${file.path} in file viewer`);
     } catch {
@@ -582,7 +582,7 @@ function useNearness<T extends Element>() {
         if (entry !== undefined && !entry.isIntersecting) {
           const height = entry.boundingClientRect.height;
           setNearness((current) =>
-            current.kind === "near" ? { kind: "parked", height } : current,
+            current.kind === "near" ? { height, kind: "parked" } : current,
           );
         }
       },

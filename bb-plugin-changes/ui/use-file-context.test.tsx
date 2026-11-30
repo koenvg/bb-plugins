@@ -11,8 +11,6 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 const transport = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock("@get-bb/plugin-sdk/app", () => ({ useRpc: () => transport }));
 const snapshot: Snapshot = {
-  threadId: "thread",
-  generation: 1,
   basis: {
     environmentId: "env",
     headSha: "a".repeat(40),
@@ -20,30 +18,32 @@ const snapshot: Snapshot = {
     target: { kind: "all" },
   },
   file: {
+    additions: 1,
+    binary: false,
+    deletions: 1,
+    loadMode: "auto",
     path: "a.txt",
     previousPath: null,
     status: "modified",
-    additions: 1,
-    deletions: 1,
-    binary: false,
-    loadMode: "auto",
   },
+  generation: 1,
   patch: "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -2 +2 @@\n-old\n+new\n",
+  threadId: "thread",
 };
 function response(source = snapshot) {
   const revisions = textRevisions(source.basis, source.file);
   return {
     kind: "ready",
-    old: {
-      kind: "text",
-      revision: revisions.old,
-      contents: "prefix\nold\nsuffix\n",
-      sizeBytes: 18,
-    },
     new: {
+      contents: "prefix\nnew\nsuffix\n",
       kind: "text",
       revision: revisions.new,
-      contents: "prefix\nnew\nsuffix\n",
+      sizeBytes: 18,
+    },
+    old: {
+      contents: "prefix\nold\nsuffix\n",
+      kind: "text",
+      revision: revisions.old,
       sizeBytes: 18,
     },
   };
@@ -95,10 +95,10 @@ describe("per-file lazy context", () => {
       [
         "getTextContext",
         {
-          threadId: "thread",
           basis: snapshot.basis,
           file: snapshot.file,
           patch: snapshot.patch,
+          threadId: "thread",
         },
       ],
     ]);

@@ -6,18 +6,18 @@ const idSchema = z.string().min(1).max(128);
 
 const pageMessageSchema = z.discriminatedUnion("type", [
   z.object({
-    type: z.literal("save"),
-    url: z.string().min(1).max(8192),
-    kind: kindSchema,
     comment: commentSchema,
+    isFixed: z.boolean(),
+    kind: kindSchema,
     rect: rectSchema,
     scroll: z.object({ x: z.number().finite(), y: z.number().finite() }),
-    isFixed: z.boolean(),
+    type: z.literal("save"),
+    url: z.string().min(1).max(8192),
     viewport: viewportSchema,
   }),
-  z.object({ type: z.literal("update"), id: idSchema, comment: commentSchema }),
-  z.object({ type: z.literal("delete"), id: idSchema }),
-  z.object({ type: z.literal("mode"), on: z.boolean() }),
+  z.object({ comment: commentSchema, id: idSchema, type: z.literal("update") }),
+  z.object({ id: idSchema, type: z.literal("delete") }),
+  z.object({ on: z.boolean(), type: z.literal("mode") }),
 ]);
 
 export type PageMessage = z.infer<typeof pageMessageSchema>;

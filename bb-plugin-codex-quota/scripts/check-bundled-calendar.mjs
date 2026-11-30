@@ -20,23 +20,23 @@ class FixtureDate extends NativeDate {
 }
 function event(n, at = "2026-09-15T12:00:00.000Z", workspace = `/workspace-${n % 60}`, total = 10) {
   return {
-    version: 1,
-    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
-    provenance: "observed",
-    occurredAt: at,
-    sessionId: "synthetic",
-    workspace,
-    providerSessionKey: null,
-    claimedThreadId: null,
-    provider: "openai-codex",
-    model: "synthetic",
-    inputTokens: 4,
-    outputTokens: 6,
     cacheReadTokens: 2,
     cacheWriteTokens: 0,
-    reasoningTokens: 3,
-    totalTokens: total,
     capturedCost: n === 1 ? 0.123 : null,
+    claimedThreadId: null,
+    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+    inputTokens: 4,
+    model: "synthetic",
+    occurredAt: at,
+    outputTokens: 6,
+    provenance: "observed",
+    provider: "openai-codex",
+    providerSessionKey: null,
+    reasoningTokens: 3,
+    sessionId: "synthetic",
+    totalTokens: total,
+    version: 1,
+    workspace,
   };
 }
 const previousCodexHome = process.env.CODEX_HOME;
@@ -57,15 +57,15 @@ try {
   const dataDir = join(root, "data");
   mkdirSync(dataDir);
   const context = {
-    signal,
-    lifecycle: { signal },
     experimental_paths: { dataDir, tempDir: join(root, "temp") },
+    lifecycle: { signal },
+    signal,
   };
   const query = {
-    startDate: "2026-09-01",
-    timezone: "UTC",
     group: "workspace",
     scope: { kind: "host" },
+    startDate: "2026-09-01",
+    timezone: "UTC",
   };
   assert.equal(
     (await bundled.default.handlers.calendarReport(query, context)).reason,
@@ -94,28 +94,28 @@ try {
   const report = await bundled.default.handlers.calendarReport(query, context);
   assert.equal(report.state, "partial");
   assert.deepEqual(report.summary, {
-    totalTokens: 120600,
     activeEntities: 60,
     excludedTokens: 0,
     money: {
-      state: "partial",
       capturedCost: 0.123,
-      pricedRecords: 1,
-      records: 12060,
       pricedEntities: 1,
+      pricedRecords: 1,
       reason: "missing-prices",
+      records: 12060,
+      state: "partial",
     },
+    totalTokens: 120600,
   });
   assert.equal(report.days.length, 30);
   assert.deepEqual(report.ranking, []);
   assert.equal(report.next, false);
   assert.deepEqual(report.days[14].classes, {
-    state: "available",
+    cacheRead: 24120,
+    cacheWrite: 0,
     input: 48240,
     output: 72360,
     reasoning: 36180,
-    cacheRead: 24120,
-    cacheWrite: 0,
+    state: "available",
   });
   assert.deepEqual(report.days[14].money, report.summary.money);
   assert.equal(
@@ -166,8 +166,8 @@ try {
       writeFileSync(controlPath, broken);
     }
     assert.deepEqual(await bundled.default.handlers.calendarReport(query, context), {
-      state: "unavailable",
       reason: "storage-unavailable",
+      state: "unavailable",
     });
     assert.deepEqual(readFileSync(path), bytes, "Unsafe control must not trigger database writes");
   }
@@ -180,8 +180,8 @@ try {
   assert.equal(dormant.compactFrom, "2026-08-06T00:00:00.000Z");
   clock = NativeDate.parse("2027-02-01T12:00:00Z");
   assert.deepEqual(await bundled.default.handlers.calendarReport(query, context), {
-    state: "unavailable",
     reason: "range-unavailable",
+    state: "unavailable",
   });
   assert.equal(
     (await bundled.default.handlers.calendarReport({ ...query, startDate: "2026-11-01" }, context))
@@ -206,9 +206,9 @@ try {
     experimental_retainWorker: () => ({ dispose: async () => {} }),
   };
   const command = (command) => ({
+    command,
     hostId: "host_synthetic",
     knownWorkspaces: [workspace],
-    command,
   });
   assert.equal(
     (
@@ -223,38 +223,38 @@ try {
     "ok",
   );
   await bundled.default.handlers.historyReadiness(
-    { identities: { hostId: "host_synthetic", generation: 1, offset: 0, total: 0, rows: [] } },
+    { identities: { generation: 1, hostId: "host_synthetic", offset: 0, rows: [], total: 0 } },
     importedContext,
   );
   writeFileSync(
     join(source, "owned.jsonl"),
     [
       JSON.stringify({
+        cwd: workspace,
+        id: "owned-session",
+        timestamp: "2026-09-15T12:00:00.000Z",
         type: "session",
         version: 3,
-        id: "owned-session",
-        cwd: workspace,
-        timestamp: "2026-09-15T12:00:00.000Z",
       }),
       JSON.stringify({
-        type: "message",
         id: "entry",
-        parentId: null,
         message: {
-          role: "assistant",
-          provider: "openai-codex",
+          content: "OWNED_SYNTHETIC_CONTENT",
           model: "synthetic",
+          provider: "openai-codex",
+          role: "assistant",
           timestamp: NativeDate.parse("2026-09-15T12:00:00Z"),
           usage: {
-            input: 4,
-            output: 6,
             cacheRead: 2,
             cacheWrite: 0,
-            totalTokens: 10,
             cost: { total: 0 },
+            input: 4,
+            output: 6,
+            totalTokens: 10,
           },
-          content: "OWNED_SYNTHETIC_CONTENT",
         },
+        parentId: null,
+        type: "message",
       }),
     ].join("\n") + "\n",
   );
@@ -275,12 +275,12 @@ try {
   assert.equal(importedReport.state, "partial");
   assert.equal(importedReport.days[14].coverage.zero, false);
   assert.deepEqual(importedReport.summary.money, {
-    state: "unavailable",
     capturedCost: null,
-    pricedRecords: 0,
-    records: 1,
     pricedEntities: 0,
+    pricedRecords: 0,
     reason: "missing-prices",
+    records: 1,
+    state: "unavailable",
   });
   assert.ok(
     !readFileSync(join(importedDir, "history/usage-v1.sqlite")).includes(
@@ -303,5 +303,5 @@ try {
   } else {
     process.env.CODEX_HOME = previousCodexHome;
   }
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { force: true, recursive: true });
 }

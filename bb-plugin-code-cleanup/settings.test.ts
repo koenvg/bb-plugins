@@ -20,9 +20,9 @@ async function setup() {
       projects: {
         list: async () =>
           [
-            { id: "proj_a", name: "A", kind: "standard" },
-            { id: "proj_b", name: "B", kind: "standard" },
-            { id: "personal", name: "Personal", kind: "personal" },
+            { id: "proj_a", kind: "standard", name: "A" },
+            { id: "proj_b", kind: "standard", name: "B" },
+            { id: "personal", kind: "personal", name: "Personal" },
           ] as never,
       },
     },
@@ -40,12 +40,12 @@ describe("Settings public operations", () => {
       { id: "proj_b", name: "B" },
     ]);
     expect(await host.harness.behavior.callRpc("getProject", { projectId: "proj_a" })).toEqual({
-      projectId: "proj_a",
+      effectivePrompt: defaultGuidance("proj_a"),
+      enableByDefault: false,
       enabled: false,
       enabledOverride: null,
-      enableByDefault: false,
+      projectId: "proj_a",
       prompt: null,
-      effectivePrompt: defaultGuidance("proj_a"),
     });
     expect(host.bb.storage.database().prepare("SELECT * FROM project_settings").all()).toEqual([]);
   });
@@ -62,13 +62,13 @@ describe("Settings public operations", () => {
     ).run("proj_b", 1, "B policy", 1);
     const before = db.prepare("SELECT * FROM project_settings WHERE project_id = ?").get("proj_b");
     const rpc = host.harness.behavior.callRpc;
-    expect(await rpc("setEnablement", { projectId: "proj_a", enabledOverride: true })).toEqual({
-      projectId: "proj_a",
+    expect(await rpc("setEnablement", { enabledOverride: true, projectId: "proj_a" })).toEqual({
+      effectivePrompt: text,
+      enableByDefault: false,
       enabled: true,
       enabledOverride: true,
-      enableByDefault: false,
+      projectId: "proj_a",
       prompt: text,
-      effectivePrompt: text,
     });
     expect((await host.harness.behavior.runCli(["show", "--project", "proj_a"])).stdout).toContain(
       "enabled; prompt: custom",
@@ -83,7 +83,7 @@ describe("Settings public operations", () => {
     expect(db.prepare("SELECT * FROM project_settings WHERE project_id = ?").get("proj_b")).toEqual(
       before,
     );
-    await rpc("setEnablement", { projectId: "proj_a", enabledOverride: false });
+    await rpc("setEnablement", { enabledOverride: false, projectId: "proj_a" });
     expect(
       (
         await host.harness.behavior.resolveAgentConfiguration(
@@ -96,12 +96,12 @@ describe("Settings public operations", () => {
     hosts.push(replacement.harness);
     host = replacement;
     expect(await host.harness.behavior.callRpc("getProject", { projectId: "proj_a" })).toEqual({
-      projectId: "proj_a",
+      effectivePrompt: text,
+      enableByDefault: false,
       enabled: false,
       enabledOverride: false,
-      enableByDefault: false,
+      projectId: "proj_a",
       prompt: text,
-      effectivePrompt: text,
     });
     await host.harness.behavior.runCli(["enable", "--project", "proj_a"]);
     expect(
@@ -115,8 +115,8 @@ describe("Settings public operations", () => {
       makePluginAgentConfigurationContext({ project: { id: "proj_a", kind: "personal" } }),
       makePluginAgentConfigurationContext({ project: { id: "" } }),
       makePluginAgentConfigurationContext({
-        project: { id: "proj_a" },
         origin: { kind: "fork", pluginId: "side-chat" },
+        project: { id: "proj_a" },
       }),
     ]) {
       expect(
@@ -136,20 +136,20 @@ describe("Settings public operations", () => {
     );
     await expect(
       host.harness.behavior.callRpc("setEnablement", {
-        projectId: "proj_a",
         enabledOverride: true,
+        projectId: "proj_a",
       }),
     ).rejects.toThrow("fixture storage failure");
     expect((await host.harness.behavior.runCli(["enable", "--project", "proj_a"])).exitCode).toBe(
       1,
     );
     expect(await host.harness.behavior.callRpc("getProject", { projectId: "proj_a" })).toEqual({
-      projectId: "proj_a",
+      effectivePrompt: "Exact saved text\n",
+      enableByDefault: false,
       enabled: false,
       enabledOverride: false,
-      enableByDefault: false,
+      projectId: "proj_a",
       prompt: "Exact saved text\n",
-      effectivePrompt: "Exact saved text\n",
     });
   });
   it("rejects invalid targets and malformed inputs without writes", async () => {
@@ -158,7 +158,7 @@ describe("Settings public operations", () => {
       await expect(host.harness.behavior.callRpc("getProject", { projectId })).rejects.toThrow();
       for (const enabledOverride of [true, false, null]) {
         await expect(
-          host.harness.behavior.callRpc("setEnablement", { projectId, enabledOverride }),
+          host.harness.behavior.callRpc("setEnablement", { enabledOverride, projectId }),
         ).rejects.toThrow();
       }
       expect(
@@ -166,10 +166,10 @@ describe("Settings public operations", () => {
       ).toBe(1);
     }
     for (const input of [
-      { projectId: "proj_a", enabledOverride: "true" },
-      { projectId: "proj_a", enabledOverride: true, prompt: "bad" },
+      { enabledOverride: "true", projectId: "proj_a" },
+      { enabledOverride: true, projectId: "proj_a", prompt: "bad" },
       { enabledOverride: true },
-      { projectId: "proj_a", enabled: true },
+      { enabled: true, projectId: "proj_a" },
       null,
     ]) {
       await expect(host.harness.behavior.callRpc("setEnablement", input)).rejects.toThrow();

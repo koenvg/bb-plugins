@@ -5,31 +5,31 @@ import type { ImportView } from "../src/history/import/import-contract.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
 
 const view: ImportView = {
-  reason: "ok",
   configuration: {
     bbRoot: "/synthetic/custom-bb-root",
     ordinaryRoots: ["/synthetic/pi/workspace-sessions"],
     workspaces: ["/synthetic/workspace/" + "long-path-".repeat(12)],
   },
   generation: {
-    id: "00000000-0000-4000-8000-000000000022",
-    state: "stopped",
-    startAt: "2026-06-24T00:00:00.000Z",
+    bytes: 8388608,
+    candidates: 256,
+    coverage: "partial",
+    diagnostics: ["unresolved-ancestry", "oversize-record"],
     endAt: "2026-10-03T00:00:00.000Z",
-    workspaces: ["/synthetic/workspace/" + "long-path-".repeat(12)],
+    finished: 32,
+    id: "00000000-0000-4000-8000-000000000022",
+    omissions: 2,
+    records: 100,
+    replayed: 20,
     sourceRoots: [
       "/synthetic/resolved-custom-bb-root/" + "long-root-".repeat(12),
       "/synthetic/pi/workspace-sessions",
     ],
-    candidates: 256,
-    finished: 32,
-    bytes: 8388608,
-    records: 100,
-    replayed: 20,
-    omissions: 2,
-    coverage: "partial",
-    diagnostics: ["unresolved-ancestry", "oversize-record"],
+    startAt: "2026-06-24T00:00:00.000Z",
+    state: "stopped",
+    workspaces: ["/synthetic/workspace/" + "long-path-".repeat(12)],
   },
+  reason: "ok",
 };
 createRoot(requireFixtureValue(document.getElementById("root"))).render(
   <QuotaDashboard
@@ -38,15 +38,15 @@ createRoot(requireFixtureValue(document.getElementById("root"))).render(
     hosts={[{ id: "synthetic-host", name: "Synthetic host", status: "connected" }]}
     onHostChange={() => {}}
     onRefresh={() => {}}
-    view={{ state: "unavailable", reason: "auth-required", snapshot: null }}
+    view={{ reason: "auth-required", snapshot: null, state: "unavailable" }}
     history={
       <HistoryReadinessPanel
-        selection={{ hostId: "synthetic-host", generation: 1 }}
+        selection={{ generation: 1, hostId: "synthetic-host" }}
         read={async () => ({
-          state: "not-configured",
-          reason: "not-configured",
-          storage: "compatible",
           collector: "missing",
+          reason: "not-configured",
+          state: "not-configured",
+          storage: "compatible",
           writer: "unconfirmed",
         })}
         importCall={async (input) => {

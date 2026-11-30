@@ -5,7 +5,7 @@ import { layout } from "./chart-layout.js";
 for (const width of [375, 1280]) {
   for (const theme of ["light", "dark"] as const) {
     test(`model stacks and exact facts at ${width}px ${theme}`, async ({ page }, info) => {
-      await page.setViewportSize({ width, height: 1100 });
+      await page.setViewportSize({ height: 1100, width });
       await page.emulateMedia({ colorScheme: theme });
       await page.goto("/calendar.html?state=models");
       await reportTheme(page, theme);
@@ -28,7 +28,7 @@ for (const width of [375, 1280]) {
       const measurements = await layout(page);
       expect(measurements.tooltipContained).toBe(true);
       await noOverflow(page);
-      await jsonEvidence(info, "models.json", { width, theme, input, accessibility, measurements });
+      await jsonEvidence(info, "models.json", { accessibility, input, measurements, theme, width });
       await capture(page, info, `models-${width}-${theme}`);
     });
   }
@@ -39,19 +39,19 @@ for (const width of [375, 1280]) {
     test(`captured model cost stacks and filters at ${width}px ${theme}`, async ({
       page,
     }, info) => {
-      await page.setViewportSize({ width, height: 1100 });
+      await page.setViewportSize({ height: 1100, width });
       await page.emulateMedia({ colorScheme: theme });
       await page.goto("/calendar.html?state=model-costs");
       await reportTheme(page, theme);
       await chart(page);
       const metric = page.getByRole("group", { name: "Chart metric" });
-      const legend = page.getByRole("group", { name: "Models", exact: true });
-      await legend.getByRole("button", { name: "A", exact: true }).click();
+      const legend = page.getByRole("group", { exact: true, name: "Models" });
+      await legend.getByRole("button", { exact: true, name: "A" }).click();
       const requests = await calls(page);
-      await metric.getByRole("button", { name: "Estimated cost", exact: true }).click();
+      await metric.getByRole("button", { exact: true, name: "Estimated cost" }).click();
       await expect(legend.getByRole("button")).toHaveText(["A", "B"]);
-      const a = legend.getByRole("button", { name: "A", exact: true });
-      const b = legend.getByRole("button", { name: "B", exact: true });
+      const a = legend.getByRole("button", { exact: true, name: "A" });
+      const b = legend.getByRole("button", { exact: true, name: "B" });
       await expect(a).toHaveAttribute("aria-pressed", "true");
       const daily = await rows(page);
       expect(daily[14][1]).toBe("$10.00");
@@ -64,9 +64,9 @@ for (const width of [375, 1280]) {
           nodes
             .filter((node) => Number(node.getAttribute("height")) > 0)
             .map((node) => ({
+              fill: getComputedStyle(node).fill,
               height: Number(node.getAttribute("height")),
               y: Number(node.getAttribute("y")),
-              fill: getComputedStyle(node).fill,
             })),
         );
       const initial = await fullBars();
@@ -74,7 +74,7 @@ for (const width of [375, 1280]) {
       expect(initial[0].height / initial[1].height).toBeCloseTo(4 / 6, 2);
       const bounds = await page.locator(".ts-chart__grid line").evaluateAll((lines) => {
         const positions = lines.map((line) => Number(line.getAttribute("y1")));
-        return { top: Math.min(...positions), bottom: Math.max(...positions) };
+        return { bottom: Math.max(...positions), top: Math.min(...positions) };
       });
       const plotHeight = Math.round((bounds.bottom - bounds.top) * 100) / 100;
       const ticks = await page.locator("[data-ts-key^='y-tick-label:']").allTextContents();
@@ -107,17 +107,17 @@ for (const width of [375, 1280]) {
       await expect(
         page.getByRole("status").filter({ hasText: "All model cost series hidden" }),
       ).toHaveText("All model cost series hidden. Recorded usage is not zero.");
-      await page.getByRole("button", { name: "Restore all series", exact: true }).focus();
+      await page.getByRole("button", { exact: true, name: "Restore all series" }).focus();
       await page.keyboard.press("Enter");
       await expect(b).toBeFocused();
       expect(await fullBars()).toEqual(initial);
       expect(await page.locator("[data-ts-key^='y-tick-label:']").allTextContents()).toEqual(ticks);
-      await metric.getByRole("button", { name: "Tokens", exact: true }).click();
-      await expect(legend.getByRole("button", { name: "A", exact: true })).toHaveAttribute(
+      await metric.getByRole("button", { exact: true, name: "Tokens" }).click();
+      await expect(legend.getByRole("button", { exact: true, name: "A" })).toHaveAttribute(
         "aria-pressed",
         "false",
       );
-      await metric.getByRole("button", { name: "Estimated cost", exact: true }).click();
+      await metric.getByRole("button", { exact: true, name: "Estimated cost" }).click();
       await expect(a).toHaveAttribute("aria-pressed", "true");
       expect(await calls(page)).toEqual(requests);
       await tooltip(page, "cost", daily);
@@ -125,13 +125,13 @@ for (const width of [375, 1280]) {
       expect(measurements.tooltipContained).toBe(true);
       await noOverflow(page);
       await jsonEvidence(info, "model-costs.json", {
-        width,
-        theme,
         daily,
-        initial,
-        ticks,
         facts,
+        initial,
         measurements,
+        theme,
+        ticks,
+        width,
       });
       await capture(page, info, `model-costs-${width}-${theme}`);
     });
@@ -141,14 +141,14 @@ for (const width of [375, 1280]) {
 for (const width of [375, 1280]) {
   for (const theme of ["light", "dark"] as const) {
     test(`distilled captured model prices at ${width}px ${theme}`, async ({ page }, info) => {
-      await page.setViewportSize({ width, height: 1100 });
+      await page.setViewportSize({ height: 1100, width });
       await page.emulateMedia({ colorScheme: theme });
       await page.goto("/calendar.html?state=cost-distilled");
       await reportTheme(page, theme);
       await chart(page);
       await page
         .getByRole("group", { name: "Chart metric" })
-        .getByRole("button", { name: "Estimated cost", exact: true })
+        .getByRole("button", { exact: true, name: "Estimated cost" })
         .click();
       const daily = await rows(page);
       expect(daily[14][1]).toBe("$323.73");
@@ -163,7 +163,7 @@ for (const width of [375, 1280]) {
       const card = page.getByRole("tooltip");
       await expect(card.locator("dl dd").first()).toHaveText("$323.73");
       await expect(card.locator("dl dd").first()).toHaveAttribute("title", "USD 323.7267296");
-      const models = card.getByRole("list", { name: "Captured cost by model", exact: true });
+      const models = card.getByRole("list", { exact: true, name: "Captured cost by model" });
       await expect(models.locator("li")).toHaveText([
         "gpt5.5No price",
         "gpt6-astra$55.75",

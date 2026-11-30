@@ -75,30 +75,30 @@ export async function fetchNormalizedActivity(
   let response: Response | null;
   try {
     if (signal.aborted) {
-      return { status: "network", snapshot: null };
+      return { snapshot: null, status: "network" };
     }
     response = await abortable(
-      fetchImpl(ACTIVITY_URL, { method: "GET", headers, redirect: "error", signal }),
+      fetchImpl(ACTIVITY_URL, { headers, method: "GET", redirect: "error", signal }),
       signal,
       null,
     );
   } catch {
-    return { status: "network", snapshot: null };
+    return { snapshot: null, status: "network" };
   }
   if (!response) {
-    return { status: "network", snapshot: null };
+    return { snapshot: null, status: "network" };
   }
   if (!response.ok) {
     void response.body?.cancel().catch(() => undefined);
     return {
-      status: response.status === 401 || response.status === 403 ? "auth-expired" : "service",
       snapshot: null,
+      status: response.status === 401 || response.status === 403 ? "auth-expired" : "service",
     };
   }
   try {
     const snapshot = normalizeActivity(await boundedJson(response, signal), now());
-    return snapshot ? { status: "ok", snapshot } : { status: "unsupported", snapshot: null };
+    return snapshot ? { snapshot, status: "ok" } : { snapshot: null, status: "unsupported" };
   } catch {
-    return { status: "unsupported", snapshot: null };
+    return { snapshot: null, status: "unsupported" };
   }
 }

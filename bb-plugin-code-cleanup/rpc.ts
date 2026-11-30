@@ -3,50 +3,50 @@ import { z } from "zod";
 
 const projectInput = z.strictObject({ projectId: z.string().min(1) });
 const projectState = z.strictObject({
-  projectId: z.string().min(1),
+  effectivePrompt: z.string(),
+  enableByDefault: z.boolean(),
   enabled: z.boolean(),
   enabledOverride: z.boolean().nullable(),
-  enableByDefault: z.boolean(),
+  projectId: z.string().min(1),
   prompt: z.string().nullable(),
-  effectivePrompt: z.string(),
 });
 const projectSummary = z.strictObject({
-  id: z.string().min(1),
-  name: z.string(),
   enabled: z.boolean(),
   enabledOverride: z.boolean().nullable(),
+  id: z.string().min(1),
+  name: z.string(),
   promptSource: z.enum(["custom", "default"]),
 });
 export const settingsContract = defineRpcContract({
-  listProjects: {
-    input: z.strictObject({}),
-    output: z.array(z.strictObject({ id: z.string().min(1), name: z.string() })),
-  },
+  getProject: { input: projectInput, output: projectState },
   listProjectSummaries: {
     input: z.strictObject({}),
     output: z.array(projectSummary),
   },
-  getProject: { input: projectInput, output: projectState },
+  listProjects: {
+    input: z.strictObject({}),
+    output: z.array(z.strictObject({ id: z.string().min(1), name: z.string() })),
+  },
   setEnablement: {
     input: z.strictObject({
-      projectId: z.string().min(1),
       enabledOverride: z.boolean().nullable(),
+      projectId: z.string().min(1),
     }),
     output: projectState,
   },
   setPrompt: {
     input: z.strictObject({
+      expectedPrompt: z.string().nullable(),
       projectId: z.string().min(1),
       prompt: z
         .string()
         .max(4096)
         .refine((text) => text.trim() !== "", "Prompt must be nonblank")
         .nullable(),
-      expectedPrompt: z.string().nullable(),
     }),
     output: z.discriminatedUnion("status", [
-      z.strictObject({ status: z.literal("saved"), state: projectState }),
-      z.strictObject({ status: z.literal("conflict"), state: projectState }),
+      z.strictObject({ state: projectState, status: z.literal("saved") }),
+      z.strictObject({ state: projectState, status: z.literal("conflict") }),
     ]),
   },
 });

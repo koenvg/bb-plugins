@@ -8,10 +8,10 @@ import type { CalendarQuery } from "./calendar-contract.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
 
 const query: CalendarQuery = {
-  startDate: "2026-09-01",
-  timezone: "UTC",
   group: "workspace",
   scope: { kind: "host" },
+  startDate: "2026-09-01",
+  timezone: "UTC",
 };
 afterEach(() => {
   cleanup();
@@ -60,40 +60,40 @@ it("filters captured models independently of token model identities and retains 
   const view = snapshot();
   const day = view.days[14];
   day.money = {
-    state: "partial",
     capturedCost: 10,
-    records: 3,
-    pricedRecords: 2,
     pricedEntities: 2,
+    pricedRecords: 2,
     reason: "missing-prices",
+    records: 3,
+    state: "partial",
   };
   const empty = {
-    state: "unavailable" as const,
     capturedCost: null,
-    records: 0,
     pricedRecords: 0,
     reason: "missing-prices" as const,
+    records: 0,
+    state: "unavailable" as const,
   };
   day.modelCosts = {
     named: [
       {
         model: "gpt-6.1",
         money: {
-          state: "partial",
           capturedCost: 4,
-          records: 2,
           pricedRecords: 1,
           reason: "missing-prices",
+          records: 2,
+          state: "partial",
         },
       },
       {
         model: "gpt-6.1-sol",
         money: {
-          state: "available",
           capturedCost: 6,
-          records: 1,
           pricedRecords: 1,
           reason: "ok",
+          records: 1,
+          state: "available",
         },
       },
     ],
@@ -219,8 +219,8 @@ it("filters the projected overflow bucket without changing its constituents or f
   view.days[15] = {
     ...view.days[14],
     date: view.days[15].date,
-    totalTokens: 100,
     models: { named: [{ model: "zzz-overflow", totalTokens: 100 }], otherTokens: 0 },
+    totalTokens: 100,
   };
   render(<CalendarValues view={view} metric="tokens" />);
   const original = table().textContent;
@@ -266,18 +266,18 @@ it("keeps the host report request, money and facts unchanged by local filters", 
   const read = vi.fn(async (input: { query: CalendarQuery }) => {
     const view = snapshot(input.query);
     view.days[14].money = view.summary.money = {
-      state: "available",
       capturedCost: 1.25,
-      records: 60,
-      pricedRecords: 60,
       pricedEntities: 60,
+      pricedRecords: 60,
       reason: "ok",
+      records: 60,
+      state: "available",
     };
     return view;
   });
   render(
     <CalendarReportPanel
-      selection={{ hostId: "host_a", generation: 1 }}
+      selection={{ generation: 1, hostId: "host_a" }}
       now={Date.parse("2026-10-01T12:00:00Z")}
       read={read}
     />,
@@ -294,14 +294,14 @@ it("keeps the host report request, money and facts unchanged by local filters", 
   expect(read.mock.calls).toEqual([
     [
       {
-        hostId: "host_a",
         generation: 1,
+        hostId: "host_a",
         query: {
+          group: "workspace",
+          includeUncertain: true,
+          scope: { kind: "host" },
           startDate: "2026-09-02",
           timezone: "UTC",
-          group: "workspace",
-          scope: { kind: "host" },
-          includeUncertain: true,
         },
       },
     ],

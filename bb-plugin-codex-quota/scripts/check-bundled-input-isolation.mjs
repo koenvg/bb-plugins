@@ -78,8 +78,8 @@ try {
         ],
         {
           cwd: packageDir,
-          env,
           encoding: "utf8",
+          env,
           timeout: 120_000,
         },
       );
@@ -97,5 +97,5 @@ try {
     );
   }
 } finally {
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { force: true, recursive: true });
 }

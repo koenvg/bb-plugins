@@ -21,8 +21,8 @@ async function setup() {
       projects: {
         list: async () =>
           [
-            { id: "proj_a", name: "A", kind: "standard" },
-            { id: "proj_b", name: "B", kind: "standard" },
+            { id: "proj_a", kind: "standard", name: "A" },
+            { id: "proj_b", kind: "standard", name: "B" },
           ] as never,
       },
     },
@@ -31,33 +31,33 @@ async function setup() {
   await plugin(host.bb);
   const context = (id: string, kind: "standard" | "personal" = "standard") =>
     makePluginAgentConfigurationContext({ project: { id, kind } });
-  return { host, context };
+  return { context, host };
 }
 
 describe("conditional guidance", () => {
   it("contributes once only to an opted-in standard project", async () => {
     const { host, context } = await setup();
     const resolve = host.harness.behavior.resolveAgentConfiguration;
-    expect(await resolve(context("proj_a"))).toEqual({ tools: [], skills: [], instructions: null });
+    expect(await resolve(context("proj_a"))).toEqual({ instructions: null, skills: [], tools: [] });
     await host.harness.behavior.runCli(["enable", "--project", "proj_a"]);
     expect(await resolve(context("proj_a"))).toEqual({
-      tools: [],
-      skills: [],
       instructions: defaultGuidance("proj_a"),
-    });
-    expect(await resolve(context("proj_b"))).toEqual({ tools: [], skills: [], instructions: null });
-    expect(await resolve(context("proj_a", "personal"))).toEqual({
-      tools: [],
       skills: [],
+      tools: [],
+    });
+    expect(await resolve(context("proj_b"))).toEqual({ instructions: null, skills: [], tools: [] });
+    expect(await resolve(context("proj_a", "personal"))).toEqual({
       instructions: null,
+      skills: [],
+      tools: [],
     });
     const sideChat = makePluginAgentConfigurationContext({
-      project: { id: "proj_a" },
       origin: { kind: "fork", pluginId: "side-chat" },
+      project: { id: "proj_a" },
     });
-    expect(await resolve(sideChat)).toEqual({ tools: [], skills: [], instructions: null });
+    expect(await resolve(sideChat)).toEqual({ instructions: null, skills: [], tools: [] });
     await host.harness.behavior.runCli(["disable", "--project", "proj_a"]);
-    expect(await resolve(context("proj_a"))).toEqual({ tools: [], skills: [], instructions: null });
+    expect(await resolve(context("proj_a"))).toEqual({ instructions: null, skills: [], tools: [] });
   });
 
   it("uses the replacement instruction and emits exactly one section after reload", async () => {
@@ -80,7 +80,7 @@ describe("conditional guidance", () => {
     const resolved = await replacement.harness.behavior.resolveAgentConfiguration(
       context("proj_a"),
     );
-    expect(resolved).toEqual({ tools: [], skills: [], instructions: "Custom cleanup policy" });
+    expect(resolved).toEqual({ instructions: "Custom cleanup policy", skills: [], tools: [] });
     await replacement.harness.behavior.runCli(["prompt", "reset", "--project", "proj_a"]);
     const defaultText =
       (await replacement.harness.behavior.resolveAgentConfiguration(context("proj_a")))

@@ -7,13 +7,13 @@ import type { ActivityApi, ActivitySelection } from "./activity-request-state.js
 
 const count = (value: number | null) =>
   value === null ? "Unknown" : value.toLocaleString("en-US", { maximumFractionDigits: 20 });
-const labels = {
-  lifetimeTokens: "Lifetime tokens",
-  peakDailyTokens: "Peak daily tokens",
-  longestTurnSeconds: "Longest turn, seconds",
-  currentStreakDays: "Current streak, days",
-  longestStreakDays: "Longest streak, days",
-};
+const metrics = [
+  ["lifetimeTokens", "Lifetime tokens"],
+  ["peakDailyTokens", "Peak daily tokens"],
+  ["longestTurnSeconds", "Longest turn, seconds"],
+  ["currentStreakDays", "Current streak, days"],
+  ["longestStreakDays", "Longest streak, days"],
+] as const;
 function diagnostic(view: ActivityView): string {
   if (view.reason === "no-selection") {
     return "Select a host to view account activity.";
@@ -84,11 +84,11 @@ export const ActivityPanel = ({
             . Failed updates do not change this time.
           </p>
           <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {Object.entries(labels).map(([key, label]) => (
+            {metrics.map(([key, label]) => (
               <div key={key} className="min-w-0 rounded-md border border-border p-3">
                 <dt className="text-xs text-muted-foreground">{label}</dt>
                 <dd className="mt-1 break-words font-medium tabular-nums">
-                  {count(snapshot.summary[key as keyof typeof labels])}
+                  {count(snapshot.summary[key])}
                 </dd>
               </div>
             ))}
@@ -166,7 +166,7 @@ const ActivityBody = ({ selection, read }: { selection: ActivitySelection; read:
       if (next !== visible) {
         visible = next;
         if (next) {
-          store.open({ hostId, generation });
+          store.open({ generation, hostId });
           timer = setInterval(synchronize, 1000);
         } else {
           if (timer !== null) {

@@ -52,9 +52,9 @@ try {
   const prior = await load(source);
   const signal = new AbortController().signal;
   const context = {
-    signal,
-    lifecycle: { signal },
     experimental_paths: { dataDir, tempDir: join(root, "temp") },
+    lifecycle: { signal },
+    signal,
   };
   // Public handler installs and pauses only this isolated fixture. No Pi session runs.
   assert.equal(
@@ -134,5 +134,5 @@ try {
   } else {
     process.env.PI_CODING_AGENT_DIR = previousAgent;
   }
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { force: true, recursive: true });
 }

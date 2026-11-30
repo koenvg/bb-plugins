@@ -40,8 +40,8 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
         const req = request(
           base + path,
           {
+            headers: { "Content-Type": "application/json", Host: host },
             method: body ? "POST" : "GET",
-            headers: { Host: host, "Content-Type": "application/json" },
           },
           (res) => {
             res.resume();
@@ -63,7 +63,7 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
         await withHost(
           "/fixture-rpc/setEnablement",
           host,
-          JSON.stringify({ projectId: "fixture_beta", enabledOverride: true }),
+          JSON.stringify({ enabledOverride: true, projectId: "fixture_beta" }),
         ),
       ).toBe(403);
       expect(
@@ -83,9 +83,9 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
     ).toBe(200);
     const rpc = async (method: string, input: unknown) => {
       const response = await fetch(base + "/fixture-rpc/" + method, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
       });
       expect(response.status).toBe(200);
       return (await response.json()).result;
@@ -98,14 +98,14 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
       const response = await new Promise<{ status: number; body: string }>((resolve, reject) => {
         const req = request(
           base + "/fixture-rpc/" + method,
-          { method: "POST", headers: { "Content-Type": "application/json" } },
+          { headers: { "Content-Type": "application/json" }, method: "POST" },
           (res) => {
             let text = "";
             res.setEncoding("utf8");
             res.on("data", (chunk) => (text += chunk));
             res.once("error", reject);
             res.once("end", () =>
-              resolve({ status: requireFixtureValue(res.statusCode), body: text }),
+              resolve({ body: text, status: requireFixtureValue(res.statusCode) }),
             );
           },
         );
@@ -123,7 +123,7 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
     const before = await rpc("getProject", { projectId: "fixture_beta" });
     expect(before.enabled).toBe(false);
     expect(
-      await rpc("setEnablement", { projectId: "fixture_beta", enabledOverride: true }),
+      await rpc("setEnablement", { enabledOverride: true, projectId: "fixture_beta" }),
     ).toEqual({ ...before, enabled: true, enabledOverride: true });
     expect(await rpc("getProject", { projectId: "fixture_beta" })).toEqual({
       ...before,
@@ -132,26 +132,26 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
     });
     const exact = "# Fixture\n\n`$literal`\n";
     expect(
-      await rpc("setPrompt", { projectId: "fixture_beta", prompt: exact, expectedPrompt: null }),
+      await rpc("setPrompt", { expectedPrompt: null, projectId: "fixture_beta", prompt: exact }),
     ).toEqual({
-      status: "saved",
       state: {
         ...before,
+        effectivePrompt: exact,
         enabled: true,
         enabledOverride: true,
         prompt: exact,
-        effectivePrompt: exact,
       },
+      status: "saved",
     });
     expect(
-      await rpc("setPrompt", { projectId: "fixture_beta", prompt: null, expectedPrompt: exact }),
+      await rpc("setPrompt", { expectedPrompt: exact, projectId: "fixture_beta", prompt: null }),
     ).toEqual({
-      status: "saved",
       state: {
         ...before,
         enabled: true,
         enabledOverride: true,
       },
+      status: "saved",
     });
     const updates = await (await fetch(base + `/fixture-events?since=${events.cursor}`)).json();
     expect(updates.signals.map((s: { payload: unknown }) => s.payload)).toEqual(
@@ -164,55 +164,55 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
     const defaults = await fetch(base + "/fixture-default");
     expect(defaults.status).toBe(200);
     expect(await defaults.json()).toMatchObject({
-      value: false,
       descriptor: {
-        type: "boolean",
         default: false,
         label: "Enable for projects without an override",
+        type: "boolean",
       },
+      value: false,
     });
     const defaultWrite = await fetch(base + "/fixture-default", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ enableByDefault: true }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
     });
     expect(defaultWrite.status).toBe(200);
     expect(await defaultWrite.json()).toMatchObject({
-      value: true,
       signals: [{ channel: "settings.changed", payload: { kind: "default" } }],
+      value: true,
     });
     expect(
-      await rpc("setEnablement", { projectId: "fixture_beta", enabledOverride: null }),
-    ).toEqual({ ...before, enabled: true, enabledOverride: null, enableByDefault: true });
+      await rpc("setEnablement", { enabledOverride: null, projectId: "fixture_beta" }),
+    ).toEqual({ ...before, enableByDefault: true, enabled: true, enabledOverride: null });
     const unicodePrompt = "  # Split 💡 é 漢 text\n\n`$literal`\n";
     for (const character of ["💡", "é", "漢"]) {
       expect(
         await splitRpc(
           "setPrompt",
-          { projectId: "fixture_beta", prompt: unicodePrompt, expectedPrompt: null },
+          { expectedPrompt: null, projectId: "fixture_beta", prompt: unicodePrompt },
           character,
         ),
-      ).toMatchObject({ status: "saved", state: { prompt: unicodePrompt } });
+      ).toMatchObject({ state: { prompt: unicodePrompt }, status: "saved" });
       expect(await rpc("getProject", { projectId: "fixture_beta" })).toMatchObject({
-        prompt: unicodePrompt,
         effectivePrompt: unicodePrompt,
+        prompt: unicodePrompt,
       });
       expect(
         await splitRpc(
           "setPrompt",
-          { projectId: "fixture_beta", prompt: null, expectedPrompt: unicodePrompt },
+          { expectedPrompt: unicodePrompt, projectId: "fixture_beta", prompt: null },
           character,
         ),
-      ).toMatchObject({ status: "saved", state: { prompt: null } });
+      ).toMatchObject({ state: { prompt: null }, status: "saved" });
     }
     // Both saved and submitted prompts must fit, including JSON escape expansion.
     let expectedPrompt: string | null = null;
     for (const prompt of ["x".repeat(4096), "\u0001".repeat(4096), "\u0002".repeat(4096)]) {
       expect(
-        await rpc("setPrompt", { projectId: "fixture_beta", prompt, expectedPrompt }),
+        await rpc("setPrompt", { expectedPrompt, projectId: "fixture_beta", prompt }),
       ).toMatchObject({
-        status: "saved",
         state: { prompt },
+        status: "saved",
       });
       expectedPrompt = prompt;
     }
@@ -223,9 +223,9 @@ it("guards isolated fixture requests and preserves split UTF-8 prompt text", asy
       ["/fixture-default", "é".repeat(513)],
     ]) {
       const oversized = await fetch(base + path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
         body,
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
       });
       expect(oversized.status).toBe(400);
       expect(await oversized.json()).toMatchObject({ error: "Request too large" });

@@ -24,11 +24,11 @@ describe("Codex Inspired package", () => {
     expect(manifest.engines).toEqual({ bb: ">=0.46", bbPluginSdk: ">=0.6.37 <0.7" });
     expect(manifest.bb.themes).toEqual([
       {
-        id: "codex-inspired",
-        name: "Codex Inspired",
+        css: "./themes/codex-inspired.css",
         description:
           "Libron for chat and Markdown document text, Inter for the sidebar, and a neutral light and dark palette.",
-        css: "./themes/codex-inspired.css",
+        id: "codex-inspired",
+        name: "Codex Inspired",
       },
     ]);
   });

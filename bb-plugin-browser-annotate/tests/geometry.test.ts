@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { planCrop, placeLabel } from "../lib/geometry";
 
-const viewport = { width: 1440, height: 900 };
-const image1x = { width: 1440, height: 900 };
+const viewport = { height: 900, width: 1440 };
+const image1x = { height: 900, width: 1440 };
 
 describe("planCrop", () => {
   it("pads a small centered element by 10% of the width and at least 120 px", () => {
-    const plan = planCrop({ x: 670, y: 430, width: 100, height: 40 }, viewport, image1x);
+    const plan = planCrop({ height: 40, width: 100, x: 670, y: 430 }, viewport, image1x);
 
-    expect(plan.source).toEqual({ x: 526, y: 310, width: 388, height: 280 });
-    expect(plan.box).toEqual({ x: 144, y: 120, width: 100, height: 40 });
+    expect(plan.source).toEqual({ height: 280, width: 388, x: 526, y: 310 });
+    expect(plan.box).toEqual({ height: 40, width: 100, x: 144, y: 120 });
   });
 
   it("stops the crop at the viewport edge", () => {
-    const plan = planCrop({ x: 670, y: 0, width: 100, height: 40 }, viewport, image1x);
+    const plan = planCrop({ height: 40, width: 100, x: 670, y: 0 }, viewport, image1x);
 
     expect(plan.source.y).toBe(0);
     expect(plan.box.y).toBe(0);
@@ -21,25 +21,25 @@ describe("planCrop", () => {
   });
 
   it("uses the full viewport when the crop covers more than 60% of it", () => {
-    const plan = planCrop({ x: 200, y: 150, width: 900, height: 500 }, viewport, image1x);
+    const plan = planCrop({ height: 500, width: 900, x: 200, y: 150 }, viewport, image1x);
 
-    expect(plan.source).toEqual({ x: 0, y: 0, width: 1440, height: 900 });
-    expect(plan.box).toEqual({ x: 200, y: 150, width: 900, height: 500 });
+    expect(plan.source).toEqual({ height: 900, width: 1440, x: 0, y: 0 });
+    expect(plan.box).toEqual({ height: 500, width: 900, x: 200, y: 150 });
   });
 
   it("scales from the capture width for a 2x capture", () => {
-    const plan = planCrop({ x: 670, y: 430, width: 100, height: 40 }, viewport, {
-      width: 2880,
+    const plan = planCrop({ height: 40, width: 100, x: 670, y: 430 }, viewport, {
       height: 1800,
+      width: 2880,
     });
 
     expect(plan.scale).toBe(2);
-    expect(plan.source).toEqual({ x: 1052, y: 620, width: 776, height: 560 });
-    expect(plan.box).toEqual({ x: 288, y: 240, width: 200, height: 80 });
+    expect(plan.source).toEqual({ height: 560, width: 776, x: 1052, y: 620 });
+    expect(plan.box).toEqual({ height: 80, width: 200, x: 288, y: 240 });
   });
 
   it("clips a box that extends past the viewport", () => {
-    const plan = planCrop({ x: 1400, y: 880, width: 100, height: 100 }, viewport, image1x);
+    const plan = planCrop({ height: 100, width: 100, x: 1400, y: 880 }, viewport, image1x);
 
     expect(plan.box.width).toBe(40);
     expect(plan.box.height).toBe(20);
@@ -48,38 +48,38 @@ describe("planCrop", () => {
 });
 
 describe("placeLabel", () => {
-  const label = { width: 20, height: 22 };
-  const canvas = { width: 400, height: 300 };
+  const label = { height: 22, width: 20 };
+  const canvas = { height: 300, width: 400 };
 
   it("puts the label above the box when there is room", () => {
-    expect(placeLabel({ x: 100, y: 100, width: 50, height: 50 }, label, canvas, 4)).toEqual({
+    expect(placeLabel({ height: 50, width: 50, x: 100, y: 100 }, label, canvas, 4)).toEqual({
       x: 100,
       y: 74,
     });
   });
 
   it("puts the label below a box at the top edge", () => {
-    expect(placeLabel({ x: 100, y: 0, width: 50, height: 50 }, label, canvas, 4)).toEqual({
+    expect(placeLabel({ height: 50, width: 50, x: 100, y: 0 }, label, canvas, 4)).toEqual({
       x: 100,
       y: 54,
     });
   });
 
   it("puts the label beside a box that spans the full height", () => {
-    expect(placeLabel({ x: 100, y: 0, width: 50, height: 300 }, label, canvas, 4)).toEqual({
+    expect(placeLabel({ height: 300, width: 50, x: 100, y: 0 }, label, canvas, 4)).toEqual({
       x: 154,
       y: 0,
     });
   });
 
   it("falls back to the inside corner when the box fills the canvas", () => {
-    expect(placeLabel({ x: 0, y: 0, width: 400, height: 300 }, label, canvas, 4)).toEqual({
+    expect(placeLabel({ height: 300, width: 400, x: 0, y: 0 }, label, canvas, 4)).toEqual({
       x: 4,
       y: 4,
     });
   });
 
   it("keeps the label inside the canvas at the right edge", () => {
-    expect(placeLabel({ x: 390, y: 100, width: 10, height: 10 }, label, canvas, 4).x).toBe(380);
+    expect(placeLabel({ height: 10, width: 10, x: 390, y: 100 }, label, canvas, 4).x).toBe(380);
   });
 });

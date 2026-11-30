@@ -13,19 +13,19 @@ export type DiffTarget = z.infer<typeof diffTargetSchema>;
 export const diffQuerySchema = z.discriminatedUnion("target", [
   z.object({ target: z.literal("uncommitted") }).strict(),
   z
-    .object({ target: z.enum(["all", "branch_committed"]), mergeBaseBranch: z.string().min(1) })
+    .object({ mergeBaseBranch: z.string().min(1), target: z.enum(["all", "branch_committed"]) })
     .strict(),
-  z.object({ target: z.literal("commit"), sha: z.string().min(1) }).strict(),
+  z.object({ sha: z.string().min(1), target: z.literal("commit") }).strict(),
 ]);
 export type DiffQuery = z.infer<typeof diffQuerySchema>;
 
 export const changedFileSchema = z.object({
+  additions: z.number(),
+  binary: z.boolean(),
+  deletions: z.number(),
+  loadMode: z.enum(["auto", "on_demand", "too_large"]),
   path: z.string(),
   previousPath: z.string().nullable(),
-  additions: z.number(),
-  deletions: z.number(),
-  binary: z.boolean(),
-  loadMode: z.enum(["auto", "on_demand", "too_large"]),
   status: z.enum([
     "added",
     "modified",
@@ -55,14 +55,14 @@ export type ChangesBasis = z.infer<typeof changesBasisSchema>;
 
 export const changesResultSchema = z.discriminatedUnion("kind", [
   z.object({
-    kind: z.literal("ok"),
+    commits: z.array(branchCommitSchema),
     environmentId: z.string().min(1),
+    files: z.array(changedFileSchema),
+    imageBasis: changesBasisSchema.nullable().default(null),
+    kind: z.literal("ok"),
+    patches: z.record(z.string(), z.string()),
     query: diffQuerySchema,
     viewedTarget: diffTargetSchema.optional(),
-    imageBasis: changesBasisSchema.nullable().default(null),
-    files: z.array(changedFileSchema),
-    patches: z.record(z.string(), z.string()),
-    commits: z.array(branchCommitSchema),
   }),
   z.object({ kind: z.literal("no_git") }),
   z.object({ kind: z.literal("error"), message: z.string() }),
@@ -76,7 +76,7 @@ export const patchesResultSchema = z.discriminatedUnion("kind", [
 export type PatchesResult = z.infer<typeof patchesResultSchema>;
 
 export const sendFeedbackResultSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("sent"), delivery: z.enum(["sent", "queued"]) }),
+  z.object({ delivery: z.enum(["sent", "queued"]), kind: z.literal("sent") }),
   z.object({ kind: z.literal("error"), message: z.string() }),
 ]);
 export type SendFeedbackResult = z.infer<typeof sendFeedbackResultSchema>;
@@ -86,11 +86,11 @@ export function diffQuery(target: DiffTarget, baseBranch: string): DiffQuery {
     case "uncommitted":
       return { target: "uncommitted" };
     case "commit":
-      return { target: "commit", sha: target.sha };
+      return { sha: target.sha, target: "commit" };
     case "all":
-      return { target: target.kind, mergeBaseBranch: baseBranch };
+      return { mergeBaseBranch: baseBranch, target: target.kind };
     case "branch_committed":
-      return { target: target.kind, mergeBaseBranch: target.mergeBaseBranch ?? baseBranch };
+      return { mergeBaseBranch: target.mergeBaseBranch ?? baseBranch, target: target.kind };
   }
 }
 
@@ -111,9 +111,9 @@ export function patchTarget(query: DiffQuery): PatchTarget {
     return { type: "uncommitted" };
   }
   if (query.target === "commit") {
-    return { type: "commit", sha: query.sha };
+    return { sha: query.sha, type: "commit" };
   }
-  return { type: query.target, mergeBaseBranch: query.mergeBaseBranch };
+  return { mergeBaseBranch: query.mergeBaseBranch, type: query.target };
 }
 
 export function messageOf(error: unknown): string {

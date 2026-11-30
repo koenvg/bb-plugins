@@ -14,26 +14,26 @@ const win = window as TestWindow;
 
 function rectOf(x: number, y: number, width: number, height: number) {
   return {
-    x,
-    y,
+    bottom: y + height,
+    height,
     left: x,
+    right: x + width,
+    toJSON: () => ({}),
     top: y,
     width,
-    height,
-    right: x + width,
-    bottom: y + height,
-    toJSON: () => ({}),
+    x,
+    y,
   } as DOMRect;
 }
 
 function pointer(type: string, x: number, y: number) {
   return new MouseEvent(type, {
+    bubbles: true,
+    button: 0,
+    cancelable: true,
     clientX: x,
     clientY: y,
-    button: 0,
-    bubbles: true,
     composed: true,
-    cancelable: true,
   });
 }
 
@@ -56,7 +56,7 @@ function textarea() {
 }
 function press(target: Element, key: string, init: KeyboardEventInit = {}) {
   target.dispatchEvent(
-    new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true, ...init }),
+    new KeyboardEvent("keydown", { bubbles: true, cancelable: true, composed: true, key, ...init }),
   );
 }
 function click(x: number, y: number) {
@@ -83,7 +83,7 @@ beforeEach(() => {
   });
   Object.defineProperty(window, "innerWidth", { configurable: true, value: 1440 });
   Object.defineProperty(window, "innerHeight", { configurable: true, value: 900 });
-  Object.defineProperty(window, "scrollY", { configurable: true, writable: true, value: 0 });
+  Object.defineProperty(window, "scrollY", { configurable: true, value: 0, writable: true });
   posted = [];
   api = installAnnotator(win, (message) => posted.push(message), "open");
   api.setMode(true);
@@ -116,7 +116,7 @@ describe("annotate mode", () => {
     press(document.body, "Escape");
 
     expect(layer()).toBeNull();
-    expect(posted).toEqual([{ type: "mode", on: false }]);
+    expect(posted).toEqual([{ on: false, type: "mode" }]);
   });
 
   it("provides overlay styles without inline style elements", () => {
@@ -131,16 +131,16 @@ describe("annotate mode", () => {
 
   it("applies the BB theme and keeps defaults for missing tokens", () => {
     api.setTheme({
-      surface: "#0b0b0c",
-      text: "#f4f4f5",
-      mutedText: "",
-      border: "#27272a",
-      input: "#0b0b0c",
       accent: "#e4e4e7",
       accentText: "#0b0b0c",
-      ring: "#71717a",
+      border: "#27272a",
       danger: "",
       font: "Inter",
+      input: "#0b0b0c",
+      mutedText: "",
+      ring: "#71717a",
+      surface: "#0b0b0c",
+      text: "#f4f4f5",
     });
 
     expect(host().style.getPropertyValue("--bba-surface")).toBe("#0b0b0c");
@@ -181,14 +181,14 @@ describe("hover and selection", () => {
 
     expect(posted).toEqual([
       {
+        comment: "Too much padding",
+        isFixed: false,
+        kind: "a",
+        rect: { height: 30, width: 80, x: 100, y: 200 },
+        scroll: { x: 0, y: 0 },
         type: "save",
         url: location.href,
-        kind: "a",
-        comment: "Too much padding",
-        rect: { x: 100, y: 200, width: 80, height: 30 },
-        scroll: { x: 0, y: 0 },
-        isFixed: false,
-        viewport: { width: 1440, height: 900 },
+        viewport: { height: 900, width: 1440 },
       },
     ]);
   });
@@ -200,7 +200,7 @@ describe("hover and selection", () => {
 
     expect(posted[0]).toMatchObject({
       kind: "region",
-      rect: { x: 300, y: 300, width: 200, height: 100 },
+      rect: { height: 100, width: 200, x: 300, y: 300 },
     });
   });
 
@@ -210,7 +210,7 @@ describe("hover and selection", () => {
     textarea().value = "x";
     press(textarea(), "Enter");
 
-    expect(posted[0]).toMatchObject({ kind: "a", rect: { x: 100, y: 200, width: 80, height: 30 } });
+    expect(posted[0]).toMatchObject({ kind: "a", rect: { height: 30, width: 80, x: 100, y: 200 } });
   });
 
   it("clips a region to the viewport", () => {
@@ -218,7 +218,7 @@ describe("hover and selection", () => {
     textarea().value = "x";
     press(textarea(), "Enter");
 
-    expect(posted[0]).toMatchObject({ rect: { x: 1400, y: 850, width: 40, height: 50 } });
+    expect(posted[0]).toMatchObject({ rect: { height: 50, width: 40, x: 1400, y: 850 } });
   });
 });
 describe("submission capture lifecycle", () => {
@@ -226,24 +226,34 @@ describe("submission capture lifecycle", () => {
     const url = "https://example.com/page";
     const annotations: Annotation[] = [
       {
+        comment: "First capture",
         id: "a",
+        isFixed: true,
+        kind: "button",
+        number: 1,
+        rect: { height: 30, width: 80, x: 100, y: 200 },
         threadId: "thr",
         url,
         urlKey: url,
-        number: 1,
-        kind: "button",
-        comment: "First capture",
-        rect: { x: 100, y: 200, width: 80, height: 30 },
-        isFixed: true,
-        viewport: { width: 1440, height: 900 },
+        viewport: { height: 900, width: 1440 },
       },
     ];
     const hidden = createHiddenPins();
     let listener: (data: unknown) => void = () => {};
     const captured: { visibility: string; pins: string[] }[] = [];
     const controller = createAnnotateController({
-      threadId: "thr",
-      tabId: "tab",
+      capture: async () => {
+        captured.push({
+          pins: [...shadow().querySelectorAll(".pin")].map((pin) => pin.textContent),
+          visibility: host().style.visibility,
+        });
+        return { base64: "capture", height: 900, width: 1440 };
+      },
+      isHidden: hidden.has,
+      onError: (error) => {
+        throw error;
+      },
+      onModeChange: () => {},
       page: {
         evaluate: async (script) => {
           if (script === annotatorInstallScript()) {
@@ -257,38 +267,28 @@ describe("submission capture lifecycle", () => {
           return () => {};
         },
       },
+      pills: () => ({ insert: () => {}, remove: () => {} }),
+      render: async () => "JPEG",
       rpc: {
         call: async (method: string, input: CreateInput) => {
           if (method === "create") {
-            const created = { ...input, id: "b", urlKey: url, label: "2 · a" };
+            const created = { ...input, id: "b", label: "2 · a", urlKey: url };
             annotations.push(created);
             return created;
           }
           return annotations;
         },
       } as unknown as AnnotationsRpc,
-      capture: async () => {
-        captured.push({
-          visibility: host().style.visibility,
-          pins: [...shadow().querySelectorAll(".pin")].map((pin) => pin.textContent),
-        });
-        return { base64: "capture", width: 1440, height: 900 };
-      },
-      render: async () => "JPEG",
-      pills: () => ({ insert: () => {}, remove: () => {} }),
-      isHidden: hidden.has,
-      onModeChange: () => {},
-      onError: (error) => {
-        throw error;
-      },
+      tabId: "tab",
+      threadId: "thr",
     });
     const unsubscribe = hidden.subscribe(() => void controller.applyHidden());
     const tracker = createPillTracker({
+      clearResolved: async () => ({ removed: [] }),
+      hide: hidden.hide,
       remove: async () => {
         throw new Error("Must not delete a queued capture");
       },
-      clearResolved: async () => ({ removed: [] }),
-      hide: hidden.hide,
       show: hidden.show,
     });
     try {
@@ -307,7 +307,7 @@ describe("submission capture lifecycle", () => {
       press(textarea(), "Enter");
       await controller.ensureInstalled();
 
-      expect(captured).toEqual([{ visibility: "hidden", pins: [] }]);
+      expect(captured).toEqual([{ pins: [], visibility: "hidden" }]);
       expect([...shadow().querySelectorAll(".pin")].map((pin) => pin.textContent)).toEqual(["2"]);
       expect(annotations[0].comment).toBe("First capture");
     } finally {
@@ -328,24 +328,24 @@ describe("comment entry", () => {
       }),
     );
     const controller = createAnnotateController({
-      threadId: "thr",
-      tabId: "tab",
-      page: { evaluate, onMessage: () => () => {} },
-      rpc: { call: vi.fn() } as unknown as AnnotationsRpc,
       capture: vi.fn(),
-      render: vi.fn(),
-      pills: () => null,
       isHidden: () => false,
-      onModeChange: vi.fn(),
       onError: vi.fn(),
+      onModeChange: vi.fn(),
+      page: { evaluate, onMessage: () => () => {} },
+      pills: () => null,
+      render: vi.fn(),
+      rpc: { call: vi.fn() } as unknown as AnnotationsRpc,
+      tabId: "tab",
+      threadId: "thr",
     });
     api.setPins([
       {
-        id: "a",
-        number: 1,
         comment: "Saved pin",
-        rect: { x: 20, y: 30, width: 40, height: 50 },
+        id: "a",
         isFixed: true,
+        number: 1,
+        rect: { height: 50, width: 40, x: 20, y: 30 },
       },
     ]);
     textarea().value = "Keep this draft";
@@ -364,14 +364,14 @@ describe("comment entry", () => {
     press(textarea(), "Enter");
     expect(posted).toEqual([
       {
+        comment: "Keep this draft",
+        isFixed: false,
+        kind: "a",
+        rect: { height: 30, width: 80, x: 100, y: 200 },
+        scroll: { x: 0, y: 0 },
         type: "save",
         url: location.href,
-        kind: "a",
-        comment: "Keep this draft",
-        rect: { x: 100, y: 200, width: 80, height: 30 },
-        scroll: { x: 0, y: 0 },
-        isFixed: false,
-        viewport: { width: 1440, height: 900 },
+        viewport: { height: 900, width: 1440 },
       },
     ]);
     controller.dispose();
@@ -441,11 +441,11 @@ describe("comment entry", () => {
     press(textarea(), "Enter");
     api.setPins([
       {
-        id: "a",
-        number: 1,
         comment: "Old",
-        rect: { x: 0, y: 0, width: 10, height: 10 },
+        id: "a",
         isFixed: true,
+        number: 1,
+        rect: { height: 10, width: 10, x: 0, y: 0 },
       },
     ]);
     requireFixtureValue(shadow().querySelector<HTMLElement>(".pin")).click();
@@ -467,18 +467,18 @@ describe("comment entry", () => {
 describe("pins", () => {
   const pins: PagePin[] = [
     {
-      id: "a",
-      number: 1,
       comment: "Too much padding",
-      rect: { x: 100, y: 600, width: 80, height: 30 },
+      id: "a",
       isFixed: false,
+      number: 1,
+      rect: { height: 30, width: 80, x: 100, y: 600 },
     },
     {
-      id: "b",
-      number: 2,
       comment: "Header",
-      rect: { x: 0, y: 0, width: 1440, height: 60 },
+      id: "b",
       isFixed: true,
+      number: 2,
+      rect: { height: 60, width: 1440, x: 0, y: 0 },
     },
   ];
   const badges = () => [...shadow().querySelectorAll<HTMLElement>(".pin")];
@@ -503,7 +503,7 @@ describe("pins", () => {
     textarea().value = "Use 8px";
     press(textarea(), "Enter");
 
-    expect(posted).toEqual([{ type: "update", id: "a", comment: "Use 8px" }]);
+    expect(posted).toEqual([{ comment: "Use 8px", id: "a", type: "update" }]);
     expect(textarea()).toBeNull();
   });
 
@@ -511,7 +511,7 @@ describe("pins", () => {
     badges()[1].click();
     (shadow().querySelector("button.danger") as HTMLButtonElement).click();
 
-    expect(posted).toEqual([{ type: "delete", id: "b" }]);
+    expect(posted).toEqual([{ id: "b", type: "delete" }]);
   });
 
   it("keeps pins clickable when annotate mode is off", () => {
@@ -533,7 +533,7 @@ describe("serialized script", () => {
     expect(await run(annotatorCallScript("setMode", true))).toBe(true);
     press(document.body, "Escape");
 
-    expect(postMessage).toHaveBeenCalledWith({ type: "mode", on: false });
+    expect(postMessage).toHaveBeenCalledWith({ on: false, type: "mode" });
   });
 
   it("reports when the annotator is not installed", async () => {

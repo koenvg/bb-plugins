@@ -69,7 +69,7 @@ async function quotaPayload(
   }
   let response: Response;
   try {
-    response = await fetchImpl(QUOTA_URL, { method: "GET", headers, signal });
+    response = await fetchImpl(QUOTA_URL, { headers, method: "GET", signal });
   } catch {
     return { status: "network" };
   }
@@ -80,7 +80,7 @@ async function quotaPayload(
     return { status: "service" };
   }
   try {
-    return { status: "ok", payload: await boundedJson(response) };
+    return { payload: await boundedJson(response), status: "ok" };
   } catch {
     return { status: "unsupported" };
   }
@@ -97,8 +97,8 @@ export async function fetchNormalizedQuota(
 > {
   const read = await quotaPayload(token, signal, fetchImpl);
   if (read.status !== "ok") {
-    return { status: read.status, snapshot: null };
+    return { snapshot: null, status: read.status };
   }
   const snapshot = normalizeQuota(read.payload, observedAtMs);
-  return snapshot ? { status: "ok", snapshot } : { status: "unsupported", snapshot: null };
+  return snapshot ? { snapshot, status: "ok" } : { snapshot: null, status: "unsupported" };
 }

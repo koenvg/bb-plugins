@@ -31,7 +31,14 @@ export const OFF_SCREEN_MESSAGE =
   "The marked area is not on screen. Scroll back to it and save again.";
 
 function toPin({ id, number, comment, rect, isFixed }: Annotation): PagePin {
-  return { id, number, comment, rect, isFixed };
+  // Keep the field order in the serialized setPins command.
+  return Object.fromEntries([
+    ["id", id],
+    ["number", number],
+    ["comment", comment],
+    ["rect", rect],
+    ["isFixed", isFixed],
+  ]) as PagePin;
 }
 
 function errorMessage(error: unknown): string {
@@ -109,7 +116,7 @@ export function createAnnotateController(deps: ControllerDeps) {
       let capture: TabCapture;
       await call("hide");
       try {
-        capture = await deps.capture({ threadId, tabId });
+        capture = await deps.capture({ tabId, threadId });
       } finally {
         await call("show");
       }
@@ -123,15 +130,15 @@ export function createAnnotateController(deps: ControllerDeps) {
             y: message.rect.y + message.scroll.y,
           };
       const created = await rpc.call("create", {
+        comment: message.comment,
+        imageBase64,
+        isFixed: message.isFixed,
+        kind: message.kind,
+        number,
+        rect,
         threadId,
         url: message.url,
-        number,
-        kind: message.kind,
-        comment: message.comment,
-        rect,
-        isFixed: message.isFixed,
         viewport: message.viewport,
-        imageBase64,
       });
       pills.insert({ id: created.id, label: created.label });
       await call("saved");
@@ -154,13 +161,13 @@ export function createAnnotateController(deps: ControllerDeps) {
         return save(message);
       case "update":
         try {
-          await rpc.call("update", { threadId, id: message.id, comment: message.comment });
+          await rpc.call("update", { comment: message.comment, id: message.id, threadId });
         } finally {
           await refreshPins();
         }
         return;
       case "delete":
-        await rpc.call("remove", { threadId, id: message.id });
+        await rpc.call("remove", { id: message.id, threadId });
         deps.pills()?.remove(message.id);
         return refreshPins();
       case "mode":
@@ -187,6 +194,9 @@ export function createAnnotateController(deps: ControllerDeps) {
   });
 
   return {
+    applyHidden() {
+      return enqueue(() => call("setPins", visible()));
+    },
     attach(nextUrl: string) {
       url = nextUrl;
       return enqueue(async () => {
@@ -197,6 +207,21 @@ export function createAnnotateController(deps: ControllerDeps) {
           deps.onModeChange(modeOn);
         }
       });
+    },
+    dispose() {
+      disposed = true;
+      unsubscribe();
+      void page.evaluate(annotatorCallScript("teardown")).catch(() => undefined);
+    },
+    ensureInstalled() {
+      return enqueue(async () => {
+        if (!checksPaused) {
+          await call("ping");
+        }
+      });
+    },
+    refreshPins() {
+      return enqueue(refreshPins);
     },
     setMode(on: boolean) {
       return enqueue(async () => {
@@ -212,24 +237,6 @@ export function createAnnotateController(deps: ControllerDeps) {
     setTheme(next: PageTheme) {
       theme = next;
       return enqueue(() => call("setTheme", next));
-    },
-    refreshPins() {
-      return enqueue(refreshPins);
-    },
-    applyHidden() {
-      return enqueue(() => call("setPins", visible()));
-    },
-    ensureInstalled() {
-      return enqueue(async () => {
-        if (!checksPaused) {
-          await call("ping");
-        }
-      });
-    },
-    dispose() {
-      disposed = true;
-      unsubscribe();
-      void page.evaluate(annotatorCallScript("teardown")).catch(() => undefined);
     },
   };
 }

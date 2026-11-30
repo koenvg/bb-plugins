@@ -39,12 +39,12 @@ async function read(query: CalendarQuery) {
   }
   if (retryBlocked) {
     first = false;
-    return { state: "unavailable" as const, reason: "host-offline" as const };
+    return { reason: "host-offline" as const, state: "unavailable" as const };
   }
   first = false;
   return report(query);
 }
-const settled = async () => ({ state: "settled" as const, progress: "backend-fixture" });
+const settled = async () => ({ progress: "backend-fixture", state: "settled" as const });
 const Preview = () => {
   const [scope, setScope] = useState(new URLSearchParams(location.search).get("scope") ?? "all");
   return (
@@ -77,7 +77,7 @@ const Preview = () => {
       {scope === "host" ? (
         <CalendarReportPanel
           now={now}
-          selection={{ hostId: "host_fixture", generation: 1 }}
+          selection={{ generation: 1, hostId: "host_fixture" }}
           prepare={settled}
           read={({ query }) => read(query)}
         />
@@ -88,18 +88,18 @@ const Preview = () => {
           read={async ({ query }): Promise<MachineReports> => {
             const result = await read(query);
             return {
+              cache: "saved",
               machines: ["a", "b"].map((id) => ({
+                cached: state === "offline" && id === "b",
                 machine: {
                   id: `host_${id}`,
                   name: `Host ${id.toUpperCase()}`,
                   status: state === "offline" && id === "b" ? "disconnected" : "connected",
                 },
-                cached: state === "offline" && id === "b",
-                preparation: { state: "settled", progress: "backend-fixture" },
+                preparation: { progress: "backend-fixture", state: "settled" },
                 report: result,
               })),
               truncated: false,
-              cache: "saved",
             };
           }}
         />

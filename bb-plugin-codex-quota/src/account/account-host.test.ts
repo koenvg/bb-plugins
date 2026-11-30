@@ -20,12 +20,12 @@ it.each(["auth", "quota"])(
             entered();
             await held;
           }
-          return { status: "ok", token: "private-token", identity: "private-identity" };
+          return { identity: "private-identity", status: "ok", token: "private-token" };
         },
         read: async () => {
           entered();
           await held;
-          return { status: "service", snapshot: null };
+          return { snapshot: null, status: "service" };
         },
       }),
     );
@@ -40,7 +40,7 @@ it.each(["auth", "quota"])(
           deadline = setTimeout(() => resolve("still waiting"), 50);
         }),
       ]);
-      expect(result).toEqual({ state: "unavailable", reason: "selection-changed", snapshot: null });
+      expect(result).toEqual({ reason: "selection-changed", snapshot: null, state: "unavailable" });
     } finally {
       clearTimeout(deadline);
       release();

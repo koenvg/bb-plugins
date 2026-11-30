@@ -15,6 +15,7 @@ function fakePage() {
   let installed = false;
   let listener: ((data: unknown) => void) | null = null;
   return {
+    emit: (data: unknown) => listener?.(data),
     evaluate: vi.fn(async (script: string) => {
       if (script.includes("bb.postMessage")) {
         installed = true;
@@ -27,7 +28,6 @@ function fakePage() {
         listener = null;
       };
     }),
-    emit: (data: unknown) => listener?.(data),
   };
 }
 
@@ -35,22 +35,22 @@ type Rpc = NonNullable<RenderSlotOptions<typeof rpcContract>["rpc"]>;
 
 function rpc(): Rpc {
   return {
-    create: vi.fn(),
-    update: vi.fn(),
-    remove: vi.fn(async () => ({ removed: [] })),
-    listForUrl: vi.fn(async () => []),
-    listForThread: vi.fn(async () => []),
     clearResolved: vi.fn(async () => ({ removed: [] })),
+    create: vi.fn(),
+    listForThread: vi.fn(async () => []),
+    listForUrl: vi.fn(async () => []),
+    remove: vi.fn(async () => ({ removed: [] })),
+    update: vi.fn(),
   } as unknown as Rpc;
 }
 
 function props(overrides: Partial<ExperimentalPluginBrowserToolbarActionProps> = {}) {
   return {
-    threadId: "thr",
-    tabId: "tab",
-    url: "https://example.com/a",
-    isCompactViewport: false,
     experimental_page: fakePage(),
+    isCompactViewport: false,
+    tabId: "tab",
+    threadId: "thr",
+    url: "https://example.com/a",
     ...overrides,
   } as ExperimentalPluginBrowserToolbarActionProps;
 }
@@ -190,22 +190,22 @@ describe("Annotate control", () => {
   it("shows a fallback for unknown failures and keeps the composer draft on manual recovery", async () => {
     const page = fakePage();
     const draft = {
-      text: "Review 1 · button",
       mentions: [
         {
+          from: 7,
+          id: "a",
           kind: "plugin" as const,
+          label: "1 · button",
           pluginId: "browser-annotate",
           provider: "annotation",
-          id: "a",
-          from: 7,
           to: 17,
-          label: "1 · button",
         },
       ],
+      text: "Review 1 · button",
     };
     const view = renderSlot(toolbar, props({ experimental_page: page }), {
-      rpc: rpc(),
       composer: { ...draft, scope: { kind: "thread", threadId: "thr" } },
+      rpc: rpc(),
     });
     await act(async () => {});
     page.evaluate.mockRejectedValueOnce(null);
@@ -261,7 +261,7 @@ describe("Annotate control", () => {
     const view = renderSlot(toolbar, props({ experimental_page: page }), { rpc: handlers });
     await act(async () => {});
 
-    await act(async () => page.emit({ type: "update", id: "a", comment: "Keep this" }));
+    await act(async () => page.emit({ comment: "Keep this", id: "a", type: "update" }));
 
     expect(view.getByRole("alert").textContent).toContain("Comment update failed");
     expect(view.getByRole("button").getAttribute("aria-pressed")).toBe("false");
@@ -280,7 +280,7 @@ describe("Annotate control", () => {
 
     fireEvent.click(button);
     await waitFor(() => expect(button.getAttribute("aria-pressed")).toBe("true"));
-    await act(async () => page.emit({ type: "mode", on: false }));
+    await act(async () => page.emit({ on: false, type: "mode" }));
     expect(button.getAttribute("aria-pressed")).toBe("false");
   });
 

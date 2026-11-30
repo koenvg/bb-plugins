@@ -10,7 +10,7 @@ for (const theme of ["light", "dark"] as const) {
         test(`viewport tooltip ${state} ${metric} ${portalMode} ${theme}`, async ({
           page,
         }, info) => {
-          await page.setViewportSize({ width: 375, height: 812 });
+          await page.setViewportSize({ height: 812, width: 375 });
           if (portalMode === "fallback") {
             await page.addInitScript(() => {
               Object.defineProperty(HTMLElement.prototype, "showPopover", { value: undefined });
@@ -20,7 +20,7 @@ for (const theme of ["light", "dark"] as const) {
           await reportTheme(page, theme);
           await chart(page);
           if (metric === "cost") {
-            await page.getByRole("button", { name: "Estimated cost", exact: true }).click();
+            await page.getByRole("button", { exact: true, name: "Estimated cost" }).click();
             await chart(page);
           }
           await page.evaluate(() => {
@@ -116,12 +116,12 @@ for (const theme of ["light", "dark"] as const) {
               );
             }
             return {
-              surface: element4.getBoundingClientRect().toJSON(),
-              native: element.getBoundingClientRect().toJSON(),
               card: card.getBoundingClientRect().toJSON(),
-              scrollHeight: card.scrollHeight,
               clientHeight: card.clientHeight,
+              native: element.getBoundingClientRect().toJSON(),
               portal: (element as HTMLElement).dataset.tsChartTooltipPortal ?? null,
+              scrollHeight: card.scrollHeight,
+              surface: element4.getBoundingClientRect().toJSON(),
             };
           });
           await jsonEvidence(info, "placement.json", geometry);
@@ -154,23 +154,23 @@ for (const theme of ["light", "dark"] as const) {
             await expect
               .poll(async () => Math.abs(requireFixtureValue(await surface.boundingBox()).y - 300))
               .toBeLessThanOrEqual(1);
-            await page.setViewportSize({ width: 375, height: 600 });
+            await page.setViewportSize({ height: 600, width: 375 });
             await expect
               .poll(() => card.evaluate((element) => element.scrollHeight > element.clientHeight))
               .toBe(true);
             const session = await page.context().newCDPSession(page);
             try {
               await session.send("Input.dispatchTouchEvent", {
-                type: "touchStart",
                 touchPoints: [{ x: 180, y: 500 }],
+                type: "touchStart",
               });
               for (const y of [450, 350, 250, 150, 50]) {
                 await session.send("Input.dispatchTouchEvent", {
-                  type: "touchMove",
                   touchPoints: [{ x: 180, y }],
+                  type: "touchMove",
                 });
               }
-              await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+              await session.send("Input.dispatchTouchEvent", { touchPoints: [], type: "touchEnd" });
               await expect
                 .poll(() => card.evaluate((element) => element.scrollTop))
                 .toBeGreaterThan(0);
@@ -207,7 +207,7 @@ for (const theme of ["light", "dark"] as const) {
               ratio: 1,
             });
             await page.screenshot({ path: info.outputPath("scrolled-last-row.png") });
-            await page.setViewportSize({ width: 375, height: 812 });
+            await page.setViewportSize({ height: 812, width: 375 });
             await page.locator("#scrolling-shell").evaluate((shell, top) => {
               shell.scrollTop = top;
             }, originalScroll);
@@ -217,9 +217,9 @@ for (const theme of ["light", "dark"] as const) {
             await expect(card).toBeFocused();
             await expect(native).toHaveAttribute("data-sticky", "true");
             await jsonEvidence(info, "escape-focus.json", {
+              bounds: await card.boundingBox(),
               focusedRole: await card.evaluate(() => document.activeElement?.getAttribute("role")),
               originalScroll,
-              bounds: await card.boundingBox(),
             });
           }
           await page.keyboard.press("Escape");
@@ -247,7 +247,7 @@ for (const theme of ["light", "dark"] as const) {
                 requireFixtureValue(await card.boundingBox()).height,
             )
             .toBeLessThanOrEqual(804);
-          await page.setViewportSize({ width: 375, height: 720 });
+          await page.setViewportSize({ height: 720, width: 375 });
           await expect
             .poll(
               async () =>
@@ -267,7 +267,7 @@ for (const theme of ["light", "dark"] as const) {
           await page.keyboard.press("Escape");
           await expect(native).toBeHidden();
           if (metric === "tokens" && state === "model-totals") {
-            const filter = page.getByRole("button", { name: "gpt-6.1-sol", exact: true });
+            const filter = page.getByRole("button", { exact: true, name: "gpt-6.1-sol" });
             await filter.focus();
             await page.keyboard.press("Space");
             await expect(filter).toHaveAttribute("aria-pressed", "false");
@@ -293,7 +293,7 @@ for (const theme of ["light", "dark"] as const) {
 for (const portalMode of ["popover", "fallback"] as const) {
   for (const textSize of ["default", "larger"] as const) {
     test(`keyboard tall content ${portalMode} ${textSize}`, async ({ page }, info) => {
-      await page.setViewportSize({ width: 375, height: 600 });
+      await page.setViewportSize({ height: 600, width: 375 });
       if (portalMode === "fallback") {
         await page.addInitScript(() => {
           Object.defineProperty(HTMLElement.prototype, "showPopover", { value: undefined });
@@ -350,8 +350,8 @@ for (const portalMode of ["popover", "fallback"] as const) {
         trace.push(
           await page.evaluate(() => ({
             focus: document.activeElement?.tagName,
-            text: document.activeElement?.textContent?.slice(0, 140),
             hidden: document.querySelector(".calendar-tooltip")?.hasAttribute("hidden"),
+            text: document.activeElement?.textContent?.slice(0, 140),
           })),
         );
       }
@@ -365,8 +365,8 @@ for (const portalMode of ["popover", "fallback"] as const) {
       const scroll = [];
       for (let pages = 0; pages < 32; pages += 1) {
         const before = await card.evaluate((element) => ({
-          top: element.scrollTop,
           remaining: element.scrollHeight - element.clientHeight - element.scrollTop,
+          top: element.scrollTop,
         }));
         if (before.remaining <= 1) {
           break;
@@ -435,7 +435,7 @@ for (const portalMode of ["popover", "fallback"] as const) {
     }
     await page.goto("/calendar.html?state=model-totals");
     await chart(page);
-    const metric = page.getByRole("button", { name: "Tokens", exact: true });
+    const metric = page.getByRole("button", { exact: true, name: "Tokens" });
     await metric.focus();
     await page.locator(".ts-chart__bar :is(rect,path)").last().hover();
     const native = page.locator(".calendar-tooltip");

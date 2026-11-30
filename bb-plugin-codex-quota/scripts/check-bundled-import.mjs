@@ -30,8 +30,6 @@ try {
   const lifecycle = new AbortController();
   let leases = 0;
   const context = {
-    signal: lifecycle.signal,
-    lifecycle: { signal: lifecycle.signal },
     experimental_paths: { dataDir, tempDir: join(root, "temp") },
     experimental_retainWorker() {
       leases += 1;
@@ -45,43 +43,45 @@ try {
         },
       };
     },
+    lifecycle: { signal: lifecycle.signal },
+    signal: lifecycle.signal,
   };
   const call = (b, command) =>
     b.default.handlers.historicalImport(
-      { hostId: "host-synthetic", command, knownWorkspaces: [workspace] },
+      { command, hostId: "host-synthetic", knownWorkspaces: [workspace] },
       context,
     );
   assert.equal((await call(bundle, { action: "status" })).reason, "not-configured");
   const now = Date.now() - 86400000;
   const instant = new Date(now).toISOString();
   const header = (id, parentSession) => ({
+    cwd: workspace,
+    id,
+    timestamp: instant,
     type: "session",
     version: 3,
-    id,
-    cwd: workspace,
-    timestamp: instant,
     ...(parentSession ? { parentSession } : {}),
   });
   const message = (id, parentId = null) => ({
-    type: "message",
     id,
-    parentId,
-    timestamp: instant,
     message: {
-      role: "assistant",
-      provider: "openai-codex",
-      model: "synthetic",
-      timestamp: now,
       content: "PRIVATE_PACKAGED_MESSAGE_TOOL_PROMPT",
+      model: "synthetic",
+      provider: "openai-codex",
+      role: "assistant",
+      timestamp: now,
       usage: {
-        input: 2,
-        output: 3,
         cacheRead: 0,
         cacheWrite: 0,
-        totalTokens: 5,
         cost: { total: 0.02 },
+        input: 2,
+        output: 3,
+        totalTokens: 5,
       },
     },
+    parentId,
+    timestamp: instant,
+    type: "message",
   });
   const parent = join(source, "provider-a.jsonl");
   writeFileSync(
@@ -112,18 +112,18 @@ try {
   };
   assert.equal((await call(bundle, { action: "configure", configuration })).reason, "ok");
   const identities = {
-    hostId: "host-synthetic",
     generation: 1,
+    hostId: "host-synthetic",
     offset: 0,
-    total: 1,
     rows: [
       {
         providerIdentity: "provider-a",
+        state: "available",
         threadId: "thr_synthetic",
         title: "Synthetic",
-        state: "available",
       },
     ],
+    total: 1,
   };
   assert.equal(
     (await bundle.default.handlers.historyReadiness({ identities }, context)).attribution.discovery,
@@ -133,23 +133,23 @@ try {
   if (liveOverlap) {
     // Owned persistent fixture of a previously confirmed capture. This does not install or run a live collector.
     live = {
-      version: 1,
-      eventId: "00000000-0000-4000-8000-000000000001",
-      provenance: "observed",
-      occurredAt: instant,
-      sessionId: "pi-original",
-      workspace,
-      providerSessionKey: "provider-a.jsonl",
-      claimedThreadId: null,
-      provider: "openai-codex",
-      model: "synthetic",
-      inputTokens: 2,
-      outputTokens: 3,
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
-      reasoningTokens: 0,
-      totalTokens: 5,
       capturedCost: 0.02,
+      claimedThreadId: null,
+      eventId: "00000000-0000-4000-8000-000000000001",
+      inputTokens: 2,
+      model: "synthetic",
+      occurredAt: instant,
+      outputTokens: 3,
+      provenance: "observed",
+      provider: "openai-codex",
+      providerSessionKey: "provider-a.jsonl",
+      reasoningTokens: 0,
+      sessionId: "pi-original",
+      totalTokens: 5,
+      version: 1,
+      workspace,
     };
     const seed = await bundle.openHistoryDatabase(join(dataDir, "history/usage-v1.sqlite"));
     try {
@@ -246,11 +246,11 @@ try {
   assert.ok(!JSON.stringify(records).includes("PRIVATE_"));
   assert.equal(db.prepare("SELECT count(*) AS n FROM collector_meta").get().n, 0);
   const snapshot = (db) => ({
-    totals: db.prepare("SELECT * FROM workspace_totals ORDER BY workspace").all(),
     compact: db.prepare("SELECT * FROM usage_compact ORDER BY event_id").all(),
+    confirmations: db.prepare("SELECT * FROM usage_confirmations ORDER BY event_id").all(),
     events: db.prepare("SELECT * FROM usage_events ORDER BY event_id").all(),
     owners: db.prepare("SELECT * FROM usage_entry_owners ORDER BY session_id,entry_id").all(),
-    confirmations: db.prepare("SELECT * FROM usage_confirmations ORDER BY event_id").all(),
+    totals: db.prepare("SELECT * FROM workspace_totals ORDER BY workspace").all(),
   });
   const original = snapshot(db);
   const inherited = db
@@ -262,9 +262,9 @@ try {
       .all()
       .map((r) => ({ ...r })),
     [
-      { session_id: "pi-chained", entry_id: "chained-entry", conflicted: 0 },
-      { session_id: "pi-child", entry_id: "child-entry", conflicted: 0 },
-      { session_id: "pi-original", entry_id: "entry-a", conflicted: 0 },
+      { conflicted: 0, entry_id: "chained-entry", session_id: "pi-chained" },
+      { conflicted: 0, entry_id: "child-entry", session_id: "pi-child" },
+      { conflicted: 0, entry_id: "entry-a", session_id: "pi-original" },
     ],
   );
   db.close();
@@ -324,10 +324,10 @@ try {
   assert.equal(v.generation.includeUncertain, true);
   assert.ok(v.generation.uncertainRecords >= 2);
   const calendarQuery = {
-    startDate: new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10),
-    timezone: "UTC",
     group: "workspace",
     scope: { kind: "host" },
+    startDate: new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10),
+    timezone: "UTC",
   };
   const recordedReport = await reload.default.handlers.calendarReport(calendarQuery, context);
   const estimateReport = await reload.default.handlers.calendarReport(
@@ -338,7 +338,7 @@ try {
   assert.equal(recordedReport.summary.totalTokens, 15);
   assert.equal(recordedReport.summary.uncertain, undefined);
   assert.equal(estimateReport.summary.totalTokens, 15);
-  assert.deepEqual(estimateReport.summary.uncertain, { totalTokens: 5, records: 1 });
+  assert.deepEqual(estimateReport.summary.uncertain, { records: 1, totalTokens: 5 });
   assert.deepEqual(estimateReport.summary.money, recordedReport.summary.money);
   db = await reload.openHistoryDatabase(join(dataDir, "history/usage-v1.sqlite"), true);
   try {

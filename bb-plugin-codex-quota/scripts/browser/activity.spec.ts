@@ -20,6 +20,14 @@ test("activity early desktop and 375px preview", async ({ page }, info) => {
   await summary.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByText("Lifetime tokens", { exact: true })).toBeVisible();
+  const activityRegion = page.getByRole("region", { name: "Account-wide token activity" });
+  await expect(activityRegion.getByRole("term")).toHaveText([
+    "Lifetime tokens",
+    "Peak daily tokens",
+    "Longest turn, seconds",
+    "Current streak, days",
+    "Longest streak, days",
+  ]);
   await expect(page.locator("body")).toHaveAttribute("data-activity-calls", "1");
   await capture(page, info, "early-desktop-open");
   await viewport(page, 375);
@@ -31,10 +39,10 @@ test("activity early desktop and 375px preview", async ({ page }, info) => {
       throw new Error("Missing account-wide daily token table");
     }
     return {
-      width: innerWidth,
       pageWidth: document.documentElement.scrollWidth,
-      tableWidth: region.clientWidth,
       tableScrollWidth: region.scrollWidth,
+      tableWidth: region.clientWidth,
+      width: innerWidth,
     };
   });
   expect(metrics.pageWidth).toBe(375);

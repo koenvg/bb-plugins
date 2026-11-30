@@ -16,29 +16,28 @@ const buckets = z
   .refine((rows) => rows.every((row, index) => index === 0 || rows[index - 1].date < row.date));
 export const activitySnapshotSchema = z
   .object({
+    cumulative: buckets.nullable(),
+    daily: buckets.nullable(),
     observedAt: z.string().datetime(),
     summary: z
       .object({
+        currentStreakDays: count.nullable(),
         lifetimeTokens: count.nullable(),
-        peakDailyTokens: count.nullable(),
+        longestStreakDays: count.nullable(),
         longestTurnSeconds: z
           .number()
           .finite()
           .nonnegative()
           .max(Number.MAX_SAFE_INTEGER)
           .nullable(),
-        currentStreakDays: count.nullable(),
-        longestStreakDays: count.nullable(),
+        peakDailyTokens: count.nullable(),
       })
       .strict(),
-    daily: buckets.nullable(),
     weekly: buckets.nullable(),
-    cumulative: buckets.nullable(),
   })
   .strict();
 export const activityViewSchema = z
   .object({
-    state: z.enum(["fresh", "stale", "unavailable"]),
     reason: z.enum([
       "ok",
       "aged",
@@ -67,6 +66,7 @@ export const activityViewSchema = z
       "foreign-host",
     ]),
     snapshot: activitySnapshotSchema.nullable(),
+    state: z.enum(["fresh", "stale", "unavailable"]),
   })
   .strict()
   .refine((view) =>
@@ -82,4 +82,4 @@ export type ActivityRead =
   | { status: "auth-expired" | "network" | "service" | "unsupported"; snapshot: null };
 export const emptyActivity = (
   reason: QuotaReason | "no-selection" | "host-offline" | "foreign-host" = "unavailable",
-): ActivityView => ({ state: "unavailable", reason, snapshot: null });
+): ActivityView => ({ reason, snapshot: null, state: "unavailable" });

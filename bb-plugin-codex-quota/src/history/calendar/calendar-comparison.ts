@@ -33,11 +33,11 @@ export function comparisonReasons(
   // Only genuine readCoverage.zero dates can yield observed-inactivity. Pricing is independent.
   if (current.state === "observed-inactivity" && prior.state === "observed-inactivity") {
     return {
-      tokens: "zero-baseline",
-      entities: "zero-baseline",
-      "per-entity": "denominator-unavailable",
       cost: "pricing-unavailable",
       "cost-per-entity": "pricing-unavailable",
+      entities: "zero-baseline",
+      "per-entity": "denominator-unavailable",
+      tokens: "zero-baseline",
     };
   }
   return Object.fromEntries(comparisonMetrics.map((metric) => [metric, common])) as Record<
@@ -46,14 +46,14 @@ export function comparisonReasons(
   >;
 }
 export const comparisonExplanation: Record<ComparisonReason, string> = {
-  "prior-unavailable": "The prior range is unavailable. Current known subtotals remain separate.",
   "attribution-excluded":
     "Attribution exclusions prevent a complete same-scope comparison. Known accepted subtotals remain separate.",
   "collection-unproved":
     "Complete collection is unproved for one or both ranges. Active-period percentages are unavailable under the current evidence contract.",
-  "pricing-unavailable":
-    "No eligible captured price is available. Missing prices do not mean zero cost.",
   "denominator-unavailable":
     "The active-entity denominator is zero. A per-entity comparison is unavailable.",
+  "pricing-unavailable":
+    "No eligible captured price is available. Missing prices do not mean zero cost.",
+  "prior-unavailable": "The prior range is unavailable. Current known subtotals remain separate.",
   "zero-baseline": "The prior baseline is zero. No percentage is calculated.",
 };

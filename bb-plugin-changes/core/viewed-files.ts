@@ -6,7 +6,7 @@ import type { ChangedFile } from "./changes";
 export const viewedMarksSchema = z.record(z.string(), z.string());
 export type ViewedMarks = Readonly<z.infer<typeof viewedMarksSchema>>;
 
-export const storedViewedSchema = z.object({ v: z.literal(1), marks: viewedMarksSchema });
+export const storedViewedSchema = z.object({ marks: viewedMarksSchema, v: z.literal(1) });
 
 export const getViewedResultSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("ok"), marks: viewedMarksSchema }),
@@ -59,5 +59,5 @@ export function viewedSummary(
       stale.push(path);
     }
   }
-  return { viewed, markable: files.filter(canMark).length, stale };
+  return { markable: files.filter(canMark).length, stale, viewed };
 }

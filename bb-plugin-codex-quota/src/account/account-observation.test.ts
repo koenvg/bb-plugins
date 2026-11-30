@@ -12,23 +12,23 @@ const legacyWindow = z.strictObject({
   resetAt: z.string().datetime().nullable(),
 });
 const legacySnapshot = z.strictObject({
+  additional: z.array(z.strictObject({ name: z.string(), windows: z.array(legacyWindow) })),
+  bankedResets: z.number().nullable(),
+  bindingRemainingPercent: z.number().nullable(),
+  bindingWindowId: z.string().nullable(),
+  general: z.array(legacyWindow),
   observedAt: z.string().datetime(),
   plan: z.string().nullable(),
-  general: z.array(legacyWindow),
-  additional: z.array(z.strictObject({ name: z.string(), windows: z.array(legacyWindow) })),
-  bindingWindowId: z.string().nullable(),
-  bindingRemainingPercent: z.number().nullable(),
-  bankedResets: z.number().nullable(),
 });
 const legacyQuota = z.strictObject({
-  state: z.literal("fresh"),
   reason: z.literal("ok"),
   snapshot: legacySnapshot,
+  state: z.literal("fresh"),
 });
 const legacyObservation = z.strictObject({
+  activity: z.unknown(),
   proof: z.string().regex(/^[a-f0-9]{64}$/),
   quota: legacyQuota,
-  activity: z.unknown(),
 });
 
 const now = Date.UTC(2026, 9, 1, 12);
@@ -40,34 +40,34 @@ describe("host account observations", () => {
       async () =>
         new Response(
           JSON.stringify({
+            credits: { balance: "0.00", has_credits: false, unlimited: false },
             rate_limit: { primary_window: { used_percent: 37 } },
             rate_limit_reset_credits: { available_count: 2 },
-            credits: { has_credits: false, unlimited: false, balance: "0.00" },
           }),
         ),
     );
     const host = experimental_createHostEntryHarness(
       createQuotaHostEntry({
         auth: async () => ({
-          status: "ok",
           identity: "account",
+          status: "ok",
           token: token("account", "signature"),
         }),
-        read: (access, signal) => fetchNormalizedQuota(access, signal, upstream, now),
         now: () => now,
+        read: (access, signal) => fetchNormalizedQuota(access, signal, upstream, now),
       }),
     );
     try {
-      const request = { challenge: "c".repeat(64), refresh: false, includeActivity: false };
+      const request = { challenge: "c".repeat(64), includeActivity: false, refresh: false };
       const quota = legacyQuota.parse(await host.experimental_call("quota", {}));
-      expect(quota.snapshot).toMatchObject({ bindingRemainingPercent: 63, bankedResets: 2 });
+      expect(quota.snapshot).toMatchObject({ bankedResets: 2, bindingRemainingPercent: 63 });
       const old = legacyObservation.parse(
         await host.experimental_call("accountObservation", request),
       );
       expect(old.quota).toEqual(quota);
       await expect(host.experimental_call("accountObservationV2", request)).resolves.toMatchObject({
         proof: old.proof,
-        quota: { snapshot: { ...quota.snapshot, credits: { kind: "balance", balance: "0.00" } } },
+        quota: { snapshot: { ...quota.snapshot, credits: { balance: "0.00", kind: "balance" } } },
       });
       expect(upstream).toHaveBeenCalledTimes(1);
     } finally {
@@ -79,16 +79,16 @@ describe("host account observations", () => {
     const harness = experimental_createHostEntryHarness(
       createQuotaHostEntry({
         auth: async () => ({
-          status: "ok",
           identity: suffix,
+          status: "ok",
           token: token("private-account-id", suffix),
         }),
-        read: async () => ({ status: "ok", snapshot: quotaFixture(now).snapshot }),
         now: () => now,
+        read: async () => ({ snapshot: quotaFixture(now).snapshot, status: "ok" }),
       }),
     );
     try {
-      const request = { challenge: "c".repeat(64), refresh: false, includeActivity: false };
+      const request = { challenge: "c".repeat(64), includeActivity: false, refresh: false };
       const first = await harness.experimental_call("accountObservation", request);
       suffix = "rotated";
       const rotated = await harness.experimental_call("accountObservation", request);
@@ -108,24 +108,24 @@ describe("host account observations", () => {
     let account = "account-a";
     const harness = experimental_createHostEntryHarness(
       createQuotaHostEntry({
-        auth: async () => ({ status: "ok", identity: account, token: token(account, "signature") }),
+        auth: async () => ({ identity: account, status: "ok", token: token(account, "signature") }),
+        now: () => now,
         read: async () => {
           account = "account-b";
-          return { status: "ok", snapshot: quotaFixture(now).snapshot };
+          return { snapshot: quotaFixture(now).snapshot, status: "ok" };
         },
-        now: () => now,
       }),
     );
     try {
       const result = await harness.experimental_call("accountObservation", {
         challenge: "c".repeat(64),
-        refresh: false,
         includeActivity: false,
+        refresh: false,
       });
       expect(result).toMatchObject({
+        activity: { snapshot: null, state: "unavailable" },
         proof: null,
-        quota: { state: "unavailable", snapshot: null },
-        activity: { state: "unavailable", snapshot: null },
+        quota: { snapshot: null, state: "unavailable" },
       });
     } finally {
       await harness.experimental_dispose();
@@ -135,19 +135,19 @@ describe("host account observations", () => {
     const harness = experimental_createHostEntryHarness(
       createQuotaHostEntry({
         auth: async () => ({
-          status: "ok",
           identity: "private-fingerprint",
+          status: "ok",
           token: "opaque-secret-token",
         }),
-        read: async () => ({ status: "ok", snapshot: quotaFixture(now).snapshot }),
         now: () => now,
+        read: async () => ({ snapshot: quotaFixture(now).snapshot, status: "ok" }),
       }),
     );
     try {
       const result = await harness.experimental_call("accountObservation", {
         challenge: "c".repeat(64),
-        refresh: false,
         includeActivity: false,
+        refresh: false,
       });
       expect(result.proof).toBeNull();
       expect(result.quota.state).toBe("fresh");
@@ -162,12 +162,12 @@ describe("host account observations", () => {
       const harness = experimental_createHostEntryHarness(
         createQuotaHostEntry({
           auth: async () => ({
-            status: "ok",
             identity: user,
+            status: "ok",
             token: token("shared-workspace", "signature", user),
           }),
-          read: async () => ({ status: "ok", snapshot: quotaFixture(now).snapshot }),
           now: () => now,
+          read: async () => ({ snapshot: quotaFixture(now).snapshot, status: "ok" }),
         }),
       );
       try {
@@ -175,8 +175,8 @@ describe("host account observations", () => {
           (
             await harness.experimental_call("accountObservation", {
               challenge: "c".repeat(64),
-              refresh: false,
               includeActivity: false,
+              refresh: false,
             })
           ).proof,
         );
@@ -191,19 +191,19 @@ describe("host account observations", () => {
     const harness = experimental_createHostEntryHarness(
       createQuotaHostEntry({
         auth: async () => ({
-          status: "ok",
           identity: "same",
+          status: "ok",
           token: token("account-a", "signature"),
         }),
-        read: async () => ({ status: "network", snapshot: null }),
         now: () => now,
+        read: async () => ({ snapshot: null, status: "network" }),
       }),
     );
     try {
       const result = await harness.experimental_call("accountObservation", {
         challenge: "c".repeat(64),
-        refresh: false,
         includeActivity: false,
+        refresh: false,
       });
       expect(result.proof).toMatch(/^[a-f0-9]{64}$/);
       expect(result.quota.snapshot).toBeNull();

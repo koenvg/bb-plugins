@@ -31,7 +31,7 @@ function deferred<T>() {
     resolve = ok;
     reject = fail;
   });
-  return { promise, resolve, reject };
+  return { promise, reject, resolve };
 }
 async function setup() {
   let unavailable = false;
@@ -51,24 +51,24 @@ async function setup() {
   hosts.push(host.harness);
   await plugin(host.bb);
   const call = host.harness.behavior.callRpc;
-  await call("setEnablement", { projectId: "proj_a", enabledOverride: true });
-  await call("setEnablement", { projectId: "proj_c", enabledOverride: false });
+  await call("setEnablement", { enabledOverride: true, projectId: "proj_a" });
+  await call("setEnablement", { enabledOverride: false, projectId: "proj_c" });
   for (const projectId of ["proj_a", "proj_c"]) {
-    await call("setPrompt", { projectId, prompt: exact, expectedPrompt: null });
+    await call("setPrompt", { expectedPrompt: null, projectId, prompt: exact });
   }
   const handlers: PluginRpcTestHandlers<SettingsContract> = {
-    listProjects: async (input) => (await call("listProjects", input)) as typeof choices,
+    getProject: async (input) => (await call("getProject", input)) as ProjectState,
     listProjectSummaries: async (input) =>
       (await call("listProjectSummaries", input)) as ProjectSummary[],
-    getProject: async (input) => (await call("getProject", input)) as ProjectState,
+    listProjects: async (input) => (await call("listProjects", input)) as typeof choices,
     setEnablement: async (input) => (await call("setEnablement", input)) as ProjectState,
     setPrompt: async (input) => (await call("setPrompt", input)) as PromptResult,
   };
   const db = host.bb.storage.database();
   return {
-    host,
-    handlers,
     call,
+    handlers,
+    host,
     setUnavailable: (value: boolean) => {
       unavailable = value;
     },
@@ -84,17 +84,17 @@ async function mount(handlers: PluginRpcTestHandlers<SettingsContract>) {
   );
   const ui = within(view.container);
   return {
-    view,
-    ui,
-    toggle: (name: string) =>
-      ui.getByRole("switch", { name: `Enable Code Cleanup for ${name}` }) as HTMLButtonElement,
+    mutations: () => view.inspection.rpcCalls.filter((c) => c.method.startsWith("set")),
     row: (name: string) =>
       within(
         requireFixtureValue(
           ui.getByRole("button", { name: `Edit prompt for ${name}` }).closest("tr"),
         ),
       ),
-    mutations: () => view.inspection.rpcCalls.filter((c) => c.method.startsWith("set")),
+    toggle: (name: string) =>
+      ui.getByRole("switch", { name: `Enable Code Cleanup for ${name}` }) as HTMLButtonElement,
+    ui,
+    view,
   };
 }
 async function edit(client: Awaited<ReturnType<typeof mount>>, name: string, text: string) {
@@ -178,7 +178,7 @@ describe("registered-host overview integration", () => {
     expect(client.ui.queryByRole("dialog")).toBeNull();
     await userEvent.click(client.toggle("Beta"));
     expect(client.mutations()).toEqual([
-      { method: "setEnablement", input: { projectId: "proj_a", enabledOverride: false } },
+      { input: { enabledOverride: false, projectId: "proj_a" }, method: "setEnablement" },
     ]);
     await act(async () => gate.resolve(undefined));
     await client.ui.findByText("Saved settings for Alpha.");
@@ -219,8 +219,8 @@ describe("registered-host overview integration", () => {
     await userEvent.click(client.toggle("Alpha"));
     expect(client.mutations()).toEqual([
       {
+        input: { expectedPrompt: null, projectId: "proj_b", prompt: draft.value },
         method: "setPrompt",
-        input: { projectId: "proj_b", prompt: draft.value, expectedPrompt: null },
       },
     ]);
     await act(async () => gate.resolve(undefined));
@@ -228,12 +228,12 @@ describe("registered-host overview integration", () => {
     expect(client.row("Beta").getByText("Custom")).toBeTruthy();
     expect(client.toggle("Alpha").disabled).toBe(false);
     expect(await server.call("getProject", { projectId: "proj_b" })).toMatchObject({
-      prompt: "  Exact new\nprompt ",
       enabledOverride: null,
+      prompt: "  Exact new\nprompt ",
     });
     expect(await server.call("getProject", { projectId: "proj_a" })).toMatchObject({
-      prompt: exact,
       enabledOverride: true,
+      prompt: exact,
     });
   });
 
@@ -375,15 +375,15 @@ describe("registered-host overview integration", () => {
       await client.ui.findByText("Refreshing project overview…");
       expect(summaryCalls).toBe(2);
       await server.call("setPrompt", {
+        expectedPrompt: null,
         projectId: "proj_b",
         prompt: "New Beta policy",
-        expectedPrompt: null,
       });
       if (outcome === "conflicting Save") {
         await server.call("setPrompt", {
+          expectedPrompt: exact,
           projectId: "proj_a",
           prompt: "Competing Alpha policy",
-          expectedPrompt: exact,
         });
       }
       await userEvent.click(

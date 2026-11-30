@@ -11,13 +11,13 @@ function setup() {
   }));
   const hidden = new Set<string>();
   const tracker = createPillTracker({
-    remove,
     clearResolved,
-    hide: (id) => hidden.add(id),
-    show: (id) => hidden.delete(id),
     delayMs: 1000,
+    hide: (id) => hidden.add(id),
+    remove,
+    show: (id) => hidden.delete(id),
   });
-  return { tracker, remove, clearResolved, hidden };
+  return { clearResolved, hidden, remove, tracker };
 }
 
 describe("pill tracker", () => {

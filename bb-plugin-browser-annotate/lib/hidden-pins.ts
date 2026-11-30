@@ -4,6 +4,9 @@ export function createHiddenPins() {
   const notify = () => listeners.forEach((listener) => listener());
 
   return {
+    has(id: string) {
+      return hidden.has(id);
+    },
     hide(id: string) {
       if (hidden.has(id)) {
         return;
@@ -15,9 +18,6 @@ export function createHiddenPins() {
       if (hidden.delete(id)) {
         notify();
       }
-    },
-    has(id: string) {
-      return hidden.has(id);
     },
     subscribe(listener: () => void) {
       listeners.add(listener);

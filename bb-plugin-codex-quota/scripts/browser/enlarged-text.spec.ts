@@ -24,10 +24,13 @@ async function controlsFit(page: Page, panel: Locator, coarse: boolean) {
       context.font = style.font;
       const select = control as HTMLSelectElement;
       return {
-        label: control.getAttribute("aria-label") ?? control.textContent?.trim(),
-        width: box.width,
-        height: box.height,
         contained: box.left >= panel.left && box.right <= panel.right && box.right <= innerWidth,
+        height: box.height,
+        label: control.getAttribute("aria-label") ?? control.textContent?.trim(),
+        selectedLabelFits:
+          control.tagName !== "SELECT" ||
+          context.measureText(select.selectedOptions[0].text).width <=
+            box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 2,
         textContained: textBoxes.every(
           (text) =>
             text.left >= box.left &&
@@ -35,10 +38,7 @@ async function controlsFit(page: Page, panel: Locator, coarse: boolean) {
             text.top >= box.top &&
             text.bottom <= box.bottom,
         ),
-        selectedLabelFits:
-          control.tagName !== "SELECT" ||
-          context.measureText(select.selectedOptions[0].text).width <=
-            box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 2,
+        width: box.width,
       };
     });
   });
@@ -79,14 +79,14 @@ for (const coarse of [true, false]) {
       test(`${scope} dashboard at 320px keeps 200% text and actions usable`, async ({
         page,
       }, info) => {
-        await page.setViewportSize({ width: 320, height: 900 });
+        await page.setViewportSize({ height: 900, width: 320 });
         await page.goto(`/native-usage.html?scope=${scope}`);
         await reportTheme(page, "light");
         const panel = page.getByRole("region", {
           name: scope === "all" ? "All-machine recorded usage" : "Calendar token report",
         });
-        const previous = panel.getByRole("button", { name: "Previous 30 days", exact: true });
-        const next = panel.getByRole("button", { name: "Next 30 days", exact: true });
+        const previous = panel.getByRole("button", { exact: true, name: "Previous 30 days" });
+        const next = panel.getByRole("button", { exact: true, name: "Next 30 days" });
         await expect(previous).toBeEnabled();
         const fontBefore = await previous.evaluate((element) =>
           parseFloat(getComputedStyle(element).fontSize),
@@ -112,10 +112,10 @@ for (const coarse of [true, false]) {
         await page.keyboard.press("Enter");
         await expect(next).toBeDisabled();
         const total = scope === "all" ? "900" : "450";
-        const daily = panel.getByRole("table", { name: "Daily recorded usage", exact: true });
+        const daily = panel.getByRole("table", { exact: true, name: "Daily recorded usage" });
         const recordedDay = daily.getByRole("row", { name: /^2026-09-15 / });
         await expect(recordedDay.locator("td").first()).toHaveText(total);
-        const surface = panel.getByRole("img", { name: "Daily usage chart: Tokens", exact: true });
+        const surface = panel.getByRole("img", { exact: true, name: "Daily usage chart: Tokens" });
         await surface.focus();
         await page.keyboard.press("Home");
         for (let index = 0; index < 13; index += 1) {
@@ -129,15 +129,15 @@ for (const coarse of [true, false]) {
         await expect(tooltip.locator("dd").first()).toHaveAttribute("title", `${total} tokens`);
         if (scope === "all") {
           const metrics = panel.getByRole("group", { name: "Chart metric" });
-          await metrics.getByRole("button", { name: "Tokens", exact: true }).focus();
+          await metrics.getByRole("button", { exact: true, name: "Tokens" }).focus();
           await page.keyboard.press("Tab");
-          const cost = metrics.getByRole("button", { name: "Estimated cost", exact: true });
+          const cost = metrics.getByRole("button", { exact: true, name: "Estimated cost" });
           await expect(cost).toBeFocused();
           await page.keyboard.press("Enter");
           await expect(cost).toHaveAttribute("aria-pressed", "true");
           await previous.click();
           await expect(next).toBeEnabled();
-          await panel.getByRole("button", { name: "Latest", exact: true }).click();
+          await panel.getByRole("button", { exact: true, name: "Latest" }).click();
           await expect(next).toBeDisabled();
         } else {
           const metric = panel.getByRole("combobox", { name: "Report metric" });
@@ -163,12 +163,12 @@ for (const coarse of [true, false]) {
         await controlsFit(page, panel, coarse);
         await capture(page, info, `${scope}-320-text200-${coarse ? "coarse" : "fine"}`);
         await jsonEvidence(info, "control-layout.json", {
-          initial,
           changed,
-          viewport: 320,
+          initial,
           rootFontSize: await page.evaluate(
             () => getComputedStyle(document.documentElement).fontSize,
           ),
+          viewport: 320,
         });
       });
     }

@@ -40,7 +40,7 @@ export function useViewed(
       return;
     }
     void rpc
-      .call("getViewed", { threadId, target })
+      .call("getViewed", { target, threadId })
       .catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }))
       .then((result) => {
         if (result.kind === "ok") {
@@ -76,7 +76,7 @@ export function useViewed(
     }
     const remove = [...summary.stale];
     void viewedFiles.prune(key, remove, () =>
-      rpc.call("updateViewed", { threadId, target, set: {}, remove }),
+      rpc.call("updateViewed", { remove, set: {}, target, threadId }),
     );
   }, [rpc, threadId, target, key, summary]);
 
@@ -88,30 +88,30 @@ export function useViewed(
     const identity = viewed ? patchIdentity(patch) : null;
     void viewedFiles.setViewed(key, path, identity, () =>
       rpc.call("updateViewed", {
-        threadId,
-        target,
-        set: identity === null ? {} : { [path]: identity },
         remove: identity === null ? [path] : [],
+        set: identity === null ? {} : { [path]: identity },
+        target,
+        threadId,
       }),
     );
   }
 
   return {
-    counts: summary === null ? null : { viewed: summary.viewed.size, markable: summary.markable },
+    counts: summary === null ? null : { markable: summary.markable, viewed: summary.viewed.size },
     error: entry.error,
     of(path) {
       const viewed = summary?.viewed.has(path) ?? false;
       const collapsed = entry.collapsed.get(path) ?? viewed;
       return {
-        viewed,
-        collapsed,
         canToggleViewed: marks !== null && patches.currentPatch(path) !== null,
-        toggleViewed: () => setViewed(path, !viewed),
+        collapsed,
         toggleCollapsed: () => {
           if (key !== null) {
             viewedFiles.setCollapsed(key, path, !collapsed);
           }
         },
+        toggleViewed: () => setViewed(path, !viewed),
+        viewed,
       };
     },
   };

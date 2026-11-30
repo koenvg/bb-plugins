@@ -12,7 +12,7 @@ interface View {
   conflict: boolean;
 }
 function loaded(snapshot: ProjectState): View {
-  return { snapshot, draft: snapshot.effectivePrompt, changed: false, conflict: false };
+  return { changed: false, conflict: false, draft: snapshot.effectivePrompt, snapshot };
 }
 /** Keep the prompt baseline until the user saves or explicitly reloads it. */
 function reconcile(view: View | null, next: ProjectState, holdBaseline = false): View {
@@ -39,9 +39,9 @@ function reconcile(view: View | null, next: ProjectState, holdBaseline = false):
       next.enableByDefault !== old.enableByDefault,
     snapshot: {
       ...old,
+      enableByDefault: next.enableByDefault,
       enabled: next.enabled,
       enabledOverride: next.enabledOverride,
-      enableByDefault: next.enableByDefault,
     },
   };
 }
@@ -186,9 +186,9 @@ export function useProjectSettings(
     const valid = () => alive.current && writeLock.current;
     return (async () =>
       rpc.call("setPrompt", {
+        expectedPrompt: expected ? expected.prompt : state.prompt,
         projectId: target,
         prompt,
-        expectedPrompt: expected ? expected.prompt : state.prompt,
       }))()
       .then((response) => {
         if (response.state.projectId !== target) {
@@ -245,21 +245,21 @@ export function useProjectSettings(
     setWriteError("Prompt must be nonblank and at most 4096 characters.");
   }
   return {
-    state,
-    draft,
-    dirty,
     changed: activeView?.changed ?? false,
     conflict: activeView?.conflict ?? false,
     connection,
-    reading,
-    readError,
-    pending,
-    writeError,
-    saved,
-    reloading,
-    refresh,
-    persist,
+    dirty,
+    draft,
     edit,
     invalidPrompt,
+    pending,
+    persist,
+    readError,
+    reading,
+    refresh,
+    reloading,
+    saved,
+    state,
+    writeError,
   };
 }

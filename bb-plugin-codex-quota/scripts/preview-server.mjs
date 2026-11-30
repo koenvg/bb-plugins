@@ -37,19 +37,19 @@ try {
   // Node also runs this preview lifecycle test. Compile .js-to-.ts source imports before loading.
   const fixtureArtifact = join(root, "native-usage-fixture.mjs");
   await build({
-    entryPoints: [join(scripts, "prepare-native-usage-fixture.ts")],
-    outfile: fixtureArtifact,
     bundle: true,
-    platform: "node",
+    entryPoints: [join(scripts, "prepare-native-usage-fixture.ts")],
     format: "esm",
+    outfile: fixtureArtifact,
+    platform: "node",
     plugins: [
       {
         name: "fixture-dependencies",
         setup(builder) {
           // Keep installed dependencies at their real package roots, including Pi's runtime metadata.
           builder.onResolve({ filter: /^[^./]/ }, (args) => ({
-            path: import.meta.resolve(args.path),
             external: true,
+            path: import.meta.resolve(args.path),
           }));
         },
       },
@@ -66,8 +66,8 @@ try {
   cancellation.signal.throwIfAborted();
   const scanner = new Scanner({
     sources: [
-      { base: join(packageRoot, "src"), pattern: "**/*", negated: false },
-      { base: scripts, pattern: "*-preview.tsx", negated: false },
+      { base: join(packageRoot, "src"), negated: false, pattern: "**/*" },
+      { base: scripts, negated: false, pattern: "*-preview.tsx" },
     ],
   });
   await writeFile(join(root, "app.css"), css.build(scanner.scan()));
@@ -75,17 +75,17 @@ try {
   for (const suite of suites) {
     cancellation.signal.throwIfAborted();
     await build({
-      entryPoints: [join(scripts, `${suite}-preview.tsx`)],
-      outfile: join(root, `${suite}.js`),
       bundle: true,
-      platform: "browser",
-      format: "esm",
-      jsx: "automatic",
       // The public SDK testing renderer uses React.act, which requires the development build.
       define: {
-        "process.env.NODE_ENV": '"development"',
         __NATIVE_USAGE_REPORTS__: JSON.stringify(nativeUsageReports),
+        "process.env.NODE_ENV": '"development"',
       },
+      entryPoints: [join(scripts, `${suite}-preview.tsx`)],
+      format: "esm",
+      jsx: "automatic",
+      outfile: join(root, `${suite}.js`),
+      platform: "browser",
     });
     await writeFile(
       join(root, `${suite}.html`),
@@ -108,13 +108,13 @@ try {
       const body = await readFile(join(root, name));
       response
         .writeHead(200, {
+          "Content-Security-Policy":
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'none'",
           "Content-Type": name.endsWith(".js")
             ? "text/javascript"
             : name.endsWith(".css")
               ? "text/css"
               : "text/html",
-          "Content-Security-Policy":
-            "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'none'",
         })
         .end(body);
     } catch {
@@ -147,7 +147,7 @@ try {
     }
   } finally {
     if (root) {
-      await rm(root, { recursive: true, force: true });
+      await rm(root, { force: true, recursive: true });
     }
     process.off("SIGINT", cancel);
     process.off("SIGTERM", cancel);

@@ -49,7 +49,7 @@ export const FileOutline = ({ files, commentCounts, current, onSelect }: FileOut
   return (
     <div
       className="relative hidden shrink-0 border-r border-border @3xl:flex"
-      style={{ width: outline.width, maxWidth: "calc(100% - 400px)" }}
+      style={{ maxWidth: "calc(100% - 400px)", width: outline.width }}
     >
       <nav ref={nav} id={navId} aria-label="Files" className="min-w-0 flex-1 overflow-y-auto py-1">
         <ul>
@@ -93,7 +93,7 @@ const ResizeHandle = ({ outline, controls }: { outline: OutlineWidth; controls: 
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     const startWidth = renderedWidth(event.currentTarget);
-    drag.current = { startX: event.clientX, startWidth, width: startWidth };
+    drag.current = { startWidth, startX: event.clientX, width: startWidth };
     setDragging(true);
   }
 
@@ -237,13 +237,13 @@ function IndentGuides({ depth }: { depth: number }) {
 
 const STATUS: Record<ChangedFile["status"], { letter: string; label: string; className: string }> =
   {
-    added: { letter: "A", label: "Added", className: "text-success" },
-    modified: { letter: "M", label: "Modified", className: "text-attention" },
-    deleted: { letter: "D", label: "Deleted", className: "text-destructive" },
-    renamed: { letter: "R", label: "Renamed", className: "text-muted-foreground" },
-    copied: { letter: "C", label: "Copied", className: "text-muted-foreground" },
-    type_changed: { letter: "T", label: "Type changed", className: "text-muted-foreground" },
-    untracked: { letter: "U", label: "Untracked", className: "text-success" },
+    added: { className: "text-success", label: "Added", letter: "A" },
+    copied: { className: "text-muted-foreground", label: "Copied", letter: "C" },
+    deleted: { className: "text-destructive", label: "Deleted", letter: "D" },
+    modified: { className: "text-attention", label: "Modified", letter: "M" },
+    renamed: { className: "text-muted-foreground", label: "Renamed", letter: "R" },
+    type_changed: { className: "text-muted-foreground", label: "Type changed", letter: "T" },
+    untracked: { className: "text-success", label: "Untracked", letter: "U" },
   };
 
 const StatusBadge = ({ status }: { status: ChangedFile["status"] }) => {

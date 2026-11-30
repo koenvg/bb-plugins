@@ -26,19 +26,19 @@ function setup() {
       (registered) => registered.id === "annotation",
     ),
   );
-  return { harness, call, provider };
+  return { call, harness, provider };
 }
 
 const createInput = {
-  threadId: "thr",
-  number: 1,
-  url: "https://example.com/page#top",
-  kind: "button",
   comment: "Too much padding",
-  rect: { x: 10, y: 20, width: 100, height: 40 },
-  isFixed: false,
-  viewport: { width: 1440, height: 900 },
   imageBase64: JPEG,
+  isFixed: false,
+  kind: "button",
+  number: 1,
+  rect: { height: 40, width: 100, x: 10, y: 20 },
+  threadId: "thr",
+  url: "https://example.com/page#top",
+  viewport: { height: 900, width: 1440 },
 };
 
 describe("annotation RPC", () => {
@@ -48,8 +48,8 @@ describe("annotation RPC", () => {
     const created = await call<Annotation>("create", createInput);
 
     expect(created).toMatchObject({
-      number: 1,
       label: "1 · button",
+      number: 1,
       urlKey: "https://example.com/page",
     });
     expect(created).not.toHaveProperty("imagePath");
@@ -75,14 +75,14 @@ describe("annotation RPC", () => {
     const { call } = setup();
     const { id } = await call<Annotation>("create", createInput);
 
-    await expect(call("update", { threadId: "other", id, comment: "x" })).rejects.toThrow(
+    await expect(call("update", { comment: "x", id, threadId: "other" })).rejects.toThrow(
       "Unknown annotation",
     );
     await expect(
-      call("update", { threadId: "thr", id: "missing", comment: "x" }),
+      call("update", { comment: "x", id: "missing", threadId: "thr" }),
     ).rejects.toThrow();
-    await expect(call("update", { threadId: "thr", id, comment: " " })).rejects.toThrow();
-    expect(await call("update", { threadId: "thr", id, comment: "Less padding" })).toMatchObject({
+    await expect(call("update", { comment: " ", id, threadId: "thr" })).rejects.toThrow();
+    expect(await call("update", { comment: "Less padding", id, threadId: "thr" })).toMatchObject({
       comment: "Less padding",
     });
   });
@@ -91,9 +91,9 @@ describe("annotation RPC", () => {
     const { call } = setup();
     const { id } = await call<Annotation>("create", createInput);
 
-    expect(await call("remove", { threadId: "other", id })).toEqual({ removed: [] });
-    expect(await call("remove", { threadId: "thr", id: "missing" })).toEqual({ removed: [] });
-    expect(await call("remove", { threadId: "thr", id })).toEqual({ removed: [id] });
+    expect(await call("remove", { id, threadId: "other" })).toEqual({ removed: [] });
+    expect(await call("remove", { id: "missing", threadId: "thr" })).toEqual({ removed: [] });
+    expect(await call("remove", { id, threadId: "thr" })).toEqual({ removed: [id] });
     expect(await call<Annotation[]>("listForThread", { threadId: "thr" })).toEqual([]);
   });
 
@@ -108,8 +108,8 @@ describe("annotation RPC", () => {
   it("publishes a change for each mutation", async () => {
     const { call, harness } = setup();
     const { id } = await call<Annotation>("create", createInput);
-    await call("update", { threadId: "thr", id, comment: "x" });
-    await call("remove", { threadId: "thr", id });
+    await call("update", { comment: "x", id, threadId: "thr" });
+    await call("remove", { id, threadId: "thr" });
 
     expect(
       harness.inspection.realtimeSignals.filter(
@@ -124,14 +124,14 @@ describe("annotation mention provider", () => {
     const { provider } = setup();
 
     expect(
-      await provider.search({ trigger: "@", query: "", projectId: null, threadId: "thr" } as never),
+      await provider.search({ projectId: null, query: "", threadId: "thr", trigger: "@" } as never),
     ).toEqual([]);
   });
 
   it("gives the agent the image and the comment at send time", async () => {
     const { call, provider } = setup();
     const { id } = await call<Annotation>("create", createInput);
-    await call("update", { threadId: "thr", id, comment: "Use 8px padding" });
+    await call("update", { comment: "Use 8px padding", id, threadId: "thr" });
 
     const resolved = await provider.resolve(id);
 
@@ -142,7 +142,7 @@ describe("annotation mention provider", () => {
     expect(resolved.context).toContain("not part of the page");
     expect(resolved.context).not.toMatch(/selector|<[a-z]+[ >]|computed style|\.tsx?:/i);
     expect(resolved.experimental_images).toEqual([
-      expect.objectContaining({ type: "localImage", path: expect.stringMatching(/thr\/.+\.jpg$/) }),
+      expect.objectContaining({ path: expect.stringMatching(/thr\/.+\.jpg$/), type: "localImage" }),
     ]);
   });
 
@@ -207,7 +207,7 @@ describe("annotation mention provider", () => {
     const unsentPath = image.path.replace(probe.id, unsent.id);
     expect(existsSync(unsentPath)).toBe(true);
 
-    await call("remove", { threadId: "thr", id: unsent.id });
+    await call("remove", { id: unsent.id, threadId: "thr" });
 
     expect(existsSync(unsentPath)).toBe(false);
   });

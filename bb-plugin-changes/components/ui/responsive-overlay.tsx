@@ -23,9 +23,9 @@ export interface ResponsiveOverlayContextValue {
 const RESPONSIVE_DRAWER_REALIZE_FALLBACK_MS = 120;
 
 export const COMPACT_SHEET_CONTENT_STYLE: React.CSSProperties = {
-  width: "auto",
-  minWidth: "auto",
   maxWidth: "none",
+  minWidth: "auto",
+  width: "auto",
 };
 
 const DRAWER_KEYBOARD_INSET_PROPERTY = "--bb-drawer-keyboard-inset";
@@ -144,7 +144,7 @@ export function useResponsiveRoot(
   );
 
   return React.useMemo(
-    () => ({ isCompactViewport, open, onOpenChange }),
+    () => ({ isCompactViewport, onOpenChange, open }),
     [isCompactViewport, open, onOpenChange],
   );
 }
@@ -646,12 +646,12 @@ export const PersistentResponsiveDrawerShell = ({
       const nowMs = Date.now();
       const height = Math.max(panelRef.current?.clientHeight ?? 0, 1);
       dragRef.current = {
+        height,
+        lastTimeMs: nowMs,
+        lastY: event.clientY,
         pointerId: event.pointerId,
         startY: event.clientY,
-        lastY: event.clientY,
-        lastTimeMs: nowMs,
         velocityY: 0,
-        height,
       };
       setDragPosition(0, height, false);
       event.preventDefault();

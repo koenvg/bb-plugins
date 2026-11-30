@@ -70,6 +70,14 @@ export default function plugin(bb: BbPluginApi) {
   void sweep();
 
   bb.rpc.register(rpcContract, {
+    clearResolved({ threadId }) {
+      const removed = store.removeResolved(threadId);
+      if (removed.length > 0) {
+        changed(threadId);
+      }
+      void sweep();
+      return { removed: removed.map((annotation) => annotation.id) };
+    },
     async create({ imageBase64, ...input }) {
       const id = randomUUID();
       const imagePath = await images.write(input.threadId, id, decodeJpeg(imageBase64));
@@ -82,17 +90,11 @@ export default function plugin(bb: BbPluginApi) {
         throw error;
       }
     },
-    update({ threadId, id, comment }) {
-      if (!owned(threadId, id)) {
-        throw new Error("Unknown annotation.");
-      }
-      store.updateComment(id, comment);
-      changed(threadId);
-      const annotation = store.get(id);
-      if (!annotation) {
-        throw new Error("Unknown annotation.");
-      }
-      return toAnnotation(annotation);
+    listForThread({ threadId }) {
+      return store.listForThread(threadId).map(toAnnotation);
+    },
+    listForUrl({ threadId, url }) {
+      return store.listForUrl(threadId, url).map(toAnnotation);
     },
     async remove({ threadId, id }) {
       const annotation = owned(threadId, id);
@@ -106,26 +108,23 @@ export default function plugin(bb: BbPluginApi) {
       changed(threadId);
       return { removed: [id] };
     },
-    listForUrl({ threadId, url }) {
-      return store.listForUrl(threadId, url).map(toAnnotation);
-    },
-    listForThread({ threadId }) {
-      return store.listForThread(threadId).map(toAnnotation);
-    },
-    clearResolved({ threadId }) {
-      const removed = store.removeResolved(threadId);
-      if (removed.length > 0) {
-        changed(threadId);
+    update({ threadId, id, comment }) {
+      if (!owned(threadId, id)) {
+        throw new Error("Unknown annotation.");
       }
-      void sweep();
-      return { removed: removed.map((annotation) => annotation.id) };
+      store.updateComment(id, comment);
+      changed(threadId);
+      const annotation = store.get(id);
+      if (!annotation) {
+        throw new Error("Unknown annotation.");
+      }
+      return toAnnotation(annotation);
     },
   });
 
   bb.ui.registerMentionProvider({
     id: MENTION_PROVIDER_ID,
     label: "Browser annotations",
-    search: () => [],
     async resolve(id) {
       try {
         const annotation = store.get(id);
@@ -139,9 +138,9 @@ export default function plugin(bb: BbPluginApi) {
           ...(hasImage && {
             experimental_images: [
               {
-                type: "localImage" as const,
-                path: annotation.imagePath,
                 context: `Screenshot for browser annotation ${annotation.number}`,
+                path: annotation.imagePath,
+                type: "localImage" as const,
               },
             ],
           }),
@@ -150,5 +149,6 @@ export default function plugin(bb: BbPluginApi) {
         return { context: UNREADABLE_ANNOTATION_CONTEXT };
       }
     },
+    search: () => [],
   });
 }

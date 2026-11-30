@@ -15,7 +15,7 @@ export async function prepareNativeUsageFixture(
   const home = join(root, "codex");
   const dataDir = join(root, "data");
   const now = Date.parse("2026-10-01T12:00:00Z");
-  const history = createHostHistory({ now: () => now, codexHome: () => home });
+  const history = createHostHistory({ codexHome: () => home, now: () => now });
   try {
     await mkdir(join(home, "sessions"), { recursive: true });
     await mkdir(join(home, "archived_sessions"));
@@ -32,8 +32,8 @@ export async function prepareNativeUsageFixture(
     await writeFile(
       join(dataDir, "history", "collector-control-v1.json"),
       JSON.stringify({
-        protocol: 2,
         enabled: false,
+        protocol: 2,
         revision: "00000000-0000-4000-8000-000000000099",
       }),
     );
@@ -43,28 +43,28 @@ export async function prepareNativeUsageFixture(
     );
     const context = {
       dataDir,
-      signal: new AbortController().signal,
       identities: {
-        hostId: "host_fixture",
         generation: 1,
+        hostId: "host_fixture",
         offset: 0,
-        total: 2,
         rows: [
           {
-            threadId: "thr_native_fixture",
             provider: "codex-native" as const,
             providerIdentity: "native-speed-fixture",
-            title: "Native fixture",
             state: "available" as const,
+            threadId: "thr_native_fixture",
+            title: "Native fixture",
           },
           {
-            threadId: "thr_pi_fixture",
             providerIdentity: "pi-speed",
-            title: "Pi fixture",
             state: "available" as const,
+            threadId: "thr_pi_fixture",
+            title: "Pi fixture",
           },
         ],
+        total: 2,
       },
+      signal: new AbortController().signal,
     };
     for (let i = 0; i < 30; i += 1) {
       const result = await requireFixtureValue(history.prepare)(context);
@@ -79,11 +79,11 @@ export async function prepareNativeUsageFixture(
       }
     }
     const query: CalendarQuery = {
+      group: "workspace",
+      includeUncertain: true,
+      scope: { kind: "host" },
       startDate: "2026-09-02",
       timezone: "UTC",
-      group: "workspace",
-      scope: { kind: "host" },
-      includeUncertain: true,
     };
     const reports = [];
     for (const group of ["workspace", "thread"] as const) {
@@ -101,6 +101,6 @@ export async function prepareNativeUsageFixture(
     return reports;
   } finally {
     history.dispose();
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { force: true, recursive: true });
   }
 }

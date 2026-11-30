@@ -19,7 +19,7 @@ import { requireFixtureValue } from "../../require-fixture-value.test-support.js
 const roots: string[] = [];
 const now = Date.parse("2026-10-01T12:00:00Z");
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+  await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
 async function calendarFixture(clock = now) {
   const root = await mkdtemp(join(tmpdir(), "bbp20-calendar-"));
@@ -30,13 +30,13 @@ async function calendarFixture(clock = now) {
   const db = requireFixtureValue(await openHistoryDatabase(path));
   initializeHistory(db, new Date(clock).toISOString(), false);
   maintainHistory(db, clock);
-  const history = createHostHistory({ now: () => clock, agentDir: () => join(root, "agent") });
+  const history = createHostHistory({ agentDir: () => join(root, "agent"), now: () => clock });
   const harness = experimental_createHostEntryHarness(
     createQuotaHostEntry({
-      history,
       auth: async () => {
         throw new Error("no account");
       },
+      history,
       read: async () => {
         throw new Error("no account");
       },
@@ -44,18 +44,17 @@ async function calendarFixture(clock = now) {
     { experimental_paths: { dataDir, tempDir: join(root, "temp") } },
   );
   return {
-    db,
-    path,
-    root,
     dataDir,
-    history,
+    db,
     harness,
+    history,
+    path,
     read: async (
       query: CalendarQuery = {
-        startDate: "2026-09-01",
-        timezone: "UTC",
         group: "workspace" as const,
         scope: { kind: "host" as const },
+        startDate: "2026-09-01",
+        timezone: "UTC",
       },
     ) => {
       const value = await harness.experimental_call("calendarReport", query);
@@ -64,6 +63,7 @@ async function calendarFixture(clock = now) {
       }
       return value;
     },
+    root,
   };
 }
 function put(
@@ -76,23 +76,23 @@ function put(
   model = "synthetic",
 ) {
   const value = usageRecordSchema.parse({
-    version: 1,
-    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
-    provenance: "observed",
-    occurredAt: at,
-    sessionId: "synthetic",
-    workspace,
-    providerSessionKey,
-    claimedThreadId: null,
-    provider: "openai-codex",
-    model,
-    inputTokens: 4,
-    outputTokens: 6,
-    reasoningTokens: 3,
     cacheReadTokens: 2,
     cacheWriteTokens: 0,
-    totalTokens: total,
     capturedCost: null,
+    claimedThreadId: null,
+    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+    inputTokens: 4,
+    model,
+    occurredAt: at,
+    outputTokens: 6,
+    provenance: "observed",
+    provider: "openai-codex",
+    providerSessionKey,
+    reasoningTokens: 3,
+    sessionId: "synthetic",
+    totalTokens: total,
+    version: 1,
+    workspace,
   });
   projectCompactRecord(db, value);
 }
@@ -106,13 +106,13 @@ it("aggregates every accepted record beyond the old event cap and fifty visible 
   f.db.close();
   const view = await f.read();
   expect(view.summary).toMatchObject({
-    totalTokens: 120600,
     activeEntities: 60,
     excludedTokens: 0,
+    totalTokens: 120600,
   });
   expect(view.days.find((day) => day.date === "2026-09-15")).toMatchObject({
-    totalTokens: 120600,
     activeEntities: 60,
+    totalTokens: 120600,
   });
   expect(view.ranking).toEqual([]);
   await f.harness.experimental_dispose();
@@ -169,7 +169,7 @@ it.each([
       instants.forEach((at, n) => put(f.db, n + 1, at, `/workspace-${n}`, n + 1)),
     );
     f.db.close();
-    const view = await f.read({ startDate, timezone, group: "workspace", scope: { kind: "host" } });
+    const view = await f.read({ group: "workspace", scope: { kind: "host" }, startDate, timezone });
     const expected = dates.map((date, n) => ({ date, tokens: n + 1 }));
     for (const date of new Set(dates)) {
       expect(view.days.find((day) => day.date === date)?.totalTokens).toBe(
@@ -186,10 +186,10 @@ it("keeps whole-range navigation within retained bounds through today", async ()
   put(f.db, 1, "2026-10-01T00:00:00.000Z");
   f.db.close();
   const latest = await f.read({
-    startDate: "2026-09-02",
-    timezone: "UTC",
     group: "workspace",
     scope: { kind: "host" },
+    startDate: "2026-09-02",
+    timezone: "UTC",
   });
   expect(latest.next).toBe(false);
   expect(latest.previous).toBe(true);
@@ -197,42 +197,42 @@ it("keeps whole-range navigation within retained bounds through today", async ()
   expect(latest.days.at(-1)?.date).toBe("2026-10-01");
   expect(latest.summary.totalTokens).toBe(10);
   const previous = await f.read({
-    startDate: "2026-08-03",
-    timezone: "UTC",
     group: "workspace",
     scope: { kind: "host" },
+    startDate: "2026-08-03",
+    timezone: "UTC",
   });
   expect(previous.next).toBe(true);
   expect(previous.previous).toBe(true);
   expect(previous.days.at(-1)?.date).toBe("2026-09-01");
   const oldest = await f.read({
-    startDate: "2026-07-04",
-    timezone: "UTC",
     group: "workspace",
     scope: { kind: "host" },
+    startDate: "2026-07-04",
+    timezone: "UTC",
   });
   expect(oldest.previous).toBe(false);
   for (const startDate of ["2026-06-04", "2026-09-03"]) {
     expect(
       await f.harness.experimental_call("calendarReport", {
-        startDate,
-        timezone: "UTC",
         group: "workspace",
         scope: { kind: "host" },
+        startDate,
+        timezone: "UTC",
       }),
-    ).toEqual({ state: "unavailable", reason: "range-unavailable" });
+    ).toEqual({ reason: "range-unavailable", state: "unavailable" });
   }
   await f.harness.experimental_dispose();
 });
 it("uses scoped evidence for reliable zero and keeps paused, recovery and uncovered days as gaps", async () => {
   const f = await calendarFixture();
   recordCoverage(f.db, {
-    id: "inactive-original",
-    workspace: "/original",
-    threadId: null,
-    start: "2026-09-01T00:00:00Z",
     end: "2026-10-01T00:00:00Z",
+    id: "inactive-original",
     kind: "observed-inactivity",
+    start: "2026-09-01T00:00:00Z",
+    threadId: null,
+    workspace: "/original",
   });
   f.db
     .prepare("INSERT INTO collector_pauses(started,ended) VALUES (?,?)")
@@ -242,26 +242,26 @@ it("uses scoped evidence for reliable zero and keeps paused, recovery and uncove
     .run("2026-09-11T00:00:00.000Z", "2026-09-12T00:00:00.000Z");
   f.db.close();
   const scoped = await f.read({
-    startDate: "2026-09-01",
-    timezone: "UTC",
     group: "workspace",
     scope: { kind: "workspace", workspace: "/original" },
+    startDate: "2026-09-01",
+    timezone: "UTC",
   });
   expect(scoped.days[0].coverage).toMatchObject({ state: "observed-inactivity", zero: true });
-  expect(scoped.days[9].coverage).toMatchObject({ state: "incomplete", zero: false, pauses: 1 });
+  expect(scoped.days[9].coverage).toMatchObject({ pauses: 1, state: "incomplete", zero: false });
   expect(scoped.days[10].coverage).toMatchObject({
+    recoveryGap: true,
     state: "incomplete",
     zero: false,
-    recoveryGap: true,
   });
   expect((await f.read()).days[0].coverage).toMatchObject({ state: "uncovered", zero: false });
   expect(
     (
       await f.read({
-        startDate: "2026-09-01",
-        timezone: "UTC",
         group: "workspace",
         scope: { kind: "workspace", workspace: "/other" },
+        startDate: "2026-09-01",
+        timezone: "UTC",
       })
     ).days[0].coverage.zero,
   ).toBe(false);
@@ -273,15 +273,15 @@ it("keeps expired classes unavailable and recorded tokens intact after reopen", 
   maintainHistory(f.db, now);
   f.db.close();
   const view = await f.read({
-    startDate: "2026-08-02",
-    timezone: "UTC",
     group: "workspace",
     scope: { kind: "host" },
+    startDate: "2026-08-02",
+    timezone: "UTC",
   });
   expect(view.days.find((day) => day.date === "2026-08-05")).toMatchObject({
-    totalTokens: 10,
     classes: { state: "unavailable" },
     models: { named: [], otherTokens: 0 },
+    totalTokens: 10,
   });
   expect(view.summary.totalTokens).toBe(10);
   await f.harness.experimental_dispose();
@@ -294,45 +294,45 @@ it("preserves deleted verified history and never allocates unknown workspace sha
     put(f.db, 3, undefined, "/shared", 30, "provider-b.jsonl");
   });
   acceptIdentityBatch(f.db, {
-    hostId: "host_a",
     generation: 1,
+    hostId: "host_a",
     offset: 0,
-    total: 3,
     rows: [
-      { threadId: "thr_deleted", providerIdentity: "provider-a", title: null, state: "deleted" },
+      { providerIdentity: "provider-a", state: "deleted", threadId: "thr_deleted", title: null },
       {
-        threadId: "thr_ambiguous_a",
         providerIdentity: "provider-b",
-        title: "A",
         state: "available",
+        threadId: "thr_ambiguous_a",
+        title: "A",
       },
       {
-        threadId: "thr_ambiguous_b",
         providerIdentity: "provider-b",
-        title: "B",
         state: "available",
+        threadId: "thr_ambiguous_b",
+        title: "B",
       },
     ],
+    total: 3,
   });
   reconcileIdentity(f.db, new AbortController().signal);
   reconcileIdentity(f.db, new AbortController().signal);
   f.db.close();
   const workspaces = await f.read();
-  expect(workspaces.summary).toMatchObject({ totalTokens: 60, activeEntities: 1 });
+  expect(workspaces.summary).toMatchObject({ activeEntities: 1, totalTokens: 60 });
   const threads = await f.read({
-    startDate: "2026-09-01",
-    timezone: "UTC",
     group: "thread",
     scope: { kind: "host" },
+    startDate: "2026-09-01",
+    timezone: "UTC",
   });
-  expect(threads.summary).toMatchObject({ totalTokens: 10, activeEntities: 1, excludedTokens: 50 });
+  expect(threads.summary).toMatchObject({ activeEntities: 1, excludedTokens: 50, totalTokens: 10 });
   expect(
     (
       await f.read({
-        startDate: "2026-09-01",
-        timezone: "UTC",
         group: "thread",
         scope: { kind: "thread", threadId: "thr_deleted" },
+        startDate: "2026-09-01",
+        timezone: "UTC",
       })
     ).summary.totalTokens,
   ).toBe(10);
@@ -348,12 +348,12 @@ it("returns exact safe totals but refuses unsafe aggregate overflow", async () =
   db.close();
   expect(
     await f.harness.experimental_call("calendarReport", {
-      startDate: "2026-09-01",
-      timezone: "UTC",
       group: "workspace",
       scope: { kind: "host" },
+      startDate: "2026-09-01",
+      timezone: "UTC",
     }),
-  ).toEqual({ state: "unavailable", reason: "storage-unavailable" });
+  ).toEqual({ reason: "storage-unavailable", state: "unavailable" });
   await f.harness.experimental_dispose();
 });
 it("uses durable unfinished and canceled import evidence to prevent a false scoped zero", async () => {
@@ -363,31 +363,31 @@ it("uses durable unfinished and canceled import evidence to prevent a false scop
   await mkdir(source);
   await mkdir(workspace);
   recordCoverage(f.db, {
-    id: "host-inactive",
-    workspace: null,
-    threadId: null,
-    start: "2026-09-01T00:00:00Z",
     end: "2026-10-01T00:00:00Z",
+    id: "host-inactive",
     kind: "observed-inactivity",
+    start: "2026-09-01T00:00:00Z",
+    threadId: null,
+    workspace: null,
   });
   acceptIdentityBatch(f.db, {
-    hostId: "host_a",
     generation: 1,
+    hostId: "host_a",
     offset: 0,
-    total: 50,
     rows: Array.from({ length: 50 }, (_, n) => ({
-      threadId: `thr_missing_${n}`,
       providerIdentity: `missing-${n}`,
-      title: null,
       state: "available" as const,
+      threadId: `thr_missing_${n}`,
+      title: null,
     })),
+    total: 50,
   });
   reconcileIdentity(f.db, new AbortController().signal);
   f.db.close();
   const input = (command: ImportCommand) => ({
+    command,
     hostId: "host_a",
     knownWorkspaces: [workspace],
-    command,
   });
   expect(
     await f.harness.experimental_call(
@@ -402,34 +402,34 @@ it("uses durable unfinished and canceled import evidence to prevent a false scop
   expect(job.generation?.state).toBe("stopped");
   const pending = await f.read();
   expect(pending.days[0].coverage).toMatchObject({
+    backlog: true,
     state: "incomplete",
     zero: false,
-    backlog: true,
   });
   await f.harness.experimental_call("historicalImport", input({ action: "resume" }));
   await f.harness.experimental_call("historicalImport", input({ action: "cancel" }));
   const canceled = await f.read();
   expect(canceled.days[0].coverage).toMatchObject({
     state: "incomplete",
-    zero: false,
     uncertain: true,
+    zero: false,
   });
   expect(canceled.days[0].coverage.omissions).toBeGreaterThan(0);
   await f.harness.experimental_dispose();
   const reopened = createHostHistory({ now: () => now });
   const snapshot = await reopened.report(
     {
-      startDate: "2026-09-01",
-      timezone: "UTC",
       group: "workspace",
       scope: { kind: "host" },
+      startDate: "2026-09-01",
+      timezone: "UTC",
     },
     { dataDir: f.dataDir, signal: new AbortController().signal },
   );
   expect(snapshot).toMatchObject({
     days: expect.arrayContaining([
       expect.objectContaining({
-        coverage: expect.objectContaining({ zero: false, uncertain: true }),
+        coverage: expect.objectContaining({ uncertain: true, zero: false }),
       }),
     ]),
   });
@@ -444,12 +444,12 @@ it("keeps unsupported headers and WAL databases untouched and no-query readiness
   const before = await readFile(f.path);
   expect(
     await f.harness.experimental_call("calendarReport", {
-      startDate: "2026-09-01",
-      timezone: "UTC",
       group: "workspace",
       scope: { kind: "host" },
+      startDate: "2026-09-01",
+      timezone: "UTC",
     }),
-  ).toEqual({ state: "unavailable", reason: "storage-incompatible" });
+  ).toEqual({ reason: "storage-incompatible", state: "unavailable" });
   expect((await readFile(f.path)).equals(before)).toBe(true);
   const repaired = requireFixtureValue(await openHistoryDatabase(f.path));
   repaired.exec("PRAGMA user_version=4; PRAGMA journal_mode=WAL");
@@ -457,12 +457,12 @@ it("keeps unsupported headers and WAL databases untouched and no-query readiness
   const walBefore = await readFile(f.path);
   expect(
     await f.harness.experimental_call("calendarReport", {
-      startDate: "2026-09-01",
-      timezone: "UTC",
       group: "workspace",
       scope: { kind: "host" },
+      startDate: "2026-09-01",
+      timezone: "UTC",
     }),
-  ).toEqual({ state: "unavailable", reason: "storage-unavailable" });
+  ).toEqual({ reason: "storage-unavailable", state: "unavailable" });
   expect((await readFile(f.path)).equals(walBefore)).toBe(true);
   await f.harness.experimental_dispose();
 });
@@ -479,12 +479,12 @@ it("does not aggregate calendar data on a no-query readiness read", async () => 
   ).toBeUndefined();
   expect(
     await f.harness.experimental_call("calendarReport", {
-      startDate: "2026-09-01",
-      timezone: "UTC",
       group: "workspace",
       scope: { kind: "host" },
+      startDate: "2026-09-01",
+      timezone: "UTC",
     }),
-  ).toEqual({ state: "unavailable", reason: "storage-unavailable" });
+  ).toEqual({ reason: "storage-unavailable", state: "unavailable" });
   await f.harness.experimental_dispose();
 });
 it("refuses incomplete canonical ownership backfill without exposing partial totals", async () => {
@@ -493,12 +493,12 @@ it("refuses incomplete canonical ownership backfill without exposing partial tot
   f.db.close();
   expect(
     await f.harness.experimental_call("calendarReport", {
-      startDate: "2026-09-01",
-      timezone: "UTC",
       group: "workspace",
       scope: { kind: "host" },
+      startDate: "2026-09-01",
+      timezone: "UTC",
     }),
-  ).toEqual({ state: "unavailable", reason: "storage-unavailable" });
+  ).toEqual({ reason: "storage-unavailable", state: "unavailable" });
   await f.harness.experimental_dispose();
 });
 it("reports retained import-only usage independently of collector assets without account or import work", async () => {
@@ -515,33 +515,33 @@ it("reports retained import-only usage independently of collector assets without
     projectCompactRecord(
       db,
       usageRecordSchema.parse({
-        version: 1,
-        eventId: "00000000-0000-4000-8000-000000000001",
-        provenance: "imported",
-        occurredAt: "2026-09-15T12:00:00.000Z",
-        sessionId: "synthetic",
-        workspace: "/original",
-        providerSessionKey: null,
-        claimedThreadId: null,
-        provider: "openai-codex",
-        model: "synthetic",
-        inputTokens: 4,
-        outputTokens: 6,
-        reasoningTokens: 3,
         cacheReadTokens: 2,
         cacheWriteTokens: 0,
-        totalTokens: 10,
         capturedCost: null,
+        claimedThreadId: null,
+        eventId: "00000000-0000-4000-8000-000000000001",
+        inputTokens: 4,
+        model: "synthetic",
+        occurredAt: "2026-09-15T12:00:00.000Z",
+        outputTokens: 6,
+        provenance: "imported",
+        provider: "openai-codex",
+        providerSessionKey: null,
+        reasoningTokens: 3,
+        sessionId: "synthetic",
+        totalTokens: 10,
+        version: 1,
+        workspace: "/original",
       }),
     ),
   );
   db.close();
-  const history = createHostHistory({ now: () => now, agentDir: () => join(root, "agent") });
+  const history = createHostHistory({ agentDir: () => join(root, "agent"), now: () => now });
   const entry = createQuotaHostEntry({
-    history,
     auth: async () => {
       throw new Error("no auth");
     },
+    history,
     read: async () => {
       throw new Error("no account");
     },
@@ -550,59 +550,55 @@ it("reports retained import-only usage independently of collector assets without
     experimental_paths: { dataDir, tempDir: join(root, "temp") },
   });
   const result = await harness.experimental_call("calendarReport", {
-    startDate: "2026-09-01",
-    timezone: "UTC",
     group: "workspace",
     scope: { kind: "host" },
+    startDate: "2026-09-01",
+    timezone: "UTC",
   });
   expect(result).toMatchObject({
-    state: "partial",
     capture: "unconfirmed",
-    summary: { totalTokens: 10, activeEntities: 1 },
     days: expect.arrayContaining([
       {
+        activeEntities: 1,
+        classes: {
+          cacheRead: 2,
+          cacheWrite: 0,
+          input: 4,
+          output: 6,
+          reasoning: 3,
+          state: "available",
+        },
+        coverage: expect.objectContaining({ state: "imported" }),
         date: "2026-09-15",
-        totalTokens: 10,
+        excludedTokens: 0,
         modelCosts: {
           named: [
             {
               model: "synthetic",
               money: {
-                state: "unavailable",
                 capturedCost: null,
-                records: 1,
                 pricedRecords: 0,
                 reason: "missing-prices",
+                records: 1,
+                state: "unavailable",
               },
             },
           ],
           other: {
-            state: "unavailable",
             capturedCost: null,
-            records: 0,
             pricedRecords: 0,
             reason: "missing-prices",
+            records: 0,
+            state: "unavailable",
           },
           unknown: {
-            state: "unavailable",
             capturedCost: null,
-            records: 0,
             pricedRecords: 0,
             reason: "missing-prices",
+            records: 0,
+            state: "unavailable",
           },
         },
-        activeEntities: 1,
-        coverage: expect.objectContaining({ state: "imported" }),
-        money: expect.objectContaining({ capturedCost: null }),
-        classes: {
-          state: "available",
-          input: 4,
-          output: 6,
-          reasoning: 3,
-          cacheRead: 2,
-          cacheWrite: 0,
-        },
-        excludedTokens: 0,
         models: {
           named: [
             {
@@ -612,8 +608,12 @@ it("reports retained import-only usage independently of collector assets without
           ],
           otherTokens: 0,
         },
+        money: expect.objectContaining({ capturedCost: null }),
+        totalTokens: 10,
       },
     ]),
+    state: "partial",
+    summary: { activeEntities: 1, totalTokens: 10 },
   });
   if (result.state === "unavailable") {
     throw new Error(result.reason);
@@ -650,12 +650,12 @@ it.each(["missing", "malformed", "symlink", "oversized"] as const)(
     const before = mode === "missing" ? null : await readFile(controlPath);
     expect(
       await f.harness.experimental_call("calendarReport", {
-        startDate: "2026-09-01",
-        timezone: "UTC",
         group: "workspace",
         scope: { kind: "host" },
+        startDate: "2026-09-01",
+        timezone: "UTC",
       }),
-    ).toEqual({ state: "unavailable", reason: "storage-unavailable" });
+    ).toEqual({ reason: "storage-unavailable", state: "unavailable" });
     expect((await readFile(f.path)).equals(database)).toBe(true);
     if (mode === "missing") {
       await expect(lstat(controlPath)).rejects.toMatchObject({ code: "ENOENT" });
@@ -678,12 +678,12 @@ it("refuses malformed present control even with no established collector", async
   await writeFile(path, "{");
   expect(
     await f.harness.experimental_call("calendarReport", {
-      startDate: "2026-09-01",
-      timezone: "UTC",
       group: "workspace",
       scope: { kind: "host" },
+      startDate: "2026-09-01",
+      timezone: "UTC",
     }),
-  ).toEqual({ state: "unavailable", reason: "storage-unavailable" });
+  ).toEqual({ reason: "storage-unavailable", state: "unavailable" });
   expect(await readFile(path, "utf8")).toBe("{");
   await f.harness.experimental_dispose();
 });
@@ -697,30 +697,30 @@ it("expires dormant detail and ranges by the read clock after persistent reopen,
   let clock = Date.parse("2026-11-15T12:00:00Z");
   const history = createHostHistory({ now: () => clock });
   const query = {
-    startDate: "2026-09-01",
-    timezone: "UTC",
     group: "workspace" as const,
     scope: { kind: "host" as const },
+    startDate: "2026-09-01",
+    timezone: "UTC",
   };
   const context = { dataDir: f.dataDir, signal: new AbortController().signal };
   const detail = await history.report(query, context);
   expect(detail).toMatchObject({
-    state: "partial",
-    summary: { totalTokens: 10 },
     compactFrom: "2026-08-06T00:00:00.000Z",
-    previous: false,
     days: expect.arrayContaining([
       expect.objectContaining({
+        classes: { state: "unavailable" },
         date: "2026-09-15",
         totalTokens: 10,
-        classes: { state: "unavailable" },
       }),
     ]),
+    previous: false,
+    state: "partial",
+    summary: { totalTokens: 10 },
   });
   clock = Date.parse("2027-02-01T12:00:00Z");
   expect(await history.report(query, context)).toEqual({
-    state: "unavailable",
     reason: "range-unavailable",
+    state: "unavailable",
   });
   expect(await history.report({ ...query, startDate: "2026-11-01" }, context)).toMatchObject({
     compactFrom: "2026-10-23T00:00:00.000Z",
@@ -740,7 +740,7 @@ it("does not restore logically expired detail after the clock rolls behind a sav
   f.db.close();
   const view = await f.read();
   expect(view.summary.totalTokens).toBe(30);
-  expect(view.days[14]).toMatchObject({ totalTokens: 20, classes: { state: "unavailable" } });
+  expect(view.days[14]).toMatchObject({ classes: { state: "unavailable" }, totalTokens: 20 });
   expect(view.compactFrom).toBe("2026-08-06T00:00:00.000Z");
   expect(view.previous).toBe(false);
   await f.harness.experimental_dispose();
@@ -752,30 +752,30 @@ it("keeps comparison on the explicit read-only history report interface without 
   f.db.close();
   const before = await readFile(f.path);
   const query = {
-    startDate: "2026-09-01",
-    timezone: "UTC",
+    comparison: true,
     group: "workspace" as const,
     scope: { kind: "host" as const },
-    comparison: true,
+    startDate: "2026-09-01",
+    timezone: "UTC",
   };
   const snapshot = await f.history.report(query, {
     dataDir: f.dataDir,
     signal: new AbortController().signal,
   });
   expect(snapshot).toMatchObject({
-    query,
-    summary: { totalTokens: 10, money: { capturedCost: null } },
     comparison: {
-      query: { ...query, startDate: "2026-08-02" },
-      prior: { state: "unknown", summary: { money: { capturedCost: null } } },
       percentage: null,
+      prior: { state: "unknown", summary: { money: { capturedCost: null } } },
+      query: { ...query, startDate: "2026-08-02" },
       reasons: { tokens: "collection-unproved" },
     },
+    query,
+    summary: { money: { capturedCost: null }, totalTokens: 10 },
   });
   expect((await readFile(f.path)).equals(before)).toBe(true);
   expect(
     await f.history.report(query, { dataDir: f.dataDir, signal: AbortSignal.abort() }),
-  ).toEqual({ state: "unavailable", reason: "selection-changed" });
+  ).toEqual({ reason: "selection-changed", state: "unavailable" });
   await f.harness.experimental_dispose();
 });
 
@@ -792,17 +792,17 @@ it("includes today's recorded values but excludes future instants and future ran
     .run("/future-excluded", "/past-excluded");
   f.db.close();
   const query = {
-    startDate: "2026-09-02",
-    timezone: "UTC",
     group: "workspace" as const,
     scope: { kind: "host" as const },
+    startDate: "2026-09-02",
+    timezone: "UTC",
   };
   const view = await f.read(query);
   expect(view.days).toHaveLength(30);
   expect(view.days.at(-1)).toMatchObject({
+    coverage: { state: "incomplete", zero: false },
     date: "2026-10-01",
     totalTokens: 20,
-    coverage: { state: "incomplete", zero: false },
   });
   expect(view.summary.totalTokens).toBe(30);
   expect(view.summary.excludedTokens).toBe(7);
@@ -810,26 +810,26 @@ it("includes today's recorded values but excludes future instants and future ran
   expect(view.next).toBe(false);
   expect(
     await f.harness.experimental_call("calendarReport", { ...query, startDate: "2026-09-03" }),
-  ).toEqual({ state: "unavailable", reason: "range-unavailable" });
+  ).toEqual({ reason: "range-unavailable", state: "unavailable" });
   await f.harness.experimental_dispose();
 });
 
 it("does not certify today as a full-day zero even with inactivity evidence", async () => {
   const f = await calendarFixture();
   recordCoverage(f.db, {
-    id: "inactive-through-today",
-    workspace: "/original",
-    threadId: null,
-    start: "2026-09-02T00:00:00Z",
     end: "2026-10-02T00:00:00Z",
+    id: "inactive-through-today",
     kind: "observed-inactivity",
+    start: "2026-09-02T00:00:00Z",
+    threadId: null,
+    workspace: "/original",
   });
   f.db.close();
   const view = await f.read({
-    startDate: "2026-09-02",
-    timezone: "UTC",
     group: "workspace",
     scope: { kind: "workspace", workspace: "/original" },
+    startDate: "2026-09-02",
+    timezone: "UTC",
   });
   expect(view.state).toBe("unknown");
   expect(view.days.at(-1)?.coverage).toMatchObject({ state: "incomplete", zero: false });
@@ -849,10 +849,10 @@ it("bounds model attribution without losing unknown totals or including excluded
   put(f.db, 13, undefined, "/different", 20, null, "different");
   f.db.close();
   const view = await f.read({
-    startDate: "2026-09-01",
-    timezone: "UTC",
     group: "workspace",
     scope: { kind: "workspace", workspace: "/original" },
+    startDate: "2026-09-01",
+    timezone: "UTC",
   });
   const day = view.days[14];
   expect(day.totalTokens).toBe(105);

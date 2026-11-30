@@ -4,7 +4,7 @@ import { chart, rows, tooltip } from "./calendar-driver.js";
 for (const width of [375, 1280]) {
   for (const theme of ["light", "dark"] as const) {
     test(`scalar model totals ${width}px ${theme}`, async ({ page }, info) => {
-      await page.setViewportSize({ width, height: 1100 });
+      await page.setViewportSize({ height: 1100, width });
       await page.emulateMedia({ colorScheme: theme });
       await page.goto("/calendar.html?state=model-totals");
       await reportTheme(page, theme);
@@ -25,11 +25,11 @@ for (const width of [375, 1280]) {
       ]);
       await noOverflow(page);
       await capture(page, info, `model-totals-${width}-${theme}`);
-      await jsonEvidence(info, "model-totals.json", { width, theme, daily, input, colors });
+      await jsonEvidence(info, "model-totals.json", { colors, daily, input, theme, width });
     });
 
     test(`unknown-model scalar attribution ${width}px ${theme}`, async ({ page }, info) => {
-      await page.setViewportSize({ width, height: 1100 });
+      await page.setViewportSize({ height: 1100, width });
       await page.emulateMedia({ colorScheme: theme });
       await page.goto("/calendar.html?state=unknown-models");
       await reportTheme(page, theme);
@@ -55,12 +55,12 @@ for (const width of [375, 1280]) {
       await noOverflow(page);
       await capture(page, info, `unknown-models-${width}-${theme}`);
       await jsonEvidence(info, "unknown-models.json", {
-        width,
-        theme,
         colors,
-        fills,
         daily,
+        fills,
         input,
+        theme,
+        width,
       });
     });
   }

@@ -36,19 +36,19 @@ switch (scenario) {
     ).toISOString();
     break;
   case "network":
-    account.quota = { ...account.quota, state: "stale", reason: "network" };
+    account.quota = { ...account.quota, reason: "network", state: "stale" };
     break;
   case "auth":
     account.identity = "unknown";
-    account.quota = { state: "unavailable", reason: "auth-required", snapshot: null };
+    account.quota = { reason: "auth-required", snapshot: null, state: "unavailable" };
     break;
   case "credentials":
     account.identity = "unknown";
-    account.quota = { state: "unavailable", reason: "credential-store-failed", snapshot: null };
+    account.quota = { reason: "credential-store-failed", snapshot: null, state: "unavailable" };
     break;
   case "offline":
     data.machines[0].status = "disconnected";
-    account.quota = { state: "unavailable", reason: "host-offline", snapshot: null };
+    account.quota = { reason: "host-offline", snapshot: null, state: "unavailable" };
     break;
   default:
     throw new Error("Unknown synthetic footer scenario");

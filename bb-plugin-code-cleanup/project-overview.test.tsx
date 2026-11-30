@@ -11,23 +11,23 @@ import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
 afterEach(cleanup);
 const initial: ProjectSummary[] = [
-  { id: "proj_a", name: "Alpha", enabled: true, enabledOverride: true, promptSource: "custom" },
-  { id: "proj_b", name: "Beta", enabled: false, enabledOverride: null, promptSource: "default" },
+  { enabled: true, enabledOverride: true, id: "proj_a", name: "Alpha", promptSource: "custom" },
+  { enabled: false, enabledOverride: null, id: "proj_b", name: "Beta", promptSource: "default" },
   {
-    id: "proj_c",
-    name: "Custom disabled",
     enabled: false,
     enabledOverride: false,
+    id: "proj_c",
+    name: "Custom disabled",
     promptSource: "custom",
   },
 ];
 const snapshot = (id: string, enabledOverride: boolean | null = false): ProjectState => ({
-  projectId: id,
+  effectivePrompt: "Exact saved text",
+  enableByDefault: false,
   enabled: enabledOverride ?? false,
   enabledOverride,
-  enableByDefault: false,
+  projectId: id,
   prompt: "Exact saved text",
-  effectivePrompt: "Exact saved text",
 });
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -36,7 +36,7 @@ function deferred<T>() {
     resolve = ok;
     reject = fail;
   });
-  return { promise, resolve, reject };
+  return { promise, reject, resolve };
 }
 async function mount(overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {}) {
   const app = await loadPluginApp(() => import("./app"));
@@ -45,13 +45,13 @@ async function mount(overrides: Partial<PluginRpcTestHandlers<SettingsContract>>
     {},
     {
       rpc: {
-        listProjects: () => initial.map(({ id, name }) => ({ id, name })),
-        listProjectSummaries: () => initial,
         getProject: ({ projectId }) => snapshot(projectId),
+        listProjectSummaries: () => initial,
+        listProjects: () => initial.map(({ id, name }) => ({ id, name })),
         setEnablement: ({ projectId, enabledOverride }) => snapshot(projectId, enabledOverride),
         setPrompt: ({ projectId, prompt }) => ({
+          state: { ...snapshot(projectId), effectivePrompt: prompt ?? "Factory", prompt },
           status: "saved",
-          state: { ...snapshot(projectId), prompt, effectivePrompt: prompt ?? "Factory" },
         }),
         ...overrides,
       },
@@ -169,8 +169,8 @@ describe("saved project overview", () => {
     expect(document.activeElement).toBe(useDefault);
     await userEvent.keyboard("{Enter}");
     expect(mutations(rendered)).toEqual([
-      { method: "setEnablement", input: { projectId: "proj_a", enabledOverride: false } },
-      { method: "setEnablement", input: { projectId: "proj_a", enabledOverride: null } },
+      { input: { enabledOverride: false, projectId: "proj_a" }, method: "setEnablement" },
+      { input: { enabledOverride: null, projectId: "proj_a" }, method: "setEnablement" },
     ]);
     expect(screen.queryByRole("button", { name: "Use default for Alpha" })).toBeNull();
   });
@@ -197,7 +197,7 @@ describe("saved project overview", () => {
     ).toBe(true);
     await userEvent.click(toggle("Beta"));
     expect(mutations(rendered)).toEqual([
-      { method: "setEnablement", input: { projectId: "proj_a", enabledOverride: false } },
+      { input: { enabledOverride: false, projectId: "proj_a" }, method: "setEnablement" },
     ]);
     await act(async () => write.reject(new Error("save failed")));
     await screen.findByText(/Could not save settings for Alpha/);
@@ -217,7 +217,7 @@ describe("saved project overview", () => {
     await userEvent.click(screen.getByRole("button", { name: "Use default for Alpha" }));
     await screen.findByText("Saved settings for Alpha.");
     expect(mutations(rendered)).toEqual([
-      { method: "setEnablement", input: { projectId: "proj_a", enabledOverride: null } },
+      { input: { enabledOverride: null, projectId: "proj_a" }, method: "setEnablement" },
     ]);
     expect(within(row("Alpha")).getByText("Default")).toBeTruthy();
     expect(within(row("Alpha")).getByText("Custom")).toBeTruthy();

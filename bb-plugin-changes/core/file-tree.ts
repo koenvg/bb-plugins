@@ -11,7 +11,7 @@ interface Folder {
 }
 
 function emptyFolder(): Folder {
-  return { folders: new Map(), files: new Map() };
+  return { files: new Map(), folders: new Map() };
 }
 
 export function buildFileTree(files: readonly ChangedFile[]): FileTreeRow[] {
@@ -49,11 +49,11 @@ function appendRows(folder: Folder, parentPath: string, depth: number, rows: Fil
       child = onlyChild;
     }
     const path = parentPath === "" ? label : `${parentPath}/${label}`;
-    rows.push({ kind: "folder", label, path, depth });
+    rows.push({ depth, kind: "folder", label, path });
     appendRows(child, path, depth + 1, rows);
   }
   for (const [name, file] of folder.files) {
-    rows.push({ kind: "file", label: name, file, depth });
+    rows.push({ depth, file, kind: "file", label: name });
   }
 }
 

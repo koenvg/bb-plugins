@@ -25,15 +25,15 @@ const host = createFakePluginHost({
     projects: {
       list: async () =>
         [
-          { id: "fixture_alpha", name: "Alpha · saved custom prompt", kind: "standard" },
-          { id: "fixture_beta", name: "Beta · plugin default", kind: "standard" },
+          { id: "fixture_alpha", kind: "standard", name: "Alpha · saved custom prompt" },
+          { id: "fixture_beta", kind: "standard", name: "Beta · plugin default" },
           {
             id: "fixture_gamma",
-            name: "Gamma · disabled with custom guidance for a project with a long name that wraps",
             kind: "standard",
+            name: "Gamma · disabled with custom guidance for a project with a long name that wraps",
           },
-          { id: "fixture_delta", name: "Delta · explicit Off, plugin default", kind: "standard" },
-          { id: "fixture_personal", name: "Personal · excluded", kind: "personal" },
+          { id: "fixture_delta", kind: "standard", name: "Delta · explicit Off, plugin default" },
+          { id: "fixture_personal", kind: "personal", name: "Personal · excluded" },
         ] as never,
     },
   },
@@ -59,10 +59,10 @@ await host.harness.behavior.runCli([
   "Disabled custom guidance",
 ]);
 const vite = await createViteServer({
-  root: fileURLToPath(new URL("..", import.meta.url)),
-  configFile: false,
-  server: { middlewareMode: true },
   appType: "custom",
+  configFile: false,
+  root: fileURLToPath(new URL("..", import.meta.url)),
+  server: { middlewareMode: true },
 });
 let failedRefreshRead = false;
 const server = createServer(async (req, res) => {
@@ -102,8 +102,8 @@ const server = createServer(async (req, res) => {
       res.end(
         JSON.stringify({
           descriptor: host.harness.inspection.registrations.settingsDescriptors.enableByDefault,
-          value: state.enableByDefault,
           signals: req.method === "POST" ? host.harness.inspection.realtimeSignals.slice(-1) : [],
+          value: state.enableByDefault,
         }),
       );
     } catch (error) {

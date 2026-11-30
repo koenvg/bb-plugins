@@ -56,18 +56,18 @@ export interface NewAnnotation {
 
 function fromRow(row: Row): StoredAnnotation {
   return {
+    comment: row.comment,
     id: row.id,
+    imagePath: row.image_path,
+    isFixed: row.is_fixed === 1,
+    kind: row.kind,
+    number: row.number,
+    rect: JSON.parse(row.rect) as Rect,
+    resolvedAt: row.resolved_at,
     threadId: row.thread_id,
     url: row.url,
     urlKey: row.url_key,
-    number: row.number,
-    kind: row.kind,
-    comment: row.comment,
-    rect: JSON.parse(row.rect) as Rect,
-    isFixed: row.is_fixed === 1,
     viewport: JSON.parse(row.viewport) as Viewport,
-    imagePath: row.image_path,
-    resolvedAt: row.resolved_at,
   };
 }
 
@@ -106,11 +106,11 @@ export function createAnnotationStore(db: Database.Database, now: () => number =
     }
     insertRow.run({
       ...annotation,
-      urlKey: urlKey(annotation.url),
-      rect: JSON.stringify(annotation.rect),
-      isFixed: annotation.isFixed ? 1 : 0,
-      viewport: JSON.stringify(annotation.viewport),
       createdAt: now(),
+      isFixed: annotation.isFixed ? 1 : 0,
+      rect: JSON.stringify(annotation.rect),
+      urlKey: urlKey(annotation.url),
+      viewport: JSON.stringify(annotation.viewport),
     });
     const row = byId.get(annotation.id);
     if (!row) {
@@ -133,31 +133,31 @@ export function createAnnotationStore(db: Database.Database, now: () => number =
   });
 
   return {
-    insert,
     get(id: string): StoredAnnotation | null {
       const row = byId.get(id);
       return row ? fromRow(row) : null;
     },
+    imagePaths(): Set<string> {
+      return new Set(imagePaths.all().map((row) => row.image_path));
+    },
+    insert,
     listForThread(threadId: string): StoredAnnotation[] {
       return byThread.all(threadId).map(fromRow);
     },
     listForUrl(threadId: string, url: string): StoredAnnotation[] {
       return byUrl.all(threadId, urlKey(url)).map(fromRow);
     },
-    updateComment(id: string, comment: string): boolean {
-      return updateComment.run(comment, id).changes > 0;
+    markResolved(id: string): void {
+      markResolved.run(now(), id);
     },
     remove(id: string): StoredAnnotation | null {
       return removeMany([id])[0] ?? null;
     },
-    markResolved(id: string): void {
-      markResolved.run(now(), id);
-    },
-    imagePaths(): Set<string> {
-      return new Set(imagePaths.all().map((row) => row.image_path));
-    },
     removeResolved(threadId: string): StoredAnnotation[] {
       return removeMany(resolvedInThread.all(threadId).map((row) => row.id));
+    },
+    updateComment(id: string, comment: string): boolean {
+      return updateComment.run(comment, id).changes > 0;
     },
   };
 }

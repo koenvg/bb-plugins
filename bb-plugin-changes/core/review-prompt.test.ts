@@ -8,7 +8,7 @@ function comment(
   line: number,
   body: string,
 ): PendingComment {
-  return { id: `${path}:${line}`, path, side, line, body };
+  return { body, id: `${path}:${line}`, line, path, side };
 }
 
 describe("buildReviewPrompt", () => {

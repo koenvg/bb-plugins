@@ -22,15 +22,15 @@ export function footerFixture() {
     </ul></div>`;
   document.body.append(sidebar);
   return {
-    sidebar,
-    row: requireFixtureValue(
-      sidebar.querySelector<HTMLElement>('[data-sidebar-navigation-item="codex-quota/quota"]'),
+    button: requireFixtureValue(
+      sidebar.querySelector<HTMLButtonElement>('button[aria-label="Codex quota"]'),
     ),
     item: requireFixtureValue(
       sidebar.querySelector<HTMLElement>('[data-footer-item="plugin:codex-quota/quota"]'),
     ),
-    button: requireFixtureValue(
-      sidebar.querySelector<HTMLButtonElement>('button[aria-label="Codex quota"]'),
+    row: requireFixtureValue(
+      sidebar.querySelector<HTMLElement>('[data-sidebar-navigation-item="codex-quota/quota"]'),
     ),
+    sidebar,
   };
 }

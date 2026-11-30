@@ -41,7 +41,6 @@ vi.mock("@pierre/diffs", async (importOriginal) => ({
 }));
 
 vi.mock("@pierre/diffs/react", async () => ({
-  VirtualizerContext: (await import("react")).createContext(undefined),
   FileDiff: ({
     fileDiff,
     options,
@@ -106,7 +105,7 @@ vi.mock("@pierre/diffs/react", async () => ({
           <button
             key={`${side}${line}`}
             type="button"
-            onClick={() => options.onGutterUtilityClick?.({ start: line, end: line, side })}
+            onClick={() => options.onGutterUtilityClick?.({ end: line, side, start: line })}
           >
             + {side} {line}
           </button>
@@ -124,6 +123,7 @@ vi.mock("@pierre/diffs/react", async () => ({
       ))}
     </div>
   ),
+  VirtualizerContext: (await import("react")).createContext(undefined),
 }));
 
 class VisibleAtOnce {
@@ -153,7 +153,7 @@ class ControlledObserver {
     ControlledObserver.last = new Map();
   }
   static reportAll(rootMargin: string, isIntersecting: boolean, height = 0) {
-    ControlledObserver.last.set(rootMargin, { isIntersecting, height });
+    ControlledObserver.last.set(rootMargin, { height, isIntersecting });
     for (const observer of ControlledObserver.all) {
       if (observer.options.rootMargin === rootMargin) {
         observer.report(observer.targets, isIntersecting, height);
@@ -181,9 +181,9 @@ class ControlledObserver {
       targets.map(
         (target) =>
           ({
+            boundingClientRect: { height } as DOMRectReadOnly,
             isIntersecting,
             target,
-            boundingClientRect: { height } as DOMRectReadOnly,
           }) as IntersectionObserverEntry,
       ),
       this as unknown as IntersectionObserver,
@@ -217,16 +217,16 @@ const PATCH_A =
 const PATCH_RENAME =
   "diff --git a/src/old.ts b/src/new.ts\nsimilarity index 90%\nrename from src/old.ts\nrename to src/new.ts\n--- a/src/old.ts\n+++ b/src/new.ts\n@@ -1 +1 @@\n-x\n+y\n";
 
-const ALL_QUERY = { target: "all", mergeBaseBranch: "origin/main" } as const;
+const ALL_QUERY = { mergeBaseBranch: "origin/main", target: "all" } as const;
 
 function file(path: string, overrides: Partial<ChangedFile> = {}): ChangedFile {
   return {
+    additions: 1,
+    binary: false,
+    deletions: 1,
+    loadMode: "auto",
     path,
     previousPath: null,
-    additions: 1,
-    deletions: 1,
-    binary: false,
-    loadMode: "auto",
     status: "modified",
     ...overrides,
   };
@@ -237,13 +237,13 @@ function changes(
   extra: Partial<Extract<ChangesResult, { kind: "ok" }>> = {},
 ): ChangesResult {
   return {
-    kind: "ok",
-    environmentId: "env-1",
-    imageBasis: null,
-    query: ALL_QUERY,
-    files,
-    patches: {},
     commits: [],
+    environmentId: "env-1",
+    files,
+    imageBasis: null,
+    kind: "ok",
+    patches: {},
+    query: ALL_QUERY,
     ...extra,
   };
 }
@@ -269,18 +269,13 @@ interface Handlers {
 function renderTab(handlers: Handlers = {}, threadId = `thr_${(nextThread += 1)}`) {
   const slot = renderSlot<ExperimentalThreadActionTabProps, typeof rpcContract>(
     changesTab,
-    { threadId, params: null, environment: null },
+    { environment: null, params: null, threadId },
     {
       openFilePreview: handlers.openFilePreview ?? (() => true),
       rpc: {
-        getVideo:
-          handlers.getVideo ?? (() => ({ kind: "error", code: "read", message: "unavailable" })),
-        getTextContext:
-          handlers.getTextContext ??
-          (() => ({ kind: "error", code: "read", message: "Could not load context. Retry." })),
-        getImage:
-          handlers.getImage ?? (() => ({ kind: "error", code: "read", message: "unavailable" })),
         getChanges: handlers.getChanges ?? (() => A_ONLY),
+        getImage:
+          handlers.getImage ?? (() => ({ code: "read", kind: "error", message: "unavailable" })),
         getPatches:
           handlers.getPatches ??
           (({ paths }) => ({
@@ -289,8 +284,13 @@ function renderTab(handlers: Handlers = {}, threadId = `thr_${(nextThread += 1)}
               paths.map((path) => [path, path === "src/new.ts" ? PATCH_RENAME : PATCH_A]),
             ),
           })),
-        sendFeedback: handlers.sendFeedback ?? (() => ({ kind: "sent", delivery: "sent" })),
+        getTextContext:
+          handlers.getTextContext ??
+          (() => ({ code: "read", kind: "error", message: "Could not load context. Retry." })),
+        getVideo:
+          handlers.getVideo ?? (() => ({ code: "read", kind: "error", message: "unavailable" })),
         getViewed: handlers.getViewed ?? (() => ({ kind: "ok", marks: {} })),
+        sendFeedback: handlers.sendFeedback ?? (() => ({ delivery: "sent", kind: "sent" })),
         updateViewed: handlers.updateViewed ?? (() => ({ kind: "ok" })),
       },
     },
@@ -313,12 +313,12 @@ describe("Changes raster review", () => {
       const patch = `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1,3 +1,3 @@\n version https://git-lfs.github.com/spec/v1\n-oid sha256:${"1".repeat(64)}\n+oid sha256:${"2".repeat(64)}\n-size 10000000\n+size 10000001\n`;
       pendingReviews.addComment(
         threadId,
-        { path, side: "additions", line: 2 },
+        { line: 2, path, side: "additions" },
         "Keep the LFS object tracked",
       );
       const slot = renderTab(
         {
-          getChanges: () => changes([file(path)], { patches: { [path]: patch }, imageBasis }),
+          getChanges: () => changes([file(path)], { imageBasis, patches: { [path]: patch } }),
         },
         threadId,
       );
@@ -346,8 +346,8 @@ describe("Changes raster review", () => {
       getChanges: () =>
         changes([file("clip.mp4", { binary: true, status: "added" })], { imageBasis }),
       getVideo: () => ({
-        kind: "ready",
         content: "AAAAAGZ0eXBpc29t",
+        kind: "ready",
         mime: "video/mp4",
         sizeBytes: 12,
       }),
@@ -364,7 +364,7 @@ describe("Changes raster review", () => {
     expect(video.controls).toBe(true);
     expect(video.autoplay).toBe(false);
     expect(callsTo(slot, "getVideo")).toMatchObject([
-      { side: "after", file: { path: "clip.mp4" }, basis: imageBasis },
+      { basis: imageBasis, file: { path: "clip.mp4" }, side: "after" },
     ]);
     fireEvent.click(slot.getByRole("button", { name: "Open clip.mp4 in file viewer" }));
     fireEvent.click(slot.getByRole("button", { name: "Refresh" }));
@@ -391,8 +391,8 @@ describe("Changes raster review", () => {
               finish = resolve;
             }),
       getImage: () => ({
-        kind: "ready",
         content: "iVBORw0KGgoAAAAA",
+        kind: "ready",
         mime: "image/png",
         sizeBytes: 12,
       }),
@@ -417,7 +417,7 @@ describe("Changes raster review", () => {
   it("keeps SVG on the text diff route", async () => {
     const patch = PATCH_A.replaceAll("src/a.ts", "icon.svg");
     const slot = renderTab({
-      getChanges: () => changes([file("icon.svg")], { patches: { "icon.svg": patch }, imageBasis }),
+      getChanges: () => changes([file("icon.svg")], { imageBasis, patches: { "icon.svg": patch } }),
     });
     await slot.findByTestId("file-diff");
     expect(callsTo(slot, "getImage")).toEqual([]);
@@ -484,7 +484,7 @@ describe("far-away diffs", () => {
 
 describe("Changes tab", () => {
   it("is a flush thread panel action named Changes, not offered on root compose", () => {
-    expect(changesTab).toMatchObject({ title: "Changes", layout: "flush" });
+    expect(changesTab).toMatchObject({ layout: "flush", title: "Changes" });
     expect(app.newThreadPanelActions ?? []).toEqual([]);
   });
 
@@ -498,7 +498,7 @@ describe("Changes tab", () => {
       "all",
     );
     expect(callsTo(slot, "getChanges")).toEqual([
-      { threadId: slot.threadId, target: { kind: "all" } },
+      { target: { kind: "all" }, threadId: slot.threadId },
     ]);
   });
 
@@ -548,7 +548,7 @@ describe("Changes tab", () => {
   it("loads the patch of a file that comes into view", async () => {
     const slot = renderTab({
       getChanges: () =>
-        changes([file("src/new.ts", { previousPath: "src/old.ts", loadMode: "on_demand" })]),
+        changes([file("src/new.ts", { loadMode: "on_demand", previousPath: "src/old.ts" })]),
     });
 
     const diff = await slot.findByTestId("file-diff");
@@ -556,7 +556,7 @@ describe("Changes tab", () => {
     expect(diff.dataset.path).toBe("src/new.ts");
     expect(within(diff).getByText("src/old.ts")).toBeTruthy();
     expect(callsTo(slot, "getPatches")).toEqual([
-      { threadId: slot.threadId, query: ALL_QUERY, paths: ["src/new.ts"] },
+      { paths: ["src/new.ts"], query: ALL_QUERY, threadId: slot.threadId },
     ]);
   });
 
@@ -566,7 +566,7 @@ describe("Changes tab", () => {
     await waitFor(() => expect(slot.getAllByTestId("file-diff")).toHaveLength(2));
 
     expect(callsTo(slot, "getPatches")).toEqual([
-      { threadId: slot.threadId, query: ALL_QUERY, paths: ["src/a.ts", "src/b.ts"] },
+      { paths: ["src/a.ts", "src/b.ts"], query: ALL_QUERY, threadId: slot.threadId },
     ]);
   });
 
@@ -613,8 +613,8 @@ describe("Changes tab", () => {
 
     await waitFor(() =>
       expect(callsTo(slot, "getChanges").at(-1)).toEqual({
-        threadId: slot.threadId,
         target: { kind: "commit", sha: "abc1234def" },
+        threadId: slot.threadId,
       }),
     );
   });
@@ -680,7 +680,7 @@ describe("shared diff header", () => {
         annotations={[]}
         renderAnnotation={() => null}
         view="split"
-        theme={{ name: "github-dark", mode: "dark" }}
+        theme={{ mode: "dark", name: "github-dark" }}
         collapsed
         customHeader={<span>Changes-owned header</span>}
         headerPrefix={<span>Default prefix</span>}
@@ -692,13 +692,13 @@ describe("shared diff header", () => {
       "Changes-owned headerkeep\nnew\nkeep\n+ additions 1+ additions 2+ additions 3+ deletions 1+ deletions 2+ deletions 3",
     );
     expect(diff.dataset).toMatchObject({
-      headerMode: "custom",
-      prefixRenderer: "false",
-      metadataRenderer: "false",
-      sticky: "true",
-      overflow: "wrap",
       collapsed: "true",
       diffStyle: "split",
+      headerMode: "custom",
+      metadataRenderer: "false",
+      overflow: "wrap",
+      prefixRenderer: "false",
+      sticky: "true",
     });
   });
 
@@ -711,7 +711,7 @@ describe("shared diff header", () => {
           annotations={[]}
           renderAnnotation={() => null}
           view="unified"
-          theme={{ name: "github-light", mode: "light" }}
+          theme={{ mode: "light", name: "github-light" }}
           customHeader={customHeader}
           headerPrefix={<button type="button">Collapse src/a.ts</button>}
           headerMetadata={
@@ -730,12 +730,12 @@ describe("shared diff header", () => {
         screen.getByRole("checkbox", { name: "Viewed src/a.ts" }).parentElement?.textContent,
       ).toBe("Viewed");
       expect(diff.dataset).toMatchObject({
-        headerMode: "default",
-        prefixRenderer: "true",
-        metadataRenderer: "true",
-        sticky: "true",
-        overflow: "wrap",
         collapsed: "false",
+        headerMode: "default",
+        metadataRenderer: "true",
+        overflow: "wrap",
+        prefixRenderer: "true",
+        sticky: "true",
       });
     },
   );
@@ -773,8 +773,8 @@ describe("open file", () => {
       {
         method: "experimental_openFilePreview",
         options: {
-          target: { kind: "workspace", environmentId: "env-1", path: "src/a.ts" },
           location: null,
+          target: { environmentId: "env-1", kind: "workspace", path: "src/a.ts" },
         },
       },
     ]);
@@ -784,7 +784,7 @@ describe("open file", () => {
     ).toBe(false);
     expect(slot.queryByRole("alert")).toBeNull();
     expect(callsTo(slot, "getChanges")).toEqual([
-      { threadId: "thr_preview", target: { kind: "all" } },
+      { target: { kind: "all" }, threadId: "thr_preview" },
     ]);
     expect(callsTo(slot, "updateViewed")).toEqual([]);
   });
@@ -815,8 +815,8 @@ describe("open file", () => {
       {
         method: "experimental_openFilePreview",
         options: {
-          target: { kind: "workspace", environmentId: "env-1", path: "src/a.ts" },
           location: null,
+          target: { environmentId: "env-1", kind: "workspace", path: "src/a.ts" },
         },
       },
     ]);
@@ -826,12 +826,12 @@ describe("open file", () => {
     const slot = renderTab({
       getChanges: (input) =>
         changes([file("src/new.ts", { previousPath: "src/old.ts", status: "renamed" })], {
-          query:
-            (input as { target: { kind: string } }).target.kind === "commit"
-              ? { target: "commit", sha: "abc1234def" }
-              : ALL_QUERY,
           commits: [{ sha: "abc1234def", shortSha: "abc1234", subject: "rename file" }],
           patches: { "src/new.ts": PATCH_RENAME },
+          query:
+            (input as { target: { kind: string } }).target.kind === "commit"
+              ? { sha: "abc1234def", target: "commit" }
+              : ALL_QUERY,
         }),
     });
     await slot.findByTestId("file-diff");
@@ -840,8 +840,8 @@ describe("open file", () => {
     });
     await waitFor(() =>
       expect(callsTo(slot, "getViewed").at(-1)).toEqual({
-        threadId: slot.threadId,
         target: { kind: "commit", sha: "abc1234def" },
+        threadId: slot.threadId,
       }),
     );
 
@@ -855,8 +855,8 @@ describe("open file", () => {
       {
         method: "experimental_openFilePreview",
         options: {
-          target: { kind: "workspace", environmentId: "env-1", path: "src/new.ts" },
           location: null,
+          target: { environmentId: "env-1", kind: "workspace", path: "src/new.ts" },
         },
       },
     ]);
@@ -874,8 +874,8 @@ describe("open file", () => {
       {
         method: "experimental_openFilePreview",
         options: {
-          target: { kind: "workspace", environmentId: "env-thread-2", path: "src/a.ts" },
           location: null,
+          target: { environmentId: "env-thread-2", kind: "workspace", path: "src/a.ts" },
         },
       },
     ]);
@@ -898,8 +898,8 @@ describe("open file", () => {
       {
         method: "experimental_openFilePreview",
         options: {
-          target: { kind: "workspace", environmentId: "env-1", path: "src/a.ts" },
           location: null,
+          target: { environmentId: "env-1", kind: "workspace", path: "src/a.ts" },
         },
       },
     ]);
@@ -936,8 +936,8 @@ describe("open file", () => {
         {
           method: "experimental_openFilePreview",
           options: {
-            target: { kind: "workspace", environmentId: "env-1", path: "src/a.ts" },
             location: null,
+            target: { environmentId: "env-1", kind: "workspace", path: "src/a.ts" },
           },
         },
       ]);
@@ -970,8 +970,8 @@ describe("open file", () => {
         {
           method: "experimental_openFilePreview",
           options: {
-            target: { kind: "workspace", environmentId: "env-1", path: "src/new.ts" },
             location: null,
+            target: { environmentId: "env-1", kind: "workspace", path: "src/new.ts" },
           },
         },
       ]);
@@ -984,7 +984,7 @@ describe("open file", () => {
       const slot = renderTab({
         getChanges: () =>
           changes([
-            file("src/deleted.ts", { status: "deleted", binary }),
+            file("src/deleted.ts", { binary, status: "deleted" }),
             file("src/new.ts", { previousPath: "src/old.ts", status: "renamed" }),
           ]),
       });
@@ -1001,8 +1001,8 @@ describe("open file", () => {
         {
           method: "experimental_openFilePreview",
           options: {
-            target: { kind: "workspace", environmentId: "env-1", path: "src/new.ts" },
             location: null,
+            target: { environmentId: "env-1", kind: "workspace", path: "src/new.ts" },
           },
         },
       ]);
@@ -1022,8 +1022,8 @@ describe("open file", () => {
       {
         method: "experimental_openFilePreview",
         options: {
-          target: { kind: "workspace", environmentId: "env-1", path: "src/a.ts" },
           location: null,
+          target: { environmentId: "env-1", kind: "workspace", path: "src/a.ts" },
         },
       },
     ]);
@@ -1034,15 +1034,15 @@ describe("open file", () => {
       {
         method: "experimental_openFilePreview",
         options: {
-          target: { kind: "workspace", environmentId: "env-1", path: "src/a.ts" },
           location: null,
+          target: { environmentId: "env-1", kind: "workspace", path: "src/a.ts" },
         },
       },
       {
         method: "experimental_openFilePreview",
         options: {
-          target: { kind: "workspace", environmentId: "env-1", path: "src/a.ts" },
           location: null,
+          target: { environmentId: "env-1", kind: "workspace", path: "src/a.ts" },
         },
       },
     ]);
@@ -1063,8 +1063,8 @@ describe("open file", () => {
       {
         method: "experimental_openFilePreview",
         options: {
-          target: { kind: "workspace", environmentId: "env-1", path: "src/a.ts" },
           location: null,
+          target: { environmentId: "env-1", kind: "workspace", path: "src/a.ts" },
         },
       },
     ]);
@@ -1078,7 +1078,7 @@ describe("inline comments", () => {
     fireEvent.click(await slot.findByRole("button", { name: "+ additions 2" }));
 
     const annotation = slot.getByTestId("line-annotation");
-    expect(annotation.dataset).toMatchObject({ side: "additions", line: "2" });
+    expect(annotation.dataset).toMatchObject({ line: "2", side: "additions" });
     expect(within(annotation).getByRole("textbox", { name: "Comment" })).toBeTruthy();
   });
 
@@ -1088,8 +1088,8 @@ describe("inline comments", () => {
     fireEvent.click(await slot.findByRole("button", { name: "+ deletions 2" }));
 
     expect(slot.getByTestId("line-annotation").dataset).toMatchObject({
-      side: "deletions",
       line: "2",
+      side: "deletions",
     });
   });
 
@@ -1099,8 +1099,8 @@ describe("inline comments", () => {
     fireEvent.click(await slot.findByRole("button", { name: "+ deletions 3" }));
 
     expect(slot.getByTestId("line-annotation").dataset).toMatchObject({
-      side: "additions",
       line: "3",
+      side: "additions",
     });
   });
 
@@ -1276,7 +1276,7 @@ describe("send feedback", () => {
   });
 
   it("says when the message waits for the agent", async () => {
-    const slot = renderTab({ sendFeedback: () => ({ kind: "sent", delivery: "queued" }) });
+    const slot = renderTab({ sendFeedback: () => ({ delivery: "queued", kind: "sent" }) });
     await addComment(slot, "+ additions 2", "x");
     fireEvent.click(slot.getByRole("button", { name: "Send feedback (1)" }));
 
@@ -1294,7 +1294,7 @@ describe("send feedback", () => {
 
     expect(await slot.findByRole("alert")).toHaveProperty("textContent", "thread archived");
     expect(slot.getByRole("textbox", { name: "Review prompt" })).toBeTruthy();
-    expect(slot.getByRole("button", { name: "Send feedback (1)", hidden: true })).toBeTruthy();
+    expect(slot.getByRole("button", { hidden: true, name: "Send feedback (1)" })).toBeTruthy();
   });
 
   it("drops prompt edits and keeps the comments on Cancel", async () => {
@@ -1349,10 +1349,10 @@ describe("Viewed files", () => {
     expect(slot.getByTestId("diff-summary").textContent).toContain("1/1 viewed");
     expect(callsTo(slot, "updateViewed")).toEqual([
       {
-        threadId: slot.threadId,
-        target: { kind: "all" },
-        set: { "src/a.ts": patchIdentity(PATCH_A) },
         remove: [],
+        set: { "src/a.ts": patchIdentity(PATCH_A) },
+        target: { kind: "all" },
+        threadId: slot.threadId,
       },
     ]);
   });
@@ -1365,7 +1365,7 @@ describe("Viewed files", () => {
 
     expect(diffOf(slot).dataset.collapsed).toBe("false");
     expect(callsTo(slot, "updateViewed")).toEqual([
-      { threadId: slot.threadId, target: { kind: "all" }, set: {}, remove: ["src/a.ts"] },
+      { remove: ["src/a.ts"], set: {}, target: { kind: "all" }, threadId: slot.threadId },
     ]);
   });
 
@@ -1479,7 +1479,7 @@ describe("Viewed files", () => {
       expect(diffOf(slot).dataset.collapsed).toBe("false");
       expect(slot.getByTestId("diff-summary").textContent).toContain("0/1 viewed");
       expect(callsTo(slot, "updateViewed")).toEqual([
-        { threadId: slot.threadId, target: { kind: "all" }, set: {}, remove: ["src/a.ts"] },
+        { remove: ["src/a.ts"], set: {}, target: { kind: "all" }, threadId: slot.threadId },
       ]);
     });
   });
@@ -1492,7 +1492,7 @@ describe("Viewed files", () => {
 
     await waitFor(() =>
       expect(callsTo(slot, "updateViewed")).toEqual([
-        { threadId: slot.threadId, target: { kind: "all" }, set: {}, remove: ["src/gone.ts"] },
+        { remove: ["src/gone.ts"], set: {}, target: { kind: "all" }, threadId: slot.threadId },
       ]),
     );
   });
@@ -1528,8 +1528,8 @@ describe("Viewed files", () => {
 
     await waitFor(() =>
       expect(callsTo(slot, "getViewed")).toContainEqual({
-        threadId: slot.threadId,
         target: { kind: "uncommitted" },
+        threadId: slot.threadId,
       }),
     );
     await waitFor(() => expect(checkbox(slot).checked).toBe(false));
@@ -1734,15 +1734,15 @@ describe("file outline", () => {
       ) {
         const width = parseFloat(this.style.width) || 0;
         return {
-          top: 0,
           bottom: 0,
           height: 0,
           left: 0,
           right: width,
+          toJSON: () => ({}),
+          top: 0,
           width,
           x: 0,
           y: 0,
-          toJSON: () => ({}),
         };
       });
     });
@@ -1756,11 +1756,11 @@ describe("file outline", () => {
       const slot = renderTab({ getChanges: () => changes([file("a.ts")]) });
       await slot.findAllByTestId("file-diff");
       const handle = slot.getByRole("separator", { name: "Resize file outline" });
-      return { slot, handle, width: () => Number(handle.getAttribute("aria-valuenow")) };
+      return { handle, slot, width: () => Number(handle.getAttribute("aria-valuenow")) };
     }
 
     function drag(handle: HTMLElement, from: number, to: number) {
-      fireEvent.pointerDown(handle, { clientX: from, pointerId: 1, button: 0 });
+      fireEvent.pointerDown(handle, { button: 0, clientX: from, pointerId: 1 });
       fireEvent.pointerMove(handle, { clientX: to, pointerId: 1 });
       fireEvent.pointerUp(handle, { clientX: to, pointerId: 1 });
     }
@@ -1778,7 +1778,7 @@ describe("file outline", () => {
     it("drags wider and saves the width on release", async () => {
       const { handle, width } = await renderHandle();
 
-      fireEvent.pointerDown(handle, { clientX: 500, pointerId: 1, button: 0 });
+      fireEvent.pointerDown(handle, { button: 0, clientX: 500, pointerId: 1 });
       fireEvent.pointerMove(handle, { clientX: 600, pointerId: 1 });
 
       expect(width()).toBe(420);
@@ -1830,15 +1830,15 @@ describe("file outline", () => {
     it("starts the arrow keys from the width on screen", async () => {
       const { handle, width } = await renderHandle();
       vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(() => ({
-        top: 0,
         bottom: 0,
         height: 0,
         left: 0,
         right: 368,
+        toJSON: () => ({}),
+        top: 0,
         width: 368,
         x: 0,
         y: 0,
-        toJSON: () => ({}),
       }));
 
       fireEvent.keyDown(handle, { key: "ArrowLeft" });
@@ -1848,7 +1848,7 @@ describe("file outline", () => {
 
     it("ends the drag when the pointer capture is lost", async () => {
       const { handle, width } = await renderHandle();
-      fireEvent.pointerDown(handle, { clientX: 500, pointerId: 1, button: 0 });
+      fireEvent.pointerDown(handle, { button: 0, clientX: 500, pointerId: 1 });
       fireEvent.pointerMove(handle, { clientX: 550, pointerId: 1 });
 
       fireEvent.lostPointerCapture(handle, { pointerId: 1 });
@@ -1891,15 +1891,15 @@ describe("file outline", () => {
 
     function rect(top: number, height: number): DOMRect {
       return {
-        top,
         bottom: top + height,
         height,
         left: 0,
         right: 0,
+        toJSON: () => ({}),
+        top,
         width: 0,
         x: 0,
         y: top,
-        toJSON: () => ({}),
       };
     }
 
@@ -1996,11 +1996,11 @@ describe("file outline", () => {
       const slot = renderTab({ getChanges }, threadId);
       await slot.findByRole("navigation", { name: "Files" });
       expect(getChanges.mock.calls).toEqual([
-        [{ threadId, target: { kind: "branch_committed", mergeBaseBranch: "origin/release" } }],
+        [{ target: { kind: "branch_committed", mergeBaseBranch: "origin/release" }, threadId }],
       ]);
 
       act(() => openChanges(panel, threadId, { kind: "uncommitted" }, "src/z.ts"));
-      expect(getChanges).toHaveBeenLastCalledWith({ threadId, target: { kind: "uncommitted" } });
+      expect(getChanges).toHaveBeenLastCalledWith({ target: { kind: "uncommitted" }, threadId });
       await act(async () => finish(changes([file("src/a.ts"), file("src/z.ts")])));
       const area = requireFixtureValue(
         slot.container.querySelector<HTMLElement>("[data-diff-scroll-area]"),
@@ -2029,7 +2029,7 @@ describe("file outline", () => {
       expect(row(slot, "a.ts")).toBeTruthy();
 
       await act(async () => openChanges(panel, threadId, target, "src/z.ts"));
-      expect(getChanges.mock.calls).toEqual([[{ threadId, target }], [{ threadId, target }]]);
+      expect(getChanges.mock.calls).toEqual([[{ target, threadId }], [{ target, threadId }]]);
       const area = requireFixtureValue(
         slot.container.querySelector<HTMLElement>("[data-diff-scroll-area]"),
       );
@@ -2216,16 +2216,16 @@ describe("Changes text context", () => {
     const revisions = textRevisions(input.basis, input.file);
     return textContextResultSchema.parse({
       kind: "ready",
-      old: {
-        kind: "text",
-        revision: revisions.old,
-        contents: "prefix\nold\nsuffix\n",
-        sizeBytes: 18,
-      },
       new: {
+        contents: "prefix\nnew\nsuffix\n",
         kind: "text",
         revision: revisions.new,
-        contents: "prefix\nnew\nsuffix\n",
+        sizeBytes: 18,
+      },
+      old: {
+        contents: "prefix\nold\nsuffix\n",
+        kind: "text",
+        revision: revisions.old,
         sizeBytes: 18,
       },
     });
@@ -2294,7 +2294,7 @@ describe("Changes text context", () => {
       getChanges: () => value,
       getTextContext: (input) =>
         (attempts += 1) === 1
-          ? { kind: "error", code: "read", message: "Could not load context. Retry." }
+          ? { code: "read", kind: "error", message: "Could not load context. Retry." }
           : ready(input),
     });
     fireEvent.click(await slot.findByRole("button", { name: "Load context" }));

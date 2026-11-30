@@ -4,7 +4,7 @@ import { layout } from "./chart-layout.js";
 
 for (const width of [375, 1280]) {
   test(`full-word token subtotal and tooltip at ${width}px`, async ({ page }, info) => {
-    await page.setViewportSize({ width, height: 1100 });
+    await page.setViewportSize({ height: 1100, width });
     await page.goto("/calendar.html?state=cache-heavy");
     await chart(page);
     await expect(page.getByLabel("Recorded token subtotal")).toHaveText("4.63 billion");
@@ -54,12 +54,12 @@ for (const width of [375, 1280]) {
     const tooltipCapture = `token-tooltip-${width}.png`;
     const tooltipPath = info.outputPath(tooltipCapture);
     await page.screenshot({ path: tooltipPath });
-    await info.attach(tooltipCapture, { path: tooltipPath, contentType: "image/png" });
+    await info.attach(tooltipCapture, { contentType: "image/png", path: tooltipPath });
     await jsonEvidence(info, "token-counts.json", {
-      width,
-      tooltipCapture,
       accessibility,
       measurements,
+      tooltipCapture,
+      width,
     });
   });
 }

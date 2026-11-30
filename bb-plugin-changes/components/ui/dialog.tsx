@@ -27,13 +27,13 @@ interface ResponsiveDialogContextValue extends ResponsiveOverlayContextValue {
 }
 
 const ResponsiveDialogContext = React.createContext<ResponsiveDialogContextValue>({
-  isCompactViewport: false,
-  open: false,
-  onOpenChange: () => {},
-  titleId: "",
   descriptionId: "",
-  registerTitleId: () => () => {},
+  isCompactViewport: false,
+  onOpenChange: () => {},
+  open: false,
   registerDescriptionId: () => () => {},
+  registerTitleId: () => () => {},
+  titleId: "",
 });
 
 function useResponsiveDialog() {
@@ -68,10 +68,10 @@ const Dialog = ({
   const ctx = React.useMemo(
     () => ({
       ...responsiveRoot,
-      titleId,
       descriptionId,
-      registerTitleId,
       registerDescriptionId,
+      registerTitleId,
+      titleId,
     }),
     [descriptionId, registerDescriptionId, registerTitleId, responsiveRoot, titleId],
   );
@@ -285,8 +285,8 @@ const DialogTitle = React.forwardRef<
 
   if (isCompactViewport) {
     const titleProps = {
-      id: resolvedId,
       className: cn("text-base font-semibold leading-none tracking-tight", className),
+      id: resolvedId,
       ...props,
     };
     if (asChild) {
@@ -331,8 +331,8 @@ const DialogDescription = React.forwardRef<
 
   if (isCompactViewport) {
     const descriptionProps = {
-      id: resolvedId,
       className: cn("text-sm text-muted-foreground", className),
+      id: resolvedId,
       ...props,
     };
     if (asChild) {

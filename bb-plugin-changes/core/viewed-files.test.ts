@@ -8,12 +8,12 @@ const SAME_COUNTS_EDIT = "@@ -1,3 +1,3 @@\n keep\n-old\n+newer\n keep\n";
 
 function file(path: string, overrides: Partial<ChangedFile> = {}): ChangedFile {
   return {
+    additions: 1,
+    binary: false,
+    deletions: 1,
+    loadMode: "auto",
     path,
     previousPath: null,
-    additions: 1,
-    deletions: 1,
-    binary: false,
-    loadMode: "auto",
     status: "modified",
     ...overrides,
   };
@@ -33,7 +33,7 @@ describe("viewedSummary", () => {
 
     const summary = viewedSummary(files, { "src/a.ts": patchIdentity(PATCH) }, currentPatch);
 
-    expect(summary).toEqual({ viewed: new Set(["src/a.ts"]), markable: 2, stale: [] });
+    expect(summary).toEqual({ markable: 2, stale: [], viewed: new Set(["src/a.ts"]) });
   });
 
   it("marks a file with a changed patch as stale", () => {
@@ -64,7 +64,7 @@ describe("viewedSummary", () => {
       currentPatch,
     );
 
-    expect(summary).toEqual({ viewed: new Set(), markable: 1, stale: [] });
+    expect(summary).toEqual({ markable: 1, stale: [], viewed: new Set() });
   });
 
   it("prunes a mark on a file that became binary", () => {

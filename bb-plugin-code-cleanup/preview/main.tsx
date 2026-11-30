@@ -11,9 +11,9 @@ const rpc = {
     const response = await fetch(
       `/fixture-rpc/${method}?scenario=${encodeURIComponent(scenario)}`,
       {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
       },
     );
     const body = await response.json();
@@ -64,9 +64,9 @@ async function requestDefault(value?: boolean) {
     value === undefined
       ? {}
       : {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ enableByDefault: value }),
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
         },
   );
   const body = await response.json();
@@ -139,23 +139,23 @@ const FixtureDefault = () => {
 // Implement only the public app hooks used by the actual app entry.
 Object.assign(globalThis, {
   __bbPluginRuntime: {
-    react: React,
     pluginSdkApp: {
+      Markdown: FixtureMarkdown,
       definePluginApp: (setup: PluginAppDefinition["setup"]): PluginAppDefinition => ({
         __bbPluginApp: true,
         setup,
       }),
-      useRpc: () => rpc,
-      useRealtimeConnectionState: () => "connected",
+      experimental_Icon: FixtureIcon,
       useRealtime: (channel: string, handler: (payload: unknown) => void) =>
         useEffect(() => {
           const receive = (event: Event) => handler((event as CustomEvent).detail);
           signals.addEventListener(channel, receive);
           return () => signals.removeEventListener(channel, receive);
         }, [channel, handler]),
-      Markdown: FixtureMarkdown,
-      experimental_Icon: FixtureIcon,
+      useRealtimeConnectionState: () => "connected",
+      useRpc: () => rpc,
     },
+    react: React,
   },
 });
 const { default: app } = await import("../app");

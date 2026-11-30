@@ -7,12 +7,12 @@ for (const coarse of [false, true]) {
     for (const width of [375, 1280]) {
       for (const theme of ["light", "dark"] as const) {
         test(`legend targets ${width}px ${theme}`, async ({ page }, info) => {
-          await page.setViewportSize({ width, height: 1100 });
+          await page.setViewportSize({ height: 1100, width });
           await page.goto("/calendar.html?state=model-totals");
           await reportTheme(page, theme);
           expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(coarse);
-          const legend = page.getByRole("group", { name: "Models", exact: true });
-          const model = legend.getByRole("button", { name: "gpt-6.1-sol", exact: true });
+          const legend = page.getByRole("group", { exact: true, name: "Models" });
+          const model = legend.getByRole("button", { exact: true, name: "gpt-6.1-sol" });
           await expect(model).toHaveAttribute("aria-pressed", "true");
           const measurements = [];
           for (const scale of [100, 200]) {
@@ -33,17 +33,17 @@ for (const coarse of [false, true]) {
                 }
                 const swatch = element.getBoundingClientRect();
                 return {
+                  background: style.backgroundColor,
+                  border: style.borderWidth,
+                  font: style.fontSize,
+                  height: box.height,
+                  lineHeight: style.lineHeight,
+                  padding: style.padding,
+                  swatchHeight: swatch.height,
+                  swatchWidth: swatch.width,
+                  width: box.width,
                   x: box.x,
                   y: box.y,
-                  width: box.width,
-                  height: box.height,
-                  font: style.fontSize,
-                  lineHeight: style.lineHeight,
-                  border: style.borderWidth,
-                  padding: style.padding,
-                  background: style.backgroundColor,
-                  swatchWidth: swatch.width,
-                  swatchHeight: swatch.height,
                 };
               }),
             );
@@ -56,13 +56,13 @@ for (const coarse of [false, true]) {
                 expect(box.width).toBeGreaterThanOrEqual(44);
               }
               expect(box).toMatchObject({
+                background: "rgba(0, 0, 0, 0)",
+                border: "0px",
                 font: scale === 100 ? "12px" : "24px",
                 lineHeight: scale === 100 ? "16px" : "32px",
-                border: "0px",
                 padding: "0px",
-                background: "rgba(0, 0, 0, 0)",
-                swatchWidth: scale === 100 ? 10 : 20,
                 swatchHeight: scale === 100 ? 10 : 20,
+                swatchWidth: scale === 100 ? 10 : 20,
               });
             }
             for (let first = 0; first < boxes.length; first += 1) {
@@ -77,7 +77,7 @@ for (const coarse of [false, true]) {
                 ).toBe(true);
               }
             }
-            measurements.push({ scale, boxes });
+            measurements.push({ boxes, scale });
             if (scale === 100) {
               await capture(
                 page,
@@ -94,7 +94,7 @@ for (const coarse of [false, true]) {
               await model.click({ position });
             }
             await expect(model).toHaveAttribute("aria-pressed", "false");
-            const restore = legend.getByRole("button", { name: "Restore all series", exact: true });
+            const restore = legend.getByRole("button", { exact: true, name: "Restore all series" });
             const restoreBox = requireFixtureValue(await restore.boundingBox());
             expect(restoreBox.height).toBe(expectedHeight);
             if (coarse) {
@@ -118,7 +118,7 @@ for (const coarse of [false, true]) {
             await expect(model).toBeFocused();
             await expect(restore).toHaveCount(0);
           }
-          await jsonEvidence(info, "legend-targets.json", { coarse, width, theme, measurements });
+          await jsonEvidence(info, "legend-targets.json", { coarse, measurements, theme, width });
         });
       }
     }
