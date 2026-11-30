@@ -27,6 +27,7 @@ export interface ReviewFileDiffProps<T> {
   headerMetadata?: ReactNode;
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
+  collapsedContextThreshold?: number;
   onPostRender?: (node: HTMLElement) => void;
 }
 
@@ -42,6 +43,7 @@ export const ReviewFileDiff = <T,>({
   headerMetadata,
   collapsed = false,
   onToggleCollapsed,
+  collapsedContextThreshold,
   onPostRender,
 }: ReviewFileDiffProps<T>) => {
   const renderCustomHeader = useCallback(() => customHeader, [customHeader]);
@@ -59,6 +61,7 @@ export const ReviewFileDiff = <T,>({
       overflow: "wrap",
       stickyHeader: true,
       collapsed,
+      collapsedContextThreshold,
       unsafeCSS: togglable
         ? `[data-diffs-header] [role="button"] { cursor: pointer; }
                [data-diffs-header] [role="button"]:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }`
@@ -99,7 +102,7 @@ export const ReviewFileDiff = <T,>({
         ? (range) => latest.current.onAddComment?.(range.side ?? "additions", range.start)
         : undefined,
     }),
-    [theme.name, theme.mode, collapsed, togglable, view, commentable],
+    [theme.name, theme.mode, collapsed, collapsedContextThreshold, togglable, view, commentable],
   );
   return (
     <FileDiff

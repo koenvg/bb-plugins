@@ -31,9 +31,9 @@ Video reads run on the environment's host. Historical sides use pinned Git blobs
 
 ## Expand unchanged lines
 
-Choose **Load context** in a text file's header. Then use the gap controls to expand unchanged lines above or below a change, or reveal the whole gap. The controls support Enter and Space in Unified and Split views.
+Changes loads context automatically when an eligible text diff comes into view. Hidden lines stay collapsed until you use a gap control to reveal lines above or below a change, or reveal the whole gap. The controls support Enter and Space in Unified and Split views.
 
-Context loading keeps the original diff visible. A read failure offers **Retry context**. If the file no longer matches the patch, choose **Refresh** before loading context again. Refresh, target changes, and collapsing a file discard its loaded context.
+Context loading keeps the original diff visible. A read failure offers **Retry context**. If the file no longer matches the patch, choose **Refresh** to reload the patch and context. Refresh, target changes, and collapsing a file discard its loaded context.
 
 Each file revision and patch must fit within 1 MiB and 20,000 lines. Binary files, type changes, and paths that require quoting do not support context loading. Newly revealed lines are read-only. Existing comments and Viewed marks still refer to the original patch.
 

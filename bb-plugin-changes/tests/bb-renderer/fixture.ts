@@ -11,7 +11,7 @@ export const RENAMED_TEXT = "BBP-215 current renamed file, not the previous path
 
 export const CONTEXT_PATH = "context.txt";
 export const CONTEXT_OLD =
-  Array.from({ length: 400 }, (_, index) =>
+  Array.from({ length: 202 }, (_, index) =>
     index === 199 ? "old value" : `unchanged line ${index + 1}`,
   ).join("\n") + "\n";
 export const CONTEXT_NEW = CONTEXT_OLD.replace("old value", "new value");
@@ -126,11 +126,13 @@ export function rendererFixture(threadId: string, environmentId: string) {
         case "getTextContext": {
           const snapshot = input as unknown as Snapshot;
           if (
-            snapshot.file.path !== CONTEXT_PATH ||
-            snapshot.patch !== CONTEXT_PATCH ||
+            patches[snapshot.file.path] !== snapshot.patch ||
             snapshot.basis.environmentId !== environmentId
           ) {
             throw new Error("Unexpected context snapshot");
+          }
+          if (snapshot.file.path !== CONTEXT_PATH) {
+            return { code: "unsupported", kind: "error", message: "No context in this fixture." };
           }
           const revisions = textRevisions(snapshot.basis, snapshot.file);
           const result = nextContextError ?? {

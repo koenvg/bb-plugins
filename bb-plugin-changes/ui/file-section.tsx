@@ -3,7 +3,7 @@ import { ReviewVideoDiff } from "../../review-ui/video-diff";
 import { contextEligibility, prepareContextControls, useFileContext } from "./use-file-context";
 import type { Snapshot } from "../core/text-context";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import {
   useRpc,
   useBbNavigate,
@@ -26,13 +26,13 @@ import { ReviewFileDiff } from "../../review-ui/review-file-diff";
 import type { DiffView } from "../../review-ui/review-file-diff";
 import { CollapseButton, ViewedCheckbox } from "../../review-ui/viewed-controls";
 import { canMark } from "../core/viewed-files";
-import { pendingReviews } from "../core/pending-review";
-import type { OpenForm, PendingComment } from "../core/pending-review";
+import { anchorKey, pendingReviews } from "../core/pending-review";
+import type { CommentAnchor, OpenForm, PendingComment } from "../core/pending-review";
 import type { PatchState } from "./use-patches";
 import type { FileViewedState } from "./use-viewed";
 
 type Annotation = { kind: "comment"; comment: PendingComment } | { kind: "form"; form: OpenForm };
-type HeaderControl = "collapse" | "filename" | "viewed";
+type HeaderControl = "collapse" | "filename" | "open" | "viewed";
 
 interface FileSectionProps {
   threadId: string;
@@ -126,6 +126,7 @@ export const FileSection = ({
           view={view}
           viewed={viewed}
           parked={nearness.kind === "parked"}
+          sectionRef={ref}
         />
       )}
     </section>
@@ -234,10 +235,12 @@ const FileDiffWithComments = ({
   viewed,
   openFileButton,
   parked,
+  sectionRef,
 }: Omit<FileSectionProps, "patch" | "loadPatch" | "environmentId"> & {
   patch: string;
   openFileButton: ReactNode;
   parked: boolean;
+  sectionRef: RefObject<HTMLElement | null>;
 }) => {
   const theme = useCodeTheme();
   const fileDiff = useMemo(() => parseFileDiff(patch), [patch]);
@@ -259,35 +262,111 @@ const FileDiffWithComments = ({
     ],
   );
   const unavailable = useMemo(() => contextEligibility(snapshot, fileDiff), [snapshot, fileDiff]);
-  const context = useFileContext(unavailable === null ? snapshot : null);
-  const header = useRef<HTMLDivElement>(null);
-  const headerFocus = useRef<HeaderControl | null>(null);
-  const headerLabels: Record<HeaderControl, string> = {
-    collapse: `${viewed.collapsed ? "Expand" : "Collapse"} ${file.path}`,
-    filename: `Toggle diff for ${file.path}`,
-    viewed: `Viewed ${file.path}`,
-  };
-  function captureHeaderFocus() {
-    const focused = document.activeElement;
-    headerFocus.current = null;
-    if (!header.current?.contains(focused)) {
+  const { state: context, activate } = useFileContext(unavailable === null ? snapshot : null);
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || parked || unavailable !== null || context.kind !== "idle") {
       return;
     }
-    for (const control of ["collapse", "filename", "viewed"] as const) {
-      if (focused?.getAttribute("aria-label") === headerLabels[control]) {
-        headerFocus.current = control;
-      }
+    const root = section.closest("[data-diff-scroll-area]");
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.at(-1)?.isIntersecting) {
+          void activate();
+        }
+      },
+      { root, rootMargin: "0px" },
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [sectionRef, parked, unavailable, context.kind, activate]);
+  const header = useRef<HTMLDivElement>(null);
+  const headerFocus = useRef<{ control: HeaderControl; focused: Element } | null>(null);
+  const commentFocusRequest = useRef<{
+    anchor: string;
+    focused: Element | null;
+    selection?: [number, number, HTMLTextAreaElement["selectionDirection"]];
+    buttonType?: string;
+  } | null>(null);
+  function restoreCommentFocus(anchor: CommentAnchor, textarea: HTMLTextAreaElement) {
+    const request = commentFocusRequest.current;
+    if (request?.anchor !== anchorKey(anchor) || !textarea.isConnected) {
+      return;
+    }
+    commentFocusRequest.current = null;
+    const focused = document.activeElement;
+    if (focused !== request.focused && focused !== document.body) {
+      return;
+    }
+    if (request.buttonType) {
+      textarea.form
+        ?.querySelector<HTMLButtonElement>(`button[type="${request.buttonType}"]`)
+        ?.focus({ preventScroll: true });
+      return;
+    }
+    textarea.focus({ preventScroll: true });
+    if (request.selection) {
+      textarea.setSelectionRange(...request.selection);
     }
   }
-  useLayoutEffect(() => {
-    const control = headerFocus.current;
+  const headerLabels = useMemo<Record<HeaderControl, string>>(
+    () => ({
+      collapse: `${viewed.collapsed ? "Expand" : "Collapse"} ${file.path}`,
+      filename: `Toggle diff for ${file.path}`,
+      open: `Open ${file.path} in file viewer`,
+      viewed: `Viewed ${file.path}`,
+    }),
+    [viewed.collapsed, file.path],
+  );
+  const captureHeaderFocus = useCallback(() => {
     headerFocus.current = null;
-    if (control === null) {
+    const focused = document.activeElement;
+    if (focused && header.current?.contains(focused)) {
+      const control = (["collapse", "filename", "open", "viewed"] as const).find(
+        (control) => focused.getAttribute("aria-label") === headerLabels[control],
+      );
+      headerFocus.current = control ? { control, focused } : null;
+    }
+  }, [headerLabels]);
+  const attachHeader = useCallback(
+    (element: HTMLDivElement | null) => {
+      header.current = element;
+      return () => {
+        captureHeaderFocus();
+        const focused = document.activeElement;
+        if (sectionRef.current?.contains(focused)) {
+          const anchor = focused?.closest<HTMLElement>("[data-draft-anchor]")?.dataset.draftAnchor;
+          if (anchor && focused instanceof HTMLTextAreaElement) {
+            commentFocusRequest.current = {
+              anchor,
+              focused,
+              selection: [focused.selectionStart, focused.selectionEnd, focused.selectionDirection],
+            };
+          } else if (anchor && focused instanceof HTMLButtonElement) {
+            commentFocusRequest.current = { anchor, buttonType: focused.type, focused };
+          }
+        }
+        header.current = null;
+      };
+    },
+    [captureHeaderFocus, sectionRef],
+  );
+  useLayoutEffect(() => {
+    const request = headerFocus.current;
+    headerFocus.current = null;
+    const focused = document.activeElement;
+    if (
+      !request ||
+      (focused !== request.focused && (focused !== document.body || request.focused.isConnected))
+    ) {
       return;
     }
-    Array.from(header.current?.querySelectorAll<HTMLElement>("[aria-label]") ?? [])
-      .find((element) => element.getAttribute("aria-label") === headerLabels[control])
-      ?.focus();
+    const target = Array.from(
+      header.current?.querySelectorAll<HTMLElement>("[aria-label]") ?? [],
+    ).find((element) => element.getAttribute("aria-label") === headerLabels[request.control]);
+    if (target) {
+      target.focus({ preventScroll: true });
+    }
   });
   const [commentNotice, setCommentNotice] = useState({
     imageGeneration,
@@ -302,25 +381,19 @@ const FileDiffWithComments = ({
   if (!sameNoticeScope) {
     setCommentNotice({ imageGeneration, patch, show: false, threadId });
   }
-  const contextAction = unavailable === null && context.state.kind !== "ready" && (
-    <button
-      type="button"
-      disabled={
-        context.state.kind === "loading" ||
-        (context.state.kind === "failed" && context.state.error.code !== "read")
-      }
-      onClick={() => context.activate()}
-      className="shrink-0 cursor-pointer rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
-    >
-      {context.state.kind === "loading"
-        ? "Loading context…"
-        : context.state.kind === "failed" && context.state.error.code === "read"
-          ? "Retry context"
-          : "Load context"}
-    </button>
-  );
-  const contextNotice =
-    context.state.kind === "failed" ? context.state.error.message : unavailable || null;
+  const contextAction =
+    context.kind === "loading" ? (
+      <output className="shrink-0 px-2 py-1 text-xs text-muted-foreground">Loading context…</output>
+    ) : context.kind === "failed" && context.error.code === "read" ? (
+      <button
+        type="button"
+        onClick={() => void activate()}
+        className="shrink-0 cursor-pointer rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        Retry context
+      </button>
+    ) : null;
+  const contextNotice = context.kind === "failed" ? context.error.message : unavailable || null;
   const annotations = useMemo(
     (): DiffLineAnnotation<Annotation>[] => [
       ...comments.map((comment) => ({
@@ -348,17 +421,16 @@ const FileDiffWithComments = ({
   }
   return (
     <ReviewFileDiff
-      key={
-        context.state.kind === "ready" ? context.state.diff.cacheKey : `partial-${imageGeneration}`
-      }
-      fileDiff={context.state.kind === "ready" ? context.state.diff : fileDiff}
+      key={context.kind === "ready" ? context.diff.cacheKey : `partial-${imageGeneration}`}
+      fileDiff={context.kind === "ready" ? context.diff : fileDiff}
+      collapsedContextThreshold={0}
       onPostRender={prepareContextControls}
       annotations={annotations}
       view={view}
       theme={theme}
       collapsed={viewed.collapsed}
       customHeader={
-        <div ref={header} onClickCapture={captureHeaderFocus} className="w-full">
+        <div ref={attachHeader} onClickCapture={captureHeaderFocus} className="w-full">
           <FileHeaderRow
             file={file}
             openFileButton={openFileButton}
@@ -385,10 +457,12 @@ const FileDiffWithComments = ({
         if (commentNotice.show) {
           setCommentNotice({ imageGeneration, patch, show: false, threadId });
         }
-        pendingReviews.openForm(threadId, {
-          path: file.path,
-          ...commentAnchorLine(originalLines, side, line),
-        });
+        const anchor = { path: file.path, ...commentAnchorLine(originalLines, side, line) };
+        const key = anchorKey(anchor);
+        if (!pendingReviews.get(threadId).openForms.has(key)) {
+          commentFocusRequest.current = { anchor: key, focused: document.activeElement };
+          pendingReviews.openForm(threadId, anchor);
+        }
       }}
       renderAnnotation={({ metadata }) =>
         metadata.kind === "comment" ? (
@@ -397,16 +471,19 @@ const FileDiffWithComments = ({
             onRemove={() => pendingReviews.removeComments(threadId, [metadata.comment.id])}
           />
         ) : (
-          <InlineCommentForm
-            text={metadata.form.text}
-            onTextChange={(text) =>
-              pendingReviews.setFormText(threadId, metadata.form.anchor, text)
-            }
-            onSubmit={() =>
-              pendingReviews.addComment(threadId, metadata.form.anchor, metadata.form.text.trim())
-            }
-            onCancel={() => pendingReviews.closeForm(threadId, metadata.form.anchor)}
-          />
+          <div data-draft-anchor={anchorKey(metadata.form.anchor)}>
+            <InlineCommentForm
+              text={metadata.form.text}
+              focusOnMount={(textarea) => restoreCommentFocus(metadata.form.anchor, textarea)}
+              onTextChange={(text) =>
+                pendingReviews.setFormText(threadId, metadata.form.anchor, text)
+              }
+              onSubmit={() =>
+                pendingReviews.addComment(threadId, metadata.form.anchor, metadata.form.text.trim())
+              }
+              onCancel={() => pendingReviews.closeForm(threadId, metadata.form.anchor)}
+            />
+          </div>
         )
       }
     />

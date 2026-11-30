@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useEffectEvent, useId, useRef } from "react";
 import type { KeyboardEvent } from "react";
 import { CARD, PRIMARY_BUTTON, QUIET_BUTTON, TEXTAREA } from "./styles";
 
@@ -8,6 +8,7 @@ export interface InlineCommentFormProps {
   onSubmit: () => void;
   onCancel: () => void;
   submitLabel?: string;
+  focusOnMount?: (textarea: HTMLTextAreaElement) => void;
 }
 
 export const InlineCommentForm = ({
@@ -16,14 +17,26 @@ export const InlineCommentForm = ({
   onSubmit,
   onCancel,
   submitLabel = "Add to review",
+  focusOnMount,
 }: InlineCommentFormProps) => {
   const labelId = useId();
   const box = useRef<HTMLTextAreaElement>(null);
   const blank = text.trim() === "";
 
+  const focusDraft = useEffectEvent(() => {
+    const textarea = box.current;
+    if (!textarea) {
+      return;
+    }
+    if (focusOnMount) {
+      focusOnMount(textarea);
+    } else {
+      textarea.focus({ preventScroll: true });
+    }
+  });
   useEffect(() => {
     // The diff mounts annotations before it places them in the page, so autoFocus would land too early.
-    const frame = requestAnimationFrame(() => box.current?.focus({ preventScroll: true }));
+    const frame = requestAnimationFrame(() => focusDraft());
     return () => cancelAnimationFrame(frame);
   }, []);
 

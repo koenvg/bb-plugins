@@ -156,8 +156,8 @@ describe("BB renderer fixture boundary", () => {
     const release = fixture.deferNextContext();
     const pending = fixture.rpc("getTextContext", snapshot);
     release();
-    expect(validateContext(snapshot, await pending).new.split("\n")[399]).toBe(
-      "unchanged line 400",
+    expect(validateContext(snapshot, await pending).new.split("\n")[201]).toBe(
+      "unchanged line 202",
     );
     fixture.failNextContext("stale");
     expect(fixture.rpc("getTextContext", snapshot)).toEqual({

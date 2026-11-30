@@ -2237,7 +2237,9 @@ describe("Changes text context", () => {
       const slot = renderTab({ getChanges: () => value, getTextContext: ready });
       await slot.findByRole("region", { name: "src/a.ts" });
       comeNear();
-      fireEvent.click(await slot.findByRole("button", { name: "Load context" }));
+      await waitFor(() => expect(slot.getByLabelText("After contents").textContent).toBe("new\n"));
+      expect(callsTo(slot, "getTextContext")).toEqual([]);
+      act(() => ControlledObserver.reportAll("0px", true));
       await waitFor(() =>
         expect(slot.getByLabelText("After contents").textContent).toBe("prefix\nnew\nsuffix\n"),
       );
@@ -2252,42 +2254,110 @@ describe("Changes text context", () => {
     }
   });
 
-  it("loads on demand, preserves drafts and refuses revealed-line comments", async () => {
-    const slot = renderTab({ getChanges: () => value, getTextContext: ready });
-    const button = await slot.findByRole("button", { name: "Load context" });
-    expect(callsTo(slot, "getTextContext")).toEqual([]);
-    fireEvent.click(slot.getByRole("button", { name: "+ additions 2" }));
-    fireEvent.change(slot.getByRole("textbox", { name: "Comment" }), {
-      target: { value: "Keep this draft" },
-    });
-    fireEvent.click(button);
-    await waitFor(() =>
-      expect(slot.getByLabelText("After contents").textContent).toBe("prefix\nnew\nsuffix\n"),
-    );
-    expect(slot.getByTestId("file-diff").getAttribute("data-partial")).toBe("false");
-    expect((slot.getByRole("textbox", { name: "Comment" }) as HTMLTextAreaElement).value).toBe(
-      "Keep this draft",
-    );
-    fireEvent.click(slot.getByRole("button", { name: "+ additions 1" }));
-    expect(slot.getByRole("status").textContent).toBe(
-      "Revealed context is read-only. Comment on a line in the original diff.",
-    );
-    expect((slot.getByRole("textbox", { name: "Comment" }) as HTMLTextAreaElement).value).toBe(
-      "Keep this draft",
-    );
-    fireEvent.click(slot.getByRole("button", { name: "Add to review" }));
-    expect(slot.getByText("Keep this draft").textContent).toBe("Keep this draft");
-    expect(slot.getByRole("button", { name: "Send feedback (1)" }).textContent).toBe(
-      "Send feedback (1)",
-    );
-    fireEvent.click(slot.getByRole("button", { name: "+ deletions 2" }));
-    expect(
-      slot.queryByText("Revealed context is read-only. Comment on a line in the original diff."),
-    ).toBeNull();
-    expect(slot.getByRole("textbox", { name: "Comment" }).getAttribute("placeholder")).toBe(
-      "Leave a comment",
-    );
-  });
+  it.each(["Refresh", "document body"])(
+    "preserves focus on %s and keeps the draft when context arrives",
+    async (destination) => {
+      let finishContext!: () => void;
+      const slot = renderTab({
+        getChanges: () => value,
+        getTextContext: (input) =>
+          new Promise((resolve) => {
+            finishContext = () => resolve(ready(input));
+          }),
+      });
+      await slot.findByText("Loading context…");
+      const refresh = slot.getByRole("button", { name: "Refresh" });
+      refresh.focus();
+      fireEvent.click(slot.getByRole("button", { name: "+ additions 2" }));
+      const draft = slot.getByRole("textbox", { name: "Comment" }) as HTMLTextAreaElement;
+      fireEvent.change(draft, { target: { value: "Keep this draft" } });
+      await waitFor(() => expect(document.activeElement).toBe(draft));
+      const openFile = slot.getByRole("button", { name: "Open src/a.ts in file viewer" });
+      openFile.focus();
+      fireEvent.click(openFile);
+      if (destination === "Refresh") {
+        refresh.focus();
+      } else {
+        openFile.blur();
+      }
+      const expectedFocus = destination === "Refresh" ? refresh : document.body;
+      expect(document.activeElement).toBe(expectedFocus);
+      await act(async () => finishContext());
+      await waitFor(() =>
+        expect(slot.getByLabelText("After contents").textContent).toBe("prefix\nnew\nsuffix\n"),
+      );
+      expect(slot.getByTestId("file-diff").getAttribute("data-partial")).toBe("false");
+      await act(async () => {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      });
+      expect(document.activeElement).toBe(expectedFocus);
+      expect((slot.getByRole("textbox", { name: "Comment" }) as HTMLTextAreaElement).value).toBe(
+        "Keep this draft",
+      );
+      fireEvent.click(slot.getByRole("button", { name: "+ additions 1" }));
+      expect(slot.getByRole("status").textContent).toBe(
+        "Revealed context is read-only. Comment on a line in the original diff.",
+      );
+      expect((slot.getByRole("textbox", { name: "Comment" }) as HTMLTextAreaElement).value).toBe(
+        "Keep this draft",
+      );
+      fireEvent.click(slot.getByRole("button", { name: "Add to review" }));
+      expect(slot.getByText("Keep this draft").textContent).toBe("Keep this draft");
+      expect(slot.getByRole("button", { name: "Send feedback (1)" }).textContent).toBe(
+        "Send feedback (1)",
+      );
+      fireEvent.click(slot.getByRole("button", { name: "+ deletions 2" }));
+      expect(
+        slot.queryByText("Revealed context is read-only. Comment on a line in the original diff."),
+      ).toBeNull();
+      expect(slot.getByRole("textbox", { name: "Comment" }).getAttribute("placeholder")).toBe(
+        "Leave a comment",
+      );
+    },
+  );
+  it.each(["selection", "Cancel", "Add to review"] as const)(
+    "restores the active draft's %s when two drafts remount with context",
+    async (control) => {
+      let finishContext!: () => void;
+      const slot = renderTab({
+        getChanges: () => value,
+        getTextContext: (input) =>
+          new Promise((resolve) => {
+            finishContext = () => resolve(ready(input));
+          }),
+      });
+      await slot.findByText("Loading context…");
+      fireEvent.click(slot.getByRole("button", { name: "+ additions 2" }));
+      const first = slot.getByRole("textbox", { name: "Comment" });
+      await waitFor(() => expect(document.activeElement).toBe(first));
+      fireEvent.change(first, { target: { value: "First draft" } });
+      fireEvent.click(slot.getByRole("button", { name: "+ deletions 2" }));
+      const second = slot.getAllByRole("textbox", { name: "Comment" }).find((box) => box !== first);
+      await waitFor(() => expect(document.activeElement).toBe(second));
+      const active = requireFixtureValue(second) as HTMLTextAreaElement;
+      fireEvent.change(active, { target: { value: "Active draft" } });
+      const activeControl = (draft: HTMLElement) =>
+        control === "selection"
+          ? draft
+          : within(requireFixtureValue(draft.closest("form"))).getByRole("button", {
+              name: control,
+            });
+      activeControl(active).focus();
+      active.setSelectionRange(2, 6, "backward");
+
+      await act(async () => finishContext());
+      const remounted = slot.getByDisplayValue("Active draft") as HTMLTextAreaElement;
+      expect(remounted).not.toBe(active);
+      await waitFor(() => expect(document.activeElement).toBe(activeControl(remounted)));
+      if (control === "selection") {
+        expect([
+          remounted.selectionStart,
+          remounted.selectionEnd,
+          remounted.selectionDirection,
+        ]).toEqual([2, 6, "backward"]);
+      }
+    },
+  );
   it("keeps the partial diff after failure, then retries", async () => {
     let attempts = 0;
     const slot = renderTab({
@@ -2297,8 +2367,8 @@ describe("Changes text context", () => {
           ? { code: "read", kind: "error", message: "Could not load context. Retry." }
           : ready(input),
     });
-    fireEvent.click(await slot.findByRole("button", { name: "Load context" }));
     await slot.findByRole("button", { name: "Retry context" });
+    expect(callsTo(slot, "getTextContext")).toHaveLength(1);
     expect(slot.getByLabelText("After contents").textContent).toBe("new\n");
     expect(slot.getByRole("status").textContent).toBe("Could not load context. Retry.");
     fireEvent.click(slot.getByRole("button", { name: "Retry context" }));
@@ -2333,18 +2403,18 @@ describe("Changes text context", () => {
         });
       },
     });
-    fireEvent.click(await slot.findByRole("button", { name: "Load context" }));
+    await slot.findByText("Loading context…");
     fireEvent.click(slot.getByRole("button", { name: "Refresh" }));
-    expect(slot.queryByRole("button", { name: "Loading context…" })).toBeNull();
+    expect(slot.queryByText("Loading context…")).toBeNull();
     await act(async () => finishContext(ready(captured)));
     expect(slot.getByLabelText("After contents").textContent).toBe("new\n");
     await act(async () => finishChanges(changes([file("src/a.ts")], { imageBasis })));
-    expect(slot.queryByRole("button", { name: "Load context" })).toBeNull();
+    expect(callsTo(slot, "getTextContext")).toHaveLength(1);
     expect(slot.getByLabelText("After contents").textContent).toBe("new\n");
     await act(async () => finishPatch({ kind: "ok", patches: { "src/a.ts": patch } }));
-    expect((await slot.findByRole("button", { name: "Load context" })).textContent).toBe(
-      "Load context",
-    );
-    expect(slot.getByLabelText("After contents").textContent).toBe("new\n");
+    await slot.findByText("Loading context…");
+    expect(callsTo(slot, "getTextContext")).toHaveLength(2);
+    await act(async () => finishContext(ready(captured)));
+    expect(slot.getByLabelText("After contents").textContent).toBe("prefix\nnew\nsuffix\n");
   });
 });

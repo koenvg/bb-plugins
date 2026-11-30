@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import type { Browser, Page } from "@playwright/test";
 import {
+  CONTEXT_PATCH,
   DELETED_PATH,
   CONTEXT_PATH,
   RENAMED_PATH,
@@ -323,6 +324,12 @@ try {
     );
     await good.page.getByRole("button", { exact: true, name: "Changes" }).click();
     const contextSection = good.page.getByRole("region", { exact: true, name: CONTEXT_PATH });
+    await contextSection.getByText("new value", { exact: true }).first().scrollIntoViewIfNeeded();
+    await expect(
+      contextSection
+        .getByRole("button", { exact: true, name: "Expand unchanged lines above" })
+        .first(),
+    ).toBeVisible();
     await contextSection.locator('[data-column-number="200"]').last().hover();
     await contextSection.locator("[data-utility-button]").click();
     await contextSection
@@ -337,17 +344,7 @@ try {
     for (const view of ["Unified view", "Split view"] as const) {
       await good.page.getByRole("button", { exact: true, name: view }).click();
       await good.page.getByRole("button", { exact: true, name: "Refresh" }).click();
-      const load = contextSection.getByRole("button", { exact: true, name: "Load context" });
-      await expect(load).toBeEnabled();
-      await expect(contextSection.locator("[data-expand-button]")).toHaveCount(0);
-      good.fixture.failNextContext("read");
-      await load.click();
-      const retry = contextSection.getByRole("button", { exact: true, name: "Retry context" });
-      await expect(retry).toBeEnabled();
-      await expect(contextSection.getByRole("status")).toHaveText("Could not load context. Retry.");
-      await expect(contextSection.getByText("new value", { exact: true }).first()).toBeVisible();
-      await retry.focus();
-      await good.page.keyboard.press("Enter");
+      await contextSection.getByText("new value", { exact: true }).first().scrollIntoViewIfNeeded();
       await expect(contextSection.getByText("unchanged line 1", { exact: true })).toHaveCount(0);
       const above = contextSection
         .getByRole("button", { exact: true, name: "Expand unchanged lines above" })
@@ -358,6 +355,7 @@ try {
       await expect(above).toBeVisible();
       await expect(below).toBeVisible();
       await expect(contextSection.getByText("unchanged line 198", { exact: true })).toHaveCount(0);
+      await expect(contextSection.getByText("unchanged line 202", { exact: true })).toHaveCount(0);
       await above.focus();
       await good.page.keyboard.press("Enter");
       await expect(
@@ -369,12 +367,8 @@ try {
         contextSection.getByText("unchanged line 202", { exact: true }).first(),
       ).toBeVisible();
       await above.click();
-      await below.click();
       await expect(
         contextSection.getByText("unchanged line 1", { exact: true }).first(),
-      ).toBeVisible();
-      await expect(
-        contextSection.getByText("unchanged line 400", { exact: true }).first(),
       ).toBeVisible();
       await contextSection.locator('[data-column-number="198"]').first().hover();
       await contextSection.locator("[data-utility-button]").click();
@@ -402,7 +396,7 @@ try {
       });
       await expect(expandLoaded).toBeFocused();
       await good.page.keyboard.press("Enter");
-      await contextSection.getByRole("button", { exact: true, name: "Load context" }).click();
+      await contextSection.getByText("new value", { exact: true }).first().scrollIntoViewIfNeeded();
       await expect(above).toBeVisible();
       const viewedLoaded = contextSection.getByRole("checkbox", {
         exact: true,
@@ -416,37 +410,61 @@ try {
       await expect(viewedLoaded).not.toBeChecked();
       await expect(existingComment).toBeVisible();
       checks.push(
-        `${view} loads lazily, retains the partial diff on failure, retries with Enter, and expands native above/below controls using keyboard and pointer. Revealed lines refuse comments with visible feedback. Loaded-context Collapse and Viewed controls retain keyboard focus.`,
+        `${view} loads context after refresh without a setup click. Native above/below controls expand hidden lines using keyboard and pointer. Revealed lines refuse comments with visible feedback. Loaded-context Collapse and Viewed controls retain keyboard focus.`,
       );
     }
-    await good.page.getByRole("button", { exact: true, name: "Refresh" }).click();
-    const loadContext = contextSection.getByRole("button", { exact: true, name: "Load context" });
-    await expect(loadContext).toBeEnabled();
-    const release = good.fixture.deferNextContext();
-    const previousCalls = good.fixture.calls.filter(
-      (call) => call.method === "getTextContext",
-    ).length;
-    await loadContext.click();
-    await expect
-      .poll(() => good.fixture.calls.filter((call) => call.method === "getTextContext").length)
-      .toBe(previousCalls + 1);
-    await good.page.getByRole("button", { exact: true, name: "Refresh" }).click();
-    await expect(loadContext).toBeEnabled();
-    const lateResponse = good.page.waitForResponse((response) =>
-      response.url().endsWith("/rpc/getTextContext"),
+    const refresh = good.page.getByRole("button", { exact: true, name: "Refresh" });
+    const changedLine = contextSection.getByText("new value", { exact: true }).first();
+    const retry = contextSection.getByRole("button", { exact: true, name: "Retry context" });
+    good.fixture.failNextContext("read");
+    await refresh.click();
+    await changedLine.scrollIntoViewIfNeeded();
+    await expect(retry).toBeEnabled();
+    await expect(contextSection.getByRole("status")).toHaveText("Could not load context. Retry.");
+    await expect(changedLine).toBeVisible();
+    const releaseRetry = good.fixture.deferNextContext();
+    await retry.press("Enter");
+    await expect(contextSection.getByRole("status")).toHaveText("Loading context…");
+    const contextViewed = contextSection.getByRole("checkbox", { name: `Viewed ${CONTEXT_PATH}` });
+    await contextViewed.focus();
+    releaseRetry();
+    await expect(
+      contextSection.getByRole("button", { name: "Expand unchanged lines above" }).first(),
+    ).toBeVisible();
+    await expect(contextViewed).toBeFocused();
+    checks.push(
+      "An automatic read failure keeps the patch visible. Retry with Enter restores gap controls.",
     );
-    release();
-    await lateResponse;
-    await expect(contextSection.locator("[data-expand-button]")).toHaveCount(0);
-    await expect(contextSection.getByText("new value", { exact: true }).first()).toBeVisible();
+
+    const release = good.fixture.deferNextContext();
+    const contextCalls = () =>
+      good.fixture.calls.filter(
+        (call) => call.method === "getTextContext" && call.input.patch === CONTEXT_PATCH,
+      ).length;
+    const previousCalls = contextCalls();
+    await refresh.click();
+    await changedLine.scrollIntoViewIfNeeded();
+    await expect.poll(contextCalls).toBe(previousCalls + 1);
+    await expect(contextSection.getByRole("status")).toHaveText("Loading context…");
     good.fixture.failNextContext("stale");
-    await loadContext.click();
+    await refresh.click();
+    await changedLine.scrollIntoViewIfNeeded();
     await expect(contextSection.getByRole("status")).toHaveText(
       "Context does not match this diff. Refresh changes.",
     );
-    await expect(
-      contextSection.getByRole("button", { exact: true, name: "Load context" }),
-    ).toBeDisabled();
+    const lateResponse = good.page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/rpc/getTextContext") &&
+        (response.request().postDataJSON() as { patch?: string } | null)?.patch === CONTEXT_PATCH,
+    );
+    release();
+    await lateResponse;
+    await expect(contextSection.getByRole("status")).toHaveText(
+      "Context does not match this diff. Refresh changes.",
+    );
+    await expect(contextSection.locator("[data-expand-button]")).toHaveCount(0);
+    await expect(changedLine).toBeVisible();
+    await expect(retry).toHaveCount(0);
     checks.push(
       "Refresh invalidates an in-flight context response. A stale snapshot retains the partial diff and asks for refresh.",
     );
