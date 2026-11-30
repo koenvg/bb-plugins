@@ -40,7 +40,7 @@ afterEach(async () => {
     channel.close();
   }
   for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 });
 
@@ -72,12 +72,12 @@ async function startPi(projectTrust = false, runtime = process.execPath) {
   }
   const messages: Record<string, unknown>[] = [];
   const bridgeChannel = new PiBridgeChannel({
+    onError: (error) => {
+      throw error;
+    },
     onLine: (line) => messages.push(JSON.parse(line)),
     onOverflow: () => {
       throw new Error("Unexpected channel overflow");
-    },
-    onError: (error) => {
-      throw error;
     },
   });
   channels.push(bridgeChannel);
@@ -85,8 +85,8 @@ async function startPi(projectTrust = false, runtime = process.execPath) {
     ...bridgeChannel.env,
     ...process.env,
     NODE_PATH: "",
-    PI_CODING_AGENT_DIR: agentDir,
     PI_BB_TOOLS_FILE: "",
+    PI_CODING_AGENT_DIR: agentDir,
   };
   const child = spawn(
     runtime,
@@ -154,7 +154,7 @@ async function startPi(projectTrust = false, runtime = process.execPath) {
   }
   async function channel(method: string) {
     const id = `channel-${(nextId += 1)}`;
-    bridgeChannel.write(JSON.stringify({ kind: "request", id, method }) + "\n");
+    bridgeChannel.write(JSON.stringify({ id, kind: "request", method }) + "\n");
     const reply = await waitFor((message) => message.kind === "reply" && message.id === id);
     expect(reply.error, JSON.stringify(reply)).toBeUndefined();
     return reply.result;
@@ -167,25 +167,25 @@ async function startPi(projectTrust = false, runtime = process.execPath) {
     sessionPath,
     [
       {
-        type: "session",
-        version: 3,
+        cwd: root,
         id: "11111111-1111-4111-8111-111111111111",
         timestamp,
-        cwd: root,
+        type: "session",
+        version: 3,
       },
       {
-        type: "custom",
+        customType: "probe",
+        data: {},
         id: "switched-leaf",
         parentId: null,
         timestamp,
-        customType: "probe",
-        data: {},
+        type: "custom",
       },
     ]
       .map((entry) => JSON.stringify(entry))
       .join("\n") + "\n",
   );
-  return { rpc, channel, sessionPath, root, extension, env };
+  return { channel, env, extension, root, rpc, sessionPath };
 }
 
 it("reads the active context after project-trust resource replacement", async () => {
@@ -204,8 +204,8 @@ it("keeps the bridge channel usable after session replacement and reload", async
   expect(await pi.channel("leaf")).toHaveProperty("leafId");
   await pi.rpc("switch_session", { sessionPath: pi.sessionPath });
   expect(await pi.channel("subagent-inspection-context")).toMatchObject({
-    sessionId: "11111111-1111-4111-8111-111111111111",
     sessionFile: pi.sessionPath,
+    sessionId: "11111111-1111-4111-8111-111111111111",
   });
   expect(await pi.channel("leaf")).toHaveProperty("leafId");
 }, 30_000);
@@ -214,8 +214,8 @@ it("keeps the Bun channel usable after session replacement and reload", async ()
   const pi = await startPi(false, "bun");
   const load = spawnSync("bun", ["--no-install", pi.extension], {
     cwd: pi.root,
-    env: pi.env,
     encoding: "utf8",
+    env: pi.env,
     timeout: 10_000,
   });
   expect(load.error).toBeUndefined();
@@ -247,27 +247,27 @@ it("ignores late tool results from a replaced session", async () => {
     .replace(/^import .+;$/gm, "")
     .replace("export default async function bbExtension", "async function bbExtension");
   const factory = runInNewContext(source + "\nbbExtension;", {
+    Buffer,
+    PiRuntime: { VERSION: "1.1.0" },
+    StringDecoder: (await import("node:string_decoder")).StringDecoder,
+    Symbol,
+    Type,
+    clearTimeout,
     connect: () => {
       const socket = new BridgeSocket();
       queueMicrotask(() => socket.emit("connect"));
       return socket;
     },
-    StringDecoder: (await import("node:string_decoder")).StringDecoder,
-    Type,
-    PiRuntime: { VERSION: "1.1.0" },
-    Buffer,
-    Symbol,
-    randomUUID,
-    setTimeout,
-    clearTimeout,
     process: {
       env: {
-        PI_BB_TOOLS_FILE: "tools.json",
         BB_PI_BRIDGE_CHANNEL: "fixture",
         BB_PI_BRIDGE_CHANNEL_TOKEN: "fixture-token",
+        PI_BB_TOOLS_FILE: "tools.json",
       },
     },
-    readFileSync: () => JSON.stringify([{ name: "probe", description: "probe", inputSchema: {} }]),
+    randomUUID,
+    readFileSync: () => JSON.stringify([{ description: "probe", inputSchema: {}, name: "probe" }]),
+    setTimeout,
   }) as (pi: {
     on: (event: string, handler: (event: unknown, ctx: unknown) => unknown) => void;
     registerTool: (tool: { execute: () => Promise<{ content: unknown }> }) => void;
@@ -291,7 +291,7 @@ it("ignores late tool results from a replaced session", async () => {
       }
     };
     await emit("session_start");
-    return { tool, shutdown: () => emit("session_shutdown") };
+    return { shutdown: () => emit("session_shutdown"), tool };
   }
   const old = await start();
   const oldResult = old.tool.execute();
@@ -314,13 +314,13 @@ it("ignores late tool results from a replaced session", async () => {
     (readers[0] ?? missingValue("Expected readers[0]")).emit(
       "data",
       Buffer.from(
-        JSON.stringify({ kind: "tool-result", id, content: [{ type: "text", text }] }) + "\n",
+        JSON.stringify({ content: [{ text, type: "text" }], id, kind: "tool-result" }) + "\n",
       ),
     );
   sendResult(oldId, "OLD SESSION RESULT");
   sendResult(currentId, "CURRENT SESSION RESULT");
   expect(await currentResult).toEqual({
-    content: [{ type: "text", text: "CURRENT SESSION RESULT" }],
+    content: [{ text: "CURRENT SESSION RESULT", type: "text" }],
     details: {},
   });
   expect(currentId).not.toBe(oldId);

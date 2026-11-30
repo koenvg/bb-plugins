@@ -7,9 +7,9 @@ import { createPiDeltaTranslator } from "./delta-translation.js";
 const workspace = resolve("/workspace");
 
 const imageBlock = {
-  type: "image",
   data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aVZkAAAAASUVORK5CYII=",
   mimeType: "image/png",
+  type: "image",
 };
 
 function createHarness() {
@@ -17,108 +17,108 @@ function createHarness() {
     resolveModelContextWindow: () => null,
   });
   const assembler = createDeltaAssembler({
-    providerId: "pi",
     entropyPrefix: "image-read",
+    providerId: "pi",
     textDeltaFlushMs: 0,
   });
   return (event: unknown, threadId = "thread-a", cwd?: string) =>
     assembler.assemble({
-      threadId,
       deltas: translator.translate(event, {
         threadId,
         ...(cwd === undefined ? {} : { cwd }),
       }),
+      threadId,
     });
 }
 
 describe("Pi native image read completion", () => {
   it.each([
     {
-      name: "successful image read",
       args: { path: join(workspace, "asset.png") },
-      result: { content: [imageBlock] },
       imagePath: join(workspace, "asset.png"),
+      name: "successful image read",
+      result: { content: [imageBlock] },
     },
     {
-      name: "mixed text and image",
       args: { path: join(workspace, "asset.PNG") },
-      result: { content: [{ type: "text", text: "scaled" }, imageBlock] },
       imagePath: join(workspace, "asset.PNG"),
+      name: "mixed text and image",
+      result: { content: [{ text: "scaled", type: "text" }, imageBlock] },
     },
     {
-      name: "cwd-relative image path",
       args: { path: "shots/../shots/asset.jpg" },
-      result: { content: [imageBlock] },
       imagePath: join(workspace, "shots", "asset.jpg"),
+      name: "cwd-relative image path",
+      result: { content: [imageBlock] },
     },
     {
-      name: "at-prefixed image path",
       args: { path: "@shots/asset.webp" },
-      result: { content: [imageBlock] },
       imagePath: join(workspace, "shots", "asset.webp"),
+      name: "at-prefixed image path",
+      result: { content: [imageBlock] },
     },
     {
-      name: "home-relative image path",
       args: { path: "~/asset.gif" },
-      result: { content: [imageBlock] },
       imagePath: join(homedir(), "asset.gif"),
+      name: "home-relative image path",
+      result: { content: [imageBlock] },
     },
     ...[
       {
         name: "text at an image path",
-        result: { content: [{ type: "text", text: "source" }] },
+        result: { content: [{ text: "source", type: "text" }] },
       },
       {
+        isError: true,
         name: "failed image read",
         result: { content: [imageBlock] },
-        isError: true,
       },
       {
         name: "unrelated image tool",
+        opensAtStart: true,
         result: { content: [imageBlock] },
         toolName: "inspect",
-        opensAtStart: true,
       },
       {
-        name: "image content without an image extension",
-        result: { content: [imageBlock] },
         args: { path: join(workspace, "asset") },
+        name: "image content without an image extension",
         opensAtStart: true,
+        result: { content: [imageBlock] },
       },
       {
-        name: "relative path without a session cwd",
-        result: { content: [imageBlock] },
         args: { path: "asset.png" },
         cwd: undefined,
+        name: "relative path without a session cwd",
         opensAtStart: true,
+        result: { content: [imageBlock] },
       },
       {
-        name: "URL path",
-        result: { content: [imageBlock] },
         args: { path: "file:///workspace/asset.png" },
+        name: "URL path",
         opensAtStart: true,
+        result: { content: [imageBlock] },
       },
       {
-        name: "missing path",
-        result: { content: [imageBlock] },
         args: {},
+        name: "missing path",
         opensAtStart: true,
+        result: { content: [imageBlock] },
       },
       {
-        name: "non-string path",
-        result: { content: [imageBlock] },
         args: { path: 123 },
+        name: "non-string path",
         opensAtStart: true,
+        result: { content: [imageBlock] },
       },
       {
-        name: "whitespace path",
-        result: { content: [imageBlock] },
         args: { path: " " },
+        name: "whitespace path",
         opensAtStart: true,
+        result: { content: [imageBlock] },
       },
       {
         name: "missing image data",
-        result: { content: [{ type: "image", mimeType: "image/png" }] },
+        result: { content: [{ mimeType: "image/png", type: "image" }] },
       },
       {
         name: "empty image data",
@@ -143,21 +143,21 @@ describe("Pi native image read completion", () => {
     translate({ type: "agent_start" });
     const startEvents = translate(
       {
-        type: "tool_execution_start",
+        args: scenario.args,
         toolCallId: "read-1",
         toolName,
-        args: scenario.args,
+        type: "tool_execution_start",
       },
       "thread-a",
       cwd,
     );
     const endEvents = translate(
       {
-        type: "tool_execution_end",
+        isError,
+        result: scenario.result,
         toolCallId: "read-1",
         toolName,
-        result: scenario.result,
-        isError,
+        type: "tool_execution_end",
       },
       "thread-a",
       cwd,
@@ -173,17 +173,17 @@ describe("Pi native image read completion", () => {
     const id = started[0]?.item.id;
     if (scenario.imagePath !== null) {
       expect(started[0]?.item).toEqual({
-        type: "imageView",
         id,
         path: scenario.imagePath,
+        type: "imageView",
       });
       expect(completed[0]?.item).toEqual(started[0]?.item);
     } else {
       expect(completed[0]?.item).toMatchObject({
-        type: "toolCall",
         id,
-        tool: toolName,
         status: isError ? "failed" : "completed",
+        tool: toolName,
+        type: "toolCall",
       });
     }
   });
@@ -194,10 +194,10 @@ describe("Pi native image read completion", () => {
       translate({ type: "agent_start" }, threadId);
       translate(
         {
-          type: "tool_execution_start",
+          args: { path: "asset.png" },
           toolCallId: "shared-read",
           toolName: "read",
-          args: { path: "asset.png" },
+          type: "tool_execution_start",
         },
         threadId,
         join(workspace, threadId),
@@ -206,19 +206,19 @@ describe("Pi native image read completion", () => {
     for (const threadId of ["thread-b", "thread-a"]) {
       const completed = translate(
         {
-          type: "tool_execution_end",
+          isError: false,
+          result: { content: [imageBlock] },
           toolCallId: "shared-read",
           toolName: "read",
-          result: { content: [imageBlock] },
-          isError: false,
+          type: "tool_execution_end",
         },
         threadId,
         join(workspace, threadId),
       ).filter((event) => event.type === "item/completed");
       expect(completed).toHaveLength(1);
       expect(completed[0]?.item).toMatchObject({
-        type: "imageView",
         path: join(workspace, threadId, "asset.png"),
+        type: "imageView",
       });
     }
   });
@@ -227,17 +227,17 @@ describe("Pi native image read completion", () => {
     const translate = createHarness();
     translate({ type: "agent_start" });
     const completed = translate({
-      type: "tool_execution_end",
+      isError: false,
+      result: { content: [imageBlock] },
       toolCallId: "unseen-read",
       toolName: "read",
-      result: { content: [imageBlock] },
-      isError: false,
+      type: "tool_execution_end",
     }).filter((event) => event.type === "item/completed");
     expect(completed).toHaveLength(1);
     expect(completed[0]?.item).toMatchObject({
-      type: "toolCall",
-      tool: "read",
       status: "completed",
+      tool: "read",
+      type: "toolCall",
     });
   });
 });

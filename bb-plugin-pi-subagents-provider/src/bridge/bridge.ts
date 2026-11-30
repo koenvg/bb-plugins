@@ -150,18 +150,18 @@ function decodePiJsonRpcRequest(raw: unknown): DecodedPiBridgeRequest {
   }
   if (!(piCommandMethodValues as readonly string[]).includes(envelope.data.method)) {
     return {
-      kind: "unknown-method",
       id: envelope.data.id,
+      kind: "unknown-method",
       method: envelope.data.method,
     };
   }
   return {
-    kind: "invalid-params",
     id: envelope.data.id,
-    method: envelope.data.method,
     issues: command.error.issues
       .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
       .join("; "),
+    kind: "invalid-params",
+    method: envelope.data.method,
   };
 }
 
@@ -315,14 +315,14 @@ function sendThreadDeltas(threadId: string, deltas: readonly ThreadDelta[]): voi
   send({
     jsonrpc: "2.0",
     method: THREAD_DELTA_NOTIFICATION_METHOD,
-    params: { threadId, deltas: [...deltas] },
+    params: { deltas: [...deltas], threadId },
   });
 }
 
 function emitForSession(threadId: string, method: string, params: Record<string, unknown>): void {
   const deltas = piDeltaTranslator.translate(
     { jsonrpc: "2.0", method, params },
-    { threadId, cwd: sessions.get(threadId)?.cwd },
+    { cwd: sessions.get(threadId)?.cwd, threadId },
   );
   sendThreadDeltas(threadId, deltas);
   const current = sessions.get(threadId);
@@ -346,7 +346,7 @@ function sendThreadIdentity(threadId: string, providerThreadId: string): void {
   send({
     jsonrpc: "2.0",
     method: BRIDGE_NOTIFICATION_METHODS.threadIdentity,
-    params: { threadId, providerThreadId, sessionRestorable: true },
+    params: { providerThreadId, sessionRestorable: true, threadId },
   });
 }
 
@@ -354,12 +354,12 @@ function sendSessionScopedError(threadId: string, providerThreadId: string, mess
   send({
     jsonrpc: "2.0",
     method: BRIDGE_NOTIFICATION_METHODS.error,
-    params: { threadId, providerThreadId, message },
+    params: { message, providerThreadId, threadId },
   });
 }
 
 function emitSessionError(threadSession: ThreadSession, threadId: string, message: string): void {
-  emitForSession(threadId, "error", { threadId, message });
+  emitForSession(threadId, "error", { message, threadId });
   sendSessionScopedError(threadId, threadSession.providerThreadId, message);
 }
 
@@ -370,9 +370,9 @@ function toContextWindowUsagePayload(
     return null;
   }
   return {
-    usedTokens: contextUsage.tokens,
-    modelContextWindow: contextUsage.contextWindow > 0 ? contextUsage.contextWindow : null,
     estimated: true,
+    modelContextWindow: contextUsage.contextWindow > 0 ? contextUsage.contextWindow : null,
+    usedTokens: contextUsage.tokens,
   };
 }
 
@@ -386,8 +386,8 @@ function emitContextWindowUsage(threadId: string): void {
     return;
   }
   emitForSession(threadId, "thread/contextWindowUsage/updated", {
-    threadId,
     contextWindowUsage,
+    threadId,
   });
 }
 
@@ -416,8 +416,8 @@ function createOnPiEvent(args: CurrentThreadSessionArgs): (event: Record<string,
     }
     threadSession.observation.tool(event);
     emitForSession(args.threadId, "sdk/message", {
-      threadId: args.threadId,
       message: event,
+      threadId: args.threadId,
     });
     if (event.type === "turn_end" || event.type === "compaction_end") {
       emitContextWindowUsage(args.threadId);
@@ -437,11 +437,11 @@ function createOnExtensionUiRequest(
       return;
     }
     extensionUi.handle({
-      scope: threadSession,
-      request,
-      threadId: args.threadId,
       providerThreadId: threadSession.providerThreadId,
+      request,
       respond: (requestId, fields) => threadSession.session.respondToExtensionUi(requestId, fields),
+      scope: threadSession,
+      threadId: args.threadId,
     });
   };
 }
@@ -485,8 +485,8 @@ function reportPromptSettled(args: {
         ? args.error.message
         : String(args.error);
   emitForSession(args.threadId, "pi/prompt/settled", {
-    threadId: args.threadId,
     status: errorMessage === undefined ? "completed" : "failed",
+    threadId: args.threadId,
     ...(errorMessage !== undefined ? { error: errorMessage } : {}),
   });
 }
@@ -507,19 +507,19 @@ async function handleRequest(request: PiCommand & { id: string | number }): Prom
   switch (request.method) {
     case "initialize": {
       const result: InitializeResult = {
-        protocolVersion: PROVIDER_BRIDGE_PROTOCOL_VERSION,
         capabilities: {
-          commands: { list: false },
-          sessionRestore: true,
-          threadArchive: false,
-          threadRename: false,
-          threadGoalClear: false,
-          fork: "checkpoint",
           approvalEnforcedBy: "runtime",
+          commands: { list: false },
+          fork: "checkpoint",
           grammarVersions: [THREAD_DELTA_GRAMMAR_V3, THREAD_DELTA_GRAMMAR_V3],
-          steerMode: "inject",
+          sessionRestore: true,
           skills: { configure: true },
+          steerMode: "inject",
+          threadArchive: false,
+          threadGoalClear: false,
+          threadRename: false,
         },
+        protocolVersion: PROVIDER_BRIDGE_PROTOCOL_VERSION,
       };
       sendResult(request.id, result);
       break;
@@ -586,12 +586,12 @@ type ThreadRefParams = z.infer<typeof threadDiscardParamsSchema>;
 
 function toPiSessionParams(params: z.infer<typeof threadStartParamsSchema>): PiSessionParams {
   return buildPiSessionParams({
-    threadId: params.threadId,
-    cwd: params.cwd,
-    options: params.options,
-    instructionMode: params.instructionMode,
-    dynamicTools: params.dynamicTools,
     additionalSkillPaths: configuredSkillPaths ?? undefined,
+    cwd: params.cwd,
+    dynamicTools: params.dynamicTools,
+    instructionMode: params.instructionMode,
+    options: params.options,
+    threadId: params.threadId,
   });
 }
 
@@ -655,7 +655,7 @@ async function resolvePiModel(
   const models = await catalog.rawModels();
   const canonical = models.find((model) => `${model.provider}/${model.id}` === modelStr);
   if (canonical) {
-    return { provider: canonical.provider, id: canonical.id };
+    return { id: canonical.id, provider: canonical.provider };
   }
   const served = models.filter((model) => model.id === modelStr);
   if (served.length > 1) {
@@ -669,7 +669,7 @@ async function resolvePiModel(
   if (!match || typeof match.provider !== "string") {
     throw new Error(`Failed to resolve Pi model "${modelStr}"`);
   }
-  return { provider: match.provider, id: modelStr };
+  return { id: modelStr, provider: match.provider };
 }
 
 async function buildSessionOptions(args: {
@@ -683,14 +683,14 @@ async function buildSessionOptions(args: {
     ...(args.params.model
       ? { model: await resolvePiModel(args.params.model, args.params.cwd) }
       : {}),
+    appendSystemPrompt: args.params.appendSystemPrompt,
+    sessionDir: resolvePiBridgeSessionDir({ env: process.env }),
     sessionFilePath: resolvePiSessionFilePath({
       env: process.env,
       threadId: args.providerThreadId,
     }),
-    sessionDir: resolvePiBridgeSessionDir({ env: process.env }),
-    systemPrompt: args.params.baseInstructions,
-    appendSystemPrompt: args.params.appendSystemPrompt,
     shellEnvOverrides: args.params.shellEnvOverrides,
+    systemPrompt: args.params.baseInstructions,
     ...(args.params.additionalSkillPaths
       ? { additionalSkillPaths: [...args.params.additionalSkillPaths] }
       : {}),
@@ -699,26 +699,26 @@ async function buildSessionOptions(args: {
     ...(args.params.dynamicTools && args.params.dynamicTools.length > 0
       ? { dynamicTools: args.params.dynamicTools }
       : {}),
-    scratchDir: requireScratchDir(),
     extensionPath: requireExtensionPath(),
-    recordThreadId: args.threadId,
     generation: args.sessionSerial,
     onExtensionUiRequest: createOnExtensionUiRequest({
       sessionSerial: args.sessionSerial,
       threadId: args.threadId,
     }),
-    onSubagentHint: (readyRunId) => {
-      const current = getCurrentThreadSession(args);
-      if (current?.observationReady) {
-        current.observation.hint(readyRunId);
-      }
-    },
     onProcessExit: () => {
       const current = getCurrentThreadSession(args);
       if (current?.observationReady) {
         current.observation.dispose("exit");
       }
     },
+    onSubagentHint: (readyRunId) => {
+      const current = getCurrentThreadSession(args);
+      if (current?.observationReady) {
+        current.observation.hint(readyRunId);
+      }
+    },
+    recordThreadId: args.threadId,
+    scratchDir: requireScratchDir(),
   };
 }
 
@@ -731,8 +731,8 @@ async function constructPiThreadSession(
   const sessionOptions = await buildSessionOptions({
     params,
     providerThreadId,
-    threadId,
     sessionSerial,
+    threadId,
   });
   const session = new PiRpcSession(
     sessionOptions,
@@ -744,38 +744,38 @@ async function constructPiThreadSession(
   if (!view) {
     view = createViewStore((payload) =>
       sendThreadDeltas(threadId, [
-        { kind: "extension.state", extensionKind: VIEW_EXTENSION_KIND, payload },
+        { extensionKind: VIEW_EXTENSION_KIND, kind: "extension.state", payload },
       ]),
     );
     subagentViews.set(threadId, view);
   }
   const threadSession: ThreadSession = {
-    session,
-    sessionSerial,
+    closing: false,
+    construction: params,
+    constructionModel: sessionOptions.model,
+    cwd: params.cwd,
+    nativeTurnActive: false,
+    nativeTurnObserved: false,
     observation: createSubagentObservation({
-      sessionFile: sessionOptions.sessionFilePath,
       canAttachNativeItem: () =>
         sessions.get(threadId)?.sessionSerial === sessionSerial &&
         sessions.get(threadId)?.nativeTurnObserved === true &&
         sessions.get(threadId)?.nativeTurnActive === false,
-      generation: sessionSerial,
-      reconcile: () => session.readSubagentStatus(),
-      view,
-      inspect: (target, requestId) => session.inspectSubagent(target, requestId),
-      resolveModel: (target, signal) => session.resolveSubagentModel(target, signal),
       current: (target) =>
-        getCurrentThreadSession({ threadId, sessionSerial })?.session === session &&
+        getCurrentThreadSession({ sessionSerial, threadId })?.session === session &&
         session.subagentCurrent(target),
       emit: (deltas) => sendThreadDeltas(threadId, deltas),
+      generation: sessionSerial,
+      inspect: (target, requestId) => session.inspectSubagent(target, requestId),
+      reconcile: () => session.readSubagentStatus(),
+      resolveModel: (target, signal) => session.resolveSubagentModel(target, signal),
+      sessionFile: sessionOptions.sessionFilePath,
+      view,
     }),
     observationReady: false,
-    nativeTurnObserved: false,
-    nativeTurnActive: false,
-    closing: false,
     providerThreadId,
-    cwd: params.cwd,
-    construction: params,
-    constructionModel: sessionOptions.model,
+    session,
+    sessionSerial,
   };
   sessions.set(threadId, threadSession);
   pruneSubagentViews();
@@ -785,9 +785,9 @@ async function constructPiThreadSession(
     if (liveModel && typeof liveModel.id === "string" && typeof liveModel.provider === "string") {
       contextWindows.learn([
         {
+          contextWindow: liveModel.contextWindow,
           id: liveModel.id,
           provider: liveModel.provider,
-          contextWindow: liveModel.contextWindow,
         },
       ]);
     }
@@ -874,13 +874,13 @@ async function handleThreadConstruction(
   try {
     if (relocate) {
       await PiRpcSession.forkSessionFile({
+        cwd: params.cwd,
+        extensionPath: requireExtensionPath(),
+        recordThreadId: threadId,
+        scratchDir: requireScratchDir(),
+        sessionDir: resolvePiBridgeSessionDir({ env: process.env }),
         sourceFile,
         targetFile,
-        cwd: params.cwd,
-        sessionDir: resolvePiBridgeSessionDir({ env: process.env }),
-        extensionPath: requireExtensionPath(),
-        scratchDir: requireScratchDir(),
-        recordThreadId: threadId,
       });
     }
     await constructPiThreadSession(threadId, nextProviderThreadId, params);
@@ -915,16 +915,16 @@ async function handleThreadFork(id: string | number, params: ThreadForkParams): 
   });
   try {
     await PiRpcSession.forkSessionFile({
-      sourceFile: sourceSessionFile,
-      targetFile: targetSessionFile,
       cwd: params.cwd,
       sessionDir: resolvePiBridgeSessionDir({ env: process.env }),
+      sourceFile: sourceSessionFile,
+      targetFile: targetSessionFile,
       ...(params.sourceProviderCheckpointId === undefined
         ? {}
         : { checkpointId: params.sourceProviderCheckpointId }),
       extensionPath: requireExtensionPath(),
-      scratchDir: requireScratchDir(),
       recordThreadId: params.threadId,
+      scratchDir: requireScratchDir(),
     });
   } catch (error) {
     rmSync(targetSessionFile, { force: true });
@@ -977,7 +977,7 @@ async function handlePrivateSpeedCommand(
     }
     await settlePiInput(threadSession, params.threadId, threadSession.session.speedCommand(action));
     sendThreadDeltas(params.threadId, [
-      { kind: "input.accepted", clientRequestId: params.clientRequestId },
+      { clientRequestId: params.clientRequestId, kind: "input.accepted" },
     ]);
     sendResult(id, { threadId: params.threadId });
   } catch (error) {
@@ -1003,7 +1003,7 @@ function startPiCompaction(threadSession: ThreadSession, threadId: string): void
 
 function recordAcceptedTurnInput(params: TurnStartParams): void {
   sendThreadDeltas(params.threadId, [
-    { kind: "input.accepted", clientRequestId: params.clientRequestId },
+    { clientRequestId: params.clientRequestId, kind: "input.accepted" },
   ]);
 }
 
@@ -1059,10 +1059,10 @@ async function reconcileTurnOptions(
     jsonrpc: "2.0",
     method: BRIDGE_NOTIFICATION_METHODS.sessionReplaced,
     params: {
-      threadId,
+      contextLost: false,
       providerThreadId: replacement.providerThreadId,
       reason: "Execution settings changed; the pi session was rebuilt to apply them.",
-      contextLost: false,
+      threadId,
     },
   });
   return replacement;
@@ -1129,7 +1129,7 @@ async function handleTurnSteer(id: string | number, params: TurnSteerParams): Pr
   try {
     await threadSession.session.steer(text, images.length > 0 ? images : undefined);
     sendThreadDeltas(params.threadId, [
-      { kind: "input.accepted", clientRequestId: params.clientRequestId },
+      { clientRequestId: params.clientRequestId, kind: "input.accepted" },
     ]);
     sendResult(id, { threadId: params.threadId });
   } catch (error) {
@@ -1197,7 +1197,7 @@ function handleParsedMessage(parsed: unknown): void {
     );
     return;
   }
-  runBridgeRequest({ request: decoded.request, handleRequest, sendError });
+  runBridgeRequest({ handleRequest, request: decoded.request, sendError });
 }
 
 export const handleLine = createBridgeLineHandler({ handleParsedMessage });
@@ -1221,7 +1221,7 @@ export async function experimental_closeAllForTests(): Promise<void> {
   await experimental_closeAllPiRpcChildrenForTests();
   resetPiInstallGateForTests();
   if (scratchDir !== null && scratchDirIsPrivate) {
-    rmSync(scratchDir, { recursive: true, force: true });
+    rmSync(scratchDir, { force: true, recursive: true });
     scratchDir = null;
     scratchDirIsPrivate = false;
     extensionPath = null;
@@ -1230,11 +1230,6 @@ export async function experimental_closeAllForTests(): Promise<void> {
 
 export const experimental_providerBridge = experimental_defineProviderBridge({
   handleLine,
-  start: (context) => {
-    scratchDir = join(context.tempDir, "pi");
-    scratchDirIsPrivate = false;
-    mkdirSync(scratchDir, { recursive: true });
-  },
   onClose: () => {
     void closeThreadSessionsGracefully(
       "Pi bridge shutting down while tool call was pending",
@@ -1250,5 +1245,10 @@ export const experimental_providerBridge = experimental_defineProviderBridge({
         process.exit(0);
       },
     );
+  },
+  start: (context) => {
+    scratchDir = join(context.tempDir, "pi");
+    scratchDirIsPrivate = false;
+    mkdirSync(scratchDir, { recursive: true });
   },
 });

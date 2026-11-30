@@ -20,10 +20,10 @@ import { PI_BRIDGE_SESSION_DIR_ENV } from "./session-paths.js";
 export const fakePiPath = fileURLToPath(new URL("./fake-pi-rpc.mjs", import.meta.url));
 
 export const FULL_PERMISSION_OPTIONS = {
-  permissionMode: "full",
-  permissionScope: "full",
   approvalReviewer: null,
   permissionEscalation: null,
+  permissionMode: "full",
+  permissionScope: "full",
 } as const;
 
 const INITIALIZE_ID = 100;
@@ -31,8 +31,8 @@ const FIRST_HARNESS_REQUEST_ID = 1_000_000;
 const RESPONSE_DEADLINE_MS = 60_000;
 
 const threadDeltaParamsSchema = z.object({
-  threadId: z.string(),
   deltas: z.array(z.record(z.string(), z.unknown())),
+  threadId: z.string(),
 });
 
 export interface StartFakePiBridgeOptions {
@@ -104,10 +104,26 @@ export async function startFakePiBridge(
   };
   let nextHarnessRequestId = FIRST_HARNESS_REQUEST_ID;
   const bridge: FakePiBridgeHarness = {
-    workspaceDir,
-    sessionDir,
+    deltasOf(threadId) {
+      return harness.messages
+        .filter((message) => message.method === "thread/delta")
+        .map((message) => threadDeltaParamsSchema.parse(message.params))
+        .filter((params) => params.threadId === threadId)
+        .flatMap((params) => params.deltas);
+    },
     messages: harness.messages,
-    takeMessages: harness.takeMessages,
+    readProcessLog() {
+      const lines = existsSync(processLogPath)
+        ? readFileSync(processLogPath, "utf8").split("\n").filter(Boolean)
+        : [];
+      const spawned: number[] = [];
+      const exited: number[] = [];
+      for (const line of lines) {
+        const [step, pid] = line.split(":");
+        (step === "spawn" ? spawned : exited).push(Number(pid));
+      }
+      return { exited, spawned };
+    },
     request(id, method, params) {
       const pending = (async () => {
         harness.sendRequest(id, method, params);
@@ -143,22 +159,47 @@ export async function startFakePiBridge(
       pendingRequests.add(pending);
       return pending.finally(() => pendingRequests.delete(pending));
     },
+    runningChildPids() {
+      return children.flatMap((child) =>
+        child.spawnargs.includes(fakePiPath) &&
+        child.pid !== undefined &&
+        child.exitCode === null &&
+        child.signalCode === null
+          ? [child.pid]
+          : [],
+      );
+    },
+    sessionDir,
     startThread(threadId, extra = {}) {
       nextHarnessRequestId += 1;
       return bridge.request(nextHarnessRequestId, "thread/start", {
-        threadId,
         cwd: workspaceDir,
         instructionMode: "append",
         options: FULL_PERMISSION_OPTIONS,
+        threadId,
         ...extra,
       });
     },
-    deltasOf(threadId) {
-      return harness.messages
-        .filter((message) => message.method === "thread/delta")
-        .map((message) => threadDeltaParamsSchema.parse(message.params))
-        .filter((params) => params.threadId === threadId)
-        .flatMap((params) => params.deltas);
+    takeMessages: harness.takeMessages,
+    async teardown() {
+      try {
+        await experimental_closeAllForTests();
+        await Promise.allSettled(pendingRequests);
+        await bridge.waitFor(
+          () => bridge.runningChildPids().length === 0,
+          "fake Pi processes to exit",
+        );
+      } finally {
+        childProcessChannel.unsubscribe(onChildProcess);
+        harness.restore();
+        vi.unstubAllEnvs();
+        await rm(workspaceDir, {
+          force: true,
+          maxRetries: 10,
+          recursive: true,
+          retryDelay: 100,
+        });
+      }
     },
     async waitFor(predicate, what) {
       const deadline = Date.now() + RESPONSE_DEADLINE_MS;
@@ -195,6 +236,14 @@ export async function startFakePiBridge(
         `a delta of ${threadId}`,
       );
     },
+    async waitForMessage(predicate, what) {
+      await bridge.waitFor(() => harness.messages.some(predicate), what);
+      const found = harness.messages.find(predicate);
+      if (found === undefined) {
+        throw new Error(`timed out waiting for ${what}`);
+      }
+      return found;
+    },
     async waitForTurnBoundary(threadId, since = 0) {
       await bridge.waitFor(
         () =>
@@ -206,64 +255,15 @@ export async function startFakePiBridge(
       );
       return bridge.deltasOf(threadId).length;
     },
-    async waitForMessage(predicate, what) {
-      await bridge.waitFor(() => harness.messages.some(predicate), what);
-      const found = harness.messages.find(predicate);
-      if (found === undefined) {
-        throw new Error(`timed out waiting for ${what}`);
-      }
-      return found;
-    },
-    readProcessLog() {
-      const lines = existsSync(processLogPath)
-        ? readFileSync(processLogPath, "utf8").split("\n").filter(Boolean)
-        : [];
-      const spawned: number[] = [];
-      const exited: number[] = [];
-      for (const line of lines) {
-        const [step, pid] = line.split(":");
-        (step === "spawn" ? spawned : exited).push(Number(pid));
-      }
-      return { spawned, exited };
-    },
-    runningChildPids() {
-      return children.flatMap((child) =>
-        child.spawnargs.includes(fakePiPath) &&
-        child.pid !== undefined &&
-        child.exitCode === null &&
-        child.signalCode === null
-          ? [child.pid]
-          : [],
-      );
-    },
-    async teardown() {
-      try {
-        await experimental_closeAllForTests();
-        await Promise.allSettled(pendingRequests);
-        await bridge.waitFor(
-          () => bridge.runningChildPids().length === 0,
-          "fake Pi processes to exit",
-        );
-      } finally {
-        childProcessChannel.unsubscribe(onChildProcess);
-        harness.restore();
-        vi.unstubAllEnvs();
-        await rm(workspaceDir, {
-          recursive: true,
-          force: true,
-          maxRetries: 10,
-          retryDelay: 100,
-        });
-      }
-    },
+    workspaceDir,
   };
   childProcessChannel.subscribe(onChildProcess);
   if (options.initialize) {
     try {
       await bridge.request(INITIALIZE_ID, "initialize", {
-        protocolVersion: 2,
         client: { name: "test", version: "0" },
         grammarVersions: [3, 3],
+        protocolVersion: 2,
       });
     } catch (error) {
       await bridge.teardown();

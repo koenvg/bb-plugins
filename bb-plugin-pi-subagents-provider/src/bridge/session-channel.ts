@@ -28,9 +28,9 @@ function parseSettlementReport(value: unknown): SettlementReport | null {
     return null;
   }
   return {
-    runId: value.runId,
-    leafId: value.leafId,
     event: { ...value.event },
+    leafId: value.leafId,
+    runId: value.runId,
   };
 }
 
@@ -81,7 +81,7 @@ export class PiSessionChannel {
         message.runId > 0 &&
         (message.previousSettlement === null ||
           (previousSettlement && previousSettlement.runId < message.runId))
-          ? { runId: message.runId, previousSettlement }
+          ? { previousSettlement, runId: message.runId }
           : null;
       const waiter = this.agentStartWaiter;
       if (waiter) {
@@ -178,18 +178,18 @@ export class PiSessionChannel {
         }, timeoutMs);
         timer.unref?.();
         const reply: ChannelReply = {
-          resolve: (result) => {
-            clearTimeout(timer);
-            resolve(result);
-          },
           reject: (error) => {
             clearTimeout(timer);
             reject(error);
           },
+          resolve: (result) => {
+            clearTimeout(timer);
+            resolve(result);
+          },
         };
         this.replies.set(id, reply);
         try {
-          this.send({ kind: "request", id, ...request });
+          this.send({ id, kind: "request", ...request });
         } catch (error) {
           this.replies.delete(id);
           reply.reject(error instanceof Error ? error : new Error(String(error)));
@@ -319,5 +319,5 @@ function createDeferred(): {
 } {
   const { promise, resolve, reject } = Promise.withResolvers<void>();
   void promise.catch(() => undefined);
-  return { promise, resolve, reject };
+  return { promise, reject, resolve };
 }

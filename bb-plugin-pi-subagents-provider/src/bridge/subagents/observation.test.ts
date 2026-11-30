@@ -14,43 +14,43 @@ import { restoreViewHistory } from "../../view-history.js";
 
 const sessionFile = "/owned/session.jsonl";
 const root = (state = "running", children: unknown[] = []) => ({
+  activity: { currentTool: "read" },
+  children,
   id: "run-1",
   kind: "subagent",
   label: "reviewer",
-  state,
   startedAt: 1000,
+  state,
   updatedAt: 2000,
-  activity: { currentTool: "read" },
-  children,
 });
-function receipt(runs: unknown[], omitted = { runs: 0, children: 0, byteLimitExceeded: false }) {
+function receipt(runs: unknown[], omitted = { byteLimitExceeded: false, children: 0, runs: 0 }) {
   return {
-    sessionId: "pi-session-1",
-    sessionFile,
     ping: {
-      version: 1,
-      methods: ["ping", "status"],
-      session: { sessionId: "pi-session-1", sessionFile },
       capabilities: {
-        status: true,
         asyncStatusSnapshot: { kind: "pi-subagents.async-status-snapshot", version: 1 },
-        statusProjection: { version: 1, untargeted: "in-memory-when-ready", targeted: "executor" },
+        status: true,
+        statusProjection: { targeted: "executor", untargeted: "in-memory-when-ready", version: 1 },
       },
+      methods: ["ping", "status"],
+      session: { sessionFile, sessionId: "pi-session-1" },
+      version: 1,
     },
+    sessionFile,
+    sessionId: "pi-session-1",
     status: {
       asyncSnapshot: {
-        kind: "pi-subagents.async-status-snapshot",
-        version: 1,
-        generatedAt: 3000,
         caps: {
-          maxRuns: 20,
           maxChildrenPerNode: 8,
           maxDepth: 3,
-          maxStringLength: 160,
+          maxRuns: 20,
           maxSerializedBytes: 32768,
+          maxStringLength: 160,
         },
+        generatedAt: 3000,
+        kind: "pi-subagents.async-status-snapshot",
         omitted,
         runs,
+        version: 1,
       },
     },
   };
@@ -65,18 +65,18 @@ function harness(
   const deltas: ThreadDelta[] = [];
   const events: ThreadEvent[] = [];
   const assembler = createAssembler({
-    providerId: "pi-subagents",
-    progressThrottleMs: 0,
     now: () => now,
+    progressThrottleMs: 0,
+    providerId: "pi-subagents",
   });
   const emit = (batch: readonly ThreadDelta[]) => {
     batch.forEach((delta) => threadDeltaSchema.parse(delta));
     deltas.push(...batch);
-    events.push(...assembler.assemble({ threadId: "thread-1", deltas: batch }));
+    events.push(...assembler.assemble({ deltas: batch, threadId: "thread-1" }));
   };
   const parentTurn = () =>
     emit([
-      { kind: "input.accepted", clientRequestId: "creq_ab23456789" },
+      { clientRequestId: "creq_ab23456789", kind: "input.accepted" },
       { kind: "turn.open" },
       { kind: "turn.boundary", status: "completed" },
     ]);
@@ -84,15 +84,15 @@ function harness(
     parentTurn();
   }
   const observation = createSubagentObservation({
-    sessionFile,
     canAttachNativeItem: () => anchored,
-    generation: 1,
-    now: () => now,
     emit,
+    generation: 1,
+    inspect,
+    now: () => now,
     reconcile: () => Promise.try(() => value),
     schedule: () => () => {},
+    sessionFile,
     view,
-    inspect,
   });
   const items = () =>
     events.flatMap((event) =>
@@ -103,12 +103,12 @@ function harness(
       anchored = true;
       parentTurn();
     },
-    observation,
-    events,
-    items,
+    assembler,
     deltas,
     emit,
-    assembler,
+    events,
+    items,
+    observation,
     set: (next: unknown) => {
       value = next;
     },
@@ -171,17 +171,17 @@ it("publishes one coherent unavailable state for equal no-anchor receipts and cl
   );
   const h = harness(view, false);
   h.observation.tool({
-    type: "tool_execution_end",
-    toolName: "subagent",
     result: {
       details: {
         mode: "single",
-        runId: "earlier-foreground",
         results: [
-          { index: 0, agent: "reader", task: "read", finalOutput: "accepted output", exitCode: 0 },
+          { agent: "reader", exitCode: 0, finalOutput: "accepted output", index: 0, task: "read" },
         ],
+        runId: "earlier-foreground",
       },
     },
+    toolName: "subagent",
+    type: "tool_execution_end",
   });
   await h.observation.refresh();
   expect(states).toHaveLength(1);
@@ -221,11 +221,11 @@ it("recaptures the terminal result when settlement arrives during an earlier ins
     );
     const { promise: first, resolve: finishFirst } = Promise.withResolvers<unknown>();
     const reply = (target: CaptureTarget, requestId: string, finalOutput?: string) => ({
-      kind: "pi-subagents.inspect-reply",
-      version: 1,
-      requestId,
       asyncId: target.asyncId,
+      kind: "pi-subagents.inspect-reply",
+      requestId,
       task: "owned task",
+      version: 1,
       ...(finalOutput === undefined ? {} : { finalOutput }),
     });
     const inspect = vi.fn((target: CaptureTarget, requestId: string): Promise<unknown> =>
@@ -234,7 +234,7 @@ it("recaptures the terminal result when settlement arrives during an earlier ins
       ),
     );
     h = harness(view, true, inspect);
-    h.set(receipt([{ ...root(), activity: { state: "needs_attention", currentTool: "bash" } }]));
+    h.set(receipt([{ ...root(), activity: { currentTool: "bash", state: "needs_attention" } }]));
     await h.observation.refresh();
     expect(inspect).toHaveBeenCalledTimes(1);
     h.set(receipt([root("complete")]));
@@ -275,11 +275,11 @@ describe("native single-run observation", () => {
     expect(h.items()).toHaveLength(1);
     const id = (h.items()[0] ?? missingValue("Expected h.items()[0]")).id;
     expect(h.items()[0]).toMatchObject({
-      type: "backgroundTask",
-      taskType: "local_subagent",
+      skipTranscript: false,
       status: "pending",
       taskStatus: "running",
-      skipTranscript: false,
+      taskType: "local_subagent",
+      type: "backgroundTask",
     });
     expect((h.items()[0] ?? missingValue("Expected h.items()[0]")).description).toContain(
       "reviewer",
@@ -296,9 +296,9 @@ describe("native single-run observation", () => {
     expect(h.items().filter((item) => item.status !== "pending")).toHaveLength(1);
     expect(h.items().at(-1)).toMatchObject({
       id,
+      skipTranscript: false,
       status: "completed",
       taskStatus: "completed",
-      skipTranscript: false,
     });
     expect(h.events.filter((e) => e.type === "turn/started")).toHaveLength(1);
   });
@@ -307,16 +307,16 @@ describe("native single-run observation", () => {
     const h = harness();
     const attentionRun = {
       ...root(),
+      activity: { currentTool: "bash", state: "needs_attention" },
       id: "run-2",
-      activity: { state: "needs_attention", currentTool: "bash" },
     };
     const latestItems = () => [...new Map(h.items().map((item) => [item.id, item])).values()];
     h.set(receipt([root(), attentionRun]));
     await h.observation.refresh();
     await h.observation.refresh();
     expect(latestItems()).toMatchObject([
-      { status: "pending", taskStatus: "running", skipTranscript: false },
-      { status: "pending", taskStatus: "running", skipTranscript: false },
+      { skipTranscript: false, status: "pending", taskStatus: "running" },
+      { skipTranscript: false, status: "pending", taskStatus: "running" },
     ]);
     const ids = latestItems().map((item) => item.id);
     expect(new Set(ids).size).toBe(2);
@@ -325,8 +325,8 @@ describe("native single-run observation", () => {
     await h.observation.refresh();
     await h.observation.refresh();
     expect(latestItems()).toMatchObject([
-      { id: ids[0], status: "completed", taskStatus: "completed", skipTranscript: false },
-      { id: ids[1], status: "pending", taskStatus: "running", skipTranscript: false },
+      { id: ids[0], skipTranscript: false, status: "completed", taskStatus: "completed" },
+      { id: ids[1], skipTranscript: false, status: "pending", taskStatus: "running" },
     ]);
     expect((latestItems()[1] ?? missingValue("Expected latestItems()[1]")).summary).toContain(
       "Last observed activity: Needs attention · Reported tool: bash",
@@ -336,8 +336,8 @@ describe("native single-run observation", () => {
     await h.observation.refresh();
     await h.observation.refresh();
     expect(latestItems()).toMatchObject([
-      { id: ids[0], status: "completed", taskStatus: "completed", skipTranscript: false },
-      { id: ids[1], status: "failed", taskStatus: "failed", skipTranscript: false },
+      { id: ids[0], skipTranscript: false, status: "completed", taskStatus: "completed" },
+      { id: ids[1], skipTranscript: false, status: "failed", taskStatus: "failed" },
     ]);
     expect(h.items().filter((item) => item.status !== "pending")).toHaveLength(2);
     expect(h.assembler.getOpenTurnId("thread-1")).toBeUndefined();
@@ -350,7 +350,7 @@ describe("native single-run observation", () => {
     await Array.fromAsync(
       [
         receipt([]),
-        receipt([root("complete")], { runs: 0, children: 1, byteLimitExceeded: false }),
+        receipt([root("complete")], { byteLimitExceeded: false, children: 1, runs: 0 }),
         { invalid: true },
       ],
       async (value) => {
@@ -382,11 +382,11 @@ describe("native single-run observation", () => {
         receipt([
           root(state, [
             {
+              activity: { currentTool: "bash", state: "needs_attention" },
               id: "child-1",
               kind: "subagent",
               label: "nested",
               state: "running",
-              activity: { state: "needs_attention", currentTool: "bash" },
             },
           ]),
         ]),
@@ -394,9 +394,9 @@ describe("native single-run observation", () => {
       await h.observation.refresh();
       const id = (h.items()[0] ?? missingValue("Expected h.items()[0]")).id;
       expect(h.items().at(-1)).toMatchObject({
+        skipTranscript: false,
         status: "pending",
         taskStatus: "running",
-        skipTranscript: false,
       });
       expect((h.items().at(-1) ?? missingValue("Expected h.items().at(-1)")).summary).toContain(
         "Live descendants last observed needing attention: 1",
@@ -404,8 +404,8 @@ describe("native single-run observation", () => {
       expect(view.snapshot().rows).toMatchObject([
         { state },
         {
-          state: "running",
           activity: "Last observed activity: Needs attention · Reported tool: bash",
+          state: "running",
         },
       ]);
       expect(new Set(h.items().map((item) => item.id)).size).toBe(1);
@@ -437,21 +437,21 @@ describe("native single-run observation", () => {
     await h.observation.refresh();
     const id = (h.items()[0] ?? missingValue("Expected h.items()[0]")).id;
     h.set(
-      receipt([{ ...root("paused"), activity: { state: "needs_attention", currentTool: "bash" } }]),
+      receipt([{ ...root("paused"), activity: { currentTool: "bash", state: "needs_attention" } }]),
     );
     await h.observation.refresh();
     await h.observation.refresh();
     expect(h.items().at(-1)).toMatchObject({
       id,
-      status: "interrupted",
-      taskStatus: "paused",
       skipTranscript: false,
+      status: "interrupted",
       summary:
         "paused; 1s; Last observed activity: Needs attention · Reported tool: bash; result not captured",
+      taskStatus: "paused",
     });
     expect(view.snapshot().rows[0]).toMatchObject({
-      state: "paused",
       activity: "Last observed activity: Needs attention · Reported tool: bash",
+      state: "paused",
     });
     expect(h.deltas.filter((delta) => delta.kind === "item.close")).toHaveLength(1);
     h.observation.dispose("release");
@@ -460,11 +460,11 @@ describe("native single-run observation", () => {
   it("keeps missing known descendants and correlates a promoted descendant root", async () => {
     const h = harness();
     const child = {
+      activity: { currentTool: "bash", state: "needs_attention" },
       id: "child-1",
       kind: "subagent",
       label: "nested",
       state: "running",
-      activity: { state: "needs_attention", currentTool: "bash" },
     };
     h.set(receipt([root("complete", [child])]));
     await h.observation.refresh();
@@ -483,9 +483,9 @@ describe("native single-run observation", () => {
   });
 
   it.each([
-    { runs: 0, children: 1, byteLimitExceeded: false },
-    { runs: 1, children: 0, byteLimitExceeded: false },
-    { runs: 0, children: 0, byteLimitExceeded: true },
+    { byteLimitExceeded: false, children: 1, runs: 0 },
+    { byteLimitExceeded: false, children: 0, runs: 1 },
+    { byteLimitExceeded: true, children: 0, runs: 0 },
   ])(
     "does not use empty snapshot coverage to settle an incomplete terminal run",
     async (omitted) => {
@@ -508,20 +508,20 @@ describe("native single-run observation", () => {
   it("accepts parent-scoped step IDs in a terminal root with a live nested run", async () => {
     const h = harness();
     const nested = (state: string) => ({
+      children: [{ id: "step:0", kind: "step", label: "inner step", state }],
       id: "nested-run",
       kind: "subagent",
       label: "nested",
       state,
-      children: [{ id: "step:0", kind: "step", label: "inner step", state }],
     });
     const tree = (state: string) =>
       root("complete", [
         {
+          children: [nested(state)],
           id: "step:0",
           kind: "step",
           label: "outer step",
           state: "complete",
-          children: [nested(state)],
         },
       ]);
     h.set(receipt([tree("running")]));
@@ -552,7 +552,7 @@ describe("native single-run observation", () => {
         receipt([root(), root()]),
         receipt([deep]),
         receipt([{ ...root(), id: "x".repeat(161) }]),
-        receipt([root()], { runs: -1, children: 0, byteLimitExceeded: false }),
+        receipt([root()], { byteLimitExceeded: false, children: 0, runs: -1 }),
       ],
       async (value) => {
         h.set(value);
@@ -600,10 +600,9 @@ describe("native single-run observation", () => {
     const deltas: ThreadDelta[] = [];
     let requests = 0;
     const observation = createSubagentObservation({
-      sessionFile,
+      emit: (batch) => deltas.push(...batch),
       generation: 2,
       now: () => 3000,
-      emit: (batch) => deltas.push(...batch),
       reconcile: () => {
         requests += 1;
         {
@@ -613,6 +612,7 @@ describe("native single-run observation", () => {
         }
       },
       schedule: () => () => {},
+      sessionFile,
     });
     const first = observation.refresh();
     void observation.refresh();
@@ -624,21 +624,21 @@ describe("native single-run observation", () => {
   });
   it("correlates foreground rows by run and stable index without native work", () => {
     const h = harness();
-    const row = (index: number) => ({ index, agent: `agent-${index}`, task: "owned task" });
+    const row = (index: number) => ({ agent: `agent-${index}`, index, task: "owned task" });
     for (const type of ["tool_execution_update", "tool_execution_end"]) {
       h.observation.tool({
-        type,
-        toolName: "subagent",
         partialResult: {
-          details: { mode: "parallel", runId: "fg-run", results: [row(4), row(1)] },
+          details: { mode: "parallel", results: [row(4), row(1)], runId: "fg-run" },
         },
-        result: { details: { mode: "parallel", runId: "fg-run", results: [row(1), row(4)] } },
+        result: { details: { mode: "parallel", results: [row(1), row(4)], runId: "fg-run" } },
+        toolName: "subagent",
+        type,
       });
     }
     h.observation.tool({
-      type: "tool_execution_update",
+      partialResult: { details: { results: [row(7), row(7)], runId: "fg-run" } },
       toolName: "subagent",
-      partialResult: { details: { runId: "fg-run", results: [row(7), row(7)] } },
+      type: "tool_execution_update",
     });
     expect(
       h.observation
@@ -652,14 +652,14 @@ describe("native single-run observation", () => {
   it("coalesces hint floods without delaying the first read", () => {
     const scheduled: (() => void)[] = [];
     const observation = createSubagentObservation({
-      sessionFile,
-      generation: 3,
       emit: () => {},
+      generation: 3,
       reconcile: () => Promise.try(() => receipt([])),
       schedule: (runRefresh) => {
         scheduled.push(runRefresh);
         return () => {};
       },
+      sessionFile,
     });
     for (let i = 0; i < 100; i += 1) {
       observation.hint();
@@ -675,20 +675,20 @@ it("keeps attention and long tools countable, then clears attention on the same 
     () => 3000,
   );
   const h = harness(view);
-  h.set(receipt([{ ...root(), activity: { state: "needs_attention", currentTool: "bash" } }]));
+  h.set(receipt([{ ...root(), activity: { currentTool: "bash", state: "needs_attention" } }]));
   await h.observation.refresh();
   const id = (h.items()[0] ?? missingValue("Expected h.items()[0]")).id;
   expect(h.items().at(-1)).toMatchObject({
     id,
-    status: "pending",
-    taskStatus: "running",
     skipTranscript: false,
+    status: "pending",
     summary:
       "running; 2s; Last observed activity: Needs attention · Reported tool: bash; result not captured",
+    taskStatus: "running",
   });
   expect(view.snapshot().rows[0]).toMatchObject({
-    state: "running",
     activity: "Last observed activity: Needs attention · Reported tool: bash",
+    state: "running",
   });
   h.time(1000000);
   await h.observation.refresh();
@@ -699,15 +699,15 @@ it("keeps attention and long tools countable, then clears attention on the same 
     "999s; Last observed activity: Needs attention",
   );
   expect(h.deltas.filter((delta) => delta.kind === "item.close")).toHaveLength(0);
-  h.set(receipt([{ ...root(), activity: { state: "active", currentTool: "read" } }]));
+  h.set(receipt([{ ...root(), activity: { currentTool: "read", state: "active" } }]));
   await h.observation.refresh();
   expect(h.items().at(-1)).toMatchObject({
     id,
-    status: "pending",
-    taskStatus: "running",
     skipTranscript: false,
+    status: "pending",
     summary:
       'running; 999s; Last observed activity: "active" · Reported tool: read; result not captured',
+    taskStatus: "running",
   });
   expect(
     (view.snapshot().rows[0] ?? missingValue("Expected view.snapshot().rows[0]")).activity,
@@ -717,13 +717,13 @@ it("keeps attention and long tools countable, then clears attention on the same 
   await h.observation.refresh();
   expect(h.items().at(-1)).toMatchObject({
     id,
+    skipTranscript: false,
     status: "completed",
     taskStatus: "completed",
-    skipTranscript: false,
   });
   expect(view.snapshot().rows[0]).toMatchObject({
-    state: "complete",
     activity: "Last reported tool: read",
+    state: "complete",
   });
   expect(h.deltas.filter((delta) => delta.kind === "item.close")).toHaveLength(1);
   h.observation.dispose("release");
@@ -735,22 +735,22 @@ it("recaptures an unchanged terminal exact run once when its file route becomes 
     const view = createViewStore(() => {});
     const inspect = vi.fn((target: CaptureTarget, requestId: string) =>
       Promise.try(() => ({
-        kind: "pi-subagents.inspect-reply",
-        version: 1,
-        requestId,
         asyncId: target.asyncId,
         finalOutput: "answer",
+        kind: "pi-subagents.inspect-reply",
+        requestId,
+        version: 1,
       })),
     );
     const resolveModel = vi.fn(() => Promise.try(() => undefined));
     const observation = createSubagentObservation({
-      sessionFile,
-      generation: 1,
-      reconcile: () => Promise.try(() => receipt([root("complete")])),
       emit() {},
-      view,
+      generation: 1,
       inspect,
+      reconcile: () => Promise.try(() => receipt([root("complete")])),
       resolveModel,
+      sessionFile,
+      view,
     });
     await observation.refresh();
     await vi.advanceTimersByTimeAsync(1);
@@ -758,8 +758,8 @@ it("recaptures an unchanged terminal exact run once when its file route becomes 
     expect(
       (view.snapshot().rows[0] ?? missingValue("Expected view.snapshot().rows[0]")).capture,
     ).toMatchObject({
-      status: "captured",
       finalOutput: "answer",
+      status: "captured",
     });
     observation.hint("run-1");
     await vi.advanceTimersByTimeAsync(1000);

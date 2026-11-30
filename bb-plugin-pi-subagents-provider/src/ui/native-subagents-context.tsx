@@ -16,17 +16,17 @@ export const NativeSubagentsContext = () => {
       return;
     }
     return bindNativeSubagents({
-      threadId,
+      open: (rowId) =>
+        openSubagentsTab(panel, {
+          params: rowId === null ? { overview: true } : { rowId },
+          tab: { availability: "action", context: { kind: "thread" }, id: "subagents" },
+        }),
       providerId,
       rows:
         !current.loading && !current.error && current.state?.availability === "available"
           ? current.state.rows
           : [],
-      open: (rowId) =>
-        openSubagentsTab(panel, {
-          tab: { id: "subagents", context: { kind: "thread" }, availability: "action" },
-          params: rowId === null ? { overview: true } : { rowId },
-        }),
+      threadId,
     });
   }, [threadId, providerId, current.state, current.loading, current.error, panel]);
   return null;

@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllEnvs());
 it("keeps a live thread's final viewer result after other threads fill the presentation cache", async () => {
   vi.stubEnv("FAKE_PI_SUBAGENT_PROTOCOL", "1");
   vi.stubEnv("FAKE_PI_VERSION", "1.0.0");
-  const harness = await startFakePiBridge({ prefix: "bb-pi-view-cache-", initialize: true });
+  const harness = await startFakePiBridge({ initialize: true, prefix: "bb-pi-view-cache-" });
   let requestId = 2000;
   try {
     const threadId = "thr_cache_original";
@@ -17,19 +17,19 @@ it("keeps a live thread's final viewer result after other threads fill the prese
       const otherId = `thr_cache_other_${index}`;
       const other = await harness.startThread(otherId);
       await harness.request((requestId += 1), "thread/stop", {
-        threadId: otherId,
-        providerThreadId: (other.result as { providerThreadId: string }).providerThreadId,
-        intent: "release",
         activeTurnId: null,
+        intent: "release",
+        providerThreadId: (other.result as { providerThreadId: string }).providerThreadId,
+        threadId: otherId,
       });
     }
     const since = harness.deltasOf(threadId).length;
     await harness.request((requestId += 1), "turn/start", {
-      threadId,
-      providerThreadId,
       clientRequestId: "creq_ab23456789",
-      input: [{ type: "text", text: "/observe-background", mentions: [] }],
+      input: [{ mentions: [], text: "/observe-background", type: "text" }],
       options: FULL_PERMISSION_OPTIONS,
+      providerThreadId,
+      threadId,
     });
     await harness.waitForTurnBoundary(threadId, since);
     const nativeComplete = (delta: Record<string, unknown>) => {
@@ -56,8 +56,8 @@ it("keeps a live thread's final viewer result after other threads fill the prese
     expect(deltas.some(finalCapture)).toBe(true);
     const state = parseViewState(deltas.filter(finalCapture).at(-1)?.payload);
     expect(state?.rows.find((row) => row.runId === "owned-run-1")).toMatchObject({
+      capture: { finalOutput: "Owned final answer", status: "captured" },
       state: "complete",
-      capture: { status: "captured", finalOutput: "Owned final answer" },
     });
   } finally {
     await harness.teardown();

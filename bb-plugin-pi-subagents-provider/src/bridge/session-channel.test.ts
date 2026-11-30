@@ -11,9 +11,9 @@ it("correlates out-of-order replies and clears their timeouts", async () => {
   const first = channel.request({ method: "leaf" });
   const second = channel.request({ method: "fork" });
   const [firstMessage, secondMessage] = send.mock.calls.map(([message]) => message);
-  channel.handle({ kind: "reply", id: "unknown", result: "ignored" });
-  channel.handle({ kind: "reply", id: secondMessage.id, result: "forked" });
-  channel.handle({ kind: "reply", id: firstMessage.id, error: "missing leaf" });
+  channel.handle({ id: "unknown", kind: "reply", result: "ignored" });
+  channel.handle({ id: secondMessage.id, kind: "reply", result: "forked" });
+  channel.handle({ error: "missing leaf", id: firstMessage.id, kind: "reply" });
   await expect(second).resolves.toBe("forked");
   await expect(first).rejects.toThrow("missing leaf");
   expect(vi.getTimerCount()).toBe(0);
@@ -28,14 +28,14 @@ it("times out unanswered requests and ignores late replies", async () => {
   await vi.advanceTimersByTimeAsync(100);
   await reply;
   channel.handle({
-    kind: "reply",
     id: (send.mock.calls[0] ?? missingValue("Expected send.mock.calls[0]"))[0].id,
+    kind: "reply",
     result: "late",
   });
   const next = channel.request({ method: "leaf" });
   channel.handle({
-    kind: "reply",
     id: (send.mock.calls[1] ?? missingValue("Expected send.mock.calls[1]"))[0].id,
+    kind: "reply",
     result: "current",
   });
   await expect(next).resolves.toBe("current");
@@ -113,13 +113,13 @@ it("disposes all waits and isolates a replacement child generation", async () =>
   const current = new PiSessionChannel(send);
   const result = current.request({ method: "leaf" });
   old.handle({
-    kind: "reply",
     id: (send.mock.calls[0] ?? missingValue("Expected send.mock.calls[0]"))[0].id,
+    kind: "reply",
     result: "stale",
   });
   current.handle({
-    kind: "reply",
     id: (send.mock.calls[0] ?? missingValue("Expected send.mock.calls[0]"))[0].id,
+    kind: "reply",
     result: "current",
   });
   await expect(result).resolves.toBe("current");

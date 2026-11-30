@@ -72,11 +72,11 @@ export function resolvePiLaunch(env: NodeJS.ProcessEnv): {
 } {
   const command = env[PI_BRIDGE_COMMAND_ENV];
   if (!command) {
-    return { command: "pi", args: [] };
+    return { args: [], command: "pi" };
   }
   const rawArgs = env[PI_BRIDGE_ARGS_ENV];
   if (!rawArgs) {
-    return { command, args: [] };
+    return { args: [], command };
   }
   const parsed: unknown = JSON.parse(rawArgs);
   if (
@@ -85,7 +85,7 @@ export function resolvePiLaunch(env: NodeJS.ProcessEnv): {
   ) {
     throw new Error(`${PI_BRIDGE_ARGS_ENV} must be a JSON array of strings`);
   }
-  return { command, args: parsed };
+  return { args: parsed, command };
 }
 
 export function buildPiChildEnv(overrides: Record<string, string>): NodeJS.ProcessEnv {
@@ -133,19 +133,19 @@ export class PiRpcChild {
       return promise;
     })();
     this.channel = new PiBridgeChannel({
-      onLine: (line) => this.handleChannelLine(line),
-      onOverflow: (bytes) => {
-        process.stderr.write(`pi bridge: dropped a ${bytes}-byte channel line\n`);
-      },
       onError: (error) => {
         this.stderrTail = `${this.stderrTail}pi bridge channel: ${error.message}\n`;
         this.kill();
       },
+      onLine: (line) => this.handleChannelLine(line),
+      onOverflow: (bytes) => {
+        process.stderr.write(`pi bridge: dropped a ${bytes}-byte channel line\n`);
+      },
     });
     try {
       this.child = experimental_spawnPortableProcess({
-        command: launch.command,
         args: [...launch.args, ...args.args],
+        command: launch.command,
         cwd: args.cwd,
         env: { ...args.env, ...this.channel.env },
         stdio: ["pipe", "pipe", "pipe"],
@@ -239,7 +239,7 @@ export class PiRpcChild {
                 reject(new Error(`pi did not answer ${String(command.type)} in time`));
               }, timeoutMs);
         timer?.unref?.();
-        this.pending.set(id, { resolve, reject, timer });
+        this.pending.set(id, { reject, resolve, timer });
         this.writeStdin(`${JSON.stringify({ ...command, id })}\n`);
       } catch (setupError) {
         reject(setupError);
@@ -293,7 +293,7 @@ export class PiRpcChild {
   }
 
   respondToExtensionUi(id: string | number, fields: Record<string, unknown>): void {
-    this.writeStdin(`${JSON.stringify({ type: "extension_ui_response", id, ...fields })}\n`);
+    this.writeStdin(`${JSON.stringify({ id, type: "extension_ui_response", ...fields })}\n`);
   }
 
   private endWriters(): void {
@@ -367,9 +367,9 @@ export class PiRpcChild {
       } else {
         this.writeStdin(
           `${JSON.stringify({
-            type: "extension_ui_response",
-            id: message.id,
             cancelled: true,
+            id: message.id,
+            type: "extension_ui_response",
           })}\n`,
         );
       }

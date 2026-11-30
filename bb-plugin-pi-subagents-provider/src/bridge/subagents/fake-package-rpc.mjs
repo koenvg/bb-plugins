@@ -6,12 +6,12 @@ import { join } from "node:path";
 export function fakePackageRpc(session, sendWidget) {
   const bus = new EventEmitter();
   const events = {
+    emit(name, value) {
+      bus.emit(name, value);
+    },
     on(name, handler) {
       bus.on(name, handler);
       return () => bus.off(name, handler);
-    },
-    emit(name, value) {
-      bus.emit(name, value);
     },
   };
   const modelFixture = process.env.FAKE_PI_SESSION_MODEL === "1";
@@ -19,23 +19,23 @@ export function fakePackageRpc(session, sendWidget) {
   let runs = [];
   let started = false;
   const capabilities = {
-    status: true,
     asyncStatusSnapshot: { kind: "pi-subagents.async-status-snapshot", version: 1 },
-    statusProjection: { version: 1, untargeted: "in-memory-when-ready", targeted: "executor" },
+    status: true,
+    statusProjection: { targeted: "executor", untargeted: "in-memory-when-ready", version: 1 },
   };
   const snapshot = () => ({
-    kind: "pi-subagents.async-status-snapshot",
-    version: 1,
-    generatedAt: Date.now(),
     caps: {
-      maxRuns: 20,
       maxChildrenPerNode: 8,
       maxDepth: 3,
-      maxStringLength: 160,
+      maxRuns: 20,
       maxSerializedBytes: 32768,
+      maxStringLength: 160,
     },
-    omitted: { runs: 0, children: 0, byteLimitExceeded: false },
+    generatedAt: Date.now(),
+    kind: "pi-subagents.async-status-snapshot",
+    omitted: { byteLimitExceeded: false, children: 0, runs: 0 },
     runs,
+    version: 1,
   });
   bus.on("subagents:rpc:v1:request", (request) => {
     if (!["ping", "status"].includes(request.method)) {
@@ -43,7 +43,7 @@ export function fakePackageRpc(session, sendWidget) {
     }
     const data =
       request.method === "ping"
-        ? { version: 1, methods: ["ping", "status"], capabilities, session: session() }
+        ? { capabilities, methods: ["ping", "status"], session: session(), version: 1 }
         : { asyncSnapshot: snapshot() };
     if (process.env.FAKE_PI_SUBAGENT_FOREIGN === "1" && request.method === "ping") {
       data.session.sessionFile = "/foreign/session.jsonl";
@@ -52,11 +52,11 @@ export function fakePackageRpc(session, sendWidget) {
       data.version = 2;
     }
     events.emit("subagents:rpc:v1:reply:" + request.requestId, {
-      version: 1,
-      requestId: request.requestId,
-      method: request.method,
-      success: true,
       data,
+      method: request.method,
+      requestId: request.requestId,
+      success: true,
+      version: 1,
     });
   });
   return {
@@ -65,30 +65,30 @@ export function fakePackageRpc(session, sendWidget) {
       const [, requestId, asyncId, childId] = message.split(/\s+/);
       const run = runs.find((r) => r.id === asyncId);
       const reply = {
-        kind: "pi-subagents.inspect-reply",
-        version: 1,
-        requestId,
         asyncId,
+        kind: "pi-subagents.inspect-reply",
+        requestId,
+        version: 1,
         ...(childId && childId !== "--lines" ? { childId } : {}),
         ...(process.env.FAKE_PI_INSPECTION_MISSING === "1"
           ? { error: { code: "not_found", message: "Owned result artifact is missing" } }
           : {
+              messages: [{ kind: "text", role: "assistant", text: "Read the owned fixture" }],
               status: run?.state,
               task: "Review owned fixture files",
-              messages: [{ role: "assistant", kind: "text", text: "Read the owned fixture" }],
               ...(run?.state === "complete" ? { finalOutput: "Owned final answer" } : {}),
-              truncated: { task: false, messages: 0, finalOutput: false },
+              truncated: { finalOutput: false, messages: 0, task: false },
             }),
       };
       sendWidget({
-        type: "extension_ui_request",
         method: "setWidget",
+        type: "extension_ui_request",
         widgetKey: "subagent-inspect",
         widgetLines: ["PI_SUBAGENT_INSPECT_JSON:" + JSON.stringify(reply)],
       });
       sendWidget({
-        type: "extension_ui_request",
         method: "setWidget",
+        type: "extension_ui_request",
         widgetKey: "subagent-inspect",
       });
     },
@@ -100,47 +100,47 @@ export function fakePackageRpc(session, sendWidget) {
       const start = Date.now();
       runs = [
         {
+          activity: { currentTool: "read" },
           id: runId,
           kind: "subagent",
           label: "owned fake reviewer",
-          state: "running",
           startedAt: start,
+          state: "running",
           updatedAt: start,
-          activity: { currentTool: "read" },
         },
       ];
       const root =
         session().sessionFile.replace(/\.jsonl$/, "") + "/22222222-2222-4222-8222-222222222222";
       if (modelFixture) {
-        mkdirSync(root, { recursive: true, mode: 0o700 });
+        mkdirSync(root, { mode: 0o700, recursive: true });
       }
       events.emit(
         "subagent:async-started",
         modelFixture
           ? {
               id: runId,
-              sessionId: session().sessionFile,
               mode: "single",
-              sessionRoot: root,
               nestedRoute: {
-                rootRunId: "22222222-2222-4222-8222-222222222222",
-                eventSink: "/owned-route/events",
-                controlInbox: "/owned-route/controls",
                 capabilityToken: "33333333-3333-4333-8333-333333333333",
+                controlInbox: "/owned-route/controls",
+                eventSink: "/owned-route/events",
+                rootRunId: "22222222-2222-4222-8222-222222222222",
               },
+              sessionId: session().sessionFile,
+              sessionRoot: root,
             }
           : { asyncId: runId },
       );
       sendWidget({
-        type: "extension_ui_request",
         method: "setWidget",
+        type: "extension_ui_request",
         widgetKey: "subagent-async",
         widgetLines: ["PI_SUBAGENT_ASYNC_JSON:" + JSON.stringify(snapshot())],
       });
       if (process.env.FAKE_PI_SUBAGENT_HOLD !== "1") {
         setTimeout(
           () => {
-            runs = [{ ...runs[0], state: "complete", endedAt: Date.now(), updatedAt: Date.now() }];
+            runs = [{ ...runs[0], endedAt: Date.now(), state: "complete", updatedAt: Date.now() }];
             if (modelFixture) {
               events.emit("subagent:child-status", {});
               setTimeout(() => {
@@ -149,35 +149,35 @@ export function fakePackageRpc(session, sendWidget) {
                 const timestamp = new Date(start).toISOString();
                 const entries = [
                   {
+                    cwd: root,
+                    id: "scripted-child",
+                    parentSession: session().sessionFile,
+                    timestamp,
                     type: "session",
                     version: 3,
-                    id: "scripted-child",
-                    timestamp,
-                    cwd: root,
-                    parentSession: session().sessionFile,
                   },
                   {
-                    type: "message",
                     id: "assistant",
-                    parentId: null,
-                    timestamp,
                     message: {
-                      role: "assistant",
-                      content: [{ type: "text", text: "Owned fixture output" }],
                       api: "fixture-api",
-                      provider: "scripted-child-provider",
+                      content: [{ text: "Owned fixture output", type: "text" }],
                       model: "scripted-child-actual",
+                      provider: "scripted-child-provider",
+                      role: "assistant",
                       stopReason: "stop",
                       timestamp: start,
                       usage: {
-                        input: 0,
-                        output: 1,
                         cacheRead: 0,
                         cacheWrite: 0,
+                        cost: { cacheRead: 0, cacheWrite: 0, input: 0, output: 0, total: 0 },
+                        input: 0,
+                        output: 1,
                         totalTokens: 1,
-                        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
                       },
                     },
+                    parentId: null,
+                    timestamp,
+                    type: "message",
                   },
                 ];
                 writeFileSync(
@@ -187,22 +187,22 @@ export function fakePackageRpc(session, sendWidget) {
                 );
                 const now = Date.now();
                 const completion = {
-                  runId,
-                  sessionId: session().sessionFile,
-                  mode: "single",
-                  success: true,
-                  state: "complete",
-                  timestamp: now,
                   durationMs: now - start,
+                  mode: "single",
                   results: [
                     {
-                      index: 0,
                       context: "fresh",
-                      success: true,
+                      index: 0,
                       sessionFile: file,
                       sessionPath: file,
+                      success: true,
                     },
                   ],
+                  runId,
+                  sessionId: session().sessionFile,
+                  state: "complete",
+                  success: true,
+                  timestamp: now,
                 };
                 events.emit("subagent:async-complete", completion);
                 events.emit("subagent:async-complete", completion);

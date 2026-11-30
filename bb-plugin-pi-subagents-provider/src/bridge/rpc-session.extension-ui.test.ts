@@ -36,12 +36,12 @@ it("auto-cancels extension dialogs in a helper session without a UI handler", as
   const session = new PiRpcSession(
     {
       cwd: dir,
-      sessionFilePath: join(dir, "session.jsonl"),
-      sessionDir: dir,
-      scratchDir: dir,
       extensionPath: join(dir, "extension.mjs"),
-      recordThreadId: "thr_helper_ui",
       noSession: true,
+      recordThreadId: "thr_helper_ui",
+      scratchDir: dir,
+      sessionDir: dir,
+      sessionFilePath: join(dir, "session.jsonl"),
     },
     () => Promise.resolve({ content: "", isError: true }),
     () => undefined,
@@ -50,9 +50,9 @@ it("auto-cancels extension dialogs in a helper session without a UI handler", as
   try {
     await session.start();
     expect(JSON.parse(readFileSync(log, "utf8"))).toEqual({
-      type: "extension_ui_response",
-      id: "ui-helper",
       cancelled: true,
+      id: "ui-helper",
+      type: "extension_ui_response",
     });
   } finally {
     try {
@@ -60,9 +60,9 @@ it("auto-cancels extension dialogs in a helper session without a UI handler", as
     } finally {
       vi.unstubAllEnvs();
       await rm(dir, {
-        recursive: true,
         force: true,
         maxRetries: 10,
+        recursive: true,
         retryDelay: 100,
       });
     }

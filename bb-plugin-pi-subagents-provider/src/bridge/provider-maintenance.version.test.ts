@@ -19,7 +19,7 @@ afterEach(async () => {
   await Promise.all(
     temporaryDirectories
       .splice(0)
-      .map((directory) => rm(directory, { recursive: true, force: true })),
+      .map((directory) => rm(directory, { force: true, recursive: true })),
   );
 });
 
@@ -34,36 +34,36 @@ describe("Pi version probe", () => {
       'if (process.argv[1] !== "--version") process.exit(2); process.stdout.write("0.85.1\\n");',
     );
     expect(await probePiVersion()).toEqual({
-      version: "0.85.1",
       failure: null,
+      version: "0.85.1",
     });
     expect(await getPiInstallGate()).toEqual({
-      ok: true,
       installedVersion: "0.85.1",
+      ok: true,
     });
   });
 
   it("reports a non-zero exit even when stdout contains a version", async () => {
     configureNodeProbe('process.stdout.write("0.85.1\\n"); process.exit(2);');
     expect(await probePiVersion()).toMatchObject({
-      version: null,
       failure: expect.stringContaining("exited with 2"),
+      version: null,
     });
   });
 
   it("does not interpret stderr as a successful version response", async () => {
     configureNodeProbe('process.stderr.write("0.85.1\\n");');
     expect(await probePiVersion()).toMatchObject({
-      version: null,
       failure: expect.stringContaining("printed no version"),
+      version: null,
     });
   });
 
   it("retains the 15 s timeout even when the child prints a version", async () => {
     configureNodeProbe('process.stdout.write("0.85.1\\n"); setInterval(() => {}, 1000);');
     expect(await probePiVersion()).toMatchObject({
-      version: null,
       failure: expect.stringContaining("timed out after 15 s"),
+      version: null,
     });
   }, 25_000);
 
@@ -73,8 +73,8 @@ describe("Pi version probe", () => {
     vi.stubEnv(PI_BRIDGE_COMMAND_ENV, path.join(root, "missing-pi"));
     vi.stubEnv(PI_BRIDGE_ARGS_ENV, "[]");
     expect(await probePiVersion()).toMatchObject({
-      version: null,
       failure: expect.stringContaining("exited with ENOENT"),
+      version: null,
     });
   });
 
@@ -101,16 +101,16 @@ describe("Pi version probe", () => {
       vi.stubEnv(PI_BRIDGE_COMMAND_ENV, "pi");
       vi.stubEnv(PI_BRIDGE_ARGS_ENV, "[]");
       expect(await probePiVersion()).toEqual({
-        version: "0.85.1",
         failure: null,
+        version: "0.85.1",
       });
       expect(await getPiInstallGate()).toEqual({
-        ok: true,
         installedVersion: "0.85.1",
+        ok: true,
       });
       expect(await getPiProviderInstallationStatus(false)).toMatchObject({
-        executablePath: path.join(root, "pi.cmd"),
         currentVersion: "0.85.1",
+        executablePath: path.join(root, "pi.cmd"),
       });
     },
   );

@@ -32,67 +32,21 @@ export function fakeSpeedRuntime(models, emit) {
       models: models
         .filter((m) => m.provider === "openai-codex")
         .map((m) => ({
+          service_tiers: (fixture.tiers ?? []).map((id) => ({ description: "Uses 2x usage.", id })),
           slug: m.id,
-          service_tiers: (fixture.tiers ?? []).map((id) => ({ id, description: "Uses 2x usage." })),
         })),
     });
   };
   return {
-    registry: {
-      async refresh() {
-        return { aborted: false, errors: new Map() };
-      },
-      find: (provider, id) => models.find((m) => m.provider === provider && m.id === id),
-      getRegisteredNativeProvider: () => registered,
-      getRegisteredProviderConfig: () => undefined,
-      getProvider: () =>
-        registered ?? {
-          id: "openai-codex",
-          stream() {},
-          streamSimple(model, context, options) {
-            if (state().nativeGuardFailure === "account-changed") {
-              accountOverride = "changed-at-payload";
-            }
-            return nativeSimple(model, context, options);
-          },
-        },
-      isUsingOAuth: () => !state().missingAuth,
-      getApiKeyAndHeaders: async () => {
-        const claims = {
-          "https://api.openai.com/auth": {
-            chatgpt_account_id: accountOverride ?? state().account ?? "fixture-account",
-          },
-        };
-        return {
-          ok: true,
-          apiKey: `fixture.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.signature`,
-        };
-      },
-    },
-    async runNativeFailure(model, text) {
-      if (!state().nativeGuardFailure) {
+    appendUserMessage(context, text) {
+      if (!state().unflushedSessionManager) {
         return;
       }
-      nativeSimple ??= (await import("@earendil-works/pi-ai/api/openai-codex-responses"))
-        .streamSimple;
-      const { apiKey } = await this.registry.getApiKeyAndHeaders();
-      return registered
-        .streamSimple(
-          { ...model, maxTokens: 4096, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } },
-          { messages: [{ role: "user", content: text, timestamp: Date.now() }] },
-          {
-            apiKey,
-            transport: "sse",
-            ...(state().nativeGuardFailure === "provider-error"
-              ? {
-                  onPayload() {
-                    throw new Error("Unrelated provider error: Select /speed default.");
-                  },
-                }
-              : {}),
-          },
-        )
-        .result();
+      context.sessionManager.appendMessage({
+        content: [{ text, type: "text" }],
+        role: "user",
+        timestamp: Date.now(),
+      });
     },
     async prepareSessionManager(context) {
       if (!state().realSessionManager) {
@@ -116,24 +70,70 @@ export function fakeSpeedRuntime(models, emit) {
         context.sessionManager = existing;
       }
     },
-    appendUserMessage(context, text) {
-      if (!state().unflushedSessionManager) {
-        return;
-      }
-      context.sessionManager.appendMessage({
-        role: "user",
-        content: [{ type: "text", text }],
-        timestamp: Date.now(),
-      });
-    },
     register(provider) {
       registered = provider;
     },
-    ui: {
-      setStatus() {},
-      notify(message) {
-        emit({ type: "extension_ui_request", id: "speed-notification", method: "notify", message });
+    registry: {
+      find: (provider, id) => models.find((m) => m.provider === provider && m.id === id),
+      getApiKeyAndHeaders: async () => {
+        const claims = {
+          "https://api.openai.com/auth": {
+            chatgpt_account_id: accountOverride ?? state().account ?? "fixture-account",
+          },
+        };
+        return {
+          apiKey: `fixture.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.signature`,
+          ok: true,
+        };
       },
+      getProvider: () =>
+        registered ?? {
+          id: "openai-codex",
+          stream() {},
+          streamSimple(model, context, options) {
+            if (state().nativeGuardFailure === "account-changed") {
+              accountOverride = "changed-at-payload";
+            }
+            return nativeSimple(model, context, options);
+          },
+        },
+      getRegisteredNativeProvider: () => registered,
+      getRegisteredProviderConfig: () => undefined,
+      isUsingOAuth: () => !state().missingAuth,
+      async refresh() {
+        return { aborted: false, errors: new Map() };
+      },
+    },
+    async runNativeFailure(model, text) {
+      if (!state().nativeGuardFailure) {
+        return;
+      }
+      nativeSimple ??= (await import("@earendil-works/pi-ai/api/openai-codex-responses"))
+        .streamSimple;
+      const { apiKey } = await this.registry.getApiKeyAndHeaders();
+      return registered
+        .streamSimple(
+          { ...model, cost: { cacheRead: 0, cacheWrite: 0, input: 0, output: 0 }, maxTokens: 4096 },
+          { messages: [{ content: text, role: "user", timestamp: Date.now() }] },
+          {
+            apiKey,
+            transport: "sse",
+            ...(state().nativeGuardFailure === "provider-error"
+              ? {
+                  onPayload() {
+                    throw new Error("Unrelated provider error: Select /speed default.");
+                  },
+                }
+              : {}),
+          },
+        )
+        .result();
+    },
+    ui: {
+      notify(message) {
+        emit({ id: "speed-notification", message, method: "notify", type: "extension_ui_request" });
+      },
+      setStatus() {},
     },
   };
 }

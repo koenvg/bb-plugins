@@ -5,13 +5,13 @@ import { buildPiSessionParams, buildPiTurnOptions } from "./session-params.js";
 
 const codex = {
   id: "gpt-5.5",
+  input: ["text"],
   name: "GPT",
   provider: "openai-codex",
-  input: ["text"],
   reasoning: true,
   supportedThinkingLevels: ["low", "medium", "high"],
 };
-const fast = { id: "fast", label: "Fast", description: "Increased usage" };
+const fast = { description: "Increased usage", id: "fast", label: "Fast" };
 
 describe("Pi with subagents speed contract", () => {
   it("declares speed only for this provider", () => {
@@ -64,22 +64,22 @@ describe("Pi with subagents speed contract", () => {
 
   it("carries the saved tier separately from reasoning and defaults old sessions", () => {
     const params = buildPiSessionParams({
-      threadId: "thread",
       cwd: "/workspace",
       instructionMode: "append",
       options: { model: "openai-codex/gpt-5.5", reasoningLevel: "high", serviceTier: "fast" },
+      threadId: "thread",
     });
     expect(params).toMatchObject({ serviceTier: "fast", thinkingLevel: "high" });
-    expect(buildPiTurnOptions({ serviceTier: "default", reasoningLevel: "low" })).toMatchObject({
+    expect(buildPiTurnOptions({ reasoningLevel: "low", serviceTier: "default" })).toMatchObject({
       serviceTier: "default",
       thinkingLevel: "low",
     });
     expect(
       buildPiSessionParams({
-        threadId: "thread",
         cwd: "/workspace",
         instructionMode: "append",
         options: {},
+        threadId: "thread",
       }).serviceTier,
     ).toBe("default");
   });

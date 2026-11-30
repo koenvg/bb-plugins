@@ -33,12 +33,12 @@ export type CheckResult =
       head?: string;
     };
 export const limits = {
-  requests: 256,
-  pages: 20,
   commits: 2000,
-  filesPerCommit: 3000,
   durationMs: 90_000,
+  filesPerCommit: 3000,
+  pages: 20,
   requestMs: 10_000,
+  requests: 256,
 };
 const shaPattern = /^[0-9a-f]{40}$/;
 // oxlint-disable-next-line eslint/no-control-regex -- Reject control bytes in untrusted upstream identifiers and paths.
@@ -84,10 +84,10 @@ export function parseBaseline(value: unknown): Baseline {
     throw new Error("Missing or invalid committed baseline");
   }
   return {
-    schemaVersion: 1,
-    repository: b.repository,
     branch: b.branch,
+    repository: b.repository,
     revision: sha(b.revision),
+    schemaVersion: 1,
     sourcePath: repoPath(b.sourcePath),
     watchedContractPaths: b.watchedContractPaths.map(repoPath),
   };
@@ -322,10 +322,10 @@ export async function checkUpstream(
       }
     });
     return {
-      status: changes.length ? "review-required" : "no-relevant-change",
       baseline,
-      head,
       changes,
+      head,
+      status: changes.length ? "review-required" : "no-relevant-change",
     };
   } catch (error) {
     const reason =
@@ -333,9 +333,9 @@ export async function checkUpstream(
         ? error.message
         : "Missing or invalid baseline or upstream data";
     return {
-      status: "inconclusive",
       reason,
       stage,
+      status: "inconclusive",
       ...(baseline ? { baseline } : {}),
       ...(head ? { head } : {}),
     };
@@ -378,10 +378,24 @@ export function runOutput(result: CheckResult): {
   stderr: string;
 } {
   if (result.status === "no-relevant-change") {
-    return { exitCode: 0, stdout: "", stderr: "" };
+    return { exitCode: 0, stderr: "", stdout: "" };
   }
+  // Keep the CLI report's serialized field order independent of the result object's order.
   if (result.status === "inconclusive") {
-    return { exitCode: 1, stdout: "", stderr: `${JSON.stringify(result)}\n` };
+    const report = Object.fromEntries([
+      ["status", result.status],
+      ["reason", result.reason],
+      ["stage", result.stage],
+      ["baseline", result.baseline],
+      ["head", result.head],
+    ]);
+    return { exitCode: 1, stderr: `${JSON.stringify(report)}\n`, stdout: "" };
   }
-  return { exitCode: 0, stdout: `${JSON.stringify(result)}\n`, stderr: "" };
+  const report = Object.fromEntries([
+    ["status", result.status],
+    ["baseline", result.baseline],
+    ["head", result.head],
+    ["changes", result.changes],
+  ]);
+  return { exitCode: 0, stderr: "", stdout: `${JSON.stringify(report)}\n` };
 }

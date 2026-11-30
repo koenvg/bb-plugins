@@ -2,19 +2,19 @@ import { expect, it, vi } from "vitest";
 import { createInspectionChannel, INSPECTION_PREFIX } from "./inspection-channel.js";
 
 const target = {
+  asyncId: "owned-run",
+  generation: 1,
   id: "row",
   kind: "subagent" as const,
-  asyncId: "owned-run",
-  sessionId: "pi",
   sessionFile: "/owned/session",
-  generation: 1,
+  sessionId: "pi",
 };
-const context = { sessionId: "pi", sessionFile: "/owned/session", command: true, guard: true };
+const context = { command: true, guard: true, sessionFile: "/owned/session", sessionId: "pi" };
 it("checks capability and session before command dispatch without a prompt fallback", async () => {
   const command = vi.fn(() => Promise.resolve({ disposition: "handled" }));
   const q = createInspectionChannel({
-    context: () => Promise.try(() => ({ ...context, command: false })),
     command,
+    context: () => Promise.try(() => ({ ...context, command: false })),
     current: () => true,
   });
   await expect(q.inspect(target, "req")).rejects.toThrow("capability");
@@ -22,19 +22,19 @@ it("checks capability and session before command dispatch without a prompt fallb
 });
 it("requires handled acknowledgement and a correlated widget in the same session", async () => {
   const q = createInspectionChannel({
-    context: () => Promise.try(() => context),
     command: () =>
       Promise.try(() => {
         q.widget({
           method: "setWidget",
           widgetKey: "subagent-inspect",
           widgetLines: [
-            INSPECTION_PREFIX + JSON.stringify({ requestId: "req", asyncId: "owned-run" }),
+            INSPECTION_PREFIX + JSON.stringify({ asyncId: "owned-run", requestId: "req" }),
           ],
         });
         q.widget({ method: "setWidget", widgetKey: "subagent-inspect" });
         return { disposition: "handled" };
       }),
+    context: () => Promise.try(() => context),
     current: () => true,
   });
   await expect(q.inspect(target, "req")).resolves.toMatchObject({ requestId: "req" });
@@ -45,7 +45,6 @@ it("requires handled acknowledgement and a correlated widget in the same session
 it("ignores foreign request IDs, rejects started prompts and invalidates replacement replies", async () => {
   let current = context;
   const q = createInspectionChannel({
-    context: () => Promise.try(() => current),
     command: () =>
       Promise.try(() => {
         q.widget({
@@ -57,18 +56,19 @@ it("ignores foreign request IDs, rejects started prompts and invalidates replace
           method: "setWidget",
           widgetKey: "subagent-inspect",
           widgetLines: [
-            INSPECTION_PREFIX + JSON.stringify({ requestId: "req", asyncId: "owned-run" }),
+            INSPECTION_PREFIX + JSON.stringify({ asyncId: "owned-run", requestId: "req" }),
           ],
         });
         current = { ...context, sessionId: "replacement" };
         return { disposition: "handled" };
       }),
+    context: () => Promise.try(() => current),
     current: () => true,
   });
   await expect(q.inspect(target, "req")).rejects.toThrow("replaced");
   const wrong = createInspectionChannel({
-    context: () => Promise.try(() => context),
     command: () => Promise.resolve({ disposition: "started" }),
+    context: () => Promise.try(() => context),
     current: () => true,
   });
   await expect(wrong.inspect(target, "r")).rejects.toThrow("not confirmed handled");
@@ -78,8 +78,8 @@ it("bounds timeout and concurrent preflights, and cancels an awaiting widget on 
   vi.useFakeTimers();
   try {
     const q = createInspectionChannel({
-      context: () => Promise.try(() => context),
       command: () => Promise.resolve({ disposition: "handled" }),
+      context: () => Promise.try(() => context),
       current: () => true,
     });
     const first = q.inspect(target, "r");
@@ -89,8 +89,8 @@ it("bounds timeout and concurrent preflights, and cancels an awaiting widget on 
     await rejected;
     q.dispose();
     const next = createInspectionChannel({
-      context: () => Promise.try(() => context),
       command: () => Promise.resolve({ disposition: "handled" }),
+      context: () => Promise.try(() => context),
       current: () => true,
     });
     const p = next.inspect(target, "x");
@@ -108,14 +108,14 @@ it("does not dispatch a private command after a child epoch changes during conte
   let epoch = {};
   const command = vi.fn();
   const channel = createInspectionChannel({
-    current: () => true,
-    epoch: () => epoch,
+    command,
     context: () =>
       Promise.try(() => {
         epoch = {};
         return context;
       }),
-    command,
+    current: () => true,
+    epoch: () => epoch,
   });
   await expect(channel.inspect(target, "req")).rejects.toThrow("replaced");
   expect(command).not.toHaveBeenCalled();

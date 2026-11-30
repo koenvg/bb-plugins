@@ -21,31 +21,31 @@ beforeEach(() => {
 
 const panelContext = { environment: null };
 const state = {
-  kind: "pi-subagents-view",
-  version: 1,
-  updatedAt: 1,
   availability: "available",
-  reason: "",
+  kind: "pi-subagents-view",
   omitted: 0,
+  reason: "",
   rows: [
     {
-      id: "owned",
-      runId: "r",
-      sessionId: "pi",
+      capture: { capturedAt: 1, finalOutput: "accepted answer", status: "captured" },
       generation: 1,
-      source: "foreground",
+      id: "owned",
+      incomplete: false,
       kind: "subagent",
       label: "reviewer",
-      state: "complete",
-      incomplete: false,
       observedAt: 1,
-      capture: { status: "captured", capturedAt: 1, finalOutput: "accepted answer" },
+      runId: "r",
+      sessionId: "pi",
+      source: "foreground",
+      state: "complete",
     },
   ],
+  updatedAt: 1,
+  version: 1,
 };
 const event = (kind: string, payload: unknown) => ({
-  type: "thread/extensionState/updated",
   data: { kind, payload },
+  type: "thread/extensionState/updated",
 });
 afterEach(() => {
   cleanup();
@@ -60,10 +60,10 @@ it("uses the public event list, filters its qualified kind and restores accepted
   fireEvent.click(await first.findByRole("button", { name: /reviewer.*Entry/ }));
   await waitFor(() => expect(first.getByText("accepted answer")).toBeDefined());
   expect((h.list.mock.calls[0] ?? missingValue("Expected h.list.mock.calls[0]"))[0]).toMatchObject({
+    limit: "64",
+    order: "desc",
     threadId: "owned-thread",
     types: ["thread/extensionState/updated"],
-    order: "desc",
-    limit: "64",
   });
   const signal = (h.list.mock.calls[0] ?? missingValue("Expected h.list.mock.calls[0]"))[0]
     .signal as AbortSignal;
@@ -73,7 +73,7 @@ it("uses the public event list, filters its qualified kind and restores accepted
     ...state,
     rows: state.rows.map((row) => ({
       ...row,
-      capture: { status: "unavailable", capturedAt: 2, reason: "Artifact missing" },
+      capture: { capturedAt: 2, reason: "Artifact missing", status: "unavailable" },
     })),
   };
   h.list.mockResolvedValue([
@@ -110,11 +110,11 @@ it("shows unsupported stored state rather than accepting it as an empty success"
 
 const background = {
   ...(state.rows[0] ?? missingValue("Expected state.rows[0]")),
+  capture: { capturedAt: 1, finalOutput: "background answer", status: "captured" },
   id: "background-owned",
+  label: "Builder",
   runId: "bg",
   source: "background",
-  label: "Builder",
-  capture: { status: "captured", capturedAt: 1, finalOutput: "background answer" },
 };
 it("selects a requested background root after loading and keeps manual selection across refresh", async () => {
   vi.useFakeTimers();
@@ -245,14 +245,14 @@ it("retains task attribution when its event leaves the window without replacing 
   try {
     const current = {
       ...background,
-      id: '["pi","background","bg","step:0"]',
-      runId: "step:0",
-      kind: "step",
       capture: {
-        status: "captured",
         capturedAt: 2,
-        messages: [{ role: "assistant", kind: "toolCall", name: "read", text: "synthetic input" }],
+        messages: [{ kind: "toolCall", name: "read", role: "assistant", text: "synthetic input" }],
+        status: "captured",
       },
+      id: '["pi","background","bg","step:0"]',
+      kind: "step",
+      runId: "step:0",
     };
     const payload = (rows: unknown[]) =>
       event("pi-subagents-provider/pi-subagents-view", { ...state, rows });
@@ -305,7 +305,7 @@ it("retains task attribution when its event leaves the window without replacing 
         missingValue("Expected a non-null value")
       ).textContent,
     ).toBe("Original task attribution");
-    expect(view.getByRole("button", { name: /Original task attribution/, hidden: true })).toBe(
+    expect(view.getByRole("button", { hidden: true, name: /Original task attribution/ })).toBe(
       selected,
     );
     expect(view.getByRole("region", { name: "Captured conversation" })).toBe(reader);
@@ -340,7 +340,7 @@ it("clears retained attribution on thread changes and ignores a late reply from 
         rows: [
           {
             ...background,
-            capture: { status: "captured", capturedAt: 1, ...(task ? { task } : {}) },
+            capture: { capturedAt: 1, status: "captured", ...(task ? { task } : {}) },
           },
         ],
       }),

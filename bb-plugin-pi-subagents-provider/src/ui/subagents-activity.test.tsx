@@ -18,20 +18,20 @@ it("shows projected attention and tool in overview and the visible detail header
     () => {},
     () => 100000,
   );
-  const owner = { sessionId: "synthetic-session", sessionFile: "/synthetic", generation: 1 };
+  const owner = { generation: 1, sessionFile: "/synthetic", sessionId: "synthetic-session" };
   const observe = (
     state: "running" | "complete",
     activity: { state: string; currentTool: string },
   ) => {
     store.background(
       owner,
-      [{ id: "attention", label: "Review", kind: "subagent", state, activity }],
+      [{ activity, id: "attention", kind: "subagent", label: "Review", state }],
       false,
     );
     return store.snapshot();
   };
   const view = render(
-    <SubagentsView state={observe("running", { state: "needs_attention", currentTool: "bash" })} />,
+    <SubagentsView state={observe("running", { currentTool: "bash", state: "needs_attention" })} />,
   );
   const overview = view.getByRole("navigation", { name: "Observed children" });
   const activity = "Last observed activity: Needs attention · Reported tool: bash";
@@ -53,7 +53,7 @@ it("shows projected attention and tool in overview and the visible detail header
   expect(within(detail).getByLabelText("Execution state: running").textContent).toBe("running");
   const active = 'Last observed activity: "active" · Reported tool: read';
   view.rerender(
-    <SubagentsView state={observe("running", { state: "active", currentTool: "read" })} />,
+    <SubagentsView state={observe("running", { currentTool: "read", state: "active" })} />,
   );
   expect(
     within(detail.querySelector("header") ?? missingValue("Expected a non-null value")).getByText(
@@ -63,7 +63,7 @@ it("shows projected attention and tool in overview and the visible detail header
   expect(within(detail).queryByText(activity)).toBeNull();
   view.rerender(
     <SubagentsView
-      state={observe("complete", { state: "needs_attention", currentTool: "bash" })}
+      state={observe("complete", { currentTool: "bash", state: "needs_attention" })}
     />,
   );
   expect(within(detail).getByLabelText("Execution state: complete").textContent).toBe("complete");
@@ -80,27 +80,27 @@ it("shows projected attention and tool in overview and the visible detail header
 
 it("renders legacy activity verbatim beside package pause without claiming confirmed waiting", () => {
   const state: ViewState = {
-    kind: "pi-subagents-view",
-    version: 1,
-    updatedAt: 100000,
     availability: "available",
-    reason: "",
+    kind: "pi-subagents-view",
     omitted: 0,
+    reason: "",
     rows: [
       {
-        id: "legacy",
-        runId: "legacy",
-        sessionId: "synthetic-session",
+        activity: "waiting",
         generation: 1,
-        source: "background",
+        id: "legacy",
+        incomplete: false,
         kind: "subagent",
         label: "Legacy",
-        state: "paused",
-        activity: "waiting",
-        incomplete: false,
         observedAt: 100000,
+        runId: "legacy",
+        sessionId: "synthetic-session",
+        source: "background",
+        state: "paused",
       },
     ],
+    updatedAt: 100000,
+    version: 1,
   };
   const view = render(<SubagentsView state={state} />);
   const row = view.getByRole("button", {

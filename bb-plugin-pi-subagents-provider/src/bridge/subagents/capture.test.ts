@@ -4,22 +4,22 @@ import { createCaptureQueue, normalizeCapture } from "./capture.js";
 import type { CaptureTarget } from "./capture.js";
 
 const target = (id = "run") => ({
+  asyncId: id,
+  generation: 1,
   id,
   kind: "subagent" as const,
-  asyncId: id,
-  sessionId: "pi",
   sessionFile: "/owned/session",
-  generation: 1,
+  sessionId: "pi",
 });
 const reply = (t: CaptureTarget, requestId: string) => ({
-  kind: "pi-subagents.inspect-reply",
-  version: 1,
-  requestId,
   asyncId: t.asyncId,
-  task: "read files",
   finalOutput: "answer",
+  kind: "pi-subagents.inspect-reply",
   messages: [],
-  truncated: { task: false, finalOutput: false, messages: 0 },
+  requestId,
+  task: "read files",
+  truncated: { finalOutput: false, messages: 0, task: false },
+  version: 1,
 });
 it("serializes, coalesces and correlates bounded capture without owning execution", async () => {
   let release!: () => void;
@@ -36,8 +36,8 @@ it("serializes, coalesces and correlates bounded capture without owning executio
     return reply(t, id);
   });
   const q = createCaptureQueue({
-    inspect,
     accept: (_id, result) => captures.push(result),
+    inspect,
     now: () => 1,
     rateMs: 0,
   });
@@ -55,7 +55,6 @@ it("drains a terminal capture enqueued as the previous inspection finishes", asy
   const queued = Promise.withResolvers<void>();
   const accepted: string[] = [];
   const q = createCaptureQueue({
-    inspect: (entry, requestId) => Promise.resolve(reply(entry, requestId)),
     accept: (id) => {
       accepted.push(id);
       if (id !== "first") {
@@ -70,6 +69,7 @@ it("drains a terminal capture enqueued as the previous inspection finishes", asy
         });
       });
     },
+    inspect: (entry, requestId) => Promise.resolve(reply(entry, requestId)),
     rateMs: 0,
   });
   q.enqueue(target("first"));
@@ -82,13 +82,13 @@ it("rejects foreign and malformed captures and invalidates callbacks on disposal
   const accepted = vi.fn();
   let release!: (v: unknown) => void;
   const q = createCaptureQueue({
+    accept: accepted,
     inspect: () =>
       (() => {
         const { promise, resolve: r } = Promise.withResolvers<unknown>();
         release = r;
         return promise;
       })(),
-    accept: accepted,
     rateMs: 0,
   });
   q.enqueue(target());
@@ -102,10 +102,10 @@ it("times out unavailable captures without accepting a late replacement payload"
   try {
     const accepted = vi.fn();
     const q = createCaptureQueue({
-      inspect: () => Promise.withResolvers<unknown>().promise,
       accept: accepted,
-      timeoutMs: 20,
+      inspect: () => Promise.withResolvers<unknown>().promise,
       rateMs: 0,
+      timeoutMs: 20,
     });
     q.enqueue(target());
     await vi.advanceTimersByTimeAsync(21);
@@ -123,8 +123,8 @@ it("retains supported inspection tool metadata without inferring a background mo
   const raw = {
     ...reply(target(), "req"),
     messages: [
-      { role: "assistant", kind: "toolCall", text: "<script>unsafe</script>", name: "bash" },
-      { role: "toolResult", kind: "toolResult", text: "denied", name: "bash", isError: true },
+      { kind: "toolCall", name: "bash", role: "assistant", text: "<script>unsafe</script>" },
+      { isError: true, kind: "toolResult", name: "bash", role: "toolResult", text: "denied" },
     ],
   };
   const capture = normalizeCapture(raw, target(), "req", 10);
@@ -152,7 +152,7 @@ it("retains supported inspection tool metadata without inferring a background mo
     {
       ...raw,
       messages: Array.from({ length: 25 }, () => raw.messages[1]),
-      truncated: { task: false, finalOutput: false, messages: 3 },
+      truncated: { finalOutput: false, messages: 3, task: false },
     },
     target(),
     "req",
@@ -172,11 +172,14 @@ it.each(["throw", "timeout", "absent"])(
   async (mode) => {
     const accepted: unknown[] = [];
     const q = createCaptureQueue({
+      accept: (_id, capture) => accepted.push(capture),
       inspect: (t, id) =>
         Promise.try(() => ({
           ...reply(t, id),
-          resolvedModel: { provider: "untrusted", model: "untrusted", capturedAt: 0 },
+          resolvedModel: { capturedAt: 0, model: "untrusted", provider: "untrusted" },
         })),
+      now: () => 10,
+      rateMs: 0,
       resolveModel: () =>
         Promise.try(() => {
           if (mode === "throw") {
@@ -189,9 +192,6 @@ it.each(["throw", "timeout", "absent"])(
           }
           return undefined;
         }),
-      accept: (_id, capture) => accepted.push(capture),
-      now: () => 10,
-      rateMs: 0,
       timeoutMs: 30,
     });
     q.enqueue(target());
@@ -202,13 +202,13 @@ it.each(["throw", "timeout", "absent"])(
 );
 it("enriches only after normalization and retains inspection fields and capture time", async () => {
   const accepted: unknown[] = [];
-  const model = { provider: "actual", model: "child", capturedAt: 12 };
+  const model = { capturedAt: 12, model: "child", provider: "actual" };
   const q = createCaptureQueue({
-    inspect: (t, id) => Promise.try(() => reply(t, id)),
-    resolveModel: () => Promise.try(() => model),
     accept: (_id, capture) => accepted.push(capture),
+    inspect: (t, id) => Promise.try(() => reply(t, id)),
     now: () => 10,
     rateMs: 0,
+    resolveModel: () => Promise.try(() => model),
   });
   q.enqueue(target());
   await q.drain();
@@ -218,10 +218,10 @@ it("enriches only after normalization and retains inspection fields and capture 
   q.dispose();
   const resolveModel = vi.fn();
   const malformed = createCaptureQueue({
-    inspect: () => Promise.resolve({}),
-    resolveModel,
     accept() {},
+    inspect: () => Promise.resolve({}),
     rateMs: 0,
+    resolveModel,
   });
   malformed.enqueue(target());
   await malformed.drain();
@@ -240,14 +240,14 @@ it.each(["dispose", "replace"])(
     let current = true;
     const accepted = vi.fn();
     const q = createCaptureQueue({
+      accept: accepted,
+      current: () => current,
       inspect: (t, id) => Promise.try(() => reply(t, id)),
+      rateMs: 0,
       resolveModel: async () => {
         await waiting;
-        return { provider: "old", model: "old", capturedAt: 1 };
+        return { capturedAt: 1, model: "old", provider: "old" };
       },
-      current: () => current,
-      accept: accepted,
-      rateMs: 0,
     });
     q.enqueue(target());
     await Promise.resolve();
@@ -269,6 +269,7 @@ it("keeps optional work inside the remaining outer deadline", async () => {
     const accepted = vi.fn();
     let signal: AbortSignal | undefined;
     const q = createCaptureQueue({
+      accept: accepted,
       inspect: async (t, id) => {
         await (() => {
           const { promise, resolve: r, reject } = Promise.withResolvers<unknown>();
@@ -281,6 +282,7 @@ it("keeps optional work inside the remaining outer deadline", async () => {
         })();
         return reply(t, id);
       },
+      rateMs: 0,
       resolveModel: (_t, s) =>
         Promise.try(() => {
           signal = s;
@@ -288,16 +290,14 @@ it("keeps optional work inside the remaining outer deadline", async () => {
             { provider: string; model: string; capturedAt: number } | undefined
           >().promise;
         }),
-      accept: accepted,
       timeoutMs: 50,
-      rateMs: 0,
     });
     q.enqueue(target());
     await vi.advanceTimersByTimeAsync(51);
     expect(accepted).toHaveBeenCalledTimes(1);
     expect(
       (accepted.mock.calls[0] ?? missingValue("Expected accepted.mock.calls[0]"))[1],
-    ).toMatchObject({ status: "captured", finalOutput: "answer" });
+    ).toMatchObject({ finalOutput: "answer", status: "captured" });
     expect(signal?.aborted).toBe(true);
     q.dispose();
   } finally {
@@ -307,7 +307,7 @@ it("keeps optional work inside the remaining outer deadline", async () => {
 it("skips stale generation targets before inspection", async () => {
   const inspect = vi.fn();
   const accept = vi.fn();
-  const q = createCaptureQueue({ inspect, accept, current: () => false });
+  const q = createCaptureQueue({ accept, current: () => false, inspect });
   q.enqueue(target());
   await q.drain();
   expect(inspect).not.toHaveBeenCalled();
@@ -321,14 +321,14 @@ it("preserves the eight-entry cap, terminal priority, coalescing and 750 ms spac
     const reads: { id: string; at: number }[] = [];
     const accepted: { id: string; status: string }[] = [];
     const q = createCaptureQueue({
+      accept: (id, capture) => accepted.push({ id, status: capture.status }),
       inspect: (t, id) =>
         Promise.try(() => {
-          reads.push({ id: t.id, at: Date.now() });
+          reads.push({ at: Date.now(), id: t.id });
           return reply(t, id);
         }),
       resolveModel: () =>
-        Promise.try(() => ({ provider: "actual", model: "actual", capturedAt: Date.now() })),
-      accept: (id, capture) => accepted.push({ id, status: capture.status }),
+        Promise.try(() => ({ capturedAt: Date.now(), model: "actual", provider: "actual" })),
     });
     q.enqueue(target("first"));
     for (let i = 0; i < 8; i += 1) {

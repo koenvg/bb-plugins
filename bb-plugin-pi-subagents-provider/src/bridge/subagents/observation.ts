@@ -58,21 +58,21 @@ export function createSubagentObservation(options: ObservationOptions) {
   const captures =
     view && options.inspect
       ? createCaptureQueue({
-          inspect: options.inspect,
-          resolveModel: options.resolveModel,
-          current: options.current,
           accept: (_id, capture, target) => {
             if (!disposed) {
               view.captureIfCurrent(target, capture);
             }
           },
+          current: options.current,
+          inspect: options.inspect,
           now,
+          resolveModel: options.resolveModel,
         })
       : undefined;
   const owner = () => ({
-    sessionId: sessionId ?? "unbound",
-    sessionFile: options.sessionFile,
     generation: options.generation,
+    sessionFile: options.sessionFile,
+    sessionId: sessionId ?? "unbound",
   });
   const pendingForeground = new Map<string, { details: unknown; final: boolean }>();
   const recaptureRuns = new Set<string>();
@@ -131,12 +131,12 @@ export function createSubagentObservation(options: ObservationOptions) {
       ? `; Live descendants last observed needing attention: ${attentionCount}`
       : "";
     return {
-      type: "backgroundTask",
-      familyId: "pi-subagents",
-      taskType: "local_subagent",
-      skipTranscript: false,
       description: `${node.label} [${node.id}]`,
+      familyId: "pi-subagents",
+      skipTranscript: false,
       summary: `${node.state}; ${elapsed}; ${activity}${descendantActivity}; result not captured`,
+      taskType: "local_subagent",
+      type: "backgroundTask",
       ...(active
         ? {
             status: "pending" as const,
@@ -197,16 +197,16 @@ export function createSubagentObservation(options: ObservationOptions) {
             previous?.opened === true || (active && options.canAttachNativeItem?.() === true);
           if (opened && !previous?.opened) {
             options.emit([
-              { kind: "item.open", key: key(id), item: next, attach: "currentOrLast" },
+              { attach: "currentOrLast", item: next, key: key(id), kind: "item.open" },
             ]);
           } else if (opened && !isDeepStrictEqual(previous?.shape, next)) {
             options.emit([
               active
-                ? { kind: "item.progress", key: key(id), snapshot: next, flush: true }
-                : { kind: "item.close", key: key(id), item: next, status: outcome(node).status },
+                ? { flush: true, key: key(id), kind: "item.progress", snapshot: next }
+                : { item: next, key: key(id), kind: "item.close", status: outcome(node).status },
             ]);
           }
-          runs.set(id, { node, covered, shape: next, opened, settled: !active });
+          runs.set(id, { covered, node, opened, settled: !active, shape: next });
           if (active && !opened) {
             availability = "unavailable";
             reason =
@@ -227,11 +227,11 @@ export function createSubagentObservation(options: ObservationOptions) {
                 snap.omitted.children > 0 ||
                 snap.omitted.byteLimitExceeded,
               {
-                settledRoots,
-                recaptureRuns,
                 availability,
-                reason,
                 foreground: [...pendingForeground.values()],
+                reason,
+                recaptureRuns,
+                settledRoots,
               },
             ) ?? [];
           viewCommitted = true;
@@ -291,23 +291,47 @@ export function createSubagentObservation(options: ObservationOptions) {
     }, 250);
   }
   return {
-    refresh,
+    dispose(disposalReason: DisposalReason) {
+      if (disposed) {
+        return;
+      }
+      disposed = true;
+      captures?.dispose();
+      recaptureRuns.clear();
+      pendingForeground.clear();
+      cancelRead?.();
+      cancelRead = undefined;
+      for (const [id, run] of runs) {
+        if (run.settled || !run.opened) {
+          continue;
+        }
+        const terminal: DeltaBackgroundTaskShape = {
+          ...run.shape,
+          status: "interrupted",
+          summary: `Execution outcome unknown after ${disposalReason}; result not captured`,
+          taskStatus: "stopped",
+        };
+        options.emit([{ item: terminal, key: key(id), kind: "item.close", status: "interrupted" }]);
+        run.shape = terminal;
+        run.settled = true;
+      }
+      availability = "unavailable";
+      reason = `Session ${disposalReason}; execution outcome unknown`;
+      try {
+        view?.dispose(owner(), disposalReason);
+      } catch {
+        /* Detail publication does not own native lifecycle. */
+      }
+    },
     hint,
-    widget(request: Record<string, unknown>): boolean {
-      if (request.method !== "setWidget" || request.widgetKey !== "subagent-async") {
-        return false;
-      }
-      const lines = request.widgetLines;
-      if (
-        Array.isArray(lines) &&
-        lines.length === 1 &&
-        typeof lines[0] === "string" &&
-        lines[0].startsWith(SNAPSHOT_PREFIX) &&
-        Buffer.byteLength(lines[0], "utf8") <= 33000
-      ) {
-        hint();
-      }
-      return true;
+    refresh,
+    state() {
+      return {
+        availability,
+        foreground: [...foreground.values()],
+        inspection: "not-captured" as const,
+        reason,
+      };
     },
     tool(event: Record<string, unknown>) {
       if (
@@ -350,7 +374,7 @@ export function createSubagentObservation(options: ObservationOptions) {
           return;
         }
         indices.add(row.index);
-        rows.push({ runId: details.runId, index: row.index, agent: row.agent });
+        rows.push({ agent: row.agent, index: row.index, runId: details.runId });
       }
       for (const row of rows) {
         if (foreground.size < 64 || foreground.has(`${row.runId}:${row.index}`)) {
@@ -370,45 +394,21 @@ export function createSubagentObservation(options: ObservationOptions) {
       }
       hint();
     },
-    dispose(disposalReason: DisposalReason) {
-      if (disposed) {
-        return;
+    widget(request: Record<string, unknown>): boolean {
+      if (request.method !== "setWidget" || request.widgetKey !== "subagent-async") {
+        return false;
       }
-      disposed = true;
-      captures?.dispose();
-      recaptureRuns.clear();
-      pendingForeground.clear();
-      cancelRead?.();
-      cancelRead = undefined;
-      for (const [id, run] of runs) {
-        if (run.settled || !run.opened) {
-          continue;
-        }
-        const terminal: DeltaBackgroundTaskShape = {
-          ...run.shape,
-          status: "interrupted",
-          taskStatus: "stopped",
-          summary: `Execution outcome unknown after ${disposalReason}; result not captured`,
-        };
-        options.emit([{ kind: "item.close", key: key(id), item: terminal, status: "interrupted" }]);
-        run.shape = terminal;
-        run.settled = true;
+      const lines = request.widgetLines;
+      if (
+        Array.isArray(lines) &&
+        lines.length === 1 &&
+        typeof lines[0] === "string" &&
+        lines[0].startsWith(SNAPSHOT_PREFIX) &&
+        Buffer.byteLength(lines[0], "utf8") <= 33000
+      ) {
+        hint();
       }
-      availability = "unavailable";
-      reason = `Session ${disposalReason}; execution outcome unknown`;
-      try {
-        view?.dispose(owner(), disposalReason);
-      } catch {
-        /* Detail publication does not own native lifecycle. */
-      }
-    },
-    state() {
-      return {
-        availability,
-        reason,
-        inspection: "not-captured" as const,
-        foreground: [...foreground.values()],
-      };
+      return true;
     },
   };
 }

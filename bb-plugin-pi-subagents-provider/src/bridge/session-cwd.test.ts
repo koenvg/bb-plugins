@@ -15,7 +15,7 @@ it("does not modify a session when its requested directory or header is invalid"
   const root = mkdtempSync(join(tmpdir(), "bb-pi-relocation-invalid-"));
   const file = join(root, "session.jsonl");
   try {
-    const contents = JSON.stringify({ type: "session", cwd: root }) + "\n";
+    const contents = JSON.stringify({ cwd: root, type: "session" }) + "\n";
     writeFileSync(file, contents);
     expect(() => piSessionNeedsRelocation(file, join(root, "missing"))).toThrow();
     expect(readFileSync(file, "utf8")).toBe(contents);
@@ -26,7 +26,7 @@ it("does not modify a session when its requested directory or header is invalid"
     expect(readFileSync(file, "utf8")).toBe("invalid header\nuntouched history\n");
     expect(readdirSync(root)).toEqual(["session.jsonl"]);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 });
 
@@ -35,17 +35,17 @@ it("requires relocation only for a different directory", () => {
   const file = join(root, "session.jsonl");
   try {
     expect(piSessionNeedsRelocation(file, root)).toBe(false);
-    writeFileSync(file, JSON.stringify({ type: "session", cwd: realpathSync(root) }));
+    writeFileSync(file, JSON.stringify({ cwd: realpathSync(root), type: "session" }));
     expect(piSessionNeedsRelocation(file, root)).toBe(false);
     const contents = JSON.stringify({
-      type: "session",
       cwd: join(root, "removed"),
+      type: "session",
     });
     writeFileSync(file, contents);
     expect(piSessionNeedsRelocation(file, root)).toBe(true);
     expect(readFileSync(file, "utf8")).toBe(contents);
     expect(readdirSync(root)).toEqual(["session.jsonl"]);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 });

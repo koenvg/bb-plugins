@@ -15,7 +15,7 @@ export async function checkerCommand(
     nodeVersion?: string;
   } = {},
 ) {
-  const fail = (reason: string) => runOutput({ status: "inconclusive", reason });
+  const fail = (reason: string) => runOutput({ reason, status: "inconclusive" });
   if (
     args.length !== 4 ||
     args[0] !== "--source" ||
@@ -37,8 +37,8 @@ export async function checkerCommand(
     const baseline = await (options.readBaseline ?? readCommittedBaseline)(args[1]);
     return runOutput(
       await checkUpstream(baseline, {
-        transport: options.transport ?? githubTransport(),
         now: options.now ?? (() => performance.now()),
+        transport: options.transport ?? githubTransport(),
       }),
     );
   } catch {

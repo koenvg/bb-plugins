@@ -19,8 +19,8 @@ it.each(["retained", "removed before relocation", "removed after relocation"])(
   "relocates a real Pi session with the previous directory %s",
   async (previousState) => {
     harness = await startFakePiBridge({
-      prefix: "bb-pi-relocation-",
       initialize: true,
+      prefix: "bb-pi-relocation-",
     });
     const target = realpathSync(harness.workspaceDir);
     const previous = join(target, "previous");
@@ -28,13 +28,13 @@ it.each(["retained", "removed before relocation", "removed after relocation"])(
     mkdirSync(harness.sessionDir, { recursive: true });
     const sessionFile = join(harness.sessionDir, "pi_relocation.jsonl");
     const header = {
-      type: "session",
-      version: 3,
+      cwd: previous,
       id: "relocation",
       timestamp: "2026-01-01T00:00:00.000Z",
-      cwd: previous,
+      type: "session",
+      version: 3,
     };
-    const history = `${JSON.stringify({ type: "message", id: "user1", parentId: null, timestamp: header.timestamp, message: { role: "user", content: "Keep this conversation", timestamp: 1 } })}\n`;
+    const history = `${JSON.stringify({ id: "user1", message: { content: "Keep this conversation", role: "user", timestamp: 1 }, parentId: null, timestamp: header.timestamp, type: "message" })}\n`;
     writeFileSync(sessionFile, `${JSON.stringify(header)}\n${history}`, {
       mode: 0o600,
     });
@@ -66,11 +66,11 @@ export default function (pi) {
     vi.stubEnv("PI_OFFLINE", "1");
     vi.stubEnv("ANTHROPIC_API_KEY", "unused-local-rpc-test-key");
     const resumed = await harness.request(200, "thread/resume", {
-      threadId: "thr_relocation",
-      providerThreadId: "pi_relocation",
       cwd: target,
       instructionMode: "append",
       options: FULL_PERMISSION_OPTIONS,
+      providerThreadId: "pi_relocation",
+      threadId: "thr_relocation",
     });
     expect(resumed.error).toBeUndefined();
     const lifecycle = z.array(z.object({ event: z.string(), pid: z.number() })).parse(
@@ -90,17 +90,17 @@ export default function (pi) {
       expect.objectContaining({
         method: "thread/identity",
         params: expect.objectContaining({
-          threadId: "thr_relocation",
           providerThreadId,
+          threadId: "thr_relocation",
         }),
       }),
     );
     const relocatedFile = join(harness.sessionDir, `${providerThreadId}.jsonl`);
     const stopped = await harness.request(201, "thread/stop", {
-      threadId: "thr_relocation",
-      providerThreadId,
-      intent: "release",
       activeTurnId: null,
+      intent: "release",
+      providerThreadId,
+      threadId: "thr_relocation",
     });
     expect(stopped.error).toBeUndefined();
     const relocatedBytes = readFileSync(relocatedFile, "utf8");
@@ -109,39 +109,39 @@ export default function (pi) {
       rmSync(previous, { recursive: true });
     }
     const resumedAgain = await harness.request(202, "thread/resume", {
-      threadId: "thr_relocation",
-      providerThreadId,
       cwd: target,
       instructionMode: "append",
       options: FULL_PERMISSION_OPTIONS,
+      providerThreadId,
+      threadId: "thr_relocation",
     });
     expect(resumedAgain.error).toBeUndefined();
     expect(resumedAgain.result).toMatchObject({ providerThreadId });
     await harness.request(203, "thread/stop", {
-      threadId: "thr_relocation",
-      providerThreadId,
-      intent: "release",
       activeTurnId: null,
+      intent: "release",
+      providerThreadId,
+      threadId: "thr_relocation",
     });
     const child = new PiRpcChild({
+      args: ["--mode", "rpc", "--session", relocatedFile, "--session-dir", harness.sessionDir],
       cwd: target,
       env: process.env,
-      args: ["--mode", "rpc", "--session", relocatedFile, "--session-dir", harness.sessionDir],
-      recordThreadId: null,
-      onEvent: () => undefined,
       onChannelMessage: () => undefined,
+      onEvent: () => undefined,
       onExit: () => undefined,
+      recordThreadId: null,
     });
     try {
       const result = await child.request({
-        type: "bash",
         command: process.platform === "win32" ? 'cygpath -w "$PWD"' : "pwd",
+        type: "bash",
       });
       expect(result.success).toBe(true);
-      expect(result.data).toMatchObject({ output: `${target}\n`, exitCode: 0 });
+      expect(result.data).toMatchObject({ exitCode: 0, output: `${target}\n` });
       const bytes = readFileSync(relocatedFile, "utf8");
       const forkHeader = z
-        .object({ id: z.string(), cwd: z.string(), parentSession: z.string() })
+        .object({ cwd: z.string(), id: z.string(), parentSession: z.string() })
         .parse(JSON.parse(bytes.split("\n")[0] ?? missingValue('Expected bytes.split("\\n")[0]')));
       expect(forkHeader.id).not.toBe(header.id);
       expect(forkHeader.cwd).toBe(target);
@@ -160,26 +160,26 @@ export default function (pi) {
 
 it("keeps the original session and discards an unsuccessful relocation before retrying", async () => {
   harness = await startFakePiBridge({
-    prefix: "bb-pi-relocation-retry-",
     initialize: true,
+    prefix: "bb-pi-relocation-retry-",
   });
   mkdirSync(harness.sessionDir, { recursive: true });
   const sessionFile = join(harness.sessionDir, "pi_original.jsonl");
   const contents =
     JSON.stringify({
+      cwd: join(harness.workspaceDir, "removed"),
+      id: "original",
+      timestamp: "2026-01-01T00:00:00.000Z",
       type: "session",
       version: 3,
-      id: "original",
-      cwd: join(harness.workspaceDir, "removed"),
-      timestamp: "2026-01-01T00:00:00.000Z",
     }) + "\n";
   writeFileSync(sessionFile, contents);
   const params = {
-    threadId: "thr_relocation_retry",
-    providerThreadId: "pi_original",
     cwd: harness.workspaceDir,
     instructionMode: "append",
     options: { ...FULL_PERMISSION_OPTIONS, model: "missing-model" },
+    providerThreadId: "pi_original",
+    threadId: "thr_relocation_retry",
   };
   const failed = await harness.request(200, "thread/resume", params);
   expect(failed.error).toMatchObject({

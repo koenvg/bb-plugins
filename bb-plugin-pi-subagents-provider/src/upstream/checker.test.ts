@@ -9,10 +9,10 @@ import type { Transport } from "./checker.ts";
 const base = "a".repeat(40);
 const head = "b".repeat(40);
 const baseline = {
-  schemaVersion: 1,
-  repository: "https://github.com/get-bb/bb.git",
   branch: "main",
+  repository: "https://github.com/get-bb/bb.git",
   revision: base,
+  schemaVersion: 1,
   sourcePath: "plugins/provider-pi",
   watchedContractPaths: ["packages/plugin-sdk", "docs/provider-plugin-api.md"],
 };
@@ -23,25 +23,25 @@ function fixture(paths: string[], before: string[] = []): Transport {
   return (path) =>
     Promise.try(() => {
       if (path.includes("/branches/")) {
-        return { status: 200, data: { commit: { sha: head } }, next: false };
+        return { data: { commit: { sha: head } }, next: false, status: 200 };
       }
       if (path.includes("/compare/")) {
         return {
-          status: 200,
-          next: false,
           data: {
-            status: "ahead",
-            base_commit: { sha: base },
-            merge_base_commit: { sha: base },
-            total_commits: 1,
             ahead_by: 1,
+            base_commit: { sha: base },
             commits: [{ sha: head }],
+            merge_base_commit: { sha: base },
+            status: "ahead",
+            total_commits: 1,
           },
+          next: false,
+          status: 200,
         };
       }
       if (path.includes("/git/trees/")) {
         const tree = path.includes(oldTree.sha) ? oldTree : newTree;
-        return { status: 200, next: false, data: tree };
+        return { data: tree, next: false, status: 200 };
       }
       const old = path.includes(base);
       const page = Number(new URL(path, "https://example.test").searchParams.get("page"));
@@ -51,14 +51,14 @@ function fixture(paths: string[], before: string[] = []): Transport {
             .slice((page - 1) * 100, page * 100)
             .map((filename) => ({ filename, status: "modified" }));
       return {
-        status: 200,
-        next: !old && paths.length > page * 100,
         data: {
-          sha: old ? base : head,
-          parents: [{ sha: base }],
           commit: { tree: { sha: old ? oldTree.sha : newTree.sha } },
           files,
+          parents: [{ sha: base }],
+          sha: old ? base : head,
         },
+        next: !old && paths.length > page * 100,
+        status: 200,
       };
     });
 }
@@ -83,10 +83,10 @@ function gitTree(paths: string[], content: string) {
       cwd: root,
       encoding: "utf8",
       env: {
-        PATH: process.env.PATH,
-        HOME: root,
-        GIT_CONFIG_NOSYSTEM: "1",
         GIT_CONFIG_GLOBAL: "/dev/null",
+        GIT_CONFIG_NOSYSTEM: "1",
+        HOME: root,
+        PATH: process.env.PATH,
       },
     });
   try {
@@ -103,46 +103,51 @@ function gitTree(paths: string[], content: string) {
       .map((row) => {
         const [metadata, path] = row.split("\t");
         const [mode, type, sha] = metadata.split(" ");
-        return { path, type, mode, sha };
+        return { mode, path, sha, type };
       });
-    const data = { sha, truncated: false as const, tree };
+    const data = { sha, tree, truncated: false as const };
     treeFixtures.set(key, data);
     return data;
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 }
 
 describe("read-only upstream comparison", () => {
   it("reports provider changes with incorporated baseline and pinned head", async () => {
     const result = await checkUpstream(baseline, {
-      transport: fixture(["plugins/provider-pi/src/bridge.ts"]),
       now: () => 0,
+      transport: fixture(["plugins/provider-pi/src/bridge.ts"]),
     });
     expect(result).toEqual({
-      status: "review-required",
       baseline: base,
-      head,
       changes: [{ commit: head, paths: ["plugins/provider-pi/src/bridge.ts"] }],
+      head,
+      status: "review-required",
+    });
+    expect(runOutput(result)).toEqual({
+      exitCode: 0,
+      stderr: "",
+      stdout: `{"status":"review-required","baseline":"${base}","head":"${head}","changes":[{"commit":"${head}","paths":["plugins/provider-pi/src/bridge.ts"]}]}\n`,
     });
   });
   it("reports contract-only changes and excludes path-prefix lookalikes", async () => {
     const result = await checkUpstream(baseline, {
-      transport: fixture(["packages/plugin-sdk/api.ts", "plugins/provider-pi-other/a.ts"]),
       now: () => 0,
+      transport: fixture(["packages/plugin-sdk/api.ts", "plugins/provider-pi-other/a.ts"]),
     });
     expect(result).toMatchObject({
-      status: "review-required",
       changes: [{ commit: head, paths: ["packages/plugin-sdk/api.ts"] }],
+      status: "review-required",
     });
   });
 
   it("keeps a complete irrelevant comparison silent", async () => {
     const result = await checkUpstream(baseline, {
-      transport: fixture(["other/file.ts"]),
       now: () => 0,
+      transport: fixture(["other/file.ts"]),
     });
-    expect(runOutput(result)).toEqual({ exitCode: 0, stdout: "", stderr: "" });
+    expect(runOutput(result)).toEqual({ exitCode: 0, stderr: "", stdout: "" });
   });
 
   it.each([
@@ -152,7 +157,7 @@ describe("read-only upstream comparison", () => {
     { ...baseline, watchedContractPaths: [] },
   ])("fails visibly for invalid baseline %j", async (input) => {
     const transport = vi.fn(fixture([]));
-    const result = await checkUpstream(input, { transport, now: () => 0 });
+    const result = await checkUpstream(input, { now: () => 0, transport });
     expect(runOutput(result)).toMatchObject({ exitCode: 1, stdout: "" });
     expect(runOutput(result).stderr).toContain("inconclusive");
     expect(transport).not.toHaveBeenCalled();
@@ -160,8 +165,8 @@ describe("read-only upstream comparison", () => {
 
   it.each([403, 404, 429, 500])("fails visibly for upstream HTTP %s", async (status) => {
     const result = await checkUpstream(baseline, {
-      transport: () => Promise.try(() => ({ status, data: { token: "secret" }, next: false })),
       now: () => 0,
+      transport: () => Promise.try(() => ({ data: { token: "secret" }, next: false, status })),
     });
     expect(runOutput(result).exitCode).toBe(1);
     expect(runOutput(result).stderr).not.toContain("secret");
@@ -169,11 +174,11 @@ describe("read-only upstream comparison", () => {
 
   it("does not print transport errors or credentials", async () => {
     const result = await checkUpstream(baseline, {
+      now: () => 0,
       transport: () =>
         Promise.try(() => {
           throw new Error("token=secret");
         }),
-      now: () => 0,
     });
     expect(runOutput(result).stderr).toContain("inconclusive");
     expect(runOutput(result).stderr).not.toContain("secret");
@@ -188,19 +193,19 @@ describe("read-only upstream comparison", () => {
         return p.includes("compare")
           ? {
               ...r,
-              data: { ...(r.data as object), status, merge_base_commit: { sha: "c".repeat(40) } },
+              data: { ...(r.data as object), merge_base_commit: { sha: "c".repeat(40) }, status },
             }
           : r;
       },
     });
-    expect(result).toMatchObject({ status: "inconclusive", baseline: base, head });
+    expect(result).toMatchObject({ baseline: base, head, status: "inconclusive" });
   });
 
   it.each([
-    { total_commits: 2, ahead_by: 2 },
+    { ahead_by: 2, total_commits: 2 },
     { commits: [] },
     { commits: [{ sha: head }, { sha: head }] },
-    { total_commits: 2001, ahead_by: 2001 },
+    { ahead_by: 2001, total_commits: 2001 },
   ])("rejects incomplete commit lists %j", async (patch) => {
     const normal = fixture([]);
     const result = await checkUpstream(baseline, {
@@ -230,8 +235,8 @@ describe("read-only upstream comparison", () => {
             files: [
               {
                 filename: "other/moved.ts",
-                status: "renamed",
                 previous_filename: "plugins/provider-pi/a.ts",
+                status: "renamed",
               },
             ],
           },
@@ -239,8 +244,8 @@ describe("read-only upstream comparison", () => {
       },
     });
     expect(result).toMatchObject({
-      status: "review-required",
       changes: [{ paths: ["plugins/provider-pi/a.ts"] }],
+      status: "review-required",
     });
   });
 
@@ -251,8 +256,8 @@ describe("read-only upstream comparison", () => {
     ]);
     const result = await checkUpstream(baseline, { now: () => 0, transport: normal });
     expect(result).toMatchObject({
-      status: "review-required",
       changes: [{ paths: ["packages/plugin-sdk/api.ts"] }],
+      status: "review-required",
     });
   });
 
@@ -260,8 +265,8 @@ describe("read-only upstream comparison", () => {
     await Array.fromAsync(["missing", "duplicate", "bound"], async (mode) => {
       const normal = fixture([]);
       const result = await checkUpstream(baseline, {
-        now: () => 0,
         bounds: mode === "bound" ? { pages: 1 } : {},
+        now: () => 0,
         transport: (p, s) =>
           Promise.try(() => {
             if (!p.includes("/commits/")) {
@@ -269,17 +274,17 @@ describe("read-only upstream comparison", () => {
             }
             const last = p.endsWith("page=2");
             return {
-              status: 200,
-              next: mode !== "missing" && !last,
               data: {
-                sha: head,
                 files: last
                   ? [{ filename: "other/0", status: "modified" }]
                   : Array.from({ length: 100 }, (_, i) => ({
                       filename: `other/${i}`,
                       status: "modified",
                     })),
+                sha: head,
               },
+              next: mode !== "missing" && !last,
+              status: 200,
             };
           }),
       });
@@ -289,22 +294,22 @@ describe("read-only upstream comparison", () => {
 
   it("bounds requests, elapsed time, and stalled requests", async () => {
     const result = await checkUpstream(baseline, {
-      transport: fixture([]),
-      now: () => 0,
       bounds: { requests: 1 },
+      now: () => 0,
+      transport: fixture([]),
     });
     expect(result.status).toBe("inconclusive");
     let time = 0;
     const result2 = await checkUpstream(baseline, {
-      transport: fixture([]),
       now: () => (time += 90_000),
+      transport: fixture([]),
     });
     expect(result2.status).toBe("inconclusive");
     const result3 = await checkUpstream(baseline, {
+      bounds: { requestMs: 1 },
+      now: () => 0,
       transport: () =>
         Promise.withResolvers<{ status: number; data: unknown; next: boolean }>().promise,
-      now: () => 0,
-      bounds: { requestMs: 1 },
     });
     expect(result3.status).toBe("inconclusive");
   });
@@ -320,8 +325,8 @@ describe("read-only upstream comparison", () => {
       },
     });
     expect(result).toMatchObject({
-      status: "inconclusive",
       reason: "Commit file list disagrees with complete trees",
+      status: "inconclusive",
     });
   });
   it("reads every comparison commit page before silent success", async () => {
@@ -332,48 +337,48 @@ describe("read-only upstream comparison", () => {
     const transport: Transport = (p) =>
       Promise.try(() => {
         if (p.includes("branches")) {
-          return { status: 200, next: false, data: { commit: { sha: head } } };
+          return { data: { commit: { sha: head } }, next: false, status: 200 };
         }
         if (p.includes("compare")) {
           const last = p.endsWith("page=2");
           return {
-            status: 200,
-            next: !last,
             data: {
-              status: "ahead",
-              base_commit: { sha: base },
-              merge_base_commit: { sha: base },
-              total_commits: 101,
               ahead_by: 101,
+              base_commit: { sha: base },
               commits: (last ? ids.slice(100) : ids.slice(0, 100)).map((sha) => ({ sha })),
+              merge_base_commit: { sha: base },
+              status: "ahead",
+              total_commits: 101,
             },
+            next: !last,
+            status: 200,
           };
         }
         if (p.includes("git/trees")) {
           return {
-            status: 200,
+            data: { sha: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", tree: [], truncated: false },
             next: false,
-            data: { sha: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", truncated: false, tree: [] },
+            status: 200,
           };
         }
         const commit = p.split("/commits/")[1].split("?")[0];
         return {
-          status: 200,
-          next: false,
           data: {
-            sha: commit,
-            parents: [{ sha: base }],
             commit: { tree: { sha: "4b825dc642cb6eb9a060e54bf8d69288fbee4904" } },
             files: [],
+            parents: [{ sha: base }],
+            sha: commit,
           },
+          next: false,
+          status: 200,
         };
       });
-    const result = await checkUpstream(baseline, { transport, now: () => 0 });
+    const result = await checkUpstream(baseline, { now: () => 0, transport });
     expect(result.status).toBe("no-relevant-change");
     const result2 = await checkUpstream(baseline, {
-      transport,
-      now: () => 0,
       bounds: { pages: 1 },
+      now: () => 0,
+      transport,
     });
     expect(result2.status).toBe("inconclusive");
   });
@@ -429,48 +434,48 @@ describe("read-only upstream comparison", () => {
     const transport: Transport = (p) =>
       Promise.try(() => {
         if (p.includes("branches")) {
-          return { status: 200, next: false, data: { commit: { sha: final } } };
+          return { data: { commit: { sha: final } }, next: false, status: 200 };
         }
         if (p.includes("compare")) {
           return {
-            status: 200,
-            next: false,
             data: {
-              status: "ahead",
-              base_commit: { sha: base },
-              merge_base_commit: { sha: base },
-              total_commits: 2,
               ahead_by: 2,
+              base_commit: { sha: base },
               commits: [{ sha: head }, { sha: final }],
+              merge_base_commit: { sha: base },
+              status: "ahead",
+              total_commits: 2,
             },
+            next: false,
+            status: 200,
           };
         }
         if (p.includes("git/trees")) {
-          return { status: 200, next: false, data: p.includes(changed.sha) ? changed : empty };
+          return { data: p.includes(changed.sha) ? changed : empty, next: false, status: 200 };
         }
         const revision = p.includes(head) ? head : p.includes(final) ? final : base;
         return {
-          status: 200,
-          next: false,
           data: {
-            sha: revision,
-            parents: [{ sha: revision === final ? head : base }],
             commit: { tree: { sha: revision === head ? changed.sha : empty.sha } },
             files:
               revision === base
                 ? []
                 : [{ filename: file, status: revision === head ? "added" : "removed" }],
+            parents: [{ sha: revision === final ? head : base }],
+            sha: revision,
           },
+          next: false,
+          status: 200,
         };
       });
     expect(await checkUpstream(baseline, { now: () => 0, transport })).toMatchObject({
-      status: "review-required",
       baseline: base,
-      head: final,
       changes: [
         { commit: head, paths: [file] },
         { commit: final, paths: [file] },
       ],
+      head: final,
+      status: "review-required",
     });
   });
 });

@@ -14,10 +14,10 @@ export function useSubagentsHistory(threadId: string | undefined) {
     loading: boolean;
     error?: string;
     warning?: string;
-  }>({ sdk, threadId, loading: Boolean(threadId) });
+  }>({ loading: Boolean(threadId), sdk, threadId });
   const matchesRequest = data.sdk === sdk && data.threadId === threadId;
   if (!matchesRequest) {
-    setData({ sdk, threadId, loading: Boolean(threadId) });
+    setData({ loading: Boolean(threadId), sdk, threadId });
   }
   useEffect(() => {
     if (!threadId) {
@@ -30,11 +30,11 @@ export function useSubagentsHistory(threadId: string | undefined) {
     async function readHistory() {
       try {
         const events = await sdk.threads.events.list({
+          limit: "64",
+          order: "desc",
+          signal: abort.signal,
           threadId: activeThreadId,
           types: ["thread/extensionState/updated"],
-          order: "desc",
-          limit: "64",
-          signal: abort.signal,
         });
         const values = events.flatMap((event) =>
           event.type === "thread/extensionState/updated" && event.data.kind === VIEW_EXTENSION_KIND
@@ -52,9 +52,9 @@ export function useSubagentsHistory(threadId: string | undefined) {
             previous.sdk === sdk && previous.threadId === threadId
               ? {
                   ...previous,
-                  state: restoreViewHistory(values, previous.state),
-                  loading: false,
                   error,
+                  loading: false,
+                  state: restoreViewHistory(values, previous.state),
                   warning,
                 }
               : previous,
@@ -64,7 +64,7 @@ export function useSubagentsHistory(threadId: string | undefined) {
         if (!closed) {
           setData((previous) =>
             previous.sdk === sdk && previous.threadId === threadId
-              ? { ...previous, loading: false, error: "Could not read captured child history." }
+              ? { ...previous, error: "Could not read captured child history.", loading: false }
               : previous,
           );
         }
@@ -86,6 +86,6 @@ export function useSubagentsHistory(threadId: string | undefined) {
   }, [sdk, threadId]);
   const { state, loading, error, warning } = data;
   return matchesRequest
-    ? { state, loading, error, warning }
-    : { state: undefined, loading: Boolean(threadId), error: undefined, warning: undefined };
+    ? { error, loading, state, warning }
+    : { error: undefined, loading: Boolean(threadId), state: undefined, warning: undefined };
 }

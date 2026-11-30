@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { foregroundRows } from "./foreground.js";
 import { rowSchema } from "../../subagents-contract.js";
 
-const owner = { sessionId: "pi", sessionFile: "/owned", generation: 1 };
+const owner = { generation: 1, sessionFile: "/owned", sessionId: "pi" };
 
 it.each([
   [{ activityState: "needs_attention" }, "Last observed activity: Needs attention"],
@@ -33,15 +33,15 @@ it.each([
       owner,
       {
         mode: "single",
+        results: [{ agent: "reader", index: 0, progressSummary }],
         runId: "summary",
-        results: [{ index: 0, agent: "reader", progressSummary }],
       },
       false,
       1,
     );
-    expect(rows[0]).toMatchObject({ state: "running", activity });
+    expect(rows[0]).toMatchObject({ activity, state: "running" });
     expect(rows).toHaveLength(1);
-    expect(rowSchema.parse(rows[0])).toMatchObject({ state: "running", activity });
+    expect(rowSchema.parse(rows[0])).toMatchObject({ activity, state: "running" });
   },
 );
 
@@ -60,67 +60,67 @@ it.each([
       owner,
       {
         mode: "single",
-        runId: "bounded",
         results: [
           {
-            index: 0,
             agent: "reader",
-            progressSummary: { activityState },
+            index: 0,
             progress: { currentTool: "界".repeat(200) },
+            progressSummary: { activityState },
           },
         ],
+        runId: "bounded",
       },
       false,
       1,
     )[0] ?? missingValue("Expected a non-null value");
   expect(row.activity).toBe(expected);
-  expect(rowSchema.parse(row)).toMatchObject({ state: "running", activity: expected });
+  expect(rowSchema.parse(row)).toMatchObject({ activity: expected, state: "running" });
 });
 it("matches root progress by published index through reordered parallel results", () => {
   const rows = foregroundRows(
     owner,
     {
       mode: "parallel",
-      runId: "r",
-      results: [
-        { index: 8, agent: "a" },
-        { index: 2, agent: "b" },
-      ],
       progress: [
         {
-          index: 2,
           activityState: "waiting",
           currentTool: "read",
           durationMs: 500,
+          index: 2,
           status: "running",
         },
         {
-          index: 8,
           activityState: "needs_attention",
           currentTool: "bash",
           durationMs: 900,
+          index: 8,
           status: "completed",
         },
       ],
+      results: [
+        { agent: "a", index: 8 },
+        { agent: "b", index: 2 },
+      ],
+      runId: "r",
     },
     false,
     1,
   );
   expect(rows[0]).toMatchObject({
+    activity: "Last observed activity: Needs attention · Reported tool: bash",
+    durationMs: 900,
     index: 8,
     state: "complete",
-    durationMs: 900,
-    activity: "Last observed activity: Needs attention · Reported tool: bash",
   });
   expect(rows[1]).toMatchObject({
+    activity: 'Last observed activity: "waiting" · Reported tool: read',
     index: 2,
     state: "running",
-    activity: 'Last observed activity: "waiting" · Reported tool: read',
   });
 });
 it("rejects missing/duplicate identity, omits absent fields and never counts async launch receipts", () => {
   expect(foregroundRows(owner, { mode: "single", results: [] }, true, 1)).toEqual([]);
-  const r = { mode: "single", runId: "r", results: [{ index: 0, agent: "a" }] };
+  const r = { mode: "single", results: [{ agent: "a", index: 0 }], runId: "r" };
   expect(foregroundRows(owner, { ...r, background: true }, true, 1)).toEqual([]);
   expect(foregroundRows(owner, { ...r, results: [...r.results, ...r.results] }, true, 1)).toEqual(
     [],
@@ -130,10 +130,10 @@ it("rejects missing/duplicate identity, omits absent fields and never counts asy
 it("discloses structured transcript and recent-output text clipping and entry loss", () => {
   const common = {
     mode: "single",
-    runId: "r",
     results: [
-      { index: 0, agent: "a", messages: [{ role: "assistant", content: "x".repeat(1200) }] },
+      { agent: "a", index: 0, messages: [{ content: "x".repeat(1200), role: "assistant" }] },
     ],
+    runId: "r",
   };
   expect(
     ((
@@ -147,8 +147,8 @@ it("discloses structured transcript and recent-output text clipping and entry lo
     ...common,
     results: [
       {
-        index: 0,
         agent: "a",
+        index: 0,
         progress: { recentOutput: Array.from({ length: 12 }, () => "x".repeat(1200)) },
       },
     ],
@@ -169,61 +169,61 @@ it("preserves mixed block order and captures only the child's latest assistant m
       owner,
       {
         mode: "single",
-        runId: "r",
         model: "parent-model",
         results: [
           {
-            index: 0,
             agent: "a",
-            model: "requested-model",
             exitCode: 0,
+            index: 0,
             messages: [
               {
-                role: "assistant",
-                provider: "old-provider",
-                model: "old-model",
                 content: [
-                  { type: "text", text: "before" },
-                  { type: "toolCall", name: "bash", arguments: { command: "pwd" } },
-                  { type: "text", text: "after" },
+                  { text: "before", type: "text" },
+                  { arguments: { command: "pwd" }, name: "bash", type: "toolCall" },
+                  { text: "after", type: "text" },
                 ],
+                model: "old-model",
+                provider: "old-provider",
+                role: "assistant",
               },
               {
+                content: [{ text: "denied", type: "text" }],
+                isError: true,
                 role: "toolResult",
                 toolName: "bash",
-                isError: true,
-                content: [{ type: "text", text: "denied" }],
               },
               {
-                role: "assistant",
-                provider: "child-provider",
-                model: "child-model",
                 content: "finished",
+                model: "child-model",
+                provider: "child-provider",
+                role: "assistant",
               },
               {
-                role: "user",
-                provider: "parent-provider",
-                model: "parent-model",
                 content: "ignored model",
+                model: "parent-model",
+                provider: "parent-provider",
+                role: "user",
               },
             ],
+            model: "requested-model",
           },
         ],
+        runId: "r",
       },
       true,
       42,
     )[0] ?? missingValue("Expected a non-null value");
   expect(capture.state).toBe("complete");
   expect((capture.capture ?? missingValue("Expected capture.capture")).resolvedModel).toEqual({
-    provider: "child-provider",
-    model: "child-model",
     capturedAt: 42,
+    model: "child-model",
+    provider: "child-provider",
   });
   expect((capture.capture ?? missingValue("Expected capture.capture")).messages).toMatchObject([
     { kind: "text", text: "before" },
     { kind: "toolCall", name: "bash", text: '{"command":"pwd"}' },
     { kind: "text", text: "after" },
-    { kind: "toolResult", name: "bash", isError: true, text: "denied" },
+    { isError: true, kind: "toolResult", name: "bash", text: "denied" },
     { kind: "text", text: "finished" },
     { kind: "text", text: "ignored model" },
   ]);
@@ -235,9 +235,9 @@ it("bounds entries after expansion, retains clipping, and never infers missing m
         owner,
         {
           mode: "single",
-          runId: "r",
           model: "parent-model",
-          results: [{ index: 0, agent: "a", model: "requested-model", messages }],
+          results: [{ agent: "a", index: 0, messages, model: "requested-model" }],
+          runId: "r",
         },
         true,
         42,
@@ -245,11 +245,11 @@ it("bounds entries after expansion, retains clipping, and never infers missing m
     ).capture ?? missingValue("Expected a non-null value");
   const expanded = capture([
     {
-      role: "assistant",
       content: Array.from({ length: 25 }, (_, i) => ({
-        type: "text",
         text: `${i}:` + "x".repeat(1001),
+        type: "text",
       })),
+      role: "assistant",
     },
   ]);
   expect(expanded.messages).toHaveLength(20);
@@ -269,11 +269,11 @@ it("bounds entries after expansion, retains clipping, and never infers missing m
   for (const fields of [
     { model: "alias" },
     { provider: "p" },
-    { provider: "p".repeat(161), model: "m" },
-    { provider: "p", model: "m".repeat(257) },
+    { model: "m", provider: "p".repeat(161) },
+    { model: "m".repeat(257), provider: "p" },
   ]) {
     expect(
-      capture([{ role: "assistant", content: "text", ...fields }]).resolvedModel,
+      capture([{ content: "text", role: "assistant", ...fields }]).resolvedModel,
     ).toBeUndefined();
   }
 });

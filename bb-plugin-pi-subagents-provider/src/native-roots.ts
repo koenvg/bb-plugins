@@ -10,13 +10,13 @@ export const PI_NATIVE_ROOTS_DECLARATION: Pick<
   "experimental_nativeSkillRoots" | "experimental_resolvesNativeRoots"
 > = {
   experimental_nativeSkillRoots: {
+    project: [
+      { path: ".pi/skills", recursive: true },
+      { ancestors: true, path: ".agents/skills", recursive: true },
+    ],
     user: [
       { path: ".pi/agent/skills", recursive: true },
       { path: ".agents/skills", recursive: true },
-    ],
-    project: [
-      { path: ".pi/skills", recursive: true },
-      { path: ".agents/skills", recursive: true, ancestors: true },
     ],
   },
   experimental_resolvesNativeRoots: true,
@@ -82,8 +82,8 @@ export async function resolvePiNativeRoots(
     skills: experimental_filterResolvedNativeRoots(
       {
         skills: [...roots].sort().map((rootPath) => ({
-          path: rootPath,
           origin: "user" as const,
+          path: rootPath,
           recursive: true,
           shape: "skills" as const,
         })),

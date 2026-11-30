@@ -16,8 +16,8 @@ afterEach(async () => {
 
 async function start(delayedSettlement = false) {
   const bridge = await startFakePiBridge({
-    prefix: "bb-pi-manual-compaction-",
     initialize: true,
+    prefix: "bb-pi-manual-compaction-",
   });
   harness = bridge;
   const releasePath = join(bridge.workspaceDir, "release-compaction");
@@ -49,11 +49,11 @@ async function start(delayedSettlement = false) {
   const providerThreadId = result.providerThreadId;
   const turn = (clientRequestId: string, text: string) =>
     bridge.request((nextId += 1), "turn/start", {
-      threadId: THREAD_ID,
-      providerThreadId,
       clientRequestId,
-      input: [{ type: "text", text, mentions: [] }],
+      input: [{ mentions: [], text, type: "text" }],
       options: FULL_PERMISSION_OPTIONS,
+      providerThreadId,
+      threadId: THREAD_ID,
     });
   const promptCount = () =>
     readFileSync(commandLogPath, "utf8")
@@ -69,14 +69,14 @@ async function start(delayedSettlement = false) {
     return reply !== -1 && deltas.slice(reply).some((d) => d.kind === "turn.boundary");
   };
   return {
+    boundaries,
     bridge,
-    providerThreadId,
-    turn,
     promptCount,
+    providerThreadId,
     releaseCompaction,
     releaseSettlement: () => writeFileSync(settlementPath, ""),
-    boundaries,
     settledAfterReply,
+    turn,
   };
 }
 
@@ -150,10 +150,10 @@ it("drops a prompt held behind compaction when the thread is released", async ()
   expect((await t.turn("creq_cd23456789", "never sent")).error).toBeUndefined();
 
   const released = await t.bridge.request((nextId += 1), "thread/stop", {
-    threadId: THREAD_ID,
-    providerThreadId: t.providerThreadId,
-    intent: "release",
     activeTurnId: null,
+    intent: "release",
+    providerThreadId: t.providerThreadId,
+    threadId: THREAD_ID,
   });
   expect(released.error).toBeUndefined();
   expect(t.promptCount()).toBe(1);

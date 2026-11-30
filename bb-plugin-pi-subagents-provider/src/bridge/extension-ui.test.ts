@@ -10,8 +10,8 @@ let nextId = 2000;
 
 beforeEach(async () => {
   harness = await startFakePiBridge({
-    prefix: "bb-pi-ext-ui-",
     initialize: true,
+    prefix: "bb-pi-ext-ui-",
     processLog: true,
   });
 });
@@ -32,15 +32,15 @@ async function startThread(threadId: string): Promise<string> {
 function turnStart(threadId: string, providerThreadId: string, text: string): void {
   handleLine(
     JSON.stringify({
-      jsonrpc: "2.0",
       id: (nextId += 1),
+      jsonrpc: "2.0",
       method: "turn/start",
       params: {
-        threadId,
-        providerThreadId,
         clientRequestId: "creq_ui23456789",
-        input: [{ type: "text", text, mentions: [] }],
+        input: [{ mentions: [], text, type: "text" }],
         options: FULL_PERMISSION_OPTIONS,
+        providerThreadId,
+        threadId,
       },
     }),
   );
@@ -76,7 +76,7 @@ async function waitForInteractionRequest(threadId: string): Promise<InteractionR
 }
 
 function resolveInteraction(interactionId: string | number, result: unknown): void {
-  handleLine(JSON.stringify({ jsonrpc: "2.0", id: interactionId, result }));
+  handleLine(JSON.stringify({ id: interactionId, jsonrpc: "2.0", result }));
 }
 
 async function extensionUiReplyOf(threadId: string): Promise<string> {
@@ -148,9 +148,9 @@ it("answers an interaction error as cancelled", async () => {
   const interaction = await waitForInteractionRequest(threadId);
   handleLine(
     JSON.stringify({
-      jsonrpc: "2.0",
-      id: interaction.id,
       error: { code: -32000, message: "interaction cancelled" },
+      id: interaction.id,
+      jsonrpc: "2.0",
     }),
   );
   expect(await extensionUiReplyOf(threadId)).toContain('"cancelled":true');
@@ -168,16 +168,16 @@ it("cancels a pending dialog when the thread is stopped mid-prompt", async () =>
   );
   const interaction = await waitForInteractionRequest(threadId);
   const stopResponse = await harness.request((nextId += 1), "thread/stop", {
-    threadId,
-    providerThreadId,
-    intent: "interrupt",
     activeTurnId: null,
+    intent: "interrupt",
+    providerThreadId,
+    threadId,
   });
   expect(stopResponse.result).toMatchObject({ ok: true });
   const response = JSON.parse(readFileSync(uiLogPath, "utf8"));
   expect(response).toMatchObject({
-    id: interaction.params.payload.data.requestId,
     cancelled: true,
+    id: interaction.params.payload.data.requestId,
   });
   vi.unstubAllEnvs();
 }, 90_000);

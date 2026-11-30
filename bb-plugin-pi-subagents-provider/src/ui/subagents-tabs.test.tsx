@@ -13,34 +13,34 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 const row = (id: string, extra: Partial<ViewRow> = {}): ViewRow => ({
-  id,
-  runId: id,
-  sessionId: "pi",
+  capture: {
+    capturedAt: 10,
+    messages: [{ kind: "toolCall", name: "read", role: "assistant", text: `input ${id}` }],
+    status: "captured",
+    task: `Task for ${id}`,
+  },
   generation: 1,
-  source: "background",
+  id,
+  incomplete: false,
   kind: "subagent",
   label: id,
-  state: "running",
-  incomplete: false,
   observedAt: 10,
-  capture: {
-    status: "captured",
-    capturedAt: 10,
-    task: `Task for ${id}`,
-    messages: [{ role: "assistant", kind: "toolCall", name: "read", text: `input ${id}` }],
-  },
+  runId: id,
+  sessionId: "pi",
+  source: "background",
+  state: "running",
   ...extra,
 });
 const alpha = row("Alpha");
 const beta = row("Beta");
 const snapshot = (...rows: ViewRow[]): ViewState => ({
-  kind: "pi-subagents-view",
-  version: 1,
-  updatedAt: 10,
   availability: "available",
-  reason: "",
+  kind: "pi-subagents-view",
   omitted: 0,
+  reason: "",
   rows,
+  updatedAt: 10,
+  version: 1,
 });
 const state = snapshot(alpha, beta);
 type View = ReturnType<typeof render>;
@@ -421,7 +421,7 @@ it.each(["discarded", "committed"] as const)(
       if (outcome === "discarded") {
         const refreshed = snapshot(
           row("Alpha", {
-            capture: { status: "captured", capturedAt: 20, task: "Refreshed Alpha" },
+            capture: { capturedAt: 20, status: "captured", task: "Refreshed Alpha" },
           }),
           beta,
         );

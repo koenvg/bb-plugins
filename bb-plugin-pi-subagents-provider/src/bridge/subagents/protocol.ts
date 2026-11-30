@@ -46,61 +46,61 @@ export interface RunNode {
 }
 const node: z.ZodType<RunNode> = z.lazy(() =>
   z.object({
-    id,
-    kind: z.enum(["subagent", "workflow", "step", "host-step"]),
-    label: text,
-    state,
-    startedAt: count.optional(),
-    updatedAt: count.optional(),
-    endedAt: count.optional(),
     activity: z
       .object({
-        state: text.optional(),
         currentTool: text.optional(),
-        lastActivityAt: count.optional(),
         currentToolStartedAt: count.optional(),
-        turnCount: count.optional(),
+        lastActivityAt: count.optional(),
+        state: text.optional(),
         toolCount: count.optional(),
+        turnCount: count.optional(),
       })
       .optional(),
     children: z.array(node).max(8).optional(),
+    endedAt: count.optional(),
+    id,
+    kind: z.enum(["subagent", "workflow", "step", "host-step"]),
+    label: text,
+    startedAt: count.optional(),
+    state,
+    updatedAt: count.optional(),
   }),
 );
 const snapshot = z.object({
-  kind: z.literal(SNAPSHOT_KIND),
-  version: z.literal(1),
-  generatedAt: count,
   caps: z.object({
-    maxRuns: count.max(20),
     maxChildrenPerNode: count.max(8),
     maxDepth: count.max(3),
-    maxStringLength: count.max(160),
+    maxRuns: count.max(20),
     maxSerializedBytes: count.max(SNAPSHOT_BYTES),
+    maxStringLength: count.max(160),
   }),
-  omitted: z.object({ runs: count, children: count, byteLimitExceeded: z.boolean() }),
+  generatedAt: count,
+  kind: z.literal(SNAPSHOT_KIND),
+  omitted: z.object({ byteLimitExceeded: z.boolean(), children: count, runs: count }),
   runs: z.array(node).max(20),
+  version: z.literal(1),
 });
 const ping = z.object({
-  version: z.literal(1),
+  capabilities: z.object({
+    asyncStatusSnapshot: z.object({ kind: z.literal(SNAPSHOT_KIND), version: z.literal(1) }),
+    status: z.literal(true),
+    statusProjection: z.object({
+      targeted: z.literal("executor"),
+      untargeted: z.literal("in-memory-when-ready"),
+      version: z.literal(1),
+    }),
+  }),
   methods: z
     .array(z.string())
     .max(32)
     .refine((v) => v.includes("status") && v.includes("ping")),
-  session: z.object({ sessionId, sessionFile: sessionId }),
-  capabilities: z.object({
-    status: z.literal(true),
-    asyncStatusSnapshot: z.object({ kind: z.literal(SNAPSHOT_KIND), version: z.literal(1) }),
-    statusProjection: z.object({
-      version: z.literal(1),
-      untargeted: z.literal("in-memory-when-ready"),
-      targeted: z.literal("executor"),
-    }),
-  }),
+  session: z.object({ sessionFile: sessionId, sessionId }),
+  version: z.literal(1),
 });
 const receipt = z.object({
-  sessionId,
-  sessionFile: sessionId,
   ping,
+  sessionFile: sessionId,
+  sessionId,
   status: z.object({ asyncSnapshot: snapshot }),
 });
 export type StatusReceipt = z.infer<typeof receipt>;

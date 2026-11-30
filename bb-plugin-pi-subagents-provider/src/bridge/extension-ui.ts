@@ -76,6 +76,16 @@ export function createExtensionUiCoordinator(
   let nextRequestId = 0;
 
   return {
+    cancelPendingForScope(scope) {
+      for (const [interactionId, entry] of pending) {
+        if (entry.scope !== scope) {
+          continue;
+        }
+        pending.delete(interactionId);
+        entry.respond(entry.request.id, { cancelled: true });
+      }
+    },
+
     handle(args) {
       if (FIRE_AND_FORGET_METHODS.has(String(rawMethod(args.request)))) {
         return;
@@ -102,24 +112,24 @@ export function createExtensionUiCoordinator(
       nextRequestId += 1;
       const interactionId = `pi-ui-${nextRequestId}`;
       pending.set(interactionId, {
-        scope: args.scope,
         request,
         respond: args.respond,
+        scope: args.scope,
       });
       try {
         options.sendInteractionRequest({
-          jsonrpc: "2.0",
           id: interactionId,
+          jsonrpc: "2.0",
           method: "interaction/request",
           params: {
+            payload: {
+              data,
+              kind: PI_EXTENSION_UI_KIND,
+              title,
+            },
             providerThreadId: args.providerThreadId,
             threadId: args.threadId,
             turnId: null,
-            payload: {
-              kind: PI_EXTENSION_UI_KIND,
-              title,
-              data,
-            },
           },
         });
       } catch {
@@ -142,16 +152,6 @@ export function createExtensionUiCoordinator(
           : { cancelled: true },
       );
       return true;
-    },
-
-    cancelPendingForScope(scope) {
-      for (const [interactionId, entry] of pending) {
-        if (entry.scope !== scope) {
-          continue;
-        }
-        pending.delete(interactionId);
-        entry.respond(entry.request.id, { cancelled: true });
-      }
     },
   };
 }

@@ -3,8 +3,8 @@ import { z } from "zod";
 
 const sessionHeaderSchema = z
   .object({
-    type: z.literal("session"),
     cwd: z.string(),
+    type: z.literal("session"),
   })
   .passthrough();
 

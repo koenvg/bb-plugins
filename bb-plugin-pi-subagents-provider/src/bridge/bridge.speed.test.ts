@@ -35,17 +35,17 @@ const prompts = () =>
     : [];
 const turn = (serviceTier = "fast", text = "hello", reasoningLevel = "high") =>
   harness.request((id += 1), "turn/start", {
-    threadId,
-    providerThreadId: currentProviderId(),
     clientRequestId: `creq_abcdefghi${"23456789"[id % 8]}`,
-    input: [{ type: "text", text }],
+    input: [{ text, type: "text" }],
     options: { ...options(serviceTier), reasoningLevel },
+    providerThreadId: currentProviderId(),
+    threadId,
   });
 
 beforeEach(async () => {
   harness = await startFakePiBridge({
-    prefix: "bb-pi-speed-",
     initialize: true,
+    prefix: "bb-pi-speed-",
     processLog: false,
   });
   stateFile = join(harness.workspaceDir, "speed-state.json");
@@ -71,7 +71,7 @@ describe("shared speed module through the BB bridge", () => {
       initial.result as { models: { id: string; supportedServiceTiers: unknown[] }[] }
     ).models;
     expect(models.find((m) => m.id === "openai-codex/gpt-5.5")?.supportedServiceTiers).toEqual([
-      { id: "fast", label: "Fast", description: "Priority processing. Uses 2x usage." },
+      { description: "Priority processing. Uses 2x usage.", id: "fast", label: "Fast" },
     ]);
     expect(
       models
@@ -107,11 +107,11 @@ describe("shared speed module through the BB bridge", () => {
   });
 
   it("renews expired successful evidence between Fast turns through JSON-RPC", async () => {
-    setState({ tiers: ["priority"], now: 1_700_000_000_000 });
+    setState({ now: 1_700_000_000_000, tiers: ["priority"] });
     await harness.startThread(threadId, { options: options() });
     expect((await turn("fast", "before expiry")).error).toBeUndefined();
     const firstEnd = await harness.waitForTurnBoundary(threadId);
-    setState({ tiers: ["priority"], now: 1_700_000_300_001 });
+    setState({ now: 1_700_000_300_001, tiers: ["priority"] });
     expect((await turn("fast", "after expiry")).error).toBeUndefined();
     await harness.waitForTurnBoundary(threadId, firstEnd);
     expect(
@@ -132,12 +132,12 @@ describe("shared speed module through the BB bridge", () => {
       ).toBeUndefined();
       expect((await turn(tier)).error).toBeDefined();
       const steer = await harness.request((id += 1), "turn/steer", {
-        threadId,
-        providerThreadId: currentProviderId(),
-        input: [{ type: "text", text: "steer" }],
         clientRequestId: "creq_abcdefghij",
         expectedTurnId: "active-turn",
+        input: [{ text: "steer", type: "text" }],
         options: options(tier),
+        providerThreadId: currentProviderId(),
+        threadId,
       });
       expect(steer.error).toBeDefined();
       expect(prompts()).toHaveLength(0);
@@ -171,7 +171,7 @@ describe("shared speed module through the BB bridge", () => {
   });
   it("formats late native speed errors before translation and settlement", async () => {
     const networkCallsFile = join(harness.workspaceDir, "native-dispatch.log");
-    setState({ tiers: ["priority"], nativeGuardFailure: "account-changed", networkCallsFile });
+    setState({ nativeGuardFailure: "account-changed", networkCallsFile, tiers: ["priority"] });
     await harness.startThread(threadId, { options: options() });
     expect((await turn()).error).toBeUndefined();
     await harness.waitForTurnBoundary(threadId);
@@ -194,7 +194,7 @@ describe("shared speed module through the BB bridge", () => {
 
   it("does not rewrite unrelated native provider errors", async () => {
     const networkCallsFile = join(harness.workspaceDir, "native-dispatch.log");
-    setState({ tiers: ["priority"], nativeGuardFailure: "provider-error", networkCallsFile });
+    setState({ nativeGuardFailure: "provider-error", networkCallsFile, tiers: ["priority"] });
     await harness.startThread(threadId, { options: options() });
     expect((await turn()).error).toBeUndefined();
     await harness.waitForTurnBoundary(threadId);
@@ -213,11 +213,11 @@ describe("shared speed module through the BB bridge", () => {
     await harness.startThread(threadId, { options: { ...options(), model } });
     const dispatch = (serviceTier: string) =>
       harness.request((id += 1), "turn/start", {
-        threadId,
-        providerThreadId: currentProviderId(),
         clientRequestId: "creq_abcdefghij",
-        input: [{ type: "text", text: "hello" }],
+        input: [{ text: "hello", type: "text" }],
         options: { ...options(serviceTier), model },
+        providerThreadId: currentProviderId(),
+        threadId,
       });
     expect((await dispatch("fast")).error?.message).toMatch(/unsupported|openai-codex/i);
     expect(prompts()).toHaveLength(0);
@@ -229,7 +229,7 @@ describe("shared speed module through the BB bridge", () => {
   it("does not settle a new active turn when delayed idle refresh finishes", async () => {
     const discoveryStartedFile = join(harness.workspaceDir, "discovery-started");
     const releaseDiscoveryFile = join(harness.workspaceDir, "discovery-release");
-    setState({ tiers: ["priority"], discoveryStartedFile, releaseDiscoveryFile });
+    setState({ discoveryStartedFile, releaseDiscoveryFile, tiers: ["priority"] });
     await harness.startThread(threadId, { options: options("default") });
     const refresh = turn("default", "/speed refresh");
     await vi.waitFor(() => expect(existsSync(discoveryStartedFile)).toBe(true));
@@ -245,12 +245,12 @@ describe("shared speed module through the BB bridge", () => {
       ),
     ).toBe(false);
     const released = await harness.request((id += 1), "turn/steer", {
-      threadId,
-      providerThreadId: currentProviderId(),
-      input: [{ type: "text", text: "release" }],
       clientRequestId: "creq_abcdefghij",
       expectedTurnId: "active-turn",
+      input: [{ text: "release", type: "text" }],
       options: options("default"),
+      providerThreadId: currentProviderId(),
+      threadId,
     });
     expect(released.error).toBeUndefined();
     await harness.waitForTurnBoundary(threadId);
@@ -266,12 +266,12 @@ describe("shared speed module through the BB bridge", () => {
     expect((await turn("fast", "/speed refresh")).error).toBeUndefined();
     const steer = (text: string, tier = "fast") =>
       harness.request((id += 1), "turn/steer", {
-        threadId,
-        providerThreadId: currentProviderId(),
-        input: [{ type: "text", text }],
         clientRequestId: "creq_abcdefghij",
         expectedTurnId: "active-turn",
+        input: [{ text, type: "text" }],
         options: options(tier),
+        providerThreadId: currentProviderId(),
+        threadId,
       });
     expect((await steer("blocked steer", "ultrafast")).error).toBeDefined();
     expect((await steer("/speed refresh")).error).toBeUndefined();
@@ -309,29 +309,29 @@ describe("shared speed module through the BB bridge", () => {
       expect(
         (
           await harness.request((id += 1), "thread/stop", {
-            threadId,
-            providerThreadId: currentProviderId(),
-            intent: "release",
             activeTurnId: null,
+            intent: "release",
+            providerThreadId: currentProviderId(),
+            threadId,
           })
         ).error,
       ).toBeUndefined();
       const resume = () =>
         harness.request((id += 1), "thread/resume", {
-          threadId,
-          providerThreadId: currentProviderId(),
           cwd: harness.workspaceDir,
           instructionMode: "append",
           options: options(),
+          providerThreadId: currentProviderId(),
+          threadId,
         });
       expect((await resume()).error).toBeUndefined();
       expect((await turn()).error).toBeUndefined();
       const resumedTurnEnd = await harness.waitForTurnBoundary(threadId, firstTurnEnd);
       await harness.request((id += 1), "thread/stop", {
-        threadId,
-        providerThreadId: currentProviderId(),
-        intent: "release",
         activeTurnId: null,
+        intent: "release",
+        providerThreadId: currentProviderId(),
+        threadId,
       });
       setState(revoked);
       expect((await resume()).error).toBeUndefined();
@@ -345,12 +345,12 @@ describe("shared speed module through the BB bridge", () => {
   );
 
   it("starts without publishing or reopening native history before the first model prompt", async () => {
-    setState({ tiers: ["priority"], realSessionManager: true, unflushedSessionManager: true });
+    setState({ realSessionManager: true, tiers: ["priority"], unflushedSessionManager: true });
     expect(
       (await harness.startThread(threadId, { options: options("default") })).error,
     ).toBeUndefined();
     expect(readFileSync(commandLog, "utf8")).not.toContain("switch_session");
-    const files = () => readdirSync(harness.sessionDir, { recursive: true, encoding: "utf8" });
+    const files = () => readdirSync(harness.sessionDir, { encoding: "utf8", recursive: true });
     expect(files().filter((file) => file.endsWith(".jsonl"))).toEqual([]);
     expect((await turn("default", "/speed refresh")).error).toBeUndefined();
     const refreshEnd = await harness.waitForTurnBoundary(threadId);
@@ -380,21 +380,21 @@ describe("shared speed module through the BB bridge", () => {
     expect(
       (
         await harness.request((id += 1), "thread/stop", {
-          threadId,
-          providerThreadId,
-          intent: "release",
           activeTurnId: null,
+          intent: "release",
+          providerThreadId,
+          threadId,
         })
       ).error,
     ).toBeUndefined();
     expect(
       (
         await harness.request((id += 1), "thread/resume", {
-          threadId,
-          providerThreadId,
           cwd: harness.workspaceDir,
           instructionMode: "append",
           options: options("fast"),
+          providerThreadId,
+          threadId,
         })
       ).error,
     ).toBeUndefined();
@@ -435,18 +435,18 @@ describe("shared speed module through the BB bridge", () => {
     async (order) => {
       await harness.startThread(threadId, { options: options("default") });
       const attachment = {
-        type: order === "image-first" ? "localImage" : "localFile",
         path: join(harness.workspaceDir, "must-not-read"),
+        type: order === "image-first" ? "localImage" : "localFile",
       };
-      const text = { type: "text", text: "/speed refresh" };
+      const text = { text: "/speed refresh", type: "text" };
       const input = order === "text-first" ? [text, attachment] : [attachment, text];
       for (const method of ["turn/start", "turn/steer"]) {
         const response = await harness.request((id += 1), method, {
-          threadId,
-          providerThreadId: currentProviderId(),
           clientRequestId: "creq_abcdefghij",
           input,
           options: options("default"),
+          providerThreadId: currentProviderId(),
+          threadId,
           ...(method === "turn/steer" ? { expectedTurnId: "active-turn" } : {}),
         });
         expect(response.error?.message).toContain("attachments");
@@ -462,11 +462,11 @@ describe("shared speed module through the BB bridge", () => {
       expect((await turn("default", "/hold")).error).toBeUndefined();
       const before = harness.deltasOf(threadId).length;
       const response = await harness.request((id += 1), "turn/start", {
-        threadId,
-        providerThreadId: currentProviderId(),
         clientRequestId: "creq_abcdefghij",
-        input: [{ type: "text", text: command }],
+        input: [{ text: command, type: "text" }],
         options: { ...options("fast"), model: "fake-provider/fake-model", reasoningLevel: "low" },
+        providerThreadId: currentProviderId(),
+        threadId,
       });
       if (command === "/speed refresh") {
         expect(response.error).toBeUndefined();
@@ -484,12 +484,12 @@ describe("shared speed module through the BB bridge", () => {
       expect(
         (
           await harness.request((id += 1), "turn/steer", {
-            threadId,
-            providerThreadId: currentProviderId(),
             clientRequestId: "creq_abcdefghij",
             expectedTurnId: "active-turn",
-            input: [{ type: "text", text: "release held run" }],
+            input: [{ text: "release held run", type: "text" }],
             options: options("default"),
+            providerThreadId: currentProviderId(),
+            threadId,
           })
         ).error,
       ).toBeUndefined();
@@ -498,29 +498,29 @@ describe("shared speed module through the BB bridge", () => {
   );
 
   it("ignores and preserves old private preferences when native Default is authoritative", async () => {
-    setState({ tiers: ["priority"], realSessionManager: true, unflushedSessionManager: true });
+    setState({ realSessionManager: true, tiers: ["priority"], unflushedSessionManager: true });
     expect(
       (await harness.startThread(threadId, { options: options("default") })).error,
     ).toBeUndefined();
     expect((await turn("default", "history before native restore")).error).toBeUndefined();
     const firstEnd = await harness.waitForTurnBoundary(threadId);
-    const relative = readdirSync(harness.sessionDir, { recursive: true, encoding: "utf8" }).find(
+    const relative = readdirSync(harness.sessionDir, { encoding: "utf8", recursive: true }).find(
       (file) => file.endsWith(".jsonl"),
     );
     expect(relative).toBeDefined();
     const preference =
       join(harness.sessionDir, relative ?? missingValue("Expected relative")) +
       ".bb-codex-speed.json";
-    const contents = JSON.stringify({ version: 1, speed: "fast" });
+    const contents = JSON.stringify({ speed: "fast", version: 1 });
     writeFileSync(preference, contents, { mode: 0o600 });
     const providerThreadId = currentProviderId();
     expect(
       (
         await harness.request((id += 1), "thread/stop", {
-          threadId,
-          providerThreadId,
-          intent: "release",
           activeTurnId: null,
+          intent: "release",
+          providerThreadId,
+          threadId,
         })
       ).error,
     ).toBeUndefined();
@@ -528,11 +528,11 @@ describe("shared speed module through the BB bridge", () => {
     expect(
       (
         await harness.request((id += 1), "thread/resume", {
-          threadId,
-          providerThreadId,
           cwd: harness.workspaceDir,
           instructionMode: "append",
           options: options("default"),
+          providerThreadId,
+          threadId,
         })
       ).error,
     ).toBeUndefined();

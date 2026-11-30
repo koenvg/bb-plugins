@@ -45,36 +45,36 @@ it.each([
     }),
   ).toContainEqual(
     expect.objectContaining({
-      kind: "provider.error",
       detail,
       errorInfo: { category, httpStatusCode, providerCode: null },
+      kind: "provider.error",
     }),
   );
 });
 
 const message = "502 Bad Gateway";
 const assistant = {
-  role: "assistant",
   content: [],
-  stopReason: "error",
   errorMessage: message,
+  role: "assistant",
+  stopReason: "error",
 };
 
 it.each([
   { jsonrpc: "2.0", method: "error", params: { message } },
-  { type: "agent_end", messages: [assistant] },
-  { type: "agent_end", messages: [assistant], willRetry: true },
+  { messages: [assistant], type: "agent_end" },
+  { messages: [assistant], type: "agent_end", willRetry: true },
   {
-    type: "agent_end",
-    messages: [assistant],
     deferSettlement: true,
+    messages: [assistant],
     settlementSuperseded: true,
+    type: "agent_end",
   },
   {
-    type: "compaction_end",
-    reason: "overflow",
     aborted: false,
     errorMessage: message,
+    reason: "overflow",
+    type: "compaction_end",
   },
 ])("preserves actionable Pi failure information for $type $method", (event) => {
   const translator = createPiDeltaTranslator({
@@ -82,22 +82,22 @@ it.each([
   });
   const assembler = createDeltaAssembler({ providerId: "pi" });
   assembler.assemble({
-    threadId: "error-test",
     deltas: translator.translate({ type: "agent_start" }),
+    threadId: "error-test",
   });
   const events = assembler.assemble({
-    threadId: "error-test",
     deltas: translator.translate(event),
+    threadId: "error-test",
   });
   expect(events).toContainEqual(
     expect.objectContaining({
-      type: "provider/error",
+      detail: message,
       errorInfo: {
         category: "internal",
         httpStatusCode: 502,
         providerCode: null,
       },
-      detail: message,
+      type: "provider/error",
     }),
   );
 });

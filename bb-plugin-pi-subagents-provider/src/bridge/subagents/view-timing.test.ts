@@ -3,8 +3,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createViewStore } from "./view-store.js";
 import type { ViewState } from "../../subagents-contract.js";
 
-const owner = { sessionId: "pi", sessionFile: "/owned/session", generation: 1 };
-const node = { id: "r", label: "reader", kind: "subagent", state: "running" } as const;
+const owner = { generation: 1, sessionFile: "/owned/session", sessionId: "pi" };
+const node = { id: "r", kind: "subagent", label: "reader", state: "running" } as const;
 afterEach(() => vi.useRealTimers());
 
 it("ignores timestamp-only receipt floods without postponing changed progress", () => {
@@ -55,8 +55,8 @@ it("flushes foreground final receipts and changed unavailable assessments immedi
   );
   const details = (text: string) => ({
     mode: "single",
+    results: [{ agent: "reader", exitCode: 0, finalOutput: text, index: 0, task: "task" }],
     runId: "fg",
-    results: [{ index: 0, agent: "reader", task: "task", finalOutput: text, exitCode: 0 }],
   });
   view.foreground(owner, details("partial"), false);
   view.foreground(owner, details("more partial"), false);
@@ -64,8 +64,8 @@ it("flushes foreground final receipts and changed unavailable assessments immedi
   view.foreground(owner, details("final answer"), true);
   expect(states).toHaveLength(2);
   expect((states.at(-1) ?? missingValue("Expected states.at(-1)")).rows[0]).toMatchObject({
-    state: "complete",
     capture: { finalOutput: "final answer" },
+    state: "complete",
   });
   view.background(owner, [node], false);
   view.availability("unavailable", "Current read failed", owner);
@@ -92,10 +92,10 @@ it("retains capture, attempt and model timestamps in meaningful-change deduplica
     view.background(owner, [{ ...node, state: "complete" }], false)[0] ??
     missingValue("Expected a non-null value");
   const capture = {
-    status: "captured" as const,
     capturedAt: 2,
     finalOutput: "answer",
-    resolvedModel: { provider: "p", model: "m", capturedAt: 2 },
+    resolvedModel: { capturedAt: 2, model: "m", provider: "p" },
+    status: "captured" as const,
   };
   view.captureIfCurrent(target, capture);
   view.captureIfCurrent(target, capture);
@@ -105,8 +105,8 @@ it("retains capture, attempt and model timestamps in meaningful-change deduplica
     resolvedModel: { ...capture.resolvedModel, capturedAt: 3 },
   });
   expect(states).toHaveLength(3);
-  view.captureIfCurrent(target, { status: "timeout", capturedAt: 4 });
-  view.captureIfCurrent(target, { status: "timeout", capturedAt: 5 });
+  view.captureIfCurrent(target, { capturedAt: 4, status: "timeout" });
+  view.captureIfCurrent(target, { capturedAt: 5, status: "timeout" });
   expect(states).toHaveLength(5);
   expect(
     (
@@ -114,11 +114,11 @@ it("retains capture, attempt and model timestamps in meaningful-change deduplica
       missingValue("Expected a non-null value")
     ).capture,
   ).toMatchObject({
-    status: "timeout",
-    capturedAt: 2,
     attemptedAt: 5,
+    capturedAt: 2,
     finalOutput: "answer",
     resolvedModel: { capturedAt: 3 },
+    status: "timeout",
   });
 });
 
@@ -138,8 +138,8 @@ it("retires an evicted store and blocks its timer, late captures, disposal and o
     () => 2,
   );
   replacement.background({ ...owner, generation: 2 }, [{ ...node, label: "replacement" }], false);
-  old.captureIfCurrent(target, { status: "captured", capturedAt: 3, finalOutput: "late" });
-  old.capture(target.id, { status: "captured", capturedAt: 3, finalOutput: "late" });
+  old.captureIfCurrent(target, { capturedAt: 3, finalOutput: "late", status: "captured" });
+  old.capture(target.id, { capturedAt: 3, finalOutput: "late", status: "captured" });
   old.availability("unavailable", "late", owner);
   old.dispose(owner, "exit");
   old.background(owner, [{ ...node, state: "complete" }], false);
@@ -165,7 +165,7 @@ it("scopes disposal and late availability to the exact owner, including session 
   view.background(other, [node], false);
   view.dispose(owner, "replacement");
   view.availability("unavailable", "late old failure", owner);
-  view.captureIfCurrent(target, { status: "captured", capturedAt: 2, finalOutput: "late" });
+  view.captureIfCurrent(target, { capturedAt: 2, finalOutput: "late", status: "captured" });
   expect(states.at(-1)).toMatchObject({ availability: "available", reason: "" });
   expect(
     view.snapshot().rows.map((row) => [row.sessionId, row.state, row.capture?.finalOutput]),

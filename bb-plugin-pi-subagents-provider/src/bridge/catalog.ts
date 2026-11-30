@@ -101,16 +101,15 @@ async function spawnCatalog(
         ? value.scopedModelIds.filter((id): id is string => typeof id === "string")
         : [];
       modelScope = {
-        scopedModelIds,
         defaultModelId: typeof value.defaultModelId === "string" ? value.defaultModelId : undefined,
+        scopedModelIds,
       };
     };
     const channel = new PiSessionChannel((message) => child.sendChannel(message));
     const child = new PiRpcChild({
+      args: ["--mode", "rpc", "--no-session", "--extension", extensionPath],
       cwd,
       env: buildPiChildEnv({}),
-      args: ["--mode", "rpc", "--no-session", "--extension", extensionPath],
-      onEvent: () => {},
       onChannelMessage: (message) => {
         channel.handle(message);
         if (message.kind === "model-scope") {
@@ -128,6 +127,7 @@ async function spawnCatalog(
           settleModelScopeRequest = undefined;
         }
       },
+      onEvent: () => {},
       onExit: () => channel.dispose(new Error("Pi catalog child exited")),
       recordThreadId: null,
     });
@@ -142,20 +142,20 @@ async function spawnCatalog(
           resolveScope();
         };
         child.sendChannel({
-          kind: "request",
           id: "catalog-model-scope",
+          kind: "request",
           method: "model-scope",
         });
       });
       return typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {};
     })();
     return {
-      child,
       channel,
-      ready,
-      served: false,
-      refreshing: null,
+      child,
       getModelScope: () => modelScope,
+      ready,
+      refreshing: null,
+      served: false,
     };
   };
   const activeGeneration = (): CatalogChildGeneration => {
@@ -222,6 +222,14 @@ async function spawnCatalog(
   const probe = async (): Promise<Record<string, unknown>> => activeGeneration().ready;
   await probe();
   return {
+    async close() {
+      const activeChild = generation?.child;
+      if (activeChild === undefined) {
+        return;
+      }
+      activeChild.kill();
+      await activeChild.waitForExit();
+    },
     async listModels() {
       const { active, raw } = await fetchGeneration();
       let speedModels: Record<string, { tiers?: AvailableModel["supportedServiceTiers"] }> = {};
@@ -259,20 +267,12 @@ async function spawnCatalog(
       const modelScope = active.getModelScope();
       return buildPiAvailableModels({
         models,
-        scopedModelIds: modelScope?.scopedModelIds,
         preferredDefaultId: modelScope?.defaultModelId,
+        scopedModelIds: modelScope?.scopedModelIds,
       });
     },
-    rawModels: fetchRaw,
     probe,
-    async close() {
-      const activeChild = generation?.child;
-      if (activeChild === undefined) {
-        return;
-      }
-      activeChild.kill();
-      await activeChild.waitForExit();
-    },
+    rawModels: fetchRaw,
   };
 }
 
@@ -336,7 +336,6 @@ export function createLiveContextWindowResolver(): {
   const known = new Map<string, PiRpcModel>();
   let resolver = createPiModelContextWindowResolverFrom([]);
   return {
-    resolve: (lastAssistant) => resolver(lastAssistant),
     learn(models) {
       let changed = false;
       for (const model of models) {
@@ -352,12 +351,13 @@ export function createLiveContextWindowResolver(): {
       if (changed) {
         resolver = createPiModelContextWindowResolverFrom(
           [...known.values()].map((model) => ({
+            contextWindow: model.contextWindow,
             id: model.id,
             provider: model.provider,
-            contextWindow: model.contextWindow,
           })),
         );
       }
     },
+    resolve: (lastAssistant) => resolver(lastAssistant),
   };
 }

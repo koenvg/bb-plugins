@@ -13,34 +13,34 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const state: ViewState = {
-  kind: "pi-subagents-view",
-  version: 1,
-  updatedAt: 1,
   availability: "available",
-  reason: "",
+  kind: "pi-subagents-view",
   omitted: 0,
+  reason: "",
   rows: [
     {
-      id: "r",
-      runId: "r",
-      sessionId: "pi",
-      generation: 1,
-      source: "background",
-      label: "reader",
-      kind: "subagent",
-      state: "complete",
-      incomplete: false,
-      observedAt: 1,
       capture: {
-        status: "captured",
         capturedAt: 1,
-        task: "",
         finalOutput: "",
         messages: [],
-        truncated: { task: true, finalOutput: true, messages: 4 },
+        status: "captured",
+        task: "",
+        truncated: { finalOutput: true, messages: 4, task: true },
       },
+      generation: 1,
+      id: "r",
+      incomplete: false,
+      kind: "subagent",
+      label: "reader",
+      observedAt: 1,
+      runId: "r",
+      sessionId: "pi",
+      source: "background",
+      state: "complete",
     },
   ],
+  updatedAt: 1,
+  version: 1,
 };
 it("distinguishes budget-omitted excerpts from content that was never captured", () => {
   const view = render(<SubagentsView state={state} />);
@@ -64,7 +64,7 @@ it("distinguishes budget-omitted excerpts from content that was never captured",
         rows: [
           {
             ...(state.rows[0] ?? missingValue("Expected state.rows[0]")),
-            capture: { status: "not-captured", capturedAt: 1 },
+            capture: { capturedAt: 1, status: "not-captured" },
           },
         ],
       }}

@@ -19,8 +19,8 @@ function nextRequestId(): number {
 
 beforeEach(async () => {
   harness = await startFakePiBridge({
-    prefix: "bb-pi-install-gate-",
     initialize: true,
+    prefix: "bb-pi-install-gate-",
   });
 });
 
@@ -30,19 +30,19 @@ afterEach(async () => {
 
 it("reports ready with the installed version after the get_state probe", async () => {
   const response = await harness.request(nextRequestId(), "provider/health", {
-    providerId: "pi-subagents",
     cwd: harness.workspaceDir,
+    providerId: "pi-subagents",
   });
   expect(response.result).toMatchObject({
-    supported: true,
     health: {
-      status: "ready",
-      installedVersion: "0.84.0",
-      minimumSupportedVersion: "0.84.0",
       canInstall: true,
       canUpdate: true,
+      installedVersion: "0.84.0",
       loginCommand: "pi",
+      minimumSupportedVersion: "0.84.0",
+      status: "ready",
     },
+    supported: true,
   });
 }, 30_000);
 
@@ -84,11 +84,11 @@ it.skipIf(process.platform !== "win32").each(["global", "local"])(
 it("refuses a pi older than the supported minimum before spawning it", async () => {
   vi.stubEnv("FAKE_PI_VERSION", "0.83.2");
   const health = await harness.request(nextRequestId(), "provider/health", {
-    providerId: "pi-subagents",
     cwd: harness.workspaceDir,
+    providerId: "pi-subagents",
   });
   expect(health.result).toMatchObject({
-    health: { status: "unsupported_version", installedVersion: "0.83.2" },
+    health: { installedVersion: "0.83.2", status: "unsupported_version" },
   });
   const models = await harness.request(nextRequestId(), "model/list", {
     cwd: harness.workspaceDir,
@@ -103,11 +103,11 @@ it("reports not_installed when the launch command is missing", async () => {
   vi.stubEnv(PI_BRIDGE_COMMAND_ENV, join(harness.workspaceDir, "no-such-pi"));
   vi.stubEnv(PI_BRIDGE_ARGS_ENV, "[]");
   const health = await harness.request(nextRequestId(), "provider/health", {
-    providerId: "pi-subagents",
     cwd: harness.workspaceDir,
+    providerId: "pi-subagents",
   });
   expect(health.result).toMatchObject({
-    health: { status: "not_installed", canInstall: true, canUpdate: false },
+    health: { canInstall: true, canUpdate: false, status: "not_installed" },
   });
   const models = await harness.request(nextRequestId(), "model/list", {
     cwd: harness.workspaceDir,
@@ -121,13 +121,13 @@ it("reports not_installed when the launch command is missing", async () => {
 it("fails closed when pi cannot report its version, with install guidance", async () => {
   vi.stubEnv("FAKE_PI_VERSION", "crash");
   const health = await harness.request(nextRequestId(), "provider/health", {
-    providerId: "pi-subagents",
     cwd: harness.workspaceDir,
+    providerId: "pi-subagents",
   });
   expect(health.result).toMatchObject({
     health: {
-      status: "unknown",
       installedVersion: null,
+      status: "unknown",
       statusMessage: expect.stringMatching(
         new RegExp(
           `^Could not determine the pi version: \`.*--version\` exited with 1\\. Install @earendil-works/pi-coding-agent 0\\.84\\.0 or newer: ${process.platform === "win32" ? "npm\\.cmd" : "npm"} install -g @earendil-works/pi-coding-agent@latest$`,
@@ -148,15 +148,15 @@ it("memoizes the install gate per launch path across health polls", async () => 
   const processLog = join(harness.workspaceDir, "process.log");
   vi.stubEnv("FAKE_PI_PROCESS_LOG", processLog);
   await harness.request(nextRequestId(), "provider/health", {
-    providerId: "pi-subagents",
     cwd: harness.workspaceDir,
+    providerId: "pi-subagents",
   });
   await harness.request(nextRequestId(), "model/list", {
     cwd: harness.workspaceDir,
   });
   await harness.request(nextRequestId(), "provider/health", {
-    providerId: "pi-subagents",
     cwd: harness.workspaceDir,
+    providerId: "pi-subagents",
   });
   const versionSpawns = readFileSync(processLog, "utf8")
     .split("\n")
@@ -164,8 +164,8 @@ it("memoizes the install gate per launch path across health polls", async () => 
   expect(versionSpawns).toHaveLength(1);
   vi.stubEnv(PI_BRIDGE_ARGS_ENV, JSON.stringify([fakePiPath, "--other-launch"]));
   await harness.request(nextRequestId(), "provider/health", {
-    providerId: "pi-subagents",
     cwd: harness.workspaceDir,
+    providerId: "pi-subagents",
   });
   expect(
     readFileSync(processLog, "utf8")

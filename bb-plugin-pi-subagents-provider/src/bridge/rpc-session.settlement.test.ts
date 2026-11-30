@@ -39,11 +39,11 @@ function harness(settlement = true) {
   const session = new PiRpcSession(
     {
       cwd: ".",
-      sessionFilePath: "unused",
-      sessionDir: ".",
-      scratchDir: ".",
       extensionPath: "unused",
       recordThreadId: "settlement-test",
+      scratchDir: ".",
+      sessionDir: ".",
+      sessionFilePath: "unused",
     },
     () => Promise.resolve({ content: "" }),
     (event) => {
@@ -64,11 +64,11 @@ function harness(settlement = true) {
     runs: Map<number, unknown>;
     pendingRunSettlements: unknown[];
   };
-  control.child = { exited: false, requestOk, kill };
+  control.child = { exited: false, kill, requestOk };
   control.channel = new PiSessionChannel((message) => {
-    control.handleChannelMessage({ kind: "reply", id: message.id, result: {} });
+    control.handleChannelMessage({ id: message.id, kind: "reply", result: {} });
   });
-  control.handleChannelMessage({ kind: "ready", agentSettled: settlement });
+  control.handleChannelMessage({ agentSettled: settlement, kind: "ready" });
   let runId = 0;
   let previousSettlement: Record<string, unknown> | null = null;
   const event = (value: PiRpcEvent) => {
@@ -76,8 +76,8 @@ function harness(settlement = true) {
       runId += 1;
       control.handleChannelMessage({
         kind: "agent-start",
-        runId,
         previousSettlement,
+        runId,
       });
     }
     control.handleEvent(value);
@@ -89,10 +89,10 @@ function harness(settlement = true) {
     fields: Record<string, unknown> = {},
   ) => {
     const report = {
+      event: { type: "agent_settled", ...fields },
       kind,
       leafId,
       runId: generation,
-      event: { type: "agent_settled", ...fields },
     };
     if (kind === "agent-settled-leaf") {
       previousSettlement = report;
@@ -102,9 +102,9 @@ function harness(settlement = true) {
   const end = (name: string, stopReason = "stop", willRetry = false) => {
     leaf("agent-end-leaf", `end-${name}`);
     event({
+      messages: [{ errorMessage: `failure-${name}`, role: "assistant", stopReason }],
       type: "agent_end",
       willRetry,
-      messages: [{ role: "assistant", stopReason, errorMessage: `failure-${name}` }],
     });
   };
   const settle = (name: string, fields: Record<string, unknown> = {}) => {
@@ -112,29 +112,29 @@ function harness(settlement = true) {
     event({ type: "agent_settled", ...fields });
   };
   return {
-    session,
-    control,
-    events,
-    event,
-    leaf,
-    end,
-    settle,
     aDelivered,
-    requestOk,
-    onDone,
+    control,
+    end,
+    event,
+    events,
     kill,
+    leaf,
+    onDone,
+    requestOk,
+    session,
+    settle,
   };
 }
 
 it("keeps accepted work busy when an older settlement arrives during manual compaction", async () => {
   const h = harness();
-  h.control.handleChannelMessage({ kind: "ready", agentSettled: true, speedControl: true });
+  h.control.handleChannelMessage({ agentSettled: true, kind: "ready", speedControl: true });
   const a = h.session.prompt("A");
   await a.consumed;
   h.event({ type: "agent_start" });
   h.end("A");
   h.event({ type: "agent_settled" });
-  h.event({ type: "compaction_start", reason: "manual" });
+  h.event({ reason: "manual", type: "compaction_start" });
   const b = h.session.prompt("B");
   await b.consumed;
   expect(h.requestOk.mock.calls.filter(([command]) => command.type === "prompt")).toHaveLength(1);
@@ -146,7 +146,7 @@ it("keeps accepted work busy when an older settlement arrives during manual comp
   expect(h.control.pendingRunSettlements).toHaveLength(1);
   expect(h.requestOk.mock.calls.filter(([command]) => command.type === "prompt")).toHaveLength(1);
 
-  h.event({ type: "compaction_end", reason: "manual", aborted: false });
+  h.event({ aborted: false, reason: "manual", type: "compaction_end" });
   await vi.waitFor(() =>
     expect(h.requestOk.mock.calls.filter(([command]) => command.type === "prompt")).toHaveLength(2),
   );
@@ -166,20 +166,20 @@ it("keeps compaction-held follow-ups correlated and does not shift a later promp
       await cReply.promise;
     }
   });
-  h.event({ type: "compaction_start", reason: "manual" });
+  h.event({ reason: "manual", type: "compaction_start" });
   const b = h.session.prompt("B");
   const c = h.session.prompt("C");
   await Promise.all([b.consumed, c.consumed]);
   expect(h.requestOk.mock.calls.filter(([command]) => command.type === "prompt")).toHaveLength(0);
-  h.event({ type: "compaction_end", reason: "manual", aborted: false });
+  h.event({ aborted: false, reason: "manual", type: "compaction_end" });
   await vi.waitFor(() =>
     expect(h.requestOk.mock.calls.filter(([command]) => command.type === "prompt")).toHaveLength(2),
   );
   h.event({ type: "agent_start" });
-  h.event({ type: "queue_update", followUp: ["C"], steering: [] });
+  h.event({ followUp: ["C"], steering: [], type: "queue_update" });
   cReply.resolve();
   await vi.waitFor(() => expect(h.control.pendingRunSettlements).toHaveLength(1));
-  h.event({ type: "queue_update", followUp: [], steering: [] });
+  h.event({ followUp: [], steering: [], type: "queue_update" });
   h.end("B-and-C");
   h.settle("B-and-C");
   expect(await b.settled).toEqual({ boundaryDelivered: true });
@@ -201,12 +201,12 @@ it("keeps B processing and checkpoints run-local when A delivery is delayed", as
   const h = harness();
   const a = h.session.prompt("A");
   await a.consumed;
-  h.event({ type: "agent_start", name: "A" });
+  h.event({ name: "A", type: "agent_start" });
   h.end("A", "error");
   h.event({ type: "agent_settled" });
   const b = h.session.prompt("B");
   await b.consumed;
-  h.event({ type: "agent_start", name: "B" });
+  h.event({ name: "B", type: "agent_start" });
   h.end("B");
   h.event({ type: "agent_settled" });
   expect(h.events.filter((e) => e.settlementOnly)).toHaveLength(0);
@@ -249,14 +249,14 @@ it.each(["retry", "overflow", "followUp"])(
     h.end("attempt", "error", kind === "retry");
     if (kind === "overflow") {
       h.event({
-        type: "compaction_end",
-        reason: "overflow",
         aborted: false,
+        reason: "overflow",
+        type: "compaction_end",
         willRetry: true,
       });
     }
     if (kind === "retry") {
-      h.event({ type: "auto_retry_start", attempt: 1, maxAttempts: 3 });
+      h.event({ attempt: 1, maxAttempts: 3, type: "auto_retry_start" });
     }
     await h.control.deliveryChain;
     expect(settled).not.toHaveBeenCalled();
@@ -275,11 +275,11 @@ it.each(["retry", "overflow", "followUp"])(
       kind === "followUp"
         ? [
             {
-              type: "agent_end",
-              messages: [],
               deferSettlement: true,
-              settlementSuperseded: true,
+              messages: [],
               settlementError: "failure-attempt",
+              settlementSuperseded: true,
+              type: "agent_end",
             },
           ]
         : [],
@@ -298,10 +298,10 @@ it.each([false, true])(
     h.event({ type: "agent_start" });
     h.end("success", "stop");
     h.event({
-      type: "compaction_end",
-      reason: "overflow",
-      willRetry: false,
       aborted,
+      reason: "overflow",
+      type: "compaction_end",
+      willRetry: false,
       ...(!aborted ? { errorMessage: "optional compaction failed" } : {}),
     });
     h.settle("success");
@@ -318,10 +318,10 @@ it.each([false, true])(
     h.event({ type: "agent_start" });
     h.end("length", "length");
     h.event({
-      type: "compaction_end",
-      reason: "overflow",
-      willRetry: false,
       aborted,
+      reason: "overflow",
+      type: "compaction_end",
+      willRetry: false,
       ...(!aborted ? { errorMessage: "exhausted" } : {}),
     });
     h.settle("failed");
@@ -347,7 +347,7 @@ it("surfaces a failed run's error when queued work continues the same settlement
   await dispatch.consumed;
   h.event({ type: "agent_start" });
   h.end("original", "error");
-  h.event({ type: "queue_update", steering: [], followUp: [] });
+  h.event({ followUp: [], steering: [], type: "queue_update" });
   h.event({ type: "agent_start" });
   h.end("queued");
   h.settle("final");
@@ -357,15 +357,15 @@ it("surfaces a failed run's error when queued work continues the same settlement
     translator.translate({
       jsonrpc: "2.0",
       method: "sdk/message",
-      params: { threadId: "thread", message: event },
+      params: { message: event, threadId: "thread" },
     }),
   );
   expect(deltas.filter((delta) => delta.kind === "provider.error")).toEqual([
     {
+      detail: "failure-original",
+      errorInfo: { category: "unknown", httpStatusCode: null, providerCode: null },
       kind: "provider.error",
       message: "Provider error",
-      detail: "failure-original",
-      errorInfo: { category: "unknown", providerCode: null, httpStatusCode: null },
     },
   ]);
   expect(deltas.filter((delta) => delta.kind === "turn.boundary")).toEqual([
@@ -381,10 +381,10 @@ it("clears an earlier overflow failure only when native work continues", async (
   h.event({ type: "agent_start" });
   h.end("attempt", "length");
   h.event({
-    type: "compaction_end",
-    reason: "overflow",
-    willRetry: false,
     errorMessage: "exhausted",
+    reason: "overflow",
+    type: "compaction_end",
+    willRetry: false,
   });
   h.event({ type: "agent_start" });
   h.end("continuation");
@@ -442,21 +442,16 @@ it.each(["bb-first", "bb-last"])(
       .replace("export default async function bbExtension", "async function bbExtension");
     const { randomUUID } = await import("node:crypto");
     const bbFactory: ExtensionFactory = runInNewContext(`${source}; bbExtension`, {
-      PiRuntime: { VERSION, SessionManager },
-      __bbCodexSpeed: { installSpeed: () => null },
-      setTimeout,
-      clearTimeout,
-      randomUUID,
       Buffer,
+      PiRuntime: { SessionManager, VERSION },
       StringDecoder,
-      process: {
-        env: { BB_PI_BRIDGE_CHANNEL: "fixture", BB_PI_BRIDGE_CHANNEL_TOKEN: "fixture-token" },
-      },
+      __bbCodexSpeed: { installSpeed: () => null },
+      clearTimeout,
       connect: () => {
         const socket = new EventEmitter();
         Object.assign(socket, {
-          writable: true,
           unref() {},
+          writable: true,
           write(line: string) {
             if (line.startsWith("{")) {
               h.control.handleChannelMessage(JSON.parse(line));
@@ -466,6 +461,11 @@ it.each(["bb-first", "bb-last"])(
         queueMicrotask(() => socket.emit("connect"));
         return socket;
       },
+      process: {
+        env: { BB_PI_BRIDGE_CHANNEL: "fixture", BB_PI_BRIDGE_CHANNEL_TOKEN: "fixture-token" },
+      },
+      randomUUID,
+      setTimeout,
     });
     let runtime!: {
       _isAgentRunActive: boolean;
@@ -488,32 +488,32 @@ it.each(["bb-first", "bb-last"])(
       });
     };
     const loader = new DefaultResourceLoader({
-      cwd: dir,
       agentDir: dir,
-      settingsManager,
-      noExtensions: true,
-      noSkills: true,
-      noPromptTemplates: true,
-      noThemes: true,
       agentsFilesOverride: () => ({ agentsFiles: [] }),
+      cwd: dir,
       extensionFactories: order === "bb-first" ? [bbFactory, startB] : [startB, bbFactory],
+      noExtensions: true,
+      noPromptTemplates: true,
+      noSkills: true,
+      noThemes: true,
+      settingsManager,
     });
     let session: Awaited<ReturnType<typeof createAgentSession>>["session"] | undefined;
     try {
       await loader.reload();
       const modelRuntime = await ModelRuntime.create({
+        allowModelNetwork: false,
         credentials: new InMemoryCredentialStore(),
         modelsPath: join(dir, "models.json"),
-        allowModelNetwork: false,
       });
       ({ session } = await createAgentSession({
-        cwd: dir,
         agentDir: dir,
-        resourceLoader: loader,
-        settingsManager,
-        sessionManager,
+        cwd: dir,
         modelRuntime,
         noTools: "all",
+        resourceLoader: loader,
+        sessionManager,
+        settingsManager,
       }));
       runtime = session as unknown as typeof runtime;
       await session.bindExtensions({});
@@ -522,20 +522,20 @@ it.each(["bb-first", "bb-last"])(
         h.control.handleEvent(event);
       });
       const message = (stopReason: AssistantMessage["stopReason"]): AssistantMessage => ({
-        role: "assistant",
-        content: [{ type: "text", text: stopReason }],
         api: "openai-completions",
-        provider: "local-test",
+        content: [{ text: stopReason, type: "text" }],
         model: "no-network",
+        provider: "local-test",
+        role: "assistant",
         stopReason,
         timestamp: 1,
         usage: {
-          input: 2,
-          output: 3,
           cacheRead: 0,
           cacheWrite: 0,
+          cost: { cacheRead: 0, cacheWrite: 0, input: 0, output: 0, total: 0 },
+          input: 2,
+          output: 3,
           totalTokens: 5,
-          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
       });
       const a = h.session.prompt("A");
@@ -544,15 +544,15 @@ it.each(["bb-first", "bb-last"])(
       await runtime._handleAgentEvent({ type: "agent_start" });
       sessionManager.appendMessage(message("length"));
       await runtime._handleAgentEvent({
-        type: "agent_end",
         messages: [message("length")],
+        type: "agent_end",
       });
       h.control.handleEvent({
-        type: "compaction_end",
-        reason: "overflow",
         aborted: false,
-        willRetry: false,
         errorMessage: "A recovery exhausted",
+        reason: "overflow",
+        type: "compaction_end",
+        willRetry: false,
       });
       const aLeaf = sessionManager.appendCustomEntry("final-A-checkpoint", {});
       await runtime._emitAgentSettled();
@@ -593,8 +593,8 @@ it.each(["bb-first", "bb-last"])(
       ]);
       const bLeaf = sessionManager.appendMessage(message("stop"));
       await runtime._handleAgentEvent({
-        type: "agent_end",
         messages: [message("stop")],
+        type: "agent_end",
       });
       await runtime._emitAgentSettled();
       expect(await b?.settled).toEqual({ boundaryDelivered: true });
@@ -611,7 +611,7 @@ it.each(["bb-first", "bb-last"])(
         translator.translate({
           jsonrpc: "2.0",
           method: "sdk/message",
-          params: { threadId: "real", message: event },
+          params: { message: event, threadId: "real" },
         }),
       );
       expect(
@@ -623,7 +623,7 @@ it.each(["bb-first", "bb-last"])(
       expect(deltas.filter((delta) => delta.kind === "turn.open")).toHaveLength(2);
     } finally {
       session?.dispose();
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { force: true, recursive: true });
     }
   },
 );

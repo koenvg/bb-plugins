@@ -52,9 +52,9 @@ export function extractPiPromptInput(input: PromptInput[]): ExtractedPiPromptInp
       try {
         const data = readFileSync(item.path).toString("base64");
         images.push({
-          type: "image",
           data,
           mimeType: mimeTypeFromExtension(item.path),
+          type: "image",
         });
       } catch {
         chunks.push(`[Attached image: ${item.path}]`);
@@ -77,8 +77,8 @@ export function extractPiPromptInput(input: PromptInput[]): ExtractedPiPromptInp
       const argumentsText = chunks.join("\n");
       const separator = argumentsText.startsWith(" ") ? "" : " ";
       return {
-        text: `/skill:${skill.name}${argumentsText ? `${separator}${argumentsText}` : ""}`,
         images,
+        text: `/skill:${skill.name}${argumentsText ? `${separator}${argumentsText}` : ""}`,
       };
     }
   }
@@ -86,5 +86,5 @@ export function extractPiPromptInput(input: PromptInput[]): ExtractedPiPromptInp
   if (!text && images.length === 0) {
     return null;
   }
-  return { text: text ?? "", images };
+  return { images, text: text ?? "" };
 }

@@ -6,9 +6,9 @@ describe("describePiVersionProbeFailure", () => {
     expect(
       describePiVersionProbeFailure(
         Object.assign(new Error("spawn timeout"), {
+          code: null,
           killed: true,
           signal: "SIGTERM",
-          code: null,
         }),
       ),
     ).toBe("timed out after 15 s");
@@ -18,9 +18,9 @@ describe("describePiVersionProbeFailure", () => {
     expect(
       describePiVersionProbeFailure(
         Object.assign(new Error("killed"), {
+          code: null,
           killed: false,
           signal: "SIGTERM",
-          code: null,
         }),
       ),
     ).toBe("was stopped by SIGTERM before it answered");

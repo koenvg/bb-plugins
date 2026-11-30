@@ -137,8 +137,8 @@ export const nativeComposerNavigation: PluginContentScriptRegistration = {
           return;
         }
         owned.set(name, {
-          before: previous ? previous.before : header.getAttribute(name),
           after: value,
+          before: previous ? previous.before : header.getAttribute(name),
         });
         if (header.getAttribute(name) !== value) {
           header.setAttribute(name, value);
@@ -232,7 +232,7 @@ export const nativeComposerNavigation: PluginContentScriptRegistration = {
       }
       for (const [header, rowId] of matches) {
         if (!entries.has(header) && context) {
-          entries.set(header, { context, rowId, dispose: decorate(header, context, rowId) });
+          entries.set(header, { context, dispose: decorate(header, context, rowId), rowId });
         }
       }
       if (entries.size && !style) {
@@ -246,9 +246,6 @@ export const nativeComposerNavigation: PluginContentScriptRegistration = {
     }
     const observer = new MutationObserver(reconcile);
     observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
       attributeFilter: [
         "aria-label",
         "aria-controls",
@@ -259,6 +256,9 @@ export const nativeComposerNavigation: PluginContentScriptRegistration = {
         "aria-labelledby",
         "aria-expanded",
       ],
+      attributes: true,
+      childList: true,
+      subtree: true,
     });
     reconcileMounted = reconcile;
     reconcile();

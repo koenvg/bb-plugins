@@ -60,14 +60,14 @@ export function spawnPiSessionChild(
 
     return new PiRpcChild({
       ...handlers,
+      args,
       cwd: options.cwd,
       env: buildPiChildEnv({ ...options.shellEnvOverrides, PI_BB_TOOLS_FILE: toolsFilePath }),
-      args,
-      recordThreadId: options.recordThreadId,
       onExit: (info) => {
         cleanup();
         handlers.onExit(info);
       },
+      recordThreadId: options.recordThreadId,
     });
   } catch (error) {
     cleanup();

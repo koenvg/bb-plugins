@@ -5,7 +5,7 @@ it.each(["before", "after"])(
   "preserves message closure when thinking ends %s it is consumed",
   (order) => {
     const streams = new PiAssistantStreams();
-    const context = { threadId: "thread", parentToolCallId: "child" };
+    const context = { parentToolCallId: "child", threadId: "thread" };
     streams.appendThinking(context, 0);
     streams.markMessageClosed(context);
     if (order === "before") {
@@ -18,9 +18,9 @@ it.each(["before", "after"])(
     expect(streams.takeMessageClosed(context)).toBe(false);
     expect(streams.start(context)).toEqual([
       {
-        kind: "item.textClose",
-        key: { channel: "assistant", parentRef: "child" },
         channel: "agentMessage",
+        key: { channel: "assistant", parentRef: "child" },
+        kind: "item.textClose",
       },
     ]);
   },

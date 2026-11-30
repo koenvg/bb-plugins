@@ -39,7 +39,7 @@ function bunCommand(): string {
 function bunGlobalInstallCommand(npmPackage: string): ProviderInstallationCommand {
   const command = bunCommand();
   const args = ["add", "-g", `${npmPackage}@latest`];
-  return { command, args, displayCommand: formatCommand(command, args) };
+  return { args, command, displayCommand: formatCommand(command, args) };
 }
 
 function firstOutputLine(output: string | null): string | null {
@@ -132,8 +132,8 @@ function piSelfUpdateCommand(): ProviderInstallationCommand {
   const launch = resolvePiLaunch(process.env);
   const args = [...launch.args, "update", "--self"];
   return {
-    command: launch.command,
     args,
+    command: launch.command,
     displayCommand: formatCommand(launch.command, args),
   };
 }
@@ -171,14 +171,14 @@ export async function probePiVersion(): Promise<PiVersionProbe> {
     }));
   } catch (error) {
     return {
-      version: null,
       failure: `\`${display}\` ${describePiVersionProbeFailure(error)}`,
+      version: null,
     };
   }
   const version = versionFrom(stdout);
   return version === null
-    ? { version: null, failure: `\`${display}\` printed no version` }
-    : { version, failure: null };
+    ? { failure: `\`${display}\` printed no version`, version: null }
+    : { failure: null, version };
 }
 
 export function describePiVersionProbeFailure(error: unknown): string {
@@ -223,8 +223,8 @@ export async function getPiProviderInstallationStatus(
     compareVersions(currentVersion, PI_MINIMUM_SUPPORTED_VERSION) < 0;
   const actionKind = !installed ? "install" : needsUpdate || versionUnsupported ? "update" : null;
   const installSource = npmGlobalInstallSource({
-    installed,
     executablePath: resolvedExecutable,
+    installed,
     npmBin: npmGlobal.npmBin,
   });
   let installAction: ProviderInstallationStatus["installAction"] = null;
@@ -235,24 +235,24 @@ export async function getPiProviderInstallationStatus(
       installSource,
     );
     installAction = {
+      command: displayCommand,
       kind: actionKind,
       label: actionKind === "install" ? "Install" : "Update",
-      command: displayCommand,
     };
   }
 
   return {
+    currentVersion,
     executableName: "pi",
     executablePath: resolvedExecutable,
-    installed,
+    installAction,
     installSource,
-    currentVersion,
+    installed,
     latestVersion,
     minimumSupportedVersion: PI_MINIMUM_SUPPORTED_VERSION,
-    npmPackageName: PI_NPM_PACKAGE,
-    npmGlobalPackageVersion: npmGlobal.npmGlobalPackageVersion,
-    installAction,
     needsUpdate,
+    npmGlobalPackageVersion: npmGlobal.npmGlobalPackageVersion,
+    npmPackageName: PI_NPM_PACKAGE,
     versionUnsupported,
   };
 }
@@ -282,18 +282,18 @@ export function piHealthResult(
   } = {},
 ): ProviderHealthResult {
   return {
-    supported: true,
     health: {
-      status,
-      statusMessage: args.statusMessage ?? null,
       accountEmail: null,
-      planLabel: null,
-      installedVersion: args.installedVersion ?? null,
-      minimumSupportedVersion: PI_MINIMUM_SUPPORTED_VERSION,
       canInstall: true,
       canUpdate: status !== "not_installed",
+      installedVersion: args.installedVersion ?? null,
       loginCommand: "pi",
+      minimumSupportedVersion: PI_MINIMUM_SUPPORTED_VERSION,
+      planLabel: null,
+      status,
+      statusMessage: args.statusMessage ?? null,
     },
+    supported: true,
   };
 }
 
@@ -318,9 +318,9 @@ async function probePiInstallGate(): Promise<PiInstallGate> {
   if (executablePath === null) {
     return {
       ok: false,
+      result: piHealthResult("not_installed"),
       status: "not_installed",
       statusMessage: null,
-      result: piHealthResult("not_installed"),
     };
   }
   const probe = await probePiVersion();
@@ -328,9 +328,9 @@ async function probePiInstallGate(): Promise<PiInstallGate> {
     const statusMessage = `Could not determine the pi version: ${probe.failure}. ${installGuidance(executablePath)}`;
     return {
       ok: false,
+      result: piHealthResult("unknown", { statusMessage }),
       status: "unknown",
       statusMessage,
-      result: piHealthResult("unknown", { statusMessage }),
     };
   }
   const installedVersion = probe.version;
@@ -338,15 +338,15 @@ async function probePiInstallGate(): Promise<PiInstallGate> {
     const statusMessage = `Pi ${installedVersion} is older than the supported minimum ${PI_MINIMUM_SUPPORTED_VERSION}. ${installGuidance(executablePath)}`;
     return {
       ok: false,
-      status: "unsupported_version",
-      statusMessage,
       result: piHealthResult("unsupported_version", {
         installedVersion,
         statusMessage,
       }),
+      status: "unsupported_version",
+      statusMessage,
     };
   }
-  return { ok: true, installedVersion };
+  return { installedVersion, ok: true };
 }
 
 const installGateMemo = new Map<string, { expiresAt: number; gate: Promise<PiInstallGate> }>();

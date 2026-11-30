@@ -8,14 +8,14 @@ function fixture(reply?: (method: string, request: { requestId: string }) => unk
   const methods: string[] = [];
   const hooks = new Map<string, () => void>();
   let file = "/owned/session.jsonl";
-  const session = () => ({ sessionId: "owned-pi-session", sessionFile: file });
+  const session = () => ({ sessionFile: file, sessionId: "owned-pi-session" });
   const events = {
+    emit(name: string, value: unknown) {
+      bus.emit(name, value);
+    },
     on(name: string, handler: (v: unknown) => void) {
       bus.on(name, handler);
       return () => bus.off(name, handler);
-    },
-    emit(name: string, value: unknown) {
-      bus.emit(name, value);
     },
   };
   bus.on("subagents:rpc:v1:request", (request) => {
@@ -24,19 +24,19 @@ function fixture(reply?: (method: string, request: { requestId: string }) => unk
       ? reply(request.method, request)
       : request.method === "ping"
         ? {
-            version: 1,
+            capabilities: { asyncStatusSnapshot: { version: 1 }, statusProjection: { version: 1 } },
             methods: ["ping", "status"],
             session: session(),
-            capabilities: { asyncStatusSnapshot: { version: 1 }, statusProjection: { version: 1 } },
+            version: 1,
           }
         : { asyncSnapshot: { runs: [] } };
     if (data !== undefined) {
       bus.emit(`subagents:rpc:v1:reply:${request.requestId}`, {
-        version: 1,
-        requestId: request.requestId,
-        method: request.method,
-        success: true,
         data,
+        method: request.method,
+        requestId: request.requestId,
+        success: true,
+        version: 1,
       });
     }
   });
@@ -44,15 +44,15 @@ function fixture(reply?: (method: string, request: { requestId: string }) => unk
   const read = install(
     { events, on: (name: string, handler: () => void) => hooks.set(name, handler) },
     () => ({
-      sessionManager: { getSessionId: () => session().sessionId, getSessionFile: () => file },
+      sessionManager: { getSessionFile: () => file, getSessionId: () => session().sessionId },
     }),
     () => {},
   );
   return {
-    read: read as () => Promise<unknown>,
-    methods,
     bus,
     hooks,
+    methods,
+    read: read as () => Promise<unknown>,
     replace: () => {
       file = "/new/session.jsonl";
     },
@@ -97,10 +97,10 @@ it("rejects session replacement during a status reply", async () => {
       return {};
     }
     return {
-      version: 1,
-      methods: ["ping", "status"],
-      session: { sessionId: "owned-pi-session", sessionFile: "/owned/session.jsonl" },
       capabilities: { asyncStatusSnapshot: { version: 1 }, statusProjection: { version: 1 } },
+      methods: ["ping", "status"],
+      session: { sessionFile: "/owned/session.jsonl", sessionId: "owned-pi-session" },
+      version: 1,
     };
   });
   await expect(h.read()).rejects.toThrow("replaced");
@@ -115,11 +115,11 @@ it("guards reserved inspection input instead of falling through to a model", () 
       on: (name: string, handler: (event: unknown) => unknown) => hooks.set(name, handler),
     },
     () => ({
-      sessionManager: { getSessionId: () => "pi", getSessionFile: () => "/owned/session" },
+      sessionManager: { getSessionFile: () => "/owned/session", getSessionId: () => "pi" },
     }),
     () => {},
   );
-  expect(read.inspectionContext()).toMatchObject({ sessionId: "pi", command: true, guard: true });
+  expect(read.inspectionContext()).toMatchObject({ command: true, guard: true, sessionId: "pi" });
   expect(
     (hooks.get("input") ?? missingValue('Expected hooks.get("input")'))({
       source: "rpc",

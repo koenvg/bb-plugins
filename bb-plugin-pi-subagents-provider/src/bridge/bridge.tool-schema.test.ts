@@ -1,6 +1,7 @@
 import { fail as missingValue } from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { JsonValue } from "@get-bb/plugin-sdk";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FULL_PERMISSION_OPTIONS, startFakePiBridge } from "./test-support.js";
 import type { FakePiBridgeHarness } from "./test-support.js";
@@ -10,8 +11,8 @@ let dumpPath: string;
 
 beforeEach(async () => {
   harness = await startFakePiBridge({
-    prefix: "bb-pi-tool-schema-",
     initialize: true,
+    prefix: "bb-pi-tool-schema-",
   });
   dumpPath = join(harness.workspaceDir, "tools.ndjson");
   vi.stubEnv("FAKE_PI_TOOLS_DUMP", dumpPath);
@@ -23,50 +24,46 @@ afterEach(async () => {
 
 it("carries descriptions, unions, constants, integers, and closed objects into the registered tool", async () => {
   await harness.request(1, "thread/start", {
-    threadId: "thr_schema",
     cwd: harness.workspaceDir,
-    instructionMode: "append",
-    options: FULL_PERMISSION_OPTIONS,
     dynamicTools: [
       {
-        name: "bb_rich",
         description: "A richly typed bb tool.",
         inputSchema: {
-          type: "object",
-          description: "The call.",
           additionalProperties: false,
+          description: "The call.",
+          properties: Object.fromEntries<JsonValue>([
+            ["mode", { description: "How fast.", enum: ["fast", "slow"], type: "string" }],
+            ["count", { description: "How many.", minimum: 1, type: "integer" }],
+            ["label", { description: "An optional label.", type: ["string", "null"] }],
+            ["kind", { const: "file", description: "Always file." }],
+            [
+              "target",
+              {
+                anyOf: [
+                  {
+                    properties: { path: { type: "string" } },
+                    required: ["path"],
+                    type: "object",
+                  },
+                  {
+                    properties: { id: { type: "string" } },
+                    required: ["id"],
+                    type: "object",
+                  },
+                ],
+                description: "A path or an id.",
+              },
+            ],
+          ]),
           required: ["mode", "count"],
-          properties: {
-            mode: {
-              type: "string",
-              enum: ["fast", "slow"],
-              description: "How fast.",
-            },
-            count: { type: "integer", description: "How many.", minimum: 1 },
-            label: {
-              type: ["string", "null"],
-              description: "An optional label.",
-            },
-            target: {
-              description: "A path or an id.",
-              anyOf: [
-                {
-                  type: "object",
-                  properties: { path: { type: "string" } },
-                  required: ["path"],
-                },
-                {
-                  type: "object",
-                  properties: { id: { type: "string" } },
-                  required: ["id"],
-                },
-              ],
-            },
-            kind: { const: "file", description: "Always file." },
-          },
+          type: "object",
         },
+        name: "bb_rich",
       },
     ],
+    instructionMode: "append",
+    options: FULL_PERMISSION_OPTIONS,
+    threadId: "thr_schema",
   });
   expect(existsSync(dumpPath)).toBe(true);
   const registered = readFileSync(dumpPath, "utf8")
@@ -93,31 +90,31 @@ it("carries descriptions, unions, constants, integers, and closed objects into t
   expect(parameters.additionalProperties).toBe(false);
   expect(parameters.required).toEqual(["mode", "count"]);
   expect(parameters.properties.mode).toMatchObject({
-    description: "How fast.",
     anyOf: [{ const: "fast" }, { const: "slow" }],
+    description: "How fast.",
   });
   expect(parameters.properties.count).toMatchObject({
-    type: "integer",
     description: "How many.",
+    type: "integer",
   });
   expect(parameters.properties.label).toMatchObject({
-    description: "An optional label.",
     anyOf: [{ type: "string" }, { type: "null" }],
+    description: "An optional label.",
   });
   expect(parameters.properties.target).toMatchObject({
-    description: "A path or an id.",
     anyOf: [
       {
-        type: "object",
         properties: { path: { type: "string" } },
         required: ["path"],
+        type: "object",
       },
       {
-        type: "object",
         properties: { id: { type: "string" } },
         required: ["id"],
+        type: "object",
       },
     ],
+    description: "A path or an id.",
   });
   expect(parameters.properties.kind).toMatchObject({
     const: "file",

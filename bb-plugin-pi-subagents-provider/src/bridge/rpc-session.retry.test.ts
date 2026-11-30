@@ -6,8 +6,8 @@ it("exhausts the initial construction and eight transient-auth retries determini
   const errors = Array.from({ length: 9 }, (_, index) => new Error(`mismatch ${index + 1}`));
   const attempt = vi.fn(() =>
     Promise.try(() => ({
-      ok: false as const,
       error: errors[attempt.mock.calls.length - 1] ?? missingValue("Expected a non-null value"),
+      ok: false as const,
     })),
   );
   const discardFailedAttempt = vi.fn();

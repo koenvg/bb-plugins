@@ -23,7 +23,7 @@ const asyncId = "11111111-1111-4111-8111-111111111111";
 const executorId = "22222222-2222-4222-8222-222222222222";
 const owned: string[] = [];
 afterEach(async () => {
-  await Array.fromAsync(owned.splice(0), (path) => rm(path, { recursive: true, force: true }));
+  await Array.fromAsync(owned.splice(0), (path) => rm(path, { force: true, recursive: true }));
 });
 
 async function fixture(existing = false) {
@@ -32,70 +32,70 @@ async function fixture(existing = false) {
   const parentFile = join(base, "parent.jsonl");
   const root = join(base, "parent", executorId);
   const file = join(root, "run-0", "session.jsonl");
-  await mkdir(root, { recursive: true, mode: 0o700 });
+  await mkdir(root, { mode: 0o700, recursive: true });
   const started = Date.now() - 100;
   const entries = [
     {
-      type: "session",
-      version: 3,
+      cwd: base,
       id: "child-header",
       parentSession: parentFile,
       timestamp: new Date(started).toISOString(),
-      cwd: base,
+      type: "session",
+      version: 3,
     },
     {
-      type: "model_change",
       id: "select",
-      parentId: null,
-      timestamp: new Date(started).toISOString(),
-      provider: "selection",
       modelId: "not-actual",
+      parentId: null,
+      provider: "selection",
+      timestamp: new Date(started).toISOString(),
+      type: "model_change",
     },
     {
-      type: "message",
       id: "answer",
-      parentId: "select",
-      timestamp: new Date(started + 1).toISOString(),
       message: {
-        role: "assistant",
-        content: [{ type: "text", text: "private fixture" }],
         api: "test-api",
-        usage: {
-          input: 0,
-          output: 1,
-          cacheRead: 0,
-          cacheWrite: 0,
-          totalTokens: 1,
-          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-        },
-        provider: "child-provider",
+        content: [{ text: "private fixture", type: "text" }],
         model: "child-actual",
+        provider: "child-provider",
+        role: "assistant",
         stopReason: "stop",
         timestamp: started + 1,
+        usage: {
+          cacheRead: 0,
+          cacheWrite: 0,
+          cost: { cacheRead: 0, cacheWrite: 0, input: 0, output: 0, total: 0 },
+          input: 0,
+          output: 1,
+          totalTokens: 1,
+        },
       },
+      parentId: "select",
+      timestamp: new Date(started + 1).toISOString(),
+      type: "message",
     },
   ] satisfies [object, object, object];
   const save = async (data = entries.map((e) => JSON.stringify(e)).join("\n") + "\n") => {
-    await mkdir(join(root, "run-0"), { recursive: true, mode: 0o700 });
+    await mkdir(join(root, "run-0"), { mode: 0o700, recursive: true });
     await writeFile(file, data, { mode: 0o600 });
   };
   if (existing) {
     await save();
   }
   const context = {
-    sessionId: "parent-header",
-    sessionFile: parentFile,
-    guard: true,
     command: true,
+    guard: true,
+    sessionFile: parentFile,
+    sessionId: "parent-header",
   };
   let current = true;
   let readContext: () => Promise<unknown> = () => Promise.try(() => context);
   const reader = createSessionModelReader({
-    parentFile,
+    context: () => readContext(),
+    current: () => current,
     env: { BB_PI_SUBAGENTS_BRIDGE_SESSION_DIR: base },
     generation: 7,
-    current: () => current,
-    context: () => readContext(),
+    parentFile,
   });
   const bus = new EventEmitter();
   let observed = Promise.resolve<string | undefined>(undefined);
@@ -113,8 +113,8 @@ async function fixture(existing = false) {
     },
     () => ({
       sessionManager: {
-        getSessionId: () => context.sessionId,
         getSessionFile: () => context.sessionFile,
+        getSessionId: () => context.sessionId,
       },
     }),
     (evidence: unknown) => {
@@ -128,57 +128,57 @@ async function fixture(existing = false) {
   );
   const start = {
     id: asyncId,
-    sessionId: parentFile,
     mode: "single",
-    sessionRoot: root,
     nestedRoute: {
-      rootRunId: executorId,
-      eventSink: "/owned-route/events",
-      controlInbox: "/owned-route/controls",
       capabilityToken: "33333333-3333-4333-8333-333333333333",
+      controlInbox: "/owned-route/controls",
+      eventSink: "/owned-route/events",
+      rootRunId: executorId,
     },
+    sessionId: parentFile,
+    sessionRoot: root,
   };
   const complete = {
+    durationMs: 1000,
+    mode: "single",
+    results: [{ context: "fresh", index: 0, sessionFile: file, sessionPath: file, success: true }],
     runId: asyncId,
     sessionId: parentFile,
-    mode: "single",
-    success: true,
     state: "complete",
+    success: true,
     timestamp: Date.now(),
-    durationMs: 1000,
-    results: [{ index: 0, context: "fresh", success: true, sessionFile: file, sessionPath: file }],
   };
   const emit = async (name: string, value: unknown) => {
     bus.emit(name, value);
     await observed;
   };
   const target = {
+    asyncId,
+    generation: 7,
     id: "row",
     kind: "subagent" as const,
-    asyncId,
-    sessionId: context.sessionId,
     sessionFile: parentFile,
-    generation: 7,
+    sessionId: context.sessionId,
   };
   return {
-    setContextRead: (fn: () => Promise<unknown>) => {
-      readContext = fn;
-    },
     base,
-    root,
+    complete,
+    context,
+    emit,
+    entries,
     file,
     reader,
-    context,
-    entries,
-    start,
-    complete,
-    target,
-    save,
     ready,
-    emit,
     replace: () => {
       current = false;
     },
+    root,
+    save,
+    setContextRead: (fn: () => Promise<unknown>) => {
+      readContext = fn;
+    },
+    start,
+    target,
   };
 }
 
@@ -189,9 +189,9 @@ it("attributes the completed assistant through real projection, distinct executo
   await h.emit("subagent:async-complete", h.complete);
   expect(h.ready).toEqual([asyncId]);
   expect(await h.reader.resolve(h.target, new AbortController().signal)).toEqual({
-    provider: "child-provider",
-    model: "child-actual",
     capturedAt: expect.any(Number),
+    model: "child-actual",
+    provider: "child-provider",
   });
   h.reader.dispose();
 });
@@ -222,7 +222,7 @@ it.each([
   { kind: "workflow" as const },
   { kind: "host-step" as const },
   { childId: "step:0" },
-  { kind: "step" as const, childId: "step:1" },
+  { childId: "step:1", kind: "step" as const },
 ])("rejects foreign or non-concrete target %j", async (change) => {
   const h = await readyFixture();
   expect(
@@ -233,10 +233,10 @@ it("allows only the exact step:0 child address", async () => {
   const h = await readyFixture();
   expect(
     await h.reader.resolve(
-      { ...h.target, kind: "step", childId: "step:0" },
+      { ...h.target, childId: "step:0", kind: "step" },
       new AbortController().signal,
     ),
-  ).toMatchObject({ provider: "child-provider", model: "child-actual" });
+  ).toMatchObject({ model: "child-actual", provider: "child-provider" });
 });
 it.each([
   "missed-start",
@@ -402,18 +402,18 @@ it("bounds oversized/deep event metadata without retaining transcript fields", a
   const h = await fixture();
   await h.emit("subagent:async-started", {
     ...h.start,
-    task: "x".repeat(1000000),
     model: "not-actual",
+    task: "x".repeat(1000000),
   });
   await h.save();
   await h.emit("subagent:async-complete", {
     ...h.complete,
-    summary: "x".repeat(1000000),
     model: "not-actual",
+    summary: "x".repeat(1000000),
   });
   expect(await resolveModel(h)).toMatchObject({
-    provider: "child-provider",
     model: "child-actual",
+    provider: "child-provider",
   });
 });
 
@@ -451,9 +451,9 @@ it.each([
   const header: typeof session & { extra?: string } = session;
   const last = {
     ...assistant,
-    parentId: assistant.parentId as string | null,
     extra: undefined as unknown,
     message: { ...assistant.message, content: assistant.message.content as unknown[] },
+    parentId: assistant.parentId as string | null,
   };
   const entries: Record<string, unknown>[] = [header, selection, last];
   let bytes: string | Buffer | undefined;
@@ -489,7 +489,7 @@ it.each([
     header.extra = "x".repeat(4096);
   }
   if (scenario === "record-oversize") {
-    last.message.content = [{ type: "text", text: "x".repeat(64 * 1024) }];
+    last.message.content = [{ text: "x".repeat(64 * 1024), type: "text" }];
   }
   if (scenario === "file-oversize") {
     bytes = "x".repeat(512 * 1024 + 1) + "\n";
@@ -508,11 +508,11 @@ it.each([
   }
   if (scenario === "missing-reference") {
     entries.push({
-      type: "label",
       id: "label",
       parentId: last.id,
-      timestamp: last.timestamp,
       targetId: "missing",
+      timestamp: last.timestamp,
+      type: "label",
     });
   }
   if (scenario === "timestamp") {
@@ -531,8 +531,8 @@ it.each([
     entries.push({
       ...last,
       id: "latest",
-      parentId: last.id,
       message: { ...last.message, stopReason: scenario.slice(10) },
+      parentId: last.id,
     });
   }
   if (scenario === "empty-provider") {
@@ -561,34 +561,34 @@ it("uses only the latest completed assistant, ignoring later selection, usage an
   entries.push({
     ...last,
     id: "latest",
-    parentId: last.id,
     message: {
       ...last.message,
-      provider: "last-provider",
       model: "last-model",
+      provider: "last-provider",
       stopReason: "toolUse",
     },
+    parentId: last.id,
   });
   entries.push({
-    type: "model_change",
     id: "later-selection",
-    parentId: "latest",
-    timestamp: last.timestamp,
-    provider: "selected-provider",
     modelId: "selected-model",
+    parentId: "latest",
+    provider: "selected-provider",
+    timestamp: last.timestamp,
+    type: "model_change",
   });
   entries.push({
-    type: "usage",
     id: "usage",
-    parentId: "later-selection",
-    timestamp: last.timestamp,
-    provider: "usage-provider",
-    model: "usage-model",
     kind: "cache_warm",
+    model: "usage-model",
+    parentId: "later-selection",
+    provider: "usage-provider",
+    timestamp: last.timestamp,
+    type: "usage",
     usage: last.message.usage,
   });
   await h.save(entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
-  expect(await resolveModel(h)).toMatchObject({ provider: "last-provider", model: "last-model" });
+  expect(await resolveModel(h)).toMatchObject({ model: "last-model", provider: "last-provider" });
 });
 it.each([
   "disposal",
@@ -654,8 +654,8 @@ it("keeps one operation gate occupied after logical timeout, including absence p
   await h.emit("subagent:async-started", {
     ...h.start,
     id: secondId,
-    sessionRoot: secondRoot,
     nestedRoute: { ...h.start.nestedRoute, rootRunId: "44444444-4444-4444-8444-444444444444" },
+    sessionRoot: secondRoot,
   });
   expect(calls).toBe(1);
   release();
@@ -675,7 +675,6 @@ it("keeps one operation gate occupied after logical timeout, including absence p
   await writeFile(secondFile, h.entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
   await h.emit("subagent:async-complete", {
     ...h.complete,
-    runId: secondId,
     results: [
       {
         ...(h.complete.results[0] ?? missingValue("Expected h.complete.results[0]")),
@@ -683,6 +682,7 @@ it("keeps one operation gate occupied after logical timeout, including absence p
         sessionPath: secondFile,
       },
     ],
+    runId: secondId,
   });
   expect(h.ready).toEqual([asyncId]);
 });
@@ -776,11 +776,11 @@ it("saturates retained proof metadata without evicting or rearming routes", asyn
       await h.emit("subagent:async-started", {
         ...h.start,
         id,
-        sessionRoot: root,
         nestedRoute: {
           ...h.start.nestedRoute,
           rootRunId: `${String(i).padStart(8, "0")}-5555-4555-8555-555555555555`,
         },
+        sessionRoot: root,
       });
     },
   );
@@ -801,7 +801,6 @@ it.each(["unknown-completion", "foreign-duplicate", "saturated-reuse"])(
         async (i) => {
           await h.emit("subagent:async-complete", {
             ...h.complete,
-            runId: `${String(i).padStart(8, "0")}-4444-4444-8444-444444444444`,
             results: [
               {
                 ...(h.complete.results[0] ?? missingValue("Expected h.complete.results[0]")),
@@ -809,6 +808,7 @@ it.each(["unknown-completion", "foreign-duplicate", "saturated-reuse"])(
                 sessionPath: "/other",
               },
             ],
+            runId: `${String(i).padStart(8, "0")}-4444-4444-8444-444444444444`,
           });
         },
       );
@@ -859,16 +859,16 @@ it.each([false, true])(
     if (truncated) {
       expect(model).toBeUndefined();
     } else {
-      expect(model).toMatchObject({ provider: "child-provider", model: "child-actual" });
+      expect(model).toMatchObject({ model: "child-actual", provider: "child-provider" });
       expect((model ?? missingValue("Expected model")).capturedAt).toBeGreaterThanOrEqual(started);
       expect((model ?? missingValue("Expected model")).capturedAt).toBeLessThanOrEqual(Date.now());
     }
     expect(await readFile(h.file)).toEqual(before);
     expect(await stat(h.file)).toMatchObject({
-      ino: metadata.ino,
-      size: metadata.size,
-      mtimeMs: metadata.mtimeMs,
       ctimeMs: metadata.ctimeMs,
+      ino: metadata.ino,
+      mtimeMs: metadata.mtimeMs,
+      size: metadata.size,
     });
   },
 );

@@ -24,13 +24,13 @@ it.each(["not-json", "[1]", "{}"])(
     expect(
       () =>
         new PiRpcChild({
+          args: [],
           cwd: process.cwd(),
           env: process.env,
-          args: [],
-          recordThreadId: null,
-          onEvent: () => undefined,
           onChannelMessage: () => undefined,
+          onEvent: () => undefined,
           onExit: () => undefined,
+          recordThreadId: null,
         }),
     ).toThrow();
     expect(channels.opened).not.toHaveBeenCalled();

@@ -11,9 +11,9 @@ let harness: FakePiBridgeHarness;
 
 beforeEach(async () => {
   harness = await startFakePiBridge({
+    initialize: true,
     prefix: "bb-pi-framing-",
     sessionDir: (workspaceDir) => join(workspaceDir, `sessions${LINE_SEPARATOR}dir`),
-    initialize: true,
   });
 });
 
@@ -24,20 +24,20 @@ afterEach(async () => {
 it("carries U+2028/U+2029 through stdout events, RPC responses, and both channel directions", async () => {
   const threadId = "thr_framing";
   const start = await harness.request(1, "thread/start", {
-    threadId,
     cwd: harness.workspaceDir,
-    instructionMode: "append",
-    options: FULL_PERMISSION_OPTIONS,
     dynamicTools: [
       {
-        name: "bb_probe",
         description: "A bb tool.",
         inputSchema: {
-          type: "object",
           properties: { value: { type: "string" } },
+          type: "object",
         },
+        name: "bb_probe",
       },
     ],
+    instructionMode: "append",
+    options: FULL_PERMISSION_OPTIONS,
+    threadId,
   });
   const providerThreadId = String(
     (start.result as { providerThreadId?: unknown }).providerThreadId,
@@ -46,11 +46,11 @@ it("carries U+2028/U+2029 through stdout events, RPC responses, and both channel
 
   const text = `alpha${LINE_SEPARATOR}beta${PARAGRAPH_SEPARATOR}gamma`;
   await harness.request(2, "turn/start", {
-    threadId,
-    providerThreadId,
     clientRequestId: "creq_ab23456789",
-    input: [{ type: "text", text, mentions: [] }],
+    input: [{ mentions: [], text, type: "text" }],
     options: FULL_PERMISSION_OPTIONS,
+    providerThreadId,
+    threadId,
   });
   await harness.waitForMessage(
     (m) =>
@@ -69,21 +69,21 @@ it("carries U+2028/U+2029 through stdout events, RPC responses, and both channel
   const resultText = `result${PARAGRAPH_SEPARATOR}text`;
   handleLine(
     JSON.stringify({
-      jsonrpc: "2.0",
       id: 3,
+      jsonrpc: "2.0",
       method: "turn/start",
       params: {
-        threadId,
-        providerThreadId,
         clientRequestId: "creq_cd23456789",
         input: [
           {
-            type: "text",
-            text: `/tool bb_probe ${JSON.stringify({ value: argValue })}`,
             mentions: [],
+            text: `/tool bb_probe ${JSON.stringify({ value: argValue })}`,
+            type: "text",
           },
         ],
         options: FULL_PERMISSION_OPTIONS,
+        providerThreadId,
+        threadId,
       },
     }),
   );
@@ -93,10 +93,10 @@ it("carries U+2028/U+2029 through stdout events, RPC responses, and both channel
   });
   handleLine(
     JSON.stringify({
-      jsonrpc: "2.0",
       id: toolCall.id,
+      jsonrpc: "2.0",
       result: {
-        contentItems: [{ type: "inputText", text: resultText }],
+        contentItems: [{ text: resultText, type: "inputText" }],
         success: true,
       },
     }),
