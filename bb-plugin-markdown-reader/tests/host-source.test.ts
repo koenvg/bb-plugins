@@ -27,7 +27,7 @@ afterEach(async () => {
 
 async function setup() {
   const directory = await realpath(await mkdtemp(join(tmpdir(), "markdown-reader-root-")));
-  disposers.push(() => rm(directory, { recursive: true, force: true }));
+  disposers.push(() => rm(directory, { force: true, recursive: true }));
   const root = join(directory, "real");
   const alias = join(directory, "alias");
   await mkdir(root);
@@ -57,12 +57,12 @@ async function setup() {
     };
   });
   const { bb, harness } = createFakePluginHost({
-    pluginId: "markdown-reader",
     experimental_callHostRpc: async ({ method, input, hostId }) => {
       expect(hostId).toBe("selected-host");
       expect(method).toBe("resolve_root");
       return host.experimental_call("resolve_root", input as { rootPath: string });
     },
+    pluginId: "markdown-reader",
     sdk: { files: { read } },
   });
   disposers.push(() => harness.lifecycle.dispose());
@@ -70,14 +70,14 @@ async function setup() {
   const target = {
     path: join(alias, "note.md"),
     source: {
-      kind: "host",
-      threadId: null,
       environmentId: null,
-      projectId: null,
       experimental_hostId: "selected-host",
+      kind: "host",
+      projectId: null,
+      threadId: null,
     },
   };
-  return { directory, root, alias, host, harness, target, read };
+  return { alias, directory, harness, host, read, root, target };
 }
 
 describe("host directory aliases", () => {
@@ -93,28 +93,28 @@ describe("host directory aliases", () => {
     await writeFile(join(root, "figure.png"), "image bytes");
     expect(await harness.behavior.callRpc("read_document", target)).toMatchObject({
       kind: "ready",
-      snapshot: { text: "# Report\n", target, rootPath: root, documentPath: join(root, "note.md") },
+      snapshot: { documentPath: join(root, "note.md"), rootPath: root, target, text: "# Report\n" },
     });
     expect(read).toHaveBeenCalledExactlyOnceWith({
       hostId: "selected-host",
-      rootPath: root,
       path: join(root, "note.md"),
+      rootPath: root,
     });
     const result = (await harness.behavior.callRpc("resolve_destinations", {
-      target,
       requests: [
-        { url: "sibling.md", image: false },
-        { url: "figure.png", image: true },
-        { url: "../outside.md", image: false },
+        { image: false, url: "sibling.md" },
+        { image: true, url: "figure.png" },
+        { image: false, url: "../outside.md" },
       ],
+      target,
     })) as { identity: unknown; destinations: { kind: string; url?: string }[] };
     expect(result).toMatchObject({
-      identity: { hostId: "selected-host", rootPath: root, documentPath: join(root, "note.md") },
       destinations: [
         { kind: "local-file", target: { kind: "host", path: join(root, "sibling.md") } },
         { kind: "image", remote: false },
         { kind: "rejected" },
       ],
+      identity: { documentPath: join(root, "note.md"), hostId: "selected-host", rootPath: root },
     });
     const query = new URL(requireFixtureValue(result.destinations[1].url), "http://plugin.test")
       .search;
@@ -123,8 +123,8 @@ describe("host directory aliases", () => {
     expect(await image.text()).toBe("image bytes");
     expect(read).toHaveBeenNthCalledWith(2, {
       hostId: "selected-host",
-      rootPath: root,
       path: join(root, "figure.png"),
+      rootPath: root,
     });
     expect(harness.inspection.sdk.callsTo("files.createPreview")).toHaveLength(0);
     expect(harness.inspection.sdk.calls.every((call) => call.path === "files.read")).toBe(true);
@@ -173,10 +173,10 @@ describe("host directory aliases", () => {
     await writeFile(join(root, "node_modules", "pkg", "guide.md"), "");
     await writeFile(join(root, ".git", "guide.md"), "");
     expect(
-      await host.experimental_call("find_by_name", { rootPath: root, name: "guide.md" }),
+      await host.experimental_call("find_by_name", { name: "guide.md", rootPath: root }),
     ).toEqual({ paths: ["knowledge/deep/guide.md"] });
     await expect(
-      host.experimental_call("find_by_name", { rootPath: "relative", name: "guide.md" }),
+      host.experimental_call("find_by_name", { name: "guide.md", rootPath: "relative" }),
     ).rejects.toThrow("must be absolute");
   });
 });

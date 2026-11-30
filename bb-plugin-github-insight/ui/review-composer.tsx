@@ -21,24 +21,24 @@ function reviewEnvironment(hostId: string | null): ReviewEnvironment {
     return undefined;
   }
   return {
-    type: "host",
     hostId,
-    workspace: { type: "managed-worktree", baseBranch: { kind: "default" } },
+    type: "host",
+    workspace: { baseBranch: { kind: "default" }, type: "managed-worktree" },
   };
 }
 
 function useReviewEnvironment(): { settled: boolean; environment: ReviewEnvironment } {
   const rpc = useRpc<typeof rpcContract>();
   const [state, setState] = useState<{ settled: boolean; environment: ReviewEnvironment }>({
-    settled: false,
     environment: undefined,
+    settled: false,
   });
   useEffect(() => {
     let current = true;
     rpc.call("getPrimaryHost", {}).then(
       ({ hostId }) =>
-        current && setState({ settled: true, environment: reviewEnvironment(hostId) }),
-      () => current && setState({ settled: true, environment: undefined }),
+        current && setState({ environment: reviewEnvironment(hostId), settled: true }),
+      () => current && setState({ environment: undefined, settled: true }),
     );
     return () => {
       current = false;
@@ -118,7 +118,7 @@ const ReviewComposer = ({ pr, projectId }: { pr: LinkedQueuePr; projectId: strin
     try {
       const { repo, number, title, url } = pr;
       const { threadId } = await rpc.call("startReview", {
-        pr: { repo, number, title, url },
+        pr: { number, repo, title, url },
         request,
       });
       navigation.toThread(threadId);

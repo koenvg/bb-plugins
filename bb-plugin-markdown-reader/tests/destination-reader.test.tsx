@@ -13,21 +13,21 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 const targets: ReaderTarget[] = [
   {
     path: "reports/note.md",
-    source: { kind: "workspace", threadId: "thread", environmentId: null, projectId: null },
+    source: { environmentId: null, kind: "workspace", projectId: null, threadId: "thread" },
   },
   {
     path: "/notes/note.md",
     source: {
-      kind: "host",
-      threadId: null,
       environmentId: null,
-      projectId: null,
       experimental_hostId: "remote",
+      kind: "host",
+      projectId: null,
+      threadId: null,
     },
   },
   {
     path: "reports/note.md",
-    source: { kind: "thread-storage", threadId: "thread", environmentId: null, projectId: null },
+    source: { environmentId: null, kind: "thread-storage", projectId: null, threadId: "thread" },
   },
 ];
 const disposers: (() => Promise<void>)[] = [];
@@ -46,19 +46,15 @@ async function mount(
 ) {
   let readFailure = false;
   const { bb, harness } = createFakePluginHost({
-    pluginId: "markdown-reader",
     experimental_callHostRpc: async ({ input }) => input,
+    pluginId: "markdown-reader",
     sdk: {
-      threads: {
-        get: async () => ({ id: "thread", projectId: "project", environmentId: "env" }),
-        storageLocation: async () => ({ hostId: "remote", storageRootPath: "/actual/storage" }),
-      },
       environments: {
         get: async () => ({
-          id: "env",
-          projectId: "project",
           hostId: "remote",
+          id: "env",
           path: "/work",
+          projectId: "project",
           status: "ready",
         }),
       },
@@ -75,6 +71,10 @@ async function mount(
           };
         },
       },
+      threads: {
+        get: async () => ({ environmentId: "env", id: "thread", projectId: "project" }),
+        storageLocation: async () => ({ hostId: "remote", storageRootPath: "/actual/storage" }),
+      },
     },
   });
   disposers.push(() => harness.lifecycle.dispose());
@@ -85,6 +85,8 @@ async function mount(
     app.fileOpeners[0],
     { ...target, Original: () => <p>Bound Original</p> },
     {
+      openFilePreview: () => true,
+      openUrl: () => true,
       rpc: {
         read_document: async (input) =>
           readResultSchema.parse(await harness.behavior.callRpc("read_document", input)),
@@ -95,17 +97,15 @@ async function mount(
           return resolve ? resolve(result) : result;
         },
       },
-      openUrl: () => true,
-      openFilePreview: () => true,
     },
   );
   return {
-    slot,
-    harness,
     Opener,
     failRead: () => {
       readFailure = true;
     },
+    harness,
+    slot,
   };
 }
 
@@ -122,13 +122,13 @@ describe("rendered destinations and source-owned image transport", () => {
       fireEvent.click(sibling);
       const expected =
         target.source.kind === "workspace"
-          ? { kind: "workspace", environmentId: "env", path: "reports/next.md" }
+          ? { environmentId: "env", kind: "workspace", path: "reports/next.md" }
           : target.source.kind === "host"
-            ? { kind: "host", hostId: "remote", path: "/notes/next.md" }
-            : { kind: "thread-storage", threadId: "thread", path: "reports/next.md" };
+            ? { hostId: "remote", kind: "host", path: "/notes/next.md" }
+            : { kind: "thread-storage", path: "reports/next.md", threadId: "thread" };
       expect(slot.inspection.navigateCalls).toContainEqual({
         method: "experimental_openFilePreview",
-        options: { target: expected, location: null },
+        options: { location: null, target: expected },
       });
       const before = slot.inspection.navigateCalls.length;
       fireEvent.click(slot.getByRole("link", { name: "local" }));
@@ -201,7 +201,7 @@ describe("rendered destinations and source-owned image transport", () => {
       fireEvent.click(element, { metaKey: true });
       fireEvent(
         element,
-        new MouseEvent("auxclick", { button: 1, bubbles: true, cancelable: true }),
+        new MouseEvent("auxclick", { bubbles: true, button: 1, cancelable: true }),
       );
     }
     expect(slot.inspection.navigateCalls).toHaveLength(0);
@@ -262,7 +262,7 @@ describe("rendered destinations and source-owned image transport", () => {
       targets[0],
       "# Note\n\n![Picture](a.png)",
       (result) =>
-        new Promise((resolve) => pending.push({ result, complete: () => resolve(result) })),
+        new Promise((resolve) => pending.push({ complete: () => resolve(result), result })),
     );
     await waitFor(() => expect(pending).toHaveLength(1));
     slot.lifecycle.rerender(<Opener {...targets[1]} Original={() => <p>Bound Original</p>} />);

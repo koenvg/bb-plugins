@@ -23,15 +23,15 @@ export default function plugin(bb: BbPluginApi) {
   });
   const reader = createSourceReader({
     environment: (environmentId) => bb.sdk.environments.get({ environmentId }),
+    findByName: async ({ hostId, rootPath, name }) =>
+      (await host.call("find_by_name", { name, rootPath }, { hostId })).paths,
+    imageUrl: images.urlFor,
     project: (projectId) => bb.sdk.projects.get({ projectId }),
-    thread: (threadId) => bb.sdk.threads.get({ threadId }),
-    storageLocation: (threadId) => bb.sdk.threads.storageLocation({ threadId }),
+    read: (target) => bb.sdk.files.read(target),
     resolveHostRoot: async ({ hostId, rootPath }) =>
       (await host.call("resolve_root", { rootPath }, { hostId })).rootPath,
-    findByName: async ({ hostId, rootPath, name }) =>
-      (await host.call("find_by_name", { rootPath, name }, { hostId })).paths,
-    read: (target) => bb.sdk.files.read(target),
-    imageUrl: images.urlFor,
+    storageLocation: (threadId) => bb.sdk.threads.storageLocation({ threadId }),
+    thread: (threadId) => bb.sdk.threads.get({ threadId }),
   });
   bb.rpc.register(rpcContract, {
     read_document: (target) => reader.read(target),

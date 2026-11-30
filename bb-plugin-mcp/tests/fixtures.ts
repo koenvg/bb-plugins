@@ -19,7 +19,7 @@ import { localOperationCommand, localOperationCommands } from "../local-operatio
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 
 const pair = await generateKeyPair("RS256");
-const jwk = { ...(await exportJWK(pair.publicKey)), kid: "fixture", alg: "RS256", use: "sig" };
+const jwk = { ...(await exportJWK(pair.publicKey)), alg: "RS256", kid: "fixture", use: "sig" };
 
 type Provider = Awaited<ReturnType<BbPluginApi["sdk"]["providers"]["list"]>>[number];
 export function provider(
@@ -27,12 +27,10 @@ export function provider(
   modes: Provider["capabilities"]["permissionModes"] = ["auto", "accept-edits", "full"],
 ): Provider {
   return {
-    id,
-    displayName: `Name ${id}`,
     available: true,
     capabilities: {
-      permissionModes: modes,
       modelCatalogScope: "host",
+      permissionModes: modes,
       supportsFork: false,
       supportsNativeUserQuestion: false,
       supportsServiceTier: false,
@@ -42,6 +40,8 @@ export function provider(
     },
     completedTurnDisplay: "flat",
     composerActions: [],
+    displayName: `Name ${id}`,
+    id,
     logoUrl: null,
     maintenance: { health: false, installation: false, usage: false },
     pluginId: "secret-plugin",
@@ -57,8 +57,8 @@ export const loopbackFetch: typeof fetch = async (input, init) => {
     const outgoing = httpRequest(
       request.url,
       {
-        method: request.method,
         headers: Object.fromEntries(request.headers),
+        method: request.method,
         signal: request.signal,
       },
       (response) => {
@@ -76,8 +76,8 @@ export const loopbackFetch: typeof fetch = async (input, init) => {
           const status = response.statusCode ?? 500;
           resolve(
             new Response(status === 202 || status === 204 ? null : Buffer.concat(chunks), {
-              status,
               headers,
+              status,
             }),
           );
         });
@@ -100,13 +100,13 @@ export async function freePort() {
 }
 export function project(id: string, name = id) {
   return {
-    id,
-    name,
     createdAt: 1,
-    updatedAt: 1,
-    kind: "standard" as const,
     gitRemoteUrl: null,
+    id,
+    kind: "standard" as const,
+    name,
     sources: [],
+    updatedAt: 1,
   };
 }
 export async function fixture(
@@ -116,16 +116,16 @@ export async function fixture(
   authMode: Config["authMode"] = "bearer-jwt",
 ) {
   let config: Config = {
-    publicOrigin: "https://mcp.example.org",
-    port: 0,
-    issuer: "https://issuer.example.org" + (authMode === "bearer-jwt" ? "/realm" : ""),
-    authMode,
     accessAudience: authMode === "cloudflare-access" ? "dedicated-app" : "",
-    accessPermission: "read",
     accessOAuthIssuer: authMode === "cloudflare-access" ? "https://oauth.example.net" : "",
-    owner: "owner-1",
-    remoteEnabled: true,
+    accessPermission: "read",
+    authMode,
     controlEnabled: false,
+    issuer: "https://issuer.example.org" + (authMode === "bearer-jwt" ? "/realm" : ""),
+    owner: "owner-1",
+    port: 0,
+    publicOrigin: "https://mcp.example.org",
+    remoteEnabled: true,
   };
   const issuerKeys = { keys: [{ ...jwk }] };
   const issuerCalls: string[] = [];
@@ -138,11 +138,11 @@ export async function fixture(
     ) {
       res.end(
         JSON.stringify({
+          authorization_endpoint: "https://issuer.example.org/authorize",
+          code_challenge_methods_supported: ["S256"],
           issuer: config.issuer,
           jwks_uri: "https://issuer.example.org/keys",
-          authorization_endpoint: "https://issuer.example.org/authorize",
           token_endpoint: "https://issuer.example.org/token",
-          code_challenge_methods_supported: ["S256"],
         }),
       );
     } else if (req.url === "/keys" || req.url === "/cdn-cgi/access/certs") {
@@ -183,34 +183,34 @@ export async function fixture(
       ...operationOptions,
       source: {
         defaults: (args) => host.bb.sdk.projects.defaultExecutionOptions(args),
-        listProviders: (args) => host.bb.sdk.providers.list(args),
-        systemConfig: (args) => host.bb.sdk.system.config(args),
-        spawn: (args) => host.bb.sdk.threads.spawn(args),
         get: (args) => host.bb.sdk.threads.get(args),
-        send: (args) => host.bb.sdk.threads.send(args),
-        stop: (args) => host.bb.sdk.threads.stop(args),
-        queue: (args) => host.bb.sdk.threads.queuedMessages.list(args),
         interactions: (args) => host.bb.sdk.threads.interactions.list(args),
+        listProviders: (args) => host.bb.sdk.providers.list(args),
+        queue: (args) => host.bb.sdk.threads.queuedMessages.list(args),
+        send: (args) => host.bb.sdk.threads.send(args),
+        spawn: (args) => host.bb.sdk.threads.spawn(args),
+        stop: (args) => host.bb.sdk.threads.stop(args),
+        systemConfig: (args) => host.bb.sdk.system.config(args),
       },
     });
     host.bb.cli.register({
-      name: "mcp",
-      summary: "Synthetic local operation fixture",
       commands: localOperationCommands,
+      name: "mcp",
       run: (argv) => localOperationCommand(operations, argv),
+      summary: "Synthetic local operation fixture",
     });
     const access = remoteAccess({
       connection: config,
+      fetch: fetchIssuer,
+      limits: overrides,
+      log: (event) => logs.push(event),
+      operations,
       policy: () => config,
       projects: host.bb.sdk.projects,
       providers: host.bb.sdk.providers,
       threads: host.bb.sdk.threads,
-      operations,
-      fetch: fetchIssuer,
-      log: (event) => logs.push(event),
-      limits: overrides,
     });
-    return { operations, access };
+    return { access, operations };
   }
   let { operations, access } = createAccess();
   await access.start();
@@ -251,61 +251,65 @@ export async function fixture(
     headers: Record<string, string> = {},
   ) {
     return request("/mcp", {
-      method: "POST",
+      body: JSON.stringify({ id: 1, jsonrpc: "2.0", method, params }),
       headers: {
-        "content-type": "application/json",
         accept: "application/json, text/event-stream",
+        "content-type": "application/json",
         ...(config.authMode === "cloudflare-access"
           ? {
-              "cf-access-jwt-assertion": credential ?? (await token()),
               authorization: "Bearer opaque-client-token",
+              "cf-access-jwt-assertion": credential ?? (await token()),
             }
           : { authorization: "Bearer " + (credential ?? (await token())) }),
         ...headers,
       },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      method: "POST",
     });
   }
   async function client() {
     const instance = new Client({ name: "boundary-test", version: "1" });
     const credential = await token();
     const transport = new StreamableHTTPClientTransport(new URL(local + "/mcp"), {
-      requestInit: {
-        headers:
-          config.authMode === "cloudflare-access"
-            ? { "cf-access-jwt-assertion": credential, authorization: "Bearer opaque-client-token" }
-            : { authorization: "Bearer " + credential },
-      },
       fetch: async (input, init) => {
         const headers = new Headers(init?.headers);
         headers.set("host", "mcp.example.org");
         return loopbackFetch(input, { ...init, headers });
+      },
+      requestInit: {
+        headers:
+          config.authMode === "cloudflare-access"
+            ? { authorization: "Bearer opaque-client-token", "cf-access-jwt-assertion": credential }
+            : { authorization: "Bearer " + credential },
       },
     });
     await instance.connect(transport);
     return instance;
   }
   return {
-    signingKey: pair.privateKey,
     get access() {
       return access;
+    },
+    change: (next: Partial<Config>) => {
+      config = { ...config, ...next };
+    },
+    client,
+    async close() {
+      await access.close();
+      operations.close();
+      await host.harness.lifecycle.dispose();
+      issuer.closeAllConnections();
+      await new Promise<void>((resolve) => issuer.close(() => resolve()));
     },
     get host() {
       return host;
     },
-    list,
-    logs,
     issuerCalls,
     issuerKeys,
-    token,
-    rpc,
-    request,
-    client,
+    list,
     local,
+    logs,
     policy: () => config,
-    change: (next: Partial<Config>) => {
-      config = { ...config, ...next };
-    },
+    request,
     async restart(crash = false) {
       await access.close();
       if (!crash) {
@@ -315,12 +319,8 @@ export async function fixture(
       ({ operations, access } = createAccess());
       await access.start();
     },
-    async close() {
-      await access.close();
-      operations.close();
-      await host.harness.lifecycle.dispose();
-      issuer.closeAllConnections();
-      await new Promise<void>((resolve) => issuer.close(() => resolve()));
-    },
+    rpc,
+    signingKey: pair.privateKey,
+    token,
   };
 }

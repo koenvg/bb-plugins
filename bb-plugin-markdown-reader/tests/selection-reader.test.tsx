@@ -26,7 +26,7 @@ afterEach(async () => {
 });
 const target: ReaderTarget = {
   path: "note.md",
-  source: { kind: "workspace", threadId: "owner", environmentId: null, projectId: null },
+  source: { environmentId: null, kind: "workspace", projectId: null, threadId: "owner" },
 };
 async function mount(
   selectedTarget = target,
@@ -34,19 +34,15 @@ async function mount(
   draft = "Keep @owner",
 ) {
   const { bb, harness } = createFakePluginHost({
-    pluginId: "markdown-reader",
     experimental_callHostRpc: async ({ input }) => input,
+    pluginId: "markdown-reader",
     sdk: {
-      threads: {
-        get: async () => ({ id: "owner", projectId: "project", environmentId: "env" }),
-        storageLocation: async () => ({ hostId: "remote", storageRootPath: "/storage" }),
-      },
       environments: {
         get: async () => ({
-          id: "env",
-          projectId: "project",
           hostId: "remote",
+          id: "env",
           path: "/work",
+          projectId: "project",
           status: "ready",
         }),
       },
@@ -54,9 +50,13 @@ async function mount(
         read: async () => ({
           content,
           contentEncoding: "utf8",
-          sizeBytes: new TextEncoder().encode(content).length,
           sha256: "hash",
+          sizeBytes: new TextEncoder().encode(content).length,
         }),
+      },
+      threads: {
+        get: async () => ({ environmentId: "env", id: "owner", projectId: "project" }),
+        storageLocation: async () => ({ hostId: "remote", storageRootPath: "/storage" }),
       },
     },
   });
@@ -77,15 +77,15 @@ async function mount(
     { ...selectedTarget, Original: () => <p>Original</p> },
     {
       composer: {
-        scope: { kind: "thread", threadId: "destination" },
-        text: draft,
-        mentions: draft
-          ? [{ kind: "thread", threadId: "owner", label: "@owner", from: 5, to: 11 }]
-          : [],
         attachmentCount: 1,
         attachments: [
-          { type: "localFile", name: "keep.txt", path: "/uploads/keep.txt", sizeBytes: 4 },
+          { name: "keep.txt", path: "/uploads/keep.txt", sizeBytes: 4, type: "localFile" },
         ],
+        mentions: draft
+          ? [{ from: 5, kind: "thread", label: "@owner", threadId: "owner", to: 11 }]
+          : [],
+        scope: { kind: "thread", threadId: "destination" },
+        text: draft,
       },
       rpc: {
         read_document: async (input) =>
@@ -94,7 +94,7 @@ async function mount(
     },
   );
   await slot.findByRole("heading", { name: "Heading" });
-  return { slot, harness, api: api ?? missingValue("Expected api") };
+  return { api: api ?? missingValue("Expected api"), harness, slot };
 }
 function select(
   node: Node,
@@ -114,14 +114,14 @@ function select(
 it("discards a deferred selection when the destination changes away and back", async () => {
   installTestPluginRuntime();
   const snapshot: TextSnapshot = {
-    target,
-    text: "Selected prose.",
-    sha256: "hash",
-    sizeBytes: 15,
+    documentDirectory: "/work",
+    documentPath: "/work/note.md",
     hostId: "remote",
     rootPath: "/work",
-    documentPath: "/work/note.md",
-    documentDirectory: "/work",
+    sha256: "hash",
+    sizeBytes: 15,
+    target,
+    text: "Selected prose.",
   };
   const append = vi.fn(() => null);
   const Fixture = () => {
@@ -147,7 +147,7 @@ it("discards a deferred selection when the destination changes away and back", a
           panel={panel}
           snapshot={snapshot}
           view="preview"
-          destination={{ key: draft, available: true, append }}
+          destination={{ append, available: true, key: draft }}
           revision={0}
         />
       </>
@@ -212,7 +212,7 @@ it.each([
   "quotes exact Raw text for %s and excludes a next-line start boundary",
   async (kind, path, reference) => {
     const { slot, harness } = await mount(
-      { path, source: { ...target.source, kind, experimental_hostId: "remote" } },
+      { path, source: { ...target.source, experimental_hostId: "remote", kind } },
       "# Heading\n\n  alpha **one**\n\n  beta `two`\n",
       "",
     );
@@ -240,18 +240,18 @@ it.each([
 );
 it.each([
   {
-    label: "inside a multi-line group with BOM, Unicode, CRLF and lone CR",
     content: "\uFEFF# Heading\r\n" + "\n".repeat(300) + "  é😀 one\r\n\r  beta\nlast",
-    from: "é😀 one",
-    to: "  beta",
     expected: "> note.md:302-303\n> workspace · host remote\n> é😀 one\n> \n> \n",
+    from: "é😀 one",
+    label: "inside a multi-line group with BOM, Unicode, CRLF and lone CR",
+    to: "  beta",
   },
   {
-    label: "across group boundaries with a next-line start endpoint",
     content: "# Heading\r\n" + Array.from({ length: 1000 }, (_, i) => `line ${i + 1}\r\n`).join(""),
-    from: "line 7\r\n",
-    to: "line 10\r\n",
     expected: "> note.md:8-10\n> workspace · host remote\n> line 7\n> line 8\n> line 9\n> \n",
+    from: "line 7\r\n",
+    label: "across group boundaries with a next-line start endpoint",
+    to: "line 10\r\n",
   },
 ])("cites source lines $label", async ({ content, from, to, expected }) => {
   const { slot } = await mount(target, content, "");
@@ -333,8 +333,8 @@ it("shows an unavailable action for a queued-message editor without changing its
   const { slot } = await mount();
   await slot.behavior.setComposerScope({
     kind: "queued-message",
-    threadId: "destination",
     queuedMessageId: "queue",
+    threadId: "destination",
   });
   select(slot.getByText("Selected prose.").firstChild ?? missingValue("Expected a non-null value"));
   const button = await slot.findByRole("button", { name: "Add to chat" });
@@ -395,11 +395,11 @@ it.each([
       {
         path,
         source: {
-          kind,
-          threadId: "owner",
-          projectId: "project",
           environmentId: "env",
           experimental_hostId: "remote",
+          kind,
+          projectId: "project",
+          threadId: "owner",
         },
       },
       "# Heading\n\nSelected prose.\n",

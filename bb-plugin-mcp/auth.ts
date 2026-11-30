@@ -48,8 +48,8 @@ export function authenticator(fetcher: typeof fetch = fetch) {
       await reader.cancel();
     }
     return new Response(Buffer.concat(chunks), {
-      status: response.status,
       headers: response.headers,
+      status: response.status,
     });
   };
   async function keys(config: Config) {
@@ -82,14 +82,14 @@ export function authenticator(fetcher: typeof fetch = fetch) {
             }
           }
           return {
+            expires: Date.now() + 300000,
             id,
             keys: createRemoteJWKSet(url, {
               [customFetch]: boundedFetch,
-              timeoutDuration: 3000,
               cacheMaxAge: 300000,
               cooldownDuration: 30000,
+              timeoutDuration: 3000,
             }),
-            expires: Date.now() + 300000,
           };
         })(),
       };
@@ -130,10 +130,10 @@ export function authenticator(fetcher: typeof fetch = fetch) {
     const audience = cloudflare ? config.accessAudience : connection.publicOrigin + "/mcp";
     const { payload } = await jwtVerify(token, await keys(config), {
       algorithms: ["RS256"],
-      issuer: config.issuer,
       audience,
-      requiredClaims: ["exp", "sub", "iss", "aud"],
       clockTolerance: 0,
+      issuer: config.issuer,
+      requiredClaims: ["exp", "sub", "iss", "aud"],
     });
     if (payload.sub !== config.owner || typeof payload.exp !== "number") {
       throw new Error("Token owner or expiry is invalid");
@@ -156,12 +156,12 @@ export function authenticator(fetcher: typeof fetch = fetch) {
       control = payload.scope.split(" ").includes("bb.control");
     }
     return {
-      mode: config.authMode,
-      issuer: config.issuer,
-      owner: payload.sub,
       audience,
-      permissions: control ? ["read", "control"] : ["read"],
       expiresAt: payload.exp,
+      issuer: config.issuer,
+      mode: config.authMode,
+      owner: payload.sub,
+      permissions: control ? ["read", "control"] : ["read"],
     };
   };
 }

@@ -11,21 +11,21 @@ function stored() {
 
 describe("useOverviewLayout", () => {
   it.each([
-    [null, { width: 440, maximized: false }],
+    [null, { maximized: false, width: 440 }],
     [
-      { width: 600, maximized: true },
-      { width: 600, maximized: true },
+      { maximized: true, width: 600 },
+      { maximized: true, width: 600 },
     ],
-    [{ width: 5000 }, { width: 960, maximized: false }],
+    [{ width: 5000 }, { maximized: false, width: 960 }],
     [
-      { width: 100, maximized: false },
-      { width: 360, maximized: false },
+      { maximized: false, width: 100 },
+      { maximized: false, width: 360 },
     ],
     [
-      { width: "wide", maximized: "yes" },
-      { width: 440, maximized: false },
+      { maximized: "yes", width: "wide" },
+      { maximized: false, width: 440 },
     ],
-    ["not json", { width: 440, maximized: false }],
+    ["not json", { maximized: false, width: 440 }],
   ])("loads %j as %j", (saved, layout) => {
     if (saved !== null) {
       localStorage.setItem(
@@ -52,26 +52,26 @@ describe("useOverviewLayout", () => {
     act(() => result.current.commitWidth(100));
 
     expect(result.current.layout.width).toBe(360);
-    expect(stored()).toEqual({ width: 360, maximized: false });
+    expect(stored()).toEqual({ maximized: false, width: 360 });
   });
 
   it("toggles maximized and keeps the width", () => {
-    localStorage.setItem(OVERVIEW_LAYOUT_KEY, JSON.stringify({ width: 500, maximized: false }));
+    localStorage.setItem(OVERVIEW_LAYOUT_KEY, JSON.stringify({ maximized: false, width: 500 }));
     const { result } = renderHook(() => useOverviewLayout());
 
     act(() => result.current.toggleMaximized());
-    expect(stored()).toEqual({ width: 500, maximized: true });
+    expect(stored()).toEqual({ maximized: true, width: 500 });
 
     act(() => result.current.toggleMaximized());
-    expect(stored()).toEqual({ width: 500, maximized: false });
+    expect(stored()).toEqual({ maximized: false, width: 500 });
   });
 
   it("resets the width to the default", () => {
-    localStorage.setItem(OVERVIEW_LAYOUT_KEY, JSON.stringify({ width: 700, maximized: true }));
+    localStorage.setItem(OVERVIEW_LAYOUT_KEY, JSON.stringify({ maximized: true, width: 700 }));
     const { result } = renderHook(() => useOverviewLayout());
 
     act(() => result.current.resetWidth());
 
-    expect(stored()).toEqual({ width: 440, maximized: true });
+    expect(stored()).toEqual({ maximized: true, width: 440 });
   });
 });

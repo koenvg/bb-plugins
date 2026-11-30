@@ -23,10 +23,10 @@ interface NewCommentGlow {
 }
 
 const NO_GLOW: NewCommentGlow = {
-  root: { current: null },
   glowingIds: new Set(),
-  watches: () => false,
   markSeen: () => {},
+  root: { current: null },
+  watches: () => false,
 };
 
 export const NewCommentGlowContext = createContext<NewCommentGlow>(NO_GLOW);
@@ -41,7 +41,7 @@ export function useNewComment(commentId: string) {
   const ref = useRef<HTMLDivElement>(null);
   const onSeen = useCallback(() => markSeen(commentId), [markSeen, commentId]);
   useCommentSeen(ref, root, watches(commentId), onSeen);
-  return { ref, glowing: glowingIds.has(commentId) };
+  return { glowing: glowingIds.has(commentId), ref };
 }
 
 export function useNewCommentGlowState(
@@ -68,7 +68,7 @@ export function useNewCommentGlowState(
     if (commentIds.length === 0) {
       return;
     }
-    rpc.call("markCommentsSeen", { threadId, commentIds }).catch(() => {});
+    rpc.call("markCommentsSeen", { commentIds, threadId }).catch(() => {});
   }, [rpc, threadId]);
 
   useEffect(
@@ -92,10 +92,10 @@ export function useNewCommentGlowState(
 
   return useMemo(
     () => ({
-      root,
       glowingIds: glowing.ids,
-      watches: (id) => glowing.ids.has(id) && !seen.has(id),
       markSeen,
+      root,
+      watches: (id) => glowing.ids.has(id) && !seen.has(id),
     }),
     [root, glowing.ids, seen, markSeen],
   );

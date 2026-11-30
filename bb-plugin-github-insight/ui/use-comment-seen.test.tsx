@@ -24,8 +24,8 @@ class ManualObserver {
 }
 
 const ROOT = { height: 400 } as DOMRectReadOnly;
-const inView = { isIntersecting: true, intersectionRatio: 1, rootBounds: ROOT };
-const outOfView = { isIntersecting: false, intersectionRatio: 0, rootBounds: ROOT };
+const inView = { intersectionRatio: 1, isIntersecting: true, rootBounds: ROOT };
+const outOfView = { intersectionRatio: 0, isIntersecting: false, rootBounds: ROOT };
 
 const Comment = ({ onSeen }: { onSeen: () => void }) => {
   const element = useRef<HTMLDivElement>(null);
@@ -86,9 +86,9 @@ describe("useCommentSeen", () => {
     const onSeen = renderComment();
 
     report({
-      isIntersecting: true,
       intersectionRatio: 0.5,
       intersectionRect: { height: 50 } as DOMRectReadOnly,
+      isIntersecting: true,
       rootBounds: ROOT,
     });
     wait(SEEN_AFTER_MS);
@@ -127,9 +127,9 @@ describe("useCommentSeen", () => {
     const onSeen = renderComment();
 
     report({
-      isIntersecting: true,
       intersectionRatio: 0.4,
       intersectionRect: { height: 400 } as DOMRectReadOnly,
+      isIntersecting: true,
       rootBounds: ROOT,
     });
     wait(SEEN_AFTER_MS);

@@ -75,7 +75,7 @@ function rpcMethods(slot: ReturnType<typeof renderPanel>) {
 
 describe("Pull Requests panel routes", () => {
   it("registers the Pull Requests nav panel", () => {
-    expect(panel).toMatchObject({ title: "Pull Requests", path: "pull-requests" });
+    expect(panel).toMatchObject({ path: "pull-requests", title: "Pull Requests" });
   });
 
   it("uses a bb icon name for the nav panel and the plugin branding, which bb shows in its place", () => {
@@ -114,7 +114,7 @@ describe("Pull Requests panel routes", () => {
 describe("Pull Requests lists", () => {
   it("shows the number of review requests in the list header", async () => {
     const slot = renderPanel("", () =>
-      ok(view([queuePr(), queuePr({ number: 12 }), queuePr({ repo: "acme/web", number: 3 })])),
+      ok(view([queuePr(), queuePr({ number: 12 }), queuePr({ number: 3, repo: "acme/web" })])),
     );
 
     const reviews = await slot.findByRole("region", { name: "Needs review" });
@@ -123,7 +123,7 @@ describe("Pull Requests lists", () => {
 
   it("shows the repo groups in server order", async () => {
     const slot = renderPanel("", () =>
-      ok(view([queuePr(), queuePr({ repo: "acme/web", number: 3 })])),
+      ok(view([queuePr(), queuePr({ number: 3, repo: "acme/web" })])),
     );
 
     const reviews = await slot.findByRole("region", { name: "Needs review" });
@@ -191,7 +191,7 @@ describe("Pull Requests lists", () => {
 
   it("shows each GitHub label in the meta row with its color as a dot", async () => {
     const slot = renderPanel("", () =>
-      ok(view([queuePr({ labels: [{ name: "DO NOT REVIEW", color: "D93F0B" }] })])),
+      ok(view([queuePr({ labels: [{ color: "D93F0B", name: "DO NOT REVIEW" }] })])),
     );
 
     const card = await findCard(slot, "Needs review", "acme/api#15");
@@ -208,7 +208,7 @@ describe("Pull Requests lists", () => {
     ["donotes", false],
   ])("marks the label %s as blocking: %s", async (name, blocking) => {
     const slot = renderPanel("", () =>
-      ok(view([queuePr({ labels: [{ name, color: "D93F0B" }] })])),
+      ok(view([queuePr({ labels: [{ color: "D93F0B", name }] })])),
     );
 
     const card = await findCard(slot, "Needs review", "acme/api#15");
@@ -218,7 +218,7 @@ describe("Pull Requests lists", () => {
 
   it("shows a label with an invalid color with a neutral dot", async () => {
     const slot = renderPanel("", () =>
-      ok(view([queuePr({ labels: [{ name: "odd", color: "red;x" }] })])),
+      ok(view([queuePr({ labels: [{ color: "red;x", name: "odd" }] })])),
     );
 
     const card = await findCard(slot, "Needs review", "acme/api#15");
@@ -228,7 +228,7 @@ describe("Pull Requests lists", () => {
   });
 
   it("shows Draft on a draft card", async () => {
-    const slot = renderPanel("", () => ok(view([queuePr({ draft: true, ci: "failed" })])));
+    const slot = renderPanel("", () => ok(view([queuePr({ ci: "failed", draft: true })])));
 
     const card = await findCard(slot, "Needs review", "acme/api#15");
     expect(within(card).getByText("Draft")).toBeTruthy();
@@ -240,7 +240,7 @@ describe("Pull Requests lists", () => {
     ["closed", "Closed"],
   ] as const)("shows a %s PR with its state label instead of Draft", async (state, text) => {
     const slot = renderPanel("", () =>
-      ok(view([queuePr({ state, closedAt: new Date().toISOString(), draft: true })])),
+      ok(view([queuePr({ closedAt: new Date().toISOString(), draft: true, state })])),
     );
 
     const meta = within(await findCard(slot, "Needs review", "acme/api#15")).getByTestId(
@@ -348,8 +348,8 @@ describe("Pull Requests card actions", () => {
     expect(slot.inspection.navigateCalls).toEqual([
       {
         method: "toPluginPanel",
-        path: "pull-requests",
         options: { subPath: "review/acme/api/15" },
+        path: "pull-requests",
       },
     ]);
   });
@@ -371,7 +371,7 @@ describe("Pull Requests card actions", () => {
 
   it("shows no project hint on a group that has a project", async () => {
     const slot = renderPanel("", () =>
-      ok(view([queuePr(), queuePr({ repo: "acme/web", number: 3, projectIds: [] })])),
+      ok(view([queuePr(), queuePr({ number: 3, projectIds: [], repo: "acme/web" })])),
     );
 
     const reviews = await slot.findByRole("region", { name: "Needs review" });
@@ -388,7 +388,7 @@ describe("Pull Requests card actions", () => {
       ok(
         view([
           queuePr({
-            thread: { id: "thr_linked", status: "idle", isReviewThread: false, returned: null },
+            thread: { id: "thr_linked", isReviewThread: false, returned: null, status: "idle" },
           }),
         ]),
       ),
@@ -404,34 +404,34 @@ describe("Pull Requests card actions", () => {
 
 describe("PR overview side panel", () => {
   const prInsight = (overrides: Partial<PrInsight> = {}): InsightResult => ({
-    kind: "ok",
-    refreshedAt: Date.now(),
     error: null,
     insight: {
-      pr: {
-        number: 15,
-        title: "Add rate limits",
-        state: "open",
-        url: "https://github.com/acme/api/pull/15",
-        headOid: "head-15",
-        headRefName: "rate-limits",
-        headOwner: null,
-        isCrossRepository: false,
-        baseRefName: "main",
-        author: "alice",
-        additions: 12,
-        deletions: 3,
-        changedFiles: 2,
-      },
+      autoMergeAction: { kind: "none" },
+      blockers: [],
+      canUpdateBranch: false,
+      checks: [],
       mergeAction: { kind: "none" },
       mergeQueue: null,
-      autoMergeAction: { kind: "none" },
-      canUpdateBranch: false,
-      blockers: [],
+      pr: {
+        additions: 12,
+        author: "alice",
+        baseRefName: "main",
+        changedFiles: 2,
+        deletions: 3,
+        headOid: "head-15",
+        headOwner: null,
+        headRefName: "rate-limits",
+        isCrossRepository: false,
+        number: 15,
+        state: "open",
+        title: "Add rate limits",
+        url: "https://github.com/acme/api/pull/15",
+      },
       reviewers: [],
-      checks: [],
       ...overrides,
     },
+    kind: "ok",
+    refreshedAt: Date.now(),
   });
 
   function overview(slot: ReturnType<typeof renderPanel>) {
@@ -454,7 +454,7 @@ describe("PR overview side panel", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Show overview" }));
 
     expect(slot.inspection.navigateCalls).toEqual([
-      { method: "toPluginPanel", path: "pull-requests", options: { subPath: "pr/acme/api/15" } },
+      { method: "toPluginPanel", options: { subPath: "pr/acme/api/15" }, path: "pull-requests" },
     ]);
   });
 
@@ -469,8 +469,8 @@ describe("PR overview side panel", () => {
       "https://github.com/acme/api/pull/15",
     );
     expect(slot.getByRole("region", { name: "Needs review" })).toBeTruthy();
-    expect(prInsightCalls(slot).map(({ method, input }) => ({ method, input }))).toEqual([
-      { method: "getPrInsight", input: { owner: "acme", repo: "api", number: 15 } },
+    expect(prInsightCalls(slot).map(({ method, input }) => ({ input, method }))).toEqual([
+      { input: { number: 15, owner: "acme", repo: "api" }, method: "getPrInsight" },
     ]);
   });
 
@@ -478,15 +478,15 @@ describe("PR overview side panel", () => {
     const slot = renderPanel("pr/acme/api/15", () => ok(view([queuePr()])), {
       getPrInsight: () =>
         prInsight({
-          mergeAction: { kind: "merge", method: "SQUASH" },
           autoMergeAction: { kind: "enable", method: "SQUASH" },
-          canUpdateBranch: true,
           blockers: [
             { code: "behind", text: "Branch out of date" },
             { code: "conflicts", text: "Merge conflicts" },
           ],
-          reviewers: [{ kind: "user", name: "bob", state: "approved", codeOwner: false }],
-          checks: [{ name: "lint", status: "passed", required: true, url: null, failure: null }],
+          canUpdateBranch: true,
+          checks: [{ failure: null, name: "lint", required: true, status: "passed", url: null }],
+          mergeAction: { kind: "merge", method: "SQUASH" },
+          reviewers: [{ codeOwner: false, kind: "user", name: "bob", state: "approved" }],
         }),
     });
 
@@ -520,7 +520,7 @@ describe("PR overview side panel", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Hide overview" }));
 
     expect(slot.inspection.navigateCalls).toEqual([
-      { method: "toPluginPanel", path: "pull-requests", options: { subPath: "" } },
+      { method: "toPluginPanel", options: { subPath: "" }, path: "pull-requests" },
     ]);
   });
 
@@ -532,7 +532,7 @@ describe("PR overview side panel", () => {
     fireEvent.click(within(await overview(slot)).getByRole("button", { name: "Close overview" }));
 
     expect(slot.inspection.navigateCalls).toEqual([
-      { method: "toPluginPanel", path: "pull-requests", options: { subPath: "" } },
+      { method: "toPluginPanel", options: { subPath: "" }, path: "pull-requests" },
     ]);
   });
 
@@ -574,9 +574,9 @@ describe("PR overview side panel", () => {
     await within(panel).findByRole("heading", { name: "Add rate limits" });
 
     title = "Add rate limits v2";
-    await slot.behavior.emitRealtime("insight.updated", { threadIds: [], prKeys: ["acme/api#14"] });
+    await slot.behavior.emitRealtime("insight.updated", { prKeys: ["acme/api#14"], threadIds: [] });
     expect(prInsightCalls(slot)).toHaveLength(1);
-    await slot.behavior.emitRealtime("insight.updated", { threadIds: [], prKeys: ["acme/api#15"] });
+    await slot.behavior.emitRealtime("insight.updated", { prKeys: ["acme/api#15"], threadIds: [] });
 
     expect(await within(panel).findByRole("heading", { name: "Add rate limits v2" })).toBeTruthy();
   });
@@ -590,15 +590,15 @@ describe("PR overview side panel", () => {
       ) {
         const width = parseFloat(this.style.getPropertyValue("--overview-width")) || 0;
         return {
-          top: 0,
           bottom: 0,
           height: 0,
           left: 0,
           right: width,
+          toJSON: () => ({}),
+          top: 0,
           width,
           x: 0,
           y: 0,
-          toJSON: () => ({}),
         };
       });
     });
@@ -642,13 +642,13 @@ describe("PR overview side panel", () => {
       fireEvent.keyDown(handle, { key: "ArrowRight" });
       fireEvent.keyDown(handle, { key: "ArrowRight" });
       expect(width()).toBe(430);
-      expect(saved()).toEqual({ width: 430, maximized: false });
+      expect(saved()).toEqual({ maximized: false, width: 430 });
     });
 
     it("grows when dragged left and saves the width on release", async () => {
       const { handle, width } = await handleOf(renderOverview());
 
-      fireEvent.pointerDown(handle, { clientX: 500, pointerId: 1, button: 0 });
+      fireEvent.pointerDown(handle, { button: 0, clientX: 500, pointerId: 1 });
       fireEvent.pointerMove(handle, { clientX: 400, pointerId: 1 });
 
       expect(width()).toBe(540);
@@ -656,7 +656,7 @@ describe("PR overview side panel", () => {
 
       fireEvent.pointerUp(handle, { clientX: 400, pointerId: 1 });
 
-      expect(saved()).toEqual({ width: 540, maximized: false });
+      expect(saved()).toEqual({ maximized: false, width: 540 });
     });
 
     it.each([
@@ -665,7 +665,7 @@ describe("PR overview side panel", () => {
     ])("stops at the bounds when dragged far %s", async (_, to, expected) => {
       const { handle, width } = await handleOf(renderOverview());
 
-      fireEvent.pointerDown(handle, { clientX: 1000, pointerId: 1, button: 0 });
+      fireEvent.pointerDown(handle, { button: 0, clientX: 1000, pointerId: 1 });
       fireEvent.pointerMove(handle, { clientX: to, pointerId: 1 });
       fireEvent.pointerUp(handle, { clientX: to, pointerId: 1 });
 
@@ -673,7 +673,7 @@ describe("PR overview side panel", () => {
     });
 
     it("resets to 440px on double-click", async () => {
-      localStorage.setItem(OVERVIEW_LAYOUT_KEY, JSON.stringify({ width: 700, maximized: false }));
+      localStorage.setItem(OVERVIEW_LAYOUT_KEY, JSON.stringify({ maximized: false, width: 700 }));
       const { handle, width } = await handleOf(renderOverview());
 
       fireEvent.doubleClick(handle);
@@ -700,7 +700,7 @@ describe("PR overview side panel", () => {
 
       expect(slot.queryByRole("region", { name: "Needs review" })).toBeNull();
       expect(within(panel).queryByRole("separator")).toBeNull();
-      expect(saved()).toEqual({ width: 440, maximized: true });
+      expect(saved()).toEqual({ maximized: true, width: 440 });
 
       fireEvent.click(within(panel).getByRole("button", { name: "Restore overview" }));
 
@@ -811,8 +811,8 @@ describe("Pull Requests updates", () => {
 describe("Pull Requests errors", () => {
   const notLoggedIn: ReviewQueueResult = {
     kind: "error",
-    message: "gh not logged in",
     lastGood: null,
+    message: "gh not logged in",
   };
 
   it("shows the reason and a retry action without earlier data", async () => {
@@ -877,9 +877,9 @@ describe("Review composer", () => {
     const composer = await slot.findByTestId("bb-new-thread-composer");
     expect(composer.dataset.defaultProjectId).toBe("prj_api");
     expect(JSON.parse(requireFixtureValue(composer.dataset.defaultEnvironment))).toEqual({
-      type: "host",
       hostId: "host-1",
-      workspace: { type: "managed-worktree", baseBranch: { kind: "default" } },
+      type: "host",
+      workspace: { baseBranch: { kind: "default" }, type: "managed-worktree" },
     });
     expect(composer.dataset.draftKey).toBe("github-insight:review:acme/api#15");
     expect(
@@ -914,7 +914,7 @@ describe("Review composer", () => {
     fireEvent.click(slot.getByRole("button", { name: "Back" }));
 
     expect(slot.inspection.navigateCalls).toEqual([
-      { method: "toPluginPanel", path: "pull-requests", options: { subPath: "" } },
+      { method: "toPluginPanel", options: { subPath: "" }, path: "pull-requests" },
     ]);
     expect(rpcMethods(slot)).not.toContain("startReview");
   });
@@ -928,15 +928,15 @@ describe("Review composer", () => {
     const start = slot.inspection.rpcCalls.find((call) => call.method === "startReview");
     expect(start?.input).toMatchObject({
       pr: {
-        repo: "acme/api",
         number: 15,
+        repo: "acme/api",
         title: "Add rate limits",
         url: "https://github.com/acme/api/pull/15",
       },
       request: {
-        projectId: "prj_api",
         environment: { type: "host", workspace: { type: "managed-worktree" } },
-        input: [{ type: "text", text: buildReviewPrompt(queuePr()) }],
+        input: [{ text: buildReviewPrompt(queuePr()), type: "text" }],
+        projectId: "prj_api",
       },
     });
     expect(slot.inspection.navigateCalls).toEqual([{ method: "toThread", threadId: "thr_new" }]);
@@ -1056,7 +1056,7 @@ describe("Reviewed section", () => {
     ["requested_again", "Review requested again"],
   ] as const)("labels a marked PR with %s activity as %s", async (activity, label) => {
     const slot = renderPanel("", () =>
-      ok(view([queuePr({ review: "reviewed", newActivity: [activity] })])),
+      ok(view([queuePr({ newActivity: [activity], review: "reviewed" })])),
     );
 
     const card = await findCard(slot, "Needs review", "acme/api#15");
@@ -1068,8 +1068,8 @@ describe("Reviewed section", () => {
       ok(
         view([
           queuePr({
-            review: "updated_since_review",
             newActivity: ["new_comments", "requested_again"],
+            review: "updated_since_review",
           }),
         ]),
       ),
@@ -1083,7 +1083,7 @@ describe("Reviewed section", () => {
 
   it("offers Mark reviewed on a marked PR that came back with new activity", async () => {
     const slot = renderPanel("", () =>
-      ok(view([queuePr({ review: "reviewed", newActivity: ["new_comments"] })])),
+      ok(view([queuePr({ newActivity: ["new_comments"], review: "reviewed" })])),
     );
 
     const card = await findCard(slot, "Needs review", "acme/api#15");
@@ -1122,7 +1122,7 @@ describe("Mark actions", () => {
       ).toBe(true),
     );
     const call = slot.inspection.rpcCalls.find((candidate) => candidate.method === "markReviewed");
-    expect(call?.input).toEqual({ repo: "acme/api", number: 15, headOid: "head-15" });
+    expect(call?.input).toEqual({ headOid: "head-15", number: 15, repo: "acme/api" });
     await act(async () => answer({ kind: "ok" }));
     expect(
       within(card).getByRole("button", { name: "Mark reviewed" }).hasAttribute("disabled"),
@@ -1168,8 +1168,8 @@ describe("Mark actions", () => {
       expect(
         slot.inspection.rpcCalls.find((candidate) => candidate.method === "markNeedsReview")?.input,
       ).toEqual({
-        repo: "acme/api",
         number: 15,
+        repo: "acme/api",
       }),
     );
   });
@@ -1211,7 +1211,7 @@ describe("Thread on the PR row", () => {
   it.each([
     [
       "a branch thread",
-      { id: "thr_branch", status: "idle", isReviewThread: false, returned: null },
+      { id: "thr_branch", isReviewThread: false, returned: null, status: "idle" },
     ],
     ["no thread", null],
   ] as const)("keeps Archive thread in place but disabled for %s", async (_, thread) => {
@@ -1281,7 +1281,7 @@ describe("returned review threads on cards", () => {
     ["error", "failed", "Failed"],
   ] as const)("shows a %s thread that came back as %s", async (status, returned, text) => {
     const slot = renderPanel("", () =>
-      ok(view([queuePr({ thread: { ...reviewThread, status, returned } })])),
+      ok(view([queuePr({ thread: { ...reviewThread, returned, status } })])),
     );
 
     const card = await findCard(slot, "Needs review", "acme/api#15");
@@ -1308,9 +1308,9 @@ describe("agent status filter", () => {
       view([
         queuePr({ number: 1, thread: running }),
         queuePr({ number: 2, thread: running }),
-        queuePr({ repo: "acme/web", number: 3, thread: needsYou }),
+        queuePr({ number: 3, repo: "acme/web", thread: needsYou }),
         queuePr({ number: 4, thread: idle }),
-        queuePr({ repo: "acme/web", number: 5 }),
+        queuePr({ number: 5, repo: "acme/web" }),
       ]),
     );
   }
@@ -1337,9 +1337,9 @@ describe("agent status filter", () => {
     const slot = renderPanel("", () =>
       ok(
         view([
-          queuePr({ number: 1, thread: { ...reviewThread, status: "idle", returned: "finished" } }),
+          queuePr({ number: 1, thread: { ...reviewThread, returned: "finished", status: "idle" } }),
           queuePr({ number: 2, thread: { ...reviewThread, status: "error" } }),
-          queuePr({ number: 3, thread: { ...reviewThread, status: "idle", returned: "failed" } }),
+          queuePr({ number: 3, thread: { ...reviewThread, returned: "failed", status: "idle" } }),
         ]),
       ),
     );
@@ -1437,7 +1437,7 @@ describe("marking PRs seen", () => {
     );
 
     await vi.waitFor(() =>
-      expect(seenCalls(slot)).toEqual([{ prs: [{ repo: "acme/api", number: 15 }] }]),
+      expect(seenCalls(slot)).toEqual([{ prs: [{ number: 15, repo: "acme/api" }] }]),
     );
   });
 
@@ -1453,8 +1453,8 @@ describe("marking PRs seen", () => {
     await vi.waitFor(() =>
       expect(seenCalls(slot).at(-1)).toEqual({
         prs: [
-          { repo: "acme/api", number: 15 },
-          { repo: "acme/api", number: 16 },
+          { number: 15, repo: "acme/api" },
+          { number: 16, repo: "acme/api" },
         ],
       }),
     );

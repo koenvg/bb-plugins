@@ -27,45 +27,45 @@ import { VERDICTS } from "./viewer-review-badge";
 import "./thread-status.css";
 
 const CI_MARK: Record<CiState, { text: string; icon: IconName; className: string }> = {
-  passed: { text: "CI passed", icon: "CircleCheck", className: "text-success" },
-  failed: { text: "CI failed", icon: "CircleX", className: "text-destructive" },
+  failed: { className: "text-destructive", icon: "CircleX", text: "CI failed" },
+  none: { className: "text-subtle-foreground", icon: "Circle", text: "No checks" },
+  passed: { className: "text-success", icon: "CircleCheck", text: "CI passed" },
   running: {
-    text: "CI running",
-    icon: "Spinner",
     className: "animate-spin text-attention [animation-duration:3s] motion-reduce:animate-none",
+    icon: "Spinner",
+    text: "CI running",
   },
-  none: { text: "No checks", icon: "Circle", className: "text-subtle-foreground" },
 };
 
 const REVIEW_DECISION_LABEL: Record<
   NonNullable<QueuePr["reviewDecision"]>,
   { text: string; className: string } | null
 > = {
-  APPROVED: { text: "Approved", className: cn("font-medium", SUCCESS_TEXT) },
-  CHANGES_REQUESTED: { text: "Changes requested", className: "font-medium text-destructive" },
+  APPROVED: { className: cn("font-medium", SUCCESS_TEXT), text: "Approved" },
+  CHANGES_REQUESTED: { className: "font-medium text-destructive", text: "Changes requested" },
   REVIEW_REQUIRED: null,
 };
 
 const STATE_LABEL: Record<PrState, { text: string; icon: IconName; className: string } | null> = {
-  open: null,
+  closed: { className: "", icon: "GitPullRequestClosed", text: "Closed" },
   merged: {
-    text: "Merged",
-    icon: "GitMerge",
     className: "border-violet-500/40 text-violet-700 [.dark_&]:text-violet-300",
+    icon: "GitMerge",
+    text: "Merged",
   },
-  closed: { text: "Closed", icon: "GitPullRequestClosed", className: "" },
+  open: null,
 };
 
 const ATTENTION_ICON: Record<AttentionReason, IconName> = {
-  updated_since_review: "ArrowUp",
   new_comments: "MessageSquare",
   requested_again: "UserRoundPlus",
+  updated_since_review: "ArrowUp",
 };
 
 function attentionLabels(pr: LinkedQueuePr): { text: string; icon: IconName }[] {
   return attentionReasons(pr).map((reason) => ({
-    text: ATTENTION_TEXT[reason],
     icon: ATTENTION_ICON[reason],
+    text: ATTENTION_TEXT[reason],
   }));
 }
 
@@ -82,34 +82,34 @@ const ACTIVE_AGENT_STATES = [
 type ActiveAgentState = (typeof ACTIVE_AGENT_STATES)[number];
 
 const AGENT: Record<AgentState, { label: string; dotClass: string; toneClass: string }> = {
-  running: {
-    label: "Running",
-    dotClass: "animate-pulse bg-success motion-reduce:animate-none",
-    toneClass:
-      "review-agent-orbit review-agent-running bg-success/10 text-foreground hover:bg-success/20",
-  },
-  needs_you: {
-    label: "Needs you",
-    dotClass: "bg-attention",
-    toneClass:
-      "review-agent-orbit review-agent-needs-you bg-attention/15 text-foreground hover:bg-attention/25",
-  },
-  finished: {
-    label: "Ready",
-    dotClass: "bg-timeline-accent",
-    toneClass:
-      "review-agent-orbit review-agent-ready bg-timeline-accent/10 text-foreground hover:bg-timeline-accent/20",
-  },
   failed: {
-    label: "Failed",
     dotClass: "bg-destructive",
+    label: "Failed",
     toneClass:
       "review-agent-orbit review-agent-failed bg-destructive/5 text-destructive hover:bg-destructive/10",
   },
+  finished: {
+    dotClass: "bg-timeline-accent",
+    label: "Ready",
+    toneClass:
+      "review-agent-orbit review-agent-ready bg-timeline-accent/10 text-foreground hover:bg-timeline-accent/20",
+  },
   idle: {
-    label: "Waiting",
     dotClass: "bg-muted-foreground/60",
+    label: "Waiting",
     toneClass: NEUTRAL_PILL_TONE,
+  },
+  needs_you: {
+    dotClass: "bg-attention",
+    label: "Needs you",
+    toneClass:
+      "review-agent-orbit review-agent-needs-you bg-attention/15 text-foreground hover:bg-attention/25",
+  },
+  running: {
+    dotClass: "animate-pulse bg-success motion-reduce:animate-none",
+    label: "Running",
+    toneClass:
+      "review-agent-orbit review-agent-running bg-success/10 text-foreground hover:bg-success/20",
   },
 };
 
@@ -122,7 +122,7 @@ function keyOf(pr: LinkedQueuePr): string {
 
 function refOf(pr: LinkedQueuePr): PullRequestRef {
   const [owner = "", repo = ""] = pr.repo.split("/");
-  return { owner, repo, number: pr.number };
+  return { number: pr.number, owner, repo };
 }
 
 function isSelected(pr: LinkedQueuePr, selected: PullRequestRef | null): boolean {
@@ -139,7 +139,7 @@ function hasAgentState(pr: LinkedQueuePr, state: AgentState): boolean {
 
 function onlyAgentState(section: QueueSection, state: AgentState): QueueSection {
   return section
-    .map((group) => ({ repo: group.repo, prs: group.prs.filter((pr) => hasAgentState(pr, state)) }))
+    .map((group) => ({ prs: group.prs.filter((pr) => hasAgentState(pr, state)), repo: group.repo }))
     .filter((group) => group.prs.length > 0);
 }
 
@@ -154,7 +154,7 @@ export const ReviewQueueLists = ({
   const rpc = useRpc<typeof rpcContract>();
   const [archiveScope, setArchiveScope] = useState({ view });
   const committedArchiveScope = useRef(archiveScope);
-  const [archived, setArchived] = useState(() => ({ scope: archiveScope, ids: new Set<string>() }));
+  const [archived, setArchived] = useState(() => ({ ids: new Set<string>(), scope: archiveScope }));
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [actionError, setActionError] = useState<string | null>(null);
   const [agentFilter, setAgentFilter] = useState<ActiveAgentState | null>(null);
@@ -171,7 +171,7 @@ export const ReviewQueueLists = ({
       return;
     }
     const prs = view.needsReview.flatMap((group) =>
-      group.prs.map(({ repo, number }) => ({ repo, number })),
+      group.prs.map(({ repo, number }) => ({ number, repo })),
     );
     rpc.call("markQueueSeen", { prs }).catch(() => {});
   }, [rpc, view]);
@@ -195,8 +195,8 @@ export const ReviewQueueLists = ({
     const { repo, number, headOid } = pr;
     const result = await (
       reviewed
-        ? rpc.call("markReviewed", { repo, number, headOid })
-        : rpc.call("markNeedsReview", { repo, number })
+        ? rpc.call("markReviewed", { headOid, number, repo })
+        : rpc.call("markNeedsReview", { number, repo })
     ).catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }));
     if (result.kind === "error") {
       setActionError(result.message);
@@ -213,8 +213,8 @@ export const ReviewQueueLists = ({
       if (result.kind === "ok") {
         const scope = committedArchiveScope.current;
         setArchived((current) => ({
-          scope,
           ids: new Set(current.scope === scope ? current.ids : []).add(threadId),
+          scope,
         }));
       } else {
         setActionError(result.message);
@@ -229,12 +229,12 @@ export const ReviewQueueLists = ({
 
   const withoutArchivedThreads = (section: QueueSection): QueueSection =>
     section.map((group) => ({
-      repo: group.repo,
       prs: group.prs.map((pr) =>
         pr.thread !== null && archived.scope === archiveScope && archived.ids.has(pr.thread.id)
           ? { ...pr, thread: null }
           : pr,
       ),
+      repo: group.repo,
     }));
   const needsReview = withoutArchivedThreads(view?.needsReview ?? []);
   const reviewed = withoutArchivedThreads(view?.reviewed ?? []);
@@ -243,10 +243,10 @@ export const ReviewQueueLists = ({
     setAgentFilter(null);
   }
   const actions: CardHandlers = {
-    busy: (pr) => busy.has(keyOf(pr)),
-    selected: (pr) => isSelected(pr, selected),
-    mark: (pr, value) => void mark(pr, value),
     archive: (pr, threadId) => void archive(pr, threadId),
+    busy: (pr) => busy.has(keyOf(pr)),
+    mark: (pr, value) => void mark(pr, value),
+    selected: (pr) => isSelected(pr, selected),
   };
 
   return (
@@ -363,8 +363,8 @@ const AgentFilter = ({
   onChange: (state: ActiveAgentState | null) => void;
 }) => {
   const shown = ACTIVE_AGENT_STATES.map((state) => ({
-    state,
     count: countOf(onlyAgentState(section, state)),
+    state,
   })).filter(({ state, count }) => count > 0 || state === active);
   if (shown.length === 0) {
     return null;
@@ -687,7 +687,7 @@ const RowActions = ({ pr, actions }: { pr: LinkedQueuePr; actions: CardHandlers 
             <PillButton
               toneClass={NEUTRAL_PILL_TONE}
               leading={<Icon name="MessageSquarePlus" className="size-3.5 shrink-0" />}
-              onClick={() => navigation.go({ kind: "review", repo: pr.repo, number: pr.number })}
+              onClick={() => navigation.go({ kind: "review", number: pr.number, repo: pr.repo })}
             >
               Start review
             </PillButton>

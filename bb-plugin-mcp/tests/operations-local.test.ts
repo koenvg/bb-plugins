@@ -50,6 +50,23 @@ async function operations(argv: string[] = []) {
   return JSON.parse(reply.stdout);
 }
 
+it("preserves the displayed field order in compact and pretty operation summaries", async () => {
+  seed(1, { state: "failed" });
+  await plugin(host.bb);
+  const compact = await cli(["operations", "--json"]);
+  const pretty = await cli(["operations"]);
+  const expected =
+    '{"operations":[{"operationId":"op-000","issuer":"https://issuer.example.org",' +
+    '"owner":"fixture-owner","tool":"bb_start_thread","operationKey":"key-0",' +
+    '"projectId":"proj_a","threadId":null,"state":"failed","code":null,' +
+    '"createdAt":100,"updatedAt":200,"resolvedAt":null,"active":false}],"nextCursor":null}';
+  expect(compact).toMatchObject({ exitCode: 0, stdout: expected });
+  expect(pretty).toMatchObject({
+    exitCode: 0,
+    stdout: JSON.stringify(JSON.parse(expected), null, 2),
+  });
+});
+
 it("lists bounded local summaries and inspects one record without BB calls or content copies", async () => {
   seed(51);
   await plugin(host.bb);
@@ -57,19 +74,19 @@ it("lists bounded local summaries and inspects one record without BB calls or co
   expect(first.operations).toHaveLength(50);
   expect(first.nextCursor).toBe("op-049");
   expect(first.operations[0]).toEqual({
-    operationId: "op-000",
-    issuer: "https://issuer.example.org",
-    owner: "fixture-owner",
-    tool: "bb_start_thread",
-    operationKey: "key-0",
-    projectId: "proj_a",
-    threadId: null,
-    state: "unknown",
+    active: false,
     code: "PLUGIN_RESTART",
     createdAt: 100,
-    updatedAt: expect.any(Number),
+    issuer: "https://issuer.example.org",
+    operationId: "op-000",
+    operationKey: "key-0",
+    owner: "fixture-owner",
+    projectId: "proj_a",
     resolvedAt: null,
-    active: false,
+    state: "unknown",
+    threadId: null,
+    tool: "bb_start_thread",
+    updatedAt: expect.any(Number),
   });
   const next = await operations(["--cursor", first.nextCursor]);
   expect(next.operations).toHaveLength(1);
@@ -100,11 +117,11 @@ it("records a verified acceptance locally and retains it across plugin restart w
   const after = (await operations()).operations[0];
   expect(after).toMatchObject({
     ...before,
-    state: "accepted",
     code: "OWNER_VERIFIED_ACCEPTED",
+    resolvedAt: expect.any(Number),
+    state: "accepted",
     threadId: "thr_verified",
     updatedAt: expect.any(Number),
-    resolvedAt: expect.any(Number),
   });
   expect(host.harness.inspection.sdk.calls).toEqual([]);
   host = await host.harness.lifecycle.reload(plugin);
@@ -152,7 +169,7 @@ it.each([
 it.each(["bb_send_message", "bb_stop_thread"])(
   "requires the existing target and consistent result for %s",
   async (tool) => {
-    seed(1, { tool, thread: "thr_original" });
+    seed(1, { thread: "thr_original", tool });
     await plugin(host.bb);
     const before = await operations();
     const common = [
@@ -200,10 +217,10 @@ it("records verified failure without inventing a thread or a replay opportunity"
     ).exitCode,
   ).toBe(0);
   expect((await operations()).operations[0]).toMatchObject({
-    state: "failed",
-    threadId: null,
     code: "OWNER_VERIFIED_FAILED",
     resolvedAt: expect.any(Number),
+    state: "failed",
+    threadId: null,
   });
   expect(host.harness.inspection.sdk.calls).toEqual([]);
 });

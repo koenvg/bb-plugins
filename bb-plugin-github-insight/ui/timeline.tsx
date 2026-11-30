@@ -37,7 +37,7 @@ const NO_NEW_COMMENTS: readonly string[] = [];
 const conversationSnapshots = createThreadSnapshots<Conversation>();
 
 function prOf({ prNodeId, locked, viewerCanUpdate }: LoadedPage): Conversation["pr"] {
-  return { prNodeId, locked, viewerCanUpdate };
+  return { locked, prNodeId, viewerCanUpdate };
 }
 
 function readTimeline(
@@ -47,7 +47,7 @@ function readTimeline(
   fresh = false,
 ): Promise<TimelineResult> {
   return rpc
-    .call("getTimeline", fresh ? { threadId, before, fresh } : { threadId, before })
+    .call("getTimeline", fresh ? { before, fresh, threadId } : { before, threadId })
     .catch((error: unknown): TimelineResult => ({ kind: "error", message: messageOf(error) }));
 }
 
@@ -61,7 +61,7 @@ function useTimeline(threadId: string, refreshedAt: number) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderError, setOlderError] = useState<string | null>(null);
   const latestRequest = useRef(0);
-  const source = useMemo(() => ({ rpc, threadId, refreshedAt }), [rpc, threadId, refreshedAt]);
+  const source = useMemo(() => ({ refreshedAt, rpc, threadId }), [rpc, threadId, refreshedAt]);
   const committedSource = useRef(source);
   useLayoutEffect(() => {
     committedSource.current = source;
@@ -81,12 +81,12 @@ function useTimeline(threadId: string, refreshedAt: number) {
         return;
       }
       setConversation((current) => ({
-        pr: prOf(page),
         description: page.description,
         events: mergeEvents(current?.events ?? [], page.events),
         newCommentIds: page.newCommentIds,
         olderCursor: current?.olderLoaded ? current.olderCursor : page.olderCursor,
         olderLoaded: current?.olderLoaded ?? false,
+        pr: prOf(page),
       }));
     });
   }, []);
@@ -136,7 +136,7 @@ function useTimeline(threadId: string, refreshedAt: number) {
 
   const reloadFresh = useCallback(() => reload(true), [reload]);
 
-  return { conversation, hasPr, readError, loadingOlder, olderError, reloadFresh, loadOlder };
+  return { conversation, hasPr, loadOlder, loadingOlder, olderError, readError, reloadFresh };
 }
 
 type Timeline = ReturnType<typeof useTimeline>;
@@ -478,32 +478,32 @@ function markerOf(entry: TimelineEntry): { icon: IconName; tone: string } {
 }
 
 const REVIEW_VERDICT = {
-  approved: { label: "Approved", icon: "CircleCheck", tone: "text-success", text: SUCCESS_TEXT },
+  approved: { icon: "CircleCheck", label: "Approved", text: SUCCESS_TEXT, tone: "text-success" },
   changes_requested: {
-    label: "Changes requested",
     icon: "CircleX",
-    tone: "text-destructive",
+    label: "Changes requested",
     text: "text-destructive",
+    tone: "text-destructive",
   },
   commented: {
-    label: "Commented",
     icon: "Eye",
-    tone: "text-muted-foreground",
+    label: "Commented",
     text: "text-muted-foreground",
+    tone: "text-muted-foreground",
   },
   dismissed: {
-    label: "Dismissed",
     icon: "Unavailable",
-    tone: "text-muted-foreground",
+    label: "Dismissed",
     text: "text-muted-foreground",
+    tone: "text-muted-foreground",
   },
 } as const satisfies Record<string, { label: string; icon: IconName; tone: string; text: string }>;
 
 const LIFECYCLE = {
-  ready_for_review: { text: "marked this ready for review", icon: "GitPullRequest" },
-  closed: { text: "closed this", icon: "GitPullRequestClosed" },
-  reopened: { text: "reopened this", icon: "GitPullRequest" },
-  merged: { text: "merged this", icon: "GitMerge" },
+  closed: { icon: "GitPullRequestClosed", text: "closed this" },
+  merged: { icon: "GitMerge", text: "merged this" },
+  ready_for_review: { icon: "GitPullRequest", text: "marked this ready for review" },
+  reopened: { icon: "GitPullRequest", text: "reopened this" },
 } as const satisfies Record<string, { text: string; icon: IconName }>;
 
 const TimelineItem = ({ entry }: { entry: TimelineEntry }) => {

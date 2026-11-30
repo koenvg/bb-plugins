@@ -40,15 +40,15 @@ try {
   );
   cancellation.signal.throwIfAborted();
   vite = await createViteServer({
-    root: fileURLToPath(new URL("../", import.meta.url)),
-    configFile: false,
     cacheDir: cache,
+    configFile: false,
     resolve: { dedupe: ["react", "react-dom"] },
+    root: fileURLToPath(new URL("../", import.meta.url)),
     server: {
-      host: "127.0.0.1",
-      watch: { usePolling: true },
-      middlewareMode: { server: http },
       hmr: { server: http },
+      host: "127.0.0.1",
+      middlewareMode: { server: http },
+      watch: { usePolling: true },
     },
   });
   cancellation.signal.throwIfAborted();
@@ -96,7 +96,7 @@ try {
     }
   } finally {
     if (cache) {
-      await rm(cache, { recursive: true, force: true });
+      await rm(cache, { force: true, recursive: true });
     }
     process.off("SIGINT", cancel);
     process.off("SIGTERM", cancel);

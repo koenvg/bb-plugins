@@ -37,5 +37,5 @@ export function useThreadSelectionState(selectableIds: readonly string[]) {
   );
   const deselect = (ids: readonly string[]) =>
     setSelected((current) => new Set([...current].filter((id) => !ids.includes(id))));
-  return { selection, selectedIds, deselect };
+  return { deselect, selectedIds, selection };
 }

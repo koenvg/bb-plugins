@@ -9,14 +9,14 @@ afterEach(async () => {
   await f?.close();
 });
 const input = {
+  operationKey: "fault-1",
   projectId: "proj_a",
   prompt: "Synthetic only: no live agent",
-  operationKey: "fault-1",
 };
 const defaults = {
-  providerId: "fixture",
   model: "fixture-model",
   permissionMode: "accept-edits" as const,
+  providerId: "fixture",
   reasoningLevel: "medium" as const,
   serviceTier: "default",
 };
@@ -27,7 +27,7 @@ function deferred<T>() {
     resolve = yes;
     reject = no;
   });
-  return { promise, resolve, reject };
+  return { promise, reject, resolve };
 }
 async function setup(options: Pick<Parameters<typeof operationControl>[0], "limits" | "now"> = {}) {
   f = await fixture(
@@ -47,11 +47,11 @@ async function setup(options: Pick<Parameters<typeof operationControl>[0], "limi
   f.host.harness.sdk.stub("projects.defaultExecutionOptions", readDefaults);
   f.host.harness.sdk.stub("threads.spawn", spawn);
   f.host.harness.sdk.stub("threads.get", get);
-  return { spawn, get, readDefaults, credential: await f.token({ scope: "bb.read bb.control" }) };
+  return { credential: await f.token({ scope: "bb.read bb.control" }), get, readDefaults, spawn };
 }
 async function call(name: string, args: object, credential?: string) {
-  const response = await f.rpc("tools/call", { name, arguments: args }, credential);
-  return { status: response.status, body: await response.json() };
+  const response = await f.rpc("tools/call", { arguments: args, name }, credential);
+  return { body: await response.json(), status: response.status };
 }
 async function start(credential: string, changes: object = {}) {
   return (await call("bb_start_thread", { ...input, ...changes }, credential)).body.result;
@@ -61,8 +61,8 @@ async function poll(operationId: string, credential?: string) {
 }
 function unavailable(result: { structuredContent?: unknown }) {
   expect(result).toMatchObject({
+    content: [{ text: "OPERATION_UNAVAILABLE", type: "text" }],
     isError: true,
-    content: [{ type: "text", text: "OPERATION_UNAVAILABLE" }],
   });
   expect(result.structuredContent).toBeUndefined();
 }
@@ -84,10 +84,10 @@ describe("authenticated start safety", () => {
         "bb_get_operation",
       ]);
       expect(tools[4].annotations).toMatchObject({
-        readOnlyHint: false,
         destructiveHint: true,
-        openWorldHint: true,
         idempotentHint: true,
+        openWorldHint: true,
+        readOnlyHint: false,
       });
       expect(tools[4].description).toMatch(/external actions.*provider costs/);
       expect(
@@ -159,10 +159,10 @@ describe("authenticated start safety", () => {
     unavailable(await submission);
     expect(spawn).not.toHaveBeenCalled();
     f.change({
-      controlEnabled: true,
-      remoteEnabled: true,
       authMode: "bearer-jwt",
+      controlEnabled: true,
       owner: "owner-1",
+      remoteEnabled: true,
     });
     expect((await start(credential)).structuredContent.state).toBe("failed");
     expect(spawn).not.toHaveBeenCalled();
@@ -173,8 +173,8 @@ describe("authenticated start safety", () => {
     const ready = deferred<typeof defaults>();
     readDefaults.mockImplementation(() => ready.promise);
     const token = await f.token({
-      scope: "bb.read bb.control",
       exp: Math.floor(Date.now() / 1000) + 1,
+      scope: "bb.read bb.control",
     });
     await start(token);
     await new Promise((resolve) => setTimeout(resolve, 1100));
@@ -195,10 +195,19 @@ describe("authenticated start safety", () => {
       });
       const result = await start(credential);
       expect(result.structuredContent).toMatchObject({
+        code: "START_NOT_DISPATCHED",
         state: "failed",
         threadId: null,
-        code: "START_NOT_DISPATCHED",
       });
+      const { operationId } = result.structuredContent;
+      expect((await poll(operationId, credential)).content).toEqual([
+        {
+          text:
+            `{"operationId":"${operationId}","state":"failed","threadId":null,` +
+            '"code":"START_NOT_DISPATCHED","meaning":"No start was dispatched."}',
+          type: "text",
+        },
+      ]);
       expect(JSON.stringify(result)).not.toContain("Private BB error");
       readDefaults.mockResolvedValue(defaults);
       expect((await start(credential)).structuredContent.state).toBe("failed");
@@ -213,10 +222,10 @@ describe("authenticated start safety", () => {
     expect(result.structuredContent.meaning).toContain("not complete");
     expect(spawn.mock.calls[0][0]).toMatchObject({
       ...defaults,
-      title: "Fixture title",
       environment: { type: "project-default" },
-      visibility: "visible",
       pluginMetadata: { operationId: result.structuredContent.operationId },
+      title: "Fixture title",
+      visibility: "visible",
     });
     expect(Object.keys(spawn.mock.calls[0][0]).sort()).toEqual(
       [
@@ -254,7 +263,7 @@ describe("authenticated start safety", () => {
     unavailable(await poll(operationId));
     unavailable(await start(credential));
     get.mockResolvedValue(
-      makeThreadResponse({ id: "thr_started", projectId: "proj_a", deletedAt: 1 }),
+      makeThreadResponse({ deletedAt: 1, id: "thr_started", projectId: "proj_a" }),
     );
     unavailable(await poll(operationId));
     f.change({ owner: "owner-2" });
@@ -388,20 +397,20 @@ describe("durable outcomes and loss", () => {
       }
       const controller = new AbortController();
       const request = loopbackFetch(f.local + "/mcp", {
-        method: "POST",
-        signal: controller.signal,
+        body: JSON.stringify({
+          id: 1,
+          jsonrpc: "2.0",
+          method: "tools/call",
+          params: { arguments: input, name: "bb_start_thread" },
+        }),
         headers: {
-          host: "mcp.example.org",
-          "content-type": "application/json",
           accept: "application/json, text/event-stream",
           authorization: "Bearer " + credential,
+          "content-type": "application/json",
+          host: "mcp.example.org",
         },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method: "tools/call",
-          params: { name: "bb_start_thread", arguments: input },
-        }),
+        method: "POST",
+        signal: controller.signal,
       }).catch(() => null);
       await expect
         .poll(() => (dispatched ? spawn.mock.calls.length : readDefaults.mock.calls.length))
@@ -444,7 +453,7 @@ describe("durable outcomes and loss", () => {
 
   it("retains completed keys for 24 hours and refuses capacity until expiry", async () => {
     let now = 1000000;
-    const { spawn, credential } = await setup({ now: () => now, limits: { capacity: 1 } });
+    const { spawn, credential } = await setup({ limits: { capacity: 1 }, now: () => now });
     const result = await start(credential);
     now += 24 * 60 * 60 * 1000;
     expect((await start(credential)).structuredContent.operationId).toBe(
@@ -461,7 +470,7 @@ describe("durable outcomes and loss", () => {
 
   it("never evicts unresolved keys, including when capacity is exhausted", async () => {
     let now = 1000000;
-    const { spawn, credential } = await setup({ now: () => now, limits: { capacity: 1 } });
+    const { spawn, credential } = await setup({ limits: { capacity: 1 }, now: () => now });
     spawn.mockRejectedValue(new Error("Reply lost"));
     const result = await start(credential);
     now += 365 * 24 * 60 * 60 * 1000;
@@ -516,7 +525,7 @@ describe("durable outcomes and loss", () => {
       "OPERATION_CONFLICT",
     );
     expect(
-      (await start(credential, { title: "Fixture", prompt: " " + input.prompt })).content[0].text,
+      (await start(credential, { prompt: " " + input.prompt, title: "Fixture" })).content[0].text,
     ).toBe("OPERATION_CONFLICT");
     expect(spawn).toHaveBeenCalledTimes(1);
     expect(spawn.mock.calls[0][0].prompt).toBe(input.prompt);

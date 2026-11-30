@@ -10,7 +10,7 @@ type ThreadEventsListArgs = Parameters<PluginBbSdk["threads"]["events"]["list"]>
 
 const epoch = 100_000;
 const thread = (id = "thr_a", overrides: Partial<ThreadResponse> = {}) =>
-  makeThreadResponse({ id, createdAt: epoch - 10_000, updatedAt: epoch - 10_000, ...overrides });
+  makeThreadResponse({ createdAt: epoch - 10_000, id, updatedAt: epoch - 10_000, ...overrides });
 const listRow = (row: ThreadResponse): ThreadListResult[number] => ({
   ...row,
   activity: {
@@ -41,13 +41,13 @@ const delta = (
     | "item/reasoning/summaryTextDelta"
     | "item/commandExecution/outputDelta" = "item/agentMessage/delta",
 ): ThreadEventRow => ({
-  id: `event_${id}_${seq}`,
-  threadId: id,
-  seq,
   createdAt,
-  scope: { kind: "turn", turnId: "turn_a" },
-  type,
   data: { delta: text, itemId: "item_a", providerThreadId: "provider_a" },
+  id: `event_${id}_${seq}`,
+  scope: { kind: "turn", turnId: "turn_a" },
+  seq,
+  threadId: id,
+  type,
 });
 const collectors: OutputCollector[] = [];
 afterEach(() => {
@@ -60,19 +60,10 @@ afterEach(() => {
 function setup(rows = [thread()], events: ThreadEventRow[] = []) {
   vi.useFakeTimers();
   vi.setSystemTime(epoch);
-  const source = { rows, events };
+  const source = { events, rows };
   const fake = createFakeSdk({
-    pluginId: "live-output",
     overrides: {
       threads: {
-        get: async ({ threadId }) =>
-          source.rows.find((row) => row.id === threadId) ??
-          thread(threadId, { deletedAt: Date.now() }),
-        list: async (args) =>
-          source.rows
-            .filter((row) => Boolean(row.archivedAt) === args?.archived)
-            .slice(args?.offset ?? 0, (args?.offset ?? 0) + (args?.limit ?? 500))
-            .map(listRow),
         events: {
           list: async (args) =>
             source.events
@@ -86,14 +77,23 @@ function setup(rows = [thread()], events: ThreadEventRow[] = []) {
               .sort((a, b) => (args.order === "desc" ? b.seq - a.seq : a.seq - b.seq))
               .slice(0, Number(args.limit)),
         },
+        get: async ({ threadId }) =>
+          source.rows.find((row) => row.id === threadId) ??
+          thread(threadId, { deletedAt: Date.now() }),
+        list: async (args) =>
+          source.rows
+            .filter((row) => Boolean(row.archivedAt) === args?.archived)
+            .slice(args?.offset ?? 0, (args?.offset ?? 0) + (args?.limit ?? 500))
+            .map(listRow),
       },
     },
+    pluginId: "live-output",
   });
   const collector = new OutputCollector(() => fake.sdk.threads);
   collectors.push(collector);
   const controller = new AbortController();
   const done = collector.run(controller.signal);
-  return { collector, controller, done, source, fake };
+  return { collector, controller, done, fake, source };
 }
 async function step(ms = 1000) {
   await vi.advanceTimersByTimeAsync(ms);
@@ -140,7 +140,7 @@ describe("observed output collector", () => {
       s.collector.observe(row, 1);
     }
     await step(590_000);
-    expect(s.collector.snapshot()).toMatchObject({ totalBytes: 0, backlog: 0, coverage: "live" });
+    expect(s.collector.snapshot()).toMatchObject({ backlog: 0, coverage: "live", totalBytes: 0 });
     s.source.events.push(delta(1, Date.now() + 100, "abcd", "idle_849"));
 
     let previousReads = s.fake.harness.callsTo("threads.events.list").length;
@@ -164,12 +164,12 @@ describe("observed output collector", () => {
       const snapshot = s.collector.snapshot();
       const recoveredBytes = verified.has("idle_849") ? 4 : 0;
       expect(snapshot).toMatchObject({
-        totalBytes: seq * 60 + recoveredBytes,
-        deltas: seq * 10 + recoveredBytes / 4,
-        streamingThreads: 10,
         backlog: 0,
         coverage: "live",
+        deltas: seq * 10 + recoveredBytes / 4,
         failures: 0,
+        streamingThreads: 10,
+        totalBytes: seq * 60 + recoveredBytes,
       });
       expect(snapshot.contributors.filter((row) => row.id.startsWith("live_"))).toHaveLength(10);
       expect(
@@ -179,7 +179,7 @@ describe("observed output collector", () => {
       ).toBe(true);
     }
     expect(verified.has("idle_849")).toBe(true);
-    expect(s.collector.snapshot()).toMatchObject({ totalBytes: 36_004, deltas: 6001 });
+    expect(s.collector.snapshot()).toMatchObject({ deltas: 6001, totalBytes: 36_004 });
     expect(s.fake.harness.callsTo("threads.get")).toHaveLength(0);
   });
   it("revisits members deferred by a recent drained read within the next fixed scan", async () => {
@@ -214,7 +214,7 @@ describe("observed output collector", () => {
     s.collector.observe({ ...thread(), updatedAt: Date.now() });
     release([]);
     await step(0);
-    expect(s.collector.snapshot()).toMatchObject({ totalBytes: 4, deltas: 1 });
+    expect(s.collector.snapshot()).toMatchObject({ deltas: 1, totalBytes: 4 });
   });
 
   it("does not reactivate unchanged post-start metadata on every discovery sweep", async () => {
@@ -265,22 +265,22 @@ describe("observed output collector", () => {
     s.collector.observe(thread(), 2);
     await step();
     expect(s.collector.snapshot()).toMatchObject({
-      totalBytes: 6,
       deltas: 1,
       rawBytesPerSecond: 0,
       smoothBytesPerSecond: 0.2,
       threadsDiscovered: 1,
+      totalBytes: 6,
     });
     s.collector.observe(thread(), 2);
     await step();
     expect(s.collector.snapshot().totalBytes).toBe(6);
     expect(s.fake.harness.callsTo("threads.events.list").map((call) => call[0])).toEqual([
       expect.objectContaining({
-        order: "desc",
         limit: "100",
+        order: "desc",
         types: ["item/agentMessage/delta", "item/reasoning/textDelta"],
       }),
-      expect.objectContaining({ order: "asc", afterSeq: "2" }),
+      expect.objectContaining({ afterSeq: "2", order: "asc" }),
     ]);
   });
 
@@ -367,17 +367,17 @@ describe("observed output collector", () => {
     });
     await step();
     expect(s.collector.snapshot()).toMatchObject({
-      totalBytes: 400,
-      coverage: "degraded",
       backlog: 1,
+      coverage: "degraded",
       failures: 1,
+      totalBytes: 400,
     });
     await step(3000);
     expect(s.collector.snapshot()).toMatchObject({
-      totalBytes: 820,
-      deltas: 205,
-      coverage: "live",
       backlog: 0,
+      coverage: "live",
+      deltas: 205,
+      totalBytes: 820,
     });
   });
 
@@ -392,10 +392,10 @@ describe("observed output collector", () => {
     s.collector.observe(thread(), 3);
     await step();
     expect(s.collector.snapshot()).toMatchObject({
-      totalBytes: 12,
       deltas: 2,
       rawBytesPerSecond: 0,
       smoothBytesPerSecond: 8 / 30,
+      totalBytes: 12,
     });
     expect(s.collector.snapshot().samples.reduce((sum, p) => sum + p.rawBytesPerSecond, 0)).toBe(
       12,
@@ -404,16 +404,16 @@ describe("observed output collector", () => {
 
   it("selects only message and reasoning deltas, not tools, summaries or completed-message replay", async () => {
     const replay: ThreadEventRow = {
-      id: "completed",
-      threadId: "thr_a",
-      seq: 5,
       createdAt: epoch + 100,
-      scope: { kind: "turn", turnId: "turn_a" },
-      type: "item/completed",
       data: {
+        item: { id: "item_a", text: "replay", type: "agentMessage" },
         providerThreadId: "provider_a",
-        item: { id: "item_a", type: "agentMessage", text: "replay" },
       },
+      id: "completed",
+      scope: { kind: "turn", turnId: "turn_a" },
+      seq: 5,
+      threadId: "thr_a",
+      type: "item/completed",
     };
     const s = setup(
       [thread("thr_a", { status: "active" })],
@@ -426,7 +426,7 @@ describe("observed output collector", () => {
       ],
     );
     await step();
-    expect(s.collector.snapshot()).toMatchObject({ totalBytes: 6, deltas: 2 });
+    expect(s.collector.snapshot()).toMatchObject({ deltas: 2, totalBytes: 6 });
     expect(JSON.stringify(s.collector.snapshot())).not.toContain("replay");
   });
 
@@ -434,9 +434,9 @@ describe("observed output collector", () => {
     const rows = Array.from({ length: 501 }, (_, i) => thread(`thr_${i}`));
     rows.push(
       thread("thr_hidden", {
-        visibility: "hidden",
         archivedAt: epoch - 5,
         projectId: "proj_other",
+        visibility: "hidden",
       }),
     );
     const s = setup(rows);
@@ -449,10 +449,10 @@ describe("observed output collector", () => {
     ]);
     const child = thread("thr_new", {
       createdAt: epoch + 2100,
-      updatedAt: epoch + 2100,
       parentThreadId: "thr_hidden",
-      title: "Child work",
       providerId: "pi-subagents",
+      title: "Child work",
+      updatedAt: epoch + 2100,
       visibility: "hidden",
     });
     s.source.rows.push(child);
@@ -460,11 +460,11 @@ describe("observed output collector", () => {
     s.collector.observe(child);
     await step();
     expect(s.collector.snapshot().contributors[0]).toMatchObject({
+      hidden: true,
       id: "thr_new",
-      title: "Child work",
       parentThreadId: "thr_hidden",
       providerId: "pi-subagents",
-      hidden: true,
+      title: "Child work",
     });
     s.collector.observe({ ...child, archivedAt: epoch + 3000 });
     await step();
@@ -482,9 +482,9 @@ describe("observed output collector", () => {
     const s = setup(rows, [delta(1, epoch + 100, "abcd", target.id)]);
     await step(3000);
     expect(s.collector.snapshot()).toMatchObject({
-      totalBytes: 4,
       deltas: 1,
       threadsDiscovered: 501,
+      totalBytes: 4,
     });
     await step(29_000);
     s.source.rows = [target, ...rows.slice(0, 500)];
@@ -492,16 +492,16 @@ describe("observed output collector", () => {
     s.collector.observe(target, 1);
     await step();
     expect(s.collector.snapshot()).toMatchObject({
-      totalBytes: 4,
+      coverage: "live",
       deltas: 1,
       threadsDiscovered: 501,
-      coverage: "live",
+      totalBytes: 4,
     });
     await step(31_000);
     expect(s.collector.snapshot()).toMatchObject({
-      totalBytes: 4,
       deltas: 1,
       threadsDiscovered: 501,
+      totalBytes: 4,
     });
     expect(s.fake.harness.callsTo("threads.get")).toContainEqual([
       expect.objectContaining({ threadId: target.id }),
@@ -523,20 +523,20 @@ describe("observed output collector", () => {
     });
     await step(30_000);
     expect(s.collector.snapshot()).toMatchObject({
-      totalBytes: 4,
-      deltas: 1,
-      threadsDiscovered: 1,
-      failures: 1,
       coverage: "degraded",
+      deltas: 1,
+      failures: 1,
+      threadsDiscovered: 1,
+      totalBytes: 4,
     });
     await step(3000);
     s.collector.observe(target, 1);
     await step();
     expect(s.collector.snapshot()).toMatchObject({
-      totalBytes: 4,
+      coverage: "live",
       deltas: 1,
       threadsDiscovered: 1,
-      coverage: "live",
+      totalBytes: 4,
     });
     expect(s.fake.harness.callsTo("threads.get")).toHaveLength(2);
   });
@@ -547,14 +547,14 @@ describe("observed output collector", () => {
     s.source.events.push(...Array.from({ length: 3000 }, (_, i) => delta(i + 1, epoch + 100)));
     await step(598_000);
     expect(s.collector.snapshot()).toMatchObject({
-      coverage: "degraded",
       backlog: 1,
+      coverage: "degraded",
       deltas: 2000,
     });
     await step();
     expect(s.collector.snapshot()).toMatchObject({
-      coverage: "live",
       backlog: 0,
+      coverage: "live",
       deltas: 3000,
       totalBytes: 12_000,
     });
@@ -594,13 +594,13 @@ describe("observed output collector", () => {
     s.source.rows = s.source.rows.filter((row) => row.id !== "deleted");
     await step(2000);
     expect(s.collector.snapshot()).toMatchObject({
-      totalBytes: 4,
       deltas: 1,
       threadsDiscovered: 2,
+      totalBytes: 4,
     });
     s.source.events.push(delta(2, epoch + 602_100, "12345678", "healthy"));
     await step(1_201_000);
-    expect(s.collector.snapshot()).toMatchObject({ totalBytes: 12, deltas: 2 });
+    expect(s.collector.snapshot()).toMatchObject({ deltas: 2, totalBytes: 12 });
     expect(
       s.fake.harness
         .callsTo("threads.events.list")
@@ -694,13 +694,13 @@ describe("observed output collector", () => {
     s.collector.observe(thread(), 2);
     await step();
     expect(s.collector.snapshot()).toMatchObject({
-      totalBytes: 0,
-      deltas: 0,
       coverage: "degraded",
+      deltas: 0,
+      totalBytes: 0,
     });
     broken = false;
     await step(3000);
-    expect(s.collector.snapshot()).toMatchObject({ totalBytes: 8, deltas: 2, coverage: "live" });
+    expect(s.collector.snapshot()).toMatchObject({ coverage: "live", deltas: 2, totalBytes: 8 });
     expect(
       s.fake.harness
         .callsTo("threads.events.list")
@@ -735,16 +735,16 @@ describe("observed output collector", () => {
       expect.objectContaining({ threadId: "thr_b" }),
     ]);
     expect(s.collector.snapshot()).toMatchObject({
-      totalBytes: 7204,
       backlog: 1,
       coverage: "degraded",
+      totalBytes: 7204,
     });
     await step();
     expect(s.collector.snapshot()).toMatchObject({
-      totalBytes: 8804,
-      deltas: 2201,
       backlog: 0,
       coverage: "live",
+      deltas: 2201,
+      totalBytes: 8804,
     });
   });
 
@@ -752,9 +752,9 @@ describe("observed output collector", () => {
     const s = setup([]);
     await step(2000);
     const hidden = thread("thr_late", {
-      visibility: "hidden",
-      updatedAt: epoch + 2500,
       status: "active",
+      updatedAt: epoch + 2500,
+      visibility: "hidden",
     });
     s.source.rows.push(hidden);
     s.source.events.push(
@@ -763,9 +763,9 @@ describe("observed output collector", () => {
     );
     await step(31_000);
     expect(s.collector.snapshot()).toMatchObject({
+      deltas: 1,
       threadsDiscovered: 1,
       totalBytes: 4,
-      deltas: 1,
     });
   });
 
@@ -782,12 +782,12 @@ describe("observed output collector", () => {
     });
     await step(30_000);
     expect(s.collector.snapshot()).toMatchObject({
-      threadsDiscovered: 1,
       coverage: "degraded",
       failures: 1,
+      threadsDiscovered: 1,
     });
     await step(4000);
-    expect(s.collector.snapshot()).toMatchObject({ threadsDiscovered: 1, coverage: "live" });
+    expect(s.collector.snapshot()).toMatchObject({ coverage: "live", threadsDiscovered: 1 });
   });
 
   it("does not resurrect a deleted thread when a pending event page completes", async () => {
@@ -803,15 +803,15 @@ describe("observed output collector", () => {
     );
     s.collector.observe(thread(), 1);
     await step();
-    expect(s.collector.snapshot()).toMatchObject({ coverage: "degraded", backlog: 1 });
+    expect(s.collector.snapshot()).toMatchObject({ backlog: 1, coverage: "degraded" });
     s.collector.remove("thr_a");
     release([delta(1, epoch + 2100)]);
     await step();
     expect(s.collector.snapshot()).toMatchObject({
+      contributors: [],
+      deltas: 0,
       threadsDiscovered: 0,
       totalBytes: 0,
-      deltas: 0,
-      contributors: [],
     });
   });
 
@@ -820,9 +820,9 @@ describe("observed output collector", () => {
     const s = setup(rows);
     await step(22_000);
     expect(s.collector.snapshot()).toMatchObject({
-      threadsDiscovered: 10_000,
-      coverage: "degraded",
       capacityLimited: true,
+      coverage: "degraded",
+      threadsDiscovered: 10_000,
     });
     s.source.rows = [thread("thr_new")];
     await step(34_000);
@@ -831,9 +831,9 @@ describe("observed output collector", () => {
     expect(s.collector.snapshot().coverage).toBe("degraded");
     await step(532_000);
     expect(s.collector.snapshot()).toMatchObject({
-      threadsDiscovered: 1,
-      coverage: "live",
       capacityLimited: false,
+      coverage: "live",
+      threadsDiscovered: 1,
     });
   });
 
@@ -852,15 +852,15 @@ describe("observed output collector", () => {
     s.collector.observe(thread(), 201);
     await step();
     expect(s.collector.snapshot()).toMatchObject({
-      totalBytes: 400,
-      deltas: 100,
       coverage: "degraded",
+      deltas: 100,
+      totalBytes: 400,
     });
     await step(3000);
     expect(s.collector.snapshot()).toMatchObject({
-      totalBytes: 804,
-      deltas: 201,
       coverage: "live",
+      deltas: 201,
+      totalBytes: 804,
     });
     expect(
       s.fake.harness
@@ -883,26 +883,26 @@ describe("observed output collector", () => {
     const first = s.collector.snapshot();
     expect(first.samples).toHaveLength(600);
     expect(first.samples[0]).toEqual({
-      second: -499,
       rawBytesPerSecond: 0,
+      second: -499,
       smoothBytesPerSecond: 0,
     });
     expect(first.samples[599]).toEqual({
-      second: 100,
       rawBytesPerSecond: 30,
+      second: 100,
       smoothBytesPerSecond: 1,
     });
     expect(first.contributors[0]).toMatchObject({ rawBytesPerSecond: 30, smoothBytesPerSecond: 1 });
     await step(628_000);
     expect(s.collector.snapshot().samples[0]).toEqual({
-      second: 129,
       rawBytesPerSecond: 0,
+      second: 129,
       smoothBytesPerSecond: 1,
     });
     await step();
     expect(s.collector.snapshot().samples[0]).toEqual({
-      second: 130,
       rawBytesPerSecond: 0,
+      second: 130,
       smoothBytesPerSecond: 0,
     });
   });
@@ -919,10 +919,10 @@ describe("observed output collector", () => {
     );
     await step();
     expect(s.collector.snapshot()).toMatchObject({
-      totalBytes: 210,
       rawBytesPerSecond: 60,
       smoothBytesPerSecond: 2,
       streamingThreads: 2,
+      totalBytes: 210,
     });
     expect(s.collector.snapshot().contributors.find((row) => row.id === "thr_a")).toMatchObject({
       rawBytesPerSecond: 30,
@@ -930,14 +930,14 @@ describe("observed output collector", () => {
     });
     s.collector.remove("thr_a");
     expect(s.collector.snapshot()).toMatchObject({
-      totalBytes: 210,
       deltas: 4,
       rawBytesPerSecond: 30,
       smoothBytesPerSecond: 1,
       streamingThreads: 1,
+      totalBytes: 210,
     });
     await step(5000);
-    expect(s.collector.snapshot()).toMatchObject({ streamingThreads: 0, smoothBytesPerSecond: 1 });
+    expect(s.collector.snapshot()).toMatchObject({ smoothBytesPerSecond: 1, streamingThreads: 0 });
     expect(s.collector.snapshot().contributors).toHaveLength(1);
     await step(55_000);
     expect(s.collector.snapshot().contributors).toHaveLength(0);

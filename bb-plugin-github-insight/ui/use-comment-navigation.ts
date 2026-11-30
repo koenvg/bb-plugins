@@ -83,11 +83,11 @@ export function useCommentNavigation(
   );
 
   return {
-    position: stops.length === 0 ? null : Math.min(current, stops.length - 1),
-    total: stops.length,
     jumpMark,
-    step,
     jumpToFirstThread,
+    position: stops.length === 0 ? null : Math.min(current, stops.length - 1),
+    step,
+    total: stops.length,
   };
 }
 
@@ -102,10 +102,21 @@ function createNavigationSession() {
     }
   };
   return {
-    read: () => snapshot,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
+    jump(area: HTMLElement, content: HTMLElement | null, current: number, stop: CommentStop) {
+      pin?.release();
+      const entry: Pin = { release: () => {}, stop };
+      pin = entry;
+      publish({ current, jumpMark: { stop, token: (snapshot.jumpMark?.token ?? 0) + 1 } });
+      entry.release = pinToTop(
+        area,
+        content,
+        () => locate(area, stop),
+        () => {
+          if (pin === entry) {
+            pin = null;
+          }
+        },
+      );
     },
     measure(current: number) {
       if (current !== snapshot.current) {
@@ -122,24 +133,13 @@ function createNavigationSession() {
       }
       return index === -1 ? null : index;
     },
+    read: () => snapshot,
     releasePin() {
       pin?.release();
     },
-    jump(area: HTMLElement, content: HTMLElement | null, current: number, stop: CommentStop) {
-      pin?.release();
-      const entry: Pin = { stop, release: () => {} };
-      pin = entry;
-      publish({ current, jumpMark: { stop, token: (snapshot.jumpMark?.token ?? 0) + 1 } });
-      entry.release = pinToTop(
-        area,
-        content,
-        () => locate(area, stop),
-        () => {
-          if (pin === entry) {
-            pin = null;
-          }
-        },
-      );
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
   };
 }
@@ -151,6 +151,16 @@ function createJumpControls(
   session: ReturnType<typeof createNavigationSession>,
 ): Pick<CommentNavigation, "step" | "jumpToFirstThread"> {
   return {
+    jumpToFirstThread(threadIds) {
+      const area = scrollArea.current;
+      if (area === null) {
+        return;
+      }
+      const index = stops.findIndex(({ kind, id }) => kind === "thread" && threadIds.has(id));
+      if (index !== -1) {
+        session.jump(area, content.current, index, stops[index]);
+      }
+    },
     step(direction) {
       const area = scrollArea.current;
       if (area === null || stops.length === 0) {
@@ -161,16 +171,6 @@ function createJumpControls(
         stops.length,
       );
       session.jump(area, content.current, index, stops[index]);
-    },
-    jumpToFirstThread(threadIds) {
-      const area = scrollArea.current;
-      if (area === null) {
-        return;
-      }
-      const index = stops.findIndex(({ kind, id }) => kind === "thread" && threadIds.has(id));
-      if (index !== -1) {
-        session.jump(area, content.current, index, stops[index]);
-      }
     },
   };
 }
@@ -223,8 +223,8 @@ function indexOf(stops: readonly CommentStop[], stop: CommentStop): number {
 }
 
 const CARD_ATTRIBUTE: Record<CommentStop["kind"], string> = {
-  thread: "data-review-thread-id",
   draft: "data-comment-draft-id",
+  thread: "data-review-thread-id",
 };
 
 function wrap(index: number, length: number): number {

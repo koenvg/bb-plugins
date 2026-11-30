@@ -14,8 +14,6 @@ const FileReader = ({ path, source, Original, experimental_lineRange }: PluginFi
   const available = composer.scope.kind === "thread" || composer.scope.kind === "new-thread";
   const destination = useMemo<ExcerptDestination>(
     () => ({
-      key,
-      available,
       append: (quote) => {
         try {
           composer.insert(quote, { at: "end", block: true });
@@ -29,6 +27,8 @@ const FileReader = ({ path, source, Original, experimental_lineRange }: PluginFi
         }
         return null;
       },
+      available,
+      key,
     }),
     [composer, key, available],
   );
@@ -37,10 +37,10 @@ const FileReader = ({ path, source, Original, experimental_lineRange }: PluginFi
     () => ({
       path,
       source: {
-        kind,
-        threadId,
         environmentId,
+        kind,
         projectId,
+        threadId,
         ...(experimental_hostId === undefined ? {} : { experimental_hostId }),
       },
     }),
@@ -52,7 +52,7 @@ const FileReader = ({ path, source, Original, experimental_lineRange }: PluginFi
     [rpc],
   );
   const resolveDestinations = useCallback<ResolveDocumentDestinations>(
-    (target, requests) => rpc.call("resolve_destinations", { target, requests }),
+    (target, requests) => rpc.call("resolve_destinations", { requests, target }),
     [rpc],
   );
   return (
@@ -70,9 +70,9 @@ const FileReader = ({ path, source, Original, experimental_lineRange }: PluginFi
 
 export default definePluginApp((app) => {
   app.slots.fileOpener({
+    component: FileReader,
+    extensions: ["md", "markdown"],
     id: "markdown-reader",
     title: "Markdown Reader",
-    extensions: ["md", "markdown"],
-    component: FileReader,
   });
 });

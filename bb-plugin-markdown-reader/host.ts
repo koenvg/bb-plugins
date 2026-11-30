@@ -39,17 +39,17 @@ async function findByName(rootPath: string, name: string): Promise<string[]> {
 export default experimental_defineHostEntry({
   contract: hostContract,
   handlers: {
-    async resolve_root({ rootPath }) {
-      if (!isAbsolute(rootPath)) {
-        throw new Error("The source root must be absolute.");
-      }
-      return { rootPath: await realpath(rootPath) };
-    },
     async find_by_name({ rootPath, name }) {
       if (!isAbsolute(rootPath)) {
         throw new Error("The source root must be absolute.");
       }
       return { paths: await findByName(rootPath, name) };
+    },
+    async resolve_root({ rootPath }) {
+      if (!isAbsolute(rootPath)) {
+        throw new Error("The source root must be absolute.");
+      }
+      return { rootPath: await realpath(rootPath) };
     },
   },
 });

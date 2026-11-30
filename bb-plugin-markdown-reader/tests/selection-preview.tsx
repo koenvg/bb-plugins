@@ -9,10 +9,10 @@ document.documentElement.dataset.theme = params.get("theme") ?? "light";
 const target: ReaderTarget = {
   path: "note.md",
   source: {
-    kind: (params.get("source") ?? "workspace") as ReaderTarget["source"]["kind"],
-    threadId: "owner",
     environmentId: null,
+    kind: (params.get("source") ?? "workspace") as ReaderTarget["source"]["kind"],
     projectId: null,
+    threadId: "owner",
   },
 };
 const denseText =
@@ -22,8 +22,8 @@ const rowText = ["# Rows", ...Array.from({ length: 300 }, (_, i) => `line ${i + 
 );
 const documents: Record<string, string> = {
   dense: denseText,
-  rows: rowText,
   raw: "# Heading\n\n  alpha **one**\n\n  beta `two`\n",
+  rows: rowText,
 };
 const text =
   documents[params.get("document") ?? ""] ??
@@ -38,13 +38,13 @@ const slot = renderSlot(
   { ...target, Original: () => <p>Original fixture</p> },
   {
     composer: {
-      scope: { kind: "thread", threadId: "destination" },
-      text: "Keep @owner",
-      mentions: [{ kind: "thread", threadId: "owner", label: "@owner", from: 5, to: 11 }],
       attachmentCount: 1,
       attachments: [
-        { type: "localFile", name: "keep.txt", path: "/uploads/keep.txt", sizeBytes: 4 },
+        { name: "keep.txt", path: "/uploads/keep.txt", sizeBytes: 4, type: "localFile" },
       ],
+      mentions: [{ from: 5, kind: "thread", label: "@owner", threadId: "owner", to: 11 }],
+      scope: { kind: "thread", threadId: "destination" },
+      text: "Keep @owner",
     },
     rpc: {
       read_document: async (input) => {
@@ -60,14 +60,14 @@ const slot = renderSlot(
         return {
           kind: "ready",
           snapshot: {
-            text,
-            target: input as ReaderTarget,
-            sha256: "hash",
-            sizeBytes: text.length,
+            documentDirectory: "/work",
+            documentPath: "/work/note.md",
             hostId: "remote",
             rootPath: "/work",
-            documentPath: "/work/note.md",
-            documentDirectory: "/work",
+            sha256: "hash",
+            sizeBytes: text.length,
+            target: input as ReaderTarget,
+            text,
           },
         };
       },
@@ -77,7 +77,12 @@ const slot = renderSlot(
 slot.container.style.height = "100%";
 panel.append(slot.container);
 Object.assign(window, {
-  selectionFixture: slot,
+  changeSelectionFile: () => {
+    const Opener = requireFixture(app.fileOpeners[0], "app.fileOpeners[0]").component;
+    slot.lifecycle.rerender(
+      <Opener {...target} path="changed.md" Original={() => <p>Changed Original</p>} />,
+    );
+  },
   revealSelectionLines: (startLineNumber: number | null, endLineNumber: number | null) => {
     const Opener = requireFixture(app.fileOpeners[0], "app.fileOpeners[0]").component;
     slot.lifecycle.rerender(
@@ -86,18 +91,13 @@ Object.assign(window, {
         experimental_lineRange={
           startLineNumber === null || endLineNumber === null
             ? null
-            : { startLineNumber, endLineNumber }
+            : { endLineNumber, startLineNumber }
         }
         Original={() => <p>Original fixture</p>}
       />,
     );
   },
-  changeSelectionFile: () => {
-    const Opener = requireFixture(app.fileOpeners[0], "app.fileOpeners[0]").component;
-    slot.lifecycle.rerender(
-      <Opener {...target} path="changed.md" Original={() => <p>Changed Original</p>} />,
-    );
-  },
+  selectionFixture: slot,
 });
 if (params.has("two")) {
   const second = renderSlot(
@@ -109,14 +109,14 @@ if (params.has("two")) {
         read_document: async () => ({
           kind: "ready",
           snapshot: {
-            text: "# Second\n\nSecond reader prose.\n",
-            target,
-            sha256: "second",
-            sizeBytes: 30,
+            documentDirectory: "/work",
+            documentPath: "/work/note.md",
             hostId: "remote",
             rootPath: "/work",
-            documentPath: "/work/note.md",
-            documentDirectory: "/work",
+            sha256: "second",
+            sizeBytes: 30,
+            target,
+            text: "# Second\n\nSecond reader prose.\n",
           },
         }),
       },

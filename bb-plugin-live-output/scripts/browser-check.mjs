@@ -8,18 +8,16 @@ const evidence =
 await mkdir(join(evidence, "fixture"), { recursive: true });
 const build = await Bun.build({
   entrypoints: [resolve("scripts/browser/fixture.test.tsx")],
-  outdir: join(evidence, "fixture"),
-  target: "browser",
   naming: "browser-fixture.[ext]",
+  outdir: join(evidence, "fixture"),
   sourcemap: "external",
+  target: "browser",
 });
 if (!build.success) {
   throw new AggregateError(build.logs, "Synthetic fixture bundle failed");
 }
 const html = await readFile("scripts/browser-fixture.html", "utf8");
 const server = Bun.serve({
-  hostname: "127.0.0.1",
-  port: 0,
   fetch(request) {
     const path = new URL(request.url).pathname;
     if (path === "/" || path === "/fixture.html") {
@@ -30,6 +28,8 @@ const server = Bun.serve({
     }
     return new Response("Not found", { status: 404 });
   },
+  hostname: "127.0.0.1",
+  port: 0,
 });
 try {
   const command = [
@@ -46,10 +46,10 @@ try {
     join(evidence, "browser-command.json"),
     JSON.stringify(
       {
-        command,
         baseURL: server.url.href,
-        executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || chromium.executablePath(),
+        command,
         downloads: false,
+        executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || chromium.executablePath(),
         syntheticOnly: true,
       },
       null,
@@ -57,9 +57,9 @@ try {
     ),
   );
   const child = Bun.spawn(command, {
-    env: { ...process.env, LIVE_OUTPUT_EVIDENCE: evidence, LIVE_OUTPUT_BASE_URL: server.url.href },
-    stdout: "inherit",
+    env: { ...process.env, LIVE_OUTPUT_BASE_URL: server.url.href, LIVE_OUTPUT_EVIDENCE: evidence },
     stderr: "inherit",
+    stdout: "inherit",
   });
   process.exitCode = await child.exited;
 } finally {

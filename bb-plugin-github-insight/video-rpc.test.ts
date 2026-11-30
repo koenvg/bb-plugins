@@ -8,12 +8,10 @@ import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 const headSha = "1111111111111111111111111111111111111111";
 const baseSha = "2222222222222222222222222222222222222222";
 const mergeBaseSha = "3333333333333333333333333333333333333333";
-const ready = { kind: "ready", mime: "video/webm", content: "GkXfow==", sizeBytes: 4 };
+const ready = { content: "GkXfow==", kind: "ready", mime: "video/webm", sizeBytes: 4 };
 async function fixture(status = "renamed", path = "new.webm") {
   const raw = prHeadResponse({ oid: headSha });
   const harness = await setup({
-    threads: [{ id: "thr_1", environmentId: "env_1" }],
-    pullRequests: { env_1: linkedPr(43) },
     host: ({ method }) => {
       if (method === "fetchPrHead") {
         return ok({
@@ -22,8 +20,8 @@ async function fixture(status = "renamed", path = "new.webm") {
               pullRequest: {
                 ...raw.data.repository.pullRequest,
                 baseRefOid: baseSha,
-                baseRepository: { owner: { login: "collibra" }, name: "frontend" },
-                headRepository: { owner: { login: "private-fork" }, name: "frontend" },
+                baseRepository: { name: "frontend", owner: { login: "collibra" } },
+                headRepository: { name: "frontend", owner: { login: "private-fork" } },
               },
             },
           },
@@ -43,6 +41,8 @@ async function fixture(status = "renamed", path = "new.webm") {
       }
       throw new Error(`Unexpected ${method}`);
     },
+    pullRequests: { env_1: linkedPr(43) },
+    threads: [{ environmentId: "env_1", id: "thr_1" }],
   });
   const review = (await harness.behavior.callRpc("getReview", { threadId: "thr_1" })) as Extract<
     ReviewResult,
@@ -54,12 +54,12 @@ async function fixture(status = "renamed", path = "new.webm") {
   ).toHaveLength(0);
   return {
     harness,
-    review,
     request: {
-      threadId: "thr_1",
       expectedBasisKey: imageBasisKey(requireFixtureValue(review.imageBasis)),
       path,
+      threadId: "thr_1",
     },
+    review,
   };
 }
 describe("PR video public loader", () => {
@@ -69,11 +69,11 @@ describe("PR video public loader", () => {
       const { harness, request, review } = await fixture(status);
       expect(review.imageBasis).toEqual({
         baseRepo: { owner: "collibra", repo: "frontend" },
-        headRepo: { owner: "private-fork", repo: "frontend" },
         baseSha,
+        headRepo: { owner: "private-fork", repo: "frontend" },
         headSha,
-        mergeBaseSha,
         hostId: "host-1",
+        mergeBaseSha,
       });
       for (const side of ["before", "after"]) {
         expect(await harness.behavior.callRpc("getPrVideo", { ...request, side })).toEqual(ready);
@@ -85,11 +85,11 @@ describe("PR video public loader", () => {
       ).toEqual([
         {
           hostId: "host-1",
-          input: { owner: "collibra", repo: "frontend", sha: mergeBaseSha, path: "old.mp4" },
+          input: { owner: "collibra", path: "old.mp4", repo: "frontend", sha: mergeBaseSha },
         },
         {
           hostId: "host-1",
-          input: { owner: "private-fork", repo: "frontend", sha: headSha, path: "new.webm" },
+          input: { owner: "private-fork", path: "new.webm", repo: "frontend", sha: headSha },
         },
       ]);
       expect(
@@ -117,14 +117,14 @@ describe("PR video public loader", () => {
         path: "secret.mp4",
         side: "after",
       }),
-    ).toMatchObject({ kind: "error", code: "stale" });
+    ).toMatchObject({ code: "stale", kind: "error" });
     expect(
       await harness.behavior.callRpc("getPrVideo", {
         ...request,
         expectedBasisKey: "old",
         side: "before",
       }),
-    ).toMatchObject({ kind: "error", code: "stale" });
+    ).toMatchObject({ code: "stale", kind: "error" });
     expect(
       harness.experimental_hostRpcCalls.filter(({ method }) => method === "readPrVideo"),
     ).toHaveLength(0);

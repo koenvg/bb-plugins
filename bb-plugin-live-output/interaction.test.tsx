@@ -16,24 +16,24 @@ afterEach(() => {
 });
 const snapshot = (): OutputSnapshot => ({
   at: Date.now(),
-  startedAt: 0,
-  coverage: "live",
-  threadsDiscovered: 1,
-  streamingThreads: 1,
-  totalBytes: 800,
-  deltas: 2,
-  failures: 0,
-  recentFailures: [],
   backlog: 0,
   capacityLimited: false,
+  contributors: [],
+  coverage: "live",
+  deltas: 2,
+  failures: 0,
   rawBytesPerSecond: 80,
-  smoothBytesPerSecond: 40,
+  recentFailures: [],
   samples: Array.from({ length: 600 }, (_, second) => ({
-    second,
     rawBytesPerSecond: 80,
+    second,
     smoothBytesPerSecond: 40,
   })),
-  contributors: [],
+  smoothBytesPerSecond: 40,
+  startedAt: 0,
+  streamingThreads: 1,
+  threadsDiscovered: 1,
+  totalBytes: 800,
 });
 async function mount() {
   const captured = await loadPluginApp(app);
@@ -41,19 +41,19 @@ async function mount() {
     captured.navPanels[0],
     { subPath: "" },
     {
-      rpc: { snapshot },
       realtimeConnectionState: "connected",
+      rpc: { snapshot },
     },
   );
   await act(async () => {});
   const chart = page.getByRole("img");
   vi.spyOn(chart, "getBoundingClientRect").mockReturnValue({
+    height: 230,
     left: 0,
     top: 0,
     width: 960,
-    height: 230,
   } as DOMRect);
-  return { view: page, chart };
+  return { chart, view: page };
 }
 it.each(["body", "control", "chart"] as const)(
   "dismisses hover with %s focused without consuming the host Escape",
@@ -73,7 +73,7 @@ it.each(["body", "control", "chart"] as const)(
     window.addEventListener("keydown", host);
     try {
       const escape = () =>
-        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+        new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" });
       const inactiveEscape = escape();
       fireEvent(target, inactiveEscape);
       expect(queryReadout()).toBeNull();
@@ -83,9 +83,9 @@ it.each(["body", "control", "chart"] as const)(
       const tooltip = readout();
       expect(tooltip.querySelector("time")?.dateTime).toBe("1970-01-01T00:05:00.000Z");
       const enter = new KeyboardEvent("keydown", {
-        key: "Enter",
         bubbles: true,
         cancelable: true,
+        key: "Enter",
       });
       fireEvent(target, enter);
       expect(readout()).toBe(tooltip);
@@ -122,12 +122,12 @@ it.each(["Enter", " "])(
     window.addEventListener("keydown", host);
     try {
       act(() => chart.focus());
-      const inspected = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      const inspected = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key });
       fireEvent(chart, inspected);
       expect(inspected.defaultPrevented).toBe(true);
       expect(readout().querySelector("time")?.dateTime).toBe("1970-01-01T00:09:59.000Z");
       fireEvent.keyDown(document.body, { key: "Escape" });
-      const inactive = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      const inactive = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key });
       fireEvent(chart, inactive);
       expect(inactive.defaultPrevented).toBe(false);
       expect(queryReadout()).toBeNull();
@@ -159,7 +159,7 @@ it.each(["Enter", " "])(
     const host = vi.fn();
     window.addEventListener("keydown", host);
     try {
-      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key });
       fireEvent(chart, event);
       expect(event.defaultPrevented).toBe(false);
       expect(host.mock.calls).toEqual([[event]]);
@@ -205,10 +205,10 @@ it.each([283, 403, 960, 1920])(
   async (width) => {
     const { view, chart } = await mount();
     vi.mocked(chart.getBoundingClientRect).mockReturnValue({
+      height: 230,
       left: 0,
       top: 0,
       width,
-      height: 230,
     } as DOMRect);
     const timeLabel = view.getByText("Last complete second");
     expect(timeLabel.namespaceURI).toBe("http://www.w3.org/1999/xhtml");

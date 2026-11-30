@@ -42,7 +42,7 @@ describe("shared merge operations", () => {
     await operations.run("a", request, send);
 
     expect(send).toHaveBeenCalledTimes(1);
-    expect(operations.snapshot("a")).toMatchObject({ kind: "running", action: "update-merge" });
+    expect(operations.snapshot("a")).toMatchObject({ action: "update-merge", kind: "running" });
     pending.resolve({ kind: "ok" });
     await run;
   });
@@ -64,10 +64,10 @@ describe("shared merge operations", () => {
     pending.resolve({ kind: "error", message: "rejected" });
     await run;
     expect(operations.snapshot("a")).toEqual({
-      kind: "error",
-      message: "rejected",
       action: "merge",
       headOid: "head-a",
+      kind: "error",
+      message: "rejected",
     });
     offAgain();
     expect(operations.snapshot("a")).toEqual({ kind: "idle" });
@@ -80,10 +80,10 @@ describe("shared merge operations", () => {
       throw new Error("offline");
     });
     expect(operations.snapshot("a")).toEqual({
-      kind: "error",
-      message: "offline",
       action: "merge",
       headOid: "head-a",
+      kind: "error",
+      message: "offline",
     });
     operations.dismiss("a");
     expect(operations.snapshot("a")).toEqual({ kind: "idle" });
@@ -100,10 +100,10 @@ describe("shared merge operations", () => {
 
     const off = operations.subscribe("a", () => {});
     expect(operations.snapshot("a")).toEqual({
-      kind: "error",
-      message: "rejected",
       action: "enqueue",
       headOid: "head-a",
+      kind: "error",
+      message: "rejected",
     });
     off();
     expect(operations.snapshot("a")).toEqual({ kind: "idle" });

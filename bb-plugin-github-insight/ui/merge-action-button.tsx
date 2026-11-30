@@ -18,12 +18,12 @@ const MERGE_ACTIONS: ReadonlySet<PrAction> = new Set(["merge", "enqueue"]);
 const BUTTON_CLASS =
   "inline-flex shrink-0 items-center whitespace-nowrap rounded-md font-medium transition-colors duration-150 hover:duration-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-60";
 const SIZE_CLASS: Record<ButtonSize, string> = {
-  default: "h-8 gap-1.5 px-3 text-sm",
   compact: "h-6 gap-1 px-2 text-xs",
+  default: "h-8 gap-1.5 px-3 text-sm",
 };
 const ICON_SIZE_CLASS: Record<ButtonSize, string> = {
-  default: "size-4",
   compact: "size-3.5",
+  default: "size-4",
 };
 const PRIMARY_CLASS = cn(BUTTON_CLASS, "bg-foreground text-background hover:bg-foreground/90");
 

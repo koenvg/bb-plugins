@@ -43,23 +43,23 @@ test("Preview selection appends a quote to the associated draft and preserves it
     await page.evaluate(() => {
       const { composer, rpcCalls } = window.selectionFixture.inspection;
       return {
-        text: composer.text,
-        mentions: composer.draft.mentions,
         attachments: composer.attachmentCount,
-        focus: composer.focusCount,
-        sends: composer.submits.length,
-        uploaded: composer.draft.attachments,
         calls: rpcCalls.map((call) => call.method),
+        focus: composer.focusCount,
+        mentions: composer.draft.mentions,
+        sends: composer.submits.length,
+        text: composer.text,
+        uploaded: composer.draft.attachments,
       };
     }),
   ).toEqual({
-    text: "Keep @owner\n\n> note.md\n> workspace · host remote\n> Selected\n",
-    mentions: [{ kind: "thread", threadId: "owner", label: "@owner", from: 5, to: 11 }],
     attachments: 1,
-    focus: 1,
-    sends: 0,
     calls: ["read_document"],
-    uploaded: [{ type: "localFile", name: "keep.txt", path: "/uploads/keep.txt", sizeBytes: 4 }],
+    focus: 1,
+    mentions: [{ from: 5, kind: "thread", label: "@owner", threadId: "owner", to: 11 }],
+    sends: 0,
+    text: "Keep @owner\n\n> note.md\n> workspace · host remote\n> Selected\n",
+    uploaded: [{ name: "keep.txt", path: "/uploads/keep.txt", sizeBytes: 4, type: "localFile" }],
   });
 });
 
@@ -68,7 +68,7 @@ test("Raw selection preserves indentation and blank lines without adding the nex
 }) => {
   await page.goto("/tests/selection-preview.html?document=raw");
   await page.getByRole("heading", { name: "Heading" }).waitFor();
-  await page.getByRole("button", { name: "Raw", exact: true }).click();
+  await page.getByRole("button", { exact: true, name: "Raw" }).click();
   await page.getByLabel("Raw Markdown").evaluate((root) => {
     const spans = root.querySelectorAll("[data-source-line]");
     const range = document.createRange();
@@ -125,7 +125,7 @@ for (const [label, selector, excerpt] of [
 test("a partial wrapped Raw line remains a single source line", async ({ page }) => {
   await page.goto("/tests/selection-preview.html?document=raw&width=180");
   await page.getByRole("heading", { name: "Heading" }).waitFor();
-  await page.getByRole("button", { name: "Raw", exact: true }).click();
+  await page.getByRole("button", { exact: true, name: "Raw" }).click();
   const line = page.locator('[data-source-line="3"]');
   await line.evaluate((element) => {
     const parentElement2 = element.parentElement;
@@ -190,7 +190,7 @@ for (const dismissal of [
       await page.locator(".markdown-reader").dispatchEvent("scroll");
     }
     if (dismissal === "view") {
-      await page.getByRole("button", { name: "Raw", exact: true }).click();
+      await page.getByRole("button", { exact: true, name: "Raw" }).click();
     }
     if (dismissal === "composer") {
       await page.evaluate(() =>
@@ -245,10 +245,10 @@ test("rejects whitespace, outline, controls and cross-document selections", asyn
   await page.getByRole("heading", { name: "Heading" }).waitFor();
   await selectVisible(page.locator(".mr-filename"));
   await expect(page.getByRole("button", { name: "Add to chat" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Raw", exact: true }).click();
+  await page.getByRole("button", { exact: true, name: "Raw" }).click();
   await selectVisible(page.locator('[data-source-line="4"]'));
   await expect(page.getByRole("button", { name: "Add to chat" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await page.getByRole("button", { exact: true, name: "Preview" }).click();
   await page.locator(".mr-outline-inline summary").click();
   await selectVisible(page.locator(".mr-outline-inline"));
   await expect(page.getByRole("button", { name: "Add to chat" })).toHaveCount(0);
@@ -378,11 +378,11 @@ for (const activation of ["Enter", "Space"] as const) {
     expect(
       await button.evaluate((element) => ({
         active: document.activeElement === element,
-        visible: element.matches(":focus-visible"),
         outline: getComputedStyle(element).outlineStyle,
+        visible: element.matches(":focus-visible"),
         width: getComputedStyle(element).outlineWidth,
       })),
-    ).toEqual({ active: true, visible: true, outline: "solid", width: "2px" });
+    ).toEqual({ active: true, outline: "solid", visible: true, width: "2px" });
     await page.keyboard.press(activation);
     expect(await page.evaluate(() => window.selectionFixture.inspection.composer.text)).toBe(
       "Keep @owner\n\n> note.md\n> workspace · host remote\n> Selected\n",
@@ -399,7 +399,7 @@ for (const [width, theme] of [
   test(`selection menu stays themed and bounded at ${width}-${theme} without layout shift`, async ({
     page,
   }, info) => {
-    await page.setViewportSize({ width: Math.max(width, 1100), height: 1000 });
+    await page.setViewportSize({ height: 1000, width: Math.max(width, 1100) });
     await page.goto(`/tests/selection-preview.html?width=${width}&theme=${theme}`);
     const content = page.getByText("Selected prose.", { exact: true });
     await content.waitFor();

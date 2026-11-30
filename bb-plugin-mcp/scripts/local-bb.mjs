@@ -29,7 +29,7 @@ function localToolchain(root) {
     if (dependency.name !== name || dependency.version !== pin) {
       throw new Error(`Installed ${name} must match ${pin}. Run bun install --frozen-lockfile.`);
     }
-    installed.set(name, { root: packageRoot, manifest: dependency });
+    installed.set(name, { manifest: dependency, root: packageRoot });
   }
   const bb = installed.get("bb-app");
   const bin = typeof bb.manifest.bin === "string" ? bb.manifest.bin : bb.manifest.bin?.bb;
@@ -47,9 +47,9 @@ function localToolchain(root) {
     throw new Error("Installed bb-app bin must be a file inside its package");
   }
   return {
+    bbBin,
     bbVersion: bb.manifest.version,
     sdkVersion: installed.get("@get-bb/plugin-sdk").manifest.version,
-    bbBin,
   };
 }
 
@@ -78,8 +78,8 @@ function main(args) {
       const result = spawnSync(process.execPath, [toolchain.bbBin, ...command], {
         cwd: root,
         env,
-        stdio: "inherit",
         shell: false,
+        stdio: "inherit",
       });
       if (result.error) {
         throw result.error;
@@ -93,7 +93,7 @@ function main(args) {
     }
     return 0;
   } finally {
-    rmSync(data, { recursive: true, force: true });
+    rmSync(data, { force: true, recursive: true });
   }
 }
 

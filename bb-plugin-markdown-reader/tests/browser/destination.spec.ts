@@ -10,18 +10,18 @@ for (const source of ["workspace", "host", "thread-storage"] as const) {
     [390, "dark"],
   ] as const) {
     test(`destinations ${source}-${width}-${theme}`, async ({ page, pageErrors }, info) => {
-      await page.setViewportSize({ width: Math.max(width, 1000), height: 850 });
+      await page.setViewportSize({ height: 850, width: Math.max(width, 1000) });
       const requests: { url: string; headers: Record<string, string> }[] = [];
       const imageRoute = async (route: Route) => {
-        requests.push({ url: route.request().url(), headers: route.request().headers() });
+        requests.push({ headers: route.request().headers(), url: route.request().url() });
         if (route.request().url().includes("escape_png")) {
-          await route.fulfill({ status: 403, body: "Confined fixture denial" });
+          await route.fulfill({ body: "Confined fixture denial", status: 403 });
         } else {
           await route.fulfill({
-            status: 200,
+            body: png,
             contentType: "image/png",
             headers: { "access-control-allow-origin": "*" },
-            body: png,
+            status: 200,
           });
         }
       };
@@ -31,8 +31,8 @@ for (const source of ["workspace", "host", "thread-storage"] as const) {
       await page.goto(
         `/tests/destination-preview.html?source=${source}&width=${width}&theme=${theme}`,
       );
-      await page.getByRole("link", { name: "sibling", exact: true }).waitFor();
-      const local = page.getByRole("img", { name: "Local picture", exact: true });
+      await page.getByRole("link", { exact: true, name: "sibling" }).waitFor();
+      const local = page.getByRole("img", { exact: true, name: "Local picture" });
       await local.scrollIntoViewIfNeeded();
       await page.waitForFunction(
         "[...document.images].find(e => e.alt === 'Local picture')?.naturalWidth === 1200",
@@ -48,20 +48,20 @@ for (const source of ["workspace", "host", "thread-storage"] as const) {
       ).toBe(true);
       await page.getByText("Confined symlink alt", { exact: false }).waitFor();
       const enlarge = page.getByRole("button", {
-        name: "Enlarge image: Local picture",
         exact: true,
+        name: "Enlarge image: Local picture",
       });
       await expect(enlarge).toBeEnabled();
       await expect(page.locator("a button, button a")).toHaveCount(0);
       await expect(
-        page.getByRole("link", { name: "Open linked destination: Local picture", exact: true }),
+        page.getByRole("link", { exact: true, name: "Open linked destination: Local picture" }),
       ).toBeVisible();
       const approvedSrc = await local.getAttribute("src");
       await enlarge.focus();
       await page.keyboard.press("Space");
       const viewer = page.getByRole("dialog", {
-        name: "Image preview: Local picture",
         exact: true,
+        name: "Image preview: Local picture",
       });
       await expect(viewer).toBeVisible();
       await expect(viewer.getByRole("img")).toHaveAttribute(
@@ -99,10 +99,10 @@ for (const source of ["workspace", "host", "thread-storage"] as const) {
       await expect(local).toBeVisible();
       expect(await local.evaluate((e) => (e as HTMLImageElement).naturalWidth)).toBe(1200);
       expect(requests).toHaveLength(imageRequests);
-      await expect(page.getByRole("link", { name: "script", exact: true })).toHaveCount(0);
-      await expect(page.getByRole("link", { name: "escape", exact: true })).toHaveCount(0);
+      await expect(page.getByRole("link", { exact: true, name: "script" })).toHaveCount(0);
+      await expect(page.getByRole("link", { exact: true, name: "escape" })).toHaveCount(0);
       for (const name of ["sibling", "web"]) {
-        await page.getByRole("link", { name, exact: true }).focus();
+        await page.getByRole("link", { exact: true, name }).focus();
         await page.keyboard.press("Enter");
       }
       const calls = await page.evaluate<{ method: string; options: { target: object } }[]>(
@@ -111,7 +111,7 @@ for (const source of ["workspace", "host", "thread-storage"] as const) {
       expect(calls[0].method).toBe("experimental_openFilePreview");
       const expected =
         source === "host"
-          ? { kind: "host", hostId: "remote", path: "/notes/next.md" }
+          ? { hostId: "remote", kind: "host", path: "/notes/next.md" }
           : {
               kind: source,
               path: "reports/next.md",
@@ -119,10 +119,10 @@ for (const source of ["workspace", "host", "thread-storage"] as const) {
             };
       expect(calls[0].options.target).toEqual(expected);
       expect(calls[1]).toEqual({ method: "openUrl", url: "https://example.com/guide" });
-      await page.getByRole("link", { name: "here", exact: true }).click();
+      await page.getByRole("link", { exact: true, name: "here" }).click();
       expect(
         await page
-          .getByRole("heading", { name: "Destinations", exact: true })
+          .getByRole("heading", { exact: true, name: "Destinations" })
           .evaluate((e) => e === document.activeElement),
       ).toBe(true);
       await page.locator(".mr-prose sup a").click();
@@ -133,7 +133,7 @@ for (const source of ["workspace", "host", "thread-storage"] as const) {
       );
       await expect(page.locator("html")).toHaveAttribute("data-fixture-reads", "1");
       await page
-        .getByRole("link", { name: "Open linked destination: Local picture", exact: true })
+        .getByRole("link", { exact: true, name: "Open linked destination: Local picture" })
         .click();
       expect(await page.evaluate("window.destinationFixture.inspection.navigateCalls.length")).toBe(
         3,
@@ -142,20 +142,20 @@ for (const source of ["workspace", "host", "thread-storage"] as const) {
         calls[0],
       );
       const oldSrc = await local.getAttribute("src");
-      await page.getByRole("button", { name: "Raw", exact: true }).click();
+      await page.getByRole("button", { exact: true, name: "Raw" }).click();
       expect(await page.getByLabel("Raw Markdown", { exact: true }).textContent()).toBe(
         await page.evaluate("window.destinationFixture.text"),
       );
-      await page.getByRole("button", { name: "Preview", exact: true }).click();
+      await page.getByRole("button", { exact: true, name: "Preview" }).click();
       await expect(page.locator("html")).toHaveAttribute("data-fixture-resolutions", "1");
-      await page.getByRole("button", { name: "Refresh", exact: true }).click();
+      await page.getByRole("button", { exact: true, name: "Refresh" }).click();
       await page.waitForFunction("document.documentElement.dataset.fixtureResolutions === '2'");
       await expect(local).not.toHaveAttribute("src", requireFixtureValue(oldSrc));
       await local.scrollIntoViewIfNeeded();
       await page.waitForFunction(
         "[...document.images].find(e => e.alt === 'Local picture')?.naturalWidth === 1200",
       );
-      await page.getByRole("img", { name: "Remote picture", exact: true }).scrollIntoViewIfNeeded();
+      await page.getByRole("img", { exact: true, name: "Remote picture" }).scrollIntoViewIfNeeded();
       await page.waitForFunction(
         "[...document.images].find(e => e.alt === 'Remote picture')?.naturalWidth === 1200",
       );
@@ -166,11 +166,11 @@ for (const source of ["workspace", "host", "thread-storage"] as const) {
       );
       const screenshot = await capture(page, info, `${source}-${width}-${theme}`);
       await page
-        .getByRole("button", { name: "Enlarge image: Remote picture", exact: true })
+        .getByRole("button", { exact: true, name: "Enlarge image: Remote picture" })
         .click();
       const remoteViewer = page.getByRole("dialog", {
-        name: "Image preview: Remote picture",
         exact: true,
+        name: "Image preview: Remote picture",
       });
       await expect(remoteViewer.getByRole("img")).toHaveAttribute("crossorigin", "anonymous");
       await expect(remoteViewer.getByRole("img")).toHaveAttribute(
@@ -182,20 +182,20 @@ for (const source of ["workspace", "host", "thread-storage"] as const) {
       await expect(page.locator(".markdown-reader")).toHaveCount(0);
       await expect(page.locator("dialog[open]")).toHaveCount(0);
       await results(info, {
-        source,
-        width,
-        theme,
-        sourceAwareOpening: true,
-        localFragments: true,
-        rawExact: true,
-        imageSizing: true,
-        getDeniedFallback: true,
-        sameHashRefresh: true,
-        ordinaryRemoteRequest: true,
-        unmount: true,
-        requests,
         errors: pageErrors,
+        getDeniedFallback: true,
+        imageSizing: true,
+        localFragments: true,
+        ordinaryRemoteRequest: true,
+        rawExact: true,
+        requests,
+        sameHashRefresh: true,
         screenshot,
+        source,
+        sourceAwareOpening: true,
+        theme,
+        unmount: true,
+        width,
       });
     });
   }
@@ -207,38 +207,38 @@ for (const [width, theme] of [
   test(`small and tall image previews scroll within ${width}px with reduced motion`, async ({
     page,
   }, info) => {
-    await page.setViewportSize({ width, height: 850 });
+    await page.setViewportSize({ height: 850, width });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.route("**/api/v1/plugins/markdown-reader/http/image?asset=*", (route) =>
       route.fulfill({
-        contentType: "image/png",
         body: raster(30, 15, [96, 132, 152]),
+        contentType: "image/png",
       }),
     );
     await page.route("https://images.test/**", (route) =>
       route.fulfill({
+        body: raster(1200, 2400, [96, 132, 152]),
         contentType: "image/png",
         headers: { "access-control-allow-origin": "*" },
-        body: raster(1200, 2400, [96, 132, 152]),
       }),
     );
     await page.goto(`/tests/destination-preview.html?panel=viewport&width=${width}&theme=${theme}`);
-    const small = page.getByRole("button", { name: "Enlarge image: Local picture", exact: true });
+    const small = page.getByRole("button", { exact: true, name: "Enlarge image: Local picture" });
     await expect(small).toBeEnabled();
     const triggerBounds = await small.boundingBox();
     expect(requireFixtureValue(triggerBounds).width).toBeGreaterThanOrEqual(44);
     expect(requireFixtureValue(triggerBounds).height).toBeGreaterThanOrEqual(44);
     await small.click();
     const smallDialog = page.getByRole("dialog", {
-      name: "Image preview: Local picture",
       exact: true,
+      name: "Image preview: Local picture",
     });
     await expect(smallDialog.getByRole("img")).toHaveJSProperty("naturalWidth", 30);
     const smallBounds = await smallDialog.getByRole("img").boundingBox();
     expect(requireFixtureValue(smallBounds).width).toBe(30);
     expect(requireFixtureValue(smallBounds).height).toBe(15);
     await page.keyboard.press("Escape");
-    const tall = page.getByRole("button", { name: "Enlarge image: Remote picture", exact: true });
+    const tall = page.getByRole("button", { exact: true, name: "Enlarge image: Remote picture" });
     await expect(tall).toBeEnabled();
     await tall.scrollIntoViewIfNeeded();
     const inlineBounds = await tall.getByRole("img").boundingBox();
@@ -251,22 +251,22 @@ for (const [width, theme] of [
           );
         }
         return {
-          window: scrollY,
           reader: element2.scrollTop,
+          window: scrollY,
         };
       });
     const before = await background();
     await capture(page, info, `tall-image-inline-${width}-${theme}`);
     await tall.click();
     const tallDialog = page.getByRole("dialog", {
-      name: "Image preview: Remote picture",
       exact: true,
+      name: "Image preview: Remote picture",
     });
     const image = tallDialog.getByRole("img");
     const close = tallDialog.getByRole("button", { name: "Close image preview" });
     await expect(image).toHaveJSProperty("naturalWidth", 1200);
     await expect(image).toHaveJSProperty("naturalHeight", 2400);
-    await page.setViewportSize({ width, height: 500 });
+    await page.setViewportSize({ height: 500, width });
     const bounds = await image.boundingBox();
     const dialogBounds = await tallDialog.boundingBox();
     expect(requireFixtureValue(bounds).width).toBe(width === 1440 ? 1200 : 324);
@@ -286,9 +286,9 @@ for (const [width, theme] of [
     ).toBeLessThanOrEqual(500);
     const scroll = () =>
       tallDialog.evaluate((element) => ({
-        top: element.scrollTop,
-        height: element.scrollHeight,
         client: element.clientHeight,
+        height: element.scrollHeight,
+        top: element.scrollTop,
       }));
     const scrollEnd = () =>
       page.evaluate(
@@ -355,6 +355,6 @@ for (const [width, theme] of [
     await expect(tallDialog).toHaveCount(0);
     await expect(tall).toBeFocused();
     expect(await background()).toEqual(before);
-    await results(info, { inlineBounds, bounds, initial, afterPage, background: before });
+    await results(info, { afterPage, background: before, bounds, initial, inlineBounds });
   });
 }

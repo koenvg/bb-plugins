@@ -26,15 +26,15 @@ it("opens the matching destination even when its blocker banner is hidden", asyn
     {
       composer: { scope: { kind: "thread", threadId: "thread-b" } },
       context: { threadId: "thread-b" },
-      rpc: { getInsight: () => ({ kind: "no_pr" }) },
       experimental_panel: { openTab: () => true },
+      rpc: { getInsight: () => ({ kind: "no_pr" }) },
     },
   );
   await waitFor(() =>
     expect(slot.inspection.experimental_panelCalls).toEqual([
       {
         method: "openTab",
-        options: { tab: { id: "pr", context: { kind: "thread" }, availability: "action" } },
+        options: { tab: { availability: "action", context: { kind: "thread" }, id: "pr" } },
       },
     ]),
   );
@@ -42,33 +42,33 @@ it("opens the matching destination even when its blocker banner is hidden", asyn
 });
 
 const readyInsight: InsightResult = {
-  kind: "ok",
-  refreshedAt: Date.now(),
   error: null,
   insight: {
-    pr: {
-      number: 42,
-      title: "Ready PR",
-      state: "open",
-      url: "https://github.com/o/r/pull/42",
-      headOid: "head-42",
-      headRefName: "feature",
-      headOwner: null,
-      isCrossRepository: false,
-      baseRefName: "main",
-      author: "koenvg",
-      additions: 1,
-      deletions: 0,
-      changedFiles: 1,
-    },
+    autoMergeAction: { kind: "none" },
+    blockers: [],
+    canUpdateBranch: false,
+    checks: [],
     mergeAction: { kind: "none" },
     mergeQueue: null,
-    autoMergeAction: { kind: "none" },
-    canUpdateBranch: false,
-    blockers: [],
+    pr: {
+      additions: 1,
+      author: "koenvg",
+      baseRefName: "main",
+      changedFiles: 1,
+      deletions: 0,
+      headOid: "head-42",
+      headOwner: null,
+      headRefName: "feature",
+      isCrossRepository: false,
+      number: 42,
+      state: "open",
+      title: "Ready PR",
+      url: "https://github.com/o/r/pull/42",
+    },
     reviewers: [],
-    checks: [],
   },
+  kind: "ok",
+  refreshedAt: Date.now(),
 };
 
 function mount(
@@ -82,8 +82,8 @@ function mount(
     {
       composer: { scope: { kind: "thread", threadId } },
       context: { threadId },
-      rpc: { getInsight },
       experimental_panel: { openTab: openThreadPanel },
+      rpc: { getInsight },
     },
   );
 }
@@ -102,7 +102,7 @@ it("opens from an already-mounted receiver without waiting for insight", async (
     expect(slot.inspection.experimental_panelCalls).toEqual([
       {
         method: "openTab",
-        options: { tab: { id: "pr", context: { kind: "thread" }, availability: "action" } },
+        options: { tab: { availability: "action", context: { kind: "thread" }, id: "pr" } },
       },
     ]),
   );
@@ -122,7 +122,7 @@ it("keeps receiving PR navigation after hiding the no-PR segment", async () => {
   expect(slot.inspection.experimental_panelCalls).toEqual([
     {
       method: "openTab",
-      options: { tab: { id: "pr", context: { kind: "thread" }, availability: "action" } },
+      options: { tab: { availability: "action", context: { kind: "thread" }, id: "pr" } },
     },
   ]);
 });
@@ -135,7 +135,7 @@ it("uses the new thread scope and removes the old thread's receiver", async () =
   expect(slot.inspection.experimental_panelCalls).toEqual([
     {
       method: "openTab",
-      options: { tab: { id: "pr", context: { kind: "thread" }, availability: "action" } },
+      options: { tab: { availability: "action", context: { kind: "thread" }, id: "pr" } },
     },
   ]);
   act(() => requestPrPanel("thread-a", () => {}));
@@ -166,7 +166,7 @@ it("keeps a declined embedded-surface request for the destination side panel", a
     expect(main.inspection.experimental_panelCalls).toEqual([
       {
         method: "openTab",
-        options: { tab: { id: "pr", context: { kind: "thread" }, availability: "action" } },
+        options: { tab: { availability: "action", context: { kind: "thread" }, id: "pr" } },
       },
     ]),
   );
@@ -212,8 +212,8 @@ it("opens a visible compact PR panel when the destination mounts", async () => {
     {
       composer: { scope: { kind: "thread", threadId: "thread-b" } },
       context: { threadId: "thread-b" },
-      rpc: { getInsight: () => readyInsight },
       experimental_panel: { openTab: () => openDrawer() },
+      rpc: { getInsight: () => readyInsight },
     },
   );
   expect(await slot.findByRole("complementary", { name: "PR panel" })).toBeTruthy();

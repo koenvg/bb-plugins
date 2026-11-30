@@ -100,14 +100,14 @@ test("native 600-sample series, literal rates/domains, shared footer and contrib
   expect(raw.points[300]?.[1]).toBe(56.67);
   expect(raw.d).not.toBe(smooth.d);
   await expect(page.locator("[data-output-axes]")).toContainText("36");
-  await page.getByRole("button", { name: "Bytes/s", exact: true }).dispatchEvent("click");
+  await page.getByRole("button", { exact: true, name: "Bytes/s" }).dispatchEvent("click");
   await expect(page.getByLabel("Current rate")).toHaveText("80bytes/s");
   await expect(native(page)).toContainText("120 bytes/s");
   await expect(native(page)).toContainText("Raw 1-second bucket");
   await expect(page.locator("[data-output-axes]")).toContainText("144");
   expect((await lineFacts(chart(page))).points[300]?.[1]).toBe(56.67);
   await expect(page.locator("#host-footer")).toContainText("10 tok/s");
-  await page.getByRole("button", { name: "Child work", exact: true }).click();
+  await page.getByRole("button", { exact: true, name: "Child work" }).click();
   expect(await page.evaluate(() => window.outputFixture.facts().navigation)).toEqual([
     { method: "toThread", threadId: "thr_child" },
   ]);
@@ -131,7 +131,7 @@ test("absolute time survives stationary pointer slides, rate changes, stale reco
   await expect(native(page)).toContainText("20 est. tokens/s");
   await page.getByRole("button", { name: "Raw · 1 second" }).dispatchEvent("click");
   await expect(native(page)).toContainText("40 est. tokens/s");
-  await page.getByRole("button", { name: "Bytes/s", exact: true }).dispatchEvent("click");
+  await page.getByRole("button", { exact: true, name: "Bytes/s" }).dispatchEvent("click");
   await expect(native(page)).toContainText("160 bytes/s");
   const retained = await lineFacts(chart(page));
   await page.evaluate(() => window.outputFixture.connection("reconnecting"));
@@ -190,7 +190,7 @@ test("real native keyboard, approved Enter/Space, global Escape and focused leav
   await expect(time(page)).toHaveAttribute("datetime", stamp(598));
   await page.evaluate(() => window.outputFixture.update({ offset: 1 }));
   await expect(time(page)).toHaveAttribute("datetime", stamp(598));
-  const control = page.getByRole("button", { name: "Bytes/s", exact: true });
+  const control = page.getByRole("button", { exact: true, name: "Bytes/s" });
   await control.focus();
   await pointer(page, 299);
   await page.keyboard.press("Enter");
@@ -274,7 +274,7 @@ test("waiting focus resolves latest once, unavailable Escape cancels intent, sta
 
 for (const width of [283, 403, 960, 1920]) {
   test(`literal native geometry at chart width ${width}`, async ({ page }) => {
-    await page.setViewportSize({ width: Math.max(width + 100, 1280), height: 900 });
+    await page.setViewportSize({ height: 900, width: Math.max(width + 100, 1280) });
     await start(page);
     await page.locator("main > div").evaluate((element) => {
       (element as HTMLElement).style.maxWidth = "none";
@@ -306,7 +306,7 @@ for (const width of [360, 375, 480, 1280]) {
   for (const theme of ["light", "dark"]) {
     for (const mode of ["popover", "fallback"]) {
       test(`viewport axes and scoped tooltip ${width} ${theme} ${mode}`, async ({ page }, info) => {
-        await page.setViewportSize({ width, height: 812 });
+        await page.setViewportSize({ height: 812, width });
         if (mode === "fallback") {
           await page.addInitScript(() =>
             Object.defineProperty(HTMLElement.prototype, "showPopover", { value: undefined }),
@@ -388,16 +388,16 @@ for (const width of [360, 375, 480, 1280]) {
         }
         await withinViewport(page);
         const axes = await page.locator("[data-output-axes]").evaluate((element) => ({
-          font: getComputedStyle(element).fontSize,
           bounds: element.getBoundingClientRect().toJSON(),
+          font: getComputedStyle(element).fontSize,
           labels: Array.from(element.querySelectorAll("span"), (span) => {
             const range = document.createRange();
             range.selectNodeContents(span);
             return {
-              text: span.textContent,
               box: span.getBoundingClientRect().toJSON(),
               font: getComputedStyle(span).fontSize,
               lineHeights: Array.from(range.getClientRects(), (line) => line.height),
+              text: span.textContent,
             };
           }),
         }));
@@ -428,18 +428,18 @@ for (const width of [360, 375, 480, 1280]) {
             const css = getComputedStyle(element);
             return {
               background: css.backgroundColor,
-              foreground: css.color,
-              pointerEvents: css.pointerEvents,
               fontSize: css.fontSize,
+              foreground: css.color,
               opacity: css.opacity,
+              pointerEvents: css.pointerEvents,
             };
           });
         expect(style).toEqual({
           background: theme === "dark" ? "rgb(38, 38, 38)" : "rgb(255, 255, 255)",
-          foreground: theme === "dark" ? "rgb(250, 250, 250)" : "rgb(23, 23, 23)",
-          pointerEvents: "none",
           fontSize: "12px",
+          foreground: theme === "dark" ? "rgb(250, 250, 250)" : "rgb(23, 23, 23)",
           opacity: "1",
+          pointerEvents: "none",
         });
         expect(contrast(style.foreground, style.background)).toBeGreaterThanOrEqual(4.5);
         const secondary = await native(page)
@@ -488,14 +488,14 @@ for (const width of [360, 375, 480, 1280]) {
         const session = await page.context().newCDPSession(page);
         try {
           await session.send("Input.dispatchTouchEvent", {
-            type: "touchStart",
             touchPoints: [{ x: box.x + 50, y: box.y + 110 }],
+            type: "touchStart",
           });
           await session.send("Input.dispatchTouchEvent", {
-            type: "touchMove",
             touchPoints: [{ x: box.x + 60, y: box.y + 100 }],
+            type: "touchMove",
           });
-          await session.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+          await session.send("Input.dispatchTouchEvent", { touchPoints: [], type: "touchCancel" });
         } finally {
           await session.detach();
         }
@@ -564,7 +564,7 @@ test("document listener and native observer lifetimes survive same-task leave/Es
       );
     }
     element4.dispatchEvent(new MouseEvent("mouseleave"));
-    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }));
   });
   await expect(native(page)).toHaveCount(0);
   expect(await page.evaluate(() => window.outputResources().keys)).toBe(0);
@@ -585,7 +585,7 @@ test("document listener and native observer lifetimes survive same-task leave/Es
 
 for (const mode of ["popover", "fallback"]) {
   test(`long localized timestamp remains bounded in ${mode}`, async ({ page }, info) => {
-    await page.setViewportSize({ width: 375, height: 812 });
+    await page.setViewportSize({ height: 812, width: 375 });
     if (mode === "fallback") {
       await page.addInitScript(() =>
         Object.defineProperty(HTMLElement.prototype, "showPopover", { value: undefined }),
@@ -599,10 +599,10 @@ for (const mode of ["popover", "fallback"]) {
       ) {
         return format.call(this, locales, {
           ...options,
-          weekday: "long",
           month: "long",
-          year: "numeric",
           timeZoneName: "long",
+          weekday: "long",
+          year: "numeric",
         });
       };
     });

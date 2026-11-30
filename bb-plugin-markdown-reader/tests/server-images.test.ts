@@ -18,21 +18,17 @@ const png = Buffer.from("89504e470d0a1a0a", "hex");
 function setup() {
   let failure = false;
   const { bb, harness } = createFakePluginHost({
-    pluginId: "markdown-reader",
     experimental_callHostRpc: async ({ input }) => input,
+    pluginId: "markdown-reader",
     sdk: {
       environments: {
         get: async () => ({
-          id: "env",
-          projectId: "project",
           hostId: "remote",
+          id: "env",
           path: "/work",
+          projectId: "project",
           status: "ready",
         }),
-      },
-      threads: {
-        get: async () => ({ id: "thread", projectId: "project", environmentId: "env" }),
-        storageLocation: async () => ({ hostId: "remote", storageRootPath: "/actual/storage" }),
       },
       files: {
         read: async () => {
@@ -42,10 +38,14 @@ function setup() {
           return {
             content: png.toString("base64"),
             contentEncoding: "base64",
-            sizeBytes: png.length,
             sha256: "hash",
+            sizeBytes: png.length,
           };
         },
+      },
+      threads: {
+        get: async () => ({ environmentId: "env", id: "thread", projectId: "project" }),
+        storageLocation: async () => ({ hostId: "remote", storageRootPath: "/actual/storage" }),
       },
     },
   });
@@ -54,8 +54,8 @@ function setup() {
   const resolve = async (target: ReaderTarget, url = "picture.png") =>
     destinationsResultSchema.parse(
       await harness.behavior.callRpc("resolve_destinations", {
+        requests: [{ image: true, url }],
         target,
-        requests: [{ url, image: true }],
       }),
     );
   const get = (url: string) => {
@@ -63,45 +63,45 @@ function setup() {
     return harness.behavior.fetchHttp("GET", `/image${parsed.search}`);
   };
   return {
-    harness,
-    resolve,
-    get,
     fail: () => {
       failure = true;
     },
+    get,
+    harness,
+    resolve,
   };
 }
 
 const sources: { target: ReaderTarget; root: string; path: string }[] = [
   {
+    path: "/work/reports/picture.png",
+    root: "/work",
     target: {
       path: "reports/note.md",
-      source: { kind: "workspace", threadId: null, environmentId: "env", projectId: null },
+      source: { environmentId: "env", kind: "workspace", projectId: null, threadId: null },
     },
-    root: "/work",
-    path: "/work/reports/picture.png",
   },
   {
+    path: "/notes/picture.png",
+    root: "/notes",
     target: {
       path: "/notes/note.md",
       source: {
-        kind: "host",
-        threadId: null,
         environmentId: null,
-        projectId: null,
         experimental_hostId: "remote",
+        kind: "host",
+        projectId: null,
+        threadId: null,
       },
     },
-    root: "/notes",
-    path: "/notes/picture.png",
   },
   {
+    path: "/actual/storage/reports/picture.png",
+    root: "/actual/storage",
     target: {
       path: "reports/note.md",
-      source: { kind: "thread-storage", threadId: "thread", environmentId: null, projectId: null },
+      source: { environmentId: null, kind: "thread-storage", projectId: null, threadId: "thread" },
     },
-    root: "/actual/storage",
-    path: "/actual/storage/reports/picture.png",
   },
 ];
 
@@ -132,12 +132,12 @@ describe("single-image HTTP transport", () => {
       expect(later.status).toBe(200);
       expect(Buffer.from(await later.arrayBuffer())).toEqual(png);
       expect(harness.inspection.sdk.callsTo("files.read")).toEqual([
-        [{ hostId: "remote", rootPath: root, path }],
-        [{ hostId: "remote", rootPath: root, path }],
+        [{ hostId: "remote", path, rootPath: root }],
+        [{ hostId: "remote", path, rootPath: root }],
       ]);
       expect(harness.inspection.sdk.callsTo("files.createPreview")).toHaveLength(0);
       expect(harness.inspection.registrations.httpRoutes).toMatchObject([
-        { method: "GET", path: "/image", auth: "local" },
+        { auth: "local", method: "GET", path: "/image" },
       ]);
     },
   );
@@ -194,7 +194,7 @@ describe("single-image HTTP transport", () => {
     expect(response.status).toBe(404);
     expect(await response.text()).toBe("Image unavailable. Refresh to retry.");
     expect(harness.inspection.sdk.callsTo("files.read")).toEqual([
-      [{ hostId: "remote", rootPath: "/work", path: "/work/reports/picture.png" }],
+      [{ hostId: "remote", path: "/work/reports/picture.png", rootPath: "/work" }],
     ]);
   });
 
@@ -215,8 +215,8 @@ describe("single-image HTTP transport", () => {
     const fresh =
       destinationsResultSchema.parse(
         await replacement.harness.behavior.callRpc("resolve_destinations", {
+          requests: [{ image: true, url: "picture.png" }],
           target: (sources[0] ?? missingValue("Expected sources[0]")).target,
-          requests: [{ url: "picture.png", image: true }],
         }),
       ).destinations[0] ?? missingValue("Expected a non-null value");
     if (fresh.kind !== "image") {

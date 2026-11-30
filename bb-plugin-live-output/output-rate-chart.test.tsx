@@ -9,15 +9,15 @@ import { readout, queryReadout, move, leave } from "./chart-test-support";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
 vi.mock("@tanstack/charts/renderer", { spy: true });
-const frame = (offset = 0, mode: RateMode = { window: 30, unit: "tokens" }) =>
+const frame = (offset = 0, mode: RateMode = { unit: "tokens", window: 30 }) =>
   projectOutputRates(
     {
-      startedAt: 1500,
       samples: Array.from({ length: 600 }, (_, index) => ({
-        second: offset + index,
         rawBytesPerSecond: offset + index === 300 ? 120 : 80,
+        second: offset + index,
         smoothBytesPerSecond: offset + index === 300 ? 60 : 40,
       })),
+      startedAt: 1500,
     },
     mode,
   );
@@ -31,19 +31,19 @@ it("mounts the real native renderer with exactly 600 observations and exact scen
   const host = mounted.mock.results[0].value;
   const scene = host.getScene();
   expect(scene.points).toHaveLength(600);
-  expect(scene.points[0]).toMatchObject({ x: 0, y: 110, xValue: 0, yValue: 10 });
-  expect(scene.points[300]).toMatchObject({ xValue: 300, yValue: 15, y: 70 });
+  expect(scene.points[0]).toMatchObject({ x: 0, xValue: 0, y: 110, yValue: 10 });
+  expect(scene.points[300]).toMatchObject({ xValue: 300, y: 70, yValue: 15 });
   expect(scene.points[599]).toMatchObject({ x: 960, xValue: 599 });
   expect(scene.scales.y.domain).toEqual([0, 20]);
-  expect(scene.chart).toEqual({ x: 0, y: 30, width: 960, height: 160 });
+  expect(scene.chart).toEqual({ height: 160, width: 960, x: 0, y: 30 });
   view.rerender(
-    <OutputRateChart view={frame(0, { window: 1, unit: "tokens" })} availability="connected" />,
+    <OutputRateChart view={frame(0, { unit: "tokens", window: 1 })} availability="connected" />,
   );
   expect(mounted).toHaveBeenCalledOnce();
   expect(host.getScene().scales.y.domain).toEqual([0, 36]);
   expect(host.getScene().points[300]).toMatchObject({ xValue: 300, yValue: 30 });
   view.rerender(
-    <OutputRateChart view={frame(0, { window: 1, unit: "bytes" })} availability="connected" />,
+    <OutputRateChart view={frame(0, { unit: "bytes", window: 1 })} availability="connected" />,
   );
   expect(host.getScene().scales.y.domain).toEqual([0, 144]);
   expect(host.getScene().points[300]).toMatchObject({ xValue: 300, yValue: 120 });

@@ -18,47 +18,47 @@ afterEach(() => {
 function snapshot(overrides: Partial<OutputSnapshot> = {}): OutputSnapshot {
   return {
     at: Date.now(),
-    startedAt: Date.now() - 1000,
-    coverage: "live",
-    threadsDiscovered: 42,
-    streamingThreads: 1,
-    totalBytes: 800,
-    deltas: 2,
-    failures: 0,
-    recentFailures: [],
     backlog: 0,
     capacityLimited: false,
-    rawBytesPerSecond: 80,
-    smoothBytesPerSecond: 40,
-    samples: Array.from({ length: 600 }, (_, i) => ({
-      second: i,
-      rawBytesPerSecond: 80,
-      smoothBytesPerSecond: 40,
-    })),
     contributors: [
       {
-        id: "thr_main",
-        title: "Main work",
-        providerId: "pi-subagents",
-        parentThreadId: null,
-        hidden: false,
         archived: false,
+        hidden: false,
+        id: "thr_main",
+        lastAt: Date.now(),
+        parentThreadId: null,
+        providerId: "pi-subagents",
         rawBytesPerSecond: 60,
         smoothBytesPerSecond: 30,
-        lastAt: Date.now(),
+        title: "Main work",
       },
       {
-        id: "thr_child",
-        title: "Child work",
-        providerId: "codex",
-        parentThreadId: "thr_main",
-        hidden: true,
         archived: true,
+        hidden: true,
+        id: "thr_child",
+        lastAt: Date.now(),
+        parentThreadId: "thr_main",
+        providerId: "codex",
         rawBytesPerSecond: 20,
         smoothBytesPerSecond: 10,
-        lastAt: Date.now(),
+        title: "Child work",
       },
     ],
+    coverage: "live",
+    deltas: 2,
+    failures: 0,
+    rawBytesPerSecond: 80,
+    recentFailures: [],
+    samples: Array.from({ length: 600 }, (_, i) => ({
+      rawBytesPerSecond: 80,
+      second: i,
+      smoothBytesPerSecond: 40,
+    })),
+    smoothBytesPerSecond: 40,
+    startedAt: Date.now() - 1000,
+    streamingThreads: 1,
+    threadsDiscovered: 42,
+    totalBytes: 800,
     ...overrides,
   };
 }
@@ -70,7 +70,7 @@ async function mount(handler: () => OutputSnapshot | Promise<OutputSnapshot>) {
   slot = renderSlot(
     captured.navPanels[0],
     { subPath: "" },
-    { rpc: { snapshot: handler }, realtimeConnectionState: "connected" },
+    { realtimeConnectionState: "connected", rpc: { snapshot: handler } },
   );
   await act(async () => {});
   return slot;
@@ -116,19 +116,19 @@ describe("native Live Output page", () => {
 
   it("shows the hovered sample's time and rate in the selected mode and unit", async () => {
     const data = snapshot({ startedAt: 0 });
-    data.samples[300] = { second: 300, rawBytesPerSecond: 120, smoothBytesPerSecond: 60 };
+    data.samples[300] = { rawBytesPerSecond: 120, second: 300, smoothBytesPerSecond: 60 };
     const view = await mount(() => data);
     const chart = view.getByRole("img");
     vi.spyOn(chart, "getBoundingClientRect").mockReturnValue({
+      bottom: 280,
+      height: 230,
       left: 100,
+      right: 2020,
+      toJSON() {},
       top: 50,
       width: 1920,
-      height: 230,
-      right: 2020,
-      bottom: 280,
       x: 100,
       y: 50,
-      toJSON() {},
     });
     move(chart, { clientX: 100 + (1920 * 300) / 599 });
     const tooltip = readout();
@@ -174,26 +174,26 @@ describe("native Live Output page", () => {
   it("keeps the selected time as snapshots roll, hides stale readings, and expires old points", async () => {
     vi.useFakeTimers();
     let next = snapshot({ startedAt: 0 });
-    next.samples[300] = { second: 300, rawBytesPerSecond: 120, smoothBytesPerSecond: 60 };
+    next.samples[300] = { rawBytesPerSecond: 120, second: 300, smoothBytesPerSecond: 60 };
     const view = await mount(() => ({ ...next, at: Date.now() }));
     const chart = view.getByRole("img");
     vi.spyOn(chart, "getBoundingClientRect").mockReturnValue({
+      bottom: 230,
+      height: 230,
       left: 0,
+      right: 600,
+      toJSON() {},
       top: 0,
       width: 600,
-      height: 230,
-      right: 600,
-      bottom: 230,
       x: 0,
       y: 0,
-      toJSON() {},
     });
     move(chart, { clientX: (600 * 300) / 599 });
     next = snapshot({
-      startedAt: 0,
       samples: next.samples.map((sample) => ({ ...sample, second: sample.second + 1 })),
+      startedAt: 0,
     });
-    next.samples[299] = { second: 300, rawBytesPerSecond: 160, smoothBytesPerSecond: 80 };
+    next.samples[299] = { rawBytesPerSecond: 160, second: 300, smoothBytesPerSecond: 80 };
     await tick();
     expect(readout().querySelector("time")?.dateTime).toBe("1970-01-01T00:05:00.000Z");
     expect(readout().textContent).toContain("20 est. tokens/s");
@@ -204,8 +204,8 @@ describe("native Live Output page", () => {
     await view.behavior.setRealtimeConnectionState("connected");
     expect(readout().querySelector("time")?.dateTime).toBe("1970-01-01T00:05:00.000Z");
     next = snapshot({
-      startedAt: 0,
       samples: next.samples.map((sample) => ({ ...sample, second: sample.second + 600 })),
+      startedAt: 0,
     });
     await tick();
     expect(queryReadout()).toBeNull();
@@ -216,15 +216,15 @@ describe("native Live Output page", () => {
     const view = await mount(() => data);
     const chart = view.getByRole("img");
     vi.spyOn(chart, "getBoundingClientRect").mockReturnValue({
+      bottom: 230,
+      height: 230,
       left: 0,
+      right: 300,
+      toJSON() {},
       top: 0,
       width: 300,
-      height: 230,
-      right: 300,
-      bottom: 230,
       x: 0,
       y: 0,
-      toJSON() {},
     });
     move(chart, { clientX: -100 });
     expect(readout().textContent).toContain("Before collection started");
@@ -275,20 +275,20 @@ describe("native Live Output page", () => {
 
   it("keeps controls mounted through starting, degraded, idle, disconnect and reconnect", async () => {
     vi.useFakeTimers();
-    let next = snapshot({ coverage: "starting", contributors: [] });
+    let next = snapshot({ contributors: [], coverage: "starting" });
     const view = await mount(() => ({ ...next, at: Date.now() }));
     const raw = view.getByRole("button", { name: "Raw · 1 second" });
     expect(view.getByRole("status").textContent).toBe("Starting");
     fireEvent.click(raw);
-    next = snapshot({ coverage: "degraded", backlog: 2 });
+    next = snapshot({ backlog: 2, coverage: "degraded" });
     await tick();
     expect(view.getByRole("status").textContent).toBe("Degraded");
     expect(view.getByText(/Coverage is incomplete/)).toBeDefined();
     next = snapshot({
-      streamingThreads: 0,
+      contributors: [],
       rawBytesPerSecond: 0,
       smoothBytesPerSecond: 0,
-      contributors: [],
+      streamingThreads: 0,
     });
     await tick();
     expect(view.getByRole("status").textContent).toBe("Idle");
@@ -387,11 +387,11 @@ describe("native Live Output page", () => {
       callbacks[0](
         [
           {
-            target: requireFixtureValue(chart.parentElement),
+            borderBoxSize: [{ blockSize: 240, inlineSize: 200 }],
+            contentBoxSize: [{ blockSize: 240, inlineSize: 200 }],
             contentRect: new DOMRect(0, 0, 200, 240),
-            borderBoxSize: [{ inlineSize: 200, blockSize: 240 }],
-            contentBoxSize: [{ inlineSize: 200, blockSize: 240 }],
-            devicePixelContentBoxSize: [{ inlineSize: 200, blockSize: 240 }],
+            devicePixelContentBoxSize: [{ blockSize: 240, inlineSize: 200 }],
+            target: requireFixtureValue(chart.parentElement),
           },
         ],
         observers[0],

@@ -53,29 +53,30 @@ export const operationStopMigration = `ALTER TABLE operations ADD COLUMN stop_st
 ALTER TABLE operations ADD COLUMN queue_count INTEGER;
 ALTER TABLE operations ADD COLUMN pending_interaction INTEGER;`;
 export const operationResolutionMigration = `ALTER TABLE operations ADD COLUMN resolved INTEGER;`;
-export const operationLimits = { responseWaitMs: 4000, sdkDeadlineMs: 30000, capacity: 10000 };
+export const operationLimits = { capacity: 10000, responseWaitMs: 4000, sdkDeadlineMs: 30000 };
 const retentionMs = 24 * 60 * 60 * 1000;
 const id = z.string().trim().min(1).max(200);
 const text = z
   .string()
   .max(32768)
   .refine((v) => v.trim().length > 0 && Buffer.byteLength(v) <= 32768);
-const startSchema = z.strictObject({
-  projectId: id,
-  prompt: text,
-  title: z.string().trim().min(1).max(200).optional(),
-  providerId: id.optional(),
-  workspace: z.enum(["project-folder", "worktree"]).optional(),
-  operationKey: z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/),
-});
+const operationKey = z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/);
+const startSchema = z
+  .strictObject({
+    projectId: id,
+    prompt: text,
+    title: z.string().trim().min(1).max(200).optional(),
+  })
+  .extend({
+    providerId: id.optional(),
+    workspace: z.enum(["project-folder", "worktree"]).optional(),
+  })
+  .extend({ operationKey });
 type StartInput = z.infer<typeof startSchema>;
-const sendSchema = z.strictObject({
-  threadId: id,
-  message: text,
-  operationKey: startSchema.shape.operationKey,
-});
+const threadTarget = z.strictObject({ threadId: id });
+const sendSchema = threadTarget.extend({ message: text, operationKey });
 type SendInput = z.infer<typeof sendSchema>;
-const stopSchema = z.strictObject({ threadId: id, operationKey: startSchema.shape.operationKey });
+const stopSchema = threadTarget.extend({ operationKey });
 type StopInput = z.infer<typeof stopSchema>;
 type Defaults = NonNullable<Awaited<ReturnType<StartSource["defaults"]>>>;
 type Execution =
@@ -140,7 +141,7 @@ export function operationControl(options: {
         if (existing.hash !== hash) {
           throw new Error("OPERATION_CONFLICT");
         }
-        return { row: existing, fresh: false };
+        return { fresh: false, row: existing };
       }
       if (running.size >= 8) {
         throw new Error("OPERATIONS_BUSY");
@@ -152,30 +153,30 @@ export function operationControl(options: {
         throw new Error("LEDGER_FULL");
       }
       const row: RecordRow = {
-        id: randomUUID(),
-        issuer: identity.issuer,
-        owner: identity.owner,
-        tool,
-        key: input.operationKey,
-        hash,
-        project,
-        thread: isStart ? null : input.threadId,
-        state: "pending",
         code: null,
         created: now(),
         delivery: null,
-        waiting_on: null,
-        stop_status: null,
-        queue_count: null,
-        pending_interaction: null,
-        resolved: null,
-        updated: now(),
         generation,
+        hash,
+        id: randomUUID(),
+        issuer: identity.issuer,
+        key: input.operationKey,
+        owner: identity.owner,
+        pending_interaction: null,
+        project,
+        queue_count: null,
+        resolved: null,
+        state: "pending",
+        stop_status: null,
+        thread: isStart ? null : input.threadId,
+        tool,
+        updated: now(),
+        waiting_on: null,
       };
       db.prepare(
         "INSERT INTO operations (id, issuer, owner, tool, key, hash, project, thread, state, code, created, updated, generation, delivery, waiting_on) VALUES (@id, @issuer, @owner, @tool, @key, @hash, @project, @thread, @state, @code, @created, @updated, @generation, @delivery, @waiting_on)",
       ).run(row);
-      return { row, fresh: true };
+      return { fresh: true, row };
     },
   );
   function requireAccess(identity: Identity, project?: string, write = false) {
@@ -218,7 +219,7 @@ export function operationControl(options: {
     }
     activeReads += 1;
     const lookup = Promise.resolve()
-      .then(() => source.get({ threadId, signal }))
+      .then(() => source.get({ signal, threadId }))
       .finally(() => {
         activeReads -= 1;
       });
@@ -262,26 +263,7 @@ export function operationControl(options: {
       throw new Error("OPERATION_UNAVAILABLE");
     }
     return {
-      operationId: row.id,
-      state: row.state,
-      threadId: row.thread,
       code: row.code,
-      ...(row.tool === "bb_send_message"
-        ? { delivery: row.delivery, waitingOn: row.waiting_on }
-        : {}),
-      ...(row.tool === "bb_stop_thread"
-        ? {
-            stopRequested: row.state === "accepted" ? true : null,
-            observation:
-              row.stop_status === null
-                ? null
-                : {
-                    status: row.stop_status,
-                    queuedMessageCount: row.queue_count,
-                    pendingInteraction: row.pending_interaction === 1,
-                  },
-          }
-        : {}),
       meaning:
         row.resolved !== null
           ? row.state === "accepted"
@@ -302,6 +284,25 @@ export function operationControl(options: {
               : row.state === "unknown"
                 ? "Outcome unknown. Inspect BB before submitting a new key. Do not repeat the action."
                 : "Submission outcome pending. Poll this operation; do not submit a new key.",
+      ...(row.tool === "bb_send_message"
+        ? { delivery: row.delivery, waitingOn: row.waiting_on }
+        : {}),
+      ...(row.tool === "bb_stop_thread"
+        ? {
+            observation:
+              row.stop_status === null
+                ? null
+                : {
+                    pendingInteraction: row.pending_interaction === 1,
+                    queuedMessageCount: row.queue_count,
+                    status: row.stop_status,
+                  },
+            stopRequested: row.state === "accepted" ? true : null,
+          }
+        : {}),
+      operationId: row.id,
+      state: row.state,
+      threadId: row.thread,
     };
   }
   async function captureStop(identity: Identity, row: RecordRow, sdkDeadline: number) {
@@ -321,12 +322,12 @@ export function operationControl(options: {
       const [queue, interactions] = await Promise.race([
         Promise.all([
           Promise.resolve()
-            .then(() => source.queue({ threadId, signal }))
+            .then(() => source.queue({ signal, threadId }))
             .finally(() => {
               activeReads -= 1;
             }),
           Promise.resolve()
-            .then(() => source.interactions({ threadId, signal }))
+            .then(() => source.interactions({ signal, threadId }))
             .finally(() => {
               activeReads -= 1;
             }),
@@ -365,11 +366,11 @@ export function operationControl(options: {
     const config = await source.systemConfig({ signal });
     const hostId = id.parse(config?.primaryHostId);
     return workspace === "project-folder"
-      ? { type: "host", hostId, workspace: { type: "unmanaged", path: null } }
+      ? { hostId, type: "host", workspace: { path: null, type: "unmanaged" } }
       : {
-          type: "host",
           hostId,
-          workspace: { type: "managed-worktree", baseBranch: { kind: "default" } },
+          type: "host",
+          workspace: { baseBranch: { kind: "default" }, type: "managed-worktree" },
         };
   }
   async function submit(
@@ -439,9 +440,9 @@ export function operationControl(options: {
               throw new Error("DEFAULTS_UNAVAILABLE");
             }
             execution = {
-              providerId: defaults.providerId,
               model: defaults.model,
               permissionMode: defaults.permissionMode,
+              providerId: defaults.providerId,
               reasoningLevel: defaults.reasoningLevel,
               serviceTier: defaults.serviceTier,
             };
@@ -459,7 +460,7 @@ export function operationControl(options: {
                 throw new Error("PROVIDER_UNAVAILABLE");
               }
               if (selected.id !== defaults.providerId) {
-                execution = { providerId: selected.id, permissionMode: defaults.permissionMode };
+                execution = { permissionMode: defaults.permissionMode, providerId: selected.id };
               }
             }
           } else {
@@ -477,12 +478,12 @@ export function operationControl(options: {
             dispatched = true;
             const thread = await source.spawn({
               ...execution,
+              environment,
+              pluginMetadata: { operationId: row.id },
               projectId: project,
               prompt: input.prompt,
               ...(input.title === undefined ? {} : { title: input.title }),
-              environment,
               visibility: "visible",
-              pluginMetadata: { operationId: row.id },
             });
             if (
               !thread ||
@@ -496,9 +497,9 @@ export function operationControl(options: {
           } else if ("message" in input) {
             dispatched = true;
             const sent = await source.send({
-              threadId: input.threadId,
+              input: [{ mentions: [], text: input.message, type: "text" }],
               mode: "auto",
-              input: [{ type: "text", text: input.message, mentions: [] }],
+              threadId: input.threadId,
             });
             if (!sent || sent.ok !== true || !["sent", "queued"].includes(sent.delivery)) {
               throw new Error("Message delivery was not acknowledged");
@@ -573,12 +574,12 @@ export function operationControl(options: {
   const resolve = db.transaction((input: unknown) => {
     const verified = z
       .strictObject({
+        delivery: z.enum(["sent", "queued"]).optional(),
         operationId: id,
+        outcome: z.enum(["accepted", "failed"]),
         projectId: id,
         threadId: id.optional(),
-        outcome: z.enum(["accepted", "failed"]),
         verified: z.literal(true),
-        delivery: z.enum(["sent", "queued"]).optional(),
       })
       .parse(input);
     if (closed) {
@@ -623,71 +624,29 @@ export function operationControl(options: {
   });
   function result(data: Awaited<ReturnType<typeof observe>>) {
     return {
-      content: [{ type: "text" as const, text: JSON.stringify(data) }],
+      content: [
+        {
+          text: JSON.stringify(data, [
+            "operationId",
+            "state",
+            "threadId",
+            "code",
+            "delivery",
+            "waitingOn",
+            "stopRequested",
+            "observation",
+            "status",
+            "queuedMessageCount",
+            "pendingInteraction",
+            "meaning",
+          ]),
+          type: "text" as const,
+        },
+      ],
       structuredContent: data,
     };
   }
   return {
-    resolve(input: unknown) {
-      const operationId = resolve.immediate(input);
-      return this.list({ operationId });
-    },
-    list(input: unknown = {}) {
-      const query = z
-        .strictObject({
-          operationId: id.optional(),
-          limit: z.number().int().min(1).max(50).default(50),
-          cursor: id.optional(),
-        })
-        .parse(input);
-      if (closed) {
-        throw new Error("OPERATIONS_CLOSED");
-      }
-      if (query.operationId && query.cursor) {
-        throw new Error("INVALID_QUERY");
-      }
-      const rows = query.operationId
-        ? [read(query.operationId)].filter((row): row is RecordRow => !!row)
-        : (db
-            .prepare("SELECT * FROM operations WHERE id > ? ORDER BY id LIMIT ?")
-            .all(query.cursor ?? "", query.limit + 1) as RecordRow[]);
-      if (query.operationId && !rows.length) {
-        throw new Error("OPERATION_NOT_FOUND");
-      }
-      const summaries = rows.map((row) => ({
-        operationId: row.id,
-        issuer: row.issuer,
-        owner: row.owner,
-        tool: row.tool,
-        operationKey: row.key,
-        projectId: row.project,
-        threadId: row.thread,
-        state: row.state,
-        code: row.code,
-        createdAt: row.created,
-        updatedAt: row.updated,
-        resolvedAt: row.resolved,
-        active: running.has(row.id),
-      }));
-      // Keep local output below 64 KiB even with long owner/issuer identities.
-      const page: typeof summaries = [];
-      let bytes = 0;
-      for (const summary of summaries.slice(0, query.limit)) {
-        const size = Buffer.byteLength(JSON.stringify(summary, null, 2));
-        if (bytes + size > 60000) {
-          break;
-        }
-        page.push(summary);
-        bytes += size;
-      }
-      if (summaries.length && !page.length) {
-        throw new Error("SUMMARY_TOO_LARGE");
-      }
-      return {
-        operations: page,
-        nextCursor: summaries.length > page.length ? (page.at(-1)?.operationId ?? null) : null,
-      };
-    },
     activate() {
       if (closed) {
         throw new Error("OPERATIONS_CLOSED");
@@ -715,6 +674,62 @@ export function operationControl(options: {
       closed = true;
       active = false;
     },
+    list(input: unknown = {}) {
+      const query = z
+        .strictObject({
+          cursor: id.optional(),
+          limit: z.number().int().min(1).max(50).default(50),
+          operationId: id.optional(),
+        })
+        .parse(input);
+      if (closed) {
+        throw new Error("OPERATIONS_CLOSED");
+      }
+      if (query.operationId && query.cursor) {
+        throw new Error("INVALID_QUERY");
+      }
+      const rows = query.operationId
+        ? [read(query.operationId)].filter((row): row is RecordRow => !!row)
+        : (db
+            .prepare("SELECT * FROM operations WHERE id > ? ORDER BY id LIMIT ?")
+            .all(query.cursor ?? "", query.limit + 1) as RecordRow[]);
+      if (query.operationId && !rows.length) {
+        throw new Error("OPERATION_NOT_FOUND");
+      }
+      const summaries = rows.map((row) => ({
+        active: running.has(row.id),
+        code: row.code,
+        createdAt: row.created,
+        issuer: row.issuer,
+        operationId: row.id,
+        operationKey: row.key,
+        owner: row.owner,
+        projectId: row.project,
+        resolvedAt: row.resolved,
+        state: row.state,
+        threadId: row.thread,
+        tool: row.tool,
+        updatedAt: row.updated,
+      }));
+      // Keep local output below 64 KiB even with long owner/issuer identities.
+      const page: typeof summaries = [];
+      let bytes = 0;
+      for (const summary of summaries.slice(0, query.limit)) {
+        const size = Buffer.byteLength(JSON.stringify(summary, null, 2));
+        if (bytes + size > 60000) {
+          break;
+        }
+        page.push(summary);
+        bytes += size;
+      }
+      if (summaries.length && !page.length) {
+        throw new Error("SUMMARY_TOO_LARGE");
+      }
+      return {
+        nextCursor: summaries.length > page.length ? (page.at(-1)?.operationId ?? null) : null,
+        operations: page,
+      };
+    },
     register(
       server: McpServer,
       identity: Identity,
@@ -728,14 +743,14 @@ export function operationControl(options: {
       server.registerTool(
         "bb_start_thread",
         {
-          description: `Start an ordinary visible BB thread in a standard project using project defaults with optional independent providerId and workspace selections. Explicit provider selection requires an available provider supporting the saved permission mode. A different provider uses its catalog defaults for model, reasoning and service tier. Omit workspace for unchanged project-default behavior. Choose project-folder for the configured source folder on BB's primary host, shared without a branch change, or worktree for a new worktree from BB's default base branch. Host, path and branch choices are not supported. BB's built-in Personal project is excluded. Execution permissions stay unchanged. ${controlRequirement} Agents can change code, take external actions and incur provider costs under existing permissions. Use the same operationKey and exact input, including both selections or their omission, to recover a lost reply; changed input conflicts. Submission acceptance is not agent completion. Unknown outcomes must not be retried under a new key.`,
-          inputSchema: startSchema,
           annotations: {
-            readOnlyHint: false,
             destructiveHint: true,
             idempotentHint: true,
             openWorldHint: true,
+            readOnlyHint: false,
           },
+          description: `Start an ordinary visible BB thread in a standard project using project defaults with optional independent providerId and workspace selections. Explicit provider selection requires an available provider supporting the saved permission mode. A different provider uses its catalog defaults for model, reasoning and service tier. Omit workspace for unchanged project-default behavior. Choose project-folder for the configured source folder on BB's primary host, shared without a branch change, or worktree for a new worktree from BB's default base branch. Host, path and branch choices are not supported. BB's built-in Personal project is excluded. Execution permissions stay unchanged. ${controlRequirement} Agents can change code, take external actions and incur provider costs under existing permissions. Use the same operationKey and exact input, including both selections or their omission, to recover a lost reply; changed input conflicts. Submission acceptance is not agent completion. Unknown outcomes must not be retried under a new key.`,
+          inputSchema: startSchema,
         },
         async (input) => {
           try {
@@ -747,21 +762,21 @@ export function operationControl(options: {
               ["OPERATION_CONFLICT", "LEDGER_FULL", "OPERATIONS_BUSY"].includes(error.message)
                 ? error.message
                 : "OPERATION_UNAVAILABLE";
-            return { isError: true, content: [{ type: "text" as const, text: code }] };
+            return { content: [{ text: code, type: "text" as const }], isError: true };
           }
         },
       );
       server.registerTool(
         "bb_send_message",
         {
-          description: `Send follow-up instructions to a BB thread in a standard project, excluding BB's built-in Personal project, with normal idle/active auto behavior. ${controlRequirement} Agents can change code, take external actions and incur provider costs under existing permissions. Accepted or queued is not completed work. Keep the same key after a lost reply; unknown requires BB inspection. Pending approvals remain in BB.`,
-          inputSchema: sendSchema,
           annotations: {
-            readOnlyHint: false,
             destructiveHint: true,
             idempotentHint: true,
             openWorldHint: true,
+            readOnlyHint: false,
           },
+          description: `Send follow-up instructions to a BB thread in a standard project, excluding BB's built-in Personal project, with normal idle/active auto behavior. ${controlRequirement} Agents can change code, take external actions and incur provider costs under existing permissions. Accepted or queued is not completed work. Keep the same key after a lost reply; unknown requires BB inspection. Pending approvals remain in BB.`,
+          inputSchema: sendSchema,
         },
         async (input) => {
           try {
@@ -781,21 +796,21 @@ export function operationControl(options: {
               ["OPERATION_CONFLICT", "LEDGER_FULL", "OPERATIONS_BUSY"].includes(error.message)
                 ? error.message
                 : "OPERATION_UNAVAILABLE";
-            return { isError: true, content: [{ type: "text" as const, text: code }] };
+            return { content: [{ text: code, type: "text" as const }], isError: true };
           }
         },
       );
       server.registerTool(
         "bb_stop_thread",
         {
-          description: `Request an ordinary stop of a BB thread in a standard project, excluding BB's built-in Personal project, preserving its history. ${controlRequirement} This write does not delete queued input or approve pending permissions. Acknowledgement is not confirmed stop completion. Keep the same key after a lost reply; unknown requires BB inspection.`,
-          inputSchema: stopSchema,
           annotations: {
-            readOnlyHint: false,
             destructiveHint: true,
             idempotentHint: true,
             openWorldHint: false,
+            readOnlyHint: false,
           },
+          description: `Request an ordinary stop of a BB thread in a standard project, excluding BB's built-in Personal project, preserving its history. ${controlRequirement} This write does not delete queued input or approve pending permissions. Acknowledgement is not confirmed stop completion. Keep the same key after a lost reply; unknown requires BB inspection.`,
+          inputSchema: stopSchema,
         },
         async (input) => {
           try {
@@ -815,22 +830,22 @@ export function operationControl(options: {
               ["OPERATION_CONFLICT", "LEDGER_FULL", "OPERATIONS_BUSY"].includes(error.message)
                 ? error.message
                 : "OPERATION_UNAVAILABLE";
-            return { isError: true, content: [{ type: "text" as const, text: code }] };
+            return { content: [{ text: code, type: "text" as const }], isError: true };
           }
         },
       );
       server.registerTool(
         "bb_get_operation",
         {
-          description:
-            "Read the owner's persisted submission outcome in a standard project without repeating an action. BB's built-in Personal project is excluded, including old records. Accepted is not completed agent work. Unknown outcomes require inspection in BB before a new key.",
-          inputSchema: z.strictObject({ operationId: id }),
           annotations: {
-            readOnlyHint: true,
             destructiveHint: false,
             idempotentHint: true,
             openWorldHint: false,
+            readOnlyHint: true,
           },
+          description:
+            "Read the owner's persisted submission outcome in a standard project without repeating an action. BB's built-in Personal project is excluded, including old records. Accepted is not completed agent work. Unknown outcomes require inspection in BB before a new key.",
+          inputSchema: z.strictObject({ operationId: id }),
         },
         async ({ operationId }) => {
           try {
@@ -850,12 +865,16 @@ export function operationControl(options: {
           } catch {
             onFailure("bb_get_operation");
             return {
+              content: [{ text: "OPERATION_UNAVAILABLE", type: "text" as const }],
               isError: true,
-              content: [{ type: "text" as const, text: "OPERATION_UNAVAILABLE" }],
             };
           }
         },
       );
+    },
+    resolve(input: unknown) {
+      const operationId = resolve.immediate(input);
+      return this.list({ operationId });
     },
   };
 }

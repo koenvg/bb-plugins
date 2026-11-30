@@ -2,18 +2,18 @@ import { defineConfig } from "@playwright/test";
 import { browserFixtureOrigin } from "../scripts/browser-fixture-runner.mjs";
 
 export default defineConfig({
-  testDir: "./tests/browser",
   fullyParallel: true,
-  workers: process.env.CI ? 2 : 3,
-  timeout: 30_000,
-  retries: 0,
   reporter: [["list"], ["html", { open: "never" }]],
+  retries: 0,
+  testDir: "./tests/browser",
+  timeout: 30_000,
   use: {
     baseURL: browserFixtureOrigin(),
     browserName: "chromium",
-    viewport: { width: 1280, height: 900 },
+    screenshot: "only-on-failure",
     serviceWorkers: "block",
     trace: "retain-on-failure",
-    screenshot: "only-on-failure",
+    viewport: { height: 900, width: 1280 },
   },
+  workers: process.env.CI ? 2 : 3,
 });

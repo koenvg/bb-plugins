@@ -14,8 +14,8 @@ test("newline-dense Raw keeps bounded DOM, exact text, inclusive reveal and repe
   page,
 }, info) => {
   await page.goto("/tests/selection-preview.html?document=dense");
-  await page.getByRole("heading", { name: "Dense", exact: true }).waitFor();
-  const rawButton = page.getByRole("button", { name: "Raw", exact: true });
+  await page.getByRole("heading", { exact: true, name: "Dense" }).waitFor();
+  const rawButton = page.getByRole("button", { exact: true, name: "Raw" });
   await rawButton.focus();
   await page.keyboard.press("Enter");
   const raw = page.getByLabel("Raw Markdown");
@@ -52,11 +52,11 @@ test("newline-dense Raw keeps bounded DOM, exact text, inclusive reveal and repe
     await page.evaluate(() => window.selectionFixture.inspection.rpcCalls.map((c) => c.method)),
   ).toEqual(["read_document"]);
   await results(info, {
-    sourceBytes: Buffer.byteLength(source),
     exactSource: (await raw.textContent()) === source,
-    rawElements: await raw.locator("*").count(),
     focusedLine: await first.getAttribute("data-source-line"),
+    rawElements: await raw.locator("*").count(),
     repeatedIntent: true,
+    sourceBytes: Buffer.byteLength(source),
     ...bounds,
   });
   await capture(page, info, "dense-raw-range");
@@ -66,8 +66,8 @@ test("newline-dense Raw keeps bounded DOM, exact text, inclusive reveal and repe
       throw new Error('Missing browser fixture value: element.closest(".markdown-reader")');
     }
     return {
-      reader: ancestor.scrollTop,
       page: window.scrollY,
+      reader: ancestor.scrollTop,
     };
   });
   await page.evaluate(() => window.revealSelectionLines(null, null));
@@ -80,8 +80,8 @@ test("newline-dense Raw keeps bounded DOM, exact text, inclusive reveal and repe
         throw new Error('Missing browser fixture value: element.closest(".markdown-reader")');
       }
       return {
-        reader: ancestor2.scrollTop,
         page: window.scrollY,
+        reader: ancestor2.scrollTop,
       };
     }),
   ).toEqual(scrollBeforeClear);
@@ -93,8 +93,8 @@ for (const requested of [false, true]) {
     page,
   }, info) => {
     await page.goto("/tests/selection-preview.html?document=dense");
-    await page.getByRole("heading", { name: "Dense", exact: true }).waitFor();
-    await page.getByRole("button", { name: "Raw", exact: true }).click();
+    await page.getByRole("heading", { exact: true, name: "Dense" }).waitFor();
+    await page.getByRole("button", { exact: true, name: "Raw" }).click();
     if (requested) {
       await page.evaluate(() => window.revealSelectionLines(30_002, 30_003));
       await expect(page.locator('[data-source-line="30002"]')).toBeFocused();
@@ -139,19 +139,19 @@ for (const requested of [false, true]) {
     const composer = await page.evaluate(() => {
       const value = window.selectionFixture.inspection.composer;
       return {
-        text: value.text,
         attachments: value.attachmentCount,
-        mentions: value.draft.mentions,
         focus: value.focusCount,
+        mentions: value.draft.mentions,
         sends: value.submits.length,
+        text: value.text,
       };
     });
     expect(composer).toEqual({
-      text: "Keep @owner\n\n> note.md:30002-30003\n> workspace · host remote\n> alpha **one**\n> \n> \n",
       attachments: 1,
-      mentions: [{ kind: "thread", threadId: "owner", label: "@owner", from: 5, to: 11 }],
       focus: 1,
+      mentions: [{ from: 5, kind: "thread", label: "@owner", threadId: "owner", to: 11 }],
       sends: 0,
+      text: "Keep @owner\n\n> note.md:30002-30003\n> workspace · host remote\n> alpha **one**\n> \n> \n",
     });
     expect(await raw.textContent()).toBe(source);
     await results(info, { requested, ...composer });
@@ -161,8 +161,8 @@ for (const requested of [false, true]) {
 for (const activation of ["Enter", "Space"] as const) {
   test(`grouped Raw supports keyboard selection and ${activation} insertion`, async ({ page }) => {
     await page.goto("/tests/selection-preview.html?document=dense");
-    await page.getByRole("heading", { name: "Dense", exact: true }).waitFor();
-    await page.getByRole("button", { name: "Raw", exact: true }).click();
+    await page.getByRole("heading", { exact: true, name: "Dense" }).waitFor();
+    await page.getByRole("button", { exact: true, name: "Raw" }).click();
     const raw = page.getByLabel("Raw Markdown");
     for (let stop = 0; stop < 6; stop += 1) {
       await page.keyboard.press("Tab");
@@ -236,8 +236,8 @@ for (const ending of ["lf", "crlf"] as const) {
     page,
   }, info) => {
     await page.goto(`/tests/selection-preview.html?document=rows&ending=${ending}`);
-    await page.getByRole("heading", { name: "Rows", exact: true }).waitFor();
-    await page.getByRole("button", { name: "Raw", exact: true }).click();
+    await page.getByRole("heading", { exact: true, name: "Rows" }).waitFor();
+    await page.getByRole("button", { exact: true, name: "Raw" }).click();
     const raw = page.getByLabel("Raw Markdown");
     const source = ["# Rows", ...Array.from({ length: 300 }, (_, i) => `line ${i + 1}`), ""].join(
       ending === "crlf" ? "\r\n" : "\n",
@@ -265,6 +265,6 @@ for (const ending of ["lf", "crlf"] as const) {
     await expect(raw).toBeFocused();
     expect(await rows()).toBe(302);
     expect(await raw.textContent()).toBe(source);
-    await results(info, { ending, rows: await rows(), exactSource: true, focusRetained: true });
+    await results(info, { ending, exactSource: true, focusRetained: true, rows: await rows() });
   });
 }

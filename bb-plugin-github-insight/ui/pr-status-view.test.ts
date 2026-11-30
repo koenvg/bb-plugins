@@ -3,28 +3,28 @@ import type { PrInsight } from "../core/overview";
 import { prStatusView, prSummaryLine } from "./pr-status-view";
 
 const base: PrInsight = {
-  pr: {
-    number: 1,
-    title: "Status",
-    state: "open",
-    url: "https://github.com/o/r/pull/1",
-    headOid: "abc",
-    headRefName: "feature",
-    headOwner: null,
-    isCrossRepository: false,
-    baseRefName: "main",
-    author: "koenvg",
-    additions: 1,
-    deletions: 0,
-    changedFiles: 1,
-  },
-  mergeAction: { kind: "none" },
-  blockers: [],
-  checks: [],
-  reviewers: [],
-  mergeQueue: null,
   autoMergeAction: { kind: "none" },
+  blockers: [],
   canUpdateBranch: false,
+  checks: [],
+  mergeAction: { kind: "none" },
+  mergeQueue: null,
+  pr: {
+    additions: 1,
+    author: "koenvg",
+    baseRefName: "main",
+    changedFiles: 1,
+    deletions: 0,
+    headOid: "abc",
+    headOwner: null,
+    headRefName: "feature",
+    isCrossRepository: false,
+    number: 1,
+    state: "open",
+    title: "Status",
+    url: "https://github.com/o/r/pull/1",
+  },
+  reviewers: [],
 };
 const failed = { code: "checks_failed", text: "2 checks failed" } as const;
 const conflict = { code: "conflicts", text: "Merge conflicts" } as const;
@@ -45,8 +45,8 @@ describe("PR status presentation", () => {
   it("keeps Draft beside blockers without duplicate Draft text or source mutation", () => {
     const insight: PrInsight = {
       ...base,
-      pr: { ...base.pr, state: "draft" },
       blockers: [failed, { code: "draft", text: "Draft" }, conflict],
+      pr: { ...base.pr, state: "draft" },
     };
     const before = structuredClone(insight);
     const status = prStatusView(insight);
@@ -63,7 +63,7 @@ describe("PR status presentation", () => {
         { kind: "merge", method: "SQUASH" },
         { kind: "enqueue" },
       ] as const) {
-        const status = prStatusView({ ...base, pr: { ...base.pr, state }, mergeAction });
+        const status = prStatusView({ ...base, mergeAction, pr: { ...base.pr, state } });
         expect(status.action).toBeNull();
         expect(status.detail).toBeNull();
       }
@@ -75,10 +75,10 @@ describe("PR status presentation", () => {
     (state) => {
       const status = prStatusView({
         ...base,
-        pr: { ...base.pr, state },
         blockers: [failed],
         mergeAction: { kind: "queued" },
         mergeQueue: { position: 3, state: "failed" },
+        pr: { ...base.pr, state },
       });
       expect(status.detail).toBeNull();
       expect(status.blockers).toEqual([]);
@@ -92,7 +92,7 @@ describe("PR status presentation", () => {
     expect(status.lifecycle.text).toBe("Open");
     expect(status.detail?.text).toBe(kind === "merge" ? "Ready to merge" : "Ready to enqueue");
     expect(status.action).toEqual(action);
-    expect(prStatusView({ ...base, mergeAction: action, blockers: [failed] }).action).toBeNull();
+    expect(prStatusView({ ...base, blockers: [failed], mergeAction: action }).action).toBeNull();
   });
 
   it.each([
@@ -103,12 +103,12 @@ describe("PR status presentation", () => {
   ] as const)("shows %s queue detail without blockers or an action", (state, text, tone) => {
     const status = prStatusView({
       ...base,
-      mergeQueue: { position: 3, state },
       blockers: [failed],
       mergeAction: { kind: "enqueue" },
+      mergeQueue: { position: 3, state },
     });
     expect(status.lifecycle.text).toBe("Open");
-    expect(status.detail).toMatchObject({ kind: "queue", text, iconClassName: tone });
+    expect(status.detail).toMatchObject({ iconClassName: tone, kind: "queue", text });
     expect(status.blockers).toEqual([]);
     expect(status.action).toBeNull();
   });
@@ -119,26 +119,26 @@ describe("PR summary line", () => {
 
   it("shows the only blocker", () => {
     expect(prSummaryLine({ ...base, blockers: [review] })).toMatchObject({
-      text: "Review required",
       more: 0,
+      text: "Review required",
     });
   });
 
   it("shows the first blocker and how many more", () => {
     expect(prSummaryLine({ ...base, blockers: [conflict, failed, review] })).toMatchObject({
-      text: "Merge conflicts",
       more: 2,
+      text: "Merge conflicts",
     });
   });
 
   it("leaves out Draft, which the state label already shows", () => {
     const draft = { ...base.pr, state: "draft" } as const;
     expect(
-      prSummaryLine({ ...base, pr: draft, blockers: [{ code: "draft", text: "Draft" }] }),
+      prSummaryLine({ ...base, blockers: [{ code: "draft", text: "Draft" }], pr: draft }),
     ).toBeNull();
     expect(
-      prSummaryLine({ ...base, pr: draft, blockers: [review, { code: "draft", text: "Draft" }] }),
-    ).toMatchObject({ text: "Review required", more: 0 });
+      prSummaryLine({ ...base, blockers: [review, { code: "draft", text: "Draft" }], pr: draft }),
+    ).toMatchObject({ more: 0, text: "Review required" });
   });
 
   it.each([
@@ -147,26 +147,26 @@ describe("PR summary line", () => {
   ] as const)("shows a PR ready to %s", (kind, text) => {
     const mergeAction =
       kind === "merge" ? ({ kind, method: "SQUASH" } as const) : ({ kind } as const);
-    expect(prSummaryLine({ ...base, mergeAction })).toMatchObject({ text, more: 0 });
+    expect(prSummaryLine({ ...base, mergeAction })).toMatchObject({ more: 0, text });
   });
 
   it("shows the merge queue state instead of blockers", () => {
     expect(
       prSummaryLine({ ...base, blockers: [review], mergeQueue: { position: 2, state: "queued" } }),
-    ).toMatchObject({ text: "In merge queue (#2)", more: 0 });
+    ).toMatchObject({ more: 0, text: "In merge queue (#2)" });
   });
 
   it("shows auto-merge that is on instead of blockers", () => {
     expect(
       prSummaryLine({
         ...base,
-        blockers: [review],
         autoMergeAction: { kind: "disable", method: "SQUASH" },
+        blockers: [review],
       }),
-    ).toMatchObject({ text: "Auto-merge on (squash)", more: 0 });
+    ).toMatchObject({ more: 0, text: "Auto-merge on (squash)" });
   });
 
   it.each(["merged", "closed"] as const)("shows nothing for a %s PR", (state) => {
-    expect(prSummaryLine({ ...base, pr: { ...base.pr, state }, blockers: [review] })).toBeNull();
+    expect(prSummaryLine({ ...base, blockers: [review], pr: { ...base.pr, state } })).toBeNull();
   });
 });

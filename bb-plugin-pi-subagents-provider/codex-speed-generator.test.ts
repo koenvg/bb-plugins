@@ -19,7 +19,7 @@ const directories: string[] = [];
 const privateMarker = "private-generator-fixture-marker";
 afterEach(() => {
   for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
+    rmSync(directory, { force: true, recursive: true });
   }
 });
 
@@ -36,18 +36,18 @@ function fixture() {
   cpSync(join(root, "vendor/koenvg-pi-openai-codex-speed-0.1.0.tgz"), archive);
   const installed = join(directory, "node_modules/@koenvg/pi-openai-codex-speed");
   cpSync(join(root, "node_modules/@koenvg/pi-openai-codex-speed"), installed, {
-    recursive: true,
     dereference: true,
+    recursive: true,
   });
   symlinkSync(join(root, "node_modules/esbuild"), join(directory, "node_modules/esbuild"));
   const expected = readFileSync(join(root, "src/bridge/codex-speed-source.ts"));
   writeFileSync(destination, expected);
   return {
-    directory,
     archive,
-    installed,
     destination,
+    directory,
     expected,
+    installed,
     run: (...args: string[]) =>
       spawnSync(process.execPath, [join(directory, script), ...args], {
         cwd: directory,
@@ -81,35 +81,35 @@ it("creates a missing destination deterministically without ambient tsconfig res
 
 const mutations: { label: string; path: string; change: (source: string) => string }[] = [
   {
+    change: (source) => source.replace("return value;", 'return "default";'),
     label: "transitive controller behavior",
     path: "dist/controller.js",
-    change: (source) => source.replace("return value;", 'return "default";'),
   },
   ...["dist/index.js", "dist/capabilities.js", "dist/pi.js", "dist/extension.js"].map((path) => ({
+    change: (source: string) => `${source}\n// ${privateMarker}\n`,
     label: path,
     path,
-    change: (source: string) => `${source}\n// ${privateMarker}\n`,
   })),
   {
-    label: "resolution exports",
-    path: "package.json",
     change: (source) =>
       source.replace('"import": "./dist/index.js"', '"import": "./dist/controller.js"'),
+    label: "resolution exports",
+    path: "package.json",
   },
   {
+    change: (source) => source.replace('"type": "module"', '"type": "commonjs"'),
     label: "resolution module type",
     path: "package.json",
-    change: (source) => source.replace('"type": "module"', '"type": "commonjs"'),
   },
   {
+    change: (source) => `${source}\nimport "../../outside.js";\n`,
     label: "an escaping import",
     path: "dist/index.js",
-    change: (source) => `${source}\nimport "../../outside.js";\n`,
   },
   {
+    change: (source) => `${source}\nimport "./additional.js";\n`,
     label: "an additional source import",
     path: "dist/index.js",
-    change: (source) => `${source}\nimport "./additional.js";\n`,
   },
 ];
 

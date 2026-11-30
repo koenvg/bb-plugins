@@ -18,24 +18,24 @@ afterEach(() => {
 });
 const snapshot = (): OutputSnapshot => ({
   at: Date.now(),
-  startedAt: Date.now() - 1000,
-  coverage: "live",
-  threadsDiscovered: 850,
-  streamingThreads: 2,
-  totalBytes: 2400,
-  deltas: 100,
-  failures: 0,
-  recentFailures: [],
   backlog: 0,
   capacityLimited: false,
+  contributors: [],
+  coverage: "live",
+  deltas: 100,
+  failures: 0,
   rawBytesPerSecond: 800,
-  smoothBytesPerSecond: 60,
+  recentFailures: [],
   samples: Array.from({ length: 600 }, (_, second) => ({
-    second,
     rawBytesPerSecond: 0,
+    second,
     smoothBytesPerSecond: 0,
   })),
-  contributors: [],
+  smoothBytesPerSecond: 60,
+  startedAt: Date.now() - 1000,
+  streamingThreads: 2,
+  threadsDiscovered: 850,
+  totalBytes: 2400,
 });
 const flush = async () => {
   await act(async () => {});
@@ -46,7 +46,7 @@ it("adds the gauge footer beside Codex, displays the thirty-second estimate, ope
   expect(captured.navPanels[0].icon).toBe("live-output/gauge");
   expect(captured.experimentalSidebarFooterItems).toHaveLength(1);
   const registration = captured.experimentalSidebarFooterItems[0];
-  expect(registration).toMatchObject({ id: "rate", kind: "action", icon: "live-output/gauge" });
+  expect(registration).toMatchObject({ icon: "live-output/gauge", id: "rate", kind: "action" });
   fixture = document.createElement("div");
   fixture.innerHTML =
     '<div data-sidebar="footer"><div data-footer-item="plugin:codex-quota/quota"><button data-sidebar="menu-button">Codex</button></div><div data-footer-item="plugin:live-output/rate"><button data-sidebar="menu-button" aria-describedby="host-description">Gauge</button></div></div>';
@@ -56,8 +56,8 @@ it("adds the gauge footer beside Codex, displays the thirty-second estimate, ope
     captured.appOverlays[0],
     {},
     {
-      rpc: { snapshot: () => ({ ...next, at: Date.now() }) },
       realtimeConnectionState: "connected",
+      rpc: { snapshot: () => ({ ...next, at: Date.now() }) },
     },
   );
   await flush();
@@ -116,13 +116,13 @@ it("starts polling only when its footer exists and follows host button replaceme
     captured.appOverlays[0],
     {},
     {
+      realtimeConnectionState: "connected",
       rpc: {
         snapshot: () => {
           calls += 1;
           return snapshot();
         },
       },
-      realtimeConnectionState: "connected",
     },
   );
   await flush();

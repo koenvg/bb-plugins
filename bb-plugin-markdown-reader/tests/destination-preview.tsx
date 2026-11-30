@@ -14,27 +14,27 @@ const target: ReaderTarget =
     ? {
         path: "/notes/note.md",
         source: {
-          kind: "host",
-          threadId: null,
           environmentId: null,
-          projectId: null,
           experimental_hostId: "remote",
+          kind: "host",
+          projectId: null,
+          threadId: null,
         },
       }
     : {
         path: "reports/note.md",
         source: {
-          kind: source === "thread-storage" ? "thread-storage" : "workspace",
-          threadId: "thread",
           environmentId: "env",
+          kind: source === "thread-storage" ? "thread-storage" : "workspace",
           projectId: null,
+          threadId: "thread",
         },
       };
 const rootPath = source === "host" ? "/notes" : source === "thread-storage" ? "/storage" : "/work";
 const identity = {
+  documentPath: `${rootPath}/${source === "host" ? "" : "reports/"}note.md`,
   hostId: "remote",
   rootPath,
-  documentPath: `${rootPath}/${source === "host" ? "" : "reports/"}note.md`,
 };
 const text =
   "# Destinations\n\n[sibling](next.md) [web](https://example.com/guide) [here](#destinations)\n\nUnsafe: [script](javascript:alert(1)) [escape](../../outside.md)\n\n[![Local picture](picture.png)](next.md)\n\n![Confined symlink alt](escape.png)\n\n![Remote picture](https://images.test/picture.png)\n\n![Rejected SVG alt](active.svg)\n\nFootnote[^1].\n\n[^1]: Local note.\n";
@@ -48,21 +48,23 @@ const slot = renderSlot(
   app.fileOpeners[0],
   { ...target, Original: () => <p>Bound Original fixture</p> },
   {
+    openFilePreview: () => true,
+    openUrl: () => true,
     rpc: {
       read_document: async () => {
         document.documentElement.dataset.fixtureReads = String((reads += 1));
         return {
           kind: "ready",
           snapshot: {
-            text,
-            sha256: "unchanged",
-            sizeBytes: text.length,
-            target,
             ...identity,
             documentDirectory: identity.documentPath.slice(
               0,
               identity.documentPath.lastIndexOf("/"),
             ),
+            sha256: "unchanged",
+            sizeBytes: text.length,
+            target,
+            text,
           },
         };
       },
@@ -71,7 +73,6 @@ const slot = renderSlot(
         const generation = (resolutions += 1);
         document.documentElement.dataset.fixtureResolutions = String(generation);
         return {
-          identity,
           destinations: requests.map((request) => {
             if (request.url.startsWith("https://")) {
               return request.image
@@ -80,14 +81,14 @@ const slot = renderSlot(
             }
             if (request.url === "next.md" && !request.image) {
               return {
-                kind: "local-file",
                 hostId: "remote",
+                kind: "local-file",
                 target:
                   source === "host"
-                    ? { kind: "host", hostId: "remote", path: "/notes/next.md" }
+                    ? { hostId: "remote", kind: "host", path: "/notes/next.md" }
                     : source === "thread-storage"
-                      ? { kind: "thread-storage", threadId: "thread", path: "reports/next.md" }
-                      : { kind: "workspace", environmentId: "env", path: "reports/next.md" },
+                      ? { kind: "thread-storage", path: "reports/next.md", threadId: "thread" }
+                      : { environmentId: "env", kind: "workspace", path: "reports/next.md" },
               };
             }
             if (["picture.png", "escape.png"].includes(request.url) && request.image) {
@@ -99,11 +100,10 @@ const slot = renderSlot(
             }
             return { kind: "rejected", reason: "Unsafe or unsupported fixture destination" };
           }),
+          identity,
         };
       },
     },
-    openUrl: () => true,
-    openFilePreview: () => true,
   },
 );
 if (params.get("panel") === "viewport") {
@@ -114,7 +114,7 @@ requireFixtureValue(document.getElementById("root")).append(slot.container);
 Object.assign(window, {
   destinationFixture: {
     inspection: slot.inspection,
-    unmount: () => slot.lifecycle.unmount(),
     text,
+    unmount: () => slot.lifecycle.unmount(),
   },
 });

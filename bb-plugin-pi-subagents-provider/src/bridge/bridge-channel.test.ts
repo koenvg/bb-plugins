@@ -22,11 +22,11 @@ afterEach(() => {
 function open(): { channel: PiBridgeChannel; lines: string[] } {
   const lines: string[] = [];
   const channel = new PiBridgeChannel({
-    onLine: (line) => lines.push(line),
-    onOverflow: () => undefined,
     onError: (error) => {
       throw error;
     },
+    onLine: (line) => lines.push(line),
+    onOverflow: () => undefined,
   });
   channels.push(channel);
   return { channel, lines };
@@ -50,7 +50,7 @@ function dial(
   socket.on("error", () => undefined);
   const closed = new Promise<void>((resolve) => socket.once("close", resolve));
   socket.write(`${firstLine}\n`);
-  return { socket, received: () => received, closed };
+  return { closed, received: () => received, socket };
 }
 
 it("serves only the connection that presents the token", async () => {

@@ -7,28 +7,28 @@ afterEach(async () => {
   await f?.close();
 });
 const inputs = {
-  bb_start_thread: {
-    projectId: "proj_a",
-    prompt: "Private fixture prompt",
-    operationKey: "resolve-start",
-  },
   bb_send_message: {
-    threadId: "thr_target",
     message: "Private fixture instruction",
     operationKey: "resolve-send",
+    threadId: "thr_target",
   },
-  bb_stop_thread: { threadId: "thr_target", operationKey: "resolve-stop" },
+  bb_start_thread: {
+    operationKey: "resolve-start",
+    projectId: "proj_a",
+    prompt: "Private fixture prompt",
+  },
+  bb_stop_thread: { operationKey: "resolve-stop", threadId: "thr_target" },
 };
 type Tool = keyof typeof inputs;
 const defaults = {
-  providerId: "fixture",
   model: "fixture",
   permissionMode: "accept-edits" as const,
+  providerId: "fixture",
   reasoningLevel: "medium" as const,
   serviceTier: "default",
 };
 async function call(name: string, args: object, credential?: string) {
-  return (await (await f.rpc("tools/call", { name, arguments: args }, credential)).json()).result;
+  return (await (await f.rpc("tools/call", { arguments: args, name }, credential)).json()).result;
 }
 async function poll(operationId: string) {
   return call("bb_get_operation", { operationId });
@@ -88,25 +88,25 @@ it.each([
     const after = await inspect(uncertain.operationId);
     expect(after).toMatchObject({
       ...before,
-      state: "accepted",
       code: "OWNER_VERIFIED_ACCEPTED",
-      threadId: "thr_target",
       resolvedAt: expect.any(Number),
+      state: "accepted",
+      threadId: "thr_target",
       updatedAt: expect.any(Number),
     });
     expect(JSON.stringify(after)).not.toMatch(/Private fixture|private BB error|credentials/);
     const status = (await poll(uncertain.operationId)).structuredContent;
     expect(status).toMatchObject({
+      code: "OWNER_VERIFIED_ACCEPTED",
       state: "accepted",
       threadId: "thr_target",
-      code: "OWNER_VERIFIED_ACCEPTED",
     });
     expect(status.meaning).toMatch(/Owner verified.*not completed/);
     if (tool === "bb_send_message") {
       expect(status).toMatchObject({ delivery, waitingOn: null });
     }
     if (tool === "bb_stop_thread") {
-      expect(status).toMatchObject({ stopRequested: true, observation: null });
+      expect(status).toMatchObject({ observation: null, stopRequested: true });
     }
     const repeated = (await call(tool, inputs[tool], credential)).structuredContent;
     expect(repeated).toEqual(status);
@@ -136,7 +136,7 @@ it.each(Object.keys(inputs) as Tool[])(
     expect((await resolve(operationId, "failed", tool)).exitCode).toBe(0);
     expect(f.host.harness.inspection.sdk.calls).toHaveLength(calls);
     const status = (await poll(operationId)).structuredContent;
-    expect(status).toMatchObject({ state: "failed", code: "OWNER_VERIFIED_FAILED" });
+    expect(status).toMatchObject({ code: "OWNER_VERIFIED_FAILED", state: "failed" });
     expect(status.meaning).toMatch(/Owner verified that BB did not accept/);
     expect(status.meaning).not.toMatch(/No .* dispatched/);
     expect((await call(tool, inputs[tool], credential)).structuredContent).toEqual(status);
@@ -250,7 +250,7 @@ it.each(["project", "owner", "issuer", "remote", "moved", "deleted", "missing"])
     }
     if (loss === "deleted") {
       f.host.harness.sdk.stub("threads.get", async () =>
-        makeThreadResponse({ id: "thr_target", projectId: "proj_a", deletedAt: Date.now() }),
+        makeThreadResponse({ deletedAt: Date.now(), id: "thr_target", projectId: "proj_a" }),
       );
     }
     if (loss === "missing") {
@@ -262,7 +262,7 @@ it.each(["project", "owner", "issuer", "remote", "moved", "deleted", "missing"])
       ["bb_get_operation", { operationId }, token],
       ["bb_start_thread", inputs.bb_start_thread, credential],
     ] as const) {
-      const reply = await f.rpc("tools/call", { name, arguments: args }, auth);
+      const reply = await f.rpc("tools/call", { arguments: args, name }, auth);
       const body = await reply.text();
       expect(body).not.toMatch(/thr_target|OWNER_VERIFIED_ACCEPTED|private thread details/);
       if (reply.status === 200) {

@@ -7,7 +7,7 @@ let pair: Awaited<ReturnType<typeof generateKeyPair>>;
 let jwks: object;
 beforeAll(async () => {
   pair = await generateKeyPair("RS256");
-  jwks = { keys: [{ ...(await exportJWK(pair.publicKey)), kid: "issuer-test", alg: "RS256" }] };
+  jwks = { keys: [{ ...(await exportJWK(pair.publicKey)), alg: "RS256", kid: "issuer-test" }] };
 });
 const issuers = [
   "https://issuer.example.org/",
@@ -17,16 +17,16 @@ const issuers = [
 ];
 function policy(issuer: string): Config {
   return {
-    issuer,
-    publicOrigin: "https://mcp.example.org",
-    port: 38991,
-    authMode: "bearer-jwt",
     accessAudience: "",
-    accessPermission: "read",
     accessOAuthIssuer: "",
-    owner: "owner-1",
-    remoteEnabled: true,
+    accessPermission: "read",
+    authMode: "bearer-jwt",
     controlEnabled: false,
+    issuer,
+    owner: "owner-1",
+    port: 38991,
+    publicOrigin: "https://mcp.example.org",
+    remoteEnabled: true,
   };
 }
 async function credential(issuer: string) {

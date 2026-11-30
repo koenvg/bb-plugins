@@ -58,22 +58,22 @@ afterEach(() => {
 });
 
 const emptyReview: ReviewResult = {
-  kind: "ok",
-  files: [],
-  threads: { placed: [], outdated: [] },
+  commentDrafts: [],
+  draftMedia: {},
   drafts: {},
+  files: [],
   head: {
-    prNodeId: "PR_1",
     oid: "def456",
+    prNodeId: "PR_1",
     state: "OPEN",
     viewerIsAuthor: false,
     viewerReview: null,
   },
-  commentDrafts: [],
-  draftMedia: {},
-  summaryDraft: null,
-  viewedMarks: {},
+  kind: "ok",
   newCommentIds: [],
+  summaryDraft: null,
+  threads: { outdated: [], placed: [] },
+  viewedMarks: {},
 };
 
 interface Handlers {
@@ -87,46 +87,46 @@ function renderPanel(threadId = "thr_1", handlers: Handlers = {}) {
   const fail = () => ({ kind: "error" as const, message: "unused" });
   return renderSlot<ExperimentalThreadActionTabProps, typeof rpcContract>(
     prTab,
-    { threadId, params: null, environment: null },
+    { environment: null, params: null, threadId },
     {
       rpc: {
-        getPrVideo: () => ({ kind: "error", code: "read", message: "unavailable" }),
-        getPrImage: () => ({ kind: "error", code: "read", message: "unavailable" }),
+        addPrComment: fail,
+        archiveReview: fail,
+        createCommentDraft: fail,
+        deleteCommentDraft: fail,
+        discardDraft: fail,
+        getDrafts: () => ({ kind: "no_pr" }),
+        getInsight: handlers.getInsight ?? (() => ({ kind: "no_pr" })),
         getPrBodyImage:
           handlers.getPrBodyImage ??
-          (() => ({ kind: "error", code: "read", message: "unavailable" })),
-        getInsight: handlers.getInsight ?? (() => ({ kind: "no_pr" })),
-        refresh: () => ({ kind: "no_pr" }),
-        getReview: handlers.getReview ?? (() => emptyReview),
-        getDrafts: () => ({ kind: "no_pr" }),
-        prefetchPr: () => ({}),
-        getTimeline: handlers.getTimeline ?? (() => ({ kind: "no_pr" })),
-        addPrComment: fail,
-        markCommentsSeen: fail,
-        sendToAgent: fail,
-        reply: () => ({ kind: "post_failed", message: "unused" }),
-        setResolved: fail,
-        saveDraft: fail,
-        discardDraft: fail,
-        createCommentDraft: fail,
-        saveCommentDraft: fail,
-        deleteCommentDraft: fail,
-        saveSummaryDraft: fail,
-        updateViewed: fail,
-        submitReview: () => ({ kind: "error", message: "unused", url: null }),
-        getReviewQueue: () => ({ kind: "error", message: "unused", lastGood: null }),
-        refreshReviewQueue: () => ({ kind: "error", message: "unused", lastGood: null }),
-        startReview: () => ({ threadId: "unused" }),
+          (() => ({ code: "read", kind: "error", message: "unavailable" })),
+        getPrImage: () => ({ code: "read", kind: "error", message: "unavailable" }),
+        getPrInsight: () => ({ kind: "no_pr" }),
+        getPrVideo: () => ({ code: "read", kind: "error", message: "unavailable" }),
         getPrimaryHost: () => ({ hostId: null }),
-        archiveReview: fail,
-        markReviewed: fail,
+        getReview: handlers.getReview ?? (() => emptyReview),
+        getReviewQueue: () => ({ kind: "error", lastGood: null, message: "unused" }),
+        getTimeline: handlers.getTimeline ?? (() => ({ kind: "no_pr" })),
+        localCommitsAhead: () => ({ kind: "unknown" }),
+        markCommentsSeen: fail,
         markNeedsReview: fail,
         markQueueSeen: fail,
+        markReviewed: fail,
         markThreadOpened: fail,
-        runPrAction: fail,
-        localCommitsAhead: () => ({ kind: "unknown" }),
-        getPrInsight: () => ({ kind: "no_pr" }),
+        prefetchPr: () => ({}),
+        refresh: () => ({ kind: "no_pr" }),
         refreshPrInsight: () => ({ kind: "no_pr" }),
+        refreshReviewQueue: () => ({ kind: "error", lastGood: null, message: "unused" }),
+        reply: () => ({ kind: "post_failed", message: "unused" }),
+        runPrAction: fail,
+        saveCommentDraft: fail,
+        saveDraft: fail,
+        saveSummaryDraft: fail,
+        sendToAgent: fail,
+        setResolved: fail,
+        startReview: () => ({ threadId: "unused" }),
+        submitReview: () => ({ kind: "error", message: "unused", url: null }),
+        updateViewed: fail,
       },
     },
   );
@@ -149,7 +149,7 @@ function reviewCalls(slot: Slot) {
 describe("PR panel", () => {
   it("registers one flush PR action and no Review action", () => {
     expect(app.threadPanelActions.map(({ id }) => id)).toEqual(["pr"]);
-    expect(prTab).toMatchObject({ title: "PR", layout: "flush" });
+    expect(prTab).toMatchObject({ layout: "flush", title: "PR" });
   });
 
   it("starts a new PR tab on Overview", async () => {
@@ -285,9 +285,9 @@ describe("PR panel", () => {
 function runCommand(id: string, threadId = "thr_1") {
   const found = requireFixtureValue(GITHUB_COMMANDS.find((entry) => entry.id === id));
   void found.run({
-    threadId,
-    projectId: null,
     experimental_panel: experimental_makePanelController({ openTab: () => true }),
+    projectId: null,
+    threadId,
   });
 }
 
@@ -356,44 +356,44 @@ describe("PR panel palette commands", () => {
 });
 
 const openPr = (refreshedAt: number): InsightResult => ({
-  kind: "ok",
-  refreshedAt,
   error: null,
   insight: {
-    pr: {
-      number: 42,
-      title: "Split the panel",
-      state: "open",
-      url: "https://github.com/o/r/pull/42",
-      headOid: "def456",
-      headRefName: "feature",
-      headOwner: null,
-      isCrossRepository: false,
-      baseRefName: "main",
-      author: "koenvg",
-      additions: 1,
-      deletions: 0,
-      changedFiles: 1,
-    },
+    autoMergeAction: { kind: "none" },
+    blockers: [],
+    canUpdateBranch: false,
+    checks: [],
     mergeAction: { kind: "none" },
     mergeQueue: null,
-    autoMergeAction: { kind: "none" },
-    canUpdateBranch: false,
-    blockers: [],
+    pr: {
+      additions: 1,
+      author: "koenvg",
+      baseRefName: "main",
+      changedFiles: 1,
+      deletions: 0,
+      headOid: "def456",
+      headOwner: null,
+      headRefName: "feature",
+      isCrossRepository: false,
+      number: 42,
+      state: "open",
+      title: "Split the panel",
+      url: "https://github.com/o/r/pull/42",
+    },
     reviewers: [],
-    checks: [],
   },
+  kind: "ok",
+  refreshedAt,
 });
 
 const timelineOf = (events: TimelineEvent[]): TimelineResult => ({
-  kind: "ok",
-  prNodeId: "PR_1",
-  description: { body: "", author: "koenvg", at: "2026-10-01T09:00:00Z" },
-  locked: false,
-  viewerCanUpdate: true,
+  description: { at: "2026-10-01T09:00:00Z", author: "koenvg", body: "" },
   events,
-  olderCursor: null,
+  kind: "ok",
+  locked: false,
   newCommentIds: [],
+  olderCursor: null,
+  prNodeId: "PR_1",
+  viewerCanUpdate: true,
 });
 
 function timelineReads(slot: Slot) {
@@ -409,8 +409,8 @@ describe("PR panel Overview conversation", () => {
             ...pr,
             insight: {
               ...pr.insight,
-              pr: { ...pr.insight.pr, changedFiles: 18 },
               blockers: [{ code: "unresolved_threads", text: "1 unresolved thread" }],
+              pr: { ...pr.insight.pr, changedFiles: 18 },
             },
           }
         : pr;
@@ -444,15 +444,15 @@ describe("PR panel Overview conversation", () => {
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:top");
     const slot = renderPanel("thr_1", {
       getInsight: () => openPr(1),
-      getTimeline: () => ({
-        ...timelineOf([]),
-        description: { body: `| ${image(src)} |`, author: "koenvg", at: "2026-10-01T09:00:00Z" },
-      }),
       getPrBodyImage: () => ({
-        kind: "ready",
         content: "iVBORw0KGgoAAAAA",
+        kind: "ready",
         mime: "image/png",
         sizeBytes: 12,
+      }),
+      getTimeline: () => ({
+        ...timelineOf([]),
+        description: { at: "2026-10-01T09:00:00Z", author: "koenvg", body: `| ${image(src)} |` },
       }),
     });
 
@@ -465,11 +465,11 @@ describe("PR panel Overview conversation", () => {
         .map((call) => call.input),
     ).toEqual([
       {
-        threadId: "thr_1",
         owner: "collibra",
+        path: "ac-image-AC-1-1-top.png",
         repo: "frontend",
         sha,
-        path: "ac-image-AC-1-1-top.png",
+        threadId: "thr_1",
       },
     ]);
   });
@@ -503,44 +503,44 @@ describe("PR panel Overview conversation", () => {
 });
 
 const reviewComment = (id: string) => ({
-  id,
   author: "bob",
   avatarUrl: null,
   body: `comment ${id}`,
   createdAt: "2026-10-01T10:00:00Z",
-  url: `https://github.com/o/r/pull/42#discussion_${id}`,
   diffHunk: "@@ -1 +1 @@",
+  id,
+  url: `https://github.com/o/r/pull/42#discussion_${id}`,
 });
 
 const outdatedThread = (id: string, commentId: string, resolved: boolean): ReviewThread => ({
-  id,
-  resolved,
-  outdated: true,
-  path: "src/a.ts",
-  line: null,
-  originalLine: 1,
-  side: "RIGHT",
   comments: [reviewComment(commentId)],
   hasMoreComments: false,
+  id,
+  line: null,
+  originalLine: 1,
+  outdated: true,
+  path: "src/a.ts",
+  resolved,
+  side: "RIGHT",
 });
 
 const bobReview: TimelineEvent = {
-  kind: "review",
-  id: "R1",
   actor: "bob",
   at: "2026-10-01T10:00:00Z",
-  state: "changes_requested",
   body: "Split this",
-  url: "https://github.com/o/r/pull/42#pullrequestreview-1",
-  inlineCount: 2,
+  id: "R1",
   inlineCommentIds: ["C2", "C3"],
+  inlineCount: 2,
+  kind: "review",
+  state: "changes_requested",
+  url: "https://github.com/o/r/pull/42#pullrequestreview-1",
 };
 
 function renderWithReview(threads: ReviewThread[]) {
   return renderPanel("thr_1", {
     getInsight: () => openPr(1),
+    getReview: () => ({ ...emptyReview, threads: { outdated: threads, placed: [] } }),
     getTimeline: () => timelineOf([bobReview]),
-    getReview: () => ({ ...emptyReview, threads: { placed: [], outdated: threads } }),
   });
 }
 

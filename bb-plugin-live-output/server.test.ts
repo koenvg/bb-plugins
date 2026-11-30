@@ -24,32 +24,32 @@ describe("public plugin boundary", () => {
     vi.useFakeTimers();
     vi.setSystemTime(100_000);
     const thread = makeThreadResponse({
-      id: "thr_a",
-      updatedAt: 90_000,
       createdAt: 90_000,
+      id: "thr_a",
       status: "idle",
+      updatedAt: 90_000,
     });
     const host = createFakePluginHost({
       pluginId: "live-output",
       sdk: {
         threads: {
-          list: async () => [],
           events: {
             list: async (args) =>
               args.afterSeq
                 ? []
                 : [
                     {
-                      id: "event_1",
-                      threadId: "thr_a",
-                      seq: 1,
                       createdAt: 101_100,
+                      data: { delta: "é🙂", itemId: "item_a", providerThreadId: "provider_a" },
+                      id: "event_1",
                       scope: { kind: "turn", turnId: "turn_a" },
+                      seq: 1,
+                      threadId: "thr_a",
                       type: "item/agentMessage/delta",
-                      data: { providerThreadId: "provider_a", itemId: "item_a", delta: "é🙂" },
                     },
                   ],
           },
+          list: async () => [],
         },
       },
     });
@@ -62,21 +62,21 @@ describe("public plugin boundary", () => {
     const service = host.harness.behavior.runService("observe-output");
     await vi.advanceTimersByTimeAsync(1000);
     await host.harness.behavior.emitThreadEvent("experimental_thread.events", {
-      thread,
       sequence: 1,
+      thread,
     });
     await host.harness.behavior.emitThreadEvent("experimental_thread.events", {
-      thread,
       sequence: 1,
+      thread,
     });
     await vi.advanceTimersByTimeAsync(1000);
     const response = await host.harness.behavior.callRpc("snapshot");
     expect(response).toMatchObject({
       coverage: "live",
-      totalBytes: 6,
       deltas: 1,
       rawBytesPerSecond: 6,
       smoothBytesPerSecond: 0.2,
+      totalBytes: 6,
     });
     expect(snapshotSchema.safeParse(response).success).toBe(true);
     await expect(host.harness.behavior.callRpc("snapshot", { bad: true })).rejects.toMatchObject({
@@ -112,7 +112,7 @@ describe("public plugin boundary", () => {
     await vi.advanceTimersByTimeAsync(0);
     const snapshot = await host.harness.behavior.callRpc("snapshot");
     expect(snapshotSchema.parse(snapshot).recentFailures).toEqual([
-      { operation: "threads.list", category: "read-error", at: 100_000 },
+      { at: 100_000, category: "read-error", operation: "threads.list" },
     ]);
     expect(JSON.stringify(snapshot)).not.toContain("private-transcript-secret");
     expect(host.harness.inspection.logEntries).toEqual([]);
@@ -123,13 +123,14 @@ describe("public plugin boundary", () => {
   it("does not resurrect an unknown deleted thread from an in-flight discovery page", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(100_000);
-    const thread = makeThreadResponse({ id: "thr_deleted", createdAt: 90_000, updatedAt: 90_000 });
+    const thread = makeThreadResponse({ createdAt: 90_000, id: "thr_deleted", updatedAt: 90_000 });
     let release!: (rows: ThreadListResult) => void;
     let first = true;
     const host = createFakePluginHost({
       pluginId: "live-output",
       sdk: {
         threads: {
+          events: { list: async () => [] },
           list: async () => {
             if (!first) {
               return [];
@@ -139,7 +140,6 @@ describe("public plugin boundary", () => {
               release = resolve;
             });
           },
-          events: { list: async () => [] },
         },
       },
     });
@@ -173,9 +173,9 @@ describe("public plugin boundary", () => {
     ]);
     await vi.advanceTimersByTimeAsync(3000);
     expect(await host.harness.behavior.callRpc("snapshot")).toMatchObject({
+      coverage: "live",
       threadsDiscovered: 0,
       totalBytes: 0,
-      coverage: "live",
     });
     expect(host.harness.inspection.sdk.callsTo("threads.events.list")).toHaveLength(0);
     await host.harness.lifecycle.dispose();
