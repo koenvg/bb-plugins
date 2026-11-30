@@ -5,7 +5,7 @@ import { ULID_PATTERN } from "../shared/contract";
 export const WEBHOOKS_CHANGED = "webhooks:changed";
 export const WEBHOOK_NAME_MAX_LENGTH = 80;
 
-export const endpointId = z.string().regex(/^wh_[a-f0-9]{32}$/);
+export const endpointId = z.string().regex(/^wh_[a-f0-9]{32}$/u);
 export const scopeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("global") }).strict(),
   z.object({ kind: z.literal("tracker"), projectId: z.string().regex(ULID_PATTERN) }).strict(),

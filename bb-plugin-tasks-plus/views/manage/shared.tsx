@@ -21,12 +21,12 @@ export const DEFAULT_COLOR = COLOR_PALETTE[0].value;
 export const derivePrefix = function derivePrefix(name: string): string {
   const words = name
     .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, " ")
+    .replaceAll(/[^A-Z0-9]+/gu, " ")
     .split(" ")
     .filter(Boolean);
   const raw =
     words.length >= 2 ? words.map((word) => word[0]).join("") : (words[0] ?? "").slice(0, 3);
-  return raw.replace(/^[0-9]+/, "").slice(0, 10);
+  return raw.replace(/^[0-9]+/u, "").slice(0, 10);
 };
 
 export const describeCreateProjectError = function describeCreateProjectError(
@@ -79,12 +79,15 @@ export const ColorSwatchPicker = ({
               onChange(swatch.value, "activate");
               return;
             }
-            const step =
-              event.key === "ArrowRight" || event.key === "ArrowDown"
-                ? 1
-                : event.key === "ArrowLeft" || event.key === "ArrowUp"
-                  ? -1
-                  : 0;
+            const step = (() => {
+              if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+                return 1;
+              }
+              if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+                return -1;
+              }
+              return 0;
+            })();
             if (step === 0 || event.currentTarget.matches(":disabled")) {
               return;
             }

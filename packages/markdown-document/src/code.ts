@@ -58,7 +58,7 @@ const passiveTokens = function passiveTokens(input: unknown): PassiveTokens {
           children: children.nodes,
           properties: {
             className: Array.isArray(classes)
-              ? classes.filter((value) => typeof value === "string" && /^[a-z-]+$/.test(value))
+              ? classes.filter((value) => typeof value === "string" && /^[a-z-]+$/u.test(value))
               : [],
           },
           tagName: "span",
@@ -80,11 +80,11 @@ export const boundedCode = function boundedCode() {
       if (node.tagName !== "pre" || node.children.length !== 1) {
         return;
       }
-      const code = node.children[0];
+      const [code] = node.children;
       if (code?.type !== "element" || code.tagName !== "code" || code.children.length !== 1) {
         return;
       }
-      const value = code.children[0];
+      const [value] = code.children;
       if (value?.type !== "text") {
         return;
       }
@@ -103,7 +103,7 @@ export const boundedCode = function boundedCode() {
           code.children = tokens.nodes;
         }
       } catch {
-        return;
+        // Leave the original code as plain text if highlighting fails.
       }
     });
   };

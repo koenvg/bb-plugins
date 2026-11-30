@@ -170,8 +170,12 @@ const Fixture = () => {
       entry.title.toLowerCase().includes(query.toLowerCase()),
   );
   const select = () => {
-    const command = matches[0];
-    pendingRunRef.current = command ? () => void command.run(context) : null;
+    const [command] = matches;
+    pendingRunRef.current = command
+      ? () => {
+          command.run(context);
+        }
+      : null;
     setOpen(false);
   };
   const handoff = () => {

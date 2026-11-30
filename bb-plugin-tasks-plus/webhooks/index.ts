@@ -84,9 +84,12 @@ const validUrl = function validUrl(value: string): boolean {
     return (
       Buffer.byteLength(value) <= 2048 &&
       !/\s/u.test(value) &&
-      !Array.from(value).some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127) &&
-      /^https?:\/\//i.test(value) &&
-      !/^https?:\/\/[^/?#]*@/i.test(value) &&
+      ![...value].some((character) => {
+        const codePoint = character.codePointAt(0) ?? Infinity;
+        return codePoint < 32 || codePoint === 127;
+      }) &&
+      /^[Hh][Tt][Tt][Pp][Ss]?:\/\//u.test(value) &&
+      !/^[Hh][Tt][Tt][Pp][Ss]?:\/\/[^/?#]*@/u.test(value) &&
       (url.protocol === "http:" || url.protocol === "https:") &&
       Boolean(url.hostname) &&
       !url.username &&
@@ -103,7 +106,7 @@ const inputSchema = z
       .string()
       .min(1)
       .max(4096)
-      .regex(/^[\x20-\x7e]+$/)
+      .regex(/^[\u0020-\u007E]+$/u)
       .refine((value) => value === value.trim())
       .optional(),
     url: z.string().refine(validUrl),
@@ -160,19 +163,16 @@ const summary = function summary(endpoint: Endpoint): EndpointSummary {
   };
 };
 const encode = function encode(event: TaskCreatedEvent): string {
-  switch (event.event) {
-    case "task.created":
-      return JSON.stringify(
-        Object.fromEntries([
-          ["event", event.event],
-          ["key", event.key],
-          ["project", event.project],
-          ["title", event.title],
-          ["createdAt", event.createdAt],
-          ["test", event.test],
-        ]),
-      );
-  }
+  return JSON.stringify(
+    Object.fromEntries([
+      ["event", event.event],
+      ["key", event.key],
+      ["project", event.project],
+      ["title", event.title],
+      ["createdAt", event.createdAt],
+      ["test", event.test],
+    ]),
+  );
 };
 
 export const createWebhooks = async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
@@ -387,7 +387,10 @@ export const createWebhooks = async function createWebhooks(bb: BbPluginApi): Pr
       }
     },
     pump(): void {
-      while (!disposed && active < CONCURRENCY && ready.length) {
+      while (active < CONCURRENCY && ready.length) {
+        if (disposed) {
+          break;
+        }
         const job = ready.shift();
         if (!job) {
           throw new Error("Delivery queue is empty");
@@ -405,11 +408,15 @@ export const createWebhooks = async function createWebhooks(bb: BbPluginApi): Pr
       Buffer.byteLength(body) +
       Buffer.byteLength(endpoint.url) +
       Buffer.byteLength(endpoint.authorization ?? "");
-    const code = disposed
-      ? "disposed"
-      : jobs.size >= MAX_JOBS || pendingBytes + bytes > MAX_JOB_BYTES
-        ? "queue_full"
-        : null;
+    const code = (() => {
+      if (disposed) {
+        return "disposed";
+      }
+      if (jobs.size >= MAX_JOBS || pendingBytes + bytes > MAX_JOB_BYTES) {
+        return "queue_full";
+      }
+      return null;
+    })();
     if (code) {
       const outcome = { attempts: 0, code } as const;
       report(endpoint, outcome);
@@ -446,15 +453,16 @@ export const createWebhooks = async function createWebhooks(bb: BbPluginApi): Pr
     }
   };
   return {
-    create(scope, json) {
+    create(draftScope, json) {
       return mutate((document) => {
         let input: z.infer<typeof createInput>;
+        let scope: Endpoint["scope"];
         try {
           if (Buffer.byteLength(json) > 8192) {
             throw new Error("Webhook input is too large");
           }
           input = createInput.parse(JSON.parse(json));
-          scope = scopeSchema.parse(scope);
+          scope = scopeSchema.parse(draftScope);
         } catch {
           throw new WebhookError("invalid_input");
         }

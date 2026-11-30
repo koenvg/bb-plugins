@@ -31,12 +31,12 @@ test("timing reserves a full idle threshold, sweep delay, proof, signal arm and 
 
 test("the recorded late control plan is rejected without extending target expiry", () => {
   const plan = timing();
-  plan.targetStartMs = 1791202866712;
-  plan.childExpiryMs = 1791205386712;
-  plan.controlStartMs = 1791203481103;
-  plan.controlIdleByMs = 1791203489317;
-  plan.phaseDeadlineMs = 1791206989432;
-  assert.throws(() => validateSweepTiming(plan), /INFEASIBLE_SWEEP_WINDOW/);
+  plan.targetStartMs = 1_791_202_866_712;
+  plan.childExpiryMs = 1_791_205_386_712;
+  plan.controlStartMs = 1_791_203_481_103;
+  plan.controlIdleByMs = 1_791_203_489_317;
+  plan.phaseDeadlineMs = 1_791_206_989_432;
+  assert.throws(() => validateSweepTiming(plan), /INFEASIBLE_SWEEP_WINDOW/u);
 });
 
 const ownedScope = function ownedScope() {
@@ -216,8 +216,8 @@ test("a simulated authenticated sweep arms before one signal and stops the targe
 });
 
 const stoppedClock = function stoppedClock() {
-  let now = 0;
   let next = 0;
+  let now = 0;
   const timers = new Map();
   return {
     advance: (ms) => {
@@ -270,7 +270,7 @@ test("adapter errors cannot publish private raw text in the failure category", a
 
 for (const field of ["proofBudgetMs", "armBudgetMs", "completionBudgetMs"]) {
   test(`a zero ${field} does not waive a required operation budget`, () => {
-    assert.throws(() => validateSweepTiming({ ...timing(), [field]: 0 }), /INVALID_SWEEP_TIMING/);
+    assert.throws(() => validateSweepTiming({ ...timing(), [field]: 0 }), /INVALID_SWEEP_TIMING/u);
   });
 }
 
@@ -304,7 +304,7 @@ test("a new queued message after cleanup prevents archive, even though cleanup h
         status: "idle",
       },
     });
-  await assert.rejects(controller.archive(), /PRE_ARCHIVE_ABSENCE_UNPROVED/);
+  await assert.rejects(controller.archive(), /PRE_ARCHIVE_ABSENCE_UNPROVED/u);
   assert.deepEqual(f.effects.archives, []);
 });
 
@@ -397,7 +397,7 @@ test("incomplete source coverage cannot be replaced by a contiguous prefix", asy
 test("child expiry must leave the full normal-completion budget before target cutoff", () => {
   assert.throws(
     () => validateSweepTiming({ ...timing(), childExpiryMs: 3_660_000 }),
-    /INFEASIBLE_SWEEP_WINDOW/,
+    /INFEASIBLE_SWEEP_WINDOW/u,
   );
 });
 
@@ -412,7 +412,7 @@ test("a normal-looking result received before a signal cannot be treated as inte
 test("temporary log append reaches the coordinator and writes only the new owned fixture file", async (t) => {
   const fs = await import("node:fs");
   const os = await import("node:os");
-  const path = await import("node:path");
+  const { default: path } = await import("node:path");
   const { openSweepLog } = await import("./sweep-log.mjs");
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "bbp135-pipeline-"));
   t.after(() => fs.rmSync(directory, { force: true, recursive: true }));
@@ -433,10 +433,10 @@ test("temporary log append reaches the coordinator and writes only the new owned
   t.after(observer.close);
   const controller = f.coordinator();
   const action = observer.receipt.then(controller.run);
-  fs.appendFileSync(file, f.release.raw + "\n");
+  fs.appendFileSync(file, `${f.release.raw}\n`);
   const result = await action;
   assert.equal(result.passed, true);
-  assert.equal(fs.readFileSync(signalFile, "utf8"), "owned-signal-nonce");
+  assert.equal(fs.readFileSync(signalFile, "utf-8"), "owned-signal-nonce");
   const audit = await controller.archive();
   assert.deepEqual(audit.queue, []);
   assert.deepEqual(f.effects.archives, ["thr_target"]);
@@ -449,7 +449,7 @@ test("a still-running owned signal guard cannot pass cleanup or permit archive",
   const controller = f.coordinator();
   const result = await controller.run(f.release);
   assert.equal(result.passed, false);
-  await assert.rejects(controller.archive(), /PRE_ARCHIVE_ABSENCE_UNPROVED/);
+  await assert.rejects(controller.archive(), /PRE_ARCHIVE_ABSENCE_UNPROVED/u);
   assert.deepEqual(f.effects.archives, []);
 });
 
@@ -467,7 +467,7 @@ for (const reply of [undefined, null, false, {}, { pid: 800, type: "armed" }]) {
     const result = await controller.run(f.release);
     assert.equal(result.failure, "SIGNAL_GUARD_UNPROVED");
     assert.equal(result.cleanup, "absence-unproved");
-    await assert.rejects(controller.archive(), /PRE_ARCHIVE_ABSENCE_UNPROVED/);
+    await assert.rejects(controller.archive(), /PRE_ARCHIVE_ABSENCE_UNPROVED/u);
     assert.deepEqual(f.effects.archives, []);
   });
 }

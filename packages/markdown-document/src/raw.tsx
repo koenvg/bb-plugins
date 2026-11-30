@@ -30,7 +30,7 @@ export const RawDocument = ({
     if (!annotations && rangeStart === undefined) {
       return null;
     }
-    const lines = sourceLines.lines;
+    const { lines } = sourceLines;
     const size = Math.ceil(lines.length / 128);
     const boundaries = new Set([0, lines.length]);
     if (lines.at(-1) === "") {
@@ -44,7 +44,7 @@ export const RawDocument = ({
       boundaries.add(rangeStart);
       boundaries.add(rangeEnd);
     }
-    const ordered = [...boundaries].sort((a, b) => a - b);
+    const ordered = [...boundaries].toSorted((a, b) => a - b);
     return ordered.slice(1).map((end, index) => {
       const start = ordered[index];
       if (start === undefined) {
@@ -54,9 +54,10 @@ export const RawDocument = ({
     });
   }, [sourceLines, annotations, rangeStart, rangeEnd]);
   useEffect(() => {
-    const range = sourceLines.target(request);
+    const sourceRange = sourceLines.target(request);
     const target =
-      range && raw.current?.querySelector<HTMLElement>(`[data-source-line="${range.start}"]`);
+      sourceRange &&
+      raw.current?.querySelector<HTMLElement>(`[data-source-line="${sourceRange.start}"]`);
     if (target) {
       reveal(target);
     }

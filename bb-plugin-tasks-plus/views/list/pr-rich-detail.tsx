@@ -3,7 +3,7 @@ import type { WorkPr } from "./pr-presentation.js";
 
 /** Only normalized evidence reaches presentation. No SDK or producer parsing in rows. */
 export const PrRichDetail = ({ pr }: { pr: WorkPr }) => {
-  const rich = pr.rich;
+  const { rich } = pr;
   const usable = ["available", "incomplete"].includes(pr.details);
   const terminal = pr.state === "merged" || pr.state === "closed";
   return (
@@ -43,7 +43,7 @@ export const PrRichDetail = ({ pr }: { pr: WorkPr }) => {
             <>
               <p>
                 Merge queue: {rich.queue.state}
-                {rich.queue.position !== null ? ` · Position ${rich.queue.position}` : ""}
+                {rich.queue.position === null ? "" : ` · Position ${rich.queue.position}`}
               </p>
               <p>Reported queue evidence: {rich.queue.reported}</p>
             </>

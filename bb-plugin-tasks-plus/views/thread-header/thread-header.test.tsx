@@ -67,7 +67,9 @@ const Probe = ({ threadIds, onData }: ProbeProps) => {
             data-thread={id}
             data-icon={item.icon}
             title={item.detail}
-            onClick={() => void item.run({ requestRename: () => {} })}
+            onClick={() => {
+              item.run({ requestRename: () => {} });
+            }}
           >
             {item.label}
           </button>
@@ -152,8 +154,8 @@ describe("Thread header task action", () => {
       const probe = setup(() => ({ tasks: [done, laterTask] }), ["A"], accepted);
       const button = await probe.slot.findByRole("button", { name: "ABC-12 Done +1" });
       expect(button.getAttribute("title")).toBe("Show the task chip");
-      expect(button.getAttribute("data-icon")).toBe("ListTodo");
-      expect(probe.slot.queryByText(/ABC-15/)).toBeNull();
+      expect(button.dataset.icon).toBe("ListTodo");
+      expect(probe.slot.queryByText(/ABC-15/u)).toBeNull();
       fireEvent.click(button);
       const options = {
         params: { taskKey: "ABC-12" },
@@ -191,7 +193,7 @@ describe("Thread header task action", () => {
     await waitFor(() => expect(slot.queryByRole("button")).toBeNull());
     expect(current().get("A")).toEqual([]);
     expect(slot.inspection.rpcCalls.map(({ method }) => method)).toEqual(
-      Array(4).fill("getTasksForThread"),
+      Array.from({ length: 4 }, () => "getTasksForThread"),
     );
   });
 
@@ -202,7 +204,17 @@ describe("Thread header task action", () => {
         if (phase === 2 || (phase === 1 && id === "A")) {
           throw new Error("offline");
         }
-        return { tasks: id === "A" ? [reviewTask] : phase === 1 ? [] : [laterTask] };
+        return {
+          tasks: (() => {
+            if (id === "A") {
+              return [reviewTask];
+            }
+            if (phase === 1) {
+              return [];
+            }
+            return [laterTask];
+          })(),
+        };
       },
       ["A", "B"],
     );
@@ -238,12 +250,15 @@ describe("Thread header task action", () => {
     const pendingC = deferred();
     let phase = 0;
     const probe = setup(
-      (id) =>
-        phase === 0
-          ? { tasks: id === "A" ? [reviewTask] : [laterTask] }
-          : id === "B"
-            ? pendingB.promise
-            : pendingC.promise,
+      (id) => {
+        if (phase === 0) {
+          return { tasks: id === "A" ? [reviewTask] : [laterTask] };
+        }
+        if (id === "B") {
+          return pendingB.promise;
+        }
+        return pendingC.promise;
+      },
       ["A", "B"],
     );
     await waitFor(() => expect(probe.current().size).toBe(2));

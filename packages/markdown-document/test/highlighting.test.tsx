@@ -40,11 +40,9 @@ describe("public fence highlighting", () => {
     ["JS", 'const value = "fulfilled";', "keyword", "const"],
   ])("highlights explicit %s without changing text", (label, body, token, expected) => {
     const code = fence(label, body);
-    expect(code.textContent).toBe(body + "\n");
+    expect(code.textContent).toBe(`${body}\n`);
     expect(code.querySelector(`.token.${token}`)?.textContent).toBe(expected);
-    expect(Array.from(code.querySelectorAll("*")).every((node) => node.tagName === "SPAN")).toBe(
-      true,
-    );
+    expect([...code.querySelectorAll("*")].every((node) => node.tagName === "SPAN")).toBe(true);
   });
 
   it.each(["unknown", "", "toString", "__proto__"])("leaves %s plain", (label) => {
@@ -54,10 +52,10 @@ describe("public fence highlighting", () => {
   });
 
   it.each([
-    [20480, false],
-    [20481, false],
-    [20480, true],
-    [20481, true],
+    [20_480, false],
+    [20_481, false],
+    [20_480, true],
+    [20_481, true],
   ])("bounds %i rendered UTF-8 bytes, multibyte %s", (bytes, multibyte) => {
     const prefix = 'const value = "';
     const suffix = '";\n';
@@ -73,7 +71,7 @@ describe("public fence highlighting", () => {
         .byteLength,
     ).toBe(bytes);
     expect(code.textContent).toBe(expected);
-    if (bytes === 20480) {
+    if (bytes === 20_480) {
       expect(code.querySelector(".token.keyword")?.textContent).toBe("const");
       expect(spy).toHaveBeenCalledOnce();
     } else {
@@ -86,10 +84,11 @@ describe("public fence highlighting", () => {
     const body =
       '\t{ "status": "fulfilled", "result": "inconclusive", "ok": true, "n": 12, "empty": null }  ';
     const code = fence("json", body);
-    expect(code.textContent).toBe(body + "\n");
-    expect(
-      Array.from(code.querySelectorAll(".token.string")).map((node) => node.textContent),
-    ).toEqual(['"fulfilled"', '"inconclusive"']);
+    expect(code.textContent).toBe(`${body}\n`);
+    expect([...code.querySelectorAll(".token.string")].map((node) => node.textContent)).toEqual([
+      '"fulfilled"',
+      '"inconclusive"',
+    ]);
     expect(code.querySelector(".token.boolean")?.textContent).toBe("true");
     expect(code.querySelector(".token.number")?.textContent).toBe("12");
     expect(code.querySelector(".token.null")?.textContent).toBe("null");
@@ -173,7 +172,7 @@ describe("public fence highlighting", () => {
               tagName: "span",
               type: "element",
             },
-            ...Array.from({ length: 16384 }, () => ({ type: "text", value: "" })),
+            ...Array.from({ length: 16_384 }, () => ({ type: "text", value: "" })),
           ];
         }
         return { children, type: "root" } as ReturnType<typeof refractor.highlight>;
@@ -187,7 +186,7 @@ describe("public fence highlighting", () => {
           view="preview"
         />,
       );
-      const [bad, good] = Array.from(container.querySelectorAll("pre code"));
+      const [bad, good] = [...container.querySelectorAll("pre code")];
       expect((bad ?? missingValue("Expected a non-null value")).textContent).toBe(
         "const bad = true;\n",
       );

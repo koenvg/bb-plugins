@@ -192,8 +192,7 @@ export const storeListPreference = function storeListPreference(
     if (existing?.isFutureVersion) {
       return;
     }
-    const scopes = { ...existing?.scopes };
-    scopes[scope] = sanitized;
+    const scopes = { ...existing?.scopes, [scope]: sanitized };
     const document: StoredDocumentV1 = {
       scopes,
       version: LIST_PREFERENCE_VERSION,

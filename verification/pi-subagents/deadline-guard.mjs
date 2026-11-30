@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { controlAction } from "./action-controller.mjs";
 
 const execFile = promisify(execute);
-const id = (value) => typeof value === "string" && /^thr_[a-z0-9]{1,64}$/.test(value);
+const id = (value) => typeof value === "string" && /^thr_[a-z0-9]{1,64}$/u.test(value);
 
 export const validatePlan = function validatePlan(p, now = Date.now()) {
   if (
@@ -14,29 +14,16 @@ export const validatePlan = function validatePlan(p, now = Date.now()) {
     !id(p.threadId) ||
     !id(p.ownerThreadId) ||
     p.threadId === p.ownerThreadId ||
-    !/^[0-9A-Z]{26}$/.test(p.approvalReference ?? "") ||
+    !/^[0-9A-Z]{26}$/u.test(p.approvalReference ?? "") ||
     !["native", "idle-control"].includes(p.caseKind) ||
-    !Number.isSafeInteger(p.phaseStartedAtMs) ||
-    p.phaseStartedAtMs < 0 ||
-    p.phaseStartedAtMs > p.startedAtMs ||
-    !Number.isSafeInteger(p.startedAtMs) ||
-    p.startedAtMs > now ||
-    !Number.isSafeInteger(p.limitMs) ||
-    p.limitMs <= 0 ||
-    p.limitMs > 2_147_483_647 ||
-    !Number.isSafeInteger(p.stopReserveMs) ||
-    p.stopReserveMs < 30_000 ||
-    p.stopReserveMs >= p.limitMs ||
-    !Number.isSafeInteger(p.phaseDeadlineMs) ||
-    p.startedAtMs + p.limitMs > p.phaseDeadlineMs ||
-    p.startedAtMs + p.limitMs - now <= p.stopReserveMs
+    !validTiming(p, now)
   ) {
     throw new Error("Missing fresh bounded plan or owned scope");
   }
   return p.startedAtMs + p.limitMs - now;
 };
 
-const textId = (value) => typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+const textId = (value) => typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/u.test(value);
 export const validBinding = function validBinding(p, scope, environmentId) {
   return Boolean(
     scope &&
@@ -103,7 +90,7 @@ export const stopOwnedThread = async function stopOwnedThread(p, api, signal) {
     throw new Error("Owned queue cleanup is unproved");
   }
 };
-const normalize = (value) => value.trim().replace(/\s+/g, " ");
+const normalize = (value) => value.trim().replaceAll(/\s+/gu, " ");
 
 export const processesAbsent = function processesAbsent(pids, rows) {
   if (!pids.size || typeof rows !== "string") {
@@ -111,7 +98,7 @@ export const processesAbsent = function processesAbsent(pids, rows) {
   }
   const seen = new Set();
   for (const line of rows.split("\n").filter((value) => value.trim())) {
-    const match = /^\s*(\d+)\s+(.+)$/.exec(line);
+    const match = /^\s*(?<pid>\d+)\s+(?<command>.+)$/u.exec(line);
     if (!match) {
       return false;
     }
@@ -133,6 +120,47 @@ const api = async (args, signal) => {
     timeout: 2000,
   });
   return JSON.parse(result.stdout);
+};
+
+const addPidReceipts = function addPidReceipts(pids, rows) {
+  if (!Array.isArray(rows) || !rows.length || rows.length > 32) {
+    throw new Error("Invalid PID receipt");
+  }
+  for (const row of rows) {
+    if (
+      !Number.isSafeInteger(row.pid) ||
+      row.pid <= 1 ||
+      typeof row.start !== "string" ||
+      !row.start ||
+      row.start.length > 100 ||
+      (pids.has(row.pid) && pids.get(row.pid) !== row.start)
+    ) {
+      throw new Error("PID identity changed");
+    }
+    pids.set(row.pid, row.start);
+    if (pids.size > 32) {
+      throw new Error("PID receipt bound exceeded");
+    }
+  }
+};
+
+const validTiming = function validTiming(p, now) {
+  return (
+    Number.isSafeInteger(p.phaseStartedAtMs) &&
+    p.phaseStartedAtMs >= 0 &&
+    p.phaseStartedAtMs <= p.startedAtMs &&
+    Number.isSafeInteger(p.startedAtMs) &&
+    p.startedAtMs <= now &&
+    Number.isSafeInteger(p.limitMs) &&
+    p.limitMs > 0 &&
+    p.limitMs <= 2_147_483_647 &&
+    Number.isSafeInteger(p.stopReserveMs) &&
+    p.stopReserveMs >= 30_000 &&
+    p.stopReserveMs < p.limitMs &&
+    Number.isSafeInteger(p.phaseDeadlineMs) &&
+    p.startedAtMs + p.limitMs <= p.phaseDeadlineMs &&
+    p.startedAtMs + p.limitMs - now > p.stopReserveMs
+  );
 };
 
 const run = async function run(p) {
@@ -166,27 +194,9 @@ const run = async function run(p) {
         if (scope || !validBinding(p, message.scope, thread.environmentId)) {
           throw new Error("Invalid session binding");
         }
-        scope = message.scope;
+        ({ scope } = message);
       } else if (message.type === "pids") {
-        if (!Array.isArray(message.pids) || !message.pids.length || message.pids.length > 32) {
-          throw new Error("Invalid PID receipt");
-        }
-        for (const row of message.pids) {
-          if (
-            !Number.isSafeInteger(row.pid) ||
-            row.pid <= 1 ||
-            typeof row.start !== "string" ||
-            !row.start ||
-            row.start.length > 100 ||
-            (pids.has(row.pid) && pids.get(row.pid) !== row.start)
-          ) {
-            throw new Error("PID identity changed");
-          }
-          pids.set(row.pid, row.start);
-          if (pids.size > 32) {
-            throw new Error("PID receipt bound exceeded");
-          }
-        }
+        addPidReceipts(pids, message.pids);
       } else if (message.type === "complete") {
         finish(message);
       } else {
@@ -263,7 +273,7 @@ const run = async function run(p) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (process.argv[2] === "--run" && process.argv.length === 4) {
     try {
-      await run(JSON.parse(await readFile(process.argv[3], "utf8")));
+      await run(JSON.parse(await readFile(process.argv[3], "utf-8")));
     } catch {
       console.error("Deadline guard failed. Retain evidence and perform scoped cleanup.");
       process.exitCode = 1;

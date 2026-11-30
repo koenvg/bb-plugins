@@ -3,9 +3,9 @@ import { remoteOrigin } from "./fixture-origin";
 
 test("native external anchor modifiers reach a browser-owned page", async ({ page, context }) => {
   await page.goto("/tests/preview.html");
-  await page.evaluate((remoteOrigin) => {
+  await page.evaluate((previewOrigin) => {
     const anchor = document.createElement("a");
-    anchor.href = `${remoteOrigin}/tests/native-destination.html`;
+    anchor.href = `${previewOrigin}/tests/native-destination.html`;
     anchor.textContent = "Native diagnostic";
     document.body.append(anchor);
   }, remoteOrigin);

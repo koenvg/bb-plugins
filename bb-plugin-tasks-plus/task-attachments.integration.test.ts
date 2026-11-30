@@ -1,5 +1,5 @@
 import { fail as missingValue } from "node:assert/strict";
-import { dirname, join } from "node:path";
+import nodePath from "node:path";
 import { readFile, stat } from "node:fs/promises";
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { describe, expect, it, vi } from "vitest";
@@ -7,6 +7,8 @@ import { createStore, registerTasksApi } from "./api";
 import { registerAttachments, saveAttachmentFromBytes } from "./attachments";
 import { registerTasksCli } from "./cli";
 import { registerDelegation } from "./delegate";
+
+const { dirname, join } = nodePath;
 
 const setup = async function setup(fileCount = 100) {
   const { bb, harness } = createFakePluginHost({
@@ -80,7 +82,7 @@ const setup = async function setup(fileCount = 100) {
 const attachmentQueries = function attachmentQueries(prepare: { mock: { calls: unknown[][] } }) {
   return prepare.mock.calls
     .map(([sql]) => String(sql))
-    .filter((sql) => /FROM attachments/i.test(sql));
+    .filter((sql) => /FROM attachments/iu.test(sql));
 };
 
 describe("complete task attachment enumeration", () => {
@@ -91,8 +93,8 @@ describe("complete task attachment enumeration", () => {
       expect(store.tasks.listTaskAttachments(task.id)).toEqual(metadata);
       const queries = attachmentQueries(prepare);
       expect(queries).toHaveLength(1);
-      expect(queries[0]).not.toMatch(/comment/i);
-      expect(queries[0]).not.toMatch(/blob_path|SELECT \*/i);
+      expect(queries[0]).not.toMatch(/comment/iu);
+      expect(queries[0]).not.toMatch(/blob_path|SELECT \*/iu);
       const plan = bb.storage
         .database()
         .prepare<[string], { detail: string }>(`EXPLAIN QUERY PLAN ${queries[0]}`)
@@ -103,7 +105,7 @@ describe("complete task attachment enumeration", () => {
       prepare.mockClear();
       expect(store.tasks.listTaskAttachments(task.id, { includeBlobPath: true })).toEqual(expected);
       expect(attachmentQueries(prepare)).toHaveLength(1);
-      expect(attachmentQueries(prepare)[0]).toMatch(/blob_path/i);
+      expect(attachmentQueries(prepare)[0]).toMatch(/blob_path/iu);
       expect(store.tasks.listTaskAttachments("missing")).toEqual([]);
     } finally {
       await harness.dispose();
@@ -120,7 +122,7 @@ describe("complete task attachment enumeration", () => {
         expect(result.exitCode).toBe(0);
         expect(JSON.parse(result.stdout).attachments).toEqual(metadata);
         expect(attachmentQueries(prepare)).toHaveLength(1);
-        expect(attachmentQueries(prepare)[0]).not.toMatch(/blob_path|SELECT \*/i);
+        expect(attachmentQueries(prepare)[0]).not.toMatch(/blob_path|SELECT \*/iu);
       } finally {
         await harness.dispose();
       }
@@ -152,7 +154,7 @@ describe("complete task attachment enumeration", () => {
         expect(prompt).not.toContain(attachment.blobPath);
       }
       expect(attachmentQueries(prepare)).toHaveLength(1);
-      expect(attachmentQueries(prepare)[0]).not.toMatch(/blob_path|SELECT \*/i);
+      expect(attachmentQueries(prepare)[0]).not.toMatch(/blob_path|SELECT \*/iu);
     } finally {
       await harness.dispose();
     }
@@ -194,7 +196,7 @@ describe("complete task attachment enumeration", () => {
           expect(store.tasks.getAttachment(attachment.id)).toEqual(attachment);
           const result2 = await stat(join(dirname(database.file), attachment.blobPath));
           expect(result2.isFile()).toBe(true);
-          expect(await readFile(join(dirname(database.file), attachment.blobPath), "utf8")).toBe(
+          expect(await readFile(join(dirname(database.file), attachment.blobPath), "utf-8")).toBe(
             attachment.fileName,
           );
         });

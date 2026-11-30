@@ -41,8 +41,8 @@ describe("applyEdit / editedTasks", () => {
     expect(editedTasks(tasks, empty)).not.toBe(tasks);
     const entries = beginEdit(empty, "T1", { status: "done" }, 1);
     const result = editedTasks(tasks, entries);
-    expect(result.find((task) => task.id === "T1")?.status).toBe("done");
-    expect(result.find((task) => task.id === "T2")).toBe(tasks[1]);
+    expect(result.find((candidateTask) => candidateTask.id === "T1")?.status).toBe("done");
+    expect(result.find((candidateTask) => candidateTask.id === "T2")).toBe(tasks[1]);
   });
 
   it("discards the previous destination position before another status move", () => {
@@ -59,7 +59,10 @@ describe("applyEdit / editedTasks", () => {
       task({ id: "T1", position: 100, status: "done" }),
     );
     entries = beginEdit(entries, "T1", { status: "canceled" }, 2);
-    expect(editedTasks(tasks, entries).map((task) => task.id)).toEqual(["T2", "T1"]);
+    expect(editedTasks(tasks, entries).map((candidateTask) => candidateTask.id)).toEqual([
+      "T2",
+      "T1",
+    ]);
   });
 
   it("keeps destination placement when the saved position equals the old position", () => {
@@ -72,7 +75,10 @@ describe("applyEdit / editedTasks", () => {
       ...(tasks[0] ?? missingValue("Expected tasks[0]")),
       status: "done",
     });
-    expect(editedTasks(tasks, entries).map((task) => task.id)).toEqual(["T2", "T1"]);
+    expect(editedTasks(tasks, entries).map((candidateTask) => candidateTask.id)).toEqual([
+      "T2",
+      "T1",
+    ]);
   });
 });
 

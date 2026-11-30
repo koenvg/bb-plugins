@@ -28,7 +28,7 @@ describe("task duration strip", () => {
   ])("formats %i elapsed milliseconds as %s", (milliseconds, compact, accessible) => {
     render(<TaskDurationStrip duration={{ ...completed, milliseconds }} pendingStatus={false} />);
     expect(screen.getByText(compact).getAttribute("aria-label")).toBe(accessible);
-    expect(screen.getByText(/First start to last done/).textContent).toContain(
+    expect(screen.getByText(/First start to last done/u).textContent).toContain(
       "Includes review time and the reopened period.",
     );
   });
@@ -42,7 +42,7 @@ describe("task duration strip", () => {
     );
     expect(screen.getByText("2d 8h")).toBeTruthy();
     expect(screen.getByText("Interrupted")).toBeTruthy();
-    expect(screen.getByText(/Returned to todo or backlog after starting/).textContent).toContain(
+    expect(screen.getByText(/Returned to todo or backlog after starting/u).textContent).toContain(
       "Excluded from median and average.",
     );
   });

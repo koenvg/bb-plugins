@@ -114,7 +114,7 @@ describe("list keyboard navigation", () => {
   );
   it("leaves Enter alone when no row has focus", async () => {
     const slot = render();
-    const button = await slot.findByRole("button", { name: /new task/i });
+    const button = await slot.findByRole("button", { name: /new task/iu });
     button.focus();
     expect(fireEvent.keyDown(button, { key: "Enter" })).toBe(true);
     expect(slot.inspection.navigateCalls).toEqual([]);

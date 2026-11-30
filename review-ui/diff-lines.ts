@@ -6,7 +6,7 @@ export interface DiffLines {
   contextOldToNew: Map<number, number>;
 }
 
-const HUNK_HEADER = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
+const HUNK_HEADER = /^@@ -(?<beforeLine>\d+)(?:,\d+)? \+(?<afterLine>\d+)(?:,\d+)? @@/u;
 
 export const diffLines = function diffLines(patch: string): DiffLines {
   const lines: DiffLines = {

@@ -73,9 +73,9 @@ it("keeps repeated namespaces, fragments and generated footnote ID references do
     </>,
   );
   const readers = container.querySelectorAll<HTMLElement>(".md-document");
-  const ids = Array.from(container.querySelectorAll("[id]")).map((node) => node.id);
+  const ids = [...container.querySelectorAll("[id]")].map((node) => node.id);
   expect(new Set(ids).size).toBe(ids.length);
-  for (const reader of Array.from(readers)) {
+  for (const reader of readers) {
     const heading = within(reader).getByRole("heading", { name: "Same" });
     const link = within(reader).getByRole("link", { name: "jump" });
     fireEvent.click(link, { ctrlKey: true });
@@ -87,8 +87,7 @@ it("keeps repeated namespaces, fragments and generated footnote ID references do
     const note = within(reader).getByRole("link", { name: "1" });
     const described = note.getAttribute("aria-describedby");
     expect(
-      Array.from(reader.querySelectorAll("[id]")).find((node) => node.id === described)
-        ?.textContent,
+      [...reader.querySelectorAll("[id]")].find((node) => node.id === described)?.textContent,
     ).toBe("Footnotes");
     fireEvent.click(note);
     expect(document.activeElement?.textContent).toContain("Footnote.");

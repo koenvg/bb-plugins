@@ -70,7 +70,7 @@ export const MarkdownDocument = ({
         navigation.reveal(target);
       } else {
         const container = root.current;
-        if (container && /^(auto|scroll)$/.test(getComputedStyle(container).overflowY)) {
+        if (container && /^(?:auto|scroll)$/u.test(getComputedStyle(container).overflowY)) {
           container.scrollTop +=
             target.getBoundingClientRect().top - container.getBoundingClientRect().top;
         }
@@ -81,9 +81,9 @@ export const MarkdownDocument = ({
   );
   const navigate = useCallback(
     (id: string) => {
-      const target = Array.from(
-        root.current?.querySelectorAll<HTMLElement>(".mr-prose [id]") ?? [],
-      ).find((node) => node.id === id);
+      const target = [
+        ...(root.current?.querySelectorAll<HTMLElement>(".mr-prose [id]") ?? []),
+      ].find((node) => node.id === id);
       if (target) {
         reveal(target);
       }
@@ -119,7 +119,15 @@ export const MarkdownDocument = ({
           ) : (
             <div
               className="mr-document-layout"
-              data-outline={showOutline ? (wide ? "aside" : "inline") : "hidden"}
+              data-outline={(() => {
+                if (showOutline) {
+                  if (wide) {
+                    return "aside";
+                  }
+                  return "inline";
+                }
+                return "hidden";
+              })()}
             >
               {showOutline && !wide && <Outline model={model} wide={false} />}
               <article className="mr-prose" aria-label="Markdown preview">

@@ -20,7 +20,7 @@ for (const width of [390, 960]) {
         }
       });
       await page.goto(`/tests/preview.html?parity&theme=${theme}`);
-      const trigger = page.getByRole("button", { name: /^investigation-with-a-long-filename/ });
+      const trigger = page.getByRole("button", { name: /^investigation-with-a-long-filename/u });
       const sentinel = await page.locator(".fixture-task > h1").evaluate((node) => ({
         font: getComputedStyle(node).fontSize,
         margin: getComputedStyle(node).marginBlock,
@@ -43,7 +43,7 @@ for (const width of [390, 960]) {
       await expect(dialog.locator(".mr-prose img")).toHaveCount(0);
       await expect(
         dialog.getByRole("link", { exact: true, name: "Local heading" }),
-      ).toHaveAttribute("href", /^#/);
+      ).toHaveAttribute("href", /^#/u);
       await expect(
         dialog.getByRole("link", { exact: true, name: "External reference" }),
       ).toHaveAttribute("href", "https://example.org/report");
@@ -61,7 +61,7 @@ for (const width of [390, 960]) {
       const raw = await dialog.getByLabel("Raw Markdown").textContent();
       if (process.env.BBP57_PARITY_DIR) {
         const reader = JSON.parse(
-          await readFile(`${process.env.BBP57_PARITY_DIR}/reader-${width}-${theme}.json`, "utf8"),
+          await readFile(`${process.env.BBP57_PARITY_DIR}/reader-${width}-${theme}.json`, "utf-8"),
         );
         expect({ ...snapshot, raw }).toEqual(reader);
       }
@@ -70,19 +70,19 @@ for (const width of [390, 960]) {
         document.documentElement.dataset.theme =
           document.documentElement.dataset.theme === "light" ? "dark" : "light";
         const prose = document.querySelector(".mr-prose");
-        const dialog = document.querySelector('dialog[open], [role="dialog"]');
+        const openDialog = document.querySelector('dialog[open], [role="dialog"]');
         if (!prose) {
           throw new Error("Missing preview prose after theme change");
         }
-        if (!dialog) {
+        if (!openDialog) {
           throw new Error("Missing preview dialog after theme change");
         }
         return {
-          background: getComputedStyle(dialog).backgroundColor,
+          background: getComputedStyle(openDialog).backgroundColor,
           color: getComputedStyle(prose).color,
           content: prose.textContent,
           controls: Array.from(
-            dialog.querySelectorAll(
+            openDialog.querySelectorAll(
               ".attachment-preview-toolbar button, .attachment-preview-toolbar a",
             ),
             (node) => ({
@@ -98,7 +98,7 @@ for (const width of [390, 960]) {
         theme === "light" ? "rgb(32, 32, 32)" : "rgb(255, 255, 255)",
       );
       expect(afterTheme.controls.map((control) => control.color)).toEqual(
-        Array(4).fill(afterTheme.color),
+        Array.from({ length: 4 }, () => afterTheme.color),
       );
       for (const control of afterTheme.controls.slice(-2)) {
         expect(["rgba(0, 0, 0, 0)", afterTheme.background]).toContain(control.background);
@@ -136,7 +136,7 @@ for (const width of [390, 960]) {
 test("newline-dense attachment Raw stays exact with one text node", async ({ page }, info) => {
   await page.setViewportSize({ height: 900, width: 390 });
   await page.goto("/tests/preview.html?state=dense-raw");
-  const trigger = page.getByRole("button", { name: /^investigation-with-a-long-filename/ });
+  const trigger = page.getByRole("button", { name: /^investigation-with-a-long-filename/u });
   await trigger.click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { exact: true, name: "Raw" }).click();

@@ -52,6 +52,25 @@ interface NewTaskDialogProps {
   defaultStatus?: TaskStatus;
 }
 
+const resolveTaskProject = function resolveTaskProject<Project extends { id: string }>(
+  projects: readonly Project[],
+  selectedProjectId: string | null,
+  projectId: string | null,
+) {
+  const effectiveProjectId = selectedProjectId ?? projectId ?? projects[0]?.id ?? null;
+  const project = projects.find((entry) => entry.id === effectiveProjectId) ?? null;
+  return { effectiveProjectId, project };
+};
+
+const newTaskReady = function newTaskReady(
+  title: string,
+  submitting: boolean,
+  hasOversized: boolean,
+  createdTask: Task | null,
+) {
+  return title.trim().length > 0 && !submitting && !hasOversized && createdTask === null;
+};
+
 export const NewTaskDialog = ({
   open,
   onOpenChange,
@@ -98,8 +117,11 @@ export const NewTaskDialog = ({
   }
 
   const projectList = projects.data ?? [];
-  const effectiveProjectId = selectedProjectId ?? projectId ?? projectList[0]?.id ?? null;
-  const project = projectList.find((entry) => entry.id === effectiveProjectId) ?? null;
+  const { effectiveProjectId, project } = resolveTaskProject(
+    projectList,
+    selectedProjectId,
+    projectId,
+  );
 
   const labels = useSessionLabelsForProjects(effectiveProjectId ? [effectiveProjectId] : []);
 
@@ -173,11 +195,7 @@ export const NewTaskDialog = ({
 
   const hasOversized = pendingFiles.some((entry) => entry.status === "oversized");
   const canSubmit =
-    effectiveProjectId !== null &&
-    title.trim().length > 0 &&
-    !submitting &&
-    !hasOversized &&
-    createdTask === null;
+    effectiveProjectId !== null && newTaskReady(title, submitting, hasOversized, createdTask);
 
   const submit = async () => {
     if (!canSubmit || effectiveProjectId === null) {
@@ -235,6 +253,153 @@ export const NewTaskDialog = ({
   );
   const failedCount = pendingFiles.filter((entry) => entry.status === "failed").length;
 
+  const renderFailedUploads = () => (
+    <>
+      {createdTask ? (
+        <div className="px-4 pt-2">
+          <p role="alert" className="text-sm">
+            Task <span className="font-medium">{createdTask.key}</span> was created, but{" "}
+            {failedCount} attachment
+            {failedCount === 1 ? "" : "s"} failed to upload.
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Retry the uploads below, remove a file to skip it, or skip them all and open the task.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {pendingFiles.map((entry) => (
+              <AttachmentChip
+                key={entry.id}
+                entry={entry}
+                onRemove={() => removeFile(entry.id)}
+                onRetry={
+                  entry.status === "failed"
+                    ? () => {
+                        retryUpload(entry);
+                      }
+                    : undefined
+                }
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+
+  const renderStagedUploads = () => (
+    <>
+      {pendingFiles.length > 0 ? (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {pendingFiles.map((entry) => (
+            <AttachmentChip
+              key={entry.id}
+              entry={entry}
+              disabled={submitting}
+              onRemove={() => removeFile(entry.id)}
+            />
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+
+  const renderSelectedLabels = () => (
+    <>
+      {selectedLabels.length === 0 ? (
+        <>
+          <Icon name="Plus" className="size-3" />
+          Labels
+        </>
+      ) : (
+        <>
+          <span className="flex items-center gap-0.5">
+            {selectedLabels.slice(0, 3).map((label) => (
+              <span
+                key={label.id}
+                aria-hidden
+                className="size-2 rounded-full"
+                style={{ backgroundColor: label.color }}
+              />
+            ))}
+          </span>
+          {selectedLabels.length === 1
+            ? selectedLabels[0]?.name
+            : `${selectedLabels.length} labels`}
+        </>
+      )}
+    </>
+  );
+
+  const renderCreateLabel = () => (
+    <>
+      {labelQuery.trim() === "" ? (
+        "No labels in this project."
+      ) : (
+        <button
+          type="button"
+          disabled={creatingLabel}
+          className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+          onClick={() => {
+            createLabelFromQuery();
+          }}
+        >
+          <Icon name="Plus" className="size-3.5" />
+          Create “{labelQuery.trim()}”
+        </button>
+      )}
+    </>
+  );
+
+  const renderFooter = () => (
+    <DialogFooter className="mt-4 flex-row items-center border-t border-border-hairline px-4 py-3 sm:justify-between">
+      {createdTask ? (
+        <>
+          <span />
+          <Button size="sm" onClick={() => finish(createdTask)}>
+            Skip attachments and open task
+          </Button>
+        </>
+      ) : (
+        <>
+          <CheckboxField checked={createMore} onCheckedChange={setCreateMore} label="Create more" />
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              title="Attach files"
+              aria-label="Attach files"
+              disabled={submitting}
+              className="flex size-6.5 items-center justify-center rounded-md text-muted-foreground hover:bg-state-hover hover:text-foreground disabled:opacity-50"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Icon name="Paperclip" className="size-4" />
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              aria-hidden
+              tabIndex={-1}
+              className="hidden"
+              onChange={(event) => {
+                stageMore([...(event.target.files ?? [])]);
+                event.target.value = "";
+              }}
+            />
+            <Button
+              size="sm"
+              disabled={!canSubmit}
+              onClick={() => {
+                submit();
+              }}
+            >
+              Create task
+            </Button>
+          </div>
+        </>
+      )}
+    </DialogFooter>
+  );
+
   return (
     <Dialog open={open} onOpenChange={requestClose}>
       <DialogContent
@@ -271,28 +436,7 @@ export const NewTaskDialog = ({
         <DialogDescription className="sr-only">
           Create a task with a title, description, attributes, and attachments.
         </DialogDescription>
-        {createdTask ? (
-          <div className="px-4 pt-2">
-            <p role="alert" className="text-sm">
-              Task <span className="font-medium">{createdTask.key}</span> was created, but{" "}
-              {failedCount} attachment
-              {failedCount === 1 ? "" : "s"} failed to upload.
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Retry the uploads below, remove a file to skip it, or skip them all and open the task.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {pendingFiles.map((entry) => (
-                <AttachmentChip
-                  key={entry.id}
-                  entry={entry}
-                  onRemove={() => removeFile(entry.id)}
-                  onRetry={entry.status === "failed" ? () => void retryUpload(entry) : undefined}
-                />
-              ))}
-            </div>
-          </div>
-        ) : null}
+        {renderFailedUploads()}
         <div className={cn("px-4 pt-2", createdTask && "hidden")}>
           <input
             ref={titleRef}
@@ -318,18 +462,8 @@ export const NewTaskDialog = ({
             className="mt-2 min-h-16"
             onAttachFiles={stageMore}
           />
-          {pendingFiles.length > 0 ? (
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {pendingFiles.map((entry) => (
-                <AttachmentChip
-                  key={entry.id}
-                  entry={entry}
-                  disabled={submitting}
-                  onRemove={() => removeFile(entry.id)}
-                />
-              ))}
-            </div>
-          ) : null}
+          {renderStagedUploads()}
+
           {hasOversized ? (
             <p className="mt-2 text-xs text-destructive">
               Remove attachments over the 25 MB limit before creating the task.
@@ -389,28 +523,7 @@ export const NewTaskDialog = ({
                 size="sm"
                 className={cn(CHIP_TRIGGER, "border-input font-normal")}
               >
-                {selectedLabels.length === 0 ? (
-                  <>
-                    <Icon name="Plus" className="size-3" />
-                    Labels
-                  </>
-                ) : (
-                  <>
-                    <span className="flex items-center gap-0.5">
-                      {selectedLabels.slice(0, 3).map((label) => (
-                        <span
-                          key={label.id}
-                          aria-hidden
-                          className="size-2 rounded-full"
-                          style={{ backgroundColor: label.color }}
-                        />
-                      ))}
-                    </span>
-                    {selectedLabels.length === 1
-                      ? selectedLabels[0]?.name
-                      : `${selectedLabels.length} labels`}
-                  </>
-                )}
+                {renderSelectedLabels()}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-56 p-0" align="start">
@@ -421,20 +534,8 @@ export const NewTaskDialog = ({
                   onValueChange={setLabelQuery}
                 />
                 <CommandList>
-                  <CommandEmpty className={labelQuery.trim() !== "" ? "p-1 text-left" : undefined}>
-                    {labelQuery.trim() !== "" ? (
-                      <button
-                        type="button"
-                        disabled={creatingLabel}
-                        className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
-                        onClick={() => void createLabelFromQuery()}
-                      >
-                        <Icon name="Plus" className="size-3.5" />
-                        Create “{labelQuery.trim()}”
-                      </button>
-                    ) : (
-                      "No labels in this project."
-                    )}
+                  <CommandEmpty className={labelQuery.trim() === "" ? undefined : "p-1 text-left"}>
+                    {renderCreateLabel()}
                   </CommandEmpty>
                   <CommandGroup>
                     {(labels.data ?? []).map((label) => (
@@ -472,51 +573,7 @@ export const NewTaskDialog = ({
             {error}
           </p>
         ) : null}
-        <DialogFooter className="mt-4 flex-row items-center border-t border-border-hairline px-4 py-3 sm:justify-between">
-          {createdTask ? (
-            <>
-              <span />
-              <Button size="sm" onClick={() => finish(createdTask)}>
-                Skip attachments and open task
-              </Button>
-            </>
-          ) : (
-            <>
-              <CheckboxField
-                checked={createMore}
-                onCheckedChange={setCreateMore}
-                label="Create more"
-              />
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  title="Attach files"
-                  aria-label="Attach files"
-                  disabled={submitting}
-                  className="flex size-6.5 items-center justify-center rounded-md text-muted-foreground hover:bg-state-hover hover:text-foreground disabled:opacity-50"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Icon name="Paperclip" className="size-4" />
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  multiple
-                  aria-hidden
-                  tabIndex={-1}
-                  className="hidden"
-                  onChange={(event) => {
-                    stageMore([...(event.target.files ?? [])]);
-                    event.target.value = "";
-                  }}
-                />
-                <Button size="sm" disabled={!canSubmit} onClick={() => void submit()}>
-                  Create task
-                </Button>
-              </div>
-            </>
-          )}
-        </DialogFooter>
+        {renderFooter()}
       </DialogContent>
     </Dialog>
   );

@@ -145,20 +145,22 @@ const baseRpc = function baseRpc(
           task(PROJECT_B, 9, "in_progress", "high"),
         ];
       } else if (input.projectId === PROJECT_A) {
-        tasks = tasksA.map((item, index) =>
-          index === 0
-            ? { ...item, labelIds: [LABEL_BUG] }
-            : index === 1
-              ? { ...item, labelIds: [LABEL_UX] }
-              : item,
-        );
+        tasks = tasksA.map((item, index) => {
+          if (index === 0) {
+            return { ...item, labelIds: [LABEL_BUG] };
+          }
+          if (index === 1) {
+            return { ...item, labelIds: [LABEL_UX] };
+          }
+          return item;
+        });
       } else if (input.projectId === PROJECT_B) {
         tasks = tasksB;
       } else {
         tasks = [...tasksA, ...tasksB];
       }
       let next = applyListFilters(tasks, input);
-      const labelIds = input.labelIds;
+      const { labelIds } = input;
       if (Array.isArray(labelIds)) {
         if (labelIds.length === 0) {
           next = [];
@@ -186,7 +188,7 @@ const selectSort = async function selectSort(
   slot: ReturnType<typeof renderProject>,
   label: string,
 ) {
-  fireEvent.click(slot.getByRole("button", { name: /Sort/ }));
+  fireEvent.click(slot.getByRole("button", { name: /Sort/u }));
   const drawer = await slot.findByRole("dialog", { name: "Sort tasks" });
   fireEvent.click(await within(drawer).findByRole("menuitemcheckbox", { name: label }));
 };
@@ -207,11 +209,11 @@ it("preserves All tasks section choices through sort, filter, clear and navigati
   fireEvent.click(slot.getByRole("button", { name: "Todo" }));
   await selectSort(slot, "Priority");
   pageKeyboardEscape(slot);
-  fireEvent.click(slot.getByRole("button", { name: /^Status/ }));
-  fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: /Done/ }));
+  fireEvent.click(slot.getByRole("button", { name: /^Status/u }));
+  fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: /Done/u }));
   pageKeyboardEscape(slot);
   await slot.findByText("ALP-3");
-  fireEvent.click(slot.getByRole("button", { name: /Clear/ }));
+  fireEvent.click(slot.getByRole("button", { name: /Clear/u }));
   const header = await slot.findByRole("button", { name: "Todo" });
   expect(header.getAttribute("aria-expanded")).toBe("false");
   expect(slot.queryByText("ALP-1")).toBeNull();
@@ -231,7 +233,7 @@ it("preserves All tasks section choices through sort, filter, clear and navigati
   const byRole = await remount.findByRole("button", { name: "Todo" });
   expect(byRole.getAttribute("aria-expanded")).toBe("false");
   expect(remount.queryByText("ALP-1")).toBeNull();
-  expect(remount.getByRole("button", { name: /Sort/ }).textContent).toContain("Priority");
+  expect(remount.getByRole("button", { name: /Sort/u }).textContent).toContain("Priority");
 });
 
 describe("list filter/sort preference persistence", () => {
@@ -242,12 +244,12 @@ describe("list filter/sort preference persistence", () => {
 
     await selectSort(slot, "Priority");
     await waitFor(() =>
-      expect(slot.getByRole("button", { name: /Sort/ }).textContent).toContain("Priority"),
+      expect(slot.getByRole("button", { name: /Sort/u }).textContent).toContain("Priority"),
     );
 
-    fireEvent.click(slot.getByRole("button", { name: /^Status/ }));
+    fireEvent.click(slot.getByRole("button", { name: /^Status/u }));
     const doneOption = await slot.findByRole("menuitemcheckbox", {
-      name: /Done/,
+      name: /Done/u,
     });
     fireEvent.click(doneOption);
 
@@ -259,8 +261,8 @@ describe("list filter/sort preference persistence", () => {
 
     const remounted = renderSlot(registration, { subPath: PROJECT_A }, { rpc: baseRpc() });
     await remounted.findByText("ALP-3");
-    expect(remounted.getByRole("button", { name: /Sort/ }).textContent).toContain("Priority");
-    expect(remounted.getByRole("button", { name: /^Status/ }).textContent).toContain("Done");
+    expect(remounted.getByRole("button", { name: /Sort/u }).textContent).toContain("Priority");
+    expect(remounted.getByRole("button", { name: /^Status/u }).textContent).toContain("Done");
     expect(remounted.queryByText("ALP-1")).toBeNull();
     expect(remounted.queryByText("ALP-2")).toBeNull();
     expect(remounted.getByText("ALP-3")).toBeDefined();
@@ -272,23 +274,23 @@ describe("list filter/sort preference persistence", () => {
     await slotA.findByText("ALP-1");
     await selectSort(slotA, "Priority");
     await waitFor(() =>
-      expect(slotA.getByRole("button", { name: /Sort/ }).textContent).toContain("Priority"),
+      expect(slotA.getByRole("button", { name: /Sort/u }).textContent).toContain("Priority"),
     );
     slotA.lifecycle.unmount();
 
     const slotB = renderSlot(registration, { subPath: PROJECT_B }, { rpc: baseRpc() });
     await slotB.findByText("BET-1");
-    expect(slotB.getByRole("button", { name: /Sort/ }).textContent).not.toContain("Priority");
+    expect(slotB.getByRole("button", { name: /Sort/u }).textContent).not.toContain("Priority");
     await selectSort(slotB, "Due date");
     await waitFor(() =>
-      expect(slotB.getByRole("button", { name: /Sort/ }).textContent).toContain("Due date"),
+      expect(slotB.getByRole("button", { name: /Sort/u }).textContent).toContain("Due date"),
     );
     slotB.lifecycle.unmount();
 
     const backToA = renderSlot(registration, { subPath: PROJECT_A }, { rpc: baseRpc() });
     await backToA.findByText("ALP-1");
-    expect(backToA.getByRole("button", { name: /Sort/ }).textContent).toContain("Priority");
-    expect(backToA.getByRole("button", { name: /Sort/ }).textContent).not.toContain("Due date");
+    expect(backToA.getByRole("button", { name: /Sort/u }).textContent).toContain("Priority");
+    expect(backToA.getByRole("button", { name: /Sort/u }).textContent).not.toContain("Due date");
   });
 
   it("remembers an explicit clear across remount", async () => {
@@ -312,17 +314,17 @@ describe("list filter/sort preference persistence", () => {
 
     const slot = renderSlot(registration, { subPath: PROJECT_A }, { rpc: baseRpc() });
     await slot.findByText("ALP-3");
-    fireEvent.click(slot.getByRole("button", { name: /Clear/ }));
+    fireEvent.click(slot.getByRole("button", { name: /Clear/u }));
     await waitFor(() => {
       expect(slot.queryByText("ALP-1")).not.toBeNull();
     });
-    expect(slot.queryByRole("button", { name: /Clear/ })).toBeNull();
+    expect(slot.queryByRole("button", { name: /Clear/u })).toBeNull();
 
     slot.lifecycle.unmount();
     const remounted = renderSlot(registration, { subPath: PROJECT_A }, { rpc: baseRpc() });
     await remounted.findByText("ALP-1");
-    expect(remounted.queryByRole("button", { name: /Clear/ })).toBeNull();
-    expect(remounted.getByRole("button", { name: /Sort/ }).textContent).toContain("Priority");
+    expect(remounted.queryByRole("button", { name: /Clear/u })).toBeNull();
+    expect(remounted.getByRole("button", { name: /Sort/u }).textContent).toContain("Priority");
     expect(remounted.getByText("ALP-2")).toBeDefined();
   });
 
@@ -334,7 +336,7 @@ describe("list filter/sort preference persistence", () => {
     await slot.findByText("ALP-1");
     await selectSort(slot, "Priority");
     await waitFor(() =>
-      expect(slot.getByRole("button", { name: /Sort/ }).textContent).toContain("Priority"),
+      expect(slot.getByRole("button", { name: /Sort/u }).textContent).toContain("Priority"),
     );
     expect(slot.getByText("ALP-2")).toBeDefined();
   });
@@ -358,7 +360,7 @@ describe("list filter/sort preference persistence", () => {
       },
     );
     await activeSlot.findByText("ALP-9");
-    expect(activeSlot.getByRole("button", { name: /Sort/ }).textContent).not.toContain("Priority");
+    expect(activeSlot.getByRole("button", { name: /Sort/u }).textContent).not.toContain("Priority");
   });
 
   it("persists priority and label filters and sends resolved label ids", async () => {
@@ -371,12 +373,12 @@ describe("list filter/sort preference persistence", () => {
       "Bug",
     );
 
-    fireEvent.click(slot.getByRole("button", { name: /^Priority/ }));
-    fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: /Urgent/ }));
+    fireEvent.click(slot.getByRole("button", { name: /^Priority/u }));
+    fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: /Urgent/u }));
     pageKeyboardEscape(slot);
 
-    fireEvent.click(slot.getByRole("button", { name: /^Label/ }));
-    fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: /Bug/ }));
+    fireEvent.click(slot.getByRole("button", { name: /^Label/u }));
+    fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: /Bug/u }));
     pageKeyboardEscape(slot);
 
     await waitFor(() => {
@@ -402,9 +404,9 @@ describe("list filter/sort preference persistence", () => {
 
     slot.lifecycle.unmount();
     const remounted = renderSlot(registration, { subPath: PROJECT_A }, { rpc: baseRpc() });
-    await remounted.findByRole("button", { name: /Priority/ });
-    expect(remounted.getByRole("button", { name: /^Priority/ }).textContent).toContain("Urgent");
-    expect(remounted.getByRole("button", { name: /^Label/ }).textContent).toContain("Bug");
+    await remounted.findByRole("button", { name: /Priority/u });
+    expect(remounted.getByRole("button", { name: /^Priority/u }).textContent).toContain("Urgent");
+    expect(remounted.getByRole("button", { name: /^Label/u }).textContent).toContain("Bug");
   });
 
   it("matches nothing for stale label names once the catalog is loaded", async () => {
@@ -431,8 +433,8 @@ describe("list filter/sort preference persistence", () => {
       { subPath: PROJECT_A },
       { rpc },
     );
-    await slot.findByRole("button", { name: /^Label/ });
-    expect(slot.getByRole("button", { name: /^Label/ }).textContent).toContain("DeletedLabel");
+    await slot.findByRole("button", { name: /^Label/u });
+    expect(slot.getByRole("button", { name: /^Label/u }).textContent).toContain("DeletedLabel");
     await waitFor(() => {
       expect(
         listTasksCalls.some((call) => Array.isArray(call.labelIds) && call.labelIds.length === 0),
@@ -506,10 +508,10 @@ describe("mounted section storage recovery", () => {
       expect(window.localStorage.getItem(LIST_PREFERENCE_STORAGE_KEY)).toBe(future);
       await selectSort(slot, "Priority");
       pageKeyboardEscape(slot);
-      expect(slot.getByRole("button", { name: /Sort/ }).textContent).toContain("Priority");
+      expect(slot.getByRole("button", { name: /Sort/u }).textContent).toContain("Priority");
       expect(window.localStorage.getItem(LIST_PREFERENCE_STORAGE_KEY)).toBe(future);
-      fireEvent.click(slot.getByRole("button", { name: /^Status/ }));
-      fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: /Todo/ }));
+      fireEvent.click(slot.getByRole("button", { name: /^Status/u }));
+      fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: /Todo/u }));
       pageKeyboardEscape(slot);
       await slot.findByRole("button", { name: "Clear" });
       expect(slot.getByRole("button", { name: "Todo" }).getAttribute("aria-expanded")).toBe(
@@ -591,17 +593,19 @@ it("restores complete section, filter and sort preferences for all four scopes f
     await slot.findByText(scope.row);
     await selectSort(slot, scope.sortName);
     pageKeyboardEscape(slot);
-    fireEvent.click(slot.getByRole("button", { name: /^Status/ }));
-    fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: new RegExp(scope.name) }));
+    fireEvent.click(slot.getByRole("button", { name: /^Status/u }));
+    fireEvent.click(
+      await slot.findByRole("menuitemcheckbox", { name: new RegExp(scope.name, "u") }),
+    );
     pageKeyboardEscape(slot);
     fireEvent.click(await slot.findByRole("button", { name: scope.name }));
     await waitFor(() => expect(slot.queryByText(scope.row)).toBeNull());
     slot.lifecycle.unmount();
   });
   const saved = window.localStorage.getItem(LIST_PREFERENCE_STORAGE_KEY);
-  expect(Object.keys(JSON.parse(saved ?? missingValue("Expected saved")).scopes).sort()).toEqual(
-    scopes.map((scope) => scope.key).sort(),
-  );
+  expect(
+    Object.keys(JSON.parse(saved ?? missingValue("Expected saved")).scopes).toSorted(),
+  ).toEqual(scopes.map((scope) => scope.key).toSorted());
   await Array.fromAsync(scopes, async (scope) => {
     const restored = renderSlot(
       app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
@@ -612,8 +616,8 @@ it("restores complete section, filter and sort preferences for all four scopes f
     expect(header.getAttribute("aria-expanded")).toBe("false");
     expect(header.textContent).toContain(scope.count);
     expect(restored.queryByText(scope.row)).toBeNull();
-    expect(restored.getByRole("button", { name: /Sort/ }).textContent).toContain(scope.sortName);
-    expect(restored.getByRole("button", { name: /^Status/ }).textContent).toContain(scope.name);
+    expect(restored.getByRole("button", { name: /Sort/u }).textContent).toContain(scope.sortName);
+    expect(restored.getByRole("button", { name: /^Status/u }).textContent).toContain(scope.name);
     expect(
       JSON.parse(
         window.localStorage.getItem(LIST_PREFERENCE_STORAGE_KEY) ??

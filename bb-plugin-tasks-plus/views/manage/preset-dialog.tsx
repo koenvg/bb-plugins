@@ -126,11 +126,9 @@ export const savePresetDraft = async function savePresetDraft(
     reasoningLevel: presetReasoningLevelSchema.parse(draft.reasoningLevel),
     serviceTier: draft.serviceTier ?? null,
   };
-  if (editing) {
-    await rpc.call("updatePreset", { presetId: editing.id, ...fields });
-  } else {
-    await rpc.call("createPreset", fields);
-  }
+  await (editing
+    ? rpc.call("updatePreset", { presetId: editing.id, ...fields })
+    : rpc.call("createPreset", fields));
 };
 
 export const PresetDialog = ({

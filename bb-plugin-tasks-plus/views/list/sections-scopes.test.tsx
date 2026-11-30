@@ -197,11 +197,11 @@ for (const scope of scopes) {
     const slot = renderSlot({ component: List }, { report, scope }, { rpc: filteredRpc });
     await slot.findByText("ALP-11");
     fireEvent.click(slot.getByRole("button", { name: "Done" }));
-    fireEvent.click(slot.getByRole("button", { name: /Sort/ }));
+    fireEvent.click(slot.getByRole("button", { name: /Sort/u }));
     fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: "Priority" }));
     fireEvent.keyDown(document, { key: "Escape" });
-    fireEvent.click(slot.getByRole("button", { name: /^Status/ }));
-    fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: /Todo/ }));
+    fireEvent.click(slot.getByRole("button", { name: /^Status/u }));
+    fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: /Todo/u }));
     fireEvent.keyDown(document, { key: "Escape" });
     await slot.findByText("1 task");
     expect(slot.getByRole("button", { name: "Done" }).textContent).toContain("1");
@@ -211,14 +211,14 @@ for (const scope of scopes) {
     await slot.findByText("ALP-11");
     expect(rows(slot)).toEqual(["ALP-10", "ALP-11"]);
     expect(
-      slot.container.querySelector('[data-task-key="ALP-10"]')?.getAttribute("data-dimmed"),
+      slot.container.querySelector<HTMLElement>('[data-task-key="ALP-10"]')?.dataset.dimmed,
     ).toBe("true");
     fireEvent.click(slot.getByRole("button", { name: "Done" }));
     fireEvent.click(slot.getByRole("button", { name: "Clear" }));
     await slot.findByText("ALP-12");
     expect(slot.getByText(scope.activeOnly ? "2 tasks" : "3 tasks")).toBeTruthy();
-    fireEvent.click(slot.getByRole("button", { name: /^Priority/ }));
-    fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: /Urgent/ }));
+    fireEvent.click(slot.getByRole("button", { name: /^Priority/u }));
+    fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: /Urgent/u }));
     fireEvent.keyDown(document, { key: "Escape" });
     await slot.findByText("No tasks match these filters");
     expect(slot.queryByRole("button", { name: "Done" })).toBeNull();

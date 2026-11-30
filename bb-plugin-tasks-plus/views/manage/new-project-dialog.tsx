@@ -55,8 +55,8 @@ export const NewProjectDialog = ({ onOpenChange }: NewProjectDialogProps) => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const bbProjects = useTasksQuery(async (rpc) => {
-    const result = await rpc.call("listBbProjects");
+  const bbProjects = useTasksQuery(async (pluginRpc) => {
+    const result = await pluginRpc.call("listBbProjects");
     return result.bbProjects;
   }, []);
   const bbProjectList = bbProjects.data ?? [];
@@ -174,9 +174,9 @@ export const NewProjectDialog = ({ onOpenChange }: NewProjectDialogProps) => {
                 setPrefix(event.target.value.toUpperCase());
               }}
               className={
-                prefixError !== null
-                  ? "h-8 w-32 border-destructive focus-visible:ring-destructive"
-                  : "h-8 w-32"
+                prefixError === null
+                  ? "h-8 w-32"
+                  : "h-8 w-32 border-destructive focus-visible:ring-destructive"
               }
             />
           </Field>
@@ -197,7 +197,15 @@ export const NewProjectDialog = ({ onOpenChange }: NewProjectDialogProps) => {
             >
               <SelectTrigger aria-label="Folder" className="h-8">
                 <SelectValue>
-                  {newFolderMode ? "New folder…" : folderId ? folderName(folderId) : "No folder"}
+                  {(() => {
+                    if (newFolderMode) {
+                      return "New folder…";
+                    }
+                    if (folderId) {
+                      return folderName(folderId);
+                    }
+                    return "No folder";
+                  })()}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -231,7 +239,9 @@ export const NewProjectDialog = ({ onOpenChange }: NewProjectDialogProps) => {
                   variant="outline"
                   className="h-7"
                   disabled={newFolderName.trim() === ""}
-                  onClick={() => void createFolderInline()}
+                  onClick={() => {
+                    createFolderInline();
+                  }}
                 >
                   <Icon name="FolderPlus" className="size-3.5" />
                   Create
@@ -259,7 +269,13 @@ export const NewProjectDialog = ({ onOpenChange }: NewProjectDialogProps) => {
           <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button size="sm" disabled={!canSubmit} onClick={() => void submit()}>
+          <Button
+            size="sm"
+            disabled={!canSubmit}
+            onClick={() => {
+              submit();
+            }}
+          >
             Create project
           </Button>
         </DialogFooter>

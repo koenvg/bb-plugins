@@ -16,10 +16,10 @@ commands.on("line", (command) => {
   commands.close();
   process.stdin.pause();
 });
-const readFile = fsp.readFile;
+const { readFile } = fsp;
 const observedRead = async (path, ...args) => {
   const contents = await readFile(path, ...args);
-  if (/\/tasks-watch-contract-[^/]+\/tsconfig\.json$/.test(String(path))) {
+  if (/\/tasks-watch-contract-[^/]+\/tsconfig\.json$/u.test(String(path))) {
     report("tsconfig-held");
     await release.promise;
     report("tsconfig-released");
@@ -32,7 +32,7 @@ mock.module("node:fs", () => ({ ...fs, default: { ...fs, promises }, promises })
 
 const vitePath = require.resolve("vite");
 const vite = await import(vitePath);
-const createServer = vite.createServer;
+const { createServer } = vite;
 mock.module(vitePath, () => ({
   ...vite,
   createServer: async (...args) => {
@@ -52,7 +52,7 @@ mock.module(vitePath, () => ({
       await closeWatcher();
       report("watcher-close-finished");
     };
-    const client = server.environments.client;
+    const { client } = server.environments;
     void (async () => {
       const optimizer = client.depsOptimizer;
       await optimizer.scanProcessing;

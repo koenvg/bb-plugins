@@ -148,12 +148,15 @@ it("does not publish old tracker inventory or counts after a tracker switch", as
         listAttachments: (raw) =>
           rpcInput(raw).taskId === first.id ? old.promise : { attachments: [] },
         listLabels: () => ({ labels: [] }),
-        listTasks: (raw) =>
-          rpcInput(raw).activeOnly
-            ? { nextCursor: null, tasks: [] }
-            : rpcInput(raw).projectId === first.projectId
-              ? { nextCursor: null, tasks: [first] }
-              : next.promise,
+        listTasks: (raw) => {
+          if (rpcInput(raw).activeOnly) {
+            return { nextCursor: null, tasks: [] };
+          }
+          if (rpcInput(raw).projectId === first.projectId) {
+            return { nextCursor: null, tasks: [first] };
+          }
+          return next.promise;
+        },
       },
     },
   );

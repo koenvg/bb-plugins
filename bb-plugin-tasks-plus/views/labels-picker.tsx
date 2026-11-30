@@ -57,19 +57,21 @@ export const LabelsPicker = ({
     <Command>
       <CommandInput placeholder="Add labels…" value={query} onValueChange={setQuery} />
       <CommandList>
-        <CommandEmpty className={query.trim() !== "" ? "p-1 text-left" : undefined}>
-          {query.trim() !== "" ? (
+        <CommandEmpty className={query.trim() === "" ? undefined : "p-1 text-left"}>
+          {query.trim() === "" ? (
+            "No labels in this project."
+          ) : (
             <button
               type="button"
               disabled={creating}
               className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
-              onClick={() => void createLabel(query.trim())}
+              onClick={() => {
+                createLabel(query.trim());
+              }}
             >
               <Icon name="Plus" className="size-3.5" />
               Create “{query.trim()}”
             </button>
-          ) : (
-            "No labels in this project."
           )}
         </CommandEmpty>
         {labels !== undefined && labelList.length === 0 ? (

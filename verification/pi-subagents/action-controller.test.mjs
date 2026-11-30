@@ -19,9 +19,9 @@ const clock = function clock() {
     async advance(to) {
       {
         const runStep = async () => {
-          const due = [...timers.entries()]
+          const [due] = [...timers.entries()]
             .filter(([, t]) => t.at <= to)
-            .sort((a, b) => a[1].at - b[1].at)[0];
+            .toSorted((a, b) => a[1].at - b[1].at);
           if (!due) {
             return { kind: "break" };
           }
@@ -160,7 +160,7 @@ test("invalid thread scope or deadline is rejected before dispatch or stop", asy
           verifyAbsence: () => Promise.resolve(true),
           ...overrides,
         }),
-        /scope|deadline/,
+        /scope|deadline/u,
       );
       assert.equal(called, false);
     },
@@ -270,7 +270,7 @@ test("late completion cannot rewrite an already stopped action", async () => {
 });
 
 test("a separate Node controller keeps its deadline while the caller is blocked", async () => {
-  const moduleUrl = new URL("./action-controller.mjs", import.meta.url).href;
+  const moduleUrl = new URL("action-controller.mjs", import.meta.url).href;
   const source = `import {controlAction} from ${JSON.stringify(moduleUrl)};
     const result = controlAction({ threadId:'thr_fixture', limitMs:3000, stopReserveMs:2800,
       dispatch:async()=>{}, completion:new Promise(()=>{}), acceptCompletion:()=>true,

@@ -93,12 +93,12 @@ it("keeps task edits, labels and live thread/PR observations visible after selec
       listTasks: () => ({ nextCursor: null, tasks }),
     },
   });
-  await slot.findByRole("button", { name: /Threads for TSK-1: 1 Running/ });
+  await slot.findByRole("button", { name: /Threads for TSK-1: 1 Running/u });
   expect(
     (
-      slot.container.querySelector('[data-task-key="TSK-1"]') ??
+      slot.container.querySelector<HTMLElement>('[data-task-key="TSK-1"]') ??
       missingValue("Expected a non-null value")
-    ).getAttribute("data-agent-state"),
+    ).dataset.agentState,
   ).toBe("running");
   slot.lifecycle.rerender(<List {...props} selectedTaskKey="TSK-2" />);
   execution = "failed";
@@ -115,14 +115,14 @@ it("keeps task edits, labels and live thread/PR observations visible after selec
   await slot.behavior.emitRealtime("tasks:changed", {});
   await slot.behavior.emitRealtime("threads:changed", { taskId: "t1" });
   await slot.findByRole("button", { name: "Open TSK-1: Edited" });
-  await slot.findByRole("button", { name: /Threads for TSK-1: 1 Failed/ });
+  await slot.findByRole("button", { name: /Threads for TSK-1: 1 Failed/u });
   expect(
     (
-      slot.container.querySelector('[data-task-key="TSK-1"]') ??
+      slot.container.querySelector<HTMLElement>('[data-task-key="TSK-1"]') ??
       missingValue("Expected a non-null value")
-    ).getAttribute("data-agent-state"),
-  ).toBeNull();
-  expect(slot.getByRole("button", { name: /PR details for TSK-1:.*Merged/ })).toBeTruthy();
+    ).dataset.agentState,
+  ).toBeUndefined();
+  expect(slot.getByRole("button", { name: /PR details for TSK-1:.*Merged/u })).toBeTruthy();
   labels = [{ ...(labels[0] ?? missingValue("Expected labels[0]")), name: "Regression" }];
   await slot.behavior.emitRealtime("projects:changed", {});
   const row =
@@ -164,7 +164,7 @@ it("uses the current context action for edits and reports pending writes as unse
     slot.container.querySelector<HTMLElement>('[data-task-key="TSK-1"]') ??
     missingValue("Expected a non-null value");
   fireEvent.click(within(row).getByRole("button", { name: "Change status, currently Todo" }));
-  fireEvent.click(await slot.findByRole("menuitem", { name: /Done/ }));
+  fireEvent.click(await slot.findByRole("menuitem", { name: /Done/u }));
   await waitFor(() =>
     expect(slot.container.querySelector('[data-task-key="TSK-1"]')?.getAttribute("aria-busy")).toBe(
       "true",

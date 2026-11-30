@@ -14,7 +14,7 @@ export const useWidePanel = function useWidePanel(
       return;
     }
     const observer = new ResizeObserver((entries) => {
-      const entry = entries.find((entry) => entry.target === panel);
+      const entry = entries.find((measurement) => measurement.target === panel);
       if (entry) {
         setWide(entry.contentRect.width > 1080);
       }

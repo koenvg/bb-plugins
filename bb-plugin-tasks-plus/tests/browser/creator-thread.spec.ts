@@ -64,7 +64,7 @@ for (const width of [1280, 390]) {
     await page.setViewportSize({ height: 900, width });
     await page.goto("/tests/creator-thread.html");
     await expect(page.getByRole("textbox", { name: "Task title" })).toHaveValue(
-      /Creator-thread follow-up/,
+      /Creator-thread follow-up/u,
     );
     const blocked = page.getByRole("region", { name: "Blocked by" });
     const attribution = page.getByRole("region", { name: "Creation attribution" });
@@ -72,7 +72,7 @@ for (const width of [1280, 390]) {
       name: "Open creator thread thr_creator: Creator review thread",
     });
     await expect(blocked.getByText("No open blockers.", { exact: true })).toBeVisible();
-    await expect(blocked.getByRole("button", { name: /Open creator thread/ })).toHaveCount(0);
+    await expect(blocked.getByRole("button", { name: /Open creator thread/u })).toHaveCount(0);
     await expect(creator).toBeVisible();
     await page
       .getByRole("button", { exact: true, name: "Backlog" })
@@ -146,7 +146,7 @@ test("unavailable creator metadata retains identity without claiming archival", 
     attribution.getByText("Unavailable. Archive state unknown.", { exact: true }),
   ).toBeVisible();
   await expect(attribution.getByText("Archived", { exact: true })).toHaveCount(0);
-  await expect(attribution.getByRole("button", { name: /Remove|Detach|Unlink/ })).toHaveCount(0);
+  await expect(attribution.getByRole("button", { name: /Remove|Detach|Unlink/u })).toHaveCount(0);
 });
 
 test("creator uses a nonblank fallback title", async ({ page }) => {
@@ -161,7 +161,7 @@ test("list subtask expansion survives reload and remains separate from the proje
 }) => {
   const url = "/tests/creator-thread.html?list&relations=mixed";
   await page.goto(url);
-  const child = page.getByRole("button", { name: /Open CRT-4:/ });
+  const child = page.getByRole("button", { name: /Open CRT-4:/u });
   const expand = page.getByRole("button", { name: "Expand subtasks of CRT-1" });
   const collapse = page.getByRole("button", { name: "Collapse subtasks of CRT-1" });
   await expect(expand).toBeVisible();
@@ -230,9 +230,9 @@ for (const relations of ["task-only", "mixed"]) {
         const badge = card.getByText("Blocked by 1 task", { exact: true });
         const geometry = await badge.evaluate((element) => {
           const rect = element.getBoundingClientRect();
-          const card = element.closest("[data-task-key]");
-          if (!card) throw new Error("Blocker badge is outside the task card");
-          const cardRect = card.getBoundingClientRect();
+          const matchingCard = element.closest("[data-task-key]");
+          if (!matchingCard) throw new Error("Blocker badge is outside the task card");
+          const cardRect = matchingCard.getBoundingClientRect();
           return {
             badgeBottom: rect.bottom,
             badgeLeft: rect.left,
@@ -287,7 +287,7 @@ for (const relations of ["task-only", "mixed"]) {
       ).toBeVisible();
       await expect(resolvedTask).toBeVisible();
       await expect(resolvedTask.getByText("Not an open blocker", { exact: true })).toBeVisible();
-      await expect(blocked.getByRole("button", { name: /^Remove / })).toHaveCount(2);
+      await expect(blocked.getByRole("button", { name: /^Remove /u })).toHaveCount(2);
       const attribution = page.getByRole("region", { name: "Creation attribution" });
       const creator = attribution.getByRole("button", {
         exact: true,
@@ -296,11 +296,11 @@ for (const relations of ["task-only", "mixed"]) {
       if (relations === "mixed") {
         await expect(creator).toBeVisible();
         await expect(attribution.getByText("Creator review thread", { exact: true })).toBeVisible();
-        await expect(attribution.getByRole("button", { name: /Remove|Detach|Unlink/ })).toHaveCount(
-          0,
-        );
         await expect(
-          blocked.getByRole("button", { name: /(?:Remove|Detach|Unlink).*thr_creator/ }),
+          attribution.getByRole("button", { name: /Remove|Detach|Unlink/u }),
+        ).toHaveCount(0);
+        await expect(
+          blocked.getByRole("button", { name: /(?:Remove|Detach|Unlink).*thr_creator/u }),
         ).toHaveCount(0);
       } else {
         await expect(creator).toHaveCount(0);
@@ -360,12 +360,12 @@ for (const width of [320, 390, 1280]) {
     await row.scrollIntoViewIfNeeded();
     await page.screenshot({ fullPage: true, path: test.info().outputPath("mixed-subtask.png") });
     const geometry = await row.evaluate((element) => {
-      const title = [...element.querySelectorAll("span")].find(
+      const nextTitle = [...element.querySelectorAll("span")].find(
         (entry) => entry.textContent === "Verify workspace permissions before release",
       );
-      if (!title) throw new Error("Missing subtask title inside the row");
+      if (!nextTitle) throw new Error("Missing subtask title inside the row");
       const rect = element.getBoundingClientRect();
-      const titleRect = title.getBoundingClientRect();
+      const titleRect = nextTitle.getBoundingClientRect();
       return {
         pageScrollWidth: document.documentElement.scrollWidth,
         pageWidth: document.documentElement.clientWidth,

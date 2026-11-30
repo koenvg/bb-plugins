@@ -274,7 +274,7 @@ const DispatchTargetMenu = ({
   const rpc = useTasksRpc();
   const { triggerRef, contentRef, onOpenAutoFocus, onCloseAutoFocus } = usePropertyMenuFocus(open);
   const [saving, setSaving] = useState(false);
-  const linkedBbProjectId = project.linkedBbProjectId;
+  const { linkedBbProjectId } = project;
   const linkedName = bbProjects.find((candidate) => candidate.id === linkedBbProjectId)?.name;
   const [draft, setDraft] = useState({ linkedBbProjectId, open, selection: linkedBbProjectId });
   if (open !== draft.open || linkedBbProjectId !== draft.linkedBbProjectId) {
@@ -303,12 +303,12 @@ const DispatchTargetMenu = ({
       <PopoverTrigger ref={triggerRef} asChild>
         <button type="button" aria-label="Edit dispatch target" className={triggerClassName}>
           <Icon name="ArrowUpRight" className="size-3.5 shrink-0" />
-          {linkedBbProjectId !== null ? (
+          {linkedBbProjectId === null ? (
+            <span className="truncate text-muted-foreground">Link a bb project…</span>
+          ) : (
             <span className="truncate" title={linkedBbProjectId}>
               {linkedName ?? linkedBbProjectId}
             </span>
-          ) : (
-            <span className="truncate text-muted-foreground">Link a bb project…</span>
           )}
         </button>
       </PopoverTrigger>
@@ -327,28 +327,32 @@ const DispatchTargetMenu = ({
           value={draft.selection}
           onChange={(selection) => setDraft({ ...draft, selection })}
           bbProjects={bbProjects}
-          noneLabel={linkedBbProjectId !== null ? "Unlink" : "Not linked"}
+          noneLabel={linkedBbProjectId === null ? "Not linked" : "Unlink"}
         />
         <div className="mt-2.5 flex items-center justify-between gap-2">
-          {linkedBbProjectId !== null ? (
+          {linkedBbProjectId === null ? (
+            <span />
+          ) : (
             <Button
               variant="ghost"
               size="sm"
               className="h-7 text-muted-foreground"
               disabled={saving}
-              onClick={() => void save(null)}
+              onClick={() => {
+                save(null);
+              }}
             >
               <Icon name="X" className="size-3.5" />
               Unlink
             </Button>
-          ) : (
-            <span />
           )}
           <Button
             size="sm"
             className="h-7"
             disabled={saving}
-            onClick={() => void save(draft.selection)}
+            onClick={() => {
+              save(draft.selection);
+            }}
           >
             Save
           </Button>
@@ -438,7 +442,9 @@ export const PropertiesRail = ({
       </div>
 
       <div className="mb-1 mt-3 text-2xs font-semibold text-muted-foreground">Dispatch target</div>
-      {project !== undefined ? (
+      {project === undefined ? (
+        <div className="py-0.5 text-sm text-muted-foreground">…</div>
+      ) : (
         <DispatchTargetMenu
           project={project}
           bbProjects={bbProjects}
@@ -446,8 +452,6 @@ export const PropertiesRail = ({
           triggerClassName={RAIL_ROW_CLASS}
           {...menuProps(control, "linkedProject")}
         />
-      ) : (
-        <div className="py-0.5 text-sm text-muted-foreground">…</div>
       )}
 
       <div className="mt-2.5 py-0.5">
@@ -541,7 +545,7 @@ export const InlineProperties = ({
           <Icon name="Plus" className="size-3" />
         </button>
       </LabelsMenu>
-      {project !== undefined ? (
+      {project === undefined ? null : (
         <DispatchTargetMenu
           project={project}
           bbProjects={bbProjects}
@@ -549,7 +553,7 @@ export const InlineProperties = ({
           triggerClassName={cn(CHIP_CLASS, "max-w-56")}
           {...menuProps(control, "linkedProject")}
         />
-      ) : null}
+      )}
       <DispatchControl
         task={task}
         presets={presets}

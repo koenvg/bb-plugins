@@ -2,9 +2,10 @@ import { spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
+
+const { join, resolve } = path;
 
 const originKey = "BB_BROWSER_BASE_URL";
 const readyPrefix = "BB_FIXTURE_READY ";
@@ -45,19 +46,19 @@ const spawnOwned = function spawnOwned(args, env, executable = process.execPath)
     stdio: ["ignore", "pipe", "pipe"],
   });
   const done = (() => {
-    const { promise, resolve, reject } = Promise.withResolvers();
+    const { promise, resolve: settle, reject } = Promise.withResolvers();
     try {
-      child.once("error", (error) => resolve({ error }));
-      child.once("exit", (code, signal) => resolve({ code, signal }));
+      child.once("error", (error) => settle({ error }));
+      child.once("exit", (code, signal) => settle({ code, signal }));
     } catch (setupError) {
       reject(setupError);
     }
     return promise;
   })();
   const closed = (() => {
-    const { promise, resolve, reject } = Promise.withResolvers();
+    const { promise, resolve: settle, reject } = Promise.withResolvers();
     try {
-      child.once("close", resolve);
+      child.once("close", settle);
     } catch (setupError) {
       reject(setupError);
     }
@@ -141,9 +142,55 @@ const spawnOwned = function spawnOwned(args, env, executable = process.execPath)
   };
 };
 
-const run = async function run() {
+const observeReadiness = function observeReadiness(stdout, fail) {
+  const { promise: readiness, resolve: ready } = Promise.withResolvers();
+  let origin;
+  let buffer = "";
+  stdout.setEncoding("utf-8");
+  stdout.on("data", (chunk) => {
+    process.stdout.write(chunk);
+    buffer += chunk;
+    let end;
+    while ((end = buffer.indexOf("\n")) !== -1) {
+      const line = buffer.slice(0, end);
+      buffer = buffer.slice(end + 1);
+      if (line.length > 65_536) {
+        fail(new Error("Preview stdout line exceeded limit"));
+        continue;
+      }
+      if (!line.startsWith(readyPrefix)) {
+        continue;
+      }
+      try {
+        if (origin) {
+          throw new Error("Duplicate preview readiness");
+        }
+        const record = JSON.parse(line.slice(readyPrefix.length));
+        if (record.version !== 1 || Object.keys(record).toSorted().join(",") !== "origin,version") {
+          throw new Error("Invalid preview readiness record");
+        }
+        origin = parseOrigin(record.origin);
+        ready({ origin });
+      } catch (error) {
+        fail(error);
+      }
+    }
+    if (buffer.length > 65_536) {
+      buffer = "";
+      fail(new Error("Preview stdout buffer exceeded limit"));
+    }
+  });
+  stdout.on("end", () => {
+    if (buffer.startsWith(readyPrefix)) {
+      fail(new Error("Incomplete preview readiness record"));
+    }
+  });
+  return readiness;
+};
+
+const fixtureOptions = function fixtureOptions() {
   const [entry, deadlineText, ...args] = process.argv.slice(2);
-  if (!entry || !/^\d+$/.test(deadlineText ?? "") || Number(deadlineText) < 1) {
+  if (!entry || !/^\d+$/u.test(deadlineText ?? "") || Number(deadlineText) < 1) {
     throw new Error("Expected preview entry and startup deadline");
   }
   if (process.platform === "win32") {
@@ -153,17 +200,33 @@ const run = async function run() {
   if (runtime !== "bun" && runtime !== "node") {
     throw new Error("BB_PLAYWRIGHT_RUNTIME must be bun or node");
   }
+  return { args, deadlineText, entry, runtime };
+};
+
+const stopFixture = async function stopFixture(owners, directory) {
+  const stopped = await Promise.allSettled(owners.map((owner) => owner.stop()));
+  const rejected = stopped.find((outcome) => outcome.status === "rejected");
+  if (rejected) {
+    throw rejected.reason;
+  }
+  if (directory) {
+    await rm(directory, { force: true, recursive: true });
+  }
+};
+
+const run = async function run() {
+  const { entry, deadlineText, args, runtime } = fixtureOptions();
   const owners = [];
   let directory;
   let cancellation;
   let failure;
   let fail;
   const failed = (() => {
-    const { promise, resolve, reject } = Promise.withResolvers();
+    const { promise, resolve: settle, reject } = Promise.withResolvers();
     try {
       fail = (error) => {
         failure ??= error;
-        resolve({ error: failure });
+        settle({ error: failure });
       };
     } catch (setupError) {
       reject(setupError);
@@ -191,48 +254,7 @@ const run = async function run() {
     Reflect.deleteProperty(env, originKey);
     const preview = spawnOwned([resolve(entry)], env);
     owners.push(preview);
-    const { promise: readiness, resolve: ready } = Promise.withResolvers();
-    let origin;
-    let buffer = "";
-    preview.child.stdout.setEncoding("utf8");
-    preview.child.stdout.on("data", (chunk) => {
-      process.stdout.write(chunk);
-      buffer += chunk;
-      let end;
-      while ((end = buffer.indexOf("\n")) !== -1) {
-        const line = buffer.slice(0, end);
-        buffer = buffer.slice(end + 1);
-        if (line.length > 65536) {
-          fail(new Error("Preview stdout line exceeded limit"));
-          continue;
-        }
-        if (!line.startsWith(readyPrefix)) {
-          continue;
-        }
-        try {
-          if (origin) {
-            throw new Error("Duplicate preview readiness");
-          }
-          const record = JSON.parse(line.slice(readyPrefix.length));
-          if (record.version !== 1 || Object.keys(record).sort().join(",") !== "origin,version") {
-            throw new Error("Invalid preview readiness record");
-          }
-          origin = parseOrigin(record.origin);
-          ready({ origin });
-        } catch (error) {
-          fail(error);
-        }
-      }
-      if (buffer.length > 65536) {
-        buffer = "";
-        fail(new Error("Preview stdout buffer exceeded limit"));
-      }
-    });
-    preview.child.stdout.on("end", () => {
-      if (buffer.startsWith(readyPrefix)) {
-        fail(new Error("Incomplete preview readiness record"));
-      }
-    });
+    const readiness = observeReadiness(preview.child.stdout, fail);
     preview.child.stderr.pipe(process.stderr, { end: false });
     void (async () => {
       const outcome = await preview.done;
@@ -275,14 +297,7 @@ const run = async function run() {
     clearTimeout(deadline);
     shuttingDown = true;
     try {
-      const stopped = await Promise.allSettled(owners.map((owner) => owner.stop()));
-      const rejected = stopped.find((outcome) => outcome.status === "rejected");
-      if (rejected) {
-        cleanupError = rejected.reason;
-        console.error(cleanupError);
-      } else if (directory) {
-        await rm(directory, { force: true, recursive: true });
-      }
+      await stopFixture(owners, directory);
     } catch (error) {
       console.error(error);
       cleanupError = error;
@@ -290,17 +305,15 @@ const run = async function run() {
     process.off("SIGINT", interrupt);
     process.off("SIGTERM", terminate);
   }
-  return cleanupError
-    ? 1
-    : cancellation
-      ? cancellation === "SIGINT"
-        ? 130
-        : 143
-      : failure
-        ? 1
-        : result;
+  if (cleanupError || (failure && !cancellation)) {
+    return 1;
+  }
+  if (cancellation) {
+    return cancellation === "SIGINT" ? 130 : 143;
+  }
+  return result;
 };
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   process.exitCode = await run().catch((error) => {
     console.error(error);
     return 1;

@@ -68,7 +68,7 @@ const setup = async function setup(page: Page) {
     requests.push({ input, method });
     let result: unknown;
     switch (method) {
-      case "listTasks":
+      case "listTasks": {
         result = {
           nextCursor: null,
           tasks: tasks.filter(
@@ -81,20 +81,25 @@ const setup = async function setup(page: Page) {
           ),
         };
         break;
-      case "listLabels":
+      }
+      case "listLabels": {
         result = { labels: labels.filter((label) => label.projectId === input.projectId) };
         break;
-      case "listTaskThreads":
+      }
+      case "listTaskThreads": {
         result = { taskThreads: threads.filter((thread) => thread.taskId === input.taskId) };
         break;
-      case "listAttachments":
+      }
+      case "listAttachments": {
         result = {
           attachments: attachments.filter((attachment) => attachment.taskId === input.taskId),
         };
         break;
-      case "listProjects":
+      }
+      case "listProjects": {
         result = { projects: [] };
         break;
+      }
       case "boardMove": {
         if (state.moveGate) {
           await state.moveGate;
@@ -107,18 +112,31 @@ const setup = async function setup(page: Page) {
           break;
         }
         const task =
-          tasks.find((task) => task.id === input.taskId) ??
+          tasks.find((candidateTask) => candidateTask.id === input.taskId) ??
           missingValue("Expected a non-null value");
         task.status = input.status as Task["status"];
         tasks.splice(tasks.indexOf(task), 1);
-        const after = tasks.findIndex((task) => task.id === input.afterTaskId);
-        const before = tasks.findIndex((task) => task.id === input.beforeTaskId);
-        tasks.splice(after >= 0 ? after : before >= 0 ? before + 1 : 0, 0, task);
+        const after = tasks.findIndex((candidateTask) => candidateTask.id === input.afterTaskId);
+        const before = tasks.findIndex((candidateTask) => candidateTask.id === input.beforeTaskId);
+        tasks.splice(
+          (() => {
+            if (after !== -1) {
+              return after;
+            }
+            if (before !== -1) {
+              return before + 1;
+            }
+            return 0;
+          })(),
+          0,
+          task,
+        );
         result = { ok: true, task };
         break;
       }
-      default:
+      default: {
         throw new Error(`Unexpected fixture RPC ${method}`);
+      }
     }
     await route.fulfill({ json: result });
     if (method === "boardMove" && !state.failMove) {
@@ -156,7 +174,8 @@ const setup = async function setup(page: Page) {
 
 const emit = async function emit(page: Page, channel: string, payload: unknown) {
   await page.evaluate(
-    ({ channel, payload }) => window.boardFixture.emitRealtime(channel, payload),
+    ({ channel: eventChannel, payload: eventPayload }) =>
+      window.boardFixture.emitRealtime(eventChannel, eventPayload),
     { channel, payload },
   );
   await page.waitForTimeout(600);
@@ -221,7 +240,7 @@ test("real resource events, refresh, reconnect and tracker switches update the b
     resource: "attachments",
     taskId: "task-1",
   });
-  await expect(card.getByLabel(/attachments/)).toHaveCount(0);
+  await expect(card.getByLabel(/attachments/u)).toHaveCount(0);
   (fixture.labels[0] ?? missingValue("Expected fixture.labels[0]")).name = "renamed";
   await emit(page, "projects:changed", { projectId: "project-1" });
   await expect(card).toContainText("renamed");
@@ -264,7 +283,7 @@ test("drag ordering survives task refresh and failed moves restore the card", as
   const cardOrder = () =>
     todo
       .locator("[data-task-key]")
-      .evaluateAll((cards) => cards.map((card) => card.getAttribute("data-task-key")));
+      .evaluateAll((cards) => cards.map((card) => card.dataset.taskKey));
   const start =
     (await second.boundingBox()) ?? missingValue("Expected (await second.boundingBox())");
   const target =

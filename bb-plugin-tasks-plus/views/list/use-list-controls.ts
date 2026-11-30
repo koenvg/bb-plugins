@@ -46,11 +46,12 @@ export const useListControls = function useListControls({
     openTaskAction.current = { navigation, onRequestSelection };
   }, [onRequestSelection, navigation]);
   const openTask = useCallback((taskKey: string) => {
-    const { onRequestSelection, navigation } = openTaskAction.current;
-    if (onRequestSelection) {
-      onRequestSelection(taskKey);
+    const { onRequestSelection: requestSelection, navigation: selectionNavigation } =
+      openTaskAction.current;
+    if (requestSelection) {
+      requestSelection(taskKey);
     } else {
-      navigation.go({ kind: "task", taskKey });
+      selectionNavigation.go({ kind: "task", taskKey });
     }
   }, []);
   const scrollRef = useRef<HTMLDivElement>(null);

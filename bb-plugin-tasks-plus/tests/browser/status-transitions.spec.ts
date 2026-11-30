@@ -95,7 +95,7 @@ test("production board property edits, reorder and status retries persist only a
       .poll(() =>
         todo
           .locator("[data-task-key]")
-          .evaluateAll((cards) => cards.map((card) => card.getAttribute("data-task-key"))),
+          .evaluateAll((cards) => cards.map((card) => card.dataset.taskKey)),
       )
       .toEqual(["HIS-2", "HIS-1"]);
     await expect
@@ -116,7 +116,7 @@ test("production board property edits, reorder and status retries persist only a
       },
     ]);
     expect((committed[0] ?? missingValue("Expected committed[0]")).changedAt).toMatch(
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u,
     );
     const moves = f.requests.filter((request) => request.method === "boardMove").length;
     await status(page, "HIS-1", "First card", "Done (current)");

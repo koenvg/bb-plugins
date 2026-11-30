@@ -47,7 +47,8 @@ export const ReviewFileDiff = <T,>({
   onPostRender,
 }: ReviewFileDiffProps<T>) => {
   const renderCustomHeader = useCallback(() => customHeader, [customHeader]);
-  const hasCustomHeader = customHeader != null;
+  const hasCustomHeader = customHeader !== null && customHeader !== undefined;
+  const listeners = useRef(new WeakMap<HTMLElement, AbortController>());
   const latest = useRef({ onAddComment, onPostRender, onToggleCollapsed });
   useInsertionEffect(() => {
     latest.current = { onAddComment, onPostRender, onToggleCollapsed };
@@ -68,10 +69,16 @@ export const ReviewFileDiff = <T,>({
         const filenames = node.shadowRoot?.querySelectorAll<HTMLElement>(
           "[data-diffs-header] [data-title], [data-diffs-header] [data-prev-name]",
         );
-        filenames?.forEach((filename) => {
-          filename.onclick = togglable ? toggle : null;
-          filename.onkeydown = togglable
-            ? (event) => {
+        for (const filename of Array.from(filenames ?? [])) {
+          listeners.current.get(filename)?.abort();
+          if (togglable) {
+            const controller = new AbortController();
+            listeners.current.set(filename, controller);
+            const { signal } = controller;
+            filename.addEventListener("click", toggle, { signal });
+            filename.addEventListener(
+              "keydown",
+              (event) => {
                 if (event.key !== "Enter" && event.key !== " ") {
                   return;
                 }
@@ -79,18 +86,19 @@ export const ReviewFileDiff = <T,>({
                 if (!event.repeat) {
                   toggle();
                 }
-              }
-            : null;
-          if (togglable) {
+              },
+              { signal },
+            );
             filename.setAttribute("role", "button");
             filename.tabIndex = 0;
             filename.setAttribute("aria-expanded", String(!collapsed));
           } else {
+            listeners.current.delete(filename);
             filename.removeAttribute("role");
             filename.removeAttribute("tabindex");
             filename.removeAttribute("aria-expanded");
           }
-        });
+        }
         latest.current.onPostRender?.(node);
       },
       overflow: "wrap",

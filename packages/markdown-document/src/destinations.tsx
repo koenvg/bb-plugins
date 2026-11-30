@@ -74,10 +74,7 @@ export const checkedDestination = function checkedDestination(
     !url ||
     url.length > MAX_DESTINATION_URL_LENGTH ||
     url.trim() !== url ||
-    Array.from(url).some(
-      (character) =>
-        character.charCodeAt(0) <= 32 || character.charCodeAt(0) === 127 || character === "\\",
-    )
+    [...url].some((character) => character <= " " || character === "\u007F" || character === "\\")
   ) {
     return false;
   }
@@ -88,11 +85,10 @@ export const checkedDestination = function checkedDestination(
     return false;
   }
   if (
-    Array.from(decoded).some(
-      (character) =>
-        character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127 || character === "\\",
+    [...decoded].some(
+      (character) => character < " " || character === "\u007F" || character === "\\",
     ) ||
-    /[\ud800-\udfff]/u.test(decoded) ||
+    /[\uD800-\uDFFF]/u.test(decoded) ||
     decoded.includes("%")
   ) {
     return false;
@@ -100,8 +96,8 @@ export const checkedDestination = function checkedDestination(
   if (url.startsWith("#")) {
     return !image;
   }
-  const remote = /^https?:\/\/[^/?#]+(?:[/?#]|$)/i.test(url);
-  if (/^[a-z][a-z\d+.-]*:/i.test(decoded) && !remote) {
+  const remote = /^[Hh][Tt][Tt][Pp][Ss]?:\/\/[^/?#]+(?:[/?#]|$)/u.test(url);
+  if (/^[A-Za-z][A-Za-z\d+.-]*:/u.test(decoded) && !remote) {
     return false;
   }
   if (decoded.startsWith("/") || (!remote && decoded.includes("?"))) {
@@ -109,28 +105,32 @@ export const checkedDestination = function checkedDestination(
   }
   const path = remote
     ? url
-        .replace(/^https?:\/\/[^/?#]+/i, "")
-        .split(/[?#]/, 1)
+        .replace(/^[Hh][Tt][Tt][Pp][Ss]?:\/\/[^/?#]+/u, "")
+        .split(/[?#]/u, 1)
         .join("")
     : url.split("#", 1).join("");
   if (
-    /%2f|%5c/i.test(path) ||
+    /%2f|%5c/iu.test(path) ||
     path
       .split("/")
       .some((part) => part.includes("%") && [".", ".."].includes(decodeURIComponent(part)))
   ) {
     return false;
   }
-  if (!remote) {
-    return !decodeURIComponent(path).includes(":");
-  }
+  return remote ? remoteDestinationAllowed(url, image) : !decodeURIComponent(path).includes(":");
+};
+
+const remoteDestinationAllowed = function remoteDestinationAllowed(url: string, image: boolean) {
   try {
     const parsed = new URL(url);
     return (
       !!parsed.hostname &&
       !parsed.username &&
       !parsed.password &&
-      (!image || !/\.(svg|html?|pdf|tiff?)$/i.test(parsed.pathname))
+      (!image ||
+        !/\.(?:[Ss][Vv][Gg]|[Hh][Tt][Mm][Ll]?|[Pp][Dd][Ff]|[Tt][Ii][Ff][Ff]?)$/u.test(
+          parsed.pathname,
+        ))
     );
   } catch {
     return false;
@@ -143,7 +143,7 @@ const grant = function grant(scope: DestinationScope, url: string, image: boolea
     scope.policy.kind !== "delegated" ||
     !scope.requests.has(destinationKey({ image, url }))
   ) {
-    return undefined;
+    return;
   }
   return scope.policy.resolve(Object.freeze({ image, url }));
 };
@@ -178,12 +178,13 @@ const NativeLink = ({
     }
     event.preventDefault();
     try {
-      const result =
-        parsed.kind === "external"
-          ? await open?.(parsed.url)
-          : parsed.kind === "source"
-            ? await source?.(parsed.destination)
-            : false;
+      let result;
+      if (parsed.kind === "external") {
+        result = await open?.(parsed.url);
+      }
+      if (parsed.kind === "source") {
+        result = await source?.(parsed.destination);
+      }
       setFailed(!result);
     } catch {
       setFailed(true);
@@ -234,13 +235,18 @@ export const DestinationLink = ({
   const local = native
     ? parsed?.kind === "fragment"
     : policy.kind !== "deny" && checkedDestination(url, false) && url.startsWith("#");
-  const fragment = local
-    ? parsed?.kind === "fragment"
-      ? `#${encodeURIComponent(parsed.fragment)}`
-      : url
-    : result?.kind === "fragment"
-      ? result.fragment
-      : "";
+  const fragment = (() => {
+    if (local) {
+      if (parsed?.kind === "fragment") {
+        return `#${encodeURIComponent(parsed.fragment)}`;
+      }
+      return url;
+    }
+    if (result?.kind === "fragment") {
+      return result.fragment;
+    }
+    return "";
+  })();
   const target = fragmentTarget(fragment);
   if (target) {
     return (
@@ -303,6 +309,35 @@ const LoadedImage = ({
   );
 };
 
+const grantedImageAllowed = function grantedImageAllowed(
+  result: Extract<DestinationGrant, { kind: "image" }>,
+  url: string,
+) {
+  if (
+    result.source === "remote" &&
+    checkedDestination(result.url, true) &&
+    /^[Hh][Tt][Tt][Pp][Ss]?:\/\//u.test(result.url) &&
+    /^[Hh][Tt][Tt][Pp][Ss]?:\/\//u.test(url)
+  ) {
+    const remote = new URL(result.url);
+    return (
+      remote.href === new URL(url).href &&
+      (typeof location === "undefined" || remote.origin !== location.origin)
+    );
+  }
+  return (
+    result.source === "source" &&
+    !/^[A-Za-z][A-Za-z\d+.-]*:/u.test(url) &&
+    !url.startsWith("/") &&
+    /^\/(?!\/)[^\s\\#]+$/u.test(result.url) &&
+    !/%(?:2f|5c|25)/iu.test(result.url)
+  );
+};
+
+const hasNativeImagePolicy = function hasNativeImagePolicy(policy: DestinationScope["policy"]) {
+  return policy.kind === "attachment" || policy.kind === "bound-source";
+};
+
 export const DestinationImage = ({
   url,
   alt = "",
@@ -314,7 +349,7 @@ export const DestinationImage = ({
 }) => {
   const scope = useContext(DestinationContext);
   const { policy, resources } = scope;
-  if (policy.kind === "attachment" || policy.kind === "bound-source") {
+  if (hasNativeImagePolicy(policy)) {
     const parsed = url.length <= MAX_DESTINATION_URL_LENGTH ? destination(url, policy) : null;
     const eligible = policy.remoteImages && parsed?.kind === "external";
     const issued = scope.requests.has(destinationKey({ image: true, url }));
@@ -328,27 +363,7 @@ export const DestinationImage = ({
     );
   }
   const result = grant(scope, url, true);
-  let allowed = false;
-  if (result?.kind === "image") {
-    if (
-      result.source === "remote" &&
-      checkedDestination(result.url, true) &&
-      /^https?:\/\//i.test(result.url) &&
-      /^https?:\/\//i.test(url)
-    ) {
-      const remote = new URL(result.url);
-      allowed =
-        remote.href === new URL(url).href &&
-        (typeof location === "undefined" || remote.origin !== location.origin);
-    } else if (
-      result.source === "source" &&
-      !/^[a-z][a-z\d+.-]*:/i.test(url) &&
-      !url.startsWith("/")
-    ) {
-      allowed = /^\/(?!\/)[^\s\\#]+$/.test(result.url) && !/%(?:2f|5c|25)/i.test(result.url);
-    }
-  }
-  return allowed && result?.kind === "image" ? (
+  return result?.kind === "image" && grantedImageAllowed(result, url) ? (
     <LoadedImage key={result.url} result={result} alt={alt} title={title} />
   ) : (
     <span

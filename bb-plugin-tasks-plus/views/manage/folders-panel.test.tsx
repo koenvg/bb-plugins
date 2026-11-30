@@ -130,7 +130,7 @@ describe("Manage folders", () => {
     fireEvent.click(await slot.findByRole("button", { name: "Delete folder bb" }));
 
     await slot.findByText("Checking what the folder contains…");
-    expect(slot.queryByText(/The folder is empty/)).toBeNull();
+    expect(slot.queryByText(/The folder is empty/u)).toBeNull();
     const confirm = slot.getByRole("button", { name: "Delete folder" });
     expect(confirm).toHaveProperty("disabled", true);
     fireEvent.click(confirm);
@@ -183,7 +183,7 @@ describe("Manage folders", () => {
     });
     fireEvent.click(await slot.findByRole("button", { name: "Delete folder bb" }));
     await slot.findByText("Could not load the folder's contents: projects unavailable");
-    expect(slot.queryByText(/move to the top level/)).toBeNull();
+    expect(slot.queryByText(/move to the top level/u)).toBeNull();
     const confirm = slot.getByRole("button", { name: "Delete folder" });
     expect(confirm).toHaveProperty("disabled", true);
     fireEvent.click(confirm);

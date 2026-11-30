@@ -64,7 +64,7 @@ export const validateSweepTiming = function validateSweepTiming(p) {
   }
   return { completionByMs, controlCutoffMs, latestSweepMs, signalWriteByMs, targetCutoffMs };
 };
-const id = (v, prefix) => new RegExp(`^${prefix}_[a-z0-9]{1,64}$`).test(v ?? "");
+const id = (v, prefix) => new RegExp(`^${prefix}_[a-z0-9]{1,64}$`, "u").test(v ?? "");
 const text = (v) => typeof v === "string" && v.length > 0 && v.length <= 128;
 
 const validateScope = function validateScope(s) {
@@ -166,14 +166,14 @@ const within = async function within(ms, code, work, parent, clock) {
  * Ports are trusted public-command adapters, never child/model input. cleanup
  * has ONE owner: reuse the target guard, do not add another direct thread stop. */
 export const createSweepCoordinator = function createSweepCoordinator({
-  timing,
-  scope,
+  timing: inputTiming,
+  scope: inputScope,
   ports,
   clock = clockDefault,
   nowMs = Date.now(),
 }) {
-  timing = structuredClone(timing);
-  scope = structuredClone(scope);
+  const timing = structuredClone(inputTiming);
+  const scope = structuredClone(inputScope);
   const planned = validateSweepTiming(timing);
   validateScope(scope);
   if (
@@ -194,8 +194,8 @@ export const createSweepCoordinator = function createSweepCoordinator({
   }
   const anchor = clock.now();
   const epoch = () => nowMs + clock.now() - anchor;
-  let promise;
   let fingerprint;
+  let promise;
   let guard = { state: "not-started" };
   const run = (release) => {
     if (promise) {
@@ -218,9 +218,9 @@ export const createSweepCoordinator = function createSweepCoordinator({
     const stopAtMs = actionStartedAtMs + limitMs - reserve;
     const deadlineMs = actionStartedAtMs + limitMs;
     let closed;
-    let proof;
     let failure;
     let normal;
+    let proof;
     let signalAttempted = false;
     const completionAbort = new AbortController();
     const completion = Promise.resolve()

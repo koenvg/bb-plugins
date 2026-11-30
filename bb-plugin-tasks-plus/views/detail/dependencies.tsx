@@ -63,7 +63,15 @@ const useCreatorThreadMetadata = function useCreatorThreadMetadata(
       }
       return {
         kind: "available",
-        lifecycle: thread.deletedAt ? "deleted" : thread.archivedAt ? "archived" : "not-archived",
+        lifecycle: (() => {
+          if (thread.deletedAt) {
+            return "deleted";
+          }
+          if (thread.archivedAt) {
+            return "archived";
+          }
+          return "not-archived";
+        })(),
         threadId,
         title: [thread.title, thread.titleFallback].find((title) => title?.trim()) ?? null,
       };
@@ -93,16 +101,21 @@ const CreatorThreadRelation = ({
   const navigate = useBbNavigate();
   const title = metadata.kind === "available" ? metadata.title : null;
   const lifecycle = metadata.kind === "available" ? metadata.lifecycle : null;
-  const state =
-    metadata.kind === "loading"
-      ? "Loading thread details"
-      : lifecycle === "not-archived"
-        ? "Not archived"
-        : lifecycle === "archived"
-          ? "Archived"
-          : lifecycle === "deleted"
-            ? "Deleted"
-            : "Unavailable. Archive state unknown.";
+  const state = (() => {
+    if (metadata.kind === "loading") {
+      return "Loading thread details";
+    }
+    if (lifecycle === "not-archived") {
+      return "Not archived";
+    }
+    if (lifecycle === "archived") {
+      return "Archived";
+    }
+    if (lifecycle === "deleted") {
+      return "Deleted";
+    }
+    return "Unavailable. Archive state unknown.";
+  })();
   return (
     <button
       type="button"
@@ -161,40 +174,50 @@ const TaskPicker = ({
         <Command>
           <CommandInput placeholder="Find a task…" />
           <CommandList aria-busy={catalog.isLoading}>
-            {catalog.isLoading ? (
-              <output className="block p-4 text-sm text-muted-foreground">Loading tasks…</output>
-            ) : catalog.error !== null ? (
-              <div className="space-y-2 p-4 text-sm">
-                <p role="alert" className="text-destructive">
-                  Could not load tasks: {catalog.error}
-                </p>
-                <button type="button" className="underline" onClick={handleRetry}>
-                  Retry
-                </button>
-              </div>
-            ) : (
-              <>
-                <CommandEmpty>No tasks.</CommandEmpty>
-                <CommandGroup>
-                  {candidates.map((candidate) => (
-                    <CommandItem
-                      key={candidate.id}
-                      value={`${candidate.key} ${candidate.title}`}
-                      onSelect={() => {
-                        setOpen(false);
-                        onPick(candidate);
-                      }}
-                    >
-                      <StatusIcon status={candidate.status} className="size-3" />
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        {candidate.key}
-                      </span>
-                      <span className="min-w-0 truncate">{candidate.title}</span>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              </>
-            )}
+            {(() => {
+              if (catalog.isLoading) {
+                return (
+                  <output className="block p-4 text-sm text-muted-foreground">
+                    Loading tasks…
+                  </output>
+                );
+              }
+              if (catalog.error === null) {
+                return (
+                  <>
+                    <CommandEmpty>No tasks.</CommandEmpty>
+                    <CommandGroup>
+                      {candidates.map((candidate) => (
+                        <CommandItem
+                          key={candidate.id}
+                          value={`${candidate.key} ${candidate.title}`}
+                          onSelect={() => {
+                            setOpen(false);
+                            onPick(candidate);
+                          }}
+                        >
+                          <StatusIcon status={candidate.status} className="size-3" />
+                          <span className="shrink-0 text-xs text-muted-foreground">
+                            {candidate.key}
+                          </span>
+                          <span className="min-w-0 truncate">{candidate.title}</span>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </>
+                );
+              }
+              return (
+                <div className="space-y-2 p-4 text-sm">
+                  <p role="alert" className="text-destructive">
+                    Could not load tasks: {catalog.error}
+                  </p>
+                  <button type="button" className="underline" onClick={handleRetry}>
+                    Retry
+                  </button>
+                </div>
+              );
+            })()}
           </CommandList>
         </Command>
       </PopoverContent>
@@ -342,16 +365,24 @@ export const DependencySections = ({
         refs={blockedBy}
         candidates={candidates}
         catalog={catalog}
-        onAdd={(picked) => void link(picked.id, task.id)}
-        onRemove={(ref) => void unlink(ref.id, task.id)}
+        onAdd={(picked) => {
+          link(picked.id, task.id);
+        }}
+        onRemove={(ref) => {
+          unlink(ref.id, task.id);
+        }}
       />
       <DependencyList
         side="blocks"
         refs={blocks}
         candidates={candidates}
         catalog={catalog}
-        onAdd={(picked) => void link(task.id, picked.id)}
-        onRemove={(ref) => void unlink(task.id, ref.id)}
+        onAdd={(picked) => {
+          link(task.id, picked.id);
+        }}
+        onRemove={(ref) => {
+          unlink(task.id, ref.id);
+        }}
       />
       {task.createdByThreadId ? (
         <section

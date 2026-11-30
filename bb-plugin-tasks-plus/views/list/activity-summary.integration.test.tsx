@@ -98,7 +98,7 @@ const renderList = function renderList() {
 
 it("summarizes only observed rows as subtasks and status groups collapse and expand", async () => {
   const { slot, observe } = renderList();
-  await slot.findByRole("button", { name: /Threads for ALP-1: 1 Idle/ });
+  await slot.findByRole("button", { name: /Threads for ALP-1: 1 Idle/u });
   const headers =
     slot.container.querySelector(".task-list-columns") ?? missingValue("Expected a non-null value");
   expect([...headers.children].map((cell) => cell.textContent)).toEqual([
@@ -118,7 +118,7 @@ it("summarizes only observed rows as subtasks and status groups collapse and exp
   expect(slot.queryByText("Agent activity loading")).toBeNull();
 
   fireEvent.click(slot.getByRole("button", { name: "Expand subtasks of ALP-1" }));
-  await slot.findByRole("button", { name: /Threads for ALP-2: 1 Running/ });
+  await slot.findByRole("button", { name: /Threads for ALP-2: 1 Running/u });
   expect(summary()).toBe("1 failed · 1 running · 1 idle");
 
   fireEvent.click(slot.getByRole("button", { name: "Todo" }));
@@ -132,16 +132,16 @@ it("summarizes only observed rows as subtasks and status groups collapse and exp
   expect(slot.queryByText("Agent activity loading")).toBeNull();
 
   fireEvent.click(slot.getByRole("button", { name: "Todo" }));
-  await slot.findByRole("button", { name: /Threads for ALP-2: 1 Running/ });
+  await slot.findByRole("button", { name: /Threads for ALP-2: 1 Running/u });
   expect(summary()).toBe("1 running · 1 idle");
 });
 
 it("keeps activity counts consistent with the filtered rows and their visible parent context", async () => {
   const { slot } = renderList();
-  await slot.findByRole("button", { name: /Threads for ALP-1: 1 Idle/ });
+  await slot.findByRole("button", { name: /Threads for ALP-1: 1 Idle/u });
   fireEvent.click(slot.getByRole("button", { name: "Status" }));
   fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: "Todo" }));
-  await slot.findByRole("button", { name: /Threads for ALP-2: 1 Running/ });
+  await slot.findByRole("button", { name: /Threads for ALP-2: 1 Running/u });
   await waitFor(() => {
     expect(slot.getByLabelText("Agent activity for listed tasks").textContent).toBe(
       "1 running · 1 idle",

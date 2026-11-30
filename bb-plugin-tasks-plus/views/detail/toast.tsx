@@ -10,7 +10,14 @@ export const useDetailToasts = function useDetailToasts() {
   const [toasts, setToasts] = useState<DetailToast[]>([]);
   const nextIdRef = useRef(1);
   const timersRef = useRef<number[]>([]);
-  useEffect(() => () => timersRef.current.forEach((timer) => clearTimeout(timer)), []);
+  useEffect(
+    () => () => {
+      for (const timer of timersRef.current) {
+        clearTimeout(timer);
+      }
+    },
+    [],
+  );
   const push = useCallback((message: string) => {
     const id = nextIdRef.current;
     nextIdRef.current += 1;

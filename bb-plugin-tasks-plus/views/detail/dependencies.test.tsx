@@ -166,10 +166,10 @@ const renderDetail = function renderDetail(
           const index = links.findIndex(
             ([a, b]) => a === input.blockerTaskId && b === input.blockedTaskId,
           );
-          if (index >= 0) {
+          if (index !== -1) {
             links.splice(index, 1);
           }
-          return { removed: index >= 0 };
+          return { removed: index !== -1 };
         },
         sidebarSummary: () => ({ projects: [] }),
       },
@@ -328,13 +328,13 @@ describe("task detail dependency sections", () => {
     expect(attribution.getByText("thr_creator_full_id").textContent).toBe("thr_creator_full_id");
     expect(reads).toEqual(["thr_creator_full_id"]);
     fireEvent.click(
-      attribution.getByRole("button", { name: /Open creator thread thr_creator_full_id/ }),
+      attribution.getByRole("button", { name: /Open creator thread thr_creator_full_id/u }),
     );
     expect(slot.inspection.navigateCalls).toEqual([
       { method: "toThread", threadId: "thr_creator_full_id" },
     ]);
-    expect(blocked.getAllByRole("button", { name: /^Remove/ })).toHaveLength(1);
-    expect(attribution.queryByRole("button", { name: /Remove|Detach|Unlink/ })).toBeNull();
+    expect(blocked.getAllByRole("button", { name: /^Remove/u })).toHaveLength(1);
+    expect(attribution.queryByRole("button", { name: /Remove|Detach|Unlink/u })).toBeNull();
     expect(catalogReads(slot)).toHaveLength(0);
   });
 
@@ -400,7 +400,7 @@ describe("task detail dependency sections", () => {
     expect(byText.textContent).toBe("Fallback title");
     expect(attribution.getByText("Archived").textContent).toBe("Archived");
     expect(blocked.queryByText("thr_archived")).toBeNull();
-    fireEvent.click(blocked.getByRole("button", { name: /Open task ABC-3/ }));
+    fireEvent.click(blocked.getByRole("button", { name: /Open task ABC-3/u }));
     await waitFor(() =>
       expect(slot.inspection.navigateCalls).toContainEqual({
         method: "toPluginPanel",
@@ -441,8 +441,8 @@ describe("task detail dependency sections", () => {
     await act(() =>
       Promise.try(() => page.resolve({ nextCursor: null, tasks: [baseTask(3), baseTask(4)] })),
     );
-    await slot.findByRole("option", { name: /ABC-4/ });
-    expect(slot.queryByRole("option", { name: /ABC-3/ })).toBeNull();
+    await slot.findByRole("option", { name: /ABC-4/u });
+    expect(slot.queryByRole("option", { name: /ABC-3/u })).toBeNull();
     expect(document.activeElement).toBe(input);
     expect(catalogReads(slot)).toHaveLength(1);
   });
@@ -465,11 +465,11 @@ describe("task detail dependency sections", () => {
     await act(() =>
       Promise.try(() => page.resolve({ nextCursor: "page-2", tasks: [baseTask(3)] })),
     );
-    await slot.findByRole("option", { name: /ABC-4/ });
+    await slot.findByRole("option", { name: /ABC-4/u });
     expect(catalogReads(slot)).toHaveLength(2);
     await closePicker(slot);
     fireEvent.click(blockedBy.getByRole("button", { name: "Add blocker" }));
-    await slot.findByRole("option", { name: /ABC-3/ });
+    await slot.findByRole("option", { name: /ABC-3/u });
     expect(catalogReads(slot)).toHaveLength(2);
   });
 
@@ -509,7 +509,7 @@ describe("task detail dependency sections", () => {
     expect(catalogReads(slot)).toHaveLength(2);
     fail = false;
     fireEvent.click(slot.getByRole("button", { name: "Retry" }));
-    await slot.findByRole("option", { name: /ABC-4/ });
+    await slot.findByRole("option", { name: /ABC-4/u });
     expect(
       catalogReads(slot).map(({ input }) => (input as Record<string, unknown>).cursor),
     ).toEqual([undefined, "page-2", undefined, "page-2"]);
@@ -531,9 +531,9 @@ describe("task detail dependency sections", () => {
     );
     const blocks = await section(slot, "Blocks");
     fireEvent.click(blocks.getByRole("button", { name: "Add blocked task" }));
-    await slot.findByRole("option", { name: /XYZ-1/ });
+    await slot.findByRole("option", { name: /XYZ-1/u });
     expect(slot.getAllByRole("option")).toHaveLength(1);
-    fireEvent.click(slot.getByRole("option", { name: /XYZ-1/ }));
+    fireEvent.click(slot.getByRole("option", { name: /XYZ-1/u }));
     await blocks.findByText("XYZ-1");
     expect(slot.rpcCalls).toContainEqual(
       expect.objectContaining({
@@ -554,16 +554,16 @@ describe("task detail dependency sections", () => {
     fireEvent.click(result.getByRole("button", { name: "Add blocker" }));
     await pickerStatus(slot);
     await slot.behavior.emitRealtime("tasks:changed", {});
-    await slot.findByRole("option", { name: /ABC-4/ });
+    await slot.findByRole("option", { name: /ABC-4/u });
     await act(() => Promise.try(() => old.resolve({ nextCursor: null, tasks: [baseTask(3)] })));
-    expect(slot.queryByRole("option", { name: /ABC-3/ })).toBeNull();
+    expect(slot.queryByRole("option", { name: /ABC-3/u })).toBeNull();
     expect(catalogReads(slot)).toHaveLength(2);
     await closePicker(slot);
     fireEvent.click(slot.getByRole("button", { name: "Refresh tasks" }));
     await act(async () => {});
     const result2 = await section(slot, "Blocks");
     fireEvent.click(result2.getByRole("button", { name: "Add blocked task" }));
-    await slot.findByRole("option", { name: /ABC-4/ });
+    await slot.findByRole("option", { name: /ABC-4/u });
     expect(catalogReads(slot)).toHaveLength(3);
   });
 
@@ -601,7 +601,7 @@ describe("task detail dependency sections", () => {
       await act(() =>
         Promise.try(() => current.resolve({ nextCursor: null, tasks: [baseTask(5)] })),
       );
-      await slot.findByRole("option", { name: /ABC-5/ });
+      await slot.findByRole("option", { name: /ABC-5/u });
       expect(catalogReads(slot)).toHaveLength(2);
     },
   );
@@ -611,7 +611,7 @@ describe("task detail dependency sections", () => {
     const blockedBy = await section(slot, "Blocked by");
 
     fireEvent.click(blockedBy.getByRole("button", { name: "Add blocker" }));
-    fireEvent.click(await slot.findByRole("option", { name: /ABC-3/ }));
+    fireEvent.click(await slot.findByRole("option", { name: /ABC-3/u }));
 
     await waitFor(() => expect(blockedBy.getByText("ABC-3")).toBeTruthy());
     expect(slot.rpcCalls).toContainEqual(
@@ -630,7 +630,7 @@ describe("task detail dependency sections", () => {
     const blocks = await section(slot, "Blocks");
 
     fireEvent.click(blocks.getByRole("button", { name: "Add blocked task" }));
-    fireEvent.click(await slot.findByRole("option", { name: /ABC-4/ }));
+    fireEvent.click(await slot.findByRole("option", { name: /ABC-4/u }));
 
     await waitFor(() => expect(blocks.getByText("ABC-4")).toBeTruthy());
   });
@@ -665,9 +665,9 @@ describe("task detail dependency sections", () => {
     const blockedBy = await section(slot, "Blocked by");
 
     fireEvent.click(blockedBy.getByRole("button", { name: "Add blocker" }));
-    fireEvent.click(await slot.findByRole("option", { name: /ABC-3/ }));
+    fireEvent.click(await slot.findByRole("option", { name: /ABC-3/u }));
 
-    await slot.findByText(/this makes a cycle/);
+    await slot.findByText(/this makes a cycle/u);
     expect(blockedBy.queryByText("ABC-3")).toBeNull();
     const result = await section(slot, "Blocks");
     expect(result.getByText("ABC-4")).toBeTruthy();

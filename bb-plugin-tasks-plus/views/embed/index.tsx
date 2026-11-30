@@ -20,7 +20,7 @@ import {
 import { PRIORITY_LABELS, STATUS_LABELS } from "../list/lib.js";
 import { PriorityIcon, StatusIcon } from "../list/icons.js";
 
-const TASK_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9]{0,9}-\d+$/;
+const TASK_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9]{0,9}-\d+$/u;
 
 type TaskEmbedState =
   | { kind: "loading" }
@@ -86,7 +86,7 @@ const useTaskEmbed = function useTaskEmbed(taskKey: string): {
 
   const onEvent = useCallback(
     (matches: (task: Task) => boolean) => {
-      const current = stateRef.current;
+      const { current } = stateRef;
       if (current.kind !== "found" || matches(current.task)) {
         refresh();
       }
@@ -251,11 +251,11 @@ export const TaskDirectiveCard = ({ attributes }: PluginMessageDirectiveProps) =
         <span aria-hidden className="min-w-0 flex-1 truncate text-sm font-medium">
           {task.title}
         </span>
-        {task.priority !== "none" ? (
+        {task.priority === "none" ? null : (
           <span aria-hidden className="shrink-0">
             <PriorityIcon priority={task.priority} />
           </span>
-        ) : null}
+        )}
       </button>
       <OpenInTasksButton
         label={`Open ${task.key} in Tasks`}
@@ -287,20 +287,29 @@ const TaskEmbedPanelContent = ({ params, threadId }: ExperimentalThreadActionTab
     setLastResolvedKey(resolvedKey);
   }
   const taskKey = useSafeTaskTarget(resolvedKey ?? lastResolvedKey);
-  const feedback = !requestedKey ? (
-    linked.isLoading ? (
-      <output aria-label="Loading linked task" className="block text-sm text-muted-foreground">
-        Loading linked task...
-      </output>
-    ) : linked.error ? (
-      <div role="alert" className="flex items-center gap-2 text-sm text-muted-foreground">
-        <span>Couldn&apos;t load the linked task.</span>
-        <Button variant="ghost" size="sm" onClick={() => linked.refresh()}>
-          Retry
-        </Button>
-      </div>
-    ) : null
-  ) : null;
+  const feedback = (() => {
+    if (requestedKey) {
+      return null;
+    }
+    if (linked.isLoading) {
+      return (
+        <output aria-label="Loading linked task" className="block text-sm text-muted-foreground">
+          Loading linked task...
+        </output>
+      );
+    }
+    if (linked.error) {
+      return (
+        <div role="alert" className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span>Couldn&apos;t load the linked task.</span>
+          <Button variant="ghost" size="sm" onClick={() => linked.refresh()}>
+            Retry
+          </Button>
+        </div>
+      );
+    }
+    return null;
+  })();
   if (!taskKey && !requestedKey) {
     return (
       <div className="p-3 text-sm text-muted-foreground">
@@ -317,7 +326,7 @@ const TaskEmbedPanelContent = ({ params, threadId }: ExperimentalThreadActionTab
   }
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {!requestedKey ? <div className="min-h-8 shrink-0">{feedback}</div> : null}
+      {requestedKey ? null : <div className="min-h-8 shrink-0">{feedback}</div>}
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border pb-2">
         <div className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
           {taskKey}

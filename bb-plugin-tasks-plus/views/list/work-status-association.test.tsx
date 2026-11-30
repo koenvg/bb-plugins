@@ -188,7 +188,7 @@ it.each(["environment", "thread", "removed", "shared", "distinct"] as const)(
       },
     );
     const control = await slot.findByRole("button", {
-      name: /^(PR details|PRs) for/,
+      name: /^(?:PR details|PRs) for/u,
     });
     const prs = (latest ?? missingValue("Expected latest")).pullRequests;
     expect(prs.availability).toBe("partial");
@@ -220,19 +220,19 @@ it.each(["environment", "thread", "removed", "shared", "distinct"] as const)(
     });
     expect(dialog.textContent).toContain("The current PR association could not be confirmed");
     if (failure === "removed") {
-      expect(within(dialog).queryAllByRole("link", { name: /Open thread/ })).toHaveLength(0);
+      expect(within(dialog).queryAllByRole("link", { name: /Open thread/u })).toHaveLength(0);
       expect(dialog.textContent).toContain("thr_a");
       expect(dialog.textContent).toContain("thr_b");
     } else {
       expect(
         new Set(
           within(dialog)
-            .getAllByRole("link", { name: /Open thread/ })
+            .getAllByRole("link", { name: /Open thread/u })
             .map((link) => link.getAttribute("href")),
         ),
       ).toEqual(new Set(["/threads/thr_a", "/threads/thr_b"]));
     }
-    expect(within(dialog).getAllByRole("link", { name: /Open GitHub PR/ })).toHaveLength(
+    expect(within(dialog).getAllByRole("link", { name: /Open GitHub PR/u })).toHaveLength(
       failure === "distinct" ? 2 : 1,
     );
     if (failure === "removed") {

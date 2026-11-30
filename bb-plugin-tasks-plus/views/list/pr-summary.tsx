@@ -168,21 +168,28 @@ export const PrSummary = ({
     const count = items.filter((pr) => pr.details === quality).length;
     return count ? [`${count} details ${quality}`] : [];
   });
-  const incomplete = unavailable.length
-    ? `${unavailable.length} lookup${unavailable.length === 1 ? "" : "s"} unavailable`
-    : prs?.availability !== "available"
-      ? "Lookup unavailable"
-      : null;
+  const incomplete = (() => {
+    if (unavailable.length) {
+      return `${unavailable.length} lookup${unavailable.length === 1 ? "" : "s"} unavailable`;
+    }
+    if (prs?.availability === "available") {
+      return null;
+    }
+    return "Lookup unavailable";
+  })();
   const single = items.length === 1 ? (items[0] ?? null) : null;
   const qualityLabels = [
     ...new Set(items.filter((pr) => pr.details !== "available").map(qualityLabel)),
   ];
-  const compactQuality =
-    items.length === 0
-      ? null
-      : incomplete || qualityLabels.length > 1
-        ? "Details incomplete"
-        : (qualityLabels[0] ?? (single ? "Details" : null));
+  const compactQuality = (() => {
+    if (items.length === 0) {
+      return null;
+    }
+    if (incomplete || qualityLabels.length > 1) {
+      return "Details incomplete";
+    }
+    return qualityLabels[0] ?? (single ? "Details" : null);
+  })();
   const summary = items.length
     ? `${items.length} PR${items.length === 1 ? "" : "s"}`
     : "PRs unavailable";
@@ -196,7 +203,7 @@ export const PrSummary = ({
     .join(", ");
   const overflow = buckets.slice(2).reduce((count, bucket) => count + bucket.count, 0);
   const threadLink = (threadId: string) => {
-    const thread = meta.threads.find((thread) => thread.threadId === threadId);
+    const thread = meta.threads.find((linkedThread) => linkedThread.threadId === threadId);
     if (thread?.execution === "removed") {
       return (
         <span className="block break-words text-xs">

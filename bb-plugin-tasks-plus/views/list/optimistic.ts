@@ -49,11 +49,11 @@ export const applyEdit = function applyEdit(task: Task, edit: TaskEdit | undefin
   }
   return {
     ...task,
-    ...(edit.status !== undefined ? { status: edit.status } : {}),
-    ...(edit.priority !== undefined ? { priority: edit.priority } : {}),
-    ...(edit.dueDate !== undefined ? { dueDate: edit.dueDate } : {}),
-    ...(edit.labelIds !== undefined ? { labelIds: edit.labelIds } : {}),
-    ...(edit.position !== undefined ? { position: edit.position } : {}),
+    ...(edit.status === undefined ? {} : { status: edit.status }),
+    ...(edit.priority === undefined ? {} : { priority: edit.priority }),
+    ...(edit.dueDate === undefined ? {} : { dueDate: edit.dueDate }),
+    ...(edit.labelIds === undefined ? {} : { labelIds: edit.labelIds }),
+    ...(edit.position === undefined ? {} : { position: edit.position }),
   };
 };
 
@@ -81,7 +81,7 @@ export const editedTasks = function editedTasks(
   }
   // Match the list query's Manual order, including All projects. Do not mutate
   // task positions or send predicted ordering back to the server.
-  return tasks.sort((a, b) => {
+  return tasks.toSorted((a, b) => {
     if (a.projectId !== b.projectId) {
       return a.projectId < b.projectId ? -1 : 1;
     }
@@ -96,7 +96,13 @@ export const editedTasks = function editedTasks(
     if (left === Infinity) {
       return (entries.get(a.id)?.gens.status ?? 0) - (entries.get(b.id)?.gens.status ?? 0);
     }
-    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    if (a.id < b.id) {
+      return -1;
+    }
+    if (a.id > b.id) {
+      return 1;
+    }
+    return 0;
   });
 };
 
@@ -142,9 +148,8 @@ export const beginEdit = function beginEdit(
       gens[field] = gen;
     }
   }
-  const next = new Map(entries);
-  next.set(taskId, { edit, gens, inFlight: (prev?.inFlight ?? 0) + 1 });
-  return next;
+  const entry = { edit, gens, inFlight: (prev?.inFlight ?? 0) + 1 };
+  return new Map([...entries, [taskId, entry]]);
 };
 
 const finalize = function finalize(

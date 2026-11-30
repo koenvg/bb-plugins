@@ -36,7 +36,8 @@ process.on("SIGTERM", () => {
 });
 
 const originalContext = esbuild.context;
-const instrumentedContext = async (options) => {
+const instrumentedContext = async (input) => {
+  let options = input;
   const scanning = options.plugins?.some((plugin) => plugin.name === "vite:dep-scan");
   const writing = Boolean(options.outdir);
   if (writing) {
@@ -79,7 +80,7 @@ mock.module(require.resolve("esbuild"), () => ({
 }));
 
 const vite = await import(vitePath);
-const createServer = vite.createServer;
+const { createServer } = vite;
 mock.module(vitePath, () => ({
   ...vite,
   createServer: async (options) => {
@@ -88,8 +89,8 @@ mock.module(vitePath, () => ({
       plugins: [
         ...(options.plugins ?? []),
         {
-          configureServer(server) {
-            const environment = server.environments.client;
+          configureServer(viteServer) {
+            const environment = viteServer.environments.client;
             const idle = environment.waitForRequestsIdle.bind(environment);
             environment.waitForRequestsIdle = async (...args) => {
               await idle(...args);
@@ -98,7 +99,7 @@ mock.module(vitePath, () => ({
             };
             const optimizer = environment.depsOptimizer;
             const observeProcessing = (info) => {
-              let processing = info.processing;
+              let { processing } = info;
               Object.defineProperty(info, "processing", {
                 get() {
                   if (stopping) {
@@ -146,7 +147,7 @@ mock.module(vitePath, () => ({
 
 const originalRm = fsp.rm;
 const observedRm = async (path, options) => {
-  const owned = /\/(?:markdown-reader|tasks)-preview-[^/]+$/.test(String(path));
+  const owned = /\/(?:markdown-reader|tasks)-preview-[^/]+$/u.test(String(path));
   if (owned) {
     report("cache-removing");
   }

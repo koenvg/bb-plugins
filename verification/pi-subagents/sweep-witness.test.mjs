@@ -12,17 +12,17 @@ const witness = () => ({
     sessions: [
       {
         environmentId: "env_owned",
-        idleForMs: 1801000,
+        idleForMs: 1_801_000,
         providerId: "pi-subagents",
         threadId: "thr_control",
       },
     ],
-    time: 1804000,
+    time: 1_804_000,
   },
   targetHadForegroundAfterControlDispatch: false,
   targetIdleObservedAtMs: 1000,
   targetObservation: {
-    atMs: 1804001,
+    atMs: 1_804_001,
     childIdentityUnchanged: true,
     parentIdentityUnchanged: true,
     samePendingNativeItem: true,
@@ -52,7 +52,7 @@ test("a receipt must identify the eligible owned control and unchanged protected
       w.log.sessions[0].providerId = "pi";
     },
     (w) => {
-      w.log.sessions[0].idleForMs = 1799999;
+      w.log.sessions[0].idleForMs = 1_799_999;
     },
     (w) => {
       w.controlDispatchAtMs = 999;

@@ -11,13 +11,14 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import nodePath from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 
-const repository = dirname(dirname(fileURLToPath(import.meta.url)));
-const bash = execFileSync("bash", ["-c", "command -v bash"], { encoding: "utf8" }).trim();
-const requiredVersion = readFileSync(join(repository, ".bun-version"), "utf8").trim();
+const { dirname, join } = nodePath;
+
+const repository = dirname(import.meta.dirname);
+const bash = execFileSync("bash", ["-c", "command -v bash"], { encoding: "utf-8" }).trim();
+const requiredVersion = readFileSync(join(repository, ".bun-version"), "utf-8").trim();
 const installed = [".", "packages/markdown-document", "bb-plugin-alpha", "bb-plugin-zeta"];
 const successfulCalls = [
   ".|install --frozen-lockfile|unset",
@@ -25,7 +26,7 @@ const successfulCalls = [
 ];
 const readOptional = function readOptional(path) {
   try {
-    return readFileSync(path, "utf8");
+    return readFileSync(path, "utf-8");
   } catch (error) {
     if (error.code === "ENOENT") {
       return "";
@@ -75,7 +76,7 @@ esac
   }
   const invocation = {
     cwd: root,
-    encoding: "utf8",
+    encoding: "utf-8",
     env: {
       ...process.env,
       NODE_ENV: "production",
@@ -112,15 +113,15 @@ test("pinned Bun installs all workspace development dependencies once before bui
   assert.deepEqual(result.trace, successfulCalls);
   for (const name of [".bun-version", "package.json", "bun.lock"]) {
     assert.equal(
-      readFileSync(join(result.root, name), "utf8"),
-      readFileSync(join(repository, name), "utf8"),
+      readFileSync(join(result.root, name), "utf-8"),
+      readFileSync(join(repository, name), "utf-8"),
     );
   }
   for (const directory of installed.slice(1)) {
-    assert.equal(readFileSync(join(result.root, directory, "package.json"), "utf8"), "{}");
+    assert.equal(readFileSync(join(result.root, directory, "package.json"), "utf-8"), "{}");
     assert.equal(existsSync(join(result.root, directory, "bun.lock")), false);
   }
-  const manifest = JSON.parse(readFileSync(join(repository, "package.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(join(repository, "package.json"), "utf-8"));
   assert.equal(manifest.packageManager, `bun@${requiredVersion}`);
   assert.equal(manifest.engines.bun, requiredVersion);
 });
@@ -145,14 +146,14 @@ for (const bunVersion of ["1.3.14", "1.4.3", "1.4.5", "1.4.4-canary.1"]) {
 test("missing Bun fails with a useful error", (t) => {
   const result = runSetup(t, { missingBun: true });
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /Setup requires Bun/);
+  assert.match(result.stderr, /Setup requires Bun/u);
   assert.equal(result.bunLog, "");
 });
 
 test("a broken Bun executable fails before installation", (t) => {
   const result = runSetup(t, { versionExit: 2 });
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /Bun could not run/);
+  assert.match(result.stderr, /Bun could not run/u);
   assert.equal(result.bunLog, "--version\n");
 });
 

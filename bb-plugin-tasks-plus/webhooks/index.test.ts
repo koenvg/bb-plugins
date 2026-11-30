@@ -253,7 +253,7 @@ describe("webhook owner public boundary", () => {
     const { webhooks } = await service();
     const json = JSON.stringify({
       authorization: "x".repeat(4000),
-      url: "https://example.test/" + "x".repeat(1800),
+      url: `https://example.test/${"x".repeat(1800)}`,
     });
     await Array.fromAsync(
       Array.from({ length: 11 }, (_, index) => index),

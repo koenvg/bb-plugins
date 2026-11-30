@@ -51,44 +51,13 @@ const absolutePath = function absolutePath(value: string): string | null {
   }
   return `/${parts.join("/")}`;
 };
-export const destination = function destination(
-  value: string,
-  policy: DestinationPolicy,
+const sourceDestination = function sourceDestination(
+  decoded: string,
+  { root, host, documentPath }: Extract<DestinationPolicy, { kind: "bound-source" }>["binding"],
 ): Destination {
-  const decoded = decode(value);
-  if (decoded === null || !value || policy.kind === "deny") {
-    return denied;
-  }
-  if (value.startsWith("#")) {
-    return policy.localFragments && decoded.length > 1
-      ? { fragment: decoded.slice(1).normalize("NFC"), kind: "fragment" }
-      : denied;
-  }
-  if (/^https?:\/\/[^/]/i.test(value)) {
-    try {
-      const url = new URL(value);
-      if (!url.hostname || url.username || url.password) {
-        return denied;
-      }
-      return { kind: "external", url: url.href };
-    } catch {
-      return denied;
-    }
-  }
-  if (/^[a-z][a-z\d+.-]*:/i.test(decoded) || decoded.startsWith("//")) {
-    return denied;
-  }
-  if (
-    policy.kind !== "bound-source" ||
-    /[%?:]/.test(decoded) ||
-    /%(?:2f|23|3f|3a|40)/i.test(value)
-  ) {
-    return denied;
-  }
-  const { root, host, documentPath } = policy.binding;
   if (
     !host ||
-    !/^[\w.-]+$/.test(host) ||
+    !/^[\w.-]+$/u.test(host) ||
     decode(root) !== root ||
     decode(documentPath) !== documentPath
   ) {
@@ -115,4 +84,40 @@ export const destination = function destination(
     destination: { host, path: resolved, ...(fragment ? { fragment } : {}) },
     kind: "source",
   };
+};
+export const destination = function destination(
+  value: string,
+  policy: DestinationPolicy,
+): Destination {
+  const decoded = decode(value);
+  if (decoded === null || !value || policy.kind === "deny") {
+    return denied;
+  }
+  if (value.startsWith("#")) {
+    return policy.localFragments && decoded.length > 1
+      ? { fragment: decoded.slice(1).normalize("NFC"), kind: "fragment" }
+      : denied;
+  }
+  if (/^[Hh][Tt][Tt][Pp][Ss]?:\/\/[^/]/u.test(value)) {
+    try {
+      const url = new URL(value);
+      if (!url.hostname || url.username || url.password) {
+        return denied;
+      }
+      return { kind: "external", url: url.href };
+    } catch {
+      return denied;
+    }
+  }
+  if (/^[A-Za-z][A-Za-z\d+.-]*:/u.test(decoded) || decoded.startsWith("//")) {
+    return denied;
+  }
+  if (
+    policy.kind !== "bound-source" ||
+    /[%?:]/u.test(decoded) ||
+    /%(?:2f|23|3f|3a|40)/iu.test(value)
+  ) {
+    return denied;
+  }
+  return sourceDestination(decoded, policy.binding);
 };

@@ -49,7 +49,9 @@ export const createTaskEditSession = function createTaskEditSession<Confirmation
   const listeners = new Set<() => void>();
   const publish = (change: Partial<EditSnapshot<Confirmation>>) => {
     snapshot = { ...snapshot, ...change };
-    listeners.forEach((listener) => listener());
+    for (const listener of listeners) {
+      listener();
+    }
   };
   const schedule =
     options.schedule ??

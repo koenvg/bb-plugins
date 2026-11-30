@@ -2,13 +2,15 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import test from "node:test";
 
+const { join } = nodePath;
+
 const workflow = Bun.YAML.parse(
-  readFileSync(new URL("../.github/workflows/pi-compatibility.yml", import.meta.url), "utf8"),
+  readFileSync(new URL("../.github/workflows/pi-compatibility.yml", import.meta.url), "utf-8"),
 );
-const steps = workflow.jobs.compatibility.steps;
+const { steps } = workflow.jobs.compatibility;
 const candidate = steps.find((step) => step.id === "candidate");
 const advisory = steps.find((step) => step.id === "advisory");
 const checks = steps.find((step) => step.id === "checks");
@@ -129,14 +131,14 @@ if (command === "bun" && args[0] === "add") {
   };
   return {
     actionSummary() {
-      return readFileSync(env.GITHUB_STEP_SUMMARY, "utf8");
+      return readFileSync(env.GITHUB_STEP_SUMMARY, "utf-8");
     },
     env,
     manifest() {
-      return JSON.parse(readFileSync(join(provider, "package.json"), "utf8"));
+      return JSON.parse(readFileSync(join(provider, "package.json"), "utf-8"));
     },
     read(name) {
-      return readFileSync(join(report, name), "utf8");
+      return readFileSync(join(report, name), "utf-8");
     },
     run(step) {
       assert.ok(step, "required workflow step exists");
@@ -145,7 +147,7 @@ if (command === "bun" && args[0] === "add") {
         ["--noprofile", "--norc", "-e", "-o", "pipefail", "-c", step.run],
         {
           cwd: step["working-directory"] === "." ? root : provider,
-          encoding: "utf8",
+          encoding: "utf-8",
           env,
           timeout: 10_000,
         },
@@ -156,7 +158,7 @@ if (command === "bun" && args[0] === "add") {
       return result;
     },
     trace() {
-      return readFileSync(env.TRACE, "utf8").trim().split("\n");
+      return readFileSync(env.TRACE, "utf-8").trim().split("\n");
     },
   };
 };
@@ -197,11 +199,11 @@ for (const [name, options, expected] of [
     assert.equal(lookup.status, options.lookupExit ?? 0, lookup.stderr);
     f.env.ADVISORY_OUTCOME = lookup.status === 0 ? "success" : "failure";
     assert.deepEqual(JSON.parse(f.read("sdk-advisory.json")), expected);
-    assert.equal(f.read("sdk-lookup.stdout"), JSON.stringify(options.latestSdk ?? "0.6.90") + "\n");
+    assert.equal(f.read("sdk-lookup.stdout"), `${JSON.stringify(options.latestSdk ?? "0.6.90")}\n`);
     assert.equal(f.read("sdk-lookup.stderr"), "registry diagnostic\n");
     assert.equal(f.read("sdk-lookup-exit.txt"), `${options.lookupExit ?? 0}\n`);
     if (expected.status !== "matched") {
-      assert.match(lookup.stdout, /::warning::/);
+      assert.match(lookup.stdout, /::warning::/u);
     }
     assert.equal(f.run(checks).status, 0);
     assert.equal(f.read("exits.tsv"), passingExits);
@@ -211,11 +213,11 @@ for (const [name, options, expected] of [
       ...checkTrace,
     ]);
     assert.equal(f.run(summary).status, 0);
-    assert.match(f.actionSummary(), new RegExp(`"status": "${expected.status}"`));
-    assert.match(f.actionSummary(), /"candidateSdk": "0.6.79"/);
+    assert.match(f.actionSummary(), new RegExp(`"status": "${expected.status}"`, "u"));
+    assert.match(f.actionSummary(), /"candidateSdk": "0.6.79"/u);
     assert.equal(f.actionSummary().includes(JSON.stringify(expected, null, 2)), true);
     if (expected.status === "unavailable") {
-      assert.match(f.actionSummary(), /\| Independent latest SDK advisory \| failure \|/);
+      assert.match(f.actionSummary(), /\| Independent latest SDK advisory \| failure \|/u);
     }
     assert.equal(f.actionSummary(), f.read("summary.md"));
   });
@@ -235,7 +237,7 @@ for (const [name, metadata] of [
     assert.notEqual(candidate["continue-on-error"], true);
     const result = f.run(candidate);
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /Expected one builtWith\.pluginSdkVersion in bb-app/);
+    assert.match(result.stderr, /Expected one builtWith\.pluginSdkVersion in bb-app/u);
     assert.deepEqual(f.trace(), ["bun add --dev --exact bb-app@latest"]);
     assert.equal(f.manifest().devDependencies["@get-bb/plugin-sdk"], "0.6.70");
     assert.equal(
@@ -260,9 +262,9 @@ test("official check and full tests remain blocking and all checks aggregate", (
   f.env.ADVISORY_OUTCOME = "skipped";
   assert.equal(summary.if, `\${{ always() }}`);
   assert.equal(f.run(summary).status, 0);
-  assert.match(f.actionSummary(), /\| Candidate checks \| failure \|/);
-  assert.match(f.actionSummary(), /\| official-types \| 44 \|/);
-  assert.match(f.actionSummary(), /\| tests \| 45 \|/);
-  assert.match(f.actionSummary(), /\| Independent latest SDK advisory \| skipped \|/);
-  assert.match(f.actionSummary(), /Independent latest SDK metadata unavailable/);
+  assert.match(f.actionSummary(), /\| Candidate checks \| failure \|/u);
+  assert.match(f.actionSummary(), /\| official-types \| 44 \|/u);
+  assert.match(f.actionSummary(), /\| tests \| 45 \|/u);
+  assert.match(f.actionSummary(), /\| Independent latest SDK advisory \| skipped \|/u);
+  assert.match(f.actionSummary(), /Independent latest SDK metadata unavailable/u);
 });

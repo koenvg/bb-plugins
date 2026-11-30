@@ -223,105 +223,111 @@ export const StatsView = ({ projectId }: { projectId?: string }) => {
       </div>
       <div className="stats-content" aria-busy={query.isLoading}>
         <Summary measures={stats?.summary} />
-        {query.error ? (
-          <div role="alert" className="stats-state">
-            <EmptyState
-              icon="Clock"
-              title="Could not load stats"
-              description={query.error}
-              action={
-                <Button size="sm" onClick={handleQueryRefresh}>
-                  Retry
-                </Button>
-              }
-            />
-          </div>
-        ) : !stats ? (
-          <output className="block stats-state stats-loading">Loading stats…</output>
-        ) : (
-          <>
-            {stats.summary.count > 0 && stats.summary.count < 5 ? (
-              <p className="stats-small-sample">
-                Only {stats.summary.count} {stats.summary.count === 1 ? "task" : "tasks"} so far.
-                Treat these numbers as an early indication.
-              </p>
-            ) : null}
-            {stats.interrupted.count > 0 ? (
-              <>
-                <div className="stats-interruption">
-                  <div>
-                    <p>
-                      {stats.interrupted.count} interrupted{" "}
-                      {stats.interrupted.count === 1 ? "task" : "tasks"} excluded
-                    </p>
-                    <p>
-                      These returned to todo or backlog after starting. They do not count toward
-                      these statistics.
-                    </p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    aria-expanded={showInterrupted}
-                    aria-controls={interruptedId}
-                    onClick={() => setShowInterrupted((show) => !show)}
-                  >
-                    {showInterrupted ? "Hide tasks" : "Show tasks"}
-                  </Button>
-                </div>
-                {showInterrupted ? (
-                  <section id={interruptedId} className="stats-interrupted">
-                    <h2>Interrupted tasks</h2>
-                    {stats.interrupted.tasks ? (
-                      <TaskRows rows={stats.interrupted.tasks} stats={stats} interrupted />
-                    ) : (
-                      <output className="block">Loading interrupted tasks…</output>
-                    )}
-                  </section>
-                ) : null}
-              </>
-            ) : null}
-            {stats.canceledCount > 0 ? (
-              <p className="stats-excluded">
-                {stats.canceledCount} canceled {stats.canceledCount === 1 ? "task" : "tasks"}{" "}
-                excluded.
-              </p>
-            ) : null}
-            {stats.summary.count === 0 ? (
-              <div className="stats-state">
+        {(() => {
+          if (query.error) {
+            return (
+              <div role="alert" className="stats-state">
                 <EmptyState
                   icon="Clock"
-                  title="No duration data yet"
-                  description="Stats will appear here after tasks with a recorded start move to done."
+                  title="Could not load stats"
+                  description={query.error}
                   action={
-                    <p className="stats-empty-note">
-                      Existing creation and update dates do not establish task duration. Missing
-                      status history is not backfilled.
-                    </p>
+                    <Button size="sm" onClick={handleQueryRefresh}>
+                      Retry
+                    </Button>
                   }
                 />
               </div>
-            ) : (
+            );
+          }
+          if (stats) {
+            return (
               <>
-                <div className="stats-breakdowns">
-                  <MeasuresTable title="By project" rows={stats.byProject} />
-                  <MeasuresTable
-                    title="By priority"
-                    rows={stats.byPriority.map((row) => ({
-                      ...row,
-                      id: row.priority,
-                      name: PRIORITY_LABELS[row.priority],
-                    }))}
-                  />
-                </div>
-                <section className="stats-slowest">
-                  <h2>Slowest completed tasks</h2>
-                  <TaskRows rows={stats.slowest} stats={stats} />
-                </section>
+                {stats.summary.count > 0 && stats.summary.count < 5 ? (
+                  <p className="stats-small-sample">
+                    Only {stats.summary.count} {stats.summary.count === 1 ? "task" : "tasks"} so
+                    far. Treat these numbers as an early indication.
+                  </p>
+                ) : null}
+                {stats.interrupted.count > 0 ? (
+                  <>
+                    <div className="stats-interruption">
+                      <div>
+                        <p>
+                          {stats.interrupted.count} interrupted{" "}
+                          {stats.interrupted.count === 1 ? "task" : "tasks"} excluded
+                        </p>
+                        <p>
+                          These returned to todo or backlog after starting. They do not count toward
+                          these statistics.
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        aria-expanded={showInterrupted}
+                        aria-controls={interruptedId}
+                        onClick={() => setShowInterrupted((show) => !show)}
+                      >
+                        {showInterrupted ? "Hide tasks" : "Show tasks"}
+                      </Button>
+                    </div>
+                    {showInterrupted ? (
+                      <section id={interruptedId} className="stats-interrupted">
+                        <h2>Interrupted tasks</h2>
+                        {stats.interrupted.tasks ? (
+                          <TaskRows rows={stats.interrupted.tasks} stats={stats} interrupted />
+                        ) : (
+                          <output className="block">Loading interrupted tasks…</output>
+                        )}
+                      </section>
+                    ) : null}
+                  </>
+                ) : null}
+                {stats.canceledCount > 0 ? (
+                  <p className="stats-excluded">
+                    {stats.canceledCount} canceled {stats.canceledCount === 1 ? "task" : "tasks"}{" "}
+                    excluded.
+                  </p>
+                ) : null}
+                {stats.summary.count === 0 ? (
+                  <div className="stats-state">
+                    <EmptyState
+                      icon="Clock"
+                      title="No duration data yet"
+                      description="Stats will appear here after tasks with a recorded start move to done."
+                      action={
+                        <p className="stats-empty-note">
+                          Existing creation and update dates do not establish task duration. Missing
+                          status history is not backfilled.
+                        </p>
+                      }
+                    />
+                  </div>
+                ) : (
+                  <>
+                    <div className="stats-breakdowns">
+                      <MeasuresTable title="By project" rows={stats.byProject} />
+                      <MeasuresTable
+                        title="By priority"
+                        rows={stats.byPriority.map((row) => ({
+                          ...row,
+                          id: row.priority,
+                          name: PRIORITY_LABELS[row.priority],
+                        }))}
+                      />
+                    </div>
+                    <section className="stats-slowest">
+                      <h2>Slowest completed tasks</h2>
+                      <TaskRows rows={stats.slowest} stats={stats} />
+                    </section>
+                  </>
+                )}
               </>
-            )}
-          </>
-        )}
+            );
+          }
+          return <output className="block stats-state stats-loading">Loading stats…</output>;
+        })()}
       </div>
       <footer className="stats-explanation">
         <h2>How duration works</h2>

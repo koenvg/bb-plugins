@@ -15,10 +15,8 @@ const ageStatus = function ageStatus(status: TaskWorkStatus): TaskWorkStatus {
   }
   return { ...status, pullRequests: { ...status.pullRequests, items } };
 };
-const unavailable = function unavailable(previous?: TaskWorkStatus): TaskWorkStatus {
-  if (previous) {
-    previous = ageStatus(previous);
-  }
+const unavailable = function unavailable(cached?: TaskWorkStatus): TaskWorkStatus {
+  const previous = cached && ageStatus(cached);
   return {
     availability: "unavailable",
     observedAt: new Date().toISOString(),
@@ -179,12 +177,15 @@ const createWorkStatusReader = function createWorkStatusReader() {
           }
           try {
             const chunk = targetIds.slice(offset, offset + WORK_STATUS_TASK_LIMIT);
-            const step =
-              offset === 0
-                ? "start"
-                : offset + WORK_STATUS_TASK_LIMIT >= targetIds.length
-                  ? "finish"
-                  : "continue";
+            const step = (() => {
+              if (offset === 0) {
+                return "start";
+              }
+              if (offset + WORK_STATUS_TASK_LIMIT >= targetIds.length) {
+                return "finish";
+              }
+              return "continue";
+            })();
             try {
               const result = await current.rpc.call("listTaskWorkStatus", {
                 taskIds: chunk,
@@ -282,7 +283,7 @@ export const useTaskListMeta = function useTaskListMeta(
   scope = "",
 ) {
   const rpc = useTasksRpc();
-  const idsKey = JSON.stringify([...new Set((tasks ?? []).map((task) => task.id))].sort());
+  const idsKey = JSON.stringify([...new Set((tasks ?? []).map((task) => task.id))].toSorted());
   const input = useMemo<ReaderInput>(
     () => ({ ids: JSON.parse(idsKey) as string[], rpc, scope }),
     [rpc, scope, idsKey],

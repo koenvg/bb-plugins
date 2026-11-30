@@ -99,7 +99,7 @@ const setup = async function setup(page: Page) {
 };
 
 const changed = async function changed(page: Page, taskId: string) {
-  await page.evaluate(async (taskId) => {
+  await page.evaluate(async (selectedTaskId) => {
     const fixture = (
       window as unknown as {
         taskDurationFixture: {
@@ -107,7 +107,7 @@ const changed = async function changed(page: Page, taskId: string) {
         };
       }
     ).taskDurationFixture;
-    await fixture.emitRealtime("tasks:changed", { taskId });
+    await fixture.emitRealtime("tasks:changed", { taskId: selectedTaskId });
   }, taskId);
 };
 

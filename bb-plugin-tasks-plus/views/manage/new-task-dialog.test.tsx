@@ -42,7 +42,7 @@ describe("NewTaskDialog", () => {
           },
         },
       );
-      fireEvent.click(await slot.findByRole("button", { name: /New task/ }));
+      fireEvent.click(await slot.findByRole("button", { name: /New task/u }));
       fireEvent.change(await slot.findByLabelText("Task title"), {
         target: { value: "Ready from dialog" },
       });
@@ -106,7 +106,7 @@ describe("NewTaskDialog", () => {
         },
       },
     );
-    fireEvent.click(await slot.findByRole("button", { name: /New task/ }));
+    fireEvent.click(await slot.findByRole("button", { name: /New task/u }));
     fireEvent.change(await slot.findByLabelText("Task title"), {
       target: { value: "Keyboard submission" },
     });
@@ -141,7 +141,7 @@ describe("NewTaskDialog", () => {
         },
       },
     );
-    fireEvent.click(await slot.findByRole("button", { name: /New task/ }));
+    fireEvent.click(await slot.findByRole("button", { name: /New task/u }));
     const title = await slot.findByLabelText("Task title");
     fireEvent.change(title, { target: { value: "  Ship the dialog  " } });
     fireEvent.click(slot.getByRole("button", { name: "Create task" }));
@@ -186,7 +186,7 @@ describe("NewTaskDialog", () => {
         },
       },
     );
-    fireEvent.click(await slot.findByRole("button", { name: /New task/ }));
+    fireEvent.click(await slot.findByRole("button", { name: /New task/u }));
     fireEvent.click(await slot.findByRole("checkbox", { name: "Create more" }));
     const title = await slot.findByLabelText("Task title");
     fireEvent.change(title, { target: { value: "First" } });
@@ -218,7 +218,7 @@ describe("NewTaskDialog", () => {
         },
       },
     );
-    fireEvent.click(await slot.findByRole("button", { name: /New task/ }));
+    fireEvent.click(await slot.findByRole("button", { name: /New task/u }));
     fireEvent.change(await slot.findByLabelText("Task title"), {
       target: { value: "Nested" },
     });
@@ -264,13 +264,13 @@ describe("NewTaskDialog", () => {
         },
       },
     );
-    fireEvent.click(await slot.findByRole("button", { name: /New task/ }));
-    fireEvent.click(await slot.findByRole("button", { name: /Labels/ }));
+    fireEvent.click(await slot.findByRole("button", { name: /New task/u }));
+    fireEvent.click(await slot.findByRole("button", { name: /Labels/u }));
     const search = await slot.findByPlaceholderText("Add labels…");
     fireEvent.change(search, { target: { value: "  dank  " } });
 
     const createBtn = await slot.findByRole("button", {
-      name: /Create .*dank/,
+      name: /Create .*dank/u,
     });
     const emptyContainer = createBtn.closest("[cmdk-empty]");
     expect(emptyContainer).not.toBeNull();

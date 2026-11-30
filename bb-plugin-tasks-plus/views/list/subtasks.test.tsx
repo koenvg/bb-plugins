@@ -227,8 +227,8 @@ const rowFor = async function rowFor(slot: ReturnType<typeof render>, key: strin
 };
 
 const rowKeys = function rowKeys(slot: ReturnType<typeof render>) {
-  return Array.from(slot.container.querySelectorAll("[data-task-key]")).map((row) =>
-    row.getAttribute("data-task-key"),
+  return [...slot.container.querySelectorAll<HTMLElement>("[data-task-key]")].map(
+    (row) => row.dataset.taskKey,
   );
 };
 
@@ -238,8 +238,8 @@ const groupKeys = function groupKeys(slot: ReturnType<typeof render>, status: st
   if (!section) {
     return null;
   }
-  return Array.from(section.querySelectorAll("[data-task-key]")).map((row) =>
-    row.getAttribute("data-task-key"),
+  return [...section.querySelectorAll<HTMLElement>("[data-task-key]")].map(
+    (row) => row.dataset.taskKey,
   );
 };
 
@@ -259,8 +259,8 @@ describe("subtasks in the list", () => {
     const slot = render(all);
     const row = await rowFor(slot, "ABC-4");
 
-    expect(within(row).queryByRole("button", { name: /subtasks of/ })).toBeNull();
-    expect(within(row).queryByText(/^\d+\/\d+$/)).toBeNull();
+    expect(within(row).queryByRole("button", { name: /subtasks of/u })).toBeNull();
+    expect(within(row).queryByText(/^\d+\/\d+$/u)).toBeNull();
   });
 
   it("expands on chevron click without opening the task, keeping subtasks in the parent group", async () => {
@@ -274,7 +274,7 @@ describe("subtasks in the list", () => {
     expect(groupKeys(slot, "done")).toBeNull();
     expect(
       within(await rowFor(slot, "ABC-2")).getByRole("button", {
-        name: /Change status, currently Done/,
+        name: /Change status, currently Done/u,
       }),
     ).toBeTruthy();
     expect(slot.navigateCalls).toEqual([]);
@@ -326,11 +326,11 @@ describe("subtasks in the list", () => {
 
     fireEvent.pointerDown(
       within(child).getByRole("button", {
-        name: /Change status, currently Todo/,
+        name: /Change status, currently Todo/u,
       }),
       { button: 0, ctrlKey: false },
     );
-    fireEvent.click(await slot.findByRole("menuitem", { name: /Done/ }));
+    fireEvent.click(await slot.findByRole("menuitem", { name: /Done/u }));
 
     await waitFor(() =>
       expect(
@@ -374,7 +374,7 @@ describe("subtasks with a filter", () => {
     const slot = render(filtered);
     const row = await rowFor(slot, "ABC-1");
 
-    expect(row.getAttribute("data-dimmed")).toBe("true");
+    expect(row.dataset.dimmed).toBe("true");
     expect(within(row).getByRole("button", { name: "Collapse subtasks of ABC-1" })).toBeTruthy();
     expect(within(row).getByText("1/2")).toBeTruthy();
     expect(rowKeys(slot)).toEqual(["ABC-1", "ABC-3"]);
@@ -384,7 +384,7 @@ describe("subtasks with a filter", () => {
     expect(slot.getByText("1 task")).toBeTruthy();
     expect(
       await within(row).findByRole("button", {
-        name: /Threads for ABC-1: 1 Failed, 1 Running/,
+        name: /Threads for ABC-1: 1 Failed, 1 Running/u,
       }),
     ).toBeTruthy();
     const childRow =
@@ -392,20 +392,20 @@ describe("subtasks with a filter", () => {
       missingValue("Expected a non-null value");
     expect(
       await within(childRow as HTMLElement).findByRole("button", {
-        name: /Threads for ABC-3: 1 Failed, 1 Running/,
+        name: /Threads for ABC-3: 1 Failed, 1 Running/u,
       }),
     ).toBeTruthy();
-    expect(within(row).getByRole("button", { name: /Threads for ABC-1/ }).textContent).toContain(
+    expect(within(row).getByRole("button", { name: /Threads for ABC-1/u }).textContent).toContain(
       "1 archived",
     );
     expect(
       within(childRow as HTMLElement).getByRole("button", {
-        name: /Threads for ABC-3/,
+        name: /Threads for ABC-3/u,
       }).textContent,
     ).toContain("1 archived");
     for (const target of [row, childRow]) {
       const prs = within(target as HTMLElement).getByRole("button", {
-        name: /PRs for/,
+        name: /PRs for/u,
       });
       expect(prs.textContent).toContain("2 PRs");
       expect(prs.textContent).toContain("1 Open");
@@ -446,8 +446,8 @@ describe("subtasks with a filter", () => {
     const slot = render([readyParent, task(2, { parentTaskId: id(1), status: "done" })]);
     const row = await rowFor(slot, "ABC-1");
 
-    expect(row.getAttribute("data-dimmed")).toBeNull();
-    expect(within(row).queryByRole("button", { name: /subtasks of/ })).toBeNull();
+    expect(row.dataset.dimmed).toBeUndefined();
+    expect(within(row).queryByRole("button", { name: /subtasks of/u })).toBeNull();
     expect(rowKeys(slot)).toEqual(["ABC-1"]);
   });
 
@@ -466,7 +466,7 @@ describe("thread summary list parity", () => {
     async (subPath) => {
       const slot = render([parent, doneChild, urgentChild, plain], subPath);
       await slot.findByRole("button", {
-        name: /Threads for ABC-1: 1 Failed, 1 Running/,
+        name: /Threads for ABC-1: 1 Failed, 1 Running/u,
       });
       const before = slot.inspection.rpcCalls
         .filter((c) => c.method === "listTaskWorkStatus")
@@ -487,40 +487,40 @@ describe("thread summary list parity", () => {
       ).length;
       fireEvent.click(slot.getByRole("button", { name: "Expand subtasks of ABC-1" }));
       await slot.findByRole("button", {
-        name: /Threads for ABC-3: 1 Failed, 1 Running/,
+        name: /Threads for ABC-3: 1 Failed, 1 Running/u,
       });
       const parentRow = await rowFor(slot, "ABC-1");
       const childRow = await rowFor(slot, "ABC-3");
       for (const row of [parentRow, childRow]) {
         const summary = within(row).getByRole("button", {
-          name: /Threads for/,
+          name: /Threads for/u,
         });
         expect(summary.textContent).toContain("1 Failed");
         expect(summary.textContent).toContain("1 archived");
-        const prs = within(row).getByRole("button", { name: /PRs for/ });
+        const prs = within(row).getByRole("button", { name: /PRs for/u });
         expect(prs.textContent).toContain("2 PRs");
         expect(prs.textContent).toContain("1 Open");
         expect(prs.textContent).toContain("1 Merged");
         expect(row.className).not.toContain("opacity-50");
       }
-      fireEvent.click(within(childRow).getByRole("button", { name: /Threads for/ }));
+      fireEvent.click(within(childRow).getByRole("button", { name: /Threads for/u }));
       const dialog = await slot.findByRole("dialog", {
         name: "Threads for ABC-3",
       });
       expect(dialog.textContent).toContain("Failed");
       expect(within(dialog).getByText("Archived")).toBeTruthy();
       fireEvent.keyDown(dialog, { key: "Escape" });
-      fireEvent.click(within(childRow).getByRole("button", { name: /PRs for/ }));
+      fireEvent.click(within(childRow).getByRole("button", { name: /PRs for/u }));
       const prDialog = await slot.findByRole("dialog", {
         name: "PRs for ABC-3",
       });
-      expect(within(prDialog).getAllByRole("link", { name: /Open GitHub PR/ })).toHaveLength(2);
-      expect(within(prDialog).getAllByRole("link", { name: /Open thread/ })).toHaveLength(2);
+      expect(within(prDialog).getAllByRole("link", { name: /Open GitHub PR/u })).toHaveLength(2);
+      expect(within(prDialog).getAllByRole("link", { name: /Open thread/u })).toHaveLength(2);
       fireEvent.keyDown(prDialog, { key: "o" });
       expect(slot.inspection.navigateCalls).toEqual([]);
       fireEvent.keyDown(prDialog, { key: "Escape" });
       const after =
-        slot.inspection.rpcCalls.filter((c) => c.method === "listTaskWorkStatus").at(-1) ??
+        slot.inspection.rpcCalls.findLast((c) => c.method === "listTaskWorkStatus") ??
         missingValue("Expected a non-null value");
       expect(new Set(rpcInput(after.input).taskIds as string[])).toEqual(
         new Set([doneChild.id, urgentChild.id]),
@@ -556,19 +556,19 @@ it.each(["all", PROJECT_ID, "active"])(
     const parentRow = await rowFor(slot, "ABC-1");
     const childRow = await rowFor(slot, "ABC-3");
     await slot.findByRole("button", {
-      name: /PRs for ABC-3: 2 PRs, 1 Checks failing/,
+      name: /PRs for ABC-3: 2 PRs, 1 Checks failing/u,
     });
-    expect(parentRow.getAttribute("data-dimmed")).toBe("true");
-    expect(childRow.getAttribute("data-dimmed")).toBeNull();
+    expect(parentRow.dataset.dimmed).toBe("true");
+    expect(childRow.dataset.dimmed).toBeUndefined();
     for (const row of [parentRow, childRow]) {
-      const control = within(row).getByRole("button", { name: /PRs for/ });
+      const control = within(row).getByRole("button", { name: /PRs for/u });
       expect(control.textContent).toContain("1 Checks failing");
       expect(control.textContent).toContain("1 Merged");
-      expect(within(row).getByRole("button", { name: /Threads for/ }).textContent).toContain(
+      expect(within(row).getByRole("button", { name: /Threads for/u }).textContent).toContain(
         "1 archived",
       );
     }
-    fireEvent.click(within(childRow).getByRole("button", { name: /PRs for/ }));
+    fireEvent.click(within(childRow).getByRole("button", { name: /PRs for/u }));
     const dialog = await slot.findByRole("dialog", { name: "PRs for ABC-3" });
     expect(dialog.textContent).toContain("Awaiting review");
     expect(dialog.textContent).toContain("1 failed");
@@ -577,7 +577,7 @@ it.each(["all", PROJECT_ID, "active"])(
     fireEvent.keyDown(dialog, { key: "Escape" });
     expect(
       within(childRow).getByRole("button", {
-        name: /Change status, currently Todo/,
+        name: /Change status, currently Todo/u,
       }),
     ).toBeTruthy();
   },

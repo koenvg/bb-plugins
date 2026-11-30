@@ -44,7 +44,9 @@ describe("AttachmentsGrid layout", () => {
     const fileCard = screen.getByText("notes.md");
     const image =
       screen.getAllByAltText("diagram.png")[0] ?? missingValue("Expected a non-null value");
-    expect(fileCard.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      Math.floor(fileCard.compareDocumentPosition(image) / Node.DOCUMENT_POSITION_FOLLOWING) % 2,
+    ).toBeTruthy();
   });
 });
 

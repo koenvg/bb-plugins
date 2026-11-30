@@ -132,7 +132,9 @@ const chooseColor = async function chooseColor(
   prefix: string,
   label: string,
 ) {
-  fireEvent.click(env.slot.getByRole("button", { name: new RegExp(`^Colour for ${prefix}:`) }));
+  fireEvent.click(
+    env.slot.getByRole("button", { name: new RegExp(`^Colour for ${prefix}:`, "u") }),
+  );
   const palette = await within(document.body).findByRole("radiogroup", { name: "Color" });
   fireEvent.click(within(palette).getByRole("radio", { name: label }));
   await waitFor(() => expect(palette.isConnected).toBe(false));
@@ -141,7 +143,7 @@ describe("Manage production project table", () => {
   it.each([false, true])(
     "keeps arrow choices local and restores row actions from the picker, compact=%s",
     async (compact) => {
-      const matchMedia = window.matchMedia;
+      const { matchMedia } = window;
       vi.stubGlobal("matchMedia", (query: string) => ({
         ...matchMedia(query),
         matches: compact && query === COMPACT_VIEWPORT_QUERY,
@@ -205,8 +207,8 @@ describe("Manage production project table", () => {
       });
       const cancel = within(dialog).getByRole("button", { name: "Cancel" });
       await waitFor(() => expect(document.activeElement).toBe(cancel));
-      const description = document.getElementById(
-        dialog.getAttribute("aria-describedby") ?? missingValue("Expected a non-null value"),
+      const description = document.querySelector(
+        `[id=${JSON.stringify(dialog.getAttribute("aria-describedby") ?? missingValue("Expected a non-null value"))}]`,
       );
       expect(description?.className).toContain("text-sm");
       expect(description?.querySelector("output")).not.toBeNull();
@@ -214,7 +216,7 @@ describe("Manage production project table", () => {
         "BB workspaces, threads and files remain unchanged.",
       );
       expect(
-        within(dialog).getByText(/BB workspaces, threads and files remain unchanged/),
+        within(dialog).getByText(/BB workspaces, threads and files remain unchanged/u),
       ).toBeDefined();
       if (dismissal === "cancel") {
         fireEvent.click(cancel);
@@ -260,7 +262,7 @@ describe("Manage production project table", () => {
     await waitFor(() =>
       expect(document.activeElement).toBe(env.slot.getByRole("heading", { name: "Projects" })),
     );
-    expect(env.slot.getByText(/Deleted Home Lab/)).toBeDefined();
+    expect(env.slot.getByText(/Deleted Home Lab/u)).toBeDefined();
   });
 
   it("uses named icon actions and keeps the existing Save/Cancel behaviour", async () => {
@@ -373,7 +375,7 @@ describe("Manage production project table", () => {
     });
     for (const prefix of ["HOME", "WORK"]) {
       expect(
-        env.slot.getByRole("button", { name: new RegExp(`^Colour for ${prefix}:`) }),
+        env.slot.getByRole("button", { name: new RegExp(`^Colour for ${prefix}:`, "u") }),
       ).toHaveProperty("disabled", true);
     }
     expect(env.calls).toEqual([
@@ -544,7 +546,9 @@ describe("Manage production project table", () => {
     const status = env.slot.getByRole("status");
     expect(table.getAttribute("aria-busy")).toBe("true");
     expect(status.textContent).toBe("Loading projects…");
-    expect(table.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(
+      Math.floor(table.compareDocumentPosition(status) / Node.DOCUMENT_POSITION_FOLLOWING) % 2,
+    ).not.toBe(0);
     expect(env.slot.queryByRole("textbox")).toBeNull();
     expect(table.querySelectorAll("tbody tr")).toHaveLength(0);
     await act(async () => {
@@ -581,9 +585,9 @@ describe("Manage production project table", () => {
     openProjects(env.slot);
     const byRole = await env.slot.findByRole("alert");
     expect(byRole.textContent).toBe("Could not load projects: Inventory offline");
-    expect(env.slot.queryByText(/No projects yet/)).toBeNull();
+    expect(env.slot.queryByText(/No projects yet/u)).toBeNull();
     expect(env.slot.queryByRole("textbox")).toBeNull();
-    expect(env.slot.queryByRole("button", { name: /Save / })).toBeNull();
+    expect(env.slot.queryByRole("button", { name: /Save /u })).toBeNull();
     const empty = deferred<{ projects: Project[] }>();
     env.setList(() => empty.promise);
     fireEvent.click(env.slot.getByRole("button", { name: "Retry" }));
@@ -592,7 +596,7 @@ describe("Manage production project table", () => {
       empty.resolve({ projects: [] });
       await empty.promise;
     });
-    expect(await env.slot.findByText(/No projects yet/)).toBeDefined();
+    expect(await env.slot.findByText(/No projects yet/u)).toBeDefined();
     expect(env.slot.queryByRole("alert")).toBeNull();
     expect(
       env.slot.getByRole("table", { name: "Projects" }).querySelectorAll("tbody tr"),
@@ -613,7 +617,7 @@ describe("Manage production project table", () => {
     expect(env.slot.getByRole("button", { name: "Save HOME" })).toHaveProperty("disabled", true);
     fireEvent.submit(home.closest("form") ?? missingValue("Expected a non-null value"));
     expect(env.calls).toEqual([]);
-    expect(env.slot.queryByText(/No projects yet/)).toBeNull();
+    expect(env.slot.queryByText(/No projects yet/u)).toBeNull();
     const reads = env.slot.rpcCalls.filter((call) => call.method === "listProjects").length;
     await act(async () => {
       await Promise.resolve();

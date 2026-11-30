@@ -61,25 +61,37 @@ export const qualityLabel = function qualityLabel(pr: WorkPr): string {
   }[pr.details];
 };
 export const primaryBucket = function primaryBucket(pr: WorkPr) {
-  const condition = currentConditions(pr)[0];
-  const rank = condition
-    ? condition === "Ready to merge"
-      ? 8
-      : (CONDITIONS.find((c) => c.label === condition)?.rank ?? 10)
-    : pr.state === "unknown"
-      ? 9
-      : pr.state === "open"
-        ? 10
-        : pr.state === "draft"
-          ? 11
-          : pr.state === "merged"
-            ? 12
-            : 13;
-  const label = condition
-    ? pr.state === "draft"
-      ? `Draft, ${condition.toLowerCase()}`
-      : condition
-    : LIFECYCLE_LABELS[pr.state];
+  const [condition] = currentConditions(pr);
+  const rank = (() => {
+    if (condition) {
+      if (condition === "Ready to merge") {
+        return 8;
+      }
+      return CONDITIONS.find((c) => c.label === condition)?.rank ?? 10;
+    }
+    if (pr.state === "unknown") {
+      return 9;
+    }
+    if (pr.state === "open") {
+      return 10;
+    }
+    if (pr.state === "draft") {
+      return 11;
+    }
+    if (pr.state === "merged") {
+      return 12;
+    }
+    return 13;
+  })();
+  const label = (() => {
+    if (condition) {
+      if (pr.state === "draft") {
+        return `Draft, ${condition.toLowerCase()}`;
+      }
+      return condition;
+    }
+    return LIFECYCLE_LABELS[pr.state];
+  })();
   return {
     key: `${pr.state}:${condition ?? "lifecycle"}`,
     label,
@@ -101,7 +113,9 @@ export const aggregatePrs = function aggregatePrs(items: readonly WorkPr[]) {
     const previous = buckets.get(bucket.key);
     buckets.set(bucket.key, { ...bucket, count: (previous?.count ?? 0) + 1 });
   }
-  return [...buckets.values()].sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label));
+  return [...buckets.values()].toSorted(
+    (a, b) => a.rank - b.rank || a.label.localeCompare(b.label),
+  );
 };
 const REASONS: Record<NonNullable<WorkPr["detailsReason"]>, string> = {
   association_unavailable: "The current PR association could not be confirmed.",
@@ -125,9 +139,11 @@ const REASONS: Record<NonNullable<WorkPr["detailsReason"]>, string> = {
   unsupported_version: "The summary version is unsupported.",
 };
 export const qualityExplanation = function qualityExplanation(pr: WorkPr): string {
-  return pr.detailsReason
-    ? REASONS[pr.detailsReason]
-    : pr.details === "unavailable"
-      ? "Only basic PR lifecycle is shown."
-      : "Merge readiness requires fresh validated blocker and queue evidence.";
+  if (pr.detailsReason) {
+    return REASONS[pr.detailsReason];
+  }
+  if (pr.details === "unavailable") {
+    return "Only basic PR lifecycle is shown.";
+  }
+  return "Merge readiness requires fresh validated blocker and queue evidence.";
 };

@@ -86,7 +86,7 @@ it("reports the rendered sorted tree with dimmed parents and expanded children, 
     }),
   );
   expect(renderedKeys()).toEqual(["TSK-3", "TSK-1", "TSK-2"]);
-  expect(slot.container.querySelector('[data-task-key="TSK-1"]')?.getAttribute("data-dimmed")).toBe(
+  expect(slot.container.querySelector<HTMLElement>('[data-task-key="TSK-1"]')?.dataset.dimmed).toBe(
     "true",
   );
   const childButton = slot.getByRole("button", { name: "Open TSK-2: Child" });

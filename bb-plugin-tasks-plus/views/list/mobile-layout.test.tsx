@@ -208,8 +208,10 @@ describe("responsive list structure", () => {
         ),
       ).toBe(true);
       expect(
-        key.compareDocumentPosition(slot.getByText(busyTask.title)) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
+        Math.floor(
+          key.compareDocumentPosition(slot.getByText(busyTask.title)) /
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ) % 2,
       ).toBeTruthy();
       const marker = slot.queryByTitle("BB plugins");
       if (showProject) {
@@ -225,7 +227,7 @@ describe("responsive list structure", () => {
     const slot = renderList();
     const count = await slot.findByText("1 task");
     expect(count.closest(".overflow-x-auto")).toBeNull();
-    const sortChip = slot.getByRole("button", { name: /Sort/ });
+    const sortChip = slot.getByRole("button", { name: /Sort/u });
     expect(sortChip.closest(".overflow-x-auto")).toBeNull();
     const statusChip = slot.getByRole("button", { name: "Status" });
     expect(statusChip.closest(".overflow-x-auto")).not.toBeNull();
@@ -239,12 +241,12 @@ describe("responsive list structure", () => {
       missingValue("Expected a non-null value");
     expect(
       within(row as HTMLElement).getAllByRole("button", {
-        name: /Change status, currently/,
+        name: /Change status, currently/u,
       }),
     ).toHaveLength(1);
     expect(
       within(row as HTMLElement).getAllByRole("button", {
-        name: /Set priority, currently/,
+        name: /Set priority, currently/u,
       }),
     ).toHaveLength(1);
   });
@@ -252,14 +254,14 @@ describe("responsive list structure", () => {
   it("keeps the summary above row navigation and allows dense metadata to wrap", async () => {
     const slot = renderList();
     const summary = await slot.findByRole("button", {
-      name: /Threads for TSK-1/,
+      name: /Threads for TSK-1/u,
     });
     expect(summary.className).toContain("z-10");
     expect(
       (summary.parentElement ?? missingValue("Expected summary.parentElement")).className,
     ).toContain("flex-wrap");
     const row =
-      slot.container.querySelector('[data-task-key="TSK-1"]') ??
+      slot.container.querySelector<HTMLElement>('[data-task-key="TSK-1"]') ??
       missingValue("Expected a non-null value");
     expect(row.className).toContain("task-list-row");
     expect(row.className).not.toContain("@md:h-[34px]");
@@ -267,7 +269,7 @@ describe("responsive list structure", () => {
     expect(summary.textContent).toContain("1 Failed");
     expect(summary.textContent).toContain("1 archived");
     const prs = within(row as HTMLElement).getByRole("button", {
-      name: /PRs for TSK-1/,
+      name: /PRs for TSK-1/u,
     });
     expect(prs.className).toContain("z-10");
     expect(prs.className).toContain("flex-wrap");
@@ -275,12 +277,12 @@ describe("responsive list structure", () => {
     expect(prs.textContent).toContain("1 Open");
     expect(prs.getAttribute("aria-label")).toContain("1 lookup unavailable");
     expect(row.className).not.toContain("opacity-50");
-    expect(row.getAttribute("data-dimmed")).toBeNull();
+    expect(row.dataset.dimmed).toBeUndefined();
   });
   it("keeps dense rich problems, archive state and incompleteness textual and wrapped above navigation", async () => {
     const slot = renderList(true);
     const control = await slot.findByRole("button", {
-      name: /PRs for TSK-1: 2 PRs, 1 Checks failing/,
+      name: /PRs for TSK-1: 2 PRs, 1 Checks failing/u,
     });
     expect(control.textContent).toContain("1 Merged");
     expect(control.getAttribute("aria-label")).toContain("1 details unavailable");
@@ -289,7 +291,7 @@ describe("responsive list structure", () => {
     expect(control.className).toContain("z-10");
     expect(control.className).toContain("flex-wrap");
     expect(slot.getByText(busyTask.title).className).toContain("task-list-title");
-    expect(slot.getByRole("button", { name: /Threads for TSK-1/ }).textContent).toContain(
+    expect(slot.getByRole("button", { name: /Threads for TSK-1/u }).textContent).toContain(
       "1 archived",
     );
   });

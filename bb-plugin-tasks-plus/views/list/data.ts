@@ -68,8 +68,8 @@ export const useListTasks = function useListTasks(
     ...(projectId === null ? {} : { projectId }),
     ...(filters.statuses.length > 0 ? { statuses: [...filters.statuses] } : {}),
     ...(filters.priorities.length > 0 ? { priorities: [...filters.priorities] } : {}),
-    ...(filters.labelIds !== null ? { labelIds: [...filters.labelIds] } : {}),
-    ...(filters.dependency !== undefined ? { dependency: filters.dependency } : {}),
+    ...(filters.labelIds === null ? {} : { labelIds: [...filters.labelIds] }),
+    ...(filters.dependency === undefined ? {} : { dependency: filters.dependency }),
     activeOnly,
   };
   const matches = useTasksQuery<Task[]>(

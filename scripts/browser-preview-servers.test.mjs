@@ -3,10 +3,12 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "bun:test";
+
+const { basename, join } = nodePath;
 
 const repository = fileURLToPath(new URL("../", import.meta.url));
 const previews = [
@@ -46,7 +48,8 @@ const previews = [
     path: "/",
   },
 ];
-const start = function start(preview, parent, port, args = [], preload, runtime) {
+const start = function start(preview, parent, port, flags, preload, runtime) {
+  const args = flags ?? [];
   const env = { ...process.env, TEMP: parent, TMP: parent, TMPDIR: parent };
   delete env.BB_FIXTURE_RUN_DIR;
   delete env.BB_FIXTURE_PORT;
@@ -74,7 +77,7 @@ const start = function start(preview, parent, port, args = [], preload, runtime)
   const { promise: readiness, resolve: ready } = Promise.withResolvers();
   child.stdout.on("data", (data) => {
     output += data.toString();
-    const match = output.match(/Synthetic preview ready at (http:\/\/127\.0\.0\.1:\d+)/);
+    const match = output.match(/Synthetic preview ready at (?<origin>http:\/\/127\.0\.0\.1:\d+)/u);
     if (match) {
       ready(match[1]);
     }
@@ -91,7 +94,7 @@ const start = function start(preview, parent, port, args = [], preload, runtime)
           exited.then(() => {
             throw new Error(output);
           }),
-          delay(15000).then(() => {
+          delay(15_000).then(() => {
             throw new Error(`Readiness timed out: ${output}`);
           }),
         ]);
@@ -165,11 +168,11 @@ for (const preview of previews) {
       }
       if (preview.name === "codex-quota") {
         assert.ok(response.headers.get("content-security-policy").includes("connect-src 'none'"));
-        const result5 = await fetch(origin + "/speed-fixture.mjs");
+        const result5 = await fetch(`${origin}/speed-fixture.mjs`);
         assert.equal(result5.status, 404);
       }
       if (preview.name === "markdown-reader") {
-        const result6 = await fetch(origin + "/tests/preview.tsx");
+        const result6 = await fetch(`${origin}/tests/preview.tsx`);
         assert.equal(result6.status, 200);
         const modulePath = `/tests/${moduleDirectory.split("/").at(-1)}/live.ts`;
         const moduleFile = join(moduleDirectory, "live.ts");
@@ -177,29 +180,38 @@ for (const preview of previews) {
         assert.equal(initialModule.status, 200);
         const result7 = await initialModule.text();
         assert.ok(result7.includes('marker = "before"'));
-        const ws = new WebSocket(origin.replace("http:", "ws:") + "/", "vite-hmr");
+        const ws = new WebSocket(`${origin.replace("http:", "ws:")}/`, "vite-hmr");
         const message = (type) =>
           (() => {
             const { promise, resolve, reject } = Promise.withResolvers();
-            try {
-              const timer = setTimeout(
-                () => reject(new Error(`Missing HMR ${type} on owned listener`)),
-                5000,
-              );
-              ws.onmessage = (event) => {
+            const listeners = new AbortController();
+            const finish = () => {
+              clearTimeout(timer);
+              listeners.abort();
+            };
+            const timer = setTimeout(() => {
+              finish();
+              reject(new Error(`Missing HMR ${type} on owned listener`));
+            }, 5000);
+            ws.addEventListener(
+              "message",
+              (event) => {
                 const value = JSON.parse(event.data);
                 if (value.type === type) {
-                  clearTimeout(timer);
+                  finish();
                   resolve(value);
                 }
-              };
-              ws.onerror = (error) => {
-                clearTimeout(timer);
+              },
+              { signal: listeners.signal },
+            );
+            ws.addEventListener(
+              "error",
+              (error) => {
+                finish();
                 reject(error);
-              };
-            } catch (setupError) {
-              reject(setupError);
-            }
+              },
+              { signal: listeners.signal },
+            );
             return promise;
           })();
         try {
@@ -214,7 +226,7 @@ for (const preview of previews) {
           assert.equal(receipt.updates[0].path, modulePath);
           assert.equal(receipt.updates[0].acceptedPath, modulePath);
           const updatedModule = await fetch(
-            origin + modulePath + `?t=${receipt.updates[0].timestamp}`,
+            `${origin + modulePath}?t=${receipt.updates[0].timestamp}`,
           );
           assert.equal(updatedModule.status, 200);
           const result8 = await updatedModule.text();
@@ -223,7 +235,7 @@ for (const preview of previews) {
           ws.close();
         }
       }
-      const result9 = await fetch(origin + "/../package.json");
+      const result9 = await fetch(`${origin}/../package.json`);
       assert.equal(
         result9.status,
         ["markdown-reader", "tasks-plus"].includes(preview.name) ? 200 : 404,
@@ -235,21 +247,21 @@ for (const preview of previews) {
       owners.push(conflict);
       const result10 = await conflict.exited;
       assert.notEqual(result10[0], 0);
-      assert.match(conflict.output(), /EADDRINUSE/);
+      assert.match(conflict.output(), /EADDRINUSE/u);
       const result11 = await fetch(origin + preview.path);
       assert.equal(result11.status, 200);
       const invalid = start(preview, parent, "");
       owners.push(invalid);
       const result12 = await invalid.exited;
       assert.notEqual(result12[0], 0);
-      assert.match(invalid.output(), /Invalid .*port|Invalid .*PORT/);
+      assert.match(invalid.output(), /Invalid .*port|Invalid .*PORT/u);
       await first.stop();
       await assert.rejects(fetch(origin + preview.path));
       const result13 = await fetch(secondOrigin + preview.path);
       assert.equal(result13.status, 200);
       await Promise.all(owners.map((owner) => owner.stop()));
       assert.deepEqual(await readdir(parent), ["historical.png"]);
-      assert.equal(await readFile(join(parent, "historical.png"), "utf8"), "keep");
+      assert.equal(await readFile(join(parent, "historical.png"), "utf-8"), "keep");
       assert.deepEqual(
         await readdir(dist).catch((error) => {
           if (error.code === "ENOENT") {
@@ -267,7 +279,7 @@ for (const preview of previews) {
         await rm(moduleDirectory, { force: true, recursive: true });
       }
     }
-  }, 45000);
+  }, 45_000);
   if (preview.name !== "compose-chat") {
     test(`${preview.name} direct cancellation adopts its fresh startup directory`, async () => {
       const parent = await mkdtemp(join(tmpdir(), "preview-startup-contract-"));
@@ -303,7 +315,7 @@ for (const preview of previews) {
         await owner.stop();
         await rm(parent, { force: true, recursive: true });
       }
-    }, 20000);
+    }, 20_000);
   }
 }
 
@@ -315,7 +327,7 @@ for (const [runtime, mode] of [
 ]) {
   test(`tasks-plus runner ${mode} (${runtime}) removes only its listener and cache`, async () => {
     const parent = await mkdtemp(join(tmpdir(), "tasks-runner-contract-"));
-    const preview = previews.find((preview) => preview.name === "tasks-plus");
+    const preview = previews.find((runningPreview) => runningPreview.name === "tasks-plus");
     const peer = start(preview, parent);
     let owner;
     try {
@@ -343,7 +355,7 @@ for (const [runtime, mode] of [
       const origin = await owner.ready();
       assert.notEqual(origin, peerOrigin);
       if (mode === "cancellation") {
-        const deadline = Date.now() + 10000;
+        const deadline = Date.now() + 10_000;
         {
           const runStep = async () => {
             await delay(20);
@@ -370,7 +382,7 @@ for (const [runtime, mode] of [
       await peer.stop();
       await rm(parent, { force: true, recursive: true });
     }
-  }, 30000);
+  }, 30_000);
 }
 
 for (const [previewName, crawlEnded] of [
@@ -381,9 +393,9 @@ for (const [previewName, crawlEnded] of [
 ]) {
   test(`${previewName} drains writers (crawl ended ${crawlEnded})`, async () => {
     const parent = await mkdtemp(join(tmpdir(), "preview-optimizer-contract-"));
-    const preview = previews.find((preview) => preview.name === previewName);
+    const preview = previews.find((runningPreview) => runningPreview.name === previewName);
     const preload = fileURLToPath(
-      new URL("./fixtures/markdown-optimizer-preload.mjs", import.meta.url),
+      new URL("fixtures/markdown-optimizer-preload.mjs", import.meta.url),
     );
     const dist = join(repository, `bb-plugin-${previewName}/dist`);
     const readDist = () =>
@@ -446,12 +458,12 @@ for (const [previewName, crawlEnded] of [
           throw new Error(`Exited before ${event}: ${owner.output()}`);
         }),
       ]);
-    const watchdog = setTimeout(() => owner.child.kill("SIGKILL"), 15000);
+    const watchdog = setTimeout(() => owner.child.kill("SIGKILL"), 15_000);
     try {
       await writeFile(join(parent, "historical.png"), "keep");
       const origin = await owner.ready();
       const otherOrigin = await other.ready();
-      const otherCache = other.output().match(/Synthetic preview ready at .* \((.+)\)/)[1];
+      const [, otherCache] = other.output().match(/Synthetic preview ready at .* \((?<url>.+)\)/u);
       await wait("scan-held");
       if (crawlEnded) {
         await wait("crawl-held");
@@ -459,7 +471,7 @@ for (const [previewName, crawlEnded] of [
         await wait("crawl-ended");
       }
       if (previewName === "tasks-plus") {
-        const html = await fetch(origin + "/tests/preview.html");
+        const html = await fetch(`${origin}/tests/preview.html`);
         assert.equal(html.status, 200);
         await html.text();
       }
@@ -474,15 +486,15 @@ for (const [previewName, crawlEnded] of [
       console.log(`Optimizer boundary trace (crawl ended ${crawlEnded}): ${events.join(", ")}`);
       assert.deepEqual(status, [0, null], owner.output());
       assert.throws(() => process.kill(owner.child.pid, 0), { code: "ESRCH" });
-      await assert.rejects(fetch(origin + "/"));
-      assert.equal(await readFile(join(parent, "historical.png"), "utf8"), "keep");
+      await assert.rejects(fetch(`${origin}/`));
+      assert.equal(await readFile(join(parent, "historical.png"), "utf-8"), "keep");
       assert.equal(process.kill(other.child.pid, 0), true);
-      const response = await fetch(otherOrigin + "/package.json");
+      const response = await fetch(`${otherOrigin}/package.json`);
       assert.equal(response.status, 200);
       const result = await response.json();
       assert.equal(result.name, `bb-plugin-${previewName}`);
       const result2 = await readdir(parent);
-      assert.deepEqual(result2.sort(), ["historical.png", basename(otherCache)].sort());
+      assert.deepEqual(result2.toSorted(), ["historical.png", basename(otherCache)].toSorted());
       assert.deepEqual(await readDist(), before);
       assert.ok(events.includes("writer-finished"), owner.output());
       assert.ok(
@@ -492,7 +504,7 @@ for (const [previewName, crawlEnded] of [
       await other.stop();
       assert.deepEqual(await other.exited, [0, null], other.output());
       assert.throws(() => process.kill(other.child.pid, 0), { code: "ESRCH" });
-      await assert.rejects(fetch(otherOrigin + "/package.json"));
+      await assert.rejects(fetch(`${otherOrigin}/package.json`));
       assert.deepEqual(await readdir(parent), ["historical.png"]);
     } finally {
       clearTimeout(watchdog);
@@ -503,15 +515,15 @@ for (const [previewName, crawlEnded] of [
       await other.stop();
       await rm(parent, { force: true, recursive: true });
     }
-  }, 20000);
+  }, 20_000);
 }
 
 for (const signal of ["SIGTERM", "SIGINT"]) {
   test(`markdown-reader immediate HTML shutdown with pending warmup (${signal})`, async () => {
     const parent = await mkdtemp(join(tmpdir(), "preview-html-shutdown-"));
-    const preview = previews.find((preview) => preview.name === "markdown-reader");
+    const preview = previews.find((runningPreview) => runningPreview.name === "markdown-reader");
     const preload = fileURLToPath(
-      new URL("./fixtures/markdown-html-shutdown-preload.mjs", import.meta.url),
+      new URL("fixtures/markdown-html-shutdown-preload.mjs", import.meta.url),
     );
     const dist = join(repository, "bb-plugin-markdown-reader/dist");
     const readDist = () =>
@@ -570,13 +582,13 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
           child.kill("SIGKILL");
         }
       }
-    }, 15000);
+    }, 15_000);
     try {
       await writeFile(join(parent, "historical.png"), "keep");
       const origin = await owner.ready();
       const otherOrigin = await other.ready();
-      const otherCache = other.output().match(/Synthetic preview ready at .* \((.+)\)/)[1];
-      const response = await fetch(origin + "/");
+      const [, otherCache] = other.output().match(/Synthetic preview ready at .* \((?<url>.+)\)/u);
+      const response = await fetch(`${origin}/`);
       assert.equal(response.status, 200);
       const result = await response.text();
       assert.ok(result.includes("/tests/preview.tsx"));
@@ -591,19 +603,19 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
       assert.ok(events.includes("writer-released"), owner.output());
       assert.ok(events.includes("writer-settled"), owner.output());
       assert.throws(() => process.kill(owner.child.pid, 0), { code: "ESRCH" });
-      await assert.rejects(fetch(origin + "/"));
-      assert.equal(await readFile(join(parent, "historical.png"), "utf8"), "keep");
+      await assert.rejects(fetch(`${origin}/`));
+      assert.equal(await readFile(join(parent, "historical.png"), "utf-8"), "keep");
       const result2 = await readdir(parent);
-      assert.deepEqual(result2.sort(), ["historical.png", basename(otherCache)].sort());
+      assert.deepEqual(result2.toSorted(), ["historical.png", basename(otherCache)].toSorted());
       assert.equal(process.kill(other.child.pid, 0), true);
-      const otherResponse = await fetch(otherOrigin + "/");
+      const otherResponse = await fetch(`${otherOrigin}/`);
       assert.equal(otherResponse.status, 200);
       const result3 = await otherResponse.text();
       assert.ok(result3.includes("/tests/preview.tsx"));
       other.child.kill(signal);
       assert.deepEqual(await other.exited, [0, null], other.output());
       assert.throws(() => process.kill(other.child.pid, 0), { code: "ESRCH" });
-      await assert.rejects(fetch(otherOrigin + "/"));
+      await assert.rejects(fetch(`${otherOrigin}/`));
       assert.deepEqual(await readdir(parent), ["historical.png"]);
       assert.deepEqual(await readDist(), before);
     } finally {
@@ -616,7 +628,7 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
       await Promise.all([owner.exited, other.exited]);
       await rm(parent, { force: true, recursive: true });
     }
-  }, 20000);
+  }, 20_000);
 }
 
 test("tasks-plus drains a pending transform before closing its watcher", async () => {
@@ -630,19 +642,19 @@ test("tasks-plus drains a pending transform before closing its watcher", async (
     join(moduleDirectory, "entry.ts"),
     'export const marker: string = "owned transform";',
   );
-  const loader = join(repository, "bb-plugin-tasks-plus/tests", basename(moduleDirectory) + ".ts");
+  const loader = join(repository, "bb-plugin-tasks-plus/tests", `${basename(moduleDirectory)}.ts`);
   await writeFile(
     loader,
-    "export { marker } from " + JSON.stringify(join(moduleDirectory, "entry.ts")) + ";",
+    `export { marker } from ${JSON.stringify(join(moduleDirectory, "entry.ts"))};`,
   );
-  const preview = previews.find((preview) => preview.name === "tasks-plus");
-  const preload = fileURLToPath(new URL("./fixtures/tasks-transform-preload.mjs", import.meta.url));
+  const preview = previews.find((runningPreview) => runningPreview.name === "tasks-plus");
+  const preload = fileURLToPath(new URL("fixtures/tasks-transform-preload.mjs", import.meta.url));
   const owner = start(preview, parent, "0", [], preload);
-  const watchdog = setTimeout(() => owner.child.kill("SIGKILL"), 15000);
+  const watchdog = setTimeout(() => owner.child.kill("SIGKILL"), 15_000);
   let request;
   const wait = async (event) => {
     const marker = JSON.stringify({ event });
-    const deadline = Date.now() + 10000;
+    const deadline = Date.now() + 10_000;
     {
       const runStep = async () => {
         await delay(10);
@@ -660,7 +672,7 @@ test("tasks-plus drains a pending transform before closing its watcher", async (
   try {
     const origin = await owner.ready();
     await wait("optimizer-ready");
-    request = fetch(origin + "/tests/" + basename(loader)).catch(() => null);
+    request = fetch(`${origin}/tests/${basename(loader)}`).catch(() => null);
     await wait("tsconfig-held");
     owner.child.kill("SIGTERM");
     await wait("environment-close-started");
@@ -671,11 +683,11 @@ test("tasks-plus drains a pending transform before closing its watcher", async (
       .split("\n")
       .filter((line) => line.startsWith("TRANSFORM "))
       .map((line) => JSON.parse(line.slice("TRANSFORM ".length)).event);
-    console.log("Transform shutdown trace: " + events.join(", "));
+    console.log(`Transform shutdown trace: ${events.join(", ")}`);
     assert.equal(events.includes("late-watch-add"), false, owner.output());
     const environmentFinished = events.indexOf("environment-close-finished");
     assert.ok(
-      environmentFinished >= 0 && environmentFinished < events.indexOf("watcher-close-started"),
+      environmentFinished !== -1 && environmentFinished < events.indexOf("watcher-close-started"),
       owner.output(),
     );
     assert.deepEqual(await readdir(parent), []);
@@ -691,4 +703,4 @@ test("tasks-plus drains a pending transform before closing its watcher", async (
     await rm(loader, { force: true });
     await rm(moduleDirectory, { force: true, recursive: true });
   }
-}, 25000);
+}, 25_000);

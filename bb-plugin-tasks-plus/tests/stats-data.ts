@@ -60,7 +60,7 @@ export const statsInputs: StatsTaskInput[] = (
     transitions: [
       { changedAt: "2026-01-01T00:00:00.000Z", fromStatus: "todo", id: 1, toStatus: "in_progress" },
       {
-        changedAt: new Date(Date.parse("2026-01-01T00:00:00Z") + hours * 3600000).toISOString(),
+        changedAt: new Date(Date.parse("2026-01-01T00:00:00Z") + hours * 3_600_000).toISOString(),
         fromStatus: "in_progress",
         id: 2,
         toStatus: "done",

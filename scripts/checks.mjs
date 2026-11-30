@@ -10,10 +10,11 @@ import {
   writeFileSync,
   writeSync,
 } from "node:fs";
-import { basename, dirname, join, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import path from "node:path";
 
-const root = realpathSync(dirname(dirname(fileURLToPath(import.meta.url))));
+const { basename, dirname, join, resolve, sep } = path;
+
+const root = realpathSync(dirname(import.meta.dirname));
 const rootScripts = [
   "test:setup",
   "test:workspaces",
@@ -44,7 +45,7 @@ const options = function options(args) {
     if (flag === "--evidence" && evidence === undefined) {
       evidence = value;
     } else if (flag === "--package") {
-      if (!/^bb-plugin-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) {
+      if (!/^bb-plugin-[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(value)) {
         throw new Error(`Invalid package: ${value}`);
       }
       if (packages.includes(value)) {
@@ -80,7 +81,7 @@ const runCheck = function runCheck(check, evidence) {
         `cwd: ${check.cwd}\ncommand: ${JSON.stringify([...command, check.script])}\n\n`,
       );
     }
-    const manifest = JSON.parse(readFileSync(join(check.cwd, "package.json"), "utf8"));
+    const manifest = JSON.parse(readFileSync(join(check.cwd, "package.json"), "utf-8"));
     if (
       typeof manifest.scripts?.[check.script] !== "string" ||
       !manifest.scripts[check.script].trim()
@@ -129,14 +130,17 @@ const main = function main() {
   if (evidence) {
     mkdirSync(evidence, { mode: 0o700 });
     console.log(`Evidence: ${evidence}`);
-    const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+    const head = execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: root,
+      encoding: "utf-8",
+    }).trim();
     const status = execFileSync("git", ["status", "--porcelain=v1"], {
       cwd: root,
-      encoding: "utf8",
+      encoding: "utf-8",
     });
     writeFileSync(
       join(evidence, "plan.json"),
-      JSON.stringify({ checks, command, head, packages, status }, null, 2) + "\n",
+      `${JSON.stringify({ checks, command, head, packages, status }, null, 2)}\n`,
       { flag: "wx", mode: 0o600 },
     );
     writeFileSync(join(evidence, "results.jsonl"), "", { flag: "wx", mode: 0o600 });
@@ -151,7 +155,7 @@ const main = function main() {
     );
     if (evidence) {
       try {
-        appendFileSync(join(evidence, "results.jsonl"), JSON.stringify(result) + "\n");
+        appendFileSync(join(evidence, "results.jsonl"), `${JSON.stringify(result)}\n`);
       } catch (error) {
         evidenceErrors.push(error.message);
         console.error(error.message);
@@ -166,7 +170,7 @@ const main = function main() {
   if (evidence) {
     writeFileSync(
       join(evidence, "summary.json"),
-      JSON.stringify({ evidenceErrors, passed, results }, null, 2) + "\n",
+      `${JSON.stringify({ evidenceErrors, passed, results }, null, 2)}\n`,
       { flag: "wx", mode: 0o600 },
     );
   }

@@ -431,7 +431,7 @@ describe("Markdown dialog in the full Tasks app", () => {
       vi.stubGlobal(
         "fetch",
         vi.fn((_url, options) => {
-          signal = options.signal;
+          ({ signal } = options);
           {
             const { promise, resolve } = Promise.withResolvers<Response>();
             finishPreview = resolve;

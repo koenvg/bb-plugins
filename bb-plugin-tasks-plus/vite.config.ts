@@ -1,6 +1,5 @@
 import { defineConfig } from "vite";
 import tailwind from "@tailwindcss/vite";
-import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { previewDocument } from "./tests/preview-document";
 
@@ -21,16 +20,16 @@ export default defineConfig({
               response.end();
               return;
             }
-            if (!url.pathname.endsWith("cors.png")) {
-              response.setHeader("Access-Control-Allow-Origin", "*");
-            } else {
+            if (url.pathname.endsWith("cors.png")) {
               response.removeHeader("Access-Control-Allow-Origin");
+            } else {
+              response.setHeader("Access-Control-Allow-Origin", "*");
             }
             response.setHeader("Content-Type", "image/png");
             response.end(
               url.pathname.endsWith("broken.png")
                 ? Buffer.from("not an image")
-                : readFileSync(new URL("./tests/fixtures/chart.png", import.meta.url)),
+                : readFileSync(new URL("tests/fixtures/chart.png", import.meta.url)),
             );
             return;
           }
@@ -48,14 +47,14 @@ export default defineConfig({
             "Content-Disposition",
             `attachment; filename="${previewDocument.fileName}"`,
           );
-          response.end(Buffer.from(previewDocument.source, "utf8"));
+          response.end(Buffer.from(previewDocument.source, "utf-8"));
         });
       },
       name: "preview-document-download",
     },
   ],
   resolve: {
-    alias: { "@": fileURLToPath(new URL(".", import.meta.url)) },
+    alias: { "@": import.meta.dirname },
     dedupe: ["react", "react-dom"],
   },
 });
