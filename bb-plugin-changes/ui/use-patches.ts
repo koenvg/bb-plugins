@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "../contract";
 import { messageOf } from "../core/changes";
@@ -27,21 +27,21 @@ export function usePatches(threadId: string, changes: LoadedChanges | null): Pat
   const [entries, setEntries] = useState<ReadonlyMap<string, Entry>>(new Map());
   const requested = useRef(new WeakMap<LoadedChanges, Set<string>>());
   const batch = useRef<{ changes: LoadedChanges; paths: Set<string> } | null>(null);
-  const mounted = useRef(true);
+  const current = useRef<LoadedChanges | null>(null);
 
-  useEffect(() => {
-    mounted.current = true;
+  useLayoutEffect(() => {
+    current.current = changes;
     return () => {
-      mounted.current = false;
+      current.current = null;
     };
-  }, []);
+  }, [changes]);
 
   const flush = useCallback(
     async (source: LoadedChanges, paths: string[]) => {
       const result = await rpc
         .call("getPatches", { paths, query: source.query, threadId })
         .catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }));
-      if (!mounted.current) {
+      if (current.current !== source) {
         return;
       }
       setEntries((previous) => {
