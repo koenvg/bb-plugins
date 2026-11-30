@@ -25,14 +25,16 @@ function parseOrigin(input) {
   return url.origin;
 }
 export function browserFixtureOrigin() {
-  if (!process.env[originKey])
+  if (!process.env[originKey]) {
     throw new Error("Use bun run test:browser to start this checkout's owned fixture");
+  }
   return parseOrigin(process.env[originKey]);
 }
 export function reportPreviewReady(origin) {
   const actual = parseOrigin(origin);
-  if (process.env.BB_FIXTURE_RUN_DIR)
+  if (process.env.BB_FIXTURE_RUN_DIR) {
     console.log(readyPrefix + JSON.stringify({ version: 1, origin: actual }));
+  }
 }
 
 function spawnOwned(args, env, executable = process.execPath) {
@@ -62,21 +64,31 @@ function spawnOwned(args, env, executable = process.execPath) {
     return promise;
   })();
   const groupExists = () => {
-    if (!child.pid) return false;
+    if (!child.pid) {
+      return false;
+    }
     try {
       process.kill(-child.pid, 0);
       return true;
     } catch (error) {
-      if (error.code === "ESRCH") return false;
-      if (error.code === "EPERM") return true;
+      if (error.code === "ESRCH") {
+        return false;
+      }
+      if (error.code === "EPERM") {
+        return true;
+      }
       throw error;
     }
   };
   const signalGroup = (signal) => {
     try {
-      if (child.pid) process.kill(-child.pid, signal);
+      if (child.pid) {
+        process.kill(-child.pid, signal);
+      }
     } catch (error) {
-      if (error.code !== "ESRCH") throw error;
+      if (error.code !== "ESRCH") {
+        throw error;
+      }
     }
   };
   let stopping;
@@ -93,7 +105,9 @@ function spawnOwned(args, env, executable = process.execPath) {
               await delay(20);
             };
             for await (const _ of (async function* () {
-              while (groupExists() && Date.now() < grace) yield runStep();
+              while (groupExists() && Date.now() < grace) {
+                yield runStep();
+              }
             })()) {
               continue;
             }
@@ -106,15 +120,18 @@ function spawnOwned(args, env, executable = process.execPath) {
                 await delay(20);
               };
               for await (const _ of (async function* () {
-                while (groupExists() && Date.now() < deadline) yield runStep();
+                while (groupExists() && Date.now() < deadline) {
+                  yield runStep();
+                }
               })()) {
                 continue;
               }
             }
-            if (groupExists())
+            if (groupExists()) {
               throw new Error(
                 `Infrastructure failure: owned process group ${child.pid} did not stop`,
               );
+            }
           }
         }
         await done;
@@ -126,13 +143,16 @@ function spawnOwned(args, env, executable = process.execPath) {
 
 async function run() {
   const [entry, deadlineText, ...args] = process.argv.slice(2);
-  if (!entry || !/^\d+$/.test(deadlineText ?? "") || Number(deadlineText) < 1)
+  if (!entry || !/^\d+$/.test(deadlineText ?? "") || Number(deadlineText) < 1) {
     throw new Error("Expected preview entry and startup deadline");
-  if (process.platform === "win32")
+  }
+  if (process.platform === "win32") {
     throw new Error("Infrastructure failure: POSIX process groups are required");
+  }
   const runtime = process.env.BB_PLAYWRIGHT_RUNTIME ?? "bun";
-  if (runtime !== "bun" && runtime !== "node")
+  if (runtime !== "bun" && runtime !== "node") {
     throw new Error("BB_PLAYWRIGHT_RUNTIME must be bun or node");
+  }
   const owners = [];
   let directory;
   let cancellation;
@@ -164,7 +184,9 @@ async function run() {
   let shuttingDown = false;
   try {
     directory = await mkdtemp(join(tmpdir(), "bb-browser-fixture-"));
-    if (cancellation) throw failure;
+    if (cancellation) {
+      throw failure;
+    }
     const env = { ...process.env, BB_FIXTURE_PORT: "0", BB_FIXTURE_RUN_DIR: directory };
     Reflect.deleteProperty(env, originKey);
     const preview = spawnOwned([resolve(entry)], env);
@@ -184,12 +206,17 @@ async function run() {
           fail(new Error("Preview stdout line exceeded limit"));
           continue;
         }
-        if (!line.startsWith(readyPrefix)) continue;
+        if (!line.startsWith(readyPrefix)) {
+          continue;
+        }
         try {
-          if (origin) throw new Error("Duplicate preview readiness");
+          if (origin) {
+            throw new Error("Duplicate preview readiness");
+          }
           const record = JSON.parse(line.slice(readyPrefix.length));
-          if (record.version !== 1 || Object.keys(record).sort().join(",") !== "origin,version")
+          if (record.version !== 1 || Object.keys(record).sort().join(",") !== "origin,version") {
             throw new Error("Invalid preview readiness record");
+          }
           origin = parseOrigin(record.origin);
           ready({ origin });
         } catch (error) {
@@ -202,21 +229,26 @@ async function run() {
       }
     });
     preview.child.stdout.on("end", () => {
-      if (buffer.startsWith(readyPrefix)) fail(new Error("Incomplete preview readiness record"));
+      if (buffer.startsWith(readyPrefix)) {
+        fail(new Error("Incomplete preview readiness record"));
+      }
     });
     preview.child.stderr.pipe(process.stderr, { end: false });
     void (async () => {
       const outcome = await preview.done;
-      if (!shuttingDown)
+      if (!shuttingDown) {
         fail(
           outcome.error ??
             new Error(`Preview exited unexpectedly (${outcome.code ?? outcome.signal})`),
         );
+      }
     })();
     deadline = setTimeout(() => fail(new Error("Preview startup timed out")), Number(deadlineText));
     const startup = await Promise.race([readiness, failed]);
     clearTimeout(deadline);
-    if (startup.error || failure) throw startup.error ?? failure;
+    if (startup.error || failure) {
+      throw startup.error ?? failure;
+    }
     const cli = createRequire(join(process.cwd(), "package.json")).resolve("@playwright/test/cli");
     const playwright = spawnOwned(
       [...(runtime === "bun" ? ["--bun"] : []), cli, "test", ...args],
@@ -231,10 +263,14 @@ async function run() {
     playwright.child.stdout.pipe(process.stdout, { end: false });
     playwright.child.stderr.pipe(process.stderr, { end: false });
     const outcome = await Promise.race([playwright.done, failed]);
-    if (outcome.error) throw outcome.error;
+    if (outcome.error) {
+      throw outcome.error;
+    }
     result = outcome.code ?? 1;
   } catch (error) {
-    if (!cancellation) console.error(error);
+    if (!cancellation) {
+      console.error(error);
+    }
   } finally {
     clearTimeout(deadline);
     shuttingDown = true;

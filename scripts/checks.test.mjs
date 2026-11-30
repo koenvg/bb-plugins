@@ -45,7 +45,9 @@ function fixture(t, exits = {}, missing = []) {
   execFileSync("git", ["clone", "--quiet", "--shared", "--no-checkout", repository, root]);
   mkdirSync(join(root, "scripts"));
   const runner = join(repository, "scripts/checks.mjs");
-  if (existsSync(runner)) copyFileSync(runner, join(root, "scripts/checks.mjs"));
+  if (existsSync(runner)) {
+    copyFileSync(runner, join(root, "scripts/checks.mjs"));
+  }
   writeFileSync(
     join(root, "leaf.mjs"),
     `import { appendFileSync, mkdirSync } from "node:fs";
@@ -69,11 +71,12 @@ process.exit(JSON.parse(process.env.CHECK_EXITS)[id] ?? 0);
     for (const script of ["setup", "install", "check:sdk", "build", "activate", "test:browser"]) {
       scripts[script] = `bun ${name === "root" ? "" : "../"}leaf.mjs FORBIDDEN:${script}`;
     }
-    if (name === "root")
+    if (name === "root") {
       Object.assign(scripts, entryScripts, {
         "test:review": scripts["test:review"],
         "test:sdk": scripts["test:sdk"],
       });
+    }
     writeFileSync(join(cwd, "package.json"), JSON.stringify({ private: true, scripts }));
   }
   const evidence = join(home, "new evidence");

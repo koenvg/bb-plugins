@@ -62,18 +62,24 @@ const VideoFigure = ({
     video.current = node;
   }, []);
   useEffect(() => {
-    if (!request) return;
+    if (!request) {
+      return;
+    }
     const controller = new AbortController();
     let url: string | null = null;
     const revoke = () => {
-      if (url !== null) URL.revokeObjectURL(url);
+      if (url !== null) {
+        URL.revokeObjectURL(url);
+      }
       url = null;
     };
     const settle = (result: VideoState) => setSettled({ request, result });
     const { load: loadSide, side: requestedSide } = request;
     void loadSide(requestedSide, controller.signal)
       .then((result) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          return;
+        }
         if (result.kind !== "ready") {
           settle(result);
           return;
@@ -86,12 +92,13 @@ const VideoFigure = ({
         return void settle({ kind: "ready", url, release: revoke });
       })
       .catch(() => {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
           settle({
             kind: "error",
             code: "read",
             message: "Could not load video. Retry or use a local player.",
           });
+        }
       });
     return () => {
       controller.abort();

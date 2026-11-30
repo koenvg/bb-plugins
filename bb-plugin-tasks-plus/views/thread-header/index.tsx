@@ -28,9 +28,13 @@ function useThreadTaskData({ threadIds }: PluginThreadActionDataInput): ThreadTa
       const next = new Map<string, readonly Task[]>();
       threadIds.forEach((id, index) => {
         const result = results[index];
-        if (!result) throw new Error("Task result is missing");
+        if (!result) {
+          throw new Error("Task result is missing");
+        }
         const tasks = result.status === "fulfilled" ? result.value : published.current.get(id);
-        if (tasks !== undefined) next.set(id, tasks);
+        if (tasks !== undefined) {
+          next.set(id, tasks);
+        }
       });
       return next;
     },
@@ -38,12 +42,16 @@ function useThreadTaskData({ threadIds }: PluginThreadActionDataInput): ThreadTa
     threadIds,
   );
   useEffect(() => {
-    if (data !== undefined) published.current = data;
+    if (data !== undefined) {
+      published.current = data;
+    }
   }, [data]);
   const visible = new Map<string, readonly Task[]>();
   for (const id of threadIds) {
     const tasks = data?.get(id);
-    if (tasks !== undefined) visible.set(id, tasks);
+    if (tasks !== undefined) {
+      visible.set(id, tasks);
+    }
   }
   return visible;
 }
@@ -56,7 +64,9 @@ function threadTaskItem({
 }: PluginThreadActionItemInput<ThreadTaskData>): PluginThreadAction | null {
   const tasks = data.get(thread.id);
   const task = tasks?.[0];
-  if (!task) return null;
+  if (!task) {
+    return null;
+  }
   const additional = tasks.length - 1;
   return {
     label: `${task.key} ${STATUS_LABELS[task.status]}${additional > 0 ? ` +${additional}` : ""}`,

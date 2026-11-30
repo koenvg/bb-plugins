@@ -15,14 +15,20 @@ export interface SourceLines {
 export function createSourceLines(text: string): SourceLines {
   let indexed: readonly string[] | undefined;
   function lines(): readonly string[] {
-    if (indexed) return indexed;
+    if (indexed) {
+      return indexed;
+    }
     const result: string[] = [];
     const pattern = /([^\r\n]*)(\r\n|\r|\n|$)/g;
     for (;;) {
       const match = pattern.exec(text);
-      if (!match) throw new Error("Source line pattern did not match");
+      if (!match) {
+        throw new Error("Source line pattern did not match");
+      }
       result.push(match[0]);
-      if (!match[2]) break;
+      if (!match[2]) {
+        break;
+      }
     }
     indexed = Object.freeze(result);
     return indexed;
@@ -33,15 +39,18 @@ export function createSourceLines(text: string): SourceLines {
       return lines();
     },
     target(request: unknown) {
-      if (!text || !request || typeof request !== "object") return null;
+      if (!text || !request || typeof request !== "object") {
+        return null;
+      }
       const { startLineNumber: start, endLineNumber: end } = request as Record<string, unknown>;
       if (
         typeof start !== "number" ||
         typeof end !== "number" ||
         !Number.isSafeInteger(start) ||
         !Number.isSafeInteger(end)
-      )
+      ) {
         return null;
+      }
       const count = lines().length;
       const clamp = (line: number) => Math.max(1, Math.min(count, line));
       return { start: clamp(Math.min(start, end)), end: clamp(Math.max(start, end)) };

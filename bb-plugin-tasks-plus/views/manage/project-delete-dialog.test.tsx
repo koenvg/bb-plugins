@@ -263,20 +263,23 @@ describe("production project deletion safeguards", () => {
       );
       expect(env.calls("deleteProject")).toHaveLength(1);
       expect(env.calls("updateProject")).toEqual([]);
-      for (const control of [home, work, input, cancel, workSave, deleteWork, button])
+      for (const control of [home, work, input, cancel, workSave, deleteWork, button]) {
         expect(control).toHaveProperty("disabled", true);
+      }
       expect(input).toHaveProperty("value", "HOME");
       expect(work).toHaveProperty("value", "Keep work draft");
       expect(within(document.body).getByRole("dialog")).toBe(dialog);
       expect(button.textContent).toBe("Deleting…");
       await act(() =>
         Promise.try(() => {
-          if (failure === "transport") pending.reject(new Error("Transport failed"));
-          else
+          if (failure === "transport") {
+            pending.reject(new Error("Transport failed"));
+          } else {
             pending.resolve({
               ok: false,
               error: { code: "project_not_empty", message: "Domain refused deletion" },
             });
+          }
         }),
       );
       const byRole = await within(dialog).findByRole("alert");
@@ -337,13 +340,14 @@ describe("production project deletion safeguards", () => {
       const read = deferred<{ projects: Project[] }>();
       env.handlers.projects = () => read.promise;
       await env.slot.emitRealtime("projects:changed", {});
-      if (state === "failure")
+      if (state === "failure") {
         await act(() =>
           Promise.try(() => {
             read.reject(new Error("Inventory unavailable"));
           }),
         );
-      if (state === "removed")
+      }
+      if (state === "removed") {
         await act(() =>
           Promise.try(() => {
             read.resolve({
@@ -351,15 +355,17 @@ describe("production project deletion safeguards", () => {
             });
           }),
         );
+      }
       await waitFor(() => expect(button).toHaveProperty("disabled", true));
       fireEvent.click(button);
       expect(env.calls("deleteProject")).toEqual([]);
-      if (state === "loading")
+      if (state === "loading") {
         await act(() =>
           Promise.try(() => {
             read.resolve({ projects: env.state.projects });
           }),
         );
+      }
     },
   );
   it("retains the delete lock and confirmation through Manage-tab transitions", async () => {

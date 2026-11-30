@@ -27,21 +27,29 @@ const command = ["bun", "--no-install", "run"];
 
 function options(args) {
   const mode = args.shift();
-  if (mode === "root" && args.length === 0) return { packages: [], evidence: null };
-  if (mode !== "review") throw new Error("Use root or review --evidence NEW_DIR [--package NAME]");
+  if (mode === "root" && args.length === 0) {
+    return { packages: [], evidence: null };
+  }
+  if (mode !== "review") {
+    throw new Error("Use root or review --evidence NEW_DIR [--package NAME]");
+  }
   const packages = [];
   let evidence;
   while (args.length) {
     const flag = args.shift();
     const value = args.shift();
-    if (!value || value.startsWith("--")) throw new Error(`Missing value for ${flag}`);
+    if (!value || value.startsWith("--")) {
+      throw new Error(`Missing value for ${flag}`);
+    }
     if (flag === "--evidence" && evidence === undefined) {
       evidence = value;
     } else if (flag === "--package") {
       if (!/^bb-plugin-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) {
         throw new Error(`Invalid package: ${value}`);
       }
-      if (packages.includes(value)) throw new Error(`Duplicate package: ${value}`);
+      if (packages.includes(value)) {
+        throw new Error(`Duplicate package: ${value}`);
+      }
       if (!lstatSync(join(root, value)).isDirectory()) {
         throw new Error(`Package must be a direct directory: ${value}`);
       }
@@ -50,7 +58,9 @@ function options(args) {
       throw new Error(`Unknown or duplicate argument: ${flag}`);
     }
   }
-  if (!evidence) throw new Error("Review requires --evidence NEW_DIR");
+  if (!evidence) {
+    throw new Error("Review requires --evidence NEW_DIR");
+  }
   const requested = resolve(evidence);
   evidence = join(realpathSync(dirname(requested)), basename(requested));
   if (evidence === root || evidence.startsWith(root + sep)) {
@@ -89,7 +99,9 @@ function runCheck(check, evidence) {
   } finally {
     if (log !== undefined) {
       try {
-        if (result.error) writeSync(log, `\nerror: ${result.error}\n`);
+        if (result.error) {
+          writeSync(log, `\nerror: ${result.error}\n`);
+        }
         closeSync(log);
       } catch (error) {
         result.error = [result.error, error.message].filter(Boolean).join("; ");

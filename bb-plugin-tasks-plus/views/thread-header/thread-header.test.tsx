@@ -9,7 +9,8 @@ import type { PluginThreadActionTarget } from "@get-bb/plugin-sdk/app";
 import type { Task } from "../../shared/contract.js";
 import { makeTask, rpcInput } from "../../test-fixtures.js";
 import { TasksRefreshProvider, useTasksRefresh } from "../../shell/refresh.js";
-import { threadTaskAction, type ThreadTaskData } from "./index.js";
+import { threadTaskAction } from "./index.js";
+import type { ThreadTaskData } from "./index.js";
 
 const app = await loadPluginApp(() => import("../../app"));
 afterEach(cleanup);
@@ -191,7 +192,9 @@ describe("Thread header task action", () => {
     let phase = 0;
     const probe = setup(
       (id) => {
-        if (phase === 2 || (phase === 1 && id === "A")) throw new Error("offline");
+        if (phase === 2 || (phase === 1 && id === "A")) {
+          throw new Error("offline");
+        }
         return { tasks: id === "A" ? [reviewTask] : phase === 1 ? [] : [laterTask] };
       },
       ["A", "B"],
@@ -212,7 +215,9 @@ describe("Thread header task action", () => {
   it("leaves first failures absent without hiding another thread's successful read", async () => {
     const probe = setup(
       (id) => {
-        if (id === "A") throw new Error("offline");
+        if (id === "A") {
+          throw new Error("offline");
+        }
         return { tasks: [laterTask] };
       },
       ["A", "B"],
@@ -257,8 +262,12 @@ describe("Thread header task action", () => {
     let phase = 0;
     const probe = setup(
       (id) => {
-        if (phase === 0) return { tasks: id === "A" ? [reviewTask] : [laterTask] };
-        if (phase === 1) return id === "A" ? oldA.promise : oldB.promise;
+        if (phase === 0) {
+          return { tasks: id === "A" ? [reviewTask] : [laterTask] };
+        }
+        if (phase === 1) {
+          return id === "A" ? oldA.promise : oldB.promise;
+        }
         throw new Error("offline");
       },
       ["A", "B"],

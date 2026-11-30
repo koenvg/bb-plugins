@@ -38,7 +38,9 @@ function createPendingDeletions() {
   const listeners = new Set<() => void>();
   const publish = (next: typeof snapshot) => {
     snapshot = next;
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+      listener();
+    }
   };
   return {
     read: () => snapshot,
@@ -54,7 +56,9 @@ function createPendingDeletions() {
       const unconfirmed = remaining.filter(
         ([id, deletedAt]) => revision <= deletedAt || projects.some((project) => project.id === id),
       );
-      if (unconfirmed.length !== remaining.length) publish(Object.fromEntries(unconfirmed));
+      if (unconfirmed.length !== remaining.length) {
+        publish(Object.fromEntries(unconfirmed));
+      }
     },
   };
 }
@@ -78,8 +82,9 @@ export const ProjectsSection = () => {
   const rows = (inventory.data ?? []).filter((row) => removed[row.id] === undefined);
 
   useEffect(() => {
-    if (inventory.data !== undefined && ready)
+    if (inventory.data !== undefined && ready) {
       deletions.confirm(inventory.data, inventory.revision);
+    }
   }, [deletions, inventory.data, inventory.revision, ready]);
 
   function beginMutation(id: string, kind: Mutation["kind"]) {
@@ -89,8 +94,9 @@ export const ProjectsSection = () => {
       !isReady(current) ||
       deletions.read()[id] !== undefined ||
       !current.data?.some((row) => row.id === id)
-    )
+    ) {
       return false;
+    }
     const mutation = { id, kind };
     mutationLock.current = mutation;
     setPending(mutation);
@@ -103,7 +109,9 @@ export const ProjectsSection = () => {
   }
 
   async function deleteSelected(project: Project) {
-    if (!beginMutation(project.id, "delete")) return;
+    if (!beginMutation(project.id, "delete")) {
+      return;
+    }
     let failure: { error: unknown } | undefined;
     try {
       const result = await rpc.call("deleteProject", { projectId: project.id, force: true });
@@ -124,16 +132,23 @@ export const ProjectsSection = () => {
       failure = { error };
     }
     endMutation();
-    if (failure) throw failure.error;
+    if (failure) {
+      throw failure.error;
+    }
   }
 
   const restoreFocus = useCallback(() => {
-    if (trigger.current?.isConnected && !trigger.current.disabled) trigger.current.focus();
-    else heading.current?.focus();
+    if (trigger.current?.isConnected && !trigger.current.disabled) {
+      trigger.current.focus();
+    } else {
+      heading.current?.focus();
+    }
   }, []);
 
   useEffect(() => {
-    if (selected === null && trigger.current !== null) queueMicrotask(restoreFocus);
+    if (selected === null && trigger.current !== null) {
+      queueMicrotask(restoreFocus);
+    }
   }, [selected, restoreFocus]);
 
   return (
@@ -175,7 +190,9 @@ export const ProjectsSection = () => {
                 beginSave={(id) => beginMutation(id, "save")}
                 endSave={endMutation}
                 onDelete={(saved, button) => {
-                  if (mutationLock.current !== null || !isReady(currentInventory.current)) return;
+                  if (mutationLock.current !== null || !isReady(currentInventory.current)) {
+                    return;
+                  }
                   trigger.current = button;
                   setNotice("");
                   setSelected(saved);
@@ -193,7 +210,9 @@ export const ProjectsSection = () => {
           isLocked={() => mutationLock.current !== null}
           onDelete={() => deleteSelected(selected)}
           onClose={() => {
-            if (mutationLock.current === null) setSelected(null);
+            if (mutationLock.current === null) {
+              setSelected(null);
+            }
           }}
         />
       ) : null}
@@ -219,7 +238,9 @@ export const ProjectsSection = () => {
                 variant="outline"
                 disabled={pending !== null || inventory.isLoading}
                 onClick={() => {
-                  if (mutationLock.current === null) inventory.refresh();
+                  if (mutationLock.current === null) {
+                    inventory.refresh();
+                  }
                 }}
               >
                 Retry
@@ -276,11 +297,15 @@ const ProjectRow = ({
     (name !== saved.name || draftColor !== saved.color);
 
   useEffect(() => {
-    if (!isReady(inventory) || observedProject.current === project) return;
+    if (!isReady(inventory) || observedProject.current === project) {
+      return;
+    }
     observedProject.current = project;
     // Only reads that started after this save response may replace its baseline.
     // A later read can supersede an overlapping one before either settles.
-    if (inventory.revision <= savedThroughRevision.current) return;
+    if (inventory.revision <= savedThroughRevision.current) {
+      return;
+    }
     if (activeSave.current) {
       overlappingProject.current = project;
       return;
@@ -291,7 +316,9 @@ const ProjectRow = ({
   }, [project, inventory, saved.name, saved.color]);
 
   async function save() {
-    if (!canSave || !beginSave(project.id)) return;
+    if (!canSave || !beginSave(project.id)) {
+      return;
+    }
     activeSave.current = true;
     overlappingProject.current = null;
     // Hide the old alert on retry without moving subsequent rows while saving.
@@ -315,7 +342,9 @@ const ProjectRow = ({
     endSave();
 
     if ("error" in outcome) {
-      if (overlap) setSaved(overlap);
+      if (overlap) {
+        setSaved(overlap);
+      }
       try {
         setError(errorMessage(outcome.error));
       } catch {
@@ -351,7 +380,9 @@ const ProjectRow = ({
             value={draftName}
             disabled={locked}
             onChange={(event) => {
-              if (!isLocked()) setDraftName(event.target.value);
+              if (!isLocked()) {
+                setDraftName(event.target.value);
+              }
             }}
           />
         </form>
@@ -369,7 +400,9 @@ const ProjectRow = ({
         <Popover
           open={colorOpen && !locked}
           onOpenChange={(open) => {
-            if (!isLocked()) setColorOpen(open);
+            if (!isLocked()) {
+              setColorOpen(open);
+            }
           }}
         >
           <PopoverTrigger asChild>
@@ -401,9 +434,13 @@ const ProjectRow = ({
               <ColorSwatchPicker
                 value={draftColor}
                 onChange={(color, interaction) => {
-                  if (isLocked()) return;
+                  if (isLocked()) {
+                    return;
+                  }
                   setDraftColor(color);
-                  if (interaction === "activate") setColorOpen(false);
+                  if (interaction === "activate") {
+                    setColorOpen(false);
+                  }
                 }}
               />
             </fieldset>
@@ -440,7 +477,9 @@ const ProjectRow = ({
                 className="shrink-0"
                 disabled={locked}
                 onClick={() => {
-                  if (isLocked()) return;
+                  if (isLocked()) {
+                    return;
+                  }
                   setDraftName(saved.name);
                   setDraftColor(saved.color);
                   setError(null);

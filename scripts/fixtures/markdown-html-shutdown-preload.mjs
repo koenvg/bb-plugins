@@ -9,14 +9,18 @@ const require = createRequire(
 );
 const reported = new Set();
 const report = (event) => {
-  if (reported.has(event)) return;
+  if (reported.has(event)) {
+    return;
+  }
   reported.add(event);
   console.error(`HTML_SHUTDOWN ${event}`);
 };
 const writer = Promise.withResolvers();
 const commands = createInterface({ input: process.stdin });
 commands.on("line", (command) => {
-  if (command !== "writer") return;
+  if (command !== "writer") {
+    return;
+  }
   writer.resolve();
   report("writer-released");
   commands.close();
@@ -107,8 +111,12 @@ mock.module(vitePath, () => ({
                     let processing = info.processing;
                     Object.defineProperty(info, "processing", {
                       get() {
-                        if (loading && processing) report("optimized-load-pending");
-                        if (stopping) report("shutdown-processing-read");
+                        if (loading && processing) {
+                          report("optimized-load-pending");
+                        }
+                        if (stopping) {
+                          report("shutdown-processing-read");
+                        }
                         return processing;
                       },
                       set(value) {

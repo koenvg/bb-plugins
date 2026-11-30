@@ -1,11 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  createDocumentModel,
-  MarkdownDocument,
-  type DestinationPolicy,
-} from "@bb-plugins/markdown-document";
+import { createDocumentModel, MarkdownDocument } from "@bb-plugins/markdown-document";
+import type { DestinationPolicy } from "@bb-plugins/markdown-document";
 
 afterEach(cleanup);
 
@@ -87,7 +84,7 @@ describe.each(["attachment", "bound-source", "delegated"] as const)("%s safety g
     expect(screen.getByRole("link", { name: "link127" }).getAttribute("href")).toBe(
       "https://example.org/note127",
     );
-    for (let index = 128; index < 140; index++) {
+    for (let index = 128; index < 140; index += 1) {
       const label = screen.getByText(`link${index}`);
       expect(label.tagName).toBe("SPAN");
       fireEvent.click(label);
@@ -110,7 +107,7 @@ it("bounds source links without losing a legitimate confined activation", () => 
   );
   expect(model.requests.length).toBe(128);
   expect(container.querySelectorAll("a").length).toBe(128);
-  for (let index = 128; index < 140; index++) {
+  for (let index = 128; index < 140; index += 1) {
     const label = screen.getByText(`source${index}`);
     expect(label.tagName).toBe("SPAN");
     fireEvent.click(label);

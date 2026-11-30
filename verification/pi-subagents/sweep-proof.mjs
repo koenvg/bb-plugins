@@ -9,16 +9,18 @@ export function proveSweepTarget(scope, receipt, snapshot) {
     typeof receipt?.raw !== "string" ||
     Buffer.byteLength(receipt.raw) > 32_768 ||
     createHash("sha256").update(receipt.raw).digest("hex") !== receipt.source?.sha256
-  )
+  ) {
     return no("Original log bytes missing");
+  }
   try {
-    if (JSON.stringify(JSON.parse(receipt.raw)) !== JSON.stringify(receipt.log))
+    if (JSON.stringify(JSON.parse(receipt.raw)) !== JSON.stringify(receipt.log)) {
       return no("Log bytes changed");
+    }
   } catch {
     return no("Invalid log bytes");
   }
-  const events = snapshot?.events,
-    processes = snapshot?.processes;
+  const events = snapshot?.events;
+  const processes = snapshot?.processes;
   if (
     snapshot?.coverageComplete !== true ||
     !Array.isArray(events) ||
@@ -31,8 +33,9 @@ export function proveSweepTarget(scope, receipt, snapshot) {
         e.seq === i + 1 && e.threadId === scope.targetThreadId && Number.isFinite(e.createdAt),
     ) ||
     new Set(processes.map((p) => p.pid)).size !== processes.length
-  )
+  ) {
     return no("Incomplete public coverage");
+  }
   const item = events.findLast(
     (e) =>
       [

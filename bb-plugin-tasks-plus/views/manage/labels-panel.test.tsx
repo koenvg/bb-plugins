@@ -28,7 +28,9 @@ describe("Manage labels", () => {
               Promise.try(() => {
                 const input = rpcInput(raw);
                 createCalls.push(input);
-                if (createCalls.length === 1) throw new Error("Label creation unavailable");
+                if (createCalls.length === 1) {
+                  throw new Error("Label creation unavailable");
+                }
                 return { label: { id: "label-new", ...input } };
               }),
           },
@@ -48,8 +50,11 @@ describe("Manage labels", () => {
       expect(document.activeElement).toBe(slot.getByRole("radio", { name: "Green" }));
       expect(createCalls).toEqual([]);
       const submit = () => {
-        if (submitWith === "Enter") fireEvent.keyDown(name, { key: "Enter" });
-        else fireEvent.click(slot.getByRole("button", { name: "Add label" }));
+        if (submitWith === "Enter") {
+          fireEvent.keyDown(name, { key: "Enter" });
+        } else {
+          fireEvent.click(slot.getByRole("button", { name: "Add label" }));
+        }
       };
 
       submit();

@@ -26,8 +26,8 @@ import {
   PresetDialog,
   describePresetEnvironment,
   savePresetDraft,
-  type PresetDraft,
 } from "./preset-dialog.js";
+import type { PresetDraft } from "./preset-dialog.js";
 import { ColorSwatchPicker, DEFAULT_COLOR } from "./shared.js";
 
 import { ProjectsSection } from "./projects-section.js";
@@ -112,7 +112,9 @@ const LabelsSection = () => {
   const projectId = selectedProjectId ?? projectList[0]?.id ?? null;
   const labels = useTasksQuery(
     async (rpc): Promise<Label[]> => {
-      if (!projectId) return [];
+      if (!projectId) {
+        return [];
+      }
       const { labels } = await rpc.call("listLabels", { projectId });
       return labels;
     },
@@ -227,7 +229,9 @@ const LabelsSection = () => {
         submitLabel="Add label"
         onSubmit={(name, color) =>
           run(async () => {
-            if (!projectId) return;
+            if (!projectId) {
+              return;
+            }
             await rpc.call("createLabel", { projectId, name, color });
           })
         }
@@ -240,7 +244,9 @@ const LabelsSection = () => {
       <ConfirmDialog
         open={confirmDelete !== null}
         onOpenChange={(open) => {
-          if (!open) setConfirmDelete(null);
+          if (!open) {
+            setConfirmDelete(null);
+          }
         }}
         title={`Delete label “${confirmDelete?.label.name ?? ""}”?`}
         description={
@@ -387,7 +393,9 @@ const PresetsSection = () => {
           key={dialog.key}
           open
           onOpenChange={(open) => {
-            if (!open) setDialog(null);
+            if (!open) {
+              setDialog(null);
+            }
           }}
           editing={dialog.editing}
           onSave={(draft) => save(dialog.editing, draft)}
@@ -417,7 +425,9 @@ const FolderRow = ({
   const parentOptions = rootFolders.filter((entry) => entry.id !== folder.id);
   const rename = () => {
     void onRename(draftName.trim()).then((succeeded) => {
-      if (succeeded) setRenaming(false);
+      if (succeeded) {
+        setRenaming(false);
+      }
       return;
     });
   };
@@ -436,7 +446,9 @@ const FolderRow = ({
                 event.preventDefault();
                 rename();
               }
-              if (event.key === "Escape") setRenaming(false);
+              if (event.key === "Escape") {
+                setRenaming(false);
+              }
             }}
             className="h-7 w-44 text-xs"
           />
@@ -581,7 +593,9 @@ const FoldersSection = () => {
       <ConfirmDialog
         open={confirmDelete !== null}
         onOpenChange={(open) => {
-          if (!open) setConfirmDelete(null);
+          if (!open) {
+            setConfirmDelete(null);
+          }
         }}
         title={`Delete folder “${confirmDelete?.name ?? ""}”?`}
         description={confirmDelete ? describeDeleteImpact(confirmDelete) : ""}

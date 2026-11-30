@@ -69,7 +69,9 @@ export async function controlAction({
   try {
     let outcome = await Promise.race([cutoff, finished]);
     // Promise ordering cannot restore time already used from the stop reserve.
-    if (clock.now() - started >= limitMs - stopReserveMs) outcome = "deadline-stop";
+    if (clock.now() - started >= limitMs - stopReserveMs) {
+      outcome = "deadline-stop";
+    }
     clock.cancel(softTimer);
     dispatchAbort.abort();
     const cleanup = (async () => {

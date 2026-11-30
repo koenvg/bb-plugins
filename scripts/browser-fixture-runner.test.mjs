@@ -35,8 +35,11 @@ test("config accepts only the runner's actual bare origin", () => {
     process.env.BB_BROWSER_BASE_URL = "http://127.0.0.1";
     assert.equal(browserFixtureOrigin(), "http://127.0.0.1");
   } finally {
-    if (original === undefined) delete process.env.BB_BROWSER_BASE_URL;
-    else process.env.BB_BROWSER_BASE_URL = original;
+    if (original === undefined) {
+      delete process.env.BB_BROWSER_BASE_URL;
+    } else {
+      process.env.BB_BROWSER_BASE_URL = original;
+    }
   }
 });
 const runner = fileURLToPath(new URL("./browser-fixture-runner.mjs", import.meta.url));
@@ -105,8 +108,11 @@ process.on('SIGINT',()=>{server.closeAllConnections();server.close()});
     BB_BROWSER_BASE_URL: "http://127.0.0.1:1",
     BB_FIXTURE_RUN_DIR: "/not-owned",
   };
-  if (runtime === undefined) delete env.BB_PLAYWRIGHT_RUNTIME;
-  else env.BB_PLAYWRIGHT_RUNTIME = runtime;
+  if (runtime === undefined) {
+    delete env.BB_PLAYWRIGHT_RUNTIME;
+  } else {
+    env.BB_PLAYWRIGHT_RUNTIME = runtime;
+  }
   const child = spawn(
     process.execPath,
     viaPackage
@@ -135,13 +141,19 @@ process.on('SIGINT',()=>{server.closeAllConnections();server.close()});
           } catch {
             // The fixture may not have published readiness yet.
           }
-          if (child.exitCode !== null) throw new Error(output);
+          if (child.exitCode !== null) {
+            throw new Error(output);
+          }
           await delay(10);
         };
         for await (const stepResult of (async function* () {
-          for (let n = 0; n < 300; n++) yield runStep();
+          for (let n = 0; n < 300; n += 1) {
+            yield runStep();
+          }
         })()) {
-          if (stepResult?.kind === "return") return stepResult.value;
+          if (stepResult?.kind === "return") {
+            return stepResult.value;
+          }
         }
       }
       throw new Error(`Timed out waiting for ${file}: ${output}`);
@@ -204,7 +216,9 @@ for (const [mode, runtime] of [
         "duplicate-late": "Duplicate preview readiness",
         "preview-death": "Preview exited unexpectedly (9)",
       };
-      if (diagnostics[mode]) assert.ok(run.output().includes(diagnostics[mode]), run.output());
+      if (diagnostics[mode]) {
+        assert.ok(run.output().includes(diagnostics[mode]), run.output());
+      }
       assert.deepEqual(await readdir(join(run.root, "temporary")), ["historical.png"]);
       assert.equal(await readFile(join(run.root, "temporary/historical.png"), "utf8"), "keep");
       if (["success", "split", "test-failure", "descendant"].includes(mode)) {

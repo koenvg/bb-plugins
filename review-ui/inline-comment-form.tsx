@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef } from "react";
+import type { KeyboardEvent } from "react";
 import { CARD, PRIMARY_BUTTON, QUIET_BUTTON, TEXTAREA } from "./styles";
 
 export interface InlineCommentFormProps {
@@ -41,7 +42,9 @@ export const InlineCommentForm = ({
       className={`${CARD} border-border bg-background`}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!blank) onSubmit();
+        if (!blank) {
+          onSubmit();
+        }
       }}
     >
       <span id={labelId} className="sr-only">

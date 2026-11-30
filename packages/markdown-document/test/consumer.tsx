@@ -1,9 +1,6 @@
 import { useMemo } from "react";
-import {
-  createDocumentModel,
-  MarkdownDocument,
-  type MarkdownDocumentProps,
-} from "@bb-plugins/markdown-document";
+import { createDocumentModel, MarkdownDocument } from "@bb-plugins/markdown-document";
+import type { MarkdownDocumentProps } from "@bb-plugins/markdown-document";
 
 type Props = Omit<MarkdownDocumentProps, "model"> & { text: string; namespace: string };
 

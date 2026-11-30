@@ -169,8 +169,9 @@ async function setup() {
       }),
     writeSignal: (_scope, signal, window) =>
       Promise.try(() => {
-        if (signal.aborted || window.nowMs() >= window.deadlineMs)
+        if (signal.aborted || window.nowMs() >= window.deadlineMs) {
           throw new Error("SWEEP_SIGNAL_TOO_LATE");
+        }
         assert.equal(effects.armed, true);
         effects.signals.push("owned fixture signal");
         deliver(complete);
@@ -178,7 +179,7 @@ async function setup() {
     waitForCompletion: () => delivered,
     cleanup: () =>
       Promise.try(() => {
-        effects.stops++;
+        effects.stops += 1;
       }),
     readClosed: () =>
       Promise.try(() => ({
@@ -215,13 +216,13 @@ test("a simulated authenticated sweep arms before one signal and stops the targe
 });
 
 function stoppedClock() {
-  let now = 0,
-    next = 0;
+  let now = 0;
+  let next = 0;
   const timers = new Map();
   return {
     now: () => now,
     later: (fn, ms) => {
-      const id = ++next;
+      const id = (next += 1);
       timers.set(id, { fn, at: now + ms });
       return id;
     },
@@ -231,18 +232,19 @@ function stoppedClock() {
     },
     advance: (ms) => {
       now += ms;
-      for (const [id, t] of timers)
+      for (const [id, t] of timers) {
         if (t.at <= now) {
           timers.delete(id);
           t.fn();
         }
+      }
     },
   };
 }
 
 test("late proof fails even if a timer callback is delayed, without writing a signal", async () => {
-  const f = await setup(),
-    clock = stoppedClock();
+  const f = await setup();
+  const clock = stoppedClock();
   f.ports.readTarget = () =>
     Promise.try(() => {
       clock.jump(6001);
@@ -273,8 +275,8 @@ for (const field of ["proofBudgetMs", "armBudgetMs", "completionBudgetMs"]) {
 }
 
 test("whole-queue empty and PID absence are recorded before archiving a fresh owned fixture", async () => {
-  const f = await setup(),
-    controller = f.coordinator();
+  const f = await setup();
+  const controller = f.coordinator();
   await controller.run(f.release);
   const audit = await controller.archive();
   assert.deepEqual(audit.queue, []);
@@ -285,8 +287,8 @@ test("whole-queue empty and PID absence are recorded before archiving a fresh ow
 });
 
 test("a new queued message after cleanup prevents archive, even though cleanup had passed", async () => {
-  const f = await setup(),
-    controller = f.coordinator();
+  const f = await setup();
+  const controller = f.coordinator();
   await controller.run(f.release);
   f.ports.readClosed = () =>
     Promise.resolve({
@@ -321,17 +323,31 @@ for (const defect of [
     f.ports.readTarget = () =>
       Promise.try(() => {
         const s = proof(f.scope);
-        if (defect === "gap") s.events[1].seq = 9;
-        if (defect === "changed-parent") s.processes[0].start = "replacement";
-        if (defect === "changed-child") s.processes[1].args = "foreign native run";
-        if (defect === "foreign-item") s.events[1].data.item.id = "foreign-item";
-        if (defect === "stale-generation") s.events[2].data.payload.rows[0].generation = 2;
-        if (defect === "local-step-only") s.events[2].data.payload.rows[0].parentId = "some-root";
+        if (defect === "gap") {
+          s.events[1].seq = 9;
+        }
+        if (defect === "changed-parent") {
+          s.processes[0].start = "replacement";
+        }
+        if (defect === "changed-child") {
+          s.processes[1].args = "foreign native run";
+        }
+        if (defect === "foreign-item") {
+          s.events[1].data.item.id = "foreign-item";
+        }
+        if (defect === "stale-generation") {
+          s.events[2].data.payload.rows[0].generation = 2;
+        }
+        if (defect === "local-step-only") {
+          s.events[2].data.payload.rows[0].parentId = "some-root";
+        }
         if (defect === "extra-turn") {
           s.events[0].type = "turn/started";
           s.events[0].createdAt = 1_050_001;
         }
-        if (defect === "unavailable-view") s.events[2].data.payload.availability = "unavailable";
+        if (defect === "unavailable-view") {
+          s.events[2].data.payload.availability = "unavailable";
+        }
         return s;
       });
     const result = await f.coordinator().run(f.release);
@@ -349,8 +365,8 @@ test("an intended-result mismatch cannot turn a tool expiry into native success"
 });
 
 test("a stalled signal guard is bounded by its own arm budget", async () => {
-  const f = await setup(),
-    clock = stoppedClock();
+  const f = await setup();
+  const clock = stoppedClock();
   let ready;
   const entered = (() => {
     const { promise, resolve } = Promise.withResolvers();
@@ -394,9 +410,9 @@ test("a normal-looking result received before a signal cannot be treated as inte
 });
 
 test("temporary log append reaches the coordinator and writes only the new owned fixture file", async (t) => {
-  const fs = await import("node:fs"),
-    os = await import("node:os"),
-    path = await import("node:path");
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
   const { openSweepLog } = await import("./sweep-log.mjs");
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "bbp135-pipeline-"));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
@@ -407,8 +423,9 @@ test("temporary log append reaches the coordinator and writes only the new owned
   const oldWrite = f.ports.writeSignal;
   f.ports.writeSignal = (scope, signal, window) =>
     Promise.try(() => {
-      if (signal.aborted || window.nowMs() >= window.deadlineMs)
+      if (signal.aborted || window.nowMs() >= window.deadlineMs) {
         throw new Error("SWEEP_SIGNAL_TOO_LATE");
+      }
       fs.writeFileSync(signalFile, "owned-signal-nonce", { flag: "wx" });
       return oldWrite(scope, signal, window);
     });
@@ -456,16 +473,17 @@ for (const reply of [undefined, null, false, {}, { type: "armed", pid: 800 }]) {
 }
 
 test("an asynchronous write cannot create its signal after child expiry", async () => {
-  const f = await setup(),
-    clock = stoppedClock(),
-    write = f.ports.writeSignal;
+  const f = await setup();
+  const clock = stoppedClock();
+  const write = f.ports.writeSignal;
   let deadline;
   f.ports.writeSignal = (scope, signal, window) =>
     Promise.try(() => {
       deadline = window?.deadlineMs;
       clock.jump(2);
-      if (signal.aborted || (window && window.nowMs() >= window.deadlineMs))
+      if (signal.aborted || (window && window.nowMs() >= window.deadlineMs)) {
         throw new Error("SWEEP_SIGNAL_TOO_LATE");
+      }
       return write(scope, signal, window);
     });
   const result = await f.coordinator({ clock, nowMs: 3_519_999 }).run(f.release);
@@ -476,9 +494,9 @@ test("an asynchronous write cannot create its signal after child expiry", async 
 });
 
 test("signal creation also honours an action cutoff earlier than child expiry", async () => {
-  const f = await setup(),
-    clock = stoppedClock(),
-    write = f.ports.writeSignal;
+  const f = await setup();
+  const clock = stoppedClock();
+  const write = f.ports.writeSignal;
   let deadline;
   f.ports.writeSignal = (scope, signal, window) =>
     Promise.try(() => {
@@ -493,9 +511,10 @@ test("signal creation also honours an action cutoff earlier than child expiry", 
 });
 
 test("a stalled write is cancelled at child expiry instead of the longer action deadline", async () => {
-  const f = await setup(),
-    clock = stoppedClock();
-  let ready, writing;
+  const f = await setup();
+  const clock = stoppedClock();
+  let ready;
+  let writing;
   const entered = (() => {
     const { promise, resolve } = Promise.withResolvers();
     ready = resolve;

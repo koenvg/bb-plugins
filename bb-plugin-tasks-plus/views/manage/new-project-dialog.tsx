@@ -62,7 +62,9 @@ export const NewProjectDialog = ({ onOpenChange }: NewProjectDialogProps) => {
   const bbProjectList = bbProjects.data ?? [];
 
   const prefixError = useMemo(() => {
-    if (prefix === "") return null;
+    if (prefix === "") {
+      return null;
+    }
     if (!PROJECT_PREFIX_PATTERN.test(prefix)) {
       return "Use 1–10 uppercase letters and digits, starting with a letter.";
     }
@@ -78,7 +80,9 @@ export const NewProjectDialog = ({ onOpenChange }: NewProjectDialogProps) => {
   const folderList = folders.data ?? [];
   const folderName = (id: string) => {
     const folder = folderList.find((entry) => entry.id === id);
-    if (!folder) return "Folder";
+    if (!folder) {
+      return "Folder";
+    }
     const parent = folder.parentFolderId
       ? folderList.find((entry) => entry.id === folder.parentFolderId)
       : null;
@@ -87,7 +91,9 @@ export const NewProjectDialog = ({ onOpenChange }: NewProjectDialogProps) => {
 
   const createFolderInline = async () => {
     const trimmed = newFolderName.trim();
-    if (trimmed === "") return;
+    if (trimmed === "") {
+      return;
+    }
     setError(null);
     try {
       const { folder } = await rpc.call("createFolder", {
@@ -103,7 +109,9 @@ export const NewProjectDialog = ({ onOpenChange }: NewProjectDialogProps) => {
   };
 
   const submit = async () => {
-    if (!canSubmit) return;
+    if (!canSubmit) {
+      return;
+    }
     setSubmitting(true);
     setError(null);
     await Promise.try(() =>
@@ -146,7 +154,9 @@ export const NewProjectDialog = ({ onOpenChange }: NewProjectDialogProps) => {
               placeholder="e.g. Tasks Plugin"
               onChange={(event) => {
                 setName(event.target.value);
-                if (!prefixTouched) setPrefix(derivePrefix(event.target.value));
+                if (!prefixTouched) {
+                  setPrefix(derivePrefix(event.target.value));
+                }
               }}
               className="h-8"
             />

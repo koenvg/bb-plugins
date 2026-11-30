@@ -51,9 +51,15 @@ function start(preview, parent, port, args = [], preload, runtime) {
   delete env.BB_FIXTURE_RUN_DIR;
   delete env.BB_FIXTURE_PORT;
   Reflect.deleteProperty(env, preview.key);
-  if (port !== undefined) env[preview.key] = port;
-  if (preload) env.DEBUG = "vite:deps";
-  if (runtime) env.BB_PLAYWRIGHT_RUNTIME = runtime;
+  if (port !== undefined) {
+    env[preview.key] = port;
+  }
+  if (preload) {
+    env.DEBUG = "vite:deps";
+  }
+  if (runtime) {
+    env.BB_PLAYWRIGHT_RUNTIME = runtime;
+  }
   const child = spawn(
     process.execPath,
     [...(preload ? ["--preload", preload] : []), preview.entry, ...args],
@@ -69,7 +75,9 @@ function start(preview, parent, port, args = [], preload, runtime) {
   child.stdout.on("data", (data) => {
     output += data.toString();
     const match = output.match(/Synthetic preview ready at (http:\/\/127\.0\.0\.1:\d+)/);
-    if (match) ready(match[1]);
+    if (match) {
+      ready(match[1]);
+    }
   });
   child.stderr.on("data", (data) => (output += data.toString()));
   return {
@@ -115,7 +123,9 @@ for (const preview of previews) {
     await writeFile(join(parent, "historical.png"), "keep");
     const dist = join(repository, `bb-plugin-${preview.name}`, "dist");
     const before = await readdir(dist).catch((error) => {
-      if (error.code === "ENOENT") return null;
+      if (error.code === "ENOENT") {
+        return null;
+      }
       throw error;
     });
     try {
@@ -242,7 +252,9 @@ for (const preview of previews) {
       assert.equal(await readFile(join(parent, "historical.png"), "utf8"), "keep");
       assert.deepEqual(
         await readdir(dist).catch((error) => {
-          if (error.code === "ENOENT") return null;
+          if (error.code === "ENOENT") {
+            return null;
+          }
           throw error;
         }),
         before,
@@ -251,7 +263,9 @@ for (const preview of previews) {
     } finally {
       await Promise.all(owners.map((owner) => owner.stop()));
       await rm(parent, { recursive: true, force: true });
-      if (moduleDirectory) await rm(moduleDirectory, { recursive: true, force: true });
+      if (moduleDirectory) {
+        await rm(moduleDirectory, { recursive: true, force: true });
+      }
     }
   }, 45000);
   if (preview.name !== "compose-chat") {
@@ -262,14 +276,22 @@ for (const preview of previews) {
         {
           const runStep = async () => {
             const result = await readdir(parent);
-            if (result.length) return { kind: "break" };
-            if (owner.child.exitCode !== null) throw new Error(owner.output());
+            if (result.length) {
+              return { kind: "break" };
+            }
+            if (owner.child.exitCode !== null) {
+              throw new Error(owner.output());
+            }
             await delay(1);
           };
           for await (const stepResult of (async function* () {
-            for (let n = 0; n < 1000; n++) yield runStep();
+            for (let n = 0; n < 1000; n += 1) {
+              yield runStep();
+            }
           })()) {
-            if (stepResult?.kind === "break") break;
+            if (stepResult?.kind === "break") {
+              break;
+            }
           }
         }
         owner.child.kill("SIGTERM");
@@ -327,8 +349,9 @@ for (const [runtime, mode] of [
             await delay(20);
           };
           for await (const _ of (async function* () {
-            while (!owner.output().includes("TASKS_PLAYWRIGHT_HELD") && Date.now() < deadline)
+            while (!owner.output().includes("TASKS_PLAYWRIGHT_HELD") && Date.now() < deadline) {
               yield runStep();
+            }
           })()) {
             continue;
           }
@@ -365,7 +388,9 @@ for (const [previewName, crawlEnded] of [
     const dist = join(repository, `bb-plugin-${previewName}/dist`);
     const readDist = () =>
       readdir(dist).catch((readError) => {
-        if (readError.code === "ENOENT") return null;
+        if (readError.code === "ENOENT") {
+          return null;
+        }
         throw readError;
       });
     const before = await readDist();
@@ -375,7 +400,9 @@ for (const [previewName, crawlEnded] of [
     const waiters = new Map();
     const released = new Set();
     const command = (gate) => {
-      if (released.has(gate)) return;
+      if (released.has(gate)) {
+        return;
+      }
       released.add(gate);
       owner.child.stdin.write(`${gate}\n`);
     };
@@ -383,7 +410,9 @@ for (const [previewName, crawlEnded] of [
       events.push(event);
       waiters.get(event)?.();
       // Draining releases the real writer before removal. The fallback exposes the unfixed leak.
-      if (event === "processing-read" || event === "cache-removed") command("writer");
+      if (event === "processing-read" || event === "cache-removed") {
+        command("writer");
+      }
     };
     let stderr = "";
     owner.child.stderr.on("data", (data) => {
@@ -392,8 +421,12 @@ for (const [previewName, crawlEnded] of [
       while ((newline = stderr.indexOf("\n")) !== -1) {
         const line = stderr.slice(0, newline);
         stderr = stderr.slice(newline + 1);
-        if (line.startsWith("OPTIMIZER ")) record(JSON.parse(line.slice(10)).event);
-        if (line.includes("static imports crawl ended")) record("crawl-ended");
+        if (line.startsWith("OPTIMIZER ")) {
+          record(JSON.parse(line.slice(10)).event);
+        }
+        if (line.includes("static imports crawl ended")) {
+          record("crawl-ended");
+        }
       }
     });
     const wait = (event) =>
@@ -433,7 +466,9 @@ for (const [previewName, crawlEnded] of [
       owner.child.kill("SIGTERM");
       await wait("shutdown-scan-read");
       command("scan");
-      if (!crawlEnded) command("crawl");
+      if (!crawlEnded) {
+        command("crawl");
+      }
       await wait("writer-held");
       const status = await owner.exited;
       console.log(`Optimizer boundary trace (crawl ended ${crawlEnded}): ${events.join(", ")}`);
@@ -481,7 +516,9 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
     const dist = join(repository, "bb-plugin-markdown-reader/dist");
     const readDist = () =>
       readdir(dist).catch((readError) => {
-        if (readError.code === "ENOENT") return null;
+        if (readError.code === "ENOENT") {
+          return null;
+        }
         throw readError;
       });
     const before = await readDist();
@@ -497,7 +534,9 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
       while ((newline = buffer.indexOf("\n")) !== -1) {
         const line = buffer.slice(0, newline);
         buffer = buffer.slice(newline + 1);
-        if (!line.startsWith("HTML_SHUTDOWN ")) continue;
+        if (!line.startsWith("HTML_SHUTDOWN ")) {
+          continue;
+        }
         const event = line.slice(14);
         events.push(event);
         waiters.get(event)?.();
@@ -527,7 +566,9 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
       ]);
     const watchdog = setTimeout(() => {
       for (const child of [owner.child, other.child]) {
-        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+        if (child.exitCode === null && child.signalCode === null) {
+          child.kill("SIGKILL");
+        }
       }
     }, 15000);
     try {
@@ -568,7 +609,9 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
     } finally {
       clearTimeout(watchdog);
       for (const child of [owner.child, other.child]) {
-        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+        if (child.exitCode === null && child.signalCode === null) {
+          child.kill("SIGKILL");
+        }
       }
       await Promise.all([owner.exited, other.exited]);
       await rm(parent, { recursive: true, force: true });
@@ -605,7 +648,9 @@ test("tasks-plus drains a pending transform before closing its watcher", async (
         await delay(10);
       };
       for await (const _ of (async function* () {
-        while (!owner.output().includes(marker) && Date.now() < deadline) yield runStep();
+        while (!owner.output().includes(marker) && Date.now() < deadline) {
+          yield runStep();
+        }
       })()) {
         continue;
       }
@@ -637,8 +682,9 @@ test("tasks-plus drains a pending transform before closing its watcher", async (
     await assert.rejects(fetch(origin + preview.path));
   } finally {
     clearTimeout(watchdog);
-    if (owner.child.exitCode === null && owner.child.signalCode === null)
+    if (owner.child.exitCode === null && owner.child.signalCode === null) {
       owner.child.stdin.end("release\n");
+    }
     await owner.stop();
     await request;
     await rm(parent, { recursive: true, force: true });

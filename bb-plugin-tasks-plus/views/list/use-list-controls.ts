@@ -5,7 +5,8 @@ import { canRestoreBrowseFocus } from "../../shell/shortcuts.js";
 import { focusedTaskKey, moveFocusInList } from "../keyboard-navigation.js";
 import { useTaskListMeta } from "./data.js";
 import { useListScrollRestoration } from "./scroll-restoration.js";
-import { visibleTreeTasks, type useSelectionTree } from "./selection-tree.js";
+import { visibleTreeTasks } from "./selection-tree.js";
+import type { useSelectionTree } from "./selection-tree.js";
 import type { RowMenu } from "./row.js";
 import type { VisibleTaskOrder } from "./index.js";
 import type { ListData } from "./use-list-data.js";
@@ -46,8 +47,11 @@ export function useListControls({
   }, [onRequestSelection, navigation]);
   const openTask = useCallback((taskKey: string) => {
     const { onRequestSelection, navigation } = openTaskAction.current;
-    if (onRequestSelection) onRequestSelection(taskKey);
-    else navigation.go({ kind: "task", taskKey });
+    if (onRequestSelection) {
+      onRequestSelection(taskKey);
+    } else {
+      navigation.go({ kind: "task", taskKey });
+    }
   }, []);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [openRowMenu, setOpenRowMenu] = useState<{
@@ -56,8 +60,12 @@ export function useListControls({
   } | null>(null);
   const openFocusedRowMenu = (menu: RowMenu) => {
     const taskKey = focusedTaskKey(scrollRef.current);
-    if (taskKey === null) return false;
-    if (!onRequestSelection || taskKey === selectedTaskKey) setOpenRowMenu({ taskKey, menu });
+    if (taskKey === null) {
+      return false;
+    }
+    if (!onRequestSelection || taskKey === selectedTaskKey) {
+      setOpenRowMenu({ taskKey, menu });
+    }
   };
   useShortcuts({
     "list.next": onRequestSelection ? null : () => moveFocusInList(scrollRef.current, 1),
@@ -66,7 +74,9 @@ export function useListControls({
       ? null
       : () => {
           const taskKey = focusedTaskKey(scrollRef.current);
-          if (taskKey === null) return false;
+          if (taskKey === null) {
+            return false;
+          }
           openTask(taskKey);
         },
     "list.status": () => openFocusedRowMenu("status"),
@@ -79,7 +89,9 @@ export function useListControls({
   const visibleOrderSettled = orderSettled && !rendered.retained;
   useEffect(() => {
     const pending = sectionFocusRequest.read();
-    if (!pending) return;
+    if (!pending) {
+      return;
+    }
     if (pending.scope !== preferenceScope || !visible) {
       sectionFocusRequest.clear();
       return;
@@ -91,9 +103,13 @@ export function useListControls({
       return;
     }
     // A retained tree keeps the section expanded until hidden selection clears.
-    if (selectedTaskKey !== null && rendered.retained) return;
+    if (selectedTaskKey !== null && rendered.retained) {
+      return;
+    }
     const group = rendered.tree.groups.find((value) => value.status === pending.status);
-    if (!group?.collapsed) return;
+    if (!group?.collapsed) {
+      return;
+    }
     sectionFocusRequest.clear();
     list
       .querySelector<HTMLButtonElement>(`[data-status-group-header="${pending.status}"]`)
