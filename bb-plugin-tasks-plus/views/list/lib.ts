@@ -171,7 +171,7 @@ export const labelFilterOptions = function labelFilterOptions(
       });
     }
   }
-  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return [...byName.values()].toSorted((a, b) => a.name.localeCompare(b.name));
 };
 
 export const selectedLabelIds = function selectedLabelIds(

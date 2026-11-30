@@ -1,7 +1,9 @@
 import { mkdtempSync, mkdirSync, cpSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
+
+const { dirname, join } = path;
 
 const source = process.cwd();
 const directory = mkdtempSync(join(tmpdir(), "bbp53-clean-"));
@@ -10,7 +12,7 @@ const bin = join(directory, "bin");
 mkdirSync(bin);
 symlinkSync(process.execPath, join(bin, "node"));
 for (const name of ["bun", "git", "sqlite3"]) {
-  const found = spawnSync("which", [name], { encoding: "utf8" });
+  const found = spawnSync("which", [name], { encoding: "utf-8" });
   if (found.status === 0) {
     symlinkSync(found.stdout.trim(), join(bin, name));
   }
@@ -43,7 +45,7 @@ const newFiles = execFileSync("git", ["ls-files", "--others", "--exclude-standar
   .split("\0")
   .filter(Boolean);
 for (const file of newFiles) {
-  if (file.startsWith("verification/BBP-53/") && /\.(log|png|json)$/.test(file)) {
+  if (file.startsWith("verification/BBP-53/") && /\.(?:log|png|json)$/u.test(file)) {
     continue;
   }
   const destination = join(checkout, file);
@@ -79,34 +81,34 @@ for (const args of [
   run("bun", args, tasks);
 }
 const bb = join(tasks, "node_modules/.bin/bb");
-const version = execFileSync(bb, ["--version"], { cwd: tasks, encoding: "utf8" }).trim();
+const version = execFileSync(bb, ["--version"], { cwd: tasks, encoding: "utf-8" }).trim();
 if (version !== "0.46.0") {
   throw new Error(`Wrong official BB version ${version}`);
 }
 console.log("PASS locked local bb-app 0.46.0 bootstrap, without ambient BB");
 run(bb, ["plugin", "types", ".", "--check"], tasks);
 for (const artifact of ["app", "server"]) {
-  const meta = JSON.parse(readFileSync(join(tasks, `dist/${artifact}.meta.json`), "utf8"));
+  const meta = JSON.parse(readFileSync(join(tasks, `dist/${artifact}.meta.json`), "utf-8"));
   if (meta.sdkVersion !== "0.6.37" || meta.builtWith.bbVersion !== "0.46.0") {
     throw new Error(`Unexpected ${artifact} build metadata`);
   }
 }
 console.log("PASS official app/server build metadata BB 0.46.0 / SDK 0.6.37");
-const app = readFileSync(join(tasks, "dist/app.js"), "utf8");
-const css = readFileSync(join(tasks, "dist/app.css"), "utf8");
+const app = readFileSync(join(tasks, "dist/app.js"), "utf-8");
+const css = readFileSync(join(tasks, "dist/app.css"), "utf-8");
 if (!app.includes("md-document-prose") || !app.includes("contains-task-list")) {
   throw new Error("Shared document code is missing from the Tasks bundle");
 }
 if (!css.includes(".md-document") || !css.includes(".attachment-preview")) {
   throw new Error("Shared or dialog CSS is missing from the Tasks bundle");
 }
-if (/from\s*["'](?:@bb-plugins\/markdown-document|\.\.\/packages\/markdown-document)/.test(app)) {
+if (/from\s*["'](?:@bb-plugins\/markdown-document|\.\.\/packages\/markdown-document)/u.test(app)) {
   throw new Error("Runtime sibling dependency remains");
 }
 if (app.includes("__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE")) {
   throw new Error("A React runtime was bundled");
 }
-const compiled = readFileSync(join(shared, "dist/index.js"), "utf8");
+const compiled = readFileSync(join(shared, "dist/index.js"), "utf-8");
 if (!compiled.includes('from "react/jsx-runtime"')) {
   throw new Error("Compiled package does not use consumer React");
 }
@@ -116,7 +118,7 @@ console.log(
 console.log("PASS independently bundled Markdown code and CSS");
 run("bun", ["run", "test:browser"], tasks);
 const previewPath = join(tasks, "views/detail/attachment-preview.tsx");
-const finalPreview = readFileSync(previewPath, "utf8");
+const finalPreview = readFileSync(previewPath, "utf-8");
 const reviewedSelector = `const another = [...document.querySelectorAll<HTMLElement>(
   '[role="dialog"], [role="alertdialog"], [role="menu"]',
 )].some((element) => !element.contains(panel.current) && !panel.current?.contains(element) &&
@@ -140,11 +142,11 @@ if (listboxBeforeFix.status === 0 || listboxBeforeFix.status === null) {
 }
 console.log("PASS reviewed selector reproduces listbox focus contention; final owner restored");
 const shortcutsPath = join(tasks, "shell/shortcuts.ts");
-const finalShortcuts = readFileSync(shortcutsPath, "utf8");
+const finalShortcuts = readFileSync(shortcutsPath, "utf-8");
 const baselineShortcuts = execFileSync(
   "git",
   ["show", "939bd318cedb00239b73e1fd1c3d5d90c79ada70:bb-plugin-tasks-plus/shell/shortcuts.ts"],
-  { cwd: source, encoding: "utf8" },
+  { cwd: source, encoding: "utf-8" },
 );
 writeFileSync(shortcutsPath, baselineShortcuts);
 const beforeFix = spawnSync(

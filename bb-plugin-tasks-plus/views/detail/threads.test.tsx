@@ -364,9 +364,6 @@ describe("task status changes retain thread and pull request data", () => {
                   save.resolve({ changeId: "status-save", ok: true, task: current }),
                 ),
               );
-              if (!readSettled) {
-                await act(() => Promise.try(() => read.resolve({ task: current })));
-              }
             } else {
               await act(() =>
                 Promise.try(() =>
@@ -382,9 +379,9 @@ describe("task status changes retain thread and pull request data", () => {
                 taskId: TASK_ID,
               });
               record("event, read pending");
-              if (!readSettled) {
-                await act(() => Promise.try(() => read.resolve({ task: current })));
-              }
+            }
+            if (!readSettled) {
+              await act(() => Promise.try(() => read.resolve({ task: current })));
             }
             await act(async () => {});
             record("settled");

@@ -23,33 +23,11 @@ interface ListDataOptions {
   onRequestContextChange: (commit: () => void) => void;
 }
 
-const mergeTasks = function mergeTasks(
-  matches: readonly Task[] | undefined,
-  scope: readonly Task[] | undefined,
-): readonly Task[] | undefined {
-  if (matches === undefined || scope === undefined) {
-    return matches;
-  }
-  if (matches === scope) {
-    return matches;
-  }
-  const byId = new Map(scope.map((task) => [task.id, task]));
-  for (const task of matches) {
-    byId.set(task.id, task);
-  }
-  return [...byId.values()];
-};
-
-/** Assemble the candidate tree and its query/write readiness, not accepted selection.
- * Preserve unchanged row input identities across selection-only renders. */
-export const useListData = function useListData({
-  projectId,
-  activeOnly,
-  scopeUnavailable,
-  onRequestContextChange,
-}: ListDataOptions) {
-  const projects = useProjects();
-  const { toasts, push, dismiss } = useDetailToasts();
+const useScopedListPreference = function useScopedListPreference(
+  projectId: string | null,
+  activeOnly: boolean,
+  onRequestContextChange: ListDataOptions["onRequestContextChange"],
+) {
   const preferenceScope = listPreferenceScope(projectId, activeOnly);
   const [scopedPreference, setScopedPreference] = useState(() => ({
     scope: preferenceScope,
@@ -69,8 +47,8 @@ export const useListData = function useListData({
       return { scope: current.scope, value };
     });
   };
-  const filters = preference.filters;
-  const sort = preference.sort;
+  const { filters } = preference;
+  const { sort } = preference;
   const setFilters = (next: ListFilterState) => {
     onRequestContextChange(() => {
       updatePreference((current) => ({ ...current, filters: next }));
@@ -104,9 +82,108 @@ export const useListData = function useListData({
       }));
     });
   };
+  return {
+    filters,
+    preference,
+    preferenceScope,
+    sectionFocusRequest,
+    setFilters,
+    setSort,
+    sort,
+    toggleSection,
+  };
+};
+
+const useSettledListScope = function useSettledListScope(
+  projectId: string | null,
+  activeOnly: boolean,
+  filters: ListFilterState,
+  sort: TaskSort,
+  loading: boolean,
+) {
+  const scopeKey = listScrollScopeKey({ activeOnly, filters, projectId, sort });
+  const routeScope = JSON.stringify([projectId, activeOnly]);
+  const [settled, setSettled] = useState({ routeScope, scopeKey });
+  const routeScopeChanged = settled.routeScope !== routeScope;
+  const scopeSettled = !routeScopeChanged && settled.scopeKey === scopeKey;
+  if (!loading && !scopeSettled) {
+    setSettled({ routeScope, scopeKey });
+  }
+  return { routeScopeChanged, scopeKey, scopeSettled };
+};
+
+const listQueries = function listQueries(
+  tasks: ReturnType<typeof useListTasks>["matches"],
+  scope: ReturnType<typeof useListTasks>["scope"],
+  needsScope: boolean,
+) {
+  return {
+    data: needsScope ? (scope.data ?? undefined) : tasks.data,
+    error: tasks.error ?? (needsScope ? scope.error : null),
+    loading: tasks.isLoading || (needsScope && scope.isLoading),
+  };
+};
+
+const querySettled = function querySettled(query: {
+  isLoading: boolean;
+  error: unknown;
+  data: unknown;
+}) {
+  return !query.isLoading && query.error === null && query.data !== undefined;
+};
+
+const labelInventoryReady = function labelInventoryReady(
+  labelNames: readonly string[],
+  projectId: string | null,
+  projects: ReturnType<typeof useProjects>,
+  labels: ReturnType<typeof useLabels>,
+) {
+  return (
+    labelNames.length === 0 ||
+    ((projectId !== null || querySettled(projects)) && querySettled(labels))
+  );
+};
+
+const mergeTasks = function mergeTasks(
+  matches: readonly Task[] | undefined,
+  scope: readonly Task[] | undefined,
+): readonly Task[] | undefined {
+  if (matches === undefined || scope === undefined) {
+    return matches;
+  }
+  if (matches === scope) {
+    return matches;
+  }
+  const byId = new Map(scope.map((task) => [task.id, task]));
+  for (const task of matches) {
+    byId.set(task.id, task);
+  }
+  return [...byId.values()];
+};
+
+/** Assemble the candidate tree and its query/write readiness, not accepted selection.
+ * Preserve unchanged row input identities across selection-only renders. */
+export const useListData = function useListData({
+  projectId,
+  activeOnly,
+  scopeUnavailable,
+  onRequestContextChange,
+}: ListDataOptions) {
+  const projects = useProjects();
+  const { toasts, push, dismiss } = useDetailToasts();
+  const {
+    preferenceScope,
+    preference,
+    filters,
+    sort,
+    setFilters,
+    setSort,
+    toggleSection,
+    sectionFocusRequest,
+  } = useScopedListPreference(projectId, activeOnly, onRequestContextChange);
 
   const labelProjectIds = useMemo(
-    () => (projectId !== null ? [projectId] : (projects.data ?? []).map((project) => project.id)),
+    () => (projectId === null ? (projects.data ?? []).map((project) => project.id) : [projectId]),
     [projectId, projects.data],
   );
   const labels = useLabels(labelProjectIds);
@@ -131,7 +208,11 @@ export const useListData = function useListData({
     priorities: filters.priorities,
     statuses: filters.statuses,
   });
-  const scopeTasks = needsScope ? (scopeQuery.data ?? undefined) : tasksQuery.data;
+  const {
+    data: scopeTasks,
+    loading: tasksLoading,
+    error: loadError,
+  } = listQueries(tasksQuery, scopeQuery, needsScope);
   const serverTasks = useMemo(
     () => mergeTasks(tasksQuery.data, scopeTasks),
     [tasksQuery.data, scopeTasks],
@@ -173,7 +254,7 @@ export const useListData = function useListData({
 
   const displayTasks = useMemo(() => {
     if (tasksQuery.data === undefined) {
-      return undefined;
+      return;
     }
     return editedTasks(tasksQuery.data, entries).filter((task) =>
       matchesFilters(task, filters.statuses, filters.priorities, labelIds ?? []),
@@ -203,32 +284,24 @@ export const useListData = function useListData({
     knownParentIds,
   );
 
-  const scopeKey = listScrollScopeKey({ activeOnly, filters, projectId, sort });
-  const routeScope = JSON.stringify([projectId, activeOnly]);
-  const [settled, setSettled] = useState({ routeScope, scopeKey });
-  const routeScopeChanged = settled.routeScope !== routeScope;
-  const scopeChanged = settled.scopeKey !== scopeKey;
-  if (!tasksQuery.isLoading && (routeScopeChanged || scopeChanged)) {
-    setSettled({ routeScope, scopeKey });
-  }
+  const { scopeKey, routeScopeChanged, scopeSettled } = useSettledListScope(
+    projectId,
+    activeOnly,
+    filters,
+    sort,
+    tasksQuery.isLoading,
+  );
 
-  const loadError = tasksQuery.error ?? (needsScope ? scopeQuery.error : null);
   // All/Active label names cannot prove absence until the project inventory
   // and the label and task results for that inventory have all succeeded.
+  const inventoryReady = labelInventoryReady(filters.labelNames, projectId, projects, labels);
   const orderSettled =
     !scopeUnavailable &&
     tree !== undefined &&
-    !routeScopeChanged &&
-    !scopeChanged &&
-    !tasksQuery.isLoading &&
-    (!needsScope || !scopeQuery.isLoading) &&
+    scopeSettled &&
+    !tasksLoading &&
     loadError === null &&
-    (filters.labelNames.length === 0 ||
-      ((projectId !== null ||
-        (!projects.isLoading && projects.error === null && projects.data !== undefined)) &&
-        !labels.isLoading &&
-        labels.error === null &&
-        labels.data !== undefined)) &&
+    inventoryReady &&
     pending.size === 0;
   const candidate = useMemo(
     () => ({

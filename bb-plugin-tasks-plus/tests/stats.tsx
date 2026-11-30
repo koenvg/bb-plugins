@@ -97,7 +97,7 @@ const rpc = {
   }),
   updateTask: (raw: unknown) => {
     const input = rpcInput(raw);
-    const task = tasks.find((task) => task.id === input.taskId);
+    const task = tasks.find((candidateTask) => candidateTask.id === input.taskId);
     if (!task) {
       throw new Error("Synthetic task not found");
     }

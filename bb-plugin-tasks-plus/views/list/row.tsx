@@ -42,7 +42,7 @@ interface TaskRowProps {
   onOpenMenuChange: (menu: RowMenu | null) => void;
 }
 
-const RowContents = memo(function RowContents({
+const RowContentsImpl = ({
   task,
   meta,
   project,
@@ -68,7 +68,7 @@ const RowContents = memo(function RowContents({
   | "onOpenMenuChange"
 > & {
   openButtonRef: RefObject<HTMLButtonElement | null>;
-}) {
+}) => {
   const menuProps = (menu: RowMenu) => ({
     onOpenChange: (open: boolean) => onOpenMenuChange(open ? menu : null),
     open: openMenu === menu,
@@ -154,20 +154,22 @@ const RowContents = memo(function RowContents({
           <span className="task-list-details flex min-w-0 max-w-full flex-wrap items-center gap-1.5 empty:hidden">
             <DependencyBadges task={task} className={cn("py-px", COARSE_POINTER_TEXT_SM_CLASS)} />
             <PrSummary taskKey={task.key} meta={meta} />
-            {task.dueDate !== null ? (
+            {task.dueDate === null ? null : (
               <span className={`${RAIL_CHIP_CLASS} shrink-0 tabular-nums`}>
                 <Icon name="Clock" className="size-3 shrink-0" />
                 {formatDueDate(task.dueDate, new Date(`${referenceDate}T00:00:00`))}
               </span>
-            ) : null}
+            )}
           </span>
         </span>
       </div>
     </>
   );
-});
+};
 
-export const TaskRow = memo(function TaskRow({
+const RowContents = memo(RowContentsImpl);
+
+const TaskRowImpl = ({
   task,
   meta,
   project,
@@ -185,7 +187,7 @@ export const TaskRow = memo(function TaskRow({
   subProgress,
   openMenu,
   onOpenMenuChange,
-}: TaskRowProps) {
+}: TaskRowProps) => {
   const openButtonRef = useRef<HTMLButtonElement>(null);
 
   return (
@@ -221,7 +223,7 @@ export const TaskRow = memo(function TaskRow({
           onClick={onOpen}
           className="absolute inset-0 rounded-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
         />
-        {onToggleExpanded !== undefined ? (
+        {onToggleExpanded === undefined ? null : (
           <button
             type="button"
             aria-expanded={expanded}
@@ -240,7 +242,7 @@ export const TaskRow = memo(function TaskRow({
               )}
             />
           </button>
-        ) : null}
+        )}
         <RowContents
           task={task}
           meta={meta}
@@ -257,9 +259,11 @@ export const TaskRow = memo(function TaskRow({
       </div>
     </TaskContextMenu>
   );
-});
+};
+
+export const TaskRow = memo(TaskRowImpl);
 // Bind per-task actions here. All meaningful action inputs stay explicit.
-export const BoundTaskRow = memo(function BoundTaskRow({
+const BoundTaskRowImpl = ({
   onOpenTask,
   setOpenRowMenu,
   toggleExpanded,
@@ -275,7 +279,7 @@ export const BoundTaskRow = memo(function BoundTaskRow({
   toggleExpanded: (entry: ListTreeEntry) => void;
   onRequestContextChange: (commit: () => void) => void;
   entry?: ListTreeEntry;
-}) {
+}) => {
   const { key } = props.task;
   const onOpen = useCallback(() => onOpenTask(key), [onOpenTask, key]);
   const onOpenMenuChange = useCallback(
@@ -301,4 +305,6 @@ export const BoundTaskRow = memo(function BoundTaskRow({
       subProgress={subProgress}
     />
   );
-});
+};
+
+export const BoundTaskRow = memo(BoundTaskRowImpl);

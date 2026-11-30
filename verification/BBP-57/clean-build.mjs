@@ -11,8 +11,10 @@ import {
 } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { dirname, join, resolve } from "node:path";
+import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
+
+const { dirname, join, resolve } = nodePath;
 
 const source = fileURLToPath(new URL("../../", import.meta.url));
 const evidence = resolve(process.argv[2] ?? "");
@@ -24,7 +26,7 @@ const bin = join(evidence, "bin");
 mkdirSync(bin);
 symlinkSync(process.execPath, join(bin, "node"));
 for (const name of ["bun", "git", "sqlite3"]) {
-  const path = execFileSync("which", [name], { encoding: "utf8" }).trim();
+  const path = execFileSync("which", [name], { encoding: "utf-8" }).trim();
   symlinkSync(path, join(bin, name));
 }
 const environment = { ...process.env, NODE_PATH: "", PATH: `${bin}:/usr/bin:/bin` };
@@ -125,7 +127,7 @@ for (const leaf of ["bb-plugin-markdown-reader", "bb-plugin-tasks-plus"]) {
   run(`${leaf}-types`, "bun", ["run", "typecheck"], consumer, env);
   const bb = join(consumer, "node_modules/.bin/bb");
   if (
-    execFileSync(bb, ["--version"], { cwd: consumer, encoding: "utf8", env }).trim() !== "0.46.1"
+    execFileSync(bb, ["--version"], { cwd: consumer, encoding: "utf-8", env }).trim() !== "0.46.1"
   ) {
     throw new Error("Unexpected local build CLI");
   }
@@ -137,13 +139,13 @@ for (const leaf of ["bb-plugin-markdown-reader", "bb-plugin-tasks-plus"]) {
   ) {
     throw new Error("Consumer build unexpectedly requires shared dist");
   }
-  const app = readFileSync(join(consumer, "dist/app.js"), "utf8");
-  const css = readFileSync(join(consumer, "dist/app.css"), "utf8");
+  const app = readFileSync(join(consumer, "dist/app.js"), "utf-8");
+  const css = readFileSync(join(consumer, "dist/app.css"), "utf-8");
   if (!app.includes("md-document") || !app.includes("mr-prose") || !css.includes(".md-document")) {
     throw new Error("Shared code/CSS absent");
   }
   if (
-    /\b(?:from|import)\s*["'](?:@bb-plugins\/markdown-document|\.\.\/packages\/markdown-document)/.test(
+    /\b(?:from|import)\s*["'](?:@bb-plugins\/markdown-document|\.\.\/packages\/markdown-document)/u.test(
       app,
     )
   ) {
@@ -151,7 +153,7 @@ for (const leaf of ["bb-plugin-markdown-reader", "bb-plugin-tasks-plus"]) {
   }
   if (
     app.includes("__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE") ||
-    /react\.(?:production|development)/.test(app)
+    /react\.(?:production|development)/u.test(app)
   ) {
     throw new Error("Second React runtime bundled");
   }

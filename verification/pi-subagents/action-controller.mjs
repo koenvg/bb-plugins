@@ -22,7 +22,7 @@ export const controlAction = async function controlAction({
   clock = systemClock,
 }) {
   if (
-    !/^thr_[a-z0-9]{1,64}$/.test(threadId ?? "") ||
+    !/^thr_[a-z0-9]{1,64}$/u.test(threadId ?? "") ||
     !Number.isSafeInteger(limitMs) ||
     limitMs <= 0 ||
     limitMs > 2_147_483_647 ||

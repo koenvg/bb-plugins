@@ -12,7 +12,7 @@ import type { DestinationPolicy } from "@bb-plugins/markdown-document";
 import { readFileSync } from "node:fs";
 
 afterEach(cleanup);
-const fixture = readFileSync(`${process.cwd()}/test/fixtures/report.md`, "utf8");
+const fixture = readFileSync(`${process.cwd()}/test/fixtures/report.md`, "utf-8");
 
 describe("public document interface", () => {
   it("renders semantic GFM and exact code with explicit deny-all including footnotes", () => {
@@ -93,7 +93,7 @@ describe("public document interface", () => {
       expect(raw.querySelectorAll("*").length).toBeLessThanOrEqual(132);
       expect(document.activeElement).toBe(raw.querySelector('[data-source-line="3"]'));
       expect(
-        Array.from(raw.querySelectorAll('[data-highlighted="true"]'))
+        [...raw.querySelectorAll('[data-highlighted="true"]')]
           .map((line) => line.textContent)
           .join(""),
       ).toBe("\n".repeat(size - 12));
@@ -174,7 +174,7 @@ describe("public document interface", () => {
       "a".repeat(4097),
     ];
     const model = createDocumentModel(
-      urls.map((url, i) => `[bad${i}](${url})`).join("\n\n") + "\n\n[good](notes.md)",
+      `${urls.map((url, i) => `[bad${i}](${url})`).join("\n\n")}\n\n[good](notes.md)`,
       "safety",
     );
     const dispatched: string[] = [];
@@ -253,7 +253,7 @@ describe("public document interface", () => {
             ),
           };
         }
-        return undefined;
+        return;
       },
     };
     const { container, rerender } = render(
@@ -337,7 +337,9 @@ describe("public document interface", () => {
         missingValue("Expected a non-null value"),
     );
     expect(document.activeElement).toBe(
-      document.getElementById((model.headings[1] ?? missingValue("Expected a non-null value")).id),
+      document.querySelector(
+        `[id=${JSON.stringify((model.headings[1] ?? missingValue("Expected a non-null value")).id)}]`,
+      ),
     );
     expect(model.headings.map((h) => [h.fragment, h.line])).toEqual([
       ["日本語", 1],
@@ -368,8 +370,8 @@ describe("public document interface", () => {
     try {
       fireEvent.click(screen.getByRole("link", { name: "Jump" }));
       expect(document.activeElement).toBe(
-        document.getElementById(
-          (model.headings[0] ?? missingValue("Expected a non-null value")).id,
+        document.querySelector(
+          `[id=${JSON.stringify((model.headings[0] ?? missingValue("Expected a non-null value")).id)}]`,
         ),
       );
       expect(outside.scrollTop).toBe(64);
@@ -415,7 +417,7 @@ describe("public document interface", () => {
     render(<MarkdownDocument model={{ ...model, sourceLines }} view="raw" />);
     expect(screen.getByLabelText("Raw Markdown").textContent).toBe(source);
   });
-  it.each(["\u00a0", "\u2003"])("preserves non-ASCII paragraph whitespace %j", (source) => {
+  it.each(["\u00A0", "\u2003"])("preserves non-ASCII paragraph whitespace %j", (source) => {
     const model = createDocumentModel(source, "unicode-space");
     const { container } = render(<MarkdownDocument model={model} view="preview" />);
     expect(container.querySelector("p")?.textContent).toBe(source);

@@ -13,12 +13,15 @@ it("uploads attachments through the Tasks Plus token and HTTP routes", async () 
       const url = String(input);
       requests.push(url);
       if (url.endsWith("/token")) {
-        return new Response(JSON.stringify({ token: "test-token" }), { status: 200 });
+        return Response.json({ token: "test-token" }, { status: 200 });
       }
       if (url.includes("/attachments/upload")) {
-        return new Response(JSON.stringify({ attachmentId: "att-1", url: "/download" }), {
-          status: 201,
-        });
+        return Response.json(
+          { attachmentId: "att-1", url: "/download" },
+          {
+            status: 201,
+          },
+        );
       }
       throw new Error(`Unexpected request: ${url}`);
     })) as typeof fetch;

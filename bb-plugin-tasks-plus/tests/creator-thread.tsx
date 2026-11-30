@@ -99,7 +99,7 @@ const updateStatus = function updateStatus(status: typeof task.status | undefine
   }
   task = { ...task, status: status ?? task.status };
   requireFixture(
-    document.getElementById("stored-status"),
+    document.querySelector("#stored-status"),
     'document.getElementById("stored-status")',
   ).textContent = task.status;
   return { ok: true, task };
@@ -194,14 +194,14 @@ for (const [id, blocked] of [
   ["archive-creator", false],
   ["unarchive-creator", true],
 ] as const) {
-  requireFixture(document.getElementById(id), "document.getElementById(id)").addEventListener(
+  requireFixture(document.querySelector(`#${id}`), "document.getElementById(id)").addEventListener(
     "click",
     setCreatorArchived(blocked),
   );
 }
 document.addEventListener("click", () => {
   requireFixture(
-    document.getElementById("host-navigation"),
+    document.querySelector("#host-navigation"),
     'document.getElementById("host-navigation")',
   ).textContent = JSON.stringify(slot.inspection.navigateCalls);
 });

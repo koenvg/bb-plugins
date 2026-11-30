@@ -1,15 +1,17 @@
 import { createServer } from "node:http";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { createServer as createViteServer } from "vite";
 import type { ViteDevServer } from "vite";
 import { reportPreviewReady } from "../../scripts/browser-fixture-runner.mjs";
 
+const { join } = path;
+
 const requested = process.env.BB_FIXTURE_PORT ?? "0";
-if (!/^\d+$/.test(requested) || Number(requested) > 65535) {
+if (!/^\d+$/u.test(requested) || Number(requested) > 65_535) {
   throw new Error("Invalid Tasks preview port (expected 0 through 65535)");
 }
 

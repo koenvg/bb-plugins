@@ -26,17 +26,22 @@ const setup = async function setup(page: Page) {
     hours: number,
     statuses: TaskStatus[] = ["in_progress", "done"],
   ) {
-    const task = store.tasks.createTask({ priority: "medium", projectId, status: "todo", title });
+    const candidateTask = store.tasks.createTask({
+      priority: "medium",
+      projectId,
+      status: "todo",
+      title,
+    });
     for (const status of statuses) {
-      store.tasks.updateTask(task.id, { status });
+      store.tasks.updateTask(candidateTask.id, { status });
     }
-    for (const [index, row] of store.tasks.listTaskStatusTransitions(task.id).entries()) {
+    for (const [index, row] of store.tasks.listTaskStatusTransitions(candidateTask.id).entries()) {
       db.prepare("UPDATE task_status_transitions SET changed_at = ? WHERE id = ?").run(
-        new Date(index ? hours * 3600000 : 0).toISOString(),
+        new Date(index ? hours * 3_600_000 : 0).toISOString(),
         row.id,
       );
     }
-    return task;
+    return candidateTask;
   };
   task(alpha.id, "Read the request", 1);
   const slow = task(alpha.id, "Keep keyboard focus when switching between task details", 3);
@@ -75,7 +80,7 @@ test("production Stats uses persisted history, filters, disclosure and save-guar
     await expect(measures).toHaveText(["3h", "3h", "3"]);
     await page.getByRole("button", { name: "Show tasks" }).click();
     await expect(
-      page.getByRole("button", { name: /Open LAB-2: Interrupted work stays separate/ }),
+      page.getByRole("button", { name: /Open LAB-2: Interrupted work stays separate/u }),
     ).toBeVisible();
     await expect(measures).toHaveText(["3h", "3h", "3"]);
     await expect(page.locator(".stats-slowest")).not.toContainText(
@@ -130,7 +135,7 @@ test("standalone synthetic fixture needs no route interception and remains reada
   await page.goto("/tests/stats.html?state=interrupted");
   await expect(page.locator(".stats-summary dd")).toHaveText(["1d 4h", "1d 7.6h", "10"]);
   await page.getByRole("button", { name: "Show tasks" }).click();
-  await expect(page.getByRole("button", { name: /Open DEV-11:/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Open DEV-11:/u })).toBeVisible();
   expect(await page.locator("main").evaluate((main) => main.scrollWidth <= main.clientWidth)).toBe(
     true,
   );

@@ -158,7 +158,7 @@ describe("loadListPreference / storeListPreference", () => {
         missingValue("Expected a non-null value"),
     );
     expect(stored.version).toBe(LIST_PREFERENCE_VERSION);
-    expect(Object.keys(stored.scopes).sort()).toEqual(["all", "project:p1"]);
+    expect(Object.keys(stored.scopes).toSorted()).toEqual(["all", "project:p1"]);
   });
 
   it("persists an explicit clear (empty filters + manual sort)", () => {

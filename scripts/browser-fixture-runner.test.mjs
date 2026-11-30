@@ -3,10 +3,12 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "bun:test";
+
+const { join } = nodePath;
 
 import { browserFixtureOrigin } from "./browser-fixture-runner.mjs";
 
@@ -14,7 +16,7 @@ test("config accepts only the runner's actual bare origin", () => {
   const original = process.env.BB_BROWSER_BASE_URL;
   try {
     delete process.env.BB_BROWSER_BASE_URL;
-    assert.throws(() => browserFixtureOrigin(), /Use bun run test:browser/);
+    assert.throws(() => browserFixtureOrigin(), /Use bun run test:browser/u);
     for (const input of [
       "http://localhost:1234",
       "http://127.0.0.1:1234/",
@@ -28,7 +30,7 @@ test("config accepts only the runner's actual bare origin", () => {
       "http://127.0.0.1:80",
     ]) {
       process.env.BB_BROWSER_BASE_URL = input;
-      assert.throws(() => browserFixtureOrigin(), /Expected an actual bare loopback HTTP origin/);
+      assert.throws(() => browserFixtureOrigin(), /Expected an actual bare loopback HTTP origin/u);
     }
     process.env.BB_BROWSER_BASE_URL = "http://127.0.0.1:43210";
     assert.equal(browserFixtureOrigin(), "http://127.0.0.1:43210");
@@ -42,8 +44,8 @@ test("config accepts only the runner's actual bare origin", () => {
     }
   }
 });
-const runner = fileURLToPath(new URL("./browser-fixture-runner.mjs", import.meta.url));
-const scenario = async function scenario(mode, args = [], viaPackage = false, runtime) {
+const runner = fileURLToPath(new URL("browser-fixture-runner.mjs", import.meta.url));
+const scenario = async function scenario(mode, args, viaPackage, runtime) {
   const root = await mkdtemp(join(tmpdir(), "browser-runner-contract-"));
   await mkdir(join(root, "node_modules/@playwright/test"), { recursive: true });
   await mkdir(join(root, "temporary"));
@@ -81,7 +83,7 @@ else process.exit(process.env.MODE==='test-failure'?7:0);
     `
 import {createServer} from 'node:http';
 import {writeFile} from 'node:fs/promises';
-import {reportPreviewReady} from ${JSON.stringify(new URL("./browser-fixture-runner.mjs", import.meta.url).href)};
+import {reportPreviewReady} from ${JSON.stringify(new URL("browser-fixture-runner.mjs", import.meta.url).href)};
 await writeFile('parent.txt',process.env.BB_FIXTURE_RUN_DIR);
 await writeFile('preview-runtime.txt',process.versions.bun?'bun':'node');
 const mode=process.env.MODE;
@@ -144,7 +146,7 @@ process.on('SIGINT',()=>{server.closeAllConnections();server.close()});
       {
         const runStep = async () => {
           try {
-            return { kind: "return", value: await readFile(join(root, file), "utf8") };
+            return { kind: "return", value: await readFile(join(root, file), "utf-8") };
           } catch {
             // The fixture may not have published readiness yet.
           }
@@ -206,7 +208,15 @@ for (const [mode, runtime] of [
       const [code] = await run.exited;
       assert.equal(
         code,
-        mode === "test-failure" ? 7 : ["success", "split", "descendant"].includes(mode) ? 0 : 1,
+        (() => {
+          if (mode === "test-failure") {
+            return 7;
+          }
+          if (["success", "split", "descendant"].includes(mode)) {
+            return 0;
+          }
+          return 1;
+        })(),
         run.output(),
       );
       const diagnostics = {
@@ -220,24 +230,24 @@ for (const [mode, runtime] of [
         assert.ok(run.output().includes(diagnostics[mode]), run.output());
       }
       assert.deepEqual(await readdir(join(run.root, "temporary")), ["historical.png"]);
-      assert.equal(await readFile(join(run.root, "temporary/historical.png"), "utf8"), "keep");
+      assert.equal(await readFile(join(run.root, "temporary/historical.png"), "utf-8"), "keep");
       if (["success", "split", "test-failure", "descendant"].includes(mode)) {
-        const handoff = JSON.parse(await readFile(join(run.root, "handoff.json"), "utf8"));
+        const handoff = JSON.parse(await readFile(join(run.root, "handoff.json"), "utf-8"));
         assert.deepEqual(handoff.args, ["test", ...args]);
         assert.equal(handoff.runtime, runtime ?? "bun");
-        assert.equal(await readFile(join(run.root, "preview-runtime.txt"), "utf8"), "bun");
-        assert.match(handoff.origin, /^http:\/\/127\.0\.0\.1:\d+$/);
-        assert.equal(await readFile(join(run.root, "body.txt"), "utf8"), "owned checkout marker");
+        assert.equal(await readFile(join(run.root, "preview-runtime.txt"), "utf-8"), "bun");
+        assert.match(handoff.origin, /^http:\/\/127\.0\.0\.1:\d+$/u);
+        assert.equal(await readFile(join(run.root, "body.txt"), "utf-8"), "owned checkout marker");
         await assert.rejects(fetch(handoff.origin));
       }
       if (mode === "descendant") {
-        const pid = Number(await readFile(join(run.root, "descendant.txt"), "utf8"));
+        const pid = Number(await readFile(join(run.root, "descendant.txt"), "utf-8"));
         assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
       }
     } finally {
       await run.clean();
     }
-  }, 15000);
+  }, 15_000);
 }
 for (const [mode, signal, code, runtime] of [
   ["cancel-startup", "SIGTERM", 143],
@@ -256,14 +266,14 @@ for (const [mode, signal, code, runtime] of [
       assert.equal(run.output().includes("Infrastructure failure"), false, run.output());
       assert.deepEqual(await readdir(join(run.root, "temporary")), ["historical.png"]);
       if (mode === "cancel-tests") {
-        const handoff = JSON.parse(await readFile(join(run.root, "handoff.json"), "utf8"));
+        const handoff = JSON.parse(await readFile(join(run.root, "handoff.json"), "utf-8"));
         assert.equal(handoff.runtime, runtime ?? "bun");
         await assert.rejects(fetch(handoff.origin));
       }
     } finally {
       await run.clean();
     }
-  }, 15000);
+  }, 15_000);
 }
 
 test("invalid worker runtime fails before launching the preview", async () => {
@@ -272,7 +282,7 @@ test("invalid worker runtime fails before launching the preview", async () => {
     try {
       const result = await run.exited;
       assert.equal(result[0], 1, run.output());
-      assert.match(run.output(), /BB_PLAYWRIGHT_RUNTIME must be bun or node/);
+      assert.match(run.output(), /BB_PLAYWRIGHT_RUNTIME must be bun or node/u);
       assert.deepEqual(await readdir(join(run.root, "temporary")), ["historical.png"]);
       await assert.rejects(readFile(join(run.root, "parent.txt")), { code: "ENOENT" });
       await assert.rejects(readFile(join(run.root, "handoff.json")), { code: "ENOENT" });
@@ -300,11 +310,11 @@ test.each([undefined, "node"])(
     try {
       const result = await run.exited;
       assert.equal(result[0], 0, run.output());
-      const handoff = JSON.parse(await readFile(join(run.root, "handoff.json"), "utf8"));
+      const handoff = JSON.parse(await readFile(join(run.root, "handoff.json"), "utf-8"));
       assert.deepEqual(handoff.args, ["test", ...args.slice(1)]);
       assert.equal(handoff.runtime, runtime ?? "bun");
-      assert.equal(await readFile(join(run.root, "preview-runtime.txt"), "utf8"), "bun");
-      assert.equal(await readFile(join(run.root, "body.txt"), "utf8"), "owned checkout marker");
+      assert.equal(await readFile(join(run.root, "preview-runtime.txt"), "utf-8"), "bun");
+      assert.equal(await readFile(join(run.root, "body.txt"), "utf-8"), "owned checkout marker");
       assert.deepEqual(await readdir(join(run.root, "temporary")), ["historical.png"]);
     } finally {
       await run.clean();

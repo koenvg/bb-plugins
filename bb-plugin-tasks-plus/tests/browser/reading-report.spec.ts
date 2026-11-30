@@ -74,9 +74,9 @@ for (const scenario of [
     const text = await prose.textContent();
     const code = dialog.locator("pre").first();
     expect(await code.textContent()).toBe(
-      '// Keep source text and whitespace.\r\n\tconst ready: boolean = true;  \r\nconst text = "' +
-        "long-code-".repeat(25) +
-        '";\n',
+      `// Keep source text and whitespace.\r\n\tconst ready: boolean = true;  \r\nconst text = "${"long-code-".repeat(
+        25,
+      )}";\n`,
     );
     expect(await dialog.locator(".token.comment").textContent()).toBe(
       "// Keep source text and whitespace.",
@@ -137,7 +137,7 @@ for (const scenario of [
     expect(measures.controls.every((control) => control.inside)).toBe(true);
     expect(measures.codeFont).toBe('"Courier New", monospace');
     expect(measures.codeSize).toBe("13px");
-    expect(Number.parseFloat(measures.codeLineHeight)).toBeCloseTo(24.7);
+    expect(Number(measures.codeLineHeight.replace(/px$/u, ""))).toBeCloseTo(24.7);
     expect(measures.bodyContrast.ratio).toBeGreaterThanOrEqual(4.5);
     expect(measures.tokens.length).toBeGreaterThan(10);
     for (const token of measures.tokens) {
@@ -171,7 +171,7 @@ for (const scenario of [
       expect(await page.evaluate(sentinelMeasures)).toEqual(sentinels);
       expect(
         await page.evaluate(() =>
-          Array.from(document.querySelectorAll(".fixture-editor .token, .fixture-chat .token")).map(
+          [...document.querySelectorAll(".fixture-editor .token, .fixture-chat .token")].map(
             (element) => getComputedStyle(element).color === getComputedStyle(document.body).color,
           ),
         ),
@@ -230,7 +230,7 @@ for (const scenario of [
     await page.keyboard.press("]");
     await writeFile(
       testInfo.outputPath("reading-measures.json"),
-      JSON.stringify(
+      `${JSON.stringify(
         {
           fixtureOnly: true,
           measures,
@@ -241,7 +241,7 @@ for (const scenario of [
         },
         null,
         2,
-      ) + "\n",
+      )}\n`,
     );
     await page.keyboard.press("Escape");
     await expect(dialog).not.toBeVisible();

@@ -137,7 +137,7 @@ const called = function called(slot: Slot, method: string): boolean {
 };
 
 const confirmDialog = async function confirmDialog(slot: Slot) {
-  return within(await slot.findByRole("dialog", { name: /is blocked/ }));
+  return within(await slot.findByRole("dialog", { name: /is blocked/u }));
 };
 
 const expectListedBlockers = async function expectListedBlockers(slot: Slot) {
@@ -161,10 +161,10 @@ const itemFor = async function itemFor(slot: Slot, key: string) {
 const pickListStatus = async function pickListStatus(slot: Slot, key: string) {
   const row = await itemFor(slot, key);
   fireEvent.pointerDown(
-    within(row).getByRole("button", { name: /Change status, currently Todo/ }),
+    within(row).getByRole("button", { name: /Change status, currently Todo/u }),
     { button: 0, ctrlKey: false },
   );
-  fireEvent.click(await slot.findByRole("menuitem", { name: /In Progress/ }));
+  fireEvent.click(await slot.findByRole("menuitem", { name: /In Progress/u }));
 };
 
 const layOutBoardColumns = function layOutBoardColumns() {
@@ -172,8 +172,8 @@ const layOutBoardColumns = function layOutBoardColumns() {
   Element.prototype.getBoundingClientRect = function getBoundingClientRect(this: Element) {
     const columns = [...document.querySelectorAll("[data-board-column]")];
     const index = columns.indexOf(this);
-    const left = index >= 0 ? index * 300 : 0;
-    const width = index >= 0 ? 230 : 3000;
+    const left = index !== -1 ? index * 300 : 0;
+    const width = index !== -1 ? 230 : 3000;
     return DOMRect.fromRect({ height: 1000, width, x: left, y: 0 });
   };
   return () => {
@@ -196,7 +196,7 @@ const dragToInProgress = async function dragToInProgress(slot: Slot, key: string
 const openDetailStatus = async function openDetailStatus(slot: Slot) {
   const [trigger] = await slot.findAllByRole("button", { name: "Todo" });
   fireEvent.pointerDown(trigger ?? missingValue("Expected trigger"), { button: 0, ctrlKey: false });
-  fireEvent.click(await slot.findByRole("menuitem", { name: /In Progress/ }));
+  fireEvent.click(await slot.findByRole("menuitem", { name: /In Progress/u }));
 };
 
 const dispatch = async function dispatch(slot: Slot) {
@@ -225,7 +225,7 @@ describe("blocked work confirm in the list status menu", () => {
     expect(called(slot, "updateTask")).toBe(false);
     expect(
       within(await itemFor(slot, "ABC-5")).getByRole("button", {
-        name: /currently Todo/,
+        name: /currently Todo/u,
       }),
     ).toBeTruthy();
   });
@@ -253,7 +253,7 @@ describe("blocked work confirm in the list status menu", () => {
     await pickListStatus(slot, "ABC-8");
 
     await waitFor(() => expect(called(slot, "updateTask")).toBe(true));
-    expect(slot.queryByRole("dialog", { name: /is blocked/ })).toBeNull();
+    expect(slot.queryByRole("dialog", { name: /is blocked/u })).toBeNull();
   });
 });
 
@@ -305,7 +305,7 @@ describe("blocked work confirm on a board drop", () => {
     await dragToInProgress(slot, "ABC-8");
 
     await waitFor(() => expect(called(slot, "boardMove")).toBe(true));
-    expect(slot.queryByRole("dialog", { name: /is blocked/ })).toBeNull();
+    expect(slot.queryByRole("dialog", { name: /is blocked/u })).toBeNull();
   });
 });
 
@@ -350,6 +350,6 @@ describe("blocked work confirm in the task detail", () => {
     await dispatch(slot);
 
     await waitFor(() => expect(called(slot, "delegate")).toBe(true));
-    expect(slot.queryByRole("dialog", { name: /is blocked/ })).toBeNull();
+    expect(slot.queryByRole("dialog", { name: /is blocked/u })).toBeNull();
   });
 });

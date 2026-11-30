@@ -18,6 +18,6 @@ it("shows the body and location, and removes on click", () => {
   fireEvent.click(view.getByRole("button", { name: "Remove" }));
 
   expect(view.getByRole("article", { name: "Pending comment" }).textContent).toContain("a.ts:2");
-  expect(view.getByText(/line one/).textContent).toBe("line one\nline two");
+  expect(view.getByText(/line one/u).textContent).toBe("line one\nline two");
   expect(onRemove).toHaveBeenCalledOnce();
 });

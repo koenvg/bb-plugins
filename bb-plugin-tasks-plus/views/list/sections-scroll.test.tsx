@@ -62,7 +62,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function scrollHeight(
     this: HTMLElement,
   ) {
-    if (!this.hasAttribute("data-list-scroll") || this.closest("[hidden]")) {
+    if (!Object.hasOwn(this.dataset, "listScroll") || this.closest("[hidden]")) {
       return 0;
     }
     return (
@@ -73,7 +73,9 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function clientHeight(
     this: HTMLElement,
   ) {
-    return this.hasAttribute("data-list-scroll") && !this.closest("[hidden]") ? viewportHeight : 0;
+    return Object.hasOwn(this.dataset, "listScroll") && !this.closest("[hidden]")
+      ? viewportHeight
+      : 0;
   });
 });
 afterEach(() => {

@@ -39,9 +39,9 @@ const deferredFetch = function deferredFetch() {
     "fetch",
     vi.fn((url, options) =>
       (() => {
-        const { promise, resolve, reject } = Promise.withResolvers<Response>();
+        const { promise, resolve: settle, reject } = Promise.withResolvers<Response>();
         try {
-          pending.push({ resolve, signal: options.signal, url: String(url) });
+          pending.push({ resolve: settle, signal: options.signal, url: String(url) });
         } catch (setupError) {
           reject(setupError);
         }
@@ -283,16 +283,22 @@ describe("task-scoped attachment owner", () => {
       mount();
       openA();
       await resolve(0, new Response("private path ignored", { status }));
-      expect(screen.getByRole("status").textContent).toContain(
-        status === 401 || status === 403
-          ? "do not have access"
-          : status === 404
-            ? "no longer available"
-            : status === 413
-              ? "1 MiB"
-              : status === 415
-                ? "UTF-8"
-                : "could not load",
+      expect(screen.getByRole("status").textContent).toMatch(
+        (() => {
+          if (status === 401 || status === 403) {
+            return "do not have access";
+          }
+          if (status === 404) {
+            return "no longer available";
+          }
+          if (status === 413) {
+            return "1 MiB";
+          }
+          if (status === 415) {
+            return /UTF-8/u;
+          }
+          return "could not load";
+        })(),
       );
       expect(screen.getByRole("link", { name: "Download" }).getAttribute("download")).toBe(
         "NOTES.MARKDOWN",
@@ -555,7 +561,7 @@ describe("saved file activation", () => {
         onError={() => {}}
       />,
     );
-    expect(screen.getByRole("link", { name: /notes.pdf/ }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: /notes.pdf/u }).getAttribute("href")).toBe(
       "/api/v1/plugins/tasks-plus/http/attachments/download?attachmentId=attachment-a",
     );
     fireEvent.click(screen.getByAltText("picture.md"));

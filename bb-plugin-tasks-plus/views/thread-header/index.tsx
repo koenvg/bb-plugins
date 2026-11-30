@@ -28,7 +28,7 @@ const useThreadTaskData = function useThreadTaskData({
         }),
       );
       const next = new Map<string, readonly Task[]>();
-      threadIds.forEach((id, index) => {
+      for (const [index, id] of threadIds.entries()) {
         const result = results[index];
         if (!result) {
           throw new Error("Task result is missing");
@@ -37,7 +37,7 @@ const useThreadTaskData = function useThreadTaskData({
         if (tasks !== undefined) {
           next.set(id, tasks);
         }
-      });
+      }
       return next;
     },
     ["tasks:changed", "threads:changed"],

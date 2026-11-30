@@ -3,8 +3,8 @@ import { readdir, open, lstat } from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
 
-const filename = (name) => /^host-daemon(?:\.\d+)?\.log$/.test(name);
-const ownedId = (value, prefix) => new RegExp(`^${prefix}_[a-z0-9]{1,64}$`).test(value ?? "");
+const filename = (name) => /^host-daemon(?:\.\d+)?\.log$/u.test(name);
+const ownedId = (value, prefix) => new RegExp(`^${prefix}_[a-z0-9]{1,64}$`, "u").test(value ?? "");
 
 /** A positive log receipt, not daemon authentication or approval. Run in a
  * separate controller. Notification names are hints, never ingestion filters. */
@@ -30,11 +30,10 @@ export const openSweepLog = async function openSweepLog({
     throw new Error("INVALID_SWEEP_LOG_PLAN");
   }
   const started = performance.now();
-  let timer;
   let closed = false;
-  let scanning = false;
   let dirty = false;
   let readBytes = 0;
+  let scanning = false;
   let directorySource;
   const checkDirectory = async () => {
     const source = await lstat(directory);
@@ -100,7 +99,7 @@ export const openSweepLog = async function openSweepLog({
     if (matches.length > 1) {
       throw new Error("INVALID_SWEEP_LOG_LINE");
     }
-    const control = matches[0];
+    const [control] = matches;
     if (
       !control ||
       control.providerId !== "pi-subagents" ||
@@ -127,6 +126,29 @@ export const openSweepLog = async function openSweepLog({
         uid: source.uid,
       },
     });
+  };
+  const validateLogFile = (source) => {
+    if (!source.isFile() || source.uid !== process.getuid()) {
+      throw new Error("INVALID_SWEEP_LOG_SOURCE");
+    }
+    if (source.size > 64 * 1024 * 1024) {
+      throw new Error("SWEEP_LOG_BYTE_LIMIT");
+    }
+  };
+  const checkpointState = async (handle, file, source) => {
+    let state = states.get(file);
+    if (state?.ino === source.ino && state.checkpoint?.length && source.size >= state.offset) {
+      const bytes = Buffer.alloc(state.checkpoint.length);
+      const { bytesRead } = await handle.read(bytes, 0, bytes.length, state.offset - bytes.length);
+      readBytes += bytesRead;
+      if (readBytes > 16 * 1024 * 1024) {
+        throw new Error("SWEEP_LOG_BYTE_LIMIT");
+      }
+      if (bytesRead !== bytes.length || !bytes.equals(state.checkpoint)) {
+        state = undefined;
+      }
+    }
+    return state;
   };
   const scanDirectory = async () => {
     await checkDirectory();
@@ -156,7 +178,7 @@ export const openSweepLog = async function openSweepLog({
       }
       const handle = await open(
         file,
-        constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+        constants.O_RDONLY + constants.O_NOFOLLOW + constants.O_NONBLOCK,
       );
       try {
         let source = await handle.stat();
@@ -164,43 +186,19 @@ export const openSweepLog = async function openSweepLog({
         if (closed) {
           return false;
         }
-        if (!source.isFile() || source.uid !== process.getuid()) {
-          throw new Error("INVALID_SWEEP_LOG_SOURCE");
-        }
-        if (source.size > 64 * 1024 * 1024) {
-          throw new Error("SWEEP_LOG_BYTE_LIMIT");
-        }
-        let state = states.get(file);
-        if (state?.ino === source.ino && state.checkpoint?.length && source.size >= state.offset) {
-          const bytes = Buffer.alloc(state.checkpoint.length);
-          const { bytesRead } = await handle.read(
-            bytes,
-            0,
-            bytes.length,
-            state.offset - bytes.length,
-          );
-          readBytes += bytesRead;
-          if (readBytes > 16 * 1024 * 1024) {
-            throw new Error("SWEEP_LOG_BYTE_LIMIT");
-          }
-          if (bytesRead !== bytes.length || !bytes.equals(state.checkpoint)) {
-            state = undefined;
-          }
-        }
+        validateLogFile(source);
+        let state = await checkpointState(handle, file, source);
         if (!state || state.ino !== source.ino || source.size < state.offset) {
           handles.get(file)?.close();
-          const h = watch(file, () => void scan());
+          const h = watch(file, () => {
+            scan();
+          });
           h.on("error", () => fail("SWEEP_LOG_WATCH_FAILED"));
           handles.set(file, h);
           // Drain bytes appended while the file watcher was arming.
           source = await handle.stat();
           await checkDirectory();
-          if (!source.isFile() || source.uid !== process.getuid()) {
-            throw new Error("INVALID_SWEEP_LOG_SOURCE");
-          }
-          if (source.size > 64 * 1024 * 1024) {
-            throw new Error("SWEEP_LOG_BYTE_LIMIT");
-          }
+          validateLogFile(source);
           const offset = Math.max(0, source.size - 65_536);
           state = { ino: source.ino, offset, pending: Buffer.alloc(0), skipPrefix: offset > 0 };
           states.set(file, state);
@@ -226,7 +224,7 @@ export const openSweepLog = async function openSweepLog({
           let bytes = Buffer.concat([state.pending, chunk.subarray(0, bytesRead)]);
           if (state.skipPrefix) {
             const newline = bytes.indexOf(10);
-            if (newline < 0) {
+            if (newline === -1) {
               state.pending = Buffer.alloc(0);
               return true;
             }
@@ -253,7 +251,10 @@ export const openSweepLog = async function openSweepLog({
           };
           const frameReads = async function* frameReads() {
             let newline;
-            while ((newline = bytes.indexOf(10, from)) >= 0 && !closed) {
+            while ((newline = bytes.indexOf(10, from)) >= 0) {
+              if (closed) {
+                break;
+              }
               yield inspectFrame(bytes.subarray(from, newline));
               from = newline + 1;
             }
@@ -268,7 +269,10 @@ export const openSweepLog = async function openSweepLog({
           return true;
         };
         const chunks = async function* chunks() {
-          while (state.offset < end && !closed) {
+          while (state.offset < end) {
+            if (closed) {
+              break;
+            }
             yield readChunk();
           }
         };
@@ -333,11 +337,13 @@ export const openSweepLog = async function openSweepLog({
     void scanNext();
     return work.promise;
   };
-  timer = setTimeout(() => fail("SWEEP_LOG_TIMEOUT"), timeoutMs);
+  const timer = setTimeout(() => fail("SWEEP_LOG_TIMEOUT"), timeoutMs);
   try {
     directorySource = await checkDirectory();
     if (!closed) {
-      const h = watch(directory, () => void scan());
+      const h = watch(directory, () => {
+        scan();
+      });
       h.on("error", () => fail("SWEEP_LOG_WATCH_FAILED"));
       handles.set(directory, h);
       await scan();

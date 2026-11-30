@@ -96,8 +96,9 @@ const fixture = function fixture(projectId: string | null, status: Task["status"
     },
   );
   const order = () =>
-    Array.from(slot.container.querySelectorAll("[data-task-key]"), (row) =>
-      row.getAttribute("data-task-key"),
+    Array.from(
+      slot.container.querySelectorAll<HTMLElement>("[data-task-key]"),
+      (row) => row.dataset.taskKey,
     );
   const expected = [
     ...tasks
@@ -141,12 +142,12 @@ const changeStatus = async function changeStatus(f: ReturnType<typeof fixture>) 
   const row =
     f.slot.container.querySelector<HTMLElement>('[data-task-key="A-1"]') ??
     missingValue("Expected a non-null value");
-  fireEvent.pointerDown(within(row).getByRole("button", { name: /Change status/ }), {
+  fireEvent.pointerDown(within(row).getByRole("button", { name: /Change status/u }), {
     button: 0,
     ctrlKey: false,
   });
   fireEvent.click(
-    await f.slot.findByRole("menuitem", { name: f.destination === "done" ? /Done/ : /Backlog/ }),
+    await f.slot.findByRole("menuitem", { name: f.destination === "done" ? /Done/u : /Backlog/u }),
   );
 };
 
@@ -206,13 +207,13 @@ it("restores row focus without scrolling when the status menu closes", async () 
   const row =
     f.slot.container.querySelector<HTMLElement>('[data-task-key="A-1"]') ??
     missingValue("Expected a non-null value");
-  fireEvent.pointerDown(within(row).getByRole("button", { name: /Change status/ }), {
+  fireEvent.pointerDown(within(row).getByRole("button", { name: /Change status/u }), {
     button: 0,
     ctrlKey: false,
   });
-  fireEvent.keyDown(await f.slot.findByRole("menuitem", { name: /Done/ }), { key: "Escape" });
+  fireEvent.keyDown(await f.slot.findByRole("menuitem", { name: /Done/u }), { key: "Escape" });
   await waitFor(() =>
-    expect(document.activeElement).toBe(within(row).getByRole("button", { name: /Open A-1/ })),
+    expect(document.activeElement).toBe(within(row).getByRole("button", { name: /Open A-1/u })),
   );
   const index = focus.mock.contexts.lastIndexOf(document.activeElement);
   expect(focus.mock.calls[index]).toEqual([{ preventScroll: true }]);

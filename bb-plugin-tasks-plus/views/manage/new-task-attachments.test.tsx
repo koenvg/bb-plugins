@@ -22,7 +22,7 @@ const dialogRpc = () => ({
 });
 
 const openDialogWithTitle = async (slot: ReturnType<typeof renderSlot>, title: string) => {
-  fireEvent.click(await slot.findByRole("button", { name: /New task/ }));
+  fireEvent.click(await slot.findByRole("button", { name: /New task/u }));
   const titleInput = await slot.findByLabelText("Task title");
   fireEvent.change(titleInput, { target: { value: title } });
   return titleInput;
@@ -44,9 +44,12 @@ describe("NewTaskDialog attachments", () => {
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.includes("/plugins/tasks-plus/token")) {
-        return new Response(JSON.stringify({ token: "test-token" }), {
-          status: 200,
-        });
+        return Response.json(
+          { token: "test-token" },
+          {
+            status: 200,
+          },
+        );
       }
       if (url.includes("/attachments/preview")) {
         fetchCalls.push(url);
@@ -59,12 +62,18 @@ describe("NewTaskDialog attachments", () => {
           await uploadGate.promise;
         }
         return failFileNames.has(query.get("fileName") ?? "")
-          ? new Response(JSON.stringify({ error: "disk full" }), {
-              status: 500,
-            })
-          : new Response(JSON.stringify({ attachmentId: "att-1", url: "/download" }), {
-              status: 201,
-            });
+          ? Response.json(
+              { error: "disk full" },
+              {
+                status: 500,
+              },
+            )
+          : Response.json(
+              { attachmentId: "att-1", url: "/download" },
+              {
+                status: 201,
+              },
+            );
       }
       return originalFetch(input, init);
     }) as typeof fetch;
@@ -203,7 +212,7 @@ describe("NewTaskDialog attachments", () => {
       "Over the 25 MB attachment limit",
     );
 
-    await slot.findByText(/Remove attachments over the 25 MB limit/);
+    await slot.findByText(/Remove attachments over the 25 MB limit/u);
     const createButton = slot.getByRole("button", {
       name: "Create task",
     }) as HTMLButtonElement;

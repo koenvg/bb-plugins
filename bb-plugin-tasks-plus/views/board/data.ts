@@ -59,7 +59,7 @@ export const useBoardData = function useBoardData(projectId: string) {
   );
   const result = inventory.data?.scope === scope ? inventory.data : undefined;
   const current = result?.cards;
-  const taskIds = current?.tasks.map((task) => task.id).sort() ?? [];
+  const taskIds = current?.tasks.map((task) => task.id).toSorted() ?? [];
   const labels = useSessionLabels(projectId);
   const working = useTasksQuery(
     async (rpc) => {
@@ -89,7 +89,7 @@ export const useBoardData = function useBoardData(projectId: string) {
   );
   const attachments = useTasksQuery(
     async (rpc) =>
-      new Map(
+      new Map<string, number>(
         await Promise.all(
           taskIds.map(async (taskId) => {
             const count = await rpc.call("listAttachments", { taskId }).then(

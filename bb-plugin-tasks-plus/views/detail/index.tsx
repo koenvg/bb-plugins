@@ -257,22 +257,11 @@ const createDetailEditor = function createDetailEditor(taskId: string) {
   };
 };
 
-const TaskDetail = ({
-  task: savedTask,
-  onTaskChanged,
-}: {
-  task: SingleTask;
-  onTaskChanged: () => void;
-}) => {
-  const rpc = useTasksRpc();
-  const previews = useTaskPreviews();
-  const delegationRpc = useRpc<DelegationRpcContract>();
-  const navigation = useTasksNavigation();
-  const { toasts, push, dismiss } = useDetailToasts();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const subtasksRef = useRef<HTMLElement>(null);
-  const previewFallback = useRef<HTMLButtonElement>(null);
-
+const useDetailEditState = function useDetailEditState({
+  rpc,
+  previews,
+  savedTask,
+}: DetailSaveInput) {
   const transition = useTasksSession();
   const taskId = savedTask.id;
   const editor = useMemo(() => createDetailEditor(taskId), [taskId]);
@@ -298,6 +287,62 @@ const TaskDetail = ({
       : savedTask;
   const task = { ...baseTask, ...editState.draft };
   useLayoutEffect(() => transition?.register(edits), [transition, edits]);
+  return { baseTask, editState, edits, task, transition };
+};
+
+const successfulQueryData = function successfulQueryData<T>(query: {
+  isLoading: boolean;
+  error: unknown;
+  data: T;
+}) {
+  return !query.isLoading && !query.error ? query.data : undefined;
+};
+
+const useDetailPullRequests = function useDetailPullRequests(taskId: string) {
+  const pullRequests = useTasksQuery(
+    (query) => Promise.try(() => query.call("listTaskPullRequests", { taskId: taskId })),
+    ["threads:changed"],
+    [taskId],
+  );
+  const refreshPullRequests = pullRequests.refresh;
+  const hasActivePullRequest = (pullRequests.data?.pullRequests ?? []).some(
+    (pullRequest) => pullRequest.state === "open" || pullRequest.state === "draft",
+  );
+  useEffect(() => {
+    window.addEventListener("focus", refreshPullRequests);
+    return () => window.removeEventListener("focus", refreshPullRequests);
+  }, [refreshPullRequests]);
+  useEffect(() => {
+    if (!hasActivePullRequest) {
+      return;
+    }
+    const timer = window.setInterval(refreshPullRequests, ACTIVE_PULL_REQUEST_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [hasActivePullRequest, refreshPullRequests]);
+  return pullRequests;
+};
+
+const TaskDetail = ({
+  task: savedTask,
+  onTaskChanged,
+}: {
+  task: SingleTask;
+  onTaskChanged: () => void;
+}) => {
+  const rpc = useTasksRpc();
+  const previews = useTaskPreviews();
+  const delegationRpc = useRpc<DelegationRpcContract>();
+  const navigation = useTasksNavigation();
+  const { toasts, push, dismiss } = useDetailToasts();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const subtasksRef = useRef<HTMLElement>(null);
+  const previewFallback = useRef<HTMLButtonElement>(null);
+
+  const { baseTask, task, edits, editState, transition } = useDetailEditState({
+    previews,
+    rpc,
+    savedTask,
+  });
 
   const projects = useSessionProjects();
   const project = projects.data?.find((entry) => entry.id === task.projectId);
@@ -335,8 +380,7 @@ const TaskDetail = ({
     [task.id],
   );
   const attachmentPreview = useAttachmentPreview({
-    confirmedAttachments:
-      !attachments.isLoading && !attachments.error ? attachments.data : undefined,
+    confirmedAttachments: successfulQueryData(attachments),
     fallbackRef: previewFallback,
     taskId: task.id,
   });
@@ -349,26 +393,7 @@ const TaskDetail = ({
     [task.id],
   );
   const presets = useSessionPresets();
-  const pullRequests = useTasksQuery(
-    (query) => Promise.try(() => query.call("listTaskPullRequests", { taskId: task.id })),
-    ["threads:changed"],
-    [task.id],
-  );
-  const refreshPullRequests = pullRequests.refresh;
-  const hasActivePullRequest = (pullRequests.data?.pullRequests ?? []).some(
-    (pullRequest) => pullRequest.state === "open" || pullRequest.state === "draft",
-  );
-  useEffect(() => {
-    window.addEventListener("focus", refreshPullRequests);
-    return () => window.removeEventListener("focus", refreshPullRequests);
-  }, [refreshPullRequests]);
-  useEffect(() => {
-    if (!hasActivePullRequest) {
-      return;
-    }
-    const timer = window.setInterval(refreshPullRequests, ACTIVE_PULL_REQUEST_REFRESH_MS);
-    return () => window.clearInterval(timer);
-  }, [hasActivePullRequest, refreshPullRequests]);
+  const pullRequests = useDetailPullRequests(task.id);
 
   const { confirmBlockedWork, blockedWorkDialog } = useBlockedWorkConfirm();
 
@@ -487,6 +512,10 @@ const TaskDetail = ({
   const parentTask = parent.data ?? null;
 
   const handleOpen = attachmentPreview.open;
+  const bbProjectOptions = bbProjects.data ?? [];
+  const presetOptions = successfulQueryData(presets);
+  const taskThreads = threads.data ?? [];
+  const childTasks = subtasks.data ?? [];
   return (
     <div
       ref={detailRef}
@@ -514,7 +543,7 @@ const TaskDetail = ({
               </Button>
             </div>
           ) : null}
-          {parentTask || subtasks.data?.length ? (
+          {parentTask || childTasks.length ? (
             <div className="mb-4 flex flex-wrap items-center gap-2">
               {parentTask ? (
                 <button
@@ -529,7 +558,7 @@ const TaskDetail = ({
                 </button>
               ) : null}
               <SubTaskDonut
-                subtasks={subtasks.data ?? []}
+                subtasks={childTasks}
                 onClick={() =>
                   subtasksRef.current?.scrollIntoView({
                     behavior: "smooth",
@@ -551,11 +580,13 @@ const TaskDetail = ({
           <InlineProperties
             task={task}
             project={project}
-            bbProjects={bbProjects.data ?? []}
+            bbProjects={bbProjectOptions}
             labels={labels.data}
-            presets={!presets.isLoading && !presets.error ? presets.data : undefined}
+            presets={presetOptions}
             onDispatchReadinessChange={inlineDispatchReadiness}
-            onUpdate={(update) => void updateTask(update)}
+            onUpdate={(update) => {
+              updateTask(update);
+            }}
             onError={(message) => push(message)}
             className="mb-4 @[45rem]:hidden"
             {...menuControl("inline")}
@@ -631,7 +662,7 @@ const TaskDetail = ({
           <SubTasksSection
             ref={subtasksRef}
             task={task}
-            subtasks={subtasks.data ?? []}
+            subtasks={childTasks}
             onCreate={createSubtask}
           />
 
@@ -641,10 +672,10 @@ const TaskDetail = ({
             onError={(message) => push(message)}
           />
 
-          {(threads.data ?? []).length > 0 ? (
+          {taskThreads.length > 0 ? (
             <div className="mt-6">
               <ThreadsSection
-                threads={threads.data ?? []}
+                threads={taskThreads}
                 pullRequests={pullRequests.data?.pullRequests}
                 unavailableThreadIds={pullRequests.data?.unavailableThreadIds ?? []}
                 onDetach={async (thread) => {
@@ -664,12 +695,14 @@ const TaskDetail = ({
         <PropertiesRail
           task={task}
           project={project}
-          bbProjects={bbProjects.data ?? []}
+          bbProjects={bbProjectOptions}
           labels={labels.data}
-          threads={threads.data ?? []}
-          presets={!presets.isLoading && !presets.error ? presets.data : undefined}
+          threads={taskThreads}
+          presets={presetOptions}
           onDispatchReadinessChange={railDispatchReadiness}
-          onUpdate={(update) => void updateTask(update)}
+          onUpdate={(update) => {
+            updateTask(update);
+          }}
           onError={(message) => push(message)}
           className="hidden @[45rem]:block"
           {...menuControl("rail")}

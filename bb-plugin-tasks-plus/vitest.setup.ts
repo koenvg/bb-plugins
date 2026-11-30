@@ -6,7 +6,7 @@ if (typeof window !== "undefined") {
   installTestPluginRuntime();
 }
 
-configure({ asyncUtilTimeout: 8_000 });
+configure({ asyncUtilTimeout: 8000 });
 
 if (typeof Element !== "undefined" && !Element.prototype.scrollIntoView) {
   Object.defineProperty(Element.prototype, "scrollIntoView", {

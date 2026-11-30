@@ -415,7 +415,7 @@ describe("production project deletion safeguards", () => {
     const { button } = await confirm(dialog);
     fireEvent.click(button);
     await env.slot.findByText("Home Lab (HOME) is already absent.");
-    expect(env.slot.queryByText(/^Deleted /)).toBeNull();
+    expect(env.slot.queryByText(/^Deleted /u)).toBeNull();
     expect(env.slot.queryByRole("textbox", { name: "Project name for HOME" })).toBeNull();
     expect(env.calls("listProjects").length).toBeGreaterThan(1);
   });

@@ -104,41 +104,48 @@ const ImageFigure = ({
           height: 240,
         }}
       >
-        {label === null || shown.kind === "absent" ? (
-          <span>Not present</span>
-        ) : shown.kind === "loading" ? (
-          <output>{active ? "Loading image…" : "Image preview paused"}</output>
-        ) : shown.kind === "error" ? (
-          <div className="flex max-w-full flex-col items-center gap-2 bg-background p-3 text-center">
-            <span role="alert" className="text-destructive">
-              {shown.message}
-            </span>
-            <button
-              type="button"
-              className="h-9 cursor-pointer rounded border border-input px-3 text-foreground hover:bg-state-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={() => setRetry((value) => value + 1)}
-            >
-              Retry {side}
-            </button>
-          </div>
-        ) : (
-          <img
-            src={shown.url}
-            alt={`${title}: ${label.path} (${label.revision})`}
-            style={{ height: "100%", objectFit: "contain", width: "100%" }}
-            onError={() => {
-              shown.release();
-              setSettled({
-                request,
-                result: {
-                  code: "decode",
-                  kind: "error",
-                  message: "Browser could not decode this image",
-                },
-              });
-            }}
-          />
-        )}
+        {(() => {
+          if (label === null || shown.kind === "absent") {
+            return <span>Not present</span>;
+          }
+          if (shown.kind === "loading") {
+            return <output>{active ? "Loading image…" : "Image preview paused"}</output>;
+          }
+          if (shown.kind === "error") {
+            return (
+              <div className="flex max-w-full flex-col items-center gap-2 bg-background p-3 text-center">
+                <span role="alert" className="text-destructive">
+                  {shown.message}
+                </span>
+                <button
+                  type="button"
+                  className="h-9 cursor-pointer rounded border border-input px-3 text-foreground hover:bg-state-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={() => setRetry((value) => value + 1)}
+                >
+                  Retry {side}
+                </button>
+              </div>
+            );
+          }
+          return (
+            <img
+              src={shown.url}
+              alt={`${title}: ${label.path} (${label.revision})`}
+              style={{ height: "100%", objectFit: "contain", width: "100%" }}
+              onError={() => {
+                shown.release();
+                setSettled({
+                  request,
+                  result: {
+                    code: "decode",
+                    kind: "error",
+                    message: "Browser could not decode this image",
+                  },
+                });
+              }}
+            />
+          );
+        })()}
       </div>
     </figure>
   );
@@ -152,7 +159,7 @@ export const imageBlobResult = function imageBlobResult(
   if (result.kind !== "ready") {
     return result;
   }
-  const bytes = Uint8Array.from(atob(result.content), (character) => character.charCodeAt(0));
+  const bytes = Uint8Array.from(atob(result.content), (character) => character.codePointAt(0) ?? 0);
   return { blob: new Blob([bytes], { type: result.mime }), kind: "ready" };
 };
 

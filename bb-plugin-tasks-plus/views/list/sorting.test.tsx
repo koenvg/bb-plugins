@@ -92,15 +92,15 @@ const renderList = function renderList() {
 
 const rowOrder = async function rowOrder(slot: ReturnType<typeof renderList>) {
   await slot.findByText("TSK-1");
-  const keys = Array.from(slot.container.querySelectorAll("[data-task-key]")).map((row) =>
-    row.getAttribute("data-task-key"),
+  const keys = [...slot.container.querySelectorAll<HTMLElement>("[data-task-key]")].map(
+    (row) => row.dataset.taskKey,
   );
   expect(keys).toHaveLength(tasks.length);
   return keys;
 };
 
 const selectSort = async function selectSort(slot: ReturnType<typeof renderList>, label: string) {
-  fireEvent.click(slot.getByRole("button", { name: /Sort/ }));
+  fireEvent.click(slot.getByRole("button", { name: /Sort/u }));
   const drawer = await slot.findByRole("dialog", { name: "Sort tasks" });
   fireEvent.click(await within(drawer).findByRole("menuitemcheckbox", { name: label }));
 };
@@ -125,7 +125,7 @@ describe("list sorting (compact viewport)", () => {
     const slot = renderList();
     await slot.findByText("TSK-1");
 
-    fireEvent.click(slot.getByRole("button", { name: /Sort/ }));
+    fireEvent.click(slot.getByRole("button", { name: /Sort/u }));
     const drawer = await slot.findByRole("dialog", { name: "Sort tasks" });
     const options = await within(drawer).findAllByRole("menuitemcheckbox");
     expect(options.map((option) => option.textContent)).toEqual(["Manual", "Priority", "Due date"]);
@@ -141,7 +141,7 @@ describe("list sorting (compact viewport)", () => {
       }),
     );
     await waitFor(() =>
-      expect(slot.getByRole("button", { name: /Sort/ }).textContent).toContain("Priority"),
+      expect(slot.getByRole("button", { name: /Sort/u }).textContent).toContain("Priority"),
     );
   });
 });

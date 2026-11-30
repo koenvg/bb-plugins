@@ -12,15 +12,16 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import nodePath from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 
-const repository = dirname(dirname(fileURLToPath(import.meta.url)));
+const { dirname, join } = nodePath;
+
+const repository = dirname(import.meta.dirname);
 const sdk = "@get-bb/plugin-sdk";
 const alias = "@get-bb/plugin-sdk-runtime";
 const names = ["bb-plugin-alpha", "bb-plugin-beta"];
-const json = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
+const json = (path, value) => writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
 
 const fixture = function fixture(t) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "bb sdk ")));
@@ -147,7 +148,7 @@ if (command === "bb" && args.join(" ") === "--version") {
   for (const name of ["bb", "bun", "sqlite3"]) {
     writeFileSync(join(bin, name), stub, { mode: 0o755 });
   }
-  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf-8" }).trim();
   git("init", "--quiet");
   const commit = () => {
     git("add", ".");
@@ -175,7 +176,7 @@ if (command === "bb" && args.join(" ") === "--version") {
     home,
     json,
     manifest(name = names[0]) {
-      return JSON.parse(readFileSync(join(root, name, "package.json"), "utf8"));
+      return JSON.parse(readFileSync(join(root, name, "package.json"), "utf-8"));
     },
     pinCli(name = names[0], version = "0.48.0") {
       const pkg = this.manifest(name);
@@ -197,7 +198,7 @@ if (command === "bb" && args.join(" ") === "--version") {
       );
     },
     read(path) {
-      return readFileSync(join(root, path), "utf8");
+      return readFileSync(join(root, path), "utf-8");
     },
     root,
     run(args, options = {}, cwd = root) {
@@ -206,11 +207,11 @@ if (command === "bb" && args.join(" ") === "--version") {
         ["--no-install", join(root, "scripts/sdk.mjs"), ...args],
         {
           cwd,
-          encoding: "utf8",
+          encoding: "utf-8",
           env: {
             ...process.env,
             BB_CLI: join(bin, "bb"),
-            PATH: bin + ":" + process.env.PATH,
+            PATH: `${bin}:${process.env.PATH}`,
             SDK_CASE: JSON.stringify(options),
             SDK_ROOT: root,
             SDK_TRACE: tracePath,
@@ -222,7 +223,7 @@ if (command === "bb" && args.join(" ") === "--version") {
     },
     trace() {
       return existsSync(tracePath)
-        ? readFileSync(tracePath, "utf8").trim().split("\n").map(JSON.parse)
+        ? readFileSync(tracePath, "utf-8").trim().split("\n").map(JSON.parse)
         : [];
     },
   };
@@ -260,7 +261,7 @@ test("audit retains matching official diagnostics and committed checkout identit
   f.commit();
   const result = f.run(["audit"]);
   success(result);
-  const checkout = result.report.checkouts[0];
+  const [checkout] = result.report.checkouts;
   assert.equal(checkout.path, f.root);
   assert.equal(checkout.head, f.git("rev-parse", "HEAD"));
   assert.equal(checkout.dirty, false);
@@ -281,7 +282,7 @@ test("host change is reported before installation and is not classified as harml
   const f = fixture(t);
   const result = f.run(["audit", "--package", names[0]], { sdk: "0.6.105" });
   assert.equal(result.status, 1);
-  const pkg = result.report.checkouts[0].packages[0];
+  const [pkg] = result.report.checkouts[0].packages;
   assert.equal(pkg.directory, names[0]);
   assert.equal(pkg.name, names[0]);
   assert.equal(pkg.committed.runtimeAlias, `npm:${sdk}@0.6.49`);
@@ -382,7 +383,7 @@ test("runtime contract SDK in dependencies still rejects an unsupported engine b
   f.commit();
   const result = f.run(f.apply());
   assert.equal(result.status, 1);
-  assert.match(result.report.error, /Unsupported engine bbPluginSdk.*0\.6\.104/);
+  assert.match(result.report.error, /Unsupported engine bbPluginSdk.*0\.6\.104/u);
   assert.equal(result.report.projections[0].declarations.sdk, "0.6.104");
   assert.equal(f.git("status", "--porcelain"), "");
   assert.equal(
@@ -410,7 +411,7 @@ for (const kind of ["file", "directory"]) {
     f.commit();
     const result = f.run(f.apply());
     assert.equal(result.status, 1);
-    assert.match(result.report.error, /Projection input must be a regular owned file/);
+    assert.match(result.report.error, /Projection input must be a regular owned file/u);
     assert.equal(f.git("status", "--porcelain"), "");
     assert.equal(f.read("bun.lock"), "original root lock\n");
     assert.equal(
@@ -486,10 +487,10 @@ test("explicit apply fixes ordinary drift, reconciles once and validates only se
       .map(({ args }) => args),
     [["plugin", "build", join(f.root, names[0])]],
   );
-  assert.match(result.report.diff, /reconciled root lock/);
-  assert.match(result.report.diff, /0\.6\.104/);
+  assert.match(result.report.diff, /reconciled root lock/u);
+  assert.match(result.report.diff, /0\.6\.104/u);
   assert.equal(
-    JSON.parse(readFileSync(join(f.home, "review evidence/summary.json"), "utf8")).passed,
+    JSON.parse(readFileSync(join(f.home, "review evidence/summary.json"), "utf-8")).passed,
     true,
   );
   f.preserved();
@@ -503,7 +504,7 @@ test("multiple selections are all projected and admitted before any real writes"
   f.commit();
   const result = f.run(f.apply(["--package", names[1]]));
   assert.equal(result.status, 1);
-  assert.match(result.report.error, /engine.*bbPluginSdk/i);
+  assert.match(result.report.error, /engine.*bbPluginSdk/iu);
   assert.equal(f.git("status", "--porcelain"), "");
   assert.equal(
     f
@@ -519,9 +520,9 @@ test("multiple selections are all projected and admitted before any real writes"
 });
 
 for (const [options, message] of [
-  [{ bb: "0.49.0" }, /engine.*bb/i],
-  [{ diagnostic: "SDK API is incompatible" }, /projection/i],
-  [{ unrelated: true }, /unrelated|engines/i],
+  [{ bb: "0.49.0" }, /engine.*bb/iu],
+  [{ diagnostic: "SDK API is incompatible" }, /projection/iu],
+  [{ unrelated: true }, /unrelated|engines/iu],
 ]) {
   test(`preflight blocks without writes for ${JSON.stringify(options)}`, (t) => {
     const f = fixture(t);
@@ -552,7 +553,7 @@ for (const input of ["sentinel", "tsconfig"]) {
     f.commit();
     const result = f.run(["align", "--package", names[0]]);
     assert.equal(result.status, 1);
-    assert.match(result.report.error, /projection/i);
+    assert.match(result.report.error, /projection/iu);
     assert.equal(result.report.projections[0].official.exitCode, 33);
     assert.equal(
       result.report.projections[0].official.stderr,
@@ -574,7 +575,7 @@ for (const [options, failed, changed] of [
     const f = fixture(t);
     const result = f.run(f.apply(), options);
     assert.equal(result.status, 1);
-    assert.match(result.report.error, /failed/i);
+    assert.match(result.report.error, /failed/iu);
     const index = result.report.stages.findIndex(({ id }) => id === failed);
     assert.notEqual(index, -1);
     assert.equal(result.report.stages[index].status, "failed");
@@ -652,12 +653,12 @@ for (const dirty of ["tracked", "untracked", "git-operation"]) {
       writeFileSync(join(f.root, "untracked.txt"), "keep untracked data\n");
     }
     if (dirty === "git-operation") {
-      writeFileSync(join(f.root, ".git/MERGE_HEAD"), f.git("rev-parse", "HEAD") + "\n");
+      writeFileSync(join(f.root, ".git/MERGE_HEAD"), `${f.git("rev-parse", "HEAD")}\n`);
     }
     const before = f.git("status", "--porcelain");
     const result = f.run(f.apply());
     assert.equal(result.status, 1);
-    assert.match(result.report.error, /clean|Git operation/i);
+    assert.match(result.report.error, /clean|Git operation/iu);
     assert.equal(f.git("status", "--porcelain"), before);
     assert.equal(f.read("bun.lock"), "original root lock\n");
     assert.equal(
@@ -680,19 +681,19 @@ test("all-worktree audit reports dirty and missing worktrees but apply leaves th
   f.git("worktree", "add", "--quiet", "--detach", missing, "HEAD");
   rmSync(missing, { recursive: true });
   writeFileSync(join(other, "tasks.json"), "other thread work\n");
-  const otherManifest = readFileSync(join(other, names[0], "package.json"), "utf8");
+  const otherManifest = readFileSync(join(other, names[0], "package.json"), "utf-8");
   const audit = f.run(["audit", "--all-worktrees"]);
   assert.equal(audit.status, 1);
   assert.equal(audit.report.checkouts.length, 3);
   assert.equal(audit.report.checkouts.find(({ path }) => path === other).dirty, true);
-  assert.match(audit.report.checkouts.find(({ path }) => path === missing).error, /ENOENT/);
+  assert.match(audit.report.checkouts.find(({ path }) => path === missing).error, /ENOENT/u);
   success(f.run(f.apply()));
-  assert.equal(readFileSync(join(other, names[0], "package.json"), "utf8"), otherManifest);
-  assert.equal(readFileSync(join(other, "bun.lock"), "utf8"), "original root lock\n");
-  assert.equal(readFileSync(join(other, "tasks.json"), "utf8"), "other thread work\n");
+  assert.equal(readFileSync(join(other, names[0], "package.json"), "utf-8"), otherManifest);
+  assert.equal(readFileSync(join(other, "bun.lock"), "utf-8"), "original root lock\n");
+  assert.equal(readFileSync(join(other, "tasks.json"), "utf-8"), "other thread work\n");
   const foreign = f.run(f.apply(), {}, other);
   assert.equal(foreign.status, 1);
-  assert.match(foreign.report.error, /current|owned/i);
+  assert.match(foreign.report.error, /current|owned/iu);
   f.preserved();
 });
 
@@ -726,7 +727,7 @@ test("missing required engine range blocks before writes", (t) => {
   f.commit();
   const result = f.run(f.apply());
   assert.equal(result.status, 1);
-  assert.match(result.report.error, /engine bb/);
+  assert.match(result.report.error, /engine bb/u);
   assert.equal(f.git("status", "--porcelain"), "");
   f.preserved();
 });
@@ -806,9 +807,9 @@ test("apply rejects evidence inside any checkout and preserves existing evidence
       evidence,
     ]);
     assert.equal(result.status, 1);
-    assert.match(result.report.error, /outside|new directory/);
+    assert.match(result.report.error, /outside|new directory/u);
   }
-  assert.equal(readFileSync(join(existing, "keep"), "utf8"), "retain evidence\n");
+  assert.equal(readFileSync(join(existing, "keep"), "utf-8"), "retain evidence\n");
   assert.equal(f.git("status", "--porcelain"), "");
   f.preserved();
 });
@@ -846,7 +847,7 @@ test("legacy worktree audit retains dirty identity and pin diagnostics without w
       [names[1], names[1]],
     ],
   );
-  const observed = checkout.packages[0];
+  const [observed] = checkout.packages;
   assert.equal(observed.committed.sdk, "0.6.15");
   assert.equal(observed.declarations.sdk, "0.6.15");
   assert.equal(observed.status, "needs-attention");
@@ -858,8 +859,8 @@ test("legacy worktree audit retains dirty identity and pin diagnostics without w
   );
   assert.equal(f.git("-C", other, "diff", "--binary"), before);
   assert.equal(f.git("-C", other, "status", "--porcelain=v1", "--untracked-files=all"), status);
-  assert.equal(readFileSync(join(other, "untracked.txt"), "utf8"), "legacy untracked work\n");
-  assert.equal(readFileSync(join(other, "bun.lock"), "utf8"), "original root lock\n");
+  assert.equal(readFileSync(join(other, "untracked.txt"), "utf-8"), "legacy untracked work\n");
+  assert.equal(readFileSync(join(other, "bun.lock"), "utf-8"), "original root lock\n");
   assert.equal(f.git("status", "--porcelain"), "");
   assert.equal(
     f
@@ -880,7 +881,7 @@ test("legacy root refuses preview and apply before synchronization or dependency
   for (const args of [["align", "--package", names[0]], f.apply()]) {
     const result = f.run(args);
     assert.equal(result.status, 1);
-    assert.match(result.report.error, /Missing workspaces/);
+    assert.match(result.report.error, /Missing workspaces/u);
     assert.deepEqual(result.report.projections, []);
     assert.deepEqual(result.report.stages, []);
   }
@@ -910,7 +911,7 @@ for (const server of [undefined, 42]) {
     f.commit();
     const result = f.run(f.apply());
     assert.equal(result.status, 1);
-    assert.match(result.report.error, /Official projection failed/);
+    assert.match(result.report.error, /Official projection failed/u);
     assert.equal(result.report.checkouts[0].packages[0].official.exitCode, 32);
     assert.equal(result.report.projections[0].official.exitCode, 32);
     assert.equal(
@@ -946,7 +947,7 @@ test("audit reports malformed declared workspaces instead of assuming the legacy
   }
   assert.deepEqual(
     f.trace().map(({ command, args }) => [command, args]),
-    Array(5).fill(["bb", ["--version"]]),
+    Array.from({ length: 5 }, () => ["bb", ["--version"]]),
   );
   assert.equal(f.read("bun.lock"), "original root lock\n");
   f.preserved();

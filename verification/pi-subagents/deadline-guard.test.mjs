@@ -10,12 +10,12 @@ import {
 const plan = () => ({
   approvalReference: "AAAAAAAAAAAAAAAAAAAAAAAAAA",
   caseKind: "native",
-  limitMs: 100000,
+  limitMs: 100_000,
   ownerThreadId: "thr_owner",
-  phaseDeadlineMs: 200000,
+  phaseDeadlineMs: 200_000,
   phaseStartedAtMs: 500,
   startedAtMs: 1000,
-  stopReserveMs: 30000,
+  stopReserveMs: 30_000,
   threadId: "thr_owned",
 });
 const scope = {
@@ -81,10 +81,10 @@ test("binding rejects wrong thread, session, run, item and generation", () => {
 });
 
 test("time spent before arming remains part of the action window", () => {
-  assert.equal(validatePlan(plan(), 2000), 99000);
+  assert.equal(validatePlan(plan(), 2000), 99_000);
   for (const overrides of [
     { approvalReference: "" },
-    { phaseDeadlineMs: 99999 },
+    { phaseDeadlineMs: 99_999 },
     { startedAtMs: 3000 },
     { phaseStartedAtMs: 1001 },
     { stopReserveMs: 0 },
@@ -92,7 +92,7 @@ test("time spent before arming remains part of the action window", () => {
   ]) {
     assert.throws(() => validatePlan({ ...plan(), ...overrides }, 2000));
   }
-  assert.throws(() => validatePlan(plan(), 101000));
+  assert.throws(() => validatePlan(plan(), 101_000));
 });
 
 test("only the named queued message can be deleted before owned stopping", async () => {
@@ -121,7 +121,7 @@ test("idle control completion requires its own eligible release receipt", () => 
       sessions: [
         {
           environmentId: scope.environmentId,
-          idleForMs: 1800000,
+          idleForMs: 1_800_000,
           providerId: "pi-subagents",
           threadId: p.threadId,
         },

@@ -25,7 +25,7 @@ export const registerWebhookSettings = function registerWebhookSettings(
   bb.rpc.register(webhookRpcContract, {
     async addWebhook(input) {
       const parsed = addInput.safeParse(input);
-      if (!parsed.success || !/^https:\/\//i.test(parsed.data.url)) {
+      if (!parsed.success || !/^[Hh][Tt][Tt][Pp][Ss]:\/\//u.test(parsed.data.url)) {
         return failure("invalid_input");
       }
       const { scope, ...secret } = parsed.data;

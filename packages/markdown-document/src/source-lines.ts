@@ -19,7 +19,7 @@ export const createSourceLines = function createSourceLines(text: string): Sourc
       return indexed;
     }
     const result: string[] = [];
-    const pattern = /([^\r\n]*)(\r\n|\r|\n|$)/g;
+    const pattern = /(?<line>[^\r\n]*)(?<ending>\r\n|\r|\n|$)/gu;
     for (;;) {
       const match = pattern.exec(text);
       if (!match) {

@@ -114,7 +114,7 @@ export const useExpandedTasks = function useExpandedTasks(
   );
   const toggle = useCallback(
     (entry: ListTreeEntry) => {
-      const id = entry.task.id;
+      const { id } = entry.task;
       if (filterKey === null) {
         const next = new Set(saved);
         if (next.has(id)) {

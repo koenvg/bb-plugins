@@ -19,21 +19,24 @@ const policyFixture = function policyFixture(kind: DispatchPolicy) {
     ),
   }));
   const permissions = { localFragments: true, openExternal: open };
-  const policy: DestinationPolicy =
-    kind === "delegated"
-      ? { kind, resolve }
-      : kind === "attachment"
-        ? { kind, ...permissions }
-        : {
-            ...permissions,
-            activateSource: activate,
-            binding: {
-              documentPath: "/root/reports/current.md",
-              host: "fixture-host",
-              root: "/root",
-            },
-            kind,
-          };
+  const policy: DestinationPolicy = (() => {
+    if (kind === "delegated") {
+      return { kind, resolve };
+    }
+    if (kind === "attachment") {
+      return { kind, ...permissions };
+    }
+    return {
+      ...permissions,
+      activateSource: activate,
+      binding: {
+        documentPath: "/root/reports/current.md",
+        host: "fixture-host",
+        root: "/root",
+      },
+      kind,
+    };
+  })();
   return { activate, open, policy, resolve };
 };
 
@@ -67,12 +70,10 @@ describe.each(["attachment", "bound-source", "delegated"] as const)("%s safety g
 
   it("bounds external links while preserving local navigation after the request budget", () => {
     const model = createDocumentModel(
-      "# Target\n\n" +
-        Array.from(
-          { length: 140 },
-          (_, index) => `[link${index}](https://example.org/note${index})`,
-        ).join("\n\n") +
-        "\n\n[local](#target)",
+      `# Target\n\n${Array.from(
+        { length: 140 },
+        (_, index) => `[link${index}](https://example.org/note${index})`,
+      ).join("\n\n")}\n\n[local](#target)`,
       "external-budget",
     );
     const { policy, open, activate, resolve } = policyFixture(kind);
@@ -89,7 +90,7 @@ describe.each(["attachment", "bound-source", "delegated"] as const)("%s safety g
       expect(label.tagName).toBe("SPAN");
       fireEvent.click(label);
     }
-    expect(screen.getByRole("link", { name: "local" }).getAttribute("href")).toMatch(/^#/);
+    expect(screen.getByRole("link", { name: "local" }).getAttribute("href")).toMatch(/^#/u);
     expect(open).not.toHaveBeenCalled();
     expect(activate).not.toHaveBeenCalled();
     expect(resolve).toHaveBeenCalledTimes(kind === "delegated" ? 128 : 0);

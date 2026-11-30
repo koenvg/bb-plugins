@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { EventEmitter } from "node:events";
 import { createHash } from "node:crypto";
 import { openSweepLog } from "./sweep-log.mjs";
 
@@ -33,9 +32,7 @@ const fixture = function fixture(t) {
   const callbacks = new Map();
   const watch = (name, onChange) => {
     callbacks.set(name, onChange);
-    const handle = new EventEmitter();
-    handle.close = () => callbacks.delete(name);
-    return handle;
+    return { close: () => callbacks.delete(name), on() {} };
   };
   t.after(() => fs.rmSync(directory, { force: true, recursive: true }));
   return { directory, file, notify: (name) => callbacks.get(directory)?.("change", name), watch };
@@ -53,7 +50,7 @@ test("an append is read when the directory notification names the directory, not
   t.after(observer.close);
   const expected = release();
   const raw = JSON.stringify(expected);
-  fs.appendFileSync(f.file, raw + "\n");
+  fs.appendFileSync(f.file, `${raw}\n`);
   // This hint occurred in the isolated macOS probe. It must not filter out an append.
   f.notify(path.basename(f.directory));
   const receipt = await observer.receipt;
@@ -73,8 +70,8 @@ test("a release line above the byte bound fails instead of capturing an unbounde
     watch: f.watch,
   });
   t.after(observer.close);
-  const rejected = assert.rejects(observer.receipt, /SWEEP_LOG_LINE_LIMIT/);
-  fs.appendFileSync(f.file, JSON.stringify({ ...release(), note: "x".repeat(32_768) }) + "\n");
+  const rejected = assert.rejects(observer.receipt, /SWEEP_LOG_LINE_LIMIT/u);
+  fs.appendFileSync(f.file, `${JSON.stringify({ ...release(), note: "x".repeat(32_768) })}\n`);
   f.notify(undefined);
   await rejected;
 });
@@ -89,12 +86,12 @@ test("invalid UTF-8 cannot change original log bytes into a different positive r
     watch: f.watch,
   });
   t.after(observer.close);
-  const rejected = assert.rejects(observer.receipt, /INVALID_SWEEP_LOG_LINE/);
+  const rejected = assert.rejects(observer.receipt, /INVALID_SWEEP_LOG_LINE/u);
   const raw = JSON.stringify({ ...release(), note: "broken-byte" });
   const parts = raw.split("broken-byte");
   fs.appendFileSync(
     f.file,
-    Buffer.concat([Buffer.from(parts[0]), Buffer.from([0xff]), Buffer.from(parts[1] + "\n")]),
+    Buffer.concat([Buffer.from(parts[0]), Buffer.from([0xff]), Buffer.from(`${parts[1]}\n`)]),
   );
   f.notify(undefined);
   await rejected;
@@ -110,10 +107,10 @@ test("a log which releases the target cannot be used as a retention witness", as
     watch: f.watch,
   });
   t.after(observer.close);
-  const rejected = assert.rejects(observer.receipt, /SWEEP_TARGET_RELEASED/);
+  const rejected = assert.rejects(observer.receipt, /SWEEP_TARGET_RELEASED/u);
   const log = release();
   log.sessions.push({ ...log.sessions[0], threadId: "thr_target" });
-  fs.appendFileSync(f.file, JSON.stringify(log) + "\n");
+  fs.appendFileSync(f.file, `${JSON.stringify(log)}\n`);
   f.notify(undefined);
   await rejected;
 });
@@ -129,7 +126,7 @@ test("split UTF-8 and an incomplete line wait for the final newline", async (t) 
   });
   t.after(observer.close);
   const expected = { ...release(), note: "é😀" };
-  const bytes = Buffer.from(JSON.stringify(expected) + "\n");
+  const bytes = Buffer.from(`${JSON.stringify(expected)}\n`);
   const split = bytes.indexOf(Buffer.from("é")) + 1;
   fs.appendFileSync(f.file, bytes.subarray(0, split));
   f.notify(undefined);
@@ -150,7 +147,7 @@ test("split UTF-8 and an incomplete line wait for the final newline", async (t) 
   f.notify(undefined);
   const receipt = await observer.receipt;
   assert.deepEqual(receipt.log, expected);
-  assert.deepEqual(Buffer.from(receipt.raw, "utf8"), bytes.subarray(0, -1));
+  assert.deepEqual(Buffer.from(receipt.raw, "utf-8"), bytes.subarray(0, -1));
   assert.equal(
     receipt.source.sha256,
     createHash("sha256").update(bytes.subarray(0, -1)).digest("hex"),
@@ -173,7 +170,7 @@ for (const change of ["replace", "truncate"]) {
       fs.renameSync(f.file, path.join(f.directory, "old-unselected.log"));
     }
     const expected = release();
-    fs.writeFileSync(f.file, JSON.stringify(expected) + "\n");
+    fs.writeFileSync(f.file, `${JSON.stringify(expected)}\n`);
     f.notify(undefined);
     const result = await observer.receipt;
     assert.deepEqual(result.log, expected);
@@ -197,7 +194,7 @@ test("wrong scope, provider, stale time and duplicate notifications do not borro
     { ...release(), sessions: [{ ...release().sessions[0], threadId: "thr_foreign" }] },
     { ...release(), sessions: [{ ...release().sessions[0], providerId: "pi" }] },
   ];
-  fs.appendFileSync(f.file, [...other, expected].map(JSON.stringify).join("\n") + "\n");
+  fs.appendFileSync(f.file, `${[...other, expected].map(JSON.stringify).join("\n")}\n`);
   f.notify(undefined);
   f.notify("unrelated");
   f.notify(undefined);
@@ -208,7 +205,7 @@ test("wrong scope, provider, stale time and duplicate notifications do not borro
 test("startup reads a bounded pre-existing positive line instead of waiting for another event", async (t) => {
   const f = fixture(t);
   const expected = release();
-  fs.writeFileSync(f.file, JSON.stringify(expected) + "\n");
+  fs.writeFileSync(f.file, `${JSON.stringify(expected)}\n`);
   const observer = await openSweepLog({
     afterMs: 0,
     directory: f.directory,
@@ -231,8 +228,8 @@ test("missing notifications time out as unproved without an elapsed-time sweep i
     watch: f.watch,
   });
   t.after(observer.close);
-  fs.appendFileSync(f.file, JSON.stringify(release()) + "\n");
-  await assert.rejects(observer.receipt, /SWEEP_LOG_TIMEOUT/);
+  fs.appendFileSync(f.file, `${JSON.stringify(release())}\n`);
+  await assert.rejects(observer.receipt, /SWEEP_LOG_TIMEOUT/u);
 });
 
 test("the real Node watcher captures one isolated append with no BB or model process", async (t) => {
@@ -245,7 +242,7 @@ test("the real Node watcher captures one isolated append with no BB or model pro
   });
   t.after(observer.close);
   const expected = release();
-  fs.appendFileSync(f.file, JSON.stringify(expected) + "\n");
+  fs.appendFileSync(f.file, `${JSON.stringify(expected)}\n`);
   const result = await observer.receipt;
   assert.deepEqual(result.log, expected);
 });
@@ -262,13 +259,13 @@ test("a non-regular log fails before opening a blocking pipe", async (t) => {
     watch: f.watch,
   });
   t.after(observer.close);
-  await assert.rejects(observer.receipt, /INVALID_SWEEP_LOG_SOURCE/);
+  await assert.rejects(observer.receipt, /INVALID_SWEEP_LOG_SOURCE/u);
 });
 
 test("a symlinked log directory cannot authenticate a file from another location", async (t) => {
   const f = fixture(t);
-  fs.writeFileSync(f.file, JSON.stringify(release()) + "\n");
-  const link = f.directory + "-link";
+  fs.writeFileSync(f.file, `${JSON.stringify(release())}\n`);
+  const link = `${f.directory}-link`;
   fs.symlinkSync(f.directory, link);
   t.after(() => fs.unlinkSync(link));
   const observer = await openSweepLog({
@@ -279,7 +276,7 @@ test("a symlinked log directory cannot authenticate a file from another location
     watch: f.watch,
   });
   t.after(observer.close);
-  await assert.rejects(observer.receipt, /INVALID_SWEEP_LOG_SOURCE/);
+  await assert.rejects(observer.receipt, /INVALID_SWEEP_LOG_SOURCE/u);
 });
 
 test("truncate and regrow on the same inode cannot concatenate an old partial frame with a new release", async (t) => {
@@ -294,7 +291,7 @@ test("truncate and regrow on the same inode cannot concatenate an old partial fr
   });
   t.after(observer.close);
   const expected = release();
-  fs.writeFileSync(f.file, JSON.stringify(expected) + "\n");
+  fs.writeFileSync(f.file, `${JSON.stringify(expected)}\n`);
   f.notify(undefined);
   const result = await observer.receipt;
   assert.deepEqual(result.log, expected);
@@ -309,7 +306,7 @@ for (const defect of ["malformed", "duplicate-control", "too-many-files", "too-l
     if (defect === "duplicate-control") {
       const log = release();
       log.sessions.push(log.sessions[0]);
-      fs.writeFileSync(f.file, JSON.stringify(log) + "\n");
+      fs.writeFileSync(f.file, `${JSON.stringify(log)}\n`);
     }
     if (defect === "too-many-files") {
       for (let i = 0; i < 33; i += 1) {
@@ -328,7 +325,7 @@ for (const defect of ["malformed", "duplicate-control", "too-many-files", "too-l
     });
     t.after(observer.close);
     await assert.rejects(observer.receipt, (error) =>
-      /^(INVALID_SWEEP_LOG_LINE|SWEEP_LOG_FILE_LIMIT|SWEEP_LOG_BYTE_LIMIT)$/.test(error.message),
+      /^(?:INVALID_SWEEP_LOG_LINE|SWEEP_LOG_FILE_LIMIT|SWEEP_LOG_BYTE_LIMIT)$/u.test(error.message),
     );
   });
 }
@@ -340,7 +337,7 @@ test("an append during file-watch setup is read without a later notification", a
   const watch = (name, onChange) => {
     if (name === f.file && !appended) {
       appended = true;
-      fs.appendFileSync(f.file, JSON.stringify(expected) + "\n");
+      fs.appendFileSync(f.file, `${JSON.stringify(expected)}\n`);
     }
     return f.watch(name, onChange);
   };
@@ -371,7 +368,7 @@ test("a BOM-prefixed release is rejected rather than hashed as different bytes",
     watch: f.watch,
   });
   t.after(observer.close);
-  await assert.rejects(observer.receipt, /INVALID_SWEEP_LOG_LINE/);
+  await assert.rejects(observer.receipt, /INVALID_SWEEP_LOG_LINE/u);
 });
 
 for (const replacement of ["symlink", "different-directory"]) {
@@ -386,7 +383,7 @@ for (const replacement of ["symlink", "different-directory"]) {
       watch: f.watch,
     });
     t.after(observer.close);
-    const old = f.directory + "-original";
+    const old = `${f.directory}-original`;
     fs.renameSync(f.directory, old);
     t.after(() => fs.rmSync(old, { force: true, recursive: true }));
     if (replacement === "symlink") {
@@ -394,8 +391,8 @@ for (const replacement of ["symlink", "different-directory"]) {
     } else {
       fs.mkdirSync(f.directory);
     }
-    fs.writeFileSync(f.file, JSON.stringify(release()) + "\n");
+    fs.writeFileSync(f.file, `${JSON.stringify(release())}\n`);
     f.notify(undefined);
-    await assert.rejects(observer.receipt, /INVALID_SWEEP_LOG_SOURCE/);
+    await assert.rejects(observer.receipt, /INVALID_SWEEP_LOG_SOURCE/u);
   });
 }

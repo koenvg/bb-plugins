@@ -67,7 +67,8 @@ export const useListTaskEdits = function useListTaskEdits(
 
   const edit = useCallback(
     (task: Task, patch: TaskEdit) => {
-      const gen = (genRef.current += 1);
+      genRef.current += 1;
+      const gen = genRef.current;
       store.update((prev) => beginEdit(prev, task.id, patch, gen));
 
       void rpc.call("updateTask", { taskId: task.id, ...patch }).then(

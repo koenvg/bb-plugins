@@ -51,16 +51,21 @@ window.fetch = async (input, init) => {
     ) {
       return new Response("", { status: 500 });
     }
-    const source =
-      mode === "empty"
-        ? ""
-        : mode === "dense-raw"
-          ? "\n".repeat(30_000)
-          : mode === "navigation"
-            ? navigationDocument(location.origin)
-            : parity
-              ? parityReport
-              : text;
+    const source = (() => {
+      if (mode === "empty") {
+        return "";
+      }
+      if (mode === "dense-raw") {
+        return "\n".repeat(30_000);
+      }
+      if (mode === "navigation") {
+        return navigationDocument(location.origin);
+      }
+      if (parity) {
+        return parityReport;
+      }
+      return text;
+    })();
     return Response.json({
       attachmentId: attachment.id,
       byteSize: new TextEncoder().encode(source).length,

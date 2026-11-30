@@ -44,7 +44,7 @@ export const PRIORITY_MENU_ORDER: readonly TaskPriority[] = [
 ];
 
 export const statusForShortcut = function statusForShortcut(key: string): TaskStatus | null {
-  if (!/^[0-9]$/.test(key)) {
+  if (!/^[0-9]$/u.test(key)) {
     return null;
   }
   const index = Number(key) - 1;
@@ -52,7 +52,7 @@ export const statusForShortcut = function statusForShortcut(key: string): TaskSt
 };
 
 export const priorityForShortcut = function priorityForShortcut(key: string): TaskPriority | null {
-  if (!/^[0-9]$/.test(key)) {
+  if (!/^[0-9]$/u.test(key)) {
     return null;
   }
   const index = Number(key);
@@ -266,7 +266,7 @@ export const PriorityEditor = ({
   );
 };
 
-const TaskContextMenuContents = memo(function TaskContextMenuContents({
+const TaskContextMenuContentsImpl = ({
   task,
   onEdit,
   projectLabels,
@@ -276,7 +276,7 @@ const TaskContextMenuContents = memo(function TaskContextMenuContents({
   onEdit: EditFn;
   projectLabels: readonly Label[];
   referenceDate: string;
-}) {
+}) => {
   const toggleLabel = (labelId: string) => {
     const labelIds = task.labelIds.includes(labelId)
       ? task.labelIds.filter((id) => id !== labelId)
@@ -362,7 +362,7 @@ const TaskContextMenuContents = memo(function TaskContextMenuContents({
               </ContextMenuItem>
             );
           })}
-          {task.dueDate !== null ? (
+          {task.dueDate === null ? null : (
             <>
               <ContextMenuSeparator />
               <ContextMenuItem onSelect={() => onEdit(task, { dueDate: null })}>
@@ -370,7 +370,7 @@ const TaskContextMenuContents = memo(function TaskContextMenuContents({
                 <span>No due date</span>
               </ContextMenuItem>
             </>
-          ) : null}
+          )}
         </ContextMenuSubContent>
       </ContextMenuSub>
 
@@ -401,7 +401,9 @@ const TaskContextMenuContents = memo(function TaskContextMenuContents({
       ) : null}
     </ContextMenuContent>
   );
-});
+};
+
+const TaskContextMenuContents = memo(TaskContextMenuContentsImpl);
 
 export const TaskContextMenu = ({
   task,

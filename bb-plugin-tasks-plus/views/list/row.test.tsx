@@ -148,11 +148,11 @@ describe("inline row editing", () => {
 
     fireEvent.click(
       within(row).getByRole("button", {
-        name: /Change status, currently Todo/,
+        name: /Change status, currently Todo/u,
       }),
     );
     const drawer = await slot.findByRole("dialog", { name: "Change status" });
-    fireEvent.click(await within(drawer).findByRole("menuitem", { name: /Done/ }));
+    fireEvent.click(await within(drawer).findByRole("menuitem", { name: /Done/u }));
 
     await waitFor(() =>
       expect(
@@ -168,7 +168,7 @@ describe("inline row editing", () => {
           slot.container.querySelector('[data-task-key="TSK-1"]') ??
             missingValue("Expected a non-null value"),
         ).getByRole("button", {
-          name: /Change status, currently Done/,
+          name: /Change status, currently Done/u,
         }),
       ).toBeTruthy(),
     );
@@ -180,11 +180,11 @@ describe("inline row editing", () => {
 
     fireEvent.click(
       within(row).getByRole("button", {
-        name: /Set priority, currently No priority/,
+        name: /Set priority, currently No priority/u,
       }),
     );
     const drawer = await slot.findByRole("dialog", { name: "Set priority" });
-    fireEvent.click(await within(drawer).findByRole("menuitem", { name: /Urgent/ }));
+    fireEvent.click(await within(drawer).findByRole("menuitem", { name: /Urgent/u }));
 
     await waitFor(() =>
       expect(
@@ -201,7 +201,7 @@ describe("inline row editing", () => {
           slot.container.querySelector('[data-task-key="TSK-1"]') ??
             missingValue("Expected a non-null value"),
         ).getByRole("button", {
-          name: /currently Urgent/,
+          name: /currently Urgent/u,
         }),
       ).toBeTruthy(),
     );
@@ -218,11 +218,11 @@ describe("inline row editing", () => {
 
     fireEvent.click(
       within(row).getByRole("button", {
-        name: /Change status, currently Todo/,
+        name: /Change status, currently Todo/u,
       }),
     );
     const drawer = await slot.findByRole("dialog", { name: "Change status" });
-    fireEvent.click(await within(drawer).findByRole("menuitem", { name: /Done/ }));
+    fireEvent.click(await within(drawer).findByRole("menuitem", { name: /Done/u }));
 
     await slot.findByText("Server rejected it");
     await waitFor(() =>
@@ -231,7 +231,7 @@ describe("inline row editing", () => {
           slot.container.querySelector('[data-task-key="TSK-1"]') ??
             missingValue("Expected a non-null value"),
         ).getByRole("button", {
-          name: /Change status, currently Todo/,
+          name: /Change status, currently Todo/u,
         }),
       ).toBeTruthy(),
     );
@@ -243,11 +243,11 @@ describe("inline row editing", () => {
 
     fireEvent.click(
       within(row).getByRole("button", {
-        name: /Change status, currently Todo/,
+        name: /Change status, currently Todo/u,
       }),
     );
     const drawer = await slot.findByRole("dialog", { name: "Change status" });
-    fireEvent.click(await within(drawer).findByRole("menuitem", { name: /Todo/ }));
+    fireEvent.click(await within(drawer).findByRole("menuitem", { name: /Todo/u }));
 
     await waitFor(() => expect(slot.queryByRole("dialog")).toBeNull());
     expect(slot.rpcCalls.some((call) => call.method === "updateTask")).toBe(false);

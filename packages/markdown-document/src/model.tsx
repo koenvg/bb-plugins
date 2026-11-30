@@ -61,7 +61,7 @@ const scopeGeneratedIds = function scopeGeneratedIds(tree: Root, namespace: stri
     }
   });
   visit(tree, "element", (node) => {
-    const properties = node.properties;
+    const { properties } = node;
     if (properties.id) {
       properties.id = ids.get(String(properties.id));
     }
@@ -71,7 +71,7 @@ const scopeGeneratedIds = function scopeGeneratedIds(tree: Root, namespace: stri
         : String(properties.ariaDescribedBy).split(" ");
       properties.ariaDescribedBy = references.map((id) => ids.get(String(id)) ?? id);
     }
-    const href = properties.href;
+    const { href } = properties;
     if (
       typeof href === "string" &&
       href.startsWith("#") &&
@@ -93,7 +93,7 @@ export const createDocumentModel = function createDocumentModel(
   const fragments = new Map<string, string>();
   const used = new Map<string, number>();
   const legacySlugger = new GithubSlugger();
-  const scope = `${namespace.replace(/[^\w-]/g, "-")}-${(modelSequence += 1)}`;
+  const scope = `${namespace.replaceAll(/[^\w-]/gu, (unit) => "-".repeat(unit.length))}-${(modelSequence += 1)}`;
   const requests: DestinationRequest[] = [];
   const requested = new Set<string>();
   const fragmentTarget = (fragment: string) => {
@@ -127,7 +127,7 @@ export const createDocumentModel = function createDocumentModel(
           aria-label={imageLink ? undefined : label}
         >
           {imageLink
-            ? `Open linked destination: ${headingText(node).replace(/\s+/gu, " ").trim() || "Image"}`
+            ? `Open linked destination: ${headingText(node).replaceAll(/\s+/gu, " ").trim() || "Image"}`
             : children}
         </DestinationLink>
       );
@@ -158,12 +158,15 @@ export const createDocumentModel = function createDocumentModel(
         if (node.properties.id) {
           node.properties.tabIndex = -1;
         }
-        const url =
-          node.tagName === "a"
-            ? node.properties.href
-            : node.tagName === "img"
-              ? node.properties.src
-              : null;
+        const url = (() => {
+          if (node.tagName === "a") {
+            return node.properties.href;
+          }
+          if (node.tagName === "img") {
+            return node.properties.src;
+          }
+          return null;
+        })();
         if (
           typeof url === "string" &&
           !url.startsWith("#") &&
@@ -182,15 +185,15 @@ export const createDocumentModel = function createDocumentModel(
         }
         // Only source-backed headings belong in the document outline. The parser
         // also emits a positionless accessibility label for used footnotes.
-        if (!/^h[1-6]$/.test(node.tagName) || !node.position) {
+        if (!/^h[1-6]$/u.test(node.tagName) || !node.position) {
           return;
         }
-        const label = headingText(node).normalize("NFC").replace(/\s+/gu, " ").trim();
+        const label = headingText(node).normalize("NFC").replaceAll(/\s+/gu, " ").trim();
         const base =
           label
             .toLowerCase()
-            .replace(/[^\p{L}\p{N}\p{M}_\s-]/gu, "")
-            .replace(/\s+/gu, "-") || "section";
+            .replaceAll(/[^\p{L}\p{N}\p{M}_\s-]/gu, "")
+            .replaceAll(/\s+/gu, "-") || "section";
         let fragment = base;
         let suffix = used.get(base) ?? 1;
         while (used.has(fragment)) {

@@ -273,17 +273,19 @@ it.each([
       },
     );
     const link = await slot.findByRole("link", {
-      name: /Open GitHub PR acme\/bb #42/,
+      name: /Open GitHub PR acme\/bb #42/u,
     });
     expect(link.textContent?.includes("Ready to merge")).toBe(ready);
-    expect(slot.getByRole("button", { name: /Change status, currently In Review/ })).toBeTruthy();
-    expect(slot.getByRole("button", { name: /Threads for/ }).textContent).toContain("All archived");
-    expect(slot.getByRole("button", { name: /Threads for/ }).textContent).toContain("2 Failed");
-    fireEvent.click(slot.getByRole("button", { name: /PR details/ }));
+    expect(slot.getByRole("button", { name: /Change status, currently In Review/u })).toBeTruthy();
+    expect(slot.getByRole("button", { name: /Threads for/u }).textContent).toContain(
+      "All archived",
+    );
+    expect(slot.getByRole("button", { name: /Threads for/u }).textContent).toContain("2 Failed");
+    fireEvent.click(slot.getByRole("button", { name: /PR details/u }));
     const dialog = await slot.findByRole("dialog", {
       name: `PRs for ${task.key}`,
     });
-    expect(within(dialog).getAllByRole("link", { name: /Open thread/ })).toHaveLength(2);
+    expect(within(dialog).getAllByRole("link", { name: /Open thread/u })).toHaveLength(2);
     if (integration === "absent") {
       expect(dialog.textContent).toContain("GitHub Insight is not installed");
     }
@@ -358,24 +360,33 @@ it.each(["all", "project", "active"])(
     const slot = renderSlot(
       app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
       {
-        subPath: scope === "project" ? project.id : scope === "active" ? "active" : "all",
+        subPath: (() => {
+          if (scope === "project") {
+            return project.id;
+          }
+          if (scope === "active") {
+            return "active";
+          }
+          return "all";
+        })(),
       },
       { rpc },
     );
     const childControl = await slot.findByRole("button", {
-      name: new RegExp(`PR details for ${child.key}`),
+      name: new RegExp(`PR details for ${child.key}`, "u"),
     });
     const childRow =
-      childControl.closest("[data-task-key]") ?? missingValue("Expected a non-null value");
+      childControl.closest<HTMLElement>("[data-task-key]") ??
+      missingValue("Expected a non-null value");
     const parentRow =
       slot
-        .getByRole("button", { name: new RegExp(`PR details for ${task.key}`) })
-        .closest("[data-task-key]") ?? missingValue("Expected a non-null value");
-    expect(parentRow.getAttribute("data-dimmed")).toBe("true");
-    expect(childRow.getAttribute("data-dimmed")).toBeNull();
+        .getByRole("button", { name: new RegExp(`PR details for ${task.key}`, "u") })
+        .closest<HTMLElement>("[data-task-key]") ?? missingValue("Expected a non-null value");
+    expect(parentRow.dataset.dimmed).toBe("true");
+    expect(childRow.dataset.dimmed).toBeUndefined();
     for (const row of [parentRow, childRow]) {
       expect(
-        within(row as HTMLElement).getByRole("link", { name: /Open GitHub PR/ }).textContent,
+        within(row as HTMLElement).getByRole("link", { name: /Open GitHub PR/u }).textContent,
       ).toContain("Conflicts");
     }
     fireEvent.click(childControl);
@@ -390,7 +401,7 @@ it.each(["all", "project", "active"])(
     await waitFor(() => expect(document.activeElement).toBe(childControl));
     expect(
       slot.inspection.rpcCalls.filter((c) =>
-        /listComments|listAttachments|update|archive|merge|review/i.test(c.method),
+        /listComments|listAttachments|update|archive|merge|review/iu.test(c.method),
       ),
     ).toEqual([]);
     expect(store.tasks.getTask(task.id)?.status).toBe("in_review");
@@ -406,9 +417,9 @@ it.each(["all", "project", "active"])(
 const repo = (id: string) => (id.startsWith("ready") ? "ready" : id);
 
 it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures and mounted updates with read-only lookup counts and global concurrency", async () => {
-  let phase = 0;
   let active = 0;
   let peak = 0;
+  let phase = 0;
   const counts = { environments: 0, metadata: 0, plugins: 0, threads: 0 };
   const sdkRead = async <T,>(kind: keyof typeof counts, read: () => T): Promise<T> => {
     counts[kind] += 1;
@@ -447,12 +458,15 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
         id === "conflict" || (phase > 0 && id.startsWith("ready"))
           ? ["conflicts", "checks_failed", "unresolved_threads", "behind"]
           : [],
-      mergeQueue:
-        id === "queue"
-          ? { position: 2, state: "queued" }
-          : id === "unknown"
-            ? { position: 1, state: "FUTURE" }
-            : null,
+      mergeQueue: (() => {
+        if (id === "queue") {
+          return { position: 2, state: "queued" };
+        }
+        if (id === "unknown") {
+          return { position: 1, state: "FUTURE" };
+        }
+        return null;
+      })(),
       pr: {
         number: 42,
         state: id === "merged" ? "merged" : "open",
@@ -493,7 +507,15 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
               deletedAt: id === "removed" ? 1 : null,
               environmentId: id === "idle" ? null : `env_${repo(id)}`,
               id: threadId,
-              status: id === "conflict" ? "error" : id === "ready_a" ? "active" : "idle",
+              status: (() => {
+                if (id === "conflict") {
+                  return "error";
+                }
+                if (id === "ready_a") {
+                  return "active";
+                }
+                return "idle";
+              })(),
             });
           }),
         getPluginMetadata: ({ threadId }: { threadId: string }) =>
@@ -592,7 +614,7 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
     },
   );
   const control = await slot.findByRole("button", {
-    name: /PRs for MIX-1: 6 PRs/,
+    name: /PRs for MIX-1: 6 PRs/u,
   });
   expect(control.textContent).toContain("1 Conflicts");
   expect(control.getAttribute("aria-label")).toContain("2 lookups unavailable");
@@ -602,17 +624,17 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
     archive: "unknown",
     execution: "removed",
   });
-  expect(slot.getByRole("link", { name: /Open GitHub PR acme\/ready #42/ }).textContent).toContain(
+  expect(slot.getByRole("link", { name: /Open GitHub PR acme\/ready #42/u }).textContent).toContain(
     "Ready to merge",
   );
   const terminalRow =
     slot
-      .getByRole("link", { name: /Open GitHub PR acme\/merged #42/ })
-      .closest("[data-task-key]") ?? missingValue("Expected a non-null value");
+      .getByRole("link", { name: /Open GitHub PR acme\/merged #42/u })
+      .closest<HTMLElement>("[data-task-key]") ?? missingValue("Expected a non-null value");
   expect(terminalRow.textContent).toContain("All archived");
   expect(
     within(terminalRow as HTMLElement).getByRole("button", {
-      name: /Change status, currently In Review/,
+      name: /Change status, currently In Review/u,
     }),
   ).toBeTruthy();
   expect(counts).toEqual({
@@ -624,7 +646,7 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
   expect(peak).toBe(8);
   fireEvent.click(control);
   const dialog = await slot.findByRole("dialog", { name: "PRs for MIX-1" });
-  expect(within(dialog).getAllByRole("link", { name: /Open GitHub PR/ })).toHaveLength(6);
+  expect(within(dialog).getAllByRole("link", { name: /Open GitHub PR/u })).toHaveLength(6);
   expect(dialog.textContent).toContain("FUTURE");
   expect(dialog.textContent).toContain("Details stale");
   expect(dialog.textContent).toContain("Behind");
@@ -639,7 +661,7 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
   await waitFor(() => expect(counts.metadata).toBe(20));
   await waitFor(() =>
     expect(
-      slot.getByRole("link", { name: /Open GitHub PR acme\/ready #42/ }).textContent,
+      slot.getByRole("link", { name: /Open GitHub PR acme\/ready #42/u }).textContent,
     ).toContain("Conflicts"),
   );
   expect(counts).toEqual({

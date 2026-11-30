@@ -63,7 +63,7 @@ const LoadingRows = () => {
   );
 };
 
-export const ListView = memo(function ListView({
+const ListViewImpl = ({
   projectId,
   activeOnly = false,
   selectedTaskKey = null,
@@ -75,7 +75,7 @@ export const ListView = memo(function ListView({
   onSelectionUnavailable,
   reconcileRevision = 0,
   scopeUnavailable = false,
-}: ListViewProps) {
+}: ListViewProps) => {
   const data = useListData({ activeOnly, onRequestContextChange, projectId, scopeUnavailable });
   const {
     filters,
@@ -147,10 +147,10 @@ export const ListView = memo(function ListView({
   let body: React.ReactNode;
   if (!rendered.retained && loading) {
     body =
-      loadError !== null ? (
-        <EmptyState icon="AlertCircle" title="Couldn't load tasks" description={loadError} />
-      ) : (
+      loadError === null ? (
         <LoadingRows />
+      ) : (
+        <EmptyState icon="AlertCircle" title="Couldn't load tasks" description={loadError} />
       );
   } else if (rendered.tree.groups.length === 0) {
     if (filtered) {
@@ -270,4 +270,6 @@ export const ListView = memo(function ListView({
       {blockedWorkDialog}
     </div>
   );
-});
+};
+
+export const ListView = memo(ListViewImpl);

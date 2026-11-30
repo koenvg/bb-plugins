@@ -58,6 +58,40 @@ const messages: Record<PreviewFault, string> = {
     "This attachment cannot be shown as UTF-8 Markdown. Use Download for the original file.",
 };
 
+const decodePreview = function decodePreview(
+  subject: Attachment,
+  bytes: Uint8Array,
+): PreviewSnapshot {
+  const json: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  if (!json || typeof json !== "object") {
+    throw new Error("invalid snapshot");
+  }
+  const data = json as Record<string, unknown>;
+  if (
+    data.attachmentId !== subject.id ||
+    data.fileName !== subject.fileName ||
+    new TextEncoder().encode(subject.fileName).byteLength > 180 ||
+    typeof data.text !== "string" ||
+    typeof data.byteSize !== "number" ||
+    !Number.isSafeInteger(data.byteSize) ||
+    data.byteSize < 0 ||
+    data.byteSize > MAX_ATTACHMENT_PREVIEW_BYTES ||
+    new TextEncoder().encode(data.text).byteLength !== data.byteSize ||
+    new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+      new TextEncoder().encode(data.text),
+    ) !== data.text ||
+    hasBinaryTextControls(data.text)
+  ) {
+    throw new Error("invalid snapshot");
+  }
+  return Object.freeze({
+    attachmentId: subject.id,
+    byteSize: data.byteSize,
+    fileName: subject.fileName,
+    text: data.text,
+  });
+};
+
 const loadPreview = async function loadPreview(
   subject: Attachment,
   signal: AbortSignal,
@@ -67,16 +101,21 @@ const loadPreview = async function loadPreview(
     if (!response.ok) {
       await response.body?.cancel();
       return {
-        fault:
-          response.status === 404
-            ? "missing"
-            : response.status === 401 || response.status === 403
-              ? "denied"
-              : response.status === 413
-                ? "too-large"
-                : response.status === 415
-                  ? "unsupported"
-                  : "failed",
+        fault: (() => {
+          if (response.status === 404) {
+            return "missing";
+          }
+          if (response.status === 401 || response.status === 403) {
+            return "denied";
+          }
+          if (response.status === 413) {
+            return "too-large";
+          }
+          if (response.status === 415) {
+            return "unsupported";
+          }
+          return "failed";
+        })(),
         kind: "failure",
       };
     }
@@ -119,37 +158,7 @@ const loadPreview = async function loadPreview(
       bytes.set(chunk, offset);
       offset += chunk.byteLength;
     }
-    const json: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-    if (!json || typeof json !== "object") {
-      throw new Error("invalid snapshot");
-    }
-    const data = json as Record<string, unknown>;
-    if (
-      data.attachmentId !== subject.id ||
-      data.fileName !== subject.fileName ||
-      new TextEncoder().encode(subject.fileName).byteLength > 180 ||
-      typeof data.text !== "string" ||
-      typeof data.byteSize !== "number" ||
-      !Number.isSafeInteger(data.byteSize) ||
-      data.byteSize < 0 ||
-      data.byteSize > MAX_ATTACHMENT_PREVIEW_BYTES ||
-      new TextEncoder().encode(data.text).byteLength !== data.byteSize ||
-      new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
-        new TextEncoder().encode(data.text),
-      ) !== data.text ||
-      hasBinaryTextControls(data.text)
-    ) {
-      throw new Error("invalid snapshot");
-    }
-    return {
-      kind: "ready",
-      snapshot: Object.freeze({
-        attachmentId: subject.id,
-        byteSize: data.byteSize,
-        fileName: subject.fileName,
-        text: data.text,
-      }),
-    };
+    return { kind: "ready", snapshot: decodePreview(subject, bytes) };
   } catch {
     return { fault: "failed", kind: "failure" };
   }
@@ -325,7 +334,7 @@ export const useAttachmentPreview = function useAttachmentPreview({
       view: "preview",
     });
     void loadPreview(subject, ticket.controller.signal).then((resource) => {
-      const current = runtime.current;
+      const { current } = runtime;
       if (!current.mounted || current.ticket !== ticket || current.taskId !== ticket.taskId) {
         return;
       }
@@ -449,20 +458,26 @@ export const useAttachmentPreview = function useAttachmentPreview({
                 ) : null}
               </output>
             ) : null}
-            {active?.resource.kind === "ready" ? (
-              active.resource.snapshot.text === "" && active.view === "preview" ? (
-                <output className="block">
-                  This file is empty. Download keeps the original file.
-                </output>
-              ) : (
-                <AttachmentDocument
-                  snapshot={active.resource.snapshot}
-                  view={active.view}
-                  destinations={destinations}
-                  body={documentBody}
-                />
-              )
-            ) : null}
+            {(() => {
+              if (active?.resource.kind === "ready") {
+                if (active.resource.snapshot.text === "" && active.view === "preview") {
+                  return (
+                    <output className="block">
+                      This file is empty. Download keeps the original file.
+                    </output>
+                  );
+                }
+                return (
+                  <AttachmentDocument
+                    snapshot={active.resource.snapshot}
+                    view={active.view}
+                    destinations={destinations}
+                    body={documentBody}
+                  />
+                );
+              }
+              return null;
+            })()}
           </section>
         </DialogContent>
       </Dialog>

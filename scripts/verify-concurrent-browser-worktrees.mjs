@@ -4,8 +4,10 @@ import { once } from "node:events";
 import { createHash } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
+
+const { join } = nodePath;
 
 const repository = fileURLToPath(new URL("../", import.meta.url));
 const worktrees = [];
@@ -64,14 +66,14 @@ if (plugins.some((plugin) => plugin.name === "tasks-plus")) {
   dependencies.add("packages/markdown-document");
   dependencies.add("bb-plugin-codex-quota");
 }
-const git = (args) => execFileSync("git", args, { cwd: repository, encoding: "utf8" });
+const git = (args) => execFileSync("git", args, { cwd: repository, encoding: "utf-8" });
 try {
   cancellation.signal.throwIfAborted();
   const changed = [
     ...git(["diff", "--name-only", "HEAD"]).trim().split("\n"),
     ...git(["ls-files", "--others", "--exclude-standard"]).trim().split("\n"),
   ].filter((path) =>
-    /^(scripts\/browser-|scripts\/verify-concurrent-browser-worktrees\.mjs$|bb-plugin-(codex-quota|compose-chat|markdown-reader|tasks-plus)\/)/.test(
+    /^(?:scripts\/browser-|scripts\/verify-concurrent-browser-worktrees\.mjs$|bb-plugin-(?:codex-quota|compose-chat|markdown-reader|tasks-plus)\/)/u.test(
       path,
     ),
   );
@@ -106,7 +108,7 @@ try {
         await mkdir(output, { recursive: true });
         const marker = `${plugin.name}-${side}-checkout-marker`;
         const htmlPath = join(checkout, plugin.html);
-        const html = await readFile(htmlPath, "utf8");
+        const html = await readFile(htmlPath, "utf-8");
         await writeFile(
           htmlPath,
           html.replace("</html>", `<div id="bbp-196-checkout-marker">${marker}</div></html>`),
@@ -114,7 +116,7 @@ try {
         const sourceHash = createHash("sha256")
           .update(await readFile(htmlPath))
           .digest("hex");
-        const file = await readFile(htmlPath, "utf8");
+        const file = await readFile(htmlPath, "utf-8");
         assert.ok(file.includes(marker), "changed HTML contains its checkout marker");
         const facts = join(output, "browser.json");
         const peer = join(
@@ -190,8 +192,10 @@ test('own changed checkout on simultaneous browser runs',async({page,context,bas
           },
         );
         assert.equal(code, 0, `${plugin.name}: ${signal}\n${run.log()}`);
-        const facts = JSON.parse(await readFile(run.facts, "utf8"));
-        const ready = run.log().match(/Synthetic preview ready at (http:\/\/127\.0\.0\.1:\d+)/);
+        const facts = JSON.parse(await readFile(run.facts, "utf-8"));
+        const ready = run
+          .log()
+          .match(/Synthetic preview ready at (?<origin>http:\/\/127\.0\.0\.1:\d+)/u);
         assert.equal(facts.origin, ready?.[1]);
         assert.equal(facts.browser, "chromium");
         await assert.rejects(fetch(facts.origin + plugin.path));
@@ -218,7 +222,7 @@ test('own changed checkout on simultaneous browser runs',async({page,context,bas
       await run.exited;
     }
   });
-  for (const tree of worktrees.reverse()) {
+  for (const tree of worktrees.toReversed()) {
     git(["worktree", "remove", "--force", tree]);
   }
   console.log(`Evidence retained at ${evidence}; removed ${worktrees.length} owned worktrees`);

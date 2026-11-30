@@ -21,15 +21,18 @@ export const listScrollScopeKey = function listScrollScopeKey(params: {
   filters: ListFilterState;
   sort: TaskSort;
 }): string {
-  const list =
-    params.projectId !== null
-      ? `project:${params.projectId}`
-      : params.activeOnly
-        ? "active"
-        : "all";
-  const statuses = JSON.stringify([...params.filters.statuses].sort());
-  const priorities = JSON.stringify([...params.filters.priorities].sort());
-  const labels = JSON.stringify([...params.filters.labelNames].sort());
+  const list = (() => {
+    if (params.projectId === null) {
+      if (params.activeOnly) {
+        return "active";
+      }
+      return "all";
+    }
+    return `project:${params.projectId}`;
+  })();
+  const statuses = JSON.stringify([...params.filters.statuses].toSorted());
+  const priorities = JSON.stringify([...params.filters.priorities].toSorted());
+  const labels = JSON.stringify([...params.filters.labelNames].toSorted());
   const dependency =
     params.filters.dependency === undefined ? "" : `|d=${params.filters.dependency}`;
   return `${list}|s=${statuses}|p=${priorities}|l=${labels}${dependency}|sort=${params.sort}`;
@@ -50,10 +53,10 @@ export const readListScroll = function readListScroll(scopeKey: string): number 
   } catch {
     return null;
   }
-  if (raw === null || !/^\d+$/.test(raw)) {
+  if (raw === null || !/^\d+$/u.test(raw)) {
     return null;
   }
-  const value = Number.parseInt(raw, 10);
+  const value = Number(raw);
   return Number.isFinite(value) ? value : null;
 };
 

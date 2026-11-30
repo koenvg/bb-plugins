@@ -42,9 +42,9 @@ const fixture = function fixture(
   let latest!: ReturnType<typeof useTaskListMeta>;
   let sharedRefresh!: () => void;
   const history: ReturnType<typeof useTaskListMeta>[] = [];
-  const Probe = ({ ids, scope }: { ids: string[]; scope: string }) => {
+  const Probe = ({ ids: receivedIds, scope }: { ids: string[]; scope: string }) => {
     const query = useTaskListMeta(
-      ids.map((id) => makeTask({ id })),
+      receivedIds.map((id) => makeTask({ id })),
       scope,
     );
     const refreshAll = useTasksRefresh().refresh;
@@ -83,8 +83,8 @@ const fixture = function fixture(
     get latest() {
       return latest;
     },
-    rerender: (ids: string[], scope = "all") =>
-      slot.lifecycle.rerender(<Root ids={ids} scope={scope} />),
+    rerender: (receivedIds: string[], scope = "all") =>
+      slot.lifecycle.rerender(<Root ids={receivedIds} scope={scope} />),
     sharedRefresh: () => sharedRefresh(),
     slot,
   };
@@ -142,11 +142,13 @@ it.each(["missing", "full"])(
     let count = 0;
     const f = fixture(mode === "missing" ? [A] : [A, B], (input) => {
       count += 1;
-      return count === 2
-        ? pending.promise
-        : count === 3
-          ? trailing.promise
-          : result(input.taskIds as string[]);
+      if (count === 2) {
+        return pending.promise;
+      }
+      if (count === 3) {
+        return trailing.promise;
+      }
+      return result(input.taskIds as string[]);
     });
     await waitFor(() => expect(f.latest.isLoading).toBe(false));
     if (mode === "missing") {
@@ -237,7 +239,7 @@ it("sizes chunk sessions by missing IDs rather than total retained membership", 
   await waitFor(() => expect(f.latest.data?.size).toBe(500));
   f.rerender([...ids, C]);
   await waitFor(() => expect(f.latest.data?.size).toBe(501));
-  expect(f.calls).toEqual([{ taskIds: [...ids].sort() }, { taskIds: [C] }]);
+  expect(f.calls).toEqual([{ taskIds: [...ids].toSorted() }, { taskIds: [C] }]);
   expect(f.latest.data?.get(C)?.threads[0]?.execution).toBe("working");
 });
 

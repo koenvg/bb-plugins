@@ -85,7 +85,9 @@ export const createSafeTaskTransition = function createSafeTaskTransition() {
       try {
         destination = commit;
         if (editor?.getSnapshot().pending) {
-          pendingListeners.forEach((listener) => listener());
+          for (const listener of pendingListeners) {
+            listener();
+          }
         }
         return run();
       } finally {

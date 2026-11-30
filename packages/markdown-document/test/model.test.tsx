@@ -47,7 +47,7 @@ describe("document navigation model", () => {
     expect(model.fragmentTarget("#details")).toBe(
       (model.headings[1] ?? missingValue("Expected a non-null value")).id,
     );
-    expect(ui.container.querySelector("a")?.getAttribute("data-heading-target")).toBe(
+    expect(ui.container.querySelector("a")?.dataset.headingTarget).toBe(
       (model.headings[1] ?? missingValue("Expected a non-null value")).id,
     );
     expect(model.requests).toEqual([]);
@@ -56,7 +56,7 @@ describe("document navigation model", () => {
   it.each(["\n", "\r\n", "\r"])(
     "hides YAML after a BOM with %j line endings and keeps original heading lines",
     (newline) => {
-      const text = "\ufeff" + ["---", "title: é", "---", "# 日本語", ""].join(newline);
+      const text = `\uFEFF${["---", "title: é", "---", "# 日本語", ""].join(newline)}`;
       const model = createDocumentModel(text, "bom-frontmatter");
       const ui = render(
         <MarkdownDocument model={model} view="preview" destinations={localDestinations} />,
@@ -123,14 +123,11 @@ describe("document navigation model", () => {
     expect(model.fragmentTarget("next.md#quoted")).toBeNull();
   });
   it("keeps real source lines and exact text while normalizing inclusive requests safely", () => {
-    const source =
-      "\ufeff---\r\ntitle: é\r\n---\r\n# 日本語\r\n```text\r\n  long " +
-      "x".repeat(300) +
-      "  \r\n```\r\n";
+    const source = `\uFEFF---\r\ntitle: é\r\n---\r\n# 日本語\r\n\`\`\`text\r\n  long ${"x".repeat(300)}  \r\n\`\`\`\r\n`;
     const model = createDocumentModel(source, "raw-reader");
     expect(model.sourceLines.lines).toHaveLength(8);
     expect(model.sourceLines.lines.join("")).toBe(source);
-    expect(model.sourceLines.lines[5]).toBe("  long " + "x".repeat(300) + "  \r\n");
+    expect(model.sourceLines.lines[5]).toBe(`  long ${"x".repeat(300)}  \r\n`);
     expect(model.sourceLines.target({ endLineNumber: 5, startLineNumber: 6 })).toEqual({
       end: 6,
       start: 5,
@@ -148,7 +145,7 @@ describe("document navigation model", () => {
       {},
       "3",
       { endLineNumber: 2, startLineNumber: 1.5 },
-      { endLineNumber: 2, startLineNumber: NaN },
+      { endLineNumber: 2, startLineNumber: Number.NaN },
       { endLineNumber: Infinity, startLineNumber: 1 },
       { endLineNumber: 2, startLineNumber: "1" },
     ]) {
@@ -196,7 +193,7 @@ describe("document navigation model", () => {
   it.each(["", "# Actual\r\n\r\n"])(
     "keeps used footnotes reader-local and does not invent source headings for prefix %j",
     (prefix) => {
-      const text = prefix + "Text[^1] and repeated[^1]\r\n\r\n[^1]: Note é.\r\n";
+      const text = `${prefix}Text[^1] and repeated[^1]\r\n\r\n[^1]: Note é.\r\n`;
       const first = createDocumentModel(text, "footnotes-one");
       const second = createDocumentModel(text, "footnotes-two");
       expect(first.headings.map((h) => [h.text, h.line])).toEqual(prefix ? [["Actual", 1]] : []);
@@ -214,21 +211,21 @@ describe("document navigation model", () => {
       );
       const ids = Array.from(ui.container.querySelectorAll("[id]"), (e) => e.id);
       expect(new Set(ids).size).toBe(ids.length);
-      for (const reader of Array.from(ui.container.querySelectorAll("article[data-reader]"))) {
+      for (const reader of ui.container.querySelectorAll("article[data-reader]")) {
         expect(reader.textContent).toContain("Note é.");
         expect(reader.querySelectorAll("a[href]")).toHaveLength(4);
-        for (const anchor of Array.from(reader.querySelectorAll<HTMLAnchorElement>("a[href]"))) {
+        for (const anchor of reader.querySelectorAll<HTMLAnchorElement>("a[href]")) {
           expect(
-            Array.from(reader.querySelectorAll("[id]")).some(
+            [...reader.querySelectorAll("[id]")].some(
               (e) => `#${e.id}` === anchor.getAttribute("href"),
             ),
           ).toBe(true);
         }
         const references = reader.querySelectorAll("sup [aria-describedby]");
         expect(references).toHaveLength(2);
-        for (const reference of Array.from(references)) {
+        for (const reference of references) {
           const labelId = reference.getAttribute("aria-describedby");
-          const label = Array.from(reader.querySelectorAll("[id]")).find((e) => e.id === labelId);
+          const label = [...reader.querySelectorAll("[id]")].find((e) => e.id === labelId);
           expect(label?.textContent).toBe("Footnotes");
         }
       }

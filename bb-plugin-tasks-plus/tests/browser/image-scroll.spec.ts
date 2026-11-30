@@ -123,7 +123,7 @@ for (const width of [1280, 390]) {
         (bounds ?? missingValue("Expected bounds")).width / 2,
       350,
     );
-    await Promise.all([scrollEnd(), page.mouse.wheel(0, 10000)]);
+    await Promise.all([scrollEnd(), page.mouse.wheel(0, 10_000)]);
     await expect
       .poll(async () => {
         const current = await scroll();

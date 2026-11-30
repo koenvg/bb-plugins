@@ -36,8 +36,9 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 }
 
 const esbuild = require("esbuild");
-const context = esbuild.context;
-const instrumentedContext = async (options) => {
+const { context } = esbuild;
+const instrumentedContext = async (input) => {
+  let options = input;
   if (options.outdir) {
     options = {
       ...options,
@@ -76,7 +77,7 @@ mock.module(require.resolve("esbuild"), () => ({
 
 const vitePath = require.resolve("vite");
 const vite = await import(vitePath);
-const createServer = vite.createServer;
+const { createServer } = vite;
 mock.module(vitePath, () => ({
   ...vite,
   createServer: (options) =>
@@ -88,9 +89,9 @@ mock.module(vitePath, () => ({
           configureServer(server) {
             const optimizer = server.environments.client.depsOptimizer;
             const plugin = server.config.plugins.find(
-              (plugin) => plugin.name === "vite:optimized-deps",
+              (integration) => integration.name === "vite:optimized-deps",
             );
-            const load = plugin.load;
+            const { load } = plugin;
             let loading = false;
             plugin.load = function trackLoading(...args) {
               loading = true;
@@ -101,7 +102,7 @@ mock.module(vitePath, () => ({
               }
             };
             const observeProcessing = (info) => {
-              let processing = info.processing;
+              let { processing } = info;
               Object.defineProperty(info, "processing", {
                 get() {
                   if (loading && processing) {

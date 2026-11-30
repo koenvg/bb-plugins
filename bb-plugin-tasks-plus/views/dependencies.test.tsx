@@ -89,13 +89,15 @@ const render = function render(tasks: Task[], subPath: string) {
           if (input.activeOnly === true) {
             return { nextCursor: null, tasks: [] };
           }
-          const shown = tasks.filter((t) =>
-            input.dependency === "ready"
-              ? !t.blocked
-              : input.dependency === "blocked"
-                ? t.blocked
-                : true,
-          );
+          const shown = tasks.filter((t) => {
+            if (input.dependency === "ready") {
+              return !t.blocked;
+            }
+            if (input.dependency === "blocked") {
+              return t.blocked;
+            }
+            return true;
+          });
           return { nextCursor: null, tasks: shown };
         },
         sidebarSummary: () => ({ projects: [] }),
@@ -129,7 +131,7 @@ describe.each([
     const item = await itemFor(slot, "ABC-5");
 
     expect(within(item).getByText("Blocked by 2 tasks")).toBeTruthy();
-    expect(within(item).queryByText(/^Blocks/)).toBeNull();
+    expect(within(item).queryByText(/^Blocks/u)).toBeNull();
   });
 
   it("shows Blocks N for a task that blocks open work", async () => {
@@ -138,7 +140,7 @@ describe.each([
     const item = await itemFor(slot, "ABC-3");
 
     expect(within(item).getByText("Blocks 3 tasks")).toBeTruthy();
-    expect(within(item).queryByText(/^Blocked by/)).toBeNull();
+    expect(within(item).queryByText(/^Blocked by/u)).toBeNull();
   });
 
   it("shows no badge for a task with no links", async () => {
@@ -146,7 +148,7 @@ describe.each([
 
     const item = await itemFor(slot, "ABC-8");
 
-    expect(within(item).queryByText(/^Blocked by|^Blocks/)).toBeNull();
+    expect(within(item).queryByText(/^Blocked by|^Blocks/u)).toBeNull();
   });
 
   it.each([
@@ -160,14 +162,14 @@ describe.each([
     if (label) {
       expect(within(item).getByText(label).textContent).toBe(label);
     } else {
-      expect(within(item).queryByText(/^Blocked by/)).toBeNull();
+      expect(within(item).queryByText(/^Blocked by/u)).toBeNull();
     }
     expect(slot.inspection.sdkCalls).toEqual([]);
   });
 });
 
 const pick = async function pick(slot: ReturnType<typeof render>, option: string) {
-  fireEvent.pointerDown(await slot.findByRole("button", { name: /Dependencies/ }), {
+  fireEvent.pointerDown(await slot.findByRole("button", { name: /Dependencies/u }), {
     button: 0,
     ctrlKey: false,
   });

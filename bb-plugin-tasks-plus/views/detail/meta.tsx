@@ -92,7 +92,18 @@ export const PriorityIcon = ({
       </span>
     );
   }
-  const lit = priority === "high" ? 3 : priority === "medium" ? 2 : priority === "low" ? 1 : 0;
+  const lit = (() => {
+    if (priority === "high") {
+      return 3;
+    }
+    if (priority === "medium") {
+      return 2;
+    }
+    if (priority === "low") {
+      return 1;
+    }
+    return 0;
+  })();
   const heights = [5, 8, 11];
   return (
     <svg

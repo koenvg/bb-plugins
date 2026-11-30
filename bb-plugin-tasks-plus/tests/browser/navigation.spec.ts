@@ -188,7 +188,7 @@ for (const width of [1280, 390]) {
       "SPAN",
     );
     await Promise.all(pendingHeaders);
-    expect(requests.map((request) => new URL(request.url).pathname).sort()).toEqual([
+    expect(requests.map((request) => new URL(request.url).pathname).toSorted()).toEqual([
       "/tests/assets/broken.png",
       "/tests/assets/cors.png",
       "/tests/assets/image.png",
@@ -241,7 +241,7 @@ for (const width of [1280, 390]) {
     const revoked: string[] = JSON.parse(
       (await page.locator("html").getAttribute("data-revoked-blobs")) || "[]",
     );
-    expect(revoked.sort()).toEqual(created.sort());
+    expect(revoked.toSorted()).toEqual(created.toSorted());
     await dialog.getByRole("button", { exact: true, name: "Close" }).click();
     await expect(trigger).toBeFocused();
     await expect(page.getByLabel("Task draft")).toHaveValue("Keep the task draft");

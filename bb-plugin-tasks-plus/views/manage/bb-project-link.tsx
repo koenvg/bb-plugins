@@ -36,9 +36,9 @@ export const BbProjectLinkPicker = ({
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={NO_LINK}>{noneLabel}</SelectItem>
-        {unavailableSelection !== null ? (
+        {unavailableSelection === null ? null : (
           <SelectItem value={unavailableSelection}>Unavailable · {unavailableSelection}</SelectItem>
-        ) : null}
+        )}
         {bbProjects.map((project) => (
           <SelectItem key={project.id} value={project.id}>
             {project.name}

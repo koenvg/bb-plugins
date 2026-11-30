@@ -109,18 +109,22 @@ export const ProjectDeleteDialog = ({
           <DialogDescription asChild>
             <div className="grid gap-2">
               <output className="block project-delete-count">
-                {count === null
-                  ? countError === null
-                    ? "Counting all tasks in this project…"
-                    : "Task count unavailable."
-                  : `Delete this project and all ${count} ${count === 1 ? "task" : "tasks"}?`}{" "}
+                {(() => {
+                  if (count === null) {
+                    if (countError === null) {
+                      return "Counting all tasks in this project…";
+                    }
+                    return "Task count unavailable.";
+                  }
+                  return `Delete this project and all ${count} ${count === 1 ? "task" : "tasks"}?`;
+                })()}{" "}
                 This cannot be undone.
               </output>
               <p>BB workspaces, threads and files remain unchanged.</p>
             </div>
           </DialogDescription>
         </DialogHeader>
-        {countError !== null ? (
+        {countError === null ? null : (
           <div className="project-delete-count-error">
             <p className="text-sm" role="alert">
               Could not count tasks: {countError}
@@ -142,7 +146,7 @@ export const ProjectDeleteDialog = ({
               Retry task count
             </Button>
           </div>
-        ) : null}
+        )}
         <div className="project-delete-field">
           <label className="text-sm font-medium" htmlFor={inputId}>
             Type {project.prefix} to confirm
@@ -160,7 +164,7 @@ export const ProjectDeleteDialog = ({
             }}
           />
         </div>
-        {deleteError !== null ? (
+        {deleteError === null ? null : (
           <p
             className="project-delete-error text-sm"
             role={pending ? undefined : "alert"}
@@ -168,7 +172,7 @@ export const ProjectDeleteDialog = ({
           >
             Could not delete {project.prefix}: {deleteError}. Try again.
           </p>
-        ) : null}
+        )}
         <DialogFooter className="project-delete-actions sm:space-x-0">
           <Button ref={cancel} autoFocus variant="outline" disabled={pending} onClick={close}>
             Cancel

@@ -85,14 +85,14 @@ it("shows a direct accessible GitHub link for one shared PR and all associated t
   expect(link.getAttribute("href")).toBe("https://github.com/acme/bb/pull/42");
   expect(link.getAttribute("target")).toBe("_blank");
   expect(link.textContent).toContain("PR #42 · Open");
-  expect(slot.queryByText(/Ready/)).toBeNull();
-  const trigger = slot.getByRole("button", { name: /PR details for ABC-1/ });
+  expect(slot.queryByText(/Ready/u)).toBeNull();
+  const trigger = slot.getByRole("button", { name: /PR details for ABC-1/u });
   fireEvent.click(trigger);
   const dialog = await slot.findByRole("dialog", { name: "PRs for ABC-1" });
   expect(dialog.textContent).toContain("Details unavailable");
   expect(dialog.textContent).toContain("Work on bb");
-  expect(slot.getByRole("link", { name: /Open thread Worker thr_a/ })).toBeTruthy();
-  fireEvent.click(slot.getByRole("link", { name: /Open thread Worker thr_b/ }));
+  expect(slot.getByRole("link", { name: /Open thread Worker thr_a/u })).toBeTruthy();
+  fireEvent.click(slot.getByRole("link", { name: /Open thread Worker thr_b/u }));
   expect(slot.inspection.navigateCalls).toEqual([{ method: "toThread", threadId: "thr_b" }]);
   expect(onOpen).not.toHaveBeenCalled();
 });
@@ -104,7 +104,7 @@ it("bounds multiple lifecycle buckets but keeps open, draft and incomplete work 
       ["thr_b"],
     ),
   );
-  const trigger = slot.getByRole("button", { name: /PRs for ABC-1: 4 PRs/ });
+  const trigger = slot.getByRole("button", { name: /PRs for ABC-1: 4 PRs/u });
   expect(trigger.textContent).toContain("1 Open");
   expect(trigger.textContent).toContain("1 Draft");
   expect(trigger.textContent).toContain("+2 more");
@@ -114,7 +114,7 @@ it("bounds multiple lifecycle buckets but keeps open, draft and incomplete work 
   for (const repo of ["bb", "other", "merged", "closed"]) {
     expect(
       slot.getByRole("link", {
-        name: new RegExp(`Open GitHub PR acme/${repo} #42`),
+        name: new RegExp(`Open GitHub PR acme/${repo} #42`, "u"),
       }),
     ).toBeTruthy();
   }
@@ -129,11 +129,11 @@ it("bounds multiple lifecycle buckets but keeps open, draft and incomplete work 
 it("keeps lookup counts in the PR menu and accessible name, not the row suffix", async () => {
   const { slot } = row(meta([pr("merged")], ["thr_a", "thr_b"]));
   const trigger = slot.getByRole("button", {
-    name: /PR details for ABC-1:.*2 lookups unavailable/,
+    name: /PR details for ABC-1:.*2 lookups unavailable/u,
   });
   expect(trigger.textContent).toContain("Details incomplete");
   expect(trigger.textContent).not.toContain("2 lookups unavailable");
-  expect(slot.getByRole("link", { name: /Open GitHub PR.*Merged/ })).toBeTruthy();
+  expect(slot.getByRole("link", { name: /Open GitHub PR.*Merged/u })).toBeTruthy();
   fireEvent.click(trigger);
   const dialog = await slot.findByRole("dialog", { name: "PRs for ABC-1" });
   expect(dialog.textContent).toContain("2 lookups unavailable");
@@ -145,7 +145,7 @@ it.each([false, true])(
   async (isCompact) => {
     compact = isCompact;
     const { slot, onOpen } = row(meta([pr("open"), pr("draft", "other")]));
-    const trigger = slot.getByRole("button", { name: /PRs for ABC-1:/ });
+    const trigger = slot.getByRole("button", { name: /PRs for ABC-1:/u });
     const keys: string[] = [];
     const listener = (e: KeyboardEvent) => keys.push(e.key);
     window.addEventListener("keydown", listener);
@@ -155,7 +155,7 @@ it.each([false, true])(
     expect(keys).toEqual([]);
     fireEvent.click(trigger);
     const dialog = await slot.findByRole("dialog", { name: "PRs for ABC-1" });
-    const byRole = await slot.findByRole("link", { name: /Open GitHub PR acme\/other #42/ });
+    const byRole = await slot.findByRole("link", { name: /Open GitHub PR acme\/other #42/u });
     byRole.focus();
     expect(document.activeElement?.getAttribute("href")).toContain("/other/pull/42");
     fireEvent.keyDown(dialog, { key: "Escape" });
@@ -173,7 +173,7 @@ it("distinguishes initial PR loading, authoritative absence, lookup unavailable,
     expect(initial.slot.getByText("PRs loading").getAttribute("aria-busy")).toBe("true");
     initial.slot.lifecycle.unmount();
     const absent = row(meta([]));
-    expect(absent.slot.queryByText(/PR/)).toBeNull();
+    expect(absent.slot.queryByText(/PR/u)).toBeNull();
     absent.slot.lifecycle.unmount();
     const unavailable = row({
       ...meta([]),
@@ -185,18 +185,18 @@ it("distinguishes initial PR loading, authoritative absence, lookup unavailable,
     });
     expect(
       unavailable.slot.getByRole("button", {
-        name: /PRs for ABC-1: PRs unavailable/,
+        name: /PRs for ABC-1: PRs unavailable/u,
       }),
     ).toBeTruthy();
     unavailable.slot.lifecycle.unmount();
     const partial = row(meta([pr("merged")], ["thr_b"]));
-    expect(partial.slot.getByRole("link", { name: /Open GitHub PR.*Merged/ })).toBeTruthy();
+    expect(partial.slot.getByRole("link", { name: /Open GitHub PR.*Merged/u })).toBeTruthy();
     expect(
-      partial.slot.getByRole("button", { name: /PR details.*lookup unavailable/ }).textContent,
+      partial.slot.getByRole("button", { name: /PR details.*lookup unavailable/u }).textContent,
     ).toContain("Details incomplete");
     partial.slot.lifecycle.unmount();
     const unknown = row(meta([pr("unknown"), pr("merged", "other")]));
-    expect(unknown.slot.getByRole("button", { name: /PRs for ABC-1/ }).textContent).toContain(
+    expect(unknown.slot.getByRole("button", { name: /PRs for ABC-1/u }).textContent).toContain(
       "1 Lifecycle unavailable",
     );
   }));
@@ -242,10 +242,10 @@ it.each([false, true])(
   async (isCompact) => {
     compact = isCompact;
     const { slot, onOpen } = row(meta([richPr()]));
-    expect(slot.getByRole("link", { name: /Open GitHub PR.*Open/ }).textContent).toContain(
+    expect(slot.getByRole("link", { name: /Open GitHub PR.*Open/u }).textContent).toContain(
       "Conflicts",
     );
-    fireEvent.click(slot.getByRole("button", { name: /PR details for ABC-1/ }));
+    fireEvent.click(slot.getByRole("button", { name: /PR details for ABC-1/u }));
     const dialog = await slot.findByRole("dialog", { name: "PRs for ABC-1" });
     await waitFor(() => {
       for (const text of [
@@ -268,7 +268,7 @@ it.each([false, true])(
         expect(dialog.textContent).toContain(text);
       }
     });
-    expect(slot.queryByText(/Ready to merge/)).toBeNull();
+    expect(slot.queryByText(/Ready to merge/u)).toBeNull();
     expect(onOpen).not.toHaveBeenCalled();
   },
 );
@@ -290,7 +290,7 @@ it("counts one primary bucket per distinct PR, keeps Draft and failures beside m
       ["thr_missing"],
     ),
   );
-  const trigger = slot.getByRole("button", { name: /PRs for ABC-1: 4 PRs/ });
+  const trigger = slot.getByRole("button", { name: /PRs for ABC-1: 4 PRs/u });
   expect(trigger.textContent).toContain("1 Draft, conflicts");
   expect(trigger.textContent).toContain("1 Awaiting review");
   expect(trigger.textContent).toContain("+2 more");
@@ -307,9 +307,9 @@ it.each(["stale", "unavailable"] as const)(
   "never turns retained %s counts into current actionable claims",
   async (details) => {
     const { slot } = row(meta([richPr("open", "bb", details)]));
-    const link = slot.getByRole("link", { name: /Open GitHub PR.*Open/ });
+    const link = slot.getByRole("link", { name: /Open GitHub PR.*Open/u });
     expect(link.textContent).not.toContain("Checks failing");
-    const trigger = slot.getByRole("button", { name: /PR details for ABC-1/ });
+    const trigger = slot.getByRole("button", { name: /PR details for ABC-1/u });
     expect(trigger.textContent).toContain(
       details === "stale" ? "Details stale" : "Details unavailable",
     );
@@ -361,7 +361,7 @@ it.each([false, true])(
     const { slot, onOpen } = row(
       meta([ready, richPr("merged", "merged"), blocked, pr("unknown", "unknown")], ["thr_missing"]),
     );
-    const trigger = slot.getByRole("button", { name: /PRs for ABC-1: 4 PRs/ });
+    const trigger = slot.getByRole("button", { name: /PRs for ABC-1: 4 PRs/u });
     expect(trigger.textContent).toContain("1 Conflicts");
     expect(trigger.textContent).toContain("1 Ready to merge");
     expect(trigger.textContent).toContain("+2 more");
@@ -419,7 +419,7 @@ it.each(["failed", "running", "cancelled", "review", "queue", "missing_counts"])
       Object.assign(candidate.rich.checks, { failed: undefined });
     }
     const { slot } = row(meta([candidate]));
-    expect(slot.getByRole("link", { name: /Open GitHub PR/ }).textContent).not.toContain(
+    expect(slot.getByRole("link", { name: /Open GitHub PR/u }).textContent).not.toContain(
       "Ready to merge",
     );
   },

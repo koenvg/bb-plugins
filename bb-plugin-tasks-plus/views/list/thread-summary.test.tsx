@@ -78,11 +78,11 @@ describe("thread summary states and compact interactions", () => {
     "keeps verified archive counts honest for $executions and $archives",
     async ({ executions, archives, text, unknown }) => {
       const status = meta([...executions]);
-      status.threads.forEach((thread, index) => {
+      for (const [index, thread] of status.threads.entries()) {
         thread.archive = archives[index] ?? missingValue("Expected archives[index]");
-      });
+      }
       const slot = renderSlot({ component: ThreadSummary }, { meta: status, taskKey: "ABC-1" });
-      const control = slot.getByRole("button", { name: /Threads for ABC-1/ });
+      const control = slot.getByRole("button", { name: /Threads for ABC-1/u });
       if (text) {
         expect(control.textContent).toContain(text);
       }
@@ -109,9 +109,9 @@ describe("thread summary states and compact interactions", () => {
 
   it("shows all archived alongside failure and identifies archive state in drill-down", async () => {
     const status = meta(["failed", "idle"]);
-    status.threads.forEach((thread) => {
+    for (const thread of status.threads) {
       thread.archive = "archived";
-    });
+    }
     const slot = renderSlot({ component: ThreadSummary }, { meta: status, taskKey: "ABC-1" });
     const control = slot.getByRole("button", {
       name: "Threads for ABC-1: 1 Failed, 1 Idle, All threads archived",
@@ -135,7 +135,7 @@ describe("thread summary states and compact interactions", () => {
     );
     expect(slot.getByText("Threads unavailable")).toBeTruthy();
     slot.lifecycle.rerender(<ThreadSummary taskKey="ABC-1" meta={meta([])} />);
-    expect(slot.queryByText(/Threads/)).toBeNull();
+    expect(slot.queryByText(/Threads/u)).toBeNull();
   });
 
   it("keeps failures and item-level uncertainty textual, counts overflow and retains all identities", async () => {
@@ -177,7 +177,7 @@ describe("thread summary states and compact interactions", () => {
           taskKey: "ABC-1",
         },
       );
-      const control = slot.getByRole("button", { name: /Threads for ABC-1/ });
+      const control = slot.getByRole("button", { name: /Threads for ABC-1/u });
       fireEvent.click(control);
       const drawer = await slot.findByRole("dialog", {
         name: "Threads for ABC-1",
@@ -201,7 +201,7 @@ describe("thread summary states and compact interactions", () => {
       { component: ThreadSummary },
       { meta: meta(["working"]), taskKey: "ABC-1" },
     );
-    const control = slot.getByRole("button", { name: /Threads for ABC-1/ });
+    const control = slot.getByRole("button", { name: /Threads for ABC-1/u });
     const keys: string[] = [];
     const listener = (event: KeyboardEvent) => keys.push(event.key);
     window.addEventListener("keydown", listener);
@@ -218,15 +218,15 @@ describe("agent activity presentation", () => {
     const running = meta(["working"]);
     (running.threads[0] ?? missingValue("Expected running.threads[0]")).archive = "archived";
     const slot = renderSlot({ component: ThreadSummary }, { meta: running, taskKey: "ABC-1" });
-    const button = slot.getByRole("button", { name: /1 Running, All threads archived/ });
-    expect(button.getAttribute("data-agent-state")).toBe("running");
+    const button = slot.getByRole("button", { name: /1 Running, All threads archived/u });
+    expect(button.dataset.agentState).toBe("running");
     expect(button.querySelector(".task-agent-bars")).toBeTruthy();
     expect(button.textContent).toContain("All archived");
     slot.lifecycle.rerender(<ThreadSummary taskKey="ABC-1" meta={meta(["idle"])} />);
-    expect(button.getAttribute("data-agent-state")).toBe("idle");
+    expect(button.dataset.agentState).toBe("idle");
     expect(button.querySelector(".task-agent-bars")).toBeNull();
     expect(button.querySelector(".task-agent-idle-dot")).toBeTruthy();
-    expect(button.getAttribute("data-motion-paused")).toBeNull();
+    expect(button.dataset.motionPaused).toBeUndefined();
   });
 
   it.each(["failed", "starting", "unavailable", "removed"] as const)(
@@ -236,8 +236,8 @@ describe("agent activity presentation", () => {
         { component: ThreadSummary },
         { meta: meta([execution]), taskKey: "ABC-1" },
       );
-      const button = slot.getByRole("button", { name: /Threads for ABC-1/ });
-      expect(button.getAttribute("data-agent-state")).toBeNull();
+      const button = slot.getByRole("button", { name: /Threads for ABC-1/u });
+      expect(button.dataset.agentState).toBeUndefined();
       expect(button.querySelector(".task-agent-bars")).toBeNull();
     },
   );
@@ -247,7 +247,7 @@ describe("agent activity presentation", () => {
       { component: ThreadSummary },
       { meta: { ...meta(["working"]), availability: "unavailable" }, taskKey: "ABC-1" },
     );
-    expect(slot.getByRole("button").getAttribute("data-agent-state")).toBeNull();
+    expect(slot.getByRole("button").dataset.agentState).toBeUndefined();
   });
 
   it("pauses offscreen and hidden activity, and removes the observers on idle and unmount", () => {

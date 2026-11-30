@@ -208,7 +208,7 @@ describe("sub-task rows in the parent detail view", () => {
     const result2 = await subtaskRow(slot, "ABC-3");
     expect(result2.getByText("Blocks 2 tasks")).toBeTruthy();
     const plain = await subtaskRow(slot, "ABC-4");
-    expect(plain.queryByText(/Blocked by|Blocks/)).toBeNull();
+    expect(plain.queryByText(/Blocked by|Blocks/u)).toBeNull();
   });
 
   it("drop the blocked badge when the blocker is done", async () => {

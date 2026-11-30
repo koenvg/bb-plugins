@@ -380,7 +380,7 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
     }
     const current = ready.columns;
     const neighbors = dropNeighborsForIndex(
-      current[toStatus].map((task) => task.id),
+      current[toStatus].map((candidateTask) => candidateTask.id),
       taskId,
       dropIndex,
     );
@@ -390,6 +390,13 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
       scope,
       source: ready.source,
     });
+    const handleMoveFailure = (error: unknown) => {
+      if (committedColumns.current?.scope !== scope) {
+        return;
+      }
+      setMoveFailure({ message: errorMessage(error), scope });
+      board.refresh();
+    };
     void rpc
       .call("boardMove", {
         afterTaskId: neighbors.afterTaskId,
@@ -397,25 +404,16 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
         status: toStatus,
         taskId,
       })
-      .then(
-        (result) => {
-          if (committedColumns.current?.scope !== scope) {
-            return;
-          }
-          if (!result.ok) {
-            setMoveFailure({ message: result.error.message, scope });
-            board.refresh();
-          }
+      .then((result) => {
+        if (committedColumns.current?.scope !== scope) {
           return;
-        },
-        (moveError) => {
-          if (committedColumns.current?.scope !== scope) {
-            return;
-          }
-          setMoveFailure({ message: errorMessage(moveError), scope });
+        }
+        if (!result.ok) {
+          setMoveFailure({ message: result.error.message, scope });
           board.refresh();
-        },
-      );
+        }
+        return;
+      }, handleMoveFailure);
   };
 
   const handleCardPointerDown = (event: ReactPointerEvent<HTMLDivElement>, task: Task) => {

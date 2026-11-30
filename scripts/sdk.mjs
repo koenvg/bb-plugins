@@ -12,11 +12,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import nodePath from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { fileURLToPath } from "node:url";
 
-const root = realpathSync(dirname(dirname(fileURLToPath(import.meta.url))));
+const { basename, dirname, join, resolve, sep } = nodePath;
+
+const root = realpathSync(dirname(import.meta.dirname));
 const sdk = "@get-bb/plugin-sdk";
 const runtime = "@get-bb/plugin-sdk-runtime";
 const usage = `Use Bun to run scripts/sdk.mjs:
@@ -26,11 +27,7 @@ const usage = `Use Bun to run scripts/sdk.mjs:
 Alignment previews by default. Apply requires separate dependency-write approval.
 Preview may query npm publication metadata. Neither command activates plugins.`;
 
-const request = function request(args) {
-  const mode = args.shift();
-  if (!["audit", "align"].includes(mode)) {
-    throw new Error(usage);
-  }
+const requestOptions = function requestOptions(args) {
   const values = { packages: [] };
   while (args.length) {
     const flag = args.shift();
@@ -57,6 +54,15 @@ const request = function request(args) {
       values[flag] = value;
     }
   }
+  return values;
+};
+
+const request = function request(args) {
+  const mode = args.shift();
+  if (!["audit", "align"].includes(mode)) {
+    throw new Error(usage);
+  }
+  const values = requestOptions(args);
   if (mode === "audit") {
     if (values["--apply"] || values["--owned-checkout"] || values["--evidence"]) {
       throw new Error("Audit is report-only");
@@ -92,7 +98,7 @@ const request = function request(args) {
 const run = function run(command, cwd = root, env = process.env) {
   const child = spawnSync(command[0], command.slice(1), {
     cwd,
-    encoding: "utf8",
+    encoding: "utf-8",
     env,
     maxBuffer: 16 * 1024 * 1024,
   });
@@ -112,14 +118,14 @@ const passed = function passed(result) {
 };
 
 const git = function git(path, ...args) {
-  return execFileSync("git", args, { cwd: path, encoding: "utf8" });
+  return execFileSync("git", args, { cwd: path, encoding: "utf-8" });
 };
 
 const manifest = function manifest(path) {
   if (!lstatSync(path).isFile()) {
     throw new Error(`Manifest must be a regular file: ${path}`);
   }
-  return JSON.parse(readFileSync(path, "utf8"));
+  return JSON.parse(readFileSync(path, "utf-8"));
 };
 
 const discover = function discover(path, selections, purpose) {
@@ -143,7 +149,7 @@ const discover = function discover(path, selections, purpose) {
       cwd: path,
     },
   )
-    .sort()
+    .toSorted()
     .flatMap((file) => {
       const directory = dirname(file);
       const absolute = join(path, directory);
@@ -264,7 +270,7 @@ const changes = function changes(original, projected) {
   }
   return ["dependencies", "devDependencies"].flatMap((group) =>
     [...new Set([...Object.keys(original[group] ?? {}), ...Object.keys(projected[group] ?? {})])]
-      .sort()
+      .toSorted()
       .flatMap((name) => {
         const from = original[group]?.[name] ?? null;
         const to = projected[group]?.[name] ?? null;
@@ -316,7 +322,7 @@ const project = function project(packages, report) {
       projected.push(intended);
     }
     for (const [index, pkg] of packages.entries()) {
-      const engines = pkg.manifest.engines;
+      const { engines } = pkg.manifest;
       for (const [engine, version] of [
         ["bb", report.host.stdout.trim()],
         ["bbPluginSdk", declarations(projected[index]).sdk],
@@ -391,19 +397,19 @@ const alignmentStages = function alignmentStages(packages, evidence) {
       });
     }
   }
-  stages.push({
-    command: [
-      "bun",
-      "--no-install",
-      "run",
-      "check:review",
-      "--evidence",
-      evidence ?? "NEW_EXTERNAL_DIRECTORY",
-      ...packages.flatMap((pkg) => ["--package", pkg.directory]),
-    ],
-    id: "review",
-  });
   stages.push(
+    {
+      command: [
+        "bun",
+        "--no-install",
+        "run",
+        "check:review",
+        "--evidence",
+        evidence ?? "NEW_EXTERNAL_DIRECTORY",
+        ...packages.flatMap((pkg) => ["--package", pkg.directory]),
+      ],
+      id: "review",
+    },
     ...packages.map((pkg) => ({
       command: ["bb", "plugin", "build", pkg.path],
       id: `build:${pkg.directory}`,
@@ -460,7 +466,7 @@ const align = function align(input, report) {
           throw new Error(`Stage failed: ${stage.id}, manifest differs from projection`);
         }
         if (!isDeepStrictEqual(manifest(file), actual)) {
-          writeFileSync(file, JSON.stringify(actual, null, 2) + "\n");
+          writeFileSync(file, `${JSON.stringify(actual, null, 2)}\n`);
         }
       }
       stage.status = "passed";

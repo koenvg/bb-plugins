@@ -12,11 +12,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import nodePath from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 
-const repository = dirname(dirname(fileURLToPath(import.meta.url)));
+const { dirname, join } = nodePath;
+
+const repository = dirname(import.meta.dirname);
 const rootScripts = [
   "test:setup",
   "test:workspaces",
@@ -84,13 +85,13 @@ process.exit(JSON.parse(process.env.CHECK_EXITS)[id] ?? 0);
   return {
     evidence,
     json(name) {
-      return JSON.parse(readFileSync(join(evidence, name), "utf8"));
+      return JSON.parse(readFileSync(join(evidence, name), "utf-8"));
     },
     root,
     run(args = [], extraEnv = {}) {
       return spawnSync(process.execPath, ["--no-install", "run", ...args], {
         cwd: root,
-        encoding: "utf8",
+        encoding: "utf-8",
         env: {
           ...process.env,
           CHECK_EVIDENCE: evidence,
@@ -102,7 +103,7 @@ process.exit(JSON.parse(process.env.CHECK_EXITS)[id] ?? 0);
       });
     },
     trace() {
-      return existsSync(traceFile) ? readFileSync(traceFile, "utf8").trim().split("\n") : [];
+      return existsSync(traceFile) ? readFileSync(traceFile, "utf-8").trim().split("\n") : [];
     },
   };
 };
@@ -120,7 +121,7 @@ const success = function success(result) {
 };
 
 test("root manifest exposes the public check commands without changing leaf scripts", () => {
-  const manifest = JSON.parse(readFileSync(join(repository, "package.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(join(repository, "package.json"), "utf-8"));
   for (const [name, script] of Object.entries(entryScripts)) {
     assert.equal(manifest.scripts[name], script);
   }
@@ -138,17 +139,17 @@ test("root and root-only review run the same checks, never plugin suites", (t) =
   assert.deepEqual(f.trace(), rootIds);
   const plan = f.json("plan.json");
   assert.deepEqual(plan.packages, []);
-  assert.match(plan.head, /^[0-9a-f]{40}$/);
+  assert.match(plan.head, /^[0-9a-f]{40}$/u);
   assert.equal(typeof plan.status, "string");
   assert.deepEqual(
     plan.checks.map((check) => check.id),
     rootIds,
   );
-  assert.equal(statSync(f.evidence).mode & 0o777, 0o700);
+  assert.equal(statSync(f.evidence).mode % 0o1000, 0o700);
   const summary = f.json("summary.json");
   assert.equal(summary.passed, true);
   assert.deepEqual(
-    summary.results.map((result) => result.exitCode),
+    summary.results.map((commandResult) => commandResult.exitCode),
     [0, 0, 0, 0, 0, 0, 0],
   );
   assert.ok(result.stdout.includes(f.evidence));
@@ -167,13 +168,13 @@ test("only explicitly selected multiple packages run once after all root checks"
   const plan = f.json("plan.json");
   assert.deepEqual(plan.packages, packages.slice(0, 2));
   for (const check of plan.checks) {
-    const log = readFileSync(join(f.evidence, check.log), "utf8");
+    const log = readFileSync(join(f.evidence, check.log), "utf-8");
     assert.ok(log.includes(`stdout ${check.id}`));
     assert.ok(log.includes(`stderr ${check.id}`));
     assert.ok(log.includes(check.cwd));
     assert.ok(log.includes(JSON.stringify(["bun", "--no-install", "run", check.script])));
   }
-  const lines = readFileSync(join(f.evidence, "results.jsonl"), "utf8").trim().split("\n");
+  const lines = readFileSync(join(f.evidence, "results.jsonl"), "utf-8").trim().split("\n");
   assert.deepEqual(
     lines.map((line) => JSON.parse(line)),
     f.json("summary.json").results,
@@ -222,7 +223,7 @@ test("missing scripts fail without fabricating an exit or skipping later checks"
   const summary = f.json("summary.json");
   for (const index of [5, 7]) {
     assert.equal(summary.results[index].exitCode, null);
-    assert.match(summary.results[index].error, /Missing script/);
+    assert.match(summary.results[index].error, /Missing script/u);
   }
   assert.deepEqual(f.trace(), [
     ...rootIds.filter((id) => id !== "root:lint"),
@@ -254,7 +255,7 @@ test("invalid arguments and an existing or in-checkout evidence path fail before
   mkdirSync(f.evidence);
   writeFileSync(join(f.evidence, "keep"), "original");
   assert.equal(review(f).status, 1);
-  assert.equal(readFileSync(join(f.evidence, "keep"), "utf8"), "original");
+  assert.equal(readFileSync(join(f.evidence, "keep"), "utf-8"), "original");
   assert.deepEqual(f.trace(), []);
 });
 
@@ -263,6 +264,6 @@ test("an evidence write failure cannot pass after checks finish", (t) => {
   const result = review(f, [], { BREAK_EVIDENCE: "root:test:setup" });
   assert.equal(result.status, 1);
   assert.deepEqual(f.trace(), rootIds);
-  assert.match(result.stderr, /summary\.json/);
+  assert.match(result.stderr, /summary\.json/u);
   assert.equal(statSync(join(f.evidence, "summary.json")).isDirectory(), true);
 });

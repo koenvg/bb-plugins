@@ -47,16 +47,9 @@ export const threadActivity = function threadActivity(
     : undefined;
 };
 
-export const ThreadActivitySummary = ({
-  statuses,
-}: {
-  statuses: readonly (TaskWorkStatus | undefined)[] | undefined;
-}) => {
-  if (!statuses?.length) {
-    return null;
-  }
-  const loading = statuses.some((status) => status === undefined);
-  const inventoryUnavailable = statuses.some((status) => status?.availability === "unavailable");
+const observedThreadBuckets = function observedThreadBuckets(
+  statuses: readonly (TaskWorkStatus | undefined)[],
+) {
   const observations = new Map<
     string,
     { thread: TaskWorkStatus["threads"][number]; available: boolean; observedAt: number }
@@ -88,9 +81,22 @@ export const ThreadActivitySummary = ({
       }
     }
   }
-  const buckets = threadBuckets([...observations.values()].map((value) => value.thread)).filter(
+  return threadBuckets([...observations.values()].map((value) => value.thread)).filter(
     (bucket) => bucket.execution !== "removed",
   );
+};
+
+export const ThreadActivitySummary = ({
+  statuses,
+}: {
+  statuses: readonly (TaskWorkStatus | undefined)[] | undefined;
+}) => {
+  if (!statuses?.length) {
+    return null;
+  }
+  const loading = statuses.some((status) => status === undefined);
+  const inventoryUnavailable = statuses.some((status) => status?.availability === "unavailable");
+  const buckets = observedThreadBuckets(statuses);
   if (!loading && !buckets.length && !inventoryUnavailable) {
     return null;
   }
@@ -103,13 +109,15 @@ export const ThreadActivitySummary = ({
           <span key={bucket.execution}>
             {index > 0 ? <span aria-hidden> · </span> : null}
             <span
-              className={
-                bucket.execution === "working"
-                  ? "task-list-activity-running"
-                  : bucket.execution === "failed"
-                    ? "text-destructive"
-                    : undefined
-              }
+              className={(() => {
+                if (bucket.execution === "working") {
+                  return "task-list-activity-running";
+                }
+                if (bucket.execution === "failed") {
+                  return "text-destructive";
+                }
+                return undefined;
+              })()}
             >
               {bucket.text.toLowerCase()}
             </span>
@@ -180,12 +188,15 @@ export const ThreadSummary = ({
   const existing = meta.threads.filter((thread) => thread.execution !== "removed");
   const archivedCount = existing.filter((thread) => thread.archive === "archived").length;
   const archiveUnknown = existing.some((thread) => thread.archive === "unknown");
-  const archiveText =
-    archivedCount > 0
-      ? archivedCount === existing.length && !archiveUnknown
-        ? "All threads archived"
-        : `${archivedCount} archived`
-      : null;
+  const archiveText = (() => {
+    if (archivedCount > 0) {
+      if (archivedCount === existing.length && !archiveUnknown) {
+        return "All threads archived";
+      }
+      return `${archivedCount} archived`;
+    }
+    return null;
+  })();
   const description = [
     ...buckets.map((bucket) => bucket.text),
     archiveText,
@@ -214,17 +225,21 @@ export const ThreadSummary = ({
             }
           }}
         >
-          {activity === "running" ? (
-            <span className="task-agent-bars" aria-hidden>
-              <span />
-              <span />
-              <span />
-            </span>
-          ) : activity === "idle" ? (
-            <span className="task-agent-idle-dot" aria-hidden />
-          ) : (
-            <Icon name="MessagesSquare" className="size-3 shrink-0" />
-          )}
+          {(() => {
+            if (activity === "running") {
+              return (
+                <span className="task-agent-bars" aria-hidden>
+                  <span />
+                  <span />
+                  <span />
+                </span>
+              );
+            }
+            if (activity === "idle") {
+              return <span className="task-agent-idle-dot" aria-hidden />;
+            }
+            return <Icon name="MessagesSquare" className="size-3 shrink-0" />;
+          })()}
           {visible.map((bucket, index) => (
             <span key={bucket.execution} className="whitespace-nowrap">
               {index > 0 ? <span aria-hidden> · </span> : null}
@@ -297,18 +312,22 @@ export const ThreadSummary = ({
                 <span className={thread.execution === "failed" ? "text-destructive" : undefined}>
                   {LABELS[thread.execution]}
                 </span>
-                {thread.execution !== "removed" ? (
+                {thread.execution === "removed" ? null : (
                   <>
                     {" · "}
                     <span>
-                      {thread.archive === "archived"
-                        ? "Archived"
-                        : thread.archive === "unarchived"
-                          ? "Not archived"
-                          : "Archive unavailable"}
+                      {(() => {
+                        if (thread.archive === "archived") {
+                          return "Archived";
+                        }
+                        if (thread.archive === "unarchived") {
+                          return "Not archived";
+                        }
+                        return "Archive unavailable";
+                      })()}
                     </span>
                   </>
-                ) : null}
+                )}
                 {" · "}
                 {thread.presetName}
               </div>

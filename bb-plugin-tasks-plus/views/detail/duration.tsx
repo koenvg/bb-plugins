@@ -33,7 +33,7 @@ const durationDisplay = function durationDisplay(duration: TaskDurationResult): 
   explanation: string;
 } {
   switch (duration.kind) {
-    case "completed":
+    case "completed": {
       return {
         explanation: duration.interrupted
           ? "Returned to todo or backlog after starting. Excluded from median and average."
@@ -41,24 +41,31 @@ const durationDisplay = function durationDisplay(duration: TaskDurationResult): 
         interrupted: duration.interrupted,
         value: formatDuration(duration.milliseconds),
       };
-    case "unfinished":
+    }
+    case "unfinished": {
       return {
         explanation: "Shown when the task is done. No live timer.",
         interrupted: duration.interrupted,
         value: { compact: "Not completed" },
       };
-    case "excluded":
+    }
+    case "excluded": {
       return {
         explanation: "Canceled tasks have no duration and are excluded from median and average.",
         interrupted: duration.interrupted,
         value: { compact: "Excluded" },
       };
-    case "unavailable":
+    }
+    case "unavailable": {
       return {
         explanation: unavailableReasons[duration.reason],
         interrupted: duration.interrupted,
         value: { compact: "Duration unavailable" },
       };
+    }
+    default: {
+      throw new Error("Unknown task duration kind");
+    }
   }
 };
 

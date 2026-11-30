@@ -16,7 +16,8 @@ export const reportMeasures = function reportMeasures() {
       width: element.clientWidth,
     }));
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1;
+  canvas.height = 1;
+  canvas.width = 1;
   const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) {
     throw new Error("Missing report canvas context");
@@ -33,23 +34,24 @@ export const reportMeasures = function reportMeasures() {
       context.fillStyle = getComputedStyle(ancestor).backgroundColor;
       context.fillRect(0, 0, 1, 1);
     }
-    return Array.from(context.getImageData(0, 0, 1, 1).data);
+    return [...context.getImageData(0, 0, 1, 1).data];
   };
   const channelWeights = [0.2126, 0.7152, 0.0722];
-  const luminance = (rgba: number[]) =>
-    rgba.slice(0, 3).reduce((sum, value, index) => {
+  const luminance = (rgba: number[]) => {
+    let sum = 0;
+    for (const [index, value] of rgba.slice(0, 3).entries()) {
       const v = value / 255;
-      return (
-        sum +
-        (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) * (channelWeights[index] ?? 0)
-      );
-    }, 0);
+      sum +=
+        (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) * (channelWeights[index] ?? 0);
+    }
+    return sum;
+  };
   const contrast = (element: Element) => {
     const bg = background(element);
-    const color = getComputedStyle(element).color;
+    const { color } = getComputedStyle(element);
     context.fillStyle = color;
     context.fillRect(0, 0, 1, 1);
-    const fg = Array.from(context.getImageData(0, 0, 1, 1).data);
+    const fg = [...context.getImageData(0, 0, 1, 1).data];
     const a = luminance(fg);
     const b = luminance(bg);
     return {
@@ -70,9 +72,11 @@ export const reportMeasures = function reportMeasures() {
     codeFont: codeStyle.fontFamily,
     codeLineHeight: codeStyle.lineHeight,
     codeSize: codeStyle.fontSize,
-    controls: Array.from(
-      panel.querySelectorAll(".attachment-preview-toolbar button, .attachment-preview-toolbar a"),
-    ).map((control) => {
+    controls: [
+      ...panel.querySelectorAll(
+        ".attachment-preview-toolbar button, .attachment-preview-toolbar a",
+      ),
+    ].map((control) => {
       const rect = control.getBoundingClientRect();
       return {
         inside:
@@ -81,7 +85,7 @@ export const reportMeasures = function reportMeasures() {
       };
     }),
     documentWidth: root.clientWidth,
-    headings: Array.from(prose.querySelectorAll("h1,h2,h3,h4,h5,h6")).map((heading) => {
+    headings: [...prose.querySelectorAll("h1,h2,h3,h4,h5,h6")].map((heading) => {
       const style = getComputedStyle(heading);
       return {
         above: style.marginTop,
@@ -101,7 +105,7 @@ export const reportMeasures = function reportMeasures() {
     },
     radius: codeStyle.borderRadius,
     tables: measure(".mr-table-scroll"),
-    tokens: Array.from(prose.querySelectorAll("pre .token")).map((token) => ({
+    tokens: [...prose.querySelectorAll("pre .token")].map((token) => ({
       class: token.className,
       text: token.textContent,
       ...contrast(token),
@@ -111,11 +115,11 @@ export const reportMeasures = function reportMeasures() {
 };
 
 export const sentinelMeasures = function sentinelMeasures() {
-  return Array.from(
-    document.querySelectorAll(
+  return [
+    ...document.querySelectorAll(
       ".fixture-editor h2, .fixture-editor p, .fixture-editor code, .fixture-chat h2, .fixture-chat pre, .fixture-chat code, .fixture-chat td",
     ),
-  ).map((element) => {
+  ].map((element) => {
     const style = getComputedStyle(element);
     return {
       background: style.backgroundColor,

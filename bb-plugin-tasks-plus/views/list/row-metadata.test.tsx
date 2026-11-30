@@ -163,7 +163,7 @@ describe("live thread summary", () => {
     expect(control.textContent).toContain("1 Failed");
     expect(control.textContent).toContain("2 Running");
     expect(control.textContent).toContain("+1 more");
-    expect(slot.queryByRole("button", { name: /Threads for TSK-2/ })).toBeNull();
+    expect(slot.queryByRole("button", { name: /Threads for TSK-2/u })).toBeNull();
     expect(slot.queryByText("Active")).toBeNull();
   });
 
@@ -202,7 +202,7 @@ describe("live thread summary", () => {
       },
     });
     const control = await slot.findByRole("button", {
-      name: /Threads for TSK-1/,
+      name: /Threads for TSK-1/u,
     });
     control.focus();
     fireEvent.click(control);
@@ -218,7 +218,7 @@ describe("live thread summary", () => {
     await waitFor(() => expect(slot.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(control));
     fireEvent.click(control);
-    fireEvent.click(await slot.findByRole("link", { name: /Open thread Worker.*thr_F1/ }));
+    fireEvent.click(await slot.findByRole("link", { name: /Open thread Worker.*thr_F1/u }));
     expect(slot.inspection.navigateCalls).toEqual([{ method: "toThread", threadId: "thr_F1" }]);
     fireEvent.click(slot.getByRole("button", { name: "Open TSK-1: Task 1" }));
     expect(slot.inspection.navigateCalls).toContainEqual({
@@ -259,7 +259,7 @@ describe("live thread summary", () => {
     fireEvent.click(link);
     link.removeEventListener("click", prevent);
     expect(slot.inspection.navigateCalls).toEqual([]);
-    const trigger = slot.getByRole("button", { name: /PR details for TSK-1/ });
+    const trigger = slot.getByRole("button", { name: /PR details for TSK-1/u });
     fireEvent.click(trigger);
     const dialog = await slot.findByRole("dialog", { name: "PRs for TSK-1" });
     for (const key of ["j", "k", "o", "s", "p"]) {
@@ -269,7 +269,7 @@ describe("live thread summary", () => {
     expect(slot.queryByRole("menu")).toBeNull();
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(document.activeElement).toBe(trigger));
-    fireEvent.pointerDown(slot.getByRole("button", { name: /Change status, currently/ }), {
+    fireEvent.pointerDown(slot.getByRole("button", { name: /Change status, currently/u }), {
       button: 0,
       ctrlKey: false,
     });

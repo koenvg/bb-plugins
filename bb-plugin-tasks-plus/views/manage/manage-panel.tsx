@@ -111,12 +111,12 @@ const LabelsSection = () => {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const projectId = selectedProjectId ?? projectList[0]?.id ?? null;
   const labels = useTasksQuery(
-    async (rpc): Promise<Label[]> => {
+    async (pluginRpc): Promise<Label[]> => {
       if (!projectId) {
         return [];
       }
-      const { labels } = await rpc.call("listLabels", { projectId });
-      return labels;
+      const { labels: availableLabels } = await pluginRpc.call("listLabels", { projectId });
+      return availableLabels;
     },
     ["projects:changed"],
     [projectId],
@@ -211,7 +211,9 @@ const LabelsSection = () => {
                   variant="ghost"
                   className="size-6 text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100"
                   aria-label={`Delete label ${label.name}`}
-                  onClick={() => void askDelete(label)}
+                  onClick={() => {
+                    askDelete(label);
+                  }}
                 >
                   <Icon name="Trash2" className="size-3.5" />
                 </Button>
@@ -269,8 +271,8 @@ const LabelsSection = () => {
 const PresetsSection = () => {
   const rpc = useTasksRpc();
   const presets = usePresets();
-  const machines = useTasksQuery(async (rpc) => {
-    const result = await rpc.call("listMachines", {});
+  const machines = useTasksQuery(async (pluginRpc) => {
+    const result = await pluginRpc.call("listMachines", {});
     return result.machines;
   }, []);
   const [dialog, setDialog] = useState<{
@@ -470,7 +472,9 @@ const FolderRow = ({
           <span className="flex-1 truncate text-sm">{folder.name}</span>
           <Select
             value={folder.parentFolderId ?? ROOT_PARENT}
-            onValueChange={(value) => void onMove(value === ROOT_PARENT ? null : value)}
+            onValueChange={(value) => {
+              onMove(value === ROOT_PARENT ? null : value);
+            }}
           >
             <SelectTrigger
               aria-label={`Parent of ${folder.name}`}
@@ -536,9 +540,9 @@ const FoldersSection = () => {
 
   const describeDeleteImpact = function describeDeleteImpact(folder: Folder): string {
     if (!impactReady) {
-      return impactError !== null
-        ? `Could not load the folder's contents: ${impactError}`
-        : "Checking what the folder contains…";
+      return impactError === null
+        ? "Checking what the folder contains…"
+        : `Could not load the folder's contents: ${impactError}`;
     }
     const projectCount = (projects.data ?? []).filter(
       (project) => project.folderId === folder.id,

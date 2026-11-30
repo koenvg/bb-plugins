@@ -122,9 +122,9 @@ export const DependencyChip = ({
         <button type="button" className={chipTriggerClass(value !== undefined)}>
           <Icon name="Lock" className="size-3" />
           Dependencies
-          {value !== undefined ? (
+          {value === undefined ? null : (
             <span className="font-medium">{DEPENDENCY_LABELS[value]}</span>
-          ) : null}
+          )}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-44">

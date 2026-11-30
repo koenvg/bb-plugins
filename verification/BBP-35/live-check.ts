@@ -1,29 +1,20 @@
-import { deflateSync } from "node:zlib";
+import { crc32, deflateSync } from "node:zlib";
 import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import nodePath from "node:path";
 import hostEntry from "../../bb-plugin-github-insight/host";
 import { createMediaSigner } from "../../bb-plugin-github-insight/core/signed-media";
 import { createReviewService } from "../../bb-plugin-github-insight/review/review-service";
 
+const { join } = nodePath;
+
 const [owner, repo, out, prNumber] = process.argv.slice(2) as [string, string, string, string];
 const number = Number(prNumber);
-const handlers = hostEntry.handlers;
+const { handlers } = hostEntry;
 const context = { signal: new AbortController().signal } as Parameters<
   typeof handlers.uploadImage
 >[1];
 const unsupported = (): never => {
   throw new Error("Operation outside live-check scope");
-};
-
-const crc32 = function crc32(bytes: Uint8Array) {
-  let c = ~0;
-  for (const b of bytes) {
-    c ^= b;
-    for (let k = 0; k < 8; k += 1) {
-      c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
-    }
-  }
-  return ~c >>> 0;
 };
 const chunk = function chunk(type: string, data: Uint8Array) {
   const body = Buffer.concat([Buffer.from(type), data]);
@@ -33,8 +24,8 @@ const chunk = function chunk(type: string, data: Uint8Array) {
   crc.writeUInt32BE(crc32(body));
   return Buffer.concat([len, body, crc]);
 };
-const w = 240;
 const h = 80;
+const w = 240;
 const raw = Buffer.alloc((w * 3 + 1) * h);
 for (let y = 0; y < h; y += 1) {
   for (let x = 0; x < w; x += 1) {
@@ -131,7 +122,7 @@ console.log("draftMedia ->", JSON.stringify(loaded.drafts?.draftMedia ?? loaded)
 const signed = Object.values(loaded.drafts?.draftMedia ?? {})[0] as string | undefined;
 if (signed) {
   const res = await fetch(signed);
-  const status = res.status;
+  const { status } = res;
   const contentType = res.headers.get("content-type");
   const body = await res.arrayBuffer();
   console.log("signed fetch ->", status, contentType, body.byteLength, "bytes");

@@ -94,7 +94,7 @@ export const useSelectionTree = function useSelectionTree(
       return;
     }
     onUnavailable?.(request.selectedKey, () => {
-      const current = latest.current;
+      const { current } = latest;
       return current.selectedKey === request.selectedKey && current.missing && current.settled;
     });
   }, [request, onUnavailable]);

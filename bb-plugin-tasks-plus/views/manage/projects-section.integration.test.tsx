@@ -3,7 +3,7 @@ import { fail as missingValue } from "node:assert/strict";
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { RenderedSlot } from "@get-bb/plugin-sdk/testing/app";
@@ -12,6 +12,8 @@ import { createStore, registerTasksApi } from "../../api/index.js";
 import { createTasksStore } from "../../db/index.js";
 import { TASK_STATUSES, tasksRpcContract } from "../../shared/contract.js";
 import { app } from "./manage.test-support.js";
+
+const { join } = nodePath;
 
 describe("production project table persistence and consumer refresh", () => {
   it("deletes every task and owned record from a linked project, refreshes choices and leaves BB resources intact", async () => {
@@ -139,12 +141,12 @@ describe("production project table persistence and consumer refresh", () => {
       expect(persisted.getFolder(folder.id)).toEqual(folder);
       expect(await bb.sdk.projects.get({ projectId: workspace.id })).toEqual(workspace);
       expect(await bb.sdk.threads.get({ threadId: thread.id })).toEqual(thread);
-      expect(await readFile(workspaceFile, "utf8")).toBe(
+      expect(await readFile(workspaceFile, "utf-8")).toBe(
         "Workspace file is not a Tasks attachment.",
       );
       expect(
         harness.inspection.sdk.calls.filter((call) =>
-          /^(projects\.(create|update|delete)|threads\.(delete|archive|stop)|files\.)/.test(
+          /^(?:projects\.(?:create|update|delete)|threads\.(?:delete|archive|stop)|files\.)/u.test(
             call.path,
           ),
         ),
@@ -159,12 +161,12 @@ describe("production project table persistence and consumer refresh", () => {
       });
       const picker = await within(document.body).findByRole("menu");
       expect(within(picker).queryByRole("menuitemradio", { name: "Home Lab" })).toBeNull();
-      expect(within(picker).getByRole("menuitemradio", { name: /^Work$/ })).toBeDefined();
+      expect(within(picker).getByRole("menuitemradio", { name: /^Work$/u })).toBeDefined();
       for (const slot of slots) {
         expect(slot.inspection.navigateCalls).toEqual([]);
         expect(
           slot.inspection.sdkCalls.filter((call) =>
-            /^(projects\.(create|update|delete)|threads\.(delete|archive|stop)|files\.)/.test(
+            /^(?:projects\.(?:create|update|delete)|threads\.(?:delete|archive|stop)|files\.)/u.test(
               call.method,
             ),
           ),
@@ -281,14 +283,14 @@ describe("production project table persistence and consumer refresh", () => {
         expect(workspace).toEqual(originalWorkspace);
         expect(
           harness.inspection.sdk.calls.filter((call) =>
-            /^projects\.(update|delete|create)/.test(call.path),
+            /^projects\.(?:update|delete|create)/u.test(call.path),
           ),
         ).toEqual([]);
         for (const slot of slots) {
           expect(slot.inspection.navigateCalls).toEqual([]);
           expect(
             slot.inspection.sdkCalls.filter((call) =>
-              /^projects\.(update|delete|create)/.test(call.method),
+              /^projects\.(?:update|delete|create)/u.test(call.method),
             ),
           ).toEqual([]);
         }

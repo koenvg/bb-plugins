@@ -5,7 +5,15 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "jsx": "react-jsx",
-    "lib": ["ES2022", "ES2024.Promise", "ESNext.Array", "ESNext.Promise", "DOM"],
+    "lib": [
+      "ES2022",
+      "ES2023.Array",
+      "ES2024.Promise",
+      "ESNext.Array",
+      "ESNext.Promise",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "skipLibCheck": true,
     "noEmit": true
   },

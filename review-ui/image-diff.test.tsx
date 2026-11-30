@@ -15,9 +15,9 @@ beforeEach(() => {
     "IntersectionObserver",
     class {
       constructor(onIntersection: IntersectionObserverCallback) {
-        visible.push((near) =>
+        visible.push((assertNear) =>
           onIntersection(
-            [{ isIntersecting: near }] as IntersectionObserverEntry[],
+            [{ isIntersecting: assertNear }] as IntersectionObserverEntry[],
             this as unknown as IntersectionObserver,
           ),
         );

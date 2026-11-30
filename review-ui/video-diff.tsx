@@ -78,11 +78,15 @@ const VideoFigure = ({
     };
   }, [request]);
   const title = side === "before" ? "Before" : "After";
-  const shown = !request
-    ? { kind: "idle" as const }
-    : settled?.request === request
-      ? settled.result
-      : { kind: "loading" as const };
+  const shown = (() => {
+    if (!request) {
+      return { kind: "idle" as const };
+    }
+    if (settled?.request === request) {
+      return settled.result;
+    }
+    return { kind: "loading" as const };
+  })();
   return (
     <figure className="m-0 min-w-0 text-xs">
       <figcaption className="flex flex-col gap-1 py-2" style={{ minHeight: 68 }}>
@@ -98,59 +102,68 @@ const VideoFigure = ({
         className="flex flex-col items-center justify-center gap-3 overflow-hidden rounded border border-border bg-background p-3 text-muted-foreground"
         style={{ minHeight: 240 }}
       >
-        {label === null || shown.kind === "absent" ? (
-          <span>Not present</span>
-        ) : shown.kind === "ready" ? (
-          <>
-            <video
-              ref={attach}
-              aria-label={`${title}: ${label.path} (${label.revision})`}
-              src={shown.url}
-              controls
-              playsInline
-              preload="none"
-              style={{ maxHeight: 320, objectFit: "contain", width: "100%" }}
-              onError={() => {
-                video.current?.pause();
-                shown.release();
-                setSettled({
-                  request,
-                  result: { code: "decode", kind: "error", message: PLAYBACK_ERROR },
-                });
-              }}
-            />
-            <button type="button" className={BUTTON} onClick={() => setAttempt(0)}>
-              Unload {side} video
-            </button>
-          </>
-        ) : shown.kind === "loading" ? (
-          <>
-            <output>Loading video…</output>
-            <button type="button" className={BUTTON} onClick={() => setAttempt(0)}>
-              Cancel {side} video
-            </button>
-          </>
-        ) : (
-          <>
-            {shown.kind === "error" ? (
-              <span role="alert" className="break-words text-destructive">
-                {shown.message}
-              </span>
-            ) : (
-              <span className="text-center">
-                MP4 or WebM. Load up to 8 MiB per side. Playback starts only when you press Play.
-              </span>
-            )}
-            <button
-              type="button"
-              className={BUTTON}
-              disabled={!active}
-              onClick={() => setAttempt((value) => value + 1)}
-            >
-              {shown.kind === "error" ? "Retry" : "Load"} {side} video
-            </button>
-          </>
-        )}
+        {(() => {
+          if (label === null || shown.kind === "absent") {
+            return <span>Not present</span>;
+          }
+          if (shown.kind === "ready") {
+            return (
+              <>
+                <video
+                  ref={attach}
+                  aria-label={`${title}: ${label.path} (${label.revision})`}
+                  src={shown.url}
+                  controls
+                  playsInline
+                  preload="none"
+                  style={{ maxHeight: 320, objectFit: "contain", width: "100%" }}
+                  onError={() => {
+                    video.current?.pause();
+                    shown.release();
+                    setSettled({
+                      request,
+                      result: { code: "decode", kind: "error", message: PLAYBACK_ERROR },
+                    });
+                  }}
+                />
+                <button type="button" className={BUTTON} onClick={() => setAttempt(0)}>
+                  Unload {side} video
+                </button>
+              </>
+            );
+          }
+          if (shown.kind === "loading") {
+            return (
+              <>
+                <output>Loading video…</output>
+                <button type="button" className={BUTTON} onClick={() => setAttempt(0)}>
+                  Cancel {side} video
+                </button>
+              </>
+            );
+          }
+          return (
+            <>
+              {shown.kind === "error" ? (
+                <span role="alert" className="break-words text-destructive">
+                  {shown.message}
+                </span>
+              ) : (
+                <span className="text-center">
+                  MP4 or WebM. Load up to 8 MiB per side. Playback starts only when you press Play.
+                </span>
+              )}
+              <button
+                type="button"
+                className={BUTTON}
+                disabled={!active}
+                onClick={() => setAttempt((value) => value + 1)}
+              >
+                {shown.kind === "error" ? "Retry" : "Load"} {side} video
+              </button>
+            </>
+          );
+        })()}
       </div>
     </figure>
   );

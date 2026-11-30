@@ -198,7 +198,7 @@ export const DispatchControl = ({
 
   const current =
     presets?.find((preset) => preset.id === lastPresetId) ??
-    (presets ? [...presets].sort((a, b) => a.name.localeCompare(b.name))[0] : undefined);
+    (presets ? [...presets].toSorted((a, b) => a.name.localeCompare(b.name))[0] : undefined);
 
   const menuAvailable = !dispatching && current !== undefined;
   const { triggerRef, contentRef, onCloseAutoFocus } = usePropertyMenuFocus(open && menuAvailable);
@@ -223,19 +223,19 @@ export const DispatchControl = ({
           <Icon name="Plus" className="size-3.5 shrink-0" />
           Add a preset…
         </Button>
-        {createDialogKey !== null ? (
+        {createDialogKey === null ? null : (
           <PresetDialog
             key={createDialogKey}
             open
-            onOpenChange={(open) => {
-              if (!open) {
+            onOpenChange={(openThread) => {
+              if (!openThread) {
                 setCreateDialogKey(null);
               }
             }}
             editing={null}
             onSave={(draft) => savePresetDraft(tasksRpc, null, draft)}
           />
-        ) : null}
+        )}
       </>
     );
   }

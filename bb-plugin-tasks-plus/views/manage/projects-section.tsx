@@ -196,15 +196,15 @@ const ProjectRow = ({
             }}
           />
         </form>
-        {errorSpace !== null ? (
+        {errorSpace === null ? null : (
           <p
-            role={error !== null ? "alert" : undefined}
+            role={error === null ? undefined : "alert"}
             aria-hidden={error === null}
             className="project-table-error"
           >
             Could not save {project.prefix}: {errorSpace}
           </p>
-        ) : null}
+        )}
       </td>
       <td className="project-colour-cell">
         <Popover
@@ -348,7 +348,7 @@ export const ProjectsSection = () => {
   }, [deletions, inventory.data, inventory.revision, ready]);
 
   const beginMutation = function beginMutation(id: string, kind: Mutation["kind"]) {
-    const current = currentInventory.current;
+    const { current } = currentInventory;
     if (
       mutationLock.current !== null ||
       !isReady(current) ||
@@ -375,10 +375,8 @@ export const ProjectsSection = () => {
     let failure: { error: unknown } | undefined;
     try {
       const result = await rpc.call("deleteProject", { force: true, projectId: project.id });
-      if (!result.ok) {
-        failure = { error: new Error(result.error.message) };
-      } else {
-        const current = currentInventory.current;
+      if (result.ok) {
+        const { current } = currentInventory;
         deletions.record(project.id, current.readRevision());
         setNotice(
           result.deleted
@@ -387,6 +385,8 @@ export const ProjectsSection = () => {
         );
         setSelected(null);
         inventory.refresh();
+      } else {
+        failure = { error: new Error(result.error.message) };
       }
     } catch (error) {
       failure = { error };
@@ -484,14 +484,15 @@ export const ProjectsSection = () => {
         <p aria-live="polite">{notice}</p>
         <div className="project-inventory-status">
           <output className="block">
-            {inventory.isLoading
-              ? inventory.data === undefined
-                ? "Loading projects…"
-                : "Refreshing projects…"
-              : ""}
+            {(() => {
+              if (!inventory.isLoading) {
+                return "";
+              }
+              return inventory.data === undefined ? "Loading projects…" : "Refreshing projects…";
+            })()}
           </output>
           {ready && rows.length === 0 ? <p>No projects yet. Create one from New project.</p> : null}
-          {inventory.error !== null ? (
+          {inventory.error === null ? null : (
             <div className="project-inventory-error">
               <p role="alert">Could not load projects: {inventory.error}</p>
               <Button
@@ -506,7 +507,7 @@ export const ProjectsSection = () => {
                 Retry
               </Button>
             </div>
-          ) : null}
+          )}
         </div>
       </div>
     </section>

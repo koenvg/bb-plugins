@@ -3,12 +3,9 @@ import { origin } from "./fixture-origin";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 const filename = "investigation-with-a-long-filename-and-important-observations.MARKDOWN";
-const source =
-  "\uFEFF---\r\ntitle: Investigation\r\n---\r\n\r\n# Investigation\r\n\r\nA generic task report. Read the findings without changing the task.\r\n\r\n## Findings\r\n\r\n- [x] Keep downloads unchanged\r\n- [ ] Check the next step\r\n\r\n[external](https://example.org) ![chart](./chart.png)\r\n\r\n| Observation | Value | Notes |\r\n| --- | --- | --- |\r\n| attachment-identity | fulfilled | " +
-  "wide-value-".repeat(15) +
-  ' |\r\n\r\n```typescript\r\n\tconst text = "' +
-  "long-code-".repeat(25) +
-  '";  \r\n```\r\n';
+const source = `\uFEFF---\r\ntitle: Investigation\r\n---\r\n\r\n# Investigation\r\n\r\nA generic task report. Read the findings without changing the task.\r\n\r\n## Findings\r\n\r\n- [x] Keep downloads unchanged\r\n- [ ] Check the next step\r\n\r\n[external](https://example.org) ![chart](./chart.png)\r\n\r\n| Observation | Value | Notes |\r\n| --- | --- | --- |\r\n| attachment-identity | fulfilled | ${"wide-value-".repeat(
+  15,
+)} |\r\n\r\n\`\`\`typescript\r\n\tconst text = "${"long-code-".repeat(25)}";  \r\n\`\`\`\r\n`;
 function previewGeometry(element: Element) {
   const panel = element.querySelector(".attachment-preview") ?? element;
   const toolbar = panel.querySelector(".attachment-preview-toolbar");
@@ -139,7 +136,7 @@ for (const width of [1280, 390]) {
       await page.screenshot({ fullPage: true, path: `${directory}/${phase}-${width}.png` });
       await writeFile(
         `${directory}/${phase}-${width}.json`,
-        JSON.stringify(
+        `${JSON.stringify(
           {
             fixtureOnly: true,
             geometry,
@@ -149,7 +146,7 @@ for (const width of [1280, 390]) {
           },
           null,
           2,
-        ) + "\n",
+        )}\n`,
       );
     }
     await page.keyboard.press("Escape");
@@ -241,7 +238,7 @@ for (const width of [1280, 390]) {
     expect(await download.failure()).toBeNull();
     const saved = testInfo.outputPath("fixture-transport-download.MARKDOWN");
     await download.saveAs(saved);
-    expect(await readFile(saved)).toEqual(Buffer.from(source, "utf8"));
+    expect(await readFile(saved)).toEqual(Buffer.from(source, "utf-8"));
     await expect(dialog.getByRole("heading", { exact: true, name: "Investigation" })).toBeVisible();
     expect(await page.locator("html").getAttribute("data-reads")).toBe("2");
     await dialog.getByRole("button", { exact: true, name: "Close" }).click();
@@ -281,7 +278,7 @@ test("local HTTP download rejects missing, unknown, and duplicate attachment ide
   expect(saved.status()).toBe(200);
   expect(saved.headers()["content-type"]).toBe("application/octet-stream");
   expect(saved.headers()["content-disposition"]).toBe(`attachment; filename="${filename}"`);
-  expect(await saved.body()).toEqual(Buffer.from(source, "utf8"));
+  expect(await saved.body()).toEqual(Buffer.from(source, "utf-8"));
   await Array.fromAsync(
     ["", "?attachmentId=unknown", "?attachmentId=fixture-a&attachmentId=unknown"],
     async (query) => {

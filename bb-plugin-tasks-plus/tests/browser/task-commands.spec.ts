@@ -39,7 +39,7 @@ test("the home status menu keeps outside focus and restores row focus on Escape"
   await page.setViewportSize({ height: 900, width: 1200 });
   await page.goto("/tests/task-commands.html?home");
   const row = page.locator('[data-task-key="TSK-1"]');
-  const status = row.getByRole("button", { name: /change status/i });
+  const status = row.getByRole("button", { name: /change status/iu });
   const openTask = row.getByRole("button", { name: "Open TSK-1: Task 1" });
   const menu = page.getByRole("menu");
 
@@ -67,7 +67,7 @@ for (const width of [1200, 650]) {
     await page.keyboard.press("Tab");
     const layout = page.locator(`[data-properties-layout="${width === 1200 ? "rail" : "inline"}"]`);
     const trigger = layout.getByRole("button", { name: "Choose dispatch preset" });
-    const worker = page.getByRole("menuitem", { name: /^Worker/ });
+    const worker = page.getByRole("menuitem", { name: /^Worker/u });
     const delegations = page.getByLabel("Fixture delegations");
     await palette(page, "Dispatch task...");
     await expect(worker).toHaveCount(1);
@@ -224,9 +224,9 @@ for (const width of [1200, 650]) {
     await palette(page, "Set due date");
     await expect(input).toBeFocused();
     await page.keyboard.press("Shift+Tab");
-    await expect(page.getByRole("button", { name: /^Next week/ })).toBeFocused();
+    await expect(page.getByRole("button", { name: /^Next week/u })).toBeFocused();
     await page.keyboard.press("Shift+Tab");
-    await expect(page.getByRole("button", { name: /^Tomorrow/ })).toBeFocused();
+    await expect(page.getByRole("button", { name: /^Tomorrow/u })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(updates).toHaveText(expectedText(1));
     await expect(input).toHaveCount(0);
@@ -273,7 +273,7 @@ for (const width of [1200, 650]) {
     await expect(input).toHaveValue("");
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Shift+Tab");
-    await expect(page.getByRole("button", { name: /^Tomorrow/ })).toBeFocused();
+    await expect(page.getByRole("button", { name: /^Tomorrow/u })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(updates).toHaveText(expectedText(4));
     await page.keyboard.press("Alt+0");
@@ -300,11 +300,11 @@ for (const width of [1200, 650]) {
         await palette(page, title);
         const role = title === "Edit labels" ? "option" : "menuitem";
         await expect(page.getByRole(role, { exact: true, name: choice })).toBeVisible();
-        if (role === "option") {
-          await expect(page.getByPlaceholder("Add labels…")).toBeFocused();
-        } else {
-          await expect(page.getByRole("menuitem").first()).toBeFocused();
-        }
+        const focusTarget =
+          role === "option"
+            ? page.getByPlaceholder("Add labels…")
+            : page.getByRole("menuitem").first();
+        await expect(focusTarget).toBeFocused();
         await page.screenshot({ path: testInfo.outputPath(`${title.replaceAll(" ", "-")}.png`) });
         await page.keyboard.press("Escape");
         await expect(layout.getByRole("button", { exact: true, name: triggerName })).toBeFocused();
@@ -312,11 +312,7 @@ for (const width of [1200, 650]) {
           updatesBefore ?? missingValue("Expected updatesBefore"),
         );
         await palette(page, title);
-        if (role === "option") {
-          await expect(page.getByPlaceholder("Add labels…")).toBeFocused();
-        } else {
-          await expect(page.getByRole("menuitem").first()).toBeFocused();
-        }
+        await expect(focusTarget).toBeFocused();
         if (role === "option") {
           await page.keyboard.press("Enter");
         } else {

@@ -155,13 +155,13 @@ it.each(["checks", "ready"])(
     await act(async () => {});
     expect(latest?.pullRequests.items[0]?.details).toBe("available");
     expect(
-      slot.getByRole("link", { name: /Open GitHub PR/ }).textContent?.includes("Ready to merge"),
+      slot.getByRole("link", { name: /Open GitHub PR/u }).textContent?.includes("Ready to merge"),
     ).toBe(mode === "ready");
     // Exactly one hour is still usable; RPC now pending.
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(calls).toBe(2);
     expect(latest?.pullRequests.items[0]?.details).toBe("available");
-    expect(slot.getByRole("link", { name: /Open GitHub PR/ }).textContent).toContain(
+    expect(slot.getByRole("link", { name: /Open GitHub PR/u }).textContent).toContain(
       mode === "ready" ? "Ready to merge" : "Checks failing",
     );
     if (mode === "ready") {
@@ -170,7 +170,7 @@ it.each(["checks", "ready"])(
       expect(readinessAtCommit).toBe("Open GitHub PR acme/bb #42, Open");
     } else {
       await act(() => vi.advanceTimersByTimeAsync(1));
-      expect(slot.getByRole("button", { name: /PR details/ }).textContent).toContain(
+      expect(slot.getByRole("button", { name: /PR details/u }).textContent).toContain(
         "Details stale",
       );
     }
@@ -178,11 +178,13 @@ it.each(["checks", "ready"])(
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(calls).toBe(2);
     expect(latest?.pullRequests.items[0]?.details).toBe("stale");
-    expect(slot.getByRole("link", { name: /Open GitHub PR/ }).textContent).not.toContain(
+    expect(slot.getByRole("link", { name: /Open GitHub PR/u }).textContent).not.toContain(
       "Ready to merge",
     );
-    expect(slot.getByRole("button", { name: /PR details/ }).textContent).toContain("Details stale");
-    expect(slot.getByRole("link", { name: /Open GitHub PR/ }).textContent).not.toContain(
+    expect(slot.getByRole("button", { name: /PR details/u }).textContent).toContain(
+      "Details stale",
+    );
+    expect(slot.getByRole("link", { name: /Open GitHub PR/u }).textContent).not.toContain(
       "Checks failing",
     );
     await act(() =>
@@ -195,7 +197,7 @@ it.each(["checks", "ready"])(
       rich: { refreshedAt: "2026-10-02T11:01:00Z" },
       state: "unknown",
     });
-    expect(slot.getByRole("link", { name: /Open GitHub PR/ }).textContent).not.toContain(
+    expect(slot.getByRole("link", { name: /Open GitHub PR/u }).textContent).not.toContain(
       "Ready to merge",
     );
     slot.lifecycle.unmount();
@@ -250,7 +252,7 @@ it("retires both readiness claims when a second row expires during the shared ti
   );
   const linkNames = () =>
     slot
-      .getAllByRole("link", { name: /Open GitHub PR/ })
+      .getAllByRole("link", { name: /Open GitHub PR/u })
       .map((link) => link.getAttribute("aria-label"));
   expect(linkNames()).toEqual([
     "Open GitHub PR acme/bb #42, Open, Ready to merge",

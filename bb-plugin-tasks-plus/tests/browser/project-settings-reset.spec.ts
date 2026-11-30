@@ -67,8 +67,8 @@ for (const route of ["table.html", "index.html"]) {
     await expect(page.locator("html")).toHaveClass("light");
 
     await page.evaluate(
-      ({ keys, unrelated, staleProjects }) => {
-        for (const [key, value] of Object.entries(unrelated)) {
+      ({ keys, unrelated: otherProject, staleProjects }) => {
+        for (const [key, value] of Object.entries(otherProject)) {
           localStorage.setItem(key, value);
         }
         for (const key of keys) {

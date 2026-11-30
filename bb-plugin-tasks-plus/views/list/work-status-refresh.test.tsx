@@ -91,7 +91,7 @@ it("renders Idle to Running to Idle from background-only lifecycle publications 
     },
   );
   const badge = (label: string) =>
-    slot.findByRole("button", { name: new RegExp(`Threads for ${task.key}: ${label}`) });
+    slot.findByRole("button", { name: new RegExp(`Threads for ${task.key}: ${label}`, "u") });
   const result = await badge("1 Idle");
   expect(result.textContent).toContain("1 Idle");
   let signalIndex = 0;
@@ -339,7 +339,8 @@ it("updates archived failure, unarchive and confirmed deletion through the mount
     },
   );
   await act(async () => {});
-  const control = () => slot.getByRole("button", { name: new RegExp(`Threads for ${task.key}`) });
+  const control = () =>
+    slot.getByRole("button", { name: new RegExp(`Threads for ${task.key}`, "u") });
   expect(control().textContent).toContain("1 Failed");
   expect(control().textContent).toContain("All archived");
   archivedAt = null;
@@ -607,14 +608,14 @@ it("keeps work metadata stable after a status edit and refreshes it for a thread
 
   await slot.findByRole("button", { name: `Open ${task.key}: Status reload` });
   expect(statusControl("Todo")).toBeTruthy();
-  await slot.findByRole("button", { name: new RegExp(`Threads for ${task.key}: 1 Running`) });
+  await slot.findByRole("button", { name: new RegExp(`Threads for ${task.key}: 1 Running`, "u") });
   await waitFor(() => expect(workStatusInputs).toEqual([[task.id]]));
   const readsAfterInitialLoad = workStatusInputs.length;
   const threadReadsAfterInitialLoad = get.mock.calls.length;
   const listReadsAfterInitialLoad = listTasksInputs.length;
 
   fireEvent.pointerDown(statusControl("Todo"), { button: 0, ctrlKey: false });
-  fireEvent.click(await slot.findByRole("menuitem", { name: /Done/ }));
+  fireEvent.click(await slot.findByRole("menuitem", { name: /Done/u }));
   await waitFor(() => expect(statusControl("Done")).toBeTruthy());
   const statusSignals = await replaySignals();
   expect(statusSignals).toEqual(
@@ -628,7 +629,7 @@ it("keeps work metadata stable after a status edit and refreshes it for a thread
   await waitFor(() => expect(listTasksInputs.length).toBeGreaterThan(listReadsAfterInitialLoad));
   expect(statusControl("Done")).toBeTruthy();
   expect(
-    slot.getByRole("button", { name: new RegExp(`Threads for ${task.key}: 1 Running`) }),
+    slot.getByRole("button", { name: new RegExp(`Threads for ${task.key}: 1 Running`, "u") }),
   ).toBeTruthy();
   expect(workStatusInputs).toHaveLength(readsAfterInitialLoad);
   expect(workStatusInputs.at(-1)).toEqual([task.id]);
@@ -638,7 +639,7 @@ it("keeps work metadata stable after a status edit and refreshes it for a thread
   await slot.behavior.emitRealtime("threads:changed", { taskId: task.id });
   await waitFor(() => expect(workStatusInputs).toHaveLength(readsAfterInitialLoad + 1));
   expect(workStatusInputs.at(-1)).toEqual([task.id]);
-  await slot.findByRole("button", { name: new RegExp(`Threads for ${task.key}: 1 Idle`) });
+  await slot.findByRole("button", { name: new RegExp(`Threads for ${task.key}: 1 Idle`, "u") });
 });
 
 it("keeps remaining work metadata without rereads when a status filter removes an edited task", async () => {
@@ -717,13 +718,17 @@ it("keeps remaining work metadata without rereads when a status filter removes a
   };
 
   await slot.findByRole("button", { name: `Open ${removed.key}: Move out` });
-  await slot.findByRole("button", { name: new RegExp(`Threads for ${remaining.key}: 1 Idle`) });
+  await slot.findByRole("button", {
+    name: new RegExp(`Threads for ${remaining.key}: 1 Idle`, "u"),
+  });
   fireEvent.pointerDown(slot.getByRole("button", { name: "Status" }), {
     button: 0,
     ctrlKey: false,
   });
-  fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: /Todo/ }));
-  await waitFor(() => expect(workStatusInputs.at(-1)).toEqual([removed.id, remaining.id].sort()));
+  fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: /Todo/u }));
+  await waitFor(() =>
+    expect(workStatusInputs.at(-1)).toEqual([removed.id, remaining.id].toSorted()),
+  );
 
   const metadataReadsBeforeEdit = workStatusInputs.length;
   const threadReadsBeforeEdit = get.mock.calls.length;
@@ -734,7 +739,7 @@ it("keeps remaining work metadata without rereads when a status filter removes a
     removedRow().querySelector<HTMLButtonElement>('[aria-label="Change status, currently Todo"]') ??
     missingValue("Expected a non-null value");
   fireEvent.pointerDown(removedStatus, { button: 0, ctrlKey: false });
-  fireEvent.click(await slot.findByRole("menuitem", { name: /Done/ }));
+  fireEvent.click(await slot.findByRole("menuitem", { name: /Done/u }));
   await waitFor(() =>
     expect(slot.queryByRole("button", { name: `Open ${removed.key}: Move out` })).toBeNull(),
   );
@@ -744,6 +749,6 @@ it("keeps remaining work metadata without rereads when a status filter removes a
   expect(slot.queryByText("Threads loading")).toBeNull();
   expect(slot.getByRole("button", { name: `Open ${remaining.key}: Stay visible` })).toBeTruthy();
   expect(
-    slot.getByRole("button", { name: new RegExp(`Threads for ${remaining.key}: 1 Idle`) }),
+    slot.getByRole("button", { name: new RegExp(`Threads for ${remaining.key}: 1 Idle`, "u") }),
   ).toBeTruthy();
 });

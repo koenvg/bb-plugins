@@ -48,18 +48,22 @@ const scopeLabel = function scopeLabel(scope: WebhookScope, trackers: Tracker[])
 
 const testMessage = function testMessage(outcome: DeliveryOutcome) {
   switch (outcome.code) {
-    case "delivered":
+    case "delivered": {
       return `Test delivered · HTTP ${outcome.status}`;
-    case "http_error":
+    }
+    case "http_error": {
       return `Test rejected · HTTP ${outcome.status}`;
+    }
     case "timeout":
-    case "expired":
+    case "expired": {
       return "Test timed out. Try again.";
-    case "network_error":
+    }
+    case "network_error": {
       return "Test failed. Could not reach the receiver.";
-    case "queue_full":
-    case "disposed":
+    }
+    default: {
       return "Test unavailable. Try again.";
+    }
   }
 };
 
@@ -305,14 +309,265 @@ export const WebhookSettingsSection = () => {
     }
   };
 
-  return (
-    <section className="task-webhook-settings" aria-labelledby={`${sectionId}-title`}>
-      <header>
-        <h3 ref={heading} id={`${sectionId}-title`} tabIndex={-1}>
-          Webhooks
-        </h3>
-        <p>Notify an HTTPS endpoint when a task is created.</p>
-      </header>
+  const renderDeleteDialog = () => (
+    <Dialog
+      open={Boolean(selected)}
+      onOpenChange={(open) => {
+        if (!open && !operation.current) {
+          setSelection(null);
+        }
+      }}
+    >
+      <DialogContent
+        className="task-webhook-dialog"
+        hideCloseButton
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          cancel.current?.focus();
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          restoreFocus();
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>Delete webhook?</DialogTitle>
+          <DialogDescription asChild>
+            <div>
+              <p>
+                Scope:{" "}
+                <strong>{deleteSelection && scopeLabel(deleteSelection.scope, trackers)}</strong>
+                <br />
+                Webhook ID: <code>{deleteSelection?.id}</code>
+              </p>
+              <p>
+                Tasks created after deletion will not send notifications to this webhook. Queued
+                deliveries may still finish.
+              </p>
+            </div>
+          </DialogDescription>
+        </DialogHeader>
+        {deleteFeedback?.error && (
+          <p role="alert" data-error>
+            {deleteFeedback.message}
+          </p>
+        )}
+        <DialogFooter>
+          <Button
+            ref={cancel}
+            autoFocus
+            type="button"
+            variant="outline"
+            aria-disabled={locked}
+            onClick={() => {
+              if (!operation.current) {
+                setSelection(null);
+              }
+            }}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            aria-disabled={locked}
+            onClick={() => {
+              remove();
+            }}
+          >
+            {pending?.kind === "delete" ? "Deleting…" : "Delete webhook"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+
+  const renderRenameDialog = () => (
+    <Dialog
+      open={renameSelection !== null}
+      onOpenChange={(open) => {
+        if (!open && !operation.current) {
+          setSelection(null);
+        }
+      }}
+    >
+      <DialogContent
+        className="task-webhook-dialog"
+        hideCloseButton
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          renameInput.current?.focus();
+          renameInput.current?.select();
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          restoreFocus();
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>Rename webhook</DialogTitle>
+          <DialogDescription>
+            {renameSelection && scopeLabel(renameSelection.scope, trackers)}
+            {" · Webhook ID "}
+            <code>{renameSelection?.id}</code>
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="task-webhook-rename"
+          autoComplete="off"
+          onSubmit={(event) => {
+            rename(event);
+          }}
+        >
+          <label htmlFor={`${sectionId}-rename`}>
+            Name <small>optional</small>
+          </label>
+          <Input
+            ref={renameInput}
+            id={`${sectionId}-rename`}
+            name="name"
+            defaultValue={renameSelection?.name ?? ""}
+            maxLength={WEBHOOK_NAME_MAX_LENGTH}
+            readOnly={locked}
+            aria-describedby={`${sectionId}-rename-help`}
+          />
+          <p id={`${sectionId}-rename-help`}>
+            Clear the name to remove it. Do not include URLs or credentials.
+          </p>
+          {renameFeedback?.error && (
+            <p role="alert" data-error>
+              {renameFeedback.message}
+            </p>
+          )}
+          <DialogFooter className="task-webhook-rename-actions">
+            <Button
+              type="button"
+              variant="outline"
+              aria-disabled={locked}
+              onClick={() => {
+                if (!operation.current) {
+                  setSelection(null);
+                }
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" aria-disabled={locked || !healthy}>
+              {pending?.kind === "rename" ? "Saving…" : "Save name"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+
+  const renderAddForm = (inventory: Extract<WebhookSettings, { state: "healthy" }>) => (
+    <form
+      aria-labelledby={`${sectionId}-add`}
+      autoComplete="off"
+      onSubmit={(event) => {
+        add(event);
+      }}
+    >
+      <h4 id={`${sectionId}-add`}>Add a webhook</h4>
+      <fieldset disabled={locked}>
+        <div className="task-webhook-fields">
+          <label className="task-webhook-name-field">
+            <span>
+              Name <small>optional</small>
+            </span>
+            <Input
+              name="name"
+              maxLength={WEBHOOK_NAME_MAX_LENGTH}
+              placeholder="e.g. Release alerts"
+              aria-describedby={`${sectionId}-name-help`}
+            />
+            <small id={`${sectionId}-name-help`}>
+              Do not include URLs or credentials in the name.
+            </small>
+          </label>
+          <label>
+            HTTPS URL
+            <Input
+              ref={urlInput}
+              name="url"
+              type="url"
+              pattern="[Hh][Tt][Tt][Pp][Ss]://.+"
+              required
+              placeholder="https://hooks.example.com/tasks"
+              spellCheck={false}
+              autoCapitalize="off"
+            />
+          </label>
+          <label>
+            <span>
+              Authorization header <small>optional</small>
+            </span>
+            <Input
+              name="authorization"
+              type="text"
+              placeholder="Bearer …"
+              autoComplete="off"
+              spellCheck={false}
+              autoCapitalize="off"
+            />
+          </label>
+          <label>
+            Tracker scope
+            <select
+              name="scope"
+              required
+              value={selectedScope}
+              aria-describedby={`${sectionId}-scope`}
+              onChange={(event) => setScope(event.currentTarget.value)}
+            >
+              <option value="" disabled>
+                Choose a scope
+              </option>
+              <option value="all">All trackers</option>
+              {trackers.map((tracker) => (
+                <option key={tracker.id} value={tracker.id}>
+                  {tracker.prefix} · {tracker.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p id={`${sectionId}-scope`}>
+          {selectedScope === "all"
+            ? "Notify this receiver for tasks created in any tracker."
+            : "Choose a single tracker or all trackers."}
+        </p>
+        <div className="task-webhook-submit">
+          <Button type="submit" size="sm">
+            {pending?.kind === "add" ? "Adding…" : "Add webhook"}
+          </Button>
+          <output className="block" data-error={addFeedback?.error}>
+            {addFeedback?.message}
+          </output>
+          {savedId && inventory.endpoints.some(({ id }) => id === savedId) && (
+            <Button
+              type="button"
+              size="sm"
+              variant="link"
+              onClick={() =>
+                document.querySelector<HTMLElement>(`[id="${sectionId}-test-${savedId}"]`)?.focus()
+              }
+            >
+              Go to saved webhook
+            </Button>
+          )}
+        </div>
+      </fieldset>
+      <p>
+        Use a receiver you trust. It will receive the task title, key, tracker prefix, and creation
+        time.
+      </p>
+    </form>
+  );
+
+  const renderAvailability = () => (
+    <>
       {settings === "loading" && (
         <output className="block task-webhook-placeholder">Loading webhooks…</output>
       )}
@@ -341,6 +596,18 @@ export const WebhookSettingsSection = () => {
           </p>
         </output>
       )}
+    </>
+  );
+
+  return (
+    <section className="task-webhook-settings" aria-labelledby={`${sectionId}-title`}>
+      <header>
+        <h3 ref={heading} id={`${sectionId}-title`} tabIndex={-1}>
+          Webhooks
+        </h3>
+        <p>Notify an HTTPS endpoint when a task is created.</p>
+      </header>
+      {renderAvailability()}
       {healthy && (
         <>
           <div className="task-webhook-saved">
@@ -351,15 +618,15 @@ export const WebhookSettingsSection = () => {
             <TooltipProvider delayDuration={300}>
               <ul aria-labelledby={`${sectionId}-saved`} ref={list}>
                 {healthy.endpoints.map((endpoint) => {
-                  const scope = scopeLabel(endpoint.scope, trackers);
-                  const target = `${scope} webhook ${endpoint.id}`;
+                  const endpointScope = scopeLabel(endpoint.scope, trackers);
+                  const target = `${endpointScope} webhook ${endpoint.id}`;
                   const sending = pending?.kind === "test" && pending.id === endpoint.id;
                   return (
                     <li key={endpoint.id}>
                       <div className="task-webhook-summary">
                         <strong>{endpoint.name ?? "Unnamed webhook"}</strong>
                         <p>
-                          <span>{scope}</span>
+                          <span>{endpointScope}</span>
                           <span>
                             Webhook ID <code>{endpoint.id}</code>
                           </span>
@@ -389,7 +656,9 @@ export const WebhookSettingsSection = () => {
                           icon="Send"
                           id={`${sectionId}-test-${endpoint.id}`}
                           aria-disabled={locked}
-                          onClick={() => void test(endpoint.id)}
+                          onClick={() => {
+                            test(endpoint.id);
+                          }}
                         />
                         <RowAction
                           label="Delete"
@@ -424,248 +693,11 @@ export const WebhookSettingsSection = () => {
               {selection ? null : deleteFeedback?.message}
             </output>
           </div>
-          <form
-            aria-labelledby={`${sectionId}-add`}
-            autoComplete="off"
-            onSubmit={(event) => void add(event)}
-          >
-            <h4 id={`${sectionId}-add`}>Add a webhook</h4>
-            <fieldset disabled={locked}>
-              <div className="task-webhook-fields">
-                <label className="task-webhook-name-field">
-                  <span>
-                    Name <small>optional</small>
-                  </span>
-                  <Input
-                    name="name"
-                    maxLength={WEBHOOK_NAME_MAX_LENGTH}
-                    placeholder="e.g. Release alerts"
-                    aria-describedby={`${sectionId}-name-help`}
-                  />
-                  <small id={`${sectionId}-name-help`}>
-                    Do not include URLs or credentials in the name.
-                  </small>
-                </label>
-                <label>
-                  HTTPS URL
-                  <Input
-                    ref={urlInput}
-                    name="url"
-                    type="url"
-                    pattern="[Hh][Tt][Tt][Pp][Ss]://.+"
-                    required
-                    placeholder="https://hooks.example.com/tasks"
-                    spellCheck={false}
-                    autoCapitalize="off"
-                  />
-                </label>
-                <label>
-                  <span>
-                    Authorization header <small>optional</small>
-                  </span>
-                  <Input
-                    name="authorization"
-                    type="text"
-                    placeholder="Bearer …"
-                    autoComplete="off"
-                    spellCheck={false}
-                    autoCapitalize="off"
-                  />
-                </label>
-                <label>
-                  Tracker scope
-                  <select
-                    name="scope"
-                    required
-                    value={selectedScope}
-                    aria-describedby={`${sectionId}-scope`}
-                    onChange={(event) => setScope(event.currentTarget.value)}
-                  >
-                    <option value="" disabled>
-                      Choose a scope
-                    </option>
-                    <option value="all">All trackers</option>
-                    {trackers.map((tracker) => (
-                      <option key={tracker.id} value={tracker.id}>
-                        {tracker.prefix} · {tracker.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <p id={`${sectionId}-scope`}>
-                {selectedScope === "all"
-                  ? "Notify this receiver for tasks created in any tracker."
-                  : "Choose a single tracker or all trackers."}
-              </p>
-              <div className="task-webhook-submit">
-                <Button type="submit" size="sm">
-                  {pending?.kind === "add" ? "Adding…" : "Add webhook"}
-                </Button>
-                <output className="block" data-error={addFeedback?.error}>
-                  {addFeedback?.message}
-                </output>
-                {savedId && healthy.endpoints.some(({ id }) => id === savedId) && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="link"
-                    onClick={() => document.getElementById(`${sectionId}-test-${savedId}`)?.focus()}
-                  >
-                    Go to saved webhook
-                  </Button>
-                )}
-              </div>
-            </fieldset>
-            <p>
-              Use a receiver you trust. It will receive the task title, key, tracker prefix, and
-              creation time.
-            </p>
-          </form>
+          {renderAddForm(healthy)}
         </>
       )}
-      <Dialog
-        open={Boolean(selected)}
-        onOpenChange={(open) => {
-          if (!open && !operation.current) {
-            setSelection(null);
-          }
-        }}
-      >
-        <DialogContent
-          className="task-webhook-dialog"
-          hideCloseButton
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            cancel.current?.focus();
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            restoreFocus();
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>Delete webhook?</DialogTitle>
-            <DialogDescription asChild>
-              <div>
-                <p>
-                  Scope:{" "}
-                  <strong>{deleteSelection && scopeLabel(deleteSelection.scope, trackers)}</strong>
-                  <br />
-                  Webhook ID: <code>{deleteSelection?.id}</code>
-                </p>
-                <p>
-                  Tasks created after deletion will not send notifications to this webhook. Queued
-                  deliveries may still finish.
-                </p>
-              </div>
-            </DialogDescription>
-          </DialogHeader>
-          {deleteFeedback?.error && (
-            <p role="alert" data-error>
-              {deleteFeedback.message}
-            </p>
-          )}
-          <DialogFooter>
-            <Button
-              ref={cancel}
-              autoFocus
-              type="button"
-              variant="outline"
-              aria-disabled={locked}
-              onClick={() => {
-                if (!operation.current) {
-                  setSelection(null);
-                }
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              aria-disabled={locked}
-              onClick={() => void remove()}
-            >
-              {pending?.kind === "delete" ? "Deleting…" : "Delete webhook"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <Dialog
-        open={renameSelection !== null}
-        onOpenChange={(open) => {
-          if (!open && !operation.current) {
-            setSelection(null);
-          }
-        }}
-      >
-        <DialogContent
-          className="task-webhook-dialog"
-          hideCloseButton
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            renameInput.current?.focus();
-            renameInput.current?.select();
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            restoreFocus();
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>Rename webhook</DialogTitle>
-            <DialogDescription>
-              {renameSelection && scopeLabel(renameSelection.scope, trackers)}
-              {" · Webhook ID "}
-              <code>{renameSelection?.id}</code>
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            className="task-webhook-rename"
-            autoComplete="off"
-            onSubmit={(event) => void rename(event)}
-          >
-            <label htmlFor={`${sectionId}-rename`}>
-              Name <small>optional</small>
-            </label>
-            <Input
-              ref={renameInput}
-              id={`${sectionId}-rename`}
-              name="name"
-              defaultValue={renameSelection?.name ?? ""}
-              maxLength={WEBHOOK_NAME_MAX_LENGTH}
-              readOnly={locked}
-              aria-describedby={`${sectionId}-rename-help`}
-            />
-            <p id={`${sectionId}-rename-help`}>
-              Clear the name to remove it. Do not include URLs or credentials.
-            </p>
-            {renameFeedback?.error && (
-              <p role="alert" data-error>
-                {renameFeedback.message}
-              </p>
-            )}
-            <DialogFooter className="task-webhook-rename-actions">
-              <Button
-                type="button"
-                variant="outline"
-                aria-disabled={locked}
-                onClick={() => {
-                  if (!operation.current) {
-                    setSelection(null);
-                  }
-                }}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" aria-disabled={locked || !healthy}>
-                {pending?.kind === "rename" ? "Saving…" : "Save name"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      {renderDeleteDialog()}
+      {renderRenameDialog()}
     </section>
   );
 };

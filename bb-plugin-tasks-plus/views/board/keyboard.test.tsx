@@ -204,8 +204,7 @@ describe("board card menus from the keyboard", () => {
       expect(
         slot
           .getByRole("button", { name: "Open TSK-3: Title 3" })
-          .closest("[data-board-column]")
-          ?.getAttribute("data-board-column"),
+          .closest<HTMLElement>("[data-board-column]")?.dataset.boardColumn,
       ).toBe("in_progress"),
     );
   });

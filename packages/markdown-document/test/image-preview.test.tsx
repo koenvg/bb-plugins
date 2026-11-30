@@ -78,13 +78,15 @@ it.each(["raw", "model", "policy", "source", "deny"])(
           change === "model" ? createDocumentModel('![Chart](chart.png "Trend")', "viewer") : model
         }
         view={change === "raw" ? "raw" : "preview"}
-        destinations={
-          change === "deny"
-            ? { kind: "deny" }
-            : change === "policy" || change === "source"
-              ? { ...mutable }
-              : mutable
-        }
+        destinations={(() => {
+          if (change === "deny") {
+            return { kind: "deny" };
+          }
+          if (change === "policy" || change === "source") {
+            return { ...mutable };
+          }
+          return mutable;
+        })()}
       />,
     );
     expect(screen.queryByRole("dialog")).toBeNull();

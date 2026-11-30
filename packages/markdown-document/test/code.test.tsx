@@ -60,27 +60,27 @@ describe("rendered fenced code", () => {
     expect(block.textContent).toBe(code);
     expect(block.querySelectorAll("div, node, script, style, a, img")).toHaveLength(0);
   });
-  it.each([20480, 20481])(
+  it.each([20_480, 20_481])(
     "uses the inclusive 20 KiB boundary before tokenization: %i UTF-8 bytes",
     (bytes) => {
       const tokenize = vi.spyOn(refractor, "highlight");
-      const code = "const x = 1;" + " ".repeat(bytes - 13) + "\n";
+      const code = `const x = 1;${" ".repeat(bytes - 13)}\n`;
       const { block, model, source } = documentCode(code, "js");
       expect(block.textContent).toBe(code);
       expect(model.sourceLines.lines.join("")).toBe(source);
-      expect(!!block.querySelector(".token")).toBe(bytes === 20480);
-      expect(tokenize).toHaveBeenCalledTimes(bytes === 20480 ? 1 : 0);
+      expect(!!block.querySelector(".token")).toBe(bytes === 20_480);
+      expect(tokenize).toHaveBeenCalledTimes(bytes === 20_480 ? 1 : 0);
     },
   );
-  it.each([10238, 10239])(
+  it.each([10_238, 10_239])(
     "guards UTF-8 bytes, not UTF-16 length, for %i multibyte characters",
     (count) => {
       const tokenize = vi.spyOn(refractor, "highlight");
-      const code = "// " + "é".repeat(count) + "\n";
+      const code = `// ${"é".repeat(count)}\n`;
       const { block } = documentCode(code, "js");
       expect(block.textContent).toBe(code);
-      expect(!!block.querySelector(".token")).toBe(count === 10238);
-      expect(tokenize).toHaveBeenCalledTimes(count === 10238 ? 1 : 0);
+      expect(!!block.querySelector(".token")).toBe(count === 10_238);
+      expect(tokenize).toHaveBeenCalledTimes(count === 10_238 ? 1 : 0);
     },
   );
   it("keeps multiline JSON, tabs, blank lines and trailing spaces without parsing or formatting", () => {

@@ -4,8 +4,10 @@ import { spawn, execFile as execute } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+const { join } = path;
 
 const execFile = promisify(execute);
 const closed = (child) =>
@@ -22,7 +24,7 @@ const closed = (child) =>
 
 test(
   "standalone guard uses only owned public stop routes with a fake BB CLI",
-  { timeout: 10000 },
+  { timeout: 10_000 },
   async (t) => {
     const root = await mkdtemp(join(tmpdir(), "bbp77-guard-fake-"));
     const bin = join(root, "bin");
@@ -51,12 +53,12 @@ test(
     const plan = {
       approvalReference: "AAAAAAAAAAAAAAAAAAAAAAAAAA",
       caseKind: "native",
-      limitMs: 100000,
+      limitMs: 100_000,
       ownerThreadId: "thr_owner",
-      phaseDeadlineMs: started + 200000,
+      phaseDeadlineMs: started + 200_000,
       phaseStartedAtMs: started,
       startedAtMs: started,
-      stopReserveMs: 30000,
+      stopReserveMs: 30_000,
       threadId: "thr_owned",
     };
     const planFile = join(root, "fake-plan.json");
@@ -64,13 +66,13 @@ test(
     // This is an owned Node fixture, not Pi or a native subagent.
     const dummy = spawn(process.execPath, ["-e", "setTimeout(()=>{},300)"], { stdio: "ignore" });
     const dummyClosed = closed(dummy);
-    let guard;
-    let guardClosed;
+    const cleanup = {};
     t.after(async () => {
       if (dummy.exitCode === null && dummy.signalCode === null) {
         dummy.kill("SIGTERM");
       }
       await dummyClosed;
+      const { guard, guardClosed } = cleanup;
       if (guard && guard.exitCode === null && guard.signalCode === null) {
         guard.kill("SIGTERM");
       }
@@ -82,15 +84,17 @@ test(
     const result2 = await execFile("ps", ["-p", String(dummy.pid), "-o", "lstart="]);
     const start = result2.stdout.trim();
     await dummyClosed;
-    guard = spawn(
+    const guard = spawn(
       process.execPath,
-      [fileURLToPath(new URL("./deadline-guard.mjs", import.meta.url)), "--run", planFile],
+      [fileURLToPath(new URL("deadline-guard.mjs", import.meta.url)), "--run", planFile],
       {
         env: { ...process.env, FAKE_BB_LOG: log, PATH: `${bin}:${process.env.PATH}` },
         stdio: ["pipe", "pipe", "pipe"],
       },
     );
-    guardClosed = closed(guard);
+    const guardClosed = closed(guard);
+    cleanup.guard = guard;
+    cleanup.guardClosed = guardClosed;
     let output = "";
     let errors = "";
     let sent = false;
@@ -130,7 +134,7 @@ test(
     assert.equal(result.passed, true);
     assert.equal(result.knownPidCount, 1);
     assert.ok(result.actionElapsedMs < plan.limitMs);
-    const file = await readFile(log, "utf8");
+    const file = await readFile(log, "utf-8");
     const calls = file
       .trim()
       .split("\n")

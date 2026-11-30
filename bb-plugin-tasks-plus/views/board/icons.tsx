@@ -12,7 +12,7 @@ const STATUS_CLASS: Record<TaskStatus, string> = {
 
 const statusArtwork = function statusArtwork(status: TaskStatus) {
   switch (status) {
-    case "backlog":
+    case "backlog": {
       return (
         <circle
           cx="7"
@@ -24,23 +24,27 @@ const statusArtwork = function statusArtwork(status: TaskStatus) {
           strokeDasharray="1.8 2"
         />
       );
-    case "todo":
+    }
+    case "todo": {
       return <circle cx="7" cy="7" r="5.4" fill="none" stroke="currentColor" strokeWidth="1.6" />;
-    case "in_progress":
+    }
+    case "in_progress": {
       return (
         <>
           <circle cx="7" cy="7" r="5.4" fill="none" stroke="currentColor" strokeWidth="1.6" />
           <path d="M7 7 L7 2.4 A4.6 4.6 0 0 1 11.2 9.5 Z" fill="currentColor" />
         </>
       );
-    case "in_review":
+    }
+    case "in_review": {
       return (
         <>
           <circle cx="7" cy="7" r="5.4" fill="none" stroke="currentColor" strokeWidth="1.6" />
           <path d="M7 7 L7 2.4 A4.6 4.6 0 1 1 6.99 2.4 Z" fill="currentColor" />
         </>
       );
-    case "done":
+    }
+    case "done": {
       return (
         <>
           <circle cx="7" cy="7" r="6" fill="currentColor" />
@@ -53,7 +57,8 @@ const statusArtwork = function statusArtwork(status: TaskStatus) {
           />
         </>
       );
-    case "canceled":
+    }
+    case "canceled": {
       return (
         <>
           <circle cx="7" cy="7" r="6" fill="currentColor" />
@@ -65,6 +70,10 @@ const statusArtwork = function statusArtwork(status: TaskStatus) {
           />
         </>
       );
+    }
+    default: {
+      return undefined;
+    }
   }
 };
 

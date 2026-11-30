@@ -136,7 +136,7 @@ describe("safe standalone detail navigation", () => {
     });
     await slot.findByRole("textbox", { name: "Task title" });
     fireEvent.keyDown(window, { key: "p" });
-    fireEvent.click(await slot.findByRole("menuitem", { name: /High/ }));
+    fireEvent.click(await slot.findByRole("menuitem", { name: /High/u }));
     fireEvent.keyDown(window, { key: "]" });
     expect(slot.inspection.navigateCalls).toEqual([]);
     current = {
@@ -154,7 +154,7 @@ describe("safe standalone detail navigation", () => {
     };
     await slot.behavior.emitRealtime("tasks:changed", {});
     await waitFor(() =>
-      expect(slot.getAllByRole("button", { name: /Urgent/ }).length).toBeGreaterThan(0),
+      expect(slot.getAllByRole("button", { name: /Urgent/u }).length).toBeGreaterThan(0),
     );
   });
   it("preserves saved descriptions and task files through A-B-A navigation", async () => {
