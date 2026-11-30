@@ -11,6 +11,7 @@ import type { TaskWorkStatus } from "../../shared/contract.js";
 import { makeTask, mockPrStatusRpc } from "../../test-fixtures.js";
 import { useTaskListMeta } from "./data.js";
 import { PrSummary } from "./pr-summary.js";
+
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
   cleanup();
@@ -86,7 +87,8 @@ it.each(["checks", "ready"])(
       {
         rpc: {
           listTaskWorkStatus: () => {
-            if (++calls > 1) {
+            calls += 1;
+            if (calls > 1) {
               const { promise, reject: fail } = Promise.withResolvers<unknown>();
               reject = fail;
               return promise;
@@ -292,8 +294,12 @@ it("shares optional detection and settled metadata successes, absence and failur
   );
   const getPluginMetadata = vi.fn((input: { threadId: string }) =>
     Promise.try(({ threadId }: { threadId: string }) => {
-      if (threadId === "thr_error" && phase === 0) throw new Error("offline");
-      if (threadId === "thr_none") return {};
+      if (threadId === "thr_error" && phase === 0) {
+        throw new Error("offline");
+      }
+      if (threadId === "thr_none") {
+        return {};
+      }
       return {
         prSummary: {
           version: 1,
@@ -344,8 +350,8 @@ it("shares optional detection and settled metadata successes, absence and failur
       }),
       labelIds: [],
     }));
-    for (const task of created)
-      for (const threadId of ["thr_shared", "thr_error", "thr_none"])
+    for (const task of created) {
+      for (const threadId of ["thr_shared", "thr_error", "thr_none"]) {
         store.tasks.upsertTaskThread({
           taskId: task.id,
           threadId,
@@ -353,6 +359,8 @@ it("shares optional detection and settled metadata successes, absence and failur
           presetName: "Worker",
           liveStatus: "completed",
         });
+      }
+    }
     return created;
   });
   registerTasksApi(bb, store);
@@ -389,7 +397,7 @@ it("shares optional detection and settled metadata successes, absence and failur
   expect(get).toHaveBeenCalledTimes(3);
   expect(pullRequest).toHaveBeenCalledTimes(1);
   expect(getPluginMetadata).toHaveBeenCalledTimes(3);
-  for (const task of tasks)
+  for (const task of tasks) {
     expect(latest?.get(task.id)?.pullRequests.items).toEqual([
       expect.objectContaining({
         state: "open",
@@ -398,6 +406,7 @@ it("shares optional detection and settled metadata successes, absence and failur
         threadIds: expect.arrayContaining(["thr_shared", "thr_error", "thr_none"]),
       }),
     ]);
+  }
   phase = 1;
   fireEvent.click(slot.getByText("Refresh"));
   await waitFor(() =>

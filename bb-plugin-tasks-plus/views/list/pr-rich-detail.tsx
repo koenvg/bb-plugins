@@ -1,9 +1,5 @@
-import {
-  currentConditions,
-  qualityExplanation,
-  qualityLabel,
-  type WorkPr,
-} from "./pr-presentation.js";
+import { currentConditions, qualityExplanation, qualityLabel } from "./pr-presentation.js";
+import type { WorkPr } from "./pr-presentation.js";
 
 /** Only normalized evidence reaches presentation. No SDK or producer parsing in rows. */
 export const PrRichDetail = ({ pr }: { pr: WorkPr }) => {

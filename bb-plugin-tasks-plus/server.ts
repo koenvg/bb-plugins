@@ -1,4 +1,5 @@
-import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
+import { defineRpcContract } from "@get-bb/plugin-sdk";
+import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 
 import { createStore, registerTasksApi } from "./api";
@@ -9,6 +10,7 @@ import { registerLifecycle } from "./lifecycle";
 import { registerMentions } from "./mentions";
 import { createWebhooks } from "./webhooks";
 import { registerWebhookSettings } from "./webhooks/settings-rpc";
+
 const TASKS_PLUGIN_NAME = "Tasks";
 export const TASKS_PLUGIN_VERSION = "0.1.2";
 

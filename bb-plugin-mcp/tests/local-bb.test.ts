@@ -35,10 +35,10 @@ function fixture() {
     copyFileSync(runner, script);
   }
   const manifest = {
+    devDependencies: { "@get-bb/plugin-sdk": "2.3.4", "bb-app": "1.2.3" },
     name: "fixture-plugin",
-    devDependencies: { "bb-app": "1.2.3", "@get-bb/plugin-sdk": "2.3.4" },
   };
-  const bbManifest = { name: "bb-app", version: "1.2.3", bin: { bb: "dist/bb.js" } };
+  const bbManifest = { bin: { bb: "dist/bb.js" }, name: "bb-app", version: "1.2.3" };
   const sdkManifest = { name: "@get-bb/plugin-sdk", version: "2.3.4" };
   function json(path: string, value: unknown) {
     writeFileSync(path, JSON.stringify(value));
@@ -81,13 +81,13 @@ if (action === "build") {
       encoding: "utf8",
       env: {
         ...process.env,
-        PATH: root,
+        BB_APP_VERSION: "99.99.99",
         BB_CLI: join(root, "bb"),
         BB_CLI_DIR: root,
         BB_CLI_REEXEC: "1",
-        BB_APP_VERSION: "99.99.99",
         BB_DATA_DIR: data,
         CALLS: calls,
+        PATH: root,
         SENTINEL: sentinel,
         ...extra,
       },
@@ -101,24 +101,24 @@ if (action === "build") {
     return { ...result, records };
   }
   return {
-    root,
-    pkg,
     bb,
-    sdk,
-    script,
-    sentinel,
-    data,
-    manifest,
     bbManifest,
-    sdkManifest,
+    data,
     json,
+    manifest,
+    pkg,
+    root,
     run,
+    script,
+    sdk,
+    sdkManifest,
+    sentinel,
   };
 }
 
 afterEach(() => {
   for (const root of fixtures.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 });
 

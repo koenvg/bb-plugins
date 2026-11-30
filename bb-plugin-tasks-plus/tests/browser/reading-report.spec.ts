@@ -7,7 +7,9 @@ import { reportMeasures, sentinelMeasures } from "./report-measures";
 
 function previewBackgroundMatchesBody() {
   const background = document.querySelector(".attachment-preview")?.closest(".bg-background");
-  if (!background) throw new Error("Missing attachment preview background");
+  if (!background) {
+    throw new Error("Missing attachment preview background");
+  }
   return (
     getComputedStyle(background).backgroundColor === getComputedStyle(document.body).backgroundColor
   );
@@ -49,12 +51,13 @@ for (const scenario of [
       ["CODE", "11px", "0px"],
       ["TD", "12px", "2px"],
     ]);
-    for (const sentinel of sentinels)
+    for (const sentinel of sentinels) {
       expect(sentinel).toMatchObject({
         background: "rgba(0, 0, 0, 0)",
         weight: "400",
         decoration: "none",
       });
+    }
     await page.getByLabel("Task draft").fill("Unfinished report draft");
     await page.evaluate(() => scrollTo(0, 80));
     const taskScroll = await page.evaluate(() => scrollY);
@@ -88,8 +91,12 @@ for (const scenario of [
     expect(measures.prose.scrollWidth).toBe(measures.prose.width);
     expect(measures.prose.font).toBe(compact ? "15px" : "16px");
     expect(measures.prose.lineHeight).toBe(compact ? "27px" : "28px");
-    if (scenario.documentWidth) expect(measures.documentWidth).toBe(390);
-    if (!compact) expect(measures.prose.width).toBe(720);
+    if (scenario.documentWidth) {
+      expect(measures.documentWidth).toBe(390);
+    }
+    if (!compact) {
+      expect(measures.prose.width).toBe(720);
+    }
     expect(measures.headings.map((heading) => heading.tag)).toEqual([
       "H1",
       "H2",
@@ -133,8 +140,9 @@ for (const scenario of [
     expect(Number.parseFloat(measures.codeLineHeight)).toBeCloseTo(24.7);
     expect(measures.bodyContrast.ratio).toBeGreaterThanOrEqual(4.5);
     expect(measures.tokens.length).toBeGreaterThan(10);
-    for (const token of measures.tokens)
+    for (const token of measures.tokens) {
       expect(token.ratio, `${token.class} ${token.text}`).toBeGreaterThanOrEqual(4.5);
+    }
     expect(await page.evaluate(sentinelMeasures)).toEqual(sentinels);
     await page.screenshot({ path: testInfo.outputPath("overlay-top.png"), fullPage: false });
 
@@ -157,8 +165,9 @@ for (const scenario of [
       expect(
         (themes[theme] ?? missingValue("Expected themes[theme]")).bodyContrast.ratio,
       ).toBeGreaterThanOrEqual(4.5);
-      for (const token of (themes[theme] ?? missingValue("Expected themes[theme]")).tokens)
+      for (const token of (themes[theme] ?? missingValue("Expected themes[theme]")).tokens) {
         expect(token.ratio).toBeGreaterThanOrEqual(4.5);
+      }
       expect(await page.evaluate(sentinelMeasures)).toEqual(sentinels);
       expect(
         await page.evaluate(() =>

@@ -22,7 +22,7 @@ export function usePrAction(threadId: string, headOid?: string) {
   const dismiss = useCallback(() => prOperations.dismiss(threadId), [threadId]);
   const shown =
     state.kind === "error" && headOid !== undefined && state.headOid !== headOid ? IDLE : state;
-  return { state: shown, run, dismiss };
+  return { dismiss, run, state: shown };
 }
 
 export function usePrActionButton(
@@ -33,8 +33,8 @@ export function usePrActionButton(
   const { state, run } = usePrAction(threadId, headOid);
   return {
     busy: state.kind === "running",
-    ownRunning: state.kind === "running" && ownActions.has(state.action) ? state.action : null,
     ownError: state.kind === "error" && ownActions.has(state.action) ? state.message : null,
+    ownRunning: state.kind === "running" && ownActions.has(state.action) ? state.action : null,
     run,
   };
 }

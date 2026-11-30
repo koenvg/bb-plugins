@@ -1,13 +1,5 @@
-import {
-  createContext,
-  useContext,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode, RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { DocumentModel } from "./model.js";
 import type { DestinationPolicy } from "./destinations.js";
@@ -75,16 +67,25 @@ export const ImagePresentation = ({
   useLayoutEffect(() => {
     let current = true;
     const element = image.current;
-    if (!element) throw new Error("Image is not mounted");
+    if (!element) {
+      throw new Error("Image is not mounted");
+    }
     const decoded = () => {
-      if (current) setReady(true);
+      if (current) {
+        setReady(true);
+      }
     };
     const loaded = () => {
-      if (element.decode) void element.decode().then(decoded, () => {});
-      else decoded();
+      if (element.decode) {
+        void element.decode().then(decoded, () => {});
+      } else {
+        decoded();
+      }
     };
     element.addEventListener("load", loaded);
-    if (element.complete && element.naturalWidth > 0) loaded();
+    if (element.complete && element.naturalWidth > 0) {
+      loaded();
+    }
     return () => {
       current = false;
       element.removeEventListener("load", loaded);
@@ -162,8 +163,9 @@ const ImageDialog = ({
       !button.disabled &&
       !button.closest("[inert], [hidden], [aria-hidden='true']") &&
       button.getClientRects().length
-    )
+    ) {
       button.focus({ preventScroll: true });
+    }
   };
   const dismissRef = useRef(dismiss);
   useLayoutEffect(() => {
@@ -171,13 +173,19 @@ const ImageDialog = ({
   }, [dismiss]);
   useLayoutEffect(() => {
     const element = dialog.current;
-    if (!element) throw new Error("Dialog is not mounted");
+    if (!element) {
+      throw new Error("Dialog is not mounted");
+    }
     const ownerWindow = element.ownerDocument.defaultView;
-    if (!ownerWindow) throw new Error("Dialog window is unavailable");
+    if (!ownerWindow) {
+      throw new Error("Dialog window is unavailable");
+    }
     element.showModal();
     closeButton.current?.focus({ preventScroll: true });
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || !element.contains(element.ownerDocument.activeElement)) return;
+      if (event.key !== "Escape" || !element.contains(element.ownerDocument.activeElement)) {
+        return;
+      }
       event.preventDefault();
       event.stopImmediatePropagation();
       dismissRef.current();
@@ -190,7 +198,9 @@ const ImageDialog = ({
   }, [dialog]);
   const outside = (x: number, y: number) => {
     const element = dialog.current;
-    if (!element) throw new Error("Dialog is not mounted");
+    if (!element) {
+      throw new Error("Dialog is not mounted");
+    }
     const rect = element.getBoundingClientRect();
     return x < rect.left || x > rect.right || y < rect.top || y > rect.bottom;
   };
@@ -218,7 +228,9 @@ const ImageDialog = ({
           event.button === 0 &&
           outside(event.clientX, event.clientY);
         backdrop.current = null;
-        if (dismissBackdrop) dismiss();
+        if (dismissBackdrop) {
+          dismiss();
+        }
       }}
       onPointerCancel={(event) => {
         event.stopPropagation();

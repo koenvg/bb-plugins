@@ -10,12 +10,12 @@ export type PrOperationState =
 const IDLE: PrOperationState = { kind: "idle" };
 
 export const PR_ACTION_BUSY_LABEL: Record<PrAction, string> = {
-  merge: "Merging…",
+  "disable-auto-merge": "Disabling…",
+  "enable-auto-merge": "Enabling…",
   enqueue: "Enqueuing…",
+  merge: "Merging…",
   "update-merge": "Updating…",
   "update-rebase": "Updating…",
-  "enable-auto-merge": "Enabling…",
-  "disable-auto-merge": "Disabling…",
 };
 
 export function createPrOperations() {
@@ -66,7 +66,7 @@ export function createPrOperations() {
     publish(
       threadId,
       result.kind === "error"
-        ? { ...result, headOid: request.expectedHeadOid, action: request.action }
+        ? { ...result, action: request.action, headOid: request.expectedHeadOid }
         : IDLE,
     );
     return result;
@@ -76,7 +76,7 @@ export function createPrOperations() {
       publish(threadId, IDLE);
     }
   }
-  return { snapshot, subscribe, run, dismiss };
+  return { dismiss, run, snapshot, subscribe };
 }
 
 export const prOperations = createPrOperations();

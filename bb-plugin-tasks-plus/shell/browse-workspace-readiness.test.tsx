@@ -35,7 +35,9 @@ const selected = { ...(tasks[0] ?? missingValue("Expected tasks[0]")), labelIds:
 // Match the backend: omitted labelIds is unfiltered, [] means no matches.
 function matchedTasks(raw: unknown) {
   const input = rpcInput(raw);
-  if (input.parentTaskId) return [];
+  if (input.parentTaskId) {
+    return [];
+  }
   const ids = input.labelIds as string[] | undefined;
   return ids === undefined || ids.includes(label.id) ? [selected] : [];
 }
@@ -50,11 +52,12 @@ describe("initial label-filtered browse selection", () => {
     "waits for current projects, labels and task matches in %s, stale inventory=%s",
     async (scope, stale) => {
       saveLabelFilter(scope);
-      if (stale)
+      if (stale) {
         window.localStorage.setItem(
           querySnapshotStorageKey("projects"),
           JSON.stringify([{ ...project, id: "01HZZZZZZZZZZZZZZZZZZZZZP2" }]),
         );
+      }
       const projects = deferred<unknown>();
       const labels = deferred<unknown>();
       const matches = deferred<unknown>();
@@ -116,7 +119,9 @@ describe("initial label-filtered browse selection", () => {
       let failed = true;
       const slot = setup(`${scope}?task=TSK-1`, {
         listProjects: () => {
-          if (failed) throw new Error("Inventory unavailable");
+          if (failed) {
+            throw new Error("Inventory unavailable");
+          }
           return { projects: [project] };
         },
         listLabels: () => ({ labels: [label] }),

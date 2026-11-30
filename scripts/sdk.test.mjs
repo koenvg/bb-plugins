@@ -144,8 +144,9 @@ if (command === "bb" && args.join(" ") === "--version") {
   fail(99, "Forbidden external command: " + command + " " + args.join(" "));
 }
 `;
-  for (const name of ["bb", "bun", "sqlite3"])
+  for (const name of ["bb", "bun", "sqlite3"]) {
     writeFileSync(join(bin, name), stub, { mode: 0o755 });
+  }
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
   git("init", "--quiet");
   const commit = () => {
@@ -251,7 +252,9 @@ test("audit retains matching official diagnostics and committed checkout identit
     const pkg = f.manifest(name);
     pkg.devDependencies[sdk] = "0.6.104";
     pkg.devDependencies.sonner = "^2.0.7";
-    if (pkg.dependencies[alias]) pkg.dependencies[alias] = `npm:${sdk}@0.6.104`;
+    if (pkg.dependencies[alias]) {
+      pkg.dependencies[alias] = `npm:${sdk}@0.6.104`;
+    }
     f.json(join(f.root, name, "package.json"), pkg);
   }
   f.commit();
@@ -642,11 +645,15 @@ test("invalid, duplicate, missing, escaping and foreign apply authority never wr
 for (const dirty of ["tracked", "untracked", "git-operation"]) {
   test(`apply rejects ${dirty} checkout state`, (t) => {
     const f = fixture(t);
-    if (dirty === "tracked") writeFileSync(join(f.root, "tasks.json"), "keep dirty data\n");
-    if (dirty === "untracked")
+    if (dirty === "tracked") {
+      writeFileSync(join(f.root, "tasks.json"), "keep dirty data\n");
+    }
+    if (dirty === "untracked") {
       writeFileSync(join(f.root, "untracked.txt"), "keep untracked data\n");
-    if (dirty === "git-operation")
+    }
+    if (dirty === "git-operation") {
       writeFileSync(join(f.root, ".git/MERGE_HEAD"), f.git("rev-parse", "HEAD") + "\n");
+    }
     const before = f.git("status", "--porcelain");
     const result = f.run(f.apply());
     assert.equal(result.status, 1);
@@ -657,8 +664,11 @@ for (const dirty of ["tracked", "untracked", "git-operation"]) {
       f.trace().some(({ command }) => command === "bun"),
       false,
     );
-    if (dirty === "tracked") assert.equal(f.read("tasks.json"), "keep dirty data\n");
-    else f.preserved();
+    if (dirty === "tracked") {
+      assert.equal(f.read("tasks.json"), "keep dirty data\n");
+    } else {
+      f.preserved();
+    }
   });
 }
 
@@ -760,7 +770,7 @@ for (const fail of [false, true]) {
       ["review", fail ? "skipped" : "passed"],
       ["build:bb-plugin-tasks-plus", fail ? "skipped" : "passed"],
     ]);
-    if (!fail)
+    if (!fail) {
       assert.deepEqual(
         f
           .trace()
@@ -772,6 +782,7 @@ for (const fail of [false, true]) {
           ["--no-install", "run", "typecheck"],
         ],
       );
+    }
     f.preserved();
   });
 }
@@ -890,8 +901,11 @@ for (const server of [undefined, 42]) {
   test(`official boundary rejects bb.server=${server} without checkout writes`, (t) => {
     const f = fixture(t);
     const pkg = f.manifest();
-    if (server === undefined) delete pkg.bb.server;
-    else pkg.bb.server = server;
+    if (server === undefined) {
+      delete pkg.bb.server;
+    } else {
+      pkg.bb.server = server;
+    }
     f.json(join(f.root, names[0], "package.json"), pkg);
     f.commit();
     const result = f.run(f.apply());

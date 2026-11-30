@@ -28,10 +28,10 @@ interface RequestSnapshot<R> {
 
 function createThreadRequests<R>() {
   let state: RequestSnapshot<R> = {
+    generation: 0,
     loaded: null,
     loadingThreadId: null,
     refreshingThreadId: null,
-    generation: 0,
   };
   const listeners = new Set<() => void>();
   let latestRequest = 0;
@@ -57,8 +57,8 @@ function createThreadRequests<R>() {
       return null;
     }
     publish({
-      loaded: { threadId, result },
       generation: request,
+      loaded: { result, threadId },
       loadingThreadId: state.loadingThreadId === threadId ? null : state.loadingThreadId,
     });
     return result;
@@ -66,31 +66,13 @@ function createThreadRequests<R>() {
 
   return {
     getSnapshot: () => state,
-    subscribe(notify: () => void) {
-      listeners.add(notify);
-      return () => {
-        listeners.delete(notify);
-      };
-    },
-    start(threadId: string, fetch: FetchResult<R>) {
-      if (state.refreshingThreadId !== null) {
-        publish({ refreshingThreadId: null });
-      }
-      void load(threadId, fetch, "load");
-      return () => {
-        latestRequest += 1;
-        refreshOwner = null;
-      };
-    },
-    reload(threadId: string, fetch: FetchResult<R>) {
-      if (refreshOwner?.threadId === threadId) {
-        refreshOwner.reloadRequested = true;
-      } else {
-        void load(threadId, fetch, "load");
+    patch(threadId: string, change: (result: R | ErrorResult) => R | ErrorResult) {
+      if (state.loaded?.threadId === threadId) {
+        publish({ loaded: { result: change(state.loaded.result), threadId } });
       }
     },
     async refresh(threadId: string, fetch: FetchResult<R>) {
-      const owner = { threadId, reloadRequested: false };
+      const owner = { reloadRequested: false, threadId };
       refreshOwner = owner;
       const finish = () => {
         if (refreshOwner !== owner) {
@@ -116,10 +98,28 @@ function createThreadRequests<R>() {
       }
       return finish() ? result : null;
     },
-    patch(threadId: string, change: (result: R | ErrorResult) => R | ErrorResult) {
-      if (state.loaded?.threadId === threadId) {
-        publish({ loaded: { threadId, result: change(state.loaded.result) } });
+    reload(threadId: string, fetch: FetchResult<R>) {
+      if (refreshOwner?.threadId === threadId) {
+        refreshOwner.reloadRequested = true;
+      } else {
+        void load(threadId, fetch, "load");
       }
+    },
+    start(threadId: string, fetch: FetchResult<R>) {
+      if (state.refreshingThreadId !== null) {
+        publish({ refreshingThreadId: null });
+      }
+      void load(threadId, fetch, "load");
+      return () => {
+        latestRequest += 1;
+        refreshOwner = null;
+      };
+    },
+    subscribe(notify: () => void) {
+      listeners.add(notify);
+      return () => {
+        listeners.delete(notify);
+      };
     },
   };
 }
@@ -142,12 +142,12 @@ export function useThreadResult<R>(
   const result =
     state.loaded?.threadId === threadId ? state.loaded.result : (snapshot?.(threadId) ?? null);
   return {
-    result,
     generation: state.generation,
-    refreshing: state.refreshingThreadId === threadId,
-    revalidating: state.loadingThreadId === threadId && result !== null,
-    reload,
-    refresh,
     patch,
+    refresh,
+    refreshing: state.refreshingThreadId === threadId,
+    reload,
+    result,
+    revalidating: state.loadingThreadId === threadId && result !== null,
   };
 }

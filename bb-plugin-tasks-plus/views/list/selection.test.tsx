@@ -3,11 +3,13 @@ import { fail as missingValue } from "node:assert/strict";
 import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
-import { ListView, type VisibleTaskOrder } from "./index.js";
+import { ListView } from "./index.js";
+import type { VisibleTaskOrder } from "./index.js";
 import { storeListPreference } from "./list-preference.js";
 import { makeTask, rpcInput } from "../../test-fixtures.js";
 import { TasksRefreshProvider } from "../../shell/refresh.js";
 import type { ComponentProps } from "react";
+
 const List = (props: ComponentProps<typeof ListView>) => {
   return (
     <TasksRefreshProvider>

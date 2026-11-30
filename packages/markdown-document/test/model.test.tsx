@@ -93,7 +93,9 @@ describe("document navigation model", () => {
         .map((h) => h.textContent),
     ).toEqual(labels);
     expect(ui.container.querySelectorAll("hr")).toHaveLength(rules);
-    if (text.includes("Unclosed")) expect(ui.container.textContent).toContain("Unclosed header");
+    if (text.includes("Unclosed")) {
+      expect(ui.container.textContent).toContain("Unclosed header");
+    }
   });
   it("derives levels, labels and distinct conventional targets from the rendered Markdown parse", () => {
     const text =

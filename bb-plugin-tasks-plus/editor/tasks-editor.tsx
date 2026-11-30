@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Editor, isNodeSelection, type ChainedCommands } from "@tiptap/core";
+import { Editor, isNodeSelection } from "@tiptap/core";
+import type { ChainedCommands } from "@tiptap/core";
 import { BubbleMenuPlugin } from "@tiptap/extension-bubble-menu";
 import type { IconSvgElement } from "@hugeicons/react";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -15,11 +16,8 @@ import TextItalicIcon from "@hugeicons/core-free-icons/TextItalicIcon";
 import type { SuggestionProps } from "@tiptap/suggestion";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import {
-  createEditorExtensions,
-  type MentionItem,
-  type MentionSuggestionHandle,
-} from "./extensions.js";
+import { createEditorExtensions } from "./extensions.js";
+import type { MentionItem, MentionSuggestionHandle } from "./extensions.js";
 
 const STYLE_MARKER = "data-bb-tasks-editor-styles";
 const EDITOR_CSS = `
@@ -263,11 +261,15 @@ export const TasksEditor = ({
   useEffect(() => {
     ensureEditorStyles();
     const root = rootRef.current;
-    if (!root) return;
+    if (!root) {
+      return;
+    }
     let editor: Editor;
     const upload = async (file: File) => {
       const handler = uploadRef.current;
-      if (!handler || !file.type.startsWith("image/")) return false;
+      if (!handler || !file.type.startsWith("image/")) {
+        return false;
+      }
       const result = await handler(file);
       editor.chain().focus().setImage({ src: result.url, alt: file.name }).run();
       return true;
@@ -289,7 +291,9 @@ export const TasksEditor = ({
       onExit: () => publishMention(null),
       onKeyDown: (event) => {
         const state = mentionRef.current;
-        if (!state || state.items.length === 0) return false;
+        if (!state || state.items.length === 0) {
+          return false;
+        }
         if (event.key === "ArrowDown") {
           publishMention({
             ...state,
@@ -306,7 +310,9 @@ export const TasksEditor = ({
         }
         if (event.key === "Enter" || event.key === "Tab") {
           const item = state.items[state.selectedIndex];
-          if (item) state.command(item);
+          if (item) {
+            state.command(item);
+          }
           return true;
         }
         if (event.key === "Escape") {
@@ -329,27 +335,39 @@ export const TasksEditor = ({
         handlePaste(_view, event) {
           const files = [...(event.clipboardData?.files ?? [])];
           if (attachFilesRef.current) {
-            if (files.length === 0) return false;
+            if (files.length === 0) {
+              return false;
+            }
             attachFilesRef.current(files);
             return true;
           }
-          if (!uploadRef.current) return false;
+          if (!uploadRef.current) {
+            return false;
+          }
           const file = files.find((candidate) => candidate.type.startsWith("image/"));
-          if (!file) return false;
+          if (!file) {
+            return false;
+          }
           void upload(file);
           return true;
         },
         handleDrop(_view, event) {
           const files = [...(event.dataTransfer?.files ?? [])];
           if (attachFilesRef.current) {
-            if (files.length === 0) return false;
+            if (files.length === 0) {
+              return false;
+            }
             event.preventDefault();
             attachFilesRef.current(files);
             return true;
           }
-          if (!uploadRef.current) return false;
+          if (!uploadRef.current) {
+            return false;
+          }
           const file = files.find((candidate) => candidate.type.startsWith("image/"));
-          if (!file) return false;
+          if (!file) {
+            return false;
+          }
           event.preventDefault();
           void upload(file);
           return true;
@@ -375,8 +393,12 @@ export const TasksEditor = ({
           options: { placement: "top", offset: 10 },
           shouldShow: ({ editor: bubbleEditor, state, from, to }) => {
             const { selection } = state;
-            if (!bubbleEditor.isEditable || selection.empty) return false;
-            if (isNodeSelection(selection)) return false;
+            if (!bubbleEditor.isEditable || selection.empty) {
+              return false;
+            }
+            if (isNodeSelection(selection)) {
+              return false;
+            }
             return state.doc.textBetween(from, to).trim().length > 0;
           },
         }),
@@ -400,23 +422,31 @@ export const TasksEditor = ({
     }
     const refreshMentionPosition = () => {
       const current = mentionRef.current;
-      if (!current?.items.length) return;
+      if (!current?.items.length) {
+        return;
+      }
       const position = readMentionPosition(current);
       if (current.position?.top !== position?.top || current.position?.left !== position?.left) {
         publishMention(current, position);
       }
     };
     editor.on("transaction", () => {
-      if (variant === "doc") publishFormatting();
+      if (variant === "doc") {
+        publishFormatting();
+      }
       refreshMentionPosition();
     });
     const onScroll = (event: Event) => {
-      if (event.target instanceof Node && event.target.contains(root)) refreshMentionPosition();
+      if (event.target instanceof Node && event.target.contains(root)) {
+        refreshMentionPosition();
+      }
     };
     root.ownerDocument.addEventListener("scroll", onScroll, true);
     readyRef.current?.(editor);
     const onClick = (event: MouseEvent) => {
-      if (!(event.target instanceof Element)) return;
+      if (!(event.target instanceof Element)) {
+        return;
+      }
       const pill = event.target.closest("[data-thread-mention]");
       const threadId = pill?.getAttribute("data-thread-mention");
       if (threadId && openThreadRef.current) {
@@ -437,7 +467,9 @@ export const TasksEditor = ({
   useEffect(() => {
     initialValueRef.current = value;
     const editor = editorRef.current;
-    if (!editor || value === lastMarkdownRef.current) return;
+    if (!editor || value === lastMarkdownRef.current) {
+      return;
+    }
     lastMarkdownRef.current = value;
     editor.commands.setContent(value, { emitUpdate: false });
   }, [value]);
@@ -477,7 +509,9 @@ export const TasksEditor = ({
   );
 
   const focusOnEmptyPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!event.isPrimary || event.button !== 0) return;
+    if (!event.isPrimary || event.button !== 0) {
+      return;
+    }
     if (event.target === wrapperRef.current || event.target === rootRef.current) {
       event.preventDefault();
       editorRef.current?.commands.focus("end");
@@ -519,7 +553,9 @@ export const TasksEditor = ({
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 const current = editorRef.current;
-                if (!current) return;
+                if (!current) {
+                  return;
+                }
                 action.run(current.chain().focus()).run();
               }}
             >

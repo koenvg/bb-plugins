@@ -3,7 +3,7 @@ import { origin } from "./fixture-origin";
 import { readFile } from "node:fs/promises";
 import { measureDocument } from "../../../packages/markdown-document/test/parity";
 
-for (const width of [390, 960])
+for (const width of [390, 960]) {
   for (const theme of ["light", "dark"]) {
     test(`shared parity attachment ${width}-${theme}`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
@@ -12,8 +12,9 @@ for (const width of [390, 960])
       page.on("pageerror", (error) => errors.push(String(error)));
       await page.route("**/*", async (route) => {
         const url = new URL(route.request().url());
-        if (url.origin === origin) await route.continue();
-        else {
+        if (url.origin === origin) {
+          await route.continue();
+        } else {
           external.push(url.href);
           await route.abort();
         }
@@ -70,8 +71,12 @@ for (const width of [390, 960])
           document.documentElement.dataset.theme === "light" ? "dark" : "light";
         const prose = document.querySelector(".mr-prose");
         const dialog = document.querySelector('dialog[open], [role="dialog"]');
-        if (!prose) throw new Error("Missing preview prose after theme change");
-        if (!dialog) throw new Error("Missing preview dialog after theme change");
+        if (!prose) {
+          throw new Error("Missing preview prose after theme change");
+        }
+        if (!dialog) {
+          throw new Error("Missing preview dialog after theme change");
+        }
         return {
           color: getComputedStyle(prose).color,
           background: getComputedStyle(dialog).backgroundColor,
@@ -95,8 +100,9 @@ for (const width of [390, 960])
       expect(afterTheme.controls.map((control) => control.color)).toEqual(
         Array(4).fill(afterTheme.color),
       );
-      for (const control of afterTheme.controls.slice(-2))
+      for (const control of afterTheme.controls.slice(-2)) {
         expect(["rgba(0, 0, 0, 0)", afterTheme.background]).toContain(control.background);
+      }
       expect(afterTheme.content).toBe(snapshot.content);
       expect(afterTheme.ids).toEqual(ids);
       await info.attach("live-theme", {
@@ -125,6 +131,7 @@ for (const width of [390, 960])
       expect(errors).toEqual([]);
     });
   }
+}
 
 test("newline-dense attachment Raw stays exact with one text node", async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 900 });

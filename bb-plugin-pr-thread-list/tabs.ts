@@ -18,7 +18,9 @@ export function threadsWithActiveDescendant(threads: readonly PluginSidebarThrea
   const parentOf = new Map(threads.map((t) => [t.id, t.parentThreadId]));
   const marked = new Set<string>();
   for (const thread of threads) {
-    if (thread.isArchived || thread.isHidden || !isActive(thread)) continue;
+    if (thread.isArchived || thread.isHidden || !isActive(thread)) {
+      continue;
+    }
     const seen = new Set([thread.id]);
     let parentId = parentOf.get(thread.id);
     while (parentId && !seen.has(parentId)) {
@@ -37,16 +39,27 @@ function attentionReason(
   pr: PrSummary | null,
   hasActiveDescendant: boolean,
 ): AttentionReason | null {
-  if (needsAttention(thread) || thread.isUnread) return "urgent";
-  if (isActive(thread) || hasActiveDescendant) return null;
-  if (!pr) return "settled";
-  if (pr.mergeQueue) return pr.mergeQueue.state === "failed" ? "urgent" : null;
-  if (pr.blockers.some((code) => PROBLEMS.includes(code))) return "urgent";
+  if (needsAttention(thread) || thread.isUnread) {
+    return "urgent";
+  }
+  if (isActive(thread) || hasActiveDescendant) {
+    return null;
+  }
+  if (!pr) {
+    return "settled";
+  }
+  if (pr.mergeQueue) {
+    return pr.mergeQueue.state === "failed" ? "urgent" : null;
+  }
+  if (pr.blockers.some((code) => PROBLEMS.includes(code))) {
+    return "urgent";
+  }
   if (
     pr.state === "open" &&
     (pr.runningChecks > 0 || pr.blockers.some((code) => WAITING.includes(code)))
-  )
+  ) {
     return null;
+  }
   return "settled";
 }
 

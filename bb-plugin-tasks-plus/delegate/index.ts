@@ -1,13 +1,14 @@
 import type { BbPluginApi, PluginRpcHandlers } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import type { Attachment, Preset, Project, Task, TasksStore, TaskThreadLiveStatus } from "../db";
-import { publishTasksChanged, type TasksApiStore } from "../api";
+import { publishTasksChanged } from "../api";
+import type { TasksApiStore } from "../api";
 import {
   presetPermissionModeSchema,
   presetReasoningLevelSchema,
   presetServiceTierSchema,
-  type ThreadsChangedEvent,
 } from "../shared/contract";
+import type { ThreadsChangedEvent } from "../shared/contract";
 import { errorMessage } from "../shared/errors";
 import { truncateToWidth } from "../shared/text-measure";
 import { projectThreadActivity } from "../shared/thread-activity";
@@ -52,12 +53,16 @@ function markdownSection(title: string, body: string): string {
 }
 
 function formatTaskRefs(tasks: readonly Task[]): string {
-  if (tasks.length === 0) return "None.";
+  if (tasks.length === 0) {
+    return "None.";
+  }
   return tasks.map((task) => `- ${task.key} · ${task.title} (${task.status})`).join("\n");
 }
 
 function formatAttachments(attachments: readonly Pick<Attachment, "id" | "fileName">[]): string {
-  if (attachments.length === 0) return "None.";
+  if (attachments.length === 0) {
+    return "None.";
+  }
   return attachments
     .map(
       (attachment) =>
@@ -105,24 +110,32 @@ function delegatedThreadTitle(task: Task): string {
 
 function requireTask(store: TasksStore, taskId: string): Task {
   const task = store.getTask(taskId);
-  if (!task) throw new Error(`Task not found: ${taskId}`);
+  if (!task) {
+    throw new Error(`Task not found: ${taskId}`);
+  }
   return task;
 }
 
 function requireProject(store: TasksStore, projectId: string): Project {
   const project = store.getProject(projectId);
-  if (!project) throw new Error(`Project not found: ${projectId}`);
+  if (!project) {
+    throw new Error(`Project not found: ${projectId}`);
+  }
   return project;
 }
 
 function requirePreset(store: TasksStore, presetId: string): Preset {
   const preset = store.getPreset(presetId);
-  if (!preset) throw new Error(`Preset not found: ${presetId}`);
+  if (!preset) {
+    throw new Error(`Preset not found: ${presetId}`);
+  }
   return preset;
 }
 
 function requireLinkedBbProject(project: Project): string {
-  if (project.linkedBbProjectId) return project.linkedBbProjectId;
+  if (project.linkedBbProjectId) {
+    return project.linkedBbProjectId;
+  }
   throw new DelegationError(
     "project_not_linked",
     `Task project "${project.name}" is not linked to a bb project`,
@@ -205,7 +218,9 @@ export function publishThreadsChanged(bb: BbPluginApi, taskId: string): void {
 type SdkThread = Awaited<ReturnType<BbPluginApi["sdk"]["threads"]["get"]>>;
 
 function taskThreadLiveStatus(thread: SdkThread): TaskThreadLiveStatus {
-  if (thread.deletedAt != null) return "completed";
+  if (thread.deletedAt != null) {
+    return "completed";
+  }
   return projectThreadActivity(thread);
 }
 

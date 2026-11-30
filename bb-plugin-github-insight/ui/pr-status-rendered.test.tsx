@@ -17,29 +17,29 @@ const app = await loadPluginApp(() => import("../app"));
 const banner = prSummarySlot(app);
 const tab = requireFixtureValue(app.threadPanelActions.find((action) => action.id === "pr"));
 const pr = {
-  number: 7,
-  title: "Status parity",
-  state: "open" as const,
-  url: "https://github.com/o/r/pull/7",
-  headOid: "a",
-  headRefName: "feature",
-  headOwner: null,
-  isCrossRepository: false,
-  baseRefName: "main",
-  author: "koenvg",
   additions: 1,
-  deletions: 0,
+  author: "koenvg",
+  baseRefName: "main",
   changedFiles: 1,
+  deletions: 0,
+  headOid: "a",
+  headOwner: null,
+  headRefName: "feature",
+  isCrossRepository: false,
+  number: 7,
+  state: "open" as const,
+  title: "Status parity",
+  url: "https://github.com/o/r/pull/7",
 };
 const emptyInsight: PrInsight = {
-  pr,
-  mergeAction: { kind: "none" },
-  blockers: [],
-  checks: [],
-  reviewers: [],
-  mergeQueue: null,
   autoMergeAction: { kind: "none" },
+  blockers: [],
   canUpdateBranch: false,
+  checks: [],
+  mergeAction: { kind: "none" },
+  mergeQueue: null,
+  pr,
+  reviewers: [],
 };
 const blocked: PrInsight = {
   ...emptyInsight,
@@ -48,18 +48,18 @@ const blocked: PrInsight = {
     { code: "behind", text: "Branch out of date" },
     { code: "review_required", text: "Review required" },
   ],
-  reviewers: [{ name: "ai-governance", kind: "team", state: "pending", codeOwner: true }],
+  reviewers: [{ codeOwner: true, kind: "team", name: "ai-governance", state: "pending" }],
 };
 const ok = (insight: PrInsight): InsightResult => ({
-  kind: "ok",
-  insight,
-  refreshedAt: 1,
   error: null,
+  insight,
+  kind: "ok",
+  refreshedAt: 1,
 });
 const rpc = (result: InsightResult) => ({
   getInsight: () => result,
-  refresh: () => result,
   prefetchPr: () => ({}),
+  refresh: () => result,
   runPrAction: () => {
     throw new Error("Status presentation must not write to GitHub");
   },
@@ -74,16 +74,16 @@ function renderBanner(result: InsightResult) {
     banner,
     {},
     {
-      rpc: rpc(result),
       composer: { scope: { kind: "thread", threadId: "thr_1" } },
       experimental_panel: { openTab: () => true },
+      rpc: rpc(result),
     },
   );
 }
 function renderTab(result: InsightResult) {
   return renderSlot<ExperimentalThreadActionTabProps, StatusMethods>(
     tab,
-    { threadId: "thr_1", params: null, environment: null },
+    { environment: null, params: null, threadId: "thr_1" },
     { rpc: rpc(result) },
   );
 }
@@ -125,7 +125,7 @@ describe("PR state parity", () => {
     expect(chat.inspection.experimental_panelCalls).toEqual([
       {
         method: "openTab",
-        options: { tab: { id: "pr", context: { kind: "thread" }, availability: "action" } },
+        options: { tab: { availability: "action", context: { kind: "thread" }, id: "pr" } },
       },
     ]);
     expect(chat.inspection.rpcCalls.some(({ method }) => method === "runPrAction")).toBe(false);
@@ -134,12 +134,12 @@ describe("PR state parity", () => {
   it("keeps Draft beside failed checks and conflicts without repeating Draft in the banner", async () => {
     const data = ok({
       ...emptyInsight,
-      pr: { ...pr, state: "draft" },
       blockers: [
         { code: "checks_failed", text: "1 check failed" },
         { code: "conflicts", text: "Merge conflicts" },
         { code: "draft", text: "Draft" },
       ],
+      pr: { ...pr, state: "draft" },
     });
     const chat = renderBanner(data);
     const panel = renderTab(data);
@@ -159,9 +159,9 @@ describe("PR state parity", () => {
     async (state) => {
       const data = ok({
         ...blocked,
-        pr: { ...pr, state },
-        mergeQueue: { position: 3, state: "failed" },
         mergeAction: { kind: "enqueue" },
+        mergeQueue: { position: 3, state: "failed" },
+        pr: { ...pr, state },
       });
       const chat = renderBanner(data);
       const panel = renderTab(data);
@@ -187,8 +187,8 @@ describe("PR state parity", () => {
   ] as const)("shows matching %s queue detail in both views", async (state, text) => {
     const data = ok({
       ...blocked,
-      mergeQueue: { position: 3, state },
       mergeAction: { kind: "queued" },
+      mergeQueue: { position: 3, state },
     });
     const chat = renderBanner(data);
     const panel = renderTab(data);

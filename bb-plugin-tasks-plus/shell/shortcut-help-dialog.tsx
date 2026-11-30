@@ -6,7 +6,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { keyLabel, SHORTCUT_SCOPE_LABELS, SHORTCUTS, type ShortcutScope } from "./shortcuts.js";
+import { keyLabel, SHORTCUT_SCOPE_LABELS, SHORTCUTS } from "./shortcuts.js";
+import type { ShortcutScope } from "./shortcuts.js";
 
 const SCOPE_ORDER: readonly ShortcutScope[] = ["panel", "list", "board", "detail"];
 

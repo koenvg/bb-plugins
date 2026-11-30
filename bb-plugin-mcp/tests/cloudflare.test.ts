@@ -16,11 +16,11 @@ async function setup() {
 }
 function claims(): JWTPayload {
   return {
+    aud: f.policy().accessAudience,
+    exp: Math.floor(Date.now() / 1000) + 900,
     iss: f.policy().issuer,
     sub: f.policy().owner,
-    aud: f.policy().accessAudience,
     type: "app",
-    exp: Math.floor(Date.now() / 1000) + 900,
   };
 }
 async function signed(changes: Record<string, unknown> = {}) {
@@ -28,21 +28,21 @@ async function signed(changes: Record<string, unknown> = {}) {
     .setProtectedHeader({ alg: "RS256", kid: "fixture" })
     .sign(f.signingKey);
 }
-const start = { projectId: "proj_a", prompt: "Synthetic work only", operationKey: "access-start" };
+const start = { operationKey: "access-start", projectId: "proj_a", prompt: "Synthetic work only" };
 async function call(name: string, args: object, token?: string) {
-  return (await (await f.rpc("tools/call", { name, arguments: args }, token)).json()).result;
+  return (await (await f.rpc("tools/call", { arguments: args, name }, token)).json()).result;
 }
 function unavailable(result: unknown) {
   expect(result).toMatchObject({
+    content: [{ text: "OPERATION_UNAVAILABLE", type: "text" }],
     isError: true,
-    content: [{ type: "text", text: "OPERATION_UNAVAILABLE" }],
   });
 }
 function defaults() {
   return {
-    providerId: "fixture",
     model: "fixture-model",
     permissionMode: "accept-edits" as const,
+    providerId: "fixture",
     reasoningLevel: "medium" as const,
     serviceTier: "default" as const,
   };
@@ -57,7 +57,7 @@ function stubStart() {
   f.host.harness.sdk.stub("threads.get", async () =>
     makeThreadResponse({ id: "thr_cf", projectId: "proj_a" }),
   );
-  return { spawn, readDefaults };
+  return { readDefaults, spawn };
 }
 
 it("uses the official MCP client and exact app assertion for reads, with truthful annotations", async () => {
@@ -65,18 +65,18 @@ it("uses the official MCP client and exact app assertion for reads, with truthfu
   const client = await f.client();
   try {
     expect(
-      (await client.callTool({ name: "bb_list_projects", arguments: {} })).structuredContent,
+      (await client.callTool({ arguments: {}, name: "bb_list_projects" })).structuredContent,
     ).toEqual({
+      nextCursor: null,
       projects: [
         { id: "proj_a", name: "Allowed" },
         { id: "proj_hidden", name: "Private" },
       ],
-      nextCursor: null,
     });
     const { tools } = await client.listTools();
     expect(tools.find((t) => t.name === "bb_start_thread")).toMatchObject({
+      annotations: { destructiveHint: true, readOnlyHint: false },
       description: expect.stringContaining("local read-control permission"),
-      annotations: { readOnlyHint: false, destructiveHint: true },
     });
     expect(tools.find((t) => t.name === "bb_get_operation")?.annotations?.readOnlyHint).toBe(true);
     expect(f.issuerCalls).toEqual(["/cdn-cgi/access/certs"]);
@@ -89,9 +89,9 @@ it("keeps the OAuth discovery issuer separate and does not advertise invented sc
   await setup();
   const response = await f.request("/.well-known/oauth-protected-resource/mcp");
   expect(await response.json()).toEqual({
-    resource: "https://mcp.example.org/mcp",
     authorization_servers: ["https://oauth.example.net"],
     bearer_methods_supported: ["header"],
+    resource: "https://mcp.example.org/mcp",
   });
   const denial = await f.request();
   expect(denial.status).toBe(401);
@@ -117,7 +117,7 @@ it.each([
   { iat: "invalid" },
   { exp: "invalid" },
   { nbf: "invalid" },
-  { sub: "", common_name: "service-token-client" },
+  { common_name: "service-token-client", sub: "" },
 ])("refuses invalid signed application claims without any BB calls: %j", async (changes) => {
   await setup();
   const token = await signed(changes);
@@ -153,7 +153,7 @@ it("never falls back to bearer, cookies, forwarding claims or a combined asserti
   for (const headers of [
     { authorization: "Bearer " + valid },
     { cookie: "CF_Authorization=" + valid },
-    { "x-forwarded-user": "owner-1", "cf-access-authenticated-user-email": "owner@example.net" },
+    { "cf-access-authenticated-user-email": "owner@example.net", "x-forwarded-user": "owner-1" },
     { "cf-access-jwt-assertion": valid + ", " + valid },
     { "cf-access-jwt-assertion": "malformed" },
     { "cf-access-jwt-assertion": "a".repeat(8193) },
@@ -187,12 +187,12 @@ it("ignores token-selected key URLs and caches only trusted configured key sourc
     f.policy(),
   );
   expect(identity).toEqual({
-    mode: "cloudflare-access",
-    issuer: f.policy().issuer,
-    owner: "owner-1",
     audience: "dedicated-app",
-    permissions: ["read"],
     expiresAt: expect.any(Number),
+    issuer: f.policy().issuer,
+    mode: "cloudflare-access",
+    owner: "owner-1",
+    permissions: ["read"],
   });
   expect(JSON.stringify(identity)).not.toContain(token);
   expect(identity).not.toHaveProperty("scopes");
@@ -206,8 +206,8 @@ it("accepts current/previous keys after bounded cache expiry and refuses unavail
   f.issuerKeys.keys.push({
     ...(await exportJWK(next.publicKey)),
     alg: "RS256",
-    use: "sig",
     kid: "rotated",
+    use: "sig",
   });
   vi.spyOn(Date, "now").mockReturnValue(Date.now() + 300001);
   const current = await f.token({}, next.privateKey, { kid: "rotated" });
@@ -240,11 +240,11 @@ it.each([
 ])("requires both explicit app control permission and local control: %j", async (policy) => {
   await setup();
   f.change(policy);
-  const token = await f.token({ scope: "bb.read bb.control", permissions: ["control"] });
+  const token = await f.token({ permissions: ["control"], scope: "bb.read bb.control" });
   for (const [name, args] of [
     ["bb_start_thread", start],
-    ["bb_send_message", { threadId: "thr_cf", message: "Synthetic", operationKey: "cf-send" }],
-    ["bb_stop_thread", { threadId: "thr_cf", operationKey: "cf-stop" }],
+    ["bb_send_message", { message: "Synthetic", operationKey: "cf-send", threadId: "thr_cf" }],
+    ["bb_stop_thread", { operationKey: "cf-stop", threadId: "thr_cf" }],
   ] as const) {
     unavailable(await call(name, args, token));
   }
@@ -290,17 +290,17 @@ it.each(["bb_send_message", "bb_stop_thread"])(
   "keeps ordinary BB arguments and duplicate guards for %s",
   async (name) => {
     await setup();
-    f.change({ controlEnabled: true, accessPermission: "read-control" });
+    f.change({ accessPermission: "read-control", controlEnabled: true });
     f.host.harness.sdk.stub("threads.get", async () =>
       makeThreadResponse({ id: "thr_cf", projectId: "proj_a" }),
     );
     f.host.harness.sdk.stub("threads.queuedMessages.list", async () => []);
     f.host.harness.sdk.stub("threads.interactions.list", async () => []);
-    f.host.harness.sdk.stub("threads.send", async () => ({ ok: true, delivery: "sent" }));
+    f.host.harness.sdk.stub("threads.send", async () => ({ delivery: "sent", ok: true }));
     f.host.harness.sdk.stub("threads.stop", async () => ({ ok: true }));
     const args = {
-      threadId: "thr_cf",
       operationKey: name + "-1",
+      threadId: "thr_cf",
       ...(name === "bb_send_message" ? { message: "Synthetic" } : {}),
     };
     const accepted = (await call(name, args)).structuredContent;
@@ -313,9 +313,9 @@ it.each(["bb_send_message", "bb_stop_thread"])(
     expect(dispatch[0]?.args[0]).toEqual(
       name === "bb_send_message"
         ? {
-            threadId: "thr_cf",
-            input: [{ type: "text", text: "Synthetic", mentions: [] }],
+            input: [{ mentions: [], text: "Synthetic", type: "text" }],
             mode: "auto",
+            threadId: "thr_cf",
           }
         : { threadId: "thr_cf" },
     );
@@ -332,7 +332,7 @@ it.each([
   { remoteEnabled: false },
 ])("rechecks current policy after awaited defaults before dispatch: %j", async (loss) => {
   await setup();
-  f.change({ controlEnabled: true, accessPermission: "read-control" });
+  f.change({ accessPermission: "read-control", controlEnabled: true });
   const { spawn, readDefaults } = stubStart();
   let resolve!: (value: ReturnType<typeof defaults>) => void;
   readDefaults.mockImplementation(
@@ -367,8 +367,8 @@ it.each([
   f.change(loss);
   resolve([]);
   expect(await pending).toMatchObject({
+    content: [{ text: "PROJECTS_UNAVAILABLE", type: "text" }],
     isError: true,
-    content: [{ type: "text", text: "PROJECTS_UNAVAILABLE" }],
   });
 });
 
@@ -437,11 +437,11 @@ it("rejects forwarded Host/Origin and BB routes while allowing authenticated pro
     (await f.request("/api/v1/projects", { headers: { "cf-access-jwt-assertion": token } })).status,
   ).toBe(404);
   expect((await call("bb_list_projects", {}, token)).structuredContent).toEqual({
+    nextCursor: null,
     projects: [
       { id: "proj_a", name: "Allowed" },
       { id: "proj_hidden", name: "Private" },
     ],
-    nextCursor: null,
   });
   expect(f.host.harness.inspection.sdk.calls.map((c) => c.path)).toEqual(["projects.list"]);
 });

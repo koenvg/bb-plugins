@@ -6,7 +6,8 @@ import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { Task } from "../../shared/contract.js";
 import { makeTask, rpcInput } from "../../test-fixtures.js";
 import { EXPANDED_TASKS_STORAGE_KEY } from "./expanded-tasks.js";
-import { LIST_PREFERENCE_STORAGE_KEY, type ListPreference } from "./list-preference.js";
+import { LIST_PREFERENCE_STORAGE_KEY } from "./list-preference.js";
+import type { ListPreference } from "./list-preference.js";
 
 window.matchMedia = (query: string) => ({
   matches: false,
@@ -219,7 +220,9 @@ function presetExpanded(ids: string[]) {
 async function rowFor(slot: ReturnType<typeof render>, key: string) {
   await slot.findByText(key);
   const row = slot.container.querySelector(`[data-task-key="${key}"]`);
-  if (row === null) throw new Error(`row ${key} not found`);
+  if (row === null) {
+    throw new Error(`row ${key} not found`);
+  }
   return row as HTMLElement;
 }
 
@@ -232,7 +235,9 @@ function rowKeys(slot: ReturnType<typeof render>) {
 function groupKeys(slot: ReturnType<typeof render>, status: string) {
   const header = slot.container.querySelector(`[data-status-group-header="${status}"]`);
   const section = header?.closest("section");
-  if (!section) return null;
+  if (!section) {
+    return null;
+  }
   return Array.from(section.querySelectorAll("[data-task-key]")).map((row) =>
     row.getAttribute("data-task-key"),
   );

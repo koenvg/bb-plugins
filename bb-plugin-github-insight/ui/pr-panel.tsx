@@ -21,8 +21,8 @@ const SUB_TABS: readonly { id: PrSubTab; label: string }[] = [
 ];
 
 const SUB_TAB_OF_INTENT: Record<IntentOf<"pr">, PrSubTab> = {
-  "show-overview": "overview",
   "show-files": "files",
+  "show-overview": "overview",
 };
 
 function initialSubTab(threadId: string): PrSubTab {
@@ -64,8 +64,8 @@ const PrPanelContent = ({ threadId }: { threadId: string }) => {
   const overviewScroll = useRef<HTMLDivElement>(null);
   const idPrefix = useId();
   const ids = (subTab: PrSubTab) => ({
-    tab: `${idPrefix}-${subTab}-tab`,
     panel: `${idPrefix}-${subTab}-panel`,
+    tab: `${idPrefix}-${subTab}-tab`,
   });
   return (
     <RepoImageThreadProvider value={threadId}>

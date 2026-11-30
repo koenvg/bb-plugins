@@ -29,7 +29,7 @@ export const PrCommentComposer = ({
     setPosting(true);
     setError(null);
     const result = await rpc
-      .call("addPrComment", { threadId, prNodeId, body })
+      .call("addPrComment", { body, prNodeId, threadId })
       .catch((error: unknown): ActionResult => ({ kind: "error", message: messageOf(error) }));
     if (result.kind === "ok") {
       setBody("");

@@ -8,15 +8,15 @@ afterEach(async () => {
   await f?.close();
 });
 const input = {
+  operationKey: "combined",
   projectId: "proj_a",
   prompt: "Workspace fixture",
   title: "Fixture",
-  operationKey: "combined",
 };
 const defaults = {
-  providerId: "saved",
   model: "saved-model",
   permissionMode: "accept-edits" as const,
+  providerId: "saved",
   reasoningLevel: "medium" as const,
   serviceTier: "saved-tier",
 };
@@ -52,16 +52,16 @@ async function setup(options: Parameters<typeof fixture>[1] = {}) {
   );
   const credential = await f.token({ scope: "bb.read bb.control" });
   return {
-    readDefaults,
     providers,
     readConfig,
+    readDefaults,
     spawn,
     start: async (selection: object) =>
       (
         await (
           await f.rpc(
             "tools/call",
-            { name: "bb_start_thread", arguments: { ...input, ...selection } },
+            { arguments: { ...input, ...selection }, name: "bb_start_thread" },
             credential,
           )
         ).json()
@@ -100,42 +100,42 @@ it.each([
       { providerId, workspace: workspace === "worktree" ? "project-folder" : "worktree" },
     ]) {
       expect(await start(changed)).toEqual({
+        content: [{ text: "OPERATION_CONFLICT", type: "text" }],
         isError: true,
-        content: [{ type: "text", text: "OPERATION_CONFLICT" }],
       });
     }
     ready.resolve(config);
     await expect
       .poll(async () => (await start(selection)).structuredContent.state)
       .toBe("accepted");
-    const accepted = (await start({ workspace, providerId })).structuredContent;
+    const accepted = (await start({ providerId, workspace })).structuredContent;
     expect(accepted).toMatchObject({
-      operationId,
-      threadId: "thr_combined",
-      state: "accepted",
       code: null,
+      operationId,
+      state: "accepted",
+      threadId: "thr_combined",
     });
     expect(spawn.mock.calls).toEqual([
       [
         {
           ...(providerId === "saved"
             ? defaults
-            : { providerId: "other", permissionMode: "accept-edits" }),
+            : { permissionMode: "accept-edits", providerId: "other" }),
+          environment: {
+            hostId: "host_primary",
+            type: "host",
+            workspace:
+              workspace === "project-folder"
+                ? { path: null, type: "unmanaged" }
+                : { baseBranch: { kind: "default" }, type: "managed-worktree" },
+          },
+          origin: "plugin",
+          originPluginId: "test-plugin",
+          pluginMetadata: { operationId },
           projectId: "proj_a",
           prompt: "Workspace fixture",
           title: "Fixture",
-          environment: {
-            type: "host",
-            hostId: "host_primary",
-            workspace:
-              workspace === "project-folder"
-                ? { type: "unmanaged", path: null }
-                : { type: "managed-worktree", baseBranch: { kind: "default" } },
-          },
           visibility: "visible",
-          pluginMetadata: { operationId },
-          origin: "plugin",
-          originPluginId: "test-plugin",
         },
       ],
     ]);
@@ -194,15 +194,15 @@ it.each(["accepted", "unknown"] as const)(
         Date.now(),
         "old-generation",
       );
-      expect((await start({ providerId, operationKey })).structuredContent).toMatchObject({
+      expect((await start({ operationKey, providerId })).structuredContent).toMatchObject({
         operationId,
         state,
         threadId: state === "accepted" ? "thr_combined" : null,
       });
       for (const workspace of ["project-folder", "worktree"]) {
-        expect(await start({ providerId, workspace, operationKey })).toEqual({
+        expect(await start({ operationKey, providerId, workspace })).toEqual({
+          content: [{ text: "OPERATION_CONFLICT", type: "text" }],
           isError: true,
-          content: [{ type: "text", text: "OPERATION_CONFLICT" }],
         });
       }
     }
@@ -244,8 +244,8 @@ it.each(["provider", "config"] as const)(
       .toEqual({ state: "failed" });
     f.change({ controlEnabled: true });
     expect((await start(selection)).structuredContent).toMatchObject({
-      state: "failed",
       code: "START_NOT_DISPATCHED",
+      state: "failed",
     });
     expect(spawn.mock.calls).toEqual([]);
     expect(readConfig).toHaveBeenCalledTimes(stage === "provider" ? 0 : 1);
@@ -258,9 +258,9 @@ it.each(["project-folder", "worktree"] as const)(
     const { start, providers, readConfig, spawn } = await setup();
     providers.mockResolvedValue([provider("other", ["full"])]);
     expect((await start({ providerId: "other", workspace })).structuredContent).toMatchObject({
+      code: "START_NOT_DISPATCHED",
       state: "failed",
       threadId: null,
-      code: "START_NOT_DISPATCHED",
     });
     expect(readConfig.mock.calls).toEqual([]);
     expect(spawn.mock.calls).toEqual([]);

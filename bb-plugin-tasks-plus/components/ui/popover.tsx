@@ -4,13 +4,13 @@ import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { cn } from "../../lib/utils";
 import { usePortalScopeProps } from "../../lib/portal-scope";
 import {
-  type ResponsiveOverlayContextValue,
   COMPACT_SHEET_CONTENT_STYLE,
   useResponsiveRoot,
   MobileTrigger,
   ResponsiveDrawerShell,
   stripRadixContentProps,
 } from "./responsive-overlay.js";
+import type { ResponsiveOverlayContextValue } from "./responsive-overlay.js";
 import {
   blurActiveKeyboardInputBeforeOverlayOpen,
   getOverlayTriggerClassName,
@@ -124,11 +124,15 @@ const PopoverContent = React.forwardRef<
   const scopeProps = usePortalScopeProps();
 
   React.useEffect(() => {
-    if (!open || isCompactViewport || isPointerCoarse || !autoFocusRef) return;
+    if (!open || isCompactViewport || isPointerCoarse || !autoFocusRef) {
+      return;
+    }
     const frame = window.requestAnimationFrame(() => {
       const target = autoFocusRef.current;
       target?.focus();
-      if (target instanceof HTMLInputElement) target.select();
+      if (target instanceof HTMLInputElement) {
+        target.select();
+      }
     });
     return () => window.cancelAnimationFrame(frame);
   }, [autoFocusRef, isCompactViewport, isPointerCoarse, open]);
@@ -169,8 +173,12 @@ const PopoverContent = React.forwardRef<
         align={align}
         sideOffset={sideOffset}
         onOpenAutoFocus={(event) => {
-          if (isPointerCoarse || autoFocusRef) event.preventDefault();
-          if (!isPointerCoarse) onOpenAutoFocus?.(event);
+          if (isPointerCoarse || autoFocusRef) {
+            event.preventDefault();
+          }
+          if (!isPointerCoarse) {
+            onOpenAutoFocus?.(event);
+          }
         }}
         className={cn(
           "z-50 w-96 rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
@@ -179,7 +187,9 @@ const PopoverContent = React.forwardRef<
         {...props}
         onCloseAutoFocus={onCloseAutoFocus}
         onInteractOutside={(event) => {
-          if (!dismissOnOutsideInteraction) event.preventDefault();
+          if (!dismissOnOutsideInteraction) {
+            event.preventDefault();
+          }
           onInteractOutside?.(event);
         }}
       >

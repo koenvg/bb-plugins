@@ -5,11 +5,11 @@ import type { PullRequestsRoute } from "./pull-requests-routes";
 describe("Pull Requests routes", () => {
   it.each<[string, PullRequestsRoute]>([
     ["", { kind: "list", selected: null }],
-    ["pr/acme/api/15", { kind: "list", selected: { owner: "acme", repo: "api", number: 15 } }],
-    ["review/acme/api/15", { kind: "review", repo: "acme/api", number: 15 }],
+    ["pr/acme/api/15", { kind: "list", selected: { number: 15, owner: "acme", repo: "api" } }],
+    ["review/acme/api/15", { kind: "review", number: 15, repo: "acme/api" }],
     [
       "pr/acme/my%20repo/3",
-      { kind: "list", selected: { owner: "acme", repo: "my repo", number: 3 } },
+      { kind: "list", selected: { number: 3, owner: "acme", repo: "my repo" } },
     ],
   ])("round-trips %j", (subPath, route) => {
     expect(parsePullRequestsRoute(subPath)).toEqual(route);

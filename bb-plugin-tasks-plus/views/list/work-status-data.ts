@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import { useInvalidation, useTasksRpc } from "../../shell/data.js";
 import { readTasksRefreshGeneration, subscribeTasksRefresh } from "../../shell/refresh.js";
-import { WORK_STATUS_TASK_LIMIT, type Task, type TaskWorkStatus } from "../../shared/contract.js";
+import { WORK_STATUS_TASK_LIMIT } from "../../shared/contract.js";
+import type { Task, TaskWorkStatus } from "../../shared/contract.js";
 import { errorMessage } from "../../shared/errors.js";
 import { ageRichDetails } from "../../shared/work-status-freshness.js";
 
@@ -9,11 +10,15 @@ export type TaskRowMeta = TaskWorkStatus;
 
 function ageStatus(status: TaskWorkStatus): TaskWorkStatus {
   const items = status.pullRequests.items.map((pr) => ageRichDetails(pr, Date.now()));
-  if (items.every((pr, index) => pr === status.pullRequests.items[index])) return status;
+  if (items.every((pr, index) => pr === status.pullRequests.items[index])) {
+    return status;
+  }
   return { ...status, pullRequests: { ...status.pullRequests, items } };
 }
 function unavailable(previous?: TaskWorkStatus): TaskWorkStatus {
-  if (previous) previous = ageStatus(previous);
+  if (previous) {
+    previous = ageStatus(previous);
+  }
   return {
     availability: "unavailable",
     threads: (previous?.threads ?? []).map((thread) => ({
@@ -75,7 +80,9 @@ function createWorkStatusReader() {
     for (const [id, observation] of byTaskId) {
       const meta = ageStatus(observation.meta);
       if (meta !== observation.meta) {
-        if (byTaskId === snapshot.observations) byTaskId = new Map(byTaskId);
+        if (byTaskId === snapshot.observations) {
+          byTaskId = new Map(byTaskId);
+        }
         byTaskId.set(id, { ...observation, meta });
       }
     }
@@ -84,22 +91,29 @@ function createWorkStatusReader() {
       snapshot.input === input &&
       snapshot.observations === byTaskId &&
       snapshot.refreshing === refreshing
-    )
+    ) {
       return;
+    }
     snapshot = { input, observations: byTaskId, refreshing };
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+      listener();
+    }
   }
 
   function observeGeneration() {
     const generation = readTasksRefreshGeneration();
-    if (refreshes.generation === generation) return false;
+    if (refreshes.generation === generation) {
+      return false;
+    }
     refreshes.generation = generation;
-    refreshes.requested++;
+    refreshes.requested += 1;
     return true;
   }
 
   function drain() {
-    if (!mounted || running) return;
+    if (!mounted || running) {
+      return;
+    }
     running = true;
     const fail = (cause: unknown) => {
       running = false;
@@ -145,12 +159,16 @@ function createWorkStatusReader() {
         };
         const readChunk = async (offset: number) => {
           if (offset >= targetIds.length || !mounted || version !== passVersion) {
-            if (refreshId) await releaseRefresh(refreshId);
+            if (refreshId) {
+              await releaseRefresh(refreshId);
+            }
             // The shared clock can advance before React renders the new generation.
             observeGeneration();
             if (mounted && version === passVersion && refreshes.generation === generation) {
               byTaskId = new Map([...byTaskId, ...observations]);
-              if (full) refreshes.settled = requested;
+              if (full) {
+                refreshes.settled = requested;
+              }
               publish();
             }
             void refreshPass().catch(fail);
@@ -169,19 +187,25 @@ function createWorkStatusReader() {
                 taskIds: chunk,
                 ...(refreshId ? { refresh: { id: refreshId, step } } : {}),
               });
-              if (step === "finish") refreshId = undefined;
-              for (const id of chunk)
+              if (step === "finish") {
+                refreshId = undefined;
+              }
+              for (const id of chunk) {
                 observations.set(id, {
                   meta: result.byTaskId[id] ?? unavailable(previous.get(id)?.meta),
                   error: null,
                 });
+              }
             } catch (error) {
               const message = errorMessage(error);
-              for (const id of chunk)
+              for (const id of chunk) {
                 observations.set(id, { meta: unavailable(previous.get(id)?.meta), error: message });
+              }
             }
           } catch (error) {
-            if (refreshId) await releaseRefresh(refreshId);
+            if (refreshId) {
+              await releaseRefresh(refreshId);
+            }
             throw error;
           }
           void readChunk(offset + WORK_STATUS_TASK_LIMIT).catch(fail);
@@ -191,8 +215,10 @@ function createWorkStatusReader() {
     void refreshPass().catch(fail);
   }
   function refresh() {
-    if (!mounted) return;
-    refreshes.requested++;
+    if (!mounted) {
+      return;
+    }
+    refreshes.requested += 1;
     // Coalescing must not freeze current rich PR claims while an RPC is pending.
     publish();
     drain();
@@ -201,14 +227,16 @@ function createWorkStatusReader() {
   function mount() {
     mounted = true;
     const unsubscribe = subscribeTasksRefresh(() => {
-      if (!observeGeneration()) return;
+      if (!observeGeneration()) {
+        return;
+      }
       publish();
       drain();
     });
     const timer = window.setInterval(refresh, 60_000);
     return () => {
       mounted = false;
-      version++;
+      version += 1;
       unsubscribe();
       window.clearInterval(timer);
     };
@@ -221,20 +249,26 @@ function createWorkStatusReader() {
       return () => listeners.delete(listener);
     },
     commit(next: ReaderInput) {
-      if (input === next) return;
-      if (input === null) refreshes.generation = readTasksRefreshGeneration();
+      if (input === next) {
+        return;
+      }
+      if (input === null) {
+        refreshes.generation = readTasksRefreshGeneration();
+      }
       if (input?.scope !== next.scope || input.rpc !== next.rpc) {
         byTaskId = new Map();
       } else {
         byTaskId = selectObservations(next.ids, byTaskId);
       }
       input = next;
-      version++;
+      version += 1;
       publish();
     },
     mount,
     start(committed: ReaderInput) {
-      if (input === committed) drain();
+      if (input === committed) {
+        drain();
+      }
     },
     refresh,
   };
@@ -259,9 +293,12 @@ export function useTaskListMeta(tasks: readonly Task[] | undefined, scope = "") 
   useInvalidation(["threads:changed"], reader.refresh);
 
   const observations = useMemo(() => {
-    if (snapshot.input === input) return snapshot.observations;
-    if (snapshot.input?.scope !== input.scope || snapshot.input.rpc !== input.rpc)
+    if (snapshot.input === input) {
+      return snapshot.observations;
+    }
+    if (snapshot.input?.scope !== input.scope || snapshot.input.rpc !== input.rpc) {
       return new Map<string, Observation>();
+    }
     return selectObservations(input.ids, snapshot.observations);
   }, [snapshot, input]);
   return {

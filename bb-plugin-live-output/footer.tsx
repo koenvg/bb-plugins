@@ -135,10 +135,10 @@ export function createOutputFooter(getOwner: OutputSnapshotOwner) {
         }
       });
       observer.observe(document.body, {
+        attributeFilter: ["data-footer-item", "aria-describedby"],
+        attributes: true,
         childList: true,
         subtree: true,
-        attributes: true,
-        attributeFilter: ["data-footer-item", "aria-describedby"],
       });
       reconcile();
       return () => {
@@ -156,7 +156,6 @@ export function createOutputFooter(getOwner: OutputSnapshotOwner) {
     );
   };
   return {
-    component: Overlay,
     activate: () => {
       if (open) {
         open();
@@ -164,5 +163,6 @@ export function createOutputFooter(getOwner: OutputSnapshotOwner) {
         pending = true;
       }
     },
+    component: Overlay,
   };
 }

@@ -169,7 +169,9 @@ for (const change of ["replace", "truncate"]) {
       watch: f.watch,
     });
     t.after(observer.close);
-    if (change === "replace") fs.renameSync(f.file, path.join(f.directory, "old-unselected.log"));
+    if (change === "replace") {
+      fs.renameSync(f.file, path.join(f.directory, "old-unselected.log"));
+    }
     const expected = release();
     fs.writeFileSync(f.file, JSON.stringify(expected) + "\n");
     f.notify(undefined);
@@ -301,16 +303,22 @@ test("truncate and regrow on the same inode cannot concatenate an old partial fr
 for (const defect of ["malformed", "duplicate-control", "too-many-files", "too-large-file"]) {
   test(`${defect} input remains failed and bounded`, async (t) => {
     const f = fixture(t);
-    if (defect === "malformed") fs.writeFileSync(f.file, "{private broken log text}\n");
+    if (defect === "malformed") {
+      fs.writeFileSync(f.file, "{private broken log text}\n");
+    }
     if (defect === "duplicate-control") {
       const log = release();
       log.sessions.push(log.sessions[0]);
       fs.writeFileSync(f.file, JSON.stringify(log) + "\n");
     }
-    if (defect === "too-many-files")
-      for (let i = 0; i < 33; i++)
+    if (defect === "too-many-files") {
+      for (let i = 0; i < 33; i += 1) {
         fs.writeFileSync(path.join(f.directory, `host-daemon.${i}.log`), "");
-    if (defect === "too-large-file") fs.truncateSync(f.file, 64 * 1024 * 1024 + 1);
+      }
+    }
+    if (defect === "too-large-file") {
+      fs.truncateSync(f.file, 64 * 1024 * 1024 + 1);
+    }
     const observer = await openSweepLog({
       directory: f.directory,
       scope,
@@ -326,8 +334,8 @@ for (const defect of ["malformed", "duplicate-control", "too-many-files", "too-l
 }
 
 test("an append during file-watch setup is read without a later notification", async (t) => {
-  const f = fixture(t),
-    expected = release();
+  const f = fixture(t);
+  const expected = release();
   let appended = false;
   const watch = (name, onChange) => {
     if (name === f.file && !appended) {
@@ -368,8 +376,8 @@ test("a BOM-prefixed release is rejected rather than hashed as different bytes",
 
 for (const replacement of ["symlink", "different-directory"]) {
   test(`a ${replacement} substituted after startup cannot supply an owned release`, async (t) => {
-    const f = fixture(t),
-      other = fixture(t);
+    const f = fixture(t);
+    const other = fixture(t);
     const observer = await openSweepLog({
       directory: f.directory,
       scope,
@@ -381,8 +389,11 @@ for (const replacement of ["symlink", "different-directory"]) {
     const old = f.directory + "-original";
     fs.renameSync(f.directory, old);
     t.after(() => fs.rmSync(old, { recursive: true, force: true }));
-    if (replacement === "symlink") fs.symlinkSync(other.directory, f.directory);
-    else fs.mkdirSync(f.directory);
+    if (replacement === "symlink") {
+      fs.symlinkSync(other.directory, f.directory);
+    } else {
+      fs.mkdirSync(f.directory);
+    }
     fs.writeFileSync(f.file, JSON.stringify(release()) + "\n");
     f.notify(undefined);
     await assert.rejects(observer.receipt, /INVALID_SWEEP_LOG_SOURCE/);

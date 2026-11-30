@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { fail as missingValue } from "node:assert/strict";
-import { makeAttachment } from "../test-fixtures.js";
+import { makeAttachment, rpcInput } from "../test-fixtures.js";
 import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -16,7 +16,6 @@ import {
   Panel,
   acceptNavigation,
 } from "./browse-workspace.test-support.js";
-import { rpcInput } from "../test-fixtures.js";
 import { storeListPreference } from "../views/list/list-preference.js";
 import { browsePreference } from "./browse-preference.js";
 
@@ -45,7 +44,9 @@ function observePanel() {
     await act(() =>
       Promise.try(() => {
         for (const [element, onResize] of callbacks) {
-          if (element.tagName === "MAIN") onResize([], {} as ResizeObserver);
+          if (element.tagName === "MAIN") {
+            onResize([], {} as ResizeObserver);
+          }
         }
       }),
     );

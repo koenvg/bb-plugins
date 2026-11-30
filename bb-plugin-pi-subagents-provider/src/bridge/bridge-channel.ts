@@ -84,7 +84,7 @@ export class PiBridgeChannel {
     this.candidates.clear();
     this.socket?.destroy();
     if (this.directory !== null) {
-      rmSync(this.directory, { recursive: true, force: true });
+      rmSync(this.directory, { force: true, recursive: true });
     }
   }
 

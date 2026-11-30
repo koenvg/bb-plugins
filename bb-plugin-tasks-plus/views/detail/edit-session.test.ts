@@ -1,6 +1,7 @@
 import { fail as missingValue } from "node:assert/strict";
 import { describe, expect, it, vi } from "vitest";
-import { createTaskEditSession, type SaveOutcome, type TaskEditPatch } from "./edit-session.js";
+import { createTaskEditSession } from "./edit-session.js";
+import type { SaveOutcome, TaskEditPatch } from "./edit-session.js";
 import { createSafeTaskTransition } from "./safe-transition.js";
 
 function deferred<T>() {

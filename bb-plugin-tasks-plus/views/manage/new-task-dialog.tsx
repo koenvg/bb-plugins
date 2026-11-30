@@ -1,11 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import {
-  TASK_PRIORITIES,
-  TASK_STATUSES,
-  type Task,
-  type TaskPriority,
-  type TaskStatus,
-} from "../../shared/contract.js";
+import { TASK_PRIORITIES, TASK_STATUSES } from "../../shared/contract.js";
+import type { Task, TaskPriority, TaskStatus } from "../../shared/contract.js";
 import { errorMessage } from "../../shared/errors.js";
 import {
   AttachmentChip,
@@ -13,8 +8,8 @@ import {
   stageFiles,
   uploadStagedAttachments,
   useStagedAttachmentRetry,
-  type StagedAttachment,
 } from "../../components/staged-attachments.js";
+import type { StagedAttachment } from "../../components/staged-attachments.js";
 import { useProjects, useTasksRpc } from "../../shell/data.js";
 import { useSessionLabelsForProjects } from "../../shell/task-data.js";
 import { useTasksNavigation } from "../../shell/routes.js";
@@ -120,7 +115,9 @@ export const NewTaskDialog = ({
 
   const createLabelFromQuery = async () => {
     const name = labelQuery.trim();
-    if (!name || effectiveProjectId === null || creatingLabel) return;
+    if (!name || effectiveProjectId === null || creatingLabel) {
+      return;
+    }
     setCreatingLabel(true);
     try {
       const { label } = await rpc.call("createLabel", {
@@ -140,12 +137,16 @@ export const NewTaskDialog = ({
   };
 
   const stageMore = (files: File[]) => {
-    if (files.length === 0 || submitting || createdTask !== null) return;
+    if (files.length === 0 || submitting || createdTask !== null) {
+      return;
+    }
     setPendingFiles((current) => [...current, ...stageFiles(files)]);
   };
 
   const removeFile = (id: number) => {
-    if (submitting) return;
+    if (submitting) {
+      return;
+    }
     setPendingFiles((files) => files.filter((entry) => entry.id !== id));
   };
 
@@ -157,13 +158,17 @@ export const NewTaskDialog = ({
   };
 
   const requestClose = (next: boolean) => {
-    if (!next && createdTask !== null && pendingFiles.length > 0) return;
+    if (!next && createdTask !== null && pendingFiles.length > 0) {
+      return;
+    }
     onOpenChange(next);
   };
 
   const finishAfterUploads = useEffectEvent(finish);
   useEffect(() => {
-    if (createdTask && pendingFiles.length === 0) finishAfterUploads(createdTask);
+    if (createdTask && pendingFiles.length === 0) {
+      finishAfterUploads(createdTask);
+    }
   }, [createdTask, pendingFiles.length]);
 
   const hasOversized = pendingFiles.some((entry) => entry.status === "oversized");
@@ -175,7 +180,9 @@ export const NewTaskDialog = ({
     createdTask === null;
 
   const submit = async () => {
-    if (!canSubmit || effectiveProjectId === null) return;
+    if (!canSubmit || effectiveProjectId === null) {
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -239,9 +246,13 @@ export const NewTaskDialog = ({
           }
         }}
         onPaste={(event) => {
-          if (event.defaultPrevented || submitting || createdTask !== null) return;
+          if (event.defaultPrevented || submitting || createdTask !== null) {
+            return;
+          }
           const files = [...(event.clipboardData?.files ?? [])];
-          if (files.length === 0) return;
+          if (files.length === 0) {
+            return;
+          }
           event.preventDefault();
           stageMore(files);
         }}

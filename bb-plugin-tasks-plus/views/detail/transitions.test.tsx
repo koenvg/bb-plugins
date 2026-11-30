@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 import { fail as missingValue } from "node:assert/strict";
-import { makeAttachment } from "../../test-fixtures.js";
+import { makeAttachment, makeTask, rpcInput } from "../../test-fixtures.js";
 import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
-import { makeTask, rpcInput } from "../../test-fixtures.js";
 import type { Task } from "../../shared/contract.js";
 
 const app = await loadPluginApp(() => import("../../app"));
@@ -72,7 +71,8 @@ describe("safe standalone detail navigation", () => {
     const slot = setup({
       updateTask: (raw) => {
         writes.push(rpcInput(raw));
-        return attempt++ === 0 ? reply.promise : { ok: true, task: tasks[0] };
+        attempt += 1;
+        return attempt === 1 ? reply.promise : { ok: true, task: tasks[0] };
       },
     });
     await slot.findByRole("textbox", { name: "Task title" });
@@ -233,8 +233,12 @@ describe("safe standalone detail navigation", () => {
     let fail = true;
     const slot = setup({
       getTaskByKey: (raw) => {
-        if (rpcInput(raw).taskKey === "TSK-1") return { task: tasks[0] };
-        if (fail) throw new Error("B unavailable");
+        if (rpcInput(raw).taskKey === "TSK-1") {
+          return { task: tasks[0] };
+        }
+        if (fail) {
+          throw new Error("B unavailable");
+        }
         return { task: tasks[1] };
       },
     });

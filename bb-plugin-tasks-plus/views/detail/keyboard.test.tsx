@@ -344,7 +344,9 @@ describe("Markdown dialog in the full Tasks app", () => {
       const scroll =
         description.closest<HTMLElement>('[class*="overflow-y-auto"], [class*="overflow-auto"]') ??
         missingValue("Expected a non-null value");
-      if (!scroll) throw new Error("Task scroll region is missing");
+      if (!scroll) {
+        throw new Error("Task scroll region is missing");
+      }
       scroll.scrollTop = 170;
       const expectTaskUnchanged = () => {
         expect(slot.container.querySelector('.tiptap[contenteditable="true"]')).toBe(description);
@@ -373,14 +375,19 @@ describe("Markdown dialog in the full Tasks app", () => {
         const dialog = await slot.findByRole("dialog", { name: "investigation.MD" });
         await slot.findByRole("heading", { name: "Investigatio", level: 1 });
         expectTaskUnchanged();
-        for (const key of ["]", "[", "s", "p", "l", "d", "m"]) fireEvent.keyDown(dialog, { key });
+        for (const key of ["]", "[", "s", "p", "l", "d", "m"]) {
+          fireEvent.keyDown(dialog, { key });
+        }
         fireEvent.click(slot.getByRole("button", { name: "Raw" }));
         expect(slot.getByLabelText("Raw Markdown").textContent).toBe("# Investigatio");
         expectTaskUnchanged();
         fireEvent.click(slot.getByRole("button", { name: "Preview" }));
         expectTaskUnchanged();
-        if (dismissal === "Close") fireEvent.click(slot.getByRole("button", { name: "Close" }));
-        else fireEvent.keyDown(dialog, { key: "Escape" });
+        if (dismissal === "Close") {
+          fireEvent.click(slot.getByRole("button", { name: "Close" }));
+        } else {
+          fireEvent.keyDown(dialog, { key: "Escape" });
+        }
         await waitFor(() => expect(slot.queryByRole("dialog")).toBeNull());
         await waitFor(() => expect(document.activeElement).toBe(trigger));
         expectTaskUnchanged();
@@ -459,7 +466,9 @@ describe("Markdown dialog in the full Tasks app", () => {
       expect(signal.aborted).toBe(false);
       await act(() =>
         Promise.try(() => {
-          if (success) attachments.splice(0);
+          if (success) {
+            attachments.splice(0);
+          }
           finishRemoval(
             success
               ? { ok: true, deleted: true }

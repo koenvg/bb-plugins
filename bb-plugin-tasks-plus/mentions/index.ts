@@ -1,7 +1,8 @@
 import type { BbPluginApi, PluginMentionItem } from "@get-bb/plugin-sdk";
 
 import type { TasksApiStore } from "../api";
-import { escapeLike, type Task } from "../db";
+import { escapeLike } from "../db";
+import type { Task } from "../db";
 import { displayName } from "../shared/display-name";
 
 const SEARCH_LIMIT = 10;
@@ -60,7 +61,9 @@ function searchTasks(
 
 function buildTaskContext(store: TasksApiStore, taskId: string): string {
   const task = store.tasks.getTask(taskId);
-  if (!task) throw new Error(`Task not found: ${taskId}`);
+  if (!task) {
+    throw new Error(`Task not found: ${taskId}`);
+  }
 
   return `# ${task.key} · ${task.title}
 

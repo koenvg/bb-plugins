@@ -123,8 +123,12 @@ function renderDetail(
         }),
         listTasks: (raw) => {
           const input = rpcInput(raw);
-          if (input.parentTaskId) return { tasks: [], nextCursor: null };
-          if (isCatalogRead(input) && options.catalog) return options.catalog(input);
+          if (input.parentTaskId) {
+            return { tasks: [], nextCursor: null };
+          }
+          if (isCatalogRead(input) && options.catalog) {
+            return options.catalog(input);
+          }
           return { tasks: base.map(withLinks), nextCursor: null };
         },
         listLabels: () => ({ labels: [] }),
@@ -164,7 +168,9 @@ function renderDetail(
           const index = links.findIndex(
             ([a, b]) => a === input.blockerTaskId && b === input.blockedTaskId,
           );
-          if (index >= 0) links.splice(index, 1);
+          if (index >= 0) {
+            links.splice(index, 1);
+          }
           return { removed: index >= 0 };
         },
       },
@@ -227,7 +233,9 @@ describe("task detail dependency sections", () => {
     const slot = renderDetail([], {
       taskOverrides: () => ({ createdByThreadId: "thr_lifecycle" }),
       creator: () => {
-        if (fail) throw new Error("Unavailable now");
+        if (fail) {
+          throw new Error("Unavailable now");
+        }
         return { id: "thr_lifecycle", title: " ", titleFallback: " ", archivedAt, deletedAt };
       },
     });
@@ -265,9 +273,11 @@ describe("task detail dependency sections", () => {
     const slot = renderDetail([], {
       taskOverrides: () => ({ createdByThreadId: threadId }),
       creator: (id) => {
-        if (id === "thr_first")
+        if (id === "thr_first") {
           return { id, title: "First title", archivedAt: null, deletedAt: null };
-        return ++reads === 1
+        }
+        reads += 1;
+        return reads === 1
           ? pending.promise
           : { id, title: "Second title", archivedAt: null, deletedAt: null };
       },
@@ -474,8 +484,12 @@ describe("task detail dependency sections", () => {
     let fail = true;
     const slot = renderDetail([], {
       catalog: (input) => {
-        if (!input.cursor) return { tasks: [baseTask(3)], nextCursor: "page-2" };
-        if (fail) throw new Error("Catalog offline");
+        if (!input.cursor) {
+          return { tasks: [baseTask(3)], nextCursor: "page-2" };
+        }
+        if (fail) {
+          throw new Error("Catalog offline");
+        }
         return { tasks: [baseTask(4)], nextCursor: null };
       },
     });
@@ -530,7 +544,8 @@ describe("task detail dependency sections", () => {
     const old = deferred<{ tasks: Task[]; nextCursor: null }>();
     let reads = 0;
     const slot = renderDetail([], {
-      catalog: () => (++reads === 1 ? old.promise : { tasks: [baseTask(4)], nextCursor: null }),
+      catalog: () =>
+        (reads += 1) === 1 ? old.promise : { tasks: [baseTask(4)], nextCursor: null },
     });
     const result = await section(slot, "Blocked by");
     fireEvent.click(result.getByRole("button", { name: "Add blocker" }));
@@ -556,7 +571,7 @@ describe("task detail dependency sections", () => {
       const current = deferred<{ tasks: Task[]; nextCursor: null }>();
       let reads = 0;
       const slot = renderDetail([], {
-        catalog: () => (++reads === 1 ? old.promise : current.promise),
+        catalog: () => ((reads += 1) === 1 ? old.promise : current.promise),
       });
       const result2 = await section(slot, "Blocked by");
       fireEvent.click(result2.getByRole("button", { name: "Add blocker" }));
@@ -568,8 +583,11 @@ describe("task detail dependency sections", () => {
       fireEvent.click(result3.getByRole("button", { name: "Add blocked task" }));
       await act(() =>
         Promise.try(() => {
-          if (result === "success") old.resolve({ tasks: [baseTask(3)], nextCursor: null });
-          else old.reject(new Error("Old task failure"));
+          if (result === "success") {
+            old.resolve({ tasks: [baseTask(3)], nextCursor: null });
+          } else {
+            old.reject(new Error("Old task failure"));
+          }
         }),
       );
       expect(slot.queryByRole("option")).toBeNull();

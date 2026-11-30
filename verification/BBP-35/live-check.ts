@@ -19,7 +19,9 @@ function crc32(bytes: Uint8Array) {
   let c = ~0;
   for (const b of bytes) {
     c ^= b;
-    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+    for (let k = 0; k < 8; k += 1) {
+      c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+    }
   }
   return ~c >>> 0;
 }
@@ -31,11 +33,14 @@ function chunk(type: string, data: Uint8Array) {
   crc.writeUInt32BE(crc32(body));
   return Buffer.concat([len, body, crc]);
 }
-const w = 240,
-  h = 80;
+const w = 240;
+const h = 80;
 const raw = Buffer.alloc((w * 3 + 1) * h);
-for (let y = 0; y < h; y++)
-  for (let x = 0; x < w; x++) raw.set([x, 120, 255 - x], y * (w * 3 + 1) + 1 + x * 3);
+for (let y = 0; y < h; y += 1) {
+  for (let x = 0; x < w; x += 1) {
+    raw.set([x, 120, 255 - x], y * (w * 3 + 1) + 1 + x * 3);
+  }
+}
 const ihdr = Buffer.alloc(13);
 ihdr.writeUInt32BE(w, 0);
 ihdr.writeUInt32BE(h, 4);
@@ -56,19 +61,25 @@ const notImage = await handlers.uploadImage(
 console.log("not an image ->", JSON.stringify(notImage));
 const uploaded = await handlers.uploadImage({ owner, repo, path: "probe.png", cwd: out }, context);
 console.log("upload ->", JSON.stringify(uploaded));
-if (!uploaded.ok) process.exit(1);
+if (!uploaded.ok) {
+  process.exit(1);
+}
 
 const body = `Gradient probe\n\n<img alt="probe" src="${uploaded.url}">`;
 const target = { ref: { owner, repo, number }, hostId: "local", openOnBb: false };
 const unwrap = (r: { ok: true; data: unknown } | { ok: false; failure: unknown }) => {
-  if (!r.ok) throw new Error(JSON.stringify(r.failure));
+  if (!r.ok) {
+    throw new Error(JSON.stringify(r.failure));
+  }
   return r.data;
 };
 const service = createReviewService({
   resolvePr: () => Promise.try(() => ({ kind: "pr", target })),
   renderMarkdown: async (_t: unknown, text: string) => {
     const r = await handlers.renderMarkdown({ owner, repo, text }, context);
-    if (!r.ok) throw new Error(JSON.stringify(r.failure));
+    if (!r.ok) {
+      throw new Error(JSON.stringify(r.failure));
+    }
     return r.html;
   },
   drafts: {
@@ -113,7 +124,9 @@ const service = createReviewService({
   newDraftId: unsupported,
 });
 const loaded = await service.loadDrafts("thr");
-if (loaded.kind !== "ok") throw new Error(JSON.stringify(loaded));
+if (loaded.kind !== "ok") {
+  throw new Error(JSON.stringify(loaded));
+}
 console.log("draftMedia ->", JSON.stringify(loaded.drafts?.draftMedia ?? loaded).slice(0, 220));
 const signed = Object.values(loaded.drafts?.draftMedia ?? {})[0] as string | undefined;
 if (signed) {

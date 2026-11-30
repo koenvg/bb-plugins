@@ -55,8 +55,9 @@ export function acceptsReceipt(p, scope, r) {
     !validBinding(p, scope, scope?.environmentId) ||
     r?.threadId !== p.threadId ||
     r.sessionId !== scope.sessionId
-  )
+  ) {
     return false;
+  }
   if (p.caseKind === "idle-control") {
     return (
       r.log?.msg === "Reaped idle provider sessions" &&
@@ -88,7 +89,9 @@ export async function stopOwnedThread(p, api, signal) {
   let queueFailed = false;
   try {
     const queue = await api(["thread", "queue", "list", p.threadId, "--json"], signal);
-    if (!Array.isArray(queue)) throw new Error("Unsupported queue shape");
+    if (!Array.isArray(queue)) {
+      throw new TypeError("Unsupported queue shape");
+    }
     if (p.queuedMessageId && queue.some((m) => m.id === p.queuedMessageId)) {
       await api(["thread", "queue", "delete", p.threadId, p.queuedMessageId, "--json"], signal);
     }
@@ -96,20 +99,30 @@ export async function stopOwnedThread(p, api, signal) {
     queueFailed = true;
   }
   await api(["thread", "stop", p.threadId, "--json"], signal);
-  if (queueFailed) throw new Error("Owned queue cleanup is unproved");
+  if (queueFailed) {
+    throw new Error("Owned queue cleanup is unproved");
+  }
 }
 
 export function processesAbsent(pids, rows) {
-  if (!pids.size || typeof rows !== "string") return false;
+  if (!pids.size || typeof rows !== "string") {
+    return false;
+  }
   const normalize = (value) => value.trim().replace(/\s+/g, " ");
   const seen = new Set();
   for (const line of rows.split("\n").filter((value) => value.trim())) {
     const match = /^\s*(\d+)\s+(.+)$/.exec(line);
-    if (!match) return false;
+    if (!match) {
+      return false;
+    }
     const pid = Number(match[1]);
-    if (!pids.has(pid) || seen.has(pid)) return false;
+    if (!pids.has(pid) || seen.has(pid)) {
+      return false;
+    }
     seen.add(pid);
-    if (normalize(match[2]) === normalize(pids.get(pid))) return false;
+    if (normalize(match[2]) === normalize(pids.get(pid))) {
+      return false;
+    }
   }
   return true;
 }
@@ -142,16 +155,22 @@ async function run(p) {
   const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
   input.on("line", (line) => {
     try {
-      if (Buffer.byteLength(line) > 32_768) throw new Error("Oversized controller message");
+      if (Buffer.byteLength(line) > 32_768) {
+        throw new Error("Oversized controller message");
+      }
       const message = JSON.parse(line);
-      if (message.threadId !== p.threadId) throw new Error("Foreign controller message");
+      if (message.threadId !== p.threadId) {
+        throw new Error("Foreign controller message");
+      }
       if (message.type === "bind") {
-        if (scope || !validBinding(p, message.scope, thread.environmentId))
+        if (scope || !validBinding(p, message.scope, thread.environmentId)) {
           throw new Error("Invalid session binding");
+        }
         scope = message.scope;
       } else if (message.type === "pids") {
-        if (!Array.isArray(message.pids) || !message.pids.length || message.pids.length > 32)
+        if (!Array.isArray(message.pids) || !message.pids.length || message.pids.length > 32) {
           throw new Error("Invalid PID receipt");
+        }
         for (const row of message.pids) {
           if (
             !Number.isSafeInteger(row.pid) ||
@@ -164,10 +183,15 @@ async function run(p) {
             throw new Error("PID identity changed");
           }
           pids.set(row.pid, row.start);
-          if (pids.size > 32) throw new Error("PID receipt bound exceeded");
+          if (pids.size > 32) {
+            throw new Error("PID receipt bound exceeded");
+          }
         }
-      } else if (message.type === "complete") finish(message);
-      else throw new Error("Unknown controller message");
+      } else if (message.type === "complete") {
+        finish(message);
+      } else {
+        throw new Error("Unknown controller message");
+      }
     } catch {
       fail(new Error("Invalid controller input"));
     }
@@ -183,7 +207,9 @@ async function run(p) {
       acceptCompletion: (r) => acceptsReceipt(p, scope, r),
       stop: ({ signal }) => stopOwnedThread(p, api, signal),
       verifyAbsence: async ({ signal }) => {
-        if (!pids.size) return false;
+        if (!pids.size) {
+          return false;
+        }
         const { thread: state } = await api(["thread", "show", p.threadId, "--json"], signal);
         const queue = await api(["thread", "queue", "list", p.threadId, "--json"], signal);
         let rows;
@@ -195,7 +221,9 @@ async function run(p) {
           );
           rows = processList.stdout;
         } catch (error) {
-          if (error.code !== 1 || error.stdout?.trim() || error.stderr?.trim()) throw error;
+          if (error.code !== 1 || error.stdout?.trim() || error.stderr?.trim()) {
+            throw error;
+          }
           rows = "";
         }
         return (
@@ -245,6 +273,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(
       "Requires fresh bounded approval. No dispatch, model call or default change. Trusted receipts on stdin.",
     );
-    if (process.argv[2] && process.argv[2] !== "--help") process.exitCode = 1;
+    if (process.argv[2] && process.argv[2] !== "--help") {
+      process.exitCode = 1;
+    }
   }
 }

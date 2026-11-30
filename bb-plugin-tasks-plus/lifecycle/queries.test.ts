@@ -166,21 +166,23 @@ describe("lifecycle SQL scope", () => {
             status: typeof status === "number" || status === "deleted" ? "idle" : status,
             activeBackgroundAgentCount: typeof status === "number" ? status : 0,
           });
-          if (typeof status === "number")
+          if (typeof status === "number") {
             await f.harness.emitThreadEvent("experimental_thread.events", { thread, sequence: 1 });
-          else if (status === "active")
+          } else if (status === "active") {
             await f.harness.emitThreadEvent("thread.active", { thread });
-          else if (status === "idle")
+          } else if (status === "idle") {
             await f.harness.emitThreadEvent("thread.idle", {
               thread,
               lastAssistantText: null,
             });
-          else if (status === "error")
+          } else if (status === "error") {
             await f.harness.emitThreadEvent("thread.failed", {
               thread,
               error: "failed",
             });
-          else await f.harness.emitThreadEvent("thread.deleted", { thread });
+          } else {
+            await f.harness.emitThreadEvent("thread.deleted", { thread });
+          }
           console.log(
             JSON.stringify({
               status,

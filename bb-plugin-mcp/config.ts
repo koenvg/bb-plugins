@@ -1,93 +1,93 @@
 import { z } from "zod";
 
 export const settingsDefinition = {
-  publicOrigin: {
-    type: "string",
-    label: "Public HTTPS origin",
-    default: "",
-    description: "Existing tunnel hostname, without a path. Reload after a change.",
-  },
-  port: {
-    type: "number",
-    label: "Loopback port",
-    default: 38991,
-    description: "Reload after a change. Never use BB's main port.",
-  },
-  authMode: {
-    type: "string",
-    label: "Authentication mode",
-    default: "bearer-jwt",
-    description: "bearer-jwt or cloudflare-access. No credential fallback between modes.",
-  },
   accessAudience: {
-    type: "string",
-    label: "Cloudflare application AUD",
     default: "",
     description: "Exact dedicated Access application audience. Never use a shared app AUD.",
-  },
-  accessPermission: {
+    label: "Cloudflare application AUD",
     type: "string",
-    label: "Cloudflare local app permission",
-    default: "read",
-    description:
-      "read or read-control. All owner/app sessions share this local permission, not OAuth scopes.",
   },
   accessOAuthIssuer: {
-    type: "string",
-    label: "Cloudflare OAuth discovery issuer",
     default: "",
     description:
       "Exact Managed OAuth server issuer from verified discovery, not the assertion issuer.",
-  },
-  issuer: {
+    label: "Cloudflare OAuth discovery issuer",
     type: "string",
-    label: "Assertion signing issuer",
-    default: "",
+  },
+  accessPermission: {
+    default: "read",
     description:
-      "Bearer mode: exact OpenID Connect issuer, including any trailing slash. Cloudflare mode: exact HTTPS Access team origin.",
-  },
-  owner: {
+      "read or read-control. All owner/app sessions share this local permission, not OAuth scopes.",
+    label: "Cloudflare local app permission",
     type: "string",
-    label: "Owner subject",
-    default: "",
-    description: "Exact signed sub claim. Removing it denies access immediately.",
   },
-  remoteEnabled: {
-    type: "boolean",
-    label: "Enable remote reads",
-    default: false,
-    description: "Disable closes the listener. Reload to enable it again.",
+  authMode: {
+    default: "bearer-jwt",
+    description: "bearer-jwt or cloudflare-access. No credential fallback between modes.",
+    label: "Authentication mode",
+    type: "string",
   },
   controlEnabled: {
-    type: "boolean",
-    label: "Enable remote control",
     default: false,
     description:
       "Require control permission as well as this switch. Agents can change files and incur costs.",
+    label: "Enable remote control",
+    type: "boolean",
+  },
+  issuer: {
+    default: "",
+    description:
+      "Bearer mode: exact OpenID Connect issuer, including any trailing slash. Cloudflare mode: exact HTTPS Access team origin.",
+    label: "Assertion signing issuer",
+    type: "string",
+  },
+  owner: {
+    default: "",
+    description: "Exact signed sub claim. Removing it denies access immediately.",
+    label: "Owner subject",
+    type: "string",
+  },
+  port: {
+    default: 38991,
+    description: "Reload after a change. Never use BB's main port.",
+    label: "Loopback port",
+    type: "number",
+  },
+  publicOrigin: {
+    default: "",
+    description: "Existing tunnel hostname, without a path. Reload after a change.",
+    label: "Public HTTPS origin",
+    type: "string",
+  },
+  remoteEnabled: {
+    default: false,
+    description: "Disable closes the listener. Reload to enable it again.",
+    label: "Enable remote reads",
+    type: "boolean",
   },
 } as const;
 
 export const configSchema = z
   .strictObject({
-    publicOrigin: z.string().max(2048),
+    accessAudience: z.string().max(256).default(""),
+    accessOAuthIssuer: z.string().max(2048).default(""),
+    accessPermission: z.enum(["read", "read-control"]).default("read"),
+    authMode: z.enum(["bearer-jwt", "cloudflare-access"]).default("bearer-jwt"),
+    controlEnabled: z.boolean(),
+    issuer: z.string().max(2048),
+    owner: z
+      .string()
+      .min(1)
+      .max(256)
+      .refine((value) => value.trim() === value),
     port: z
       .number()
       .int()
       .min(1024)
       .max(65535)
       .refine((p) => p !== 38886),
-    issuer: z.string().max(2048),
-    authMode: z.enum(["bearer-jwt", "cloudflare-access"]).default("bearer-jwt"),
-    accessAudience: z.string().max(256).default(""),
-    accessPermission: z.enum(["read", "read-control"]).default("read"),
-    accessOAuthIssuer: z.string().max(2048).default(""),
-    owner: z
-      .string()
-      .min(1)
-      .max(256)
-      .refine((value) => value.trim() === value),
+    publicOrigin: z.string().max(2048),
     remoteEnabled: z.boolean(),
-    controlEnabled: z.boolean(),
   })
   .superRefine((value, ctx) => {
     for (const field of ["publicOrigin", "issuer"] as const) {
@@ -109,8 +109,8 @@ export const configSchema = z
       } catch {
         ctx.addIssue({
           code: "custom",
-          path: [field],
           message: "Use a canonical public HTTPS URL.",
+          path: [field],
         });
       }
     }
@@ -118,8 +118,8 @@ export const configSchema = z
       if (!/^[A-Za-z0-9_-]{1,256}$/.test(value.accessAudience)) {
         ctx.addIssue({
           code: "custom",
-          path: ["accessAudience"],
           message: "Use the exact application AUD.",
+          path: ["accessAudience"],
         });
       }
       try {
@@ -140,8 +140,8 @@ export const configSchema = z
       } catch {
         ctx.addIssue({
           code: "custom",
-          path: ["accessOAuthIssuer"],
           message: "Use verified public HTTPS issuers; the signing issuer must be a team origin.",
+          path: ["accessOAuthIssuer"],
         });
       }
     }

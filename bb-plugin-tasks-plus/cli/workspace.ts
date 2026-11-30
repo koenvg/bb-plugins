@@ -1,5 +1,6 @@
 import { cliCommand } from "@get-bb/plugin-sdk";
-import { CliError, JSON_OPTION, guard, type TasksDomain, type PluginStatus } from "./common";
+import { CliError, JSON_OPTION, guard } from "./common";
+import type { TasksDomain, PluginStatus } from "./common";
 import { detail } from "./format";
 import { seedDemo } from "./seed";
 

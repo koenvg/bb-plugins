@@ -10,15 +10,15 @@ afterEach(async () => {
 });
 async function values() {
   return {
-    publicOrigin: "https://mcp.example.net",
-    port: await freePort(),
-    issuer: "https://access.example.net",
-    owner: "verified-owner",
-    remoteEnabled: true,
-    controlEnabled: false,
-    authMode: "cloudflare-access",
     accessAudience: "dedicated-aud",
     accessOAuthIssuer: "https://oauth.example.net/",
+    authMode: "cloudflare-access",
+    controlEnabled: false,
+    issuer: "https://access.example.net",
+    owner: "verified-owner",
+    port: await freePort(),
+    publicOrigin: "https://mcp.example.net",
+    remoteEnabled: true,
   };
 }
 async function status() {
@@ -59,10 +59,10 @@ it.each(invalidConfigurations)(
     await plugin(host.bb);
     host.harness.behavior.runService("listener");
     expect(await status()).toMatchObject({
-      listener: "stopped",
       configuration: "invalid",
-      remoteEnabled: false,
       controlTools: "disabled",
+      listener: "stopped",
+      remoteEnabled: false,
     });
     expect(host.harness.inspection.sdk.calls).toEqual([]);
   },
@@ -75,8 +75,8 @@ it("persists explicit mode/permission, reports both control gates and closes on 
   await expect.poll(async () => (await status()).listener).toBe("listening");
   expect(await status()).toMatchObject({
     authMode: "cloudflare-access",
-    localAppPermission: "read",
     controlTools: "disabled",
+    localAppPermission: "read",
   });
   const metadata = await loopbackFetch(
     `http://127.0.0.1:${config.port}/.well-known/oauth-protected-resource/mcp`,
@@ -88,9 +88,9 @@ it("persists explicit mode/permission, reports both control gates and closes on 
   host = await host.harness.lifecycle.reload(plugin);
   expect(await status()).toMatchObject({
     authMode: "cloudflare-access",
-    localAppPermission: "read-control",
-    controlTools: "enabled",
     configuration: "valid",
+    controlTools: "enabled",
+    localAppPermission: "read-control",
   });
   host.harness.behavior.runService("listener");
   await expect.poll(async () => (await status()).listener).toBe("listening");

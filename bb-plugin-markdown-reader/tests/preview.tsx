@@ -12,11 +12,11 @@ import "./preview.css";
 const target: ReaderTarget = {
   path: "reports/workspace.md",
   source: {
-    kind: "workspace",
-    threadId: null,
     environmentId: "fixture",
-    projectId: "fixture",
     experimental_hostId: "fixture-host",
+    kind: "workspace",
+    projectId: "fixture",
+    threadId: null,
   },
 };
 const params = new URLSearchParams(location.search);
@@ -38,14 +38,14 @@ const readDocument = async (): Promise<ReadResult> => {
   return {
     kind: "ready",
     snapshot: {
-      text,
+      documentDirectory: "/fixture/reports",
+      documentPath: "/fixture/reports/workspace.md",
+      hostId: "fixture-host",
+      rootPath: "/fixture",
       sha256: "fixture",
       sizeBytes: new TextEncoder().encode(text).length,
       target,
-      hostId: "fixture-host",
-      rootPath: "/fixture",
-      documentPath: "/fixture/reports/workspace.md",
-      documentDirectory: "/fixture/reports",
+      text,
     },
   };
 };
@@ -58,7 +58,7 @@ const Original = () => <p>Bound BB preview placeholder. No plugin selection occu
 const FixtureReader = ({ index = 0 }: { index?: number }) => {
   const [lineRange, setLineRange] = useState<LineRequest>(() =>
     params.has("start")
-      ? { startLineNumber: Number(params.get("start")), endLineNumber: Number(params.get("end")) }
+      ? { endLineNumber: Number(params.get("end")), startLineNumber: Number(params.get("start")) }
       : null,
   );
   useEffect(() => {
@@ -90,7 +90,7 @@ createRoot(root).render(
     <div
       className="fixture-panel"
       data-readers={params.get("readers")}
-      style={{ width, maxWidth: "100%" }}
+      style={{ maxWidth: "100%", width }}
     >
       <FixtureReader />
       {params.get("readers") === "2" && <FixtureReader index={1} />}

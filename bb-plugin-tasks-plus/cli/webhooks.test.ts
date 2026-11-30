@@ -20,7 +20,9 @@ async function receiver(statuses = [204]) {
   const requests: { url: string; authorization: string | undefined; body: unknown }[] = [];
   const server = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
-    for await (const chunk of req) chunks.push(Buffer.from(chunk));
+    for await (const chunk of req) {
+      chunks.push(Buffer.from(chunk));
+    }
     requests.push({
       url: req.url ?? missingValue("Expected req.url"),
       authorization: req.headers.authorization,
@@ -68,7 +70,9 @@ async function fixture(
       files: {
         read: async ({ path }) => {
           const info = await stat(path);
-          if (!info.isFile()) throw new Error(`private path ${path}`);
+          if (!info.isFile()) {
+            throw new Error(`private path ${path}`);
+          }
           const bytes = await readFile(path);
           return {
             path,
@@ -103,7 +107,7 @@ async function fixture(
   };
   let fileNumber = 0;
   const config = async (value: unknown) => {
-    const file = `endpoint-${++fileNumber}.json`;
+    const file = `endpoint-${(fileNumber += 1)}.json`;
     await writeFile(
       join(directory, file),
       typeof value === "string" ? value : JSON.stringify(value),
@@ -573,7 +577,9 @@ describe("bb tasks webhook", () => {
     const target = await receiver();
     let storageError = false;
     const f = await fixture(undefined, () => {
-      if (storageError) throw new Error("private settings read failure");
+      if (storageError) {
+        throw new Error("private settings read failure");
+      }
     });
     await f.project("RETRY");
     const { endpoint } = await f.add(target.url, undefined, "Bearer saved-secret");
@@ -622,8 +628,12 @@ describe("bb tasks webhook", () => {
         }),
       },
       (values) => {
-        if (storage === "unavailable") throw new Error("private startup read failure");
-        if (storage === "malformed") values.taskWebhooks = "{private malformed data";
+        if (storage === "unavailable") {
+          throw new Error("private startup read failure");
+        }
+        if (storage === "malformed") {
+          values.taskWebhooks = "{private malformed data";
+        }
       },
     );
     const rpc = f.harness.behavior.callRpc;
@@ -657,7 +667,9 @@ describe("bb tasks webhook", () => {
     })();
     let pauseNextRead = false;
     const f = await fixture(undefined, () => {
-      if (!pauseNextRead) return;
+      if (!pauseNextRead) {
+        return;
+      }
       pauseNextRead = false;
       markStarted();
       return paused;
@@ -707,7 +719,9 @@ describe("bb tasks webhook", () => {
     })();
     let pauseNextRead = false;
     const f = await fixture(undefined, () => {
-      if (!pauseNextRead) return;
+      if (!pauseNextRead) {
+        return;
+      }
       pauseNextRead = false;
       markStarted();
       return paused;
@@ -749,7 +763,9 @@ describe("bb tasks webhook", () => {
         expect(await rpc(method, input)).toEqual({ ok: false, code: "invalid_stored" });
       };
       for await (const _ of (async function* () {
-        for (const stepInput of stepItems) yield runStep(stepInput);
+        for (const stepInput of stepItems) {
+          yield runStep(stepInput);
+        }
       })()) {
         continue;
       }

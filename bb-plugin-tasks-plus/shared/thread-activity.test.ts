@@ -109,7 +109,9 @@ for (const consumer of ["attach", "delegate", "startup", "api"] as const) {
               presetName: "Worker",
               liveStatus: consumer === "api" ? "completed" : "starting",
             });
-            if (consumer === "startup") await registerLifecycle(bb, store);
+            if (consumer === "startup") {
+              await registerLifecycle(bb, store);
+            }
           }
           if (consumer === "api") {
             const before = store.tasks.listTaskThreads(task.id);

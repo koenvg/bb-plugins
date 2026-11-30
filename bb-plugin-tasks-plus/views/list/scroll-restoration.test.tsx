@@ -2,7 +2,8 @@
 import { act, render } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { EMPTY_FILTERS, type ListFilterState } from "./filter-bar.js";
+import { EMPTY_FILTERS } from "./filter-bar.js";
+import type { ListFilterState } from "./filter-bar.js";
 import {
   listScrollScopeKey,
   readListScroll,

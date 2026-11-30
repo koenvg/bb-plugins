@@ -10,28 +10,28 @@ export const VERDICTS: Record<
   { text: string; icon: IconName; iconClass: string; pillClass: string }
 > = {
   APPROVED: {
-    text: "You approved",
     icon: "CircleCheck",
     iconClass: "text-success",
     pillClass: "bg-success/10",
+    text: "You approved",
   },
   CHANGES_REQUESTED: {
-    text: "You requested changes",
     icon: "CircleX",
     iconClass: "text-destructive",
     pillClass: "bg-destructive/10",
+    text: "You requested changes",
   },
   COMMENTED: {
-    text: "You commented",
     icon: "MessageSquare",
     iconClass: "text-muted-foreground",
     pillClass: "bg-muted",
+    text: "You commented",
   },
   DISMISSED: {
-    text: "Your review was dismissed",
     icon: "Unavailable",
     iconClass: "text-muted-foreground",
     pillClass: "bg-muted",
+    text: "Your review was dismissed",
   },
 };
 

@@ -3,13 +3,13 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
+    alias: { "@": fileURLToPath(new URL(".", import.meta.url)) },
     // BB shares these runtimes across plugin bundles; cross-plugin tests must too.
     dedupe: ["react", "react-dom", "@get-bb/plugin-sdk", "@pierre/diffs", "@testing-library/react"],
-    alias: { "@": fileURLToPath(new URL(".", import.meta.url)) },
   },
   server: { fs: { allow: [".."] } },
   test: {
-    include: ["**/*.test.{ts,tsx}", "../review-ui/**/*.test.{ts,tsx}"],
     exclude: ["node_modules/**", "dist/**"],
+    include: ["**/*.test.{ts,tsx}", "../review-ui/**/*.test.{ts,tsx}"],
   },
 });

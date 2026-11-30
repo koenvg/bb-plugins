@@ -13,13 +13,8 @@ import type { SingleTask, Task } from "../../shared/contract.js";
 import { errorMessage } from "../../shared/errors.js";
 import type { DelegationRpcContract } from "../../delegate/contract.js";
 import { useBbNavigate, useRpc } from "@get-bb/plugin-sdk/app";
-import {
-  listAllTasks,
-  useMentionItems,
-  useTasksQuery,
-  useTasksRpc,
-  type TasksRpc,
-} from "../../shell/data.js";
+import { listAllTasks, useMentionItems, useTasksQuery, useTasksRpc } from "../../shell/data.js";
+import type { TasksRpc } from "../../shell/data.js";
 import {
   useSessionLabels,
   useSessionPresets,
@@ -37,12 +32,8 @@ import { TasksSessionProvider, useTasksSession, useSafeTaskTarget } from "./task
 import { Button } from "@/components/ui/button";
 import { StatusIcon } from "./meta.js";
 import { STATUS_LABELS } from "../list/lib.js";
-import {
-  InlineProperties,
-  PropertiesRail,
-  type DetailMenu,
-  type TaskPropertyUpdate,
-} from "./rail.js";
+import { InlineProperties, PropertiesRail } from "./rail.js";
+import type { DetailMenu, TaskPropertyUpdate } from "./rail.js";
 import { useShortcuts } from "../../shell/shortcut-provider.js";
 import {
   useTaskCommandActions,
@@ -76,7 +67,9 @@ const DESCRIPTION_SAVE_DELAY_MS = 800;
 const ACTIVE_PULL_REQUEST_REFRESH_MS = 60_000;
 
 const SubTaskDonut = ({ subtasks, onClick }: { subtasks: Task[]; onClick: () => void }) => {
-  if (subtasks.length === 0) return null;
+  if (subtasks.length === 0) {
+    return null;
+  }
   const done = subtasks.filter((subtask) => subtask.status === "done").length;
   const degrees = (done / subtasks.length) * 360;
   return (
@@ -145,11 +138,15 @@ const SubTasksSection = ({
 
   const submit = async () => {
     const trimmed = title.trim();
-    if (!trimmed || busy) return;
+    if (!trimmed || busy) {
+      return;
+    }
     setBusy(true);
     const created = await onCreate(trimmed);
     setBusy(false);
-    if (created) setTitle("");
+    if (created) {
+      setTitle("");
+    }
   };
 
   return (
@@ -178,14 +175,18 @@ const SubTasksSection = ({
             className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             onChange={(event) => setTitle(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") void submit();
+              if (event.key === "Enter") {
+                void submit();
+              }
               if (event.key === "Escape") {
                 setAdding(false);
                 setTitle("");
               }
             }}
             onBlur={() => {
-              if (!title.trim()) setAdding(false);
+              if (!title.trim()) {
+                setAdding(false);
+              }
             }}
           />
         </div>
@@ -231,10 +232,14 @@ function createDetailEditor(taskId: string) {
   let input: DetailSaveInput | undefined;
   const edits = createTaskEditSession<DetailSaveConfirmation>(taskId, {
     save: async (taskId, patch) => {
-      if (!input) throw new Error("Task edit session has not committed");
+      if (!input) {
+        throw new Error("Task edit session has not committed");
+      }
       const { rpc, previews, savedTask: querySnapshot } = input;
       const result = await rpc.call("updateTask", { taskId, ...patch });
-      if (!result.ok) return { ok: false, errorMessage: result.error.message };
+      if (!result.ok) {
+        return { ok: false, errorMessage: result.error.message };
+      }
       previews.invalidateReuse(result.task.key, result.changeId);
       return {
         ok: true,
@@ -277,7 +282,9 @@ const TaskDetail = ({
   const editState = useSyncExternalStore(edits.subscribe, edits.getSnapshot);
   const confirmed = editState.confirmation;
   useEffect(() => {
-    if (!editState.pending && confirmed) previews.invalidate(savedTask.key, confirmed.changeId);
+    if (!editState.pending && confirmed) {
+      previews.invalidate(savedTask.key, confirmed.changeId);
+    }
   }, [editState.pending, confirmed, previews, savedTask.key]);
   // A save reply may arrive after a newer realtime query. Timestamp wins;
   // identity only breaks ties against the snapshot present when the write began.
@@ -302,7 +309,9 @@ const TaskDetail = ({
 
   const parent = useTasksQuery(
     async (query) => {
-      if (!task.parentTaskId) return null;
+      if (!task.parentTaskId) {
+        return null;
+      }
       const { task: parentTask } = await query.call("getTask", { taskId: task.parentTaskId });
       return parentTask;
     },
@@ -352,7 +361,9 @@ const TaskDetail = ({
     return () => window.removeEventListener("focus", refreshPullRequests);
   }, [refreshPullRequests]);
   useEffect(() => {
-    if (!hasActivePullRequest) return;
+    if (!hasActivePullRequest) {
+      return;
+    }
     const timer = window.setInterval(refreshPullRequests, ACTIVE_PULL_REQUEST_REFRESH_MS);
     return () => window.clearInterval(timer);
   }, [hasActivePullRequest, refreshPullRequests]);
@@ -372,7 +383,9 @@ const TaskDetail = ({
   }, []);
   const canOpenDispatch = () => dispatchReadiness.current[shownPropertiesLayout(detailRef.current)];
   const openDispatchMenu = () => {
-    if (canOpenDispatch()) openPropertyMenu("dispatch")();
+    if (canOpenDispatch()) {
+      openPropertyMenu("dispatch")();
+    }
   };
   const [openMenu, setOpenMenu] = useState<{
     menu: DetailMenu;
@@ -601,8 +614,12 @@ const TaskDetail = ({
                 attachmentId: attachment.id,
                 removeDescriptionReferences: true,
               });
-              if (!result.ok) throw new Error(result.error.message);
-              if (result.deleted) attachmentPreview.removed(attachment.id);
+              if (!result.ok) {
+                throw new Error(result.error.message);
+              }
+              if (result.deleted) {
+                attachmentPreview.removed(attachment.id);
+              }
               attachments.refresh();
             }}
             onError={(message) => push(message)}
@@ -688,7 +705,9 @@ const DetailQuery = ({ taskKey, onMissing, reconcileRevision, onReady }: DetailV
   );
 
   useEffect(() => {
-    if (!query.isLoading && (query.data || query.error)) onReady?.(taskKey);
+    if (!query.isLoading && (query.data || query.error)) {
+      onReady?.(taskKey);
+    }
   }, [query.isLoading, query.data, query.error, taskKey, onReady]);
   const latestQuery = useRef(query);
   useLayoutEffect(() => {
@@ -697,7 +716,9 @@ const DetailQuery = ({ taskKey, onMissing, reconcileRevision, onReady }: DetailV
   // A confirmed deletion still crosses the save barrier. Keep this keyed query's
   // originating editor mounted until the workspace accepts clearing its identity.
   const [previousTask, setPreviousTask] = useState<SingleTask | null>(null);
-  if (query.data && query.data !== previousTask) setPreviousTask(query.data);
+  if (query.data && query.data !== previousTask) {
+    setPreviousTask(query.data);
+  }
   const task = query.data ?? (onMissing && query.data === null ? previousTask : null);
   const missing = useMemo(
     () =>
@@ -707,7 +728,9 @@ const DetailQuery = ({ taskKey, onMissing, reconcileRevision, onReady }: DetailV
     [query.isLoading, query.error, query.data, taskKey, reconcileRevision],
   );
   useEffect(() => {
-    if (!missing) return;
+    if (!missing) {
+      return;
+    }
     onMissing?.(missing.taskKey, () => {
       const latest = latestQuery.current;
       return !latest.isLoading && latest.error === null && latest.data === null;

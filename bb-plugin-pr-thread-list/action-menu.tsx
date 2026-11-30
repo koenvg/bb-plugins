@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { experimental_Icon as Icon } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
@@ -38,14 +39,17 @@ export const ActionMenu = ({
     maxHeight: number;
   }>({ left: 0, maxHeight: 0 });
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      return;
+    }
     panel.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
     const dismiss = (event: PointerEvent) => {
       if (
         !panel.current?.contains(event.target as Node) &&
         !trigger.current?.contains(event.target as Node)
-      )
+      ) {
         setOpen(false);
+      }
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -103,7 +107,9 @@ export const ActionMenu = ({
               className="fixed z-50 overflow-y-auto rounded-md border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md"
               style={{ ...position, width: PANEL_WIDTH }}
               onKeyDown={(event) => {
-                if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+                  return;
+                }
                 event.preventDefault();
                 const buttons = Array.from(
                   event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"),
@@ -171,8 +177,11 @@ function sectionsOf(items: readonly MenuItem[]) {
   const sections: { section: string | undefined; entries: MenuItem[] }[] = [];
   for (const item of items) {
     const last = sections.at(-1);
-    if (last && last.section === item.section) last.entries.push(item);
-    else sections.push({ section: item.section, entries: [item] });
+    if (last && last.section === item.section) {
+      last.entries.push(item);
+    } else {
+      sections.push({ section: item.section, entries: [item] });
+    }
   }
   return sections;
 }

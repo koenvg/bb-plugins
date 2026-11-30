@@ -37,7 +37,9 @@ function runSetup(t, options = {}) {
     writeFileSync(join(root, directory, "package.json"), "{}");
   }
   mkdirSync(join(root, "bb-plugin-without-manifest"));
-  if (options.missingLock) rmSync(join(root, "bun.lock"));
+  if (options.missingLock) {
+    rmSync(join(root, "bun.lock"));
+  }
   const bunLog = join(root, "bun-arguments");
   const trace = join(root, "install-trace");
   if (!options.missingBun) {
@@ -79,7 +81,9 @@ esac
     },
   };
   const result = spawnSync(bash, [join(root, ".bb-env-setup.sh")], invocation);
-  if (result.error) throw result.error;
+  if (result.error) {
+    throw result.error;
+  }
   if (options.repeat && result.status === 0) {
     const repeated = spawnSync(bash, [join(root, ".bb-env-setup.sh")], invocation);
     assert.equal(repeated.status, 0, repeated.stderr);
@@ -88,7 +92,9 @@ esac
     try {
       return readFileSync(path, "utf8");
     } catch (error) {
-      if (error.code === "ENOENT") return "";
+      if (error.code === "ENOENT") {
+        return "";
+      }
       throw error;
     }
   }

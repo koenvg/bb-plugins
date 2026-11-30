@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { experimental_useSidebarThreads, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { activeSnoozes, canSnoozeSubtree, type SnoozeControls } from "./snooze-model";
+import { experimental_useSidebarThreads } from "@get-bb/plugin-sdk/app";
+import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import { activeSnoozes, canSnoozeSubtree } from "./snooze-model";
+import type { SnoozeControls } from "./snooze-model";
 import { useSnoozes } from "./use-snoozes";
 import { useNow } from "./use-now";
 
@@ -46,7 +48,7 @@ export function createSnoozeClient() {
       };
     },
     start() {
-      const token = ++generation;
+      const token = (generation += 1);
       let currentControls: SnoozeControls | null = null;
       const ready = () => token === generation && snapshot.threadsReady && snapshot.snoozesReady;
       const active = (id: string) =>
@@ -56,7 +58,9 @@ export function createSnoozeClient() {
       publish(STOPPED);
       return {
         update(next: SnoozeSnapshot) {
-          if (token !== generation) return;
+          if (token !== generation) {
+            return;
+          }
           currentControls = next.controls;
           publish({
             ...next,
@@ -65,18 +69,22 @@ export function createSnoozeClient() {
               canSnooze: eligible,
               snooze: (id, at) =>
                 Promise.try(() => {
-                  if (eligible(id)) return currentControls?.snooze(id, at);
+                  if (eligible(id)) {
+                    return currentControls?.snooze(id, at);
+                  }
                 }),
               wake: (id) =>
                 Promise.try(() => {
-                  if (ready() && active(id)) return currentControls?.wake(id);
+                  if (ready() && active(id)) {
+                    return currentControls?.wake(id);
+                  }
                 }),
             },
           });
         },
         stop() {
           if (token === generation) {
-            generation++;
+            generation += 1;
             publish(STOPPED);
           }
         },
@@ -109,8 +117,9 @@ export const SnoozeOwner = ({ client }: { client: SnoozeClient }) => {
       archived.hasNextPage &&
       !archived.isFetchingNextPage &&
       !archived.isFetchNextPageError
-    )
+    ) {
       void archived.fetchNextPage().catch(() => {});
+    }
   }, [archived, status]);
   const snoozes = useSnoozes(threads, useNow(), status === "ready");
   const owner = useRef<ReturnType<SnoozeClient["start"]> | null>(null);

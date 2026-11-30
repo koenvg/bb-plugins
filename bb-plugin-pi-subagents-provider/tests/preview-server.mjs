@@ -9,8 +9,9 @@ import { reportPreviewReady } from "../../scripts/browser-fixture-runner.mjs";
 
 const tests = dirname(fileURLToPath(import.meta.url));
 const requested = process.env.PI_SUBAGENTS_PREVIEW_PORT ?? process.env.BB_FIXTURE_PORT ?? "0";
-if (!/^\d+$/.test(requested) || Number(requested) > 65535)
+if (!/^\d+$/.test(requested) || Number(requested) > 65535) {
   throw new Error("Invalid PI_SUBAGENTS_PREVIEW_PORT (expected 0 through 65535)");
+}
 const port = Number(requested);
 let root;
 let server;
@@ -111,7 +112,9 @@ html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; backgr
     return promise;
   })();
 } catch (error) {
-  if (!cancellation.signal.aborted) throw error;
+  if (!cancellation.signal.aborted) {
+    throw error;
+  }
 } finally {
   try {
     if (server?.listening) {
@@ -120,7 +123,9 @@ html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; backgr
       await closed;
     }
   } finally {
-    if (root) await rm(root, { recursive: true, force: true });
+    if (root) {
+      await rm(root, { recursive: true, force: true });
+    }
     process.off("SIGINT", cancel);
     process.off("SIGTERM", cancel);
   }

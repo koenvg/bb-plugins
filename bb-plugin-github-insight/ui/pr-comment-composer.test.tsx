@@ -14,12 +14,12 @@ function renderComposer(addPrComment: () => ActionResult | Promise<ActionResult>
     typeof rpcContract
   >(
     { component: PrCommentComposer },
-    { threadId: "thr_1", prNodeId: "PR_1", onPosted },
+    { onPosted, prNodeId: "PR_1", threadId: "thr_1" },
     { rpc: { addPrComment } as never },
   );
   const box = slot.getByRole("textbox", { name: "Comment" }) as HTMLTextAreaElement;
   const button = slot.getByRole("button", { name: "Comment" }) as HTMLButtonElement;
-  return { slot, box, button, onPosted };
+  return { box, button, onPosted, slot };
 }
 
 function posts(slot: ReturnType<typeof renderSlot>) {
@@ -44,7 +44,7 @@ describe("PR comment composer", () => {
     await act(async () => fireEvent.click(button));
 
     expect(posts(slot).map((call) => call.input)).toEqual([
-      { threadId: "thr_1", prNodeId: "PR_1", body: "Thanks, fixed" },
+      { body: "Thanks, fixed", prNodeId: "PR_1", threadId: "thr_1" },
     ]);
     expect(box.value).toBe("");
     expect(onPosted).toHaveBeenCalledOnce();

@@ -5,7 +5,7 @@ import { requireFixtureValue } from "../../require-fixture-value.test-support.js
 const request = (page: Page, start: number, end: number) =>
   page.evaluate(
     (range) => window.dispatchEvent(new CustomEvent("fixture-line-request", { detail: { range } })),
-    { startLineNumber: start, endLineNumber: end },
+    { endLineNumber: end, startLineNumber: start },
   );
 
 for (const [width, theme] of [
@@ -15,7 +15,7 @@ for (const [width, theme] of [
 ] as const) {
   test(`navigation ${width}-${theme}`, async ({ page, pageErrors }, info) => {
     const source = await sourceText("navigation");
-    await page.setViewportSize({ width: 1440, height: 850 });
+    await page.setViewportSize({ height: 850, width: 1440 });
     await page.goto(`/?document=navigation&width=${width}&theme=${theme}`);
     const panel = page.locator(".markdown-reader");
     await page.getByRole("article").waitFor();
@@ -29,8 +29,8 @@ for (const [width, theme] of [
       expect(
         await page
           .locator(".mr-document-layout")
-          .evaluate((e) => ({ width: e.clientWidth, gap: getComputedStyle(e).columnGap })),
-      ).toEqual({ width: 944, gap: "60px" });
+          .evaluate((e) => ({ gap: getComputedStyle(e).columnGap, width: e.clientWidth })),
+      ).toEqual({ gap: "60px", width: 944 });
     } else {
       expect(await outline.evaluate((e) => (e as HTMLDetailsElement).open)).toBe(false);
       const summary = outline.locator("summary");
@@ -44,13 +44,13 @@ for (const [width, theme] of [
       ).toBe(true);
     }
     const screenshots = [await capture(page, info, `outline-${width}-${theme}`)];
-    await outline.getByRole("link", { name: "日本語 code link", exact: true }).nth(1).focus();
+    await outline.getByRole("link", { exact: true, name: "日本語 code link" }).nth(1).focus();
     await page.keyboard.press("Enter");
-    const target = panel.getByRole("heading", { name: "日本語 code link", exact: true }).nth(1);
+    const target = panel.getByRole("heading", { exact: true, name: "日本語 code link" }).nth(1);
     expect(await target.evaluate((e) => e === document.activeElement)).toBe(true);
     expect(await revealed(target)).toBe(true);
     expect(await panel.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
-    await expect(page.getByRole("button", { name: "Outline", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { exact: true, name: "Outline" })).toBeVisible();
     expect(await page.evaluate("location.hash")).toBe("");
     await panel.evaluate((e) => {
       e.scrollTop = 0;
@@ -79,7 +79,7 @@ for (const [width, theme] of [
     const beforeTop = await panel
       .locator(".mr-prose")
       .evaluate((e) => e.getBoundingClientRect().top);
-    await page.getByRole("button", { name: "Outline", exact: true }).click();
+    await page.getByRole("button", { exact: true, name: "Outline" }).click();
     await expect(panel.locator("aside, details")).toHaveCount(0);
     expect(
       await panel.locator(".mr-document-layout").evaluate((e) => e.clientWidth),
@@ -112,7 +112,7 @@ for (const [width, theme] of [
     await panel.evaluate((e) => {
       e.scrollTop = 0;
     });
-    await page.getByRole("button", { name: "Raw", exact: true }).focus();
+    await page.getByRole("button", { exact: true, name: "Raw" }).focus();
     await request(page, 18, 18);
     await page.waitForFunction(
       "document.activeElement?.dataset.sourceLine === '18' && document.querySelector('.markdown-reader').scrollTop > 0",
@@ -121,7 +121,7 @@ for (const [width, theme] of [
       await page.evaluate("document.querySelector('.mr-raw') === window.fixtureRawIdentity"),
     ).toBe(true);
     expect(await revealed(line)).toBe(true);
-    await page.getByRole("button", { name: "Preview", exact: true }).click();
+    await page.getByRole("button", { exact: true, name: "Preview" }).click();
     expect(await target.getAttribute("id")).toBe(oldId);
     await request(page, 1000, 54);
     await raw.waitFor();
@@ -130,24 +130,24 @@ for (const [width, theme] of [
     expect(await page.evaluate("document.documentElement.dataset.fixtureReads")).toBe("1");
     expect(await panel.evaluate((e) => e.scrollWidth === e.clientWidth)).toBe(true);
     await results(info, {
-      width,
-      theme,
-      outline: true,
-      localFocus: true,
-      reclaimedSpace: true,
-      fragmentNoReopen: true,
-      exactCRLFRaw: true,
-      repeatedReveal: true,
       clampedRange: true,
-      noReload: true,
       errors: pageErrors,
+      exactCRLFRaw: true,
+      fragmentNoReopen: true,
+      localFocus: true,
+      noReload: true,
+      outline: true,
+      reclaimedSpace: true,
+      repeatedReveal: true,
       screenshots,
+      theme,
+      width,
     });
   });
 }
 
 test("dynamic panel resize", async ({ page }, info) => {
-  await page.setViewportSize({ width: 1440, height: 850 });
+  await page.setViewportSize({ height: 850, width: 1440 });
   await page.goto("/?document=navigation&width=1440");
   await page.locator(".mr-outline-aside").waitFor();
   await page.locator(".fixture-panel").evaluate((e) => {
@@ -156,20 +156,20 @@ test("dynamic panel resize", async ({ page }, info) => {
   await page.locator("details").waitFor();
   expect(await page.locator("details").evaluate((e) => (e as HTMLDetailsElement).open)).toBe(false);
   await expect(page.locator(".mr-outline-aside")).toHaveCount(0);
-  await results(info, { dynamicPanelResize: true, desktopViewport: 1440, readerWidth: 760 });
+  await results(info, { desktopViewport: 1440, dynamicPanelResize: true, readerWidth: 760 });
 });
 
 test("no empty outline", async ({ page }, info) => {
-  await page.setViewportSize({ width: 1440, height: 850 });
+  await page.setViewportSize({ height: 850, width: 1440 });
   await page.goto("/?document=no-headings&width=1440");
   await page.getByRole("article").waitFor();
-  await expect(page.getByRole("button", { name: "Outline", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { exact: true, name: "Outline" })).toHaveCount(0);
   await expect(page.locator("details, .mr-outline-aside")).toHaveCount(0);
   await results(info, { noEmptyOutline: true });
 });
 
 test("independent readers have unique local targets", async ({ page }, info) => {
-  await page.setViewportSize({ width: 1440, height: 850 });
+  await page.setViewportSize({ height: 850, width: 1440 });
   await page.goto("/?document=navigation&width=1440&readers=2");
   await page.getByRole("article").nth(1).waitFor();
   const readers = page.locator(".markdown-reader");
@@ -178,7 +178,7 @@ test("independent readers have unique local targets", async ({ page }, info) => 
   await readers.nth(1).getByRole("link", { name: "Second Japanese heading" }).click();
   const second = readers
     .nth(1)
-    .getByRole("heading", { name: "日本語 code link", exact: true })
+    .getByRole("heading", { exact: true, name: "日本語 code link" })
     .nth(1);
   expect(await second.evaluate((e) => e === document.activeElement)).toBe(true);
   expect(await revealed(second)).toBe(true);
@@ -187,14 +187,14 @@ test("independent readers have unique local targets", async ({ page }, info) => 
   const screenshot = await capture(page, info, "independent-readers");
   await results(info, {
     independentReaders: true,
-    uniqueIds: true,
     localScrollOnly: true,
     screenshot,
+    uniqueIds: true,
   });
 });
 
 test("initial line request", async ({ page }, info) => {
-  await page.setViewportSize({ width: 1440, height: 850 });
+  await page.setViewportSize({ height: 850, width: 1440 });
   await page.goto("/?document=navigation&width=760&start=18&end=18");
   const raw = page.getByLabel("Raw Markdown", { exact: true });
   await raw.waitFor();
@@ -205,7 +205,7 @@ test("initial line request", async ({ page }, info) => {
 
 for (const headings of ["none", "actual"]) {
   test(`footnotes ${headings}`, async ({ page, pageErrors }, info) => {
-    await page.setViewportSize({ width: 1100, height: 850 });
+    await page.setViewportSize({ height: 850, width: 1100 });
     await page.goto(`/?document=footnotes&headings=${headings}&width=760&start=1&end=1`);
     const raw = page.getByLabel("Raw Markdown", { exact: true });
     await raw.waitFor();
@@ -213,9 +213,9 @@ for (const headings of ["none", "actual"]) {
       (headings === "none" ? "" : "# Actual\r\n\r\n") +
       "Text[^1] and repeated[^1]\r\n\r\n[^1]: Note é.\r\n";
     expect(await raw.textContent()).toBe(expected);
-    await page.getByRole("button", { name: "Preview", exact: true }).click();
+    await page.getByRole("button", { exact: true, name: "Preview" }).click();
     await expect(page.getByRole("article")).toContainText("Note é.");
-    await expect(page.getByRole("button", { name: "Outline", exact: true })).toHaveCount(
+    await expect(page.getByRole("button", { exact: true, name: "Outline" })).toHaveCount(
       headings === "none" ? 0 : 1,
     );
     await expect(page.locator(".mr-prose a[href]")).toHaveCount(4);
@@ -254,12 +254,12 @@ for (const headings of ["none", "actual"]) {
     expect(referencesLocal).toBe(true);
     const screenshot = await capture(page, info, `footnotes-${headings}`);
     await results(info, {
+      errors: pageErrors,
       footnotes: headings,
       initialExactRaw: true,
+      localAccessibilityReferences: true,
       noInventedOutline: true,
       readerLocalFragments: true,
-      localAccessibilityReferences: true,
-      errors: pageErrors,
       screenshot,
     });
   });

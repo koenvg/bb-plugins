@@ -2,7 +2,9 @@ import { installTestPluginRuntime } from "@get-bb/plugin-sdk/testing/app";
 import { configure } from "@testing-library/react";
 import { beforeEach } from "vitest";
 
-if (typeof window !== "undefined") installTestPluginRuntime();
+if (typeof window !== "undefined") {
+  installTestPluginRuntime();
+}
 
 configure({ asyncUtilTimeout: 8_000 });
 
@@ -32,5 +34,7 @@ if (typeof window !== "undefined" && !window.matchMedia) {
 }
 
 beforeEach(() => {
-  if (typeof window !== "undefined") window.localStorage.clear();
+  if (typeof window !== "undefined") {
+    window.localStorage.clear();
+  }
 });

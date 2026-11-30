@@ -39,7 +39,9 @@ describe("browse scope preference", () => {
     JSON.stringify({ version: 1, scope: { kind: "project", projectId: 42 } }),
     JSON.stringify({ version: 1, scope: { kind: "active" } }),
   ])("ignores invalid storage %s and accepts a new choice", (raw) => {
-    if (raw !== null) window.localStorage.setItem(KEY, raw);
+    if (raw !== null) {
+      window.localStorage.setItem(KEY, raw);
+    }
     const preference = openPreference();
     expect(preference.load()).toBeNull();
     preference.store({ kind: "project", projectId: PROJECT_ID });
@@ -54,10 +56,14 @@ describe("browse scope preference", () => {
     (failure) => {
       window.localStorage.setItem(KEY, JSON.stringify({ version: 1, scope: { kind: "all" } }));
       const preference = createBrowsePreference(KEY, () => {
-        if (failure === "access") throw new Error("blocked access");
+        if (failure === "access") {
+          throw new Error("blocked access");
+        }
         return {
           getItem: (key) => {
-            if (failure === "read") throw new Error("blocked read");
+            if (failure === "read") {
+              throw new Error("blocked read");
+            }
             return window.localStorage.getItem(key);
           },
           setItem: () => {

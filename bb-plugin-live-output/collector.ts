@@ -79,9 +79,9 @@ export class OutputCollector {
   private verification: Verification | null = null;
   private discovery: Discovery | null = {
     archived: false,
+    limited: false,
     offset: 0,
     seen: new Set(),
-    limited: false,
   };
   private nextDiscoveryAt = 0;
   private discovered = false;
@@ -139,19 +139,19 @@ export class OutputCollector {
         return;
       }
       observation = {
-        metadata: this.metadata(metadata),
-        cursor: { kind: "catch-up", before: null, highest: 0 },
+        activated: null,
+        background: new Set(),
         buckets: new Map(),
-        lastAt: 0,
-        retryAt: 0,
+        cursor: { before: null, highest: 0, kind: "catch-up" },
         deleted: false,
         hint: null,
         hintRevision: 0,
+        lastAt: 0,
+        liveContinuation: false,
+        metadata: this.metadata(metadata),
         metadataRevision: 0,
         nextVerifyAt: this.startedAt + verificationInterval,
-        activated: null,
-        liveContinuation: false,
-        background: new Set(),
+        retryAt: 0,
       };
       this.threads.set(metadata.id, observation);
     } else if (metadata.updatedAt >= observation.metadata.updatedAt) {
@@ -171,8 +171,8 @@ export class OutputCollector {
       }
       observation.hintRevision += 1;
       observation.hint = {
-        revision: observation.hintRevision,
         highestSequence: Math.max(sequence, observation.hint?.highestSequence ?? 0),
+        revision: observation.hintRevision,
       };
     } else if (activate) {
       observation.activated = observation.metadataRevision;
@@ -272,15 +272,15 @@ export class OutputCollector {
       if (observation.lastAt >= at - contributorSeconds * 1000 && observation.lastAt > 0) {
         const metadata = observation.metadata;
         contributors.push({
-          id: metadata.id,
-          title: metadata.title || metadata.titleFallback || metadata.id,
-          providerId: metadata.providerId,
-          parentThreadId: metadata.parentThreadId,
-          hidden: metadata.visibility === "hidden",
           archived: metadata.archivedAt !== null,
+          hidden: metadata.visibility === "hidden",
+          id: metadata.id,
+          lastAt: observation.lastAt,
+          parentThreadId: metadata.parentThreadId,
+          providerId: metadata.providerId,
           rawBytesPerSecond: observation.buckets.get(lastSecond) ?? 0,
           smoothBytesPerSecond: smoothBytes / smoothSeconds,
-          lastAt: observation.lastAt,
+          title: metadata.title || metadata.titleFallback || metadata.id,
         });
       }
     }
@@ -291,8 +291,8 @@ export class OutputCollector {
         bytes += totals.get(i) ?? 0;
       }
       return {
-        second,
         rawBytesPerSecond: totals.get(second) ?? 0,
+        second,
         smoothBytesPerSecond: bytes / smoothSeconds,
       };
     });
@@ -313,7 +313,9 @@ export class OutputCollector {
     );
     return {
       at,
-      startedAt: this.startedAt,
+      backlog,
+      capacityLimited: this.capacityLimited,
+      contributors: contributors.slice(0, 10),
       coverage:
         this.discoveryError || this.capacityLimited
           ? "degraded"
@@ -322,34 +324,32 @@ export class OutputCollector {
             : backlog > 0
               ? "degraded"
               : "live",
-      threadsDiscovered,
-      streamingThreads,
-      totalBytes: this.totalBytes,
       deltas: this.deltas,
       failures: this.failures,
-      recentFailures: this.recentFailures.map((failure) => ({ ...failure })),
-      backlog,
-      capacityLimited: this.capacityLimited,
       rawBytesPerSecond: latest.rawBytesPerSecond,
-      smoothBytesPerSecond: latest.smoothBytesPerSecond,
+      recentFailures: this.recentFailures.map((failure) => ({ ...failure })),
       samples,
-      contributors: contributors.slice(0, 10),
+      smoothBytesPerSecond: latest.smoothBytesPerSecond,
+      startedAt: this.startedAt,
+      streamingThreads,
+      threadsDiscovered,
+      totalBytes: this.totalBytes,
     };
   }
 
   private metadata(row: ThreadMetadata): ThreadMetadata {
     return {
+      archivedAt: row.archivedAt,
+      createdAt: row.createdAt,
+      deletedAt: row.deletedAt,
       id: row.id,
+      parentThreadId: row.parentThreadId,
+      providerId: row.providerId.slice(0, 200),
+      status: row.status,
       title: row.title?.slice(0, 200) ?? null,
       titleFallback: row.titleFallback?.slice(0, 200) ?? null,
-      providerId: row.providerId.slice(0, 200),
-      parentThreadId: row.parentThreadId,
-      visibility: row.visibility,
-      archivedAt: row.archivedAt,
-      deletedAt: row.deletedAt,
-      status: row.status,
-      createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      visibility: row.visibility,
     };
   }
 
@@ -397,10 +397,10 @@ export class OutputCollector {
       }
       this.nextVerificationAt = now + verificationInterval;
       this.verification = {
-        members,
         index: 0,
-        quota: Math.max(1, Math.ceil(members.length / 600)),
+        members,
         nextSeedAt: now,
+        quota: Math.max(1, Math.ceil(members.length / 600)),
       };
     }
     const pass = this.verification;
@@ -440,7 +440,7 @@ export class OutputCollector {
     if (this.recentFailures.length === failureHistoryLimit) {
       this.recentFailures.shift();
     }
-    this.recentFailures.push({ operation, category, at: Date.now() });
+    this.recentFailures.push({ at: Date.now(), category, operation });
   }
 
   private async work(): Promise<void> {
@@ -459,7 +459,7 @@ export class OutputCollector {
         }
       }
       if (!this.discovery && Date.now() >= this.nextDiscoveryAt) {
-        this.discovery = { archived: false, offset: 0, seen: new Set(), limited: false };
+        this.discovery = { archived: false, limited: false, offset: 0, seen: new Set() };
       }
       let discoveryRead = false;
       for (let starts = 0; starts < 20 && !this.disposed;) {
@@ -584,7 +584,7 @@ export class OutputCollector {
   private async confirmThread(observation: ThreadObservation): Promise<void> {
     const id = observation.metadata.id;
     const revision = observation.metadataRevision;
-    const metadata = await this.api().get({ threadId: id, signal: this.requestSignal() });
+    const metadata = await this.api().get({ signal: this.requestSignal(), threadId: id });
     if (this.disposed || observation.deleted || this.threads.get(id) !== observation) {
       return;
     }
@@ -618,8 +618,6 @@ export class OutputCollector {
     const activationRevision = observation.activated;
     const liveRead = observation.hint !== null || observation.liveContinuation;
     const rows = await this.api().events.list({
-      threadId: observation.metadata.id,
-      types,
       limit: String(eventPageSize),
       order: cursor.kind === "ready" ? "asc" : "desc",
       ...(cursor.kind === "ready"
@@ -628,6 +626,8 @@ export class OutputCollector {
           ? { beforeSeq: String(cursor.before) }
           : {}),
       signal: this.requestSignal(),
+      threadId: observation.metadata.id,
+      types,
     });
     if (
       this.disposed ||
@@ -655,7 +655,7 @@ export class OutputCollector {
         throw new InvalidReadResponseError("Invalid output event page");
       }
       previous = row.seq;
-      return { seq: row.seq, at: row.createdAt, bytes: encoder.encode(row.data.delta).byteLength };
+      return { at: row.createdAt, bytes: encoder.encode(row.data.delta).byteLength, seq: row.seq };
     });
     const oldest = Math.floor(Date.now() / 1000) - retainedSeconds;
     for (const second of observation.buckets.keys()) {
@@ -683,9 +683,9 @@ export class OutputCollector {
         events.length === eventPageSize &&
         events.some((event) => event.at >= this.startedAt)
       ) {
-        observation.cursor = { kind: "catch-up", highest, before: lastEvent.seq };
+        observation.cursor = { before: lastEvent.seq, highest, kind: "catch-up" };
       } else {
-        observation.cursor = { kind: "ready", after: highest };
+        observation.cursor = { after: highest, kind: "ready" };
       }
       if (liveRead) {
         observation.liveContinuation = true;
@@ -693,7 +693,7 @@ export class OutputCollector {
         observation.background.add("continuation");
       }
     } else {
-      observation.cursor = { kind: "ready", after: events.at(-1)?.seq ?? cursor.after };
+      observation.cursor = { after: events.at(-1)?.seq ?? cursor.after, kind: "ready" };
       const full = events.length === eventPageSize;
       observation.liveContinuation = full && liveRead;
       if (full && !liveRead) {

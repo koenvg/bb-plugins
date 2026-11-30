@@ -4,7 +4,8 @@ import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { ComponentProps } from "react";
-import { ListView, type VisibleTaskOrder } from "./index.js";
+import { ListView } from "./index.js";
+import type { VisibleTaskOrder } from "./index.js";
 import { DEFAULT_LIST_PREFERENCE, storeListPreference } from "./list-preference.js";
 import { listScrollScopeKey, readListScroll, writeListScroll } from "./scroll-restoration.js";
 import { TASK_STATUSES } from "../../shared/contract.js";
@@ -50,17 +51,20 @@ let viewportHeight = 100;
 beforeEach(() => {
   window.sessionStorage.clear();
   viewportHeight = 100;
-  for (const scope of scopes)
+  for (const scope of scopes) {
     storeListPreference(scope.name, {
       ...DEFAULT_LIST_PREFERENCE,
       collapsedStatuses: [...TASK_STATUSES],
     });
+  }
   // jsdom has no layout. Model the browser geometry from the public rendered rows
   // and controls: each header occupies 44 px, each task row occupies 34 px.
   vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (
     this: HTMLElement,
   ) {
-    if (!this.hasAttribute("data-list-scroll") || this.closest("[hidden]")) return 0;
+    if (!this.hasAttribute("data-list-scroll") || this.closest("[hidden]")) {
+      return 0;
+    }
     return (
       this.querySelectorAll("[data-status-group-header]").length * 44 +
       this.querySelectorAll("[data-task-key]").length * 34
@@ -191,8 +195,9 @@ it("restores each scope against its own saved layout during mounted transitions 
   storeListPreference("active", { ...DEFAULT_LIST_PREFERENCE, collapsedStatuses: ["todo"] });
   storeListPreference("project:project-a", { ...DEFAULT_LIST_PREFERENCE, collapsedStatuses: [] });
   const offsets = [150, 300, 250, 500];
-  for (const [index, scope] of scopes.entries())
+  for (const [index, scope] of scopes.entries()) {
     writeListScroll(scrollKey(scope), offsets[index] ?? missingValue("Expected offsets[index]"));
+  }
   const report = vi.fn<(order: VisibleTaskOrder) => void>();
   const slot = renderSlot(
     { component: List },

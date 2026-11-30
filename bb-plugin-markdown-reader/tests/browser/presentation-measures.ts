@@ -17,45 +17,45 @@ export function geometry(e: HTMLElement) {
   const ir = image.getBoundingClientRect();
   const filename = query(toolbar, ".mr-filename");
   return {
-    width: e.clientWidth,
-    scrollWidth: e.scrollWidth,
-    documentWidth: document.documentElement.scrollWidth,
-    proseWidth: prose.clientWidth,
-    proseFont: ps.fontSize,
-    lineHeight: ps.lineHeight,
-    layoutWidth: lr.width,
-    leftSpace: lr.left - rect.left,
-    rightSpace: rect.right - lr.right,
-    padding: getComputedStyle(query(e, ".mr-content")).padding,
-    sectionAbove: h2.marginTop,
-    sectionBelow: h2.marginBottom,
-    outline: layout.dataset.outline,
-    titleLines: query(prose, "h1").getBoundingClientRect().height,
-    pathTruncated: filename.scrollWidth > filename.clientWidth,
     buttons: Array.from(toolbar.querySelectorAll("button")).map((b) => {
       const r = b.getBoundingClientRect();
       return {
-        name: b.textContent,
-        width: r.width,
         height: r.height,
         inside:
           r.left >= tr.left && r.right <= tr.right && r.top >= tr.top && r.bottom <= tr.bottom,
+        name: b.textContent,
+        width: r.width,
       };
     }),
     code: Array.from(prose.querySelectorAll("pre")).map((c) => ({
-      width: c.clientWidth,
       scrollWidth: c.scrollWidth,
-    })),
-    tables: Array.from(prose.querySelectorAll(".mr-table-scroll")).map((c) => ({
       width: c.clientWidth,
-      scrollWidth: c.scrollWidth,
     })),
+    documentWidth: document.documentElement.scrollWidth,
     image: {
-      width: ir.width,
       height: ir.height,
-      naturalWidth: image.naturalWidth,
       naturalHeight: image.naturalHeight,
+      naturalWidth: image.naturalWidth,
+      width: ir.width,
     },
+    layoutWidth: lr.width,
+    leftSpace: lr.left - rect.left,
+    lineHeight: ps.lineHeight,
+    outline: layout.dataset.outline,
+    padding: getComputedStyle(query(e, ".mr-content")).padding,
+    pathTruncated: filename.scrollWidth > filename.clientWidth,
+    proseFont: ps.fontSize,
+    proseWidth: prose.clientWidth,
+    rightSpace: rect.right - lr.right,
+    scrollWidth: e.scrollWidth,
+    sectionAbove: h2.marginTop,
+    sectionBelow: h2.marginBottom,
+    tables: Array.from(prose.querySelectorAll(".mr-table-scroll")).map((c) => ({
+      scrollWidth: c.scrollWidth,
+      width: c.clientWidth,
+    })),
+    titleLines: query(prose, "h1").getBoundingClientRect().height,
+    width: e.clientWidth,
   };
 }
 
@@ -104,18 +104,18 @@ export function contrast() {
     const surface = getComputedStyle(codeBlock).backgroundColor;
     const background = pixel(surface, rgb(bodyBg));
     const foreground = pixel(getComputedStyle(t).color, rgb(background));
-    return { class: t.className, foreground, background, ratio: ratio(foreground, background) };
+    return { background, class: t.className, foreground, ratio: ratio(foreground, background) };
   });
   return {
     body: {
-      cssForeground: fg,
-      cssBackground: bg,
-      foreground: bodyFg,
       background: bodyBg,
+      cssBackground: bg,
+      cssForeground: fg,
+      foreground: bodyFg,
       ratio: ratio(bodyFg, bodyBg),
     },
+    radius: getComputedStyle(controls).borderRadius,
     tokenMin: Math.min(...tokens.map((t) => t.ratio)),
     tokens,
-    radius: getComputedStyle(controls).borderRadius,
   };
 }

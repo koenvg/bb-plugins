@@ -150,8 +150,8 @@ it.each([
   { ...archivedReady, hasNextPage: true },
   { ...archivedReady, isFetchNextPageError: true },
 ])("blocks mutations with incomplete archived relationship data: %j", async (archived) => {
-  const client = createSnoozeClient(),
-    snooze = vi.fn();
+  const client = createSnoozeClient();
+  const snooze = vi.fn();
   renderSlot(
     { component: () => <SnoozeOwner client={client} /> },
     {},
@@ -169,8 +169,8 @@ it.each([
 });
 
 it("loads additional archived pages for complete descendant eligibility", async () => {
-  const client = createSnoozeClient(),
-    fetchNextPage = vi.fn().mockResolvedValue(undefined);
+  const client = createSnoozeClient();
+  const fetchNextPage = vi.fn().mockResolvedValue(undefined);
   renderSlot(
     { component: () => <SnoozeOwner client={client} /> },
     {},

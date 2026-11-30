@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { aggregateTaskStats, type StatsTaskInput } from "./task-stats.js";
+import { aggregateTaskStats } from "./task-stats.js";
+import type { StatsTaskInput } from "./task-stats.js";
 
 const projects = [
   { id: "a", name: "Alpha", color: "blue" },

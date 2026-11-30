@@ -1,24 +1,25 @@
 import type { ReactNode } from "react";
-import {
-  TASK_PRIORITIES,
-  TASK_STATUSES,
-  type TaskPriority,
-  type TaskStatus,
-} from "../../shared/contract.js";
-import { TASK_SORTS, type TaskSort } from "../../shared/pagination.js";
+import { TASK_PRIORITIES, TASK_STATUSES } from "../../shared/contract.js";
+import type { TaskPriority, TaskStatus } from "../../shared/contract.js";
+import { TASK_SORTS } from "../../shared/pagination.js";
+import type { TaskSort } from "../../shared/pagination.js";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Icon, type IconName } from "@/components/ui/icon";
+import { Icon } from "@/components/ui/icon";
+import type { IconName } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { PriorityIcon, StatusIcon } from "./icons.js";
-import { PRIORITY_LABELS, SORT_LABELS, STATUS_LABELS, type LabelFilterOption } from "./lib.js";
+import { PRIORITY_LABELS, SORT_LABELS, STATUS_LABELS } from "./lib.js";
+import type { LabelFilterOption } from "./lib.js";
 
 function toggled<T>(values: readonly T[], value: T, checked: boolean): T[] {
-  if (checked) return values.includes(value) ? [...values] : [...values, value];
+  if (checked) {
+    return values.includes(value) ? [...values] : [...values, value];
+  }
   return values.filter((existing) => existing !== value);
 }
 
@@ -80,7 +81,9 @@ const SortChip = ({ sort, onChange }: { sort: TaskSort; onChange: (sort: TaskSor
             key={option}
             checked={sort === option}
             onCheckedChange={(checked) => {
-              if (checked === true) onChange(option);
+              if (checked === true) {
+                onChange(option);
+              }
             }}
           >
             {SORT_LABELS[option]}

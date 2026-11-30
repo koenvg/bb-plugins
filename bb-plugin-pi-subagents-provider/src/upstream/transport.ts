@@ -7,19 +7,22 @@ const byteLimits = { responseBytes: 4 * 1024 * 1024, totalBytes: 32 * 1024 * 102
 export function githubTransport(fetcher: typeof fetch = fetch, bounds = byteLimits): Transport {
   let total = 0;
   for (const key of ["responseBytes", "totalBytes"] as const) {
-    if (!Number.isSafeInteger(bounds[key]) || bounds[key] < 1 || bounds[key] > byteLimits[key])
+    if (!Number.isSafeInteger(bounds[key]) || bounds[key] < 1 || bounds[key] > byteLimits[key]) {
       throw new Error("Invalid transport bounds");
+    }
   }
   return async (path, signal) => {
     if (
       !/^\/repos\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\/(?:branches|compare|commits|git\/trees)\//.test(
         path,
       )
-    )
+    ) {
       throw new Error("Invalid upstream request");
+    }
     const url = new URL(path, origin);
-    if (url.origin !== origin || url.username || url.password || url.hash)
+    if (url.origin !== origin || url.username || url.password || url.hash) {
       throw new Error("Invalid upstream request");
+    }
     const response = await fetcher(url.href, {
       method: "GET",
       redirect: "error",
@@ -32,24 +35,33 @@ export function githubTransport(fetcher: typeof fetch = fetch, bounds = byteLimi
       return { status: response.status, data: null, next: false };
     }
     const reader = response.body?.getReader();
-    if (!reader) throw new Error("Missing upstream body");
+    if (!reader) {
+      throw new Error("Missing upstream body");
+    }
     const chunks: Uint8Array[] = [];
     let size = 0;
     try {
       {
         const runStep = async () => {
           const { value, done } = await reader.read();
-          if (done) return { kind: "break" } as const;
+          if (done) {
+            return { kind: "break" } as const;
+          }
           size += value.byteLength;
           total += value.byteLength;
-          if (size > bounds.responseBytes || total > bounds.totalBytes)
+          if (size > bounds.responseBytes || total > bounds.totalBytes) {
             throw new Error("Upstream response bound exhausted");
+          }
           chunks.push(value);
         };
         for await (const stepResult of (async function* () {
-          while (true) yield runStep();
+          while (true) {
+            yield runStep();
+          }
         })()) {
-          if (stepResult?.kind === "break") break;
+          if (stepResult?.kind === "break") {
+            break;
+          }
         }
       }
       const bytes = Buffer.concat(chunks);
@@ -73,7 +85,9 @@ export function githubTransport(fetcher: typeof fetch = fetch, bounds = byteLimi
 }
 
 function hasNextPage(link: string | null, current: URL): boolean {
-  if (!link) return false;
+  if (!link) {
+    return false;
+  }
   const currentPage = current.searchParams.get("page");
   if (
     current.searchParams.size !== 2 ||
@@ -81,14 +95,17 @@ function hasNextPage(link: string | null, current: URL): boolean {
     !currentPage ||
     !/^[1-9]\d*$/.test(currentPage) ||
     !Number.isSafeInteger(Number(currentPage))
-  )
+  ) {
     throw new Error("Invalid upstream pagination");
+  }
   let next = false;
   let lastPage: number | undefined;
   const relations = new Set<string>();
   for (const part of link.split(",")) {
     const match = /^\s*<([^>]+)>;\s*rel="(next|prev|first|last)"\s*$/.exec(part);
-    if (!match || relations.has(match[2])) throw new Error("Invalid upstream pagination");
+    if (!match || relations.has(match[2])) {
+      throw new Error("Invalid upstream pagination");
+    }
     relations.add(match[2]);
     let target: URL;
     try {
@@ -100,22 +117,37 @@ function hasNextPage(link: string | null, current: URL): boolean {
     const alias = /^\/repositories\/[1-9]\d*(\/.*)$/.exec(target.pathname);
     const suffix = current.pathname.replace(/^\/repos\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+(?=\/)/, "");
     const samePath = target.pathname === current.pathname || alias?.[1] === suffix;
-    if (target.origin !== origin || !samePath || target.username || target.password || target.hash)
+    if (
+      target.origin !== origin ||
+      !samePath ||
+      target.username ||
+      target.password ||
+      target.hash
+    ) {
       throw new Error("Invalid upstream pagination");
+    }
     const page = target.searchParams.get("page");
-    if (!page || !/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(Number(page)))
+    if (!page || !/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(Number(page))) {
       throw new Error("Invalid upstream pagination");
+    }
     const expected = new URL(current);
     expected.searchParams.set("page", page);
-    if (target.searchParams.toString() !== expected.searchParams.toString())
+    if (target.searchParams.toString() !== expected.searchParams.toString()) {
       throw new Error("Invalid upstream pagination");
-    if (match[2] === "first" && Number(page) !== 1) throw new Error("Invalid upstream pagination");
-    if (match[2] === "prev" && Number(page) !== Number(currentPage) - 1)
+    }
+    if (match[2] === "first" && Number(page) !== 1) {
       throw new Error("Invalid upstream pagination");
-    if (match[2] === "last") lastPage = Number(page);
+    }
+    if (match[2] === "prev" && Number(page) !== Number(currentPage) - 1) {
+      throw new Error("Invalid upstream pagination");
+    }
+    if (match[2] === "last") {
+      lastPage = Number(page);
+    }
     if (match[2] === "next") {
-      if (Number(page) !== Number(current.searchParams.get("page")) + 1)
+      if (Number(page) !== Number(current.searchParams.get("page")) + 1) {
         throw new Error("Incomplete upstream pagination");
+      }
       next = true;
     }
   }
@@ -123,7 +155,8 @@ function hasNextPage(link: string | null, current: URL): boolean {
     lastPage !== undefined &&
     (lastPage < Number(current.searchParams.get("page")) ||
       lastPage > Number(current.searchParams.get("page")) !== next)
-  )
+  ) {
     throw new Error("Incomplete upstream pagination");
+  }
   return next;
 }

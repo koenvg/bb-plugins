@@ -12,21 +12,21 @@ import type { LineRequest } from "@bb-plugins/markdown-document";
 const targets: ReaderTarget[] = [
   {
     path: "note.md",
-    source: { kind: "workspace", threadId: "thread", environmentId: null, projectId: null },
+    source: { environmentId: null, kind: "workspace", projectId: null, threadId: "thread" },
   },
   {
     path: "/notes/note.md",
     source: {
-      kind: "host",
-      threadId: null,
       environmentId: null,
-      projectId: null,
       experimental_hostId: "remote",
+      kind: "host",
+      projectId: null,
+      threadId: null,
     },
   },
   {
     path: "note.md",
-    source: { kind: "thread-storage", threadId: "thread", environmentId: null, projectId: null },
+    source: { environmentId: null, kind: "thread-storage", projectId: null, threadId: "thread" },
   },
 ];
 const disposers: (() => Promise<void>)[] = [];
@@ -47,26 +47,26 @@ async function mount(
   lineRange?: LineRequest,
 ) {
   const { bb, harness } = createFakePluginHost({
-    pluginId: "markdown-reader",
     experimental_callHostRpc: async ({ input }) => input,
+    pluginId: "markdown-reader",
     sdk: {
+      environments: {
+        get: async () => ({
+          hostId: "remote",
+          id: "env",
+          path: "/work",
+          projectId: "project",
+          status: "ready",
+        }),
+      },
+      files: { read },
       threads: {
-        get: async () => ({ id: "thread", projectId: "project", environmentId: "env" }),
+        get: async () => ({ environmentId: "env", id: "thread", projectId: "project" }),
         storageLocation: async () => ({
           hostId: "remote",
           storageRootPath: "/host-data/actual-storage-root",
         }),
       },
-      environments: {
-        get: async () => ({
-          id: "env",
-          projectId: "project",
-          hostId: "remote",
-          path: "/work",
-          status: "ready",
-        }),
-      },
-      files: { read },
     },
   });
   disposers.push(() => harness.lifecycle.dispose());
@@ -76,8 +76,8 @@ async function mount(
     app.fileOpeners[0] ?? missingValue("Expected app.fileOpeners[0]"),
     {
       ...target,
-      experimental_lineRange: lineRange,
       Original: () => <p>Original for {target.source.kind}</p>,
+      experimental_lineRange: lineRange,
     },
     {
       rpc: {
@@ -87,9 +87,9 @@ async function mount(
     },
   );
   return {
-    slot,
-    harness,
     Opener: (app.fileOpeners[0] ?? missingValue("Expected app.fileOpeners[0]")).component,
+    harness,
+    slot,
   };
 }
 function file(
@@ -97,7 +97,7 @@ function file(
   contentEncoding: "utf8" | "base64" = "utf8",
   sizeBytes = new TextEncoder().encode(content).length,
 ) {
-  return { content, contentEncoding, sizeBytes, sha256: "hash" };
+  return { content, contentEncoding, sha256: "hash", sizeBytes };
 }
 
 describe("source to rendered reader integration", () => {
@@ -216,8 +216,8 @@ describe("source to rendered reader integration", () => {
     async (target) => {
       const text = "# Actual\r\n\r\n  Source é  \r\n";
       const { slot, harness, Opener } = await mount(target, async () => file(text), {
-        startLineNumber: 3,
         endLineNumber: 3,
+        startLineNumber: 3,
       });
       const raw = await slot.findByLabelText("Raw Markdown");
       expect(raw.textContent).toBe(text);
@@ -228,7 +228,7 @@ describe("source to rendered reader integration", () => {
         <Opener
           {...target}
           Original={() => <p>Bound Original</p>}
-          experimental_lineRange={{ startLineNumber: 3, endLineNumber: 3 }}
+          experimental_lineRange={{ endLineNumber: 3, startLineNumber: 3 }}
         />,
       );
       expect(slot.getByLabelText("Raw Markdown").textContent).toBe(text);

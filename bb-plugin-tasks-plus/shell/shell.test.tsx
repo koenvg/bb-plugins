@@ -287,7 +287,9 @@ describe("tasks app shell", () => {
         rpc: seededRpc({
           listTasks: () =>
             Promise.try(() => {
-              if (!serverAvailable) throw new Error("server unavailable");
+              if (!serverAvailable) {
+                throw new Error("server unavailable");
+              }
               return { tasks: [task] };
             }),
           listLabels: () => ({ labels: [] }),
@@ -353,12 +355,13 @@ describe("tasks app shell", () => {
             return { tasks: [] };
           },
           listFolders: async () => {
-            if (holdFolders)
+            if (holdFolders) {
               await (() => {
                 const { promise, resolve } = Promise.withResolvers<void>();
                 releaseFolders = resolve;
                 return promise;
               })();
+            }
             return { folders: [folder] };
           },
         }),
@@ -413,7 +416,7 @@ describe("tasks app shell", () => {
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     const tabbables = [refresh, newTask];
-    for (let i = 0; i < tabbables.length - 1; i++) {
+    for (let i = 0; i < tabbables.length - 1; i += 1) {
       expect(
         (tabbables[i] ?? missingValue("Expected tabbables[i]")).compareDocumentPosition(
           tabbables[i + 1] ?? missingValue("Expected tabbables[i + 1]"),
@@ -432,7 +435,9 @@ describe("tasks app shell", () => {
     const pendingResolvers: (() => void)[] = [];
     const releaseAllPending = () => {
       const resolvers = pendingResolvers.splice(0, pendingResolvers.length);
-      for (const resolve of resolvers) resolve();
+      for (const resolve of resolvers) {
+        resolve();
+      }
     };
     const task = {
       ...pagerTask("TSK-4", "todo", 1),
@@ -563,7 +568,9 @@ describe("tasks app shell", () => {
       {
         rpc: seededRpc({
           listTasks: () => {
-            if (shouldFail) throw new Error("refresh failed");
+            if (shouldFail) {
+              throw new Error("refresh failed");
+            }
             return { tasks: [{ ...task, title }] };
           },
           listLabels: () => ({ labels: [] }),
@@ -710,7 +717,7 @@ describe("tasks app shell", () => {
       const older = deferred<{ projects: (typeof project)[] }>();
       let calls = 0;
       const rpc = seededRpc({
-        listProjects: () => (++calls === 1 ? older.promise : { projects: [newerProject] }),
+        listProjects: () => ((calls += 1) === 1 ? older.promise : { projects: [newerProject] }),
       });
       const slot = renderSlot(tasksRegistration, { subPath: PROJECT_ID }, { rpc });
       await waitFor(() => expect(calls).toBe(1));
@@ -794,8 +801,12 @@ describe("tasks app shell", () => {
     const rpc = seededRpc({
       listLabels: () => ({ labels: [] }),
       listTasks: (input: { activeOnly?: boolean }) => {
-        if (input.activeOnly === true) return { tasks: [] };
-        if (!deferAll) return { tasks };
+        if (input.activeOnly === true) {
+          return { tasks: [] };
+        }
+        if (!deferAll) {
+          return { tasks };
+        }
         {
           const { promise, resolve, reject } = Promise.withResolvers<unknown>();
           try {

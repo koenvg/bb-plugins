@@ -108,7 +108,9 @@ describe("browse keyboard selection", () => {
       listTasks: () => ({ tasks: [], nextCursor: null }),
     });
     await slot.findByText("No tasks yet");
-    for (const key of ["j", "k", "ArrowDown", "ArrowUp", "o", "]"]) press(key);
+    for (const key of ["j", "k", "ArrowDown", "ArrowUp", "o", "]"]) {
+      press(key);
+    }
     expect(slot.inspection.navigateCalls).toEqual([]);
   });
 });

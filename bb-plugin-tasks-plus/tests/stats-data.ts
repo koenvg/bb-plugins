@@ -53,9 +53,9 @@ export const statsInputs: StatsTaskInput[] = (
   return {
     id: `01HZZZZZZZZZZZZZZZZZZZ${String(index).padStart(4, "0")}`,
     key: `${project.prefix}-${index + 1}`,
-    title: title,
+    title,
     projectId: project.id,
-    priority: priority,
+    priority,
     status: "done",
     transitions: [
       { id: 1, fromStatus: "todo", toStatus: "in_progress", changedAt: "2026-01-01T00:00:00.000Z" },

@@ -1,16 +1,12 @@
-import { cliCommand, type BbPluginApi, type PluginCliContext } from "@get-bb/plugin-sdk";
-import { blockedWorkWarnings, type TasksApiStore } from "../api";
+import { cliCommand } from "@get-bb/plugin-sdk";
+import type { BbPluginApi, PluginCliContext } from "@get-bb/plugin-sdk";
+import { blockedWorkWarnings } from "../api";
+import type { TasksApiStore } from "../api";
 import { delegationRpcContract } from "../delegate/contract";
 import { handlers as delegationHandlers } from "../delegate";
 import { tasksRpcContract } from "../shared/contract";
-import {
-  JSON_OPTION,
-  KEY_POSITIONAL,
-  CliError,
-  guard,
-  withWarnings,
-  type TasksDomain,
-} from "./common";
+import { JSON_OPTION, KEY_POSITIONAL, CliError, guard, withWarnings } from "./common";
+import type { TasksDomain } from "./common";
 import { resolveTask, resolvePreset, listPresets } from "./boundary";
 import { table } from "./format";
 

@@ -68,7 +68,9 @@ export function createAgentContextFixture() {
   registerDelegation(bb, store);
   registerMentions(bb, store);
   const provider = harness.registrations.mentionProviders[0];
-  if (!provider) throw new Error("task mention provider was not registered");
+  if (!provider) {
+    throw new Error("task mention provider was not registered");
+  }
 
   const project = store.tasks.createProject({
     name: "Context fixture",

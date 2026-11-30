@@ -147,16 +147,25 @@ describe("public fence highlighting", () => {
     (failure) => {
       const original = refractor.highlight.bind(refractor);
       vi.spyOn(refractor, "highlight").mockImplementation((text, language) => {
-        if (text.startsWith("const good")) return original(text, language);
-        if (failure === "throws") throw new Error("fixture failure");
+        if (text.startsWith("const good")) {
+          return original(text, language);
+        }
+        if (failure === "throws") {
+          throw new Error("fixture failure");
+        }
         let children: unknown = [{ type: "text", value: failure === "lossy" ? "changed" : text }];
-        if (failure === "active")
+        if (failure === "active") {
           children = [{ type: "element", tagName: "script", properties: {}, children }];
-        if (failure === "invalid") children = [{ type: "text", value: 42 }];
-        if (failure === "deep")
-          for (let i = 0; i < 66; i++)
+        }
+        if (failure === "invalid") {
+          children = [{ type: "text", value: 42 }];
+        }
+        if (failure === "deep") {
+          for (let i = 0; i < 66; i += 1) {
             children = [{ type: "element", tagName: "span", properties: {}, children }];
-        if (failure === "many")
+          }
+        }
+        if (failure === "many") {
           children = [
             {
               type: "element",
@@ -166,6 +175,7 @@ describe("public fence highlighting", () => {
             },
             ...Array.from({ length: 16384 }, () => ({ type: "text", value: "" })),
           ];
+        }
         return { type: "root", children } as ReturnType<typeof refractor.highlight>;
       });
       const { container } = render(

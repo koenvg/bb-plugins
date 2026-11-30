@@ -196,7 +196,9 @@ describe("mention extension", () => {
     const findMentions = () => {
       const found: Record<string, unknown>[] = [];
       editor.state.doc.descendants((node) => {
-        if (node.type.name === "taskMention") found.push(node.attrs as Record<string, unknown>);
+        if (node.type.name === "taskMention") {
+          found.push(node.attrs as Record<string, unknown>);
+        }
       });
       return found;
     };

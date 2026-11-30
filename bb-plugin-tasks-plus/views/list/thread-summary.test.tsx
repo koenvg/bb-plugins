@@ -83,8 +83,12 @@ describe("thread summary states and compact interactions", () => {
       });
       const slot = renderSlot({ component: ThreadSummary }, { taskKey: "ABC-1", meta: status });
       const control = slot.getByRole("button", { name: /Threads for ABC-1/ });
-      if (text) expect(control.textContent).toContain(text);
-      if (text !== "All archived") expect(control.textContent).not.toContain("All archived");
+      if (text) {
+        expect(control.textContent).toContain(text);
+      }
+      if (text !== "All archived") {
+        expect(control.textContent).not.toContain("All archived");
+      }
       expect(
         (control.textContent ?? missingValue("Expected control.textContent")).includes(
           "Archive unavailable",

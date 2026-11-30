@@ -62,7 +62,9 @@ const taskCommandIds = [...propertyIds, ...navigationIds];
 
 function command(id: string) {
   const entry = TASKS_COMMANDS.find((item) => item.id === id);
-  if (!entry) throw new Error(`Missing command ${id}`);
+  if (!entry) {
+    throw new Error(`Missing command ${id}`);
+  }
   return entry;
 }
 function available(id: string) {
@@ -96,7 +98,9 @@ function fixture({
     sidebarSummary: () => ({ projects: [] }),
     listTasks: vi.fn((raw: unknown) => {
       const input = rpcInput(raw);
-      if (input.parentTaskId === null && siblingLookup) return siblingLookup(input);
+      if (input.parentTaskId === null && siblingLookup) {
+        return siblingLookup(input);
+      }
       return { tasks: input.parentTaskId ? [] : records, nextCursor: null };
     }),
     getTaskByKey: async (raw: unknown) => {
@@ -193,7 +197,9 @@ describe("task-detail command registration and targeting", () => {
       ["task-back", "Tasks: Back"],
     ]);
     expect(TASKS_COMMANDS.every((entry) => entry.defaultShortcut === undefined)).toBe(true);
-    for (const id of taskCommandIds) expect(available(id)).toBe(false);
+    for (const id of taskCommandIds) {
+      expect(available(id)).toBe(false);
+    }
   });
   it.each(["all", "active", "manage", `${project.id}?view=board`])(
     "rejects the %s route and never queues task navigation",
@@ -220,8 +226,12 @@ describe("task-detail command registration and targeting", () => {
   it.each(["pending", "missing", "error", "mismatch"])("rejects a %s task", async (state) => {
     const { render, updates } = fixture({
       lookup: () => {
-        if (state === "pending") return Promise.withResolvers<unknown>().promise;
-        if (state === "error") throw new Error("Fixture lookup failed");
+        if (state === "pending") {
+          return Promise.withResolvers<unknown>().promise;
+        }
+        if (state === "error") {
+          throw new Error("Fixture lookup failed");
+        }
         return state === "mismatch" ? tasks[1] : null;
       },
     });
@@ -261,13 +271,20 @@ describe("task-detail command registration and targeting", () => {
       const { render, updates } = fixture();
       const slot = render();
       await ready(slot);
-      if (kind === "hidden") slot.container.hidden = true;
-      if (kind === "display") slot.container.style.display = "none";
-      if (kind === "visibility") slot.container.style.visibility = "hidden";
-      if (kind === "geometry")
+      if (kind === "hidden") {
+        slot.container.hidden = true;
+      }
+      if (kind === "display") {
+        slot.container.style.display = "none";
+      }
+      if (kind === "visibility") {
+        slot.container.style.visibility = "hidden";
+      }
+      if (kind === "geometry") {
         vi.mocked(HTMLElement.prototype.getClientRects).mockReturnValue(
           [] as unknown as DOMRectList,
         );
+      }
       for (const id of taskCommandIds) {
         expect(available(id)).toBe(false);
         run(id);
@@ -372,7 +389,9 @@ describe("task navigation commands", () => {
   });
   const flush = () =>
     act(() => {
-      while (frames.length) (frames.shift() ?? missingValue("Expected frames.shift()"))(0);
+      while (frames.length) {
+        (frames.shift() ?? missingValue("Expected frames.shift()"))(0);
+      }
     });
   const expectNoWrites = ({ updates, projectUpdates, rpc }: ReturnType<typeof fixture>) => {
     expect(updates).toEqual([]);
@@ -464,8 +483,11 @@ describe("task navigation commands", () => {
     async (origin, destination, scoped) => {
       const f = fixture();
       const slot = f.render(origin);
-      if (origin.includes("&task=")) await slot.findByRole("textbox", { name: "Task title" });
-      else await slot.findByRole("button", { name: "Open TSK-1: Task 1" });
+      if (origin.includes("&task=")) {
+        await slot.findByRole("textbox", { name: "Task title" });
+      } else {
+        await slot.findByRole("button", { name: "Open TSK-1: Task 1" });
+      }
       f.rpc.listTasks.mockClear();
       slot.rerender(<Panel subPath="task/TSK-1" />);
       await ready(slot);
@@ -586,7 +608,9 @@ describe("task navigation commands", () => {
     async (state) => {
       const f = fixture({
         siblingLookup: () => {
-          if (state === "error") throw new Error("Sibling fixture unavailable");
+          if (state === "error") {
+            throw new Error("Sibling fixture unavailable");
+          }
           return {
             tasks: state === "single" ? [tasks[0]] : state === "absent" ? [tasks[1]] : [],
             nextCursor: null,
@@ -704,10 +728,18 @@ describe("task navigation commands", () => {
       expect(frames).toHaveLength(1);
       act(() => (frames.shift() ?? missingValue("Expected frames.shift()"))(0));
       let second: ReturnType<typeof f.render> | undefined;
-      if (change === "route") slot.rerender(<Panel subPath="all" />);
-      if (change === "unmount") slot.unmount();
-      if (change === "hidden") slot.container.hidden = true;
-      if (change === "loading") slot.rerender(<Panel subPath="task/TSK-2" />);
+      if (change === "route") {
+        slot.rerender(<Panel subPath="all" />);
+      }
+      if (change === "unmount") {
+        slot.unmount();
+      }
+      if (change === "hidden") {
+        slot.container.hidden = true;
+      }
+      if (change === "loading") {
+        slot.rerender(<Panel subPath="task/TSK-2" />);
+      }
       if (change === "task") {
         slot.rerender(<Panel subPath="task/TSK-2" />);
         await ready(slot, "TSK-2");
@@ -718,7 +750,9 @@ describe("task navigation commands", () => {
       }
       flush();
       expect(slot.navigateCalls).toEqual([]);
-      if (second) expect(second.navigateCalls).toEqual([]);
+      if (second) {
+        expect(second.navigateCalls).toEqual([]);
+      }
       second?.unmount();
       expectNoWrites(f);
     },
@@ -729,8 +763,12 @@ describe("linked BB project command", () => {
   it.each(["pending", "missing", "error"])("rejects a %s tracker project", async (state) => {
     const { render, projectUpdates } = fixture({
       projectLookup: () => {
-        if (state === "pending") return Promise.withResolvers<unknown>().promise;
-        if (state === "error") throw new Error("Tracker unavailable");
+        if (state === "pending") {
+          return Promise.withResolvers<unknown>().promise;
+        }
+        if (state === "error") {
+          throw new Error("Tracker unavailable");
+        }
         return { projects: [] };
       },
     });
@@ -1004,13 +1042,23 @@ describe("property command keyboard workflow", () => {
       const cancel = vi.spyOn(window, "cancelAnimationFrame");
       run(id);
       expect(frames).toHaveLength(1);
-      if (afterFirstFrame) act(() => (frames[0] ?? missingValue("Expected frames[0]"))(0));
-      if (change === "route") slot.rerender(<Panel subPath="task/TSK-2" />);
-      else if (change === "unmount") slot.unmount();
-      else slot.container.hidden = true;
-      if (change !== "hidden") expect(cancel).toHaveBeenCalled();
+      if (afterFirstFrame) {
+        act(() => (frames[0] ?? missingValue("Expected frames[0]"))(0));
+      }
+      if (change === "route") {
+        slot.rerender(<Panel subPath="task/TSK-2" />);
+      } else if (change === "unmount") {
+        slot.unmount();
+      } else {
+        slot.container.hidden = true;
+      }
+      if (change !== "hidden") {
+        expect(cancel).toHaveBeenCalled();
+      }
       act(() => {
-        if (!afterFirstFrame) (frames[0] ?? missingValue("Expected frames[0]"))(0);
+        if (!afterFirstFrame) {
+          (frames[0] ?? missingValue("Expected frames[0]"))(0);
+        }
         (frames[1] ?? missingValue("Expected frames[1]"))(16);
       });
       expect(document.querySelector('[role="menu"]')).toBeNull();
@@ -1066,20 +1114,23 @@ describe("property command keyboard workflow", () => {
           expect(updates).toEqual([]);
           run(id);
           const selected = await slot.findByRole(role, { name: choice });
-          if (role === "option")
+          if (role === "option") {
             fireEvent.keyDown(slot.getByPlaceholderText("Add labels…"), { key: "Enter" });
-          else fireEvent.keyDown(selected, { key: "Enter" });
+          } else {
+            fireEvent.keyDown(selected, { key: "Enter" });
+          }
           await waitFor(() =>
             expect(updates).toEqual([
               { taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id, ...update },
             ]),
           );
           updates.splice(0);
-          if (role === "option")
+          if (role === "option") {
             fireEvent.keyDown(
               document.activeElement ?? missingValue("Expected document.activeElement"),
               { key: "Escape" },
             );
+          }
         },
       );
       expect(slot.navigateCalls).toEqual([]);

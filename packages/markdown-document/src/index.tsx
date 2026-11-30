@@ -1,16 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { RefObject } from "react";
 import { ImagePreviewBoundary } from "./image-preview.js";
 import { Outline, useWidePanel } from "./outline.js";
 import { RawDocument } from "./raw.js";
 import { RemoteImages } from "./remote-images.js";
-import {
-  DestinationContext,
-  denyDestinations,
-  destinationKey,
-  type DestinationPolicy,
-} from "./destinations.js";
+import { DestinationContext, denyDestinations, destinationKey } from "./destinations.js";
+import type { DestinationPolicy } from "./destinations.js";
 import type { DocumentModel } from "./model.js";
 import type { LineRequest } from "./source-lines.js";
+
 export { createDocumentModel, type DocumentModel, type DocumentHeading } from "./model.js";
 export {
   denyDestinations,
@@ -61,14 +59,16 @@ export const MarkdownDocument = ({
     imageScope.model !== model ||
     imageScope.imagePermission !== imagePermission ||
     imageScope.view !== view
-  )
+  ) {
     setImageScope({ model, imagePermission, view, resources: new RemoteImages() });
+  }
   const { resources } = imageScope;
   useEffect(() => () => resources.dispose(), [resources]);
   const reveal = useCallback(
     (target: HTMLElement) => {
-      if (navigation) navigation.reveal(target);
-      else {
+      if (navigation) {
+        navigation.reveal(target);
+      } else {
         const container = root.current;
         if (container && /^(auto|scroll)$/.test(getComputedStyle(container).overflowY)) {
           container.scrollTop +=
@@ -84,7 +84,9 @@ export const MarkdownDocument = ({
       const target = Array.from(
         root.current?.querySelectorAll<HTMLElement>(".mr-prose [id]") ?? [],
       ).find((node) => node.id === id);
-      if (target) reveal(target);
+      if (target) {
+        reveal(target);
+      }
     },
     [reveal],
   );

@@ -25,7 +25,7 @@ describe("Pull Requests sidebar badge", () => {
       { rpc: panelRpc(getReviewQueue) },
     );
   }
-  const returnedThread = { ...reviewThread, status: "idle", returned: "finished" } as const;
+  const returnedThread = { ...reviewThread, returned: "finished", status: "idle" } as const;
 
   it("shows nothing while loading and when nothing waits", async () => {
     let result: ReviewQueueResult = { kind: "loading" };
@@ -43,9 +43,9 @@ describe("Pull Requests sidebar badge", () => {
     );
     await vi.waitFor(() =>
       expect(JSON.parse(slot.getByTestId("badge").textContent)).toEqual({
+        label: "2 pull requests need review",
         text: "2",
         tone: "neutral",
-        label: "2 pull requests need review",
       }),
     );
   });
@@ -54,9 +54,9 @@ describe("Pull Requests sidebar badge", () => {
     const slot = renderBadge(() => ok({ ...view([queuePr()]), hasUnseen: true }));
     await vi.waitFor(() =>
       expect(JSON.parse(slot.getByTestId("badge").textContent)).toEqual({
+        label: "1 pull requests need review. New pull requests",
         text: "1",
         tone: "warning",
-        label: "1 pull requests need review. New pull requests",
       }),
     );
   });
@@ -67,8 +67,8 @@ describe("Pull Requests sidebar badge", () => {
     );
     await vi.waitFor(() =>
       expect(JSON.parse(slot.getByTestId("badge").textContent)).toEqual({
-        tone: "warning",
         label: "Review agent came back",
+        tone: "warning",
       }),
     );
   });
@@ -77,23 +77,23 @@ describe("Pull Requests sidebar badge", () => {
     const slot = renderBadge(() => ok(view([queuePr()])));
     await vi.waitFor(() =>
       expect(JSON.parse(slot.getByTestId("badge").textContent)).toEqual({
+        label: "1 pull requests need review",
         text: "1",
         tone: "neutral",
-        label: "1 pull requests need review",
       }),
     );
     const next = ok({ ...view([queuePr(), queuePr({ number: 16 })]), hasUnseen: true });
     await slot.behavior.emitRealtime("review-queue.updated", next);
     const expected = {
+      label: "2 pull requests need review. New pull requests",
       text: "2",
       tone: "warning",
-      label: "2 pull requests need review. New pull requests",
     };
     expect(JSON.parse(slot.getByTestId("badge").textContent)).toEqual(expected);
     await slot.behavior.emitRealtime("review-queue.updated", {
       kind: "error",
-      message: "gh not logged in",
       lastGood: next,
+      message: "gh not logged in",
     });
     expect(JSON.parse(slot.getByTestId("badge").textContent)).toEqual(expected);
   });

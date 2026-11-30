@@ -6,43 +6,43 @@ import type { ReaderTarget, SourceAdapter } from "../source";
 const targets: ReaderTarget[] = [
   {
     path: "reports/note.md",
-    source: { kind: "workspace", threadId: "thread", environmentId: null, projectId: null },
+    source: { environmentId: null, kind: "workspace", projectId: null, threadId: "thread" },
   },
   {
     path: "/notes/note.md",
-    source: { kind: "host", threadId: "thread", environmentId: null, projectId: null },
+    source: { environmentId: null, kind: "host", projectId: null, threadId: "thread" },
   },
   {
     path: "reports/note.md",
-    source: { kind: "thread-storage", threadId: "thread", environmentId: null, projectId: null },
+    source: { environmentId: null, kind: "thread-storage", projectId: null, threadId: "thread" },
   },
 ];
 function setup() {
   const adapter: SourceAdapter = {
-    resolveHostRoot: vi.fn(async ({ rootPath }) => rootPath),
     environment: vi.fn(async () => ({
-      id: "env",
-      projectId: "project",
       hostId: "remote",
+      id: "env",
       path: "/work",
+      projectId: "project",
       status: "ready",
     })),
+    findByName: vi.fn(async () => []),
     project: vi.fn(async () => ({
       id: "project",
-      sources: [{ hostId: "server", path: "/wrong", isDefault: true }],
+      sources: [{ hostId: "server", isDefault: true, path: "/wrong" }],
     })),
-    thread: vi.fn(async () => ({ id: "thread", projectId: "project", environmentId: "env" })),
-    storageLocation: vi.fn(async () => ({
-      hostId: "remote",
-      storageRootPath: "/host-data/thread-storage/thread",
-    })),
-    findByName: vi.fn(async () => []),
     read: vi.fn(async () => ({
       content: "# Exact\r\n",
       contentEncoding: "utf8" as const,
       sha256: "hash",
       sizeBytes: 9,
     })),
+    resolveHostRoot: vi.fn(async ({ rootPath }) => rootPath),
+    storageLocation: vi.fn(async () => ({
+      hostId: "remote",
+      storageRootPath: "/host-data/thread-storage/thread",
+    })),
+    thread: vi.fn(async () => ({ environmentId: "env", id: "thread", projectId: "project" })),
   };
   return { adapter, reader: createSourceReader(adapter) };
 }
@@ -62,9 +62,9 @@ describe("all live source identities", () => {
       const path = target.source.kind === "host" ? target.path : `${rootPath}/${target.path}`;
       expect(result).toMatchObject({
         kind: "ready",
-        snapshot: { text: "# Exact\r\n", target, hostId: "remote", rootPath, documentPath: path },
+        snapshot: { documentPath: path, hostId: "remote", rootPath, target, text: "# Exact\r\n" },
       });
-      expect(adapter.read).toHaveBeenCalledExactlyOnceWith({ hostId: "remote", rootPath, path });
+      expect(adapter.read).toHaveBeenCalledExactlyOnceWith({ hostId: "remote", path, rootPath });
       expect(adapter.project).not.toHaveBeenCalled();
       if (result.kind === "ready") {
         expect(Object.isFrozen(result.snapshot)).toBe(true);
@@ -77,18 +77,18 @@ describe("all live source identities", () => {
     const target = {
       path: "/notes/note.md",
       source: {
-        kind: "host",
-        threadId: null,
         environmentId: null,
-        projectId: null,
         experimental_hostId: "remote",
+        kind: "host",
+        projectId: null,
+        threadId: null,
       },
     };
     expect((await reader.read(target)).kind).toBe("ready");
     expect(adapter.read).toHaveBeenCalledExactlyOnceWith({
       hostId: "remote",
-      rootPath: "/notes",
       path: "/notes/note.md",
+      rootPath: "/notes",
     });
     expect(adapter.thread).not.toHaveBeenCalled();
     expect(adapter.environment).not.toHaveBeenCalled();
@@ -96,32 +96,32 @@ describe("all live source identities", () => {
   it("uses host environment identity without requiring a ready workspace root", async () => {
     const { reader, adapter } = setup();
     vi.mocked(adapter.environment).mockResolvedValue({
-      id: "env",
-      projectId: "project",
       hostId: "remote",
+      id: "env",
       path: null,
+      projectId: "project",
       status: "archived",
     });
     expect(
       (
         await reader.read({
           ...targets[1],
-          source: { kind: "host", threadId: null, environmentId: "env", projectId: "project" },
+          source: { environmentId: "env", kind: "host", projectId: "project", threadId: null },
         })
       ).kind,
     ).toBe("ready");
     expect(adapter.read).toHaveBeenCalledWith({
       hostId: "remote",
-      rootPath: "/notes",
       path: "/notes/note.md",
+      rootPath: "/notes",
     });
   });
   it("resolves storage from the named thread, not a constructed path or workspace root", async () => {
     const { reader, adapter } = setup();
     vi.mocked(adapter.thread).mockResolvedValue({
+      environmentId: null,
       id: "other-thread",
       projectId: "project",
-      environmentId: null,
     });
     vi.mocked(adapter.storageLocation).mockResolvedValue({
       hostId: "storage-remote",
@@ -132,10 +132,10 @@ describe("all live source identities", () => {
         await reader.read({
           ...targets[2],
           source: {
-            kind: "thread-storage",
-            threadId: "other-thread",
             environmentId: null,
+            kind: "thread-storage",
             projectId: null,
+            threadId: "other-thread",
           },
         })
       ).kind,
@@ -144,8 +144,8 @@ describe("all live source identities", () => {
     expect(adapter.environment).not.toHaveBeenCalled();
     expect(adapter.read).toHaveBeenCalledWith({
       hostId: "storage-remote",
-      rootPath: "/actual/storage/root",
       path: "/actual/storage/root/reports/note.md",
+      rootPath: "/actual/storage/root",
     });
   });
   it.each(["host", "thread-storage"] as const)(
@@ -156,7 +156,7 @@ describe("all live source identities", () => {
         (
           await reader.read({
             path: kind === "host" ? "/notes/note.md" : "note.md",
-            source: { kind, threadId: null, environmentId: null, projectId: "project" },
+            source: { environmentId: null, kind, projectId: "project", threadId: null },
           })
         ).kind,
       ).toBe("error");
@@ -167,9 +167,9 @@ describe("all live source identities", () => {
   it("does not use a project default when a host thread has no environment", async () => {
     const { reader, adapter } = setup();
     vi.mocked(adapter.thread).mockResolvedValue({
+      environmentId: null,
       id: "thread",
       projectId: "project",
-      environmentId: null,
     });
     expect((await reader.read(targets[1])).kind).toBe("error");
     expect(adapter.read).not.toHaveBeenCalled();
@@ -191,9 +191,9 @@ describe("all live source identities", () => {
       }
       const { reader, adapter } = setup();
       vi.mocked(adapter.thread).mockResolvedValue({
+        environmentId: "env",
         id: "wrong",
         projectId: "project",
-        environmentId: "env",
       });
       expect((await reader.read(target)).kind).toBe("error");
       expect(adapter.read).not.toHaveBeenCalled();
@@ -235,10 +235,10 @@ describe("all live source identities", () => {
   it.each(["", "relative/root"])("rejects an invalid workspace root '%s'", async (path) => {
     const { reader, adapter } = setup();
     vi.mocked(adapter.environment).mockResolvedValue({
-      id: "env",
-      projectId: "project",
       hostId: "remote",
+      id: "env",
       path,
+      projectId: "project",
       status: "ready",
     });
     expect((await reader.read(targets[0])).kind).toBe("error");
@@ -247,10 +247,10 @@ describe("all live source identities", () => {
   it.each(targets)("rejects missing resolved $source.kind host identity", async (target) => {
     const { reader, adapter } = setup();
     vi.mocked(adapter.environment).mockResolvedValue({
-      id: "env",
-      projectId: "project",
       hostId: "",
+      id: "env",
       path: "/work",
+      projectId: "project",
       status: "ready",
     });
     vi.mocked(adapter.storageLocation).mockResolvedValue({
@@ -291,8 +291,8 @@ describe("all live source identities", () => {
       const normalized = path.replaceAll("/", "\\");
       expect(adapter.read).toHaveBeenCalledWith({
         hostId: "remote",
-        rootPath: normalized.slice(0, normalized.lastIndexOf("\\")),
         path: normalized,
+        rootPath: normalized.slice(0, normalized.lastIndexOf("\\")),
       });
     },
   );
@@ -305,8 +305,8 @@ describe("all live source identities", () => {
     expect((await reader.read(targets[2])).kind).toBe("ready");
     expect(adapter.read).toHaveBeenCalledWith({
       hostId: "remote",
-      rootPath: "C:\\data\\thread-storage\\thread",
       path: "C:\\data\\thread-storage\\thread\\reports\\note.md",
+      rootPath: "C:\\data\\thread-storage\\thread",
     });
   });
   it.each(targets)(
@@ -333,9 +333,9 @@ describe("all live source identities", () => {
   it("does not override a host thread's missing environment with an asserted host", async () => {
     const { reader, adapter } = setup();
     vi.mocked(adapter.thread).mockResolvedValue({
+      environmentId: null,
       id: "thread",
       projectId: "project",
-      environmentId: null,
     });
     expect(
       (
@@ -357,11 +357,11 @@ describe("all live source identities", () => {
         await reader.read({
           path: "/notes/note.md",
           source: {
-            kind: "host",
-            threadId: null,
             environmentId: null,
-            projectId: "other-project",
             experimental_hostId: "remote",
+            kind: "host",
+            projectId: "other-project",
+            threadId: null,
           },
         })
       ).kind,
@@ -374,10 +374,10 @@ describe("all live source identities", () => {
   ])("rejects a mismatched resolved environment for $source.kind", async (target) => {
     const { reader, adapter } = setup();
     vi.mocked(adapter.environment).mockResolvedValue({
-      id: "other-env",
-      projectId: "project",
       hostId: "remote",
+      id: "other-env",
       path: "/work",
+      projectId: "project",
       status: "ready",
     });
     expect((await reader.read(target)).kind).toBe("error");
@@ -406,7 +406,7 @@ describe("all live source identities", () => {
 describe("bare file names missing at the source root", () => {
   const bare: ReaderTarget = {
     path: "project-instructions.md",
-    source: { kind: "workspace", threadId: "thread", environmentId: null, projectId: null },
+    source: { environmentId: null, kind: "workspace", projectId: null, threadId: "thread" },
   };
   function setupMissing(matches: string[]) {
     const { adapter } = setup();
@@ -415,7 +415,7 @@ describe("bare file names missing at the source root", () => {
     );
     const findByName = vi.fn(async (): Promise<string[]> => matches);
     const reader = createSourceReader({ ...adapter, findByName });
-    return { adapter, reader, findByName };
+    return { adapter, findByName, reader };
   }
 
   it("opens the only file with that name below the root", async () => {
@@ -423,20 +423,20 @@ describe("bare file names missing at the source root", () => {
     expect(await reader.read(bare)).toMatchObject({
       kind: "ready",
       snapshot: {
-        target: { path: "knowledge/project-instructions.md", source: bare.source },
-        rootPath: "/work",
         documentPath: "/work/knowledge/project-instructions.md",
+        rootPath: "/work",
+        target: { path: "knowledge/project-instructions.md", source: bare.source },
       },
     });
     expect(findByName).toHaveBeenCalledExactlyOnceWith({
       hostId: "remote",
-      rootPath: "/work",
       name: "project-instructions.md",
+      rootPath: "/work",
     });
     expect(adapter.read).toHaveBeenLastCalledWith({
       hostId: "remote",
-      rootPath: "/work",
       path: "/work/knowledge/project-instructions.md",
+      rootPath: "/work",
     });
   });
 
@@ -498,15 +498,15 @@ describe("workspace paths missing from the workspace", () => {
     expect(await reader.read(workspace)).toMatchObject({
       kind: "ready",
       snapshot: {
-        target: { path: "reports/note.md", source: { kind: "thread-storage", threadId: "thread" } },
-        rootPath: storageRoot,
         documentPath: `${storageRoot}/reports/note.md`,
+        rootPath: storageRoot,
+        target: { path: "reports/note.md", source: { kind: "thread-storage", threadId: "thread" } },
       },
     });
     expect(adapter.read).toHaveBeenLastCalledWith({
       hostId: "remote",
-      rootPath: storageRoot,
       path: `${storageRoot}/reports/note.md`,
+      rootPath: storageRoot,
     });
   });
 
@@ -552,7 +552,7 @@ describe("workspace paths missing from the workspace", () => {
     vi.mocked(adapter.read).mockRejectedValueOnce(missing);
     const target = {
       path: "reports/note.md",
-      source: { kind: "workspace", threadId: null, environmentId: "env", projectId: null },
+      source: { environmentId: "env", kind: "workspace", projectId: null, threadId: null },
     };
     expect(await reader.read(target)).toEqual({ kind: "error", message: missing.message });
     expect(adapter.storageLocation).not.toHaveBeenCalled();

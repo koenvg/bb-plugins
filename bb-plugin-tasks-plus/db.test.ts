@@ -2,7 +2,8 @@ import { fail as missingValue } from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { describe, expect, it } from "vitest";
-import { createTasksStore, type CreatePresetInput, TasksPageCursorError } from "./db";
+import { createTasksStore, TasksPageCursorError } from "./db";
+import type { CreatePresetInput } from "./db";
 
 function setup() {
   const { bb, harness } = createFakePluginHost({ pluginId: "tasks-db-test" });
@@ -486,7 +487,9 @@ describe("tasks storage", () => {
           limit: 2,
         }).nextCursor;
         expect(cursor).not.toBeNull();
-        if (cursor === null) throw new Error("expected another task page");
+        if (cursor === null) {
+          throw new Error("expected another task page");
+        }
         return cursor;
       };
       const expectStale = (cursor: string) => {
@@ -494,7 +497,9 @@ describe("tasks storage", () => {
           store.listTasksPage({ projectId: project.id, limit: 2, cursor });
           throw new Error("expected stale cursor failure");
         } catch (error) {
-          if (!(error instanceof TasksPageCursorError)) throw error;
+          if (!(error instanceof TasksPageCursorError)) {
+            throw error;
+          }
           expect(error.code).toBe("stale_cursor");
         }
       };
@@ -543,7 +548,9 @@ describe("tasks storage", () => {
         statuses: ["todo"],
         limit: 1,
       }).nextCursor;
-      if (cursor === null) throw new Error("expected another task page");
+      if (cursor === null) {
+        throw new Error("expected another task page");
+      }
 
       expect(() =>
         store.listTasksPage({
@@ -583,7 +590,9 @@ describe("tasks storage", () => {
         statuses: ["todo"],
         limit: 1,
       }).nextCursor;
-      if (cursor === null) throw new Error("expected another task page");
+      if (cursor === null) {
+        throw new Error("expected another task page");
+      }
 
       const filters = ["statuses", "priorities", "labelIds"] as const;
       const matchingCursors = new Map(

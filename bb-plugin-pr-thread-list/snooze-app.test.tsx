@@ -2,15 +2,13 @@
 import { fail as missingValue } from "node:assert/strict";
 import { experimental_makePanelController } from "@get-bb/plugin-sdk/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useLayoutEffect, useRef, type ComponentType } from "react";
+import { useLayoutEffect, useRef } from "react";
+import type { ComponentType } from "react";
 import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
-import {
-  definePluginApp,
-  useRealtimeConnectionState,
-  type PluginCommandContext,
-  type PluginCommandRegistration,
-} from "@get-bb/plugin-sdk/app";
-import { loadPluginApp, renderSlot, type RenderSlotOptions } from "@get-bb/plugin-sdk/testing/app";
+import { definePluginApp, useRealtimeConnectionState } from "@get-bb/plugin-sdk/app";
+import type { PluginCommandContext, PluginCommandRegistration } from "@get-bb/plugin-sdk/app";
+import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
+import type { RenderSlotOptions } from "@get-bb/plugin-sdk/testing/app";
 import { toast } from "sonner";
 import definition from "./app";
 import { project, thread, snoozeSnapshot, archivedReady } from "./fixtures";
@@ -234,15 +232,18 @@ describe("captured subtree in the sidebar", () => {
       if (entry === "menu") {
         fireEvent.click(slot.getByRole("button", { name: "Actions for Prepare release" }));
         fireEvent.click(slot.getByRole("menuitem", { name: "Tomorrow" }));
-      } else await act(() => Promise.try(() => command("snooze-tomorrow").run(context())));
+      } else {
+        await act(() => Promise.try(() => command("snooze-tomorrow").run(context())));
+      }
       await waitFor(() => expect(available()).toEqual(["wake-now"]));
       expect(slot.queryAllByRole("link")).toHaveLength(0);
       fireEvent.click(slot.getByRole("tab", { name: "Needs attention" }));
       expect(slot.queryAllByRole("link")).toHaveLength(0);
       fireEvent.click(slot.getByRole("tab", { name: "All" }));
       expect(slot.getByRole("button", { name: "Collapse Snoozed" })).toBeTruthy();
-      for (const name of ["Prepare release", "Child", "Grandchild"])
+      for (const name of ["Prepare release", "Child", "Grandchild"]) {
         expect(slot.getAllByRole("link", { name })).toHaveLength(1);
+      }
       expect(slot.queryByRole("button", { name: "Collapse Pinned" })).toBeNull();
       // The running parent's Working cue stays visible; idle members show the shared deadline.
       const wakeTimes = Array.from(slot.container.querySelectorAll('[title^="Snoozed until"]'));
@@ -261,8 +262,9 @@ describe("captured subtree in the sidebar", () => {
         expect(slot.queryByRole("button", { name: "Collapse Snoozed" })).toBeNull(),
       );
       fireEvent.click(slot.getByRole("tab", { name: "In flight" }));
-      for (const name of ["Prepare release", "Child", "Grandchild"])
+      for (const name of ["Prepare release", "Child", "Grandchild"]) {
         expect(slot.getAllByRole("link", { name })).toHaveLength(1);
+      }
       fireEvent.click(slot.getByRole("tab", { name: "Needs attention" }));
       expect(slot.queryAllByRole("link")).toHaveLength(0);
     },
@@ -290,15 +292,16 @@ describe("captured subtree in the sidebar", () => {
     await waitFor(() =>
       expect(calls(slot, "wake").map(({ input }) => input)).toEqual([{ threadId: "grandchild" }]),
     );
-    for (const name of ["Prepare release", "Child", "Grandchild"])
+    for (const name of ["Prepare release", "Child", "Grandchild"]) {
       expect(slot.getAllByRole("link", { name })).toHaveLength(1);
+    }
     fireEvent.click(slot.getByRole("tab", { name: "In flight" }));
     expect(slot.queryAllByRole("link")).toHaveLength(0);
   });
 
   it("keeps a group snoozed when only a child's PR changes", async () => {
-    const rows = family(),
-      later = Date.now() + 100_000;
+    const rows = family();
+    const later = Date.now() + 100_000;
     let summaries = {};
     const slot = mount(
       {
@@ -370,7 +373,7 @@ describe("unavailable state and failures", () => {
         return null;
       };
       const slot = mount(
-        { rpc: { listSnoozes: () => (++reads === 1 ? snoozeSnapshot(initial) : pending) } },
+        { rpc: { listSnoozes: () => ((reads += 1) === 1 ? snoozeSnapshot(initial) : pending) } },
         false,
         ObserveConnectedCommit,
       );
@@ -392,8 +395,12 @@ describe("unavailable state and failures", () => {
     const slot = mount({
       rpc: {
         listSnoozes: () => {
-          if (result) return result;
-          if (fail) throw new Error("offline");
+          if (result) {
+            return result;
+          }
+          if (fail) {
+            throw new Error("offline");
+          }
           return snoozeSnapshot();
         },
       },

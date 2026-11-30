@@ -48,11 +48,15 @@ export function createLocalBackend(owner: string, count = 100) {
       priority: task.priority,
       dueDate: task.dueDate,
     });
-    if (stored.key !== task.key) throw new Error("Fixture key mismatch");
+    if (stored.key !== task.key) {
+      throw new Error("Fixture key mismatch");
+    }
     task.id = stored.id;
     for (const label of task.labelIds) {
       const labelId = labelIds.get(label);
-      if (!labelId) throw new Error(`Unknown fixture label ${label}`);
+      if (!labelId) {
+        throw new Error(`Unknown fixture label ${label}`);
+      }
       store.tasks.addTaskLabel(stored.id, labelId);
     }
   });
@@ -71,19 +75,29 @@ export function createLocalBackend(owner: string, count = 100) {
     calls,
     databasePath: bb.storage.database().name,
     control(value: { failRead?: string | null; saveDelay?: number; failSave?: boolean }) {
-      if ("failRead" in value) failRead = value.failRead ?? null;
-      if ("saveDelay" in value) saveDelay = value.saveDelay ?? 0;
-      if ("failSave" in value) failSave = value.failSave ?? false;
+      if ("failRead" in value) {
+        failRead = value.failRead ?? null;
+      }
+      if ("saveDelay" in value) {
+        saveDelay = value.saveDelay ?? 0;
+      }
+      if ("failSave" in value) {
+        failSave = value.failSave ?? false;
+      }
     },
     async call(method: string, input: unknown) {
       calls.push({ method, input, time: Date.now() });
-      if (!Object.hasOwn(tasksRpcContract, method)) throw new Error("Unknown RPC");
-      if (!/^(get|list|sidebar)/.test(method) && method !== "updateTask")
+      if (!Object.hasOwn(tasksRpcContract, method)) {
+        throw new Error("Unknown RPC");
+      }
+      if (!/^(get|list|sidebar)/.test(method) && method !== "updateTask") {
         throw new Error("Lab blocks mutation/dispatch/notification");
-      if (method === "getTaskByKey" && (input as { taskKey: string }).taskKey === failRead)
+      }
+      if (method === "getTaskByKey" && (input as { taskKey: string }).taskKey === failRead) {
         throw new Error("Owned failed-read case");
+      }
       if (method === "updateTask") {
-        if (saveDelay)
+        if (saveDelay) {
           await (() => {
             const { promise, resolve, reject } = Promise.withResolvers<unknown>();
             try {
@@ -93,7 +107,10 @@ export function createLocalBackend(owner: string, count = 100) {
             }
             return promise;
           })();
-        if (failSave) throw new Error("Owned failed-save case");
+        }
+        if (failSave) {
+          throw new Error("Owned failed-save case");
+        }
       }
       return harness.behavior.callRpc(method, input);
     },

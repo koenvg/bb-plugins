@@ -83,7 +83,7 @@ vi.mock("@pierre/diffs/react", () => ({
           <button
             key={side}
             type="button"
-            onClick={() => options.onGutterUtilityClick?.({ start: 4, end: 4, side })}
+            onClick={() => options.onGutterUtilityClick?.({ end: 4, side, start: 4 })}
           >
             + {side} 4
           </button>
@@ -145,35 +145,35 @@ afterEach(() => {
   forgetPrViews();
 });
 
-const noThreads: ThreadPlacement = { placed: [], outdated: [] };
+const noThreads: ThreadPlacement = { outdated: [], placed: [] };
 const noReviewDrafts = {
+  commentDrafts: [],
+  draftMedia: {},
   head: {
-    prNodeId: "PR_1",
     oid: "def456",
+    prNodeId: "PR_1",
     state: "OPEN",
     viewerIsAuthor: false,
     viewerReview: null,
   },
-  commentDrafts: [],
-  summaryDraft: null,
-  draftMedia: {},
-  viewedMarks: {},
   newCommentIds: [],
+  summaryDraft: null,
+  viewedMarks: {},
 } satisfies Partial<ReviewResult>;
 const recorded = {
-  kind: "ok",
-  files: parsePrFiles(prFiles),
-  threads: noThreads,
   drafts: {},
+  files: parsePrFiles(prFiles),
+  kind: "ok",
+  threads: noThreads,
   ...noReviewDrafts,
 } satisfies ReviewResult;
 
 const threadedFiles = parsePrFiles(threadedPrFiles);
 const threaded = {
-  kind: "ok",
-  files: threadedFiles,
-  threads: placeThreads(threadedFiles, parseReviewThreads([reviewThreads])),
   drafts: {},
+  files: threadedFiles,
+  kind: "ok",
+  threads: placeThreads(threadedFiles, parseReviewThreads([reviewThreads])),
   ...noReviewDrafts,
 } satisfies ReviewResult;
 
@@ -239,54 +239,54 @@ function renderTabFor(threadId: string, handlers: RpcHandlers, ...results: Revie
       return latest;
     }
     const { drafts, commentDrafts, summaryDraft, draftMedia } = latest;
-    return { kind: "ok", drafts, commentDrafts, summaryDraft, draftMedia };
+    return { commentDrafts, draftMedia, drafts, kind: "ok", summaryDraft };
   };
   return renderSlot<{ threadId: string; jump: null }, typeof rpcContract>(
     filesTab,
-    { threadId, jump: null },
+    { jump: null, threadId },
     {
       rpc: {
-        getReview: handlers.getReview ?? getReview,
-        getDrafts: handlers.getDrafts ?? getDrafts,
-        prefetchPr: () => ({}),
-        getTimeline: () => ({ kind: "no_pr" }),
         addPrComment: () => ({ kind: "error", message: "unused" }),
-        sendToAgent:
-          handlers.sendToAgent ?? (() => ({ kind: "sent", delivery: "sent", threadCount: 1 })),
-        getPrVideo:
-          handlers.getPrVideo ?? (() => ({ kind: "error", code: "read", message: "unavailable" })),
-        getPrImage:
-          handlers.getPrImage ?? (() => ({ kind: "error", code: "read", message: "unavailable" })),
-        getPrBodyImage: () => ({ kind: "error", code: "read", message: "unavailable" }),
+        archiveReview: () => ({ kind: "error", message: "unused" }),
+        createCommentDraft:
+          handlers.createCommentDraft ?? (() => ({ draftId: "new1", kind: "created" })),
+        deleteCommentDraft: handlers.deleteCommentDraft ?? (() => ({ kind: "ok" })),
+        discardDraft: handlers.discardDraft ?? (() => ({ kind: "ok" })),
+        getDrafts: handlers.getDrafts ?? getDrafts,
         getInsight: () => ({ kind: "no_pr" }),
+        getPrBodyImage: () => ({ code: "read", kind: "error", message: "unavailable" }),
+        getPrImage:
+          handlers.getPrImage ?? (() => ({ code: "read", kind: "error", message: "unavailable" })),
+        getPrInsight: () => ({ kind: "no_pr" }),
+        getPrVideo:
+          handlers.getPrVideo ?? (() => ({ code: "read", kind: "error", message: "unavailable" })),
+        getPrimaryHost: () => ({ hostId: null }),
+        getReview: handlers.getReview ?? getReview,
+        getReviewQueue: () => ({ kind: "error", lastGood: null, message: "unused" }),
+        getTimeline: () => ({ kind: "no_pr" }),
+        localCommitsAhead: () => ({ kind: "unknown" }),
+        markCommentsSeen: handlers.markCommentsSeen ?? (() => ({ kind: "ok" })),
+        markNeedsReview: () => ({ kind: "error", message: "unused" }),
+        markQueueSeen: () => ({ kind: "error", message: "unused" }),
+        markReviewed: () => ({ kind: "error", message: "unused" }),
+        markThreadOpened: () => ({ kind: "error", message: "unused" }),
+        prefetchPr: () => ({}),
         refresh: () => ({ kind: "no_pr" }),
+        refreshPrInsight: () => ({ kind: "no_pr" }),
+        refreshReviewQueue: () => ({ kind: "error", lastGood: null, message: "unused" }),
         reply:
           handlers.reply ??
           (() => ({ kind: "posted", pendingReviewUrl: null, resolveError: null })),
-        setResolved: handlers.setResolved ?? (() => ({ kind: "ok" })),
-        saveDraft: handlers.saveDraft ?? (() => ({ kind: "ok" })),
-        discardDraft: handlers.discardDraft ?? (() => ({ kind: "ok" })),
-        createCommentDraft:
-          handlers.createCommentDraft ?? (() => ({ kind: "created", draftId: "new1" })),
-        saveCommentDraft: handlers.saveCommentDraft ?? (() => ({ kind: "ok" })),
-        deleteCommentDraft: handlers.deleteCommentDraft ?? (() => ({ kind: "ok" })),
-        saveSummaryDraft: handlers.saveSummaryDraft ?? (() => ({ kind: "ok" })),
-        updateViewed: handlers.updateViewed ?? (() => ({ kind: "ok" })),
-        markCommentsSeen: handlers.markCommentsSeen ?? (() => ({ kind: "ok" })),
-        submitReview: handlers.submitReview ?? (() => ({ kind: "submitted" })),
-        getReviewQueue: () => ({ kind: "error", message: "unused", lastGood: null }),
-        refreshReviewQueue: () => ({ kind: "error", message: "unused", lastGood: null }),
-        startReview: () => ({ threadId: "unused" }),
-        getPrimaryHost: () => ({ hostId: null }),
-        archiveReview: () => ({ kind: "error", message: "unused" }),
-        markReviewed: () => ({ kind: "error", message: "unused" }),
-        markNeedsReview: () => ({ kind: "error", message: "unused" }),
-        markQueueSeen: () => ({ kind: "error", message: "unused" }),
-        markThreadOpened: () => ({ kind: "error", message: "unused" }),
         runPrAction: () => ({ kind: "error", message: "unused" }),
-        localCommitsAhead: () => ({ kind: "unknown" }),
-        getPrInsight: () => ({ kind: "no_pr" }),
-        refreshPrInsight: () => ({ kind: "no_pr" }),
+        saveCommentDraft: handlers.saveCommentDraft ?? (() => ({ kind: "ok" })),
+        saveDraft: handlers.saveDraft ?? (() => ({ kind: "ok" })),
+        saveSummaryDraft: handlers.saveSummaryDraft ?? (() => ({ kind: "ok" })),
+        sendToAgent:
+          handlers.sendToAgent ?? (() => ({ delivery: "sent", kind: "sent", threadCount: 1 })),
+        setResolved: handlers.setResolved ?? (() => ({ kind: "ok" })),
+        startReview: () => ({ threadId: "unused" }),
+        submitReview: handlers.submitReview ?? (() => ({ kind: "submitted" })),
+        updateViewed: handlers.updateViewed ?? (() => ({ kind: "ok" })),
       },
     },
   );
@@ -295,11 +295,11 @@ describe("PR raster review", () => {
   let lfsThreadCount = 0;
   const imageBasis = {
     baseRepo: { owner: "base", repo: "private" },
-    headRepo: { owner: "fork", repo: "private" },
     baseSha: "1111111111111111111111111111111111111111",
+    headRepo: { owner: "fork", repo: "private" },
     headSha: "2222222222222222222222222222222222222222",
-    mergeBaseSha: "3333333333333333333333333333333333333333",
     hostId: "host-1",
+    mergeBaseSha: "3333333333333333333333333333333333333333",
   };
   it.each(["mp4", "webm"])(
     "keeps an LFS %s pointer patch, inline draft and Viewed in PR Files",
@@ -311,15 +311,15 @@ describe("PR raster review", () => {
         {},
         {
           ...recorded,
-          imageBasis,
-          files: [{ path, previousPath: null, status: "modified", patch }],
           commentDrafts: [
             commentDraft(`lfs-${extension}`, {
-              path,
-              line: 2,
               body: "Keep the LFS object tracked",
+              line: 2,
+              path,
             }),
           ],
+          files: [{ patch, path, previousPath: null, status: "modified" }],
+          imageBasis,
         },
       );
       const diff = await slot.findByTestId("file-diff");
@@ -347,16 +347,16 @@ describe("PR raster review", () => {
     const slot = renderTabWith(
       {
         getPrVideo: () => ({
-          kind: "ready",
           content: "AAAAAGZ0eXBpc29t",
+          kind: "ready",
           mime: "video/mp4",
           sizeBytes: 12,
         }),
       },
       {
         ...recorded,
+        files: [{ patch: null, path: "clip.mp4", previousPath: "old.mp4", status: "renamed" }],
         imageBasis,
-        files: [{ path: "clip.mp4", previousPath: "old.mp4", status: "renamed", patch: null }],
       },
     );
     await slot.findByRole("button", { name: "Load before video" });
@@ -368,7 +368,7 @@ describe("PR raster review", () => {
     )) as HTMLVideoElement;
     expect(video.controls).toBe(true);
     expect(video.autoplay).toBe(false);
-    expect(callsTo(slot, "getPrVideo")).toMatchObject([{ side: "before", path: "clip.mp4" }]);
+    expect(callsTo(slot, "getPrVideo")).toMatchObject([{ path: "clip.mp4", side: "before" }]);
     await act(async () => {
       await slot.behavior.emitRealtime("review.drafts-updated", { threadId: "thr_1" });
     });
@@ -386,14 +386,14 @@ describe("PR raster review", () => {
     const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
     const value: ReviewResult = {
       ...recorded,
+      files: [{ patch: null, path: "logo.png", previousPath: null, status: "added" }],
       imageBasis,
-      files: [{ path: "logo.png", previousPath: null, status: "added", patch: null }],
     };
     const slot = renderTabWith(
       {
         getPrImage: () => ({
-          kind: "ready",
           content: "iVBORw0KGgoAAAAA",
+          kind: "ready",
           mime: "image/png",
           sizeBytes: 12,
         }),
@@ -424,21 +424,21 @@ describe("PR raster review", () => {
     let count = 0;
     const value: ReviewResult = {
       ...recorded,
+      files: [{ patch: null, path: "logo.png", previousPath: null, status: "added" }],
       imageBasis,
-      files: [{ path: "logo.png", previousPath: null, status: "added", patch: null }],
     };
     const slot = renderTabWith(
       {
+        getPrImage: () =>
+          new Promise((resolve) => {
+            finishImage = resolve;
+          }),
         getReview: () =>
           (count += 1) === 1
             ? value
             : new Promise((resolve) => {
                 finishReview = resolve;
               }),
-        getPrImage: () =>
-          new Promise((resolve) => {
-            finishImage = resolve;
-          }),
       },
       value,
     );
@@ -448,8 +448,8 @@ describe("PR raster review", () => {
     });
     await act(async () =>
       finishImage?.({
-        kind: "ready",
         content: "iVBORw0KGgoAAAAA",
+        kind: "ready",
         mime: "image/png",
         sizeBytes: 12,
       }),
@@ -463,7 +463,7 @@ describe("PR raster review", () => {
   });
   it("keeps SVG patches reviewable as text", async () => {
     const source = requireFixtureValue(recorded.files.find((file) => file.patch !== null));
-    const slot = renderTab({ ...recorded, imageBasis, files: [{ ...source, path: "icon.svg" }] });
+    const slot = renderTab({ ...recorded, files: [{ ...source, path: "icon.svg" }], imageBasis });
     await slot.findByTestId("file-diff");
     expect(callsTo(slot, "getPrImage")).toEqual([]);
     expect(slot.getByRole("checkbox", { name: "Viewed icon.svg" })).toBeTruthy();
@@ -486,7 +486,7 @@ describe("Files tab", () => {
 
     await slot.findByText("No pull request for this thread");
     expect(slot.inspection.rpcCalls).toEqual([
-      expect.objectContaining({ method: "getReview", input: { threadId: "thr_1" } }),
+      expect.objectContaining({ input: { threadId: "thr_1" }, method: "getReview" }),
     ]);
   });
 
@@ -545,7 +545,7 @@ describe("Files tab", () => {
     await vi.waitFor(() =>
       expect(slot.inspection.rpcCalls.filter(({ method }) => method === "getReview")).toEqual([
         expect.objectContaining({ input: { threadId: "thr_1" } }),
-        expect.objectContaining({ input: { threadId: "thr_1", fresh: true } }),
+        expect.objectContaining({ input: { fresh: true, threadId: "thr_1" } }),
       ]),
     );
   });
@@ -625,7 +625,7 @@ describe("Files tab viewed files", () => {
     expect(diffOf(slot, PR_REF).dataset.collapsed).toBe("false");
     await waitFor(() =>
       expect(callsTo(slot, "updateViewed")).toEqual([
-        { threadId: slot.threadId, set: markedIn(recorded.files, APP), remove: [] },
+        { remove: [], set: markedIn(recorded.files, APP), threadId: slot.threadId },
       ]),
     );
   });
@@ -640,7 +640,7 @@ describe("Files tab viewed files", () => {
     expect(diffOf(slot, APP).dataset.collapsed).toBe("false");
     await waitFor(() =>
       expect(callsTo(slot, "updateViewed")).toEqual([
-        { threadId: slot.threadId, set: {}, remove: [APP] },
+        { remove: [APP], set: {}, threadId: slot.threadId },
       ]),
     );
   });
@@ -744,7 +744,7 @@ describe("Files tab viewed files", () => {
     expect(diffOf(slot, APP).dataset.collapsed).toBe("false");
     await waitFor(() =>
       expect(callsTo(slot, "updateViewed")).toEqual([
-        { threadId: slot.threadId, set: {}, remove: [APP] },
+        { remove: [APP], set: {}, threadId: slot.threadId },
       ]),
     );
   });
@@ -799,11 +799,11 @@ describe("Files tab threads", () => {
     return {
       ...threaded,
       threads: {
+        outdated: threaded.threads.outdated.map(resolve),
         placed: threaded.threads.placed.map((placed) => ({
           ...placed,
           thread: resolve(placed.thread),
         })),
-        outdated: threaded.threads.outdated.map(resolve),
       },
     };
   }
@@ -836,7 +836,7 @@ describe("Files tab threads", () => {
 
     await slot.findAllByTestId("line-annotation");
     const annotation = requireFixtureValue(annotationWith(slot, OPEN_THREAD));
-    expect(annotation.dataset).toMatchObject({ side: "additions", line: "46" });
+    expect(annotation.dataset).toMatchObject({ line: "46", side: "additions" });
     expect(
       requireFixtureValue(annotation.closest("[data-testid=file-diff]")).getAttribute("data-path"),
     ).toBe(
@@ -904,7 +904,7 @@ describe("Files tab threads", () => {
     fireEvent.click(await slot.findByRole("checkbox", { name: "Show resolved" }));
 
     const collapsed = requireFixtureValue(annotationWith(slot, "Resolved"));
-    expect(collapsed.dataset).toMatchObject({ side: "additions", line: "46" });
+    expect(collapsed.dataset).toMatchObject({ line: "46", side: "additions" });
     expect(within(collapsed).queryByTestId("bb-markdown")).toBeNull();
     const toggle = within(collapsed).getByRole("button", { name: /a-bandziuk.*Resolved/ });
     fireEvent.click(toggle);
@@ -953,7 +953,7 @@ describe("Files tab threads", () => {
 describe("Files tab drafts", () => {
   const PLACED = "PRRT_kwDOHI7l-86jxula";
   const OUTDATED = "PRRT_kwDOHI7l-86jx0SN";
-  const draft = { body: "Renamed in abc123", updatedAt: 1, source: "agent" as const };
+  const draft = { body: "Renamed in abc123", source: "agent" as const, updatedAt: 1 };
 
   function withDraft(reviewThreadId: string): ReviewResult {
     return { ...threaded, drafts: { [reviewThreadId]: draft } };
@@ -962,8 +962,8 @@ describe("Files tab drafts", () => {
   async function findDraft(slot: ReturnType<typeof renderTab>) {
     const section = await slot.findByRole("region", { name: "Draft from agent" });
     return {
-      section,
       box: within(section).getByRole("textbox", { name: "Reply" }) as HTMLTextAreaElement,
+      section,
     };
   }
 
@@ -1059,7 +1059,7 @@ describe("Files tab drafts", () => {
     );
     expect(methods(slot)).toEqual(["getReview", "saveDraft", "reply", "getReview"]);
     expect(callsTo(slot, "reply")).toEqual([
-      { threadId: "thr_1", reviewThreadId: PLACED, body: "Renamed in def456", resolve: false },
+      { body: "Renamed in def456", resolve: false, reviewThreadId: PLACED, threadId: "thr_1" },
     ]);
   });
 
@@ -1077,7 +1077,7 @@ describe("Files tab drafts", () => {
       expect(slot.queryByRole("region", { name: "Draft from agent" })).toBeNull(),
     );
     expect(callsTo(slot, "reply")).toEqual([
-      { threadId: "thr_1", reviewThreadId: PLACED, body: "Renamed in abc123", resolve: true },
+      { body: "Renamed in abc123", resolve: true, reviewThreadId: PLACED, threadId: "thr_1" },
     ]);
   });
 
@@ -1095,7 +1095,7 @@ describe("Files tab drafts", () => {
     );
     expect((card.getByRole("textbox", { name: "Reply" }) as HTMLTextAreaElement).value).toBe("");
     await waitFor(() => expect(methods(slot)).toEqual(["getReview", "discardDraft", "getDrafts"]));
-    expect(callsTo(slot, "discardDraft")).toEqual([{ threadId: "thr_1", reviewThreadId: PLACED }]);
+    expect(callsTo(slot, "discardDraft")).toEqual([{ reviewThreadId: PLACED, threadId: "thr_1" }]);
   });
 
   it("does not announce a new summary after a discard", async () => {
@@ -1156,7 +1156,7 @@ describe("Files tab drafts", () => {
 
     await waitFor(() => expect(callsTo(slot, "saveDraft")).toHaveLength(1));
     expect(callsTo(slot, "saveDraft")).toEqual([
-      { threadId: "thr_1", reviewThreadId: PLACED, body: "Renamed in def456" },
+      { body: "Renamed in def456", reviewThreadId: PLACED, threadId: "thr_1" },
     ]);
   });
 
@@ -1169,7 +1169,7 @@ describe("Files tab drafts", () => {
 
     await waitFor(() =>
       expect(callsTo(slot, "saveDraft")).toEqual([
-        { threadId: "thr_1", reviewThreadId: PLACED, body: "Renamed in def456" },
+        { body: "Renamed in def456", reviewThreadId: PLACED, threadId: "thr_1" },
       ]),
     );
   });
@@ -1294,7 +1294,7 @@ describe("Files tab send to agent", () => {
 
   it("sends the selected threads of its own thread, then clears the selection", async () => {
     const slot = renderTabSending(
-      () => ({ kind: "sent", delivery: "sent", threadCount: 2 }),
+      () => ({ delivery: "sent", kind: "sent", threadCount: 2 }),
       threaded,
     );
     await selectTwo(slot);
@@ -1304,7 +1304,7 @@ describe("Files tab send to agent", () => {
     await waitFor(() => expect(slot.queryByRole("button", { name: /to agent/ })).toBeNull());
     expect(sendCalls(slot)).toEqual([
       expect.objectContaining({
-        input: { threadId: "thr_1", reviewThreadIds: [PLACED, OUTDATED] },
+        input: { reviewThreadIds: [PLACED, OUTDATED], threadId: "thr_1" },
       }),
     ]);
     expect(checkboxOf(slot, PLACED_TEXT).checked).toBe(false);
@@ -1313,7 +1313,7 @@ describe("Files tab send to agent", () => {
 
   it("says when the message waits for a busy agent", async () => {
     const slot = renderTabSending(
-      () => ({ kind: "sent", delivery: "queued", threadCount: 2 }),
+      () => ({ delivery: "queued", kind: "sent", threadCount: 2 }),
       threaded,
     );
     await selectTwo(slot);
@@ -1325,7 +1325,7 @@ describe("Files tab send to agent", () => {
 
   it("says how many threads were sent when some got resolved in the meantime", async () => {
     const slot = renderTabSending(
-      () => ({ kind: "sent", delivery: "sent", threadCount: 1 }),
+      () => ({ delivery: "sent", kind: "sent", threadCount: 1 }),
       threaded,
     );
     await selectTwo(slot);
@@ -1343,7 +1343,7 @@ describe("Files tab send to agent", () => {
 
     fireEvent.click(slot.getByRole("button", { name: "Send 1 to agent" }));
     fireEvent.click(outdatedCheckbox(slot));
-    await act(async () => finish({ kind: "sent", delivery: "sent", threadCount: 1 }));
+    await act(async () => finish({ delivery: "sent", kind: "sent", threadCount: 1 }));
 
     expect(outdatedCheckbox(slot).checked).toBe(true);
     expect(checkboxOf(slot, PLACED_TEXT).checked).toBe(false);
@@ -1452,10 +1452,10 @@ describe("Files tab thread actions", () => {
       ]),
     );
     expect(writeCalls(slot)[0].input).toEqual({
-      threadId: "thr_1",
-      reviewThreadId: PLACED,
       body: REPLY,
       resolve: false,
+      reviewThreadId: PLACED,
+      threadId: "thr_1",
     });
     expect((card.getByRole("textbox", { name: "Reply" }) as HTMLTextAreaElement).value).toBe("");
   });
@@ -1468,7 +1468,7 @@ describe("Files tab thread actions", () => {
     fireEvent.click(card.getByRole("button", { name: "Post + resolve" }));
 
     await waitFor(() => expect(writeCalls(slot)).toHaveLength(1));
-    expect(writeCalls(slot)[0].input).toMatchObject({ reviewThreadId: PLACED, resolve: true });
+    expect(writeCalls(slot)[0].input).toMatchObject({ resolve: true, reviewThreadId: PLACED });
   });
 
   it("shows the error and keeps the text when the post fails", async () => {
@@ -1561,7 +1561,7 @@ describe("Files tab thread actions", () => {
 
     await waitFor(() => expect(slot.queryByText(OPEN_THREAD, { exact: false })).toBeNull());
     expect(writeCalls(slot).map((call) => call.input)).toEqual([
-      { threadId: "thr_1", reviewThreadId: PLACED, resolved: true },
+      { resolved: true, reviewThreadId: PLACED, threadId: "thr_1" },
     ]);
   });
 
@@ -1596,7 +1596,7 @@ describe("Files tab thread actions", () => {
 
     await waitFor(() =>
       expect(writeCalls(slot).map((call) => call.input)).toEqual([
-        { threadId: "thr_1", reviewThreadId: PLACED, resolved: false },
+        { resolved: false, reviewThreadId: PLACED, threadId: "thr_1" },
       ]),
     );
   });
@@ -1718,15 +1718,15 @@ const APP_TSX = "plugins/github-insight/app.tsx";
 
 function commentDraft(id: string, overrides: Partial<ListedCommentDraft> = {}): ListedCommentDraft {
   return {
-    id,
-    path: APP_TSX,
-    side: "RIGHT",
-    line: 4,
-    startLine: null,
     body: "Name the slot id",
     commitOid: "def456",
-    updatedAt: 1,
+    id,
+    line: 4,
+    path: APP_TSX,
+    side: "RIGHT",
     source: "agent",
+    startLine: null,
+    updatedAt: 1,
     ...overrides,
   };
 }
@@ -1738,8 +1738,8 @@ function withCommentDrafts(...commentDrafts: ListedCommentDraft[]): ReviewResult
 async function findCommentDraft(slot: ReturnType<typeof renderTab>) {
   const card = await slot.findByRole("region", { name: "Pending comment" });
   return {
-    card,
     box: within(card).getByRole("textbox", { name: "Comment" }) as HTMLTextAreaElement,
+    card,
   };
 }
 
@@ -1750,7 +1750,7 @@ describe("Files tab comment drafts", () => {
     const { card, box } = await findCommentDraft(slot);
     expect(box.value).toBe("Name the slot id");
     const annotation = card.closest("[data-testid=line-annotation]") as HTMLElement;
-    expect(annotation.dataset).toMatchObject({ side: "additions", line: "4" });
+    expect(annotation.dataset).toMatchObject({ line: "4", side: "additions" });
     expect(
       requireFixtureValue(annotation.closest("[data-testid=file-diff]")).getAttribute("data-path"),
     ).toBe(APP_TSX);
@@ -1819,7 +1819,7 @@ describe("Files tab comment drafts", () => {
 
     await waitFor(() => expect(callsTo(slot, "saveCommentDraft")).toHaveLength(1));
     expect(callsTo(slot, "saveCommentDraft")).toEqual([
-      { threadId: "thr_1", draftId: "c1", body: "Name the panel id" },
+      { body: "Name the panel id", draftId: "c1", threadId: "thr_1" },
     ]);
   });
 
@@ -1832,7 +1832,7 @@ describe("Files tab comment drafts", () => {
 
     await waitFor(() =>
       expect(callsTo(slot, "saveCommentDraft")).toEqual([
-        { threadId: "thr_1", draftId: "c1", body: "Name the panel id" },
+        { body: "Name the panel id", draftId: "c1", threadId: "thr_1" },
       ]),
     );
   });
@@ -1861,7 +1861,7 @@ describe("Files tab comment drafts", () => {
     );
     await quietly();
     expect(slot.queryByRole("region", { name: "Pending comment" })).toBeNull();
-    expect(callsTo(slot, "deleteCommentDraft")).toEqual([{ threadId: "thr_1", draftId: "c1" }]);
+    expect(callsTo(slot, "deleteCommentDraft")).toEqual([{ draftId: "c1", threadId: "thr_1" }]);
   });
 
   it("removes the comment draft before the delete returns", async () => {
@@ -1920,7 +1920,7 @@ describe("Files tab new comments", () => {
     const { box } = await findCommentDraft(slot);
     await waitFor(() => expect(document.activeElement).toBe(box));
     expect(callsTo(slot, "createCommentDraft")).toEqual([
-      { threadId: "thr_1", path: APP_TSX, side: "RIGHT", line: 4 },
+      { line: 4, path: APP_TSX, side: "RIGHT", threadId: "thr_1" },
     ]);
   });
 
@@ -1935,7 +1935,7 @@ describe("Files tab new comments", () => {
     await clickAdd(slot, "additions");
     await slot.behavior.emitRealtime("review.drafts-updated", { threadId: "thr_1" });
     const { box } = await findCommentDraft(slot);
-    await act(async () => finishCreate({ kind: "created", draftId: "new1" }));
+    await act(async () => finishCreate({ draftId: "new1", kind: "created" }));
 
     await waitFor(() => expect(document.activeElement).toBe(box));
   });
@@ -1947,7 +1947,7 @@ describe("Files tab new comments", () => {
 
     await waitFor(() =>
       expect(callsTo(slot, "createCommentDraft")).toEqual([
-        { threadId: "thr_1", path: APP_TSX, side: "LEFT", line: 4 },
+        { line: 4, path: APP_TSX, side: "LEFT", threadId: "thr_1" },
       ]),
     );
   });
@@ -2026,12 +2026,12 @@ describe("Files tab new comment glow", () => {
     return {
       ...threaded,
       threads: {
+        outdated: threaded.threads.outdated,
         placed: threaded.threads.placed.map((placed) =>
           placed.thread.id === threadId
             ? { ...placed, thread: { ...placed.thread, resolved: true } }
             : placed,
         ),
-        outdated: threaded.threads.outdated,
       },
     };
   }
@@ -2051,8 +2051,8 @@ describe("Files tab new comment glow", () => {
         watchedComments.get(element)?.(
           [
             {
-              isIntersecting: true,
               intersectionRatio: 1,
+              isIntersecting: true,
               target: element,
             } as unknown as IntersectionObserverEntry,
           ],
@@ -2090,7 +2090,7 @@ describe("Files tab new comment glow", () => {
     expect(requireFixtureValue(commentOf(slot, REPLY)).classList).toContain("review-comment-new");
     await waitFor(() =>
       expect(callsTo(slot, "markCommentsSeen")).toEqual([
-        { threadId: `thr_glow_${threadCount}`, commentIds: [REPLY] },
+        { commentIds: [REPLY], threadId: `thr_glow_${threadCount}` },
       ]),
     );
   });
@@ -2143,7 +2143,7 @@ describe("Files tab new comment glow", () => {
 
     await waitFor(() =>
       expect(callsTo(slot, "markCommentsSeen")).toEqual([
-        { threadId: `thr_glow_${threadCount}`, commentIds: [FIRST, REPLY] },
+        { commentIds: [FIRST, REPLY], threadId: `thr_glow_${threadCount}` },
       ]),
     );
   });
@@ -2156,7 +2156,7 @@ describe("Files tab new comment glow", () => {
     slot.unmount();
 
     expect(callsTo(slot, "markCommentsSeen")).toEqual([
-      { threadId: `thr_glow_${threadCount}`, commentIds: [REPLY] },
+      { commentIds: [REPLY], threadId: `thr_glow_${threadCount}` },
     ]);
   });
 
@@ -2247,7 +2247,7 @@ describe("Files tab drafts on an older commit", () => {
 });
 
 describe("Files tab submit panel", () => {
-  const summary = { body: "Looks good overall", updatedAt: 5, source: "agent" as const };
+  const summary = { body: "Looks good overall", source: "agent" as const, updatedAt: 5 };
   const ownPr = { ...recorded, head: { ...recorded.head, viewerIsAuthor: true } };
   const merged = {
     ...withCommentDrafts(commentDraft("c1")),
@@ -2366,7 +2366,7 @@ describe("Files tab submit panel", () => {
 
     await waitFor(() =>
       expect(callsTo(slot, "saveSummaryDraft")).toEqual([
-        { threadId: "thr_1", body: "Looks good" },
+        { body: "Looks good", threadId: "thr_1" },
       ]),
     );
   });
@@ -2408,7 +2408,7 @@ describe("Files tab submit panel", () => {
       "getReview",
     ]);
     expect(callsTo(slot, "submitReview")).toEqual([
-      { threadId: "thr_1", event: "APPROVE", body: "Ship it" },
+      { body: "Ship it", event: "APPROVE", threadId: "thr_1" },
     ]);
     await waitFor(() => expect(signals).toEqual([{ threadId: "thr_1" }]));
     stopListening();
@@ -2541,7 +2541,7 @@ describe("Files tab viewer review", () => {
       ...recorded,
       head: {
         ...recorded.head,
-        viewerReview: { state, submittedAt: new Date().toISOString(), commitOid },
+        viewerReview: { commitOid, state, submittedAt: new Date().toISOString() },
       },
     } satisfies ReviewResult;
   }
@@ -2589,63 +2589,63 @@ describe("Files tab comment navigation", () => {
   const cardTop = (offset: number) => offset - FILE_HEADER_HEIGHT - 8;
   const PATCH = ["@@ -1,4 +1,4 @@", " a", "-b", "+c", " d", " e"].join("\n");
   const files: ReviewFile[] = ["a.ts", "b.ts", "c.ts"].map((path) => ({
+    patch: PATCH,
     path,
     previousPath: null,
     status: "modified",
-    patch: PATCH,
   }));
 
   function reviewThread(id: string, path: string, line: number, resolved = false): ReviewThread {
     return {
-      id,
-      resolved,
-      outdated: false,
-      path,
-      line,
-      originalLine: line,
-      side: "RIGHT",
       comments: [
         {
-          id: `${id}-c`,
           author: "alice",
           avatarUrl: null,
           body: `Comment ${id}`,
           createdAt: "2026-01-01T00:00:00Z",
-          url: "https://github.com/o/r/pull/1",
           diffHunk: "",
+          id: `${id}-c`,
+          url: "https://github.com/o/r/pull/1",
         },
       ],
       hasMoreComments: false,
+      id,
+      line,
+      originalLine: line,
+      outdated: false,
+      path,
+      resolved,
+      side: "RIGHT",
     };
   }
 
   function review(threads: ReviewThread[], drafts: ListedCommentDraft[] = []): ReviewResult {
     return {
-      kind: "ok",
-      files,
-      threads: placeThreads(files, threads),
-      drafts: {},
       ...noReviewDrafts,
       commentDrafts: drafts,
+      drafts: {},
+      files,
+      kind: "ok",
+      threads: placeThreads(files, threads),
     };
   }
 
   const standard = review(
     [reviewThread("t1", "a.ts", 2), reviewThread("t2", "c.ts", 1)],
-    [commentDraft("d1", { path: "a.ts", line: 3, body: "" })],
+    [commentDraft("d1", { body: "", line: 3, path: "a.ts" })],
   );
 
   function rect(top: number, height: number): DOMRect {
     return {
-      top,
       bottom: top + height,
       height,
       left: 0,
       right: 0,
+      toJSON() {},
+      top,
       width: 0,
       x: 0,
       y: top,
-      toJSON() {},
     };
   }
 
@@ -2737,13 +2737,13 @@ describe("Files tab comment navigation", () => {
     );
     return Object.assign(slot, {
       area,
-      stepper: () => within(slot.getByRole("group", { name: "Comment navigation" })),
       next: () => fireEvent.click(slot.getByRole("button", { name: "Next comment" })),
       previous: () => fireEvent.click(slot.getByRole("button", { name: "Previous comment" })),
       scrollTo(top: number) {
         area.scrollTop = top;
         fireEvent.scroll(area);
       },
+      stepper: () => within(slot.getByRole("group", { name: "Comment navigation" })),
     });
   }
 

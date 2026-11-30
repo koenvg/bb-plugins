@@ -6,7 +6,9 @@ export function usePropertyMenuFocus(open: boolean) {
   const focusFrame = useRef<number | null>(null);
   const contentRef = useCallback(
     (content: HTMLDivElement | null) => {
-      if (focusFrame.current !== null) cancelAnimationFrame(focusFrame.current);
+      if (focusFrame.current !== null) {
+        cancelAnimationFrame(focusFrame.current);
+      }
       focusFrame.current = null;
       if (content && open && isLastInputKeyboard()) {
         focusFrame.current = requestAnimationFrame(() => {
@@ -20,13 +22,19 @@ export function usePropertyMenuFocus(open: boolean) {
     [open],
   );
   const onOpenAutoFocus = (event: Event) => {
-    if (isLastInputKeyboard()) event.preventDefault();
+    if (isLastInputKeyboard()) {
+      event.preventDefault();
+    }
   };
   const onCloseAutoFocus = (event: Event) => {
-    if (!isLastInputKeyboard()) return;
+    if (!isLastInputKeyboard()) {
+      return;
+    }
     event.preventDefault();
     const trigger = triggerRef.current;
-    if (trigger?.isConnected && trigger.getClientRects().length) trigger.focus();
+    if (trigger?.isConnected && trigger.getClientRects().length) {
+      trigger.focus();
+    }
   };
   return { triggerRef, contentRef, onOpenAutoFocus, onCloseAutoFocus };
 }

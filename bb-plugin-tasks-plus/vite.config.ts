@@ -3,6 +3,7 @@ import tailwind from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { previewDocument } from "./tests/preview-document";
+
 export default defineConfig({
   plugins: [
     tailwind(),
@@ -21,9 +22,11 @@ export default defineConfig({
               response.end();
               return;
             }
-            if (!url.pathname.endsWith("cors.png"))
+            if (!url.pathname.endsWith("cors.png")) {
               response.setHeader("Access-Control-Allow-Origin", "*");
-            else response.removeHeader("Access-Control-Allow-Origin");
+            } else {
+              response.removeHeader("Access-Control-Allow-Origin");
+            }
             response.setHeader("Content-Type", "image/png");
             response.end(
               url.pathname.endsWith("broken.png")
@@ -32,8 +35,9 @@ export default defineConfig({
             );
             return;
           }
-          if (url.pathname !== "/api/v1/plugins/tasks-plus/http/attachments/download")
+          if (url.pathname !== "/api/v1/plugins/tasks-plus/http/attachments/download") {
             return next();
+          }
           const ids = url.searchParams.getAll("attachmentId");
           if (request.method !== "GET" || ids.length !== 1 || ids[0] !== previewDocument.id) {
             response.statusCode = 404;

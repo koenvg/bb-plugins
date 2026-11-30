@@ -5,15 +5,15 @@ import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 let restore = () => {};
 beforeEach(() => {
   const bounds = {
+    bottom: 240,
+    height: 240,
     left: 0,
+    right: 960,
+    toJSON() {},
     top: 0,
     width: 960,
-    height: 240,
-    right: 960,
-    bottom: 240,
     x: 0,
     y: 0,
-    toJSON() {},
   };
   const html = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(bounds);
   const svg = vi.spyOn(SVGElement.prototype, "getBoundingClientRect").mockReturnValue(bounds);

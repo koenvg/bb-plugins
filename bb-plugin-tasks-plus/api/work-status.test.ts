@@ -87,7 +87,9 @@ describe("read-only task work status", () => {
     const get = vi.fn((input: { threadId: string }) =>
       Promise.try(({ threadId }: { threadId: string }) => {
         const status = threadId.slice(4);
-        if (status === "unreadable") throw new Error("offline");
+        if (status === "unreadable") {
+          throw new Error("offline");
+        }
         return makeThreadResponse({
           id: threadId,
           title: `Current ${status}`,
@@ -96,7 +98,9 @@ describe("read-only task work status", () => {
       }, input),
     );
     const { harness, store, task, attach } = setup(get);
-    for (const status of [...Object.keys(statuses), "unreadable"]) attach(`thr_${status}`);
+    for (const status of [...Object.keys(statuses), "unreadable"]) {
+      attach(`thr_${status}`);
+    }
     const before = store.tasks.listTaskThreads(task.id);
     const result = (await harness.behavior.callRpc("listTaskWorkStatus", {
       taskIds: [task.id],
@@ -108,11 +112,12 @@ describe("read-only task work status", () => {
     };
     const threads = (result.byTaskId[task.id] ?? missingValue("Expected result.byTaskId[task.id]"))
       .threads;
-    for (const [status, execution] of Object.entries(statuses))
+    for (const [status, execution] of Object.entries(statuses)) {
       expect(threads.find((t) => t.threadId === `thr_${status}`)).toMatchObject({
         execution,
         title: `Current ${status}`,
       });
+    }
     expect(threads.find((t) => t.threadId === "thr_unreadable")).toMatchObject({
       execution: "unavailable",
       title: "thr_unreadable",
@@ -157,11 +162,11 @@ describe("read-only task work status", () => {
   });
 
   it("deduplicates threads across tasks and concurrent batches and caps all SDK reads at eight", async () => {
-    let active = 0,
-      peak = 0;
+    let active = 0;
+    let peak = 0;
     const releases: (() => void)[] = [];
     const get = vi.fn(async ({ threadId }: { threadId: string }) => {
-      peak = Math.max(peak, ++active);
+      peak = Math.max(peak, (active += 1));
       await (() => {
         const { promise, resolve, reject } = Promise.withResolvers<void>();
         try {
@@ -171,7 +176,7 @@ describe("read-only task work status", () => {
         }
         return promise;
       })();
-      active--;
+      active -= 1;
       return makeThreadResponse({ id: threadId, status: "active" });
     });
     const { bb, store, project, task, attach, harness } = setup(get);
@@ -179,7 +184,7 @@ describe("read-only task work status", () => {
       projectId: project.id,
       title: "Other",
     });
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 18; i += 1) {
       attach(`thr_${i}`);
       attach(`thr_${i}`, other.id);
     }
@@ -205,7 +210,9 @@ describe("read-only task work status", () => {
         })();
       };
       for await (const _ of (async function* () {
-        while (get.mock.calls.length < 18 || active) yield runStep();
+        while (get.mock.calls.length < 18 || active) {
+          yield runStep();
+        }
       })()) {
         continue;
       }
@@ -227,11 +234,14 @@ describe("read-only task work status", () => {
   it("distinguishes confirmed removal from generic lookup errors and never infers archive from either", async () => {
     const get = vi.fn((input: { threadId: string }) =>
       Promise.try(({ threadId }: { threadId: string }) => {
-        if (threadId === "thr_missing")
+        if (threadId === "thr_missing") {
           throw Object.assign(new Error("Thread missing"), {
             code: "thread_not_found",
           });
-        if (threadId === "thr_error") throw new Error("not found");
+        }
+        if (threadId === "thr_error") {
+          throw new Error("not found");
+        }
         return makeThreadResponse({
           id: threadId,
           status: "error",
@@ -287,8 +297,11 @@ describe("read-only task work status", () => {
           status: "idle",
           archivedAt: 1,
         });
-        if (threadId === "thr_unknown_existence") Reflect.deleteProperty(thread, "deletedAt");
-        else Reflect.deleteProperty(thread, "archivedAt");
+        if (threadId === "thr_unknown_existence") {
+          Reflect.deleteProperty(thread, "deletedAt");
+        } else {
+          Reflect.deleteProperty(thread, "archivedAt");
+        }
         return thread;
       }, input),
     );
@@ -497,11 +510,11 @@ describe("read-only task work status", () => {
   });
 
   it("shares one global eight-read budget across independent refresh sessions", async () => {
-    let active = 0,
-      peak = 0;
+    let active = 0;
+    let peak = 0;
     const releases: (() => void)[] = [];
     const get = vi.fn(async ({ threadId }: { threadId: string }) => {
-      peak = Math.max(peak, ++active);
+      peak = Math.max(peak, (active += 1));
       await (() => {
         const { promise, resolve, reject } = Promise.withResolvers<void>();
         try {
@@ -511,11 +524,13 @@ describe("read-only task work status", () => {
         }
         return promise;
       })();
-      active--;
+      active -= 1;
       return makeThreadResponse({ id: threadId, status: "active" });
     });
     const { harness, task, attach } = setup(get);
-    for (let i = 0; i < 12; i++) attach(`thr_${i}`);
+    for (let i = 0; i < 12; i += 1) {
+      attach(`thr_${i}`);
+    }
     try {
       const requests = [0, 1].map((i) =>
         harness.behavior.callRpc("listTaskWorkStatus", {
@@ -538,7 +553,9 @@ describe("read-only task work status", () => {
           })();
         };
         for await (const _ of (async function* () {
-          while (get.mock.calls.length < 24 || active) yield runStep();
+          while (get.mock.calls.length < 24 || active) {
+            yield runStep();
+          }
         })()) {
           continue;
         }

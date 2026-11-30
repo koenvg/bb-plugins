@@ -1,7 +1,8 @@
 import { fail as missingValue } from "node:assert/strict";
 import { describe, expect, it } from "vitest";
 import { project, thread } from "./fixtures";
-import { visibleItems, type ListOptions } from "./list-model";
+import { visibleItems } from "./list-model";
+import type { ListOptions } from "./list-model";
 import type { PrSummary } from "./pr-insight";
 import { tabFor, threadsWithActiveDescendant } from "./tabs";
 

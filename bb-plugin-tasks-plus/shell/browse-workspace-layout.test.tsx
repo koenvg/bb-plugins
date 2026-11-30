@@ -20,7 +20,9 @@ registerWorkspaceTestLifecycle();
 // This is not an installed-host or hydrated browser fixture.
 function capture(slot: ReturnType<typeof setup>, width: number, pane: string) {
   const directory = process.env.TASKS_LAYOUT_CAPTURE;
-  if (!directory) return;
+  if (!directory) {
+    return;
+  }
   mkdirSync(directory, { recursive: true });
   writeFileSync(join(directory, `panel-${width}-${pane}.html`), slot.container.innerHTML);
   writeFileSync(

@@ -7,7 +7,7 @@ for (const [width, theme] of [
 ] as const) {
   test(`reader ${width}-${theme}`, async ({ page, pageErrors }, info) => {
     const source = await sourceText("report");
-    await page.setViewportSize({ width: Math.max(width, 1100), height: 1000 });
+    await page.setViewportSize({ height: 1000, width: Math.max(width, 1100) });
     await page.goto(`/?width=${width}&theme=${theme}`);
     await page.getByRole("heading", { name: "Reading a workspace document" }).waitFor();
     const geometry = await page.locator(".markdown-reader").evaluate((e) => {
@@ -28,18 +28,18 @@ for (const [width, theme] of [
         throw new Error('Missing browser fixture value: e.querySelector(".mr-content")');
       }
       return {
-        width: e.clientWidth,
-        scrollWidth: e.scrollWidth,
-        proseWidth: prose.clientWidth,
-        fontSize: ps.fontSize,
-        lineHeight: ps.lineHeight,
-        contentPadding: getComputedStyle(element2).padding,
-        toolbarHeight: toolbar.clientHeight,
         buttonsInside: Array.from(toolbar.querySelectorAll("button")).every((b) => {
           const r = b.getBoundingClientRect();
           const t = toolbar.getBoundingClientRect();
           return r.left >= t.left && r.right <= t.right && r.top >= t.top && r.bottom <= t.bottom;
         }),
+        contentPadding: getComputedStyle(element2).padding,
+        fontSize: ps.fontSize,
+        lineHeight: ps.lineHeight,
+        proseWidth: prose.clientWidth,
+        scrollWidth: e.scrollWidth,
+        toolbarHeight: toolbar.clientHeight,
+        width: e.clientWidth,
       };
     });
     expect(geometry.width).toBe(width);
@@ -63,7 +63,7 @@ for (const [width, theme] of [
       ).toBe(true);
     }
     const screenshot = await capture(page, info, `reader-${width}-${theme}`);
-    await page.getByRole("button", { name: "Raw", exact: true }).focus();
+    await page.getByRole("button", { exact: true, name: "Raw" }).focus();
     await page.keyboard.press("Enter");
     const raw = page.getByLabel("Raw Markdown", { exact: true });
     expect(await raw.textContent()).toBe(source);
@@ -80,12 +80,12 @@ for (const [width, theme] of [
     expect(
       await page.locator(".fixture-outside p").evaluate((e) => getComputedStyle(e).marginTop),
     ).toBe("0px");
-    await page.getByRole("button", { name: "Preview", exact: true }).focus();
+    await page.getByRole("button", { exact: true, name: "Preview" }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "Reading a workspace document" })).toBeVisible();
     expect(
       await page
-        .getByRole("button", { name: "Preview", exact: true })
+        .getByRole("button", { exact: true, name: "Preview" })
         .evaluate((e) => e.matches(":focus-visible")),
     ).toBe(true);
     await page.locator(".markdown-reader").evaluate((e) => {
@@ -93,14 +93,14 @@ for (const [width, theme] of [
     });
     await expect(page.getByRole("button", { name: "Open in BB preview" })).toHaveCount(0);
     await results(info, {
-      theme,
-      geometry,
       browserErrors: pageErrors,
-      rawExact: true,
+      geometry,
       keyboard: true,
-      readyOriginalAbsent: true,
       localOverflow: true,
+      rawExact: true,
+      readyOriginalAbsent: true,
       screenshot,
+      theme,
     });
   });
 }

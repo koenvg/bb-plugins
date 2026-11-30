@@ -24,7 +24,9 @@ interface ParsedStorage {
 function readStorage(): ParsedStorage | null {
   try {
     const raw = window.localStorage.getItem(VIEW_PREFERENCE_STORAGE_KEY);
-    if (raw === null) return null;
+    if (raw === null) {
+      return null;
+    }
     const parsed: unknown = JSON.parse(raw);
     if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
       return null;
@@ -32,7 +34,9 @@ function readStorage(): ParsedStorage | null {
     const record = parsed as Record<string, unknown>;
     const version =
       typeof record.version === "number" && Number.isFinite(record.version) ? record.version : null;
-    if (version !== null && version < VIEW_PREFERENCE_VERSION) return null;
+    if (version !== null && version < VIEW_PREFERENCE_VERSION) {
+      return null;
+    }
     const projects =
       record.projects !== null &&
       typeof record.projects === "object" &&
@@ -51,18 +55,24 @@ function readStorage(): ParsedStorage | null {
 
 export function loadViewMode(projectId: string): TaskViewMode {
   const document = readStorage();
-  if (document === null) return DEFAULT_VIEW_MODE;
+  if (document === null) {
+    return DEFAULT_VIEW_MODE;
+  }
   return asViewMode(document.projects[projectId]) ?? document.lastUsed ?? DEFAULT_VIEW_MODE;
 }
 
 export function storeViewMode(projectId: string, view: TaskViewMode): void {
   try {
     const existing = readStorage();
-    if (existing?.isFutureVersion) return;
+    if (existing?.isFutureVersion) {
+      return;
+    }
     const projects: Record<string, TaskViewMode> = {};
     for (const [id, value] of Object.entries(existing?.projects ?? {})) {
       const mode = asViewMode(value);
-      if (mode !== null) projects[id] = mode;
+      if (mode !== null) {
+        projects[id] = mode;
+      }
     }
     projects[projectId] = view;
     const document: StoredDocumentV1 = {

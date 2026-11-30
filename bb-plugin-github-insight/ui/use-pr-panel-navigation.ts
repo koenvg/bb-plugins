@@ -6,7 +6,7 @@ import { postIntent } from "./command-intents";
 
 export function openPrOverview(panel: ExperimentalPanelController, threadId: string): boolean {
   const opened = panel.openTab({
-    tab: { id: "pr", context: { kind: "thread" }, availability: "action" },
+    tab: { availability: "action", context: { kind: "thread" }, id: "pr" },
   });
   if (opened) {
     postIntent(threadId, "pr", "show-overview");

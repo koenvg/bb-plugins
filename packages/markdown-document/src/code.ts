@@ -9,8 +9,9 @@ import python from "refractor/python";
 import { visit } from "unist-util-visit";
 import type { ElementContent, Root } from "hast";
 
-for (const grammar of [markup, css, javascript, typescript, json, bash, python])
+for (const grammar of [markup, css, javascript, typescript, json, bash, python]) {
   refractor.register(grammar);
+}
 
 const languages: Readonly<Record<string, string>> = {
   markup: "markup",
@@ -37,11 +38,16 @@ type PassiveTokens = Readonly<{ nodes: ElementContent[]; text: string }>;
 function passiveTokens(input: unknown): PassiveTokens {
   let remaining = MAX_TOKEN_NODES;
   function parse(nodes: unknown, depth: number): PassiveTokens {
-    if (!Array.isArray(nodes) || depth > MAX_TOKEN_DEPTH) throw new Error("Invalid token tree");
+    if (!Array.isArray(nodes) || depth > MAX_TOKEN_DEPTH) {
+      throw new Error("Invalid token tree");
+    }
     let text = "";
     const safe: ElementContent[] = [];
     for (const node of nodes) {
-      if (--remaining < 0 || !node || typeof node !== "object") throw new Error("Invalid token");
+      remaining -= 1;
+      if (remaining < 0 || !node || typeof node !== "object") {
+        throw new Error("Invalid token");
+      }
       if (node.type === "text" && typeof node.value === "string") {
         text += node.value;
         safe.push({ type: "text", value: node.value });
@@ -71,21 +77,31 @@ function passiveTokens(input: unknown): PassiveTokens {
 export function boundedCode() {
   return (tree: Root) => {
     visit(tree, "element", (node) => {
-      if (node.tagName !== "pre" || node.children.length !== 1) return;
+      if (node.tagName !== "pre" || node.children.length !== 1) {
+        return;
+      }
       const code = node.children[0];
-      if (code?.type !== "element" || code.tagName !== "code" || code.children.length !== 1) return;
+      if (code?.type !== "element" || code.tagName !== "code" || code.children.length !== 1) {
+        return;
+      }
       const value = code.children[0];
-      if (value?.type !== "text") return;
+      if (value?.type !== "text") {
+        return;
+      }
       const classes = code.properties.className;
       const label = Array.isArray(classes)
         ? classes.find((c) => typeof c === "string" && c.startsWith("language-"))
         : null;
       const name = typeof label === "string" ? label.slice(9).toLowerCase() : "";
       const language = Object.hasOwn(languages, name) ? languages[name] : undefined;
-      if (!language || encoder.encode(value.value).byteLength > MAX_CODE_BYTES) return;
+      if (!language || encoder.encode(value.value).byteLength > MAX_CODE_BYTES) {
+        return;
+      }
       try {
         const tokens = passiveTokens(refractor.highlight(value.value, language).children);
-        if (tokens.text === value.value) code.children = tokens.nodes;
+        if (tokens.text === value.value) {
+          code.children = tokens.nodes;
+        }
       } catch {
         return;
       }

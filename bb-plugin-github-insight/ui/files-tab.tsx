@@ -51,7 +51,7 @@ function useReview(threadId: string) {
   const rpc = useRpc<typeof rpcContract>();
   const fetchReview = useCallback(
     (id: string, mode: LoadMode) =>
-      rpc.call("getReview", mode === "refresh" ? { threadId: id, fresh: true } : { threadId: id }),
+      rpc.call("getReview", mode === "refresh" ? { fresh: true, threadId: id } : { threadId: id }),
     [rpc],
   );
   const state = useThreadResult(threadId, fetchReview, reviewSnapshots.get);
@@ -155,7 +155,7 @@ function useReviewCommands(
         : { direction: stepRequested, onHandled: () => setStepRequested(null) },
     [stepRequested],
   );
-  return { submit, commentStep };
+  return { commentStep, submit };
 }
 
 interface FilesTabProps {
@@ -323,12 +323,12 @@ const ReviewContent = ({
   const stops = useMemo(
     () =>
       commentStops({
-        files,
-        threads,
-        olderDrafts: draftsByCommit.older,
         drafts: draftsByCommit.atHead,
-        showResolved,
+        files,
+        olderDrafts: draftsByCommit.older,
         revealedThreadIds: newCommentHolders.threadIds,
+        showResolved,
+        threads,
       }),
     [files, threads, draftsByCommit, showResolved, newCommentHolders],
   );
@@ -417,10 +417,10 @@ const ReviewContent = ({
                     key={file.path}
                     file={file}
                     image={{
-                      threadId,
-                      basis: imageBasis,
                       active: imagesActive,
+                      basis: imageBasis,
                       generation: imageGeneration,
+                      threadId,
                     }}
                     threads={placedByPath.get(file.path) ?? NO_THREADS}
                     commentDrafts={draftsByPath.get(file.path) ?? NO_COMMENT_DRAFTS}
@@ -460,18 +460,18 @@ function useSendToAgent(threadId: string, onSent: (reviewThreadIds: readonly str
     setOutcome(null);
     let result: SendToAgentResult;
     try {
-      result = await rpc.call("sendToAgent", { threadId, reviewThreadIds: [...reviewThreadIds] });
+      result = await rpc.call("sendToAgent", { reviewThreadIds: [...reviewThreadIds], threadId });
     } catch (error) {
       result = { kind: "error", message: error instanceof Error ? error.message : String(error) };
     }
     if (result.kind === "sent") {
       onSent(reviewThreadIds);
     }
-    setOutcome({ result, requested: reviewThreadIds.length });
+    setOutcome({ requested: reviewThreadIds.length, result });
     setSending(false);
   }
 
-  return { sending, outcome, send };
+  return { outcome, send, sending };
 }
 
 function sentText(result: Extract<SendToAgentResult, { kind: "sent" }>, requested: number): string {

@@ -140,7 +140,9 @@ if (command === "bun" && args[0] === "add") {
           timeout: 10_000,
         },
       );
-      if (result.error) throw result.error;
+      if (result.error) {
+        throw result.error;
+      }
       return result;
     },
     read(name) {
@@ -208,7 +210,9 @@ for (const [name, options, expected] of [
     assert.equal(f.read("sdk-lookup.stdout"), JSON.stringify(options.latestSdk ?? "0.6.90") + "\n");
     assert.equal(f.read("sdk-lookup.stderr"), "registry diagnostic\n");
     assert.equal(f.read("sdk-lookup-exit.txt"), `${options.lookupExit ?? 0}\n`);
-    if (expected.status !== "matched") assert.match(lookup.stdout, /::warning::/);
+    if (expected.status !== "matched") {
+      assert.match(lookup.stdout, /::warning::/);
+    }
     assert.equal(f.run(checks).status, 0);
     assert.equal(f.read("exits.tsv"), passingExits);
     assert.deepEqual(f.trace(), [
@@ -264,7 +268,7 @@ test("official check and full tests remain blocking and all checks aggregate", (
   assert.deepEqual(f.trace().slice(-5), checkTrace);
   f.env.CHECKS_OUTCOME = "failure";
   f.env.ADVISORY_OUTCOME = "skipped";
-  assert.equal(summary.if, "${{ always() }}");
+  assert.equal(summary.if, `\${{ always() }}`);
   assert.equal(f.run(summary).status, 0);
   assert.match(f.actionSummary(), /\| Candidate checks \| failure \|/);
   assert.match(f.actionSummary(), /\| official-types \| 44 \|/);

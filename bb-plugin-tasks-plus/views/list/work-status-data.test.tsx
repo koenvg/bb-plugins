@@ -100,7 +100,7 @@ describe("visible work status loading", () => {
       {
         rpc: {
           listTaskWorkStatus: () => {
-            calls++;
+            calls += 1;
             return result([ID], calls === 1 ? "working" : "idle");
           },
         },
@@ -199,7 +199,7 @@ describe("visible work status loading", () => {
       {
         rpc: {
           listTaskWorkStatus: () => {
-            calls++;
+            calls += 1;
             {
               const { promise, resolve, reject } =
                 Promise.withResolvers<ReturnType<typeof result>>();
@@ -246,7 +246,9 @@ describe("visible work status loading", () => {
       {
         rpc: {
           listTaskWorkStatus: () => {
-            if (fail) throw new Error("offline");
+            if (fail) {
+              throw new Error("offline");
+            }
             const value = result([ID]);
             (
               (value.byTaskId[ID] ?? missingValue("Expected value.byTaskId[ID]")).threads[0] ??
@@ -319,17 +321,21 @@ describe("visible work status loading", () => {
         step: string;
       };
       expect(session.step).toBe("start");
-      if (reason === "unmount") slot.lifecycle.unmount();
-      else if (reason === "membership change")
+      if (reason === "unmount") {
+        slot.lifecycle.unmount();
+      } else if (reason === "membership change") {
         slot.lifecycle.rerender(<Root ids={[OTHER]} scope="all" />);
-      else slot.lifecycle.rerender(<Root ids={[OTHER]} scope="project" />);
+      } else {
+        slot.lifecycle.rerender(<Root ids={[OTHER]} scope="project" />);
+      }
       await act(() => Promise.try(() => release(result(ids.slice(0, 500), "failed"))));
       expect(calls[1]).toEqual({
         taskIds: [],
         refresh: { id: session.id, step: "finish" },
       });
-      if (reason === "unmount") expect(calls).toHaveLength(2);
-      else {
+      if (reason === "unmount") {
+        expect(calls).toHaveLength(2);
+      } else {
         expect(calls[2]).toEqual({ taskIds: [OTHER] });
         expect(
           (slot.container.querySelector("output") ?? missingValue("Expected a non-null value"))
@@ -367,7 +373,10 @@ describe("visible work status loading", () => {
       {
         rpc: {
           listTaskWorkStatus: () => {
-            if (++calls > 1) throw new Error("offline");
+            calls += 1;
+            if (calls > 1) {
+              throw new Error("offline");
+            }
             return { byTaskId: { [ID]: known } };
           },
         },

@@ -5,12 +5,12 @@ import {
   DEFAULT_LIST_PREFERENCE,
   LIST_PREFERENCE_STORAGE_KEY,
   LIST_PREFERENCE_VERSION,
-  type ListPreference,
   listPreferenceScope,
   loadListPreference,
   sanitizeListPreference,
   storeListPreference,
 } from "./list-preference.js";
+import type { ListPreference } from "./list-preference.js";
 
 beforeEach(() => {
   window.localStorage.clear();

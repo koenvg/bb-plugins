@@ -13,25 +13,25 @@ export const targetSchema = z
     path: z.string().min(1).max(4096),
     source: z
       .object({
-        kind: z.enum(["workspace", "host", "thread-storage"]),
-        threadId: id.nullable(),
         environmentId: id.nullable(),
-        projectId: id.nullable(),
         experimental_hostId: id.optional(),
+        kind: z.enum(["workspace", "host", "thread-storage"]),
+        projectId: id.nullable(),
+        threadId: id.nullable(),
       })
       .strict(),
   })
   .strict();
 export type ReaderTarget = z.infer<typeof targetSchema>;
 const snapshotSchema = z.object({
-  text: z.string(),
+  documentDirectory: z.string(),
+  documentPath: z.string(),
+  hostId: z.string(),
+  rootPath: z.string(),
   sha256: z.string(),
   sizeBytes: z.number(),
   target: targetSchema,
-  hostId: z.string(),
-  rootPath: z.string(),
-  documentPath: z.string(),
-  documentDirectory: z.string(),
+  text: z.string(),
 });
 export const readResultSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("ready"), snapshot: snapshotSchema }),
@@ -73,36 +73,36 @@ export interface SourceReader {
 }
 export const destinationsInputSchema = z
   .object({
-    target: targetSchema,
     requests: z
       .array(
-        z.object({ url: z.string().max(MAX_DESTINATION_URL_LENGTH), image: z.boolean() }).strict(),
+        z.object({ image: z.boolean(), url: z.string().max(MAX_DESTINATION_URL_LENGTH) }).strict(),
       )
       .max(MAX_DESTINATIONS),
+    target: targetSchema,
   })
   .strict();
 const fileTargetSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("workspace"), environmentId: id, path: z.string() }),
-  z.object({ kind: z.literal("host"), hostId: id, path: z.string() }),
-  z.object({ kind: z.literal("thread-storage"), threadId: id, path: z.string() }),
+  z.object({ environmentId: id, kind: z.literal("workspace"), path: z.string() }),
+  z.object({ hostId: id, kind: z.literal("host"), path: z.string() }),
+  z.object({ kind: z.literal("thread-storage"), path: z.string(), threadId: id }),
 ]);
 export const destinationsResultSchema = z.object({
-  identity: z
-    .object({ hostId: z.string(), rootPath: z.string(), documentPath: z.string() })
-    .nullable(),
   destinations: z.array(
     z.discriminatedUnion("kind", [
-      z.object({ kind: z.literal("fragment"), fragment: z.string() }),
-      z.object({ kind: z.literal("local-file"), target: fileTargetSchema, hostId: z.string() }),
+      z.object({ fragment: z.string(), kind: z.literal("fragment") }),
+      z.object({ hostId: z.string(), kind: z.literal("local-file"), target: fileTargetSchema }),
       z.object({ kind: z.literal("external-url"), url: z.string() }),
       z.object({
         kind: z.literal("image"),
-        url: z.string(),
         remote: z.boolean(),
+        url: z.string(),
       }),
       z.object({ kind: z.literal("rejected"), reason: z.string() }),
     ]),
   ),
+  identity: z
+    .object({ documentPath: z.string(), hostId: z.string(), rootPath: z.string() })
+    .nullable(),
 });
 
 function hostPaths(path: string) {
@@ -170,7 +170,7 @@ async function resolveSource(adapter: SourceAdapter, target: ReaderTarget) {
     if (environment.status !== "ready" || !environment.path) {
       throw new Error("The workspace is not ready or has no readable root.");
     }
-    return { hostId: environment.hostId, root: environment.path, environmentId };
+    return { environmentId, hostId: environment.hostId, root: environment.path };
   }
   if (kind === "host") {
     if (threadId || projectId) {
@@ -228,12 +228,12 @@ async function documentLocation(
   if (relative === ".." || relative.startsWith(`..${paths.sep}`) || paths.isAbsolute(relative)) {
     throw new Error("The document is outside the source root.");
   }
-  return { target, hostId, rootPath, documentPath, ...identity };
+  return { documentPath, hostId, rootPath, target, ...identity };
 }
 async function readAt(adapter: SourceAdapter, target: ReaderTarget) {
   const location = await documentLocation(adapter, target);
   const { hostId, rootPath, documentPath } = location;
-  return { location, file: await adapter.read({ hostId, rootPath, path: documentPath }) };
+  return { file: await adapter.read({ hostId, path: documentPath, rootPath }), location };
 }
 function isMissingFile(cause: unknown) {
   return (cause as { status?: unknown } | null)?.status === 404;
@@ -262,7 +262,7 @@ async function findByName(adapter: SourceAdapter, target: ReaderTarget, cause: u
   }
   const { hostId, rootPath } = await documentLocation(adapter, target);
   const matches = await adapter
-    .findByName({ hostId, rootPath, name: target.path })
+    .findByName({ hostId, name: target.path, rootPath })
     .catch((): string[] => []);
   if (matches.length === 0 || matches.includes(target.path)) {
     throw cause;
@@ -277,6 +277,26 @@ async function findByName(adapter: SourceAdapter, target: ReaderTarget, cause: u
 
 export function createSourceReader(adapter: SourceAdapter): SourceReader {
   return {
+    async destinations(input) {
+      const { target, requests } = destinationsInputSchema.parse(input);
+      let location: DocumentLocation;
+      try {
+        location = await documentLocation(adapter, target);
+      } catch {
+        return {
+          destinations: requests.map(() => ({
+            kind: "rejected",
+            reason: "The document source is unavailable. Refresh to retry.",
+          })),
+          identity: null,
+        };
+      }
+      const { hostId, rootPath, documentPath } = location;
+      return {
+        destinations: await resolveDestinations(location, requests, adapter.imageUrl),
+        identity: { documentPath, hostId, rootPath },
+      };
+    },
     async read(input) {
       const parsed = targetSchema.safeParse(input);
       if (!parsed.success) {
@@ -326,14 +346,14 @@ export function createSourceReader(adapter: SourceAdapter): SourceReader {
         return {
           kind: "ready",
           snapshot: Object.freeze({
-            text: file.content,
+            documentDirectory: paths.dirname(documentPath),
+            documentPath,
+            hostId,
+            rootPath,
             sha256: file.sha256,
             sizeBytes: file.sizeBytes,
             target,
-            hostId,
-            rootPath,
-            documentPath,
-            documentDirectory: paths.dirname(documentPath),
+            text: file.content,
           }),
         };
       } catch (error) {
@@ -345,26 +365,6 @@ export function createSourceReader(adapter: SourceAdapter): SourceReader {
               : "Could not read this file. Use BB preview.",
         };
       }
-    },
-    async destinations(input) {
-      const { target, requests } = destinationsInputSchema.parse(input);
-      let location: DocumentLocation;
-      try {
-        location = await documentLocation(adapter, target);
-      } catch {
-        return {
-          identity: null,
-          destinations: requests.map(() => ({
-            kind: "rejected",
-            reason: "The document source is unavailable. Refresh to retry.",
-          })),
-        };
-      }
-      const { hostId, rootPath, documentPath } = location;
-      return {
-        identity: { hostId, rootPath, documentPath },
-        destinations: await resolveDestinations(location, requests, adapter.imageUrl),
-      };
     },
   };
 }

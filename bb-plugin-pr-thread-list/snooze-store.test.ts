@@ -6,7 +6,9 @@ import { rpcContract } from "./contract";
 
 const open = () => {
   const db = new Database(":memory:");
-  for (const migration of SNOOZE_MIGRATIONS) db.exec(migration);
+  for (const migration of SNOOZE_MIGRATIONS) {
+    db.exec(migration);
+  }
   return db;
 };
 
@@ -73,7 +75,9 @@ describe("group membership migration", () => {
         "INSERT INTO snoozes (thread_id, wake_at, snoozed_at) VALUES (?, ?, ?)",
       );
       oldInsert.run("old", 2_000, 1_000);
-      for (const migration of SNOOZE_MIGRATIONS.slice(1)) db.exec(migration);
+      for (const migration of SNOOZE_MIGRATIONS.slice(1)) {
+        db.exec(migration);
+      }
       const store = createSnoozeStore(db);
       const oldGroup = store.snapshot().groups.old;
       oldInsert.run("rollback", 2_000, 1_000);

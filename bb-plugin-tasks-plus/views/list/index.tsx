@@ -11,7 +11,8 @@ import { EMPTY_FILTERS, ListFilterBar } from "./filter-bar.js";
 import { StatusIcon } from "./icons.js";
 import { localIsoDate, STATUS_LABELS } from "./lib.js";
 import { BoundTaskRow } from "./row.js";
-import { useSelectionTree, type SelectionUnavailable } from "./selection-tree.js";
+import { useSelectionTree } from "./selection-tree.js";
+import type { SelectionUnavailable } from "./selection-tree.js";
 import { useListData } from "./use-list-data.js";
 import { useListControls } from "./use-list-controls.js";
 import { ThreadActivitySummary } from "./thread-summary.js";
@@ -220,7 +221,7 @@ export const ListView = memo(function ListView({
                   {renderRow(entry.task, {
                     dimmed: entry.dimmed,
                     expanded: isExpanded,
-                    entry: entry,
+                    entry,
                   })}
                   {isExpanded
                     ? entry.children.map((child) => renderRow(child, { depth: 1 }))

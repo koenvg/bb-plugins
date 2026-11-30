@@ -6,14 +6,14 @@ const png = raster(1200, 600, [100, 130, 150]);
 const cases = [
   ...[390, 760, 1440].flatMap((width) =>
     ["light", "dark"].map((theme) => ({
-      width,
+      name: `${width}-${theme}`,
       theme,
       viewport: width,
-      name: `${width}-${theme}`,
+      width,
     })),
   ),
-  { width: 760, theme: "custom", viewport: 760, name: "760-custom" },
-  { width: 390, theme: "light", viewport: 1440, name: "narrow-in-wide" },
+  { name: "760-custom", theme: "custom", viewport: 760, width: 760 },
+  { name: "narrow-in-wide", theme: "light", viewport: 1440, width: 390 },
 ];
 const assertContrast = (contrast: ReturnType<typeof measureContrast>) => {
   expect(contrast.body.ratio).toBeGreaterThanOrEqual(4.5);
@@ -22,11 +22,11 @@ const assertContrast = (contrast: ReturnType<typeof measureContrast>) => {
 
 for (const { width, theme, viewport, name } of cases) {
   test(`presentation ${name}`, async ({ page }, info) => {
-    await page.setViewportSize({ width: viewport, height: 1000 });
+    await page.setViewportSize({ height: 1000, width: viewport });
     const evidence = {
-      pageErrors: [] as string[],
       consoleErrors: [] as string[],
       failedRequests: [] as string[],
+      pageErrors: [] as string[],
       responseCounts: {} as Record<string, number>,
     };
     page.on("pageerror", (error) => {
@@ -49,12 +49,12 @@ for (const { width, theme, viewport, name } of cases) {
       evidence.responseCounts[key] = (evidence.responseCounts[key] ?? 0) + 1;
     });
     await page.route("https://fixture.invalid/diagram.png", (route) =>
-      route.fulfill({ status: 200, contentType: "image/png", body: png }),
+      route.fulfill({ body: png, contentType: "image/png", status: 200 }),
     );
     try {
       const sentinel = name === "narrow-in-wide" ? "&sentinel=1" : "";
       await page.goto(`/tests/presentation-preview.html?width=${width}&theme=${theme}${sentinel}`);
-      const reader = page.getByRole("region", { name: "Markdown Reader", exact: true });
+      const reader = page.getByRole("region", { exact: true, name: "Markdown Reader" });
       await page.getByRole("heading", { level: 1 }).waitFor();
       await page.waitForFunction("document.querySelector('.mr-prose img')?.naturalWidth === 1200");
       const outlineMode = width > 1080 ? "aside" : "inline";
@@ -129,25 +129,25 @@ for (const { width, theme, viewport, name } of cases) {
           ),
         ).toBe(true);
         expect(await page.locator(".mr-prose").textContent()).toBe(previewText);
-        await expect(page.getByRole("button", { name: "Preview", exact: true })).toHaveAttribute(
+        await expect(page.getByRole("button", { exact: true, name: "Preview" })).toHaveAttribute(
           "aria-pressed",
           "true",
         );
-        await expect(page.getByRole("button", { name: "Outline", exact: true })).toHaveAttribute(
+        await expect(page.getByRole("button", { exact: true, name: "Outline" })).toHaveAttribute(
           "aria-pressed",
           "true",
         );
         const measured = await page.evaluate(measureContrast);
         assertContrast(measured);
         liveContrasts.push({
-          theme: changedTheme,
           body: measured.body,
+          theme: changedTheme,
           tokenMin: measured.tokenMin,
         });
       }
-      const preview = page.getByRole("button", { name: "Preview", exact: true });
-      const rawButton = page.getByRole("button", { name: "Raw", exact: true });
-      const outline = page.getByRole("button", { name: "Outline", exact: true });
+      const preview = page.getByRole("button", { exact: true, name: "Preview" });
+      const rawButton = page.getByRole("button", { exact: true, name: "Raw" });
+      const outline = page.getByRole("button", { exact: true, name: "Outline" });
       await preview.focus();
       const focus = [await focusProof(preview)];
       await page.keyboard.press("Tab");
@@ -157,9 +157,9 @@ for (const { width, theme, viewport, name } of cases) {
       expect(await raw.textContent()).toBe(await page.evaluate("presentationFixture.text"));
       await page.evaluate("window.savedRaw=document.querySelector('.mr-raw')");
       await page.keyboard.press("Tab");
-      focus.push(await focusProof(page.getByRole("button", { name: "Refresh", exact: true })));
+      focus.push(await focusProof(page.getByRole("button", { exact: true, name: "Refresh" })));
       await expect(
-        page.getByRole("button", { name: "Open in BB preview", exact: true }),
+        page.getByRole("button", { exact: true, name: "Open in BB preview" }),
       ).toHaveCount(0);
       await page.evaluate(
         "document.documentElement.dataset.theme='custom';presentationFixture.panel.style.width='390px'",
@@ -213,10 +213,10 @@ for (const { width, theme, viewport, name } of cases) {
       }
       const finalEntry = page
         .getByRole("navigation", { name: "Document sections" })
-        .getByRole("link", { name: "Final section", exact: true });
+        .getByRole("link", { exact: true, name: "Final section" });
       await finalEntry.focus();
       await page.keyboard.press("Enter");
-      const heading = page.getByRole("heading", { name: "Final section", exact: true });
+      const heading = page.getByRole("heading", { exact: true, name: "Final section" });
       expect(await heading.evaluate((e) => document.activeElement === e)).toBe(true);
       const hr = await heading.boundingBox();
       const toolbar = await page.locator(".mr-toolbar").boundingBox();
@@ -226,7 +226,7 @@ for (const { width, theme, viewport, name } of cases) {
         requireFixtureValue(toolbar).y + requireFixtureValue(toolbar).height - 2,
       );
       expect(requireFixtureValue(hr).y).toBeLessThan(1000);
-      await page.getByRole("link", { name: "Go to the final section", exact: true }).focus();
+      await page.getByRole("link", { exact: true, name: "Go to the final section" }).focus();
       await page.keyboard.press("Enter");
       expect(await heading.evaluate((e) => document.activeElement === e)).toBe(true);
       await page.locator(".mr-prose sup a").first().focus();
@@ -267,32 +267,32 @@ for (const { width, theme, viewport, name } of cases) {
           throw new Error('Missing browser fixture value: e.querySelector("button")');
         }
         return {
+          buttonOutline: getComputedStyle(element3).outlineStyle,
           heading: getComputedStyle(element).fontSize,
           paragraphMargin: getComputedStyle(element2).marginTop,
-          buttonOutline: getComputedStyle(element3).outlineStyle,
         };
       });
       expect(sentinelStyles).toEqual({
+        buttonOutline: "none",
         heading: "13px",
         paragraphMargin: "0px",
-        buttonOutline: "none",
       });
       expect(evidence.pageErrors).toEqual([]);
       expect(evidence.consoleErrors).toEqual([]);
       expect(evidence.failedRequests).toEqual([]);
       await results(info, {
+        browser: evidence,
+        captures,
         case: name,
-        geometry,
         contrast,
-        liveContrasts,
         focus,
-        rawExact: true,
+        geometry,
+        keyboardLocalScroll: true,
+        liveContrasts,
         liveThemeAndWidthState: true,
         localNavigation: true,
-        keyboardLocalScroll: true,
+        rawExact: true,
         sentinelStyles,
-        captures,
-        browser: evidence,
       });
     } finally {
       await info.attach("browser-diagnostics", {
@@ -304,17 +304,17 @@ for (const { width, theme, viewport, name } of cases) {
 }
 
 test("presentation heading-free", async ({ page }, info) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.setViewportSize({ height: 1000, width: 1440 });
   await page.goto("/tests/presentation-preview.html?width=390&headings=none&theme=dark&sentinel=1");
   await page.getByText("Plain text without headings.").waitFor();
-  await expect(page.getByRole("button", { name: "Outline", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { exact: true, name: "Outline" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Document sections" })).toHaveCount(0);
   expect(
     await page
       .locator(".markdown-reader")
       .evaluate((e) => e.clientWidth === 390 && e.scrollWidth === 390),
   ).toBe(true);
-  await page.getByRole("button", { name: "Raw", exact: true }).focus();
+  await page.getByRole("button", { exact: true, name: "Raw" }).focus();
   await page.keyboard.press("Enter");
   expect(await page.getByLabel("Raw Markdown", { exact: true }).textContent()).toBe(
     await page.evaluate("presentationFixture.text"),

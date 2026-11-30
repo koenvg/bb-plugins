@@ -274,7 +274,9 @@ it("does not turn header Enter, Space or row-property keys into task actions", a
   const slot = setup();
   const header = await slot.findByRole("button", { name: "Todo" });
   header.focus();
-  for (const key of ["Enter", " ", "s", "p", "l"]) fireEvent.keyDown(header, { key });
+  for (const key of ["Enter", " ", "s", "p", "l"]) {
+    fireEvent.keyDown(header, { key });
+  }
   // jsdom does not perform native button activation. Native-input verification remains open.
   expect(slot.inspection.navigateCalls).toEqual([]);
   expect(slot.queryByRole("menu")).toBeNull();

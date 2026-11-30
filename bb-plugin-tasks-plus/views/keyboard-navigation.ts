@@ -6,7 +6,9 @@ function navItems(scope: ParentNode): HTMLElement[] {
 }
 
 function focusItem(item: HTMLElement | undefined): boolean {
-  if (item === undefined) return false;
+  if (item === undefined) {
+    return false;
+  }
   item.focus();
   item.scrollIntoView({ block: "nearest", inline: "nearest" });
   return true;
@@ -18,7 +20,9 @@ function clamp(index: number, length: number): number {
 
 export function focusedNavItem(container: HTMLElement | null): HTMLElement | null {
   const active = document.activeElement;
-  if (!(active instanceof HTMLElement) || !active.matches(NAV_ITEM)) return null;
+  if (!(active instanceof HTMLElement) || !active.matches(NAV_ITEM)) {
+    return null;
+  }
   return container?.contains(active) ? active : null;
 }
 
@@ -41,9 +45,13 @@ function currentItem(
 }
 
 export function moveFocusInList(container: HTMLElement | null, delta: 1 | -1): boolean {
-  if (container === null) return false;
+  if (container === null) {
+    return false;
+  }
   const items = navItems(container);
-  if (items.length === 0) return false;
+  if (items.length === 0) {
+    return false;
+  }
   const current = currentItem(container, items);
   return focusItem(
     current === undefined ? items[0] : items[clamp(items.indexOf(current) + delta, items.length)],
@@ -51,27 +59,39 @@ export function moveFocusInList(container: HTMLElement | null, delta: 1 | -1): b
 }
 
 export function moveFocusAcrossColumns(container: HTMLElement | null, delta: 1 | -1): boolean {
-  if (container === null) return false;
+  if (container === null) {
+    return false;
+  }
   const columns = [...container.querySelectorAll<HTMLElement>(COLUMN)].filter(
     (column) => navItems(column).length > 0,
   );
   const current = focusedNavItem(container);
-  if (current === null) return focusItem(navItems(container)[0]);
+  if (current === null) {
+    return focusItem(navItems(container)[0]);
+  }
   const columnIndex = columns.findIndex((column) => column.contains(current));
   const source = columns[columnIndex];
-  if (source === undefined) return focusItem(navItems(container)[0]);
+  if (source === undefined) {
+    return focusItem(navItems(container)[0]);
+  }
   const target = columns[columnIndex + delta];
-  if (target === undefined) return true;
+  if (target === undefined) {
+    return true;
+  }
   const row = navItems(source).indexOf(current);
   const targetItems = navItems(target);
   return focusItem(targetItems[clamp(row, targetItems.length)]);
 }
 
 export function moveFocusInColumn(container: HTMLElement | null, delta: 1 | -1): boolean {
-  if (container === null) return false;
+  if (container === null) {
+    return false;
+  }
   const current = focusedNavItem(container);
   const column = current?.closest<HTMLElement>(COLUMN);
-  if (!current || !column) return focusItem(navItems(container)[0]);
+  if (!current || !column) {
+    return focusItem(navItems(container)[0]);
+  }
   const items = navItems(column);
   return focusItem(items[clamp(items.indexOf(current) + delta, items.length)]);
 }

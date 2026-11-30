@@ -62,7 +62,9 @@ const context: PluginCommandContext = {
 
 function command(id: string) {
   const found = TASKS_COMMANDS.find((entry) => entry.id === id);
-  if (!found) throw new Error(`no command ${id}`);
+  if (!found) {
+    throw new Error(`no command ${id}`);
+  }
   return found;
 }
 

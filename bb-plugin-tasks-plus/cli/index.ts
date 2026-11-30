@@ -1,6 +1,8 @@
-import { defineCli, type BbPluginApi } from "@get-bb/plugin-sdk";
+import { defineCli } from "@get-bb/plugin-sdk";
+import type { BbPluginApi } from "@get-bb/plugin-sdk";
 
-import { registerHandlers, type TasksApiStore } from "../api";
+import { registerHandlers } from "../api";
+import type { TasksApiStore } from "../api";
 import { attachmentCommands } from "./attachments";
 import type { PluginStatus } from "./common";
 import { delegationCommands } from "./delegation";

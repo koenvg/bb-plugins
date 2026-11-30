@@ -144,7 +144,7 @@ it.each(["missing", "full"])(
     const trailing = deferred();
     let count = 0;
     const f = fixture(mode === "missing" ? [A] : [A, B], (input) => {
-      count++;
+      count += 1;
       return count === 2
         ? pending.promise
         : count === 3
@@ -152,8 +152,11 @@ it.each(["missing", "full"])(
           : result(input.taskIds as string[]);
     });
     await waitFor(() => expect(f.latest.isLoading).toBe(false));
-    if (mode === "missing") f.rerender([A, B]);
-    else fireEvent.click(f.slot.getByText("Refresh work"));
+    if (mode === "missing") {
+      f.rerender([A, B]);
+    } else {
+      fireEvent.click(f.slot.getByText("Refresh work"));
+    }
     if (mode === "missing") {
       await f.slot.behavior.emitRealtime("threads:changed", {});
       await f.slot.behavior.emitRealtime("threads:changed", {});
@@ -181,7 +184,10 @@ it("rejects obsolete shared-generation responses before React processes the new 
   const pending = deferred();
   const trailing = deferred();
   let count = 0;
-  const f = fixture([A], () => (++count === 1 ? pending.promise : trailing.promise));
+  const f = fixture([A], () => {
+    count += 1;
+    return count === 1 ? pending.promise : trailing.promise;
+  });
   await waitFor(() => expect(f.calls).toHaveLength(1));
   await act(async () => {
     f.sharedRefresh();
@@ -202,7 +208,9 @@ it("rejects obsolete shared-generation responses before React processes the new 
 it("keeps an owning row's error across successful additions until that row is refetched or removed", async () => {
   let fail = true;
   const f = fixture([A], (input) => {
-    if (fail) throw new Error("offline A");
+    if (fail) {
+      throw new Error("offline A");
+    }
     return result(input.taskIds as string[]);
   });
   await waitFor(() => expect(f.latest.error).toContain("offline A"));
@@ -258,9 +266,10 @@ it("ages rich PR claims during membership churn while a full refresh remains pen
   });
   const pending = deferred();
   let calls = 0;
-  const f = fixture([A, B], () =>
-    ++calls === 1 ? { byTaskId: { [A]: known, [B]: status() } } : pending.promise,
-  );
+  const f = fixture([A, B], () => {
+    calls += 1;
+    return calls === 1 ? { byTaskId: { [A]: known, [B]: status() } } : pending.promise;
+  });
   await act(async () => {});
   expect(f.latest.data?.get(A)?.pullRequests.items[0]?.details).toBe("available");
   const beforeExpiry = f.latest.data?.get(A);

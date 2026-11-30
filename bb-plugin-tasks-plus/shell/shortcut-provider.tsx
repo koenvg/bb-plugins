@@ -1,14 +1,7 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  type ReactNode,
-  type RefObject,
-} from "react";
-import { SHORTCUTS, shortcutMatches, shouldIgnoreKey, type ShortcutId } from "./shortcuts.js";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import type { ReactNode, RefObject } from "react";
+import { SHORTCUTS, shortcutMatches, shouldIgnoreKey } from "./shortcuts.js";
+import type { ShortcutId } from "./shortcuts.js";
 
 export type ShortcutHandler = (() => boolean) | (() => void);
 
@@ -64,7 +57,9 @@ export const ShortcutProvider = ({
         (root): root is HTMLElement =>
           Boolean(root?.isConnected && !root.closest("[hidden], [inert]")),
       );
-      if (roots.every((root) => shouldIgnoreKey(event, root))) return;
+      if (roots.every((root) => shouldIgnoreKey(event, root))) {
+        return;
+      }
       for (const handlers of registrations.current) {
         const owner = handlers.current.owner;
         if (owner) {
@@ -74,13 +69,18 @@ export const ShortcutProvider = ({
             !root ||
             root.closest("[hidden], [inert]") ||
             !(root.contains(document.activeElement) || (owner.allowUnfocused && unfocused))
-          )
+          ) {
             continue;
+          }
         }
         for (const shortcut of SHORTCUTS) {
           const handler = handlers.current.handlers[shortcut.id];
-          if (!handler || !shortcutMatches(shortcut, event)) continue;
-          if (handler() === false) continue;
+          if (!handler || !shortcutMatches(shortcut, event)) {
+            continue;
+          }
+          if (handler() === false) {
+            continue;
+          }
           event.preventDefault();
           return;
         }

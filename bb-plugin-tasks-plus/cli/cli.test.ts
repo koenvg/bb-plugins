@@ -28,7 +28,9 @@ function localFilesSdk() {
   return {
     read: async ({ path }: { path: string }) => {
       const stats = await stat(path).catch(() => null);
-      if (!stats?.isFile()) throw new Error(`Path does not exist: ${path}`);
+      if (!stats?.isFile()) {
+        throw new Error(`Path does not exist: ${path}`);
+      }
       if (stats.size > 25 * 1024 * 1024) {
         throw new Error(`File size ${stats.size} bytes exceeds the 25 MB limit`);
       }
@@ -52,7 +54,9 @@ function localFilesSdk() {
       contentEncoding?: "utf8" | "base64";
       createParents?: boolean;
     }) => {
-      if (createParents) await mkdir(dirname(path), { recursive: true });
+      if (createParents) {
+        await mkdir(dirname(path), { recursive: true });
+      }
       await writeFile(path, Buffer.from(content, contentEncoding ?? "utf8"));
       return { outcome: "written", path };
     },
@@ -803,7 +807,7 @@ describe("bb tasks CLI", () => {
         providerId: "codex",
         modelId: "gpt-5.6-sol",
         reasoningLevel: "high",
-        serviceTier: serviceTier,
+        serviceTier,
         permissionMode: "accept-edits",
         environmentKind: "new-worktree",
         baseBranch: "main",
@@ -923,8 +927,11 @@ describe("bb tasks CLI", () => {
         { task: { key: "ATT-1" }, threadId: "thr_cli_self" },
       );
     } finally {
-      if (previousThreadId === undefined) delete process.env.BB_THREAD_ID;
-      else process.env.BB_THREAD_ID = previousThreadId;
+      if (previousThreadId === undefined) {
+        delete process.env.BB_THREAD_ID;
+      } else {
+        process.env.BB_THREAD_ID = previousThreadId;
+      }
     }
 
     const threads = JSON.parse(stdout(await harness.runCli(["threads", "ATT-1", "--json"])));
@@ -996,8 +1003,11 @@ describe("bb tasks CLI", () => {
         stderr: "missing --thread and BB_THREAD_ID is not set\n",
       });
     } finally {
-      if (previousThreadId === undefined) delete process.env.BB_THREAD_ID;
-      else process.env.BB_THREAD_ID = previousThreadId;
+      if (previousThreadId === undefined) {
+        delete process.env.BB_THREAD_ID;
+      } else {
+        process.env.BB_THREAD_ID = previousThreadId;
+      }
     }
     expect(
       JSON.parse(stdout(await harness.runCli(["threads", "DET-1", "--json"]))).taskThreads,
@@ -1626,7 +1636,9 @@ describe("bb tasks CLI", () => {
           read: (input: { path: string }) =>
             Promise.try(({ path }: { path: string }) => {
               const contents = remoteFiles.get(path);
-              if (!contents) throw new Error(`Path does not exist: ${path}`);
+              if (!contents) {
+                throw new Error(`Path does not exist: ${path}`);
+              }
               const contentEncoding = isUtf8(contents) ? "utf8" : "base64";
               return {
                 path,

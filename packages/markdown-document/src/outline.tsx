@@ -1,4 +1,5 @@
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useState } from "react";
+import type { RefObject } from "react";
 import { HeadingLink } from "./destinations.js";
 import type { DocumentModel } from "./model.js";
 
@@ -6,10 +7,14 @@ export function useWidePanel(root: RefObject<HTMLElement | null>, enabled = true
   const [wide, setWide] = useState(false);
   useEffect(() => {
     const panel = root.current;
-    if (!enabled || !panel || typeof ResizeObserver === "undefined") return;
+    if (!enabled || !panel || typeof ResizeObserver === "undefined") {
+      return;
+    }
     const observer = new ResizeObserver((entries) => {
       const entry = entries.find((entry) => entry.target === panel);
-      if (entry) setWide(entry.contentRect.width > 1080);
+      if (entry) {
+        setWide(entry.contentRect.width > 1080);
+      }
     });
     observer.observe(panel);
     return () => observer.disconnect();

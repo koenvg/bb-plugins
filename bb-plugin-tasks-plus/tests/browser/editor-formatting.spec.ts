@@ -7,7 +7,9 @@ test("selection formatting survives menu hide, reappearance and React cleanup", 
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
+    if (message.type() === "error") {
+      errors.push(message.text());
+    }
   });
   await page.setViewportSize({ width: 1200, height: 900 });
   await page.route("**/favicon.ico", (route) => route.fulfill({ status: 204 }));
@@ -81,7 +83,9 @@ test("an open mention stays 4 px below its anchor after a remote description upd
   const readGap = () =>
     menu.evaluate((node) => {
       const decoration = node.parentElement?.querySelector("[data-decoration-id]");
-      if (!decoration) throw new Error("Expected an active mention decoration");
+      if (!decoration) {
+        throw new Error("Expected an active mention decoration");
+      }
       return node.getBoundingClientRect().top - decoration.getBoundingClientRect().bottom;
     });
   await expect(option).toBeVisible();
@@ -100,7 +104,9 @@ test("an open mention stays 4 px below its anchor after a remote description upd
 
   const scrollMovement = await anchor.evaluate((node) => {
     const scroller = node.closest(".overflow-auto");
-    if (!scroller) throw new Error("Expected the task details scroll container");
+    if (!scroller) {
+      throw new Error("Expected the task details scroll container");
+    }
     const bottom = node.getBoundingClientRect().bottom;
     scroller.scrollTo({ top: scroller.scrollTop > 20 ? 0 : 40, behavior: "instant" });
     return Math.abs(node.getBoundingClientRect().bottom - bottom);

@@ -1,7 +1,8 @@
 import { fail as missingValue } from "node:assert/strict";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { afterEach, describe, expect, it } from "vitest";
-import { createTasksStore, TaskDependencyError, type TaskStatus } from ".";
+import { createTasksStore, TaskDependencyError } from ".";
+import type { TaskStatus } from ".";
 
 const disposers: (() => Promise<void>)[] = [];
 
@@ -11,7 +12,9 @@ afterEach(async () => {
       await disposers.pop()?.();
     };
     for await (const _ of (async function* () {
-      while (disposers.length > 0) yield runStep();
+      while (disposers.length > 0) {
+        yield runStep();
+      }
     })()) {
       continue;
     }
@@ -37,7 +40,9 @@ function dependencyError(run: () => unknown): TaskDependencyError {
   try {
     run();
   } catch (error) {
-    if (error instanceof TaskDependencyError) return error;
+    if (error instanceof TaskDependencyError) {
+      return error;
+    }
     throw error;
   }
   throw new Error("expected a TaskDependencyError");
@@ -279,7 +284,9 @@ describe("task dependency list filters", () => {
     const blocker = task("Blocker");
     const blocked = [task("Blocked 1"), task("Blocked 2"), task("Blocked 3")];
     const ready = [task("Ready 1"), task("Ready 2")];
-    for (const item of blocked) store.addTaskDependency(blocker.id, item.id);
+    for (const item of blocked) {
+      store.addTaskDependency(blocker.id, item.id);
+    }
     const doneBlocker = task("Done blocker", "done");
     store.addTaskDependency(doneBlocker.id, (ready[1] ?? missingValue("Expected ready[1]")).id);
 

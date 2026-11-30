@@ -29,7 +29,7 @@ afterEach(async () => {
 
 const personal = { ...project("proj_personal", "Personal"), kind: "personal" as const };
 const ordinary = project("proj_a", "Ordinary");
-const call = { name: "bb_list_projects", arguments: {} };
+const call = { arguments: {}, name: "bb_list_projects" };
 
 async function setup(
   authMode: "bearer-jwt" | "cloudflare-access",
@@ -38,20 +38,20 @@ async function setup(
   port: number = settingsDefinition.port.default,
 ) {
   const settings = {
-    publicOrigin: "https://mcp.example.org",
-    port,
+    accessAudience: "dedicated-app",
+    accessOAuthIssuer: "https://oauth.example.org",
+    accessPermission: control ? "read-control" : "read",
+    authMode,
+    controlEnabled: true,
     issuer: "https://issuer.example.org",
     owner: "owner",
+    port,
     projects,
+    publicOrigin: "https://mcp.example.org",
     remoteEnabled: true,
-    controlEnabled: true,
-    authMode,
-    accessAudience: "dedicated-app",
-    accessPermission: control ? "read-control" : "read",
-    accessOAuthIssuer: "https://oauth.example.org",
   };
   const pair = await generateKeyPair("RS256");
-  const jwk = { ...(await exportJWK(pair.publicKey)), kid: "fixture", alg: "RS256", use: "sig" };
+  const jwk = { ...(await exportJWK(pair.publicKey)), alg: "RS256", kid: "fixture", use: "sig" };
   vi.stubGlobal("fetch", async (input: Parameters<typeof fetch>[0]) => {
     const url = String(input);
     if (url === settings.issuer + "/.well-known/openid-configuration") {
@@ -90,13 +90,13 @@ async function setup(
   }
 
   const token = await new SignJWT({
-    iss: settings.issuer,
-    sub: settings.owner,
     aud:
       authMode === "cloudflare-access" ? settings.accessAudience : settings.publicOrigin + "/mcp",
-    scope: control ? "bb.read bb.control" : "bb.read",
-    type: "app",
     exp: Math.floor(Date.now() / 1000) + 900,
+    iss: settings.issuer,
+    scope: control ? "bb.read bb.control" : "bb.read",
+    sub: settings.owner,
+    type: "app",
   })
     .setProtectedHeader({ alg: "RS256", kid: "fixture" })
     .sign(pair.privateKey);
@@ -154,16 +154,21 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
       ]);
       host.harness.sdk.stub("providers.list", providers);
       const result = await f.client.callTool({
-        name: "bb_list_providers",
         arguments: { projectId: "proj_a" },
+        name: "bb_list_providers",
       });
       const data = {
         providers: [
-          { id: "pi", displayName: "Name pi", available: true, permissionModes: ["full"] },
+          { available: true, displayName: "Name pi", id: "pi", permissionModes: ["full"] },
         ],
       };
       expect(result).toEqual({
-        content: [{ type: "text", text: JSON.stringify(data) }],
+        content: [
+          {
+            text: '{"providers":[{"id":"pi","displayName":"Name pi","available":true,"permissionModes":["full"]}]}',
+            type: "text",
+          },
+        ],
         structuredContent: data,
       });
       expect(f.list.mock.calls).toEqual([[{ includePersonal: false }]]);
@@ -176,16 +181,16 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
         throw new Error("private provider data");
       });
       host.harness.sdk.stub("providers.list", providers);
-      const denied = { isError: true, content: [{ type: "text", text: "PROVIDERS_UNAVAILABLE" }] };
+      const denied = { content: [{ text: "PROVIDERS_UNAVAILABLE", type: "text" }], isError: true };
       for (const projectId of ["proj_personal", "proj_missing", "proj_a"]) {
         expect(
-          await f.client.callTool({ name: "bb_list_providers", arguments: { projectId } }),
+          await f.client.callTool({ arguments: { projectId }, name: "bb_list_providers" }),
         ).toEqual(denied);
       }
       expect(providers).toHaveBeenCalledTimes(1);
       f.list.mockRejectedValue(new Error("private project data"));
       expect(
-        await f.client.callTool({ name: "bb_list_providers", arguments: { projectId: "proj_a" } }),
+        await f.client.callTool({ arguments: { projectId: "proj_a" }, name: "bb_list_providers" }),
       ).toEqual(denied);
       expect(providers).toHaveBeenCalledTimes(1);
     });
@@ -193,9 +198,9 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
     it("wires explicit and omitted starts through the production SDK adapter", async () => {
       const f = await setup(mode, "", true);
       const defaults = {
-        providerId: "saved",
         model: "saved-model",
         permissionMode: "full" as const,
+        providerId: "saved",
         reasoningLevel: "medium" as const,
         serviceTier: "saved-tier",
       };
@@ -217,29 +222,29 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
       );
       for (const providerId of [undefined, "saved", "pi"]) {
         const result = await f.client.callTool({
-          name: "bb_start_thread",
           arguments: {
+            operationKey: `adapter-${providerId ?? "omitted"}`,
             projectId: "proj_a",
             prompt: "Synthetic adapter",
-            operationKey: `adapter-${providerId ?? "omitted"}`,
             ...(providerId === undefined ? {} : { providerId }),
           },
+          name: "bb_start_thread",
         });
         expect(result.structuredContent).toMatchObject({
           state: "accepted",
           threadId: "thr_adapter",
         });
         expect(spawn.mock.calls.at(-1)?.[0]).toEqual({
-          ...(providerId === "pi" ? { providerId: "pi", permissionMode: "full" } : defaults),
-          projectId: "proj_a",
-          prompt: "Synthetic adapter",
+          ...(providerId === "pi" ? { permissionMode: "full", providerId: "pi" } : defaults),
           environment: { type: "project-default" },
-          visibility: "visible",
+          origin: "plugin",
+          originPluginId: "test-plugin",
           pluginMetadata: {
             operationId: (result.structuredContent as { operationId: string }).operationId,
           },
-          origin: "plugin",
-          originPluginId: "test-plugin",
+          projectId: "proj_a",
+          prompt: "Synthetic adapter",
+          visibility: "visible",
         });
       }
       expect(providers.mock.calls).toEqual([
@@ -264,9 +269,9 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
         );
         const readDefaults = vi.fn<typeof host.bb.sdk.projects.defaultExecutionOptions>(
           async () => ({
-            providerId: "adapter-provider",
             model: "adapter-model",
             permissionMode: "auto",
+            providerId: "adapter-provider",
             reasoningLevel: "high",
             serviceTier: "priority",
           }),
@@ -281,49 +286,49 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
           makeThreadResponse({ id: "thr_adapter", projectId: "proj_a" }),
         );
         const result = await f.client.callTool({
-          name: "bb_start_thread",
           arguments: {
+            operationKey: "adapter-workspace",
             projectId: "proj_a",
             prompt: "Adapter fixture",
-            operationKey: "adapter-workspace",
             ...(workspace ? { workspace } : {}),
           },
+          name: "bb_start_thread",
         });
         expect(result.structuredContent).toMatchObject({
+          code: null,
           state: "accepted",
           threadId: "thr_adapter",
-          code: null,
         });
         expect(spawn.mock.calls).toEqual([
           [
             {
-              providerId: "adapter-provider",
-              model: "adapter-model",
-              permissionMode: "auto",
-              reasoningLevel: "high",
-              serviceTier: "priority",
-              projectId: "proj_a",
-              prompt: "Adapter fixture",
-              visibility: "visible",
               environment:
                 workspace === undefined
                   ? { type: "project-default" }
                   : workspace === "project-folder"
                     ? {
-                        type: "host",
                         hostId: "host_adapter",
-                        workspace: { type: "unmanaged", path: null },
+                        type: "host",
+                        workspace: { path: null, type: "unmanaged" },
                       }
                     : {
-                        type: "host",
                         hostId: "host_adapter",
-                        workspace: { type: "managed-worktree", baseBranch: { kind: "default" } },
+                        type: "host",
+                        workspace: { baseBranch: { kind: "default" }, type: "managed-worktree" },
                       },
+              model: "adapter-model",
+              origin: "plugin",
+              originPluginId: "test-plugin",
+              permissionMode: "auto",
               pluginMetadata: {
                 operationId: (result.structuredContent as Record<string, unknown>).operationId,
               },
-              origin: "plugin",
-              originPluginId: "test-plugin",
+              projectId: "proj_a",
+              prompt: "Adapter fixture",
+              providerId: "adapter-provider",
+              reasoningLevel: "high",
+              serviceTier: "priority",
+              visibility: "visible",
             },
           ],
         ]);
@@ -342,17 +347,17 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
     it("denies production read-only workspace starts before defaults or config", async () => {
       const f = await setup(mode, "");
       const result = await f.client.callTool({
-        name: "bb_start_thread",
         arguments: {
+          operationKey: "denied-workspace",
           projectId: "proj_a",
           prompt: "Adapter fixture",
-          operationKey: "denied-workspace",
           workspace: "worktree",
         },
+        name: "bb_start_thread",
       });
       expect(result).toMatchObject({
+        content: [{ text: "OPERATION_UNAVAILABLE", type: "text" }],
         isError: true,
-        content: [{ type: "text", text: "OPERATION_UNAVAILABLE" }],
       });
       expect(host.harness.inspection.sdk.calls.map((c) => c.path)).toEqual([]);
     });
@@ -365,8 +370,8 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
     ])("discovers standard projects regardless of obsolete grants: %j", async (projects) => {
       const f = await setup(mode, projects);
       expect((await f.client.callTool(call)).structuredContent).toEqual({
-        projects: discovered,
         nextCursor: null,
+        projects: discovered,
       });
       expect(f.list.mock.calls).toEqual([[{ includePersonal: false }]]);
       expect(host.harness.inspection.sdk.calls.map((c) => c.path)).toEqual(["projects.list"]);
@@ -375,12 +380,12 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
     it("preserves pagination, ID order and project-only fields", async () => {
       const f = await setup(mode, "");
       expect(
-        (await f.client.callTool({ name: call.name, arguments: { limit: 2 } })).structuredContent,
-      ).toEqual({ projects: discovered.slice(0, 2), nextCursor: "2" });
+        (await f.client.callTool({ arguments: { limit: 2 }, name: call.name })).structuredContent,
+      ).toEqual({ nextCursor: "2", projects: discovered.slice(0, 2) });
       expect(
-        (await f.client.callTool({ name: call.name, arguments: { limit: 2, cursor: "2" } }))
+        (await f.client.callTool({ arguments: { cursor: "2", limit: 2 }, name: call.name }))
           .structuredContent,
-      ).toEqual({ projects: discovered.slice(2), nextCursor: null });
+      ).toEqual({ nextCursor: null, projects: discovered.slice(2) });
       expect(f.list.mock.calls).toEqual([
         [{ includePersonal: false }],
         [{ includePersonal: false }],
@@ -390,38 +395,45 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
     it("discovers newly created projects on the next request without a settings edit", async () => {
       const f = await setup(mode, "proj_a");
       expect((await f.client.callTool(call)).structuredContent).toEqual({
-        projects: discovered,
         nextCursor: null,
+        projects: discovered,
       });
       f.list.mockResolvedValueOnce([personal, ordinary, project("proj_future", "Future")]);
       expect((await f.client.callTool(call)).structuredContent).toEqual({
+        nextCursor: null,
         projects: [
           { id: "proj_a", name: "Ordinary" },
           { id: "proj_future", name: "Future" },
         ],
-        nextCursor: null,
       });
     });
 
     it("ignores obsolete grants while excluding Personal from discovery and controls", async () => {
       const f = await setup(mode, "proj_personal\nproj_a");
       f.list.mockImplementationOnce(async () => [personal, ordinary]);
-      expect((await f.client.callTool(call)).structuredContent).toEqual({
-        projects: [{ id: "proj_a", name: "Ordinary" }],
+      const projects = await f.client.callTool(call);
+      expect(projects.content).toEqual([
+        {
+          text: '{"projects":[{"id":"proj_a","name":"Ordinary"}],"nextCursor":null}',
+          type: "text",
+        },
+      ]);
+      expect(projects.structuredContent).toEqual({
         nextCursor: null,
+        projects: [{ id: "proj_a", name: "Ordinary" }],
       });
       const threads = await f.client.callTool({
-        name: "bb_list_threads",
         arguments: { projectId: "proj_personal" },
+        name: "bb_list_threads",
       });
       expect(threads.isError).toBe(true);
       const denied = await f.client.callTool({
-        name: "bb_start_thread",
         arguments: {
+          operationKey: "personal-start",
           projectId: "proj_personal",
           prompt: "Fixture only",
-          operationKey: "personal-start",
         },
+        name: "bb_start_thread",
       });
       expect(denied.isError).toBe(true);
       expect(host.harness.inspection.sdk.calls.map((c) => c.path)).toEqual(["projects.list"]);

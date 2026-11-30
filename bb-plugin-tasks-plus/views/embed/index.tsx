@@ -50,19 +50,25 @@ function useTaskEmbed(taskKey: string): {
   const refresh = useCallback(() => {
     const { rpc, taskKey } = lookupTarget;
     const publish = (state: TaskEmbedState) => setResult({ target: lookupTarget, state });
-    if (taskKey === "") return;
-    const seq = ++seqRef.current;
+    if (taskKey === "") {
+      return;
+    }
+    const seq = (seqRef.current += 1);
     const lookup = rpc.call("getTaskByKey", { taskKey });
     void (async () => {
       let result;
       try {
         result = await lookup;
       } catch {
-        if (seq === seqRef.current) publish({ kind: "error" });
+        if (seq === seqRef.current) {
+          publish({ kind: "error" });
+        }
         return;
       }
       const { task } = result;
-      if (seq !== seqRef.current) return;
+      if (seq !== seqRef.current) {
+        return;
+      }
       publish(task ? { kind: "found", task } : { kind: "not_found" });
     })();
   }, [lookupTarget]);
@@ -77,7 +83,9 @@ function useTaskEmbed(taskKey: string): {
   const onEvent = useCallback(
     (matches: (task: Task) => boolean) => {
       const current = stateRef.current;
-      if (current.kind !== "found" || matches(current.task)) refresh();
+      if (current.kind !== "found" || matches(current.task)) {
+        refresh();
+      }
     },
     [refresh],
   );
@@ -113,8 +121,11 @@ const OpenInTasksButton = ({ label, subPath }: { label: string; subPath?: string
       onClick={() => {
         const commit = () =>
           navigate.toPluginPanel(PANEL_PATH, subPath === undefined ? {} : { subPath });
-        if (transition) void transition.request(commit);
-        else commit();
+        if (transition) {
+          void transition.request(commit);
+        } else {
+          commit();
+        }
       }}
     >
       <Icon name="ArrowUpRight" className="size-4" />
@@ -259,7 +270,9 @@ const TaskEmbedPanelContent = ({ params, threadId }: ExperimentalThreadActionTab
     isRecord(params) && typeof params.taskKey === "string" ? params.taskKey.trim() : "";
   const linked = useTasksQuery(
     async (rpc) => {
-      if (requestedKey) return [];
+      if (requestedKey) {
+        return [];
+      }
       const { tasks } = await rpc.call("getTasksForThread", { threadId });
       return tasks;
     },

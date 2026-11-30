@@ -162,20 +162,28 @@ export const DispatchControl = ({
     };
   }, []);
   const dispatch = async (presetId: string) => {
-    if (busy.current || !presets?.some((preset) => preset.id === presetId)) return;
+    if (busy.current || !presets?.some((preset) => preset.id === presetId)) {
+      return;
+    }
     busy.current = true;
     onMenuReadinessChange?.(false);
     setDispatching(true);
     await Promise.try(async () => {
-      if (!(await confirmBlockedWork(task)) || !mounted.current) return;
+      if (!(await confirmBlockedWork(task)) || !mounted.current) {
+        return;
+      }
       await rpc.call("delegate", { taskId: task.id, presetId });
     })
       .catch((error: unknown) => {
-        if (mounted.current) onError(errorMessage(error));
+        if (mounted.current) {
+          onError(errorMessage(error));
+        }
       })
       .finally(() => {
         busy.current = false;
-        if (mounted.current) setDispatching(false);
+        if (mounted.current) {
+          setDispatching(false);
+        }
       });
   };
 
@@ -198,7 +206,9 @@ export const DispatchControl = ({
     return () => onMenuReadinessChange?.(false);
   }, [menuAvailable, onMenuReadinessChange]);
   useEffect(() => {
-    if (open && !menuAvailable) onOpenChange(false);
+    if (open && !menuAvailable) {
+      onOpenChange(false);
+    }
   }, [open, menuAvailable, onOpenChange]);
 
   if (presets !== undefined && presets.length === 0) {
@@ -217,7 +227,9 @@ export const DispatchControl = ({
             key={createDialogKey}
             open
             onOpenChange={(open) => {
-              if (!open) setCreateDialogKey(null);
+              if (!open) {
+                setCreateDialogKey(null);
+              }
             }}
             editing={null}
             onSave={(draft) => savePresetDraft(tasksRpc, null, draft)}
@@ -235,7 +247,9 @@ export const DispatchControl = ({
           disabled={dispatching || !current}
           className={cn("h-7 min-w-0 flex-1 gap-1.5 rounded-r-none", primarySegment)}
           onClick={() => {
-            if (current) pickPreset(current);
+            if (current) {
+              pickPreset(current);
+            }
           }}
         >
           <span className="truncate">
@@ -331,7 +345,9 @@ export const ThreadsSection = ({
       <ConfirmDialog
         open={confirm !== null}
         onOpenChange={(open) => {
-          if (!open) setConfirm(null);
+          if (!open) {
+            setConfirm(null);
+          }
         }}
         title="Detach thread?"
         description={
@@ -341,7 +357,9 @@ export const ThreadsSection = ({
         }
         confirmLabel="Detach"
         onConfirm={() => {
-          if (confirm) void performDetach(confirm);
+          if (confirm) {
+            void performDetach(confirm);
+          }
         }}
       />
     </section>

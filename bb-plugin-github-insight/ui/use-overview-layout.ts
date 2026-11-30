@@ -6,9 +6,9 @@ export interface OverviewLayout {
 }
 
 export const OVERVIEW_LAYOUT_KEY = "bb-github-insight:overview-layout";
-export const OVERVIEW_WIDTH = { min: 360, max: 960, default: 440 } as const;
+export const OVERVIEW_WIDTH = { default: 440, max: 960, min: 360 } as const;
 
-const DEFAULT_LAYOUT: OverviewLayout = { width: OVERVIEW_WIDTH.default, maximized: false };
+const DEFAULT_LAYOUT: OverviewLayout = { maximized: false, width: OVERVIEW_WIDTH.default };
 
 export function useOverviewLayout() {
   const [layout, setLayout] = useState(readLayout);
@@ -38,7 +38,7 @@ export function useOverviewLayout() {
     save({ ...layout, maximized: !layout.maximized });
   }
 
-  return { layout, previewWidth, commitWidth, resetWidth, toggleMaximized };
+  return { commitWidth, layout, previewWidth, resetWidth, toggleMaximized };
 }
 
 function readLayout(): OverviewLayout {
@@ -49,11 +49,11 @@ function readLayout(): OverviewLayout {
     }
     const { width, maximized } = stored as Partial<Record<keyof OverviewLayout, unknown>>;
     return {
+      maximized: maximized === true,
       width:
         typeof width === "number" && Number.isFinite(width)
           ? clampWidth(width)
           : OVERVIEW_WIDTH.default,
-      maximized: maximized === true,
     };
   } catch {
     return DEFAULT_LAYOUT;

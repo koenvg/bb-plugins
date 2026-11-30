@@ -10,7 +10,9 @@ export function table(
   rows: readonly (readonly unknown[])[],
   emptyMessage: string,
 ): string {
-  if (rows.length === 0) return emptyMessage;
+  if (rows.length === 0) {
+    return emptyMessage;
+  }
   const normalized = rows.map((row) => row.map(oneLine));
   const widths = headers.map((header, index) =>
     Math.max(header.length, ...normalized.map((row) => (row[index] ?? "").length)),
@@ -31,7 +33,11 @@ export function detail(fields: readonly (readonly [string, unknown])[]): string 
 }
 
 export function bytes(value: number): string {
-  if (value < 1_024) return `${value} B`;
-  if (value < 1_024 * 1_024) return `${(value / 1_024).toFixed(1)} KB`;
+  if (value < 1_024) {
+    return `${value} B`;
+  }
+  if (value < 1_024 * 1_024) {
+    return `${(value / 1_024).toFixed(1)} KB`;
+  }
   return `${(value / (1_024 * 1_024)).toFixed(1)} MB`;
 }

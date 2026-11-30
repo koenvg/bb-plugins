@@ -47,29 +47,29 @@ it("upgrades the BBP-82 ledger without changing accepted or unresolved send resu
         await f.rpc(
           "tools/call",
           {
-            name: "bb_send_message",
             arguments: {
-              threadId: "thr_legacy",
               message: "Legacy instruction",
               operationKey: state,
+              threadId: "thr_legacy",
             },
+            name: "bb_send_message",
           },
           credential,
         )
       ).json()
     ).result.structuredContent;
     expect(reply).toMatchObject({
+      delivery: state === "accepted" ? "queued" : null,
       operationId: "legacy-" + state,
       state: state === "pending" ? "unknown" : state,
-      delivery: state === "accepted" ? "queued" : null,
       waitingOn: state === "accepted" ? "interaction" : null,
     });
     expect(reply).not.toHaveProperty("stopRequested");
     const status = (
       await (
         await f.rpc("tools/call", {
-          name: "bb_get_operation",
           arguments: { operationId: reply.operationId },
+          name: "bb_get_operation",
         })
       ).json()
     ).result.structuredContent;

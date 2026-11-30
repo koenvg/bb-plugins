@@ -8,15 +8,15 @@ afterEach(async () => {
   await f?.close();
 });
 const input = {
+  operationKey: "workspace",
   projectId: "proj_a",
   prompt: "Workspace fixture",
   title: "Fixture",
-  operationKey: "workspace",
 };
 const defaults = {
-  providerId: "fixture",
   model: "fixture-model",
   permissionMode: "accept-edits" as const,
+  providerId: "fixture",
   reasoningLevel: "medium" as const,
   serviceTier: "default",
 };
@@ -46,14 +46,14 @@ async function setup(limits: Parameters<typeof fixture>[1] = {}) {
   f.host.harness.sdk.stub("threads.get", async () =>
     makeThreadResponse({ id: "thr_workspace", projectId: "proj_a" }),
   );
-  return { readDefaults, readConfig, spawn, token: await f.token({ scope: "bb.read bb.control" }) };
+  return { readConfig, readDefaults, spawn, token: await f.token({ scope: "bb.read bb.control" }) };
 }
 async function call(token: string, changes: object = {}) {
   return (
     await (
       await f.rpc(
         "tools/call",
-        { name: "bb_start_thread", arguments: { ...input, ...changes } },
+        { arguments: { ...input, ...changes }, name: "bb_start_thread" },
         token,
       )
     ).json()
@@ -62,7 +62,7 @@ async function call(token: string, changes: object = {}) {
 async function poll(operationId: string) {
   return (
     await (
-      await f.rpc("tools/call", { name: "bb_get_operation", arguments: { operationId } })
+      await f.rpc("tools/call", { arguments: { operationId }, name: "bb_get_operation" })
     ).json()
   ).result;
 }
@@ -71,39 +71,39 @@ it.each(modes)("submits the exact %s environment and all execution defaults", as
   const { readDefaults, readConfig, spawn, token } = await setup();
   const result = await call(token, workspace ? { workspace } : {});
   expect(result.structuredContent).toMatchObject({
+    code: null,
     state: "accepted",
     threadId: "thr_workspace",
-    code: null,
   });
   expect(spawn.mock.calls).toEqual([
     [
       {
-        providerId: "fixture",
-        model: "fixture-model",
-        permissionMode: "accept-edits",
-        reasoningLevel: "medium",
-        serviceTier: "default",
-        projectId: "proj_a",
-        prompt: "Workspace fixture",
-        title: "Fixture",
-        visibility: "visible",
         environment:
           workspace === undefined
             ? { type: "project-default" }
             : workspace === "project-folder"
               ? {
-                  type: "host",
                   hostId: "host_primary",
-                  workspace: { type: "unmanaged", path: null },
+                  type: "host",
+                  workspace: { path: null, type: "unmanaged" },
                 }
               : {
-                  type: "host",
                   hostId: "host_primary",
-                  workspace: { type: "managed-worktree", baseBranch: { kind: "default" } },
+                  type: "host",
+                  workspace: { baseBranch: { kind: "default" }, type: "managed-worktree" },
                 },
-        pluginMetadata: { operationId: result.structuredContent.operationId },
+        model: "fixture-model",
         origin: "plugin",
         originPluginId: "test-plugin",
+        permissionMode: "accept-edits",
+        pluginMetadata: { operationId: result.structuredContent.operationId },
+        projectId: "proj_a",
+        prompt: "Workspace fixture",
+        providerId: "fixture",
+        reasoningLevel: "medium",
+        serviceTier: "default",
+        title: "Fixture",
+        visibility: "visible",
       },
     ],
   ]);
@@ -125,7 +125,7 @@ it.each(modes)("submits the exact %s environment and all execution defaults", as
   if (workspace === undefined) {
     for (const explicit of ["project-folder", "worktree"]) {
       expect((await call(token, { workspace: explicit })).content).toEqual([
-        { type: "text", text: "OPERATION_CONFLICT" },
+        { text: "OPERATION_CONFLICT", type: "text" },
       ]);
     }
   }
@@ -144,18 +144,18 @@ it.each([
   { workspace: "folder" },
   { workspace: "reuse" },
   { workspace: {} },
-  { workspace: { type: "unmanaged", path: "/tmp/private" } },
-  { workspace: { type: "managed-worktree", baseBranch: { kind: "default" } } },
-  { workspace: "worktree", hostId: "host_other" },
-  { workspace: "worktree", path: "/tmp/private" },
-  { workspace: "worktree", branch: "main" },
-  { workspace: "worktree", reuse: "env_other" },
-  { workspace: "worktree", permissionMode: "full" },
-  { workspace: "worktree", environment: { type: "project-default" } },
-  { workspace: "worktree", environmentProviderId: "git-worktree" },
-  { workspace: "worktree", model: "other" },
-  { workspace: "worktree", reasoningLevel: "high" },
-  { workspace: "worktree", serviceTier: "priority" },
+  { workspace: { path: "/tmp/private", type: "unmanaged" } },
+  { workspace: { baseBranch: { kind: "default" }, type: "managed-worktree" } },
+  { hostId: "host_other", workspace: "worktree" },
+  { path: "/tmp/private", workspace: "worktree" },
+  { branch: "main", workspace: "worktree" },
+  { reuse: "env_other", workspace: "worktree" },
+  { permissionMode: "full", workspace: "worktree" },
+  { environment: { type: "project-default" }, workspace: "worktree" },
+  { environmentProviderId: "git-worktree", workspace: "worktree" },
+  { model: "other", workspace: "worktree" },
+  { reasoningLevel: "high", workspace: "worktree" },
+  { serviceTier: "priority", workspace: "worktree" },
 ])("rejects unsupported selection %j before any BB read", async (changes) => {
   const { readDefaults, readConfig, spawn, token } = await setup();
   const result = await call(token, changes);
@@ -175,7 +175,7 @@ it.each(["project-folder", "worktree"] as const)(
       [await f.token(), { workspace }],
     ] as const) {
       expect((await call(credential, changes)).content).toEqual([
-        { type: "text", text: "OPERATION_UNAVAILABLE" },
+        { text: "OPERATION_UNAVAILABLE", type: "text" },
       ]);
     }
     expect(readDefaults.mock.calls).toEqual([]);
@@ -204,7 +204,7 @@ it.each(["project-folder", "worktree"] as const)(
       { workspace: workspace === "worktree" ? "project-folder" : "worktree" },
     ]) {
       expect((await call(token, changes)).content).toEqual([
-        { type: "text", text: "OPERATION_CONFLICT" },
+        { text: "OPERATION_CONFLICT", type: "text" },
       ]);
     }
     ready.resolve(config("host_primary"));
@@ -214,14 +214,14 @@ it.each(["project-folder", "worktree"] as const)(
       )
       .toBe("accepted");
     const reordered = {
-      workspace,
       operationKey: "workspace",
-      title: "Fixture",
-      prompt: "Workspace fixture",
       projectId: "proj_a",
+      prompt: "Workspace fixture",
+      title: "Fixture",
+      workspace,
     };
     const reply = await (
-      await f.rpc("tools/call", { name: "bb_start_thread", arguments: reordered }, token)
+      await f.rpc("tools/call", { arguments: reordered, name: "bb_start_thread" }, token)
     ).json();
     expect(reply.result.structuredContent.state).toBe("accepted");
     expect(spawn).toHaveBeenCalledTimes(1);
@@ -246,9 +246,9 @@ it.each([null, undefined, "", "  ", 42, {}, "x".repeat(201), "reject"])(
     });
     const result = await call(token, { workspace: "worktree" });
     expect(result.structuredContent).toMatchObject({
+      code: "START_NOT_DISPATCHED",
       state: "failed",
       threadId: null,
-      code: "START_NOT_DISPATCHED",
     });
     expect(JSON.stringify([result, f.logs])).not.toContain("config-secret");
     expect((await call(token, { workspace: "worktree" })).structuredContent).toEqual(
@@ -264,9 +264,9 @@ it("fails a missing system config before dispatch", async () => {
   readConfig.mockResolvedValue(null as unknown as Config);
   const result = await call(token, { workspace: "project-folder" });
   expect(result.structuredContent).toMatchObject({
+    code: "START_NOT_DISPATCHED",
     state: "failed",
     threadId: null,
-    code: "START_NOT_DISPATCHED",
   });
   expect(f.host.harness.inspection.sdk.calls.map((c) => c.path)).toEqual([
     "projects.defaultExecutionOptions",
@@ -278,7 +278,7 @@ it("fails a missing system config before dispatch", async () => {
 it.each([
   { controlEnabled: false },
   { owner: "other" },
-  { authMode: "cloudflare-access" as const, accessPermission: "read-control" as const },
+  { accessPermission: "read-control" as const, authMode: "cloudflare-access" as const },
   { remoteEnabled: false },
 ])("rechecks live access after delayed config %j", async (change) => {
   const { readConfig, spawn, token } = await setup();
@@ -289,10 +289,10 @@ it.each([
   f.change(change);
   ready.resolve(config("host_primary"));
   await new Promise((resolve) => setTimeout(resolve, 20));
-  f.change({ controlEnabled: true, remoteEnabled: true, owner: "owner-1", authMode: "bearer-jwt" });
+  f.change({ authMode: "bearer-jwt", controlEnabled: true, owner: "owner-1", remoteEnabled: true });
   expect((await call(token, { workspace: "project-folder" })).structuredContent).toMatchObject({
-    state: "failed",
     code: "START_NOT_DISPATCHED",
+    state: "failed",
   });
   expect(spawn.mock.calls).toEqual([]);
 });
@@ -304,8 +304,8 @@ it("rechecks identity expiry after delayed config", async () => {
   const ready = deferred<Config>();
   readConfig.mockImplementation(() => ready.promise);
   const token = await f.token({
-    scope: "bb.read bb.control",
     exp: Math.floor(Date.now() / 1000) + 1,
+    scope: "bb.read bb.control",
   });
   const pending = await call(token, { workspace: "worktree" });
   expect(pending.structuredContent.state).toBe("pending");
@@ -327,8 +327,8 @@ it.each([false, true])("late config cannot dispatch after restart, crash=%s", as
   ready.resolve(config("host_primary"));
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect((await call(token, { workspace: "worktree" })).structuredContent).toMatchObject({
-    state: "unknown",
     code: crash ? "PLUGIN_RESTART" : "PLUGIN_STOPPED",
+    state: "unknown",
   });
   expect(spawn.mock.calls).toEqual([]);
   expect(f.host.harness.inspection.sdk.calls.map((c) => c.path)).toEqual([]);
@@ -360,8 +360,8 @@ it("late config cannot dispatch after local resolution", async () => {
   ready.resolve(config("host_primary"));
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect((await call(token, { workspace: "worktree" })).structuredContent).toMatchObject({
-    state: "failed",
     code: "OWNER_VERIFIED_FAILED",
+    state: "failed",
   });
   expect(spawn.mock.calls).toEqual([]);
 });
@@ -427,20 +427,20 @@ it.each(["defaults", "config"])(
     }
     const controller = new AbortController();
     const request = loopbackFetch(f.local + "/mcp", {
-      method: "POST",
-      signal: controller.signal,
+      body: JSON.stringify({
+        id: 1,
+        jsonrpc: "2.0",
+        method: "tools/call",
+        params: { arguments: { ...input, workspace: "worktree" }, name: "bb_start_thread" },
+      }),
       headers: {
-        host: "mcp.example.org",
-        "content-type": "application/json",
         accept: "application/json, text/event-stream",
         authorization: "Bearer " + token,
+        "content-type": "application/json",
+        host: "mcp.example.org",
       },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "tools/call",
-        params: { name: "bb_start_thread", arguments: { ...input, workspace: "worktree" } },
-      }),
+      method: "POST",
+      signal: controller.signal,
     }).catch(() => null);
     await expect
       .poll(() =>
@@ -474,11 +474,11 @@ it.each(["project-folder", "worktree"] as const)(
     const { readConfig, spawn, token } = await setup();
     for (const reason of ["missing-source", "invalid-host", "non-Git", "unavailable-provider"]) {
       spawn.mockRejectedValueOnce(new Error(reason + " private"));
-      const changes = { workspace, operationKey: reason };
+      const changes = { operationKey: reason, workspace };
       const result = await call(token, changes);
       expect(result.structuredContent).toMatchObject({
-        state: "unknown",
         code: "BB_OUTCOME_UNKNOWN",
+        state: "unknown",
         threadId: null,
       });
       expect(JSON.stringify([result, f.logs])).not.toContain("private");
@@ -488,7 +488,7 @@ it.each(["project-folder", "worktree"] as const)(
     expect(readConfig).toHaveBeenCalledTimes(4);
     await f.restart();
     expect(
-      (await call(token, { workspace, operationKey: "non-Git" })).structuredContent.state,
+      (await call(token, { operationKey: "non-Git", workspace })).structuredContent.state,
     ).toBe("unknown");
     expect(f.host.harness.inspection.sdk.calls.map((c) => c.path)).toEqual([]);
   },

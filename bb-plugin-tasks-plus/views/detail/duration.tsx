@@ -3,7 +3,9 @@ import type { TaskDurationResult } from "../../shared/task-duration.js";
 
 function formatDuration(milliseconds: number) {
   const minutes = Math.floor(milliseconds / 60_000);
-  if (minutes < 1) return { compact: "<1m", accessible: "Less than one minute" };
+  if (minutes < 1) {
+    return { compact: "<1m", accessible: "Less than one minute" };
+  }
   const units = [
     { value: Math.floor(minutes / 1440), short: "d", name: "day" },
     { value: Math.floor((minutes % 1440) / 60), short: "h", name: "hour" },

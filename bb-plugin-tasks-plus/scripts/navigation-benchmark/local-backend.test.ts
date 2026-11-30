@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
 import { createLocalBackend } from "./local-backend.js";
+
 const backends: ReturnType<typeof createLocalBackend>[] = [];
 afterEach(async () => {
   {
@@ -10,7 +11,9 @@ afterEach(async () => {
       await (backends.pop() ?? missingValue("Expected backends.pop()")).dispose();
     };
     for await (const _ of (async function* () {
-      while (backends.length) yield runStep();
+      while (backends.length) {
+        yield runStep();
+      }
     })()) {
       continue;
     }

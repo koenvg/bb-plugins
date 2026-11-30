@@ -3,10 +3,10 @@ import {
   attachmentDownloadUrl,
   isMarkdownPreviewEligible,
   TASKS_PLUS_API_BASE,
+  formatFileSize,
 } from "../../shared/attachments.js";
 import type { Attachment } from "../../shared/contract.js";
 import { errorMessage } from "../../shared/errors.js";
-import { formatFileSize } from "../../shared/attachments.js";
 import { ConfirmDialog } from "../../components/confirm-dialog.js";
 import { Icon } from "@/components/ui/icon";
 
@@ -78,7 +78,9 @@ export const Lightbox = ({
 }) => {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape") {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       onClose();
@@ -162,7 +164,9 @@ export const AttachmentsGrid = ({
       });
   };
 
-  if (attachments.length === 0) return null;
+  if (attachments.length === 0) {
+    return null;
+  }
 
   const files = attachments.filter((attachment) => !attachment.isImage);
   const images = attachments.filter((attachment) => attachment.isImage);
@@ -182,7 +186,9 @@ export const AttachmentsGrid = ({
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();
-          if (!busy) requestRemove(attachment);
+          if (!busy) {
+            requestRemove(attachment);
+          }
         }}
       >
         {busy ? <RemovalSpinner /> : <Icon name="X" className="size-3" />}
@@ -273,7 +279,9 @@ export const AttachmentsGrid = ({
       <ConfirmDialog
         open={confirm !== null}
         onOpenChange={(open) => {
-          if (!open) setConfirm(null);
+          if (!open) {
+            setConfirm(null);
+          }
         }}
         title="Remove attachment?"
         description={
@@ -283,7 +291,9 @@ export const AttachmentsGrid = ({
         }
         confirmLabel="Remove"
         onConfirm={() => {
-          if (confirm) void performRemove(confirm);
+          if (confirm) {
+            void performRemove(confirm);
+          }
         }}
       />
     </div>

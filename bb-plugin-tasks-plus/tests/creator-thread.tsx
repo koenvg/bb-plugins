@@ -84,7 +84,11 @@ const project = {
 };
 let completionAttempts = 0;
 function updateStatus(status: typeof task.status | undefined) {
-  if (status === "done" && params.has("completion-unavailable") && completionAttempts++ === 0) {
+  if (
+    status === "done" &&
+    params.has("completion-unavailable") &&
+    (completionAttempts += 1) === 1
+  ) {
     return {
       ok: false,
       error: {
@@ -116,8 +120,9 @@ const slot = renderSlot(
       threads: {
         get: (input) =>
           Promise.try(({ threadId }) => {
-            if (threadId !== creatorId || params.has("unavailable"))
+            if (threadId !== creatorId || params.has("unavailable")) {
               throw new Error("Creator unavailable");
+            }
             return {
               id: creatorId,
               activeBackgroundAgentCount: 0,
@@ -201,6 +206,8 @@ document.addEventListener("click", () => {
 });
 
 function requireFixture<T>(value: T | null | undefined, label: string): T {
-  if (value == null) throw new Error(`Missing fixture value: ${label}`);
+  if (value == null) {
+    throw new Error(`Missing fixture value: ${label}`);
+  }
   return value;
 }

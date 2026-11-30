@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Project } from "../shared/contract.js";
-import { useFolders, type useProjects } from "./data.js";
+import { useFolders } from "./data.js";
+import type { useProjects } from "./data.js";
 import type { ResolvedTasksRoute, TasksRoute } from "./routes.js";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -136,7 +137,9 @@ export const ProjectPicker = ({
           {choices(ungrouped)}
           {folderList.map((folder) => {
             const items = (projects ?? []).filter((candidate) => candidate.folderId === folder.id);
-            if (items.length === 0) return null;
+            if (items.length === 0) {
+              return null;
+            }
             const path = folderPath(folder, folderList);
             return (
               <DropdownMenuGroup key={folder.id} aria-label={path}>

@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { SubagentsView } from "../src/ui/subagents-view.js";
 import type { ViewState } from "../src/subagents-contract.js";
 import "../src/ui/subagents.css";
+
 installTestPluginRuntime();
 const base = {
   sessionId: "preview",

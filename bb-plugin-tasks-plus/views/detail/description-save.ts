@@ -1,4 +1,5 @@
-import { createTaskEditSession, type TaskEditSession } from "./edit-session.js";
+import { createTaskEditSession } from "./edit-session.js";
+import type { TaskEditSession } from "./edit-session.js";
 
 export interface DescriptionSaveOutcome {
   ok: boolean;

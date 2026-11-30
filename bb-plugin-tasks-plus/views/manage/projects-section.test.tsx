@@ -209,8 +209,11 @@ describe("Manage production project table", () => {
       expect(
         within(dialog).getByText(/BB workspaces, threads and files remain unchanged/),
       ).toBeDefined();
-      if (dismissal === "cancel") fireEvent.click(cancel);
-      else fireEvent.keyDown(dialog, { key: "Escape" });
+      if (dismissal === "cancel") {
+        fireEvent.click(cancel);
+      } else {
+        fireEvent.keyDown(dialog, { key: "Escape" });
+      }
       await waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull());
       await waitFor(() => expect(document.activeElement).toBe(trigger));
     });
@@ -361,10 +364,11 @@ describe("Manage production project table", () => {
       fireEvent.click(env.slot.getByRole("button", { name: "Save WORK" }));
       fireEvent.click(blockedChoice);
     });
-    for (const prefix of ["HOME", "WORK"])
+    for (const prefix of ["HOME", "WORK"]) {
       expect(
         env.slot.getByRole("button", { name: new RegExp(`^Colour for ${prefix}:`) }),
       ).toHaveProperty("disabled", true);
+    }
     expect(env.calls).toEqual([
       { projectId: project.id, name: "Combined HOME", color: "mediumpurple" },
     ]);
@@ -392,8 +396,9 @@ describe("Manage production project table", () => {
     const env = setup();
     const { slot, calls } = env;
     expect(slot.getByRole("tab", { name: "Labels" }).getAttribute("aria-selected")).toBe("true");
-    for (const name of ["Labels", "Presets", "Folders", "Projects"])
+    for (const name of ["Labels", "Presets", "Folders", "Projects"]) {
       expect(slot.getByRole("tab", { name })).toBeDefined();
+    }
     const home = await loaded(env);
     const work = slot.getByRole("textbox", { name: "Project name for WORK" });
     const panel = within(slot.getByRole("tabpanel"));
@@ -464,9 +469,12 @@ describe("Manage production project table", () => {
     await waitFor(() => expect(env.calls).toHaveLength(1));
     expect(home).toHaveProperty("value", "Retry HOME");
     expect(work).toHaveProperty("value", "Keep WORK");
-    for (const input of [home, work]) expect(input).toHaveProperty("disabled", true);
-    for (const name of ["Save HOME", "Save WORK", "Cancel HOME", "Cancel WORK"])
+    for (const input of [home, work]) {
+      expect(input).toHaveProperty("disabled", true);
+    }
+    for (const name of ["Save HOME", "Save WORK", "Cancel HOME", "Cancel WORK"]) {
       expect(env.slot.getByRole("button", { name })).toHaveProperty("disabled", true);
+    }
     expect(env.slot.getByRole("button", { name: "Save HOME" }).getAttribute("aria-busy")).toBe(
       "true",
     );
@@ -966,14 +974,16 @@ describe("Manage production project table", () => {
       await changeInventory(env, [fixtures()[1] ?? missingValue("Expected a non-null value")]);
       expect(env.slot.queryByRole("textbox", { name: "Project name for HOME" })).toBeNull();
       expect(work).toHaveProperty("disabled", true);
-      if (outcome === "success")
+      if (outcome === "success") {
         save.resolve({
           project: {
             ...(fixtures()[0] ?? missingValue("Expected a non-null value")),
             name: "Removed pending draft",
           },
         });
-      else save.reject(new Error("Removed row failed"));
+      } else {
+        save.reject(new Error("Removed row failed"));
+      }
       await waitFor(() => expect(work).toHaveProperty("disabled", false));
       expect(work).toHaveProperty("value", "Keep other draft");
       expect(env.slot.getByRole("button", { name: "Colour for WORK: Green" })).toHaveProperty(

@@ -13,7 +13,9 @@ afterEach(async () => {
       await (disposers.pop() ?? missingValue("Expected disposers.pop()"))();
     };
     for await (const _ of (async function* () {
-      while (disposers.length) yield runStep();
+      while (disposers.length) {
+        yield runStep();
+      }
     })()) {
       continue;
     }
@@ -80,8 +82,9 @@ function expectRows(f: Fixture, expected: [string, TaskStatus, TaskStatus][]) {
       changedAt: rows[index]?.changedAt,
     })),
   );
-  for (const row of rows)
+  for (const row of rows) {
     expect(row.changedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+  }
 }
 
 describe("status history through public RPC and SDK CLI fixtures", () => {

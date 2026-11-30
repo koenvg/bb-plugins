@@ -23,7 +23,9 @@ function owned(state, failures = []) {
   const close = (name) => () =>
     Promise.try(() => {
       calls.push(name);
-      if (failures.includes(name)) throw new Error(`${name} rejected`);
+      if (failures.includes(name)) {
+        throw new Error(`${name} rejected`);
+      }
     });
   Object.assign(state.resources, {
     cdp: { detach: close("cdp") },
@@ -115,13 +117,13 @@ test("capture/write failures retain the original error and still close every han
 });
 
 function navigationPage({ failAt = 4, failure = "identity", closed = false } = {}) {
-  let time = 0,
-    listener,
-    armed,
-    movement = 0;
+  let time = 0;
+  let listener;
+  let armed;
+  let movement = 0;
   let identity = { rowKey: "BENCH-1", detailKey: "BENCH-1" };
-  const frames = [],
-    observations = [];
+  const frames = [];
+  const observations = [];
   const fixture = {
     tasks: [2, 3].map((n) => ({ key: `BENCH-${n}`, title: `title ${n}`, marker: `marker ${n}` })),
     movements: ["BENCH-2", "BENCH-3"],
@@ -189,7 +191,7 @@ function navigationPage({ failAt = 4, failure = "identity", closed = false } = {
     keyboard: {
       press(key) {
         return Promise.try(() => {
-          movement++;
+          movement += 1;
           listener({ key, target: {} });
           identity = {
             rowKey: armed.key,
@@ -199,17 +201,23 @@ function navigationPage({ failAt = 4, failure = "identity", closed = false } = {
             rendered: true,
             visible: true,
           };
-          if (movement === failAt && failure === "timeout") return;
+          if (movement === failAt && failure === "timeout") {
+            return;
+          }
           time += 16;
           frames.shift()();
-          if (movement === failAt) identity.detailKey = "wrong";
+          if (movement === failAt) {
+            identity.detailKey = "wrong";
+          }
           time += 16;
           frames.shift()();
         });
       },
     },
     async waitForFunction(fn, arg) {
-      if (!(await evaluate(fn, arg))) throw new Error("Driver timeout");
+      if (!(await evaluate(fn, arg))) {
+        throw new Error("Driver timeout");
+      }
     },
   };
   return { page, fixture };
@@ -230,11 +238,16 @@ for (const failure of ["identity", "timeout"]) {
               detach: async () => {},
               send(method) {
                 return Promise.try(() => {
-                  if (method === "Tracing.start")
+                  if (method === "Tracing.start") {
                     this.emit("Tracing.dataCollected", { value: [{ name: "retained-event" }] });
-                  if (method === "Tracing.end") this.emit("Tracing.tracingComplete");
+                  }
+                  if (method === "Tracing.end") {
+                    this.emit("Tracing.tracingComplete");
+                  }
                   if (method === "Profiler.stop") {
-                    if (failure === "identity") return { profile: { nodes: [{ id: 1 }] } };
+                    if (failure === "identity") {
+                      return { profile: { nodes: [{ id: 1 }] } };
+                    }
                     throw new Error("Profile unavailable");
                   }
                 });
@@ -264,8 +277,9 @@ for (const failure of ["identity", "timeout"]) {
       assert.equal(movements.movements[0].sample.key, "BENCH-2");
       assert.equal(movements.activeMovement.key, "BENCH-3");
       assert.equal(movements.activeMovement.before.current, true);
-      if (failure === "identity")
+      if (failure === "identity") {
         assert.equal(movements.activeMovement.result.sample.status, "failed");
+      }
       const result4 = await json(output, "partial-qualification.json");
       assert.deepEqual(result4.requests, ["earlier", "failed"]);
       const result5 = await json(output, "partial-timeline.json");
@@ -444,7 +458,9 @@ for (const obstruction of ["result", "ledger"]) {
           execute: async (state) => {
             calls = owned(state);
             latencyEvidence(state);
-            if (obstruction === "ledger") await rm(join(output, "ownership-ledger.json"));
+            if (obstruction === "ledger") {
+              await rm(join(output, "ownership-ledger.json"));
+            }
             await mkdir(
               join(output, obstruction === "ledger" ? "ownership-ledger.json" : "result.json"),
             );

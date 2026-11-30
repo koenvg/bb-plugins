@@ -111,14 +111,16 @@ it("bounds multiple lifecycle buckets but keeps open, draft and incomplete work 
   expect(trigger.textContent).toContain("Details incomplete");
   fireEvent.click(trigger);
   const dialog = await slot.findByRole("dialog", { name: "PRs for ABC-1" });
-  for (const repo of ["bb", "other", "merged", "closed"])
+  for (const repo of ["bb", "other", "merged", "closed"]) {
     expect(
       slot.getByRole("link", {
         name: new RegExp(`Open GitHub PR acme/${repo} #42`),
       }),
     ).toBeTruthy();
-  for (const label of ["Open", "Draft", "Merged", "Closed"])
+  }
+  for (const label of ["Open", "Draft", "Merged", "Closed"]) {
     expect(dialog.textContent).toContain(label);
+  }
   expect(dialog.textContent).toContain("PR lookup unavailable");
   expect(dialog.textContent).toContain("thr_b");
   expect(onOpen).not.toHaveBeenCalled();
@@ -262,8 +264,9 @@ it.each([false, true])(
         "future_rule",
         "thr_a",
         "thr_b",
-      ])
+      ]) {
         expect(dialog.textContent).toContain(text);
+      }
     });
     expect(slot.queryByText(/Ready to merge/)).toBeNull();
     expect(onOpen).not.toHaveBeenCalled();
@@ -376,8 +379,9 @@ it.each([false, true])(
         "Behind",
         "unresolvedThreads: 2",
         '"rule":"unknown"',
-      ])
+      ]) {
         expect(dialog.textContent).toContain(text);
+      }
     });
     expect(onOpen).not.toHaveBeenCalled();
   },
@@ -400,15 +404,20 @@ it.each(["failed", "running", "cancelled", "review", "queue", "missing_counts"])
       changesRequested: 0,
       pendingNames: [],
     });
-    if (["failed", "running", "cancelled"].includes(contradiction))
+    if (["failed", "running", "cancelled"].includes(contradiction)) {
       Object.assign(candidate.rich.checks, { [contradiction]: 1 });
-    if (contradiction === "review") candidate.rich.reviewers.pending = 1;
-    if (contradiction === "queue")
+    }
+    if (contradiction === "review") {
+      candidate.rich.reviewers.pending = 1;
+    }
+    if (contradiction === "queue") {
       Object.assign(candidate.rich, {
         queue: { state: "queued", position: 1, reported: "queued" },
       });
-    if (contradiction === "missing_counts")
+    }
+    if (contradiction === "missing_counts") {
       Object.assign(candidate.rich.checks, { failed: undefined });
+    }
     const { slot } = row(meta([candidate]));
     expect(slot.getByRole("link", { name: /Open GitHub PR/ }).textContent).not.toContain(
       "Ready to merge",

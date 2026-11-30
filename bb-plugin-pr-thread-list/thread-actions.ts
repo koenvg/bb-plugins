@@ -6,7 +6,8 @@ import type {
 import type { ThreadListActions } from "./sidebar-actions";
 import type { MenuItem } from "./action-menu";
 import type { ListItem } from "./list-model";
-import { snoozePresets, type SnoozeControls } from "./snooze-model";
+import { snoozePresets } from "./snooze-model";
+import type { SnoozeControls } from "./snooze-model";
 import { cancelPrPanelRequest } from "../bb-plugin-github-insight/pr-panel-navigation";
 import type { NameRequest } from "./name-dialog";
 
@@ -43,7 +44,7 @@ export function threadMenuItems(
         }),
     },
   ];
-  if (splitAvailable)
+  if (splitAvailable) {
     items.push({
       label: "Open in split",
       run: () => {
@@ -52,8 +53,9 @@ export function threadMenuItems(
         onNavigate();
       },
     });
+  }
   const before = pinned[index - 1];
-  if (index > 0 && before)
+  if (index > 0 && before) {
     items.push({
       label: "Move up",
       run: () =>
@@ -63,8 +65,9 @@ export function threadMenuItems(
           nextThreadId: before.id,
         }),
     });
+  }
   const after = pinned[index + 1];
-  if (index >= 0 && after)
+  if (index >= 0 && after) {
     items.push({
       label: "Move down",
       run: () =>
@@ -74,20 +77,23 @@ export function threadMenuItems(
           nextThreadId: pinned[index + 2]?.id ?? null,
         }),
     });
-  if (thread.sectionId !== null)
+  }
+  if (thread.sectionId !== null) {
     items.push({
       label: "Move to Threads",
       run: () => sdk.threads.update({ threadId: id, sectionId: null }),
     });
-  for (const section of sections)
+  }
+  for (const section of sections) {
     if (section.id !== thread.sectionId) {
       items.push({
         label: `Move to ${section.name}`,
         run: () => sdk.threads.update({ threadId: id, sectionId: section.id }),
       });
     }
+  }
   const environmentId = thread.environment?.id;
-  if (environmentId)
+  if (environmentId) {
     items.push({
       label: "New thread in environment",
       run: () =>
@@ -96,6 +102,7 @@ export function threadMenuItems(
           environmentId,
         }),
     });
+  }
   items.push(
     thread.isArchived
       ? { label: "Unarchive", run: () => sdk.threads.unarchive({ threadId: id }) }
@@ -111,7 +118,7 @@ export function snoozeMenuItems(
   { snooze, wake, canSnooze }: Pick<SnoozeControls, "snooze" | "wake" | "canSnooze">,
 ): MenuItem[] {
   const section = "Snooze";
-  if (wakeAt !== undefined)
+  if (wakeAt !== undefined) {
     return [
       {
         section,
@@ -120,7 +127,10 @@ export function snoozeMenuItems(
         run: () => wake(thread.id),
       },
     ];
-  if (!canSnooze(thread.id)) return [];
+  }
+  if (!canSnooze(thread.id)) {
+    return [];
+  }
   // Recomputed at click time: a menu rendered yesterday must not snooze into the past.
   return snoozePresets(new Date()).map(({ label, wakeAt: shown }) => ({
     section,
@@ -137,8 +147,12 @@ export function snoozeMenuItems(
 export function newThreadScope({
   scope,
 }: Extract<ListItem, { kind: "group" }>): { projectId?: string; sectionId?: string } | null {
-  if (scope.kind === "project") return { projectId: scope.projectId };
-  if (scope.kind === "section") return { sectionId: scope.sectionId };
+  if (scope.kind === "project") {
+    return { projectId: scope.projectId };
+  }
+  if (scope.kind === "section") {
+    return { sectionId: scope.sectionId };
+  }
   return null;
 }
 
@@ -148,7 +162,9 @@ export function groupMenuItems(
   requestName: (request: NameRequest) => void,
 ): MenuItem[] {
   const { scope } = group;
-  if (scope.kind !== "section") return [];
+  if (scope.kind !== "section") {
+    return [];
+  }
   return [
     {
       label: "Rename section",

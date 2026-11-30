@@ -5,7 +5,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
-import { renderSlot, type RenderedSlot } from "@get-bb/plugin-sdk/testing/app";
+import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
+import type { RenderedSlot } from "@get-bb/plugin-sdk/testing/app";
 import { describe, expect, it } from "vitest";
 import { createStore, registerTasksApi } from "../../api/index.js";
 import { createTasksStore } from "../../db/index.js";
@@ -76,10 +77,11 @@ describe("production project table persistence and consumer refresh", () => {
             await Array.fromAsync(
               harness.inspection.realtimeSignals.slice(before),
               async (event) => {
-                if (event.channel === "projects:changed")
+                if (event.channel === "projects:changed") {
                   await Array.fromAsync(slots, (slot) =>
                     slot.behavior.emitRealtime(event.channel, event.payload),
                   );
+                }
               },
             );
             return result;
@@ -128,7 +130,9 @@ describe("production project table persistence and consumer refresh", () => {
       const persisted = createTasksStore(bb.storage.database());
       expect(persisted.getProject(target.id)).toBeUndefined();
       expect(persisted.listTasks({ projectId: target.id })).toEqual([]);
-      for (const task of ownedTasks) expect(persisted.getTask(task.id)).toBeUndefined();
+      for (const task of ownedTasks) {
+        expect(persisted.getTask(task.id)).toBeUndefined();
+      }
       expect(persisted.getTaskThread(taskThread.id)).toBeUndefined();
       expect(persisted.getProject(survivor.id)).toEqual(store.tasks.getProject(survivor.id));
       expect(persisted.getTask(survivingTask.id)).toEqual(survivingTask);

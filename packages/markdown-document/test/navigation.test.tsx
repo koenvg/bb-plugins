@@ -209,7 +209,7 @@ it("fails closed before permissive source dispatch while allowing one confined b
   expect(activate.mock.calls).toEqual([
     [{ host: "fixture-host", path: "/root/reports/notes.md", fragment: "section" }],
   ]);
-  for (let index = 0; index < bad.length; index++) {
+  for (let index = 0; index < bad.length; index += 1) {
     expect(screen.getByText(`bad${index}`).tagName).toBe("SPAN");
     expect(screen.getByText(`alt${index}`).textContent).toBe(`alt${index}`);
     fireEvent.click(screen.getByText(`bad${index}`));

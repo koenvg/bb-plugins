@@ -5,8 +5,8 @@ import {
   useEffect,
   useMemo,
   useSyncExternalStore,
-  type ReactNode,
 } from "react";
+import type { ReactNode } from "react";
 import { useRealtimeConnectionState } from "@get-bb/plugin-sdk/app";
 
 export interface TasksRefreshState {
@@ -44,7 +44,9 @@ let aggregateConnectionState: string | null = null;
 let hasEstablishedConnection = false;
 
 function emitRefreshChange() {
-  for (const listener of refreshListeners) listener();
+  for (const listener of refreshListeners) {
+    listener();
+  }
 }
 
 function updateSharedSnapshot(next: SharedRefreshSnapshot) {
@@ -71,7 +73,9 @@ function endGenerationWork() {
 }
 
 function requestRefresh() {
-  if (sharedSnapshot.isRefreshing) return;
+  if (sharedSnapshot.isRefreshing) {
+    return;
+  }
   const generation = sharedSnapshot.generation + 1;
   updateSharedSnapshot({ generation, isRefreshing: true });
   queueMicrotask(() => {
@@ -83,9 +87,15 @@ function requestRefresh() {
 
 function aggregateConnection(): string | null {
   const states = [...connectionStates.values()];
-  if (states.length === 0) return null;
-  if (states.every((state) => state === "connected")) return "connected";
-  if (states.some((state) => state === "reconnecting")) return "reconnecting";
+  if (states.length === 0) {
+    return null;
+  }
+  if (states.every((state) => state === "connected")) {
+    return "connected";
+  }
+  if (states.some((state) => state === "reconnecting")) {
+    return "reconnecting";
+  }
   return "connecting";
 }
 
@@ -99,9 +109,13 @@ function updateConnectionState(registrationId: symbol, state: string) {
     hasEstablishedConnection = state !== "connecting";
     return;
   }
-  if (next === "reconnecting") hasEstablishedConnection = true;
+  if (next === "reconnecting") {
+    hasEstablishedConnection = true;
+  }
   if (next === "connected" && previous !== "connected") {
-    if (hasEstablishedConnection) requestRefresh();
+    if (hasEstablishedConnection) {
+      requestRefresh();
+    }
     hasEstablishedConnection = true;
   }
 }

@@ -25,8 +25,9 @@ export function snoozePresets(now: Date): SnoozePreset[] {
   const tomorrow = morning(now, 1);
   const nextWeek = morning(now, (MONDAY - now.getDay() + 7) % 7 || 7);
   const presets: SnoozePreset[] = [{ id: "tomorrow", label: "Tomorrow", wakeAt: tomorrow }];
-  if (nextWeek !== tomorrow)
+  if (nextWeek !== tomorrow) {
     presets.push({ id: "next-week", label: "Next week", wakeAt: nextWeek });
+  }
   return presets;
 }
 
@@ -64,8 +65,9 @@ export function activeSnoozes(
       wakeAt > now &&
       canSnooze(thread) &&
       !ending.has(groups[thread.id] ?? thread.id)
-    )
+    ) {
       active.set(thread.id, wakeAt);
+    }
   }
   return active;
 }
@@ -83,10 +85,13 @@ export function snoozesToEnd(
       thread.isArchived ||
       thread.isHidden ||
       !needsAttention(thread)
-    )
+    ) {
       continue;
+    }
     const group = groups[thread.id] ?? thread.id;
-    if (!ending.has(group)) ending.set(group, thread.id);
+    if (!ending.has(group)) {
+      ending.set(group, thread.id);
+    }
   }
   return [...ending.values()];
 }

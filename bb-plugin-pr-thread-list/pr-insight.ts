@@ -63,27 +63,34 @@ function readMergeQueue(value: unknown): MergeQueue | null {
 
 export function readSummary(value: unknown, now: number): PrSummary | null {
   const summary = record(value);
-  const pr = record(summary?.pr),
-    checks = record(summary?.checks),
-    reviewers = record(summary?.reviewers);
-  if (summary?.version !== 1 || !pr || !checks || !reviewers || !isState(pr.state)) return null;
+  const pr = record(summary?.pr);
+  const checks = record(summary?.checks);
+  const reviewers = record(summary?.reviewers);
+  if (summary?.version !== 1 || !pr || !checks || !reviewers || !isState(pr.state)) {
+    return null;
+  }
   const number = count(pr.number);
-  if (number === null || typeof pr.url !== "string") return null;
+  if (number === null || typeof pr.url !== "string") {
+    return null;
+  }
   if (pr.state === "open" || pr.state === "draft") {
     const updatedAt = typeof summary.updatedAt === "string" ? Date.parse(summary.updatedAt) : NaN;
-    if (!(now - updatedAt <= MAX_OPEN_AGE_MS)) return null;
+    if (!(now - updatedAt <= MAX_OPEN_AGE_MS)) {
+      return null;
+    }
   }
-  const failedChecks = count(checks.failed),
-    passedChecks = count(checks.passed),
-    runningChecks = count(checks.running),
-    pendingReviews = count(reviewers.pending);
+  const failedChecks = count(checks.failed);
+  const passedChecks = count(checks.passed);
+  const runningChecks = count(checks.running);
+  const pendingReviews = count(reviewers.pending);
   if (
     failedChecks === null ||
     passedChecks === null ||
     runningChecks === null ||
     pendingReviews === null
-  )
+  ) {
     return null;
+  }
   const blockers = Array.isArray(summary.blockers) ? summary.blockers : [];
   return {
     number,

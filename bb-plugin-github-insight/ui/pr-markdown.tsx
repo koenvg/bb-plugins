@@ -50,7 +50,7 @@ function withMediaSlots(content: string): MediaSlots {
   };
   const repoImage = (original: string, src: string | undefined, alt: string) => {
     const file = src === undefined ? null : repoFileFromRawUrl(src);
-    return file === null ? original : slot({ kind: "image", file, alt });
+    return file === null ? original : slot({ alt, file, kind: "image" });
   };
   const markdown = content
     .replace(VIDEO_TAG, (_tag, src: string) =>
@@ -70,7 +70,7 @@ const RepoImage = ({ file, alt }: { file: RepoFile; alt: string }) => {
   const rpc = useRpc<typeof rpcContract>();
   const { owner, repo, sha, path } = file;
   const request = useMemo(
-    () => ({ rpc, args: { threadId, owner, repo, sha, path } }),
+    () => ({ args: { owner, path, repo, sha, threadId }, rpc }),
     [rpc, threadId, owner, repo, sha, path],
   );
   const [result, setResult] = useState<{

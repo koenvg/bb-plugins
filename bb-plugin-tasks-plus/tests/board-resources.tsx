@@ -36,7 +36,9 @@ const request = async (method: string, input?: unknown) => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input ?? {}),
   });
-  if (!response.ok) throw new Error(`Fixture RPC ${method}: ${response.status}`);
+  if (!response.ok) {
+    throw new Error(`Fixture RPC ${method}: ${response.status}`);
+  }
   return response.json();
 };
 const slot = renderSlot(

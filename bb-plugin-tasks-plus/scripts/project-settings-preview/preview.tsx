@@ -109,10 +109,11 @@ const slot = renderSlot(
         const stale = overlapSnapshot;
         overlapSnapshot = null;
         await delay(stale ? 1400 : 250);
-        if (postDeleteFailure)
+        if (postDeleteFailure) {
           throw new Error(
             "Fixture post-delete inventory unavailable. Allow inventory reads, then use Retry.",
           );
+        }
         if (failInventory) {
           failInventory = false;
           showEvidence();
@@ -125,14 +126,18 @@ const slot = renderSlot(
       listLabels: () => ({ labels: [] }),
       listTasks: async (raw: unknown) => {
         const input = raw as { projectId?: string; cursor?: string };
-        if (!input.projectId) return { tasks: [] };
+        if (!input.projectId) {
+          return { tasks: [] };
+        }
         await delay(350);
         if (failCount) {
           failCount = false;
           showEvidence();
           throw new Error("Fixture task count unavailable. Use Retry task count.");
         }
-        if (zeroTasks) return { tasks: [] };
+        if (zeroTasks) {
+          return { tasks: [] };
+        }
         const tasks = Array.from({ length: 42 }, (_, index) =>
           makeTask({
             id: `fixture-task-${index}`,
@@ -148,7 +153,7 @@ const slot = renderSlot(
       },
       deleteProject: async (raw: unknown) => {
         const input = raw as { projectId: string; force: boolean };
-        deleteCalls++;
+        deleteCalls += 1;
         showEvidence();
         if (overlapNextDelete) {
           overlapNextDelete = false;
@@ -161,7 +166,9 @@ const slot = renderSlot(
           showEvidence();
           throw new Error("Fixture deletion failed. Your confirmation is kept; try again.");
         }
-        if (!input.force) throw new Error("Fixture requires forced deletion.");
+        if (!input.force) {
+          throw new Error("Fixture requires forced deletion.");
+        }
         const deleted = projects.some((row) => row.id === input.projectId);
         projects = projects.filter((row) => row.id !== input.projectId);
         if (failAfterDelete) {
@@ -175,7 +182,7 @@ const slot = renderSlot(
       sidebarSummary: () => ({ projects: [] }),
       updateProject: async (raw: unknown) => {
         const input = raw as { projectId: string; name: string; color: string };
-        saveCalls++;
+        saveCalls += 1;
         showEvidence();
         await delay(700);
         if (failSave) {
@@ -189,7 +196,9 @@ const slot = renderSlot(
         showEvidence();
         await slot.emitRealtime("projects:changed", { projectId: input.projectId });
         const returned = projects.find((row) => row.id === input.projectId);
-        if (!returned) throw new Error("Fixture project was removed during Save.");
+        if (!returned) {
+          throw new Error("Fixture project was removed during Save.");
+        }
         return { project: returned };
       },
     },
@@ -260,6 +269,8 @@ control("reset", () => {
 showEvidence();
 
 function requireFixture<T>(value: T | null | undefined, label: string): T {
-  if (value == null) throw new Error(`Missing fixture value: ${label}`);
+  if (value == null) {
+    throw new Error(`Missing fixture value: ${label}`);
+  }
   return value;
 }

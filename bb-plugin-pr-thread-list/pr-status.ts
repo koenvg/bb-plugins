@@ -126,8 +126,12 @@ const REASON_ORDER: Reason[] = [
 ];
 
 function reasonsFor(pr: PrSummary): Reason[] {
-  if (pr.state !== "open") return [pr.state];
-  if (pr.mergeQueue) return [QUEUE_REASON[pr.mergeQueue.state]];
+  if (pr.state !== "open") {
+    return [pr.state];
+  }
+  if (pr.mergeQueue) {
+    return [QUEUE_REASON[pr.mergeQueue.state]];
+  }
   const named = new Set(pr.blockers.map((code) => BLOCKER_REASON[code]));
   const reasons = REASON_ORDER.filter((reason) => named.has(reason));
   return reasons.length ? reasons : ["ready"];
@@ -185,10 +189,18 @@ const CHECKS_TEXT: Record<ChecksState, string | null> = {
 };
 
 function checksState(pr: PrSummary): ChecksState {
-  if (pr.state === "merged" || pr.state === "closed") return "unknown";
-  if (pr.failedChecks > 0) return "failed";
-  if (pr.waitingChecks > 0) return "waiting";
-  if (pr.runningChecks > 0) return "running";
+  if (pr.state === "merged" || pr.state === "closed") {
+    return "unknown";
+  }
+  if (pr.failedChecks > 0) {
+    return "failed";
+  }
+  if (pr.waitingChecks > 0) {
+    return "waiting";
+  }
+  if (pr.runningChecks > 0) {
+    return "running";
+  }
   return pr.passedChecks > 0 ? "passed" : "unknown";
 }
 
