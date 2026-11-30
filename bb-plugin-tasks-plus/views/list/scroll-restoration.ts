@@ -84,8 +84,6 @@ interface ListScrollState {
   /** Hidden mounted panes have no measurable scroll range. */
   visible?: boolean;
   contentReady: boolean;
-  loading: boolean;
-  revision: number | string;
 }
 
 export const useListScrollRestoration = function useListScrollRestoration(
@@ -93,13 +91,8 @@ export const useListScrollRestoration = function useListScrollRestoration(
   scopeKey: string,
   state: ListScrollState,
 ): void {
-  const { contentReady, loading, revision, visible = true } = state;
+  const { contentReady, visible = true } = state;
   const restoredScope = useRef<string | null>(null);
-  const pending = useRef<{
-    target: number;
-    applied: number;
-    revision?: ListScrollState["revision"];
-  }>(null);
   const lastOffset = useRef<number | null>(null);
 
   useLayoutEffect(() => {
@@ -119,36 +112,9 @@ export const useListScrollRestoration = function useListScrollRestoration(
       return;
     }
     restoredScope.current = scopeKey;
-    const saved = readListScroll(scopeKey);
-    if (saved === null) {
-      el.scrollTop = 0;
-      pending.current = null;
-      return;
-    }
-    const clamped = resolveRestoreTarget(saved, el.scrollHeight, el.clientHeight);
-    el.scrollTop = clamped;
-    pending.current = clamped < saved && loading ? { target: saved, applied: clamped } : null;
-  }, [ref, scopeKey, contentReady, loading, visible]);
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (el === null) {
-      return;
-    }
-    if (!visible || restoredScope.current !== scopeKey) {
-      return;
-    }
-    const restore = pending.current;
-    if (!restore || (loading && restore.revision === revision)) {
-      return;
-    }
-    const clamped = resolveRestoreTarget(restore.target, el.scrollHeight, el.clientHeight);
-    el.scrollTop = clamped;
-    pending.current =
-      clamped < restore.target && loading
-        ? { target: restore.target, applied: clamped, revision }
-        : null;
-  }, [ref, scopeKey, revision, loading, visible]);
+    const saved = readListScroll(scopeKey) ?? 0;
+    el.scrollTop = resolveRestoreTarget(saved, el.scrollHeight, el.clientHeight);
+  }, [ref, scopeKey, contentReady, visible]);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -160,10 +126,6 @@ export const useListScrollRestoration = function useListScrollRestoration(
     const onScroll = () => {
       if (restoredScope.current !== scopeKey) {
         return;
-      }
-      const restore = pending.current;
-      if (restore && Math.abs(el.scrollTop - restore.applied) > 2) {
-        pending.current = null;
       }
       lastOffset.current = el.scrollTop;
       cancelAnimationFrame(raf);

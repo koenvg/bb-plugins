@@ -130,11 +130,6 @@ export const useListControls = function useListControls({
   useListScrollRestoration(scrollRef, scopeKey, {
     visible,
     contentReady: visibleOrderSettled && rendered.tree.groups.length > 0,
-    loading: !visibleOrderSettled,
-    revision:
-      JSON.stringify(
-        rendered.tree.groups.map((group) => [group.status, group.collapsed, group.entries.length]),
-      ) + visibleKeys,
   });
   useEffect(() => {
     onVisibleOrderChange?.({

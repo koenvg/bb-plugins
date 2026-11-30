@@ -11,6 +11,7 @@ import {
 } from "../views/list/scroll-restoration.js";
 import { rpcInput } from "../test-fixtures.js";
 import {
+  deferred,
   panel,
   setup,
   tasks,
@@ -67,6 +68,53 @@ beforeEach(() => {
     return this.hasAttribute("data-list-scroll") && !this.closest("[hidden]") ? viewportHeight : 0;
   });
 });
+
+it.each([
+  { expectedOffset: 56, name: "keeps the clamped offset", userScroll: false },
+  { expectedOffset: 25, name: "keeps the user's later scroll offset", userScroll: true },
+])(
+  "restores only after late pages settle and $name when the list grows",
+  async ({ userScroll, expectedOffset }) => {
+    storeListPreference("all", DEFAULT_LIST_PREFERENCE);
+    const latePage = deferred<ReturnType<typeof rpc.listTasks>>();
+    const loadLatePage = vi.fn(() => latePage.promise);
+    let refreshing = false;
+    const page = setup("all", {
+      ...rpc,
+      listTasks: (raw) => {
+        const input = rpcInput(raw);
+        if (input.parentTaskId || refreshing) {
+          return rpc.listTasks(raw);
+        }
+        return input.cursor ? loadLatePage() : { nextCursor: "next", tasks: records.slice(0, 1) };
+      },
+    });
+    await waitFor(() => expect(loadLatePage).toHaveBeenCalled());
+    const scroll = scrollContainer(page);
+    expect(scroll.scrollTop).toBe(0);
+    expect(page.container.querySelector("[data-task-key]")).toBeNull();
+    expect(readListScroll(scopeKey)).toBe(70);
+
+    await act(() =>
+      Promise.try(() => latePage.resolve({ nextCursor: null, tasks: records.slice(1, 2) })),
+    );
+    expect(page.container.querySelectorAll("[data-task-key]")).toHaveLength(2);
+    expect(scroll.scrollTop).toBe(56);
+
+    if (userScroll) {
+      scroll.scrollTop = 25;
+      fireEvent.scroll(scroll);
+    }
+    refreshing = true;
+    await page.behavior.emitRealtime("tasks:changed", {});
+    await waitFor(() => expect(page.container.querySelectorAll("[data-task-key]")).toHaveLength(6));
+    expect(scroll.scrollTop).toBe(expectedOffset);
+    if (userScroll) {
+      page.lifecycle.unmount();
+      expect(readListScroll(scopeKey)).toBe(expectedOffset);
+    }
+  },
+);
 
 const registerScrollTests = (collapsed: boolean) => {
   it(`preserves ${collapsed ? "header-only" : "row-containing"} workspace scroll after hidden recovery events and unmount, then restores visible return`, async () => {
