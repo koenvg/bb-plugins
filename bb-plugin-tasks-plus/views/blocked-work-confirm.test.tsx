@@ -7,14 +7,14 @@ import type { Task, TaskDependencyRef } from "../shared/contract.js";
 import { makeTask, rpcInput } from "../test-fixtures.js";
 
 window.matchMedia = (query: string) => ({
+  addEventListener: () => {},
+  addListener: () => {},
+  dispatchEvent: () => false,
   matches: false,
   media: query,
   onchange: null,
-  addListener: () => {},
-  removeListener: () => {},
-  addEventListener: () => {},
   removeEventListener: () => {},
-  dispatchEvent: () => false,
+  removeListener: () => {},
 });
 window.ResizeObserver ??= class {
   observe() {}
@@ -35,8 +35,8 @@ function ref(number: number, status: Task["status"] = "todo") {
   return {
     id: `01HZZZZZZZZZZZZZZZZZZZZZT${number}`,
     key: `ABC-${number}`,
-    title: `Task ${number}`,
     status,
+    title: `Task ${number}`,
   } satisfies TaskDependencyRef;
 }
 
@@ -44,14 +44,14 @@ function task(number: number, blockedBy: TaskDependencyRef[] = []): Task {
   const open = blockedBy.filter((r) => r.status !== "done" && r.status !== "canceled").length;
   return makeTask({
     ...ref(number),
-    projectId: PROJECT_ID,
-    number,
-    position: number,
+    blocked: open > 0,
     blockedBy,
     blocks: [],
-    openBlockerCount: open,
+    number,
     openBlockedCount: 0,
-    blocked: open > 0,
+    openBlockerCount: open,
+    position: number,
+    projectId: PROJECT_ID,
   });
 }
 
@@ -65,59 +65,6 @@ function render(subPath: string, detailTask: Task = blocked) {
     { subPath },
     {
       rpc: {
-        listProjects: () => ({
-          projects: [
-            {
-              id: PROJECT_ID,
-              name: "ABC project",
-              prefix: "ABC",
-              nextTaskNumber: 9,
-              color: "blue",
-              folderId: null,
-              linkedBbProjectId: null,
-              createdAt: "2026-07-15T00:00:00.000Z",
-            },
-          ],
-        }),
-        listFolders: () => ({ folders: [] }),
-        listPresets: () => ({
-          presets: [
-            {
-              id: PRESET_ID,
-              name: "Worker",
-              providerId: "claude",
-              modelId: "opus",
-              reasoningLevel: "default",
-              serviceTier: null,
-              permissionMode: "default",
-              environmentKind: "local",
-              baseBranch: null,
-              machineId: null,
-              instructions: "",
-              builtin: false,
-              createdAt: "2026-07-15T00:00:00.000Z",
-            },
-          ],
-        }),
-        sidebarSummary: () => ({ projects: [] }),
-        listLabels: () => ({ labels: [] }),
-        getTaskByKey: () => ({ task: detailTask }),
-        listTasks: (raw) =>
-          rpcInput(raw).activeOnly === true || rpcInput(raw).parentTaskId
-            ? { tasks: [], nextCursor: null }
-            : { tasks, nextCursor: null },
-        listTaskThreads: () => ({ taskThreads: [] }),
-        listTaskPullRequests: () => ({
-          pullRequests: [],
-          unavailableThreadIds: [],
-        }),
-        listAttachments: () => ({ attachments: [] }),
-        updateTask: (raw) => {
-          const input = rpcInput(raw);
-          const current =
-            tasks.find((t) => t.id === input.taskId) ?? missingValue("Expected a non-null value");
-          return { ok: true, task: { ...current, ...input } };
-        },
         boardMove: (raw) => {
           const input = rpcInput(raw);
           const current =
@@ -125,6 +72,59 @@ function render(subPath: string, detailTask: Task = blocked) {
           return { ok: true, task: { ...current, status: input.status } };
         },
         delegate: () => ({ threadId: "thr_worker" }),
+        getTaskByKey: () => ({ task: detailTask }),
+        listAttachments: () => ({ attachments: [] }),
+        listFolders: () => ({ folders: [] }),
+        listLabels: () => ({ labels: [] }),
+        listPresets: () => ({
+          presets: [
+            {
+              baseBranch: null,
+              builtin: false,
+              createdAt: "2026-07-15T00:00:00.000Z",
+              environmentKind: "local",
+              id: PRESET_ID,
+              instructions: "",
+              machineId: null,
+              modelId: "opus",
+              name: "Worker",
+              permissionMode: "default",
+              providerId: "claude",
+              reasoningLevel: "default",
+              serviceTier: null,
+            },
+          ],
+        }),
+        listProjects: () => ({
+          projects: [
+            {
+              color: "blue",
+              createdAt: "2026-07-15T00:00:00.000Z",
+              folderId: null,
+              id: PROJECT_ID,
+              linkedBbProjectId: null,
+              name: "ABC project",
+              nextTaskNumber: 9,
+              prefix: "ABC",
+            },
+          ],
+        }),
+        listTaskPullRequests: () => ({
+          pullRequests: [],
+          unavailableThreadIds: [],
+        }),
+        listTaskThreads: () => ({ taskThreads: [] }),
+        listTasks: (raw) =>
+          rpcInput(raw).activeOnly === true || rpcInput(raw).parentTaskId
+            ? { nextCursor: null, tasks: [] }
+            : { nextCursor: null, tasks },
+        sidebarSummary: () => ({ projects: [] }),
+        updateTask: (raw) => {
+          const input = rpcInput(raw);
+          const current =
+            tasks.find((t) => t.id === input.taskId) ?? missingValue("Expected a non-null value");
+          return { ok: true, task: { ...current, ...input } };
+        },
       },
     },
   );
@@ -174,7 +174,7 @@ function layOutBoardColumns() {
     const index = columns.indexOf(this);
     const left = index >= 0 ? index * 300 : 0;
     const width = index >= 0 ? 230 : 3000;
-    return DOMRect.fromRect({ x: left, y: 0, width, height: 1000 });
+    return DOMRect.fromRect({ height: 1000, width, x: left, y: 0 });
   };
   return () => {
     Element.prototype.getBoundingClientRect = original;
@@ -240,8 +240,8 @@ describe("blocked work confirm in the list status menu", () => {
     await waitFor(() =>
       expect(slot.rpcCalls).toContainEqual(
         expect.objectContaining({
-          method: "updateTask",
           input: expect.objectContaining({ status: "in_progress" }),
+          method: "updateTask",
         }),
       ),
     );
@@ -292,8 +292,8 @@ describe("blocked work confirm on a board drop", () => {
     await waitFor(() =>
       expect(slot.rpcCalls).toContainEqual(
         expect.objectContaining({
-          method: "boardMove",
           input: expect.objectContaining({ status: "in_progress" }),
+          method: "boardMove",
         }),
       ),
     );

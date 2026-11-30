@@ -46,7 +46,7 @@ const TicketTab = () => {
       return;
     }
     // First outlet keeps the editor until the user explicitly moves it.
-    outlets.set(element, { panel, identity });
+    outlets.set(element, { identity, panel });
     if (!owner) {
       owner = element;
     }
@@ -87,13 +87,13 @@ const TicketTab = () => {
 };
 
 export const ticketTab = {
-  context: { kind: "nav-panel", panelId: "tasks" },
   availability: "fixed",
-  id: "ticket",
-  title: "Ticket",
-  icon: "ListTodo",
-  layout: "flush",
   component: TicketTab,
+  context: { kind: "nav-panel", panelId: "tasks" },
+  icon: "ListTodo",
+  id: "ticket",
+  layout: "flush",
+  title: "Ticket",
 } satisfies ExperimentalTabRegistration;
 
 function outletIsVisible(element: HTMLElement) {

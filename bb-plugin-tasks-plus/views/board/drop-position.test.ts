@@ -10,11 +10,11 @@ import {
 describe("visibleBoardStatuses", () => {
   const columns = (canceled: number): Record<TaskStatus, unknown[]> => ({
     backlog: [],
-    todo: ["t1"],
+    canceled: Array.from({ length: canceled }, (_, index) => `c${index}`),
+    done: [],
     in_progress: [],
     in_review: [],
-    done: [],
-    canceled: Array.from({ length: canceled }, (_, index) => `c${index}`),
+    todo: ["t1"],
   });
 
   it("hides the Canceled column while it is empty", () => {
@@ -44,47 +44,47 @@ describe("dropNeighborsForIndex", () => {
 
   it("returns both neighbors for a drop between cards in another column", () => {
     expect(dropNeighborsForIndex(column, "dragged", 1)).toEqual({
-      beforeTaskId: "a",
       afterTaskId: "b",
+      beforeTaskId: "a",
     });
   });
 
   it("returns only an after neighbor at the top of a column", () => {
     expect(dropNeighborsForIndex(column, "dragged", 0)).toEqual({
-      beforeTaskId: null,
       afterTaskId: "a",
+      beforeTaskId: null,
     });
   });
 
   it("returns only a before neighbor at the bottom of a column", () => {
     expect(dropNeighborsForIndex(column, "dragged", 3)).toEqual({
-      beforeTaskId: "c",
       afterTaskId: null,
+      beforeTaskId: "c",
     });
   });
 
   it("returns no neighbors for an empty column", () => {
     expect(dropNeighborsForIndex([], "dragged", 0)).toEqual({
-      beforeTaskId: null,
       afterTaskId: null,
+      beforeTaskId: null,
     });
   });
 
   it("excludes the dragged card on a same-column reorder", () => {
     expect(dropNeighborsForIndex(column, "a", 1)).toEqual({
-      beforeTaskId: "b",
       afterTaskId: "c",
+      beforeTaskId: "b",
     });
   });
 
   it("clamps out-of-range indexes into the column", () => {
     expect(dropNeighborsForIndex(column, "dragged", 99)).toEqual({
-      beforeTaskId: "c",
       afterTaskId: null,
+      beforeTaskId: "c",
     });
     expect(dropNeighborsForIndex(column, "dragged", -1)).toEqual({
-      beforeTaskId: null,
       afterTaskId: "a",
+      beforeTaskId: null,
     });
   });
 });
@@ -114,11 +114,11 @@ describe("applyBoardMove", () => {
   const task = (id: string, status: TaskStatus) => ({ id, status });
   const columns = () => ({
     backlog: [task("a", "backlog"), task("b", "backlog")],
-    todo: [task("c", "todo")],
+    canceled: [],
+    done: [],
     in_progress: [],
     in_review: [],
-    done: [],
-    canceled: [],
+    todo: [task("c", "todo")],
   });
 
   it("moves a card across columns and updates its status", () => {

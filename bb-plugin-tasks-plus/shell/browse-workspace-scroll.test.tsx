@@ -27,18 +27,18 @@ const records = TASK_STATUSES.map((status, index) => ({
   status,
 }));
 const rpc = {
-  listTasks: (raw: unknown) => ({
-    tasks: rpcInput(raw).parentTaskId ? [] : records,
-    nextCursor: null,
-  }),
   getTaskByKey: (raw: unknown) => ({
     task: records.find((task) => task.key === rpcInput(raw).taskKey) ?? null,
   }),
+  listTasks: (raw: unknown) => ({
+    nextCursor: null,
+    tasks: rpcInput(raw).parentTaskId ? [] : records,
+  }),
 };
 const scopeKey = listScrollScopeKey({
-  projectId: null,
   activeOnly: false,
   filters: DEFAULT_LIST_PREFERENCE.filters,
+  projectId: null,
   sort: "manual",
 });
 const scrollContainer = (page: ReturnType<typeof setup>) =>

@@ -172,7 +172,8 @@ export const DispatchControl = ({
       if (!(await confirmBlockedWork(task)) || !mounted.current) {
         return;
       }
-      await rpc.call("delegate", { taskId: task.id, presetId });
+      const taskAddress = { taskId: task.id };
+      await rpc.call("delegate", { ...taskAddress, presetId });
     })
       .catch((error: unknown) => {
         if (mounted.current) {

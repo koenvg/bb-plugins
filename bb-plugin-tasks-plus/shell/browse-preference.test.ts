@@ -21,8 +21,8 @@ describe("browse scope preference", () => {
     expect(
       JSON.parse(window.localStorage.getItem(KEY) ?? missingValue("Expected a non-null value")),
     ).toEqual({
-      version: 1,
       scope: { kind: "all" },
+      version: 1,
     });
   });
   it.each([
@@ -31,13 +31,13 @@ describe("browse scope preference", () => {
     "null",
     "[]",
     "{}",
-    JSON.stringify({ version: 0, scope: { kind: "all" } }),
+    JSON.stringify({ scope: { kind: "all" }, version: 0 }),
     JSON.stringify({
-      version: 1,
       scope: { kind: "project", projectId: "garbage" },
+      version: 1,
     }),
-    JSON.stringify({ version: 1, scope: { kind: "project", projectId: 42 } }),
-    JSON.stringify({ version: 1, scope: { kind: "active" } }),
+    JSON.stringify({ scope: { kind: "project", projectId: 42 }, version: 1 }),
+    JSON.stringify({ scope: { kind: "active" }, version: 1 }),
   ])("ignores invalid storage %s and accepts a new choice", (raw) => {
     if (raw !== null) {
       window.localStorage.setItem(KEY, raw);
@@ -54,7 +54,7 @@ describe("browse scope preference", () => {
   it.each(["access", "read", "write"])(
     "keeps a session choice when storage blocks %s",
     (failure) => {
-      window.localStorage.setItem(KEY, JSON.stringify({ version: 1, scope: { kind: "all" } }));
+      window.localStorage.setItem(KEY, JSON.stringify({ scope: { kind: "all" }, version: 1 }));
       const preference = createBrowsePreference(KEY, () => {
         if (failure === "access") {
           throw new Error("blocked access");
@@ -85,9 +85,9 @@ describe("browse scope preference", () => {
     const preference = openPreference();
     preference.store({ kind: "project", projectId: PROJECT_ID });
     const future = JSON.stringify({
-      version: 2,
-      scope: { kind: "all" },
       extra: "keep",
+      scope: { kind: "all" },
+      version: 2,
     });
     window.localStorage.setItem(KEY, future);
     expect(preference.load()).toBeNull();

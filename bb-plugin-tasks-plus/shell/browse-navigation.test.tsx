@@ -12,37 +12,37 @@ import { CompactViewportOverrideProvider } from "../components/ui/hooks/use-comp
 const app = await loadPluginApp(() => import("../app"));
 const panel = app.navPanels[0] ?? missingValue("Expected app.navPanels[0]");
 const project: Project = {
-  id: "01HZZZZZZZZZZZZZZZZZZZZZP1",
-  name: "Tenet",
-  prefix: "TEN",
-  nextTaskNumber: 2,
   color: "blue",
-  folderId: "01HZZZZZZZZZZZZZZZZZZZZZF1",
-  linkedBbProjectId: null,
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: "01HZZZZZZZZZZZZZZZZZZZZZF1",
+  id: "01HZZZZZZZZZZZZZZZZZZZZZP1",
+  linkedBbProjectId: null,
+  name: "Tenet",
+  nextTaskNumber: 2,
+  prefix: "TEN",
 };
 const other: Project = {
   ...project,
+  folderId: null,
   id: "01HZZZZZZZZZZZZZZZZZZZZZP2",
   name: "ClassSpotter",
   prefix: "CS",
-  folderId: null,
 };
 const rpc = {
-  listProjects: () => ({ projects: [project, other] }),
   listFolders: () => ({
     folders: [
       {
+        createdAt: project.createdAt,
         id: project.folderId,
         name: "Work",
         parentFolderId: null,
-        createdAt: project.createdAt,
       },
     ],
   }),
-  listTasks: () => ({ tasks: [], nextCursor: null }),
   listLabels: () => ({ labels: [] }),
   listPresets: () => ({ presets: [] }),
+  listProjects: () => ({ projects: [project, other] }),
+  listTasks: () => ({ nextCursor: null, tasks: [] }),
 };
 afterEach(cleanup);
 
@@ -71,16 +71,16 @@ describe("compact Tasks navigation drawers", () => {
           listFolders: () => ({
             folders: [
               {
+                createdAt: project.createdAt,
                 id: "parent",
                 name: "Work",
                 parentFolderId: null,
-                createdAt: project.createdAt,
               },
               {
+                createdAt: project.createdAt,
                 id: project.folderId,
                 name: "Products",
                 parentFolderId: "parent",
-                createdAt: project.createdAt,
               },
             ],
           }),
@@ -94,8 +94,8 @@ describe("compact Tasks navigation drawers", () => {
     });
     expect(
       within(group).getByRole("menuitemradio", {
-        name: "Tenet",
         checked: true,
+        name: "Tenet",
       }),
     ).toBeDefined();
     fireEvent.click(within(drawer).getByRole("menuitemradio", { name: "ClassSpotter" }));
@@ -114,8 +114,8 @@ describe("compact Tasks navigation drawers", () => {
     fireEvent.click(await slot.findByRole("button", { name: "Project: All projects" }));
     expect(
       await slot.findByRole("menuitemradio", {
-        name: "All projects",
         checked: true,
+        name: "All projects",
       }),
     ).toBeDefined();
   });
@@ -152,8 +152,8 @@ describe("compact Tasks navigation drawers", () => {
       });
       expect(
         await within(drawer).findByRole("menuitemradio", {
-          name: view === "list" ? "List" : "Board",
           checked: true,
+          name: view === "list" ? "List" : "Board",
         }),
       ).toBeDefined();
       fireEvent.click(
@@ -177,25 +177,25 @@ describe("inline Tasks navigation", () => {
     expect(picker.closest("header")).not.toBeNull();
     openMenu(picker);
     const work = await slot.findByRole("group", { name: "Work" });
-    expect(within(work).getByRole("menuitemradio", { name: "Tenet", checked: true })).toBeDefined();
+    expect(within(work).getByRole("menuitemradio", { checked: true, name: "Tenet" })).toBeDefined();
     expect(slot.getByRole("menuitemradio", { name: "All projects" })).toBeDefined();
     fireEvent.click(slot.getByRole("menuitemradio", { name: "ClassSpotter" }));
     expect(slot.inspection.navigateCalls).toContainEqual({
       method: "toPluginPanel",
-      path: "tasks",
       options: { subPath: other.id },
+      path: "tasks",
     });
   });
   it("commits list scope, labels, creation default, preferences and memory together", async () => {
     storeListPreference(`project:${project.id}`, {
-      filters: { statuses: [], priorities: [], labelNames: [] },
-      sort: "priority",
       collapsedStatuses: [],
+      filters: { labelNames: [], priorities: [], statuses: [] },
+      sort: "priority",
     });
     storeListPreference(`project:${other.id}`, {
-      filters: { statuses: ["todo"], priorities: [], labelNames: [] },
-      sort: "due",
       collapsedStatuses: [],
+      filters: { labelNames: [], priorities: [], statuses: ["todo"] },
+      sort: "due",
     });
     const tenet = makeTask({
       key: "TEN-1",
@@ -214,14 +214,7 @@ describe("inline Tasks navigation", () => {
       {
         rpc: {
           ...rpc,
-          listTasks: async (raw: unknown) => {
-            const input = raw as { projectId?: string };
-            if (input.projectId === other.id) {
-              await pending;
-              return { tasks: [classSpotter] };
-            }
-            return { tasks: [tenet] };
-          },
+          listAttachments: () => ({ attachments: [] }),
           listLabels: async (raw: unknown) => {
             const input = raw as { projectId: string };
             if (input.projectId === other.id) {
@@ -230,16 +223,23 @@ describe("inline Tasks navigation", () => {
             return {
               labels: [
                 {
-                  id: input.projectId + "label",
-                  projectId: input.projectId,
-                  name: input.projectId === other.id ? "School" : "Engineering",
                   color: "blue",
+                  id: input.projectId + "label",
+                  name: input.projectId === other.id ? "School" : "Engineering",
+                  projectId: input.projectId,
                 },
               ],
             };
           },
           listTaskThreads: () => ({ taskThreads: [] }),
-          listAttachments: () => ({ attachments: [] }),
+          listTasks: async (raw: unknown) => {
+            const input = raw as { projectId?: string };
+            if (input.projectId === other.id) {
+              await pending;
+              return { tasks: [classSpotter] };
+            }
+            return { tasks: [tenet] };
+          },
         },
       },
     );
@@ -306,19 +306,19 @@ describe("inline Tasks navigation", () => {
   });
   it("keeps Active cross-project and reaches Manage, preset editing, and preset creation", async () => {
     const preset = {
-      id: "preset-1",
-      name: "Review agent",
-      providerId: "test",
-      modelId: "test",
-      reasoningLevel: null,
-      serviceTier: null,
-      permissionMode: "accept-edits",
-      environmentKind: "project-default",
       baseBranch: null,
-      machineId: null,
-      instructions: "",
       builtin: false,
       createdAt: project.createdAt,
+      environmentKind: "project-default",
+      id: "preset-1",
+      instructions: "",
+      machineId: null,
+      modelId: "test",
+      name: "Review agent",
+      permissionMode: "accept-edits",
+      providerId: "test",
+      reasoningLevel: null,
+      serviceTier: null,
     };
     const slot = renderSlot(
       panel,
@@ -326,7 +326,11 @@ describe("inline Tasks navigation", () => {
       {
         rpc: {
           ...rpc,
+          listAttachments: () => ({ attachments: [] }),
+          listMachines: () => ({ machines: [] }),
           listPresets: () => ({ presets: [preset] }),
+          listProviders: () => ({ providers: [] }),
+          listTaskThreads: () => ({ taskThreads: [] }),
           listTasks: (raw: unknown) => {
             const input = raw as { activeOnly?: boolean };
             return {
@@ -340,10 +344,6 @@ describe("inline Tasks navigation", () => {
                 : [],
             };
           },
-          listTaskThreads: () => ({ taskThreads: [] }),
-          listAttachments: () => ({ attachments: [] }),
-          listProviders: () => ({ providers: [] }),
-          listMachines: () => ({ machines: [] }),
         },
       },
     );
@@ -406,11 +406,11 @@ describe("inline Tasks navigation", () => {
         {
           rpc: {
             ...rpc,
+            createProject: () => ({ project: other }),
+            listBbProjects: () => ({ bbProjects: [] }),
             listProjects: () => ({
               projects: entry === "empty" ? [] : [project],
             }),
-            listBbProjects: () => ({ bbProjects: [] }),
-            createProject: () => ({ project: other }),
           },
         },
       );
@@ -457,24 +457,24 @@ describe("inline Tasks navigation", () => {
       {
         rpc: {
           ...rpc,
-          listProjects: () => ({
-            projects: [project, { ...other, folderId: "missing" }],
-          }),
           listFolders: () => ({
             folders: [
               {
+                createdAt: project.createdAt,
                 id: "parent",
                 name: "Work",
                 parentFolderId: null,
-                createdAt: project.createdAt,
               },
               {
+                createdAt: project.createdAt,
                 id: project.folderId,
                 name: folderName,
                 parentFolderId: "parent",
-                createdAt: project.createdAt,
               },
             ],
+          }),
+          listProjects: () => ({
+            projects: [project, { ...other, folderId: "missing" }],
           }),
         },
       },

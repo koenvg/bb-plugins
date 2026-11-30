@@ -58,12 +58,11 @@ const NativeHost = ({ subPath, ticketVisible }: { subPath: string; ticketVisible
 let slot: ReturnType<typeof createLocalHost>;
 slot = createLocalHost({
   panel,
-  tabs: app.tabs,
   async rpc(method, input) {
     const response = await fetch(`/api/v1/plugins/tasks-plus/rpc/${method}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
     });
     const body = await response.json();
     if (!body.ok) {
@@ -75,6 +74,7 @@ slot = createLocalHost({
     );
     return body.result;
   },
+  tabs: app.tabs,
 });
 const container = document.createElement("div");
 document.body.append(container);
@@ -86,13 +86,13 @@ const badgeRoots = adapter.getSnapshot().map((target) => {
   const root = createRoot(target.container);
   root.render(
     <QuotaBadge
-      view={{ state: "unavailable", reason: "auth-required", snapshot: null }}
+      view={{ reason: "auth-required", snapshot: null, state: "unavailable" }}
       hostName="Owned lab host"
       now={Date.now()}
       descriptionId={target.descriptionId}
     />,
   );
-  return { root, dispose: target.commit() };
+  return { dispose: target.commit(), root };
 });
 adapter.setNavigationReady(true);
 const read = () => {
@@ -101,34 +101,6 @@ const read = () => {
   return { ...state, rendered: Boolean(task && qualifiesContent(state, task)) };
 };
 const lab = {
-  fixture,
-  qualification,
-  slot,
-  read,
-  probe: null as { dispose: () => void } | null,
-  production: {
-    buildMode: process.env.NODE_ENV,
-    reactVersion: React.version,
-    actType: typeof React.act,
-    renderer: "react-dom/client.createRoot",
-    sdkTestingRenderer: false,
-    routeScheduling:
-      "FIFO accepted routes: one setTimeout native task per route after commit microtasks; revoked on disposal",
-  },
-  startProbe(mode = "latency", timeoutMs = 5000) {
-    this.probe?.dispose();
-    this.probe = createProbe({ window, mode, read, timeoutMs });
-  },
-  async invalidate(key: string) {
-    const task = fixture.tasks.find((task) => task.key === key);
-    if (!task) {
-      throw new Error(`Unknown fixture task ${key}`);
-    }
-    qualification.ledger.invalidate("owned-invalidation", "tasks:changed");
-    await slot.behavior.emitRealtime("tasks:changed", {
-      taskId: task.id,
-    });
-  },
   dispose() {
     this.probe?.dispose();
     qualification.dispose();
@@ -140,6 +112,34 @@ const lab = {
     }
     adapter.dispose();
     sidebar.sidebar.remove();
+  },
+  fixture,
+  async invalidate(key: string) {
+    const task = fixture.tasks.find((task) => task.key === key);
+    if (!task) {
+      throw new Error(`Unknown fixture task ${key}`);
+    }
+    qualification.ledger.invalidate("owned-invalidation", "tasks:changed");
+    await slot.behavior.emitRealtime("tasks:changed", {
+      taskId: task.id,
+    });
+  },
+  probe: null as { dispose: () => void } | null,
+  production: {
+    actType: typeof React.act,
+    buildMode: process.env.NODE_ENV,
+    reactVersion: React.version,
+    renderer: "react-dom/client.createRoot",
+    routeScheduling:
+      "FIFO accepted routes: one setTimeout native task per route after commit microtasks; revoked on disposal",
+    sdkTestingRenderer: false,
+  },
+  qualification,
+  read,
+  slot,
+  startProbe(mode = "latency", timeoutMs = 5000) {
+    this.probe?.dispose();
+    this.probe = createProbe({ mode, read, timeoutMs, window });
   },
 };
 window.lab = lab;

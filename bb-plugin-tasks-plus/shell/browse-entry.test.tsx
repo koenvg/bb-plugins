@@ -19,14 +19,14 @@ const app = await loadPluginApp(() => import("../app"));
 const panel = app.navPanels[0] ?? missingValue("Expected app.navPanels[0]");
 const Panel = panel.component;
 const project: Project = {
-  id: "01HZZZZZZZZZZZZZZZZZZZZZP1",
-  name: "Tenet",
-  prefix: "TEN",
-  nextTaskNumber: 2,
   color: "blue",
-  folderId: null,
-  linkedBbProjectId: null,
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: null,
+  id: "01HZZZZZZZZZZZZZZZZZZZZZP1",
+  linkedBbProjectId: null,
+  name: "Tenet",
+  nextTaskNumber: 2,
+  prefix: "TEN",
 };
 const other: Project = {
   ...project,
@@ -42,19 +42,19 @@ afterEach(() => {
 });
 
 const rpc = {
-  listProjects: () => ({ projects: [project, other] }),
-  listTasks: () => ({ tasks: [], nextCursor: null }),
-  listLabels: () => ({ labels: [] }),
   listFolders: () => ({ folders: [] }),
+  listLabels: () => ({ labels: [] }),
   listPresets: () => ({ presets: [] }),
+  listProjects: () => ({ projects: [project, other] }),
+  listTasks: () => ({ nextCursor: null, tasks: [] }),
 };
 function open(subPath = "", overrides = {}, bbProject = "proj_one") {
   return renderSlot(
     panel,
     { subPath },
     {
-      rpc: { ...rpc, ...overrides },
       context: { projectId: bbProject, threadId: null },
+      rpc: { ...rpc, ...overrides },
     },
   );
 }
@@ -64,8 +64,8 @@ function remembered() {
 function destination(subPath: string, replace = false) {
   return {
     method: "toPluginPanel",
-    path: "tasks",
     options: { subPath, ...(replace ? { replace: true } : {}) },
+    path: "tasks",
   };
 }
 
@@ -73,14 +73,14 @@ function rememberProject() {
   window.localStorage.setItem(
     storageKey,
     JSON.stringify({
-      version: 1,
       scope: { kind: "project", projectId: project.id },
+      version: 1,
     }),
   );
 }
 function deferred<T>() {
   const { promise, resolve, reject } = Promise.withResolvers<T>();
-  return { promise, resolve, reject };
+  return { promise, reject, resolve };
 }
 describe("remembered Tasks entry", () => {
   it("reopens a project across BB projects, respects its board preference and replaces entry only once", async () => {
@@ -192,16 +192,16 @@ describe("remembered Tasks entry", () => {
   it("opens a direct cross-project ticket independently of inventory without changing scope", async () => {
     rememberProject();
     const task = makeTask({
-      projectId: other.id,
       key: "CS-1",
+      projectId: other.id,
       title: "Cross-project task",
     });
     const slot = open("task/CS-1", {
-      listProjects: () => Promise.withResolvers<unknown>().promise,
       getTaskByKey: () => ({ task }),
       listAttachments: () => ({ attachments: [] }),
-      listTaskThreads: () => ({ taskThreads: [] }),
+      listProjects: () => Promise.withResolvers<unknown>().promise,
       listTaskDependencies: () => ({ blockers: [], blocking: [] }),
+      listTaskThreads: () => ({ taskThreads: [] }),
     });
     const byRole = await slot.findByRole("textbox", { name: "Task title" });
     expect(byRole).toHaveProperty("value", "Cross-project task");
@@ -272,8 +272,8 @@ describe("remembered Tasks entry", () => {
   it.each([
     "invalid JSON",
     JSON.stringify({
-      version: 99,
       scope: { kind: "project", projectId: project.id },
+      version: 99,
     }),
   ])(
     "defaults unsupported storage safely, accepts new choices, and preserves future documents",
@@ -295,20 +295,20 @@ describe("remembered Tasks entry", () => {
   it("retains the project's scoped filters and sort without modifying other preference documents", async () => {
     rememberProject();
     storeListPreference(`project:${project.id}`, {
-      filters: { statuses: ["todo"], priorities: [], labelNames: [] },
-      sort: "priority",
       collapsedStatuses: [],
+      filters: { labelNames: [], priorities: [], statuses: ["todo"] },
+      sort: "priority",
     });
     const before = window.localStorage.getItem("bb-tasks:list-preferences");
     const slot = open("", {
       listTasks: () => ({
         tasks: [
-          makeTask({ title: "Visible task", status: "todo" }),
+          makeTask({ status: "todo", title: "Visible task" }),
           makeTask({
             id: "01HZZZZZZZZZZZZZZZZZZZZZT2",
             key: "TEN-2",
-            title: "Filtered task",
             status: "done",
+            title: "Filtered task",
           }),
         ],
       }),
@@ -331,9 +331,9 @@ describe("remembered Tasks entry", () => {
         TASKS_COMMANDS.find((command) => command.id === id) ??
         missingValue("Expected a non-null value")
       ).run({
+        experimental_panel: experimental_makePanelController(),
         projectId: "unrelated-bb-project",
         threadId: null,
-        experimental_panel: experimental_makePanelController(),
       });
     });
     expect(slot.navigateCalls).toEqual([destination(subPath)]);

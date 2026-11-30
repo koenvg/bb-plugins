@@ -52,7 +52,7 @@ describe("browse save and task ownership", () => {
     expect(row(slot, 1).getAttribute("aria-current")).toBe("true");
     expect(row(slot, 3).getAttribute("aria-current")).toBeNull();
     await act(() =>
-      Promise.try(() => first.resolve({ ok: false, error: { message: "Save refused" } })),
+      Promise.try(() => first.resolve({ error: { message: "Save refused" }, ok: false })),
     );
     const byRole = await slot.findByRole("alert");
     expect(byRole.textContent).toContain("Save refused");
@@ -61,8 +61,8 @@ describe("browse save and task ownership", () => {
     fireEvent.click(slot.getByRole("button", { name: "Retry save" }));
     await waitFor(() => expect(slot.inspection.navigateCalls).toHaveLength(1));
     expect(writes[1]).toMatchObject({
-      taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id,
       description: "Newer draft for A",
+      taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id,
     });
     await acceptNavigation(slot);
     expect(slot.getByRole("textbox", { name: "Task title" })).toHaveProperty("value", "Title 3");
@@ -120,7 +120,7 @@ describe("browse save and task ownership", () => {
     expect(slot.container.querySelector(".tiptap")?.textContent).toBe("Saved A");
     expect(slot.getByText("a.txt")).toBeTruthy();
     expect(writes).toMatchObject([
-      { taskId: (records[0] ?? missingValue("Expected records[0]")).id, description: "Saved A" },
+      { description: "Saved A", taskId: (records[0] ?? missingValue("Expected records[0]")).id },
     ]);
     expect(
       slot.inspection.rpcCalls.filter((c) => ["createComment", "delegate"].includes(c.method)),
@@ -185,10 +185,10 @@ describe("selected detail lookup isolation", () => {
     });
     expect(slot.inspection.navigateCalls).toEqual([]);
     expect(slot.inspection.rpcCalls.some((c) => c.method === "getTaskByKey")).toBe(false);
-    await act(() => Promise.try(() => loaded.resolve({ tasks, nextCursor: null })));
+    await act(() => Promise.try(() => loaded.resolve({ nextCursor: null, tasks })));
     await waitFor(() => expect(slot.inspection.navigateCalls).toHaveLength(1));
     expect(slot.inspection.navigateCalls[0]).toMatchObject({
-      options: { subPath: `${project.id}?view=list`, replace: true },
+      options: { replace: true, subPath: `${project.id}?view=list` },
     });
     await acceptNavigation(slot);
     expect(slot.getByText("Select a ticket to view and edit")).toBeTruthy();
@@ -212,7 +212,7 @@ describe("selected detail lookup isolation", () => {
       updateTask: () =>
         canSave
           ? { ok: true, task: tasks[0] }
-          : { ok: false, error: { message: "Retain this draft" } },
+          : { error: { message: "Retain this draft" }, ok: false },
     });
     await slot.findByRole("textbox", { name: "Task title" });
     await edit(slot, "Draft before disappearance");

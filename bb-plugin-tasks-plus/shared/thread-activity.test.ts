@@ -30,13 +30,13 @@ const cases: readonly ActivityCase[] = [
   [
     "idle",
     1,
-    { attach: "completed", delegate: "completed", startup: "completed", api: "removed" },
+    { api: "removed", attach: "completed", delegate: "completed", startup: "completed" },
     1,
   ],
   [
     "error",
     1,
-    { attach: "completed", delegate: "completed", startup: "failed", api: "removed" },
+    { api: "removed", attach: "completed", delegate: "completed", startup: "failed" },
     1,
   ],
   ["idle", 1, "working", undefined, 1],
@@ -52,32 +52,32 @@ for (const consumer of ["attach", "delegate", "startup", "api"] as const) {
           pluginId: "tasks",
           sdk: {
             threads: {
-              spawn: () => Promise.resolve({ id: "thr_worker" }),
               get: () =>
                 Promise.try(() =>
                   makeThreadResponse({
+                    activeBackgroundAgentCount,
+                    archivedAt: archivedAt ?? null,
+                    deletedAt: deletedAt ?? null,
                     id: "thr_worker",
                     status,
-                    activeBackgroundAgentCount,
-                    deletedAt: deletedAt ?? null,
-                    archivedAt: archivedAt ?? null,
                   }),
                 ),
+              spawn: () => Promise.resolve({ id: "thr_worker" }),
             },
           },
         });
         try {
           const store = createStore(bb);
           const project = store.tasks.createProject({
-            name: "Activity",
-            prefix: "ACT",
             color: "blue",
             linkedBbProjectId: "proj_bb",
+            name: "Activity",
+            prefix: "ACT",
           });
           const task = store.tasks.createTask({
             projectId: project.id,
-            title: "Background work",
             status: "in_review",
+            title: "Background work",
           });
           registerTasksApi(bb, store);
           registerDelegation(bb, store);
@@ -88,26 +88,26 @@ for (const consumer of ["attach", "delegate", "startup", "api"] as const) {
             });
           } else if (consumer === "delegate") {
             const preset = store.tasks.createPreset({
-              name: "Worker",
-              providerId: "pi",
+              baseBranch: null,
+              builtin: false,
+              environmentKind: "project-default",
+              instructions: "",
+              machineId: null,
               modelId: "test",
+              name: "Worker",
+              permissionMode: "full",
+              providerId: "pi",
               reasoningLevel: "high",
               serviceTier: null,
-              permissionMode: "full",
-              environmentKind: "project-default",
-              baseBranch: null,
-              machineId: null,
-              instructions: "",
-              builtin: false,
             });
-            await harness.behavior.callRpc("delegate", { taskId: task.id, presetId: preset.id });
+            await harness.behavior.callRpc("delegate", { presetId: preset.id, taskId: task.id });
           } else {
             store.tasks.upsertTaskThread({
+              liveStatus: consumer === "api" ? "completed" : "starting",
+              presetName: "Worker",
               taskId: task.id,
               threadId: "thr_worker",
               title: "Worker",
-              presetName: "Worker",
-              liveStatus: consumer === "api" ? "completed" : "starting",
             });
             if (consumer === "startup") {
               await registerLifecycle(bb, store);
@@ -120,14 +120,14 @@ for (const consumer of ["attach", "delegate", "startup", "api"] as const) {
             );
             expect(result.byTaskId[task.id]?.threads).toEqual([
               expect.objectContaining({
-                threadId: "thr_worker",
-                execution: expected,
                 archive:
                   deletedAt !== undefined
                     ? "unknown"
                     : archivedAt === 1
                       ? "archived"
                       : "unarchived",
+                execution: expected,
+                threadId: "thr_worker",
               }),
             ]);
             expect(store.tasks.listTaskThreads(task.id)).toEqual(before);
@@ -137,7 +137,7 @@ for (const consumer of ["attach", "delegate", "startup", "api"] as const) {
               await harness.behavior.callRpc("listTaskThreads", { taskId: task.id }),
             );
             expect(result.taskThreads).toEqual([
-              expect.objectContaining({ threadId: "thr_worker", liveStatus: expected }),
+              expect.objectContaining({ liveStatus: expected, threadId: "thr_worker" }),
             ]);
           }
           expect(store.tasks.getTask(task.id)?.status).toBe("in_review");

@@ -15,9 +15,9 @@ let tokenPromise: Promise<string> | null = null;
 function pluginToken(): Promise<string> {
   tokenPromise ??= (async () => {
     const response = await fetch(`${TASKS_PLUS_API_BASE}/token`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
       body: "{}",
+      headers: { "content-type": "application/json" },
+      method: "POST",
     });
     const json: unknown = await response.json().catch(() => null);
     const token =
@@ -52,9 +52,9 @@ export async function uploadAttachment(
   const response = await fetch(
     `${TASKS_PLUS_API_BASE}/http/attachments/upload?${query.toString()}`,
     {
-      method: "POST",
-      headers: { "x-bb-plugin-token": token },
       body: file,
+      headers: { "x-bb-plugin-token": token },
+      method: "POST",
     },
   );
   const json: unknown = await response.json().catch(() => null);

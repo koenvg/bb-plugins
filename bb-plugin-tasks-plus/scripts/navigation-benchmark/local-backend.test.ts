@@ -32,16 +32,16 @@ describe("owned local SDK backend", () => {
     expect(task).toMatchObject({
       task: {
         key: "BENCH-1",
-        title: backend.fixture.tasks[0].title,
         labelIds: [expect.any(String)],
+        title: backend.fixture.tasks[0].title,
       },
     });
     expect(backend.fixture).not.toHaveProperty("activity");
     const descriptionTask = await backend.call("getTaskByKey", { taskKey: "BENCH-100" });
     expect(descriptionTask).toMatchObject({
       task: {
-        id: backend.fixture.tasks[99].id,
         description: backend.fixture.tasks[99].description,
+        id: backend.fixture.tasks[99].id,
       },
     });
     expect(await backend.call("listAttachments", { taskId: backend.fixture.tasks[99].id })).toEqual(
@@ -55,9 +55,9 @@ describe("owned local SDK backend", () => {
     await expect(backend.call("getTaskByKey", { taskKey: 42 })).rejects.toThrow();
     await expect(
       backend.call("createComment", {
-        taskId: backend.fixture.tasks[0].id,
         body: "blocked",
         notify: true,
+        taskId: backend.fixture.tasks[0].id,
       }),
     ).rejects.toThrow("Unknown RPC");
     await expect(

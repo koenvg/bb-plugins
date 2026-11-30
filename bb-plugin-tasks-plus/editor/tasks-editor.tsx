@@ -120,7 +120,7 @@ type PositionedMention = MentionPopoverState & { position: MentionPosition | nul
 
 function readMentionPosition(mention: MentionPopoverState): MentionPosition | null {
   const rect = mention.clientRect?.();
-  return rect ? { top: rect.bottom + 4, left: rect.left } : null;
+  return rect ? { left: rect.left, top: rect.bottom + 4 } : null;
 }
 
 interface BubbleAction {
@@ -133,59 +133,59 @@ interface BubbleAction {
 
 const BUBBLE_ACTIONS: BubbleAction[] = [
   {
-    id: "bold",
-    label: "Bold",
     icon: TextBoldIcon,
+    id: "bold",
     isActive: (editor) => editor.isActive("bold"),
+    label: "Bold",
     run: (chain) => chain.toggleBold(),
   },
   {
-    id: "italic",
-    label: "Italic",
     icon: TextItalicIcon,
+    id: "italic",
     isActive: (editor) => editor.isActive("italic"),
+    label: "Italic",
     run: (chain) => chain.toggleItalic(),
   },
   {
-    id: "code",
-    label: "Inline code",
     icon: CodeIcon,
+    id: "code",
     isActive: (editor) => editor.isActive("code"),
+    label: "Inline code",
     run: (chain) => chain.toggleCode(),
   },
   {
-    id: "heading",
-    label: "Heading",
     icon: Heading02Icon,
+    id: "heading",
     isActive: (editor) => editor.isActive("heading", { level: 2 }),
+    label: "Heading",
     run: (chain) => chain.toggleHeading({ level: 2 }),
   },
   {
-    id: "bulletList",
-    label: "Bullet list",
     icon: LeftToRightListBulletIcon,
+    id: "bulletList",
     isActive: (editor) => editor.isActive("bulletList"),
+    label: "Bullet list",
     run: (chain) => chain.toggleBulletList(),
   },
   {
-    id: "taskList",
-    label: "Checklist",
     icon: CheckListIcon,
+    id: "taskList",
     isActive: (editor) => editor.isActive("taskList"),
+    label: "Checklist",
     run: (chain) => chain.toggleTaskList(),
   },
   {
-    id: "codeBlock",
-    label: "Code block",
     icon: SourceCodeIcon,
+    id: "codeBlock",
     isActive: (editor) => editor.isActive("codeBlock"),
+    label: "Code block",
     run: (chain) => chain.toggleCodeBlock(),
   },
   {
-    id: "blockquote",
-    label: "Quote",
     icon: LeftToRightBlockQuoteIcon,
+    id: "blockquote",
     isActive: (editor) => editor.isActive("blockquote"),
+    label: "Quote",
     run: (chain) => chain.toggleBlockquote(),
   },
 ];
@@ -271,7 +271,7 @@ export const TasksEditor = ({
         return false;
       }
       const result = await handler(file);
-      editor.chain().focus().setImage({ src: result.url, alt: file.name }).run();
+      editor.chain().focus().setImage({ alt: file.name, src: result.url }).run();
       return true;
     };
     const mentionHandle: MentionSuggestionHandle = {
@@ -279,9 +279,9 @@ export const TasksEditor = ({
       onChange: (props: SuggestionProps<MentionItem, MentionItem>) => {
         const previous = mentionRef.current;
         publishMention({
-          items: props.items,
           clientRect: props.clientRect ?? null,
           command: props.command,
+          items: props.items,
           selectedIndex: Math.min(
             previous?.selectedIndex ?? 0,
             Math.max(0, props.items.length - 1),
@@ -323,34 +323,10 @@ export const TasksEditor = ({
       },
     };
     editor = new Editor({
-      element: root,
-      editable: true,
-      extensions: createEditorExtensions({
-        placeholder: () => placeholderRef.current ?? "",
-        mentionHandle,
-      }),
-      content: initialValueRef.current,
       autofocus: false,
+      content: initialValueRef.current,
+      editable: true,
       editorProps: {
-        handlePaste(_view, event) {
-          const files = [...(event.clipboardData?.files ?? [])];
-          if (attachFilesRef.current) {
-            if (files.length === 0) {
-              return false;
-            }
-            attachFilesRef.current(files);
-            return true;
-          }
-          if (!uploadRef.current) {
-            return false;
-          }
-          const file = files.find((candidate) => candidate.type.startsWith("image/"));
-          if (!file) {
-            return false;
-          }
-          void upload(file);
-          return true;
-        },
         handleDrop(_view, event) {
           const files = [...(event.dataTransfer?.files ?? [])];
           if (attachFilesRef.current) {
@@ -372,7 +348,31 @@ export const TasksEditor = ({
           void upload(file);
           return true;
         },
+        handlePaste(_view, event) {
+          const files = [...(event.clipboardData?.files ?? [])];
+          if (attachFilesRef.current) {
+            if (files.length === 0) {
+              return false;
+            }
+            attachFilesRef.current(files);
+            return true;
+          }
+          if (!uploadRef.current) {
+            return false;
+          }
+          const file = files.find((candidate) => candidate.type.startsWith("image/"));
+          if (!file) {
+            return false;
+          }
+          void upload(file);
+          return true;
+        },
       },
+      element: root,
+      extensions: createEditorExtensions({
+        mentionHandle,
+        placeholder: () => placeholderRef.current ?? "",
+      }),
     });
     editorRef.current = editor;
     const last = editor.state.doc.lastChild;
@@ -385,12 +385,11 @@ export const TasksEditor = ({
     if (variant === "doc" && bubbleRef.current) {
       editor.registerPlugin(
         BubbleMenuPlugin({
-          pluginKey: "tasksBubbleMenu",
+          appendTo: () => rootRef.current?.parentElement ?? document.body,
           editor,
           element: bubbleRef.current,
-          updateDelay: 150,
-          appendTo: () => rootRef.current?.parentElement ?? document.body,
-          options: { placement: "top", offset: 10 },
+          options: { offset: 10, placement: "top" },
+          pluginKey: "tasksBubbleMenu",
           shouldShow: ({ editor: bubbleEditor, state, from, to }) => {
             const { selection } = state;
             if (!bubbleEditor.isEditable || selection.empty) {
@@ -401,6 +400,7 @@ export const TasksEditor = ({
             }
             return state.doc.textBetween(from, to).trim().length > 0;
           },
+          updateDelay: 150,
         }),
       );
     }
@@ -475,10 +475,10 @@ export const TasksEditor = ({
   }, [value]);
 
   const taskItems = (mention?.items ?? [])
-    .map((item, index) => ({ item, index }))
+    .map((item, index) => ({ index, item }))
     .filter((entry) => entry.item.type === "task");
   const threadItems = (mention?.items ?? [])
-    .map((item, index) => ({ item, index }))
+    .map((item, index) => ({ index, item }))
     .filter((entry) => entry.item.type === "thread");
 
   const mentionRow = ({ item, index }: { item: MentionItem; index: number }) => (
@@ -531,10 +531,10 @@ export const TasksEditor = ({
           role="toolbar"
           aria-label="Formatting"
           style={{
-            visibility: "hidden",
-            zIndex: 40,
             maxWidth: "none",
             transition: "opacity 120ms",
+            visibility: "hidden",
+            zIndex: 40,
           }}
           className="flex items-center gap-0.5 rounded-lg border border-border bg-popover p-0.5 text-popover-foreground shadow-md"
         >

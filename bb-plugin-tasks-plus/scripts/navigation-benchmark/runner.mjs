@@ -61,7 +61,7 @@ export async function runNavigation(
   let failureMessage = null;
   let run = null;
   // Browser configuration is explicit and local to the caller's owned page.
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ height: 900, width: 1440 });
   let cdp;
   try {
     cdp = await page.context().newCDPSession(page);
@@ -70,8 +70,8 @@ export async function runNavigation(
       throw new Error("Existing benchmark resources must be disposed first.");
     }
     await page.addScriptTag({
-      type: "module",
       content: source + "\nglobalThis.bbp60Module = { createProbe, readNativeTicket };",
+      type: "module",
     });
     moduleInstalled = true;
     await page.waitForFunction(() => Boolean(globalThis.bbp60Module));
@@ -84,7 +84,7 @@ export async function runNavigation(
       throw new Error("The ten fixture tasks must be consecutive in the current visible order.");
     }
     await page.evaluate((mode) => {
-      globalThis.bbp60Probe = globalThis.bbp60Module.createProbe({ window, mode });
+      globalThis.bbp60Probe = globalThis.bbp60Module.createProbe({ mode, window });
     }, mode);
     probeInstalled = true;
     const first = fixture.tasks.find((t) => t.key === fixture.warmKeys[0]);
@@ -106,13 +106,16 @@ export async function runNavigation(
       const arrow = order.indexOf(key) > order.indexOf(fromKey) ? "ArrowDown" : "ArrowUp";
       await page.locator(`[data-task-key="${fromKey}"] [data-nav-item]`).focus();
       const before = await page.evaluate(() => globalThis.bbp60Probe.samples.length);
-      await page.evaluate((sample) => globalThis.bbp60Probe.arm(sample), {
-        fromKey,
-        key,
-        title: task.title,
-        marker: task.marker,
-        classification,
-      });
+      await page.evaluate(
+        (sample) => globalThis.bbp60Probe.arm(sample),
+        Object.fromEntries([
+          ["fromKey", fromKey],
+          ["key", key],
+          ["title", task.title],
+          ["marker", task.marker],
+          ["classification", classification],
+        ]),
+      );
       await page.keyboard.press(arrow);
       await page.waitForFunction((n) => globalThis.bbp60Probe.samples.length > n, before, {
         timeout: 10000,
@@ -131,7 +134,7 @@ export async function runNavigation(
       return globalThis.bbp60Probe.export();
     });
     await page.evaluate((mode) => {
-      globalThis.bbp60Probe = globalThis.bbp60Module.createProbe({ window, mode });
+      globalThis.bbp60Probe = globalThis.bbp60Module.createProbe({ mode, window });
     }, mode);
     page.on("request", onRequest);
     await Array.fromAsync(fixture.movements, (key) => move(key, "warm"));
@@ -161,19 +164,31 @@ export async function runNavigation(
   }
   return {
     ...run,
-    mode,
-    error: failureMessage,
-    identities,
-    approvalReference,
-    fixtureOwner: fixture.owner,
-    fixtureSha256: fixtureDigest(fixture),
-    requestCounts,
-    requestCountLimit:
-      "HTTP counts only. Unresolved or batched RPC methods need separate transport/trace inspection.",
-    cpuThrottlingRate: 1,
-    timingMethod:
-      "Captured keydown to second rAF after matching row, heading and rendered description.",
-    browser: await page.context().browser()?.version(),
-    machine: { platform: process.platform, architecture: process.arch },
+    ...Object.fromEntries([
+      ["mode", mode],
+      ["error", failureMessage],
+      ["identities", identities],
+      ["approvalReference", approvalReference],
+      ["fixtureOwner", fixture.owner],
+      ["fixtureSha256", fixtureDigest(fixture)],
+      ["requestCounts", requestCounts],
+      [
+        "requestCountLimit",
+        "HTTP counts only. Unresolved or batched RPC methods need separate transport/trace inspection.",
+      ],
+      ["cpuThrottlingRate", 1],
+      [
+        "timingMethod",
+        "Captured keydown to second rAF after matching row, heading and rendered description.",
+      ],
+      ["browser", await page.context().browser()?.version()],
+      [
+        "machine",
+        Object.fromEntries([
+          ["platform", process.platform],
+          ["architecture", process.arch],
+        ]),
+      ],
+    ]),
   };
 }

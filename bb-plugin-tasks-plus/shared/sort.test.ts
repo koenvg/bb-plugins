@@ -13,10 +13,10 @@ const ULIDS = [
 
 function task(key: string, overrides: Partial<Pick<Task, "priority" | "dueDate">> = {}): Task {
   return makeTask({
-    id: ULIDS[Number(key.split("-")[1]) - 1] ?? missingValue("Expected a non-null value"),
-    projectId: ULIDS[0],
-    key,
     createdAt: "2026-07-01T00:00:00.000Z",
+    id: ULIDS[Number(key.split("-")[1]) - 1] ?? missingValue("Expected a non-null value"),
+    key,
+    projectId: ULIDS[0],
     updatedAt: "2026-07-01T00:00:00.000Z",
     ...overrides,
   });
@@ -36,8 +36,8 @@ describe("sortTasks", () => {
     const sorted = sortTasks(
       [
         task("T-1", { priority: "none" }),
-        task("T-2", { priority: "high", dueDate: "2026-08-01" }),
-        task("T-3", { priority: "high", dueDate: "2026-07-20" }),
+        task("T-2", { dueDate: "2026-08-01", priority: "high" }),
+        task("T-3", { dueDate: "2026-07-20", priority: "high" }),
         task("T-4", { priority: "urgent" }),
       ],
       "priority",

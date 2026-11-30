@@ -20,22 +20,22 @@ import {
 registerWorkspaceTestLifecycle();
 const records = [1, 2, 3, 4, 5, 6].map((n) =>
   makeTask({
+    description: `Description ${n}`,
     id: `task-${n}`,
-    projectId: project.id,
     key: `TSK-${n}`,
     number: n,
-    title: `Title ${n}`,
-    description: `Description ${n}`,
-    position: n * 1024,
-    status: n === 5 ? "done" : "todo",
-    priority: n === 3 || n === 4 ? "urgent" : n === 2 || n === 5 ? "high" : "low",
     parentTaskId: n === 3 ? "task-2" : null,
+    position: n * 1024,
+    priority: n === 3 || n === 4 ? "urgent" : n === 2 || n === 5 ? "high" : "low",
+    projectId: project.id,
+    status: n === 5 ? "done" : "todo",
+    title: `Title ${n}`,
   }),
 );
 function fixture(subPath: string, overrides: Record<string, (raw: unknown) => unknown> = {}) {
   return setup(subPath, {
-    listTasks: (raw) => ({ tasks: rpcInput(raw).parentTaskId ? [] : records, nextCursor: null }),
     getTaskByKey: (raw) => ({ task: records.find((t) => t.key === rpcInput(raw).taskKey) ?? null }),
+    listTasks: (raw) => ({ nextCursor: null, tasks: rpcInput(raw).parentTaskId ? [] : records }),
     ...overrides,
   });
 }
@@ -44,48 +44,48 @@ const keysRead = (slot: ReturnType<typeof setup>) =>
     .filter((call) => call.method === "getTaskByKey")
     .map((call) => rpcInput(call.input).taskKey);
 const preference = (patch: Partial<ListPreference> = {}): ListPreference => ({
+  collapsedStatuses: [],
   filters: EMPTY_FILTERS,
   sort: "manual",
-  collapsedStatuses: [],
   ...patch,
 });
 
 describe("prefetch from the rendered visible order", () => {
   it.each([
     {
-      name: "expanded manual order",
       expanded: true,
-      selected: 2,
-      patch: {},
       expected: ["TSK-2", "TSK-1", "TSK-3"],
-    },
-    {
-      name: "collapsed child order",
-      expanded: false,
-      selected: 2,
+      name: "expanded manual order",
       patch: {},
-      expected: ["TSK-2", "TSK-1", "TSK-4"],
-    },
-    {
-      name: "priority sorted order",
-      expanded: true,
       selected: 2,
-      patch: { sort: "priority" as const },
+    },
+    {
+      expanded: false,
+      expected: ["TSK-2", "TSK-1", "TSK-4"],
+      name: "collapsed child order",
+      patch: {},
+      selected: 2,
+    },
+    {
+      expanded: true,
       expected: ["TSK-2", "TSK-4", "TSK-3"],
+      name: "priority sorted order",
+      patch: { sort: "priority" as const },
+      selected: 2,
     },
     {
-      name: "filtered child with dimmed parent",
       expanded: true,
-      selected: 3,
-      patch: { filters: { ...EMPTY_FILTERS, priorities: ["urgent" as const] } },
       expected: ["TSK-3", "TSK-2", "TSK-4"],
+      name: "filtered child with dimmed parent",
+      patch: { filters: { ...EMPTY_FILTERS, priorities: ["urgent" as const] } },
+      selected: 3,
     },
     {
-      name: "collapsed status order",
       expanded: true,
-      selected: 5,
-      patch: { collapsedStatuses: ["todo" as const] },
       expected: ["TSK-5"],
+      name: "collapsed status order",
+      patch: { collapsedStatuses: ["todo" as const] },
+      selected: 5,
     },
   ])("warms only immediate neighbors in $name", async ({ expanded, selected, patch, expected }) => {
     storeListPreference("all", preference(patch));
@@ -109,14 +109,14 @@ describe("prefetch from the rendered visible order", () => {
     const previous = deferred<unknown>();
     const nextList = deferred<unknown>();
     const slot = fixture("all?task=TSK-2", {
-      listTasks: (raw) =>
-        rpcInput(raw).activeOnly
-          ? nextList.promise
-          : { tasks: rpcInput(raw).parentTaskId ? [] : records, nextCursor: null },
       getTaskByKey: (raw) =>
         ["TSK-1", "TSK-4"].includes(String(rpcInput(raw).taskKey))
           ? previous.promise
           : { task: records.find((task) => task.key === rpcInput(raw).taskKey) },
+      listTasks: (raw) =>
+        rpcInput(raw).activeOnly
+          ? nextList.promise
+          : { nextCursor: null, tasks: rpcInput(raw).parentTaskId ? [] : records },
     });
     await waitFor(() => expect(keysRead(slot)).toEqual(["TSK-2", "TSK-1", "TSK-4"]));
     slot.lifecycle.rerender(<Panel subPath="active?task=TSK-2" />);
@@ -126,7 +126,7 @@ describe("prefetch from the rendered visible order", () => {
     await act(() => Promise.try(() => previous.resolve({ task: null })));
     expect(keysRead(slot)).toEqual(["TSK-2", "TSK-1", "TSK-4"]);
     await act(() =>
-      Promise.try(() => nextList.resolve({ tasks: [records[1], records[5]], nextCursor: null })),
+      Promise.try(() => nextList.resolve({ nextCursor: null, tasks: [records[1], records[5]] })),
     );
     await waitFor(() => expect(keysRead(slot)).toEqual(["TSK-2", "TSK-1", "TSK-4", "TSK-6"]));
     expect(slot.queryByRole("button", { name: "Open TSK-1: Title 1" })).toBeNull();

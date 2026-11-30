@@ -36,14 +36,6 @@ afterEach(() => {
 const inputs = [...statsInputs, ...interruptedInputs, canceledInput];
 const tasks = statsDetailTasks(inputs);
 const rpc = {
-  listProjects: () => ({ projects: statsProjects }),
-  listFolders: () => ({ folders: [] }),
-  listPresets: () => ({ presets: [] }),
-  listLabels: () => ({ labels: [] }),
-  listAttachments: () => ({ attachments: [] }),
-  listTaskThreads: () => ({ taskThreads: [] }),
-  listTaskPullRequests: () => ({ pullRequests: [], unavailableThreadIds: [] }),
-  listTasks: () => ({ tasks: [], nextCursor: null }),
   getTaskByKey: (raw: unknown) => ({
     task: tasks.find((task) => task.key === rpcInput(raw).taskKey) ?? null,
   }),
@@ -55,12 +47,20 @@ const rpc = {
       includeInterrupted === true,
     );
   },
+  listAttachments: () => ({ attachments: [] }),
+  listFolders: () => ({ folders: [] }),
+  listLabels: () => ({ labels: [] }),
+  listPresets: () => ({ presets: [] }),
+  listProjects: () => ({ projects: statsProjects }),
+  listTaskPullRequests: () => ({ pullRequests: [], unavailableThreadIds: [] }),
+  listTaskThreads: () => ({ taskThreads: [] }),
+  listTasks: () => ({ nextCursor: null, tasks: [] }),
 };
 function open(subPath = "stats", overrides = {}) {
   return renderSlot(panel, { subPath }, { rpc: { ...rpc, ...overrides } });
 }
 function destination(subPath: string) {
-  return { method: "toPluginPanel", path: "tasks", options: { subPath } };
+  return { method: "toPluginPanel", options: { subPath }, path: "tasks" };
 }
 
 function measures(container: HTMLElement) {
@@ -134,7 +134,7 @@ describe("Stats in the production shell", () => {
     await waitFor(() =>
       expect(
         slot.rpcCalls.filter((call) => call.method === "listTasks").map((call) => call.input),
-      ).toContainEqual({ projectId: project.id, parentTaskId: null, limit: 500 }),
+      ).toContainEqual({ limit: 500, parentTaskId: null, projectId: project.id }),
     );
     fireEvent.click(slot.getByRole("button", { name: "Back (Esc)" }));
     expect(slot.navigateCalls.at(-1)).toEqual(destination(subPath));
@@ -142,8 +142,8 @@ describe("Stats in the production shell", () => {
 
   it("renders explicit no-data measures with no projects and still exposes Stats from empty Tasks", async () => {
     const empty = {
-      listProjects: () => ({ projects: [] }),
       getTaskStats: () => aggregateTaskStats([], []),
+      listProjects: () => ({ projects: [] }),
     };
     const slot = open("all", empty);
     await slot.findByText("No projects yet");
@@ -254,8 +254,8 @@ describe("Stats in the production shell", () => {
     fireEvent.click(slot.getByRole("button", { name: "Back (Esc)" }));
     await waitFor(() =>
       expect(updateTask).toHaveBeenCalledWith({
-        taskId: task.id,
         description: "Unsaved Stats draft",
+        taskId: task.id,
       }),
     );
     expect(slot.navigateCalls).toHaveLength(before);

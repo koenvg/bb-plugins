@@ -32,9 +32,9 @@ const Fixture = () => {
 
 const request = async (method: string, input?: unknown) => {
   const response = await fetch(`/__board_rpc/${method}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input ?? {}),
+    headers: { "Content-Type": "application/json" },
+    method: "POST",
   });
   if (!response.ok) {
     throw new Error(`Fixture RPC ${method}: ${response.status}`);

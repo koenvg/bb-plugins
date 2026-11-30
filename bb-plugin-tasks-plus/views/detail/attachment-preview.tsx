@@ -50,12 +50,12 @@ type PreviewState =
     };
 
 const messages: Record<PreviewFault, string> = {
-  missing: "This attachment is no longer available. You can try again or use Download.",
   denied: "You do not have access to this preview. You can try again or use Download.",
+  failed: "The preview could not load. Try again or use Download.",
+  missing: "This attachment is no longer available. You can try again or use Download.",
+  "too-large": "Preview is limited to 1 MiB. Use Download for the original file.",
   unsupported:
     "This attachment cannot be shown as UTF-8 Markdown. Use Download for the original file.",
-  "too-large": "Preview is limited to 1 MiB. Use Download for the original file.",
-  failed: "The preview could not load. Try again or use Download.",
 };
 
 async function loadPreview(subject: Attachment, signal: AbortSignal): Promise<Resource> {
@@ -64,7 +64,6 @@ async function loadPreview(subject: Attachment, signal: AbortSignal): Promise<Re
     if (!response.ok) {
       await response.body?.cancel();
       return {
-        kind: "failure",
         fault:
           response.status === 404
             ? "missing"
@@ -75,6 +74,7 @@ async function loadPreview(subject: Attachment, signal: AbortSignal): Promise<Re
                 : response.status === 415
                   ? "unsupported"
                   : "failed",
+        kind: "failure",
       };
     }
     const limit = MAX_ATTACHMENT_PREVIEW_BYTES * 6 + 4096;
@@ -142,13 +142,13 @@ async function loadPreview(subject: Attachment, signal: AbortSignal): Promise<Re
       kind: "ready",
       snapshot: Object.freeze({
         attachmentId: subject.id,
-        fileName: subject.fileName,
         byteSize: data.byteSize,
+        fileName: subject.fileName,
         text: data.text,
       }),
     };
   } catch {
-    return { kind: "failure", fault: "failed" };
+    return { fault: "failed", kind: "failure" };
   }
 }
 
@@ -217,16 +217,16 @@ function createPreviewStore() {
   let snapshot: PreviewState = { kind: "closed" };
   const listeners = new Set<() => void>();
   return {
-    read: () => snapshot,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
     publish(next: PreviewState) {
       snapshot = next;
       for (const listener of listeners) {
         listener();
       }
+    },
+    read: () => snapshot,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
   };
 }
@@ -253,13 +253,13 @@ export function useAttachmentPreview({
   const preview = useMemo(() => createPreviewStore(), []);
   const state = useSyncExternalStore(preview.subscribe, preview.read);
   const runtime = useRef({
-    mounted: false,
-    taskId,
-    sequence: 0,
-    focusToken: 0,
-    ticket: null as Ticket | null,
-    session: null as FocusSession | null,
     closedSession: null as FocusSession | null,
+    focusToken: 0,
+    mounted: false,
+    sequence: 0,
+    session: null as FocusSession | null,
+    taskId,
+    ticket: null as Ticket | null,
   });
   const panel = useRef<HTMLDivElement>(null);
   const documentBody = useRef<HTMLElement>(null);
@@ -275,7 +275,7 @@ export function useAttachmentPreview({
     const owner = runtime.current;
     owner.closedSession = owner.session;
     owner.session = null;
-    preview.publish({ kind: "closed", focusToken: owner.closedSession?.token });
+    preview.publish({ focusToken: owner.closedSession?.token, kind: "closed" });
   }, [invalidate, preview]);
   useLayoutEffect(() => {
     const owner = runtime.current;
@@ -306,20 +306,20 @@ export function useAttachmentPreview({
     invalidate();
     const owner = runtime.current;
     const ticket: Ticket = {
-      sequence: owner.sequence,
       attachmentId: subject.id,
-      taskId,
       controller: new AbortController(),
+      sequence: owner.sequence,
+      taskId,
     };
     owner.ticket = ticket;
     preview.publish({
       kind: "open",
-      taskId,
-      subject,
+      resource: { kind: "loading" },
       sequence: ticket.sequence,
       session,
+      subject,
+      taskId,
       view: "preview",
-      resource: { kind: "loading" },
     });
     void loadPreview(subject, ticket.controller.signal).then((resource) => {
       const current = runtime.current;
@@ -374,8 +374,6 @@ export function useAttachmentPreview({
     }
   };
   return {
-    open,
-    removed,
     dialog: (
       <Dialog
         open={active !== null}
@@ -466,5 +464,7 @@ export function useAttachmentPreview({
         </DialogContent>
       </Dialog>
     ),
+    open,
+    removed,
   };
 }

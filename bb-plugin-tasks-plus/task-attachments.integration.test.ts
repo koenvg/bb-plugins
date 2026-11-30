@@ -12,12 +12,12 @@ async function setup(fileCount = 100) {
   const { bb, harness } = createFakePluginHost({
     pluginId: "tasks",
     sdk: {
+      providers: { list: () => Promise.resolve([]) },
       threads: {
-        spawn: () => Promise.resolve({ id: "thr_attachments" }),
         get: () =>
           Promise.try(() => makeThreadResponse({ id: "thr_attachments", status: "starting" })),
+        spawn: () => Promise.resolve({ id: "thr_attachments" }),
       },
-      providers: { list: () => Promise.resolve([]) },
     },
   });
   const store = createStore(bb);
@@ -26,31 +26,31 @@ async function setup(fileCount = 100) {
   registerTasksCli(bb, store, { name: "Tasks", version: "0.1.2" });
   registerDelegation(bb, store);
   const project = store.tasks.createProject({
-    name: "Attachments",
-    prefix: "ATT",
     color: "blue",
     linkedBbProjectId: "proj_attachments",
+    name: "Attachments",
+    prefix: "ATT",
   });
   const task = store.tasks.createTask({ projectId: project.id, title: "Complete files" });
   const other = store.tasks.createTask({ projectId: project.id, title: "Other task" });
   const foreignProject = store.tasks.createProject({
+    color: "red",
     name: "Foreign",
     prefix: "EXT",
-    color: "red",
   });
   const foreign = store.tasks.createTask({ projectId: foreignProject.id, title: "Foreign task" });
   const preset = store.tasks.createPreset({
-    name: "Worker",
-    providerId: "claude-code",
+    baseBranch: null,
+    builtin: false,
+    environmentKind: "project-default",
+    instructions: "",
+    machineId: null,
     modelId: "claude-sonnet-5",
+    name: "Worker",
+    permissionMode: "full",
+    providerId: "claude-code",
     reasoningLevel: "high",
     serviceTier: "fast",
-    permissionMode: "full",
-    environmentKind: "project-default",
-    baseBranch: null,
-    machineId: null,
-    instructions: "",
-    builtin: false,
   });
   const add = (owner: { taskId: string }, fileName: string) =>
     Promise.try(() =>
@@ -74,7 +74,7 @@ async function setup(fileCount = 100) {
   );
   const expected = store.tasks.listAttachmentsForTask(task.id);
   const metadata = expected.map(({ blobPath: _blobPath, ...attachment }) => attachment);
-  return { bb, harness, store, project, task, other, preset, expected, metadata, excluded };
+  return { bb, excluded, expected, harness, metadata, other, preset, project, store, task };
 }
 
 function attachmentQueries(prepare: { mock: { calls: unknown[][] } }) {
@@ -131,7 +131,7 @@ describe("complete task attachment enumeration", () => {
     const { bb, harness, task, preset, expected, excluded } = await setup();
     try {
       const prepare = vi.spyOn(bb.storage.database(), "prepare");
-      await harness.behavior.callRpc("delegate", { taskId: task.id, presetId: preset.id });
+      await harness.behavior.callRpc("delegate", { presetId: preset.id, taskId: task.id });
       const { prompt } = (harness.inspection.sdk.callsTo("threads.spawn")[0] ??
         missingValue("Expected a non-null value"))[0] as {
         prompt: string;
@@ -179,8 +179,8 @@ describe("complete task attachment enumeration", () => {
           scope === "task"
             ? await harness.behavior.callRpc("deleteTask", { taskId: task.id })
             : await harness.behavior.callRpc("deleteProject", {
-                projectId: project.id,
                 force: true,
+                projectId: project.id,
               });
         expect(result).toMatchObject({ deleted: true });
         expect(attachmentQueries(prepare)).toHaveLength(scope === "task" ? 1 : 2);

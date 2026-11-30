@@ -26,25 +26,25 @@ describe("@task mention provider", () => {
     const { bb, harness, provider, store } = setup();
     try {
       const linked = store.tasks.createProject({
-        name: "Linked project",
-        prefix: "TSK",
         color: "blue",
         linkedBbProjectId: "proj_linked",
+        name: "Linked project",
+        prefix: "TSK",
       });
       const other = store.tasks.createProject({
+        color: "red",
         name: "Other project",
         prefix: "OPS",
-        color: "red",
       });
       const linkedTask = store.tasks.createTask({
         projectId: linked.id,
-        title: "Ship keyboard navigation",
         status: "in_progress",
+        title: "Ship keyboard navigation",
       });
       const otherTask = store.tasks.createTask({
         projectId: other.id,
-        title: "Ship keyboard shortcuts",
         status: "todo",
+        title: "Ship keyboard shortcuts",
       });
       bb.storage
         .database()
@@ -57,40 +57,40 @@ describe("@task mention provider", () => {
 
       expect(
         await provider.search({
-          trigger: "@",
-          query: "tsk-1",
           projectId: null,
+          query: "tsk-1",
           threadId: null,
+          trigger: "@",
         }),
       ).toEqual([
         expect.objectContaining({
           id: linkedTask.id,
-          title: "TSK-1 · Ship keyboard navigation",
           subtitle: "Linked project · In Progress",
+          title: "TSK-1 · Ship keyboard navigation",
         }),
       ]);
       expect(
         await provider.search({
-          trigger: "@",
-          query: "1",
           projectId: null,
+          query: "1",
           threadId: null,
+          trigger: "@",
         }),
       ).toHaveLength(2);
 
       const recentTitleMatches = await provider.search({
-        trigger: "@",
-        query: "keyboard",
         projectId: null,
+        query: "keyboard",
         threadId: null,
+        trigger: "@",
       });
       expect(recentTitleMatches.map((item) => item.id)).toEqual([otherTask.id, linkedTask.id]);
 
       const linkedTitleMatches = await provider.search({
-        trigger: "@",
-        query: "keyboard",
         projectId: "proj_linked",
+        query: "keyboard",
         threadId: "thr_composer",
+        trigger: "@",
       });
       expect(linkedTitleMatches.map((item) => item.id)).toEqual([linkedTask.id, otherTask.id]);
 
@@ -102,10 +102,10 @@ describe("@task mention provider", () => {
       }
       expect(
         await provider.search({
-          trigger: "@",
-          query: "",
           projectId: null,
+          query: "",
           threadId: null,
+          trigger: "@",
         }),
       ).toHaveLength(10);
     } finally {

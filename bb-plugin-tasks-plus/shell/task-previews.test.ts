@@ -3,7 +3,7 @@ import { makeTask } from "../test-fixtures.js";
 import { createTaskPreviews, TASK_PREVIEW_BYTES, TASK_PREVIEW_ENTRIES } from "./task-previews.js";
 
 const task = (n: number, description = `Description ${n}`) =>
-  makeTask({ id: `task-${n}`, key: `TSK-${n}`, number: n, title: `Title ${n}`, description });
+  makeTask({ description, id: `task-${n}`, key: `TSK-${n}`, number: n, title: `Title ${n}` });
 function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
@@ -46,7 +46,7 @@ describe("session task previews", () => {
     const linked = {
       ...task(2),
       blockedBy: [
-        { id: blocker.id, key: blocker.key, title: blocker.title, status: blocker.status },
+        { id: blocker.id, key: blocker.key, status: blocker.status, title: blocker.title },
       ],
     };
     const fetch = vi.fn((key: string) =>
@@ -109,8 +109,8 @@ describe("session task previews", () => {
     pending.resolve(task(1));
     await first;
     expect(previews.read("tsk-1")).toMatchObject({
-      data: task(1),
       current: true,
+      data: task(1),
       isLoading: false,
     });
     await previews.load("TSK-1");
@@ -158,7 +158,7 @@ describe("session task previews", () => {
     const release = oversize.subscribe("TSK-5", () => {});
     await oversize.load("TSK-5");
     expect(oversize.read("TSK-5").data).toEqual(huge);
-    expect(oversize.retention()).toEqual({ entries: 0, bytes: 0 });
+    expect(oversize.retention()).toEqual({ bytes: 0, entries: 0 });
     release();
     expect(oversize.read("TSK-5").data).toBeUndefined();
   });
@@ -206,15 +206,15 @@ describe("session task previews", () => {
     previews.invalidate("TSK-1");
     await previews.load("TSK-1");
     expect(previews.read("TSK-1")).toMatchObject({
-      data: task(1),
       current: false,
+      data: task(1),
       error: "Offline",
     });
     await previews.load("TSK-1");
     expect(previews.read("TSK-1").data?.description).toBe("Fresh");
     previews.invalidate("TSK-1");
     await previews.load("TSK-1");
-    expect(previews.read("TSK-1")).toMatchObject({ data: null, current: true });
+    expect(previews.read("TSK-1")).toMatchObject({ current: true, data: null });
     release();
     expect(previews.read("TSK-1").data).toBeUndefined();
   });
@@ -244,7 +244,7 @@ describe("session task previews", () => {
     pending.resolve(task(1));
     await work;
     expect(listener).toHaveBeenCalledTimes(calls);
-    expect(previews.retention()).toEqual({ entries: 0, bytes: 0 });
+    expect(previews.retention()).toEqual({ bytes: 0, entries: 0 });
     expect(previews.read("TSK-1").data).toBeUndefined();
   });
   it("holds a warm active snapshot when a write revokes reuse, then releases it on switch", async () => {
@@ -264,8 +264,8 @@ describe("session task previews", () => {
     await previews.load("TSK-1");
     expect(previews.read("TSK-1")).toMatchObject({
       current: false,
-      error: "Task lookup did not match TSK-1",
       data: undefined,
+      error: "Task lookup did not match TSK-1",
     });
     await previews.load("TSK-1");
     expect(previews.read("TSK-1").data).toEqual(task(1));
@@ -278,8 +278,8 @@ describe("session task previews", () => {
       const reference = {
         id: linked.id,
         key: linked.key,
-        title: linked.title,
         status: linked.status,
+        title: linked.title,
       };
       const dependent = { ...task(2), [relationship]: [reference] };
       const fetch = vi.fn((key: string) =>
@@ -292,7 +292,7 @@ describe("session task previews", () => {
       previews.invalidateTask(linked.id);
       expect(previews.read("TSK-2").current).toBe(false);
       expect(previews.read("TSK-3").current).toBe(true);
-      dependent[relationship] = [{ ...reference, title: "Changed", status: "done" }];
+      dependent[relationship] = [{ ...reference, status: "done", title: "Changed" }];
       await previews.load("TSK-2");
       expect(previews.read("TSK-2").data?.[relationship]).toEqual(dependent[relationship]);
       expect(fetch.mock.calls.filter(([key]) => key === "TSK-2")).toHaveLength(2);
@@ -318,8 +318,8 @@ describe("session task previews", () => {
     const reference = {
       id: "task-1",
       key: "TSK-1",
-      title: "Fresh blocker",
       status: "done" as const,
+      title: "Fresh blocker",
     };
     fresh.resolve({ ...task(2, "Fresh"), blockedBy: [reference] });
     await current;
@@ -327,7 +327,7 @@ describe("session task previews", () => {
     await obsolete;
     expect(previews.read("TSK-2")).toMatchObject({
       current: true,
-      data: { description: "Fresh", blockedBy: [reference] },
+      data: { blockedBy: [reference], description: "Fresh" },
     });
   });
 });

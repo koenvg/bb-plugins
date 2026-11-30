@@ -28,8 +28,8 @@ export function dropNeighborsForIndex(
   const ids = columnTaskIds.filter((id) => id !== draggedTaskId);
   const index = Math.max(0, Math.min(dropIndex, ids.length));
   return {
-    beforeTaskId: ids[index - 1] ?? null,
     afterTaskId: ids[index] ?? null,
+    beforeTaskId: ids[index - 1] ?? null,
   };
 }
 
@@ -52,11 +52,11 @@ export function applyBoardMove<T extends { id: string; status: TaskStatus }>(
   let moved: T | undefined;
   const next: Record<TaskStatus, T[]> = {
     backlog: [],
-    todo: [],
+    canceled: [],
+    done: [],
     in_progress: [],
     in_review: [],
-    done: [],
-    canceled: [],
+    todo: [],
   };
   for (const status of TASK_STATUSES) {
     next[status] = columns[status].filter((task) => {

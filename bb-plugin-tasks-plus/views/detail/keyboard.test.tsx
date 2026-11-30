@@ -8,14 +8,14 @@ import type { Attachment, Label, Task } from "../../shared/contract.js";
 
 if (!window.matchMedia) {
   window.matchMedia = (query: string) => ({
+    addEventListener: () => {},
+    addListener: () => {},
+    dispatchEvent: () => false,
     matches: false,
     media: query,
     onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
     removeEventListener: () => {},
-    dispatchEvent: () => false,
+    removeListener: () => {},
   });
 }
 window.ResizeObserver ??= class {
@@ -36,47 +36,47 @@ afterEach(() => {
 
 const PROJECT_ID = "01HZZZZZZZZZZZZZZZZZZZZZP1";
 const project = {
-  id: PROJECT_ID,
-  name: "Tasks Plugin",
-  prefix: "TSK",
-  nextTaskNumber: 9,
   color: "blue",
-  folderId: null,
-  linkedBbProjectId: null,
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: null,
+  id: PROJECT_ID,
+  linkedBbProjectId: null,
+  name: "Tasks Plugin",
+  nextTaskNumber: 9,
+  prefix: "TSK",
 };
 const label = {
-  id: "01HZZZZZZZZZZZZZZZZZZZZZL1",
-  projectId: PROJECT_ID,
-  name: "frontend",
   color: "#00f",
   createdAt: "2026-07-15T00:00:00.000Z",
+  id: "01HZZZZZZZZZZZZZZZZZZZZZL1",
+  name: "frontend",
+  projectId: PROJECT_ID,
 } as Label;
 const preset = {
-  id: "01HZZZZZZZZZZZZZZZZZZZZZE1",
-  name: "Default env",
-  providerId: "claude-code",
-  modelId: "claude-sonnet-5",
-  reasoningLevel: "medium",
-  serviceTier: null,
-  permissionMode: "accept-edits",
-  environmentKind: "project-default",
   baseBranch: null,
-  machineId: null,
-  instructions: "",
   builtin: false,
   createdAt: "2026-07-15T00:00:00.000Z",
+  environmentKind: "project-default",
+  id: "01HZZZZZZZZZZZZZZZZZZZZZE1",
+  instructions: "",
+  machineId: null,
+  modelId: "claude-sonnet-5",
+  name: "Default env",
+  permissionMode: "accept-edits",
+  providerId: "claude-code",
+  reasoningLevel: "medium",
+  serviceTier: null,
 };
 
 function task(number: number, status: Task["status"]): Task {
   return makeTask({
     id: `01HZZZZZZZZZZZZZZZZZZZZZT${number}`,
-    projectId: PROJECT_ID,
-    number,
     key: `TSK-${number}`,
-    title: `Title ${number}`,
+    number,
     position: number,
+    projectId: PROJECT_ID,
     status,
+    title: `Title ${number}`,
   });
 }
 
@@ -90,7 +90,7 @@ function render(
     attachments = [] as Attachment[],
     update = (_input: Record<string, unknown>) => ({ ok: true, task: TASKS[0] }) as unknown,
     delegate = () => ({ ok: true }) as unknown,
-    remove = (_input: Record<string, unknown>) => ({ ok: true, deleted: true }) as unknown,
+    remove = (_input: Record<string, unknown>) => ({ deleted: true, ok: true }) as unknown,
     lookup = (key: unknown) => TASKS.find((entry) => entry.key === key) ?? null,
   } = {},
 ) {
@@ -99,40 +99,40 @@ function render(
     { subPath: `task/${taskKey}` },
     {
       rpc: {
-        listProjects: () => ({ projects: [project] }),
-        listFolders: () => ({ folders: [] }),
-        listPresets: () => ({ presets }),
-        sidebarSummary: () => ({ projects: [] }),
-        listLabels: () => ({ labels: [label] }),
-        listTasks: (raw) => {
-          const input = rpcInput(raw);
-          return {
-            tasks: TASKS.filter(
-              (entry) =>
-                input.parentTaskId === undefined || entry.parentTaskId === input.parentTaskId,
-            ),
-            nextCursor: null,
-          };
+        delegate: () => {
+          calls.push("delegate");
+          return delegate();
         },
+        deleteAttachment: (raw) => remove(rpcInput(raw)),
+        getTask: () => ({ task: null }),
         getTaskByKey: (raw) => ({
           task: lookup(rpcInput(raw).taskKey),
         }),
-        getTask: () => ({ task: null }),
         listAttachments: () => ({ attachments }),
-        updateTask: (raw) => {
-          calls.push("updateTask");
-          return update(rpcInput(raw));
-        },
-        deleteAttachment: (raw) => remove(rpcInput(raw)),
-        listTaskThreads: () => ({ taskThreads: [] }),
+        listBbProjects: () => ({ bbProjects: [] }),
+        listFolders: () => ({ folders: [] }),
+        listLabels: () => ({ labels: [label] }),
+        listPresets: () => ({ presets }),
+        listProjects: () => ({ projects: [project] }),
         listTaskPullRequests: () => ({
           pullRequests: [],
           unavailableThreadIds: [],
         }),
-        listBbProjects: () => ({ bbProjects: [] }),
-        delegate: () => {
-          calls.push("delegate");
-          return delegate();
+        listTaskThreads: () => ({ taskThreads: [] }),
+        listTasks: (raw) => {
+          const input = rpcInput(raw);
+          return {
+            nextCursor: null,
+            tasks: TASKS.filter(
+              (entry) =>
+                input.parentTaskId === undefined || entry.parentTaskId === input.parentTaskId,
+            ),
+          };
+        },
+        sidebarSummary: () => ({ projects: [] }),
+        updateTask: (raw) => {
+          calls.push("updateTask");
+          return update(rpcInput(raw));
         },
       },
     },
@@ -150,8 +150,8 @@ describe("task detail pager keys", () => {
     fireEvent.keyDown(window, { key: "]" });
     expect(slot.navigateCalls).toContainEqual({
       method: "toPluginPanel",
-      path: "tasks",
       options: { subPath: "task/TSK-2" },
+      path: "tasks",
     });
   });
 
@@ -161,8 +161,8 @@ describe("task detail pager keys", () => {
     fireEvent.keyDown(window, { key: "[" });
     expect(slot.navigateCalls).toContainEqual({
       method: "toPluginPanel",
-      path: "tasks",
       options: { subPath: "task/TSK-1" },
+      path: "tasks",
     });
   });
 
@@ -279,20 +279,20 @@ describe("Markdown dialog in the full Tasks app", () => {
         matches: compact && query.includes("max-width: 767px"),
       }));
       const attachment: Attachment = {
-        id: "attachment-generic",
-        taskId: (TASKS[0] ?? missingValue("Expected TASKS[0]")).id,
+        createdAt: "2026-07-20T00:00:00.000Z",
         fileName: "investigation.MD",
+        id: "attachment-generic",
+        isImage: false,
         mime: "application/octet-stream",
         sizeBytes: 14,
-        isImage: false,
-        createdAt: "2026-07-20T00:00:00.000Z",
+        taskId: (TASKS[0] ?? missingValue("Expected TASKS[0]")).id,
       };
       const fetch = vi.fn(() =>
         Promise.try(() =>
           Response.json({
             attachmentId: attachment.id,
-            fileName: attachment.fileName,
             byteSize: 14,
+            fileName: attachment.fileName,
             text: "# Investigation".slice(0, 14),
           }),
         ),
@@ -335,8 +335,8 @@ describe("Markdown dialog in the full Tasks app", () => {
               title: "Edited investigation title",
             }),
             expect.objectContaining({
-              taskId: (TASKS[0] ?? missingValue("Expected TASKS[0]")).id,
               description: "Unfinished task draft",
+              taskId: (TASKS[0] ?? missingValue("Expected TASKS[0]")).id,
             }),
           ]),
         );
@@ -373,7 +373,7 @@ describe("Markdown dialog in the full Tasks app", () => {
         trigger.focus();
         fireEvent.click(trigger);
         const dialog = await slot.findByRole("dialog", { name: "investigation.MD" });
-        await slot.findByRole("heading", { name: "Investigatio", level: 1 });
+        await slot.findByRole("heading", { level: 1, name: "Investigatio" });
         expectTaskUnchanged();
         for (const key of ["]", "[", "s", "p", "l", "d", "m"]) {
           fireEvent.keyDown(dialog, { key });
@@ -403,8 +403,8 @@ describe("Markdown dialog in the full Tasks app", () => {
       );
       await waitFor(() =>
         expect(updates).toContainEqual({
-          taskId: (TASKS[0] ?? missingValue("Expected TASKS[0]")).id,
           description: "Continued task draft",
+          taskId: (TASKS[0] ?? missingValue("Expected TASKS[0]")).id,
         }),
       );
       expect(description.textContent).toBe("Continued task draft");
@@ -471,8 +471,8 @@ describe("Markdown dialog in the full Tasks app", () => {
           }
           finishRemoval(
             success
-              ? { ok: true, deleted: true }
-              : { ok: false, error: { code: "internal", message: "Disk is read-only" } },
+              ? { deleted: true, ok: true }
+              : { error: { code: "internal", message: "Disk is read-only" }, ok: false },
           );
         }),
       );
@@ -496,8 +496,8 @@ describe("Markdown dialog in the full Tasks app", () => {
           finishPreview(
             Response.json({
               attachmentId: attachment.id,
-              fileName: "pending.md",
               byteSize: 14,
+              fileName: "pending.md",
               text: "# Still usable",
             }),
           ),
@@ -508,7 +508,7 @@ describe("Markdown dialog in the full Tasks app", () => {
         expect(slot.queryByRole("heading", { name: "Still usable" })).toBeNull();
         expect(document.activeElement).toBe(slot.getByRole("button", { name: "Attach file" }));
       } else {
-        const byRole2 = await slot.findByRole("heading", { name: "Still usable", level: 1 });
+        const byRole2 = await slot.findByRole("heading", { level: 1, name: "Still usable" });
         expect(byRole2.textContent).toBe("Still usable");
         expect(slot.getByRole("link", { name: "Download" }).getAttribute("href")).toBe(
           `/api/v1/plugins/tasks-plus/http/attachments/download?attachmentId=${attachment.id}`,

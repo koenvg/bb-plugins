@@ -13,37 +13,37 @@ import { TasksRefreshProvider } from "./refresh.js";
 const app = await loadPluginApp(() => import("../app"));
 const Panel = (app.navPanels[0] ?? missingValue("Expected app.navPanels[0]")).component;
 const context: PluginCommandContext = {
-  threadId: null,
-  projectId: null,
   experimental_panel: experimental_makePanelController(),
+  projectId: null,
+  threadId: null,
 };
 const project = {
-  id: "01HZZZZZZZZZZZZZZZZZZZZZP1",
-  name: "Command fixture",
-  prefix: "TSK",
-  nextTaskNumber: 3,
   color: "blue",
-  folderId: null,
-  linkedBbProjectId: null,
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: null,
+  id: "01HZZZZZZZZZZZZZZZZZZZZZP1",
+  linkedBbProjectId: null,
+  name: "Command fixture",
+  nextTaskNumber: 3,
+  prefix: "TSK",
 };
 const tasks = [1, 2].map((number) =>
   makeTask({
     id: `01HZZZZZZZZZZZZZZZZZZZZZT${number}`,
-    projectId: project.id,
-    number,
     key: `TSK-${number}`,
-    title: `Task ${number}`,
-    status: "todo",
+    number,
     priority: "none",
+    projectId: project.id,
+    status: "todo",
+    title: `Task ${number}`,
   }),
 );
 const label = {
-  id: "label-1",
-  projectId: project.id,
-  name: "frontend",
   color: "blue",
   createdAt: project.createdAt,
+  id: "label-1",
+  name: "frontend",
+  projectId: project.id,
 };
 const bbProjects = [
   { id: "proj_first", name: "First workspace" },
@@ -91,36 +91,36 @@ function fixture({
   const projectUpdates: Record<string, unknown>[] = [];
   const updates: Record<string, unknown>[] = [];
   const rpc = {
-    listProjects: () => (projectLookup ? projectLookup() : { projects: [{ ...tracker }] }),
-    listFolders: () => ({ folders: [] }),
-    listLabels: () => ({ labels: [label] }),
-    listPresets: () => ({ presets: [] }),
-    sidebarSummary: () => ({ projects: [] }),
-    listTasks: vi.fn((raw: unknown) => {
-      const input = rpcInput(raw);
-      if (input.parentTaskId === null && siblingLookup) {
-        return siblingLookup(input);
-      }
-      return { tasks: input.parentTaskId ? [] : records, nextCursor: null };
-    }),
+    delegate: vi.fn(),
+    getTask: () => ({ task: null }),
     getTaskByKey: async (raw: unknown) => {
       const key = rpcInput(raw).taskKey;
       return {
         task: lookup ? await lookup(key) : (records.find((task) => task.key === key) ?? null),
       };
     },
-    getTask: () => ({ task: null }),
     listAttachments: () => ({ attachments: [] }),
-    listTaskThreads: () => ({ taskThreads: [] }),
-    listTaskPullRequests: () => ({ pullRequests: [], unavailableThreadIds: [] }),
     listBbProjects: vi.fn(() => ({ bbProjects })),
+    listFolders: () => ({ folders: [] }),
+    listLabels: () => ({ labels: [label] }),
+    listPresets: () => ({ presets: [] }),
+    listProjects: () => (projectLookup ? projectLookup() : { projects: [{ ...tracker }] }),
+    listTaskPullRequests: () => ({ pullRequests: [], unavailableThreadIds: [] }),
+    listTaskThreads: () => ({ taskThreads: [] }),
+    listTasks: vi.fn((raw: unknown) => {
+      const input = rpcInput(raw);
+      if (input.parentTaskId === null && siblingLookup) {
+        return siblingLookup(input);
+      }
+      return { nextCursor: null, tasks: input.parentTaskId ? [] : records };
+    }),
+    sidebarSummary: () => ({ projects: [] }),
     updateProject: vi.fn((raw: unknown) => {
       const input = rpcInput(raw);
       projectUpdates.push(input);
       Object.assign(tracker, input);
       return { project: { ...tracker } };
     }),
-    delegate: vi.fn(),
     updateTask: (raw: unknown) => {
       const input = rpcInput(raw);
       updates.push(input);
@@ -133,7 +133,7 @@ function fixture({
   };
   const render = (subPath = "task/TSK-1") =>
     renderSlot(app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"), { subPath }, { rpc });
-  return { render, rpc, updates, projectUpdates, tracker };
+  return { projectUpdates, render, rpc, tracker, updates };
 }
 
 beforeEach(() => {
@@ -147,14 +147,14 @@ beforeEach(() => {
     },
   );
   vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+    addEventListener() {},
+    addListener() {},
+    dispatchEvent: () => false,
     matches: false,
     media: query,
     onchange: null,
-    addListener() {},
-    removeListener() {},
-    addEventListener() {},
     removeEventListener() {},
-    dispatchEvent: () => false,
+    removeListener() {},
   }));
   vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(function (
     this: HTMLElement,
@@ -162,7 +162,7 @@ beforeEach(() => {
     const layout = this.closest<HTMLElement>("[data-properties-layout]");
     return (layout?.dataset.propertiesLayout === "rail"
       ? []
-      : [{ width: 900, height: 600 }]) as unknown as DOMRectList;
+      : [{ height: 600, width: 900 }]) as unknown as DOMRectList;
   });
   Element.prototype.scrollIntoView ??= () => {};
 });
@@ -299,7 +299,7 @@ describe("task-detail command registration and targeting", () => {
     await ready(first);
     first.container.setAttribute("inert", "");
     first.container.setAttribute("aria-hidden", "true");
-    first.getByRole("textbox", { name: "Task title", hidden: true }).focus();
+    first.getByRole("textbox", { hidden: true, name: "Task title" }).focus();
     for (const id of ["task-change-status", "task-next", "task-back"]) {
       expect(available(id)).toBe(true);
     }
@@ -334,7 +334,7 @@ describe("task-detail command registration and targeting", () => {
     fireEvent.change(input, { target: { value: "2026-08-09" } });
     await waitFor(() =>
       expect(updates).toEqual([
-        { taskId: (tasks[1] ?? missingValue("Expected tasks[1]")).id, dueDate: "2026-08-09" },
+        { dueDate: "2026-08-09", taskId: (tasks[1] ?? missingValue("Expected tasks[1]")).id },
       ]),
     );
     slot.rerender(<Panel subPath="all" />);
@@ -347,7 +347,7 @@ describe("task-detail command registration and targeting", () => {
     const persisted = await reloaded.findByLabelText("Due date");
     expect((persisted as HTMLInputElement).value).toBe("2026-08-09");
     expect(updates).toEqual([
-      { taskId: (tasks[1] ?? missingValue("Expected tasks[1]")).id, dueDate: "2026-08-09" },
+      { dueDate: "2026-08-09", taskId: (tasks[1] ?? missingValue("Expected tasks[1]")).id },
     ]);
     expect(slot.navigateCalls).toEqual([]);
   });
@@ -363,7 +363,7 @@ describe("task-detail command registration and targeting", () => {
     fireEvent.keyDown(high, { key: "Enter" });
     await waitFor(() =>
       expect(updates).toEqual([
-        { taskId: (tasks[1] ?? missingValue("Expected tasks[1]")).id, priority: "high" },
+        { priority: "high", taskId: (tasks[1] ?? missingValue("Expected tasks[1]")).id },
       ]),
     );
     slot.rerender(<Panel subPath="all" />);
@@ -427,7 +427,7 @@ describe("task navigation commands", () => {
     flush();
     await waitFor(() =>
       expect(slot.navigateCalls).toEqual([
-        { method: "toPluginPanel", path: "tasks", options: { subPath: "task/TSK-3" } },
+        { method: "toPluginPanel", options: { subPath: "task/TSK-3" }, path: "tasks" },
       ]),
     );
     const listedNext = command("task-next");
@@ -436,8 +436,8 @@ describe("task navigation commands", () => {
     await waitFor(() =>
       expect(slot.navigateCalls.at(-1)).toEqual({
         method: "toPluginPanel",
-        path: "tasks",
         options: { subPath: "task/TSK-1" },
+        path: "tasks",
       }),
     );
     slot.rerender(<Panel subPath="task/TSK-1" />);
@@ -447,8 +447,8 @@ describe("task navigation commands", () => {
     await waitFor(() =>
       expect(slot.navigateCalls.at(-1)).toEqual({
         method: "toPluginPanel",
-        path: "tasks",
         options: { subPath: "task/TSK-4" },
+        path: "tasks",
       }),
     );
     run("task-previous");
@@ -456,8 +456,8 @@ describe("task navigation commands", () => {
     await waitFor(() =>
       expect(slot.navigateCalls.at(-1)).toEqual({
         method: "toPluginPanel",
-        path: "tasks",
         options: { subPath: "task/TSK-2" },
+        path: "tasks",
       }),
     );
     run("task-set-due-date");
@@ -469,7 +469,7 @@ describe("task navigation commands", () => {
       f.rpc.listTasks.mock.calls
         .map(([raw]) => rpcInput(raw))
         .filter((input) => input.parentTaskId === null),
-    ).toEqual([{ projectId: project.id, parentTaskId: null, limit: 500 }]);
+    ).toEqual([{ limit: 500, parentTaskId: null, projectId: project.id }]);
     expectNoWrites(f);
   });
 
@@ -498,16 +498,16 @@ describe("task navigation commands", () => {
           .filter((input) => input.parentTaskId === null),
       ).toEqual([
         scoped
-          ? { projectId: project.id, parentTaskId: null, limit: 500 }
-          : { parentTaskId: null, limit: 500 },
+          ? { limit: 500, parentTaskId: null, projectId: project.id }
+          : { limit: 500, parentTaskId: null },
       ]);
       run("task-next");
       flush();
       await waitFor(() =>
         expect(slot.navigateCalls.at(-1)).toEqual({
           method: "toPluginPanel",
-          path: "tasks",
           options: { subPath: "task/TSK-2" },
+          path: "tasks",
         }),
       );
       slot.rerender(<Panel subPath="task/TSK-2" />);
@@ -517,8 +517,8 @@ describe("task navigation commands", () => {
       await waitFor(() =>
         expect(slot.navigateCalls.at(-1)).toEqual({
           method: "toPluginPanel",
-          path: "tasks",
           options: { subPath: destination },
+          path: "tasks",
         }),
       );
       fireEvent.click(slot.getByRole("button", { name: "Back (Esc)" }));
@@ -526,9 +526,9 @@ describe("task navigation commands", () => {
       fireEvent.keyDown(slot.getByRole("main", { name: "Tasks" }), { key: "Escape" });
       await waitFor(() =>
         expect(slot.navigateCalls.slice(1)).toEqual([
-          { method: "toPluginPanel", path: "tasks", options: { subPath: destination } },
-          { method: "toPluginPanel", path: "tasks", options: { subPath: destination } },
-          { method: "toPluginPanel", path: "tasks", options: { subPath: destination } },
+          { method: "toPluginPanel", options: { subPath: destination }, path: "tasks" },
+          { method: "toPluginPanel", options: { subPath: destination }, path: "tasks" },
+          { method: "toPluginPanel", options: { subPath: destination }, path: "tasks" },
         ]),
       );
       expectNoWrites(f);
@@ -549,7 +549,7 @@ describe("task navigation commands", () => {
     ) {
       return (this.closest(".tabular-nums, [data-properties-layout='rail']")
         ? []
-        : [{ width: 900, height: 600 }]) as unknown as DOMRectList;
+        : [{ height: 600, width: 900 }]) as unknown as DOMRectList;
     });
     expect(pager.getClientRects()).toHaveLength(0);
     expect(slot.getByRole("main", { name: "Tasks" }).getClientRects()).toHaveLength(1);
@@ -558,7 +558,7 @@ describe("task navigation commands", () => {
     flush();
     await waitFor(() =>
       expect(slot.navigateCalls).toEqual([
-        { method: "toPluginPanel", path: "tasks", options: { subPath: "task/TSK-2" } },
+        { method: "toPluginPanel", options: { subPath: "task/TSK-2" }, path: "tasks" },
       ]),
     );
     slot.rerender(<Panel subPath="task/TSK-2" />);
@@ -570,8 +570,8 @@ describe("task navigation commands", () => {
     await waitFor(() =>
       expect(slot.navigateCalls.at(-1)).toEqual({
         method: "toPluginPanel",
-        path: "tasks",
         options: { subPath: "all" },
+        path: "tasks",
       }),
     );
     expectNoWrites(f);
@@ -597,7 +597,7 @@ describe("task navigation commands", () => {
     flush();
     await waitFor(() =>
       expect(slot.navigateCalls).toEqual([
-        { method: "toPluginPanel", path: "tasks", options: { subPath: `task/${key}` } },
+        { method: "toPluginPanel", options: { subPath: `task/${key}` }, path: "tasks" },
       ]),
     );
     expectNoWrites(f);
@@ -612,8 +612,8 @@ describe("task navigation commands", () => {
             throw new Error("Sibling fixture unavailable");
           }
           return {
-            tasks: state === "single" ? [tasks[0]] : state === "absent" ? [tasks[1]] : [],
             nextCursor: null,
+            tasks: state === "single" ? [tasks[0]] : state === "absent" ? [tasks[1]] : [],
           };
         },
       });
@@ -630,7 +630,7 @@ describe("task navigation commands", () => {
       flush();
       await waitFor(() =>
         expect(slot.navigateCalls).toEqual([
-          { method: "toPluginPanel", path: "tasks", options: { subPath: "all" } },
+          { method: "toPluginPanel", options: { subPath: "all" }, path: "tasks" },
         ]),
       );
       expectNoWrites(f);
@@ -644,7 +644,7 @@ describe("task navigation commands", () => {
       resolveSiblings = resolve;
       return promise;
     })();
-    const siblingLookup = vi.fn((): unknown => ({ tasks, nextCursor: null }));
+    const siblingLookup = vi.fn((): unknown => ({ nextCursor: null, tasks }));
     const f = fixture({ siblingLookup });
     const slot = f.render();
     await ready(slot);
@@ -661,11 +661,11 @@ describe("task navigation commands", () => {
     flush();
     await waitFor(() =>
       expect(slot.navigateCalls).toEqual([
-        { method: "toPluginPanel", path: "tasks", options: { subPath: "task/TSK-2" } },
+        { method: "toPluginPanel", options: { subPath: "task/TSK-2" }, path: "tasks" },
       ]),
     );
     await act(() =>
-      Promise.try(() => resolveSiblings({ tasks: [tasks[1], tasks[0]], nextCursor: null })),
+      Promise.try(() => resolveSiblings({ nextCursor: null, tasks: [tasks[1], tasks[0]] })),
     );
     await waitFor(() => expect(available("task-next")).toBe(false));
     expect(available("task-previous")).toBe(true);
@@ -698,7 +698,7 @@ describe("task navigation commands", () => {
     invokeUnavailable();
     await act(() => Promise.try(() => resolveProjects({ projects: [project] })));
     invokeUnavailable();
-    await act(() => Promise.try(() => resolveSiblings({ tasks, nextCursor: null })));
+    await act(() => Promise.try(() => resolveSiblings({ nextCursor: null, tasks })));
     await waitFor(() => expect(available("task-next")).toBe(true));
     flush();
     expect(slot.navigateCalls).toEqual([]);
@@ -706,7 +706,7 @@ describe("task navigation commands", () => {
     flush();
     await waitFor(() =>
       expect(slot.navigateCalls).toEqual([
-        { method: "toPluginPanel", path: "tasks", options: { subPath: "task/TSK-2" } },
+        { method: "toPluginPanel", options: { subPath: "task/TSK-2" }, path: "tasks" },
       ]),
     );
     expectNoWrites(f);
@@ -822,7 +822,7 @@ describe("linked BB project command", () => {
     fireEvent.click(slot.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(projectUpdates).toEqual([
-        { projectId: "other-tracker", linkedBbProjectId: "proj_first" },
+        { linkedBbProjectId: "proj_first", projectId: "other-tracker" },
       ]),
     );
     expect(updates).toEqual([]);
@@ -837,7 +837,7 @@ describe("linked BB project command", () => {
       const owner = this.closest<HTMLElement>("[data-properties-layout]");
       return (owner && owner.dataset.propertiesLayout !== layout
         ? []
-        : [{ width: 900, height: 600 }]) as unknown as DOMRectList;
+        : [{ height: 600, width: 900 }]) as unknown as DOMRectList;
     });
     const { render, rpc, updates, projectUpdates, tracker } = fixture();
     const slot = render();
@@ -876,7 +876,7 @@ describe("linked BB project command", () => {
     expect(projectUpdates).toEqual([]);
     fireEvent.click(slot.getByRole("button", { name: "Save" }));
     await waitFor(() =>
-      expect(projectUpdates).toEqual([{ projectId: project.id, linkedBbProjectId: "proj_second" }]),
+      expect(projectUpdates).toEqual([{ linkedBbProjectId: "proj_second", projectId: project.id }]),
     );
     await waitFor(() => expect(slot.queryByLabelText("Linked bb project")).toBeNull());
     expect(tracker.linkedBbProjectId).toBe("proj_second");
@@ -890,8 +890,8 @@ describe("linked BB project command", () => {
     fireEvent.click(reloaded.getByRole("button", { name: "Unlink" }));
     await waitFor(() =>
       expect(projectUpdates).toEqual([
-        { projectId: project.id, linkedBbProjectId: "proj_second" },
-        { projectId: project.id, linkedBbProjectId: null },
+        { linkedBbProjectId: "proj_second", projectId: project.id },
+        { linkedBbProjectId: null, projectId: project.id },
       ]),
     );
     expect(tracker.linkedBbProjectId).toBeNull();
@@ -914,7 +914,7 @@ describe("property command keyboard workflow", () => {
         const owner = this.closest<HTMLElement>("[data-properties-layout]");
         return (owner && owner.dataset.propertiesLayout !== layout
           ? []
-          : [{ width: 900, height: 600 }]) as unknown as DOMRectList;
+          : [{ height: 600, width: 900 }]) as unknown as DOMRectList;
       });
       const { render, updates } = fixture();
       const slot = render();
@@ -948,7 +948,7 @@ describe("property command keyboard workflow", () => {
           fireEvent.click(preset, { detail: 0 });
           await waitFor(() =>
             expect(updates).toEqual([
-              { taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id, dueDate },
+              { dueDate, taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id },
             ]),
           );
           updates.splice(0);
@@ -962,7 +962,7 @@ describe("property command keyboard workflow", () => {
       fireEvent.change(customInput, { target: { value: "2026-08-09" } });
       await waitFor(() =>
         expect(updates).toEqual([
-          { taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id, dueDate: "2026-08-09" },
+          { dueDate: "2026-08-09", taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id },
         ]),
       );
       updates.splice(0);
@@ -973,7 +973,7 @@ describe("property command keyboard workflow", () => {
       fireEvent.click(remove, { detail: 0 });
       await waitFor(() =>
         expect(updates).toEqual([
-          { taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id, dueDate: null },
+          { dueDate: null, taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id },
         ]),
       );
       updates.splice(0);
@@ -983,7 +983,7 @@ describe("property command keyboard workflow", () => {
       fireEvent.click(slot.getByRole("button", { name: /^Tomorrow/ }));
       await waitFor(() =>
         expect(updates).toEqual([
-          { taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id, dueDate: "2026-07-16" },
+          { dueDate: "2026-07-16", taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id },
         ]),
       );
       expect(slot.navigateCalls).toEqual([]);
@@ -994,14 +994,14 @@ describe("property command keyboard workflow", () => {
     const blocker = {
       id: (tasks[1] ?? missingValue("Expected tasks[1]")).id,
       key: "TSK-2",
-      title: "Task 2",
       status: "todo" as const,
+      title: "Task 2",
     };
     const blocked = {
       ...(tasks[0] ?? missingValue("Expected tasks[0]")),
+      blocked: true,
       blockedBy: [blocker],
       openBlockerCount: 1,
-      blocked: true,
     };
     const { render, updates } = fixture({ lookup: () => blocked });
     const slot = render();
@@ -1017,7 +1017,7 @@ describe("property command keyboard workflow", () => {
     });
     await waitFor(() =>
       expect(updates).toEqual([
-        { taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id, status: "in_progress" },
+        { status: "in_progress", taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id },
       ]),
     );
   });
@@ -1025,7 +1025,7 @@ describe("property command keyboard workflow", () => {
   it.each(
     ["route", "unmount", "hidden"].flatMap((change) =>
       ["task-change-status", "task-set-due-date", linkedProjectCommand].flatMap((id) =>
-        [false, true].map((afterFirstFrame) => ({ change, id, afterFirstFrame })),
+        [false, true].map((afterFirstFrame) => ({ afterFirstFrame, change, id })),
       ),
     ),
   )(
@@ -1077,7 +1077,7 @@ describe("property command keyboard workflow", () => {
         const owner = this.closest<HTMLElement>("[data-properties-layout]");
         return (owner && owner.dataset.propertiesLayout !== layout
           ? []
-          : [{ width: 900, height: 600 }]) as unknown as DOMRectList;
+          : [{ height: 600, width: 900 }]) as unknown as DOMRectList;
       });
       const { render, updates } = fixture();
       const slot = render();

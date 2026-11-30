@@ -69,7 +69,7 @@ function resolve(action: TaskDetailAction): { session: Session; handler: () => v
       return handler.isAvailable() ? [handler.run] : [];
     });
   const [handler] = handlers;
-  return handlers.length === 1 ? { session, handler } : null;
+  return handlers.length === 1 ? { handler, session } : null;
 }
 
 export function canRunTaskDetailAction(action: TaskDetailAction): boolean {
@@ -117,14 +117,14 @@ export const TaskCommandProvider = ({
     }
     let ready = false;
     return {
-      taskKey,
-      rootRef,
+      activationFrame: null,
       isReady: () => ready,
+      registrations: new Set(),
+      rootRef,
       setReady: (next) => {
         ready = next;
       },
-      registrations: new Set(),
-      activationFrame: null,
+      taskKey,
     };
   }, [taskKey, rootRef]);
   useLayoutEffect(() => {
@@ -160,7 +160,7 @@ export function useTaskCommandActions(taskKey: string, actions: Actions): void {
     if (!session || session.taskKey !== taskKey) {
       return;
     }
-    const entry = { taskKey, actions };
+    const entry = { actions, taskKey };
     session.registrations.add(entry);
     return () => {
       session.registrations.delete(entry);

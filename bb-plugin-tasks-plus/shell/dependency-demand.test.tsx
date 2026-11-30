@@ -18,12 +18,12 @@ it("keeps catalog reads out of native Ticket navigation and shares picker demand
     listTasks: (raw) => {
       const input = rpcInput(raw);
       if (input.parentTaskId) {
-        return { tasks: [], nextCursor: null };
+        return { nextCursor: null, tasks: [] };
       }
       if (Object.keys(input).every((key) => key === "limit" || key === "cursor")) {
         catalogReads += 1;
       }
-      return { tasks, nextCursor: null };
+      return { nextCursor: null, tasks };
     },
   });
   await slot.findByRole("textbox", { name: "Task title" });

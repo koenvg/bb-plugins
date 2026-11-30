@@ -18,13 +18,13 @@ describe("Tasks without Orchestrator", () => {
       });
       await expect(harness.behavior.runCli(["status"])).resolves.toEqual({
         exitCode: 0,
-        stdout: `Tasks ${TASKS_PLUGIN_VERSION}`,
         stderr: "",
+        stdout: `Tasks ${TASKS_PLUGIN_VERSION}`,
       });
       await expect(harness.behavior.runCli(["status", "--json"])).resolves.toEqual({
         exitCode: 0,
-        stdout: JSON.stringify({ name: "Tasks", version: TASKS_PLUGIN_VERSION }),
         stderr: "",
+        stdout: JSON.stringify({ name: "Tasks", version: TASKS_PLUGIN_VERSION }),
       });
       const registrations = harness.inspection.registrations;
       expect(registrations.rpcMethods).toContain("delegate");

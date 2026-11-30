@@ -26,34 +26,34 @@ export function readHistory(db: Database) {
 export function seedHistory(db: Database) {
   const store = createTasksStore(db);
   const project = store.createProject({
-    name: "Historical work",
-    prefix: "HIST",
     color: "blue",
     linkedBbProjectId: "proj_history",
+    name: "Historical work",
+    prefix: "HIST",
   });
   const epic = store.createTask({ projectId: project.id, title: "Historical epic" });
   const task = store.createTask({
-    projectId: project.id,
-    title: "Existing worker",
     parentTaskId: epic.id,
+    projectId: project.id,
     status: "in_progress",
+    title: "Existing worker",
   });
   const association = store.upsertTaskThread({
+    liveStatus: "working",
+    presetName: "Historical",
     taskId: task.id,
     threadId: "thr_history",
-    presetName: "Historical",
     title: task.title,
-    liveStatus: "working",
   });
   const time = "2026-10-05T10:00:00.000Z";
-  const run = JSON.stringify({ id: "run-history", phase: "active", epicId: epic.id });
+  const run = JSON.stringify({ epicId: epic.id, id: "run-history", phase: "active" });
   const origin = JSON.stringify({
-    taskId: task.id,
-    threadId: association.threadId,
-    bbProjectId: "proj_history",
     associationId: association.id,
+    bbProjectId: "proj_history",
     claimId: "claim-history",
     runId: "run-history",
+    taskId: task.id,
+    threadId: association.threadId,
   });
   db.prepare("INSERT INTO orchestration_runs VALUES (?, ?, ?, ?, ?)").run(
     "run-history",
@@ -64,7 +64,7 @@ export function seedHistory(db: Database) {
   );
   db.prepare("INSERT INTO orchestration_run_requests VALUES (?, ?)").run(
     "pending-approval",
-    JSON.stringify({ state: "pending", proposal: { epicId: epic.id } }),
+    JSON.stringify({ proposal: { epicId: epic.id }, state: "pending" }),
   );
   db.prepare("UPDATE task_threads SET role = 'implementation', primary_owner = 1 WHERE id = ?").run(
     association.id,
@@ -102,12 +102,12 @@ export function seedHistory(db: Database) {
     "needs_decision",
     time,
     JSON.stringify({
-      summary: "Needs operator decision",
-      question: "Continue?",
       commentId: "removed-comment-history",
       origin,
+      question: "Continue?",
+      summary: "Needs operator decision",
     }),
-    JSON.stringify({ state: "queued", reference: "receipt-history" }),
+    JSON.stringify({ reference: "receipt-history", state: "queued" }),
     null,
   );
   db.prepare("INSERT INTO orchestration_report_intents VALUES (?, ?, ?, ?, ?)").run(
@@ -124,5 +124,5 @@ export function seedHistory(db: Database) {
     Date.now() + 86_400_000,
     origin,
   );
-  return { epic, task, association };
+  return { association, epic, task };
 }

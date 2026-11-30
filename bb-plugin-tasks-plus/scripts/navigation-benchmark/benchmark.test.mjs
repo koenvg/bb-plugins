@@ -4,7 +4,7 @@ import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { createFixture, writeFixture, cleanupFixture } from "./fixture.mjs";
+import { createFixture, fixtureDigest, writeFixture, cleanupFixture } from "./fixture.mjs";
 import { createProbe } from "./probe.mjs";
 import { summarize } from "./report.mjs";
 
@@ -12,6 +12,10 @@ const owner = "bbp60-local-test";
 test("100 owned tasks, ten 2 KiB descriptions, without activity fixtures", () => {
   const f = createFixture(owner);
   assert.deepEqual(f, createFixture(owner));
+  assert.equal(
+    fixtureDigest(f),
+    "e3c94f94e1d5e6b84bc2bf14c11d2a02abffabe7e3541c9cb4f8fb173a72e143",
+  );
   assert.equal(f.tasks.length, 100);
   assert.equal(new Set(f.tasks.map((t) => t.key)).size, 100);
   assert.equal(f.warmKeys.length, 10);
@@ -41,71 +45,74 @@ test("cleanup refuses a foreign owner, changed contents, and extra files", async
     await cleanupFixture(dir, owner);
     await assert.rejects(readFile(join(dir, "fixture.json")));
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { force: true, recursive: true });
   }
 });
-function harness(mode = "latency") {
+function harness(mode = "latency", PerformanceObserver) {
   let time = 0;
   let state = {
-    rowKey: "A",
     detailKey: "A",
     heading: "A title",
     marker: "A description",
     rendered: true,
+    rowKey: "A",
     visible: true,
   };
   const frames = [];
   let listener;
   const win = {
-    innerWidth: 1440,
+    PerformanceObserver,
+    addEventListener: (_, onEvent) => {
+      listener = onEvent;
+    },
     innerHeight: 900,
+    innerWidth: 1440,
     performance: { now: () => time },
+    removeEventListener() {},
     requestAnimationFrame: (onFrame) => {
       frames.push(onFrame);
       return frames.length;
     },
-    addEventListener: (_, onEvent) => {
-      listener = onEvent;
-    },
-    removeEventListener() {},
   };
-  const probe = createProbe({ window: win, read: () => state, mode, timeoutMs: 500 });
+  const probe = createProbe({ mode, read: () => state, timeoutMs: 500, window: win });
   return {
-    probe,
-    state: (s) => {
-      state = s;
-    },
     frame: (dt = 16) => {
       time += dt;
       frames.shift()?.();
     },
     key: () =>
       listener({
-        key: "ArrowDown",
-        repeat: false,
-        isComposing: false,
-        target: {},
         altKey: false,
         ctrlKey: false,
+        isComposing: false,
+        key: "ArrowDown",
         metaKey: false,
+        repeat: false,
         shiftKey: false,
+        target: {},
       }),
+    probe,
+    state: (s) => {
+      state = s;
+    },
   };
 }
 const arm = (h, classification = "warm") =>
-  h.probe.arm({
-    fromKey: "A",
-    key: "B",
-    title: "B title",
-    marker: "B description",
-    classification,
-  });
+  h.probe.arm(
+    Object.fromEntries([
+      ["fromKey", "A"],
+      ["key", "B"],
+      ["title", "B title"],
+      ["marker", "B description"],
+      ["classification", classification],
+    ]),
+  );
 const ready = {
-  rowKey: "B",
   detailKey: "B",
   heading: "B title",
   marker: "B description",
   rendered: true,
+  rowKey: "B",
   visible: true,
 };
 test("ends only after a matching rendered description and a presentation opportunity", () => {
@@ -148,13 +155,13 @@ test("timeouts, save waits and cold transitions stay distinct", () => {
 });
 test("profiling and final runs cannot be mixed; failed warm samples block acceptance", () => {
   const sample = {
-    classification: "warm",
-    status: "presented",
-    key: "B",
-    rowKey: "B",
-    detailKey: "B",
-    latencyMs: 20,
     blankMs: 0,
+    classification: "warm",
+    detailKey: "B",
+    key: "B",
+    latencyMs: 20,
+    rowKey: "B",
+    status: "presented",
   };
   assert.throws(() => summarize({ mode: "latency", samples: Array(29).fill(sample) }));
   assert.throws(() => summarize({ mode: "profile", samples: Array(30).fill(sample) }));
@@ -164,11 +171,43 @@ test("profiling and final runs cannot be mixed; failed warm samples block accept
       samples: [...Array(30).fill(sample), { ...sample, status: "failed" }],
     }),
   );
+  const h = harness(
+    "latency",
+    class {
+      static supportedEntryTypes = ["resource"];
+      observe() {}
+      disconnect() {}
+      takeRecords() {
+        return [{ duration: 2, name: "/task/B", startTime: 4 }];
+      }
+    },
+  );
+  arm(h, "cold");
+  h.key();
+  h.state(ready);
+  h.frame();
+  h.frame();
+  h.probe.dispose();
+  const evidence = h.probe.export();
+  assert.match(JSON.stringify(evidence), /^\{"mode":"latency","viewport":\[1440,900\],"samples":/);
   const r = summarize({
-    mode: "latency",
-    samples: Array.from({ length: 30 }, (_, i) => ({ ...sample, latencyMs: i + 1 })),
+    ...evidence,
+    samples: [
+      ...Array.from({ length: 30 }, (_, i) => ({ ...sample, latencyMs: i + 1 })),
+      ...evidence.samples,
+    ],
   });
-  assert.deepEqual(r.warm, { count: 30, medianMs: 15.5, p95Ms: 29, worstMs: 30, blankMs: 0 });
+  assert.deepEqual(r.warm, { blankMs: 0, count: 30, medianMs: 15.5, p95Ms: 29, worstMs: 30 });
+  assert.equal(
+    JSON.stringify(r),
+    '{"warm":{"count":30,"medianMs":15.5,"p95Ms":29,"worstMs":30,"blankMs":0},' +
+      '"other":{"cold":[{"fromKey":"A","key":"B","title":"B title","marker":"B description","classification":"cold",' +
+      '"arrow":"ArrowDown","startTime":0,"lastFrame":16,"readyAt":16,"blankMs":0,"status":"presented",' +
+      '"reason":null,"rowKey":"B","detailKey":"B","latencyMs":32,"endTime":32}],"failed":[],"save-pending":[]},' +
+      '"longTasks":null,"requests":[{"name":"/task/B","startTime":4,"duration":2}],' +
+      '"dateWork":"Measure in a separate profile run.",' +
+      '"acceptance":"Timing summary only. Source, enabled plugins, trace and manual safety checks are separate gates."}',
+  );
 });
 
 test("browser runner refuses missing approval or source evidence before touching a page", async () => {
@@ -183,7 +222,7 @@ test("browser runner refuses missing approval or source evidence before touching
   );
   await assert.rejects(runNavigation(page, { fixture: createFixture(owner) }), /approval/);
   await assert.rejects(
-    runNavigation(page, { fixture: createFixture(owner), approvalReference: "test-only" }),
+    runNavigation(page, { approvalReference: "test-only", fixture: createFixture(owner) }),
     /source/,
   );
 });
@@ -198,41 +237,28 @@ test("bounded driver warms ten keys, records 36 paired movements, and removes on
   let listener;
   const frames = [];
   const read = () => ({
-    rowKey: current.key,
     detailKey: current.key,
     heading: current.title,
     marker: current.marker,
     rendered: true,
+    rowKey: current.key,
     visible: true,
   });
   const win = {
-    innerWidth: 1440,
-    innerHeight: 900,
-    performance: { now: () => time },
-    requestAnimationFrame: (fn) => frames.push(fn),
     addEventListener: (_, fn) => {
       listener = fn;
     },
+    innerHeight: 900,
+    innerWidth: 1440,
+    performance: { now: () => time },
     removeEventListener() {},
+    requestAnimationFrame: (fn) => frames.push(fn),
   };
   globalThis.window = win;
   globalThis.document = {};
   const cdpCommands = [];
   let detached = false;
   const page = {
-    setViewportSize: async () => {},
-    context: () => ({
-      newCDPSession: () =>
-        Promise.try(() => ({
-          send: (...args) => Promise.try(() => cdpCommands.push(args)),
-          detach: () =>
-            Promise.try(() => {
-              detached = true;
-            }),
-        })),
-      browser: () => ({ version: () => "test-browser" }),
-    }),
-    evaluate: (fn, arg) => Promise.try(() => fn(arg)),
     addScriptTag: () =>
       Promise.try(() => {
         globalThis.bbp60Module = {
@@ -240,6 +266,37 @@ test("bounded driver warms ten keys, records 36 paired movements, and removes on
           readNativeTicket: read,
         };
       }),
+    context: () => ({
+      browser: () => ({ version: () => "test-browser" }),
+      newCDPSession: () =>
+        Promise.try(() => ({
+          detach: () =>
+            Promise.try(() => {
+              detached = true;
+            }),
+          send: (...args) => Promise.try(() => cdpCommands.push(args)),
+        })),
+    }),
+    evaluate: (fn, arg) => Promise.try(() => fn(arg)),
+    keyboard: {
+      press: (key) =>
+        Promise.try(() => {
+          listener({ key, target: {} });
+          current = fixture.tasks[fixture.tasks.indexOf(current) + (key === "ArrowDown" ? 1 : -1)];
+        }),
+    },
+    locator: (selector) => ({
+      click: () =>
+        Promise.try(() => {
+          current = fixture.tasks.find((t) => selector.includes(`"${t.key}"`));
+        }),
+      evaluateAll: (fn) =>
+        Promise.try(() => fn(fixture.tasks.map((t) => ({ dataset: { taskKey: t.key } })))),
+      focus: async () => {},
+    }),
+    off() {},
+    on() {},
+    setViewportSize: async () => {},
     waitForFunction: (fn, arg) =>
       Promise.try(() => {
         for (let i = 0; i < 100; i += 1) {
@@ -251,32 +308,14 @@ test("bounded driver warms ten keys, records 36 paired movements, and removes on
         }
         throw new Error("Mock timeout.");
       }),
-    locator: (selector) => ({
-      evaluateAll: (fn) =>
-        Promise.try(() => fn(fixture.tasks.map((t) => ({ dataset: { taskKey: t.key } })))),
-      click: () =>
-        Promise.try(() => {
-          current = fixture.tasks.find((t) => selector.includes(`"${t.key}"`));
-        }),
-      focus: async () => {},
-    }),
-    keyboard: {
-      press: (key) =>
-        Promise.try(() => {
-          listener({ key, target: {} });
-          current = fixture.tasks[fixture.tasks.indexOf(current) + (key === "ArrowDown" ? 1 : -1)];
-        }),
-    },
-    on() {},
-    off() {},
   };
   try {
     const run = await runNavigation(page, {
-      fixture,
       approvalReference: "unit-test-only",
+      fixture,
       identities: {
-        tasks: { sourceCommit: "test", bundle: "test", enabled: true },
-        quota: { sourceCommit: "test", bundle: "test", enabled: true },
+        quota: { bundle: "test", enabled: true, sourceCommit: "test" },
+        tasks: { bundle: "test", enabled: true, sourceCommit: "test" },
       },
     });
     assert.equal(run.error, null);
@@ -289,7 +328,7 @@ test("bounded driver warms ten keys, records 36 paired movements, and removes on
       assert.equal(run.fixtureSha256, ownership.sha256);
       assert.equal(run.fixtureSha256, createHash("sha256").update(bytes).digest("hex"));
     } finally {
-      await rm(root, { recursive: true, force: true });
+      await rm(root, { force: true, recursive: true });
     }
     assert.equal(run.warmup.samples.length, 18);
     assert.equal(run.samples.length, 36);
@@ -308,12 +347,12 @@ test("bounded driver warms ten keys, records 36 paired movements, and removes on
 
 test("native DOM probe does not count offscreen descriptions as presented", async () => {
   const { readNativeTicket } = await import("./probe.mjs");
-  const rect = { width: 500, height: 100, top: 100, bottom: 200, left: 100, right: 600 };
-  const heading = { textContent: "B title", getClientRects: () => [rect], closest: () => null };
-  let descriptionRect = { ...rect, top: 1000, bottom: 1100 };
+  const rect = { bottom: 200, height: 100, left: 100, right: 600, top: 100, width: 500 };
+  const heading = { closest: () => null, getClientRects: () => [rect], textContent: "B title" };
+  let descriptionRect = { ...rect, bottom: 1100, top: 1000 };
   const description = {
-    getClientRects: () => [descriptionRect],
     closest: () => null,
+    getClientRects: () => [descriptionRect],
     querySelector: (tag) => (tag === "h2" ? { textContent: "B description" } : {}),
   };
   const detail = {
@@ -335,32 +374,37 @@ test("CDP configuration failure still detaches the created session", async () =>
   const { runNavigation } = await import("./runner.mjs");
   let detached = false;
   const page = {
-    setViewportSize: async () => {},
-    off() {},
     context: () => ({
+      browser: () => ({ version: () => "test-browser" }),
       newCDPSession: () =>
         Promise.try(() => ({
-          send: () =>
-            Promise.try(() => {
-              throw new Error("Configuration failed.");
-            }),
           detach: () =>
             Promise.try(() => {
               detached = true;
             }),
+          send: () =>
+            Promise.try(() => {
+              throw new Error("Configuration failed.");
+            }),
         })),
-      browser: () => ({ version: () => "test-browser" }),
     }),
+    off() {},
+    setViewportSize: async () => {},
   };
   const run = await runNavigation(page, {
-    fixture: createFixture(owner),
     approvalReference: "unit-test-only",
+    fixture: createFixture(owner),
     identities: {
-      tasks: { sourceCommit: "test", bundle: "test", enabled: true },
-      quota: { sourceCommit: "test", bundle: "test", enabled: true },
+      quota: { bundle: "test", enabled: true, sourceCommit: "test" },
+      tasks: { bundle: "test", enabled: true, sourceCommit: "test" },
     },
   });
   assert.equal(run.error, "Configuration failed.");
+  assert.match(
+    JSON.stringify(run),
+    /^\{"mode":"latency","error":"Configuration failed\.","identities":/,
+  );
+  assert.match(JSON.stringify(run), /"machine":\{"platform":"[^"]+","architecture":"[^"]+"\}\}$/);
   assert.equal(detached, true);
 });
 test("probe disposal failure cannot skip CDP detachment", async () => {
@@ -368,21 +412,6 @@ test("probe disposal failure cannot skip CDP detachment", async () => {
   let detached = false;
   const fixture = createFixture(owner);
   const page = {
-    setViewportSize: async () => {},
-    off() {},
-    context: () => ({
-      newCDPSession: () =>
-        Promise.try(() => ({
-          send: async () => {},
-          detach: () =>
-            Promise.try(() => {
-              detached = true;
-            }),
-        })),
-      browser: () => ({ version: () => "test-browser" }),
-    }),
-    evaluate: (fn, arg) => Promise.try(() => fn(arg)),
-    waitForFunction: async () => {},
     addScriptTag: () =>
       Promise.try(() => {
         globalThis.bbp60Module = {
@@ -393,25 +422,40 @@ test("probe disposal failure cannot skip CDP detachment", async () => {
           }),
         };
       }),
+    context: () => ({
+      browser: () => ({ version: () => "test-browser" }),
+      newCDPSession: () =>
+        Promise.try(() => ({
+          detach: () =>
+            Promise.try(() => {
+              detached = true;
+            }),
+          send: async () => {},
+        })),
+    }),
+    evaluate: (fn, arg) => Promise.try(() => fn(arg)),
     locator: () => ({
-      evaluateAll: (fn) =>
-        Promise.try(() => fn(fixture.tasks.map((t) => ({ dataset: { taskKey: t.key } })))),
       click: () =>
         Promise.try(() => {
           throw new Error("Click failed.");
         }),
+      evaluateAll: (fn) =>
+        Promise.try(() => fn(fixture.tasks.map((t) => ({ dataset: { taskKey: t.key } })))),
     }),
+    off() {},
+    setViewportSize: async () => {},
+    waitForFunction: async () => {},
   };
   const previousWindow = globalThis.window;
   globalThis.window = {};
   try {
     await assert.rejects(
       runNavigation(page, {
-        fixture,
         approvalReference: "unit-test-only",
+        fixture,
         identities: {
-          tasks: { sourceCommit: "test", bundle: "test", enabled: true },
-          quota: { sourceCommit: "test", bundle: "test", enabled: true },
+          quota: { bundle: "test", enabled: true, sourceCommit: "test" },
+          tasks: { bundle: "test", enabled: true, sourceCommit: "test" },
         },
       }),
       /Disposal failed/,

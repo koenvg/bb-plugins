@@ -22,54 +22,55 @@ async function setup(page: Page) {
   const requests: RequestRecord[] = [];
   const state = { failMove: false, moveGate: null as Promise<void> | null };
   const tasks = [
-    makeTask({ id: "task-1", projectId: "project-1", title: "First card", labelIds: ["label-1"] }),
+    makeTask({ id: "task-1", labelIds: ["label-1"], projectId: "project-1", title: "First card" }),
     makeTask({
       id: "task-2",
-      projectId: "project-1",
-      number: 2,
       key: "TSK-2",
-      title: "Second card",
+      number: 2,
       position: 1,
+      projectId: "project-1",
+      title: "Second card",
     }),
     makeTask({
       id: "child-1",
-      projectId: "project-1",
-      number: 3,
       key: "TSK-3",
+      number: 3,
       parentTaskId: "task-1",
+      projectId: "project-1",
     }),
   ];
   const threads: TaskThread[] = [
     {
+      attachedAt: (tasks[0] ?? missingValue("Expected tasks[0]")).createdAt,
       id: "link-1",
+      liveStatus: "working",
+      presetName: "Fixture agent",
       taskId: "task-1",
       threadId: "thr_fixture",
-      presetName: "Fixture agent",
       title: "Fixture work",
-      liveStatus: "working",
-      attachedAt: (tasks[0] ?? missingValue("Expected tasks[0]")).createdAt,
       updatedAt: (tasks[0] ?? missingValue("Expected tasks[0]")).createdAt,
     },
   ];
   const attachments = [makeAttachment("task-1")];
   const labels = [
     {
-      id: "label-1",
-      projectId: "project-1",
-      name: "frontend",
       color: "blue",
       createdAt: (tasks[0] ?? missingValue("Expected tasks[0]")).createdAt,
+      id: "label-1",
+      name: "frontend",
+      projectId: "project-1",
     },
   ];
   await page.route("**/__board_rpc/*", async (route) => {
     const method =
       route.request().url().split("/").at(-1) ?? missingValue("Expected a non-null value");
     const input = route.request().postDataJSON() as Record<string, unknown>;
-    requests.push({ method, input });
+    requests.push({ input, method });
     let result: unknown;
     switch (method) {
       case "listTasks":
         result = {
+          nextCursor: null,
           tasks: tasks.filter(
             (task) =>
               task.projectId === input.projectId &&
@@ -78,7 +79,6 @@ async function setup(page: Page) {
                   (thread) => thread.taskId === task.id && thread.liveStatus === "working",
                 )),
           ),
-          nextCursor: null,
         };
         break;
       case "listLabels":
@@ -101,8 +101,8 @@ async function setup(page: Page) {
         }
         if (state.failMove) {
           result = tasksRpcContract.boardMove.output.parse({
-            ok: false,
             error: { code: "task_pr_open", message: "Fixture move refused" },
+            ok: false,
           });
           break;
         }
@@ -125,8 +125,8 @@ async function setup(page: Page) {
       await page.evaluate(
         (taskId) =>
           window.boardFixture.emitRealtime("tasks:changed", {
-            taskId,
             projectId: "project-1",
+            taskId,
           }),
         input.taskId,
       );
@@ -145,13 +145,13 @@ async function setup(page: Page) {
         (method !== "listTasks" || Boolean(request.input.activeOnly) === activeOnly),
     ).length;
   const counts = () => ({
-    tasks: count("listTasks"),
-    labels: count("listLabels"),
     activeTasks: count("listTasks", true),
-    threads: count("listTaskThreads"),
     attachments: count("listAttachments"),
+    labels: count("listLabels"),
+    tasks: count("listTasks"),
+    threads: count("listTaskThreads"),
   });
-  return { state, requests, tasks, threads, attachments, labels, counts };
+  return { attachments, counts, labels, requests, state, tasks, threads };
 }
 
 async function emit(page: Page, channel: string, payload: unknown) {
@@ -171,7 +171,7 @@ test("status edit moves the card without reloading unrelated board resources", a
   await expect(card).toContainText("0/1");
   await card.focus();
   await page.keyboard.press("s");
-  await page.getByRole("menuitem", { name: "Done", exact: true }).click();
+  await page.getByRole("menuitem", { exact: true, name: "Done" }).click();
   await expect(page.locator('[data-board-column="done"]')).toContainText("First card");
   await page.waitForTimeout(600);
   const after = fixture.counts();
@@ -182,16 +182,16 @@ test("status edit moves the card without reloading unrelated board resources", a
     ]),
   );
   await testInfo.attach("status-edit-requests", {
-    body: JSON.stringify({ before, after, extraReads, requests: fixture.requests }, null, 2),
+    body: JSON.stringify({ after, before, extraReads, requests: fixture.requests }, null, 2),
     contentType: "application/json",
   });
-  expect(extraReads).toEqual({ tasks: 1, labels: 0, activeTasks: 0, threads: 0, attachments: 0 });
+  expect(extraReads).toEqual({ activeTasks: 0, attachments: 0, labels: 0, tasks: 1, threads: 0 });
   await expect(card).toContainText("Fixture agent");
   await expect(card.getByLabel("1 attachments")).toBeVisible();
   await expect(card).toContainText("frontend");
 
   (fixture.tasks[2] ?? missingValue("Expected fixture.tasks[2]")).status = "done";
-  await emit(page, "tasks:changed", { taskId: "child-1", projectId: "project-1" });
+  await emit(page, "tasks:changed", { projectId: "project-1", taskId: "child-1" });
   await expect(card).toContainText("1/1");
   expect(fixture.counts().attachments).toBe(after.attachments);
 });
@@ -210,16 +210,16 @@ test("real resource events, refresh, reconnect and tracker switches update the b
 
   fixture.attachments.push({ ...makeAttachment("task-1"), id: "attachment-2" });
   await emit(page, "tasks:changed", {
-    taskId: "task-1",
     projectId: "project-1",
     resource: "attachments",
+    taskId: "task-1",
   });
   await expect(card.getByLabel("2 attachments")).toBeVisible();
   fixture.attachments.length = 0;
   await emit(page, "tasks:changed", {
-    taskId: "task-1",
     projectId: "project-1",
     resource: "attachments",
+    taskId: "task-1",
   });
   await expect(card.getByLabel(/attachments/)).toHaveCount(0);
   (fixture.labels[0] ?? missingValue("Expected fixture.labels[0]")).name = "renamed";
@@ -279,16 +279,16 @@ test("drag ordering survives task refresh and failed moves restore the card", as
   await page.waitForTimeout(600);
   await expect.poll(cardOrder).toEqual(["TSK-2", "TSK-1"]);
   expect(fixture.requests.find((request) => request.method === "boardMove")?.input).toEqual({
-    taskId: "task-2",
-    status: "todo",
-    beforeTaskId: null,
     afterTaskId: "task-1",
+    beforeTaskId: null,
+    status: "todo",
+    taskId: "task-2",
   });
   const before = fixture.counts();
   fixture.state.failMove = true;
   await second.focus();
   await page.keyboard.press("s");
-  await page.getByRole("menuitem", { name: "Done", exact: true }).click();
+  await page.getByRole("menuitem", { exact: true, name: "Done" }).click();
   await expect(page.getByRole("alert")).toHaveText("Fixture move refused");
   await expect(todo.getByRole("button", { name: "Open TSK-2: Second card" })).toBeVisible();
   await page.waitForTimeout(600);
@@ -304,19 +304,19 @@ test("an accepted inventory replaces the optimistic columns while a move is pend
   const moveGate = Promise.withResolvers<void>();
   fixture.state.moveGate = moveGate.promise;
   fixture.state.failMove = true;
-  const first = page.getByRole("button", { name: "Open TSK-1: First card", exact: true });
+  const first = page.getByRole("button", { exact: true, name: "Open TSK-1: First card" });
   const firstDone = page.locator('[data-board-column="done"]').getByRole("button", {
-    name: "Open TSK-1: First card",
     exact: true,
+    name: "Open TSK-1: First card",
   });
   const refreshed = page.locator('[data-board-column="todo"]').getByRole("button", {
-    name: "Open TSK-1: Refreshed first card",
     exact: true,
+    name: "Open TSK-1: Refreshed first card",
   });
   try {
     await first.focus();
     await page.keyboard.press("s");
-    await page.getByRole("menuitem", { name: "Done", exact: true }).click();
+    await page.getByRole("menuitem", { exact: true, name: "Done" }).click();
     await expect(firstDone).toBeVisible();
     await expect
       .poll(() => fixture.requests.filter(({ method }) => method === "boardMove").length)
@@ -326,8 +326,8 @@ test("an accepted inventory replaces the optimistic columns while a move is pend
     task.title = "Refreshed first card";
     await page.evaluate(() =>
       window.boardFixture.emitRealtime("tasks:changed", {
-        taskId: "task-1",
         projectId: "project-1",
+        taskId: "task-1",
       }),
     );
     await expect(refreshed).toBeVisible();
@@ -349,12 +349,12 @@ test("an accepted inventory replaces the optimistic columns while a move is pend
 for (const scenario of ["tracker switch", "reparent"] as const) {
   test(`a drag cannot move a card removed by ${scenario}`, async ({ page }) => {
     const fixture = await setup(page);
-    const first = page.getByRole("button", { name: "Open TSK-1: First card", exact: true });
+    const first = page.getByRole("button", { exact: true, name: "Open TSK-1: First card" });
     const replacementKey = scenario === "tracker switch" ? "NEW-1" : "TSK-2";
     const replacementName = scenario === "tracker switch" ? "Replacement card" : "Second card";
     const replacement = page.getByRole("button", {
-      name: `Open ${replacementKey}: ${replacementName}`,
       exact: true,
+      name: `Open ${replacementKey}: ${replacementName}`,
     });
     const start = (await first.boundingBox()) ?? missingValue("Expected old card bounds");
     await page.mouse.move(start.x + 40, start.y + 15);
@@ -377,8 +377,8 @@ for (const scenario of ["tracker switch", "reparent"] as const) {
       task.parentTaskId = "task-2";
       await page.evaluate(() =>
         window.boardFixture.emitRealtime("tasks:changed", {
-          taskId: "task-1",
           projectId: "project-1",
+          taskId: "task-1",
         }),
       );
     }
@@ -390,7 +390,7 @@ for (const scenario of ["tracker switch", "reparent"] as const) {
 
     await replacement.focus();
     await page.keyboard.press("s");
-    await page.getByRole("menuitem", { name: "Done", exact: true }).click();
+    await page.getByRole("menuitem", { exact: true, name: "Done" }).click();
     const done = page.locator('[data-board-column="done"]');
     await expect(
       done.getByRole("button", { name: `Open ${replacementKey}: ${replacementName}` }),
@@ -410,30 +410,30 @@ test("confirming blocked work cannot move a card reparented while the prompt was
 }) => {
   const fixture = await setup(page);
   const task = fixture.tasks[0] ?? missingValue("Expected first task");
-  task.blockedBy = [{ id: "task-2", key: "TSK-2", title: "Second card", status: "todo" }];
+  task.blockedBy = [{ id: "task-2", key: "TSK-2", status: "todo", title: "Second card" }];
   task.blocked = true;
-  await emit(page, "tasks:changed", { taskId: "task-1", projectId: "project-1" });
-  const first = page.getByRole("button", { name: "Open TSK-1: First card", exact: true });
+  await emit(page, "tasks:changed", { projectId: "project-1", taskId: "task-1" });
+  const first = page.getByRole("button", { exact: true, name: "Open TSK-1: First card" });
   await first.focus();
   await page.keyboard.press("s");
-  await page.getByRole("menuitem", { name: "In Progress", exact: true }).click();
+  await page.getByRole("menuitem", { exact: true, name: "In Progress" }).click();
   const dialog = page.getByRole("dialog", { name: "TSK-1 is blocked" });
   await expect(dialog).toBeVisible();
 
   task.parentTaskId = "task-2";
   await page.evaluate(() =>
     window.boardFixture.emitRealtime("tasks:changed", {
-      taskId: "task-1",
       projectId: "project-1",
+      taskId: "task-1",
     }),
   );
   await expect(first).toHaveCount(0);
   await dialog.getByRole("button", { name: "Start anyway" }).click();
   await expect(dialog).toHaveCount(0);
-  const second = page.getByRole("button", { name: "Open TSK-2: Second card", exact: true });
+  const second = page.getByRole("button", { exact: true, name: "Open TSK-2: Second card" });
   await second.focus();
   await page.keyboard.press("s");
-  await page.getByRole("menuitem", { name: "Done", exact: true }).click();
+  await page.getByRole("menuitem", { exact: true, name: "Done" }).click();
   await expect(page.locator('[data-board-column="done"]')).toContainText("Second card");
   await expect
     .poll(() =>

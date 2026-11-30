@@ -36,7 +36,7 @@ test("editing the task title updates its heading and saves once on Enter", async
 test("the home status menu keeps outside focus and restores row focus on Escape", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1200, height: 900 });
+  await page.setViewportSize({ height: 900, width: 1200 });
   await page.goto("/tests/task-commands.html?home");
   const row = page.locator('[data-task-key="TSK-1"]');
   const status = row.getByRole("button", { name: /change status/i });
@@ -61,7 +61,7 @@ for (const width of [1200, 650]) {
   test(`dispatch command opens, cancels and delegates only an explicit preset at ${width}px`, async ({
     page,
   }, testInfo) => {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ height: 900, width });
     await page.goto("/tests/task-commands.html");
     await expect(page.getByRole("textbox", { name: "Task title" })).toBeVisible();
     await page.keyboard.press("Tab");
@@ -88,27 +88,23 @@ for (const width of [1200, 650]) {
     await palette(page, "Dispatch task...");
     await expect(worker).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(delegations).toHaveText(
-      JSON.stringify([{ taskId: "task-2", presetId: "worker" }]),
-    );
-    await expect(layout.getByRole("button", { name: "Dispatching…", exact: true })).toBeDisabled();
+    await expect(delegations).toHaveText('[{"taskId":"task-2","presetId":"worker"}]');
+    await expect(layout.getByRole("button", { exact: true, name: "Dispatching…" })).toBeDisabled();
     await page.keyboard.press("ControlOrMeta+Shift+P");
     await expect(page.getByRole("textbox", { name: "Find command" })).toBeFocused();
     await expect(page.getByText("Tasks: Dispatch task...", { exact: true })).toBeHidden();
     await page.keyboard.press("Escape");
     await page.keyboard.press("Alt+9");
-    await expect(layout.getByRole("button", { name: "Worker", exact: true })).toBeEnabled();
+    await expect(layout.getByRole("button", { exact: true, name: "Worker" })).toBeEnabled();
     await expect(worker).toHaveCount(0);
-    await expect(delegations).toHaveText(
-      JSON.stringify([{ taskId: "task-2", presetId: "worker" }]),
-    );
+    await expect(delegations).toHaveText('[{"taskId":"task-2","presetId":"worker"}]');
     await expect(page.getByLabel("Fixture updates", { exact: true })).toHaveText("[]");
     await expect(page.getByLabel("Fixture project updates")).toHaveText("[]");
   });
   test(`linked-project command shared scope and explicit saves at ${width}px`, async ({
     page,
   }, testInfo) => {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ height: 900, width });
     await page.goto("/tests/task-commands.html");
     await expect(page.getByRole("textbox", { name: "Task title" })).toBeVisible();
     await page.keyboard.press("Tab");
@@ -150,12 +146,12 @@ for (const width of [1200, 650]) {
     await expect(select).toHaveText("Second workspace");
     await expect(select).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "Unlink", exact: true })).toBeFocused();
+    await expect(page.getByRole("button", { exact: true, name: "Unlink" })).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeFocused();
+    await expect(page.getByRole("button", { exact: true, name: "Save" })).toBeFocused();
     await page.keyboard.press("Enter");
-    const saved = [{ projectId: "project-1", linkedBbProjectId: "proj_second" }];
-    await expect(updates).toHaveText(JSON.stringify(saved));
+    const saved = '{"projectId":"project-1","linkedBbProjectId":"proj_second"}';
+    await expect(updates).toHaveText(`[${saved}]`);
     await expect(trigger).toBeFocused();
     await expect(trigger).toHaveText("Second workspace");
 
@@ -165,10 +161,10 @@ for (const width of [1200, 650]) {
     await expect(select).toBeFocused();
     await expect(select).toHaveText("Second workspace");
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "Unlink", exact: true })).toBeFocused();
+    await expect(page.getByRole("button", { exact: true, name: "Unlink" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(updates).toHaveText(
-      JSON.stringify([...saved, { projectId: "project-1", linkedBbProjectId: null }]),
+      `[${saved},{"projectId":"project-1","linkedBbProjectId":null}]`,
     );
     await expect(select).toHaveCount(0);
     await expect(trigger).toBeFocused();
@@ -186,7 +182,7 @@ for (const width of [1200, 650]) {
     await page.keyboard.press("Escape");
   });
   test(`linked-project waits for palette focus restoration at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ height: 900, width });
     await page.goto("/tests/task-commands.html?delayedPaletteHandoff");
     await expect(page.getByRole("textbox", { name: "Task title" })).toBeVisible();
     await page.keyboard.press("Tab");
@@ -200,13 +196,21 @@ for (const width of [1200, 650]) {
   });
   test(`due-date command explicit choices and focus at ${width}px`, async ({ page }, testInfo) => {
     await page.clock.setFixedTime(new Date("2026-07-15T12:00:00"));
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ height: 900, width });
     await page.goto("/tests/task-commands.html");
     await expect(page.getByRole("textbox", { name: "Task title" })).toBeVisible();
     await page.keyboard.press("Tab");
     const layout = page.locator(`[data-properties-layout="${width === 1200 ? "rail" : "inline"}"]`);
     const input = page.getByRole("dialog").getByLabel("Due date", { exact: true });
     const updates = page.getByLabel("Fixture updates");
+    const expectedUpdates = [
+      { dueDate: "2026-07-16", taskId: "task-1" },
+      { dueDate: "2026-07-17", taskId: "task-1" },
+      { dueDate: null, taskId: "task-1" },
+      { dueDate: "2026-07-16", taskId: "task-2" },
+    ];
+    const expectedText = (count: number) =>
+      JSON.stringify(expectedUpdates.slice(0, count), ["taskId", "dueDate"]);
     await palette(page, "Set due date");
     await expect(input).toHaveCount(1);
     await expect(input).toBeFocused();
@@ -214,7 +218,7 @@ for (const width of [1200, 650]) {
     await page.screenshot({ path: testInfo.outputPath("Set-due-date.png") });
     await page.keyboard.press("Escape");
     await expect(input).toHaveCount(0);
-    await expect(layout.getByRole("button", { name: "Set due date", exact: true })).toBeFocused();
+    await expect(layout.getByRole("button", { exact: true, name: "Set due date" })).toBeFocused();
     await expect(updates).toHaveText("[]");
 
     await palette(page, "Set due date");
@@ -224,23 +228,18 @@ for (const width of [1200, 650]) {
     await page.keyboard.press("Shift+Tab");
     await expect(page.getByRole("button", { name: /^Tomorrow/ })).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(updates).toHaveText(JSON.stringify([{ taskId: "task-1", dueDate: "2026-07-16" }]));
+    await expect(updates).toHaveText(expectedText(1));
     await expect(input).toHaveCount(0);
-    await expect(layout.getByRole("button", { name: "16 Jul", exact: true })).toBeFocused();
+    await expect(layout.getByRole("button", { exact: true, name: "16 Jul" })).toBeFocused();
 
     await palette(page, "Set due date");
     await expect(input).toBeFocused();
     await expect(input).toHaveValue("2026-07-16");
     await page.keyboard.press("Alt+ArrowDown");
     await page.keyboard.press("ArrowRight");
-    await expect(updates).toHaveText(
-      JSON.stringify([
-        { taskId: "task-1", dueDate: "2026-07-16" },
-        { taskId: "task-1", dueDate: "2026-07-17" },
-      ]),
-    );
+    await expect(updates).toHaveText(expectedText(2));
     await expect(input).toHaveCount(0);
-    await expect(layout.getByRole("button", { name: "17 Jul", exact: true })).toBeFocused();
+    await expect(layout.getByRole("button", { exact: true, name: "17 Jul" })).toBeFocused();
 
     await palette(page, "Set due date");
     await expect(input).toBeFocused();
@@ -264,14 +263,8 @@ for (const width of [1200, 650]) {
     }
     await expect(remove).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(updates).toHaveText(
-      JSON.stringify([
-        { taskId: "task-1", dueDate: "2026-07-16" },
-        { taskId: "task-1", dueDate: "2026-07-17" },
-        { taskId: "task-1", dueDate: null },
-      ]),
-    );
-    await expect(layout.getByRole("button", { name: "Set due date", exact: true })).toBeFocused();
+    await expect(updates).toHaveText(expectedText(3));
+    await expect(layout.getByRole("button", { exact: true, name: "Set due date" })).toBeFocused();
 
     await page.keyboard.press("Alt+2");
     await expect(page.getByRole("textbox", { name: "Task title" })).toHaveValue("Task 2");
@@ -282,14 +275,7 @@ for (const width of [1200, 650]) {
     await page.keyboard.press("Shift+Tab");
     await expect(page.getByRole("button", { name: /^Tomorrow/ })).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(updates).toHaveText(
-      JSON.stringify([
-        { taskId: "task-1", dueDate: "2026-07-16" },
-        { taskId: "task-1", dueDate: "2026-07-17" },
-        { taskId: "task-1", dueDate: null },
-        { taskId: "task-2", dueDate: "2026-07-16" },
-      ]),
-    );
+    await expect(updates).toHaveText(expectedText(4));
     await page.keyboard.press("Alt+0");
     await page.keyboard.press("ControlOrMeta+Shift+P");
     await expect(page.getByRole("textbox", { name: "Find command" })).toBeFocused();
@@ -297,7 +283,7 @@ for (const width of [1200, 650]) {
     await page.keyboard.press("Escape");
   });
   test(`property command focus and keyboard saves at ${width}px`, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ height: 900, width });
     await page.goto("/tests/task-commands.html");
     await expect(page.getByRole("textbox", { name: "Task title" })).toBeVisible();
     await page.keyboard.press("Tab");
@@ -305,15 +291,15 @@ for (const width of [1200, 650]) {
     await expect(layout).toBeVisible();
     await Array.fromAsync(
       [
-        ["Change status", "Todo", "Done", { taskId: "task-1", status: "done" }],
-        ["Set priority", "No priority", "High", { taskId: "task-1", priority: "high" }],
-        ["Edit labels", "Edit labels", "frontend", { taskId: "task-1", labelIds: ["label-1"] }],
+        ["Change status", "Todo", "Done", { status: "done", taskId: "task-1" }],
+        ["Set priority", "No priority", "High", { priority: "high", taskId: "task-1" }],
+        ["Edit labels", "Edit labels", "frontend", { labelIds: ["label-1"], taskId: "task-1" }],
       ] as const,
       async ([title, triggerName, choice, expected]) => {
         const updatesBefore = await page.getByLabel("Fixture updates").textContent();
         await palette(page, title);
         const role = title === "Edit labels" ? "option" : "menuitem";
-        await expect(page.getByRole(role, { name: choice, exact: true })).toBeVisible();
+        await expect(page.getByRole(role, { exact: true, name: choice })).toBeVisible();
         if (role === "option") {
           await expect(page.getByPlaceholder("Add labels…")).toBeFocused();
         } else {
@@ -321,7 +307,7 @@ for (const width of [1200, 650]) {
         }
         await page.screenshot({ path: testInfo.outputPath(`${title.replaceAll(" ", "-")}.png`) });
         await page.keyboard.press("Escape");
-        await expect(layout.getByRole("button", { name: triggerName, exact: true })).toBeFocused();
+        await expect(layout.getByRole("button", { exact: true, name: triggerName })).toBeFocused();
         await expect(page.getByLabel("Fixture updates")).toHaveText(
           updatesBefore ?? missingValue("Expected updatesBefore"),
         );
@@ -345,7 +331,7 @@ for (const width of [1200, 650]) {
               await expect(page.getByRole("menuitem").nth(step + 1)).toBeFocused();
             },
           );
-          await expect(page.getByRole(role, { name: choice, exact: true })).toBeFocused();
+          await expect(page.getByRole(role, { exact: true, name: choice })).toBeFocused();
           await page.keyboard.press("Enter");
         }
         await expect

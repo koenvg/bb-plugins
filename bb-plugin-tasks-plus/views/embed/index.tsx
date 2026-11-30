@@ -49,7 +49,7 @@ function useTaskEmbed(taskKey: string): {
 
   const refresh = useCallback(() => {
     const { rpc, taskKey } = lookupTarget;
-    const publish = (state: TaskEmbedState) => setResult({ target: lookupTarget, state });
+    const publish = (state: TaskEmbedState) => setResult({ state, target: lookupTarget });
     if (taskKey === "") {
       return;
     }
@@ -98,7 +98,7 @@ function useTaskEmbed(taskKey: string): {
     onEvent((task) => typeof projectId !== "string" || projectId === task.projectId);
   });
 
-  return { state, retry: refresh };
+  return { retry: refresh, state };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

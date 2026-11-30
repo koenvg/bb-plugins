@@ -17,8 +17,6 @@ const { compile } = require("@tailwindcss/node");
 const { Scanner } = require("@tailwindcss/oxide");
 const output = resolve(process.argv[2]);
 await runLocalHarness({
-  output,
-  phase: "home-server",
   execute: async ({ resources, capture }) => {
     await mkdir(join(output, "data"));
     process.env.TMPDIR = join(output, "data");
@@ -28,12 +26,12 @@ await runLocalHarness({
     let server;
     try {
       await build({
-        entryPoints: [join(here, "local-backend.ts")],
-        outfile: join(output, "backend.mjs"),
         bundle: true,
+        entryPoints: [join(here, "local-backend.ts")],
+        format: "esm",
+        outfile: join(output, "backend.mjs"),
         packages: "external",
         platform: "node",
-        format: "esm",
         tsconfig: join(tasks, "tsconfig.json"),
       });
       const { createLocalBackend } = await import(join(output, "backend.mjs"));
@@ -41,28 +39,28 @@ await runLocalHarness({
       resources.backend = backend;
       await write("fixture.json", backend.fixture);
       const graph = await build({
-        entryPoints: [join(here, "local-ui.tsx")],
-        outfile: join(output, "app.js"),
-        bundle: true,
-        platform: "browser",
-        format: "esm",
-        target: "chrome120",
-        jsx: "automatic",
-        tsconfig: join(tasks, "tsconfig.json"),
         alias: {
-          react: join(tasks, "node_modules/react"),
-          "react-dom": join(tasks, "node_modules/react-dom"),
+          "@get-bb/plugin-sdk": join(tasks, "node_modules/@get-bb/plugin-sdk/dist/index.js"),
+          "@get-bb/plugin-sdk/app": join(tasks, "node_modules/@get-bb/plugin-sdk/dist/app.js"),
           "@get-bb/plugin-sdk/internal/plugin-app-collector": join(
             tasks,
             "node_modules/@get-bb/plugin-sdk/dist/internal/plugin-app-collector.js",
           ),
-          "@get-bb/plugin-sdk/app": join(tasks, "node_modules/@get-bb/plugin-sdk/dist/app.js"),
-          "@get-bb/plugin-sdk": join(tasks, "node_modules/@get-bb/plugin-sdk/dist/index.js"),
+          react: join(tasks, "node_modules/react"),
+          "react-dom": join(tasks, "node_modules/react-dom"),
         },
-        minify: true,
-        sourcemap: true,
-        metafile: true,
+        bundle: true,
         define: { "process.env.NODE_ENV": '"production"' },
+        entryPoints: [join(here, "local-ui.tsx")],
+        format: "esm",
+        jsx: "automatic",
+        metafile: true,
+        minify: true,
+        outfile: join(output, "app.js"),
+        platform: "browser",
+        sourcemap: true,
+        target: "chrome120",
+        tsconfig: join(tasks, "tsconfig.json"),
       });
       const inputs = Object.keys(graph.metafile.inputs);
       if (
@@ -81,10 +79,10 @@ await runLocalHarness({
         sources: [
           {
             base: tasks,
-            pattern: "{components,editor,shell,views}/**/*.{ts,tsx,css}",
             negated: false,
+            pattern: "{components,editor,shell,views}/**/*.{ts,tsx,css}",
           },
-          { base: join(quota, "src"), pattern: "**/*.{ts,tsx}", negated: false },
+          { base: join(quota, "src"), negated: false, pattern: "**/*.{ts,tsx}" },
         ],
       });
       await writeFile(
@@ -103,8 +101,8 @@ await runLocalHarness({
         dirty: execFileSync("git", ["status", "--short"], { cwd: repo, encoding: "utf8" }),
         hashes,
         node: process.version,
-        rows: 413,
         production: true,
+        rows: 413,
       });
       let signalIndex = backend.harness.realtimeSignals.length;
       server = createServer(async (req, res) => {
@@ -131,11 +129,11 @@ await runLocalHarness({
               .end(JSON.stringify(backend.calls));
           }
           const files = {
+            "/app.css": "app.css",
             "/app.js": "app.js",
             "/app.js.map": "app.js.map",
-            "/app.css": "app.css",
-            "/lab.css": "lab.css",
             "/fixture.json": "fixture.json",
+            "/lab.css": "lab.css",
           };
           if (req.method !== "GET" || (path !== "/" && !files[path])) {
             return res.writeHead(403).end();
@@ -146,6 +144,8 @@ await runLocalHarness({
               : await readFile(join(output, files[path]));
           res
             .writeHead(200, {
+              "Content-Security-Policy":
+                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; font-src 'self'; object-src 'none'",
               "Content-Type": path.endsWith(".js")
                 ? "text/javascript"
                 : path.endsWith(".css")
@@ -153,14 +153,12 @@ await runLocalHarness({
                   : path.endsWith(".json")
                     ? "application/json"
                     : "text/html",
-              "Content-Security-Policy":
-                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; font-src 'self'; object-src 'none'",
             })
             .end(bytes);
         } catch (error) {
           res
             .writeHead(500, { "Content-Type": "application/json" })
-            .end(JSON.stringify({ ok: false, error: error.message }));
+            .end(JSON.stringify({ error: error.message, ok: false }));
         }
       });
       resources.server = server;
@@ -175,10 +173,10 @@ await runLocalHarness({
       })();
       const origin = `http://127.0.0.1:${server.address().port}`;
       await write("ownership.json", {
-        pid: process.pid,
-        origin,
-        repo,
         database: backend.databasePath,
+        origin,
+        pid: process.pid,
+        repo,
       });
       console.log(`BB_FIXTURE_READY ${JSON.stringify({ origin })}`);
       await (() => {
@@ -195,4 +193,6 @@ await runLocalHarness({
       await capture("calls.json", () => backend?.calls ?? []);
     }
   },
+  output,
+  phase: "home-server",
 });

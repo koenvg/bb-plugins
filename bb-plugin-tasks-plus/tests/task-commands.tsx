@@ -15,9 +15,9 @@ if (durationTransport) {
 }
 async function durationRequest(method: string, input: unknown) {
   const response = await fetch(`/__task_duration_rpc/${method}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input ?? null),
+    headers: { "Content-Type": "application/json" },
+    method: "POST",
   });
   if (!response.ok) {
     throw new Error(`Fixture RPC ${method}: ${response.status}`);
@@ -26,38 +26,38 @@ async function durationRequest(method: string, input: unknown) {
 }
 
 const context: PluginCommandContext = {
-  threadId: null,
-  projectId: null,
   experimental_panel: {
-    openTab: () => false,
-    toggleTab: () => false,
     close: () => false,
-    getTabs: () => ({ open: false, selectedKey: null, tabs: [] }),
-    selectTab: () => false,
     closeTab: () => false,
+    getTabs: () => ({ open: false, selectedKey: null, tabs: [] }),
+    openTab: () => false,
+    selectTab: () => false,
+    toggleTab: () => false,
   },
+  projectId: null,
+  threadId: null,
 };
 const project = {
-  id: "project-1",
-  name: "Command fixture",
-  prefix: "TSK",
-  nextTaskNumber: 3,
   color: "blue",
-  folderId: null,
-  linkedBbProjectId: "proj_first" as string | null,
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: null,
+  id: "project-1",
+  linkedBbProjectId: "proj_first" as string | null,
+  name: "Command fixture",
+  nextTaskNumber: 3,
+  prefix: "TSK",
 };
 const mentionRefresh = new URLSearchParams(location.search).has("mentionRefresh");
 const tasks = [1, 2].map((number) =>
   makeTask({
-    id: `task-${number}`,
-    projectId: project.id,
-    number,
-    key: `TSK-${number}`,
-    title: `Task ${number}`,
     ...(mentionRefresh && number === 1 ? { description: "before\n\n@" } : {}),
-    status: "todo",
+    id: `task-${number}`,
+    key: `TSK-${number}`,
+    number,
     priority: "none",
+    projectId: project.id,
+    status: "todo",
+    title: `Task ${number}`,
   }),
 );
 const updates: Record<string, unknown>[] = [];
@@ -89,28 +89,28 @@ async function deliverChange(changeId?: string) {
   window.dispatchEvent(new Event("fixture-update"));
 }
 const label = {
-  id: "label-1",
-  projectId: project.id,
-  name: "frontend",
   color: "blue",
   createdAt: project.createdAt,
+  id: "label-1",
+  name: "frontend",
+  projectId: project.id,
 };
 
 const presets = [
   {
-    id: "worker",
-    name: "Worker",
-    providerId: "fixture-provider",
-    modelId: "fixture-model",
-    reasoningLevel: null,
-    serviceTier: null,
-    permissionMode: "accept-edits",
-    environmentKind: "project-default",
     baseBranch: null,
-    machineId: null,
-    instructions: "",
     builtin: false,
     createdAt: project.createdAt,
+    environmentKind: "project-default",
+    id: "worker",
+    instructions: "",
+    machineId: null,
+    modelId: "fixture-model",
+    name: "Worker",
+    permissionMode: "accept-edits",
+    providerId: "fixture-provider",
+    reasoningLevel: null,
+    serviceTier: null,
   },
 ];
 type PendingCommand = (() => void) | null;
@@ -202,15 +202,15 @@ const Fixture = () => {
       )}
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay style={{ position: "fixed", inset: 0, background: "#0004" }} />
+          <Dialog.Overlay style={{ background: "#0004", inset: 0, position: "fixed" }} />
           <Dialog.Content
             style={{
+              background: "var(--background)",
+              left: "10%",
+              padding: 16,
               position: "fixed",
               top: 30,
-              left: "10%",
               width: "80%",
-              background: "var(--background)",
-              padding: 16,
             }}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
@@ -257,35 +257,6 @@ const slot = renderSlot(
   {},
   {
     rpc: {
-      listProjects: () => ({ projects: [{ ...project }] }),
-      listFolders: () => ({ folders: [] }),
-      listLabels: () => ({ labels: [label] }),
-      listPresets: () => ({ presets }),
-      sidebarSummary: () => ({ projects: [] }),
-      listTasks: (raw: unknown) => ({
-        tasks: rpcInput(raw).parentTaskId ? [] : tasks,
-        nextCursor: null,
-      }),
-      getTaskByKey: async (raw) => {
-        if (refreshOrder) {
-          previewReads += 1;
-          window.dispatchEvent(new Event("fixture-update"));
-          await pause();
-        }
-        return { task: tasks.find((task) => task.key === rpcInput(raw).taskKey) ?? null };
-      },
-      getTask: () => ({ task: null }),
-      listAttachments: () => ({ attachments: [] }),
-      listTaskThreads: () => ({ taskThreads: [] }),
-      listBbProjects: () => ({ bbProjects }),
-      updateProject: (raw) => {
-        const input = rpcInput(raw);
-        projectUpdates.push(input);
-        Object.assign(project, input);
-        window.dispatchEvent(new Event("fixture-update"));
-        queueMicrotask(() => slot.emitRealtime("projects:changed", {}));
-        return { project: { ...project } };
-      },
       delegate: async (raw) => {
         delegations.push(rpcInput(raw));
         window.dispatchEvent(new Event("fixture-update"));
@@ -300,7 +271,36 @@ const slot = renderSlot(
         })();
         return { ok: true };
       },
+      getTask: () => ({ task: null }),
+      getTaskByKey: async (raw) => {
+        if (refreshOrder) {
+          previewReads += 1;
+          window.dispatchEvent(new Event("fixture-update"));
+          await pause();
+        }
+        return { task: tasks.find((task) => task.key === rpcInput(raw).taskKey) ?? null };
+      },
+      listAttachments: () => ({ attachments: [] }),
+      listBbProjects: () => ({ bbProjects }),
+      listFolders: () => ({ folders: [] }),
+      listLabels: () => ({ labels: [label] }),
+      listPresets: () => ({ presets }),
+      listProjects: () => ({ projects: [{ ...project }] }),
       listTaskPullRequests: () => ({ pullRequests: [], unavailableThreadIds: [] }),
+      listTaskThreads: () => ({ taskThreads: [] }),
+      listTasks: (raw: unknown) => ({
+        nextCursor: null,
+        tasks: rpcInput(raw).parentTaskId ? [] : tasks,
+      }),
+      sidebarSummary: () => ({ projects: [] }),
+      updateProject: (raw) => {
+        const input = rpcInput(raw);
+        projectUpdates.push(input);
+        Object.assign(project, input);
+        window.dispatchEvent(new Event("fixture-update"));
+        queueMicrotask(() => slot.emitRealtime("projects:changed", {}));
+        return { project: { ...project } };
+      },
       updateTask: async (raw) => {
         const input = rpcInput(raw);
         updates.push(input);
@@ -318,7 +318,7 @@ const slot = renderSlot(
           } else {
             void pause().then(() => deliverChange(changeId));
           }
-          return { ok: true, task: { ...task }, changeId };
+          return { changeId, ok: true, task: { ...task } };
         }
         return { ok: true, task: { ...task } };
       },

@@ -11,31 +11,31 @@ export async function runLocalHarness({ output, phase, execute }) {
   // Never merge or overwrite a run.
   await mkdir(output, { mode: 0o700 });
   const ledger = {
-    owner: "tasks-navigation-local-harness",
-    run: randomUUID(),
+    browser: null,
+    captures: {},
+    cleanup: {},
+    database: null,
     output,
+    owner: "tasks-navigation-local-harness",
     phase,
     processPid: process.pid,
+    run: randomUUID(),
     server: null,
-    browser: null,
-    database: null,
-    cleanup: {},
-    captures: {},
     status: "running",
   };
   const resources = {};
   const evidence = {
-    warmup: [],
-    movements: [],
     activeMovement: null,
+    blocked: [],
+    consoleErrors: [],
+    movements: [],
+    profilerRunning: false,
+    provenance: null,
+    requests: [],
     stage: "setup",
     traceEvents: [],
-    profilerRunning: false,
     tracingRunning: false,
-    provenance: null,
-    consoleErrors: [],
-    requests: [],
-    blocked: [],
+    warmup: [],
   };
   const errors = [];
   const saveLedger = async () => {
@@ -54,7 +54,7 @@ export async function runLocalHarness({ output, phase, execute }) {
       );
       ledger.captures[name] = { status: "saved" };
     } catch (error) {
-      ledger.captures[name] = { status: "failed", error: errorText(error) };
+      ledger.captures[name] = { error: errorText(error), status: "failed" };
       throw error;
     }
   };
@@ -66,35 +66,35 @@ export async function runLocalHarness({ output, phase, execute }) {
     reason = "Not acquired or no longer available",
   ) => {
     if (!available) {
-      ledger.captures[name] = { status: "unavailable", reason };
+      ledger.captures[name] = { reason, status: "unavailable" };
       return;
     }
     try {
       const value = await read();
       if (value === undefined) {
-        ledger.captures[name] = { status: "unavailable", reason: "Lab evidence not initialized" };
+        ledger.captures[name] = { reason: "Lab evidence not initialized", status: "unavailable" };
         return;
       }
       await write(name, value);
     } catch (error) {
-      ledger.captures[name] = { status: "failed", error: errorText(error) };
+      ledger.captures[name] = { error: errorText(error), status: "failed" };
       errors.push(error);
     }
   };
   let original;
   try {
     await saveLedger();
-    await execute({ output, ledger, resources, evidence, write, capture, saveLedger });
+    await execute({ capture, evidence, ledger, output, resources, saveLedger, write });
   } catch (error) {
     original = error;
     ledger.originalFailure = errorText(error);
     const { page, cdp } = resources;
     const livePage = Boolean(page && !page.isClosed());
     await capture("partial-movements.json", () => ({
+      activeMovement: evidence.activeMovement,
+      movements: evidence.movements,
       stage: evidence.stage,
       warmup: evidence.warmup,
-      movements: evidence.movements,
-      activeMovement: evidence.activeMovement,
     }));
     await capture(
       "partial-raw.json",
@@ -116,13 +116,13 @@ export async function runLocalHarness({ output, phase, execute }) {
       livePage,
     );
     if (!livePage) {
-      ledger.captures["failed-ui.png"] = { status: "unavailable", reason: "No live page" };
+      ledger.captures["failed-ui.png"] = { reason: "No live page", status: "unavailable" };
     } else {
       try {
         await page.screenshot({ path: join(output, "failed-ui.png") });
         ledger.captures["failed-ui.png"] = { status: "saved" };
       } catch (error) {
-        ledger.captures["failed-ui.png"] = { status: "failed", error: errorText(error) };
+        ledger.captures["failed-ui.png"] = { error: errorText(error), status: "failed" };
         errors.push(error);
       }
     }
@@ -130,16 +130,16 @@ export async function runLocalHarness({ output, phase, execute }) {
       "failed-dom.json",
       () =>
         page.evaluate(() => ({
-          state: window.lab?.read?.(),
-          qualification: window.lab?.qualification.ledger.export(),
+          descriptionText: document.querySelector(".bb-tasks-editor[data-variant=doc] .tiptap")
+            ?.textContent,
+          detailHtml: document.querySelector("[data-detail-key]")?.outerHTML,
           fixtureTask: window.lab?.fixture.tasks[0],
           navigation: window.lab?.slot?.inspection.navigateCalls,
           order: [...document.querySelectorAll("[data-task-key]")].map((row) =>
             row.getAttribute("data-task-key"),
           ),
-          detailHtml: document.querySelector("[data-detail-key]")?.outerHTML,
-          descriptionText: document.querySelector(".bb-tasks-editor[data-variant=doc] .tiptap")
-            ?.textContent,
+          qualification: window.lab?.qualification.ledger.export(),
+          state: window.lab?.read?.(),
         })),
       livePage,
     );
@@ -170,9 +170,9 @@ export async function runLocalHarness({ output, phase, execute }) {
     );
   } finally {
     await capture("browser-evidence.json", () => ({
+      blocked: evidence.blocked,
       consoleErrors: evidence.consoleErrors,
       requests: evidence.requests,
-      blocked: evidence.blocked,
     }));
     await capture("rpc-calls.json", () => resources.backend.calls, Boolean(resources.backend));
     const { page, cdp, context, browser, browserServer, server, backend } = resources;
@@ -232,7 +232,7 @@ export async function runLocalHarness({ output, phase, execute }) {
           await close();
           ledger.cleanup[name] = { status: "closed" };
         } catch (error) {
-          ledger.cleanup[name] = { status: "failed", error: errorText(error) };
+          ledger.cleanup[name] = { error: errorText(error), status: "failed" };
           errors.push(error);
         }
       };
@@ -258,11 +258,11 @@ export async function runLocalHarness({ output, phase, execute }) {
           ledger.summary = summarize(evidence.raw);
         }
         await write("result.json", {
-          status: "prepared",
-          run: ledger.run,
           completionArtifact: "ownership-ledger.json",
           phase,
           provenance: evidence.provenance,
+          run: ledger.run,
+          status: "prepared",
         });
       } catch (error) {
         ledger.terminalError = errorText(error);
@@ -274,13 +274,13 @@ export async function runLocalHarness({ output, phase, execute }) {
       ledger.status = "failed";
       delete ledger.summary;
       await capture(name, () => ({
-        status: "BLOCKED",
-        error: ledger.originalFailure ?? errorText(errors[0]),
-        sourceCommit: ledger.sourceCommit,
         dirtyState: ledger.dirtyState,
-        provenance: evidence.provenance,
+        error: ledger.originalFailure ?? errorText(errors[0]),
         ledger: structuredClone(ledger),
-        outcomes: { cleanup: ledger.cleanup, captures: { ...ledger.captures } },
+        outcomes: { captures: { ...ledger.captures }, cleanup: ledger.cleanup },
+        provenance: evidence.provenance,
+        sourceCommit: ledger.sourceCommit,
+        status: "BLOCKED",
       }));
     };
     const alreadyFailed = ledger.status === "failed";
@@ -292,7 +292,7 @@ export async function runLocalHarness({ output, phase, execute }) {
       await saveLedger();
     } catch (error) {
       errors.push(error);
-      ledger.persistence = { status: "failed", error: errorText(error) };
+      ledger.persistence = { error: errorText(error), status: "failed" };
       // An earlier failure artifact is immutable. Add late persistence evidence separately.
       await publishFailure(alreadyFailed ? "terminal-failure.json" : "failure.json");
     }

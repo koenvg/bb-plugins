@@ -52,8 +52,8 @@ describe("shortcutMatches", () => {
     SHORTCUTS.find((entry) => entry.id === id) ?? missingValue("Expected a non-null value");
   const press = (key: string, extra: { shiftKey?: boolean; repeat?: boolean } = {}) => ({
     key,
-    shiftKey: false,
     repeat: false,
+    shiftKey: false,
     ...extra,
   });
 
@@ -84,7 +84,7 @@ describe("shouldIgnoreKey", () => {
     root.append(inside);
     const outside = document.createElement("button");
     document.body.append(root, outside);
-    return { root, inside, outside };
+    return { inside, outside, root };
   }
 
   it("accepts a bare key inside the panel, on the body, or on window", () => {

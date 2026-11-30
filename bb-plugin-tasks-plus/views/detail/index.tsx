@@ -238,20 +238,20 @@ function createDetailEditor(taskId: string) {
       const { rpc, previews, savedTask: querySnapshot } = input;
       const result = await rpc.call("updateTask", { taskId, ...patch });
       if (!result.ok) {
-        return { ok: false, errorMessage: result.error.message };
+        return { errorMessage: result.error.message, ok: false };
       }
       previews.invalidateReuse(result.task.key, result.changeId);
       return {
+        confirmation: { changeId: result.changeId, querySnapshot, task: result.task },
         ok: true,
-        confirmation: { task: result.task, querySnapshot, changeId: result.changeId },
       };
     },
   });
   return {
-    edits,
     commit(next: DetailSaveInput) {
       input = next;
     },
+    edits,
   };
 }
 
@@ -276,7 +276,7 @@ const TaskDetail = ({
   const editor = useMemo(() => createDetailEditor(taskId), [taskId]);
   const { edits } = editor;
   useLayoutEffect(
-    () => editor.commit({ rpc, previews, savedTask }),
+    () => editor.commit({ previews, rpc, savedTask }),
     [editor, rpc, previews, savedTask],
   );
   const editState = useSyncExternalStore(edits.subscribe, edits.getSnapshot);
@@ -333,10 +333,10 @@ const TaskDetail = ({
     [task.id],
   );
   const attachmentPreview = useAttachmentPreview({
-    taskId: task.id,
     confirmedAttachments:
       !attachments.isLoading && !attachments.error ? attachments.data : undefined,
     fallbackRef: previewFallback,
+    taskId: task.id,
   });
   const threads = useTasksQuery(
     async (query) => {
@@ -392,27 +392,27 @@ const TaskDetail = ({
     layout: PropertiesLayout;
   } | null>(null);
   const menuControl = (layout: PropertiesLayout) => ({
-    openMenu: openMenu?.layout === layout ? openMenu.menu : null,
     onOpenMenuChange: (menu: DetailMenu | null) =>
-      setOpenMenu(menu === null ? null : { menu, layout }),
+      setOpenMenu(menu === null ? null : { layout, menu }),
+    openMenu: openMenu?.layout === layout ? openMenu.menu : null,
   });
   const openPropertyMenu = (menu: DetailMenu) => () =>
-    setOpenMenu({ menu, layout: shownPropertiesLayout(detailRef.current) });
+    setOpenMenu({ layout: shownPropertiesLayout(detailRef.current), menu });
   const propertyActions = {
-    status: openPropertyMenu("status"),
-    priority: openPropertyMenu("priority"),
-    labels: openPropertyMenu("labels"),
-    dispatch: { run: openDispatchMenu, isAvailable: canOpenDispatch },
+    dispatch: { isAvailable: canOpenDispatch, run: openDispatchMenu },
     dueDate: openPropertyMenu("dueDate"),
+    labels: openPropertyMenu("labels"),
     linkedProject:
       project && !projects.isLoading && !projects.error ? openPropertyMenu("linkedProject") : null,
+    priority: openPropertyMenu("priority"),
+    status: openPropertyMenu("status"),
   };
   useTaskCommandActions(task.key, propertyActions);
   useShortcuts({
-    "detail.status": propertyActions.status,
-    "detail.priority": propertyActions.priority,
-    "detail.labels": propertyActions.labels,
     "detail.dispatch": openDispatchMenu,
+    "detail.labels": propertyActions.labels,
+    "detail.priority": propertyActions.priority,
+    "detail.status": propertyActions.status,
   });
 
   const updateTask = async (
@@ -460,10 +460,10 @@ const TaskDetail = ({
   const createSubtask = async (title: string): Promise<boolean> => {
     try {
       const result = await rpc.call("createTask", {
-        projectId: task.projectId,
-        title,
         parentTaskId: task.id,
+        projectId: task.projectId,
         status: "todo",
+        title,
       });
       if (!result.ok) {
         push(result.error.message);
@@ -723,7 +723,7 @@ const DetailQuery = ({ taskKey, onMissing, reconcileRevision, onReady }: DetailV
   const missing = useMemo(
     () =>
       !query.isLoading && query.error === null && query.data === null
-        ? { taskKey, reconcileRevision }
+        ? { reconcileRevision, taskKey }
         : null,
     [query.isLoading, query.error, query.data, taskKey, reconcileRevision],
   );

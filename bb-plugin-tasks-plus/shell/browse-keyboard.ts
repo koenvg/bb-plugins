@@ -70,7 +70,7 @@ export function useBrowseFocus(selectedKey: string | null, listRef: PaneRef, det
       target.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
   });
-  return { cancel, arm, onReady: scheduleFocusCheck };
+  return { arm, cancel, onReady: scheduleFocusCheck };
 }
 
 /** The list report is the only paging order. Recompute from committed identity,
@@ -107,15 +107,6 @@ export function useBrowseShortcuts({
     return true;
   };
   useShortcuts({
-    "list.next": () => move(1),
-    "list.previous": () => move(-1),
-    "list.open": () => {
-      const key = focusedTaskKey(listRef.current);
-      if (!key || listRef.current?.hidden || !order.settled || !order.keys.includes(key)) {
-        return false;
-      }
-      requestSelection(key, "detail");
-    },
     "detail.back": () => {
       if (
         !selectedKey ||
@@ -126,8 +117,17 @@ export function useBrowseShortcuts({
       }
       back();
     },
-    "detail.previous": previous ? () => move(-1) : null,
     "detail.next": next ? () => move(1) : null,
+    "detail.previous": previous ? () => move(-1) : null,
+    "list.next": () => move(1),
+    "list.open": () => {
+      const key = focusedTaskKey(listRef.current);
+      if (!key || listRef.current?.hidden || !order.settled || !order.keys.includes(key)) {
+        return false;
+      }
+      requestSelection(key, "detail");
+    },
+    "list.previous": () => move(-1),
   });
-  return { previous, next, move };
+  return { move, next, previous };
 }

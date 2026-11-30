@@ -29,13 +29,13 @@ describe("retained preview safety", () => {
             : refreshed
               ? {
                   ...(tasks[0] ?? missingValue("Expected tasks[0]")),
-                  title: "Remote title",
                   description: "Remote description",
+                  title: "Remote title",
                   updatedAt: "2026-12-01T00:00:00Z",
                 }
               : tasks[0],
       }),
-      updateTask: () => ({ ok: false, error: { message: "Keep draft" } }),
+      updateTask: () => ({ error: { message: "Keep draft" }, ok: false }),
     });
     const title = await slot.findByRole("textbox", { name: "Task title" });
     fireEvent.change(title, { target: { value: "Local title" } });
@@ -165,7 +165,7 @@ describe("retained preview safety", () => {
     expect(slot.container.querySelector(".tiptap")?.textContent).toBe("Saved A");
     expect(slot.getByText("a.txt")).toBeTruthy();
     expect(writes).toMatchObject([
-      { taskId: (records[0] ?? missingValue("Expected records[0]")).id, description: "Saved A" },
+      { description: "Saved A", taskId: (records[0] ?? missingValue("Expected records[0]")).id },
     ]);
     expect(
       slot.inspection.rpcCalls.filter((c) => ["createComment", "delegate"].includes(c.method)),

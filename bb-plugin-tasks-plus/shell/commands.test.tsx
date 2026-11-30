@@ -8,14 +8,14 @@ import type { PluginCommandContext } from "@get-bb/plugin-sdk/app";
 
 if (!window.matchMedia) {
   window.matchMedia = (query: string) => ({
+    addEventListener: () => {},
+    addListener: () => {},
+    dispatchEvent: () => false,
     matches: false,
     media: query,
     onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
     removeEventListener: () => {},
-    dispatchEvent: () => false,
+    removeListener: () => {},
   });
 }
 
@@ -46,18 +46,18 @@ const sidebarBadge = {
 };
 
 const rpc = {
-  sidebarOpenTaskCount: () => ({ openTaskCount: 0 }),
-  listProjects: () => ({ projects: [] }),
   listFolders: () => ({ folders: [] }),
   listPresets: () => ({ presets: [] }),
+  listProjects: () => ({ projects: [] }),
+  listTasks: () => ({ nextCursor: null, tasks: [] }),
+  sidebarOpenTaskCount: () => ({ openTaskCount: 0 }),
   sidebarSummary: () => ({ projects: [] }),
-  listTasks: () => ({ tasks: [], nextCursor: null }),
 };
 
 const context: PluginCommandContext = {
-  threadId: null,
-  projectId: null,
   experimental_panel: experimental_makePanelController(),
+  projectId: null,
+  threadId: null,
 };
 
 function command(id: string) {
@@ -113,8 +113,8 @@ describe("tasks palette commands", () => {
     run(id);
     expect(slot.navigateCalls).toContainEqual({
       method: "toPluginPanel",
-      path: "tasks",
       options: { subPath },
+      path: "tasks",
     });
   });
 

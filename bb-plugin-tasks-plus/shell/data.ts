@@ -110,12 +110,12 @@ export function useTasksQueryWithRefresh<T>(
   const { generation, beginGenerationWork, endGenerationWork } = refreshState;
   const depsKey = JSON.stringify(deps);
   const scope = useMemo(
-    () => ({ rpc, depsKey, generation, beginGenerationWork, endGenerationWork }),
+    () => ({ beginGenerationWork, depsKey, endGenerationWork, generation, rpc }),
     [rpc, depsKey, generation, beginGenerationWork, endGenerationWork],
   );
-  const requestInputs = useRef({ scope, fetcher, options });
+  const requestInputs = useRef({ fetcher, options, scope });
   useLayoutEffect(() => {
-    requestInputs.current = { scope, fetcher, options };
+    requestInputs.current = { fetcher, options, scope };
   });
   const [state, setState] = useState<{
     data: T | undefined;
@@ -265,19 +265,19 @@ export function useMentionItems() {
           ...(trimmed ? { search: trimmed } : {}),
           limit: 8,
         }),
-        rpc.call("searchThreads", { query: trimmed, limit: 5 }).catch(() => ({ threads: [] })),
+        rpc.call("searchThreads", { limit: 5, query: trimmed }).catch(() => ({ threads: [] })),
       ]);
       return [
         ...taskResult.tasks.slice(0, 8).map((task) => ({
-          type: "task" as const,
           id: task.id,
           key: task.key,
           title: task.title,
+          type: "task" as const,
         })),
         ...threadResult.threads.map((thread) => ({
-          type: "thread" as const,
           id: thread.id,
           title: thread.title,
+          type: "thread" as const,
         })),
       ];
     },

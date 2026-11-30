@@ -12,22 +12,22 @@ async function setup(page: Page) {
   registerTasksApi(bb, store);
   const db = bb.storage.database();
   const project = store.tasks.createProject({
+    color: "blue",
     name: "Duration fixture",
     prefix: "TSK",
-    color: "blue",
   });
   const first = store.tasks.createTask({
     projectId: project.id,
-    title: "Reopened task",
     status: "todo",
+    title: "Reopened task",
   });
   const second = store.tasks.createTask({
     projectId: project.id,
-    title: "Interrupted task",
     status: "todo",
+    title: "Interrupted task",
   });
   async function transition(taskId: string, status: TaskStatus, at: string) {
-    await harness.behavior.callRpc("updateTask", { taskId, status });
+    await harness.behavior.callRpc("updateTask", { status, taskId });
     db.prepare(`UPDATE task_status_transitions SET changed_at = ?
       WHERE id = (SELECT MAX(id) FROM task_status_transitions WHERE task_id = ?)`).run(at, taskId);
   }
@@ -59,15 +59,15 @@ async function setup(page: Page) {
     const method = (route.request().url().split("/").at(-1) ??
       missingValue("Expected a non-null value")) as keyof typeof tasksRpcContract;
     const input: unknown = route.request().postDataJSON();
-    requests.push({ method, input });
+    requests.push({ input, method });
     if (method === "getTaskByKey" && failLookup) {
-      await route.fulfill({ status: 503, json: { error: "Lookup unavailable" } });
+      await route.fulfill({ json: { error: "Lookup unavailable" }, status: 503 });
       return;
     }
     if (method === "updateTask" && beforeUpdate && !(await beforeUpdate())) {
       await route.fulfill({
-        status: 503,
         json: { error: "Status save failed" },
+        status: 503,
       });
       return;
     }
@@ -75,26 +75,26 @@ async function setup(page: Page) {
       const result = await harness.behavior.callRpc(method, input);
       await route.fulfill({ json: tasksRpcContract[method].output.parse(result) });
     } catch (error) {
-      await route.fulfill({ status: 500, json: { error: String(error) } });
+      await route.fulfill({ json: { error: String(error) }, status: 500 });
     }
   });
   return {
-    harness,
-    store,
     db,
-    first,
-    second,
-    transition,
-    requests,
-    pauseUpdates: (hook: () => Promise<boolean>) => {
-      beforeUpdate = hook;
-    },
-    resumeUpdates: () => {
-      beforeUpdate = undefined;
-    },
     failLookup: (fail: boolean) => {
       failLookup = fail;
     },
+    first,
+    harness,
+    pauseUpdates: (hook: () => Promise<boolean>) => {
+      beforeUpdate = hook;
+    },
+    requests,
+    resumeUpdates: () => {
+      beforeUpdate = undefined;
+    },
+    second,
+    store,
+    transition,
   };
 }
 
@@ -123,7 +123,7 @@ for (const width of [1200, 650, 390]) {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     try {
-      await page.setViewportSize({ width, height: 900 });
+      await page.setViewportSize({ height: 900, width });
       await page.goto("/tests/task-commands.html?durationTransport&theme=dark");
       const strip = page.getByRole("region", { name: "Task duration" });
       const title = page.getByRole("textbox", { name: "Task title" });
@@ -135,14 +135,14 @@ for (const width of [1200, 650, 390]) {
       );
       await expect(layout).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath("reopened.png") });
-      await page.getByRole("button", { name: "Next task", exact: true }).click();
+      await page.getByRole("button", { exact: true, name: "Next task" }).click();
       await acceptNavigation(page);
       await expect(title).toHaveValue("Interrupted task");
       await expect(strip.getByText("7d 8h")).toBeVisible();
       await expect(strip.getByText("Interrupted", { exact: true })).toBeVisible();
       await expect(strip).toContainText("Excluded from median and average.");
       await page.screenshot({ path: testInfo.outputPath("interrupted.png") });
-      await page.getByRole("button", { name: "Previous task", exact: true }).click();
+      await page.getByRole("button", { exact: true, name: "Previous task" }).click();
       await acceptNavigation(page);
       await expect(title).toHaveValue("Reopened task");
       const editor = await page.locator(".tiptap").elementHandle();
@@ -162,12 +162,12 @@ for (const width of [1200, 650, 390]) {
       await expect(strip.getByText("3d 9h")).toBeVisible();
       await f.transition(f.first.id, "canceled", "2026-10-23T09:00:00.000Z");
       f.failLookup(false);
-      await page.getByRole("button", { name: "Retry", exact: true }).click();
+      await page.getByRole("button", { exact: true, name: "Retry" }).click();
       await expect(strip.getByText("Excluded", { exact: true })).toBeVisible();
       await expect(strip.getByText("3d 9h")).toHaveCount(0);
       await f.transition(f.first.id, "done", "2026-10-23T10:00:00.000Z");
       f.db.prepare("DELETE FROM task_status_transitions WHERE task_id = ?").run(f.first.id);
-      await page.getByRole("button", { name: "Refresh tasks", exact: true }).click();
+      await page.getByRole("button", { exact: true, name: "Refresh tasks" }).click();
       await expect(strip.getByText("Duration unavailable", { exact: true })).toBeVisible();
       await expect(strip).toContainText("No recorded first start");
       expect(f.requests.filter(({ method }) => method === "getTaskByKey").length).toBeGreaterThan(
@@ -194,7 +194,7 @@ for (const width of [1200, 650, 390]) {
       })(),
     );
     try {
-      await page.setViewportSize({ width, height: 900 });
+      await page.setViewportSize({ height: 900, width });
       await page.goto("/tests/task-commands.html?durationTransport");
       const strip = page.getByRole("region", { name: "Task duration" });
       const title = page.getByRole("textbox", { name: "Task title" });
@@ -205,8 +205,8 @@ for (const width of [1200, 650, 390]) {
       const layout = page.locator(
         `[data-properties-layout="${width === 1200 ? "rail" : "inline"}"]`,
       );
-      await layout.getByRole("button", { name: "No priority", exact: true }).click();
-      await page.getByRole("menuitem", { name: "High", exact: true }).click();
+      await layout.getByRole("button", { exact: true, name: "No priority" }).click();
+      await page.getByRole("menuitem", { exact: true, name: "High" }).click();
       await expect
         .poll(() => f.requests.filter(({ method }) => method === "updateTask").length)
         .toBe(1);
@@ -216,15 +216,15 @@ for (const width of [1200, 650, 390]) {
       await expect
         .poll(() => f.requests.filter(({ method }) => method === "getTaskByKey").length)
         .toBeGreaterThan(1);
-      await layout.getByRole("button", { name: "Done", exact: true }).click();
-      await page.getByRole("menuitem", { name: "In Progress", exact: true }).click();
+      await layout.getByRole("button", { exact: true, name: "Done" }).click();
+      await page.getByRole("menuitem", { exact: true, name: "In Progress" }).click();
       await expect(strip.getByText("Awaiting status save")).toBeVisible();
       await expect(strip.getByText("2d 8h")).toHaveCount(0);
       expect(
         ((await strip.boundingBox()) ?? missingValue("Expected (await strip.boundingBox())"))
           .height,
       ).toBe(initialHeight);
-      await page.getByRole("button", { name: "Next task", exact: true }).click();
+      await page.getByRole("button", { exact: true, name: "Next task" }).click();
       await acceptNavigation(page);
       await expect(title).toHaveValue("Reopened task");
       release(false);
@@ -238,10 +238,10 @@ for (const width of [1200, 650, 390]) {
       ).toBe(initialHeight);
       await page.screenshot({ path: testInfo.outputPath("failed-status-save.png") });
       f.resumeUpdates();
-      await page.getByRole("button", { name: "Retry save", exact: true }).click();
+      await page.getByRole("button", { exact: true, name: "Retry save" }).click();
       await expect.poll(() => f.store.tasks.getTask(f.first.id)?.status).toBe("in_progress");
       await expect(strip.getByText("Not completed", { exact: true })).toBeVisible();
-      await page.getByRole("button", { name: "Next task", exact: true }).click();
+      await page.getByRole("button", { exact: true, name: "Next task" }).click();
       await acceptNavigation(page);
       await expect(title).toHaveValue("Interrupted task");
       await expect(strip.getByText("7d 8h")).toBeVisible();

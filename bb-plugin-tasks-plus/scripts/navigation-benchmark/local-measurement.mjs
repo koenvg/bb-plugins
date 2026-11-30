@@ -16,7 +16,7 @@ export async function measureLocalNavigation({
   evidence.stage = "warmup";
   let fromKey = "BENCH-1";
   async function move(key, classification) {
-    const attempt = (evidence.activeMovement = { key, fromKey, classification });
+    const attempt = (evidence.activeMovement = { classification, fromKey, key });
     try {
       await page.evaluate(() => window.lab.qualification.settle());
       const before = await page.evaluate(
@@ -36,15 +36,17 @@ export async function measureLocalNavigation({
       await page.evaluate(
         ({ key, fromKey, classification }) => {
           const task = window.lab.fixture.tasks.find((t) => t.key === key);
-          window.lab.probe.arm({
-            key,
-            fromKey,
-            title: task.title,
-            marker: task.marker,
-            classification,
-          });
+          window.lab.probe.arm(
+            Object.fromEntries([
+              ["key", key],
+              ["fromKey", fromKey],
+              ["title", task.title],
+              ["marker", task.marker],
+              ["classification", classification],
+            ]),
+          );
         },
-        { key, fromKey, classification },
+        { classification, fromKey, key },
       );
       await page.keyboard.press(
         Number(key.split("-")[1]) > Number(fromKey.split("-")[1]) ? "ArrowDown" : "ArrowUp",
@@ -53,9 +55,9 @@ export async function measureLocalNavigation({
       await page.evaluate(() => window.lab.qualification.settle());
       const result = await page.evaluate(
         (before) => ({
-          sample: window.lab.probe.samples.at(-1),
-          qualification: window.lab.qualification.ledger.qualify(before),
           identity: window.lab.read(),
+          qualification: window.lab.qualification.ledger.qualify(before),
+          sample: window.lab.probe.samples.at(-1),
         }),
         before,
       );

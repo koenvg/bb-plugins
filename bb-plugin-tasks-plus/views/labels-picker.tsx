@@ -40,9 +40,9 @@ export const LabelsPicker = ({
     setCreating(true);
     await Promise.try(() =>
       rpc.call("createLabel", {
-        projectId: task.projectId,
-        name,
         color: DEFAULT_COLOR,
+        name,
+        projectId: task.projectId,
       }),
     )
       .then(({ label }) => {

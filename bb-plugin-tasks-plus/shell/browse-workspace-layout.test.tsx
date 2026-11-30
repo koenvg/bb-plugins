@@ -45,48 +45,48 @@ describe("responsive browse markup", () => {
       }));
       const blockers: TaskDependencyRef[] = otherTasks
         .slice(0, 2)
-        .map(({ id, key, title, status }) => ({ id, key, title, status }));
+        .map(({ id, key, title, status }) => ({ id, key, status, title }));
       const parent = {
         ...(tasks[0] ?? missingValue("Expected tasks[0]")),
-        title:
-          "Preserve a long ticket title and important browsing context without losing task-owned drafts",
-        priority: "high" as const,
-        dueDate: "2026-10-15",
-        blockedBy: blockers,
-        openBlockerCount: 2,
-        openBlockedCount: 1,
         blocked: true,
+        blockedBy: blockers,
         description:
           "## Keep your place\n\nThe list and the full editor stay mounted on resize. Back to list returns to the same selected row without submitting a comment.\n\n- Pending edits remain owned by this ticket\n- List filters, sort, and expansion stay in place",
+        dueDate: "2026-10-15",
         labelIds: ["label"],
+        openBlockedCount: 1,
+        openBlockerCount: 2,
+        priority: "high" as const,
+        title:
+          "Preserve a long ticket title and important browsing context without losing task-owned drafts",
       };
       const child = {
         ...(tasks[2] ?? missingValue("Expected tasks[2]")),
-        parentTaskId: parent.id,
-        title: "Nested task with a long title that still needs readable identity and metadata",
+        blocked: true,
         blockedBy: [
-          { id: parent.id, key: parent.key, title: parent.title, status: parent.status },
+          { id: parent.id, key: parent.key, status: parent.status, title: parent.title },
         ] satisfies TaskDependencyRef[],
         openBlockerCount: 1,
-        blocked: true,
+        parentTaskId: parent.id,
+        title: "Nested task with a long title that still needs readable identity and metadata",
       };
       const sample = [parent, child, ...otherTasks];
       const slot = setup("all?task=TSK-1", {
-        listTasks: (raw) => ({
-          tasks: rpcInput(raw).parentTaskId ? [child] : sample,
-          nextCursor: null,
-        }),
-        getTaskByKey: () => ({ task: parent }),
         getTask: () => ({ task: parent }),
+        getTaskByKey: () => ({ task: parent }),
         listLabels: () => ({
           labels: [
             {
-              id: "label",
-              projectId: project.id,
-              name: "ready-for-agent",
               color: "var(--primary)",
+              id: "label",
+              name: "ready-for-agent",
+              projectId: project.id,
             },
           ],
+        }),
+        listTasks: (raw) => ({
+          nextCursor: null,
+          tasks: rpcInput(raw).parentTaskId ? [child] : sample,
         }),
       });
       await slot.findByRole("textbox", { name: "Task title" });

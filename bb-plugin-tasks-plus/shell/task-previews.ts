@@ -14,10 +14,10 @@ export interface TaskPreviewSnapshot {
   current: boolean;
 }
 const empty: TaskPreviewSnapshot = {
+  current: false,
   data: undefined,
   error: null,
   isLoading: true,
-  current: false,
 };
 interface Entry {
   snapshot: TaskPreviewSnapshot;
@@ -72,7 +72,7 @@ export function createTaskPreviews(
     if (snapshot.data) {
       const size = new TextEncoder().encode(JSON.stringify(snapshot.data)).byteLength;
       if (size <= TASK_PREVIEW_BYTES) {
-        retained.set(key, { snapshot, bytes: size });
+        retained.set(key, { bytes: size, snapshot });
         bytes += size;
         while (retained.size > TASK_PREVIEW_ENTRIES || bytes > TASK_PREVIEW_BYTES) {
           // Prefer unselected entries. Active query data can outlive retention,
@@ -111,7 +111,7 @@ export function createTaskPreviews(
       // Revoke publication rights, not transport cancellation.
       requests.delete(key);
       const previous = active.get(key) ?? retained.get(key)?.snapshot ?? empty;
-      const snapshot = { ...previous, current: false, isLoading: true, error: null };
+      const snapshot = { ...previous, current: false, error: null, isLoading: true };
       if (listeners.has(key)) {
         active.set(key, snapshot);
       }
@@ -186,7 +186,7 @@ export function createTaskPreviews(
       speculative.add(request);
     }
     // Do not reserialize retained descriptions on request start.
-    const loading = { ...snapshot, error: null, isLoading: true, current: false };
+    const loading = { ...snapshot, current: false, error: null, isLoading: true };
     if (listeners.has(key)) {
       active.set(key, loading);
     }
@@ -202,15 +202,15 @@ export function createTaskPreviews(
         if (data && normalizeTaskKey(data.key) !== key) {
           throw new Error(`Task lookup did not match ${key}`);
         }
-        return void publish(key, { data, error: null, isLoading: false, current: true });
+        return void publish(key, { current: true, data, error: null, isLoading: false });
       })
       .catch((previewError: unknown) => {
         if (canPublish()) {
           publish(key, {
             ...snapshot,
+            current: false,
             error: errorMessage(previewError),
             isLoading: false,
-            current: false,
           });
         }
       })
@@ -252,11 +252,18 @@ export function createTaskPreviews(
     pump();
   }
   return {
-    read,
-    load: (key: string) => load(key),
-    warm,
+    dispose() {
+      disposed = true;
+      queued = [];
+      retained.clear();
+      active.clear();
+      requests.clear();
+      invalidatedChanges.clear();
+      speculative.clear();
+      listeners.clear();
+      bytes = 0;
+    },
     invalidate,
-    invalidateTask,
     /** Revoke reuse during a write without triggering a second route barrier
      * before the originating edit session has finished its save drain. */
     invalidateReuse(rawKey: string, changeId?: string) {
@@ -271,6 +278,10 @@ export function createTaskPreviews(
       drop(key);
       requests.delete(key);
     },
+    invalidateTask,
+    load: (key: string) => load(key),
+    read,
+    retention: () => ({ bytes, entries: retained.size }),
     subscribe(rawKey: string, listener: () => void) {
       if (disposed) {
         return () => {};
@@ -290,18 +301,7 @@ export function createTaskPreviews(
         }
       };
     },
-    retention: () => ({ entries: retained.size, bytes }),
-    dispose() {
-      disposed = true;
-      queued = [];
-      retained.clear();
-      active.clear();
-      requests.clear();
-      invalidatedChanges.clear();
-      speculative.clear();
-      listeners.clear();
-      bytes = 0;
-    },
+    warm,
   };
 }
 

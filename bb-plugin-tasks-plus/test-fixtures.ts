@@ -19,40 +19,40 @@ export function mockPrStatusRpc(
 
 export function makeTask(overrides: Partial<SingleTask> = {}): SingleTask {
   return {
-    id: "01HZZZZZZZZZZZZZZZZZZZZZT1",
-    projectId: "01HZZZZZZZZZZZZZZZZZZZZZP1",
-    number: 1,
-    key: "TSK-1",
-    title: "Test task",
-    description: "",
-    status: "todo",
-    priority: "none",
-    dueDate: null,
-    parentTaskId: null,
-    createdByThreadId: null,
-    position: 0,
     createdAt: "2026-07-15T00:00:00.000Z",
-    updatedAt: "2026-07-15T00:00:00.000Z",
-    labelIds: [],
+    createdByThreadId: null,
+    description: "",
+    dueDate: null,
     duration: {
+      interrupted: false,
       kind: "unavailable",
       reason: "missing-start",
-      interrupted: false,
       statisticsEligible: false,
     },
+    id: "01HZZZZZZZZZZZZZZZZZZZZZT1",
+    key: "TSK-1",
+    labelIds: [],
+    number: 1,
+    parentTaskId: null,
+    position: 0,
+    priority: "none",
+    projectId: "01HZZZZZZZZZZZZZZZZZZZZZP1",
+    status: "todo",
+    title: "Test task",
+    updatedAt: "2026-07-15T00:00:00.000Z",
     ...overrides,
   };
 }
 
 export function makeAttachment(taskId: string, fileName = "a.txt") {
   return {
-    id: "01HZZZZZZZZZZZZZZZZZZZZZA1",
-    taskId,
+    createdAt: "2026-07-15T00:00:00.000Z",
     fileName,
+    id: "01HZZZZZZZZZZZZZZZZZZZZZA1",
+    isImage: false,
     mime: "text/plain",
     sizeBytes: 1,
-    isImage: false,
-    createdAt: "2026-07-15T00:00:00.000Z",
+    taskId,
   };
 }
 

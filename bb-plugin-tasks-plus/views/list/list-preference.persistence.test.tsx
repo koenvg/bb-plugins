@@ -9,14 +9,14 @@ import { LIST_PREFERENCE_STORAGE_KEY } from "./list-preference.js";
 import { makeTask, rpcInput } from "../../test-fixtures.js";
 
 window.matchMedia = (query: string) => ({
+  addEventListener: () => {},
+  addListener: () => {},
+  dispatchEvent: () => false,
   matches: query === COMPACT_VIEWPORT_QUERY,
   media: query,
   onchange: null,
-  addListener: () => {},
-  removeListener: () => {},
-  addEventListener: () => {},
   removeEventListener: () => {},
-  dispatchEvent: () => false,
+  removeListener: () => {},
 });
 window.ResizeObserver ??= class {
   observe() {}
@@ -40,25 +40,25 @@ const PROJECT_A = "01HZZZZZZZZZZZZZZZZZZZZZP1";
 const PROJECT_B = "01HZZZZZZZZZZZZZZZZZZZZZP2";
 
 const projectA = {
-  id: PROJECT_A,
-  name: "Alpha",
-  prefix: "ALP",
-  nextTaskNumber: 5,
   color: "blue",
-  folderId: null,
-  linkedBbProjectId: null,
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: null,
+  id: PROJECT_A,
+  linkedBbProjectId: null,
+  name: "Alpha",
+  nextTaskNumber: 5,
+  prefix: "ALP",
 };
 
 const projectB = {
-  id: PROJECT_B,
-  name: "Beta",
-  prefix: "BET",
-  nextTaskNumber: 5,
   color: "green",
-  folderId: null,
-  linkedBbProjectId: null,
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: null,
+  id: PROJECT_B,
+  linkedBbProjectId: null,
+  name: "Beta",
+  nextTaskNumber: 5,
+  prefix: "BET",
 };
 
 function task(
@@ -70,13 +70,13 @@ function task(
   const prefix = projectId === PROJECT_A ? "ALP" : "BET";
   return makeTask({
     id: `01HZZZZZZZZZZZZZZZZZZZZT${projectId.slice(-2)}${number}`,
-    projectId,
-    number,
     key: `${prefix}-${number}`,
-    title: `Task ${number}`,
-    status,
-    priority,
+    number,
     position: number,
+    priority,
+    projectId,
+    status,
+    title: `Task ${number}`,
   });
 }
 
@@ -106,16 +106,16 @@ const LABEL_UX = "01HZZZZZZZZZZZZZZZZZZZZLB2";
 
 const labelsA = [
   {
-    id: LABEL_BUG,
-    projectId: PROJECT_A,
-    name: "Bug",
     color: "#ef4444",
+    id: LABEL_BUG,
+    name: "Bug",
+    projectId: PROJECT_A,
   },
   {
-    id: LABEL_UX,
-    projectId: PROJECT_A,
-    name: "UX",
     color: "#3b82f6",
+    id: LABEL_UX,
+    name: "UX",
+    projectId: PROJECT_A,
   },
 ];
 
@@ -124,13 +124,14 @@ function baseRpc(
   listTasksCalls: Record<string, unknown>[] = [],
 ) {
   return {
-    listProjects: () => ({ projects: [projectA, projectB] }),
+    listAttachments: () => ({ attachments: [] }),
     listFolders: () => ({ folders: [] }),
-    listPresets: () => ({ presets: [] }),
-    sidebarSummary: () => ({ projects: [] }),
     listLabels: (input: unknown) => ({
       labels: rpcInput(input).projectId === PROJECT_A ? labelsA : [],
     }),
+    listPresets: () => ({ presets: [] }),
+    listProjects: () => ({ projects: [projectA, projectB] }),
+    listTaskThreads: () => ({ taskThreads: [] }),
     listTasks: (raw: unknown) => {
       const input = rpcInput(raw);
       listTasksCalls.push(input);
@@ -165,8 +166,7 @@ function baseRpc(
       }
       return { tasks: next };
     },
-    listTaskThreads: () => ({ taskThreads: [] }),
-    listAttachments: () => ({ attachments: [] }),
+    sidebarSummary: () => ({ projects: [] }),
     ...overrides,
   };
 }
@@ -284,17 +284,17 @@ describe("list filter/sort preference persistence", () => {
     window.localStorage.setItem(
       LIST_PREFERENCE_STORAGE_KEY,
       JSON.stringify({
-        version: 1,
         scopes: {
           [`project:${PROJECT_A}`]: {
             filters: {
-              statuses: ["done"],
-              priorities: [],
               labelNames: [],
+              priorities: [],
+              statuses: ["done"],
             },
             sort: "priority",
           },
         },
+        version: 1,
       }),
     );
 
@@ -399,17 +399,17 @@ describe("list filter/sort preference persistence", () => {
     window.localStorage.setItem(
       LIST_PREFERENCE_STORAGE_KEY,
       JSON.stringify({
-        version: 1,
         scopes: {
           [`project:${PROJECT_A}`]: {
             filters: {
-              statuses: [],
-              priorities: [],
               labelNames: ["DeletedLabel"],
+              priorities: [],
+              statuses: [],
             },
             sort: "manual",
           },
         },
+        version: 1,
       }),
     );
     const listTasksCalls: Record<string, unknown>[] = [];
@@ -467,22 +467,22 @@ describe("mounted section storage recovery", () => {
 
   it.each([
     {
+      doneExpanded: "false",
       name: "recognized scopes",
       scopes: {
         all: {
-          filters: { statuses: [], priorities: [], labelNames: [] },
-          sort: "due",
           collapsedStatuses: ["done"],
+          filters: { labelNames: [], priorities: [], statuses: [] },
           futureField: true,
+          sort: "due",
         },
       },
-      doneExpanded: "false",
     },
-    { name: "new scope encoding", scopes: "new-format", doneExpanded: "true" },
+    { doneExpanded: "true", name: "new scope encoding", scopes: "new-format" },
   ])(
     "protects future documents with $name during section, filter, clear and sort interactions",
     async ({ scopes, doneExpanded }) => {
-      const future = JSON.stringify({ version: 99, scopes, futureField: { keep: true } });
+      const future = JSON.stringify({ futureField: { keep: true }, scopes, version: 99 });
       window.localStorage.setItem(LIST_PREFERENCE_STORAGE_KEY, future);
       const slot = renderSlot(
         app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
@@ -534,44 +534,44 @@ describe("mounted section storage recovery", () => {
 it("restores complete section, filter and sort preferences for all four scopes from storage on fresh mounts", async () => {
   const scopes = [
     {
-      path: "all",
-      key: "all",
-      status: "todo",
-      name: "Todo",
-      row: "ALP-1",
       count: "3",
-      sort: "priority",
-      sortName: "Priority",
-    },
-    {
-      path: "active",
-      key: "active",
-      status: "in_progress",
-      name: "In Progress",
-      row: "ALP-9",
-      count: "2",
-      sort: "due",
-      sortName: "Due date",
-    },
-    {
-      path: PROJECT_A,
-      key: `project:${PROJECT_A}`,
-      status: "done",
-      name: "Done",
-      row: "ALP-3",
-      count: "1",
-      sort: "due",
-      sortName: "Due date",
-    },
-    {
-      path: PROJECT_B,
-      key: `project:${PROJECT_B}`,
-      status: "todo",
+      key: "all",
       name: "Todo",
-      row: "BET-1",
-      count: "1",
+      path: "all",
+      row: "ALP-1",
       sort: "priority",
       sortName: "Priority",
+      status: "todo",
+    },
+    {
+      count: "2",
+      key: "active",
+      name: "In Progress",
+      path: "active",
+      row: "ALP-9",
+      sort: "due",
+      sortName: "Due date",
+      status: "in_progress",
+    },
+    {
+      count: "1",
+      key: `project:${PROJECT_A}`,
+      name: "Done",
+      path: PROJECT_A,
+      row: "ALP-3",
+      sort: "due",
+      sortName: "Due date",
+      status: "done",
+    },
+    {
+      count: "1",
+      key: `project:${PROJECT_B}`,
+      name: "Todo",
+      path: PROJECT_B,
+      row: "BET-1",
+      sort: "priority",
+      sortName: "Priority",
+      status: "todo",
     },
   ];
   await Array.fromAsync(scopes, async (scope) => {
@@ -612,9 +612,9 @@ it("restores complete section, filter and sort preferences for all four scopes f
           missingValue("Expected a non-null value"),
       ).scopes[scope.key],
     ).toEqual({
-      filters: { statuses: [scope.status], priorities: [], labelNames: [] },
-      sort: scope.sort,
       collapsedStatuses: [scope.status],
+      filters: { labelNames: [], priorities: [], statuses: [scope.status] },
+      sort: scope.sort,
     });
     fireEvent.click(header);
     await restored.findByText(scope.row);

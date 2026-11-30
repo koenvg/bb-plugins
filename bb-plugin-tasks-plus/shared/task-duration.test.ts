@@ -12,27 +12,27 @@ function transition(
   toStatus: TaskStatus,
   changedAt = start,
 ): TaskStatusTransition {
-  return { id, taskId: "task", fromStatus, toStatus, changedAt };
+  return { changedAt, fromStatus, id, taskId: "task", toStatus };
 }
 
 const started = transition(1, "todo", "in_progress");
 const completed = transition(2, "in_progress", "done", end);
 
 const unavailable = (reason: string, interrupted = false) => ({
+  interrupted,
   kind: "unavailable",
   reason,
-  interrupted,
   statisticsEligible: false,
 });
 
 describe("calculateTaskDuration", () => {
   it("returns the recorded elapsed interval for completed work", () => {
     expect(calculateTaskDuration({ status: "done", transitions: [started, completed] })).toEqual({
-      kind: "completed",
-      startedAt: start,
       completedAt: end,
-      milliseconds: 7200000,
       interrupted: false,
+      kind: "completed",
+      milliseconds: 7200000,
+      startedAt: start,
       statisticsEligible: true,
     });
   });
@@ -49,11 +49,11 @@ describe("calculateTaskDuration", () => {
         ],
       }),
     ).toEqual({
-      kind: "completed",
-      startedAt: start,
       completedAt: end,
-      milliseconds: 7200000,
       interrupted: false,
+      kind: "completed",
+      milliseconds: 7200000,
+      startedAt: start,
       statisticsEligible: true,
     });
   });
@@ -72,11 +72,11 @@ describe("calculateTaskDuration", () => {
         ],
       }),
     ).toEqual({
-      kind: "completed",
-      startedAt: start,
       completedAt: "2026-01-03T08:00:00.000Z",
-      milliseconds: 201600000,
       interrupted: false,
+      kind: "completed",
+      milliseconds: 201600000,
+      startedAt: start,
       statisticsEligible: true,
     });
   });
@@ -95,11 +95,11 @@ describe("calculateTaskDuration", () => {
           ],
         }),
       ).toEqual({
-        kind: "completed",
-        startedAt: start,
         completedAt: "2026-01-08T08:00:00.000Z",
-        milliseconds: 633600000,
         interrupted: true,
+        kind: "completed",
+        milliseconds: 633600000,
+        startedAt: start,
         statisticsEligible: false,
       });
     });
@@ -116,11 +116,11 @@ describe("calculateTaskDuration", () => {
           ],
         }),
       ).toEqual({
-        kind: "completed",
-        startedAt: start,
         completedAt: end,
-        milliseconds: 7200000,
         interrupted: true,
+        kind: "completed",
+        milliseconds: 7200000,
+        startedAt: start,
         statisticsEligible: false,
       });
     });
@@ -139,9 +139,9 @@ describe("calculateTaskDuration", () => {
           transitions: [started, completed, transition(3, "done", status)],
         }),
       ).toEqual({
+        interrupted,
         kind: "unfinished",
         startedAt: start,
-        interrupted,
         statisticsEligible: false,
       });
     });
@@ -158,9 +158,9 @@ describe("calculateTaskDuration", () => {
         ],
       }),
     ).toEqual({
+      interrupted: true,
       kind: "unfinished",
       startedAt: start,
-      interrupted: true,
       statisticsEligible: false,
     });
   });
@@ -170,9 +170,9 @@ describe("calculateTaskDuration", () => {
       ? [started, transition(2, "in_progress", "backlog"), transition(3, "backlog", "canceled")]
       : [started, transition(2, "in_progress", "canceled")];
     expect(calculateTaskDuration({ status: "canceled", transitions })).toEqual({
+      interrupted,
       kind: "excluded",
       reason: "canceled",
-      interrupted,
       statisticsEligible: false,
     });
   });
@@ -189,11 +189,11 @@ describe("calculateTaskDuration", () => {
         ],
       }),
     ).toEqual({
-      kind: "completed",
-      startedAt: start,
       completedAt: end,
-      milliseconds: 7200000,
       interrupted: false,
+      kind: "completed",
+      milliseconds: 7200000,
+      startedAt: start,
       statisticsEligible: true,
     });
   });
@@ -274,11 +274,11 @@ describe("calculateTaskDuration", () => {
       Object.freeze(transition(12, "in_review", "done")),
     ]);
     expect(calculateTaskDuration({ status: "done", transitions })).toEqual({
-      kind: "completed",
-      startedAt: start,
       completedAt: start,
-      milliseconds: 0,
       interrupted: false,
+      kind: "completed",
+      milliseconds: 0,
+      startedAt: start,
       statisticsEligible: true,
     });
     expect(transitions.map((row) => row.id)).toEqual([1, 4, 9, 12]);

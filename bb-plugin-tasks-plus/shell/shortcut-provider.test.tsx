@@ -15,14 +15,14 @@ it.each([false, true])(
       useShortcuts(
         pane === "list"
           ? {
-              "list.status": listAction,
-              "list.priority": listAction,
               "list.labels": listAction,
+              "list.priority": listAction,
+              "list.status": listAction,
             }
           : {
-              "detail.status": detailAction,
-              "detail.priority": detailAction,
               "detail.labels": detailAction,
+              "detail.priority": detailAction,
+              "detail.status": detailAction,
             },
       );
       return <button type="button">{pane}</button>;

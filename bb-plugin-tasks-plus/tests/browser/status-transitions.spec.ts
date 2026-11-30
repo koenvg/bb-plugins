@@ -11,19 +11,19 @@ async function setup(page: Page) {
   const store = createStore(bb);
   registerTasksApi(bb, store);
   const project = store.tasks.createProject({
+    color: "blue",
     name: "Browser history",
     prefix: "HIS",
-    color: "blue",
   });
   const first = store.tasks.createTask({
     projectId: project.id,
-    title: "First card",
     status: "todo",
+    title: "First card",
   });
   const second = store.tasks.createTask({
     projectId: project.id,
-    title: "Second card",
     status: "todo",
+    title: "Second card",
   });
   const requests: { method: string; input: unknown }[] = [];
   const rows = () =>
@@ -36,21 +36,21 @@ async function setup(page: Page) {
     const method =
       route.request().url().split("/").at(-1) ?? missingValue("Expected a non-null value");
     const input: unknown = route.request().postDataJSON();
-    requests.push({ method, input });
+    requests.push({ input, method });
     try {
       const result = await harness.behavior.callRpc(method, input);
       await route.fulfill({ json: result });
     } catch (error) {
-      await route.fulfill({ status: 500, json: { error: String(error) } });
+      await route.fulfill({ json: { error: String(error) }, status: 500 });
     }
   });
-  return { harness, db, store, project, first, second, requests, rows };
+  return { db, first, harness, project, requests, rows, second, store };
 }
 
 async function status(page: Page, key: string, title: string, label: string) {
   await page.getByRole("button", { name: `Open ${key}: ${title}` }).focus();
   await page.keyboard.press("s");
-  await page.getByRole("menuitem", { name: label, exact: true }).click();
+  await page.getByRole("menuitem", { exact: true, name: label }).click();
   await expect(page.getByRole("menu")).toHaveCount(0);
 }
 
@@ -70,8 +70,8 @@ test("production board property edits, reorder and status retries persist only a
         await page.keyboard.press("p");
         await page
           .getByRole("menuitem", {
-            name: attempt === 0 ? "Urgent" : "Urgent (current)",
             exact: true,
+            name: attempt === 0 ? "Urgent" : "Urgent (current)",
           })
           .click();
         await expect(page.getByRole("menu")).toHaveCount(0);
@@ -108,11 +108,11 @@ test("production board property edits, reorder and status retries persist only a
     const committed = f.rows();
     expect(committed).toEqual([
       {
+        changedAt: (committed[0] ?? missingValue("Expected committed[0]")).changedAt,
+        fromStatus: "todo",
         id: 1,
         taskId: f.first.id,
-        fromStatus: "todo",
         toStatus: "done",
-        changedAt: (committed[0] ?? missingValue("Expected committed[0]")).changedAt,
       },
     ]);
     expect((committed[0] ?? missingValue("Expected committed[0]")).changedAt).toMatch(
@@ -127,7 +127,7 @@ test("production board property edits, reorder and status retries persist only a
     await expect(page.locator('[data-board-column="done"]')).toContainText("First card");
     expect(f.rows()).toEqual(committed);
     await testInfo.attach("persisted-history-and-rpc", {
-      body: JSON.stringify({ rows: f.rows(), requests: f.requests }, null, 2),
+      body: JSON.stringify({ requests: f.requests, rows: f.rows() }, null, 2),
       contentType: "application/json",
     });
   } finally {
@@ -162,11 +162,11 @@ test("production board restores failed SQL moves and persists only the successfu
     const rows = f.rows();
     expect(rows).toEqual([
       {
+        changedAt: (rows[0] ?? missingValue("Expected rows[0]")).changedAt,
+        fromStatus: "todo",
         id: 1,
         taskId: f.first.id,
-        fromStatus: "todo",
         toStatus: "done",
-        changedAt: (rows[0] ?? missingValue("Expected rows[0]")).changedAt,
       },
     ]);
     expect(f.store.tasks.getTask(f.first.id)?.status).toBe("done");

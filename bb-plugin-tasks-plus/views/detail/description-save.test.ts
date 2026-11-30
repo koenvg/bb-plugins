@@ -5,6 +5,11 @@ import type { DescriptionSaveOutcome } from "./description-save.js";
 function manualTimer() {
   let queued: (() => void) | undefined;
   return {
+    fire() {
+      const run = queued;
+      queued = undefined;
+      run?.();
+    },
     schedule(run: () => void) {
       queued = run;
       return () => {
@@ -13,11 +18,6 @@ function manualTimer() {
         }
       };
     },
-    fire() {
-      const run = queued;
-      queued = undefined;
-      run?.();
-    },
   };
 }
 
@@ -25,12 +25,12 @@ function setup(save: (taskId: string, markdown: string) => Promise<DescriptionSa
   const timer = manualTimer();
   const errors: string[] = [];
   const saver = createDescriptionSaver({
-    save,
-    onError: (message) => errors.push(message),
     delayMs: 800,
+    onError: (message) => errors.push(message),
+    save,
     schedule: timer.schedule,
   });
-  return { timer, errors, saver };
+  return { errors, saver, timer };
 }
 
 const flushMicrotasks = () =>
@@ -57,8 +57,8 @@ describe("createDescriptionSaver", () => {
     saver.onChange("task-1", "latest draft");
     const pending = saver.flush("task-1");
     expect(pending).toBeInstanceOf(Promise);
-    confirm({ ok: false, errorMessage: "Rejected" });
-    expect(await pending).toEqual({ ok: false, errorMessage: "Rejected" });
+    confirm({ errorMessage: "Rejected", ok: false });
+    expect(await pending).toEqual({ errorMessage: "Rejected", ok: false });
     expect(saver.hasPending()).toBe(true);
     const retry = saver.flush("task-1");
     confirm({ ok: true });

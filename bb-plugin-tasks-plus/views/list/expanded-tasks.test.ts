@@ -19,12 +19,12 @@ beforeEach(() => {
 
 function entry(id: string, autoExpand = false): ListTreeEntry {
   return {
-    task: makeTask({ id }),
-    dimmed: false,
+    autoExpand,
     children: [],
+    dimmed: false,
     subDone: 0,
     subTotal: 1,
-    autoExpand,
+    task: makeTask({ id }),
   };
 }
 
@@ -51,7 +51,7 @@ describe("expanded task storage", () => {
 
     window.localStorage.setItem(
       EXPANDED_TASKS_STORAGE_KEY,
-      JSON.stringify({ version: 1, scopes: { all: [1, "T1", null] } }),
+      JSON.stringify({ scopes: { all: [1, "T1", null] }, version: 1 }),
     );
     expect(loadExpandedTasks("all")).toEqual(new Set(["T1"]));
   });
@@ -62,7 +62,7 @@ describe("expanded task storage", () => {
   });
 
   it("does not overwrite a document from a newer version", () => {
-    const future = JSON.stringify({ version: 99, scopes: {} });
+    const future = JSON.stringify({ scopes: {}, version: 99 });
     window.localStorage.setItem(EXPANDED_TASKS_STORAGE_KEY, future);
     storeExpandedTasks("all", new Set(["T1"]), new Set(["T1"]));
     expect(window.localStorage.getItem(EXPANDED_TASKS_STORAGE_KEY)).toBe(future);

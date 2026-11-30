@@ -134,8 +134,9 @@ const TasksAppShellContent = ({ subPath: requestedSubPath }: PluginNavPanelProps
     }, []),
   );
   useShortcuts({
-    "panel.newTask": () => setNewTaskOpen(true),
+    "detail.back": route.kind === "task" ? backFromTask : null,
     "panel.help": () => setHelpOpen(true),
+    "panel.newTask": () => setNewTaskOpen(true),
     "panel.toggleView":
       route.kind === "project" && boardUsable
         ? () =>
@@ -144,7 +145,6 @@ const TasksAppShellContent = ({ subPath: requestedSubPath }: PluginNavPanelProps
               view: route.view === "board" ? "list" : "board",
             })
         : null,
-    "detail.back": route.kind === "task" ? backFromTask : null,
   });
 
   const handleGo = navigation.go;

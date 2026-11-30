@@ -11,14 +11,14 @@ async function setup(page: Page) {
   registerTasksApi(bb, store);
   const db = bb.storage.database();
   const alpha = store.tasks.createProject({
+    color: "#a89bc8",
     name: "Developer tools",
     prefix: "DEV",
-    color: "#a89bc8",
   });
   const beta = store.tasks.createProject({
+    color: "#a89bc8",
     name: "Research and development experiments with a long project name",
     prefix: "LAB",
-    color: "#a89bc8",
   });
   function task(
     projectId: string,
@@ -26,7 +26,7 @@ async function setup(page: Page) {
     hours: number,
     statuses: TaskStatus[] = ["in_progress", "done"],
   ) {
-    const task = store.tasks.createTask({ projectId, title, status: "todo", priority: "medium" });
+    const task = store.tasks.createTask({ priority: "medium", projectId, status: "todo", title });
     for (const status of statuses) {
       store.tasks.updateTask(task.id, { status });
     }
@@ -50,19 +50,19 @@ async function setup(page: Page) {
     const method =
       route.request().url().split("/").at(-1) ?? missingValue("Expected a non-null value");
     const input: unknown = route.request().postDataJSON();
-    calls.push({ method, input });
+    calls.push({ input, method });
     if (method === "updateTask" && refuseSave) {
       refuseSave = false;
-      await route.fulfill({ json: { ok: false, error: { message: "Synthetic save refusal" } } });
+      await route.fulfill({ json: { error: { message: "Synthetic save refusal" }, ok: false } });
       return;
     }
     try {
       await route.fulfill({ json: await harness.behavior.callRpc(method, input) });
     } catch (error) {
-      await route.fulfill({ status: 500, json: { error: String(error) } });
+      await route.fulfill({ json: { error: String(error) }, status: 500 });
     }
   });
-  return { harness, store, alpha, beta, slow, calls };
+  return { alpha, beta, calls, harness, slow, store };
 }
 
 test("production Stats uses persisted history, filters, disclosure and save-guarded detail Back", async ({
@@ -83,7 +83,7 @@ test("production Stats uses persisted history, filters, disclosure and save-guar
     );
     await page.getByRole("button", { name: "Hide tasks" }).click();
     await page.getByRole("combobox", { name: "Project" }).click();
-    await page.getByRole("option", { name: f.alpha.name, exact: true }).click();
+    await page.getByRole("option", { exact: true, name: f.alpha.name }).click();
     await expect(measures).toHaveText(["2h", "2h", "2"]);
     await expect(
       page.getByText("Only 2 tasks so far. Treat these numbers as an early indication."),
@@ -106,18 +106,18 @@ test("production Stats uses persisted history, filters, disclosure and save-guar
     expect(f.store.tasks.getTask(f.slow.id)?.description).toBe("Retained Stats navigation draft");
     expect(f.calls.filter((call) => call.method === "updateTask")).toEqual([
       {
+        input: { description: "Retained Stats navigation draft", taskId: f.slow.id },
         method: "updateTask",
-        input: { taskId: f.slow.id, description: "Retained Stats navigation draft" },
       },
       {
+        input: { description: "Retained Stats navigation draft", taskId: f.slow.id },
         method: "updateTask",
-        input: { taskId: f.slow.id, description: "Retained Stats navigation draft" },
       },
     ]);
     await page.getByRole("combobox", { name: "Project" }).click();
-    await page.getByRole("option", { name: "All projects", exact: true }).click();
+    await page.getByRole("option", { exact: true, name: "All projects" }).click();
     await expect(measures).toHaveText(["3h", "3h", "3"]);
-    await page.screenshot({ path: testInfo.outputPath("stats.png"), fullPage: true });
+    await page.screenshot({ fullPage: true, path: testInfo.outputPath("stats.png") });
   } finally {
     await f.harness.dispose();
   }
@@ -126,7 +126,7 @@ test("production Stats uses persisted history, filters, disclosure and save-guar
 test("standalone synthetic fixture needs no route interception and remains readable in a small panel", async ({
   page,
 }, testInfo) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ height: 844, width: 390 });
   await page.goto("/tests/stats.html?state=interrupted");
   await expect(page.locator(".stats-summary dd")).toHaveText(["1d 4h", "1d 7.6h", "10"]);
   await page.getByRole("button", { name: "Show tasks" }).click();
@@ -134,7 +134,7 @@ test("standalone synthetic fixture needs no route interception and remains reada
   expect(await page.locator("main").evaluate((main) => main.scrollWidth <= main.clientWidth)).toBe(
     true,
   );
-  await page.screenshot({ path: testInfo.outputPath("stats-small.png"), fullPage: true });
+  await page.screenshot({ fullPage: true, path: testInfo.outputPath("stats-small.png") });
   await page.goto("/tests/stats.html?state=empty");
   await expect(page.getByText("No duration data yet")).toBeVisible();
   await expect(page.locator(".stats-summary dd")).toHaveText(["No data", "No data", "0"]);

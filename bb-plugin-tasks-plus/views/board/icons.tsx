@@ -3,11 +3,11 @@ import { cn } from "@/lib/utils";
 
 const STATUS_CLASS: Record<TaskStatus, string> = {
   backlog: "text-muted-foreground",
-  todo: "text-muted-foreground",
+  canceled: "text-muted-foreground",
+  done: "text-success",
   in_progress: "text-attention",
   in_review: "text-timeline-accent",
-  done: "text-success",
-  canceled: "text-muted-foreground",
+  todo: "text-muted-foreground",
 };
 
 function statusArtwork(status: TaskStatus) {
@@ -83,8 +83,8 @@ export const StatusIcon = ({ status, className }: { status: TaskStatus; classNam
 
 const PRIORITY_LIT_BARS: Record<Exclude<TaskPriority, "urgent">, number> = {
   high: 3,
-  medium: 2,
   low: 1,
+  medium: 2,
   none: 0,
 };
 
@@ -111,9 +111,9 @@ export const PriorityIcon = ({
   }
   const lit = PRIORITY_LIT_BARS[priority];
   const bars = [
-    { x: 1.5, height: 5 },
-    { x: 5.5, height: 8 },
-    { x: 9.5, height: 11 },
+    { height: 5, x: 1.5 },
+    { height: 8, x: 5.5 },
+    { height: 11, x: 9.5 },
   ];
   return (
     <svg

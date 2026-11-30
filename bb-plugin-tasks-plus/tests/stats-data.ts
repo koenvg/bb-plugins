@@ -4,34 +4,34 @@ import { makeTask } from "../test-fixtures.js";
 
 export const statsProjects: Project[] = [
   {
+    color: "#a89bc8",
+    createdAt: "2026-01-01T00:00:00Z",
+    folderId: null,
     id: "01HZZZZZZZZZZZZZZZZZZZZZP1",
+    linkedBbProjectId: null,
     name: "Developer tools",
+    nextTaskNumber: 9,
     prefix: "DEV",
-    color: "#a89bc8",
-    nextTaskNumber: 9,
-    folderId: null,
-    linkedBbProjectId: null,
-    createdAt: "2026-01-01T00:00:00Z",
   },
   {
+    color: "#a89bc8",
+    createdAt: "2026-01-01T00:00:00Z",
+    folderId: null,
     id: "01HZZZZZZZZZZZZZZZZZZZZZP2",
-    name: "Website",
-    prefix: "WEB",
-    color: "#a89bc8",
-    nextTaskNumber: 9,
-    folderId: null,
     linkedBbProjectId: null,
-    createdAt: "2026-01-01T00:00:00Z",
+    name: "Website",
+    nextTaskNumber: 9,
+    prefix: "WEB",
   },
   {
-    id: "01HZZZZZZZZZZZZZZZZZZZZZP3",
-    name: "Research and development experiments",
-    prefix: "LAB",
     color: "#a89bc8",
-    nextTaskNumber: 9,
-    folderId: null,
-    linkedBbProjectId: null,
     createdAt: "2026-01-01T00:00:00Z",
+    folderId: null,
+    id: "01HZZZZZZZZZZZZZZZZZZZZZP3",
+    linkedBbProjectId: null,
+    name: "Research and development experiments",
+    nextTaskNumber: 9,
+    prefix: "LAB",
   },
 ];
 
@@ -53,17 +53,17 @@ export const statsInputs: StatsTaskInput[] = (
   return {
     id: `01HZZZZZZZZZZZZZZZZZZZ${String(index).padStart(4, "0")}`,
     key: `${project.prefix}-${index + 1}`,
-    title,
-    projectId: project.id,
     priority,
+    projectId: project.id,
     status: "done",
+    title,
     transitions: [
-      { id: 1, fromStatus: "todo", toStatus: "in_progress", changedAt: "2026-01-01T00:00:00.000Z" },
+      { changedAt: "2026-01-01T00:00:00.000Z", fromStatus: "todo", id: 1, toStatus: "in_progress" },
       {
-        id: 2,
-        fromStatus: "in_progress",
-        toStatus: "done",
         changedAt: new Date(Date.parse("2026-01-01T00:00:00Z") + hours * 3600000).toISOString(),
+        fromStatus: "in_progress",
+        id: 2,
+        toStatus: "done",
       },
     ],
   };
@@ -76,14 +76,14 @@ export const interruptedInputs: StatsTaskInput[] = [
     key: "DEV-11",
     title: "Move task attachments into the detail panel",
     transitions: [
-      { id: 1, fromStatus: "todo", toStatus: "in_progress", changedAt: "2026-01-01T00:00:00.000Z" },
+      { changedAt: "2026-01-01T00:00:00.000Z", fromStatus: "todo", id: 1, toStatus: "in_progress" },
       {
-        id: 2,
-        fromStatus: "in_progress",
-        toStatus: "backlog",
         changedAt: "2026-01-02T00:00:00.000Z",
+        fromStatus: "in_progress",
+        id: 2,
+        toStatus: "backlog",
       },
-      { id: 3, fromStatus: "backlog", toStatus: "done", changedAt: "2026-01-08T08:00:00.000Z" },
+      { changedAt: "2026-01-08T08:00:00.000Z", fromStatus: "backlog", id: 3, toStatus: "done" },
     ],
   },
 ];
@@ -92,21 +92,21 @@ export const canceledInput: StatsTaskInput = {
   ...requireFixture(statsInputs[0], "statsInputs[0]"),
   id: "01HZZZZZZZZZZZZZZZZZZZ0101",
   key: "DEV-12",
-  title: "Canceled task",
   status: "canceled",
+  title: "Canceled task",
 };
 
 export function statsDetailTasks(inputs = statsInputs) {
   return inputs.map((input, index) =>
     makeTask({
+      description: "Synthetic Stats fixture task.",
       id: input.id,
       key: input.key,
-      title: input.title,
-      projectId: input.projectId,
-      priority: input.priority,
       number: index + 1,
-      description: "Synthetic Stats fixture task.",
+      priority: input.priority,
+      projectId: input.projectId,
       status: input.status,
+      title: input.title,
     }),
   );
 }

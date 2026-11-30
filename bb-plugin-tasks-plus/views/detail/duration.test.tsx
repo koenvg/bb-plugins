@@ -6,11 +6,11 @@ import { TaskDurationStrip } from "./duration.js";
 
 afterEach(cleanup);
 const completed = {
-  kind: "completed",
-  startedAt: "2026-10-19T09:00:00Z",
   completedAt: "2026-10-21T17:00:00Z",
-  milliseconds: 201_600_000,
   interrupted: false,
+  kind: "completed",
+  milliseconds: 201_600_000,
+  startedAt: "2026-10-19T09:00:00Z",
   statisticsEligible: true,
 } as const;
 
@@ -49,21 +49,21 @@ describe("task duration strip", () => {
 
   it.each<TaskDurationResult>([
     {
+      interrupted: true,
       kind: "unfinished",
       startedAt: completed.startedAt,
-      interrupted: true,
       statisticsEligible: false,
     },
     {
+      interrupted: true,
       kind: "unavailable",
       reason: "missing-completion",
-      interrupted: true,
       statisticsEligible: false,
     },
     {
+      interrupted: true,
       kind: "excluded",
       reason: "canceled",
-      interrupted: true,
       statisticsEligible: false,
     },
   ])("keeps the interruption flag on nonnumeric %j results", (duration) => {
@@ -75,24 +75,24 @@ describe("task duration strip", () => {
   it.each<[TaskDurationResult, string, string]>([
     [
       {
+        interrupted: false,
         kind: "unfinished",
         startedAt: completed.startedAt,
-        interrupted: false,
         statisticsEligible: false,
       },
       "Not completed",
       "Shown when the task is done. No live timer.",
     ],
     [
-      { kind: "excluded", reason: "canceled", interrupted: false, statisticsEligible: false },
+      { interrupted: false, kind: "excluded", reason: "canceled", statisticsEligible: false },
       "Excluded",
       "Canceled tasks have no duration and are excluded from median and average.",
     ],
     [
       {
+        interrupted: false,
         kind: "unavailable",
         reason: "missing-start",
-        interrupted: false,
         statisticsEligible: false,
       },
       "Duration unavailable",
@@ -100,9 +100,9 @@ describe("task duration strip", () => {
     ],
     [
       {
+        interrupted: false,
         kind: "unavailable",
         reason: "missing-completion",
-        interrupted: false,
         statisticsEligible: false,
       },
       "Duration unavailable",
@@ -110,9 +110,9 @@ describe("task duration strip", () => {
     ],
     [
       {
+        interrupted: false,
         kind: "unavailable",
         reason: "invalid-timestamp",
-        interrupted: false,
         statisticsEligible: false,
       },
       "Duration unavailable",

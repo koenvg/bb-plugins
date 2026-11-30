@@ -58,7 +58,7 @@ export function createBrowsePreference(key: string, storage: StorageAccess) {
         lastRaw = target.getItem(key);
         const version = parseDocument(lastRaw)?.version;
         if (!(typeof version === "number" && version > VERSION)) {
-          const raw = JSON.stringify({ version: VERSION, scope });
+          const raw = JSON.stringify({ scope, version: VERSION });
           target.setItem(key, raw);
           lastRaw = raw;
         }

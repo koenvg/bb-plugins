@@ -62,9 +62,9 @@ describe("host-controlled Ticket presentation", () => {
   it("retains project filters, sort, expansion and list scroll across host tab closure and resize", async () => {
     const resize = observePanel();
     storeListPreference(`project:${project.id}`, {
-      filters: { statuses: ["todo"], priorities: [], labelNames: [] },
-      sort: "priority",
       collapsedStatuses: [],
+      filters: { labelNames: [], priorities: [], statuses: ["todo"] },
+      sort: "priority",
     });
     const child = {
       ...(tasks[2] ?? missingValue("Expected tasks[2]")),
@@ -72,11 +72,11 @@ describe("host-controlled Ticket presentation", () => {
     };
     const path = `${project.id}?view=list&task=TSK-3`;
     const slot = setup(`${project.id}?view=list`, {
-      listTasks: (raw) => ({
-        tasks: rpcInput(raw).parentTaskId ? [child] : [tasks[0], tasks[1], child],
-        nextCursor: null,
-      }),
       getTaskByKey: () => ({ task: child }),
+      listTasks: (raw) => ({
+        nextCursor: null,
+        tasks: rpcInput(raw).parentTaskId ? [child] : [tasks[0], tasks[1], child],
+      }),
     });
     await slot.findByRole("button", { name: "Collapse subtasks of TSK-1" });
     fireEvent.click(slot.getByRole("button", { name: "Collapse subtasks of TSK-1" }));
@@ -161,7 +161,7 @@ describe("host-controlled Ticket presentation", () => {
       Promise.try(() =>
         saved.resolve({
           ok: true,
-          task: { ...tasks[0], title: "Unblurred A", description: "Description draft" },
+          task: { ...tasks[0], description: "Description draft", title: "Unblurred A" },
         }),
       ),
     );
@@ -185,8 +185,8 @@ describe("host-controlled Ticket presentation", () => {
       slot.inspection.rpcCalls.filter((c) => c.method === "updateTask").map((c) => c.input),
     ).toEqual([
       {
-        taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id,
         description: "Save before changing tickets",
+        taskId: (tasks[0] ?? missingValue("Expected tasks[0]")).id,
       },
     ]);
   });

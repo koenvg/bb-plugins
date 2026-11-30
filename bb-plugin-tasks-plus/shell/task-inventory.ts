@@ -15,10 +15,10 @@ export function createTaskInventory<T>(
 ) {
   let epoch = readEpoch();
   let snapshot: InventorySnapshot<T> = {
+    current: false,
     data: initial,
     error: null,
     isLoading: true,
-    current: false,
   };
   let pending: Promise<void> | undefined;
   let revision = 0;
@@ -32,7 +32,7 @@ export function createTaskInventory<T>(
     epoch = readEpoch();
     revision += 1;
     pending = undefined;
-    snapshot = { ...snapshot, current: false, isLoading: true, error: null };
+    snapshot = { ...snapshot, current: false, error: null, isLoading: true };
     if (emit) {
       notify();
     }
@@ -54,14 +54,14 @@ export function createTaskInventory<T>(
     const token = (revision += 1);
     const requestEpoch = epoch;
     const canPublish = () => !disposed && token === revision && requestEpoch === readEpoch();
-    snapshot = { ...snapshot, isLoading: true, error: null };
+    snapshot = { ...snapshot, error: null, isLoading: true };
     pending = Promise.resolve()
       .then(fetch)
       .then(
         (data) => {
           if (canPublish()) {
             onCurrent?.(data);
-            snapshot = { data, error: null, isLoading: false, current: true };
+            snapshot = { current: true, data, error: null, isLoading: false };
             notify();
           }
           return;
@@ -70,9 +70,9 @@ export function createTaskInventory<T>(
           if (canPublish()) {
             snapshot = {
               ...snapshot,
+              current: false,
               error: errorMessage(inventoryError),
               isLoading: false,
-              current: false,
             };
             notify();
           }
@@ -87,9 +87,16 @@ export function createTaskInventory<T>(
     return pending;
   }
   return {
-    read,
-    load,
+    dispose() {
+      disposed = true;
+      revision += 1;
+      pending = undefined;
+      listeners.clear();
+      snapshot = { current: false, data: undefined, error: null, isLoading: true };
+    },
     invalidate,
+    load,
+    read,
     // Identify reads at their owner, including ones started before React renders.
     readRevision: () => revision,
     subscribe(listener: () => void) {
@@ -97,13 +104,6 @@ export function createTaskInventory<T>(
       return () => {
         listeners.delete(listener);
       };
-    },
-    dispose() {
-      disposed = true;
-      revision += 1;
-      pending = undefined;
-      listeners.clear();
-      snapshot = { data: undefined, error: null, isLoading: true, current: false };
     },
   };
 }

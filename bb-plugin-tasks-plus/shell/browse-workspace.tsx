@@ -39,8 +39,8 @@ export const BrowseWorkspace = ({
   }
   const [order, setOrder] = useState<VisibleTaskOrder & { scope: string }>({
     keys: [],
-    settled: false,
     scope: "",
+    settled: false,
   });
   const previews = useTaskPreviews();
   const scope = route.kind === "project" ? route.projectId : route.kind;
@@ -71,7 +71,7 @@ export const BrowseWorkspace = ({
     latestNoProjects.current = noProjects;
   }, [noProjects]);
   const listRef = useRef<HTMLElement>(null);
-  const listShortcutOwner = useMemo(() => ({ rootRef: listRef, allowUnfocused: true }), []);
+  const listShortcutOwner = useMemo(() => ({ allowUnfocused: true, rootRef: listRef }), []);
   const detailRef = useRef<HTMLElement>(null);
   const canRestoreSectionFocus = useCallback(() => {
     const list = listRef.current;
@@ -91,10 +91,10 @@ export const BrowseWorkspace = ({
   const [returnFocusRevision, setReturnFocusRevision] = useState(0);
   const lastReturnedFocus = useRef(0);
   // List and detail can confirm the same removal in one refresh.
-  const clearing = useRef({ selectedKey, pending: false });
+  const clearing = useRef({ pending: false, selectedKey });
   useLayoutEffect(() => {
     if (clearing.current.selectedKey !== selectedKey) {
-      clearing.current = { selectedKey, pending: false };
+      clearing.current = { pending: false, selectedKey };
     }
   }, [selectedKey]);
 
@@ -106,11 +106,11 @@ export const BrowseWorkspace = ({
       }
       origin.pending = taskKey === null;
       navigate.toPluginPanel(PANEL_PATH, {
+        replace: true,
         subPath: tasksRouteToSubPath({
           ...route,
           taskKey: taskKey ?? undefined,
         }),
-        replace: true,
       });
     },
     [navigate, route],
@@ -204,7 +204,7 @@ export const BrowseWorkspace = ({
     revealedSelection.current = selectedKey;
   }, [selectedKey, openTicket]);
   const unavailableContext = useMemo(
-    () => (noProjects && selectedKey ? { selectedKey, contextRevision } : null),
+    () => (noProjects && selectedKey ? { contextRevision, selectedKey } : null),
     [noProjects, selectedKey, contextRevision],
   );
   useEffect(() => {
@@ -236,12 +236,12 @@ export const BrowseWorkspace = ({
       setPaneUnavailable(false);
     });
   const paging = useBrowseShortcuts({
-    selectedKey,
-    order,
-    listRef,
-    detailRef,
-    requestSelection,
     back: backToList,
+    detailRef,
+    listRef,
+    order,
+    requestSelection,
+    selectedKey,
   });
   useLayoutEffect(() => {
     const list = listRef.current;

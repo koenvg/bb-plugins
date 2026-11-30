@@ -17,8 +17,8 @@ const ULID_C = "01ARZ3NDEKTSV4RRFFQ69G5FAC";
 
 function task(overrides: Partial<Task> & Pick<Task, "id" | "status">): Task {
   return makeTask({
-    projectId: ULID_A,
     createdAt: "2026-07-01T00:00:00.000Z",
+    projectId: ULID_A,
     updatedAt: "2026-07-01T00:00:00.000Z",
     ...overrides,
   });
@@ -42,9 +42,9 @@ describe("groupTasksByStatus", () => {
 
 describe("buildListTree", () => {
   const parent = task({ id: "P1", status: "todo" });
-  const doneChild = task({ id: "C1", status: "done", parentTaskId: "P1" });
-  const openChild = task({ id: "C2", status: "todo", parentTaskId: "P1" });
-  const blockedChild = task({ id: "C3", status: "todo", parentTaskId: "P1" });
+  const doneChild = task({ id: "C1", parentTaskId: "P1", status: "done" });
+  const openChild = task({ id: "C2", parentTaskId: "P1", status: "todo" });
+  const blockedChild = task({ id: "C3", parentTaskId: "P1", status: "todo" });
   const other = task({ id: "P2", status: "todo" });
   const scope = [parent, doneChild, openChild, blockedChild, other];
 
@@ -52,8 +52,8 @@ describe("buildListTree", () => {
     const tree = buildListTree(scope, scope, false);
     expect(tree.map((entry) => entry.task.id)).toEqual(["P1", "P2"]);
     expect(tree[0]).toMatchObject({
-      dimmed: false,
       autoExpand: false,
+      dimmed: false,
       subDone: 1,
       subTotal: 3,
     });
@@ -65,11 +65,11 @@ describe("buildListTree", () => {
     const tree = buildListTree([blockedChild], scope, true);
     expect(tree).toHaveLength(1);
     expect(tree[0]).toMatchObject({
-      task: parent,
-      dimmed: true,
       autoExpand: true,
+      dimmed: true,
       subDone: 1,
       subTotal: 3,
+      task: parent,
     });
     expect(tree[0]?.children).toEqual([blockedChild]);
   });
@@ -78,9 +78,9 @@ describe("buildListTree", () => {
     const tree = buildListTree([parent], scope, true);
     expect(tree).toHaveLength(1);
     expect(tree[0]).toMatchObject({
-      dimmed: false,
       autoExpand: false,
       children: [],
+      dimmed: false,
       subDone: 1,
       subTotal: 3,
     });
@@ -101,15 +101,15 @@ describe("groupListTree", () => {
     const parent = task({ id: "P1", status: "in_progress" });
     const low = task({
       id: "C1",
-      status: "done",
-      priority: "low",
       parentTaskId: "P1",
+      priority: "low",
+      status: "done",
     });
     const urgent = task({
       id: "C2",
-      status: "todo",
-      priority: "urgent",
       parentTaskId: "P1",
+      priority: "urgent",
+      status: "todo",
     });
     const scope = [parent, low, urgent];
     const groups = groupListTree(buildListTree(scope, scope, false), "priority");
@@ -120,10 +120,10 @@ describe("groupListTree", () => {
 
 describe("label filter options", () => {
   const label = (id: string, projectId: string, name: string): Label => ({
-    id,
-    projectId,
-    name,
     color: "#5e6ad2",
+    id,
+    name,
+    projectId,
   });
 
   it("merges same-named labels across projects and resolves ids", () => {

@@ -62,13 +62,13 @@ it.skipIf(spawnSync("sqlite3", ["--version"]).status !== 0)(
           imported.prepare("SELECT name FROM sqlite_master WHERE name = 'comments'").all(),
         ).toEqual([]);
         expect(imported.prepare("SELECT * FROM attachments").get()).toMatchObject({
-          id,
-          task_id: "task-1",
-          file_name: "legacy.txt",
-          mime: "text/plain",
-          size_bytes: 6,
           blob_path: "blobs/legacy.txt",
           created_at: "created",
+          file_name: "legacy.txt",
+          id,
+          mime: "text/plain",
+          size_bytes: 6,
+          task_id: "task-1",
         });
         expect(
           imported.prepare("SELECT MAX(version) AS version FROM schema_version").get(),
@@ -86,8 +86,8 @@ it.skipIf(spawnSync("sqlite3", ["--version"]).status !== 0)(
         ).toBe(`![image](${oldUrl})`);
         expect(original.prepare("SELECT body FROM comments").pluck().get()).toBe(`See ${oldUrl}`);
         expect(original.prepare("SELECT task_id, comment_id FROM attachments").get()).toEqual({
-          task_id: null,
           comment_id: "comment",
+          task_id: null,
         });
       } finally {
         original.close();
@@ -99,7 +99,7 @@ it.skipIf(spawnSync("sqlite3", ["--version"]).status !== 0)(
       expect(readFileSync(join(to, "data.db"))).toEqual(targetBefore);
       expect(readFileSync(join(to, "blobs/legacy.txt"), "utf8")).toBe("legacy");
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { force: true, recursive: true });
     }
   },
 );

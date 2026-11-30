@@ -7,33 +7,33 @@ import { registerLifecycle, THREAD_STATUS_RECONCILE_INTERVAL_MS } from ".";
 type Thread = ReturnType<typeof makeThreadResponse>;
 function deferred<T>() {
   const { promise, resolve, reject } = Promise.withResolvers<T>();
-  return { promise, resolve, reject };
+  return { promise, reject, resolve };
 }
 function fixture(get: () => Promise<Thread>, liveStatus: "idle" | "working" | "failed" = "idle") {
   const host = createFakePluginHost({ pluginId: "tasks", sdk: { threads: { get } } });
   const store = createStore(host.bb);
-  const project = store.tasks.createProject({ name: "Background", prefix: "BKG", color: "blue" });
+  const project = store.tasks.createProject({ color: "blue", name: "Background", prefix: "BKG" });
   const task = store.tasks.createTask({
     projectId: project.id,
-    title: "Background activity",
     status: "in_review",
+    title: "Background activity",
   });
   const attached = store.tasks.upsertTaskThread({
+    liveStatus,
+    presetName: "Worker",
     taskId: task.id,
     threadId: "thr_worker",
     title: "Worker",
-    presetName: "Worker",
-    liveStatus,
   });
   registerTasksApi(host.bb, store);
   const status = async () =>
     tasksRpcContract.listTaskThreads.output
       .parse(await host.harness.behavior.callRpc("listTaskThreads", { taskId: task.id }))
       .taskThreads.map((thread) => thread.liveStatus);
-  return { ...host, store, task, attached, status };
+  return { ...host, attached, status, store, task };
 }
 const snapshot = (activeBackgroundAgentCount: number) =>
-  makeThreadResponse({ id: "thr_worker", status: "idle", activeBackgroundAgentCount });
+  makeThreadResponse({ activeBackgroundAgentCount, id: "thr_worker", status: "idle" });
 
 describe("background-only lifecycle", () => {
   it("publishes only execution transitions for idle counts 0, 1, 2, 1, 0 without SDK refetches", async () => {
@@ -44,8 +44,8 @@ describe("background-only lifecycle", () => {
       const signalCounts: number[] = [];
       await Array.fromAsync([0, 1, 2, 1, 0], async (count) => {
         await f.harness.behavior.emitThreadEvent("experimental_thread.events", {
-          thread: snapshot(count),
           sequence: 7,
+          thread: snapshot(count),
         });
         statuses.push(await f.status());
         signalCounts.push(f.harness.realtimeSignals.length);
@@ -68,30 +68,30 @@ describe("background-only lifecycle", () => {
     try {
       await registerLifecycle(f.bb, f.store);
       await f.harness.behavior.emitThreadEvent("thread.idle", {
-        thread: snapshot(1),
         lastAssistantText: null,
+        thread: snapshot(1),
       });
       expect(await f.status()).toEqual(["working"]);
       await f.harness.behavior.emitThreadEvent("experimental_thread.events", {
+        sequence: 8,
         thread: makeThreadResponse({
+          activeBackgroundAgentCount: 2,
           id: "thr_worker",
           status: "error",
-          activeBackgroundAgentCount: 2,
         }),
-        sequence: 8,
       });
       expect(await f.status()).toEqual(["failed"]);
       await f.harness.behavior.emitThreadEvent("experimental_thread.events", {
-        thread: snapshot(1),
         sequence: 8,
+        thread: snapshot(1),
       });
       expect(await f.status()).toEqual(["working"]);
       await f.harness.behavior.emitThreadEvent("thread.deleted", {
-        thread: makeThreadResponse({ id: "thr_worker", deletedAt: 1 }),
+        thread: makeThreadResponse({ deletedAt: 1, id: "thr_worker" }),
       });
       await f.harness.behavior.emitThreadEvent("experimental_thread.events", {
-        thread: snapshot(1),
         sequence: 9,
+        thread: snapshot(1),
       });
       expect(await f.status()).toEqual(["completed"]);
       expect(f.harness.realtimeSignals).toEqual(
@@ -147,12 +147,12 @@ for (const phase of ["startup", "sweep"] as const) {
           await started.promise;
           if (kind === "deletion") {
             await f.harness.behavior.emitThreadEvent("thread.deleted", {
-              thread: makeThreadResponse({ id: "thr_worker", deletedAt: 1 }),
+              thread: makeThreadResponse({ deletedAt: 1, id: "thr_worker" }),
             });
           } else {
             await f.harness.behavior.emitThreadEvent("experimental_thread.events", {
-              thread: snapshot(count),
               sequence: 10,
+              thread: snapshot(count),
             });
           }
           if (missing) {
@@ -194,11 +194,11 @@ it.each(["replacement", "completed"] as const)(
       if (outcome === "replacement") {
         f.store.tasks.deleteTaskThread(f.attached.id);
         const replacement = f.store.tasks.upsertTaskThread({
+          liveStatus: "starting",
+          presetName: "Worker",
           taskId: f.task.id,
           threadId: "thr_worker",
           title: "Replacement",
-          presetName: "Worker",
-          liveStatus: "starting",
         });
         expect(replacement.id).not.toBe(f.attached.id);
       } else {
@@ -229,8 +229,8 @@ it("suppresses writes and publications from reads and events after disposal", as
   pending.resolve(makeThreadResponse({ id: "thr_worker", status: "error" }));
   await startup;
   await f.harness.behavior.emitThreadEvent("experimental_thread.events", {
-    thread: snapshot(0),
     sequence: 11,
+    thread: snapshot(0),
   });
   expect(update.mock.calls).toEqual([]);
   expect(f.harness.realtimeSignals).toEqual([

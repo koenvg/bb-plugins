@@ -9,14 +9,14 @@ import type { Task, TaskDependencyRef } from "../../shared/contract.js";
 import { makeTask, rpcInput } from "../../test-fixtures.js";
 
 window.matchMedia ??= (query: string) => ({
+  addEventListener: () => {},
+  addListener: () => {},
+  dispatchEvent: () => false,
   matches: false,
   media: query,
   onchange: null,
-  addListener: () => {},
-  removeListener: () => {},
-  addEventListener: () => {},
   removeEventListener: () => {},
-  dispatchEvent: () => false,
+  removeListener: () => {},
 });
 window.ResizeObserver ??= class {
   observe() {}
@@ -34,11 +34,11 @@ const PROJECT_ID = "01HZZZZZZZZZZZZZZZZZZZZZP1";
 function task(number: number, overrides: Partial<Task> = {}): Task {
   return makeTask({
     id: `01HZZZZZZZZZZZZZZZZZZZZZT${number}`,
-    projectId: PROJECT_ID,
-    number,
     key: `ABC-${number}`,
-    title: `Task ${number}`,
+    number,
     position: number,
+    projectId: PROJECT_ID,
+    title: `Task ${number}`,
     ...overrides,
   });
 }
@@ -47,8 +47,8 @@ function ref(number: number, status: Task["status"]): TaskDependencyRef {
   return {
     id: `01HZZZZZZZZZZZZZZZZZZZZZT${number}`,
     key: `ABC-${number}`,
-    title: `Task ${number}`,
     status,
+    title: `Task ${number}`,
   };
 }
 
@@ -61,6 +61,38 @@ function renderParent(
     app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
     { subPath: "task/ABC-1" },
     {
+      rpc: {
+        ...(createTask ? { createTask } : {}),
+        getTaskByKey: () => ({ task: parent }),
+        listAttachments: () => ({ attachments: [] }),
+        listFolders: () => ({ folders: [] }),
+        listLabels: () => ({ labels: [] }),
+        listPresets: () => ({ presets: [] }),
+        listProjects: () => ({
+          projects: [
+            {
+              color: "blue",
+              createdAt: "2026-07-15T00:00:00.000Z",
+              folderId: null,
+              id: PROJECT_ID,
+              linkedBbProjectId: null,
+              name: "ABC project",
+              nextTaskNumber: 10,
+              prefix: "ABC",
+            },
+          ],
+        }),
+        listTaskPullRequests: () => ({
+          pullRequests: [],
+          unavailableThreadIds: [],
+        }),
+        listTaskThreads: () => ({ taskThreads: [] }),
+        listTasks: (raw) =>
+          rpcInput(raw).parentTaskId
+            ? { nextCursor: null, tasks: subtasks() }
+            : { nextCursor: null, tasks: [parent] },
+        sidebarSummary: () => ({ projects: [] }),
+      },
       sdk: {
         threads: {
           get: (input) =>
@@ -69,38 +101,6 @@ function renderParent(
               input,
             ),
         },
-      },
-      rpc: {
-        listProjects: () => ({
-          projects: [
-            {
-              id: PROJECT_ID,
-              name: "ABC project",
-              prefix: "ABC",
-              nextTaskNumber: 10,
-              color: "blue",
-              folderId: null,
-              linkedBbProjectId: null,
-              createdAt: "2026-07-15T00:00:00.000Z",
-            },
-          ],
-        }),
-        ...(createTask ? { createTask } : {}),
-        listFolders: () => ({ folders: [] }),
-        listPresets: () => ({ presets: [] }),
-        sidebarSummary: () => ({ projects: [] }),
-        getTaskByKey: () => ({ task: parent }),
-        listTasks: (raw) =>
-          rpcInput(raw).parentTaskId
-            ? { tasks: subtasks(), nextCursor: null }
-            : { tasks: [parent], nextCursor: null },
-        listLabels: () => ({ labels: [] }),
-        listAttachments: () => ({ attachments: [] }),
-        listTaskThreads: () => ({ taskThreads: [] }),
-        listTaskPullRequests: () => ({
-          pullRequests: [],
-          unavailableThreadIds: [],
-        }),
       },
     },
   );
@@ -113,15 +113,15 @@ async function subtaskRow(slot: ReturnType<typeof renderParent>, key: string) {
 }
 
 const blockedSubtask = task(2, {
-  parentTaskId: task(1).id,
+  blocked: true,
   blockedBy: [ref(7, "todo")],
   openBlockerCount: 1,
-  blocked: true,
+  parentTaskId: task(1).id,
 });
 const blockingSubtask = task(3, {
-  parentTaskId: task(1).id,
   blocks: [ref(8, "todo"), ref(9, "in_progress")],
   openBlockedCount: 2,
+  parentTaskId: task(1).id,
 });
 const plainSubtask = task(4, { parentTaskId: task(1).id });
 
@@ -131,15 +131,15 @@ describe("sub-task rows in the parent detail view", () => {
     try {
       const store = createStore(host.bb);
       store.tasks.createProject({
+        color: "blue",
         id: PROJECT_ID,
         name: "ABC project",
         prefix: "ABC",
-        color: "blue",
       });
       const parent = store.tasks.createTask({
+        createdByThreadId: "thr_open_creator",
         projectId: PROJECT_ID,
         title: "Attributed parent",
-        createdByThreadId: "thr_open_creator",
       });
       registerTasksApi(host.bb, store);
       const calls: Record<string, unknown>[] = [];
@@ -163,10 +163,10 @@ describe("sub-task rows in the parent detail view", () => {
       expect(calls[0]?.createdByThreadId ?? null).toBeNull();
       expect(store.tasks.listSubtasks(parent.id)).toMatchObject([
         {
-          title: "Independent child",
-          status: "todo",
-          parentTaskId: parent.id,
           createdByThreadId: null,
+          parentTaskId: parent.id,
+          status: "todo",
+          title: "Independent child",
         },
       ]);
       expect(store.tasks.getTask(parent.id)?.createdByThreadId).toBe("thr_open_creator");
@@ -179,10 +179,10 @@ describe("sub-task rows in the parent detail view", () => {
     const slot = renderParent(() => [
       {
         ...blockedSubtask,
-        createdByThreadId: "thr_creator",
-        openBlockerCount: 1,
         blocks: [ref(8, "todo")],
+        createdByThreadId: "thr_creator",
         openBlockedCount: 1,
+        openBlockerCount: 1,
       },
     ]);
     const row = await subtaskRow(slot, "ABC-2");
@@ -194,8 +194,8 @@ describe("sub-task rows in the parent detail view", () => {
     await waitFor(() =>
       expect(slot.inspection.navigateCalls).toContainEqual({
         method: "toPluginPanel",
-        path: "tasks",
         options: { subPath: "task/ABC-2" },
+        path: "tasks",
       }),
     );
     expect(slot.inspection.sdkCalls.filter((call) => call.method === "threads.get")).toEqual([]);
@@ -219,13 +219,13 @@ describe("sub-task rows in the parent detail view", () => {
 
     current = {
       ...blockedSubtask,
+      blocked: false,
       blockedBy: [ref(7, "done")],
       openBlockerCount: 0,
-      blocked: false,
     };
     await slot.emitRealtime("tasks:changed", {
-      taskId: ref(7, "done").id,
       projectId: PROJECT_ID,
+      taskId: ref(7, "done").id,
     });
 
     await waitFor(async () => {

@@ -54,8 +54,8 @@ function searchTasks(
 
   return rows.map((row) => ({
     id: row.id,
-    title: `${row.key} · ${row.title}`,
     subtitle: `${row.project_name} · ${displayName(row.status)}`,
+    title: `${row.key} · ${row.title}`,
   }));
 }
 
@@ -81,11 +81,11 @@ export function registerMentions(bb: BbPluginApi, store: TasksApiStore): void {
   bb.ui.registerMentionProvider({
     id: "task",
     label: "Tasks",
-    search({ query, projectId }) {
-      return searchTasks(database, query, projectId);
-    },
     resolve(itemId) {
       return { context: buildTaskContext(store, itemId) };
+    },
+    search({ query, projectId }) {
+      return searchTasks(database, query, projectId);
     },
   });
 }

@@ -18,17 +18,17 @@ registerWorkspaceTestLifecycle();
 
 function saveLabelFilter(scope: "all" | "active") {
   storeListPreference(scope, {
-    filters: { statuses: [], priorities: [], labelNames: ["frontend"] },
-    sort: "manual",
     collapsedStatuses: [],
+    filters: { labelNames: ["frontend"], priorities: [], statuses: [] },
+    sort: "manual",
   });
 }
 const label = {
-  id: "01HZZZZZZZZZZZZZZZZZZZZZL1",
-  projectId: project.id,
-  name: "frontend",
   color: "blue",
   createdAt: project.createdAt,
+  id: "01HZZZZZZZZZZZZZZZZZZZZZL1",
+  name: "frontend",
+  projectId: project.id,
 };
 const selected = { ...(tasks[0] ?? missingValue("Expected tasks[0]")), labelIds: [label.id] };
 
@@ -62,16 +62,16 @@ describe("initial label-filtered browse selection", () => {
       const labels = deferred<unknown>();
       const matches = deferred<unknown>();
       const slot = setup(`${scope}?task=TSK-1`, {
-        listProjects: () => projects.promise,
+        getTaskByKey: () => ({ task: selected }),
         listLabels: (raw) =>
           rpcInput(raw).projectId === project.id ? labels.promise : { labels: [] },
+        listProjects: () => projects.promise,
         listTasks: (raw) => {
           const ids = rpcInput(raw).labelIds as string[] | undefined;
           return ids?.includes(label.id)
             ? matches.promise
-            : { tasks: matchedTasks(raw), nextCursor: null };
+            : { nextCursor: null, tasks: matchedTasks(raw) };
         },
-        getTaskByKey: () => ({ task: selected }),
       });
       await waitFor(() =>
         expect(
@@ -104,7 +104,7 @@ describe("initial label-filtered browse selection", () => {
       );
       expect(slot.inspection.navigateCalls).toEqual([]);
       expect(slot.queryByRole("textbox", { name: "Task title" })).toBeNull();
-      await act(() => Promise.try(() => matches.resolve({ tasks: [selected], nextCursor: null })));
+      await act(() => Promise.try(() => matches.resolve({ nextCursor: null, tasks: [selected] })));
       const byRole = await slot.findByRole("textbox", { name: "Task title" });
       expect(byRole).toHaveProperty("value", selected.title);
       expect(row(slot, 1).getAttribute("aria-current")).toBe("true");
@@ -118,15 +118,15 @@ describe("initial label-filtered browse selection", () => {
       saveLabelFilter(scope);
       let failed = true;
       const slot = setup(`${scope}?task=TSK-1`, {
+        getTaskByKey: () => ({ task: selected }),
+        listLabels: () => ({ labels: [label] }),
         listProjects: () => {
           if (failed) {
             throw new Error("Inventory unavailable");
           }
           return { projects: [project] };
         },
-        listLabels: () => ({ labels: [label] }),
-        listTasks: (raw) => ({ tasks: matchedTasks(raw), nextCursor: null }),
-        getTaskByKey: () => ({ task: selected }),
+        listTasks: (raw) => ({ nextCursor: null, tasks: matchedTasks(raw) }),
       });
       await waitFor(() =>
         expect(

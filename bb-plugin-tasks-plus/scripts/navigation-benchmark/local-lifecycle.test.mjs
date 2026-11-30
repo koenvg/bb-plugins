@@ -13,7 +13,7 @@ async function withOutput(run) {
   try {
     await run(join(root, "run"));
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { force: true, recursive: true });
   }
 }
 const json = async (output, name) => JSON.parse(await readFile(join(output, name), "utf8"));
@@ -28,19 +28,19 @@ function owned(state, failures = []) {
       }
     });
   Object.assign(state.resources, {
-    cdp: { detach: close("cdp") },
-    context: { close: close("context") },
+    backend: { calls: [{ method: "getTaskByKey" }], dispose: close("database") },
     browser: { close: close("browser") },
     browserServer: { close: close("browserServer") },
+    cdp: { detach: close("cdp") },
+    context: { close: close("context") },
     server: {
       close(closed) {
         calls.push("endpoint");
         closed();
       },
     },
-    backend: { calls: [{ method: "getTaskByKey" }], dispose: close("database") },
   });
-  state.ledger.browser = { pid: 123, endpoint: "owned-browser" };
+  state.ledger.browser = { endpoint: "owned-browser", pid: 123 };
   state.ledger.server = { endpoint: "owned-loopback" };
   state.ledger.database = "owned.sqlite";
   return calls;
@@ -51,12 +51,12 @@ test("rejected detach and context close do not skip owned closures or the durabl
     let calls;
     await assert.rejects(
       runLocalHarness({
-        output,
-        phase: "preview",
         execute: (state) =>
           Promise.try(() => {
             calls = owned(state, ["cdp", "context"]);
           }),
+        output,
+        phase: "preview",
       }),
       /cleanup or evidence failed/,
     );
@@ -82,16 +82,14 @@ test("capture/write failures retain the original error and still close every han
     let calls;
     await assert.rejects(
       runLocalHarness({
-        output,
-        phase: "profile",
         execute: async (state) => {
           calls = owned(state, ["cdp", "browserServer", "database"]);
           state.resources.page = {
-            isClosed: () => false,
             evaluate: () =>
               Promise.try(() => {
                 throw new Error("page unavailable");
               }),
+            isClosed: () => false,
             screenshot: () =>
               Promise.try(() => {
                 throw new Error("screenshot unavailable");
@@ -101,6 +99,8 @@ test("capture/write failures retain the original error and still close every han
           await writeFile(join(output, "browser-evidence.json"), "retained");
           throw original;
         },
+        output,
+        phase: "profile",
       }),
       (error) => error === original,
     );
@@ -121,22 +121,14 @@ function navigationPage({ failAt = 4, failure = "identity", closed = false } = {
   let listener;
   let armed;
   let movement = 0;
-  let identity = { rowKey: "BENCH-1", detailKey: "BENCH-1" };
+  let identity = { detailKey: "BENCH-1", rowKey: "BENCH-1" };
   const frames = [];
   const observations = [];
   const fixture = {
-    tasks: [2, 3].map((n) => ({ key: `BENCH-${n}`, title: `title ${n}`, marker: `marker ${n}` })),
     movements: ["BENCH-2", "BENCH-3"],
+    tasks: [2, 3].map((n) => ({ key: `BENCH-${n}`, marker: `marker ${n}`, title: `title ${n}` })),
   };
   const win = {
-    innerWidth: 1440,
-    innerHeight: 900,
-    performance: { now: () => time },
-    requestAnimationFrame: (onFrame) => frames.push(onFrame),
-    addEventListener: (_, onEvent) => {
-      listener = onEvent;
-    },
-    removeEventListener() {},
     PerformanceObserver: class {
       static supportedEntryTypes = ["longtask", "resource"];
       observe({ type }) {
@@ -144,38 +136,46 @@ function navigationPage({ failAt = 4, failure = "identity", closed = false } = {
         observations.push(this);
       }
       takeRecords() {
-        return [{ name: this.type, startTime: time, duration: 2 }];
+        return [{ duration: 2, name: this.type, startTime: time }];
       }
       disconnect() {}
     },
+    addEventListener: (_, onEvent) => {
+      listener = onEvent;
+    },
+    innerHeight: 900,
+    innerWidth: 1440,
+    performance: { now: () => time },
+    removeEventListener() {},
+    requestAnimationFrame: (onFrame) => frames.push(onFrame),
   };
   const lab = {
-    fixture,
-    read: () => identity,
-    qualification: {
-      settle() {},
-      ledger: {
-        inspect: (key) => ({ key, classification: "warm", current: true }),
-        qualify: (before) => ({ ...before }),
-        export: () => ({ requests: ["earlier", "failed"] }),
-      },
+    dispose() {
+      this.probe?.dispose();
     },
+    fixture,
+    qualification: {
+      ledger: {
+        export: () => ({ requests: ["earlier", "failed"] }),
+        inspect: (key) => ({ classification: "warm", current: true, key }),
+        qualify: (before) => ({ ...before }),
+      },
+      settle() {},
+    },
+    read: () => identity,
     startProbe(mode) {
       this.probe?.dispose();
-      this.probe = createProbe({ window: win, read: () => identity, mode });
+      this.probe = createProbe({ mode, read: () => identity, window: win });
       const arm = this.probe.arm;
       this.probe.arm = (sample) => {
         armed = sample;
         arm(sample);
       };
     },
-    dispose() {
-      this.probe?.dispose();
-    },
   };
   const evaluate = async (fn, arg) => {
     globalThis.window = { lab };
-    globalThis.document = { querySelectorAll: () => [], querySelector: () => null };
+    globalThis.document = { querySelector: () => null, querySelectorAll: () => [] };
     try {
       return await fn(arg);
     } finally {
@@ -184,21 +184,19 @@ function navigationPage({ failAt = 4, failure = "identity", closed = false } = {
     }
   };
   const page = {
-    isClosed: () => closed && movement === failAt,
     evaluate,
-    screenshot: async () => {},
-    locator: () => ({ focus: async () => {} }),
+    isClosed: () => closed && movement === failAt,
     keyboard: {
       press(key) {
         return Promise.try(() => {
           movement += 1;
           listener({ key, target: {} });
           identity = {
-            rowKey: armed.key,
             detailKey: armed.key,
             heading: armed.title,
             marker: armed.marker,
             rendered: true,
+            rowKey: armed.key,
             visible: true,
           };
           if (movement === failAt && failure === "timeout") {
@@ -214,13 +212,15 @@ function navigationPage({ failAt = 4, failure = "identity", closed = false } = {
         });
       },
     },
+    locator: () => ({ focus: async () => {} }),
+    screenshot: async () => {},
     async waitForFunction(fn, arg) {
       if (!(await evaluate(fn, arg))) {
         throw new Error("Driver timeout");
       }
     },
   };
-  return { page, fixture };
+  return { fixture, page };
 }
 
 for (const failure of ["identity", "timeout"]) {
@@ -228,8 +228,6 @@ for (const failure of ["identity", "timeout"]) {
     await withOutput(async (output) => {
       await assert.rejects(
         runLocalHarness({
-          output,
-          phase: "profile",
           execute: async (state) => {
             owned(state);
             const { page, fixture } = navigationPage({ failure });
@@ -253,8 +251,10 @@ for (const failure of ["identity", "timeout"]) {
                 });
               },
             }));
-            await measureLocalNavigation({ page, cdp, fixture, phase: "profile", ...state });
+            await measureLocalNavigation({ cdp, fixture, page, phase: "profile", ...state });
           },
+          output,
+          phase: "profile",
         }),
         failure === "identity" ? /Movement failed/ : /Driver timeout/,
       );
@@ -304,14 +304,14 @@ test("warmup failure retains earlier and failed samples without starting a measu
   await withOutput(async (output) => {
     await assert.rejects(
       runLocalHarness({
-        output,
-        phase: "latency",
         execute: async (state) => {
           owned(state);
           const { page, fixture } = navigationPage({ failAt: 2 });
           state.resources.page = page;
-          await measureLocalNavigation({ page, fixture, phase: "latency", ...state });
+          await measureLocalNavigation({ fixture, page, phase: "latency", ...state });
         },
+        output,
+        phase: "latency",
       }),
       /Movement failed/,
     );
@@ -332,14 +332,14 @@ test("page closure records unavailable captures but preserves driver history and
   await withOutput(async (output) => {
     await assert.rejects(
       runLocalHarness({
-        output,
-        phase: "latency",
         execute: async (state) => {
           owned(state, ["cdp"]);
-          const { page, fixture } = navigationPage({ failAt: 4, closed: true });
+          const { page, fixture } = navigationPage({ closed: true, failAt: 4 });
           state.resources.page = page;
-          await measureLocalNavigation({ page, fixture, phase: "latency", ...state });
+          await measureLocalNavigation({ fixture, page, phase: "latency", ...state });
         },
+        output,
+        phase: "latency",
       }),
       /Movement failed/,
     );
@@ -364,15 +364,15 @@ test("failure after a successful measurement never overwrites raw artifacts or r
   await withOutput(async (output) => {
     await assert.rejects(
       runLocalHarness({
-        output,
-        phase: "latency",
         execute: async (state) => {
           owned(state);
           const { page, fixture } = navigationPage({ failAt: 99 });
           state.resources.page = page;
-          await measureLocalNavigation({ page, fixture, phase: "latency", ...state });
+          await measureLocalNavigation({ fixture, page, phase: "latency", ...state });
           throw new Error("Later case failed");
         },
+        output,
+        phase: "latency",
       }),
       /Later case failed/,
     );
@@ -393,13 +393,13 @@ test("an endpoint close error does not skip database closure or ledger persisten
   await withOutput(async (output) => {
     await assert.rejects(
       runLocalHarness({
-        output,
-        phase: "preview",
         execute: (state) =>
           Promise.try(() => {
             owned(state);
             state.resources.server.close = (closed) => closed(new Error("endpoint rejected"));
           }),
+        output,
+        phase: "preview",
       }),
       /cleanup or evidence failed/,
     );
@@ -415,13 +415,13 @@ test("ledger write failure is reported only after all owned closures and prevent
     let calls;
     await assert.rejects(
       runLocalHarness({
-        output,
-        phase: "preview",
         execute: async (state) => {
           calls = owned(state);
           await rm(join(output, "ownership-ledger.json"));
           await mkdir(join(output, "ownership-ledger.json"));
         },
+        output,
+        phase: "preview",
       }),
       (error) => error.errors.some((cause) => cause.code === "EISDIR"),
     );
@@ -436,13 +436,13 @@ function latencyEvidence(state) {
   state.evidence.raw = {
     mode: "latency",
     samples: Array.from({ length: 30 }, () => ({
-      classification: "warm",
-      status: "presented",
-      key: "BENCH-2",
-      rowKey: "BENCH-2",
-      detailKey: "BENCH-2",
-      latencyMs: 20,
       blankMs: 0,
+      classification: "warm",
+      detailKey: "BENCH-2",
+      key: "BENCH-2",
+      latencyMs: 20,
+      rowKey: "BENCH-2",
+      status: "presented",
     })),
   };
 }
@@ -453,8 +453,6 @@ for (const obstruction of ["result", "ledger"]) {
       let calls;
       await assert.rejects(
         runLocalHarness({
-          output,
-          phase: "latency",
           execute: async (state) => {
             calls = owned(state);
             latencyEvidence(state);
@@ -465,6 +463,8 @@ for (const obstruction of ["result", "ledger"]) {
               join(output, obstruction === "ledger" ? "ownership-ledger.json" : "result.json"),
             );
           },
+          output,
+          phase: "latency",
         }),
         /cleanup or evidence failed/,
       );
@@ -498,13 +498,13 @@ for (const obstruction of ["result", "ledger"]) {
 test("successful terminal ledger commits ranking and the actual prepared result outcome", async () => {
   await withOutput(async (output) => {
     const returned = await runLocalHarness({
-      output,
-      phase: "latency",
       execute: (state) =>
         Promise.try(() => {
           owned(state);
           latencyEvidence(state);
         }),
+      output,
+      phase: "latency",
     });
     const ledger = await json(output, "ownership-ledger.json");
     const result = await json(output, "result.json");
@@ -524,14 +524,14 @@ test("late ledger failure preserves the original failure and adds outcomes witho
     const original = new Error("original execution failure");
     await assert.rejects(
       runLocalHarness({
-        output,
-        phase: "latency",
         execute: async (state) => {
           owned(state);
           await rm(join(output, "ownership-ledger.json"));
           await mkdir(join(output, "ownership-ledger.json"));
           throw original;
         },
+        output,
+        phase: "latency",
       }),
       (error) => error === original,
     );
@@ -549,18 +549,18 @@ test("late ledger failure preserves the original failure and adds outcomes witho
 test("a successful run writes completion only after exact cleanup and refuses output reuse", async () => {
   await withOutput(async (output) => {
     await runLocalHarness({
-      output,
-      phase: "preview",
       execute: (state) =>
         Promise.try(() => {
           owned(state);
         }),
+      output,
+      phase: "preview",
     });
     const result2 = await json(output, "result.json");
     assert.equal(result2.status, "prepared");
     const result3 = await json(output, "ownership-ledger.json");
     assert.equal(result3.status, "completed");
-    await assert.rejects(runLocalHarness({ output, phase: "preview", execute: async () => {} }), {
+    await assert.rejects(runLocalHarness({ execute: async () => {}, output, phase: "preview" }), {
       code: "EEXIST",
     });
   });

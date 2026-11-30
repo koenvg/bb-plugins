@@ -8,14 +8,14 @@ import { makeTask, rpcInput } from "../../test-fixtures.js";
 
 if (!window.matchMedia) {
   window.matchMedia = (query: string) => ({
+    addEventListener: () => {},
+    addListener: () => {},
+    dispatchEvent: () => false,
     matches: false,
     media: query,
     onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
     removeEventListener: () => {},
-    dispatchEvent: () => false,
+    removeListener: () => {},
   });
 }
 
@@ -43,38 +43,38 @@ const BB_PROJECT_ID = "proj_bb0000000000000000000001";
 
 function projectRow(linkedBbProjectId: string | null) {
   return {
-    id: PROJECT_ID,
-    name: "Tasks Plugin",
-    prefix: "TSK",
-    nextTaskNumber: 6,
     color: "blue",
-    folderId: null,
-    linkedBbProjectId,
     createdAt: "2026-07-15T00:00:00.000Z",
+    folderId: null,
+    id: PROJECT_ID,
+    linkedBbProjectId,
+    name: "Tasks Plugin",
+    nextTaskNumber: 6,
+    prefix: "TSK",
   };
 }
 
 const task = makeTask({
   id: "01HZZZZZZZZZZZZZZZZZZZZZT5",
-  projectId: PROJECT_ID,
-  number: 5,
   key: "TSK-5",
-  title: "Ship the rail",
+  number: 5,
   position: 1,
+  projectId: PROJECT_ID,
+  title: "Ship the rail",
 });
 
 function railProps(linkedBbProjectId: string | null) {
   return {
-    task,
-    project: projectRow(linkedBbProjectId),
     bbProjects: [{ id: BB_PROJECT_ID, name: "bb monorepo" }],
     labels: [],
-    threads: [],
-    presets: [],
-    onUpdate: () => {},
     onError: () => {},
-    openMenu: null,
     onOpenMenuChange: () => {},
+    onUpdate: () => {},
+    openMenu: null,
+    presets: [],
+    project: projectRow(linkedBbProjectId),
+    task,
+    threads: [],
   };
 }
 
@@ -103,8 +103,8 @@ describe("dispatch target rail control", () => {
     fireEvent.click(slot.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(updateCalls).toHaveLength(1));
     expect(updateCalls[0]).toEqual({
-      projectId: PROJECT_ID,
       linkedBbProjectId: BB_PROJECT_ID,
+      projectId: PROJECT_ID,
     });
   });
 
@@ -140,8 +140,8 @@ describe("dispatch target rail control", () => {
     fireEvent.click(save);
     await waitFor(() => expect(slot.queryByLabelText("Linked bb project")).toBeNull());
     expect(updates).toEqual([
-      { projectId: PROJECT_ID, linkedBbProjectId: null },
-      { projectId: PROJECT_ID, linkedBbProjectId: null },
+      { linkedBbProjectId: null, projectId: PROJECT_ID },
+      { linkedBbProjectId: null, projectId: PROJECT_ID },
     ]);
   });
   it("shows the linked bb project's name and unlinks it", async () => {
@@ -171,8 +171,8 @@ describe("dispatch target rail control", () => {
     fireEvent.click(await slot.findByRole("button", { name: "Unlink" }));
     await waitFor(() => expect(updateCalls).toHaveLength(1));
     expect(updateCalls[0]).toEqual({
-      projectId: PROJECT_ID,
       linkedBbProjectId: null,
+      projectId: PROJECT_ID,
     });
   });
   it.each(["rail", "inline"] as const)(

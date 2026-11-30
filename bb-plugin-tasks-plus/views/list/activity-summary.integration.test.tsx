@@ -11,14 +11,14 @@ import { ListView } from "./index.js";
 
 beforeEach(() => {
   vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+    addEventListener() {},
+    addListener() {},
+    dispatchEvent: () => false,
     matches: query === COMPACT_VIEWPORT_QUERY,
     media: query,
     onchange: null,
-    addListener() {},
-    removeListener() {},
-    addEventListener() {},
     removeEventListener() {},
-    dispatchEvent: () => false,
+    removeListener() {},
   }));
 });
 afterEach(() => {
@@ -36,40 +36,40 @@ const List = () => {
 
 function renderList() {
   const tasks = [
-    makeTask({ id: "parent", projectId: "project-a", key: "ALP-1", title: "Parent" }),
+    makeTask({ id: "parent", key: "ALP-1", projectId: "project-a", title: "Parent" }),
     makeTask({
       id: "child",
-      projectId: "project-a",
       key: "ALP-2",
-      title: "Child",
       parentTaskId: "parent",
+      projectId: "project-a",
+      title: "Child",
     }),
     makeTask({
       id: "other",
-      projectId: "project-a",
       key: "ALP-3",
-      title: "Other",
+      projectId: "project-a",
       status: "in_progress",
+      title: "Other",
     }),
   ];
   const executions: Record<string, ThreadExecution> = {
-    parent: "idle",
     child: "working",
     other: "failed",
+    parent: "idle",
   };
   const status = (taskId: string): TaskWorkStatus => ({
     availability: "available",
     observedAt: new Date().toISOString(),
+    pullRequests: { availability: "available", items: [], unavailableThreadIds: [] },
     threads: [
       {
+        archive: "unarchived",
+        execution: executions[taskId] ?? missingValue("Expected executions[taskId]"),
+        presetName: "Default",
         threadId: `thr_${taskId}`,
         title: `Agent for ${taskId}`,
-        presetName: "Default",
-        execution: executions[taskId] ?? missingValue("Expected executions[taskId]"),
-        archive: "unarchived",
       },
     ],
-    pullRequests: { availability: "available", items: [], unavailableThreadIds: [] },
   });
   const observe = vi.fn((raw: unknown) => {
     const ids = rpcInput(raw).taskIds as string[];
@@ -80,20 +80,20 @@ function renderList() {
     {},
     {
       rpc: {
-        listProjects: () => ({ projects: [] }),
         listLabels: () => ({ labels: [] }),
+        listProjects: () => ({ projects: [] }),
+        listTaskWorkStatus: observe,
         listTasks: (raw: unknown) => {
           const statuses = rpcInput(raw).statuses as string[] | undefined;
           return {
-            tasks: statuses ? tasks.filter((task) => statuses.includes(task.status)) : tasks,
             nextCursor: null,
+            tasks: statuses ? tasks.filter((task) => statuses.includes(task.status)) : tasks,
           };
         },
-        listTaskWorkStatus: observe,
       },
     },
   );
-  return { slot, observe };
+  return { observe, slot };
 }
 
 it("summarizes only observed rows as subtasks and status groups collapse and expand", async () => {

@@ -5,25 +5,25 @@ import { sortTasks } from "../../shared/sort.js";
 
 export const STATUS_LABELS: Record<TaskStatus, string> = {
   backlog: "Backlog",
-  todo: "Todo",
+  canceled: "Canceled",
+  done: "Done",
   in_progress: "In Progress",
   in_review: "In Review",
-  done: "Done",
-  canceled: "Canceled",
+  todo: "Todo",
 };
 
 export const PRIORITY_LABELS: Record<TaskPriority, string> = {
-  urgent: "Urgent",
   high: "High",
-  medium: "Medium",
   low: "Low",
+  medium: "Medium",
   none: "No priority",
+  urgent: "Urgent",
 };
 
 export const SORT_LABELS: Record<TaskSort, string> = {
+  due: "Due date",
   manual: "Manual",
   priority: "Priority",
-  due: "Due date",
 };
 
 interface StatusGroup {
@@ -94,12 +94,12 @@ export function buildListTree(
   const toEntry = (task: Task, dimmed: boolean): ListTreeEntry => {
     const children = childrenByParent.get(task.id) ?? [];
     return {
-      task,
-      dimmed,
+      autoExpand: filtered && children.length > 0,
       children,
+      dimmed,
       subDone: progress.get(task.id)?.done ?? 0,
       subTotal: progress.get(task.id)?.total ?? 0,
-      autoExpand: filtered && children.length > 0,
+      task,
     };
   };
 
@@ -136,11 +136,11 @@ export function groupListTree(entries: readonly ListTreeEntry[], sort: TaskSort)
       sort,
     ),
   ).map((group) => ({
-    status: group.status,
     entries: group.tasks.flatMap((task) => {
       const entry = byId.get(task.id);
       return entry ? [{ ...entry, children: sortTasks(entry.children, sort) }] : [];
     }),
+    status: group.status,
   }));
 }
 
@@ -158,9 +158,9 @@ export function labelFilterOptions(labels: readonly Label[]): LabelFilterOption[
       existing.labelIds.push(label.id);
     } else {
       byName.set(label.name, {
-        name: label.name,
         color: label.color,
         labelIds: [label.id],
+        name: label.name,
       });
     }
   }
@@ -177,12 +177,12 @@ export function selectedLabelIds(
 
 // The formats are fixed, but the reference year is evaluated on every call.
 const monthDayFormat = new Intl.DateTimeFormat("en-US", {
-  month: "short",
   day: "numeric",
+  month: "short",
 });
 const monthDayYearFormat = new Intl.DateTimeFormat("en-US", {
-  month: "short",
   day: "numeric",
+  month: "short",
   year: "numeric",
 });
 

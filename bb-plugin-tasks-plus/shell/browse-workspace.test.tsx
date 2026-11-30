@@ -25,10 +25,10 @@ describe("browse selection routes", () => {
       {
         kind: "project",
         projectId: project.id,
-        view: "list",
         taskKey: "TSK-2",
+        view: "list",
       },
-      { kind: "project", projectId: project.id, view: null, taskKey: "TSK-2" },
+      { kind: "project", projectId: project.id, taskKey: "TSK-2", view: null },
     ] as const) {
       const path = tasksRouteToSubPath(route);
       expect(path).toContain("task=TSK-2");
@@ -104,9 +104,9 @@ describe("editable browse workspace", () => {
     panelSize.width = width;
     const sample = {
       ...(tasks[0] ?? missingValue("Expected tasks[0]")),
-      title: "Browse and edit tickets without losing your place",
       description:
         "## A retained list and the existing editor\n\nChange properties, attach files, and write comments here. The list stays available while this ticket is open.\n\n- Keep task-owned drafts\n- Preserve project context\n- Use independent scroll areas",
+      title: "Browse and edit tickets without losing your place",
     };
     const sampleTasks = [
       sample,
@@ -122,11 +122,11 @@ describe("editable browse workspace", () => {
       })),
     ];
     const slot = setup("all?task=TSK-1", {
-      listTasks: (raw) => ({
-        tasks: rpcInput(raw).parentTaskId ? [] : sampleTasks,
-        nextCursor: null,
-      }),
       getTaskByKey: () => ({ task: sample }),
+      listTasks: (raw) => ({
+        nextCursor: null,
+        tasks: rpcInput(raw).parentTaskId ? [] : sampleTasks,
+      }),
     });
     await slot.findByRole("textbox", { name: "Task title" });
     expect(

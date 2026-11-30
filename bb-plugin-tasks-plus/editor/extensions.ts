@@ -50,10 +50,10 @@ function mentionIconSpec(icon: IconSvgElement): DOMOutputSpec {
   return [
     `${SVG_NS} svg`,
     {
-      viewBox: "0 0 24 24",
-      fill: "none",
-      class: "bb-tasks-mention-icon",
       "aria-hidden": "true",
+      class: "bb-tasks-mention-icon",
+      fill: "none",
+      viewBox: "0 0 24 24",
     },
     ...icon.map(([tag, attrs]): DOMOutputSpec => [`${SVG_NS} ${tag}`, svgSpecAttributes(attrs)]),
   ];
@@ -76,8 +76,6 @@ const TightTaskList = TaskList.extend({
 });
 
 const MarkdownTaskInput = Extension.create({
-  name: "markdownTaskInput",
-  priority: 200,
   addInputRules() {
     return [
       new InputRule({
@@ -92,6 +90,8 @@ const MarkdownTaskInput = Extension.create({
       }),
     ];
   },
+  name: "markdownTaskInput",
+  priority: 200,
 });
 
 interface TableMarkdownState {
@@ -149,6 +149,7 @@ const MarkdownTable = Table.extend({
   addStorage() {
     return {
       markdown: {
+        parse: {},
         serialize(state: TableMarkdownState, node: ProseMirrorNode) {
           if (!isMarkdownTable(node)) {
             state.write(getHTMLFromFragment(Fragment.from(node), node.type.schema));
@@ -175,7 +176,6 @@ const MarkdownTable = Table.extend({
           state.closeBlock(node);
           state.inTable = false;
         },
-        parse: {},
       },
     };
   },
@@ -207,34 +207,46 @@ function createMentionNode({
   icon?: IconSvgElement;
 }) {
   return Node.create({
-    name,
-    group: "inline",
-    inline: true,
-    atom: true,
-    selectable: true,
     addAttributes() {
       return {
         [idAttribute]: { default: "" },
         label: { default: "" },
       };
     },
+    addStorage() {
+      return {
+        markdown: {
+          serialize(
+            state: { write: (value: string) => void },
+            node: { attrs: Record<string, string> },
+          ) {
+            const id = node.attrs[idAttribute];
+            state.write(`[${node.attrs.label || id}](${scheme}${id})`);
+          },
+        },
+      };
+    },
+    atom: true,
+    group: "inline",
+    inline: true,
+    name,
     parseHTML() {
       return [
         {
-          tag: `span[${dataAttribute}]`,
           getAttrs: (element) => {
             const id = element.getAttribute(dataAttribute) ?? "";
             return id ? { [idAttribute]: id, label: element.textContent || id } : false;
           },
+          tag: `span[${dataAttribute}]`,
         },
         {
-          tag: `a[href^="${scheme}"]`,
-          priority: 100,
           getAttrs: (element) => {
             const href = element.getAttribute("href") ?? "";
             const id = href.slice(scheme.length);
             return id ? { [idAttribute]: id, label: element.textContent || id } : false;
           },
+          priority: 100,
+          tag: `a[href^="${scheme}"]`,
         },
       ];
     },
@@ -250,47 +262,33 @@ function createMentionNode({
     renderText({ node }) {
       return String(node.attrs.label || node.attrs[idAttribute]);
     },
-    addStorage() {
-      return {
-        markdown: {
-          serialize(
-            state: { write: (value: string) => void },
-            node: { attrs: Record<string, string> },
-          ) {
-            const id = node.attrs[idAttribute];
-            state.write(`[${node.attrs.label || id}](${scheme}${id})`);
-          },
-        },
-      };
-    },
+    selectable: true,
   });
 }
 
 const TaskMention = createMentionNode({
-  name: "taskMention",
-  idAttribute: "key",
-  dataAttribute: "data-task-mention",
-  scheme: MENTION_SCHEME,
   className: "bb-tasks-mention",
+  dataAttribute: "data-task-mention",
+  idAttribute: "key",
+  name: "taskMention",
+  scheme: MENTION_SCHEME,
 });
 
 const ThreadMention = createMentionNode({
-  name: "threadMention",
-  idAttribute: "threadId",
-  dataAttribute: "data-thread-mention",
-  scheme: THREAD_MENTION_SCHEME,
   className: "bb-tasks-mention bb-tasks-thread-mention",
-  role: "link",
+  dataAttribute: "data-thread-mention",
   icon: BubbleChatIcon,
+  idAttribute: "threadId",
+  name: "threadMention",
+  role: "link",
+  scheme: THREAD_MENTION_SCHEME,
 });
 
 const TrailingParagraph = Extension.create({
-  name: "trailingParagraph",
   addProseMirrorPlugins() {
     const editor = this.editor;
     return [
       new Plugin({
-        key: new PluginKey("trailingParagraph"),
         appendTransaction: (_transactions, _oldState, newState) => {
           if (!editor.isEditable) {
             return null;
@@ -302,9 +300,11 @@ const TrailingParagraph = Extension.create({
           }
           return newState.tr.insert(newState.doc.content.size, paragraph.create());
         },
+        key: new PluginKey("trailingParagraph"),
       }),
     ];
   },
+  name: "trailingParagraph",
 });
 
 export interface MentionSuggestionHandle {
@@ -317,7 +317,6 @@ export interface MentionSuggestionHandle {
 const MentionSuggestion = Extension.create<{
   handle: MentionSuggestionHandle | null;
 }>({
-  name: "taskMentionSuggestion",
   addOptions() {
     return { handle: null };
   },
@@ -328,36 +327,37 @@ const MentionSuggestion = Extension.create<{
     }
     return [
       Suggestion<MentionItem, MentionItem>({
-        editor: this.editor,
         char: "@",
-        pluginKey: new PluginKey("taskMentionSuggestion"),
-        items: ({ query }) => handle.getItems(query),
         command: ({ editor, range, props }) => {
           const node =
             props.type === "thread"
               ? {
+                  attrs: { label: props.title, threadId: props.id },
                   type: ThreadMention.name,
-                  attrs: { threadId: props.id, label: props.title },
                 }
               : {
-                  type: TaskMention.name,
                   attrs: { key: props.key, label: props.key },
+                  type: TaskMention.name,
                 };
           editor
             .chain()
             .focus()
-            .insertContentAt(range, [node, { type: "text", text: " " }])
+            .insertContentAt(range, [node, { text: " ", type: "text" }])
             .run();
         },
+        editor: this.editor,
+        items: ({ query }) => handle.getItems(query),
+        pluginKey: new PluginKey("taskMentionSuggestion"),
         render: () => ({
-          onStart: (props) => handle.onChange(props),
-          onUpdate: (props) => handle.onChange(props),
           onExit: () => handle.onExit(),
           onKeyDown: (props) => handle.onKeyDown(props.event),
+          onStart: (props) => handle.onChange(props),
+          onUpdate: (props) => handle.onChange(props),
         }),
       }),
     ];
   },
+  name: "taskMentionSuggestion",
 });
 
 export function createEditorExtensions(options?: {
@@ -365,8 +365,8 @@ export function createEditorExtensions(options?: {
   mentionHandle?: MentionSuggestionHandle;
 }): Extensions {
   return [
-    StarterKit.configure({ link: false, underline: false, trailingNode: false, listKeymap: false }),
-    Link.configure({ openOnClick: false, autolink: true }),
+    StarterKit.configure({ link: false, listKeymap: false, trailingNode: false, underline: false }),
+    Link.configure({ autolink: true, openOnClick: false }),
     Image.configure({ allowBase64: false }),
     TightTaskList,
     TaskItem.configure({ nested: true }),
@@ -385,10 +385,10 @@ export function createEditorExtensions(options?: {
       placeholder: () => options?.placeholder?.() ?? "",
     }),
     Markdown.configure({
-      html: true,
-      tightLists: true,
       bulletListMarker: "-",
+      html: true,
       linkify: true,
+      tightLists: true,
       transformPastedText: true,
     }),
   ];

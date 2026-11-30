@@ -7,14 +7,14 @@ import { makeTask, rpcInput } from "../../test-fixtures.js";
 
 if (!window.matchMedia) {
   window.matchMedia = (query: string) => ({
+    addEventListener: () => {},
+    addListener: () => {},
+    dispatchEvent: () => false,
     matches: false,
     media: query,
     onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
     removeEventListener: () => {},
-    dispatchEvent: () => false,
+    removeListener: () => {},
   });
 }
 
@@ -32,39 +32,39 @@ const TASK_ID = "01HZZZZZZZZZZZZZZZZZZZZZT1";
 
 const task = makeTask({
   id: TASK_ID,
-  projectId: PROJECT_ID,
-  number: 4,
   key: "TSK-4",
-  title: "Ship task embeds",
-  status: "in_progress",
-  priority: "high",
+  number: 4,
   position: 100,
+  priority: "high",
+  projectId: PROJECT_ID,
+  status: "in_progress",
+  title: "Ship task embeds",
 });
 
 function directiveProps(attributes: Record<string, string>) {
   return {
     attributes,
-    source: `::task{key="${attributes.key ?? ""}"}`,
     message: {
       id: "msg_1",
+      projectId: null,
       threadId: "thr_1",
       turnId: "turn_1",
-      projectId: null,
     },
     openWorkspaceFile: null,
+    source: `::task{key="${attributes.key ?? ""}"}`,
   };
 }
 
 function taskDetailRpc(getTaskByKey: () => { task: typeof task }) {
   return {
-    getTaskByKey,
-    listProjects: () => ({ projects: [] }),
     getTask: () => ({ task: null }),
-    listTasks: () => ({ tasks: [] }),
-    listLabels: () => ({ labels: [] }),
+    getTaskByKey,
     listAttachments: () => ({ attachments: [] }),
-    listTaskThreads: () => ({ taskThreads: [] }),
+    listLabels: () => ({ labels: [] }),
     listPresets: () => ({ presets: [] }),
+    listProjects: () => ({ projects: [] }),
+    listTaskThreads: () => ({ taskThreads: [] }),
+    listTasks: () => ({ tasks: [] }),
     searchThreads: () => ({ threads: [] }),
   };
 }
@@ -74,9 +74,9 @@ describe("Tasks app slots", () => {
     expect(app.messageDirectives).toHaveLength(1);
     expect(app.messageDirectives[0]?.id).toBe("task");
     expect(taskRegistration).toMatchObject({
-      id: "task",
-      context: { kind: "thread" },
       availability: "action",
+      context: { kind: "thread" },
+      id: "task",
       title: "Task",
     });
   });
@@ -97,8 +97,8 @@ describe("Task directive card", () => {
     });
     expect(main).toBeTruthy();
     expect(slot.rpcCalls).toContainEqual({
-      method: "getTaskByKey",
       input: { taskKey: "TSK-4" },
+      method: "getTaskByKey",
     });
     expect(slot.getByText("TSK-4").closest("[aria-hidden]")).toBeTruthy();
   });
@@ -130,9 +130,9 @@ describe("Task directive card", () => {
 
     fireEvent.click(await slot.findByText("Ship task embeds"));
     expect(openTab).toHaveBeenCalledWith({
-      tab: { id: "task", context: { kind: "thread" }, availability: "action" },
-      title: "TSK-4",
       params: { taskKey: "TSK-4" },
+      tab: { availability: "action", context: { kind: "thread" }, id: "task" },
+      title: "TSK-4",
     });
 
     expect(slot.inspection.navigateCalls).toEqual([]);
@@ -140,17 +140,17 @@ describe("Task directive card", () => {
       {
         method: "openTab",
         options: {
-          tab: { id: "task", context: { kind: "thread" }, availability: "action" },
-          title: "TSK-4",
           params: { taskKey: "TSK-4" },
+          tab: { availability: "action", context: { kind: "thread" }, id: "task" },
+          title: "TSK-4",
         },
       },
     ]);
     fireEvent.click(slot.getByRole("button", { name: "Open TSK-4 in Tasks" }));
     expect(slot.navigateCalls).toContainEqual({
       method: "toPluginPanel",
-      path: "tasks",
       options: { subPath: "task/TSK-4" },
+      path: "tasks",
     });
   });
 
@@ -165,8 +165,8 @@ describe("Task directive card", () => {
     fireEvent.click(await slot.findByText("Ship task embeds"));
     expect(slot.navigateCalls).toContainEqual({
       method: "toPluginPanel",
-      path: "tasks",
       options: { subPath: "task/TSK-4" },
+      path: "tasks",
     });
   });
 
@@ -186,8 +186,8 @@ describe("Task directive card", () => {
     fireEvent.click(slot.getByRole("button", { name: "Open Tasks" }));
     expect(slot.navigateCalls).toContainEqual({
       method: "toPluginPanel",
-      path: "tasks",
       options: {},
+      path: "tasks",
     });
   });
 
@@ -253,8 +253,8 @@ describe("Task directive card", () => {
     const baseline = calls();
 
     await slot.emitRealtime("tasks:changed", {
-      taskId: "01HZZZZZZZZZZZZZZZZZZZZZT9",
       projectId: PROJECT_ID,
+      taskId: "01HZZZZZZZZZZZZZZZZZZZZZT9",
     });
     await slot.emitRealtime("projects:changed", {
       projectId: "01HZZZZZZZZZZZZZZZZZZZZZP9",
@@ -262,8 +262,8 @@ describe("Task directive card", () => {
     expect(calls()).toBe(baseline);
 
     await slot.emitRealtime("tasks:changed", {
-      taskId: TASK_ID,
       projectId: PROJECT_ID,
+      taskId: TASK_ID,
     });
     await waitFor(() => expect(calls()).toBe(baseline + 1));
 
@@ -283,8 +283,8 @@ describe("Task directive card", () => {
     await slot.findByText("Task not found — deleted, or its key changed");
     created = true;
     await slot.emitRealtime("tasks:changed", {
-      taskId: TASK_ID,
       projectId: PROJECT_ID,
+      taskId: TASK_ID,
     });
     await slot.findByText("Ship task embeds");
   });
@@ -294,7 +294,7 @@ describe("Task embed panel", () => {
   it("renders the task detail for the panel params and links to the app", async () => {
     const slot = renderSlot(
       taskRegistration,
-      { threadId: "thr_1", environment: null, params: { taskKey: "TSK-4" } },
+      { environment: null, params: { taskKey: "TSK-4" }, threadId: "thr_1" },
       {
         rpc: taskDetailRpc(() => ({ task })),
       },
@@ -303,8 +303,8 @@ describe("Task embed panel", () => {
     fireEvent.click(slot.getByRole("button", { name: "Open TSK-4 in Tasks" }));
     expect(slot.navigateCalls).toContainEqual({
       method: "toPluginPanel",
-      path: "tasks",
       options: { subPath: "task/TSK-4" },
+      path: "tasks",
     });
   });
 
@@ -328,7 +328,7 @@ describe("Task embed panel", () => {
       .mockResolvedValue({ ok: true, task: { ...task, title: "Edited A" } });
     const slot = renderSlot(
       taskRegistration,
-      { threadId: "thr_1", environment: null, params: { taskKey: "TSK-4" } },
+      { environment: null, params: { taskKey: "TSK-4" }, threadId: "thr_1" },
       {
         rpc: {
           ...taskDetailRpc(() => ({ task })),
@@ -343,8 +343,8 @@ describe("Task embed panel", () => {
     fireEvent.click(slot.getByRole("button", { name: "Open TSK-4 in Tasks" }));
     expect(slot.inspection.navigateCalls).toContainEqual({
       method: "toPluginPanel",
-      path: "tasks",
       options: { subPath: "task/TSK-4" },
+      path: "tasks",
     });
     fireEvent.change(title, { target: { value: "Edited A" } });
     slot.lifecycle.rerender(
@@ -354,7 +354,7 @@ describe("Task embed panel", () => {
     expect(slot.queryByText("TSK-5")).toBeNull();
     expect(slot.getByText("TSK-4")).toBeTruthy();
     await act(() =>
-      Promise.try(() => finishSave({ ok: false, error: { message: "Save rejected" } })),
+      Promise.try(() => finishSave({ error: { message: "Save rejected" }, ok: false })),
     );
     const byRole = await slot.findByRole("alert");
     expect(byRole.textContent).toContain("Save rejected");
@@ -372,15 +372,15 @@ describe("Task embed panel", () => {
     fireEvent.click(slot.getByRole("button", { name: "Open TSK-5 in Tasks" }));
     expect(slot.inspection.navigateCalls).toContainEqual({
       method: "toPluginPanel",
-      path: "tasks",
       options: { subPath: "task/TSK-5" },
+      path: "tasks",
     });
   });
   it("waits for thread-side edits before opening the ticket in Tasks", async () => {
     let finishSave!: (result: unknown) => void;
     const slot = renderSlot(
       taskRegistration,
-      { threadId: "thr_1", environment: null, params: { taskKey: "TSK-4" } },
+      { environment: null, params: { taskKey: "TSK-4" }, threadId: "thr_1" },
       {
         rpc: {
           ...taskDetailRpc(() => ({ task })),
@@ -407,15 +407,15 @@ describe("Task embed panel", () => {
     );
     expect(slot.inspection.navigateCalls).toContainEqual({
       method: "toPluginPanel",
-      path: "tasks",
       options: { subPath: "task/TSK-4" },
+      path: "tasks",
     });
   });
   it("resyncs the embedded task detail after reconnect", async () => {
     let title = "Stale embedded detail";
     const slot = renderSlot(
       taskRegistration,
-      { threadId: "thr_1", environment: null, params: { taskKey: "TSK-4" } },
+      { environment: null, params: { taskKey: "TSK-4" }, threadId: "thr_1" },
       {
         realtimeConnectionState: "connected",
         rpc: taskDetailRpc(() => ({ task: { ...task, title } })),
@@ -433,7 +433,7 @@ describe("Task embed panel", () => {
   it("opens the first linked task when the launcher supplies no key", async () => {
     const slot = renderSlot(
       taskRegistration,
-      { threadId: "thr_1", environment: null, params: null },
+      { environment: null, params: null, threadId: "thr_1" },
       {
         rpc: {
           ...taskDetailRpc(() => ({ task })),
@@ -446,8 +446,8 @@ describe("Task embed panel", () => {
     fireEvent.click(slot.getByRole("button", { name: "Open TSK-4 in Tasks" }));
     expect(slot.navigateCalls).toContainEqual({
       method: "toPluginPanel",
-      path: "tasks",
       options: { subPath: "task/TSK-4" },
+      path: "tasks",
     });
   });
   it.each(["in_review", "done"] as const)(
@@ -458,7 +458,7 @@ describe("Task embed panel", () => {
       const restore = () =>
         renderSlot(
           taskRegistration,
-          { threadId: "thr_1", environment: null, params: null },
+          { environment: null, params: null, threadId: "thr_1" },
           {
             rpc: {
               ...taskDetailRpc(() => ({ task: linkedTask })),
@@ -482,7 +482,7 @@ describe("Task embed panel", () => {
       const other = makeTask({ key: "TSK-5", title: "Explicit task" });
       const slot = renderSlot(
         taskRegistration,
-        { threadId: "thr_1", environment: null, params: { taskKey } },
+        { environment: null, params: { taskKey }, threadId: "thr_1" },
         {
           rpc: {
             ...taskDetailRpc(() => ({ task })),
@@ -506,7 +506,7 @@ describe("Task embed panel", () => {
     let resolve!: (result: { tasks: (typeof task)[] }) => void;
     const slot = renderSlot(
       taskRegistration,
-      { threadId: "thr_1", environment: null, params: null },
+      { environment: null, params: null, threadId: "thr_1" },
       {
         rpc: {
           ...taskDetailRpc(() => ({ task })),
@@ -529,7 +529,7 @@ describe("Task embed panel", () => {
     let fail = true;
     const slot = renderSlot(
       taskRegistration,
-      { threadId: "thr_1", environment: null, params: null },
+      { environment: null, params: null, threadId: "thr_1" },
       {
         rpc: {
           ...taskDetailRpc(() => ({ task })),
@@ -557,7 +557,7 @@ describe("Task embed panel", () => {
     const other = makeTask({ id: "01HZZZZZZZZZZZZZZZZZZZZZT2", key: "TSK-5", title: "Next task" });
     const slot = renderSlot(
       taskRegistration,
-      { threadId: "thr_1", environment: null, params: null },
+      { environment: null, params: null, threadId: "thr_1" },
       {
         realtimeConnectionState: "connected",
         rpc: {
@@ -604,7 +604,7 @@ describe("Task embed panel", () => {
     );
     const slot = renderSlot(
       taskRegistration,
-      { threadId: "thr_1", environment: null, params: null },
+      { environment: null, params: null, threadId: "thr_1" },
       {
         rpc: {
           ...taskDetailRpc(() => ({ task })),
@@ -626,7 +626,7 @@ describe("Task embed panel", () => {
         finishSave(
           ok
             ? { ok: true, task: { ...task, title: "Edited linked task" } }
-            : { ok: false, error: { message: "Save rejected" } },
+            : { error: { message: "Save rejected" }, ok: false },
         ),
       ),
     );
@@ -654,7 +654,7 @@ describe("Task embed panel", () => {
       const updateTask = vi.fn().mockResolvedValue({ ok: true, task });
       const slot = renderSlot(
         taskRegistration,
-        { threadId: "thr_1", environment: null, params: { taskKey: "TSK-4" } },
+        { environment: null, params: { taskKey: "TSK-4" }, threadId: "thr_1" },
         {
           rpc: {
             ...taskDetailRpc(() => ({ task })),
@@ -725,7 +725,7 @@ describe("Task embed panel", () => {
       });
       const slot = renderSlot(
         taskRegistration,
-        { threadId: "thr_1", environment: null, params: { taskKey: "TSK-4" } },
+        { environment: null, params: { taskKey: "TSK-4" }, threadId: "thr_1" },
         {
           rpc: {
             ...taskDetailRpc(() => ({ task: savedTask })),
@@ -764,8 +764,8 @@ describe("Task embed panel", () => {
         expect(updateTask).toHaveBeenCalledOnce();
         expect(slot.rpcCalls.filter(({ method }) => method === "updateTask")).toEqual([
           {
-            method: "updateTask",
             input: { taskId: TASK_ID, title: "Autosaved explicit edit" },
+            method: "updateTask",
           },
         ]);
         slot.getByRole("status", { name: "Loading linked task" });

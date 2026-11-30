@@ -12,9 +12,9 @@ import { TASKS_COMMANDS } from "./commands.js";
 const app = await loadPluginApp(() => import("../app"));
 const Panel = (app.navPanels[0] ?? missingValue("Expected app.navPanels[0]")).component;
 const context: PluginCommandContext = {
-  threadId: null,
-  projectId: null,
   experimental_panel: experimental_makePanelController(),
+  projectId: null,
+  threadId: null,
 };
 const command =
   TASKS_COMMANDS.find(({ id }) => id === "task-dispatch") ??
@@ -22,29 +22,29 @@ const command =
 const available = () => command.isAvailable?.(context);
 const run = () => act(() => void command.run(context));
 const project = {
-  id: "project-1",
-  name: "Dispatch fixture",
-  prefix: "TSK",
-  nextTaskNumber: 3,
   color: "blue",
-  folderId: null,
-  linkedBbProjectId: null,
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: null,
+  id: "project-1",
+  linkedBbProjectId: null,
+  name: "Dispatch fixture",
+  nextTaskNumber: 3,
+  prefix: "TSK",
 };
 const worker: Preset = {
-  id: "worker",
-  name: "Worker",
-  providerId: "claude-code",
-  modelId: "fixture-model",
-  reasoningLevel: "medium",
-  serviceTier: null,
-  permissionMode: "accept-edits",
-  environmentKind: "project-default",
   baseBranch: null,
-  machineId: null,
-  instructions: "",
   builtin: false,
   createdAt: project.createdAt,
+  environmentKind: "project-default",
+  id: "worker",
+  instructions: "",
+  machineId: null,
+  modelId: "fixture-model",
+  name: "Worker",
+  permissionMode: "accept-edits",
+  providerId: "claude-code",
+  reasoningLevel: "medium",
+  serviceTier: null,
 };
 const other = { ...worker, id: "other", name: "Other" };
 let shown: "inline" | "rail" = "inline";
@@ -57,15 +57,15 @@ function fixture({
   const tasks = [1, 2].map((number) =>
     makeTask({
       id: `task-${number}`,
-      projectId: project.id,
-      number,
       key: `TSK-${number}`,
-      title: `Task ${number}`,
+      number,
+      projectId: project.id,
       status: "todo",
+      title: `Task ${number}`,
       ...(blocked
         ? {
+            blockedBy: [{ id: "blocker", key: "TSK-9", status: "todo" as const, title: "Blocker" }],
             openBlockerCount: 1,
-            blockedBy: [{ id: "blocker", key: "TSK-9", title: "Blocker", status: "todo" as const }],
           }
         : {}),
     }),
@@ -76,32 +76,32 @@ function fixture({
     { subPath: "task/TSK-1" },
     {
       rpc: {
-        listProjects: () => ({ projects: [project] }),
-        listFolders: () => ({ folders: [] }),
-        listPresets: presets,
-        listLabels: () => ({ labels: [] }),
-        sidebarSummary: () => ({ projects: [] }),
-        listTasks: (raw) => ({
-          tasks: rpcInput(raw).parentTaskId ? [] : tasks,
-          nextCursor: null,
-        }),
-        getTaskByKey: (raw) => ({
-          task: tasks.find((task) => task.key === rpcInput(raw).taskKey) ?? null,
-        }),
-        getTask: () => ({ task: null }),
-        listAttachments: () => ({ attachments: [] }),
-        listTaskThreads: () => ({ taskThreads: [] }),
-        listTaskPullRequests: () => ({ pullRequests: [], unavailableThreadIds: [] }),
-        listBbProjects: () => ({ bbProjects: [] }),
         delegate: (raw) => {
           const input = rpcInput(raw);
           calls.push(input);
           return delegate(input);
         },
+        getTask: () => ({ task: null }),
+        getTaskByKey: (raw) => ({
+          task: tasks.find((task) => task.key === rpcInput(raw).taskKey) ?? null,
+        }),
+        listAttachments: () => ({ attachments: [] }),
+        listBbProjects: () => ({ bbProjects: [] }),
+        listFolders: () => ({ folders: [] }),
+        listLabels: () => ({ labels: [] }),
+        listPresets: presets,
+        listProjects: () => ({ projects: [project] }),
+        listTaskPullRequests: () => ({ pullRequests: [], unavailableThreadIds: [] }),
+        listTaskThreads: () => ({ taskThreads: [] }),
+        listTasks: (raw) => ({
+          nextCursor: null,
+          tasks: rpcInput(raw).parentTaskId ? [] : tasks,
+        }),
+        sidebarSummary: () => ({ projects: [] }),
       },
     },
   );
-  return { slot, calls };
+  return { calls, slot };
 }
 async function ready(slot: ReturnType<typeof fixture>["slot"], title = "Task 1") {
   await waitFor(() =>
@@ -133,14 +133,14 @@ beforeEach(() => {
     },
   );
   vi.spyOn(window, "matchMedia").mockImplementation((media) => ({
+    addEventListener() {},
+    addListener() {},
+    dispatchEvent: () => false,
     matches: false,
     media,
     onchange: null,
-    addListener() {},
-    removeListener() {},
-    addEventListener() {},
     removeEventListener() {},
-    dispatchEvent: () => false,
+    removeListener() {},
   }));
   vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(function (
     this: HTMLElement,
@@ -148,7 +148,7 @@ beforeEach(() => {
     const owner = this.closest<HTMLElement>("[data-properties-layout]");
     return (owner && owner.dataset.propertiesLayout !== shown
       ? []
-      : [{ width: 900, height: 600 }]) as unknown as DOMRectList;
+      : [{ height: 600, width: 900 }]) as unknown as DOMRectList;
   });
   Element.prototype.scrollIntoView ??= () => {};
 });
@@ -179,7 +179,7 @@ describe("dispatch task command", () => {
       expect(calls).toEqual([]);
       run();
       await choose(slot);
-      await waitFor(() => expect(calls).toEqual([{ taskId: "task-1", presetId: "worker" }]));
+      await waitFor(() => expect(calls).toEqual([{ presetId: "worker", taskId: "task-1" }]));
     },
   );
 
@@ -227,7 +227,7 @@ describe("dispatch task command", () => {
     expect(calls).toEqual([]);
     run();
     await choose(slot);
-    await waitFor(() => expect(calls).toEqual([{ taskId: "task-1", presetId: "worker" }]));
+    await waitFor(() => expect(calls).toEqual([{ presetId: "worker", taskId: "task-1" }]));
   });
 
   it("rejects refresh loading and failure even with previously loaded presets", async () => {
@@ -271,7 +271,7 @@ describe("dispatch task command", () => {
       fireEvent.keyDown(document, { key: "F9" });
       run();
       await choose(slot);
-      await waitFor(() => expect(calls).toEqual([{ taskId: "task-1", presetId: "worker" }]));
+      await waitFor(() => expect(calls).toEqual([{ presetId: "worker", taskId: "task-1" }]));
       expect(available()).toBe(false);
       run();
       run();
@@ -285,7 +285,7 @@ describe("dispatch task command", () => {
       await act(() => Promise.try(() => resolve({ ok: true })));
       await waitFor(() => expect(available()).toBe(true));
       expect(slot.queryByRole("menu")).toBeNull();
-      expect(calls).toEqual([{ taskId: "task-1", presetId: "worker" }]);
+      expect(calls).toEqual([{ presetId: "worker", taskId: "task-1" }]);
     },
   );
 
@@ -300,7 +300,7 @@ describe("dispatch task command", () => {
     await ready(slot);
     await waitFor(() => expect(available()).toBe(true));
     fireEvent.click(properties(slot, "inline").getByRole("button", { name: "Other" }));
-    await waitFor(() => expect(calls).toEqual([{ taskId: "task-1", presetId: "other" }]));
+    await waitFor(() => expect(calls).toEqual([{ presetId: "other", taskId: "task-1" }]));
     shown = "rail";
     expect(available()).toBe(true);
     const frames: FrameRequestCallback[] = [];
@@ -320,7 +320,7 @@ describe("dispatch task command", () => {
     run();
     expect(frames).toHaveLength(0);
     await act(() => Promise.try(() => resolve({ ok: true })));
-    expect(calls).toEqual([{ taskId: "task-1", presetId: "other" }]);
+    expect(calls).toEqual([{ presetId: "other", taskId: "task-1" }]);
   });
 
   it("retargets a listed command and preset selection to the current task", async () => {
@@ -331,7 +331,7 @@ describe("dispatch task command", () => {
     await ready(slot, "Task 2");
     run();
     await choose(slot, "Other");
-    await waitFor(() => expect(calls).toEqual([{ taskId: "task-2", presetId: "other" }]));
+    await waitFor(() => expect(calls).toEqual([{ presetId: "other", taskId: "task-2" }]));
     expect(slot.navigateCalls).toEqual([]);
   });
 
@@ -399,14 +399,14 @@ describe("dispatch task command", () => {
     fireEvent.click(await slot.findByRole("button", { name: "Start anyway" }));
     await slot.findByText("Fixture dispatch failed");
     await waitFor(() => expect(available()).toBe(true));
-    expect(calls).toEqual([{ taskId: "task-1", presetId: "worker" }]);
+    expect(calls).toEqual([{ presetId: "worker", taskId: "task-1" }]);
     run();
     await choose(slot);
     fireEvent.click(await slot.findByRole("button", { name: "Start anyway" }));
     await waitFor(() =>
       expect(calls).toEqual([
-        { taskId: "task-1", presetId: "worker" },
-        { taskId: "task-1", presetId: "worker" },
+        { presetId: "worker", taskId: "task-1" },
+        { presetId: "worker", taskId: "task-1" },
       ]),
     );
     await waitFor(() => expect(available()).toBe(true));
@@ -423,6 +423,6 @@ describe("dispatch task command", () => {
     fireEvent.keyDown(item, { key: "Escape" });
     await waitFor(() => expect(slot.queryByRole("menu")).toBeNull());
     fireEvent.click(properties(slot, "inline").getByRole("button", { name: "Other" }));
-    await waitFor(() => expect(calls).toEqual([{ taskId: "task-1", presetId: "other" }]));
+    await waitFor(() => expect(calls).toEqual([{ presetId: "other", taskId: "task-1" }]));
   });
 });

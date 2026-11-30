@@ -10,9 +10,9 @@ export function reportMeasures() {
   const codeStyle = getComputedStyle(code);
   const styles = getComputedStyle(prose);
   const local = (element: Element) => ({
-    width: element.clientWidth,
-    scrollWidth: element.scrollWidth,
     overflow: getComputedStyle(element).overflowX,
+    scrollWidth: element.scrollWidth,
+    width: element.clientWidth,
   });
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
@@ -52,60 +52,60 @@ export function reportMeasures() {
     const a = luminance(fg);
     const b = luminance(bg);
     return {
-      color,
       background: bg,
+      color,
       foreground: fg,
       ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
     };
   };
   return {
-    viewport: innerWidth,
-    documentWidth: root.clientWidth,
-    pageClientWidth: document.documentElement.clientWidth,
-    pageWidth: document.documentElement.scrollWidth,
-    prose: {
-      width: prose.clientWidth,
-      scrollWidth: prose.scrollWidth,
-      font: styles.fontSize,
-      lineHeight: styles.lineHeight,
-    },
     body: {
       height: body.clientHeight,
-      scrollHeight: body.scrollHeight,
       overflow: getComputedStyle(body).overflowY,
+      scrollHeight: body.scrollHeight,
     },
-    headings: Array.from(prose.querySelectorAll("h1,h2,h3,h4,h5,h6")).map((heading) => {
-      const style = getComputedStyle(heading);
-      return {
-        tag: heading.tagName,
-        text: heading.textContent,
-        font: style.fontSize,
-        above: style.marginTop,
-        below: style.marginBottom,
-      };
-    }),
-    code: Array.from(prose.querySelectorAll("pre")).map(local),
-    tables: Array.from(prose.querySelectorAll(".mr-table-scroll")).map(local),
-    codeFont: codeStyle.fontFamily,
-    codeSize: codeStyle.fontSize,
-    codeLineHeight: codeStyle.lineHeight,
-    radius: codeStyle.borderRadius,
     bodyContrast: contrast(prose),
-    tokens: Array.from(prose.querySelectorAll("pre .token")).map((token) => ({
-      class: token.className,
-      text: token.textContent,
-      ...contrast(token),
-    })),
+    code: Array.from(prose.querySelectorAll("pre")).map(local),
+    codeFont: codeStyle.fontFamily,
+    codeLineHeight: codeStyle.lineHeight,
+    codeSize: codeStyle.fontSize,
     controls: Array.from(
       panel.querySelectorAll(".attachment-preview-toolbar button, .attachment-preview-toolbar a"),
     ).map((control) => {
       const rect = control.getBoundingClientRect();
       return {
-        name: control.textContent,
         inside:
           rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight,
+        name: control.textContent,
       };
     }),
+    documentWidth: root.clientWidth,
+    headings: Array.from(prose.querySelectorAll("h1,h2,h3,h4,h5,h6")).map((heading) => {
+      const style = getComputedStyle(heading);
+      return {
+        above: style.marginTop,
+        below: style.marginBottom,
+        font: style.fontSize,
+        tag: heading.tagName,
+        text: heading.textContent,
+      };
+    }),
+    pageClientWidth: document.documentElement.clientWidth,
+    pageWidth: document.documentElement.scrollWidth,
+    prose: {
+      font: styles.fontSize,
+      lineHeight: styles.lineHeight,
+      scrollWidth: prose.scrollWidth,
+      width: prose.clientWidth,
+    },
+    radius: codeStyle.borderRadius,
+    tables: Array.from(prose.querySelectorAll(".mr-table-scroll")).map(local),
+    tokens: Array.from(prose.querySelectorAll("pre .token")).map((token) => ({
+      class: token.className,
+      text: token.textContent,
+      ...contrast(token),
+    })),
+    viewport: innerWidth,
   };
 }
 
@@ -117,14 +117,14 @@ export function sentinelMeasures() {
   ).map((element) => {
     const style = getComputedStyle(element);
     return {
-      tag: element.tagName,
+      background: style.backgroundColor,
+      decoration: style.textDecorationLine,
       font: style.fontSize,
       lineHeight: style.lineHeight,
       margin: style.margin,
       padding: style.padding,
-      background: style.backgroundColor,
+      tag: element.tagName,
       weight: style.fontWeight,
-      decoration: style.textDecorationLine,
     };
   });
 }

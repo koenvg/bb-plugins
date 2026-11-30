@@ -31,9 +31,9 @@ export function pagerPosition(tasks: readonly Task[], taskKey: string): PagerPos
   }
   return {
     index: index + 1,
-    total: ordered.length,
-    prevKey: ordered[index - 1]?.key ?? null,
     nextKey: ordered[index + 1]?.key ?? null,
+    prevKey: ordered[index - 1]?.key ?? null,
+    total: ordered.length,
   };
 }
 
@@ -65,8 +65,8 @@ const TaskPager = ({
     key == null ? null : () => onNavigate({ kind: "task", taskKey: key });
   const previous = stepTo(position?.prevKey);
   const next = stepTo(position?.nextKey);
-  useShortcuts({ "detail.previous": previous, "detail.next": next });
-  useTaskCommandActions(taskKey, { previous, next });
+  useShortcuts({ "detail.next": next, "detail.previous": previous });
+  useTaskCommandActions(taskKey, { next, previous });
   if (!position) {
     return null;
   }

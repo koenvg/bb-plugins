@@ -35,16 +35,16 @@ export const ShortcutProvider = ({
   const scopes = useRef<RefObject<HTMLElement | null>[]>([]);
   const registry = useMemo(
     () => ({
-      registerScope(root: RefObject<HTMLElement | null>) {
-        scopes.current = [...scopes.current, root];
-        return () => {
-          scopes.current = scopes.current.filter((entry) => entry !== root);
-        };
-      },
       register(handlers: HandlersRef) {
         registrations.current = [...registrations.current, handlers];
         return () => {
           registrations.current = registrations.current.filter((entry) => entry !== handlers);
+        };
+      },
+      registerScope(root: RefObject<HTMLElement | null>) {
+        scopes.current = [...scopes.current, root];
+        return () => {
+          scopes.current = scopes.current.filter((entry) => entry !== root);
         };
       },
     }),

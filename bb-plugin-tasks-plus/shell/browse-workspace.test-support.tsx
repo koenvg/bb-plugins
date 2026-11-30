@@ -31,23 +31,23 @@ export const Panel = ({
   );
 };
 export const project = {
-  id: "01HZZZZZZZZZZZZZZZZZZZZZP1",
-  name: "Tasks Plugin",
-  prefix: "TSK",
-  nextTaskNumber: 4,
   color: "blue",
-  folderId: null,
-  linkedBbProjectId: null,
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: null,
+  id: "01HZZZZZZZZZZZZZZZZZZZZZP1",
+  linkedBbProjectId: null,
+  name: "Tasks Plugin",
+  nextTaskNumber: 4,
+  prefix: "TSK",
 };
 export const tasks = [1, 2, 3].map((n) =>
   makeTask({
+    description: `Description ${n}`,
     id: `01HZZZZZZZZZZZZZZZZZZZZZT${n}`,
-    projectId: project.id,
     key: `TSK-${n}`,
     number: n,
+    projectId: project.id,
     title: `Title ${n}`,
-    description: `Description ${n}`,
   }),
 );
 export const panelSize = { width: 1000 };
@@ -85,24 +85,24 @@ export function setup(
     {
       experimental_panel: { openTab },
       rpc: {
-        listProjects: () => ({ projects: [project] }),
-        listFolders: () => ({ folders: [] }),
-        listLabels: () => ({ labels: [] }),
-        listPresets: () => ({ presets: [] }),
-        listTasks: (raw) => ({
-          tasks: rpcInput(raw).parentTaskId ? [] : tasks,
-          nextCursor: null,
-        }),
+        getTask: () => ({ task: null }),
         getTaskByKey: (raw) => ({
           task: tasks.find((t) => t.key === rpcInput(raw).taskKey) ?? null,
         }),
-        getTask: () => ({ task: null }),
         listAttachments: () => ({ attachments: [] }),
-        listTaskThreads: () => ({ taskThreads: [] }),
+        listFolders: () => ({ folders: [] }),
+        listLabels: () => ({ labels: [] }),
+        listPresets: () => ({ presets: [] }),
+        listProjects: () => ({ projects: [project] }),
         listTaskDependencies: () => ({ blockers: [], blocking: [] }),
         listTaskPullRequests: () => ({
           pullRequests: [],
           unavailableThreadIds: [],
+        }),
+        listTaskThreads: () => ({ taskThreads: [] }),
+        listTasks: (raw) => ({
+          nextCursor: null,
+          tasks: rpcInput(raw).parentTaskId ? [] : tasks,
         }),
         ...overrides,
       },

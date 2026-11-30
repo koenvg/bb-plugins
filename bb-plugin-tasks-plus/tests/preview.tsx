@@ -19,13 +19,13 @@ if (parity) {
   document.documentElement.dataset.documentParity = "true";
 }
 const attachment: Attachment = {
-  id: previewDocument.id,
-  taskId: "fixture-task",
+  createdAt: "2026-07-20T00:00:00.000Z",
   fileName: name,
+  id: previewDocument.id,
+  isImage: false,
   mime: previewDocument.mime,
   sizeBytes: 100,
-  isImage: false,
-  createdAt: "2026-07-20T00:00:00.000Z",
+  taskId: "fixture-task",
 };
 const mode = new URLSearchParams(location.search).get("state") || "ready";
 const originalFetch = window.fetch;
@@ -63,8 +63,8 @@ window.fetch = async (input, init) => {
               : text;
     return Response.json({
       attachmentId: attachment.id,
-      fileName: name,
       byteSize: new TextEncoder().encode(source).length,
+      fileName: name,
       text: source,
     });
   }
@@ -77,14 +77,14 @@ const TaskFixture = () => {
   const [attachments, setAttachments] = useState([attachment]);
   const [choices, setChoices] = useState(false);
   const preview = useAttachmentPreview({
-    taskId: "fixture-task",
     confirmedAttachments: attachments,
     fallbackRef: fallback,
+    taskId: "fixture-task",
   });
   const [shortcuts, setShortcuts] = useState(0);
   useShortcuts({
-    "detail.status": () => setShortcuts((count) => count + 1),
     "detail.next": () => setShortcuts((count) => count + 1),
+    "detail.status": () => setShortcuts((count) => count + 1),
   });
   useEffect(() => {
     const remove = () => setAttachments([]);

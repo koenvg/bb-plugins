@@ -10,7 +10,7 @@ import type { TaskThread } from "../../shared/contract.js";
 import { useBoardData } from "./data.js";
 
 const first = makeTask({ id: "task-1", projectId: "project-1" });
-const second = makeTask({ id: "task-2", projectId: "project-2", key: "OTHER-1" });
+const second = makeTask({ id: "task-2", key: "OTHER-1", projectId: "project-2" });
 const Probe = () => {
   const [projectId, setProjectId] = useState("project-1");
   const board = useBoardData(projectId);
@@ -21,9 +21,9 @@ const Probe = () => {
       </button>
       <output>
         {JSON.stringify({
-          tasks: board.tasks?.map((task) => task.key),
-          statuses: board.tasks?.map((task) => task.status),
           meta: Object.fromEntries(board.metaByTaskId),
+          statuses: board.tasks?.map((task) => task.status),
+          tasks: board.tasks?.map((task) => task.key),
         })}
       </output>
     </>
@@ -39,13 +39,13 @@ it("keeps unfinished resource reads through a task-status update", async () => {
   const attachments = deferred<{ attachments: ReturnType<typeof makeAttachment>[] }>();
   const threads = deferred<{ taskThreads: TaskThread[] }>();
   const workingThread: TaskThread = {
+    attachedAt: first.createdAt,
     id: "link-1",
+    liveStatus: "working",
+    presetName: "Working agent",
     taskId: first.id,
     threadId: "thr_working",
-    presetName: "Working agent",
     title: "Pending work",
-    liveStatus: "working",
-    attachedAt: first.createdAt,
     updatedAt: first.updatedAt,
   };
   let task = first;
@@ -60,10 +60,10 @@ it("keeps unfinished resource reads through a task-status update", async () => {
     {},
     {
       rpc: {
-        listTasks: () => ({ tasks: [task], nextCursor: null }),
-        listLabels: () => ({ labels: [] }),
         listAttachments: () => attachments.promise,
+        listLabels: () => ({ labels: [] }),
         listTaskThreads: () => threads.promise,
+        listTasks: () => ({ nextCursor: null, tasks: [task] }),
       },
     },
   );
@@ -76,7 +76,7 @@ it("keeps unfinished resource reads through a task-status update", async () => {
     expect(slot.rpcCalls.filter((call) => call.method === "listTaskThreads")).toHaveLength(1),
   );
   task = { ...first, status: "done" };
-  await slot.behavior.emitRealtime("tasks:changed", { taskId: task.id, projectId: task.projectId });
+  await slot.behavior.emitRealtime("tasks:changed", { projectId: task.projectId, taskId: task.id });
   await waitFor(() => expect(output().statuses).toEqual(["done"]));
   await act(() =>
     Promise.try(() => {
@@ -106,12 +106,12 @@ it("rejects an attachment response overtaken by a real attachment change", async
     {},
     {
       rpc: {
-        listTasks: (raw) => ({ tasks: rpcInput(raw).activeOnly ? [] : [first], nextCursor: null }),
-        listLabels: () => ({ labels: [] }),
         listAttachments: () =>
           (reads += 1) === 1
             ? old.promise
             : { attachments: [makeAttachment(first.id), makeAttachment(first.id)] },
+        listLabels: () => ({ labels: [] }),
+        listTasks: (raw) => ({ nextCursor: null, tasks: rpcInput(raw).activeOnly ? [] : [first] }),
       },
     },
   );
@@ -122,9 +122,9 @@ it("rejects an attachment response overtaken by a real attachment change", async
     );
   await waitFor(() => expect(reads).toBe(1));
   await slot.behavior.emitRealtime("tasks:changed", {
-    taskId: first.id,
     projectId: first.projectId,
     resource: "attachments",
+    taskId: first.id,
   });
   await waitFor(() => expect(output().meta[first.id]?.attachmentCount).toBe(2));
   await act(() => Promise.try(() => old.resolve({ attachments: [] })));
@@ -145,15 +145,15 @@ it("does not publish old tracker inventory or counts after a tracker switch", as
     {},
     {
       rpc: {
-        listTasks: (raw) =>
-          rpcInput(raw).activeOnly
-            ? { tasks: [], nextCursor: null }
-            : rpcInput(raw).projectId === first.projectId
-              ? { tasks: [first], nextCursor: null }
-              : next.promise,
-        listLabels: () => ({ labels: [] }),
         listAttachments: (raw) =>
           rpcInput(raw).taskId === first.id ? old.promise : { attachments: [] },
+        listLabels: () => ({ labels: [] }),
+        listTasks: (raw) =>
+          rpcInput(raw).activeOnly
+            ? { nextCursor: null, tasks: [] }
+            : rpcInput(raw).projectId === first.projectId
+              ? { nextCursor: null, tasks: [first] }
+              : next.promise,
       },
     },
   );
@@ -168,7 +168,7 @@ it("does not publish old tracker inventory or counts after a tracker switch", as
   await act(() =>
     Promise.try(() => {
       old.resolve({ attachments: [makeAttachment(first.id)] });
-      next.resolve({ tasks: [second], nextCursor: null });
+      next.resolve({ nextCursor: null, tasks: [second] });
     }),
   );
   await waitFor(() => expect(output().tasks).toEqual([second.key]));
