@@ -260,6 +260,10 @@ for (const preview of previews) {
       const result13 = await fetch(secondOrigin + preview.path);
       assert.equal(result13.status, 200);
       await Promise.all(owners.map((owner) => owner.stop()));
+      if (preview.name === "tasks-plus") {
+        assert.doesNotMatch(first.output(), /WebSocket server error/u);
+        assert.doesNotMatch(second.output(), /WebSocket server error/u);
+      }
       assert.deepEqual(await readdir(parent), ["historical.png"]);
       assert.equal(await readFile(join(parent, "historical.png"), "utf-8"), "keep");
       assert.deepEqual(
