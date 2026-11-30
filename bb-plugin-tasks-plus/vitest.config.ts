@@ -6,13 +6,13 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   test: {
-    silent: "passed-only",
-    name: "bb-plugin-tasks",
-    include: ["**/*.test.{ts,tsx}"],
     exclude: ["node_modules/**"],
-    testTimeout: 20_000,
     // Node web storage shadows jsdom storage unless disabled before worker startup.
     execArgv: ["--no-experimental-webstorage"],
+    include: ["**/*.test.{ts,tsx}"],
+    name: "bb-plugin-tasks",
     setupFiles: ["./vitest.setup.ts"],
+    silent: "passed-only",
+    testTimeout: 20_000,
   },
 });

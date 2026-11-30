@@ -116,11 +116,11 @@ export const NewProjectDialog = ({ onOpenChange }: NewProjectDialogProps) => {
     setError(null);
     await Promise.try(() =>
       rpc.call("createProject", {
-        name: name.trim(),
-        prefix,
         color,
         folderId,
         linkedBbProjectId,
+        name: name.trim(),
+        prefix,
       }),
     )
       .then(({ project }) => {

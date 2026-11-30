@@ -22,7 +22,7 @@ const VideoFigure = ({
 }) => {
   const [attempt, setAttempt] = useState(0);
   const request = useMemo(
-    () => (attempt > 0 ? { load, side, attempt } : null),
+    () => (attempt > 0 ? { attempt, load, side } : null),
     [attempt, load, side],
   );
   const [settled, setSettled] = useState<{ request: typeof request; result: VideoState } | null>(
@@ -57,17 +57,17 @@ const VideoFigure = ({
           return;
         }
         if (!document.createElement("video").canPlayType(result.blob.type)) {
-          settle({ kind: "error", code: "decode", message: PLAYBACK_ERROR });
+          settle({ code: "decode", kind: "error", message: PLAYBACK_ERROR });
           return;
         }
         url = URL.createObjectURL(result.blob);
-        return void settle({ kind: "ready", url, release: revoke });
+        return void settle({ kind: "ready", release: revoke, url });
       })
       .catch(() => {
         if (!controller.signal.aborted) {
           settle({
-            kind: "error",
             code: "read",
+            kind: "error",
             message: "Could not load video. Retry or use a local player.",
           });
         }
@@ -109,13 +109,13 @@ const VideoFigure = ({
               controls
               playsInline
               preload="none"
-              style={{ width: "100%", maxHeight: 320, objectFit: "contain" }}
+              style={{ maxHeight: 320, objectFit: "contain", width: "100%" }}
               onError={() => {
                 video.current?.pause();
                 shown.release();
                 setSettled({
                   request,
-                  result: { kind: "error", code: "decode", message: PLAYBACK_ERROR },
+                  result: { code: "decode", kind: "error", message: PLAYBACK_ERROR },
                 });
               }}
             />
@@ -162,8 +162,8 @@ export const ReviewVideoDiff = ({ before, after, active, load }: ReviewImageDiff
       className="px-3 pb-3"
       style={{
         display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
         gap: 12,
+        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
       }}
     >
       <VideoFigure

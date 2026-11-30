@@ -6,7 +6,7 @@ import { InlineCommentForm } from "./inline-comment-form";
 afterEach(cleanup);
 
 const renderForm = function renderForm(text: string) {
-  const handlers = { onTextChange: vi.fn(), onSubmit: vi.fn(), onCancel: vi.fn() };
+  const handlers = { onCancel: vi.fn(), onSubmit: vi.fn(), onTextChange: vi.fn() };
   const view = render(<InlineCommentForm text={text} {...handlers} />);
   return { ...view, ...handlers, box: view.getByRole("textbox", { name: "Comment" }) };
 };
@@ -25,7 +25,7 @@ describe("InlineCommentForm", () => {
 
     fireEvent.click(form.getByRole("button", { name: "Add to review" }));
     fireEvent.keyDown(form.box, { key: "Enter", metaKey: true });
-    fireEvent.keyDown(form.box, { key: "Enter", ctrlKey: true });
+    fireEvent.keyDown(form.box, { ctrlKey: true, key: "Enter" });
 
     expect(form.onSubmit).toHaveBeenCalledTimes(3);
   });

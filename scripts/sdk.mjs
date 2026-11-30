@@ -61,7 +61,7 @@ const request = function request(args) {
     if (values["--apply"] || values["--owned-checkout"] || values["--evidence"]) {
       throw new Error("Audit is report-only");
     }
-    return { kind: "audit", allWorktrees: !!values["--all-worktrees"], packages: values.packages };
+    return { allWorktrees: !!values["--all-worktrees"], kind: "audit", packages: values.packages };
   }
   if (values["--all-worktrees"]) {
     throw new Error("Alignment cannot target other worktrees");
@@ -82,28 +82,28 @@ const request = function request(args) {
     throw new Error("Apply requires --owned-checkout and --evidence");
   }
   return {
-    kind: "apply",
-    packages: values.packages,
-    ownedCheckout: values["--owned-checkout"],
     evidence: values["--evidence"],
+    kind: "apply",
+    ownedCheckout: values["--owned-checkout"],
+    packages: values.packages,
   };
 };
 
 const run = function run(command, cwd = root, env = process.env) {
   const child = spawnSync(command[0], command.slice(1), {
     cwd,
-    env,
     encoding: "utf8",
+    env,
     maxBuffer: 16 * 1024 * 1024,
   });
   return {
     command,
     cwd,
+    error: child.error?.message ?? null,
     exitCode: child.status ?? null,
     signal: child.signal ?? null,
-    error: child.error?.message ?? null,
-    stdout: child.stdout ?? "",
     stderr: child.stderr ?? "",
+    stdout: child.stdout ?? "",
   };
 };
 
@@ -152,7 +152,7 @@ const discover = function discover(path, selections, purpose) {
         throw new Error(`Workspace escapes checkout or uses a symlink: ${directory}`);
       }
       const pkg = manifest(join(absolute, "package.json"));
-      return pkg.bb ? [{ directory, path: absolute, manifest: pkg }] : [];
+      return pkg.bb ? [{ directory, manifest: pkg, path: absolute }] : [];
     });
   for (const selected of selections) {
     if (!packages.some(({ directory }) => selected === directory)) {
@@ -166,32 +166,32 @@ const discover = function discover(path, selections, purpose) {
 
 const declarations = function declarations(pkg) {
   return {
-    sdk: pkg.devDependencies?.[sdk] ?? pkg.dependencies?.[sdk] ?? null,
-    runtimeAlias: pkg.dependencies?.[runtime] ?? pkg.devDependencies?.[runtime] ?? null,
     engines: pkg.engines ?? {},
+    runtimeAlias: pkg.dependencies?.[runtime] ?? pkg.devDependencies?.[runtime] ?? null,
+    sdk: pkg.devDependencies?.[sdk] ?? pkg.dependencies?.[sdk] ?? null,
   };
 };
 
 const observe = function observe(path, packages) {
   const status = git(path, "status", "--porcelain=v1", "--untracked-files=all");
   return {
-    path,
-    head: git(path, "rev-parse", "HEAD").trim(),
     dirty: status.length > 0,
-    status,
+    head: git(path, "rev-parse", "HEAD").trim(),
     packages: packages.map((pkg) => {
       const committed = run(["git", "show", `HEAD:${pkg.directory}/package.json`], path);
       const official = run(["bb", "plugin", "types", pkg.path, "--check"], path);
       return {
-        directory: pkg.directory,
-        name: pkg.manifest.name,
-        declarations: declarations(pkg.manifest),
         committed: passed(committed) ? declarations(JSON.parse(committed.stdout)) : null,
         committedError: passed(committed) ? null : committed.stderr,
+        declarations: declarations(pkg.manifest),
+        directory: pkg.directory,
+        name: pkg.manifest.name,
         official,
         status: passed(official) ? "current" : "needs-attention",
       };
     }),
+    path,
+    status,
   };
 };
 
@@ -281,9 +281,8 @@ const project = function project(packages, report) {
   try {
     for (const pkg of packages) {
       const path = join(scratch, pkg.directory);
-      mkdirSync(path, { recursive: true, mode: 0o700 });
+      mkdirSync(path, { mode: 0o700, recursive: true });
       cpSync(pkg.path, path, {
-        recursive: true,
         filter(source) {
           if (
             source !== pkg.path &&
@@ -299,11 +298,12 @@ const project = function project(packages, report) {
           }
           return true;
         },
+        recursive: true,
       });
       const projection = {
+        changes: [],
         directory: pkg.directory,
         official: run(["bb", "plugin", "types", path], scratch),
-        changes: [],
       };
       report.projections.push(projection);
       if (!passed(projection.official)) {
@@ -333,7 +333,7 @@ const project = function project(packages, report) {
     }
     return projected;
   } finally {
-    rmSync(scratch, { recursive: true, force: true });
+    rmSync(scratch, { force: true, recursive: true });
   }
 };
 const localCli = (pkg) => join(pkg.path, "node_modules/.bin/bb");
@@ -344,33 +344,33 @@ const alignmentStages = function alignmentStages(packages, evidence) {
   );
   const stages = [
     ...packages.map((pkg) => ({
-      id: `sync:${pkg.directory}`,
       command: ["bb", "plugin", "types", pkg.path],
+      id: `sync:${pkg.directory}`,
     })),
-    { id: "lockfile", command: ["bun", "install", "--ignore-scripts"] },
+    { command: ["bun", "install", "--ignore-scripts"], id: "lockfile" },
     ...packages.map((pkg) => ({
-      id: `postcheck:${pkg.directory}`,
       command: ["bb", "plugin", "types", pkg.path, "--check"],
+      id: `postcheck:${pkg.directory}`,
     })),
     ...localCliPackages.flatMap((pkg) => [
       {
-        id: `local-cli-version:${pkg.directory}`,
         command: [localCli(pkg), "--version"],
         cwd: pkg.path,
-        packageCli: true,
         expectedVersion:
           pkg.manifest.devDependencies?.["bb-app"] ?? pkg.manifest.dependencies["bb-app"],
+        id: `local-cli-version:${pkg.directory}`,
+        packageCli: true,
       },
       {
-        id: `local-postcheck:${pkg.directory}`,
         command: [localCli(pkg), "plugin", "types", pkg.path, "--check"],
         cwd: pkg.path,
+        id: `local-postcheck:${pkg.directory}`,
         packageCli: true,
       },
     ]),
   ];
   if (packages.some((pkg) => pkg.directory === "bb-plugin-tasks-plus")) {
-    stages.push({ id: "sqlite", command: ["sqlite3", "--version"] });
+    stages.push({ command: ["sqlite3", "--version"], id: "sqlite" });
   }
   if (
     packages.some(
@@ -379,8 +379,6 @@ const alignmentStages = function alignmentStages(packages, evidence) {
   ) {
     for (const script of ["build", "test", "typecheck"]) {
       stages.push({
-        id: `shared:${script}`,
-        cwd: join(root, "packages/markdown-document"),
         command: [
           "bun",
           "--no-install",
@@ -388,11 +386,12 @@ const alignmentStages = function alignmentStages(packages, evidence) {
           script,
           ...(script === "test" ? ["--maxWorkers=1"] : []),
         ],
+        cwd: join(root, "packages/markdown-document"),
+        id: `shared:${script}`,
       });
     }
   }
   stages.push({
-    id: "review",
     command: [
       "bun",
       "--no-install",
@@ -402,20 +401,21 @@ const alignmentStages = function alignmentStages(packages, evidence) {
       evidence ?? "NEW_EXTERNAL_DIRECTORY",
       ...packages.flatMap((pkg) => ["--package", pkg.directory]),
     ],
+    id: "review",
   });
   stages.push(
     ...packages.map((pkg) => ({
-      id: `build:${pkg.directory}`,
       command: ["bb", "plugin", "build", pkg.path],
+      id: `build:${pkg.directory}`,
     })),
     ...localCliPackages.map((pkg) => ({
-      id: `local-build:${pkg.directory}`,
       command: [localCli(pkg), "plugin", "build", pkg.path],
       cwd: pkg.path,
+      id: `local-build:${pkg.directory}`,
       packageCli: true,
     })),
   );
-  return stages.map((stage) => ({ cwd: root, ...stage, status: "skipped", result: null }));
+  return stages.map((stage) => ({ cwd: root, ...stage, result: null, status: "skipped" }));
 };
 
 const align = function align(input, report) {
@@ -495,7 +495,7 @@ const main = function main(report) {
         observe(realpathSync(path), discover(realpathSync(path), input.packages, input.kind)),
       );
     } catch (error) {
-      report.checkouts.push({ path, error: error.message, packages: [] });
+      report.checkouts.push({ error: error.message, packages: [], path });
     }
   }
   return report.checkouts.every(
@@ -503,7 +503,7 @@ const main = function main(report) {
   );
 };
 
-const report = { kind: null, host: null, checkouts: [], projections: [], stages: [], error: null };
+const report = { checkouts: [], error: null, host: null, kind: null, projections: [], stages: [] };
 try {
   process.exitCode = main(report) ? 0 : 1;
 } catch (error) {

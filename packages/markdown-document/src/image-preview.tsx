@@ -38,12 +38,12 @@ export const ImagePreviewBoundary = ({
 
 const requestAttributes = function requestAttributes(source: DisplayImage) {
   return {
-    src: source.src,
-    referrerPolicy: "no-referrer" as const,
     crossOrigin:
       source.kind === "delegated" && source.source === "remote"
         ? ("anonymous" as const)
         : undefined,
+    referrerPolicy: "no-referrer" as const,
+    src: source.src,
   };
 };
 

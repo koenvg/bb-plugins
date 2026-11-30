@@ -16,10 +16,10 @@ describe("NewTaskDialog", () => {
     try {
       const store = createStore(host.bb);
       const savedProject = store.tasks.createProject({
+        color: project.color,
         id: PROJECT_ID,
         name: project.name,
         prefix: project.prefix,
-        color: project.color,
       });
       registerTasksApi(host.bb, store);
       const calls: Record<string, unknown>[] = [];
@@ -28,17 +28,17 @@ describe("NewTaskDialog", () => {
         { subPath: PROJECT_ID },
         {
           rpc: {
-            listProjects: () => ({ projects: [savedProject] }),
-            listFolders: () => ({ folders: [] }),
-            listPresets: () => ({ presets: [] }),
-            sidebarSummary: () => ({ projects: [] }),
-            listTasks: () => ({ tasks: [], nextCursor: null }),
-            listLabels: () => ({ labels: [] }),
             createTask: (raw) =>
               Promise.try(() => {
                 calls.push(rpcInput(raw));
                 return host.harness.callRpc("createTask", rpcInput(raw));
               }),
+            listFolders: () => ({ folders: [] }),
+            listLabels: () => ({ labels: [] }),
+            listPresets: () => ({ presets: [] }),
+            listProjects: () => ({ projects: [savedProject] }),
+            listTasks: () => ({ nextCursor: null, tasks: [] }),
+            sidebarSummary: () => ({ projects: [] }),
           },
         },
       );
@@ -49,7 +49,7 @@ describe("NewTaskDialog", () => {
       fireEvent.click(slot.getByRole("button", { name: "Create task" }));
       await waitFor(() =>
         expect(store.tasks.listTasks()).toMatchObject([
-          { title: "Ready from dialog", status: "todo", createdByThreadId: null },
+          { createdByThreadId: null, status: "todo", title: "Ready from dialog" },
         ]),
       );
       expect(calls).toHaveLength(1);
@@ -62,28 +62,28 @@ describe("NewTaskDialog", () => {
   });
   it.each([
     {
+      ctrlKey: true,
+      field: "Task title",
+      metaKey: false,
       name: "Ctrl+Enter in title",
-      field: "Task title",
-      ctrlKey: true,
-      metaKey: false,
     },
     {
-      name: "Meta+Enter in title",
-      field: "Task title",
       ctrlKey: false,
+      field: "Task title",
       metaKey: true,
+      name: "Meta+Enter in title",
     },
     {
-      name: "Enter in title",
-      field: "Task title",
       ctrlKey: false,
+      field: "Task title",
       metaKey: false,
+      name: "Enter in title",
     },
     {
-      name: "Ctrl+Enter in due date",
-      field: "Due date",
       ctrlKey: true,
+      field: "Due date",
       metaKey: false,
+      name: "Ctrl+Enter in due date",
     },
   ])("submits exactly once for $name", async ({ field, ctrlKey, metaKey }) => {
     const createCalls: Record<string, unknown>[] = [];
@@ -92,17 +92,17 @@ describe("NewTaskDialog", () => {
       { subPath: PROJECT_ID },
       {
         rpc: {
-          listProjects: () => ({ projects: [project] }),
-          listFolders: () => ({ folders: [] }),
-          listPresets: () => ({ presets: [] }),
-          sidebarSummary: () => ({ projects: [] }),
-          listTasks: () => ({ tasks: [] }),
-          listLabels: () => ({ labels: [] }),
           createTask: (raw: unknown) => {
             const input = rpcInput(raw);
             createCalls.push(input);
             return { ok: true, task: createdTask(input) };
           },
+          listFolders: () => ({ folders: [] }),
+          listLabels: () => ({ labels: [] }),
+          listPresets: () => ({ presets: [] }),
+          listProjects: () => ({ projects: [project] }),
+          listTasks: () => ({ tasks: [] }),
+          sidebarSummary: () => ({ projects: [] }),
         },
       },
     );
@@ -111,8 +111,8 @@ describe("NewTaskDialog", () => {
       target: { value: "Keyboard submission" },
     });
     fireEvent.keyDown(slot.getByLabelText(field), {
-      key: "Enter",
       ctrlKey,
+      key: "Enter",
       metaKey,
     });
     await waitFor(() => expect(slot.navigateCalls).not.toHaveLength(0));
@@ -127,17 +127,17 @@ describe("NewTaskDialog", () => {
       { subPath: PROJECT_ID },
       {
         rpc: {
-          listProjects: () => ({ projects: [project] }),
-          listFolders: () => ({ folders: [] }),
-          listPresets: () => ({ presets: [] }),
-          sidebarSummary: () => ({ projects: [] }),
-          listTasks: () => ({ tasks: [] }),
-          listLabels: () => ({ labels: [] }),
           createTask: (raw: unknown) => {
             const input = rpcInput(raw);
             createCalls.push(input);
             return { ok: true, task: createdTask(input) };
           },
+          listFolders: () => ({ folders: [] }),
+          listLabels: () => ({ labels: [] }),
+          listPresets: () => ({ presets: [] }),
+          listProjects: () => ({ projects: [project] }),
+          listTasks: () => ({ tasks: [] }),
+          sidebarSummary: () => ({ projects: [] }),
         },
       },
     );
@@ -148,19 +148,19 @@ describe("NewTaskDialog", () => {
 
     await waitFor(() => expect(createCalls).toHaveLength(1));
     expect(createCalls[0]).toMatchObject({
-      projectId: PROJECT_ID,
-      title: "Ship the dialog",
-      status: "todo",
-      priority: "none",
       dueDate: null,
-      parentTaskId: null,
       labelIds: [],
+      parentTaskId: null,
+      priority: "none",
+      projectId: PROJECT_ID,
+      status: "todo",
+      title: "Ship the dialog",
     });
     await waitFor(() =>
       expect(slot.navigateCalls).toContainEqual({
         method: "toPluginPanel",
-        path: "tasks",
         options: { subPath: "task/TSK-5" },
+        path: "tasks",
       }),
     );
   });
@@ -172,17 +172,17 @@ describe("NewTaskDialog", () => {
       { subPath: PROJECT_ID },
       {
         rpc: {
-          listProjects: () => ({ projects: [project] }),
-          listFolders: () => ({ folders: [] }),
-          listPresets: () => ({ presets: [] }),
-          sidebarSummary: () => ({ projects: [] }),
-          listTasks: () => ({ tasks: [] }),
-          listLabels: () => ({ labels: [] }),
           createTask: (raw: unknown) => {
             const input = rpcInput(raw);
             createCalls.push(input);
             return { ok: true, task: createdTask(input) };
           },
+          listFolders: () => ({ folders: [] }),
+          listLabels: () => ({ labels: [] }),
+          listPresets: () => ({ presets: [] }),
+          listProjects: () => ({ projects: [project] }),
+          listTasks: () => ({ tasks: [] }),
+          sidebarSummary: () => ({ projects: [] }),
         },
       },
     );
@@ -202,19 +202,19 @@ describe("NewTaskDialog", () => {
       { subPath: PROJECT_ID },
       {
         rpc: {
-          listProjects: () => ({ projects: [project] }),
-          listFolders: () => ({ folders: [] }),
-          listPresets: () => ({ presets: [] }),
-          sidebarSummary: () => ({ projects: [] }),
-          listTasks: () => ({ tasks: [] }),
-          listLabels: () => ({ labels: [] }),
           createTask: () => ({
-            ok: false,
             error: {
               code: "subtask_depth_exceeded",
               message: "Sub-tasks cannot have their own sub-tasks",
             },
+            ok: false,
           }),
+          listFolders: () => ({ folders: [] }),
+          listLabels: () => ({ labels: [] }),
+          listPresets: () => ({ presets: [] }),
+          listProjects: () => ({ projects: [project] }),
+          listTasks: () => ({ tasks: [] }),
+          sidebarSummary: () => ({ projects: [] }),
         },
       },
     );
@@ -234,33 +234,33 @@ describe("NewTaskDialog", () => {
       { subPath: PROJECT_ID },
       {
         rpc: {
-          listProjects: () => ({ projects: [project] }),
-          listFolders: () => ({ folders: [] }),
-          listPresets: () => ({ presets: [] }),
-          sidebarSummary: () => ({ projects: [] }),
-          listTasks: () => ({ tasks: [] }),
-          listLabels: () => ({
-            labels: [
-              {
-                id: "01HLABELDOCS0000000000000",
-                projectId: PROJECT_ID,
-                name: "docs",
-                color: "#888",
-              },
-            ],
-          }),
           createLabel: (raw: unknown) => {
             const input = rpcInput(raw);
             createLabelCalls.push(input);
             return {
               label: {
-                id: "01HLABELNEW00000000000000",
-                projectId: PROJECT_ID,
-                name: input.name,
                 color: input.color,
+                id: "01HLABELNEW00000000000000",
+                name: input.name,
+                projectId: PROJECT_ID,
               },
             };
           },
+          listFolders: () => ({ folders: [] }),
+          listLabels: () => ({
+            labels: [
+              {
+                color: "#888",
+                id: "01HLABELDOCS0000000000000",
+                name: "docs",
+                projectId: PROJECT_ID,
+              },
+            ],
+          }),
+          listPresets: () => ({ presets: [] }),
+          listProjects: () => ({ projects: [project] }),
+          listTasks: () => ({ tasks: [] }),
+          sidebarSummary: () => ({ projects: [] }),
         },
       },
     );
@@ -278,8 +278,8 @@ describe("NewTaskDialog", () => {
     fireEvent.click(createBtn);
     await waitFor(() => expect(createLabelCalls).toHaveLength(1));
     expect(createLabelCalls[0]).toMatchObject({
-      projectId: PROJECT_ID,
       name: "dank",
+      projectId: PROJECT_ID,
     });
   });
 });

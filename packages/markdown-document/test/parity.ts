@@ -42,12 +42,22 @@ export const measureDocument = function measureDocument() {
     "white-space",
   ];
   return {
-    width: prose.getBoundingClientRect().width,
+    checkboxes: Array.from(
+      root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+      (node) => [node.checked, node.disabled],
+    ),
+    codeText: query(root, "pre code").textContent,
     content: prose.textContent,
     headings: Array.from(
       prose.querySelectorAll("h1:not(.sr-only),h2:not(.sr-only),h3:not(.sr-only)"),
       (node) => [node.tagName, node.textContent],
     ),
+    orderedStart: query(root, "ol").getAttribute("start"),
+    overflow: {
+      code: query(root, "pre").scrollWidth > query(root, "pre").clientWidth,
+      page: document.documentElement.scrollWidth > innerWidth,
+      table: getComputedStyle(query(root, ".mr-table-scroll")).overflowX,
+    },
     styles: Object.fromEntries(
       selectors.map((selector) => {
         const node = query(root, selector);
@@ -60,17 +70,7 @@ export const measureDocument = function measureDocument() {
         ];
       }),
     ),
-    codeText: query(root, "pre code").textContent,
     tokens: root.querySelectorAll("pre code .token").length,
-    orderedStart: query(root, "ol").getAttribute("start"),
-    checkboxes: Array.from(
-      root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
-      (node) => [node.checked, node.disabled],
-    ),
-    overflow: {
-      page: document.documentElement.scrollWidth > innerWidth,
-      code: query(root, "pre").scrollWidth > query(root, "pre").clientWidth,
-      table: getComputedStyle(query(root, ".mr-table-scroll")).overflowX,
-    },
+    width: prose.getBoundingClientRect().width,
   };
 };

@@ -10,16 +10,16 @@ afterEach(cleanup);
 
 describe("Manage folders", () => {
   const parentFolder = {
+    createdAt: "2026-07-15T00:00:00.000Z",
     id: "01HZZZZZZZZZZZZZZZZZZZZZF1",
     name: "bb",
     parentFolderId: null,
-    createdAt: "2026-07-15T00:00:00.000Z",
   };
   const childFolder = {
+    createdAt: "2026-07-15T00:00:00.000Z",
     id: "01HZZZZZZZZZZZZZZZZZZZZZF2",
     name: "archive",
     parentFolderId: parentFolder.id,
-    createdAt: "2026-07-15T00:00:00.000Z",
   };
 
   const renderFolders = function renderFolders(overrides: Record<string, unknown> = {}) {
@@ -28,14 +28,14 @@ describe("Manage folders", () => {
       { subPath: "manage" },
       {
         rpc: {
+          listFolders: () => ({ folders: [parentFolder, childFolder] }),
+          listLabels: () => ({ labels: [] }),
+          listPresets: () => ({ presets: [] }),
           listProjects: () => ({
             projects: [{ ...project, folderId: parentFolder.id }],
           }),
-          listFolders: () => ({ folders: [parentFolder, childFolder] }),
-          listPresets: () => ({ presets: [] }),
-          sidebarSummary: () => ({ projects: [] }),
           listTasks: () => ({ tasks: [] }),
-          listLabels: () => ({ labels: [] }),
+          sidebarSummary: () => ({ projects: [] }),
           ...overrides,
         },
       },
@@ -95,8 +95,8 @@ describe("Manage folders", () => {
         deleteCalls.push(input);
         return {
           deleted: true,
-          movedProjectIds: [PROJECT_ID],
           movedFolderIds: [childFolder.id],
+          movedProjectIds: [PROJECT_ID],
         };
       },
     });
@@ -113,17 +113,17 @@ describe("Manage folders", () => {
     const { promise: projectsLoaded, resolve: releaseProjects } = Promise.withResolvers<void>();
     const deleteCalls: Record<string, unknown>[] = [];
     const slot = renderFolders({
-      listProjects: async () => {
-        await projectsLoaded;
-        return { projects: [{ ...project, folderId: parentFolder.id }] };
-      },
       deleteFolder: (input: Record<string, unknown>) => {
         deleteCalls.push(input);
         return {
           deleted: true,
-          movedProjectIds: [PROJECT_ID],
           movedFolderIds: [childFolder.id],
+          movedProjectIds: [PROJECT_ID],
         };
+      },
+      listProjects: async () => {
+        await projectsLoaded;
+        return { projects: [{ ...project, folderId: parentFolder.id }] };
       },
     });
     fireEvent.mouseDown(await slot.findByRole("tab", { name: "Folders" }));
@@ -161,15 +161,15 @@ describe("Manage folders", () => {
     let projectsUnavailable = false;
     const deleteCalls: Record<string, unknown>[] = [];
     const slot = renderFolders({
+      deleteFolder: (input: Record<string, unknown>) => {
+        deleteCalls.push(input);
+        return { deleted: true, movedFolderIds: [], movedProjectIds: [] };
+      },
       listProjects: () => {
         if (projectsUnavailable) {
           throw new Error("projects unavailable");
         }
         return { projects: [{ ...project, folderId: parentFolder.id }] };
-      },
-      deleteFolder: (input: Record<string, unknown>) => {
-        deleteCalls.push(input);
-        return { deleted: true, movedProjectIds: [], movedFolderIds: [] };
       },
     });
     fireEvent.mouseDown(await slot.findByRole("tab", { name: "Folders" }));
@@ -206,15 +206,15 @@ describe("Manage folders", () => {
   it("treats deleted: false as a conflict and refetches", async () => {
     let folderCalls = 0;
     const slot = renderFolders({
+      deleteFolder: () => ({
+        deleted: false,
+        movedFolderIds: [],
+        movedProjectIds: [],
+      }),
       listFolders: () => {
         folderCalls += 1;
         return { folders: [parentFolder, childFolder] };
       },
-      deleteFolder: () => ({
-        deleted: false,
-        movedProjectIds: [],
-        movedFolderIds: [],
-      }),
     });
     fireEvent.mouseDown(await slot.findByRole("tab", { name: "Folders" }));
     fireEvent.click(await slot.findByRole("button", { name: "Delete folder archive" }));

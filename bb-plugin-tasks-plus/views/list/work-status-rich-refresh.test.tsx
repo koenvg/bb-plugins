@@ -20,17 +20,17 @@ afterEach(async () => {
 });
 const url = "https://github.com/acme/bb/pull/42";
 const counts = {
-  failed: 2,
-  running: 1,
   cancelled: 0,
-  passed: 3,
-  skipped: 0,
+  failed: 2,
   failedNames: ["unit"],
+  passed: 3,
+  running: 1,
+  skipped: 0,
 };
 const reviewers = {
-  pending: 1,
   approved: 0,
   changesRequested: 0,
+  pending: 1,
   pendingNames: ["koen"],
 };
 
@@ -40,14 +40,14 @@ it.each(["checks", "ready"])(
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-10-02T12:00:00Z"));
     window.matchMedia = (query) => ({
+      addEventListener() {},
+      addListener() {},
+      dispatchEvent: () => false,
       matches: false,
       media: query,
       onchange: null,
-      addListener() {},
-      removeListener() {},
-      addEventListener() {},
       removeEventListener() {},
-      dispatchEvent: () => false,
+      removeListener() {},
     });
     const task = makeTask();
     let latest: TaskWorkStatus | undefined;
@@ -98,53 +98,53 @@ it.each(["checks", "ready"])(
                 [task.id]: {
                   availability: "available",
                   observedAt: new Date().toISOString(),
-                  threads: [
-                    {
-                      threadId: "thr_a",
-                      title: "Archived worker",
-                      presetName: "Worker",
-                      execution: "idle",
-                      archive: "archived",
-                    },
-                  ],
                   pullRequests: {
                     availability: "available",
-                    unavailableThreadIds: [],
                     items: [
                       {
-                        url,
-                        number: 42,
-                        title: "Work",
-                        state: "open",
-                        updatedAt: new Date().toISOString(),
-                        threadIds: ["thr_a"],
                         details: "available",
+                        number: 42,
                         rich: {
-                          refreshedAt: "2026-10-02T11:01:00Z",
                           checks:
                             mode === "ready"
                               ? {
                                   ...counts,
                                   failed: 0,
-                                  running: 0,
                                   failedNames: [],
+                                  running: 0,
                                 }
                               : counts,
+                          conditions: mode === "ready" ? [] : ["checks_failed", "review_required"],
+                          readiness: mode === "ready" ? "ready" : "blocked",
+                          refreshedAt: "2026-10-02T11:01:00Z",
                           reviewers:
                             mode === "ready"
                               ? {
                                   ...reviewers,
-                                  pending: 0,
                                   approved: 1,
+                                  pending: 0,
                                   pendingNames: [],
                                 }
                               : reviewers,
-                          conditions: mode === "ready" ? [] : ["checks_failed", "review_required"],
-                          readiness: mode === "ready" ? "ready" : "blocked",
                         },
+                        state: "open",
+                        threadIds: ["thr_a"],
+                        title: "Work",
+                        updatedAt: new Date().toISOString(),
+                        url,
                       },
                     ],
+                    unavailableThreadIds: [],
                   },
+                  threads: [
+                    {
+                      archive: "archived",
+                      execution: "idle",
+                      presetName: "Worker",
+                      threadId: "thr_a",
+                      title: "Archived worker",
+                    },
+                  ],
                 },
               },
             };
@@ -191,9 +191,9 @@ it.each(["checks", "ready"])(
       }),
     );
     expect(latest?.pullRequests.items[0]).toMatchObject({
-      state: "unknown",
       details: "stale",
       rich: { refreshedAt: "2026-10-02T11:01:00Z" },
+      state: "unknown",
     });
     expect(slot.getByRole("link", { name: /Open GitHub PR/ }).textContent).not.toContain(
       "Ready to merge",
@@ -211,29 +211,29 @@ it("retires both readiness claims when a second row expires during the shared ti
   const status = (number: number, refreshedAt: number): TaskWorkStatus => ({
     availability: "available",
     observedAt: new Date(refreshedAt).toISOString(),
-    threads: [],
     pullRequests: {
       availability: "available",
-      unavailableThreadIds: [],
       items: [
         {
-          number,
-          url: `https://github.com/acme/bb/pull/${number}`,
-          title: `Work ${number}`,
-          state: "open",
-          updatedAt: new Date(refreshedAt).toISOString(),
-          threadIds: [],
           details: "available",
+          number,
           rich: {
-            refreshedAt: new Date(refreshedAt).toISOString(),
-            checks: { ...counts, failed: 0, running: 0, failedNames: [] },
-            reviewers: { ...reviewers, pending: 0, approved: 1, pendingNames: [] },
+            checks: { ...counts, failed: 0, failedNames: [], running: 0 },
             conditions: [],
             readiness: "ready",
+            refreshedAt: new Date(refreshedAt).toISOString(),
+            reviewers: { ...reviewers, approved: 1, pending: 0, pendingNames: [] },
           },
+          state: "open",
+          threadIds: [],
+          title: `Work ${number}`,
+          updatedAt: new Date(refreshedAt).toISOString(),
+          url: `https://github.com/acme/bb/pull/${number}`,
         },
       ],
+      unavailableThreadIds: [],
     },
+    threads: [],
   });
   const first = status(42, observedAt);
   const second = status(43, observedAt + 1);
@@ -278,16 +278,16 @@ it("shares optional detection and settled metadata successes, absence and failur
   let phase = 0;
   const plugins = vi.fn(() =>
     Promise.resolve({
-      plugins: [{ id: "github-insight", enabled: true, status: "running" }],
+      plugins: [{ enabled: true, id: "github-insight", status: "running" }],
     }),
   );
   const get = vi.fn((input: { threadId: string }) =>
     Promise.try(
       ({ threadId }: { threadId: string }) =>
         makeThreadResponse({
-          id: threadId,
-          environmentId: "env_shared",
           archivedAt: 1,
+          environmentId: "env_shared",
+          id: threadId,
         }),
       input,
     ),
@@ -302,14 +302,14 @@ it("shares optional detection and settled metadata successes, absence and failur
       }
       return {
         prSummary: {
-          version: 1,
-          updatedAt: new Date().toISOString(),
-          pr: { url, number: 42, state: phase === 0 ? "open" : "merged" },
-          checks: counts,
-          reviewers,
           blockers: ["checks_failed", "review_required"],
-          mergeQueue: null,
+          checks: counts,
           error: null,
+          mergeQueue: null,
+          pr: { number: 42, state: phase === 0 ? "open" : "merged", url },
+          reviewers,
+          updatedAt: new Date().toISOString(),
+          version: 1,
         },
       };
     }, input),
@@ -318,46 +318,46 @@ it("shares optional detection and settled metadata successes, absence and failur
     Promise.try(() => ({
       outcome: "available",
       pullRequest: {
-        url,
         number: 42,
-        title: "Work",
         state: phase === 0 ? "open" : "merged",
+        title: "Work",
         updatedAt: new Date().toISOString(),
+        url,
       },
     })),
   );
   const { bb, harness } = createFakePluginHost({
     pluginId: "tasks",
     sdk: {
-      plugins: { list: plugins, callRpc: mockPrStatusRpc(pullRequest) },
+      plugins: { callRpc: mockPrStatusRpc(pullRequest), list: plugins },
       threads: { get, getPluginMetadata },
     },
   });
   disposers.push(() => harness.lifecycle.dispose());
   const store = createStore(bb);
   const project = store.tasks.createProject({
+    color: "blue",
     name: "Rich",
     prefix: "RCH",
-    color: "blue",
   });
   // Seed in one commit so disk-sync latency does not dominate this refresh test.
   const tasks = store.transaction(() => {
     const created = Array.from({ length: 501 }, (_, i) => ({
       ...store.tasks.createTask({
         projectId: project.id,
-        title: `Task ${i}`,
         status: "in_review",
+        title: `Task ${i}`,
       }),
       labelIds: [],
     }));
     for (const task of created) {
       for (const threadId of ["thr_shared", "thr_error", "thr_none"]) {
         store.tasks.upsertTaskThread({
+          liveStatus: "completed",
+          presetName: "Worker",
           taskId: task.id,
           threadId,
           title: threadId,
-          presetName: "Worker",
-          liveStatus: "completed",
         });
       }
     }
@@ -400,9 +400,9 @@ it("shares optional detection and settled metadata successes, absence and failur
   for (const task of tasks) {
     expect(latest?.get(task.id)?.pullRequests.items).toEqual([
       expect.objectContaining({
-        state: "open",
         details: "incomplete",
         detailsReason: "metadata_error",
+        state: "open",
         threadIds: expect.arrayContaining(["thr_shared", "thr_error", "thr_none"]),
       }),
     ]);
@@ -413,8 +413,8 @@ it("shares optional detection and settled metadata successes, absence and failur
     expect(
       latest?.get((tasks[500] ?? missingValue("Expected tasks[500]")).id)?.pullRequests.items[0],
     ).toMatchObject({
-      state: "merged",
       details: "available",
+      state: "merged",
     }),
   );
   expect(plugins).toHaveBeenCalledTimes(2);

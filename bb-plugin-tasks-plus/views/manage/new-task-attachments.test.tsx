@@ -9,16 +9,16 @@ import { app, createdTask, PROJECT_ID, project, TASK_ID } from "./manage.test-su
 afterEach(cleanup);
 
 const dialogRpc = () => ({
-  listProjects: () => ({ projects: [project] }),
-  listFolders: () => ({ folders: [] }),
-  listPresets: () => ({ presets: [] }),
-  sidebarSummary: () => ({ projects: [] }),
-  listTasks: () => ({ tasks: [] }),
-  listLabels: () => ({ labels: [] }),
   createTask: (input: unknown) => ({
     ok: true,
     task: createdTask(rpcInput(input)),
   }),
+  listFolders: () => ({ folders: [] }),
+  listLabels: () => ({ labels: [] }),
+  listPresets: () => ({ presets: [] }),
+  listProjects: () => ({ projects: [project] }),
+  listTasks: () => ({ tasks: [] }),
+  sidebarSummary: () => ({ projects: [] }),
 });
 
 const openDialogWithTitle = async (slot: ReturnType<typeof renderSlot>, title: string) => {
@@ -99,8 +99,8 @@ describe("NewTaskDialog attachments", () => {
     await waitFor(() =>
       expect(slot.navigateCalls).toContainEqual({
         method: "toPluginPanel",
-        path: "tasks",
         options: { subPath: "task/TSK-5" },
+        path: "tasks",
       }),
     );
     expect(fetchCalls).toHaveLength(1);
@@ -136,8 +136,8 @@ describe("NewTaskDialog attachments", () => {
     await waitFor(() =>
       expect(slot.navigateCalls).toContainEqual({
         method: "toPluginPanel",
-        path: "tasks",
         options: { subPath: "task/TSK-5" },
+        path: "tasks",
       }),
     );
     expect(fetchCalls).toHaveLength(1);
@@ -147,9 +147,9 @@ describe("NewTaskDialog attachments", () => {
     );
     expect(upload.pathname).toBe("/api/v1/plugins/tasks-plus/http/attachments/upload");
     expect(Object.fromEntries(upload.searchParams)).toEqual({
-      taskId: TASK_ID,
       fileName: "notes.MARKDOWN",
       mime: "application/octet-stream",
+      taskId: TASK_ID,
     });
   });
 
@@ -176,8 +176,8 @@ describe("NewTaskDialog attachments", () => {
     await waitFor(() =>
       expect(slot.navigateCalls).toContainEqual({
         method: "toPluginPanel",
-        path: "tasks",
         options: { subPath: "task/TSK-5" },
+        path: "tasks",
       }),
     );
     const retryQuery = new URL(
@@ -216,8 +216,8 @@ describe("NewTaskDialog attachments", () => {
     await waitFor(() =>
       expect(slot.navigateCalls).toContainEqual({
         method: "toPluginPanel",
-        path: "tasks",
         options: { subPath: "task/TSK-5" },
+        path: "tasks",
       }),
     );
     expect(fetchCalls).toEqual([]);
@@ -262,8 +262,8 @@ describe("NewTaskDialog attachments", () => {
     await waitFor(() =>
       expect(slot.navigateCalls).toContainEqual({
         method: "toPluginPanel",
-        path: "tasks",
         options: { subPath: "task/TSK-5" },
+        path: "tasks",
       }),
     );
     expect(fetchCalls).toHaveLength(1);
@@ -290,8 +290,8 @@ describe("NewTaskDialog attachments", () => {
     await waitFor(() =>
       expect(slot.navigateCalls).toContainEqual({
         method: "toPluginPanel",
-        path: "tasks",
         options: { subPath: "task/TSK-5" },
+        path: "tasks",
       }),
     );
   });
@@ -334,8 +334,8 @@ describe("NewTaskDialog attachments", () => {
     await waitFor(() =>
       expect(slot.navigateCalls).toContainEqual({
         method: "toPluginPanel",
-        path: "tasks",
         options: { subPath: "task/TSK-5" },
+        path: "tasks",
       }),
     );
     expect(fetchCalls.length - attemptsBeforeRetry).toBe(1);

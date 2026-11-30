@@ -43,7 +43,7 @@ const Review = ({
       annotations={[]}
       renderAnnotation={() => null}
       view="split"
-      theme={{ name: "github-light", mode: "light" }}
+      theme={{ mode: "light", name: "github-light" }}
       collapsed={collapsed}
       onToggleCollapsed={controls ? toggleCollapsed : undefined}
       headerPrefix={
@@ -118,7 +118,7 @@ it.each(["Enter", " "])("toggles a focused filename with %s", async (key) => {
   const filename =
     root.querySelector<HTMLElement>("[data-title]") ?? missingValue("Expected a non-null value");
   filename.focus();
-  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+  const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key });
   fireEvent(filename, event);
   expect(event.defaultPrevented).toBe(true);
   expect(view.getByRole("button", { name: "Expand new.ts" }).getAttribute("aria-expanded")).toBe(

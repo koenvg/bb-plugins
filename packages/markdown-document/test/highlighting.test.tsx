@@ -122,20 +122,20 @@ describe("public fence highlighting", () => {
 
   it("reconstructs passive spans without tokenizer attributes or unsafe classes", () => {
     vi.spyOn(refractor, "highlight").mockImplementation((text) => ({
-      type: "root",
       children: [
         {
-          type: "element",
-          tagName: "span",
+          children: [{ type: "text", value: text }],
           properties: {
             className: ["token", "keyword", "bad class", "onload=run()"],
-            style: "color:red",
-            onClick: "run()",
             id: "outside",
+            onClick: "run()",
+            style: "color:red",
           },
-          children: [{ type: "text", value: text }],
+          tagName: "span",
+          type: "element",
         },
       ],
+      type: "root",
     }));
     const code = fence("js", "const safe = true;");
     expect(code.textContent).toBe("const safe = true;\n");
@@ -155,28 +155,28 @@ describe("public fence highlighting", () => {
         }
         let children: unknown = [{ type: "text", value: failure === "lossy" ? "changed" : text }];
         if (failure === "active") {
-          children = [{ type: "element", tagName: "script", properties: {}, children }];
+          children = [{ children, properties: {}, tagName: "script", type: "element" }];
         }
         if (failure === "invalid") {
           children = [{ type: "text", value: 42 }];
         }
         if (failure === "deep") {
           for (let i = 0; i < 66; i += 1) {
-            children = [{ type: "element", tagName: "span", properties: {}, children }];
+            children = [{ children, properties: {}, tagName: "span", type: "element" }];
           }
         }
         if (failure === "many") {
           children = [
             {
-              type: "element",
-              tagName: "span",
-              properties: { className: ["token", "keyword"] },
               children: [{ type: "text", value: text }],
+              properties: { className: ["token", "keyword"] },
+              tagName: "span",
+              type: "element",
             },
             ...Array.from({ length: 16384 }, () => ({ type: "text", value: "" })),
           ];
         }
-        return { type: "root", children } as ReturnType<typeof refractor.highlight>;
+        return { children, type: "root" } as ReturnType<typeof refractor.highlight>;
       });
       const { container } = render(
         <MarkdownDocument

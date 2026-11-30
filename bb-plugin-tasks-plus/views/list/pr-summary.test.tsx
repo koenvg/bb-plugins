@@ -11,36 +11,36 @@ let compact = false;
 beforeEach(() => {
   compact = false;
   window.matchMedia = (query: string) => ({
+    addEventListener: () => {},
+    addListener: () => {},
+    dispatchEvent: () => false,
     matches: compact && query === COMPACT_VIEWPORT_QUERY,
     media: query,
     onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
     removeEventListener: () => {},
-    dispatchEvent: () => false,
+    removeListener: () => {},
   });
 });
 afterEach(cleanup);
 const thread = (id: string) => ({
+  archive: "archived" as const,
+  execution: "failed" as const,
+  presetName: "Worker",
   threadId: id,
   title: `Worker ${id}`,
-  presetName: "Worker",
-  execution: "failed" as const,
-  archive: "archived" as const,
 });
 const pr = (
   state: "open" | "draft" | "merged" | "closed" | "unknown",
   repo = "bb",
   threadIds = ["thr_a"],
 ) => ({
-  url: `https://github.com/acme/${repo}/pull/42`,
-  number: 42,
-  title: `Work on ${repo}`,
-  state,
-  updatedAt: "2026-10-02T00:00:00Z",
-  threadIds,
   details: "unavailable" as const,
+  number: 42,
+  state,
+  threadIds,
+  title: `Work on ${repo}`,
+  updatedAt: "2026-10-02T00:00:00Z",
+  url: `https://github.com/acme/${repo}/pull/42`,
 });
 const meta = function meta(
   items: TaskWorkStatus["pullRequests"]["items"],
@@ -49,12 +49,12 @@ const meta = function meta(
   return {
     availability: "available",
     observedAt: "2026-10-02T00:00:00Z",
-    threads: [thread("thr_a"), thread("thr_b")],
     pullRequests: {
       availability: unavailableThreadIds.length ? "partial" : "available",
       items,
       unavailableThreadIds,
     },
+    threads: [thread("thr_a"), thread("thr_b")],
   };
 };
 const row = function row(status: TaskWorkStatus | undefined) {
@@ -62,19 +62,19 @@ const row = function row(status: TaskWorkStatus | undefined) {
   const slot = renderSlot(
     { component: TaskRow },
     {
-      task: makeTask({ key: "ABC-1", title: "Work", status: "in_review" }),
       meta: status,
-      project: undefined,
-      showProject: false,
-      projectLabels: [],
       onEdit: vi.fn(),
       onOpen,
-      pending: false,
-      openMenu: null,
       onOpenMenuChange: vi.fn(),
+      openMenu: null,
+      pending: false,
+      project: undefined,
+      projectLabels: [],
+      showProject: false,
+      task: makeTask({ key: "ABC-1", status: "in_review", title: "Work" }),
     },
   );
-  return { slot, onOpen };
+  return { onOpen, slot };
 };
 
 it("shows a direct accessible GitHub link for one shared PR and all associated threads in details without opening the task", async () => {
@@ -210,20 +210,13 @@ const richPr = function richPr(
     ...pr(state, repo, ["thr_a", "thr_b"]),
     details,
     rich: {
-      refreshedAt: new Date().toISOString(),
       checks: {
-        failed: 2,
-        running: 1,
         cancelled: 1,
-        passed: 3,
-        skipped: 1,
+        failed: 2,
         failedNames: ["unit", "lint"],
-      },
-      reviewers: {
-        pending: 1,
-        approved: 1,
-        changesRequested: 1,
-        pendingNames: ["koen"],
+        passed: 3,
+        running: 1,
+        skipped: 1,
       },
       conditions: [
         "checks_failed",
@@ -233,6 +226,13 @@ const richPr = function richPr(
         "conflicts",
         "future_rule",
       ],
+      refreshedAt: new Date().toISOString(),
+      reviewers: {
+        approved: 1,
+        changesRequested: 1,
+        pending: 1,
+        pendingNames: ["koen"],
+      },
     },
   };
 };
@@ -328,14 +328,14 @@ it.each([false, true])(
     ready.rich.conditions = [];
     Object.assign(ready.rich, { readiness: "ready" });
     Object.assign(ready.rich.checks, {
-      failed: 0,
-      running: 0,
       cancelled: 0,
+      failed: 0,
       failedNames: [],
+      running: 0,
     });
     Object.assign(ready.rich.reviewers, {
-      pending: 0,
       changesRequested: 0,
+      pending: 0,
       pendingNames: [],
     });
     const blocked = richPr("open", "conflict");
@@ -351,12 +351,12 @@ it.each([false, true])(
       "behind",
     ];
     Object.assign(blocked.rich, {
+      mergeObservations: ["unresolvedThreads: 2"],
       queue: {
-        state: "failed",
         position: 2,
         reported: '{"position":2,"state":"failed","rule":"unknown"}',
+        state: "failed",
       },
-      mergeObservations: ["unresolvedThreads: 2"],
     });
     const { slot, onOpen } = row(
       meta([ready, richPr("merged", "merged"), blocked, pr("unknown", "unknown")], ["thr_missing"]),
@@ -394,14 +394,14 @@ it.each(["failed", "running", "cancelled", "review", "queue", "missing_counts"])
     candidate.rich.conditions = [];
     Object.assign(candidate.rich, { readiness: "ready" });
     Object.assign(candidate.rich.checks, {
-      failed: 0,
-      running: 0,
       cancelled: 0,
+      failed: 0,
       failedNames: [],
+      running: 0,
     });
     Object.assign(candidate.rich.reviewers, {
-      pending: 0,
       changesRequested: 0,
+      pending: 0,
       pendingNames: [],
     });
     if (["failed", "running", "cancelled"].includes(contradiction)) {
@@ -412,7 +412,7 @@ it.each(["failed", "running", "cancelled", "review", "queue", "missing_counts"])
     }
     if (contradiction === "queue") {
       Object.assign(candidate.rich, {
-        queue: { state: "queued", position: 1, reported: "queued" },
+        queue: { position: 1, reported: "queued", state: "queued" },
       });
     }
     if (contradiction === "missing_counts") {

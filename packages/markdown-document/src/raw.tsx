@@ -50,7 +50,7 @@ export const RawDocument = ({
       if (start === undefined) {
         throw new Error("Source boundary is missing");
       }
-      return { start: start + 1, end, text: lines.slice(start, end).join("") };
+      return { end, start: start + 1, text: lines.slice(start, end).join("") };
     });
   }, [sourceLines, annotations, rangeStart, rangeEnd]);
   useEffect(() => {

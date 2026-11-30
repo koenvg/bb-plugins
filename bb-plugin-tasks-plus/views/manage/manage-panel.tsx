@@ -44,7 +44,7 @@ const useActionError = function useActionError() {
       return false;
     }
   };
-  return { error, setError, run };
+  return { error, run, setError };
 };
 
 const LabelEditorRow = ({
@@ -181,9 +181,9 @@ const LabelsSection = () => {
                 onSubmit={(name, color) =>
                   run(async () => {
                     await rpc.call("updateLabel", {
+                      color,
                       labelId: label.id,
                       name,
-                      color,
                     });
                     setEditingId(null);
                   })
@@ -232,7 +232,7 @@ const LabelsSection = () => {
             if (!projectId) {
               return;
             }
-            await rpc.call("createLabel", { projectId, name, color });
+            await rpc.call("createLabel", { color, name, projectId });
           })
         }
       />
@@ -293,7 +293,7 @@ const PresetsSection = () => {
         <Button
           size="sm"
           className="h-7"
-          onClick={() => setDialog({ key: Date.now(), editing: null })}
+          onClick={() => setDialog({ editing: null, key: Date.now() })}
         >
           <Icon name="Plus" className="size-3.5" />
           New preset
@@ -350,7 +350,7 @@ const PresetsSection = () => {
                       variant="ghost"
                       className="size-6 text-muted-foreground"
                       aria-label={`Edit preset ${preset.name}`}
-                      onClick={() => setDialog({ key: Date.now(), editing: preset })}
+                      onClick={() => setDialog({ editing: preset, key: Date.now() })}
                     >
                       <Icon name="Edit" className="size-3.5" />
                     </Button>

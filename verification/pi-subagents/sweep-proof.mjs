@@ -67,25 +67,23 @@ export const proveSweepTarget = function proveSweepTarget(scope, receipt, snapsh
     processes.some((p) => p.pid === identity.pid && p.start === identity.start);
   const child = processes.find((p) => p.pid === scope.child.pid);
   return assessSweepWitness({
-    log: receipt.log,
-    targetThreadId: scope.targetThreadId,
-    controlThreadId: scope.controlThreadId,
-    environmentId: scope.environmentId,
-    targetIdleObservedAtMs: scope.targetIdleObservedAtMs,
     controlDispatchAtMs: scope.controlDispatchAtMs,
     controlIdleAtMs: scope.controlIdleAtMs,
-    targetTurnCoverageComplete: true,
+    controlThreadId: scope.controlThreadId,
+    environmentId: scope.environmentId,
+    log: receipt.log,
     targetHadForegroundAfterControlDispatch: events.some(
       (e) => e.type === "turn/started" && e.createdAt >= scope.controlDispatchAtMs,
     ),
+    targetIdleObservedAtMs: scope.targetIdleObservedAtMs,
     targetObservation: {
       atMs: snapshot.atMs,
-      parentIdentityUnchanged: same(scope.parent),
       childIdentityUnchanged:
         same(scope.child) &&
         child.ppid === scope.parent.pid &&
         typeof child.args === "string" &&
         child.args.includes(`async-cfg-${scope.runId}.json`),
+      parentIdentityUnchanged: same(scope.parent),
       samePendingNativeItem:
         item?.createdAt >= receipt.log.time &&
         item.data.item.status === "pending" &&
@@ -94,5 +92,7 @@ export const proveSweepTarget = function proveSweepTarget(scope, receipt, snapsh
         view?.data.payload.availability === "available" &&
         roots?.length === 1,
     },
+    targetThreadId: scope.targetThreadId,
+    targetTurnCoverageComplete: true,
   });
 };

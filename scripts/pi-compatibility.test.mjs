@@ -30,7 +30,7 @@ const passingExits =
 
 const fixture = function fixture(t, options = {}) {
   const root = mkdtempSync(join(tmpdir(), "pi-compatibility-test-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { force: true, recursive: true }));
   const provider = join(root, "bb-plugin-pi-subagents-provider");
   const bin = join(root, "bin");
   const report = join(root, "report");
@@ -38,9 +38,9 @@ const fixture = function fixture(t, options = {}) {
     mkdirSync(directory, { recursive: true });
   }
   const manifest = {
-    engines: { bb: ">=0.47.1 <0.48.0", bbPluginSdk: ">=0.6.79 <0.7.0" },
-    devDependencies: { "bb-app": "0.47.1", "@get-bb/plugin-sdk": "0.6.70" },
     dependencies: { "@get-bb/plugin-sdk-runtime": "npm:@get-bb/plugin-sdk@0.6.70" },
+    devDependencies: { "@get-bb/plugin-sdk": "0.6.70", "bb-app": "0.47.1" },
+    engines: { bb: ">=0.47.1 <0.48.0", bbPluginSdk: ">=0.6.79 <0.7.0" },
   };
   writeFileSync(join(provider, "package.json"), JSON.stringify(manifest));
   const metadata = options.metadata ?? [
@@ -112,22 +112,32 @@ if (command === "bun" && args[0] === "add") {
   writeFileSync(join(provider, "node_modules/.bin/bb"), boundary, { mode: 0o755 });
   const env = {
     ...process.env,
-    PATH: `${bin}:/usr/bin:/bin`,
+    ADVISORY_OUTCOME: "success",
     BB_CLI: "/must-not-run-installed-bb",
-    NODE_ENV: "production",
-    TRACE: join(root, "trace"),
+    CANDIDATE_OUTCOME: "success",
+    CHECKS_OUTCOME: "success",
     COMPATIBILITY_REPORT: report,
+    DEPENDENCIES_OUTCOME: "success",
     GITHUB_STEP_SUMMARY: join(root, "action-summary.md"),
     LATEST_SDK: options.latestSdk ?? "0.6.90",
     LOOKUP_EXIT: String(options.lookupExit ?? 0),
+    NODE_ENV: "production",
     OFFICIAL_EXIT: String(options.officialExit ?? 0),
+    PATH: `${bin}:/usr/bin:/bin`,
     TEST_EXIT: String(options.testExit ?? 0),
-    DEPENDENCIES_OUTCOME: "success",
-    CANDIDATE_OUTCOME: "success",
-    CHECKS_OUTCOME: "success",
-    ADVISORY_OUTCOME: "success",
+    TRACE: join(root, "trace"),
   };
   return {
+    actionSummary() {
+      return readFileSync(env.GITHUB_STEP_SUMMARY, "utf8");
+    },
+    env,
+    manifest() {
+      return JSON.parse(readFileSync(join(provider, "package.json"), "utf8"));
+    },
+    read(name) {
+      return readFileSync(join(report, name), "utf8");
+    },
     run(step) {
       assert.ok(step, "required workflow step exists");
       const result = spawnSync(
@@ -135,8 +145,8 @@ if (command === "bun" && args[0] === "add") {
         ["--noprofile", "--norc", "-e", "-o", "pipefail", "-c", step.run],
         {
           cwd: step["working-directory"] === "." ? root : provider,
-          env,
           encoding: "utf8",
+          env,
           timeout: 10_000,
         },
       );
@@ -145,52 +155,32 @@ if (command === "bun" && args[0] === "add") {
       }
       return result;
     },
-    read(name) {
-      return readFileSync(join(report, name), "utf8");
-    },
     trace() {
       return readFileSync(env.TRACE, "utf8").trim().split("\n");
     },
-    manifest() {
-      return JSON.parse(readFileSync(join(provider, "package.json"), "utf8"));
-    },
-    actionSummary() {
-      return readFileSync(env.GITHUB_STEP_SUMMARY, "utf8");
-    },
-    env,
   };
 };
 
+const orderedAdvisory = function orderedAdvisory(latestPublishedSdk, lookupExitCode, status) {
+  return Object.fromEntries([
+    ["latestPublishedSdk", latestPublishedSdk],
+    ["candidateSdk", "0.6.79"],
+    ["lookupExitCode", lookupExitCode],
+    ["status", status],
+  ]);
+};
+
 for (const [name, options, expected] of [
-  [
-    "independently latest SDK mismatch is advisory",
-    {},
-    {
-      latestPublishedSdk: "0.6.90",
-      candidateSdk: "0.6.79",
-      lookupExitCode: 0,
-      status: "different",
-    },
-  ],
+  ["independently latest SDK mismatch is advisory", {}, orderedAdvisory("0.6.90", 0, "different")],
   [
     "matching latest SDK is reported",
     { latestSdk: "0.6.79" },
-    {
-      latestPublishedSdk: "0.6.79",
-      candidateSdk: "0.6.79",
-      lookupExitCode: 0,
-      status: "matched",
-    },
+    orderedAdvisory("0.6.79", 0, "matched"),
   ],
   [
     "failed metadata lookup is unavailable even with matching stdout",
     { latestSdk: "0.6.79", lookupExit: 42 },
-    {
-      latestPublishedSdk: null,
-      candidateSdk: "0.6.79",
-      lookupExitCode: 42,
-      status: "unavailable",
-    },
+    orderedAdvisory(null, 42, "unavailable"),
   ],
 ]) {
   test(name, (t) => {
@@ -198,9 +188,9 @@ for (const [name, options, expected] of [
     assert.equal(f.run(candidate).status, 0);
     assert.deepEqual(f.trace(), candidateTrace);
     assert.deepEqual(f.manifest(), {
-      engines: { bb: ">=0.47.1 <0.48.0", bbPluginSdk: ">=0.6.79 <0.7.0" },
-      devDependencies: { "bb-app": "0.47.1", "@get-bb/plugin-sdk": "0.6.79" },
       dependencies: { "@get-bb/plugin-sdk-runtime": "npm:@get-bb/plugin-sdk@0.6.79" },
+      devDependencies: { "@get-bb/plugin-sdk": "0.6.79", "bb-app": "0.47.1" },
+      engines: { bb: ">=0.47.1 <0.48.0", bbPluginSdk: ">=0.6.79 <0.7.0" },
     });
     assert.equal(advisory?.["continue-on-error"], true);
     const lookup = f.run(advisory);

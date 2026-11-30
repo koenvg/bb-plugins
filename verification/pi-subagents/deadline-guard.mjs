@@ -128,9 +128,9 @@ export const processesAbsent = function processesAbsent(pids, rows) {
 };
 const api = async (args, signal) => {
   const result = await execFile("bb", args, {
-    timeout: 2000,
     maxBuffer: 1024 * 1024,
     signal,
+    timeout: 2000,
   });
   return JSON.parse(result.stdout);
 };
@@ -152,7 +152,7 @@ const run = async function run(p) {
   let scope;
   const pids = new Map();
   const { promise: completion, resolve: finish, reject: fail } = Promise.withResolvers();
-  const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
+  const input = createInterface({ crlfDelay: Infinity, input: process.stdin });
   input.on("line", (line) => {
     try {
       if (Buffer.byteLength(line) > 32_768) {
@@ -199,13 +199,13 @@ const run = async function run(p) {
   input.on("close", () => fail(new Error("Controller input closed before completion")));
   try {
     const resultPromise = controlAction({
-      threadId: p.threadId,
-      limitMs: remaining,
-      stopReserveMs: p.stopReserveMs,
-      dispatch: async () => undefined,
-      completion,
       acceptCompletion: (r) => acceptsReceipt(p, scope, r),
+      completion,
+      dispatch: async () => undefined,
+      limitMs: remaining,
       stop: ({ signal }) => stopOwnedThread(p, api, signal),
+      stopReserveMs: p.stopReserveMs,
+      threadId: p.threadId,
       verifyAbsence: async ({ signal }) => {
         if (!pids.size) {
           return false;
@@ -217,7 +217,7 @@ const run = async function run(p) {
           const processList = await execFile(
             "ps",
             ["-p", [...pids.keys()].join(","), "-o", "pid=,lstart="],
-            { timeout: 2000, signal },
+            { signal, timeout: 2000 },
           );
           rows = processList.stdout;
         } catch (error) {
@@ -236,22 +236,22 @@ const run = async function run(p) {
     });
     console.log(
       JSON.stringify({
-        type: "armed",
-        pid: process.pid,
-        threadId: p.threadId,
-        stopAtMs: p.startedAtMs + p.limitMs - p.stopReserveMs,
         deadlineMs: p.startedAtMs + p.limitMs,
+        pid: process.pid,
+        stopAtMs: p.startedAtMs + p.limitMs - p.stopReserveMs,
+        threadId: p.threadId,
+        type: "armed",
       }),
     );
     const result = await resultPromise;
     console.log(
       JSON.stringify({
-        type: "result",
-        threadId: p.threadId,
         ...result,
         actionElapsedMs: p.limitMs - remaining + result.elapsedMs,
-        scopeBound: Boolean(scope),
         knownPidCount: pids.size,
+        scopeBound: Boolean(scope),
+        threadId: p.threadId,
+        type: "result",
       }),
     );
     process.exitCode = result.passed ? 0 : 1;

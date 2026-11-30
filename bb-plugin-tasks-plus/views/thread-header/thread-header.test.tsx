@@ -17,23 +17,23 @@ afterEach(cleanup);
 const reviewTask = makeTask({
   key: "ABC-12",
   number: 12,
-  title: "Show the task chip",
   status: "in_review",
+  title: "Show the task chip",
 });
-const laterTask = makeTask({ key: "ABC-15", number: 15, title: "Linked later", status: "todo" });
+const laterTask = makeTask({ key: "ABC-15", number: 15, status: "todo", title: "Linked later" });
 
 const target = function target(id: string): PluginThreadActionTarget {
   return {
-    id,
-    projectId: "prj_1",
-    parentThreadId: null,
-    parentNotifications: "auto",
     archivedAt: null,
-    pinnedAt: null,
-    sectionId: null,
-    isUnread: false,
-    status: "idle",
     environment: null,
+    id,
+    isUnread: false,
+    parentNotifications: "auto",
+    parentThreadId: null,
+    pinnedAt: null,
+    projectId: "prj_1",
+    sectionId: null,
+    status: "idle",
   };
 };
 interface ProbeProps {
@@ -54,11 +54,11 @@ const Probe = ({ threadIds, onData }: ProbeProps) => {
     <>
       {threadIds.map((id) => {
         const item = threadTaskAction.item({
-          thread: target(id),
           data,
-          sdk,
-          navigate,
           experimental_panel,
+          navigate,
+          sdk,
+          thread: target(id),
         });
         return item ? (
           <button
@@ -97,7 +97,7 @@ interface Response {
 }
 const deferred = function deferred() {
   const { promise, resolve, reject } = Promise.withResolvers<Response>();
-  return { promise, resolve, reject };
+  return { promise, reject, resolve };
 };
 const setup = function setup(
   load: (id: string) => Response | Promise<Response>,
@@ -109,19 +109,19 @@ const setup = function setup(
   const openTab = vi.fn(() => accepted);
   const slot = renderSlot(
     { component: Probe },
-    { threadIds: ids, onData },
+    { onData, threadIds: ids },
     {
-      rpc: { getTasksForThread: (raw) => load(String(rpcInput(raw).threadId)) },
       experimental_panel: { openTab },
+      rpc: { getTasksForThread: (raw) => load(String(rpcInput(raw).threadId)) },
     },
   );
   return {
-    slot,
-    frames,
-    openTab,
-    current: () => frames.at(-1) ?? missingValue("Expected a non-null value"),
     change: (threadIds: string[]) =>
       slot.lifecycle.rerender(<Probe threadIds={threadIds} onData={onData} />),
+    current: () => frames.at(-1) ?? missingValue("Expected a non-null value"),
+    frames,
+    openTab,
+    slot,
   };
 };
 const invalidate = async function invalidate(
@@ -135,13 +135,13 @@ describe("Thread header task action", () => {
   it("registers the production semantic header action", () => {
     expect(app.threadActions).toHaveLength(1);
     expect(app.threadActions[0]).toMatchObject({
-      id: "task",
-      title: "Task",
-      icon: "ListTodo",
       group: "open",
-      placement: "header",
-      useData: threadTaskAction.useData,
+      icon: "ListTodo",
+      id: "task",
       item: threadTaskAction.item,
+      placement: "header",
+      title: "Task",
+      useData: threadTaskAction.useData,
     });
   });
 
@@ -156,9 +156,9 @@ describe("Thread header task action", () => {
       expect(probe.slot.queryByText(/ABC-15/)).toBeNull();
       fireEvent.click(button);
       const options = {
-        tab: { id: "task", context: { kind: "thread" }, availability: "action" },
-        title: "ABC-12",
         params: { taskKey: "ABC-12" },
+        tab: { availability: "action", context: { kind: "thread" }, id: "task" },
+        title: "ABC-12",
       };
       expect(probe.openTab).toHaveBeenCalledExactlyOnceWith(options);
       expect(probe.slot.inspection.experimental_panelCalls).toEqual([
@@ -167,10 +167,10 @@ describe("Thread header task action", () => {
       expect(probe.slot.inspection.navigateCalls).toEqual(
         accepted
           ? []
-          : [{ method: "toPluginPanel", path: "tasks", options: { subPath: "task/ABC-12" } }],
+          : [{ method: "toPluginPanel", options: { subPath: "task/ABC-12" }, path: "tasks" }],
       );
       expect(probe.slot.inspection.rpcCalls).toEqual([
-        { method: "getTasksForThread", input: { threadId: "A" } },
+        { input: { threadId: "A" }, method: "getTasksForThread" },
       ]);
     },
   );

@@ -91,5 +91,5 @@ export const useListTaskEdits = function useListTaskEdits(
 
   const pending = useMemo(() => pendingIds(entries), [entries]);
 
-  return { entries, pending, edit };
+  return { edit, entries, pending };
 };

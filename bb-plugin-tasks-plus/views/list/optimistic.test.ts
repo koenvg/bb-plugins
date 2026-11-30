@@ -16,8 +16,8 @@ import { makeTask } from "../../test-fixtures.js";
 
 const task = function task(overrides: Partial<Task> & Pick<Task, "id">): Task {
   return makeTask({
-    projectId: "01ARZ3NDEKTSV4RRFFQ69G5FAA",
     createdAt: "2026-07-01T00:00:00.000Z",
+    projectId: "01ARZ3NDEKTSV4RRFFQ69G5FAA",
     updatedAt: "2026-07-01T00:00:00.000Z",
     ...overrides,
   });
@@ -27,7 +27,7 @@ const empty: TaskEntries = new Map();
 
 describe("applyEdit / editedTasks", () => {
   it("overlays only the edited fields, including dueDate:null and position", () => {
-    const base = task({ id: "T1", status: "todo", dueDate: "2026-07-20" });
+    const base = task({ dueDate: "2026-07-20", id: "T1", status: "todo" });
     expect(applyEdit(base, undefined)).toBe(base);
     expect(applyEdit(base, {})).toBe(base);
     expect(applyEdit(base, { status: "done" }).status).toBe("done");
@@ -48,7 +48,7 @@ describe("applyEdit / editedTasks", () => {
   it("discards the previous destination position before another status move", () => {
     const tasks = [
       task({ id: "T1", status: "todo" }),
-      task({ id: "T2", status: "canceled", position: 8000 }),
+      task({ id: "T2", position: 8000, status: "canceled" }),
     ];
     let entries = beginEdit(empty, "T1", { status: "done" }, 1);
     entries = settleSuccess(
@@ -56,7 +56,7 @@ describe("applyEdit / editedTasks", () => {
       "T1",
       { status: "done" },
       1,
-      task({ id: "T1", status: "done", position: 100 }),
+      task({ id: "T1", position: 100, status: "done" }),
     );
     entries = beginEdit(entries, "T1", { status: "canceled" }, 2);
     expect(editedTasks(tasks, entries).map((task) => task.id)).toEqual(["T2", "T1"]);
@@ -64,8 +64,8 @@ describe("applyEdit / editedTasks", () => {
 
   it("keeps destination placement when the saved position equals the old position", () => {
     const tasks = [
-      task({ id: "T1", status: "backlog", position: 2048 }),
-      task({ id: "T2", status: "done", position: 1024 }),
+      task({ id: "T1", position: 2048, status: "backlog" }),
+      task({ id: "T2", position: 1024, status: "done" }),
     ];
     let entries = beginEdit(empty, "T1", { status: "done" }, 1);
     entries = settleSuccess(entries, "T1", { status: "done" }, 1, {
@@ -79,9 +79,9 @@ describe("applyEdit / editedTasks", () => {
 describe("matchesFilters", () => {
   const t = task({
     id: "T1",
-    status: "in_progress",
-    priority: "high",
     labelIds: ["A"],
+    priority: "high",
+    status: "in_progress",
   });
 
   it("passes with no filters", () => {
@@ -121,7 +121,7 @@ describe("begin / settle lifecycle", () => {
       "T1",
       { status: "todo" },
       1,
-      task({ id: "T1", status: "todo", position: 4096 }),
+      task({ id: "T1", position: 4096, status: "todo" }),
     );
     expect(statusEdit.get("T1")?.edit.position).toBe(4096);
 
@@ -154,7 +154,7 @@ describe("concurrent / out-of-order edits to one task", () => {
       "T1",
       { status: "canceled" },
       2,
-      task({ id: "T1", status: "canceled", position: 900 }),
+      task({ id: "T1", position: 900, status: "canceled" }),
     );
     expect(e.get("T1")?.edit.status).toBe("canceled");
     expect(e.get("T1")?.edit.position).toBe(900);
@@ -172,15 +172,15 @@ describe("concurrent / out-of-order edits to one task", () => {
 
 describe("reconcileEntries", () => {
   it("drops confirmed fields, keeps unsettled, and drops orphans", () => {
-    let e = beginEdit(empty, "T1", { status: "done", priority: "high" }, 1);
+    let e = beginEdit(empty, "T1", { priority: "high", status: "done" }, 1);
     e = settleSuccess(
       e,
       "T1",
-      { status: "done", priority: "high" },
+      { priority: "high", status: "done" },
       1,
-      task({ id: "T1", status: "done", position: 50 }),
+      task({ id: "T1", position: 50, status: "done" }),
     );
-    const server = [task({ id: "T1", status: "done", priority: "low", position: 50 })];
+    const server = [task({ id: "T1", position: 50, priority: "low", status: "done" })];
     expect(reconcileEntries(e, server).get("T1")?.edit).toEqual({
       priority: "high",
     });

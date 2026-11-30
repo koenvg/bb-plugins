@@ -22,15 +22,15 @@ it.each(["environment", "thread", "removed", "shared", "distinct"] as const)(
   "public RPC and mounted rows withhold Ready for %s association uncertainty and recover next refresh",
   async (failure) => {
     let recovered = false;
-    const reads = { threads: 0, environments: 0, metadata: 0, plugins: 0 };
+    const reads = { environments: 0, metadata: 0, plugins: 0, threads: 0 };
     const affected = (id: string) =>
       !recovered && (!["shared", "distinct"].includes(failure) || id === "thr_b");
     const identity = (id: string) => {
       const number = failure === "distinct" && id === "thr_b" ? 43 : 42;
       return {
         number,
-        url: `https://github.com/acme/bb/pull/${number}`,
         state: "open",
+        url: `https://github.com/acme/bb/pull/${number}`,
       };
     };
     const { bb, harness } = createFakePluginHost({
@@ -58,7 +58,7 @@ it.each(["environment", "thread", "removed", "shared", "distinct"] as const)(
             Promise.try(() => {
               reads.plugins += 1;
               return {
-                plugins: [{ id: "github-insight", enabled: true, status: "running" }],
+                plugins: [{ enabled: true, id: "github-insight", status: "running" }],
               };
             }),
         },
@@ -70,11 +70,11 @@ it.each(["environment", "thread", "removed", "shared", "distinct"] as const)(
                 throw new Error("offline");
               }
               return makeThreadResponse({
-                id: threadId,
-                environmentId: `env_${threadId}`,
-                status: "idle",
                 archivedAt: 1,
                 deletedAt: failure === "removed" && affected(threadId) ? 1 : null,
+                environmentId: `env_${threadId}`,
+                id: threadId,
+                status: "idle",
               });
             }, input),
           getPluginMetadata: (input: { threadId: string }) =>
@@ -82,26 +82,26 @@ it.each(["environment", "thread", "removed", "shared", "distinct"] as const)(
               reads.metadata += 1;
               return {
                 prSummary: {
-                  version: 1,
-                  updatedAt: new Date().toISOString(),
-                  pr: identity(threadId),
+                  blockers: [],
                   checks: {
-                    failed: 0,
-                    running: 0,
                     cancelled: 0,
-                    passed: 3,
-                    skipped: 0,
+                    failed: 0,
                     failedNames: [],
+                    passed: 3,
+                    running: 0,
+                    skipped: 0,
                   },
+                  error: null,
+                  mergeQueue: null,
+                  pr: identity(threadId),
                   reviewers: {
-                    pending: 0,
                     approved: 1,
                     changesRequested: 0,
+                    pending: 0,
                     pendingNames: [],
                   },
-                  blockers: [],
-                  mergeQueue: null,
-                  error: null,
+                  updatedAt: new Date().toISOString(),
+                  version: 1,
                 },
               };
             }, input),
@@ -111,35 +111,35 @@ it.each(["environment", "thread", "removed", "shared", "distinct"] as const)(
     disposers.push(() => harness.lifecycle.dispose());
     const store = createStore(bb);
     const project = store.tasks.createProject({
+      color: "blue",
       name: "Association",
       prefix: "ASC",
-      color: "blue",
     });
     const task = store.tasks.createTask({
       projectId: project.id,
-      title: "Preserve workflow",
       status: "in_review",
+      title: "Preserve workflow",
     });
     for (const id of ["thr_a", "thr_b"]) {
       store.tasks.upsertTaskThread({
+        liveStatus: "completed",
+        presetName: "Worker",
         taskId: task.id,
         threadId: id,
         title: id,
-        presetName: "Worker",
-        liveStatus: "completed",
       });
     }
     const before = store.tasks.listTaskThreads(task.id);
     registerTasksApi(bb, store);
     window.matchMedia = (media) => ({
+      addEventListener() {},
+      addListener() {},
+      dispatchEvent: () => false,
       matches: false,
       media,
       onchange: null,
-      addListener() {},
-      removeListener() {},
-      addEventListener() {},
       removeEventListener() {},
-      dispatchEvent: () => false,
+      removeListener() {},
     });
     window.ResizeObserver ??= class {
       observe = vi.fn();
@@ -199,10 +199,10 @@ it.each(["environment", "thread", "removed", "shared", "distinct"] as const)(
       prs.items.find((pr) => pr.number === (failure === "distinct" ? 43 : 42)) ??
       missingValue("Expected a non-null value");
     expect(uncertain).toMatchObject({
-      state: "open",
       details: "incomplete",
       detailsReason: "association_unavailable",
-      rich: { readiness: "unknown", checks: { passed: 3 } },
+      rich: { checks: { passed: 3 }, readiness: "unknown" },
+      state: "open",
     });
     if (failure === "distinct") {
       expect(prs.items.find((pr) => pr.number === 42)).toMatchObject({
@@ -248,16 +248,16 @@ it.each(["environment", "thread", "removed", "shared", "distinct"] as const)(
       ]);
     }
     expect(reads).toEqual({
-      threads: 2,
       environments: ["thread", "removed"].includes(failure) ? 0 : 2,
       metadata: 2,
       plugins: 1,
+      threads: 2,
     });
     fireEvent.keyDown(dialog, { key: "Escape" });
     recovered = true;
     await slot.behavior.emitRealtime("threads:changed", {
-      taskId: task.id,
       projectId: project.id,
+      taskId: task.id,
     });
     await waitFor(() => {
       expect(reads.metadata).toBe(4);

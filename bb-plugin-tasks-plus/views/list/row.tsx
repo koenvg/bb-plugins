@@ -70,8 +70,8 @@ const RowContents = memo(function RowContents({
   openButtonRef: RefObject<HTMLButtonElement | null>;
 }) {
   const menuProps = (menu: RowMenu) => ({
-    open: openMenu === menu,
     onOpenChange: (open: boolean) => onOpenMenuChange(open ? menu : null),
+    open: openMenu === menu,
   });
   const focusRowOnClose = (event: Event) => {
     event.preventDefault();
@@ -280,7 +280,7 @@ export const BoundTaskRow = memo(function BoundTaskRow({
   const onOpen = useCallback(() => onOpenTask(key), [onOpenTask, key]);
   const onOpenMenuChange = useCallback(
     (menu: RowMenu | null) => {
-      setOpenRowMenu(menu === null ? null : { taskKey: key, menu });
+      setOpenRowMenu(menu === null ? null : { menu, taskKey: key });
     },
     [setOpenRowMenu, key],
   );

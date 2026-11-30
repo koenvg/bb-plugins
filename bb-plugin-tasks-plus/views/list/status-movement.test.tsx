@@ -11,14 +11,14 @@ import { ListView } from "./index.js";
 import * as listDates from "./lib.js";
 
 window.matchMedia = (query: string) => ({
+  addEventListener() {},
+  addListener() {},
+  dispatchEvent: () => false,
   matches: false,
   media: query,
   onchange: null,
-  addListener() {},
-  removeListener() {},
-  addEventListener() {},
   removeEventListener() {},
-  dispatchEvent: () => false,
+  removeListener() {},
 });
 window.ResizeObserver ??= class {
   observe = vi.fn();
@@ -43,11 +43,11 @@ afterEach(() => {
 const fixture = function fixture(projectId: string | null, status: Task["status"] = "backlog") {
   const moved = makeTask({
     id: "a-moving",
-    projectId: "a",
     key: "A-1",
-    title: "Task 1",
-    status,
     position: 1024,
+    projectId: "a",
+    status,
+    title: "Task 1",
   });
   const destination: Task["status"] = status === "backlog" ? "done" : "backlog";
   // Project order matters in All projects. A task must not move after project B.
@@ -55,16 +55,16 @@ const fixture = function fixture(projectId: string | null, status: Task["status"
     moved,
     ...Array.from({ length: 80 }, (_, index) =>
       makeTask({
-        id: `a-${index}`,
-        projectId: "a",
-        key: `A-${index + 2}`,
-        status: destination,
-        position: (index + 1) * 1024,
         dueDate: "2026-07-10",
+        id: `a-${index}`,
+        key: `A-${index + 2}`,
+        position: (index + 1) * 1024,
+        projectId: "a",
+        status: destination,
       }),
     ),
     ...(projectId === null
-      ? [makeTask({ id: "b-1", projectId: "b", key: "B-1", status: destination, position: 1024 })]
+      ? [makeTask({ id: "b-1", key: "B-1", position: 1024, projectId: "b", status: destination })]
       : []),
   ];
   let finishSave!: (result: TaskMutationResult) => void;
@@ -73,10 +73,11 @@ const fixture = function fixture(projectId: string | null, status: Task["status"
   const context = vi.fn((commit: () => void) => commit());
   const slot = renderSlot(
     { component: List },
-    { projectId, onRequestContextChange: context },
+    { onRequestContextChange: context, projectId },
     {
       rpc: {
         listProjects: () => ({ projects: [] }),
+        listTaskWorkStatus: () => ({ byTaskId: {} }),
         listTasks: () =>
           refresh
             ? (() => {
@@ -84,8 +85,7 @@ const fixture = function fixture(projectId: string | null, status: Task["status"
                 finishRefresh = resolve;
                 return promise;
               })()
-            : { tasks, nextCursor: null },
-        listTaskWorkStatus: () => ({ byTaskId: {} }),
+            : { nextCursor: null, tasks },
         updateTask: () =>
           (() => {
             const { promise, resolve } = Promise.withResolvers<unknown>();
@@ -108,14 +108,11 @@ const fixture = function fixture(projectId: string | null, status: Task["status"
     ...tasks.filter((task) => task.projectId === "b").map((task) => task.key),
   ];
   return {
-    slot,
-    moved,
-    tasks,
-    destination,
-    order,
-    expected,
     context,
-    save: (result: TaskMutationResult) => act(() => Promise.try(() => finishSave(result))),
+    destination,
+    expected,
+    moved,
+    order,
     async refetch(saved: Task) {
       refresh = true;
       await slot.behavior.emitRealtime("tasks:changed", {});
@@ -125,14 +122,17 @@ const fixture = function fixture(projectId: string | null, status: Task["status"
       await act(() =>
         Promise.try(() =>
           finishRefresh({
+            nextCursor: null,
             tasks: expected.map((key) =>
               structuredClone(byKey.get(key) ?? missingValue("Expected byKey.get(key)")),
             ),
-            nextCursor: null,
           }),
         ),
       );
     },
+    save: (result: TaskMutationResult) => act(() => Promise.try(() => finishSave(result))),
+    slot,
+    tasks,
   };
 };
 
@@ -164,7 +164,7 @@ it.each([null, "a"])(
     expect(f.slot.container.querySelector('[data-task-key="A-1"]')?.getAttribute("aria-busy")).toBe(
       "true",
     );
-    const saved = { ...f.moved, status: f.destination, position: 81 * 1024 };
+    const saved = { ...f.moved, position: 81 * 1024, status: f.destination };
     await f.save({ ok: true, task: saved });
     expect(f.order()).toEqual(f.expected);
     await f.refetch(saved);
@@ -177,7 +177,7 @@ it("keeps placement stable when the refetch arrives before the save response", a
   const f = fixture(null);
   await changeStatus(f);
   await waitFor(() => expect(f.order()).toEqual(f.expected));
-  const saved = { ...f.moved, status: f.destination, position: 81 * 1024 };
+  const saved = { ...f.moved, position: 81 * 1024, status: f.destination };
   await f.refetch(saved);
   expect(f.order()).toEqual(f.expected);
   await f.save({ ok: true, task: saved });
@@ -192,8 +192,8 @@ it("appends a reverse status move and restores the original order on failure", a
   await changeStatus(f);
   await waitFor(() => expect(f.order()).toEqual(f.expected));
   await f.save({
-    ok: false,
     error: { code: "task_parent_invalid", message: "Status could not be saved" },
+    ok: false,
   });
   await waitFor(() => expect(f.order()).toEqual(original));
   await f.slot.findByText("Status could not be saved");

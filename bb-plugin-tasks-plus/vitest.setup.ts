@@ -18,18 +18,18 @@ if (typeof Element !== "undefined" && !Element.prototype.scrollIntoView) {
 if (typeof window !== "undefined" && !window.matchMedia) {
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
-    writable: true,
     value: (query: string): MediaQueryList =>
       ({
+        addEventListener: () => undefined,
+        addListener: () => undefined,
+        dispatchEvent: () => false,
         matches: false,
         media: query,
         onchange: null,
-        addListener: () => undefined,
-        removeListener: () => undefined,
-        addEventListener: () => undefined,
         removeEventListener: () => undefined,
-        dispatchEvent: () => false,
+        removeListener: () => undefined,
       }) as unknown as MediaQueryList,
+    writable: true,
   });
 }
 

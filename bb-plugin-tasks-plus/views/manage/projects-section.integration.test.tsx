@@ -15,7 +15,7 @@ import { app } from "./manage.test-support.js";
 
 describe("production project table persistence and consumer refresh", () => {
   it("deletes every task and owned record from a linked project, refreshes choices and leaves BB resources intact", async () => {
-    const workspace = { id: "proj_fixture", name: "Unchanged BB workspace", color: "red" };
+    const workspace = { color: "red", id: "proj_fixture", name: "Unchanged BB workspace" };
     const thread = makeThreadResponse({ id: "thr_fixture_keep", projectId: workspace.id });
     const workspaceDirectory = await mkdtemp(join(tmpdir(), "tasks-project-delete-workspace-"));
     const workspaceFile = join(workspaceDirectory, "keep.txt");
@@ -33,40 +33,40 @@ describe("production project table persistence and consumer refresh", () => {
       registerTasksApi(bb, store);
       const folder = store.tasks.createFolder({ name: "Shared folder" });
       const target = store.tasks.createProject({
-        name: "Home Lab",
-        prefix: "HOME",
         color: "blue",
         folderId: folder.id,
         linkedBbProjectId: workspace.id,
+        name: "Home Lab",
+        prefix: "HOME",
       });
       const survivor = store.tasks.createProject({
-        name: "Work",
-        prefix: "WORK",
         color: "red",
         folderId: folder.id,
+        name: "Work",
+        prefix: "WORK",
       });
       const survivingTask = store.tasks.createTask({
         projectId: survivor.id,
         title: "Keep this task",
       });
       const roots = TASK_STATUSES.map((status) =>
-        store.tasks.createTask({ projectId: target.id, title: `Root ${status}`, status }),
+        store.tasks.createTask({ projectId: target.id, status, title: `Root ${status}` }),
       );
       const children = TASK_STATUSES.map((status) =>
         store.tasks.createTask({
-          projectId: target.id,
-          title: `Child ${status}`,
-          status,
           parentTaskId: (roots[0] ?? missingValue("Expected a non-null value")).id,
+          projectId: target.id,
+          status,
+          title: `Child ${status}`,
         }),
       );
       const ownedTasks = [...roots, ...children];
       const taskThread = store.tasks.upsertTaskThread({
+        liveStatus: "idle",
+        presetName: "Fixture",
         taskId: (roots[0] ?? missingValue("Expected a non-null value")).id,
         threadId: thread.id,
         title: "Retained BB worker",
-        presetName: "Fixture",
-        liveStatus: "idle",
       });
       const rpc = Object.fromEntries(
         Object.keys(tasksRpcContract).map((method) => [
@@ -91,7 +91,7 @@ describe("production project table persistence and consumer refresh", () => {
       const editor = renderSlot(
         app.navPanels[0] ?? missingValue("Expected a non-null value"),
         { subPath: "manage" },
-        { rpc, context: { projectId: workspace.id } },
+        { context: { projectId: workspace.id }, rpc },
       );
       slots.push(editor);
       const browse = renderSlot(
@@ -125,7 +125,7 @@ describe("production project table persistence and consumer refresh", () => {
       await waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull());
       await editor.findByText("Deleted Home Lab (HOME) and all its tasks.");
       expect(editor.inspection.rpcCalls.filter((call) => call.method === "deleteProject")).toEqual([
-        { method: "deleteProject", input: { projectId: target.id, force: true } },
+        { input: { force: true, projectId: target.id }, method: "deleteProject" },
       ]);
       const persisted = createTasksStore(bb.storage.database());
       expect(persisted.getProject(target.id)).toBeUndefined();
@@ -173,7 +173,7 @@ describe("production project table persistence and consumer refresh", () => {
     } finally {
       cleanup();
       await harness.lifecycle.dispose();
-      await rm(workspaceDirectory, { recursive: true, force: true });
+      await rm(workspaceDirectory, { force: true, recursive: true });
     }
   });
 
@@ -184,18 +184,18 @@ describe("production project table persistence and consumer refresh", () => {
         pluginId: "tasks-project-settings-integration",
       });
       const slots: RenderedSlot[] = [];
-      const workspace = { id: "proj_fixture", name: "Unchanged BB workspace", color: "red" };
+      const workspace = { color: "red", id: "proj_fixture", name: "Unchanged BB workspace" };
       const originalWorkspace = { ...workspace };
       try {
         const store = createStore(bb);
         registerTasksApi(bb, store);
         const folder = store.tasks.createFolder({ name: "Fixture folder" });
         const project = store.tasks.createProject({
-          name: "Home Lab",
-          prefix: "HOME",
           color: "#aBbCcD",
           folderId: folder.id,
           linkedBbProjectId: workspace.id,
+          name: "Home Lab",
+          prefix: "HOME",
         });
         const task = store.tasks.createTask({ projectId: project.id, title: "Fixture task" });
         const original =
@@ -221,7 +221,7 @@ describe("production project table persistence and consumer refresh", () => {
             },
           ]),
         );
-        const options = { rpc, context: { projectId: workspace.id } };
+        const options = { context: { projectId: workspace.id }, rpc };
         const editor = renderSlot(
           app.navPanels[0] ?? missingValue("Expected a non-null value"),
           { subPath: "manage" },
@@ -255,8 +255,8 @@ describe("production project table persistence and consumer refresh", () => {
           editor.inspection.rpcCalls.filter((call) => call.method === "updateProject"),
         ).toEqual([
           {
+            input: { color: expectedColor, name: "Updated project", projectId: project.id },
             method: "updateProject",
-            input: { projectId: project.id, name: "Updated project", color: expectedColor },
           },
         ]);
         expect(
@@ -273,8 +273,8 @@ describe("production project table persistence and consumer refresh", () => {
         const persisted = createTasksStore(bb.storage.database());
         expect(persisted.getProject(project.id)).toEqual({
           ...original,
-          name: "Updated project",
           color: expectedColor,
+          name: "Updated project",
         });
         expect(persisted.getTask(task.id)).toEqual(task);
         expect(persisted.getFolder(folder.id)).toEqual(folder);

@@ -80,7 +80,7 @@ it("keeps repeated namespaces, fragments and generated footnote ID references do
     const link = within(reader).getByRole("link", { name: "jump" });
     fireEvent.click(link, { ctrlKey: true });
     expect(document.activeElement).toBe(heading);
-    fireEvent(link, new MouseEvent("auxclick", { button: 1, bubbles: true, cancelable: true }));
+    fireEvent(link, new MouseEvent("auxclick", { bubbles: true, button: 1, cancelable: true }));
     expect(document.activeElement).toBe(heading);
     expect(within(reader).getByText("unknown").tagName).toBe("SPAN");
     expect(within(reader).getByText("bad").tagName).toBe("SPAN");
@@ -148,7 +148,7 @@ it("retains safe hrefs and native modifiers but suppresses ordinary fallback on 
     link.addEventListener("click", (native) => native.preventDefault(), { once: true });
     fireEvent(link, event);
   }
-  fireEvent(link, new MouseEvent("auxclick", { button: 1, bubbles: true, cancelable: true }));
+  fireEvent(link, new MouseEvent("auxclick", { bubbles: true, button: 1, cancelable: true }));
   expect(fireEvent.contextMenu(link)).toBe(true);
   expect(fireEvent.click(link, { button: 2 })).toBe(true);
   expect(open.mock.calls).toEqual([]);
@@ -194,9 +194,9 @@ it("fails closed before permissive source dispatch while allowing one confined b
       namespace="source"
       view="preview"
       destinations={{
-        kind: "bound-source",
-        binding: { root: "/root", host: "fixture-host", documentPath: "/root/reports/main.md" },
         activateSource: activate,
+        binding: { documentPath: "/root/reports/main.md", host: "fixture-host", root: "/root" },
+        kind: "bound-source",
         openExternal: open,
         remoteImages: true,
       }}
@@ -207,7 +207,7 @@ it("fails closed before permissive source dispatch while allowing one confined b
   expect(link.hasAttribute("href")).toBe(false);
   fireEvent.click(link);
   expect(activate.mock.calls).toEqual([
-    [{ host: "fixture-host", path: "/root/reports/notes.md", fragment: "section" }],
+    [{ fragment: "section", host: "fixture-host", path: "/root/reports/notes.md" }],
   ]);
   for (let index = 0; index < bad.length; index += 1) {
     expect(screen.getByText(`bad${index}`).tagName).toBe("SPAN");
@@ -219,7 +219,7 @@ it("fails closed before permissive source dispatch while allowing one confined b
   expect(fetch.mock.calls).toEqual([]);
   expect(open.mock.calls).toEqual([]);
   expect(activate.mock.calls).toEqual([
-    [{ host: "fixture-host", path: "/root/reports/notes.md", fragment: "section" }],
+    [{ fragment: "section", host: "fixture-host", path: "/root/reports/notes.md" }],
   ]);
   rerender(
     <MarkdownDocument

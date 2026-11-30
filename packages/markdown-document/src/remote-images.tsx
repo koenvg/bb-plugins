@@ -49,10 +49,10 @@ export class RemoteImages {
         return promise;
       })();
       const response = await fetch(url, {
-        mode: "cors",
         credentials: "omit",
-        referrerPolicy: "no-referrer",
+        mode: "cors",
         redirect: "error",
+        referrerPolicy: "no-referrer",
         signal: controller.signal,
       });
       const type = response.headers.get("content-type")?.split(";")[0].toLowerCase() || "";
@@ -111,7 +111,7 @@ export class RemoteImages {
         this.bytes -= retained;
       };
       this.assets.add(release);
-      return { src, release };
+      return { release, src };
     } finally {
       this.bytes -= size;
       signal.removeEventListener("abort", abort);
@@ -147,9 +147,9 @@ export const RemoteImage = ({
     resources: RemoteImages;
     asset: Asset | null;
     broken: boolean;
-  }>({ url, resources, asset: null, broken: false });
+  }>({ asset: null, broken: false, resources, url });
   if (image.url !== url || image.resources !== resources) {
-    setImage({ url, resources, asset: null, broken: false });
+    setImage({ asset: null, broken: false, resources, url });
   }
   const { asset, broken } = image;
   useEffect(() => {
@@ -162,13 +162,13 @@ export const RemoteImage = ({
           loaded.release();
         } else {
           current = loaded;
-          setImage({ url, resources, asset: loaded, broken: false });
+          setImage({ asset: loaded, broken: false, resources, url });
         }
         return;
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setImage({ url, resources, asset: null, broken: true });
+          setImage({ asset: null, broken: true, resources, url });
         }
       });
     return () => {
@@ -184,7 +184,7 @@ export const RemoteImage = ({
       alt={label}
       onInlineError={() => {
         asset.release();
-        setImage({ url, resources, asset: null, broken: true });
+        setImage({ asset: null, broken: true, resources, url });
       }}
     />
   ) : (

@@ -118,13 +118,13 @@ export const openSweepLog = async function openSweepLog({
     }
     close();
     resolve({
-      raw,
       log,
+      raw,
       source: {
-        path: file,
         ino: source.ino,
-        uid: source.uid,
+        path: file,
         sha256: createHash("sha256").update(frame).digest("hex"),
+        uid: source.uid,
       },
     });
   };
@@ -345,5 +345,5 @@ export const openSweepLog = async function openSweepLog({
   } catch (error) {
     fail(error.message === "INVALID_SWEEP_LOG_SOURCE" ? error.message : "SWEEP_LOG_WATCH_FAILED");
   }
-  return { receipt, close: () => fail("SWEEP_LOG_CLOSED") };
+  return { close: () => fail("SWEEP_LOG_CLOSED"), receipt };
 };

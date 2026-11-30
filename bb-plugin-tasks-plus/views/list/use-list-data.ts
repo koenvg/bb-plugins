@@ -84,10 +84,10 @@ export const useListData = function useListData({
   const sectionFocus = useRef<{ scope: string; status: TaskStatus } | null>(null);
   const sectionFocusRequest = useMemo(
     () => ({
-      read: () => sectionFocus.current,
       clear: () => {
         sectionFocus.current = null;
       },
+      read: () => sectionFocus.current,
     }),
     [],
   );
@@ -126,10 +126,10 @@ export const useListData = function useListData({
     scope: scopeQuery,
     needsScope,
   } = useListTasks(projectId, activeOnly, {
-    statuses: filters.statuses,
-    priorities: filters.priorities,
-    labelIds,
     dependency: filters.dependency,
+    labelIds,
+    priorities: filters.priorities,
+    statuses: filters.statuses,
   });
   const scopeTasks = needsScope ? (scopeQuery.data ?? undefined) : tasksQuery.data;
   const serverTasks = useMemo(
@@ -203,7 +203,7 @@ export const useListData = function useListData({
     knownParentIds,
   );
 
-  const scopeKey = listScrollScopeKey({ projectId, activeOnly, filters, sort });
+  const scopeKey = listScrollScopeKey({ activeOnly, filters, projectId, sort });
   const routeScope = JSON.stringify([projectId, activeOnly]);
   const [settled, setSettled] = useState({ routeScope, scopeKey });
   const routeScopeChanged = settled.routeScope !== routeScope;
@@ -232,6 +232,7 @@ export const useListData = function useListData({
     pending.size === 0;
   const candidate = useMemo(
     () => ({
+      count: displayTasks?.length,
       groups: groups.map((group) => ({
         ...group,
         collapsed: preference.collapsedStatuses.includes(group.status),
@@ -240,36 +241,35 @@ export const useListData = function useListData({
           expanded: isExpanded(entry),
         })),
       })),
-      count: displayTasks?.length,
     }),
     [groups, isExpanded, displayTasks?.length, preference.collapsedStatuses],
   );
 
   return {
-    filters,
-    setFilters,
-    sort,
-    setSort,
-    toggleSection,
-    labelOptions,
-    candidate,
-    orderSettled,
-    loading: routeScopeChanged || tasksQuery.data === undefined || tree === undefined,
-    loadError: routeScopeChanged ? null : loadError,
-    treeReady: tree !== undefined,
-    filtered,
-    showProject,
-    projectsById,
-    labelsByProject,
-    edit,
-    pending,
-    toggleExpanded,
-    toasts,
-    dismiss,
     blockedWorkDialog,
+    candidate,
+    dismiss,
+    edit,
+    filtered,
+    filters,
+    labelOptions,
+    labelsByProject,
+    loadError: routeScopeChanged ? null : loadError,
+    loading: routeScopeChanged || tasksQuery.data === undefined || tree === undefined,
+    orderSettled,
+    pending,
     preferenceScope,
+    projectsById,
     scopeKey,
     sectionFocusRequest,
+    setFilters,
+    setSort,
+    showProject,
+    sort,
+    toasts,
+    toggleExpanded,
+    toggleSection,
+    treeReady: tree !== undefined,
   };
 };
 

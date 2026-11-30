@@ -37,11 +37,6 @@ const createRenderedOrigin = function createRenderedOrigin() {
   let previous: RenderedListTree | null = null;
   const listeners = new Set<() => void>();
   return {
-    read: (key: string) => (previous !== null && hasVisibleTask(previous, key) ? previous : null),
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
     commit(tree: RenderedListTree) {
       if (previous === tree) {
         return;
@@ -50,6 +45,11 @@ const createRenderedOrigin = function createRenderedOrigin() {
       for (const listener of listeners) {
         listener();
       }
+    },
+    read: (key: string) => (previous !== null && hasVisibleTask(previous, key) ? previous : null),
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
   };
 };
@@ -74,7 +74,7 @@ export const useSelectionTree = function useSelectionTree(
   const retained = retainedTree !== null;
   const tree = retainedTree ?? candidate;
   const request = useMemo(
-    () => ({ selectedKey, missing, settled, reconcileRevision }),
+    () => ({ missing, reconcileRevision, selectedKey, settled }),
     [selectedKey, missing, settled, reconcileRevision],
   );
   const latest = useRef(request);
@@ -98,5 +98,5 @@ export const useSelectionTree = function useSelectionTree(
       return current.selectedKey === request.selectedKey && current.missing && current.settled;
     });
   }, [request, onUnavailable]);
-  return { tree, retained };
+  return { retained, tree };
 };

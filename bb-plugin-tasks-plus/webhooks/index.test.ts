@@ -4,10 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createWebhooks } from "./index";
 
 const task = {
-  projectId: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-  key: "TEST-1",
-  title: "Created",
   createdAt: "2026-06-01T00:00:00.000Z",
+  key: "TEST-1",
+  projectId: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  title: "Created",
 };
 const closes: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -23,10 +23,10 @@ const service = async function service(settings?: Record<string, string>) {
   const webhooks = await createWebhooks(bb);
   bb.onDispose(webhooks.dispose);
   return {
-    webhooks,
-    harness,
     bb,
+    harness,
     settings: (define.mock.results[0] ?? missingValue("Expected a non-null value")).value,
+    webhooks,
   };
 };
 
@@ -55,6 +55,23 @@ const stalledFetch = function stalledFetch() {
 };
 
 describe("webhook owner public boundary", () => {
+  it("preserves the exact JSON for both creation and test deliveries", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-02T00:00:00.000Z"));
+    const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", send);
+    const { webhooks } = await service();
+    const endpoint = await webhooks.create({ kind: "global" }, '{"url":"https://example.test"}');
+
+    webhooks.taskCreated(task, "TEST");
+    await webhooks.test(endpoint.id);
+
+    expect(send.mock.calls.map(([, request]) => request?.body)).toEqual([
+      '{"event":"task.created","key":"TEST-1","project":"TEST","title":"Created","createdAt":"2026-06-01T00:00:00.000Z"}',
+      '{"event":"task.created","key":"WEBHOOK-0","project":"WEBHOOK","title":"Webhook test sample","createdAt":"2026-06-02T00:00:00.000Z","test":true}',
+    ]);
+  });
+
   it("never awaits settings or a stalled request in publish, bounds concurrency and pending count, and aborts without draining", async () => {
     vi.useFakeTimers();
     const signals = stalledFetch();
@@ -77,7 +94,7 @@ describe("webhook owner public boundary", () => {
     const outcome = webhooks.test(endpoint.id);
     await expect(outcome).resolves.toEqual({
       endpoint,
-      outcome: { code: "queue_full", attempts: 0 },
+      outcome: { attempts: 0, code: "queue_full" },
     });
     webhooks.dispose();
     expect(signals.map((s) => s.aborted)).toEqual([true, true, true, true]);
@@ -85,7 +102,7 @@ describe("webhook owner public boundary", () => {
     expect(signals.length).toBe(4);
     await expect(webhooks.test(endpoint.id)).resolves.toEqual({
       endpoint,
-      outcome: { code: "disposed", attempts: 0 },
+      outcome: { attempts: 0, code: "disposed" },
     });
   });
 
@@ -95,11 +112,11 @@ describe("webhook owner public boundary", () => {
     const { webhooks, harness } = await service();
     const endpoint = await webhooks.create(
       { kind: "global" },
-      JSON.stringify({ url: "https://example.test/private", authorization: "Bearer hidden" }),
+      JSON.stringify({ authorization: "Bearer hidden", url: "https://example.test/private" }),
     );
     const outcome = webhooks.test(endpoint.id);
     await vi.advanceTimersByTimeAsync(6400);
-    await expect(outcome).resolves.toEqual({ endpoint, outcome: { code: "timeout", attempts: 3 } });
+    await expect(outcome).resolves.toEqual({ endpoint, outcome: { attempts: 3, code: "timeout" } });
     expect(signals.map((s) => s.aborted)).toEqual([true, true, true]);
     expect(harness.logEntries.map((r) => r.message)).toEqual([
       `Webhook ${endpoint.id} attempts=3 code=timeout`,
@@ -125,7 +142,7 @@ describe("webhook owner public boundary", () => {
     ).toBe(true);
     const pending = webhooks.test(endpoint.id);
     await vi.advanceTimersByTimeAsync(8000);
-    await expect(pending).resolves.toEqual({ endpoint, outcome: { code: "expired", attempts: 1 } });
+    await expect(pending).resolves.toEqual({ endpoint, outcome: { attempts: 1, code: "expired" } });
     expect(signals.every((s) => s.aborted)).toBe(true);
     expect(
       harness.logEntries.some(
@@ -148,7 +165,7 @@ describe("webhook owner public boundary", () => {
     expect(await Promise.all(pending)).toEqual(
       Array.from({ length: 6 }, (_, i) => ({
         endpoint,
-        outcome: { code: "disposed", attempts: i < 4 ? 1 : 0 },
+        outcome: { attempts: i < 4 ? 1 : 0, code: "disposed" },
       })),
     );
     expect(signals.map((s) => s.aborted)).toEqual([true, true, true, true]);
@@ -173,13 +190,12 @@ describe("webhook owner public boundary", () => {
   });
 
   it.each([
-    { version: 2, endpoints: [] },
+    { endpoints: [], version: 2 },
     {
-      version: 1,
       endpoints: [{ id: "private", scope: { kind: "global" }, url: "https://example.test" }],
+      version: 1,
     },
     {
-      version: 1,
       endpoints: [
         {
           id: `wh_${"a".repeat(32)}`,
@@ -187,9 +203,9 @@ describe("webhook owner public boundary", () => {
           url: "https://example.test",
         },
       ],
+      version: 1,
     },
     {
-      version: 1,
       endpoints: [
         {
           id: `wh_${"a".repeat(32)}`,
@@ -197,14 +213,15 @@ describe("webhook owner public boundary", () => {
           url: "https://private@example.test",
         },
       ],
+      version: 1,
     },
     {
-      version: 1,
       endpoints: Array.from({ length: 2 }, () => ({
         id: `wh_${"a".repeat(32)}`,
         scope: { kind: "global" },
         url: "https://example.test",
       })),
+      version: 1,
     },
   ])("fails closed on invalid stored shape", async (document) => {
     const { webhooks, harness } = await service({ taskWebhooks: JSON.stringify(document) });
@@ -225,7 +242,7 @@ describe("webhook owner public boundary", () => {
     vi.stubGlobal("fetch", () => Promise.try(() => new Response(null, { status: 204 })));
     await expect(webhooks.test(first.id)).resolves.toEqual({
       endpoint: first,
-      outcome: { code: "delivered", attempts: 1, status: 204 },
+      outcome: { attempts: 1, code: "delivered", status: 204 },
     });
     write.mockRestore();
     expect(await webhooks.delete(first.id)).toEqual(first);
@@ -235,8 +252,8 @@ describe("webhook owner public boundary", () => {
   it("rejects the aggregate secret-document size limit before persistence", async () => {
     const { webhooks } = await service();
     const json = JSON.stringify({
-      url: "https://example.test/" + "x".repeat(1800),
       authorization: "x".repeat(4000),
+      url: "https://example.test/" + "x".repeat(1800),
     });
     await Array.fromAsync(
       Array.from({ length: 11 }, (_, index) => index),

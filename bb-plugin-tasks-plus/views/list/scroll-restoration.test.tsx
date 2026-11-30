@@ -14,9 +14,9 @@ import {
 
 describe("listScrollScopeKey", () => {
   const base = {
-    projectId: null,
     activeOnly: false,
     filters: EMPTY_FILTERS,
+    projectId: null,
     sort: "manual" as const,
   };
 
@@ -29,14 +29,14 @@ describe("listScrollScopeKey", () => {
 
   it("ignores filter member order but reflects filter content", () => {
     const a: ListFilterState = {
-      statuses: ["todo", "done"],
-      priorities: [],
       labelNames: ["b", "a"],
+      priorities: [],
+      statuses: ["todo", "done"],
     };
     const b: ListFilterState = {
-      statuses: ["done", "todo"],
-      priorities: [],
       labelNames: ["a", "b"],
+      priorities: [],
+      statuses: ["done", "todo"],
     };
     expect(listScrollScopeKey({ ...base, filters: a })).toBe(
       listScrollScopeKey({ ...base, filters: b }),
@@ -46,14 +46,14 @@ describe("listScrollScopeKey", () => {
 
   it("does not collide distinct label filters that share a delimiter", () => {
     const withComma: ListFilterState = {
-      statuses: [],
-      priorities: [],
       labelNames: ["a,b"],
+      priorities: [],
+      statuses: [],
     };
     const twoLabels: ListFilterState = {
-      statuses: [],
-      priorities: [],
       labelNames: ["a", "b"],
+      priorities: [],
+      statuses: [],
     };
     expect(listScrollScopeKey({ ...base, filters: withComma })).not.toBe(
       listScrollScopeKey({ ...base, filters: twoLabels }),
@@ -175,11 +175,11 @@ describe("useListScrollRestoration", () => {
     writeListScroll(scopeKey, 680);
     let node!: HTMLDivElement;
     const props = {
-      scopeKey,
       contentReady: true,
       onReady: (el: HTMLDivElement) => {
         node = el;
       },
+      scopeKey,
     };
     const view = render(<Harness {...props} visible={false} scrollHeight={0} />);
     expect(readListScroll(scopeKey)).toBe(680);

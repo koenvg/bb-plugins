@@ -2,10 +2,10 @@ import type { TaskWorkStatus } from "../../shared/contract.js";
 
 export type WorkPr = TaskWorkStatus["pullRequests"]["items"][number];
 export const LIFECYCLE_LABELS: Record<WorkPr["state"], string> = {
-  open: "Open",
+  closed: "Closed",
   draft: "Draft",
   merged: "Merged",
-  closed: "Closed",
+  open: "Open",
   unknown: "Lifecycle unavailable",
 };
 const CONDITIONS = [
@@ -83,7 +83,6 @@ export const primaryBucket = function primaryBucket(pr: WorkPr) {
   return {
     key: `${pr.state}:${condition ?? "lifecycle"}`,
     label,
-    rank,
     problem: [
       "Conflicts",
       "Checks failing",
@@ -92,6 +91,7 @@ export const primaryBucket = function primaryBucket(pr: WorkPr) {
       "Checks cancelled",
       "Queue failed",
     ].includes(condition ?? ""),
+    rank,
   };
 };
 export const aggregatePrs = function aggregatePrs(items: readonly WorkPr[]) {
@@ -104,25 +104,25 @@ export const aggregatePrs = function aggregatePrs(items: readonly WorkPr[]) {
   return [...buckets.values()].sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label));
 };
 const REASONS: Record<NonNullable<WorkPr["detailsReason"]>, string> = {
+  association_unavailable: "The current PR association could not be confirmed.",
+  budget_exceeded: "The bounded refresh could not read every summary.",
+  conflict: "Observations conflict without decisive newer evidence.",
+  contradictory_evidence: "Reported counts or lifecycle prerequisites contradict other evidence.",
+  expired: "Open/draft details are older than one hour.",
+  identity_mismatch: "The summary refers to a different current PR.",
   integration_absent: "GitHub Insight is not installed.",
   integration_disabled: "GitHub Insight is disabled.",
   integration_error: "GitHub Insight availability could not be confirmed.",
+  invalid_metadata: "A summary contains invalid fields or observation time.",
+  lifecycle_mismatch: "The summary does not match the current lifecycle.",
   metadata_absent: "No rich summary was reported.",
   metadata_error: "A summary could not be read.",
-  invalid_metadata: "A summary contains invalid fields or observation time.",
-  unsupported_version: "The summary version is unsupported.",
+  missing_prerequisites: "Merge readiness prerequisites were not explicitly reported.",
+  refresh_error: "The producer reported a refresh error.",
+  refresh_failed: "The latest overview refresh failed.",
   unsupported_conditions: "Some reported conditions are unsupported.",
   unsupported_queue: "Some merge queue evidence cannot be interpreted.",
-  missing_prerequisites: "Merge readiness prerequisites were not explicitly reported.",
-  contradictory_evidence: "Reported counts or lifecycle prerequisites contradict other evidence.",
-  refresh_error: "The producer reported a refresh error.",
-  conflict: "Observations conflict without decisive newer evidence.",
-  identity_mismatch: "The summary refers to a different current PR.",
-  lifecycle_mismatch: "The summary does not match the current lifecycle.",
-  association_unavailable: "The current PR association could not be confirmed.",
-  expired: "Open/draft details are older than one hour.",
-  refresh_failed: "The latest overview refresh failed.",
-  budget_exceeded: "The bounded refresh could not read every summary.",
+  unsupported_version: "The summary version is unsupported.",
 };
 export const qualityExplanation = function qualityExplanation(pr: WorkPr): string {
   return pr.detailsReason

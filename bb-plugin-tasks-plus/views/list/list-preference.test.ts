@@ -34,19 +34,19 @@ describe("listPreferenceScope", () => {
 describe("sanitizeListPreference", () => {
   it("returns defaults for missing or garbage input", () => {
     expect(sanitizeListPreference(undefined)).toEqual({
-      filters: { statuses: [], priorities: [], labelNames: [] },
-      sort: "manual",
       collapsedStatuses: [],
+      filters: { labelNames: [], priorities: [], statuses: [] },
+      sort: "manual",
     });
     expect(sanitizeListPreference(null)).toEqual({
-      filters: { statuses: [], priorities: [], labelNames: [] },
-      sort: "manual",
       collapsedStatuses: [],
+      filters: { labelNames: [], priorities: [], statuses: [] },
+      sort: "manual",
     });
     expect(sanitizeListPreference("nope")).toEqual({
-      filters: { statuses: [], priorities: [], labelNames: [] },
-      sort: "manual",
       collapsedStatuses: [],
+      filters: { labelNames: [], priorities: [], statuses: [] },
+      sort: "manual",
     });
   });
 
@@ -54,20 +54,20 @@ describe("sanitizeListPreference", () => {
     expect(
       sanitizeListPreference({
         filters: {
-          statuses: ["todo", "not-a-status", "todo", "done"],
-          priorities: ["high", 3, "high", "telepathic"],
           labelNames: [" Bug ", "", "Bug", "Feature", 12],
+          priorities: ["high", 3, "high", "telepathic"],
+          statuses: ["todo", "not-a-status", "todo", "done"],
         },
         sort: "priority-please",
       }),
     ).toEqual({
+      collapsedStatuses: [],
       filters: {
-        statuses: ["todo", "done"],
-        priorities: ["high"],
         labelNames: ["Bug", "Feature"],
+        priorities: ["high"],
+        statuses: ["todo", "done"],
       },
       sort: "manual",
-      collapsedStatuses: [],
     });
   });
 
@@ -75,20 +75,20 @@ describe("sanitizeListPreference", () => {
     expect(
       sanitizeListPreference({
         filters: {
-          statuses: ["in_progress"],
-          priorities: ["urgent", "none"],
           labelNames: ["infra"],
+          priorities: ["urgent", "none"],
+          statuses: ["in_progress"],
         },
         sort: "due",
       }),
     ).toEqual({
+      collapsedStatuses: [],
       filters: {
-        statuses: ["in_progress"],
-        priorities: ["urgent", "none"],
         labelNames: ["infra"],
+        priorities: ["urgent", "none"],
+        statuses: ["in_progress"],
       },
       sort: "due",
-      collapsedStatuses: [],
     });
   });
 });
@@ -103,54 +103,54 @@ describe("loadListPreference / storeListPreference", () => {
 
   it("defaults when storage is empty", () => {
     expect(loadListPreference("all")).toEqual({
+      collapsedStatuses: [],
       filters: { ...DEFAULT_LIST_PREFERENCE.filters },
       sort: "manual",
-      collapsedStatuses: [],
     });
   });
 
   it("round-trips a preference for one scope without touching another", () => {
     storeListPreference("all", {
+      collapsedStatuses: ["todo", "backlog"],
       filters: {
-        statuses: ["todo"],
-        priorities: ["high"],
         labelNames: ["Bug"],
+        priorities: ["high"],
+        statuses: ["todo"],
       },
       sort: "priority",
-      collapsedStatuses: ["todo", "backlog"],
     });
     storeListPreference("project:p1", {
+      collapsedStatuses: ["done"],
       filters: {
-        statuses: ["done"],
-        priorities: [],
         labelNames: [],
+        priorities: [],
+        statuses: ["done"],
       },
       sort: "due",
-      collapsedStatuses: ["done"],
     });
 
     expect(loadListPreference("all")).toEqual({
+      collapsedStatuses: ["todo", "backlog"],
       filters: {
-        statuses: ["todo"],
-        priorities: ["high"],
         labelNames: ["Bug"],
+        priorities: ["high"],
+        statuses: ["todo"],
       },
       sort: "priority",
-      collapsedStatuses: ["todo", "backlog"],
     });
     expect(loadListPreference("project:p1")).toEqual({
+      collapsedStatuses: ["done"],
       filters: {
-        statuses: ["done"],
-        priorities: [],
         labelNames: [],
+        priorities: [],
+        statuses: ["done"],
       },
       sort: "due",
-      collapsedStatuses: ["done"],
     });
     expect(loadListPreference("active")).toEqual({
-      filters: { statuses: [], priorities: [], labelNames: [] },
-      sort: "manual",
       collapsedStatuses: [],
+      filters: { labelNames: [], priorities: [], statuses: [] },
+      sort: "manual",
     });
 
     const stored = JSON.parse(
@@ -163,19 +163,19 @@ describe("loadListPreference / storeListPreference", () => {
 
   it("persists an explicit clear (empty filters + manual sort)", () => {
     storeListPreference("all", {
-      filters: { statuses: ["todo"], priorities: [], labelNames: [] },
-      sort: "priority",
       collapsedStatuses: ["done"],
+      filters: { labelNames: [], priorities: [], statuses: ["todo"] },
+      sort: "priority",
     });
     storeListPreference("all", {
-      filters: { statuses: [], priorities: [], labelNames: [] },
-      sort: "manual",
       collapsedStatuses: ["done"],
+      filters: { labelNames: [], priorities: [], statuses: [] },
+      sort: "manual",
     });
     expect(loadListPreference("all")).toEqual({
-      filters: { statuses: [], priorities: [], labelNames: [] },
-      sort: "manual",
       collapsedStatuses: ["done"],
+      filters: { labelNames: [], priorities: [], statuses: [] },
+      sort: "manual",
     });
   });
 
@@ -185,50 +185,50 @@ describe("loadListPreference / storeListPreference", () => {
 
     window.localStorage.setItem(
       LIST_PREFERENCE_STORAGE_KEY,
-      JSON.stringify({ version: 1, scopes: "nope" }),
+      JSON.stringify({ scopes: "nope", version: 1 }),
     );
     expect(loadListPreference("all").filters.statuses).toEqual([]);
 
     window.localStorage.setItem(
       LIST_PREFERENCE_STORAGE_KEY,
       JSON.stringify({
-        version: 1,
         scopes: {
           all: {
-            filters: { statuses: ["bogus"], priorities: ["high"] },
+            filters: { priorities: ["high"], statuses: ["bogus"] },
             sort: "priority",
           },
         },
+        version: 1,
       }),
     );
     expect(loadListPreference("all")).toEqual({
-      filters: { statuses: [], priorities: ["high"], labelNames: [] },
-      sort: "priority",
       collapsedStatuses: [],
+      filters: { labelNames: [], priorities: ["high"], statuses: [] },
+      sort: "priority",
     });
   });
 
   it("best-effort reads scopes from an unknown future version without rewriting it", () => {
     const future = JSON.stringify({
-      version: 99,
       scopes: {
         all: {
-          filters: { statuses: ["todo"], priorities: [], labelNames: [] },
-          sort: "due",
           extraFutureField: true,
+          filters: { labelNames: [], priorities: [], statuses: ["todo"] },
+          sort: "due",
         },
       },
+      version: 99,
     });
     window.localStorage.setItem(LIST_PREFERENCE_STORAGE_KEY, future);
     expect(loadListPreference("all")).toEqual({
-      filters: { statuses: ["todo"], priorities: [], labelNames: [] },
-      sort: "due",
       collapsedStatuses: [],
+      filters: { labelNames: [], priorities: [], statuses: ["todo"] },
+      sort: "due",
     });
     storeListPreference("all", {
-      filters: { statuses: ["done"], priorities: [], labelNames: [] },
-      sort: "manual",
       collapsedStatuses: [],
+      filters: { labelNames: [], priorities: [], statuses: ["done"] },
+      sort: "manual",
     });
     expect(window.localStorage.getItem(LIST_PREFERENCE_STORAGE_KEY)).toBe(future);
   });
@@ -239,9 +239,9 @@ describe("loadListPreference / storeListPreference", () => {
     });
     expect(() =>
       storeListPreference("all", {
-        filters: { statuses: ["todo"], priorities: [], labelNames: [] },
-        sort: "manual",
         collapsedStatuses: [],
+        filters: { labelNames: [], priorities: [], statuses: ["todo"] },
+        sort: "manual",
       }),
     ).not.toThrow();
   });
@@ -251,9 +251,9 @@ describe("loadListPreference / storeListPreference", () => {
       throw new DOMException("Storage is disabled", "SecurityError");
     });
     expect(loadListPreference("all")).toEqual({
-      filters: { statuses: [], priorities: [], labelNames: [] },
-      sort: "manual",
       collapsedStatuses: [],
+      filters: { labelNames: [], priorities: [], statuses: [] },
+      sort: "manual",
     });
   });
 });
@@ -261,10 +261,10 @@ describe("loadListPreference / storeListPreference", () => {
 describe("section preference recovery", () => {
   const legacy = {
     filters: {
-      statuses: ["todo", "done"],
-      priorities: ["high"],
-      labelNames: ["Bug"],
       dependency: "blocked",
+      labelNames: ["Bug"],
+      priorities: ["high"],
+      statuses: ["todo", "done"],
     },
     sort: "due",
   };
@@ -280,7 +280,7 @@ describe("section preference recovery", () => {
       expect(sanitizeListPreference(raw)).toEqual({ ...legacy, collapsedStatuses: [] });
       window.localStorage.setItem(
         LIST_PREFERENCE_STORAGE_KEY,
-        JSON.stringify({ version: 1, scopes: { all: raw } }),
+        JSON.stringify({ scopes: { all: raw }, version: 1 }),
       );
       expect(loadListPreference("all")).toEqual({ ...legacy, collapsedStatuses: [] });
     },
@@ -295,7 +295,7 @@ describe("section preference recovery", () => {
     expect(sanitizeListPreference(raw)).toEqual(expected);
     window.localStorage.setItem(
       LIST_PREFERENCE_STORAGE_KEY,
-      JSON.stringify({ version: 1, scopes: { all: raw, active: legacy } }),
+      JSON.stringify({ scopes: { active: legacy, all: raw }, version: 1 }),
     );
     expect(loadListPreference("all")).toEqual(expected);
     storeListPreference("all", loadListPreference("all"));
@@ -318,7 +318,7 @@ describe("section preference recovery", () => {
       { all: { ...legacy, collapsedStatuses: ["todo"] } },
     ].map((scopes) => ({ scopes })),
   )("never rewrites a future document with scopes $scopes", ({ scopes }) => {
-    const future = JSON.stringify({ version: 99, scopes, newFormat: { preserve: true } });
+    const future = JSON.stringify({ newFormat: { preserve: true }, scopes, version: 99 });
     window.localStorage.setItem(LIST_PREFERENCE_STORAGE_KEY, future);
     expect(() => loadListPreference("all")).not.toThrow();
     storeListPreference("all", { ...DEFAULT_LIST_PREFERENCE, collapsedStatuses: ["done"] });

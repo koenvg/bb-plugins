@@ -50,17 +50,17 @@ export const MarkdownDocument = ({
     (destinations.kind === "attachment" || destinations.kind === "bound-source") &&
     destinations.remoteImages === true;
   const [imageScope, setImageScope] = useState(() => ({
-    model,
     imagePermission,
-    view,
+    model,
     resources: new RemoteImages(),
+    view,
   }));
   if (
     imageScope.model !== model ||
     imageScope.imagePermission !== imagePermission ||
     imageScope.view !== view
   ) {
-    setImageScope({ model, imagePermission, view, resources: new RemoteImages() });
+    setImageScope({ imagePermission, model, resources: new RemoteImages(), view });
   }
   const { resources } = imageScope;
   useEffect(() => () => resources.dispose(), [resources]);
@@ -92,10 +92,10 @@ export const MarkdownDocument = ({
   );
   const scope = useMemo(
     () => ({
-      policy: destinations,
-      resources,
-      requests: new Set(model.requests.map(destinationKey)),
       navigate,
+      policy: destinations,
+      requests: new Set(model.requests.map(destinationKey)),
+      resources,
     }),
     [model, destinations, resources, navigate],
   );

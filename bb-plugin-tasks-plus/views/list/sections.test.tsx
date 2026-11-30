@@ -29,14 +29,14 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
-const parent = makeTask({ id: "parent", key: "TSK-1", title: "Parent", status: "todo" });
-const child = makeTask({ id: "child", key: "TSK-2", title: "Child", parentTaskId: parent.id });
-const other = makeTask({ id: "other", key: "TSK-3", title: "Other", status: "done" });
+const parent = makeTask({ id: "parent", key: "TSK-1", status: "todo", title: "Parent" });
+const child = makeTask({ id: "child", key: "TSK-2", parentTaskId: parent.id, title: "Child" });
+const other = makeTask({ id: "other", key: "TSK-3", status: "done", title: "Other" });
 const rpc = {
-  listProjects: () => ({ projects: [] }),
   listLabels: () => ({ labels: [] }),
+  listProjects: () => ({ projects: [] }),
   listTaskThreads: () => ({ taskThreads: [] }),
-  listTasks: () => ({ tasks: [parent, child, other], nextCursor: null }),
+  listTasks: () => ({ nextCursor: null, tasks: [parent, child, other] }),
 };
 const rows = (slot: ReturnType<typeof renderSlot>) =>
   [...slot.container.querySelectorAll<HTMLElement>("[data-task-key]")].map(
@@ -46,7 +46,7 @@ const rows = (slot: ReturnType<typeof renderSlot>) =>
 it("loads expanded defaults and sanitizes additive section choices without losing legacy fields", () => {
   expect(loadListPreference("all").collapsedStatuses).toEqual([]);
   const legacy = {
-    filters: { statuses: ["todo"], priorities: ["high"], labelNames: [] },
+    filters: { labelNames: [], priorities: ["high"], statuses: ["todo"] },
     sort: "priority",
   };
   expect(sanitizeListPreference(legacy)).toEqual({ ...legacy, collapsedStatuses: [] });
@@ -61,39 +61,39 @@ it("loads expanded defaults and sanitizes additive section choices without losin
 
 it("excludes collapsed entries from visible order without changing tree entries or counts", () => {
   const tree = {
+    count: 3,
     groups: [
       {
-        status: "todo" as const,
         collapsed: true,
         entries: [
           {
-            task: parent,
+            autoExpand: false,
             children: [child],
             dimmed: false,
+            expanded: true,
             subDone: 0,
             subTotal: 0,
-            autoExpand: false,
-            expanded: true,
+            task: parent,
           },
         ],
+        status: "todo" as const,
       },
       {
-        status: "done" as const,
         collapsed: false,
         entries: [
           {
-            task: other,
+            autoExpand: false,
             children: [],
             dimmed: false,
+            expanded: false,
             subDone: 0,
             subTotal: 0,
-            autoExpand: false,
-            expanded: false,
+            task: other,
           },
         ],
+        status: "done" as const,
       },
     ],
-    count: 3,
   };
   expect(visibleTreeTasks(tree)).toEqual([other]);
   expect((tree.groups[0] ?? missingValue("Expected tree.groups[0]")).entries).toHaveLength(1);
@@ -104,7 +104,7 @@ it("keeps headers, counts and saved subtask state while hiding rows and saving A
   storeExpandedTasks("all", new Set([parent.id]), new Set([parent.id]));
   const report = vi.fn<(order: VisibleTaskOrder) => void>();
   const open = vi.fn();
-  const props = { projectId: null, onVisibleOrderChange: report, onRequestSelection: open };
+  const props = { onRequestSelection: open, onVisibleOrderChange: report, projectId: null };
   const slot = renderSlot({ component: List }, props, { rpc });
   await slot.findByText("TSK-2");
   const header = slot.getByRole("button", { name: "Todo" });
@@ -138,7 +138,7 @@ it("gives every status a native header and retains an all-collapsed non-empty li
     { component: List },
     { projectId: null },
     {
-      rpc: { ...rpc, listTasks: () => ({ tasks: records, nextCursor: null }) },
+      rpc: { ...rpc, listTasks: () => ({ nextCursor: null, tasks: records }) },
     },
   );
   await slot.findByText("TSK-1");
@@ -163,10 +163,10 @@ it("stages section changes through the context-change contract", async () => {
   const slot = renderSlot(
     { component: List },
     {
-      projectId: null,
       onRequestContextChange: (next) => {
         commit = next;
       },
+      projectId: null,
     },
     { rpc },
   );

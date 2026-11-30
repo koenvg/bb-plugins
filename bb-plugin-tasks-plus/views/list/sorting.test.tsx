@@ -8,14 +8,14 @@ import type { Task } from "../../shared/contract.js";
 import { makeTask } from "../../test-fixtures.js";
 
 window.matchMedia = (query: string) => ({
+  addEventListener: () => {},
+  addListener: () => {},
+  dispatchEvent: () => false,
   matches: query === COMPACT_VIEWPORT_QUERY,
   media: query,
   onchange: null,
-  addListener: () => {},
-  removeListener: () => {},
-  addEventListener: () => {},
   removeEventListener: () => {},
-  dispatchEvent: () => false,
+  removeListener: () => {},
 });
 window.ResizeObserver ??= class {
   observe = vi.fn();
@@ -35,14 +35,14 @@ afterEach(cleanup);
 const PROJECT_ID = "01HZZZZZZZZZZZZZZZZZZZZZP1";
 
 const project = {
-  id: PROJECT_ID,
-  name: "Tasks Plugin",
-  prefix: "TSK",
-  nextTaskNumber: 5,
   color: "blue",
-  folderId: null,
-  linkedBbProjectId: null,
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: null,
+  id: PROJECT_ID,
+  linkedBbProjectId: null,
+  name: "Tasks Plugin",
+  nextTaskNumber: 5,
+  prefix: "TSK",
 };
 
 const task = function task(
@@ -52,15 +52,15 @@ const task = function task(
   dueDate: string | null,
 ): Task {
   return makeTask({
-    id: `01HZZZZZZZZZZZZZZZZZZZZZT${number}`,
-    projectId: PROJECT_ID,
-    number,
-    key: `TSK-${number}`,
-    title: `Task ${number}`,
-    status,
-    priority,
     dueDate,
+    id: `01HZZZZZZZZZZZZZZZZZZZZZT${number}`,
+    key: `TSK-${number}`,
+    number,
     position: number,
+    priority,
+    projectId: PROJECT_ID,
+    status,
+    title: `Task ${number}`,
   });
 };
 
@@ -77,14 +77,14 @@ const renderList = function renderList() {
     { subPath: PROJECT_ID },
     {
       rpc: {
-        listProjects: () => ({ projects: [project] }),
-        listFolders: () => ({ folders: [] }),
-        listPresets: () => ({ presets: [] }),
-        sidebarSummary: () => ({ projects: [] }),
-        listLabels: () => ({ labels: [] }),
-        listTasks: () => ({ tasks }),
-        listTaskThreads: () => ({ taskThreads: [] }),
         listAttachments: () => ({ attachments: [] }),
+        listFolders: () => ({ folders: [] }),
+        listLabels: () => ({ labels: [] }),
+        listPresets: () => ({ presets: [] }),
+        listProjects: () => ({ projects: [project] }),
+        listTaskThreads: () => ({ taskThreads: [] }),
+        listTasks: () => ({ tasks }),
+        sidebarSummary: () => ({ projects: [] }),
       },
     },
   );

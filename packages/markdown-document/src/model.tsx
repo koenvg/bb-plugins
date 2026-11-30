@@ -140,12 +140,12 @@ export const createDocumentModel = function createDocumentModel(
       );
     },
     img: ({ src = "", alt, title }) => <DestinationImage url={src} alt={alt} title={title} />,
+    pre: ({ children }) => <pre aria-label="Code block">{children}</pre>,
     table: ({ children }) => (
       <section className="mr-table-scroll" aria-label="Markdown table">
         <table>{children}</table>
       </section>
     ),
-    pre: ({ children }) => <pre aria-label="Code block">{children}</pre>,
   };
   const collectHeadings = function collectHeadings() {
     return (tree: Root) => {
@@ -169,7 +169,7 @@ export const createDocumentModel = function createDocumentModel(
           !url.startsWith("#") &&
           checkedDestination(url, node.tagName === "img")
         ) {
-          const request = Object.freeze({ url, image: node.tagName === "img" });
+          const request = Object.freeze({ image: node.tagName === "img", url });
           const key = destinationKey(request);
           if (
             !requested.has(key) &&
@@ -208,11 +208,11 @@ export const createDocumentModel = function createDocumentModel(
           fragments.set(legacy, id);
         }
         headings.push({
-          level: Number(node.tagName[1]),
-          text: label,
           fragment,
           id,
+          level: Number(node.tagName[1]),
           line: node.position.start.line,
+          text: label,
         });
       });
     };
@@ -221,18 +221,18 @@ export const createDocumentModel = function createDocumentModel(
     ? null
     : Markdown({
         children: text,
-        remarkPlugins: [remarkGfm, remarkFrontmatter],
-        rehypePlugins: [collectHeadings, boundedCode],
         components,
+        rehypePlugins: [collectHeadings, boundedCode],
+        remarkPlugins: [remarkGfm, remarkFrontmatter],
         skipHtml: true,
         urlTransform: (url) => url,
       });
   return Object.freeze({
-    namespace,
     content,
-    headings: Object.freeze(headings.map((h) => Object.freeze(h))),
-    requests: Object.freeze(requests),
     fragmentTarget,
+    headings: Object.freeze(headings.map((h) => Object.freeze(h))),
+    namespace,
+    requests: Object.freeze(requests),
     sourceLines: createSourceLines(text),
   });
 };

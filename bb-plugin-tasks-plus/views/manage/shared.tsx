@@ -4,16 +4,16 @@ import { cn } from "@/lib/utils";
 import { errorMessage } from "../../shared/errors.js";
 
 export const COLOR_PALETTE = [
-  { value: "slateblue", label: "Indigo" },
-  { value: "steelblue", label: "Blue" },
-  { value: "lightseagreen", label: "Teal" },
-  { value: "mediumseagreen", label: "Green" },
-  { value: "goldenrod", label: "Yellow" },
-  { value: "sandybrown", label: "Orange" },
-  { value: "indianred", label: "Red" },
-  { value: "palevioletred", label: "Pink" },
-  { value: "mediumpurple", label: "Purple" },
-  { value: "slategray", label: "Gray" },
+  { label: "Indigo", value: "slateblue" },
+  { label: "Blue", value: "steelblue" },
+  { label: "Teal", value: "lightseagreen" },
+  { label: "Green", value: "mediumseagreen" },
+  { label: "Yellow", value: "goldenrod" },
+  { label: "Orange", value: "sandybrown" },
+  { label: "Red", value: "indianred" },
+  { label: "Pink", value: "palevioletred" },
+  { label: "Purple", value: "mediumpurple" },
+  { label: "Gray", value: "slategray" },
 ] as const;
 
 export const DEFAULT_COLOR = COLOR_PALETTE[0].value;

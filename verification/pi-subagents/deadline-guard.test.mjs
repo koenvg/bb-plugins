@@ -8,30 +8,30 @@ import {
 } from "./deadline-guard.mjs";
 
 const plan = () => ({
-  threadId: "thr_owned",
-  ownerThreadId: "thr_owner",
   approvalReference: "AAAAAAAAAAAAAAAAAAAAAAAAAA",
   caseKind: "native",
+  limitMs: 100000,
+  ownerThreadId: "thr_owner",
+  phaseDeadlineMs: 200000,
   phaseStartedAtMs: 500,
   startedAtMs: 1000,
-  limitMs: 100000,
   stopReserveMs: 30000,
-  phaseDeadlineMs: 200000,
+  threadId: "thr_owned",
 });
 const scope = {
-  sessionId: "native-session",
   environmentId: "env_owned",
-  runId: "native-run",
-  itemId: "native-item",
   generation: 1,
+  itemId: "native-item",
+  runId: "native-run",
+  sessionId: "native-session",
 };
 const receipt = () => ({
-  threadId: "thr_owned",
+  completionNoticeObserved: true,
   ...scope,
   nativeSettlement: "completed",
   parentResponse: "completed",
-  completionNoticeObserved: true,
   parentResponseHasOwnedResult: true,
+  threadId: "thr_owned",
 });
 
 test("normal completion needs a complete canonical binding, not matching undefined IDs", () => {
@@ -116,19 +116,19 @@ test("only the named queued message can be deleted before owned stopping", async
 test("idle control completion requires its own eligible release receipt", () => {
   const p = { ...plan(), caseKind: "idle-control" };
   const r = {
-    threadId: p.threadId,
-    sessionId: scope.sessionId,
     log: {
       msg: "Reaped idle provider sessions",
       sessions: [
         {
-          threadId: p.threadId,
           environmentId: scope.environmentId,
-          providerId: "pi-subagents",
           idleForMs: 1800000,
+          providerId: "pi-subagents",
+          threadId: p.threadId,
         },
       ],
     },
+    sessionId: scope.sessionId,
+    threadId: p.threadId,
   };
   assert.equal(acceptsReceipt(p, scope, r), true);
   r.log.sessions[0].threadId = "thr_other";

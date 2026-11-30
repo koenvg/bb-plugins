@@ -11,8 +11,8 @@ const HUNK_HEADER = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 export const diffLines = function diffLines(patch: string): DiffLines {
   const lines: DiffLines = {
     additions: new Set(),
-    deletions: new Set(),
     contextOldToNew: new Map(),
+    deletions: new Set(),
   };
   let oldLine = 0;
   let newLine = 0;
@@ -44,5 +44,5 @@ export const commentAnchorLine = function commentAnchorLine(
   line: number,
 ): { side: DiffSide; line: number } {
   const newLine = side === "deletions" ? lines.contextOldToNew.get(line) : undefined;
-  return newLine === undefined ? { side, line } : { side: "additions", line: newLine };
+  return newLine === undefined ? { line, side } : { line: newLine, side: "additions" };
 };

@@ -51,8 +51,8 @@ const scenario = async function scenario(mode, args = [], viaPackage = false, ru
   await writeFile(
     join(root, "package.json"),
     JSON.stringify({
-      type: "module",
       scripts: { "test:browser": `${process.execPath} ${runner} preview.mjs 3000` },
+      type: "module",
     }),
   );
   await writeFile(
@@ -101,12 +101,12 @@ process.on('SIGINT',()=>{server.closeAllConnections();server.close()});
   );
   const env = {
     ...process.env,
-    MODE: mode,
-    TMPDIR: join(root, "temporary"),
-    TMP: join(root, "temporary"),
-    TEMP: join(root, "temporary"),
     BB_BROWSER_BASE_URL: "http://127.0.0.1:1",
     BB_FIXTURE_RUN_DIR: "/not-owned",
+    MODE: mode,
+    TEMP: join(root, "temporary"),
+    TMP: join(root, "temporary"),
+    TMPDIR: join(root, "temporary"),
   };
   if (runtime === undefined) {
     delete env.BB_PLAYWRIGHT_RUNTIME;
@@ -129,10 +129,17 @@ process.on('SIGINT',()=>{server.closeAllConnections();server.close()});
   child.stdout.on("data", (data) => (output += data.toString()));
   child.stderr.on("data", (data) => (output += data.toString()));
   return {
-    root,
     child,
+    async clean() {
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill("SIGTERM");
+        await exited;
+      }
+      await rm(root, { force: true, recursive: true });
+    },
     exited,
     output: () => output,
+    root,
     async waitFor(file) {
       {
         const runStep = async () => {
@@ -157,13 +164,6 @@ process.on('SIGINT',()=>{server.closeAllConnections();server.close()});
         }
       }
       throw new Error(`Timed out waiting for ${file}: ${output}`);
-    },
-    async clean() {
-      if (child.exitCode === null && child.signalCode === null) {
-        child.kill("SIGTERM");
-        await exited;
-      }
-      await rm(root, { recursive: true, force: true });
     },
   };
 };
@@ -210,11 +210,11 @@ for (const [mode, runtime] of [
         run.output(),
       );
       const diagnostics = {
+        "duplicate-late": "Duplicate preview readiness",
+        malformed: "Expected an actual bare loopback HTTP origin",
+        "preview-death": "Preview exited unexpectedly (9)",
         "startup-failure": "controlled startup failure",
         timeout: "Preview startup timed out",
-        malformed: "Expected an actual bare loopback HTTP origin",
-        "duplicate-late": "Duplicate preview readiness",
-        "preview-death": "Preview exited unexpectedly (9)",
       };
       if (diagnostics[mode]) {
         assert.ok(run.output().includes(diagnostics[mode]), run.output());

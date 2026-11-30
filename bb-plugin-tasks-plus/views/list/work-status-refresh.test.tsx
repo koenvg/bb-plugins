@@ -17,14 +17,14 @@ import { ThreadSummary } from "./thread-summary.js";
 
 const disposers: (() => Promise<void>)[] = [];
 window.matchMedia ??= (query: string) => ({
+  addEventListener() {},
+  addListener() {},
+  dispatchEvent: () => false,
   matches: false,
   media: query,
   onchange: null,
-  addListener() {},
-  removeListener() {},
-  addEventListener() {},
   removeEventListener() {},
-  dispatchEvent: () => false,
+  removeListener() {},
 });
 window.ResizeObserver ??= class {
   observe = vi.fn();
@@ -48,26 +48,26 @@ afterEach(async () => {
 it("renders Idle to Running to Idle from background-only lifecycle publications and the real API reader", async () => {
   let activeBackgroundAgentCount = 0;
   const snapshot = () =>
-    makeThreadResponse({ id: "thr_background", status: "idle", activeBackgroundAgentCount });
+    makeThreadResponse({ activeBackgroundAgentCount, id: "thr_background", status: "idle" });
   const get = vi.fn(() => Promise.try(() => snapshot()));
   const { bb, harness } = createFakePluginHost({ pluginId: "tasks", sdk: { threads: { get } } });
   disposers.push(() => harness.lifecycle.dispose());
   const store = createStore(bb);
-  const project = store.tasks.createProject({ name: "Background", prefix: "BKG", color: "blue" });
+  const project = store.tasks.createProject({ color: "blue", name: "Background", prefix: "BKG" });
   const task = {
     ...store.tasks.createTask({
       projectId: project.id,
-      title: "Background badge",
       status: "in_review",
+      title: "Background badge",
     }),
     labelIds: [],
   };
   store.tasks.upsertTaskThread({
+    liveStatus: "idle",
+    presetName: "Worker",
     taskId: task.id,
     threadId: "thr_background",
     title: "Worker",
-    presetName: "Worker",
-    liveStatus: "idle",
   });
   registerTasksApi(bb, store);
   await registerLifecycle(bb, store);
@@ -103,8 +103,8 @@ it("renders Idle to Running to Idle from background-only lifecycle publications 
     async ([count, label, status]) => {
       activeBackgroundAgentCount = count;
       await harness.behavior.emitThreadEvent("experimental_thread.events", {
-        thread: snapshot(),
         sequence: 12,
+        thread: snapshot(),
       });
       const signals = harness.realtimeSignals.slice(signalIndex);
       signalIndex = harness.realtimeSignals.length;
@@ -145,26 +145,26 @@ it("shares thread reads across sequential visible chunks, retains every associat
   disposers.push(() => harness.lifecycle.dispose());
   const store = createStore(bb);
   const project = store.tasks.createProject({
+    color: "blue",
     name: "Work",
     prefix: "WRK",
-    color: "blue",
   });
   const tasks = Array.from({ length: 501 }, (_, i) => ({
     ...store.tasks.createTask({
       projectId: project.id,
-      title: `Task ${i}`,
       status: "in_review",
+      title: `Task ${i}`,
     }),
     labelIds: [],
   }));
   for (const task of tasks) {
     for (const threadId of ["thr_shared", "thr_unreadable"]) {
       store.tasks.upsertTaskThread({
+        liveStatus: "completed",
+        presetName: "Worker",
         taskId: task.id,
         threadId,
-        presetName: "Worker",
         title: threadId,
-        liveStatus: "completed",
       });
     }
   }
@@ -211,18 +211,18 @@ it("shares thread reads across sequential visible chunks, retains every associat
       availability: "available",
       threads: expect.arrayContaining([
         {
-          threadId: "thr_shared",
-          execution: "working",
-          title: expect.any(String),
-          presetName: "Worker",
           archive: "unarchived",
+          execution: "working",
+          presetName: "Worker",
+          threadId: "thr_shared",
+          title: expect.any(String),
         },
         {
-          threadId: "thr_unreadable",
-          execution: "unavailable",
-          title: expect.any(String),
-          presetName: "Worker",
           archive: "unknown",
+          execution: "unavailable",
+          presetName: "Worker",
+          threadId: "thr_unreadable",
+          title: expect.any(String),
         },
       ]),
     });
@@ -259,10 +259,10 @@ it("shares thread reads across sequential visible chunks, retains every associat
       ).threads,
     ).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ threadId: "thr_shared", execution: "idle" }),
+        expect.objectContaining({ execution: "idle", threadId: "thr_shared" }),
         expect.objectContaining({
-          threadId: "thr_unreadable",
           execution: "idle",
+          threadId: "thr_unreadable",
         }),
       ]),
     );
@@ -283,10 +283,10 @@ it("updates archived failure, unarchive and confirmed deletion through the mount
     Promise.try(
       ({ threadId }: { threadId: string }) =>
         makeThreadResponse({
-          id: threadId,
-          status: "error",
           archivedAt,
           deletedAt,
+          id: threadId,
+          status: "error",
         }),
       input,
     ),
@@ -298,24 +298,24 @@ it("updates archived failure, unarchive and confirmed deletion through the mount
   disposers.push(() => harness.lifecycle.dispose());
   const store = createStore(bb);
   const project = store.tasks.createProject({
+    color: "blue",
     name: "Work",
     prefix: "WRK",
-    color: "blue",
   });
   const task = {
     ...store.tasks.createTask({
       projectId: project.id,
-      title: "Archive work",
       status: "in_review",
+      title: "Archive work",
     }),
     labelIds: [],
   };
   store.tasks.upsertTaskThread({
+    liveStatus: "completed",
+    presetName: "Worker",
     taskId: task.id,
     threadId: "thr_worker",
-    presetName: "Worker",
     title: "Worker",
-    liveStatus: "completed",
   });
   const before = store.tasks.listTaskThreads(task.id);
   registerTasksApi(bb, store);
@@ -374,10 +374,10 @@ it("shares settled environment successes, absence and failures across 501 sequen
     Promise.try(
       ({ threadId }: { threadId: string }) =>
         makeThreadResponse({
-          id: threadId,
-          status: "idle",
           environmentId:
             threadId === "thr_a" || threadId === "thr_b" ? "env_shared" : `env_${threadId}`,
+          id: threadId,
+          status: "idle",
         }),
       input,
     ),
@@ -393,42 +393,42 @@ it("shares settled environment successes, absence and failures across 501 sequen
       return {
         outcome: "available" as const,
         pullRequest: {
-          url: `https://github.com/koenvg/${environmentId === "env_shared" ? "bb-plugins" : "other"}/pull/42`,
           number: 42,
-          title: "Work",
           state: phase === 0 ? ("open" as const) : ("merged" as const),
+          title: "Work",
           updatedAt: "2026-10-02T00:00:00Z",
+          url: `https://github.com/koenvg/${environmentId === "env_shared" ? "bb-plugins" : "other"}/pull/42`,
         },
       };
     }, input),
   );
   const { bb, harness } = createFakePluginHost({
     pluginId: "tasks",
-    sdk: { threads: { get }, plugins: { callRpc: mockPrStatusRpc(pullRequest) } },
+    sdk: { plugins: { callRpc: mockPrStatusRpc(pullRequest) }, threads: { get } },
   });
   disposers.push(() => harness.lifecycle.dispose());
   const store = createStore(bb);
   const project = store.tasks.createProject({
+    color: "blue",
     name: "PR work",
     prefix: "PRW",
-    color: "blue",
   });
   const tasks = Array.from({ length: 501 }, (_, i) => ({
     ...store.tasks.createTask({
       projectId: project.id,
-      title: `Task ${i}`,
       status: "in_review",
+      title: `Task ${i}`,
     }),
     labelIds: [],
   }));
   for (const task of tasks) {
     for (const threadId of ["thr_a", "thr_b", "thr_bad", "thr_none"]) {
       store.tasks.upsertTaskThread({
+        liveStatus: "completed",
+        presetName: "Worker",
         taskId: task.id,
         threadId,
         title: threadId,
-        presetName: "Worker",
-        liveStatus: "completed",
       });
     }
   }
@@ -471,10 +471,10 @@ it("shares settled environment successes, absence and failures across 501 sequen
         availability: "partial",
         items: [
           {
-            url: "https://github.com/koenvg/bb-plugins/pull/42",
+            details: "unavailable",
             state: "open",
             threadIds: expect.arrayContaining(["thr_a", "thr_b"]),
-            details: "unavailable",
+            url: "https://github.com/koenvg/bb-plugins/pull/42",
           },
         ],
         unavailableThreadIds: ["thr_bad"],
@@ -498,9 +498,9 @@ it("shares settled environment successes, absence and failures across 501 sequen
             threadIds: expect.arrayContaining(["thr_a", "thr_b"]),
           }),
           expect.objectContaining({
-            url: "https://github.com/koenvg/other/pull/42",
             state: "merged",
             threadIds: ["thr_bad"],
+            url: "https://github.com/koenvg/other/pull/42",
           }),
         ]),
         unavailableThreadIds: [],
@@ -550,40 +550,40 @@ it("keeps work metadata stable after a status edit and refreshes it for a thread
   disposers.push(() => harness.lifecycle.dispose());
   const store = createStore(bb);
   const project = store.tasks.createProject({
+    color: "blue",
     name: "Status reload",
     prefix: "SRL",
-    color: "blue",
   });
   const task = store.tasks.createTask({
     projectId: project.id,
-    title: "Status reload",
     status: "todo",
+    title: "Status reload",
   });
   store.tasks.upsertTaskThread({
+    liveStatus: "completed",
+    presetName: "Worker",
     taskId: task.id,
     threadId: "thr_status_reload",
-    presetName: "Worker",
     title: "Worker",
-    liveStatus: "completed",
   });
   registerTasksApi(bb, store);
   const workStatusInputs: string[][] = [];
   const listTasksInputs: unknown[] = [];
   const slot = renderSlot(
     { component: List },
-    { projectId: project.id, onRequestSelection: vi.fn() },
+    { onRequestSelection: vi.fn(), projectId: project.id },
     {
       rpc: {
-        listProjects: (input) => harness.behavior.callRpc("listProjects", input),
         listLabels: (input) => harness.behavior.callRpc("listLabels", input),
-        listTasks: (input) => {
-          listTasksInputs.push(rpcInput(input));
-          return harness.behavior.callRpc("listTasks", input);
-        },
+        listProjects: (input) => harness.behavior.callRpc("listProjects", input),
         listTaskWorkStatus: (input) => {
           const parsed = rpcInput(input) as { taskIds: string[] };
           workStatusInputs.push(parsed.taskIds);
           return harness.behavior.callRpc("listTaskWorkStatus", input);
+        },
+        listTasks: (input) => {
+          listTasksInputs.push(rpcInput(input));
+          return harness.behavior.callRpc("listTasks", input);
         },
         updateTask: (input) => harness.behavior.callRpc("updateTask", input),
       },
@@ -621,7 +621,7 @@ it("keeps work metadata stable after a status edit and refreshes it for a thread
     expect.arrayContaining([
       expect.objectContaining({
         channel: "tasks:changed",
-        payload: { taskId: task.id, projectId: project.id, changeId: expect.any(String) },
+        payload: { changeId: expect.any(String), projectId: project.id, taskId: task.id },
       }),
     ]),
   );
@@ -661,47 +661,47 @@ it("keeps remaining work metadata without rereads when a status filter removes a
   disposers.push(() => harness.lifecycle.dispose());
   const store = createStore(bb);
   const project = store.tasks.createProject({
+    color: "blue",
     name: "Status filter",
     prefix: "SFL",
-    color: "blue",
   });
   const removed = store.tasks.createTask({
     projectId: project.id,
-    title: "Move out",
     status: "todo",
+    title: "Move out",
   });
   const remaining = store.tasks.createTask({
     projectId: project.id,
-    title: "Stay visible",
     status: "todo",
+    title: "Stay visible",
   });
   for (const [task, threadId] of [
     [removed, "thr_removed"],
     [remaining, "thr_remaining"],
   ] as const) {
     store.tasks.upsertTaskThread({
+      liveStatus: "completed",
+      presetName: "Worker",
       taskId: task.id,
       threadId,
-      presetName: "Worker",
       title: "Worker",
-      liveStatus: "completed",
     });
   }
   registerTasksApi(bb, store);
   const workStatusInputs: string[][] = [];
   const slot = renderSlot(
     { component: List },
-    { projectId: project.id, onRequestSelection: vi.fn() },
+    { onRequestSelection: vi.fn(), projectId: project.id },
     {
       rpc: {
-        listProjects: (input) => harness.behavior.callRpc("listProjects", input),
         listLabels: (input) => harness.behavior.callRpc("listLabels", input),
-        listTasks: (input) => harness.behavior.callRpc("listTasks", input),
+        listProjects: (input) => harness.behavior.callRpc("listProjects", input),
         listTaskWorkStatus: (input) => {
           const parsed = rpcInput(input) as { taskIds: string[] };
           workStatusInputs.push(parsed.taskIds);
           return harness.behavior.callRpc("listTaskWorkStatus", input);
         },
+        listTasks: (input) => harness.behavior.callRpc("listTasks", input),
         updateTask: (input) => harness.behavior.callRpc("updateTask", input),
       },
     },

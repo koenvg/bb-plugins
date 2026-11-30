@@ -131,31 +131,31 @@ describe("document navigation model", () => {
     expect(model.sourceLines.lines).toHaveLength(8);
     expect(model.sourceLines.lines.join("")).toBe(source);
     expect(model.sourceLines.lines[5]).toBe("  long " + "x".repeat(300) + "  \r\n");
-    expect(model.sourceLines.target({ startLineNumber: 6, endLineNumber: 5 })).toEqual({
-      start: 5,
+    expect(model.sourceLines.target({ endLineNumber: 5, startLineNumber: 6 })).toEqual({
       end: 6,
+      start: 5,
     });
-    expect(model.sourceLines.target({ startLineNumber: -5, endLineNumber: 1000 })).toEqual({
+    expect(model.sourceLines.target({ endLineNumber: 1000, startLineNumber: -5 })).toEqual({
+      end: 8,
       start: 1,
-      end: 8,
     });
-    expect(model.sourceLines.target({ startLineNumber: 100, endLineNumber: 101 })).toEqual({
-      start: 8,
+    expect(model.sourceLines.target({ endLineNumber: 101, startLineNumber: 100 })).toEqual({
       end: 8,
+      start: 8,
     });
     for (const request of [
       null,
       {},
       "3",
-      { startLineNumber: 1.5, endLineNumber: 2 },
-      { startLineNumber: NaN, endLineNumber: 2 },
-      { startLineNumber: 1, endLineNumber: Infinity },
-      { startLineNumber: "1", endLineNumber: 2 },
+      { endLineNumber: 2, startLineNumber: 1.5 },
+      { endLineNumber: 2, startLineNumber: NaN },
+      { endLineNumber: Infinity, startLineNumber: 1 },
+      { endLineNumber: 2, startLineNumber: "1" },
     ]) {
       expect(model.sourceLines.target(request)).toBeNull();
     }
     expect(
-      createDocumentModel("", "empty").sourceLines.target({ startLineNumber: 1, endLineNumber: 2 }),
+      createDocumentModel("", "empty").sourceLines.target({ endLineNumber: 2, startLineNumber: 1 }),
     ).toBeNull();
     expect(createDocumentModel("a\rb\nc", "mixed").sourceLines.lines).toEqual(["a\r", "b\n", "c"]);
   });

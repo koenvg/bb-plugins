@@ -9,8 +9,8 @@ const require = createRequire(
 const esbuild = require("esbuild");
 const vitePath = require.resolve("vite");
 const gates = {
-  scan: Promise.withResolvers(),
   crawl: Promise.withResolvers(),
+  scan: Promise.withResolvers(),
   writer: Promise.withResolvers(),
 };
 const reported = new Set();
@@ -88,7 +88,6 @@ mock.module(vitePath, () => ({
       plugins: [
         ...(options.plugins ?? []),
         {
-          name: "markdown-optimizer-observer",
           configureServer(server) {
             const environment = server.environments.client;
             const idle = environment.waitForRequestsIdle.bind(environment);
@@ -131,6 +130,7 @@ mock.module(vitePath, () => ({
               },
             });
           },
+          name: "markdown-optimizer-observer",
         },
       ],
     });
@@ -157,6 +157,6 @@ const observedRm = async (path, options) => {
 };
 mock.module("node:fs/promises", () => ({
   ...fsp,
-  rm: observedRm,
   default: { ...fsp, rm: observedRm },
+  rm: observedRm,
 }));

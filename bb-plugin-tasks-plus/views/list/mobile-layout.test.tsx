@@ -8,14 +8,14 @@ import { makeTask } from "../../test-fixtures.js";
 import { TaskRow } from "./row.js";
 
 window.matchMedia ??= (query: string) => ({
+  addEventListener: () => {},
+  addListener: () => {},
+  dispatchEvent: () => false,
   matches: false,
   media: query,
   onchange: null,
-  addListener: () => {},
-  removeListener: () => {},
-  addEventListener: () => {},
   removeEventListener: () => {},
-  dispatchEvent: () => false,
+  removeListener: () => {},
 });
 window.ResizeObserver ??= class {
   observe = vi.fn();
@@ -31,43 +31,43 @@ afterEach(cleanup);
 const PROJECT_ID = "01HZZZZZZZZZZZZZZZZZZZZZP1";
 
 const project = {
-  id: PROJECT_ID,
-  name: "Tasks Plugin",
-  prefix: "TSK",
-  nextTaskNumber: 9,
   color: "blue",
-  folderId: null,
-  linkedBbProjectId: null,
   createdAt: "2026-07-15T00:00:00.000Z",
+  folderId: null,
+  id: PROJECT_ID,
+  linkedBbProjectId: null,
+  name: "Tasks Plugin",
+  nextTaskNumber: 9,
+  prefix: "TSK",
 };
 
 const labels: Label[] = ["bug", "frontend", "needs-design"].map((name, index) => ({
-  id: `01HZZZZZZZZZZZZZZZZZZZZZL${index}`,
-  projectId: PROJECT_ID,
-  name,
   color: "#5e6ad2",
+  id: `01HZZZZZZZZZZZZZZZZZZZZZL${index}`,
+  name,
+  projectId: PROJECT_ID,
 }));
 
 const busyTask: Task = makeTask({
-  id: "01HZZZZZZZZZZZZZZZZZZZZZT1",
-  projectId: PROJECT_ID,
-  number: 1,
-  key: "TSK-1",
-  title: "A task carrying every piece of row metadata at once",
-  priority: "high",
   dueDate: "2026-07-20",
-  position: 1,
+  id: "01HZZZZZZZZZZZZZZZZZZZZZT1",
+  key: "TSK-1",
   labelIds: labels.map((label) => label.id),
+  number: 1,
+  position: 1,
+  priority: "high",
+  projectId: PROJECT_ID,
+  title: "A task carrying every piece of row metadata at once",
 });
 
 const workerThread: TaskThread = {
+  attachedAt: "2026-07-15T00:00:00.000Z",
   id: "01HZZZZZZZZZZZZZZZZZZZZZH1",
+  liveStatus: "working",
+  presetName: "Worker",
   taskId: busyTask.id,
   threadId: "thr_W1",
-  presetName: "Worker",
   title: "Worker",
-  liveStatus: "working",
-  attachedAt: "2026-07-15T00:00:00.000Z",
   updatedAt: "2026-07-15T00:00:00.000Z",
 };
 
@@ -77,12 +77,11 @@ const renderList = function renderList(rich = false) {
     { subPath: PROJECT_ID },
     {
       rpc: {
-        listProjects: () => ({ projects: [project] }),
+        listAttachments: () => ({ attachments: [] }),
         listFolders: () => ({ folders: [] }),
-        listPresets: () => ({ presets: [] }),
-        sidebarSummary: () => ({ projects: [] }),
         listLabels: () => ({ labels }),
-        listTasks: () => ({ tasks: [busyTask] }),
+        listPresets: () => ({ presets: [] }),
+        listProjects: () => ({ projects: [project] }),
         listTaskWorkStatus: () => ({
           byTaskId: {
             [busyTask.id]: {
@@ -92,61 +91,62 @@ const renderList = function renderList(rich = false) {
                 availability: "partial",
                 items: [
                   {
-                    url: "https://github.com/acme/bb/pull/42",
+                    details: rich ? "available" : "unavailable",
                     number: 42,
-                    title: "Work",
                     state: "open",
                     threadIds: [`${workerThread.threadId}_0`],
+                    title: "Work",
                     updatedAt: "2026-10-02T00:00:00Z",
-                    details: rich ? "available" : "unavailable",
+                    url: "https://github.com/acme/bb/pull/42",
                     ...(rich
                       ? {
                           rich: {
-                            refreshedAt: new Date().toISOString(),
                             checks: {
-                              failed: 1,
-                              running: 0,
                               cancelled: 0,
-                              passed: 2,
-                              skipped: 0,
+                              failed: 1,
                               failedNames: ["unit"],
-                            },
-                            reviewers: {
-                              pending: 1,
-                              approved: 0,
-                              changesRequested: 1,
-                              pendingNames: ["koen"],
+                              passed: 2,
+                              running: 0,
+                              skipped: 0,
                             },
                             conditions: ["checks_failed", "changes_requested", "review_required"],
+                            refreshedAt: new Date().toISOString(),
+                            reviewers: {
+                              approved: 0,
+                              changesRequested: 1,
+                              pending: 1,
+                              pendingNames: ["koen"],
+                            },
                           },
                         }
                       : {}),
                   },
                   {
-                    url: "https://github.com/acme/other/pull/42",
+                    details: "unavailable",
                     number: 42,
-                    title: "Other work",
                     state: "merged",
                     threadIds: [`${workerThread.threadId}_1`],
+                    title: "Other work",
                     updatedAt: "2026-10-02T00:00:00Z",
-                    details: "unavailable",
+                    url: "https://github.com/acme/other/pull/42",
                   },
                 ],
                 unavailableThreadIds: [`${workerThread.threadId}_4`],
               },
               threads: ["failed", "working", "idle", "starting", "unavailable"].map(
                 (execution, index) => ({
+                  archive: index === 0 ? "archived" : "unarchived",
+                  execution,
+                  presetName: workerThread.presetName,
                   threadId: `${workerThread.threadId}_${index}`,
                   title: workerThread.title,
-                  presetName: workerThread.presetName,
-                  execution,
-                  archive: index === 0 ? "archived" : "unarchived",
                 }),
               ),
             },
           },
         }),
-        listAttachments: () => ({ attachments: [] }),
+        listTasks: () => ({ tasks: [busyTask] }),
+        sidebarSummary: () => ({ projects: [] }),
       },
     },
   );
@@ -163,31 +163,31 @@ describe("responsive list structure", () => {
       const slot = renderSlot(
         { component: TaskRow },
         {
-          task: { ...busyTask, key: taskKey },
           meta: {
             availability: "available",
             observedAt: new Date().toISOString(),
-            threads: [],
             pullRequests: { availability: "available", items: [], unavailableThreadIds: [] },
+            threads: [],
           },
-          project: {
-            id: busyTask.projectId,
-            name: "BB plugins",
-            prefix: taskKey.split("-")[0] ?? missingValue('Expected taskKey.split("-")[0]'),
-            nextTaskNumber: 2,
-            color: "blue",
-            folderId: null,
-            linkedBbProjectId: null,
-            createdAt: "2026-07-15T00:00:00.000Z",
-          },
-          showProject,
-          projectLabels: [],
           onEdit: () => {},
           onOpen: () => {},
-          pending: false,
-          subProgress: { done: 1, total: 2 },
-          openMenu: null,
           onOpenMenuChange: () => {},
+          openMenu: null,
+          pending: false,
+          project: {
+            color: "blue",
+            createdAt: "2026-07-15T00:00:00.000Z",
+            folderId: null,
+            id: busyTask.projectId,
+            linkedBbProjectId: null,
+            name: "BB plugins",
+            nextTaskNumber: 2,
+            prefix: taskKey.split("-")[0] ?? missingValue('Expected taskKey.split("-")[0]'),
+          },
+          projectLabels: [],
+          showProject,
+          subProgress: { done: 1, total: 2 },
+          task: { ...busyTask, key: taskKey },
         },
       );
       const keyText = slot.getByText(taskKey);

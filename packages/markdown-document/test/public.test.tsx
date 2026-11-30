@@ -85,7 +85,7 @@ describe("public document interface", () => {
       expect(raw.textContent).toBe(text);
       expect(raw.querySelectorAll("*").length).toBeLessThanOrEqual(132);
       expect(raw.querySelector(`[data-source-line="${size + 1}"]`)?.textContent).toBe("");
-      const request = { startLineNumber: size - 10, endLineNumber: 3 };
+      const request = { endLineNumber: 3, startLineNumber: size - 10 };
       rerender(
         <MarkdownDocument model={model} view="raw" lineRange={request} annotateSourceLines />,
       );
@@ -113,7 +113,7 @@ describe("public document interface", () => {
           model={model}
           view="raw"
           annotateSourceLines
-          lineRange={{ startLineNumber: 7, endLineNumber: 7 }}
+          lineRange={{ endLineNumber: 7, startLineNumber: 7 }}
         />
       </>,
     );
@@ -195,7 +195,7 @@ describe("public document interface", () => {
     const { container } = render(
       <MarkdownDocument model={model} view="preview" destinations={policy} />,
     );
-    expect(model.requests).toEqual([{ url: "notes.md", image: false }]);
+    expect(model.requests).toEqual([{ image: false, url: "notes.md" }]);
     expect(dispatched).toEqual(["notes.md"]);
     expect(container.querySelector("a")?.textContent).toBe("good");
     expect(container.querySelectorAll("a").length).toBe(1);
@@ -304,7 +304,7 @@ describe("public document interface", () => {
       <MarkdownDocument
         model={model}
         view="raw"
-        lineRange={{ startLineNumber: 9, endLineNumber: 3 }}
+        lineRange={{ endLineNumber: 3, startLineNumber: 9 }}
         navigation={navigation}
       />,
     );
@@ -318,7 +318,7 @@ describe("public document interface", () => {
       <MarkdownDocument
         model={model}
         view="raw"
-        lineRange={{ startLineNumber: 9, endLineNumber: 3 }}
+        lineRange={{ endLineNumber: 3, startLineNumber: 9 }}
         navigation={navigation}
       />,
     );
@@ -349,7 +349,7 @@ describe("public document interface", () => {
     const pageScroll = document.documentElement.scrollTop;
     const model = createDocumentModel("# Target\n\n[Jump](#target)", "owned-navigation");
     const { container } = render(
-      <div data-outside style={{ overflowY: "auto", height: 100 }}>
+      <div data-outside style={{ height: 100, overflowY: "auto" }}>
         <MarkdownDocument model={model} view="preview" destinations={localDestinations} outline />
       </div>,
     );
@@ -406,11 +406,11 @@ describe("public document interface", () => {
     const source = "\uFEFF\r\n\t  \n";
     const model = createDocumentModel(source, "lazy-lines");
     const sourceLines = {
-      text: source,
       get lines(): readonly string[] {
         throw new Error("Unexpected source-line index");
       },
       target: () => null,
+      text: source,
     };
     render(<MarkdownDocument model={{ ...model, sourceLines }} view="raw" />);
     expect(screen.getByLabelText("Raw Markdown").textContent).toBe(source);
@@ -424,10 +424,10 @@ describe("public document interface", () => {
     denyDestinations,
     { kind: "attachment", localFragments: false },
     {
+      activateSource: () => true,
+      binding: { documentPath: "/docs/current.md", host: "host", root: "/docs" },
       kind: "bound-source",
       localFragments: false,
-      binding: { root: "/docs", host: "host", documentPath: "/docs/current.md" },
-      activateSource: () => true,
     },
   ] satisfies DestinationPolicy[])(
     "keeps disabled local navigation inert with an explicit outline for $kind",

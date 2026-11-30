@@ -71,19 +71,19 @@ const threadTaskItem = function threadTaskItem({
   }
   const additional = tasks.length - 1;
   return {
-    label: `${task.key} ${STATUS_LABELS[task.status]}${additional > 0 ? ` +${additional}` : ""}`,
     detail: task.title,
     icon: "ListTodo",
+    label: `${task.key} ${STATUS_LABELS[task.status]}${additional > 0 ? ` +${additional}` : ""}`,
     run: () => openTaskInSidePanel(navigate, experimental_panel, task.key),
   };
 };
 
 export const threadTaskAction: PluginThreadActionRegistration<ThreadTaskData> = {
-  id: "task",
-  title: "Task",
-  icon: "ListTodo",
   group: "open",
-  placement: "header",
-  useData: useThreadTaskData,
+  icon: "ListTodo",
+  id: "task",
   item: threadTaskItem,
+  placement: "header",
+  title: "Task",
+  useData: useThreadTaskData,
 };

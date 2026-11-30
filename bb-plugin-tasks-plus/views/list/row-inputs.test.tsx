@@ -11,14 +11,14 @@ import { ListView } from "./index.js";
 import { COMPACT_VIEWPORT_QUERY } from "@/components/ui/hooks/use-compact-viewport";
 
 window.matchMedia = (query: string) => ({
+  addEventListener() {},
+  addListener() {},
+  dispatchEvent: () => false,
   matches: query === COMPACT_VIEWPORT_QUERY,
   media: query,
   onchange: null,
-  addListener() {},
-  removeListener() {},
-  addEventListener() {},
   removeEventListener() {},
-  dispatchEvent: () => false,
+  removeListener() {},
 });
 window.ResizeObserver ??= class {
   observe = vi.fn();
@@ -43,54 +43,54 @@ it("keeps task edits, labels and live thread/PR observations visible after selec
     makeTask({ id: `t${number}`, key: `TSK-${number}`, title: `Task ${number}` }),
   );
   const project = {
-    id: (tasks[0] ?? missingValue("Expected tasks[0]")).projectId,
-    name: "Test",
-    prefix: "TSK",
-    nextTaskNumber: 3,
     color: "blue",
-    folderId: null,
-    linkedBbProjectId: null,
     createdAt: "2026-07-15T00:00:00Z",
+    folderId: null,
+    id: (tasks[0] ?? missingValue("Expected tasks[0]")).projectId,
+    linkedBbProjectId: null,
+    name: "Test",
+    nextTaskNumber: 3,
+    prefix: "TSK",
   };
-  let labels = [{ id: "bug", projectId: project.id, name: "Bug", color: "red" }];
+  let labels = [{ color: "red", id: "bug", name: "Bug", projectId: project.id }];
   let execution: "working" | "failed" = "working";
   let prState: "open" | "merged" = "open";
   const status = (): TaskWorkStatus => ({
     availability: "available",
     observedAt: new Date().toISOString(),
-    threads: [
-      {
-        threadId: "thr_test",
-        title: "Worker",
-        presetName: "Test",
-        execution,
-        archive: "unarchived",
-      },
-    ],
     pullRequests: {
       availability: "available",
-      unavailableThreadIds: [],
       items: [
         {
-          url: "https://github.com/test/repo/pull/1",
-          number: 1,
-          title: "Fix",
-          state: prState,
-          threadIds: ["thr_test"],
           details: "unavailable",
           detailsReason: "integration_absent",
+          number: 1,
+          state: prState,
+          threadIds: ["thr_test"],
+          title: "Fix",
           updatedAt: new Date().toISOString(),
+          url: "https://github.com/test/repo/pull/1",
         },
       ],
+      unavailableThreadIds: [],
     },
+    threads: [
+      {
+        archive: "unarchived",
+        execution,
+        presetName: "Test",
+        threadId: "thr_test",
+        title: "Worker",
+      },
+    ],
   });
-  const props = { projectId: project.id, selectedTaskKey: "TSK-1", onRequestSelection: vi.fn() };
+  const props = { onRequestSelection: vi.fn(), projectId: project.id, selectedTaskKey: "TSK-1" };
   const slot = renderSlot({ component: List }, props, {
     rpc: {
-      listProjects: () => ({ projects: [project] }),
       listLabels: () => ({ labels }),
-      listTasks: () => ({ tasks, nextCursor: null }),
+      listProjects: () => ({ projects: [project] }),
       listTaskWorkStatus: () => ({ byTaskId: { t1: status(), t2: status() } }),
+      listTasks: () => ({ nextCursor: null, tasks }),
     },
   });
   await slot.findByRole("button", { name: /Threads for TSK-1: 1 Running/ });
@@ -106,9 +106,9 @@ it("keeps task edits, labels and live thread/PR observations visible after selec
   tasks = [
     {
       ...(tasks[0] ?? missingValue("Expected tasks[0]")),
-      title: "Edited",
       dueDate: "2026-11-04",
       labelIds: ["bug"],
+      title: "Edited",
     },
     tasks[1] ?? missingValue("Expected tasks[1]"),
   ];
@@ -141,15 +141,15 @@ it("uses the current context action for edits and reports pending writes as unse
   const currentContext = vi.fn((commit: () => void) => commit());
   const report = vi.fn();
   const props = {
-    projectId: null,
     onRequestContextChange: oldContext,
     onVisibleOrderChange: report,
+    projectId: null,
   };
   const slot = renderSlot({ component: List }, props, {
     rpc: {
       listProjects: () => ({ projects: [] }),
-      listTasks: () => ({ tasks: [task], nextCursor: null }),
       listTaskWorkStatus: () => ({ byTaskId: {} }),
+      listTasks: () => ({ nextCursor: null, tasks: [task] }),
       updateTask: () =>
         (() => {
           const { promise, resolve } = Promise.withResolvers<unknown>();

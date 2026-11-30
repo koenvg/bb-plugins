@@ -85,7 +85,6 @@ mock.module(vitePath, () => ({
       plugins: [
         ...(options.plugins ?? []),
         {
-          name: "markdown-html-shutdown-observer",
           configureServer(server) {
             const optimizer = server.environments.client.depsOptimizer;
             const plugin = server.config.plugins.find(
@@ -139,6 +138,7 @@ mock.module(vitePath, () => ({
               report("optimizer-closed");
             };
           },
+          name: "markdown-html-shutdown-observer",
         },
       ],
     }),

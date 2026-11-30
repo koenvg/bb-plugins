@@ -30,14 +30,14 @@ test(
     const log = join(root, "calls.jsonl");
     const started = Date.now();
     const thread = {
-      id: "thr_owned",
-      providerId: "pi-subagents",
-      parentThreadId: "thr_owner",
-      environmentId: "env_owned",
-      createdAt: started,
-      status: "idle",
       archivedAt: null,
+      createdAt: started,
       deletedAt: null,
+      environmentId: "env_owned",
+      id: "thr_owned",
+      parentThreadId: "thr_owner",
+      providerId: "pi-subagents",
+      status: "idle",
     };
     const stub = `#!/usr/bin/env node
     const fs = require('node:fs'); const args = process.argv.slice(2);
@@ -49,15 +49,15 @@ test(
     else process.exit(2);`;
     await writeFile(join(bin, "bb"), stub, { mode: 0o700 });
     const plan = {
-      threadId: "thr_owned",
-      ownerThreadId: "thr_owner",
       approvalReference: "AAAAAAAAAAAAAAAAAAAAAAAAAA",
       caseKind: "native",
+      limitMs: 100000,
+      ownerThreadId: "thr_owner",
+      phaseDeadlineMs: started + 200000,
       phaseStartedAtMs: started,
       startedAtMs: started,
-      limitMs: 100000,
       stopReserveMs: 30000,
-      phaseDeadlineMs: started + 200000,
+      threadId: "thr_owned",
     };
     const planFile = join(root, "fake-plan.json");
     await writeFile(planFile, JSON.stringify(plan));
@@ -77,7 +77,7 @@ test(
       if (guardClosed) {
         await guardClosed;
       }
-      await rm(root, { recursive: true, force: true });
+      await rm(root, { force: true, recursive: true });
     });
     const result2 = await execFile("ps", ["-p", String(dummy.pid), "-o", "lstart="]);
     const start = result2.stdout.trim();
@@ -86,7 +86,7 @@ test(
       process.execPath,
       [fileURLToPath(new URL("./deadline-guard.mjs", import.meta.url)), "--run", planFile],
       {
-        env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, FAKE_BB_LOG: log },
+        env: { ...process.env, FAKE_BB_LOG: log, PATH: `${bin}:${process.env.PATH}` },
         stdio: ["pipe", "pipe", "pipe"],
       },
     );
@@ -102,23 +102,23 @@ test(
       if (!sent && output.includes('"type":"armed"')) {
         sent = true;
         const scope = {
-          sessionId: "fake-session",
           environmentId: "env_owned",
-          runId: "fake-run",
-          itemId: "fake-item",
           generation: 1,
+          itemId: "fake-item",
+          runId: "fake-run",
+          sessionId: "fake-session",
         };
         for (const packet of [
-          { type: "bind", threadId: "thr_owned", scope },
-          { type: "pids", threadId: "thr_owned", pids: [{ pid: dummy.pid, start }] },
+          { scope, threadId: "thr_owned", type: "bind" },
+          { pids: [{ pid: dummy.pid, start }], threadId: "thr_owned", type: "pids" },
           {
-            type: "complete",
-            threadId: "thr_owned",
+            completionNoticeObserved: true,
             ...scope,
             nativeSettlement: "completed",
             parentResponse: "completed",
-            completionNoticeObserved: true,
             parentResponseHasOwnedResult: true,
+            threadId: "thr_owned",
+            type: "complete",
           },
         ]) {
           guard.stdin.write(`${JSON.stringify(packet)}\n`);

@@ -28,7 +28,7 @@ const command = ["bun", "--no-install", "run"];
 const options = function options(args) {
   const mode = args.shift();
   if (mode === "root" && args.length === 0) {
-    return { packages: [], evidence: null };
+    return { evidence: null, packages: [] };
   }
   if (mode !== "review") {
     throw new Error("Use root or review --evidence NEW_DIR [--package NAME]");
@@ -66,11 +66,11 @@ const options = function options(args) {
   if (evidence === root || evidence.startsWith(root + sep)) {
     throw new Error("Evidence must be outside the checkout");
   }
-  return { packages, evidence };
+  return { evidence, packages };
 };
 
 const runCheck = function runCheck(check, evidence) {
-  const result = { id: check.id, log: check.log, exitCode: null, signal: null, error: null };
+  const result = { error: null, exitCode: null, id: check.id, log: check.log, signal: null };
   let log;
   try {
     if (evidence) {
@@ -114,11 +114,11 @@ const runCheck = function runCheck(check, evidence) {
 const main = function main() {
   const { packages, evidence } = options(process.argv.slice(2));
   const checks = [
-    ...rootScripts.map((script) => ({ id: `root:${script}`, cwd: root, script })),
+    ...rootScripts.map((script) => ({ cwd: root, id: `root:${script}`, script })),
     ...packages.flatMap((name) =>
       ["test", "typecheck"].map((script) => ({
-        id: `${name}:${script}`,
         cwd: join(root, name),
+        id: `${name}:${script}`,
         script,
       })),
     ),
@@ -136,7 +136,7 @@ const main = function main() {
     });
     writeFileSync(
       join(evidence, "plan.json"),
-      JSON.stringify({ head, status, packages, command, checks }, null, 2) + "\n",
+      JSON.stringify({ checks, command, head, packages, status }, null, 2) + "\n",
       { flag: "wx", mode: 0o600 },
     );
     writeFileSync(join(evidence, "results.jsonl"), "", { flag: "wx", mode: 0o600 });
@@ -166,7 +166,7 @@ const main = function main() {
   if (evidence) {
     writeFileSync(
       join(evidence, "summary.json"),
-      JSON.stringify({ passed, results, evidenceErrors }, null, 2) + "\n",
+      JSON.stringify({ evidenceErrors, passed, results }, null, 2) + "\n",
       { flag: "wx", mode: 0o600 },
     );
   }

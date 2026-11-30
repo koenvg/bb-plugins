@@ -43,14 +43,6 @@ const createPendingDeletions = function createPendingDeletions() {
     }
   };
   return {
-    read: () => snapshot,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    record(id: string, revision: number) {
-      publish({ ...snapshot, [id]: revision });
-    },
     confirm(projects: readonly Project[], revision: number) {
       const remaining = Object.entries(snapshot);
       const unconfirmed = remaining.filter(
@@ -59,6 +51,14 @@ const createPendingDeletions = function createPendingDeletions() {
       if (unconfirmed.length !== remaining.length) {
         publish(Object.fromEntries(unconfirmed));
       }
+    },
+    read: () => snapshot,
+    record(id: string, revision: number) {
+      publish({ ...snapshot, [id]: revision });
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
   };
 };
@@ -137,9 +137,9 @@ const ProjectRow = ({
     let outcome: { project: Project; revision: number } | { error: unknown };
     try {
       const result = await rpc.call("updateProject", {
-        projectId: project.id,
-        name,
         color: draftColor,
+        name,
+        projectId: project.id,
       });
       outcome = { project: result.project, revision: inventory.readRevision() };
     } catch (error) {
@@ -374,7 +374,7 @@ export const ProjectsSection = () => {
     }
     let failure: { error: unknown } | undefined;
     try {
-      const result = await rpc.call("deleteProject", { projectId: project.id, force: true });
+      const result = await rpc.call("deleteProject", { force: true, projectId: project.id });
       if (!result.ok) {
         failure = { error: new Error(result.error.message) };
       } else {

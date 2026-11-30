@@ -21,22 +21,22 @@ const unavailable = function unavailable(previous?: TaskWorkStatus): TaskWorkSta
   }
   return {
     availability: "unavailable",
-    threads: (previous?.threads ?? []).map((thread) => ({
-      ...thread,
-      execution: "unavailable",
-      archive: "unknown",
-    })),
     observedAt: new Date().toISOString(),
     pullRequests: {
       availability: "unavailable",
       items: (previous?.pullRequests?.items ?? []).map((pr) => ({
         ...pr,
-        state: "unknown",
         details: pr.details === "stale" ? "stale" : "unavailable",
         detailsReason: pr.details === "stale" ? "expired" : "refresh_failed",
+        state: "unknown",
       })),
       unavailableThreadIds: (previous?.threads ?? []).map((thread) => thread.threadId),
     },
+    threads: (previous?.threads ?? []).map((thread) => ({
+      ...thread,
+      archive: "unknown",
+      execution: "unavailable",
+    })),
   };
 };
 
@@ -75,7 +75,7 @@ const createWorkStatusReader = function createWorkStatusReader() {
   let byTaskId = new Map<string, Observation>();
   let mounted = false;
   let running = false;
-  const refreshes = { requested: 0, settled: 0, generation: 0 };
+  const refreshes = { generation: 0, requested: 0, settled: 0 };
   let snapshot: ReaderSnapshot = { input, observations: byTaskId, refreshing: false };
   const listeners = new Set<() => void>();
 
@@ -153,8 +153,8 @@ const createWorkStatusReader = function createWorkStatusReader() {
           try {
             // Scope change/unmount/transport failure can skip the final chunk.
             await current.rpc.call("listTaskWorkStatus", {
-              taskIds: [],
               refresh: { id, step: "finish" },
+              taskIds: [],
             });
           } catch {
             // A lost connection still has the host's fixed expiry as fallback.
@@ -195,14 +195,14 @@ const createWorkStatusReader = function createWorkStatusReader() {
               }
               for (const id of chunk) {
                 observations.set(id, {
-                  meta: result.byTaskId[id] ?? unavailable(previous.get(id)?.meta),
                   error: null,
+                  meta: result.byTaskId[id] ?? unavailable(previous.get(id)?.meta),
                 });
               }
             } catch (error) {
               const message = errorMessage(error);
               for (const id of chunk) {
-                observations.set(id, { meta: unavailable(previous.get(id)?.meta), error: message });
+                observations.set(id, { error: message, meta: unavailable(previous.get(id)?.meta) });
               }
             }
           } catch (error) {
@@ -246,11 +246,6 @@ const createWorkStatusReader = function createWorkStatusReader() {
   };
 
   return {
-    read: () => snapshot,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
     commit(next: ReaderInput) {
       if (input === next) {
         return;
@@ -268,12 +263,17 @@ const createWorkStatusReader = function createWorkStatusReader() {
       publish();
     },
     mount,
+    read: () => snapshot,
+    refresh,
     start(committed: ReaderInput) {
       if (input === committed) {
         drain();
       }
     },
-    refresh,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
   };
 };
 
@@ -284,7 +284,7 @@ export const useTaskListMeta = function useTaskListMeta(
   const rpc = useTasksRpc();
   const idsKey = JSON.stringify([...new Set((tasks ?? []).map((task) => task.id))].sort());
   const input = useMemo<ReaderInput>(
-    () => ({ rpc, scope, ids: JSON.parse(idsKey) as string[] }),
+    () => ({ ids: JSON.parse(idsKey) as string[], rpc, scope }),
     [rpc, scope, idsKey],
   );
   const reader = useMemo(() => createWorkStatusReader(), []);

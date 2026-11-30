@@ -26,14 +26,14 @@ import type {
 import "./settings-section.css";
 
 const actionErrors: Record<WebhookActionError, string> = {
+  disposed: "Webhook service is unavailable. Try again.",
   invalid_input: "Check the HTTPS URL and Authorization header.",
   invalid_name: `Use a name with at most ${WEBHOOK_NAME_MAX_LENGTH} characters.`,
   invalid_stored: "The saved webhook configuration is invalid.",
-  tracker_not_found: "That tracker no longer exists. Choose another scope.",
-  not_found: "This webhook no longer exists.",
   limit: "The webhook configuration is full. Delete a webhook before adding another.",
+  not_found: "This webhook no longer exists.",
   storage_error: "Webhook configuration is unavailable. Try again.",
-  disposed: "Webhook service is unavailable. Try again.",
+  tracker_not_found: "That tracker no longer exists. Choose another scope.",
 };
 
 const scopeLabel = function scopeLabel(scope: WebhookScope, trackers: Tracker[]) {
@@ -191,7 +191,7 @@ export const WebhookSettingsSection = () => {
     } else if (code === "not_found" || code === "tracker_not_found") {
       void refresh();
     }
-    return { message: actionErrors[code], error: true };
+    return { error: true, message: actionErrors[code] };
   };
 
   const add = async function add(event: FormEvent<HTMLFormElement>) {
@@ -230,14 +230,14 @@ export const WebhookSettingsSection = () => {
   };
 
   const test = async function test(id: string) {
-    if (!start({ kind: "test", id })) {
+    if (!start({ id, kind: "test" })) {
       return;
     }
     let feedback: Feedback;
     try {
       const result = await rpc.call("testWebhook", { id });
       feedback = result.ok
-        ? { message: testMessage(result.outcome), error: result.outcome.code !== "delivered" }
+        ? { error: result.outcome.code !== "delivered", message: testMessage(result.outcome) }
         : failed(result.code);
     } catch {
       feedback = failed("storage_error");
@@ -252,7 +252,7 @@ export const WebhookSettingsSection = () => {
       return;
     }
     const name = String(new FormData(event.currentTarget).get("name") ?? "");
-    if (!start({ kind: "rename", id: renameSelection.id })) {
+    if (!start({ id: renameSelection.id, kind: "rename" })) {
       return;
     }
     setRenameFeedback(undefined);
@@ -271,7 +271,7 @@ export const WebhookSettingsSection = () => {
   };
 
   const remove = async function remove() {
-    if (!selected || !healthy || !start({ kind: "delete", id: selected.id })) {
+    if (!selected || !healthy || !start({ id: selected.id, kind: "delete" })) {
       return;
     }
     setDeleteFeedback(undefined);
@@ -380,7 +380,7 @@ export const WebhookSettingsSection = () => {
                             }
                             setRenameFeedback(undefined);
                             dialogTrigger.current = event.currentTarget;
-                            setSelection({ kind: "rename", endpoint });
+                            setSelection({ endpoint, kind: "rename" });
                           }}
                         />
                         <RowAction
@@ -403,7 +403,7 @@ export const WebhookSettingsSection = () => {
                             }
                             setDeleteFeedback(undefined);
                             dialogTrigger.current = event.currentTarget;
-                            setSelection({ kind: "delete", endpoint });
+                            setSelection({ endpoint, kind: "delete" });
                           }}
                         />
                       </div>

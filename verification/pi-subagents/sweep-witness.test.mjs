@@ -3,32 +3,32 @@ import test from "node:test";
 import { assessSweepWitness } from "./sweep-witness.mjs";
 
 const witness = () => ({
-  environmentId: "env_owned",
-  targetThreadId: "thr_target",
-  controlThreadId: "thr_control",
-  targetIdleObservedAtMs: 1000,
   controlDispatchAtMs: 2000,
   controlIdleAtMs: 3000,
-  targetTurnCoverageComplete: true,
-  targetHadForegroundAfterControlDispatch: false,
+  controlThreadId: "thr_control",
+  environmentId: "env_owned",
   log: {
     msg: "Reaped idle provider sessions",
-    time: 1804000,
     sessions: [
       {
         environmentId: "env_owned",
-        threadId: "thr_control",
-        providerId: "pi-subagents",
         idleForMs: 1801000,
+        providerId: "pi-subagents",
+        threadId: "thr_control",
       },
     ],
+    time: 1804000,
   },
+  targetHadForegroundAfterControlDispatch: false,
+  targetIdleObservedAtMs: 1000,
   targetObservation: {
     atMs: 1804001,
-    parentIdentityUnchanged: true,
     childIdentityUnchanged: true,
+    parentIdentityUnchanged: true,
     samePendingNativeItem: true,
   },
+  targetThreadId: "thr_target",
+  targetTurnCoverageComplete: true,
 });
 
 test("elapsed time and predicted cadence without a release log are not sweep proof", () => {

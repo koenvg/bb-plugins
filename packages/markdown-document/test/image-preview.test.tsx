@@ -27,7 +27,7 @@ afterEach(() => {
 const model = createDocumentModel('![Chart](chart.png "Trend")', "viewer");
 const policy: DestinationPolicy = {
   kind: "delegated",
-  resolve: () => ({ kind: "image", url: "/approved/chart.png", source: "source" }),
+  resolve: () => ({ kind: "image", source: "source", url: "/approved/chart.png" }),
 };
 const open = function open() {
   const trigger = screen.getByRole("button", { name: "Enlarge image: Chart" });
@@ -63,7 +63,7 @@ it.each(["raw", "model", "policy", "source", "deny"])(
     let url = "/approved/chart.png";
     const mutable: DestinationPolicy = {
       kind: "delegated",
-      resolve: () => ({ kind: "image", url, source: "source" }),
+      resolve: () => ({ kind: "image", source: "source", url }),
     };
     const { rerender } = render(
       <MarkdownDocument model={model} view="preview" destinations={mutable} />,
@@ -99,7 +99,7 @@ it("separates reference, mixed and multiple image links from navigation without 
     kind: "delegated",
     resolve: (request) =>
       request.image
-        ? { kind: "image", url: "/approved/chart.png", source: "source" }
+        ? { kind: "image", source: "source", url: "/approved/chart.png" }
         : {
             kind: "bound-link",
             render: (props) => (
@@ -159,7 +159,7 @@ it("uses anonymous CORS for delegated remote previews and keeps preview failures
   const remote = createDocumentModel("![Chart](https://images.example/chart.png)", "remote");
   const resolve: DestinationPolicy = {
     kind: "delegated",
-    resolve: () => ({ kind: "image", url: "https://images.example/chart.png", source: "remote" }),
+    resolve: () => ({ kind: "image", source: "remote", url: "https://images.example/chart.png" }),
   };
   render(<MarkdownDocument model={remote} view="preview" destinations={resolve} />);
   const inline = screen.getByRole("img", { name: "Chart" });

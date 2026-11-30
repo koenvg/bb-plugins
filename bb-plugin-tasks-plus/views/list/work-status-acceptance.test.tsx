@@ -17,14 +17,14 @@ const disposers: (() => Promise<void>)[] = [];
 beforeEach(() => {
   window.localStorage.clear();
   window.matchMedia = (media) => ({
+    addEventListener() {},
+    addListener() {},
+    dispatchEvent: () => false,
     matches: false,
     media,
     onchange: null,
-    addListener() {},
-    removeListener() {},
-    addEventListener() {},
     removeEventListener() {},
-    dispatchEvent: () => false,
+    removeListener() {},
   });
   window.ResizeObserver ??= class {
     observe = vi.fn();
@@ -39,21 +39,21 @@ afterEach(async () => {
 });
 const url = "https://github.com/acme/bb/pull/42";
 const clear = (overrides: Record<string, unknown> = {}) => ({
-  version: 1,
-  updatedAt: new Date().toISOString(),
-  pr: { url, number: 42, state: "open" },
-  checks: {
-    failed: 0,
-    running: 0,
-    cancelled: 0,
-    passed: 3,
-    skipped: 0,
-    failedNames: [],
-  },
-  reviewers: { pending: 0, approved: 1, changesRequested: 0, pendingNames: [] },
   blockers: [],
-  mergeQueue: null,
+  checks: {
+    cancelled: 0,
+    failed: 0,
+    failedNames: [],
+    passed: 3,
+    running: 0,
+    skipped: 0,
+  },
   error: null,
+  mergeQueue: null,
+  pr: { number: 42, state: "open", url },
+  reviewers: { approved: 1, changesRequested: 0, pending: 0, pendingNames: [] },
+  updatedAt: new Date().toISOString(),
+  version: 1,
   ...overrides,
 });
 const host = function host(
@@ -70,11 +70,11 @@ const host = function host(
           return {
             outcome: "available",
             pullRequest: {
-              url,
               number: 42,
               state: "open",
               title: "Work",
               updatedAt: "2020-01-01T00:00:00Z",
+              url,
             },
           };
         }),
@@ -91,8 +91,8 @@ const host = function host(
                 ? []
                 : [
                     {
-                      id: "github-insight",
                       enabled: integration !== "disabled",
+                      id: "github-insight",
                       status: integration === "disabled" ? "disabled" : "running",
                     },
                   ],
@@ -104,10 +104,10 @@ const host = function host(
         Promise.try(({ threadId }: { threadId: string }) => {
           reads.push(`thread:${threadId}`);
           return makeThreadResponse({
-            id: threadId,
-            environmentId: "env_shared",
-            status: "error",
             archivedAt: 1,
+            environmentId: "env_shared",
+            id: threadId,
+            status: "error",
           });
         }, input),
       getPluginMetadata: (input: { threadId: string }) =>
@@ -124,27 +124,27 @@ const host = function host(
   disposers.push(() => harness.lifecycle.dispose());
   const store = createStore(bb);
   const project = store.tasks.createProject({
+    color: "blue",
     name: "Acceptance",
     prefix: "ACC",
-    color: "blue",
   });
   const task = store.tasks.createTask({
     projectId: project.id,
-    title: "Preserve workflow",
     status: "in_review",
+    title: "Preserve workflow",
   });
   for (const threadId of ["thr_a", "thr_b"]) {
     store.tasks.upsertTaskThread({
+      liveStatus: "working",
+      presetName: "Worker",
       taskId: task.id,
       threadId,
       title: threadId,
-      presetName: "Worker",
-      liveStatus: "working",
     });
   }
   registerTasksApi(bb, store);
   const call = (method: string, input: unknown) => harness.behavior.callRpc(method, input);
-  return { harness, store, project, task, reads, call };
+  return { call, harness, project, reads, store, task };
 };
 
 it.each([
@@ -160,20 +160,20 @@ it.each([
   ["refresh error", { error: "offline" }, "present", false, false],
   ["missing queue", { mergeQueue: undefined }, "present", false, false],
   ["unknown queue", { mergeQueue: { state: "FUTURE" } }, "present", false, false],
-  ["queued", { mergeQueue: { state: "queued", position: 1 } }, "present", false, false],
-  ["queue failed", { mergeQueue: { state: "failed", position: 1 } }, "present", false, false],
+  ["queued", { mergeQueue: { position: 1, state: "queued" } }, "present", false, false],
+  ["queue failed", { mergeQueue: { position: 1, state: "failed" } }, "present", false, false],
   ["unknown blocker", { blockers: ["FUTURE"] }, "present", false, false],
   ["conflict", { blockers: ["conflicts"] }, "present", false, false],
   [
     "failed checks",
     {
       checks: {
-        failed: 1,
-        running: 0,
         cancelled: 0,
-        passed: 3,
-        skipped: 0,
+        failed: 1,
         failedNames: ["unit"],
+        passed: 3,
+        running: 0,
+        skipped: 0,
       },
     },
     "present",
@@ -184,12 +184,12 @@ it.each([
     "running checks",
     {
       checks: {
-        failed: 0,
-        running: 1,
         cancelled: 0,
-        passed: 3,
-        skipped: 0,
+        failed: 0,
         failedNames: [],
+        passed: 3,
+        running: 1,
+        skipped: 0,
       },
     },
     "present",
@@ -200,12 +200,12 @@ it.each([
     "cancelled checks",
     {
       checks: {
-        failed: 0,
-        running: 0,
         cancelled: 1,
-        passed: 3,
-        skipped: 0,
+        failed: 0,
         failedNames: [],
+        passed: 3,
+        running: 0,
+        skipped: 0,
       },
     },
     "present",
@@ -220,9 +220,9 @@ it.each([
     "contradictory names",
     {
       reviewers: {
-        pending: 0,
         approved: 1,
         changesRequested: 0,
+        pending: 0,
         pendingNames: ["koen"],
       },
     },
@@ -314,33 +314,33 @@ it.each(["all", "project", "active"])(
       clear({ blockers: ["conflicts", "behind", "unresolved_threads"] }),
     );
     const child = store.tasks.createTask({
-      projectId: project.id,
-      title: "Matching child",
-      status: "todo",
       parentTaskId: task.id,
+      projectId: project.id,
+      status: "todo",
+      title: "Matching child",
     });
     store.tasks.upsertTaskThread({
+      liveStatus: "working",
+      presetName: "Worker",
       taskId: child.id,
       threadId: "thr_a",
       title: "Shared",
-      presetName: "Worker",
-      liveStatus: "working",
     });
     const filters = {
-      statuses: ["todo"],
-      priorities: [],
-      labelNames: [],
       dependency: null,
+      labelNames: [],
+      priorities: [],
+      statuses: ["todo"],
     };
     window.localStorage.setItem(
       LIST_PREFERENCE_STORAGE_KEY,
       JSON.stringify({
-        version: 1,
         scopes: {
-          all: { filters, sort: "manual" },
           active: { filters, sort: "manual" },
+          all: { filters, sort: "manual" },
           [`project:${project.id}`]: { filters, sort: "manual" },
         },
+        version: 1,
       }),
     );
     const rpc = Object.fromEntries(
@@ -409,7 +409,7 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
   let phase = 0;
   let active = 0;
   let peak = 0;
-  const counts = { threads: 0, environments: 0, metadata: 0, plugins: 0 };
+  const counts = { environments: 0, metadata: 0, plugins: 0, threads: 0 };
   const sdkRead = async <T,>(kind: keyof typeof counts, read: () => T): Promise<T> => {
     counts[kind] += 1;
     active += 1;
@@ -443,24 +443,24 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
   ];
   const packet = (id: string) =>
     clear({
-      pr: {
-        url: `https://github.com/acme/${repo(id)}/pull/42`,
-        number: 42,
-        state: id === "merged" ? "merged" : "open",
-      },
-      updatedAt: ["merged", "stale"].includes(id)
-        ? "2020-01-01T00:00:00Z"
-        : new Date().toISOString(),
       blockers:
         id === "conflict" || (phase > 0 && id.startsWith("ready"))
           ? ["conflicts", "checks_failed", "unresolved_threads", "behind"]
           : [],
       mergeQueue:
         id === "queue"
-          ? { state: "queued", position: 2 }
+          ? { position: 2, state: "queued" }
           : id === "unknown"
-            ? { state: "FUTURE", position: 1 }
+            ? { position: 1, state: "FUTURE" }
             : null,
+      pr: {
+        number: 42,
+        state: id === "merged" ? "merged" : "open",
+        url: `https://github.com/acme/${repo(id)}/pull/42`,
+      },
+      updatedAt: ["merged", "stale"].includes(id)
+        ? "2020-01-01T00:00:00Z"
+        : new Date().toISOString(),
     });
   const { bb, harness } = createFakePluginHost({
     pluginId: "tasks",
@@ -478,7 +478,7 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
         ),
         list: () =>
           sdkRead("plugins", () => ({
-            plugins: [{ id: "github-insight", enabled: true, status: "running" }],
+            plugins: [{ enabled: true, id: "github-insight", status: "running" }],
           })),
       },
       threads: {
@@ -489,11 +489,11 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
               throw new Error("offline");
             }
             return makeThreadResponse({
-              id: threadId,
-              status: id === "conflict" ? "error" : id === "ready_a" ? "active" : "idle",
               archivedAt: id === "ready_a" ? null : 1,
               deletedAt: id === "removed" ? 1 : null,
               environmentId: id === "idle" ? null : `env_${repo(id)}`,
+              id: threadId,
+              status: id === "conflict" ? "error" : id === "ready_a" ? "active" : "idle",
             });
           }),
         getPluginMetadata: ({ threadId }: { threadId: string }) =>
@@ -508,24 +508,24 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
   disposers.push(() => harness.lifecycle.dispose());
   const store = createStore(bb);
   const project = store.tasks.createProject({
+    color: "blue",
     name: "Mixed",
     prefix: "MIX",
-    color: "blue",
   });
   const mixed = store.tasks.createTask({
     projectId: project.id,
-    title: "Mixed outcomes",
     status: "in_review",
+    title: "Mixed outcomes",
   });
   const terminal = store.tasks.createTask({
     projectId: project.id,
-    title: "Archived merged work",
     status: "in_review",
+    title: "Archived merged work",
   });
   const shared = store.tasks.createTask({
     projectId: project.id,
-    title: "Shared ready work",
     status: "todo",
+    title: "Shared ready work",
   });
   for (const [task, attached] of [
     [mixed, ids],
@@ -534,11 +534,11 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
   ] as const) {
     for (const id of attached) {
       store.tasks.upsertTaskThread({
+        liveStatus: "completed",
+        presetName: "Worker",
         taskId: task.id,
         threadId: `thr_${id}`,
         title: id,
-        presetName: "Worker",
-        liveStatus: "completed",
       });
     }
   }
@@ -599,8 +599,8 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
   expect(control.textContent).toContain("Details incomplete");
   expect(control.getAttribute("aria-label")).toContain("1 Ready to merge");
   expect(latest?.get(mixed.id)?.threads.find((t) => t.threadId === "thr_removed")).toMatchObject({
-    execution: "removed",
     archive: "unknown",
+    execution: "removed",
   });
   expect(slot.getByRole("link", { name: /Open GitHub PR acme\/ready #42/ }).textContent).toContain(
     "Ready to merge",
@@ -616,10 +616,10 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
     }),
   ).toBeTruthy();
   expect(counts).toEqual({
-    threads: 10,
     environments: 6,
     metadata: 10,
     plugins: 1,
+    threads: 10,
   });
   expect(peak).toBe(8);
   fireEvent.click(control);
@@ -633,8 +633,8 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
   fireEvent.keyDown(dialog, { key: "Escape" });
   phase += 1;
   await slot.behavior.emitRealtime("threads:changed", {
-    taskId: shared.id,
     projectId: project.id,
+    taskId: shared.id,
   });
   await waitFor(() => expect(counts.metadata).toBe(20));
   await waitFor(() =>
@@ -643,10 +643,10 @@ it("integrates mixed attachments, multiple/shared PRs, archive/removal/failures 
     ).toContain("Conflicts"),
   );
   expect(counts).toEqual({
-    threads: 20,
     environments: 12,
     metadata: 20,
     plugins: 2,
+    threads: 20,
   });
   expect(tasks.map((task) => store.tasks.listTaskThreads(task.id))).toEqual(before);
   expect(store.tasks.getTask(mixed.id)?.status).toBe("in_review");
