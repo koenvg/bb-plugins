@@ -1,34 +1,31 @@
 import type { BbPluginApi, PluginRpcHandlers } from "@get-bb/plugin-sdk";
-import {
-  createTasksStore,
-  TaskDependencyError,
-  type Attachment as StoredAttachment,
-  type Task as StoredTask,
-  type TasksStore,
-} from "../db";
+import { createTasksStore, TaskDependencyError } from "../db";
+import type { Attachment as StoredAttachment, Task as StoredTask, TasksStore } from "../db";
 import {
   AttachmentReferencedError,
   deleteAttachmentById,
   removeAttachmentBlobs,
 } from "../attachments";
-import {
-  tasksRpcContract,
-  type Attachment as AttachmentMetadata,
-  type ProjectsChangedEvent,
-  type SidebarProjectSummary,
-  type Task,
-  type SingleTask,
-  type TaskPullRequest,
-  type TasksChangedEvent,
-  type TasksDomainError,
+import { tasksRpcContract } from "../shared/contract";
+import type {
+  Attachment as AttachmentMetadata,
+  ProjectsChangedEvent,
+  SidebarProjectSummary,
+  Task,
+  SingleTask,
+  TaskPullRequest,
+  TasksChangedEvent,
+  TasksDomainError,
 } from "../shared/contract";
 import { calculateTaskDuration } from "../shared/task-duration.js";
 import type { Webhooks } from "../webhooks";
 import { aggregateTaskStats } from "../shared/task-stats.js";
 
 import { createWorkStatusReader } from "./work-status.js";
-import { lookupPullRequest, type PullRequestResult } from "./pr-status.js";
+import { lookupPullRequest } from "./pr-status.js";
+import type { PullRequestResult } from "./pr-status.js";
 import { normalizeRichMetadata } from "./work-status-rich.js";
+
 interface TaskLabelIdRow {
   task_id: string;
   label_id: string;
@@ -64,15 +61,19 @@ export function createStore(bb: BbPluginApi): TasksApiStore {
   const database = bb.storage.database();
   const tasks = createTasksStore(database, {
     onCreatorBackfill(report) {
-      if (report.backfilled > 0 || report.skipped.length > 0)
+      if (report.backfilled > 0 || report.skipped.length > 0) {
         bb.log.info(`Creator-thread backfill: ${report.backfilled} tasks updated`);
-      for (const skip of report.skipped)
+      }
+      for (const skip of report.skipped) {
         bb.log.warn(`Creator-thread backfill skipped ${skip.taskId}: ${skip.reason}`);
+      }
     },
     onTasksUnblocked(taskIds) {
       for (const taskId of taskIds) {
         const task = tasks.getTask(taskId);
-        if (task) publishTasksChanged(bb, task.id, task.projectId);
+        if (task) {
+          publishTasksChanged(bb, task.id, task.projectId);
+        }
       }
     },
   });
@@ -84,11 +85,15 @@ export function createStore(bb: BbPluginApi): TasksApiStore {
     },
     taskLabelIds(taskIds: readonly string[]): Map<string, string[]> {
       const labelsByTask = new Map<string, string[]>();
-      for (const taskId of taskIds) labelsByTask.set(taskId, []);
+      for (const taskId of taskIds) {
+        labelsByTask.set(taskId, []);
+      }
 
       for (let offset = 0; offset < taskIds.length; offset += 500) {
         const ids = taskIds.slice(offset, offset + 500);
-        if (ids.length === 0) continue;
+        if (ids.length === 0) {
+          continue;
+        }
         const placeholders = ids.map(() => "?").join(", ");
         const rows = database
           .prepare<string[], TaskLabelIdRow>(
@@ -100,7 +105,9 @@ export function createStore(bb: BbPluginApi): TasksApiStore {
             `,
           )
           .all(...ids);
-        for (const row of rows) labelsByTask.get(row.task_id)?.push(row.label_id);
+        for (const row of rows) {
+          labelsByTask.get(row.task_id)?.push(row.label_id);
+        }
       }
       return labelsByTask;
     },
@@ -202,7 +209,9 @@ export function publishProjectsChanged(bb: BbPluginApi, projectId: string | null
 
 function apiTask(store: TasksApiStore, task: StoredTask): SingleTask {
   const [result] = apiTasks(store, [task]);
-  if (!result) throw new Error(`Missing API task ${task.id}`);
+  if (!result) {
+    throw new Error(`Missing API task ${task.id}`);
+  }
   return {
     ...result,
     duration: calculateTaskDuration({
@@ -261,7 +270,9 @@ export function blockedWorkWarnings(task: Task): string[] {
   const openBlockers = (task.blockedBy ?? []).filter(
     (ref) => ref.status !== "done" && ref.status !== "canceled",
   );
-  if (openBlockers.length === 0) return [];
+  if (openBlockers.length === 0) {
+    return [];
+  }
   const list = openBlockers.map((ref) => `${ref.key} (${ref.status})`).join(", ");
   return [`${task.key} is blocked by ${list}`];
 }
@@ -272,13 +283,17 @@ function validateTaskParent(
   parentTaskId: string | null,
   ownTaskId?: string,
 ): void {
-  if (parentTaskId === null) return;
+  if (parentTaskId === null) {
+    return;
+  }
   if (parentTaskId === ownTaskId) {
     fail("task_parent_invalid", "A task cannot be its own parent");
   }
 
   const parent = store.tasks.getTask(parentTaskId);
-  if (!parent) throw new Error(`Task not found: ${parentTaskId}`);
+  if (!parent) {
+    throw new Error(`Task not found: ${parentTaskId}`);
+  }
   if (parent.projectId !== projectId) {
     fail("subtask_project_mismatch", "A sub-task must belong to the same project as its parent");
   }
@@ -311,10 +326,14 @@ function replaceTaskLabels(
   const current = new Set(store.tasks.listTaskLabels(taskId).map((link) => link.labelId));
   const next = new Set(labelIds);
   for (const labelId of current) {
-    if (!next.has(labelId)) store.tasks.removeTaskLabel(taskId, labelId);
+    if (!next.has(labelId)) {
+      store.tasks.removeTaskLabel(taskId, labelId);
+    }
   }
   for (const labelId of next) {
-    if (!current.has(labelId)) store.tasks.addTaskLabel(taskId, labelId);
+    if (!current.has(labelId)) {
+      store.tasks.addTaskLabel(taskId, labelId);
+    }
   }
 }
 
@@ -348,7 +367,9 @@ async function forEachWithConcurrency<T>(
 ): Promise<void> {
   const pending = items.values();
   async function* lookups() {
-    for (const item of pending) yield work(item);
+    for (const item of pending) {
+      yield work(item);
+    }
   }
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
     for await (const _ of lookups()) {
@@ -372,8 +393,9 @@ async function recordedMergedPullRequest(
       !rich ||
       reason === "refresh_error" ||
       reason === "invalid_metadata"
-    )
+    ) {
       return null;
+    }
     return { ...identity, title: "", updatedAt: new Date(time).toISOString() };
   } catch {
     return null;
@@ -396,8 +418,12 @@ async function listTaskPullRequests(
         const thread = await bb.sdk.threads.get({
           threadId: taskThread.threadId,
         });
-        if (thread.archivedAt !== null) archived.add(taskThread.threadId);
-        if (!thread.environmentId) return;
+        if (thread.archivedAt !== null) {
+          archived.add(taskThread.threadId);
+        }
+        if (!thread.environmentId) {
+          return;
+        }
         const group = threadIdsByEnvironment.get(thread.environmentId) ?? [];
         group.push(taskThread.threadId);
         threadIdsByEnvironment.set(thread.environmentId, group);
@@ -430,8 +456,11 @@ async function listTaskPullRequests(
         const recorded = archived.has(threadId)
           ? await recordedMergedPullRequest(bb, threadId)
           : null;
-        if (recorded) addPullRequest(recorded, [threadId]);
-        else unavailable.add(threadId);
+        if (recorded) {
+          addPullRequest(recorded, [threadId]);
+        } else {
+          unavailable.add(threadId);
+        }
       }),
     );
   await forEachWithConcurrency(
@@ -449,7 +478,9 @@ async function listTaskPullRequests(
         await resolveLookupFailure(threadIds);
         return;
       }
-      if (result.outcome === "absent") return;
+      if (result.outcome === "absent") {
+        return;
+      }
       const { url, number, title, state, updatedAt } = result.pullRequest;
       addPullRequest({ url, number, title, state, updatedAt }, threadIds);
     },
@@ -537,7 +568,9 @@ export function registerHandlers(
     },
     deleteFolder(input) {
       const result = store.tasks.deleteFolder(input.folderId);
-      if (result.deleted) publishProjectsChanged(bb, null);
+      if (result.deleted) {
+        publishProjectsChanged(bb, null);
+      }
       return result;
     },
     listFolders() {
@@ -565,7 +598,9 @@ export function registerHandlers(
         publishProjectsChanged(bb, project.id);
         return { ok: true, project };
       } catch (error) {
-        if (error instanceof TasksDomainFailureError) return taskFailure(error);
+        if (error instanceof TasksDomainFailureError) {
+          return taskFailure(error);
+        }
         throw error;
       }
     },
@@ -588,7 +623,9 @@ export function registerHandlers(
         }
         return { ok: true, deleted };
       } catch (error) {
-        if (error instanceof TasksDomainFailureError) return taskFailure(error);
+        if (error instanceof TasksDomainFailureError) {
+          return taskFailure(error);
+        }
         throw error;
       }
     },
@@ -616,13 +653,17 @@ export function registerHandlers(
           });
           if (webhooks) {
             const project = store.tasks.getProject(task.projectId);
-            if (!project) throw new Error(`Missing project ${task.projectId}`);
+            if (!project) {
+              throw new Error(`Missing project ${task.projectId}`);
+            }
             webhooks.taskCreated(task, project.prefix);
           }
           publishTasksChanged(bb, task.id, task.projectId);
           return { ok: true, task };
         } catch (error) {
-          if (error instanceof TasksDomainFailureError) return taskFailure(error);
+          if (error instanceof TasksDomainFailureError) {
+            return taskFailure(error);
+          }
           throw error;
         }
       });
@@ -643,7 +684,9 @@ export function registerHandlers(
     async updateTask(input) {
       try {
         const current = store.tasks.getTask(input.taskId);
-        if (!current) throw new Error(`Task not found: ${input.taskId}`);
+        if (!current) {
+          throw new Error(`Task not found: ${input.taskId}`);
+        }
         const assertAttachmentsUnchanged =
           input.status === "done" ? await prepareTaskCompletion(bb, store, current) : undefined;
         const parentTaskId =
@@ -669,7 +712,9 @@ export function registerHandlers(
           const linkedTaskIds = changeTaskBlockers(store, current.id, input);
 
           const updated = store.tasks.getTask(current.id);
-          if (!updated) throw new Error(`Missing updated task ${current.id}`);
+          if (!updated) {
+            throw new Error(`Missing updated task ${current.id}`);
+          }
           return {
             task: apiTask(store, updated),
             linkedTaskIds,
@@ -680,14 +725,18 @@ export function registerHandlers(
         publishTasksChanged(bb, result.task.id, result.task.projectId, changeId);
         for (const taskId of result.linkedTaskIds) {
           const linked = store.tasks.getTask(taskId);
-          if (linked) publishTasksChanged(bb, linked.id, linked.projectId);
+          if (linked) {
+            publishTasksChanged(bb, linked.id, linked.projectId);
+          }
         }
         const warnings = input.status === "in_progress" ? blockedWorkWarnings(result.task) : [];
         return warnings.length > 0
           ? { ok: true, task: result.task, changeId, warnings }
           : { ok: true, task: result.task, changeId };
       } catch (error) {
-        if (error instanceof TasksDomainFailureError) return taskFailure(error);
+        if (error instanceof TasksDomainFailureError) {
+          return taskFailure(error);
+        }
         if (error instanceof TaskDependencyError) {
           return dependencyFailure(error);
         }
@@ -730,7 +779,9 @@ export function registerHandlers(
           store,
           [input.blockerTaskId, input.blockedTaskId].map((taskId) => {
             const task = store.tasks.getTask(taskId);
-            if (!task) throw new Error(`Missing dependency task ${taskId}`);
+            if (!task) {
+              throw new Error(`Missing dependency task ${taskId}`);
+            }
             return task;
           }),
         );
@@ -751,7 +802,9 @@ export function registerHandlers(
       if (removed) {
         for (const taskId of [input.blockerTaskId, input.blockedTaskId]) {
           const task = store.tasks.getTask(taskId);
-          if (task) publishTasksChanged(bb, task.id, task.projectId);
+          if (task) {
+            publishTasksChanged(bb, task.id, task.projectId);
+          }
         }
       }
       return { removed };
@@ -759,7 +812,9 @@ export function registerHandlers(
     async boardMove(input) {
       try {
         const current = store.tasks.getTask(input.taskId);
-        if (!current) throw new Error(`Task not found: ${input.taskId}`);
+        if (!current) {
+          throw new Error(`Task not found: ${input.taskId}`);
+        }
         const assertAttachmentsUnchanged =
           input.status === "done" ? await prepareTaskCompletion(bb, store, current) : undefined;
         const result = store.transaction(() => {
@@ -774,7 +829,9 @@ export function registerHandlers(
         publishTasksChanged(bb, result.task.id, result.task.projectId);
         return { ok: true, task: result.task };
       } catch (error) {
-        if (error instanceof TasksDomainFailureError) return taskFailure(error);
+        if (error instanceof TasksDomainFailureError) {
+          return taskFailure(error);
+        }
         throw error;
       }
     },
@@ -794,7 +851,9 @@ export function registerHandlers(
     deleteLabel(input) {
       const label = store.tasks.getLabel(input.labelId);
       const deleted = store.tasks.deleteLabel(input.labelId);
-      if (deleted && label) publishProjectsChanged(bb, label.projectId);
+      if (deleted && label) {
+        publishProjectsChanged(bb, label.projectId);
+      }
       return { deleted };
     },
     listLabels(input) {
@@ -860,7 +919,9 @@ export function registerHandlers(
     },
     deletePreset(input) {
       const deleted = store.tasks.deletePreset(input.presetId);
-      if (deleted) publishProjectsChanged(bb, null);
+      if (deleted) {
+        publishProjectsChanged(bb, null);
+      }
       return { deleted };
     },
     listPresets() {
@@ -893,7 +954,9 @@ export function registerHandlers(
       } else {
         const recent = await bb.sdk.threads.list({ limit: MAX_THREAD_SEARCH_RESULTS });
         threads = recent.filter((thread) => {
-          if (query.length === 0) return true;
+          if (query.length === 0) {
+            return true;
+          }
           const title = thread.title ?? thread.titleFallback ?? "";
           return title.toLocaleLowerCase().includes(query.toLocaleLowerCase());
         });

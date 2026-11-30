@@ -17,7 +17,9 @@ afterEach(async () => {
       await disposers.pop()?.();
     };
     for await (const _ of (async function* () {
-      while (disposers.length) yield runStep();
+      while (disposers.length) {
+        yield runStep();
+      }
     })()) {
       continue;
     }
@@ -81,8 +83,11 @@ function setup() {
   let signalIndex = 0;
   async function change(method: string, input: unknown) {
     const result = await harness.behavior.callRpc(method, input);
-    if (method !== "deleteTask") expect(result).toMatchObject({ ok: true });
-    else expect(result).toEqual({ deleted: true });
+    if (method !== "deleteTask") {
+      expect(result).toMatchObject({ ok: true });
+    } else {
+      expect(result).toEqual({ deleted: true });
+    }
     const signals = harness.realtimeSignals.slice(signalIndex);
     signalIndex = harness.realtimeSignals.length;
     expect(signals.some((signal) => signal.channel === "tasks:changed")).toBe(true);

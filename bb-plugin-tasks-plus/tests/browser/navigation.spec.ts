@@ -8,8 +8,9 @@ for (const width of [1280, 390]) {
   }, info) => {
     const imageRequests: string[] = [];
     page.on("request", (request) => {
-      if (request.url() === `${remoteOrigin}/tests/assets/image.png`)
+      if (request.url() === `${remoteOrigin}/tests/assets/image.png`) {
         imageRequests.push(request.url());
+      }
     });
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/tests/preview.html?state=navigation");
@@ -96,12 +97,13 @@ for (const width of [1280, 390]) {
     const requests: { url: string; headers: Record<string, string> }[] = [];
     const pendingHeaders: Promise<void>[] = [];
     page.on("request", (request) => {
-      if (request.url().includes("/tests/assets/") || request.url().includes("private-image"))
+      if (request.url().includes("/tests/assets/") || request.url().includes("private-image")) {
         pendingHeaders.push(
           request.allHeaders().then((headers) => {
             return void requests.push({ url: request.url(), headers });
           }),
         );
+      }
     });
     await context.addCookies([
       {
@@ -261,7 +263,7 @@ test("BB URL refusal is readable without browser navigation", async ({ page }) =
   expect(page.url()).toContain("/tests/preview.html?state=navigation&open=fail");
 });
 
-for (const activation of ["modifier", "middle"])
+for (const activation of ["modifier", "middle"]) {
   test(`production document ${activation} completes native new-tab navigation`, async ({
     page,
     context,
@@ -270,14 +272,16 @@ for (const activation of ["modifier", "middle"])
     await page.goto("/tests/preview.html?state=navigation");
     await page.getByRole("button", { name: filename, exact: true }).click();
     await page.evaluate(() => {
-      for (const type of ["click", "auxclick"])
+      for (const type of ["click", "auxclick"]) {
         document.addEventListener(type, (event) => {
           if (
             event.target instanceof Element &&
             event.target.closest("a")?.textContent === "Native guide"
-          )
+          ) {
             document.documentElement.dataset.nativePrevented = String(event.defaultPrevented);
+          }
         });
+      }
     });
     const guide = page
       .getByRole("dialog", { name: filename })
@@ -293,3 +297,4 @@ for (const activation of ["modifier", "middle"])
     expect(await page.locator("html").getAttribute("data-url-opens")).toBeNull();
     await popup.close();
   });
+}

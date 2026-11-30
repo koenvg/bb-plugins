@@ -85,7 +85,9 @@ describe("session task previews", () => {
     await previews.load("TSK-1");
     await Array.fromAsync(
       (function* () {
-        for (let n = 0; n <= TASK_PREVIEW_ENTRIES; n++) yield n;
+        for (let n = 0; n <= TASK_PREVIEW_ENTRIES; n += 1) {
+          yield n;
+        }
       })(),
       async (n) => {
         previews.invalidate("TSK-1", `save-${n}`);
@@ -122,7 +124,9 @@ describe("session task previews", () => {
     const release = previews.subscribe("TSK-1", () => {});
     await Array.fromAsync(
       (function* () {
-        for (let n = 1; n <= TASK_PREVIEW_ENTRIES; n++) yield n;
+        for (let n = 1; n <= TASK_PREVIEW_ENTRIES; n += 1) {
+          yield n;
+        }
       })(),
       async (n) => {
         await previews.load(`TSK-${n}`);
@@ -223,7 +227,7 @@ describe("session task previews", () => {
       () => generation,
     );
     const old = previews.load("TSK-1");
-    generation++;
+    generation += 1;
     pending.resolve(task(1));
     await old;
     expect(previews.read("TSK-1").current).toBe(false);

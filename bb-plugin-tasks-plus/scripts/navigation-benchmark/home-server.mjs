@@ -69,8 +69,9 @@ await runLocalHarness({
         !inputs.some((x) => x.endsWith("/react.production.js")) ||
         !inputs.some((x) => x.endsWith("/react-dom-client.production.js")) ||
         inputs.some((x) => x.endsWith("/react.development.js"))
-      )
+      ) {
         throw new Error("Not production React");
+      }
       await write("build.json", graph.metafile);
       const css = await compile(await readFile(join(tasks, "tests/preview.css"), "utf8"), {
         base: join(tasks, "tests"),
@@ -108,11 +109,15 @@ await runLocalHarness({
       let signalIndex = backend.harness.realtimeSignals.length;
       server = createServer(async (req, res) => {
         try {
-          if (req.headers.host !== new URL(origin).host) return res.writeHead(403).end();
+          if (req.headers.host !== new URL(origin).host) {
+            return res.writeHead(403).end();
+          }
           const path = new URL(req.url, origin).pathname;
           if (req.method === "POST" && path.startsWith("/api/v1/plugins/tasks-plus/rpc/")) {
             let body = "";
-            for await (const chunk of req) body += chunk;
+            for await (const chunk of req) {
+              body += chunk;
+            }
             const result = await backend.call(path.split("/").at(-1), JSON.parse(body));
             const signals = backend.harness.realtimeSignals.slice(signalIndex);
             signalIndex += signals.length;
@@ -120,10 +125,11 @@ await runLocalHarness({
               .writeHead(200, { "Content-Type": "application/json" })
               .end(JSON.stringify({ ok: true, result, signals }));
           }
-          if (req.method === "GET" && path === "/counts")
+          if (req.method === "GET" && path === "/counts") {
             return res
               .writeHead(200, { "Content-Type": "application/json" })
               .end(JSON.stringify(backend.calls));
+          }
           const files = {
             "/app.js": "app.js",
             "/app.js.map": "app.js.map",
@@ -131,8 +137,9 @@ await runLocalHarness({
             "/lab.css": "lab.css",
             "/fixture.json": "fixture.json",
           };
-          if (req.method !== "GET" || (path !== "/" && !files[path]))
+          if (req.method !== "GET" || (path !== "/" && !files[path])) {
             return res.writeHead(403).end();
+          }
           const bytes =
             path === "/"
               ? '<!doctype html><title>Owned Tasks HOME LIST 413</title><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/lab.css"><script type="module" src="/app.js"></script>'

@@ -10,8 +10,8 @@ import {
   reconcileEntries,
   settleFailure,
   settleSuccess,
-  type TaskEntries,
 } from "./optimistic.js";
+import type { TaskEntries } from "./optimistic.js";
 import { makeTask } from "../../test-fixtures.js";
 
 function task(overrides: Partial<Task> & Pick<Task, "id">): Task {

@@ -7,8 +7,12 @@ const graphemeSegmenter = new Intl.Segmenter("en", {
 });
 
 function graphemeWidth(grapheme: string): number {
-  if (grapheme.length === 0) return 0;
-  if (EMOJI_PATTERN.test(grapheme)) return 2;
+  if (grapheme.length === 0) {
+    return 0;
+  }
+  if (EMOJI_PATTERN.test(grapheme)) {
+    return 2;
+  }
   return WIDE_SCRIPT_PATTERN.test(grapheme) ? 2 : 1;
 }
 
@@ -25,7 +29,9 @@ export function truncateToWidth(text: string, maxWidth: number): string {
   let end = 0;
   for (const segment of graphemeSegmenter.segment(text)) {
     const next = width + graphemeWidth(segment.segment);
-    if (next > maxWidth) break;
+    if (next > maxWidth) {
+      break;
+    }
     width = next;
     end = segment.index + segment.segment.length;
   }

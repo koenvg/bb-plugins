@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import type { Task, TaskDependencyRef } from "../shared/contract.js";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,7 +26,9 @@ export const DependencyBadges = ({ task, className }: { task: Task; className?: 
   const blockedBy =
     blockers.length > 0 ? `${blockers.length} task${blockers.length === 1 ? "" : "s"}` : null;
   const blocks = task.openBlockedCount ?? 0;
-  if (!blockedBy && blocks === 0) return null;
+  if (!blockedBy && blocks === 0) {
+    return null;
+  }
   const chip = cn(
     "flex min-w-0 max-w-full items-center gap-1 rounded-md border px-1.5 whitespace-normal tabular-nums",
     className,
@@ -69,7 +72,9 @@ export function useBlockedWorkConfirm(): {
 
   const confirmBlockedWork = useCallback((task: Task) => {
     const blockers = openBlockers(task);
-    if (blockers.length === 0) return Promise.resolve(true);
+    if (blockers.length === 0) {
+      return Promise.resolve(true);
+    }
     resolveRef.current?.(false);
     {
       const { promise, resolve, reject } = Promise.withResolvers<boolean>();
@@ -87,7 +92,9 @@ export function useBlockedWorkConfirm(): {
     <Dialog
       open={pending !== null}
       onOpenChange={(open) => {
-        if (!open) settle(false);
+        if (!open) {
+          settle(false);
+        }
       }}
     >
       <DialogContent className="max-w-sm">

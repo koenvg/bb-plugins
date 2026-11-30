@@ -52,9 +52,13 @@ function useCreatorThreadMetadata(threadId: Task["createdByThreadId"]): CreatorM
   const sdk = useSdk();
   const query = useTasksQuery<CreatorMetadata>(
     async () => {
-      if (!threadId) return { kind: "absent" };
+      if (!threadId) {
+        return { kind: "absent" };
+      }
       const thread = await sdk.threads.get({ threadId });
-      if (!thread || thread.id !== threadId) return { kind: "unavailable", threadId };
+      if (!thread || thread.id !== threadId) {
+        return { kind: "unavailable", threadId };
+      }
       return {
         kind: "available",
         threadId,
@@ -65,8 +69,12 @@ function useCreatorThreadMetadata(threadId: Task["createdByThreadId"]): CreatorM
     ["tasks:changed", "threads:changed"],
     [threadId],
   );
-  if (!threadId) return { kind: "absent" };
-  if (query.isLoading) return { kind: "loading", threadId };
+  if (!threadId) {
+    return { kind: "absent" };
+  }
+  if (query.isLoading) {
+    return { kind: "loading", threadId };
+  }
   if (query.error || query.data?.kind !== "available" || query.data.threadId !== threadId) {
     return { kind: "unavailable", threadId };
   }
@@ -133,7 +141,9 @@ const TaskPicker = ({
       open={open}
       onOpenChange={(nextOpen) => {
         setOpen(nextOpen);
-        if (nextOpen) catalog.request();
+        if (nextOpen) {
+          catalog.request();
+        }
       }}
     >
       <PopoverTrigger asChild>

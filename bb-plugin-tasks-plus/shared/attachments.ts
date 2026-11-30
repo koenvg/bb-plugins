@@ -14,7 +14,7 @@ export function attachmentPreviewUrl(attachmentId: string): string {
 }
 
 export function hasBinaryTextControls(text: string): boolean {
-  for (let index = 0; index < text.length; index++) {
+  for (let index = 0; index < text.length; index += 1) {
     const code = text.charCodeAt(index);
     if (
       code <= 8 ||
@@ -22,8 +22,9 @@ export function hasBinaryTextControls(text: string): boolean {
       code === 12 ||
       (code >= 14 && code <= 31) ||
       (code >= 127 && code <= 159)
-    )
+    ) {
       return true;
+    }
   }
   return false;
 }
@@ -32,8 +33,12 @@ export function attachmentDownloadUrl(attachmentId: string): string {
   return `${TASKS_PLUS_API_BASE}/http/attachments/download?attachmentId=${encodeURIComponent(attachmentId)}`;
 }
 export function formatFileSize(sizeBytes: number): string {
-  if (sizeBytes < 1024) return `${sizeBytes} B`;
+  if (sizeBytes < 1024) {
+    return `${sizeBytes} B`;
+  }
   const kb = sizeBytes / 1024;
-  if (kb < 1024) return `${Math.round(kb)} KB`;
+  if (kb < 1024) {
+    return `${Math.round(kb)} KB`;
+  }
   return `${(kb / 1024).toFixed(1)} MB`;
 }

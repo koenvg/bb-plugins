@@ -53,7 +53,9 @@ const focusedRowName = () => document.activeElement?.getAttribute("aria-label");
 async function press(slot: ReturnType<typeof setup>, key: string) {
   const before = slot.inspection.navigateCalls.length;
   fireEvent.keyDown(document.activeElement ?? window, { key });
-  if (slot.inspection.navigateCalls.length > before) await acceptNavigation(slot);
+  if (slot.inspection.navigateCalls.length > before) {
+    await acceptNavigation(slot);
+  }
 }
 
 describe("list keyboard navigation", () => {

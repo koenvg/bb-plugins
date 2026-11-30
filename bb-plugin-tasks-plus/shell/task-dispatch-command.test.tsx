@@ -188,8 +188,12 @@ describe("dispatch task command", () => {
     async (state) => {
       const { slot, calls } = fixture({
         presets: () => {
-          if (state === "loading") return Promise.withResolvers<unknown>().promise;
-          if (state === "failed") throw new Error("Presets unavailable");
+          if (state === "loading") {
+            return Promise.withResolvers<unknown>().promise;
+          }
+          if (state === "failed") {
+            throw new Error("Presets unavailable");
+          }
           return { presets: [] };
         },
       });
@@ -235,7 +239,7 @@ describe("dispatch task command", () => {
       return promise;
     })();
     const { slot, calls } = fixture({
-      presets: () => (++lookup === 1 ? { presets: [worker] } : pending),
+      presets: () => ((lookup += 1) === 1 ? { presets: [worker] } : pending),
     });
     await ready(slot);
     await waitFor(() => expect(available()).toBe(true));
@@ -347,14 +351,20 @@ describe("dispatch task command", () => {
     if (change === "switch") {
       slot.rerender(<Panel subPath="task/TSK-2" />);
       await ready(slot, "Task 2");
-    } else slot.unmount();
+    } else {
+      slot.unmount();
+    }
     expect(cancel).toHaveBeenCalledWith(1);
     act(() => {
-      for (const onFrame of frames.splice(0)) onFrame(0);
+      for (const onFrame of frames.splice(0)) {
+        onFrame(0);
+      }
     });
     expect(slot.queryByRole("menu")).toBeNull();
     expect(calls).toEqual([]);
-    if (change === "unmount") expect(available()).toBe(false);
+    if (change === "unmount") {
+      expect(available()).toBe(false);
+    }
   });
 
   it("keeps blocked confirmation busy, cancels safely and preserves failure/retry", async () => {
@@ -362,7 +372,10 @@ describe("dispatch task command", () => {
     const { slot, calls } = fixture({
       blocked: true,
       delegate: () => {
-        if (++attempt === 1) throw new Error("Fixture dispatch failed");
+        attempt += 1;
+        if (attempt === 1) {
+          throw new Error("Fixture dispatch failed");
+        }
         return { ok: true };
       },
     });

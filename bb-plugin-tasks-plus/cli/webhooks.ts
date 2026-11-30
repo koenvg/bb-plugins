@@ -1,23 +1,22 @@
-import { cliCommand, type BbPluginApi, type PluginCliResult } from "@get-bb/plugin-sdk";
-import { WebhookError, type Webhooks, type WebhookScope } from "../webhooks";
+import { cliCommand } from "@get-bb/plugin-sdk";
+import type { BbPluginApi, PluginCliResult } from "@get-bb/plugin-sdk";
+import { WebhookError } from "../webhooks";
+import type { Webhooks, WebhookScope } from "../webhooks";
 import { resolveProject } from "./boundary";
 import { readWebhookConfigFile } from "./client-files";
-import {
-  CliError,
-  JSON_OPTION,
-  MACHINE_OPTION,
-  PROJECT_OPTION,
-  groupCommand,
-  type TasksDomain,
-} from "./common";
+import { CliError, JSON_OPTION, MACHINE_OPTION, PROJECT_OPTION, groupCommand } from "./common";
+import type { TasksDomain } from "./common";
 
 async function safeCommand(action: () => Promise<unknown>): Promise<PluginCliResult> {
   try {
     return { exitCode: 0, stdout: JSON.stringify(await action()) };
   } catch (error) {
-    if (error instanceof WebhookError)
+    if (error instanceof WebhookError) {
       throw new CliError(error.message, { code: `webhook_${error.code}` });
-    if (error instanceof CliError && error.code === "webhook_file_error") throw error;
+    }
+    if (error instanceof CliError && error.code === "webhook_file_error") {
+      throw error;
+    }
     throw new CliError("Webhook command failed", { code: "webhook_command_failed" });
   }
 }

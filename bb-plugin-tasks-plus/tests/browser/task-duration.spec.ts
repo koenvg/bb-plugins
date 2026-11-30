@@ -1,8 +1,10 @@
 import { fail as missingValue } from "node:assert/strict";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { createStore, registerTasksApi } from "../../api";
-import { tasksRpcContract, type TaskStatus } from "../../shared/contract";
+import { tasksRpcContract } from "../../shared/contract";
+import type { TaskStatus } from "../../shared/contract";
 
 async function setup(page: Page) {
   const { bb, harness } = createFakePluginHost({ pluginId: "tasks" });

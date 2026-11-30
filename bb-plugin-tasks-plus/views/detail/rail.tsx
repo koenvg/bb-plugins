@@ -6,9 +6,10 @@ import type {
   TaskPriority,
   TaskStatus,
   TaskThread,
+  Preset,
+  BbProjectOption,
 } from "../../shared/contract.js";
 import { TASK_PRIORITIES, TASK_STATUSES } from "../../shared/contract.js";
-import type { Preset } from "../../shared/contract.js";
 import { errorMessage } from "../../shared/errors.js";
 import { useTasksRpc } from "../../shell/data.js";
 import { PriorityIcon, StatusIcon, formatDueDate, isActiveThread } from "./meta.js";
@@ -16,7 +17,6 @@ import { DUE_DATE_PRESETS, localIsoDate, PRIORITY_LABELS, STATUS_LABELS } from "
 import { DispatchControl } from "./threads.js";
 import { LabelsPicker } from "../labels-picker.js";
 import { BbProjectLinkPicker } from "../manage/bb-project-link.js";
-import type { BbProjectOption } from "../../shared/contract.js";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -28,6 +28,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { usePropertyMenuFocus } from "./property-menu-focus.js";
+
 export type DetailMenu =
   | "status"
   | "priority"
@@ -200,7 +201,9 @@ const DueDateMenu = ({
             className="mt-1 h-7 rounded-md border border-input bg-transparent px-2 text-sm text-foreground"
             value={task.dueDate ?? ""}
             onChange={(event) => {
-              if (event.target.value) pick(event.target.value);
+              if (event.target.value) {
+                pick(event.target.value);
+              }
             }}
           />
           {task.dueDate ? (
@@ -279,7 +282,9 @@ const DispatchTargetMenu = ({
   }
 
   const save = async (linkedId: string | null) => {
-    if (saving) return;
+    if (saving) {
+      return;
+    }
     setSaving(true);
     try {
       await rpc.call("updateProject", {

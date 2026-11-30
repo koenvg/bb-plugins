@@ -1,15 +1,13 @@
-import {
-  TASK_PRIORITIES,
-  type StatsDurationRow,
-  type StatsMeasures,
-  type TaskStats,
+import { TASK_PRIORITIES } from "./contract.js";
+import type {
+  StatsDurationRow,
+  StatsMeasures,
+  TaskPriority,
+  TaskStats,
+  TaskStatus,
 } from "./contract.js";
-import type { TaskPriority, TaskStatus } from "./contract.js";
-import {
-  calculateTaskDuration,
-  type TaskDurationResult,
-  type TaskDurationTransition,
-} from "./task-duration.js";
+import { calculateTaskDuration } from "./task-duration.js";
+import type { TaskDurationResult, TaskDurationTransition } from "./task-duration.js";
 
 export interface StatsTaskInput {
   id: string;
@@ -34,12 +32,16 @@ interface EligibleTask {
 }
 
 function measures(values: number[]): StatsMeasures {
-  if (values.length === 0) return { count: 0, medianMs: null, averageMs: null };
+  if (values.length === 0) {
+    return { count: 0, medianMs: null, averageMs: null };
+  }
   values.sort((a, b) => a - b);
   const middle = Math.floor(values.length / 2);
   const upper = values[middle];
   const lower = values.length % 2 ? upper : values[middle - 1];
-  if (lower === undefined || upper === undefined) throw new Error("Missing midpoint value");
+  if (lower === undefined || upper === undefined) {
+    throw new Error("Missing midpoint value");
+  }
   return {
     count: values.length,
     medianMs: values.length % 2 ? upper : (lower + upper) / 2,
@@ -67,11 +69,15 @@ export function aggregateTaskStats(
   let unavailableCompletedCount = 0;
   for (const task of tasks) {
     const duration = calculateTaskDuration(task);
-    if (duration.statisticsEligible) eligible.push({ task, duration });
-    else if (duration.kind === "completed")
+    if (duration.statisticsEligible) {
+      eligible.push({ task, duration });
+    } else if (duration.kind === "completed") {
       interrupted.push(durationRow(task, duration.milliseconds));
-    else if (duration.kind === "excluded") canceledCount++;
-    else if (duration.kind === "unavailable" && task.status === "done") unavailableCompletedCount++;
+    } else if (duration.kind === "excluded") {
+      canceledCount += 1;
+    } else if (duration.kind === "unavailable" && task.status === "done") {
+      unavailableCompletedCount += 1;
+    }
   }
   const byProject = new Map<string, number[]>();
   const byPriority = new Map<TaskPriority, number[]>();

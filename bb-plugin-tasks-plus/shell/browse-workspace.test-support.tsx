@@ -114,7 +114,9 @@ export function setup(
 export async function acceptNavigation(slot: ReturnType<typeof setup>) {
   const call = slot.inspection.navigateCalls.at(-1);
   expect(call?.method).toBe("toPluginPanel");
-  if (call?.method !== "toPluginPanel") throw new Error("Expected navigation");
+  if (call?.method !== "toPluginPanel") {
+    throw new Error("Expected navigation");
+  }
   const Component = slot.nativeTab ? Panel : TasksPage;
   slot.lifecycle.rerender(<Component subPath={call.options?.subPath ?? ""} />);
   await act(async () => {});

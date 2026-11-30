@@ -5,13 +5,13 @@ import { cn } from "../../lib/utils";
 import { usePortalScopeProps } from "../../lib/portal-scope";
 import { COARSE_POINTER_CHECK_SLOT_CLASS } from "./coarse-pointer-sizing.js";
 import {
-  type ResponsiveOverlayContextValue,
   COMPACT_SHEET_CONTENT_STYLE,
   useResponsiveRoot,
   MobileTrigger,
   ResponsiveDrawerShell,
   stripRadixContentProps,
 } from "./responsive-overlay.js";
+import type { ResponsiveOverlayContextValue } from "./responsive-overlay.js";
 import {
   blurActiveKeyboardInputBeforeOverlayOpen,
   getOverlayTriggerClassName,
@@ -224,7 +224,9 @@ const DropdownMenuItem = React.forwardRef<
         onFocus={callerFocus}
         onBlur={callerBlur}
         onClick={() => {
-          if (disabled) return;
+          if (disabled) {
+            return;
+          }
           const event = createSelectEvent();
           onSelect?.(event);
           if (!event.defaultPrevented) {
@@ -304,7 +306,9 @@ const DropdownMenuCheckboxItem = React.forwardRef<
         )}
         data-disabled={disabled ? "" : undefined}
         onClick={() => {
-          if (disabled) return;
+          if (disabled) {
+            return;
+          }
           const event = createSelectEvent();
           onSelect?.(event);
           onCheckedChange?.(checked === "indeterminate" ? true : !checked);
@@ -557,11 +561,9 @@ const DropdownMenuSubContent = React.forwardRef<
 });
 DropdownMenuSubContent.displayName = DropdownMenuPrimitive.SubContent.displayName;
 
-const DropdownMenuShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) => {
-  return (
-    <span className={cn("ml-auto text-xs tracking-widest opacity-60", className)} {...props} />
-  );
-};
+const DropdownMenuShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) => (
+  <span className={cn("ml-auto text-xs tracking-widest opacity-60", className)} {...props} />
+);
 DropdownMenuShortcut.displayName = "DropdownMenuShortcut";
 
 export {

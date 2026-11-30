@@ -1,8 +1,7 @@
 import { fail as missingValue } from "node:assert/strict";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { describe, expect, it } from "vitest";
-import { parseCreatorSource } from "./schema";
-import { initializeTasksSchema } from "./schema";
+import { parseCreatorSource, initializeTasksSchema } from "./schema";
 import { createTasksStore } from "./store";
 
 describe("creator source parsing", () => {

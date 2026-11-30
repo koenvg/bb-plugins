@@ -3,22 +3,18 @@ import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import type { CreatorBackfillReport } from "./schema";
 import { z } from "zod";
 import { initializeTasksSchema } from "./schema";
-import {
-  TASKS_PAGE_DEFAULT_LIMIT,
-  TASKS_PAGE_MAX_LIMIT,
-  type TaskSort,
-} from "../shared/pagination.js";
-import type { Attachment as AttachmentMetadata } from "../shared/contract.js";
-import type { StatsProject, StatsTaskInput } from "../shared/task-stats.js";
+import { TASKS_PAGE_DEFAULT_LIMIT, TASKS_PAGE_MAX_LIMIT } from "../shared/pagination.js";
+import type { TaskSort } from "../shared/pagination.js";
+import type { Attachment as AttachmentMetadata, PresetServiceTier } from "../shared/contract.js";
 import {
   ISO_DATE_PATTERN,
   PROJECT_PREFIX_PATTERN,
   presetPermissionModeSchema,
   presetReasoningLevelSchema,
   presetServiceTierSchema,
-  type PresetServiceTier,
   ULID_PATTERN,
 } from "../shared/contract.js";
+import type { StatsProject, StatsTaskInput } from "../shared/task-stats.js";
 import type {
   Attachment,
   CreateAttachmentInput,
@@ -241,7 +237,9 @@ function decodeTaskCursor(value: string): TaskCursor {
     const decoded = Buffer.from(value, "base64url").toString("utf8");
     const parsed: unknown = JSON.parse(decoded);
     const result = taskCursorSchema.safeParse(parsed);
-    if (result.success) return result.data;
+    if (result.success) {
+      return result.data;
+    }
   } catch {
     // Invalid JSON and invalid cursor fields use the same domain error.
   }
@@ -264,7 +262,9 @@ function createUlid(now = Date.now()): string {
     random = lastUlidRandom + 1n;
   } else {
     random = 0n;
-    for (const byte of randomBytes(10)) random = (random << 8n) | BigInt(byte);
+    for (const byte of randomBytes(10)) {
+      random = (random << 8n) | BigInt(byte);
+    }
   }
   lastUlidMs = now;
   lastUlidRandom = random;
@@ -283,14 +283,20 @@ function nowIso(): string {
 }
 
 function createOrValidateUlid(id: string | undefined): string {
-  if (id === undefined) return createUlid();
-  if (!ULID_PATTERN.test(id)) throw new Error(`Invalid ULID: ${id}`);
+  if (id === undefined) {
+    return createUlid();
+  }
+  if (!ULID_PATTERN.test(id)) {
+    throw new Error(`Invalid ULID: ${id}`);
+  }
   return id;
 }
 
 function requireNonEmpty(value: string, field: string): string {
   const trimmed = value.trim();
-  if (!trimmed) throw new Error(`${field} must not be empty`);
+  if (!trimmed) {
+    throw new Error(`${field} must not be empty`);
+  }
   return trimmed;
 }
 
@@ -304,7 +310,9 @@ function validatePrefix(prefix: string): string {
 }
 
 function validateDueDate(dueDate: string | null): string | null {
-  if (dueDate === null) return null;
+  if (dueDate === null) {
+    return null;
+  }
   if (!ISO_DATE_PATTERN.test(dueDate)) {
     throw new Error("dueDate must be an ISO date in YYYY-MM-DD format");
   }
@@ -477,7 +485,9 @@ export interface TasksStoreOptions {
 
 export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions = {}) {
   const backfill = initializeTasksSchema(db);
-  if (backfill) options.onCreatorBackfill?.(backfill);
+  if (backfill) {
+    options.onCreatorBackfill?.(backfill);
+  }
 
   const getFolderRow = db.prepare<[string], FolderRow>("SELECT * FROM folders WHERE id = ?");
   const getProjectRow = db.prepare<[string], ProjectRow>("SELECT * FROM projects WHERE id = ?");
@@ -508,13 +518,19 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
 
   function requireFolder(id: string): Folder {
     const folder = getFolder(id);
-    if (!folder) throw new Error(`Folder not found: ${id}`);
+    if (!folder) {
+      throw new Error(`Folder not found: ${id}`);
+    }
     return folder;
   }
 
   function validateFolderParent(folderId: string | null, ownId?: string): void {
-    if (folderId === null) return;
-    if (folderId === ownId) throw new Error("A folder cannot contain itself");
+    if (folderId === null) {
+      return;
+    }
+    if (folderId === ownId) {
+      throw new Error("A folder cannot contain itself");
+    }
     const parent = requireFolder(folderId);
     if (parent.parentFolderId !== null) {
       throw new Error("Folders support at most one level of nesting");
@@ -593,14 +609,18 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
 
   function requireProject(id: string): Project {
     const project = getProject(id);
-    if (!project) throw new Error(`Project not found: ${id}`);
+    if (!project) {
+      throw new Error(`Project not found: ${id}`);
+    }
     return project;
   }
 
   function createProject(input: CreateProjectInput): Project {
     const id = createOrValidateUlid(input.id);
     const folderId = input.folderId ?? null;
-    if (folderId !== null) requireFolder(folderId);
+    if (folderId !== null) {
+      requireFolder(folderId);
+    }
     db.prepare<[string, string, string, string, string | null, string | null, string]>(
       `
       INSERT INTO projects
@@ -644,7 +664,9 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
   function updateProject(id: string, input: UpdateProjectInput): Project {
     const current = requireProject(id);
     const folderId = input.folderId === undefined ? current.folderId : input.folderId;
-    if (folderId !== null) requireFolder(folderId);
+    if (folderId !== null) {
+      requireFolder(folderId);
+    }
     db.prepare<[string, string, string, string | null, string | null, string]>(
       `
       UPDATE projects
@@ -741,16 +763,22 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
 
   function getTaskByKey(key: string): Task | undefined {
     const match = /^([A-Za-z][A-Za-z0-9]{0,9})-(\d+)$/.exec(key.trim());
-    if (!match) return undefined;
+    if (!match) {
+      return undefined;
+    }
     const [, prefix, number] = match;
-    if (prefix === undefined || number === undefined) return undefined;
+    if (prefix === undefined || number === undefined) {
+      return undefined;
+    }
     const row = getTaskByKeyRow.get(prefix, Number(number));
     return row ? taskFromRow(row) : undefined;
   }
 
   function requireTask(id: string): Task {
     const task = getTask(id);
-    if (!task) throw new Error(`Task not found: ${id}`);
+    if (!task) {
+      throw new Error(`Task not found: ${id}`);
+    }
     return task;
   }
 
@@ -759,8 +787,12 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
     parentTaskId: string | null,
     ownId?: string,
   ): void {
-    if (parentTaskId === null) return;
-    if (parentTaskId === ownId) throw new Error("A task cannot be its own parent");
+    if (parentTaskId === null) {
+      return;
+    }
+    if (parentTaskId === ownId) {
+      throw new Error("A task cannot be its own parent");
+    }
     const parent = requireTask(parentTaskId);
     if (parent.projectId !== projectId) {
       throw new Error("A sub-task must belong to the same project as its parent");
@@ -1118,9 +1150,13 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
   );
 
   function publishUnblockedTasks(before: Task, after: Task): void {
-    if (!isOpenStatus(before.status) || isOpenStatus(after.status)) return;
+    if (!isOpenStatus(before.status) || isOpenStatus(after.status)) {
+      return;
+    }
     const taskIds = selectNewlyReadyTaskIds.all(after.id).map((row) => row.id);
-    if (taskIds.length > 0) options.onTasksUnblocked?.(taskIds);
+    if (taskIds.length > 0) {
+      options.onTasksUnblocked?.(taskIds);
+    }
   }
 
   const updateTaskTransaction = db.transaction((id: string, input: UpdateTaskInput): Task => {
@@ -1208,7 +1244,9 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       }
 
       const readNeighbor = (neighborId: string | null | undefined): Task | undefined => {
-        if (neighborId == null) return undefined;
+        if (neighborId == null) {
+          return undefined;
+        }
         const neighbor = requireTask(neighborId);
         if (neighbor.projectId !== task.projectId || neighbor.status !== input.status) {
           throw new Error("Reorder neighbors must be in the destination project and status");
@@ -1235,10 +1273,13 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       }
 
       let position: number;
-      if (before && after) position = (before.position + after.position) / 2;
-      else if (before) position = before.position + POSITION_STEP;
-      else if (after) position = after.position / 2;
-      else {
+      if (before && after) {
+        position = (before.position + after.position) / 2;
+      } else if (before) {
+        position = before.position + POSITION_STEP;
+      } else if (after) {
+        position = after.position / 2;
+      } else {
         position =
           db
             .prepare<[string, Task["status"], string], { position: number }>(
@@ -1375,7 +1416,9 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
     }
     for (let offset = 0; offset < taskIds.length; offset += 500) {
       const ids = taskIds.slice(offset, offset + 500);
-      if (ids.length === 0) continue;
+      if (ids.length === 0) {
+        continue;
+      }
       const placeholders = ids.map(() => "?").join(", ");
       const rows = db
         .prepare<string[], DependencyRow>(
@@ -1437,7 +1480,9 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
 
   function requireLabel(id: string): Label {
     const label = getLabel(id);
-    if (!label) throw new Error(`Label not found: ${id}`);
+    if (!label) {
+      throw new Error(`Label not found: ${id}`);
+    }
     return label;
   }
 
@@ -1533,7 +1578,9 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
 
   function requireAttachment(id: string): Attachment {
     const attachment = getAttachment(id);
-    if (!attachment) throw new Error(`Attachment not found: ${id}`);
+    if (!attachment) {
+      throw new Error(`Attachment not found: ${id}`);
+    }
     return attachment;
   }
 
@@ -1653,7 +1700,9 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
 
   function requireTaskThread(id: string): TaskThread {
     const thread = getTaskThread(id);
-    if (!thread) throw new Error(`Task thread not found: ${id}`);
+    if (!thread) {
+      throw new Error(`Task thread not found: ${id}`);
+    }
     return thread;
   }
 
@@ -1683,7 +1732,9 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
       timestamp,
     );
     const thread = getTaskThreadByThreadId(input.taskId, input.threadId);
-    if (!thread) throw new Error("Task thread upsert failed");
+    if (!thread) {
+      throw new Error("Task thread upsert failed");
+    }
     return thread;
   }
 
@@ -1726,7 +1777,9 @@ export function createTasksStore(db: PluginDatabase, options: TasksStoreOptions 
 
   function requirePreset(id: string): Preset {
     const preset = getPreset(id);
-    if (!preset) throw new Error(`Preset not found: ${id}`);
+    if (!preset) {
+      throw new Error(`Preset not found: ${id}`);
+    }
     return preset;
   }
 

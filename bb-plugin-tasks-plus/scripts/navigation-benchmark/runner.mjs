@@ -7,36 +7,49 @@ export async function runNavigation(
   page,
   { fixture, identities, approvalReference, mode = "latency" } = {},
 ) {
-  if (!approvalReference)
+  if (!approvalReference) {
     throw new Error(
       "Operator live approval is required. A reference records approval; it cannot grant it.",
     );
+  }
   for (const id of ["tasks", "quota"]) {
     if (
       !identities?.[id]?.sourceCommit ||
       !identities[id].bundle ||
       identities[id].enabled !== true
-    )
+    ) {
       throw new Error("Record both enabled plugins and their source/bundle identities.");
+    }
   }
-  if (!["latency", "profile"].includes(mode)) throw new Error("Unknown mode.");
+  if (!["latency", "profile"].includes(mode)) {
+    throw new Error("Unknown mode.");
+  }
   if (
     fixture?.tasks?.length !== 100 ||
     fixture.warmKeys?.length !== 10 ||
     fixture.movements?.length !== 36
-  )
+  ) {
     throw new Error("Use the owned 100-task fixture.");
-  if (!fixture.owner?.startsWith("bbp60-") || fixture.tasks.some((t) => t.owner !== fixture.owner))
+  }
+  if (
+    !fixture.owner?.startsWith("bbp60-") ||
+    fixture.tasks.some((t) => t.owner !== fixture.owner)
+  ) {
     throw new Error("Fixture ownership mismatch.");
+  }
   const source = await readFile(new URL("./probe.mjs", import.meta.url), "utf8");
   const requestCounts = {};
   const onRequest = (request) => {
     const url = new URL(request.url());
-    if (!url.pathname.includes("/plugins/") && !url.pathname.includes("/plugin-rpc/")) return;
+    if (!url.pathname.includes("/plugins/") && !url.pathname.includes("/plugin-rpc/")) {
+      return;
+    }
     let method = "unresolved";
     try {
       const body = JSON.parse(request.postData() ?? "null");
-      if (typeof body?.method === "string") method = body.method;
+      if (typeof body?.method === "string") {
+        method = body.method;
+      }
     } catch {
       /* Non-JSON requests stay visible as unresolved. */
     }
@@ -53,8 +66,9 @@ export async function runNavigation(
   try {
     cdp = await page.context().newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
-    if (await page.evaluate(() => Boolean(globalThis.bbp60Probe || globalThis.bbp60Module)))
+    if (await page.evaluate(() => Boolean(globalThis.bbp60Probe || globalThis.bbp60Module))) {
       throw new Error("Existing benchmark resources must be disposed first.");
+    }
     await page.addScriptTag({
       type: "module",
       content: source + "\nglobalThis.bbp60Module = { createProbe, readNativeTicket };",
@@ -66,8 +80,9 @@ export async function runNavigation(
       .locator("[data-task-key]")
       .evaluateAll((rows) => rows.map((row) => row.dataset.taskKey));
     const positions = fixture.warmKeys.map((key) => order.indexOf(key));
-    if (positions[0] < 0 || positions.some((p, i) => p !== positions[0] + i))
+    if (positions[0] < 0 || positions.some((p, i) => p !== positions[0] + i)) {
       throw new Error("The ten fixture tasks must be consecutive in the current visible order.");
+    }
     await page.evaluate((mode) => {
       globalThis.bbp60Probe = globalThis.bbp60Module.createProbe({ window, mode });
     }, mode);
@@ -103,7 +118,9 @@ export async function runNavigation(
         timeout: 10000,
       });
       const sample = await page.evaluate(() => globalThis.bbp60Probe.samples.at(-1));
-      if (sample.status !== "presented") throw new Error(`Movement failed: ${sample.reason}`);
+      if (sample.status !== "presented") {
+        throw new Error(`Movement failed: ${sample.reason}`);
+      }
       fromKey = key;
     }
     // Visit all ten keys and return to the first. Retain warm-up evidence separately.

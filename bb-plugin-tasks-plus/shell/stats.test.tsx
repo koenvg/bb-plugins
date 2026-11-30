@@ -75,8 +75,9 @@ describe("Stats in the production shell", () => {
         kind: "stats",
         projectId: (statsProjects[0] ?? missingValue("Expected statsProjects[0]")).id,
       },
-    ] as const)
+    ] as const) {
       expect(parseTasksRoute(tasksRouteToSubPath(route))).toEqual(route);
+    }
     expect(
       parseTasksRoute(
         `stats%3Fproject%3D${(statsProjects[0] ?? missingValue("Expected statsProjects[0]")).id}`,

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { createTaskEditSession, type SaveOutcome } from "./edit-session.js";
+import { createTaskEditSession } from "./edit-session.js";
+import type { SaveOutcome } from "./edit-session.js";
 import { createSafeTaskTransition } from "./safe-transition.js";
 
 function setup() {
@@ -23,7 +24,9 @@ describe("reentrant safe task transitions", () => {
       const outer = vi.fn(() => {
         expect(() => transition.request(inner)).toThrow(diagnostic);
       });
-      if (pending) edit.stage({ title: "draft" });
+      if (pending) {
+        edit.stage({ title: "draft" });
+      }
       const flight = transition.request(outer);
       resolve({ ok: true });
       expect(await flight).toBe(true);
@@ -118,7 +121,9 @@ describe("reentrant safe task transitions", () => {
     edit.stage({ title: "draft" });
     const flight = transition.request(original);
     const unsubscribe = edit.subscribe(() => {
-      if (edit.getSnapshot().saving) return;
+      if (edit.getSnapshot().saving) {
+        return;
+      }
       unsubscribe();
       transition.cancel();
       nested = transition.request(replacement);
@@ -142,7 +147,9 @@ describe("reentrant safe task transitions", () => {
     edit.stage({ title: "draft" });
     const flight = transition.request(original);
     const unsubscribe = edit.subscribe(() => {
-      if (!edit.getSnapshot().error) return;
+      if (!edit.getSnapshot().error) {
+        return;
+      }
       unsubscribe();
       nested = transition.request(replacement);
     });

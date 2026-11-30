@@ -1,7 +1,8 @@
 import { fail as missingValue } from "node:assert/strict";
 import { expect, it } from "vitest";
 import { fitViewState } from "./view-budget.js";
-import { parseViewState, type ViewRow, type ViewState } from "./subagents-contract.js";
+import { parseViewState } from "./subagents-contract.js";
+import type { ViewRow, ViewState } from "./subagents-contract.js";
 
 const row: ViewRow = {
   id: "run",

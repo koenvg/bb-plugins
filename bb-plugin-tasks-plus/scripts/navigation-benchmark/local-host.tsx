@@ -1,7 +1,8 @@
 // Harness-only implementation of the documented PluginSdkApp runtime boundary.
 // It supplies host integration, never Tasks selection, saves, cache or editor logic.
 import * as React from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import type {
   BbContext,
   BbNavigate,
@@ -45,7 +46,9 @@ export function createLocalHost(options: LocalHostOptions) {
   const context = Object.freeze({ projectId: null, threadId: null, ...options.context });
   const settings = Object.freeze({ values: undefined, isLoading: false });
   const live = () => {
-    if (disposed) throw new Error("Owned host disposed");
+    if (disposed) {
+      throw new Error("Owned host disposed");
+    }
   };
   const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
   function store<T>(initial: T) {
@@ -62,11 +65,15 @@ export function createLocalHost(options: LocalHostOptions) {
       },
       set(next: T) {
         live();
-        if (Object.is(snapshot, next)) return;
+        if (Object.is(snapshot, next)) {
+          return;
+        }
         snapshot = next;
         // Changes during delivery affect the next event.
         const recipients = [...listeners];
-        for (const listener of recipients) listener();
+        for (const listener of recipients) {
+          listener();
+        }
       },
       clear() {
         listeners.clear();
@@ -80,12 +87,18 @@ export function createLocalHost(options: LocalHostOptions) {
   let routeTask: ReturnType<typeof setTimeout> | undefined;
   // One native task per accepted route; the real commit guard includes microtasks.
   const scheduleRoute = () => {
-    if (routeTask !== undefined || !acceptedRoutes.length) return;
+    if (routeTask !== undefined || !acceptedRoutes.length) {
+      return;
+    }
     routeTask = setTimeout(() => {
       routeTask = undefined;
-      if (disposed) return;
+      if (disposed) {
+        return;
+      }
       const next = acceptedRoutes.shift();
-      if (next === undefined) return;
+      if (next === undefined) {
+        return;
+      }
       routePublications.push(next);
       route.set(next);
       scheduleRoute();
@@ -113,8 +126,9 @@ export function createLocalHost(options: LocalHostOptions) {
     {
       toPluginPanel(path: string, navigation?: { subPath?: string; replace?: boolean }) {
         live();
-        if (path !== options.panel.path || typeof (navigation?.subPath ?? "") !== "string")
+        if (path !== options.panel.path || typeof (navigation?.subPath ?? "") !== "string") {
           throw new Error("Owned host blocks non-Tasks navigation");
+        }
         const subPath = navigation?.subPath ?? "";
         navigateCalls.push({
           method: "toPluginPanel",
@@ -126,11 +140,14 @@ export function createLocalHost(options: LocalHostOptions) {
     },
     {
       get(target, name) {
-        if (name in target) return Reflect.get(target, name);
-        if (!blockedNavigation.has(name))
+        if (name in target) {
+          return Reflect.get(target, name);
+        }
+        if (!blockedNavigation.has(name)) {
           blockedNavigation.set(name, () => {
             throw new Error(`Owned host blocks navigation ${String(name)}`);
           });
+        }
         return blockedNavigation.get(name);
       },
     },
@@ -155,14 +172,18 @@ export function createLocalHost(options: LocalHostOptions) {
     openTab(input) {
       live();
       panelCalls.push({ method: "openTab", options: input });
-      if (!supportsTab(input)) return false;
+      if (!supportsTab(input)) {
+        return false;
+      }
       ticket.set(true);
       return true;
     },
     toggleTab(input) {
       live();
       panelCalls.push({ method: "toggleTab", options: input });
-      if (!supportsTab(input)) return false;
+      if (!supportsTab(input)) {
+        return false;
+      }
       ticket.set(!ticket.get());
       return true;
     },
@@ -179,7 +200,9 @@ export function createLocalHost(options: LocalHostOptions) {
   function useOwner() {
     const owner = React.useContext(Scope);
     live();
-    if (owner !== identity) throw new Error("SDK hook outside owned host context");
+    if (owner !== identity) {
+      throw new Error("SDK hook outside owned host context");
+    }
   }
   const absentCreatorSdk = new Proxy({} as ReturnType<PluginSdkApp["useSdk"]>, {
     get(_target, name) {
@@ -188,7 +211,9 @@ export function createLocalHost(options: LocalHostOptions) {
   });
   const OwnedIcon = (props: React.ComponentProps<PluginSdkApp["experimental_Icon"]>) => {
     useOwner();
-    if (props.name !== "Bot") throw new Error("Owned host blocks unsupported SDK glyph");
+    if (props.name !== "Bot") {
+      throw new Error("Owned host blocks unsupported SDK glyph");
+    }
     return <Icon {...props} name="Bot" />;
   };
   const supported = {
@@ -233,7 +258,9 @@ export function createLocalHost(options: LocalHostOptions) {
         listeners.add(listener);
         return () => {
           listeners.delete(listener);
-          if (!listeners.size) channels.delete(channel);
+          if (!listeners.size) {
+            channels.delete(channel);
+          }
         };
       }, [channel]);
     },
@@ -245,15 +272,21 @@ export function createLocalHost(options: LocalHostOptions) {
   } satisfies Partial<PluginSdkApp>;
   const runtime = new Proxy(supported, {
     get(target, name) {
-      if (name in target) return Reflect.get(target, name);
+      if (name in target) {
+        return Reflect.get(target, name);
+      }
       throw new Error(`Owned host blocks unsupported SDK operation ${String(name)}`);
     },
   });
   const installed = { react: React, pluginSdkApp: runtime };
   global.__bbPluginRuntime = installed;
   function dispose() {
-    if (disposed) return;
-    if (routeTask !== undefined) clearTimeout(routeTask);
+    if (disposed) {
+      return;
+    }
+    if (routeTask !== undefined) {
+      clearTimeout(routeTask);
+    }
     routeTask = undefined;
     acceptedRoutes.length = 0;
     root?.unmount();
@@ -263,7 +296,9 @@ export function createLocalHost(options: LocalHostOptions) {
     route.clear();
     ticket.clear();
     connection.clear();
-    if (global.__bbPluginRuntime === installed) global.__bbPluginRuntime = previous;
+    if (global.__bbPluginRuntime === installed) {
+      global.__bbPluginRuntime = previous;
+    }
   }
   return {
     inspection: {
@@ -278,7 +313,9 @@ export function createLocalHost(options: LocalHostOptions) {
           live();
           const normalized = payload === undefined ? null : copy(payload);
           const recipients = [...(channels.get(channel) ?? [])];
-          for (const listener of recipients) listener(normalized);
+          for (const listener of recipients) {
+            listener(normalized);
+          }
         });
       },
       setRealtimeConnectionState: connection.set,
@@ -291,7 +328,9 @@ export function createLocalHost(options: LocalHostOptions) {
         subPath = "all",
       ) {
         live();
-        if (root) throw new Error("Owned host already mounted");
+        if (root) {
+          throw new Error("Owned host already mounted");
+        }
         route.set(subPath);
         const Frame = () => {
           const subPath = React.useSyncExternalStore(route.subscribe, route.get, route.get);

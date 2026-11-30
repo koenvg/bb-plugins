@@ -226,7 +226,9 @@ describe("Task directive card", () => {
       {
         rpc: {
           getTaskByKey: () => {
-            if (fail) throw new Error("boom");
+            if (fail) {
+              throw new Error("boom");
+            }
             return { task };
           },
         },
@@ -489,10 +491,13 @@ describe("Task embed panel", () => {
           },
         },
       );
-      if (taskKey === "TSK-5") await slot.findByText("Explicit task");
-      else if (taskKey === "invalid") {
+      if (taskKey === "TSK-5") {
+        await slot.findByText("Explicit task");
+      } else if (taskKey === "invalid") {
         slot.getByText("Open a task card from a message to view it here.");
-      } else await slot.findByText("Task TSK-99 was not found.");
+      } else {
+        await slot.findByText("Task TSK-99 was not found.");
+      }
       expect(slot.rpcCalls.some(({ method }) => method === "getTasksForThread")).toBe(false);
     },
   );
@@ -529,7 +534,9 @@ describe("Task embed panel", () => {
         rpc: {
           ...taskDetailRpc(() => ({ task })),
           getTasksForThread: () => {
-            if (fail) throw new Error("Offline");
+            if (fail) {
+              throw new Error("Offline");
+            }
             return { tasks: [] };
           },
         },
@@ -557,7 +564,9 @@ describe("Task embed panel", () => {
           ...taskDetailRpc(() => ({ task })),
           getTaskByKey: (raw) => ({ task: rpcInput(raw).taskKey === "TSK-4" ? task : other }),
           getTasksForThread: () => {
-            if (fail) throw new Error("Offline");
+            if (fail) {
+              throw new Error("Offline");
+            }
             return { tasks };
           },
         },

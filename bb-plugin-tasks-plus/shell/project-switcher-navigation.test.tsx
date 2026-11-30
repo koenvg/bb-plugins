@@ -111,7 +111,7 @@ describe("project picker shell navigation", () => {
         tasks: (raw as { projectId?: string }).projectId === other.id ? [] : tasks,
         nextCursor: null,
       }),
-      updateTask: () => (++writes === 1 ? pending.promise : { ok: true, task: tasks[0] }),
+      updateTask: () => ((writes += 1) === 1 ? pending.promise : { ok: true, task: tasks[0] }),
     });
     await slot.findByRole("textbox", { name: "Task title" });
     await edit(slot, "Unsaved project switch draft");

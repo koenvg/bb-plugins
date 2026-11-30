@@ -32,8 +32,9 @@ const Fixture = () => {
     const followHostNavigation = () => {
       for (; nextCall < slot.navigateCalls.length; nextCall += 1) {
         const call = requireFixture(slot.navigateCalls[nextCall], "slot.navigateCalls[nextCall]");
-        if (call.method === "toPluginPanel" && call.path === "tasks")
+        if (call.method === "toPluginPanel" && call.path === "tasks") {
           setSubPath(call.options?.subPath ?? "");
+        }
       }
       frame = requestAnimationFrame(followHostNavigation);
     };
@@ -60,7 +61,9 @@ const request = async (method: string, input: unknown) => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input ?? {}),
   });
-  if (!response.ok) throw new Error(`Fixture RPC ${method}: ${response.status}`);
+  if (!response.ok) {
+    throw new Error(`Fixture RPC ${method}: ${response.status}`);
+  }
   return response.json();
 };
 const rpc = {
@@ -93,7 +96,9 @@ const rpc = {
   updateTask: (raw: unknown) => {
     const input = rpcInput(raw);
     const task = tasks.find((task) => task.id === input.taskId);
-    if (!task) throw new Error("Synthetic task not found");
+    if (!task) {
+      throw new Error("Synthetic task not found");
+    }
     Object.assign(task, input);
     return { ok: true, task: { ...task } };
   },
@@ -111,6 +116,8 @@ const slot = renderSlot(
 );
 
 function requireFixture<T>(value: T | null | undefined, label: string): T {
-  if (value == null) throw new Error(`Missing fixture value: ${label}`);
+  if (value == null) {
+    throw new Error(`Missing fixture value: ${label}`);
+  }
   return value;
 }

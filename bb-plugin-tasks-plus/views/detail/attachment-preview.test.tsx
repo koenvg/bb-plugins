@@ -4,6 +4,12 @@ import { StrictMode, useRef } from "react";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
+import { useAttachmentPreview } from "./attachment-preview";
+import { AttachmentsGrid } from "./attachments";
+import type { Attachment } from "../../shared/contract";
+import { CompactViewportOverrideProvider } from "../../components/ui/hooks/use-compact-viewport";
+import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
+
 const openUrl = vi.fn(() => true);
 function TestTree({ children }: { children: React.ReactNode }) {
   return children;
@@ -15,11 +21,6 @@ function render(ui: React.ReactNode) {
     rerender: (next: React.ReactNode) => slot.rerender(<TestTree>{next}</TestTree>),
   };
 }
-import { useAttachmentPreview } from "./attachment-preview";
-import { AttachmentsGrid } from "./attachments";
-import type { Attachment } from "../../shared/contract";
-import { CompactViewportOverrideProvider } from "../../components/ui/hooks/use-compact-viewport";
-import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 
 it("uses BB URL preferences once and local heading focus without another saved-ID read", async () => {
   deferredFetch();

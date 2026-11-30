@@ -17,7 +17,9 @@ interface ParsedStorage {
 function readStorage(): ParsedStorage | null {
   try {
     const raw = window.localStorage.getItem(EXPANDED_TASKS_STORAGE_KEY);
-    if (raw === null) return null;
+    if (raw === null) {
+      return null;
+    }
     const parsed: unknown = JSON.parse(raw);
     if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
       return null;
@@ -42,7 +44,9 @@ function readStorage(): ParsedStorage | null {
 }
 
 function validIds(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
+  if (!Array.isArray(value)) {
+    return [];
+  }
   return [...new Set(value.filter((id): id is string => typeof id === "string"))];
 }
 
@@ -57,7 +61,9 @@ export function storeExpandedTasks(
 ): void {
   try {
     const existing = readStorage();
-    if (existing?.isFutureVersion) return;
+    if (existing?.isFutureVersion) {
+      return;
+    }
     const scopes: Record<string, string[]> = {};
     for (const [key, value] of Object.entries(existing?.scopes ?? {})) {
       scopes[key] = validIds(value);
@@ -111,8 +117,11 @@ export function useExpandedTasks(
       const id = entry.task.id;
       if (filterKey === null) {
         const next = new Set(saved);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
+        if (next.has(id)) {
+          next.delete(id);
+        } else {
+          next.add(id);
+        }
         storeExpandedTasks(scope, next, knownIds);
         setExpansion({ scope, saved: next });
         return;

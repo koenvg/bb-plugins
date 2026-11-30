@@ -37,8 +37,9 @@ for (const route of ["table.html", "index.html"]) {
     const original = JSON.parse(
       (await evidence.textContent()) ?? missingValue("Expected a non-null value"),
     );
-    if (route === "index.html")
+    if (route === "index.html") {
       await page.getByRole("tab", { name: "Projects", exact: true }).click();
+    }
 
     const name = page.getByRole("textbox", { name: "Project name for HOME", exact: true });
     await expect(name).toBeEnabled();
@@ -67,8 +68,12 @@ for (const route of ["table.html", "index.html"]) {
 
     await page.evaluate(
       ({ keys, unrelated, staleProjects }) => {
-        for (const [key, value] of Object.entries(unrelated)) localStorage.setItem(key, value);
-        for (const key of keys) localStorage.setItem(key, JSON.stringify(staleProjects));
+        for (const [key, value] of Object.entries(unrelated)) {
+          localStorage.setItem(key, value);
+        }
+        for (const key of keys) {
+          localStorage.setItem(key, JSON.stringify(staleProjects));
+        }
       },
       {
         keys: snapshotKeys,

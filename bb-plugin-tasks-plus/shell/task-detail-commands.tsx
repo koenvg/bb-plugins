@@ -1,11 +1,5 @@
-import {
-  createContext,
-  useContext,
-  useLayoutEffect,
-  useMemo,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { createContext, useContext, useLayoutEffect, useMemo } from "react";
+import type { ReactNode, RefObject } from "react";
 
 export type TaskDetailAction =
   | "status"
@@ -36,7 +30,9 @@ const sessions = new Set<Session>();
 const TaskCommandContext = createContext<Session | null>(null);
 
 function isShown(root: HTMLElement | null): boolean {
-  if (!root?.isConnected || root.getClientRects().length === 0) return false;
+  if (!root?.isConnected || root.getClientRects().length === 0) {
+    return false;
+  }
   for (let element: HTMLElement | null = root; element; element = element.parentElement) {
     const style = getComputedStyle(element);
     if (
@@ -45,8 +41,9 @@ function isShown(root: HTMLElement | null): boolean {
       style.visibility === "hidden" ||
       style.visibility === "collapse" ||
       style.contentVisibility === "hidden"
-    )
+    ) {
       return false;
+    }
   }
   return true;
 }
@@ -56,13 +53,19 @@ function resolve(action: TaskDetailAction): { session: Session; handler: () => v
     (session) => session.isReady() && isShown(session.rootRef.current),
   );
   const [session] = eligible;
-  if (!session || eligible.length !== 1) return null;
+  if (!session || eligible.length !== 1) {
+    return null;
+  }
   const handlers = [...session.registrations]
     .filter((entry) => entry.taskKey === session.taskKey)
     .flatMap((entry) => {
       const handler = entry.actions[action];
-      if (!handler) return [];
-      if (typeof handler === "function") return [handler];
+      if (!handler) {
+        return [];
+      }
+      if (typeof handler === "function") {
+        return [handler];
+      }
       return handler.isAvailable() ? [handler.run] : [];
     });
   const [handler] = handlers;
@@ -74,13 +77,17 @@ export function canRunTaskDetailAction(action: TaskDetailAction): boolean {
 }
 
 function cancelActivation(session: Session): void {
-  if (session.activationFrame !== null) cancelAnimationFrame(session.activationFrame);
+  if (session.activationFrame !== null) {
+    cancelAnimationFrame(session.activationFrame);
+  }
   session.activationFrame = null;
 }
 
 export function runTaskDetailAction(action: TaskDetailAction): void {
   const target = resolve(action);
-  if (!target) return;
+  if (!target) {
+    return;
+  }
   const { session } = target;
   cancelActivation(session);
   // Radix close autofocus can run after the first frame. Activate after that handoff.
@@ -88,7 +95,9 @@ export function runTaskDetailAction(action: TaskDetailAction): void {
     session.activationFrame = requestAnimationFrame(() => {
       session.activationFrame = null;
       const current = resolve(action);
-      if (current?.session === session) current.handler();
+      if (current?.session === session) {
+        current.handler();
+      }
     });
   });
 }
@@ -103,7 +112,9 @@ export const TaskCommandProvider = ({
   children: ReactNode;
 }) => {
   const session = useMemo<Session | null>(() => {
-    if (taskKey === null) return null;
+    if (taskKey === null) {
+      return null;
+    }
     let ready = false;
     return {
       taskKey,
@@ -117,7 +128,9 @@ export const TaskCommandProvider = ({
     };
   }, [taskKey, rootRef]);
   useLayoutEffect(() => {
-    if (!session) return;
+    if (!session) {
+      return;
+    }
     sessions.add(session);
     return () => {
       cancelActivation(session);
@@ -130,7 +143,9 @@ export const TaskCommandProvider = ({
 export function useTaskCommandReadiness(taskKey: string, ready: boolean): void {
   const session = useContext(TaskCommandContext);
   useLayoutEffect(() => {
-    if (!session || session.taskKey !== taskKey || !ready) return;
+    if (!session || session.taskKey !== taskKey || !ready) {
+      return;
+    }
     session.setReady(true);
     return () => {
       cancelActivation(session);
@@ -142,7 +157,9 @@ export function useTaskCommandReadiness(taskKey: string, ready: boolean): void {
 export function useTaskCommandActions(taskKey: string, actions: Actions): void {
   const session = useContext(TaskCommandContext);
   useLayoutEffect(() => {
-    if (!session || session.taskKey !== taskKey) return;
+    if (!session || session.taskKey !== taskKey) {
+      return;
+    }
     const entry = { taskKey, actions };
     session.registrations.add(entry);
     return () => {

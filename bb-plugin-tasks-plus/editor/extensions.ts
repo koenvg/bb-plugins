@@ -1,26 +1,22 @@
-import {
-  Extension,
-  getHTMLFromFragment,
-  InputRule,
-  Node,
-  type Attributes,
-  type Extensions,
-  type NodeConfig,
-} from "@tiptap/core";
-import StarterKit from "@tiptap/starter-kit";
-import Link from "@tiptap/extension-link";
-import Image from "@tiptap/extension-image";
-import TaskList from "@tiptap/extension-task-list";
-import TaskItem from "@tiptap/extension-task-item";
-import Placeholder from "@tiptap/extension-placeholder";
+import { Extension, getHTMLFromFragment, InputRule, Node } from "@tiptap/core";
+import type { Attributes, Extensions, NodeConfig } from "@tiptap/core";
+import { StarterKit } from "@tiptap/starter-kit";
+import { Link } from "@tiptap/extension-link";
+import { Image } from "@tiptap/extension-image";
+import { TaskList } from "@tiptap/extension-task-list";
+import { TaskItem } from "@tiptap/extension-task-item";
+import { Placeholder } from "@tiptap/extension-placeholder";
 import { Table } from "@tiptap/extension-table";
-import TableCell from "@tiptap/extension-table-cell";
-import TableHeader from "@tiptap/extension-table-header";
-import TableRow from "@tiptap/extension-table-row";
-import { Markdown, type MarkdownStorage } from "tiptap-markdown";
+import { TableCell } from "@tiptap/extension-table-cell";
+import { TableHeader } from "@tiptap/extension-table-header";
+import { TableRow } from "@tiptap/extension-table-row";
+import { Markdown } from "tiptap-markdown";
+import type { MarkdownStorage } from "tiptap-markdown";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
-import { Fragment, type DOMOutputSpec, type Node as ProseMirrorNode } from "@tiptap/pm/model";
-import { Suggestion, type SuggestionProps } from "@tiptap/suggestion";
+import { Fragment } from "@tiptap/pm/model";
+import type { DOMOutputSpec, Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { Suggestion } from "@tiptap/suggestion";
+import type { SuggestionProps } from "@tiptap/suggestion";
 import type { IconSvgElement } from "@hugeicons/react";
 import BubbleChatIcon from "@hugeicons/core-free-icons/BubbleChatIcon";
 
@@ -42,7 +38,9 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 function svgSpecAttributes(attrs: Record<string, string | number>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(attrs)) {
-    if (key === "key") continue;
+    if (key === "key") {
+      continue;
+    }
     out[key.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`)] = String(value);
   }
   return out;
@@ -86,7 +84,9 @@ const MarkdownTaskInput = Extension.create({
         find: /^\s*\[([ xX]?)\]\s$/,
         handler: ({ range, match, chain }) => {
           const commands = chain().deleteRange(range).toggleTaskList();
-          if (/[xX]/.test(match[1] ?? "")) commands.updateAttributes("taskItem", { checked: true });
+          if (/[xX]/.test(match[1] ?? "")) {
+            commands.updateAttributes("taskItem", { checked: true });
+          }
           commands.run();
         },
       }),
@@ -114,7 +114,9 @@ function hasMergedCell(node: ProseMirrorNode): boolean {
 
 function isMarkdownTable(node: ProseMirrorNode): boolean {
   const [header, ...body] = tableChildren(node);
-  if (!header) return false;
+  if (!header) {
+    return false;
+  }
   if (
     tableChildren(header).some(
       (cell) => cell.type.name !== "tableHeader" || hasMergedCell(cell) || cell.childCount > 1,
@@ -131,10 +133,15 @@ function isMarkdownTable(node: ProseMirrorNode): boolean {
 
 function renderTableCell(state: TableMarkdownState, cell: ProseMirrorNode): void {
   const content = cell.firstChild;
-  if (!content) return;
+  if (!content) {
+    return;
+  }
   const start = state.out.length;
-  if (content.type.name === "image") state.render(content, cell, 0);
-  else if (content.childCount > 0) state.renderInline(content);
+  if (content.type.name === "image") {
+    state.render(content, cell, 0);
+  } else if (content.childCount > 0) {
+    state.renderInline(content);
+  }
   state.out = state.out.slice(0, start) + state.out.slice(start).replaceAll("|", "\\|");
 }
 
@@ -153,7 +160,9 @@ const MarkdownTable = Table.extend({
           node.forEach((row, _offset, rowIndex) => {
             state.write("| ");
             row.forEach((cell, _cellOffset, cellIndex) => {
-              if (cellIndex > 0) state.write(" | ");
+              if (cellIndex > 0) {
+                state.write(" | ");
+              }
               renderTableCell(state, cell);
             });
             state.write(" |");
@@ -283,10 +292,14 @@ const TrailingParagraph = Extension.create({
       new Plugin({
         key: new PluginKey("trailingParagraph"),
         appendTransaction: (_transactions, _oldState, newState) => {
-          if (!editor.isEditable) return null;
+          if (!editor.isEditable) {
+            return null;
+          }
           const last = newState.doc.lastChild;
           const paragraph = newState.schema.nodes.paragraph;
-          if (!paragraph || !last || !last.type.isLeaf) return null;
+          if (!paragraph || !last || !last.type.isLeaf) {
+            return null;
+          }
           return newState.tr.insert(newState.doc.content.size, paragraph.create());
         },
       }),
@@ -310,7 +323,9 @@ const MentionSuggestion = Extension.create<{
   },
   addProseMirrorPlugins() {
     const handle = this.options.handle;
-    if (!handle) return [];
+    if (!handle) {
+      return [];
+    }
     return [
       Suggestion<MentionItem, MentionItem>({
         editor: this.editor,

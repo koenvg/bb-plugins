@@ -4,7 +4,9 @@ export function reportMeasures() {
   const panel = root?.closest(".attachment-preview");
   const body = panel?.querySelector<HTMLElement>(".attachment-preview-body");
   const code = prose?.querySelector("pre");
-  if (!root || !prose || !panel || !body || !code) throw new Error("Missing report preview markup");
+  if (!root || !prose || !panel || !body || !code) {
+    throw new Error("Missing report preview markup");
+  }
   const codeStyle = getComputedStyle(code);
   const styles = getComputedStyle(prose);
   const local = (element: Element) => ({
@@ -15,11 +17,14 @@ export function reportMeasures() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
   const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) throw new Error("Missing report canvas context");
+  if (!context) {
+    throw new Error("Missing report canvas context");
+  }
   const background = (element: Element) => {
     const ancestors: Element[] = [];
-    for (let current: Element | null = element; current; current = current.parentElement)
+    for (let current: Element | null = element; current; current = current.parentElement) {
       ancestors.unshift(current);
+    }
     context.clearRect(0, 0, 1, 1);
     context.fillStyle = "white";
     context.fillRect(0, 0, 1, 1);
@@ -44,8 +49,8 @@ export function reportMeasures() {
     context.fillStyle = color;
     context.fillRect(0, 0, 1, 1);
     const fg = Array.from(context.getImageData(0, 0, 1, 1).data);
-    const a = luminance(fg),
-      b = luminance(bg);
+    const a = luminance(fg);
+    const b = luminance(bg);
     return {
       color,
       background: bg,

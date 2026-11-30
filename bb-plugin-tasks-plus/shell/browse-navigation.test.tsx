@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 import { fail as missingValue } from "node:assert/strict";
-import { cleanup, fireEvent, within } from "@testing-library/react";
+import { cleanup, fireEvent, within, act, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { Project } from "../shared/contract.js";
-import { act, waitFor } from "@testing-library/react";
 import { makeTask } from "../test-fixtures.js";
 import { storeListPreference } from "../views/list/list-preference.js";
 import { BROWSE_PREFERENCE_STORAGE_KEY } from "./browse-preference.js";
@@ -225,7 +224,9 @@ describe("inline Tasks navigation", () => {
           },
           listLabels: async (raw: unknown) => {
             const input = raw as { projectId: string };
-            if (input.projectId === other.id) await pending;
+            if (input.projectId === other.id) {
+              await pending;
+            }
             return {
               labels: [
                 {

@@ -2,7 +2,8 @@ import { fail as missingValue } from "node:assert/strict";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore, registerTasksApi } from "./index.js";
-import { taskDurationSchema, tasksRpcContract, type TaskStatus } from "../shared/contract.js";
+import { taskDurationSchema, tasksRpcContract } from "../shared/contract.js";
+import type { TaskStatus } from "../shared/contract.js";
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -12,7 +13,9 @@ afterEach(async () => {
       await (disposers.pop() ?? missingValue("Expected disposers.pop()"))();
     };
     for await (const _ of (async function* () {
-      while (disposers.length) yield runStep();
+      while (disposers.length) {
+        yield runStep();
+      }
     })()) {
       continue;
     }
@@ -170,8 +173,9 @@ describe("single-task duration from persisted status history", () => {
   it("keeps bulk task and thread inventories history-free", async () => {
     const f = setup();
     const read = vi.spyOn(f.store.tasks, "listTaskStatusTransitions");
-    for (let index = 0; index < 3; index++)
+    for (let index = 0; index < 3; index += 1) {
       f.store.tasks.createTask({ projectId: f.project.id, title: `Bulk ${index}` });
+    }
     f.store.tasks.upsertTaskThread({
       taskId: f.task.id,
       threadId: "thr_fixture",
@@ -186,7 +190,9 @@ describe("single-task duration from persisted status history", () => {
       await f.call("getTasksForThread", { threadId: "thr_fixture" }),
     );
     expect(list.tasks).toHaveLength(4);
-    for (const task of list.tasks) expect(task).not.toHaveProperty("duration");
+    for (const task of list.tasks) {
+      expect(task).not.toHaveProperty("duration");
+    }
     expect(threads.tasks.map((task) => task.id)).toEqual([f.task.id]);
     expect(threads.tasks[0]).not.toHaveProperty("duration");
     expect(read).not.toHaveBeenCalled();

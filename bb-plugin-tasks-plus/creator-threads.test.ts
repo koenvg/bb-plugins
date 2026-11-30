@@ -3,7 +3,8 @@ import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/tes
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "./api";
 import plugin from "./server";
-import { type Task, tasksRpcContract } from "./shared/contract";
+import { tasksRpcContract } from "./shared/contract";
+import type { Task } from "./shared/contract";
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -12,7 +13,9 @@ afterEach(async () => {
       await disposers.pop()?.();
     };
     for await (const _ of (async function* () {
-      while (disposers.length) yield runStep();
+      while (disposers.length) {
+        yield runStep();
+      }
     })()) {
       continue;
     }
@@ -90,7 +93,9 @@ describe("creator attribution without dependency policy", () => {
         ok: true,
         task: { status: "todo", createdByThreadId: createdByThreadId ?? null, blocked: false },
       });
-      if (!result.ok) throw new Error("Creation failed");
+      if (!result.ok) {
+        throw new Error("Creation failed");
+      }
       expect(result.task).not.toHaveProperty("creatorThreadBlocked");
       const neighbor = f.store.tasks.createTask({
         projectId: f.project.id,
@@ -177,7 +182,9 @@ describe("creator attribution without dependency policy", () => {
       .prepare("INSERT INTO task_creator_threads(thread_id, blocked) VALUES (?, ?)");
     cache.run("thr_creator", 1);
     cache.run("thr_clear", 0);
-    for (const dependent of dependents) f.store.tasks.addTaskDependency(blocker.id, dependent.id);
+    for (const dependent of dependents) {
+      f.store.tasks.addTaskDependency(blocker.id, dependent.id);
+    }
     await Array.fromAsync(["ready", "blocked"] as const, async (dependency) => {
       const tasks: Task[] = [];
       let cursor: string | null = null;

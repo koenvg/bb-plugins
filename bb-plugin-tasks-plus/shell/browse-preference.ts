@@ -5,9 +5,13 @@ const VERSION = 1;
 type StorageAccess = () => Pick<Storage, "getItem" | "setItem">;
 
 function parseScope(value: unknown): BrowseScope | null {
-  if (value === null || typeof value !== "object") return null;
+  if (value === null || typeof value !== "object") {
+    return null;
+  }
   const scope = value as Record<string, unknown>;
-  if (scope.kind === "all") return { kind: "all" };
+  if (scope.kind === "all") {
+    return { kind: "all" };
+  }
   if (
     scope.kind === "project" &&
     typeof scope.projectId === "string" &&

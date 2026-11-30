@@ -12,8 +12,12 @@ export const THREAD_STATUS_IDLE_INTERVAL_MS = 60_000;
 type SdkThread = Awaited<ReturnType<BbPluginApi["sdk"]["threads"]["get"]>>;
 
 function liveStatusFromThread(thread: SdkThread): TaskThreadLiveStatus {
-  if (thread.status === "error") return "failed";
-  if (thread.deletedAt !== null) return "completed";
+  if (thread.status === "error") {
+    return "failed";
+  }
+  if (thread.deletedAt !== null) {
+    return "completed";
+  }
 
   return projectThreadActivity(thread);
 }
@@ -68,7 +72,9 @@ function hasNonTerminalTrackedThreads(store: TasksApiStore): boolean {
 }
 
 function waitForNextReconciliation(signal: AbortSignal, intervalMs: number): Promise<void> {
-  if (signal.aborted) return Promise.resolve();
+  if (signal.aborted) {
+    return Promise.resolve();
+  }
   {
     const { promise, resolve, reject } = Promise.withResolvers<void>();
     try {
@@ -100,15 +106,21 @@ export async function registerLifecycle(bb: BbPluginApi, store: TasksApiStore): 
     const token = Symbol();
     pendingReads.set(trackedThread.threadId, token);
     const applyRead = (liveStatus: TaskThreadLiveStatus) => {
-      if (disposed || pendingReads.get(trackedThread.threadId) !== token) return;
+      if (disposed || pendingReads.get(trackedThread.threadId) !== token) {
+        return;
+      }
       const current = store.tasks.getTaskThread(trackedThread.id);
-      if (current) transitionThread(bb, store, current, liveStatus);
+      if (current) {
+        transitionThread(bb, store, current, liveStatus);
+      }
     };
     try {
       const thread = await bb.sdk.threads.get({ threadId: trackedThread.threadId });
       applyRead(liveStatusFromThread(thread));
     } catch (error) {
-      if (disposed || pendingReads.get(trackedThread.threadId) !== token) return;
+      if (disposed || pendingReads.get(trackedThread.threadId) !== token) {
+        return;
+      }
       if (sdkErrorCode(error) === "thread_not_found") {
         applyRead("completed");
         return;
@@ -132,19 +144,27 @@ export async function registerLifecycle(bb: BbPluginApi, store: TasksApiStore): 
       const runStep = async (
         trackedThread: typeof stepItems extends Iterable<infer Item> ? Item : never,
       ) => {
-        if (disposed) return { kind: "break" } as const;
+        if (disposed) {
+          return { kind: "break" } as const;
+        }
         await reconcileTrackedThread(trackedThread);
       };
       for await (const stepResult of (async function* () {
-        for (const stepInput of stepItems) yield runStep(stepInput);
+        for (const stepInput of stepItems) {
+          yield runStep(stepInput);
+        }
       })()) {
-        if (stepResult?.kind === "break") break;
+        if (stepResult?.kind === "break") {
+          break;
+        }
       }
     }
   }
 
   const applyEvent = (thread: SdkThread, liveStatus = liveStatusFromThread(thread)) => {
-    if (disposed) return;
+    if (disposed) {
+      return;
+    }
     pendingReads.delete(thread.id);
     transitionTrackedThread(bb, store, thread.id, liveStatus);
   };
@@ -164,13 +184,19 @@ export async function registerLifecycle(bb: BbPluginApi, store: TasksApiStore): 
             return;
           }
           await waitForNextReconciliation(signal, THREAD_STATUS_RECONCILE_INTERVAL_MS);
-          if (signal.aborted) return { kind: "break" } as const;
+          if (signal.aborted) {
+            return { kind: "break" } as const;
+          }
           await reconcileTrackedThreads();
         };
         for await (const stepResult of (async function* () {
-          while (!signal.aborted) yield runStep();
+          while (!signal.aborted) {
+            yield runStep();
+          }
         })()) {
-          if (stepResult?.kind === "break") break;
+          if (stepResult?.kind === "break") {
+            break;
+          }
         }
       }
     },

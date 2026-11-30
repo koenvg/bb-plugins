@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { useBbNavigate, type BbNavigate } from "@get-bb/plugin-sdk/app";
+import { useBbNavigate } from "@get-bb/plugin-sdk/app";
+import type { BbNavigate } from "@get-bb/plugin-sdk/app";
 
 export type PanelIntent = "new-task" | "help" | "switch-project";
 
@@ -27,7 +28,9 @@ export function sendPanelIntent(intent: PanelIntent): void {
     return;
   }
   const navigate = currentNavigator();
-  if (navigate === undefined) return;
+  if (navigate === undefined) {
+    return;
+  }
   pendingIntent = intent;
   navigate.toPluginPanel("tasks");
 }
@@ -51,7 +54,9 @@ export function usePanelIntents(listener: IntentListener): void {
       listener(intent);
     }
     return () => {
-      if (intentListener === listener) intentListener = null;
+      if (intentListener === listener) {
+        intentListener = null;
+      }
     };
   }, [listener]);
 }

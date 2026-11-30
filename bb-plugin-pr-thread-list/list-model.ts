@@ -4,7 +4,8 @@ import type {
   PluginSidebarThread,
 } from "@get-bb/plugin-sdk/app";
 import { isActive, isBusy, needsAttention } from "./row-cues";
-import { pullsTreeToAttention, type AttentionTab, type Tab } from "./tabs";
+import { pullsTreeToAttention } from "./tabs";
+import type { AttentionTab, Tab } from "./tabs";
 import type { PrSummary } from "./pr-insight";
 
 export type Organization = "project" | "machine" | "section";
@@ -73,13 +74,23 @@ export type ListItem =
 function compare(a: PluginSidebarThread, b: PluginSidebarThread, options: ListOptions): number {
   if (a.isPinned && b.isPinned) {
     if (a.pinSortKey !== null || b.pinSortKey !== null) {
-      if (a.pinSortKey === null) return 1;
-      if (b.pinSortKey === null) return -1;
-      if (a.pinSortKey !== b.pinSortKey) return a.pinSortKey.localeCompare(b.pinSortKey);
+      if (a.pinSortKey === null) {
+        return 1;
+      }
+      if (b.pinSortKey === null) {
+        return -1;
+      }
+      if (a.pinSortKey !== b.pinSortKey) {
+        return a.pinSortKey.localeCompare(b.pinSortKey);
+      }
     }
-    if (a.pinnedAt !== b.pinnedAt) return (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0);
+    if (a.pinnedAt !== b.pinnedAt) {
+      return (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0);
+    }
   }
-  if (options.sort === "updated" && isBusy(a) !== isBusy(b)) return isBusy(a) ? -1 : 1;
+  if (options.sort === "updated" && isBusy(a) !== isBusy(b)) {
+    return isBusy(a) ? -1 : 1;
+  }
   const value =
     options.sort === "title"
       ? a.displayTitle.localeCompare(b.displayTitle)
@@ -101,7 +112,9 @@ export function buildForest(threads: readonly PluginSidebarThread[]): Forest {
   const parents = new Map<string, PluginSidebarThread>();
   for (const thread of shown) {
     const parent = thread.parentThreadId ? byId.get(thread.parentThreadId) : undefined;
-    if (parent && parent !== thread) parents.set(thread.id, parent);
+    if (parent && parent !== thread) {
+      parents.set(thread.id, parent);
+    }
   }
   const roots = new Map<string, PluginSidebarThread>();
   for (const thread of shown) {
@@ -127,7 +140,9 @@ export function buildForest(threads: readonly PluginSidebarThread[]): Forest {
       }
       cursor = parent;
     }
-    for (const node of path) roots.set(node.id, root);
+    for (const node of path) {
+      roots.set(node.id, root);
+    }
   }
   const children = new Map<string, PluginSidebarThread[]>();
   for (const [id, parent] of parents) {
@@ -137,7 +152,9 @@ export function buildForest(threads: readonly PluginSidebarThread[]): Forest {
       children.set(parent.id, siblings);
     }
     const child = byId.get(id);
-    if (child) siblings.push(child);
+    if (child) {
+      siblings.push(child);
+    }
   }
   return {
     parentOf: (thread) => parents.get(thread.id),
@@ -184,12 +201,19 @@ function tabOfTree(
   isMember: (thread: PluginSidebarThread) => boolean,
   pullRequests: ReadonlyMap<string, PrSummary | null>,
 ): AttentionTab {
-  if (members.some((t) => needsAttention(t) || t.isUnread)) return "attention";
-  if (members.some(isActive)) return "inflight";
+  if (members.some((t) => needsAttention(t) || t.isUnread)) {
+    return "attention";
+  }
+  if (members.some(isActive)) {
+    return "inflight";
+  }
   // No eligible work or direct attention remains; apply the existing idle/PR rules.
   const isTopMember = (t: PluginSidebarThread) => {
-    for (let parent = forest.parentOf(t); parent; parent = forest.parentOf(parent))
-      if (isMember(parent)) return false;
+    for (let parent = forest.parentOf(t); parent; parent = forest.parentOf(parent)) {
+      if (isMember(parent)) {
+        return false;
+      }
+    }
     return true;
   };
   return members.some((t) =>
@@ -213,7 +237,9 @@ export function naturalTreePlacements(
       rootId: tree.root.id,
       tab: tabOfTree(tree, forest, isMember, pullRequests),
     };
-    for (const member of tree.members) placements.set(member.id, placement);
+    for (const member of tree.members) {
+      placements.set(member.id, placement);
+    }
   }
   return placements;
 }
@@ -243,16 +269,22 @@ export function visibleItems(
     root: PluginSidebarThread,
     members: readonly PluginSidebarThread[],
   ): GroupScope => {
-    if (tab === "all" && members.some(needsAttention)) return { kind: "attention" };
-    if (root.isPinned) return { kind: "pinned" };
-    if (options.mode === "section")
+    if (tab === "all" && members.some(needsAttention)) {
+      return { kind: "attention" };
+    }
+    if (root.isPinned) {
+      return { kind: "pinned" };
+    }
+    if (options.mode === "section") {
       return root.sectionId && sectionNames.has(root.sectionId)
         ? { kind: "section", sectionId: root.sectionId }
         : { kind: "threads" };
-    if (options.mode === "machine")
+    }
+    if (options.mode === "machine") {
       return root.host
         ? { kind: "machine", hostId: root.host.id, name: root.host.name }
         : { kind: "threads" };
+    }
     return projectNames.has(root.projectId)
       ? { kind: "project", projectId: root.projectId }
       : { kind: "threads" };
@@ -290,30 +322,39 @@ export function visibleItems(
       groups.set(key, group);
     }
     group.roots.push(root);
-    for (const id of rows) group.rows.add(id);
+    for (const id of rows) {
+      group.rows.add(id);
+    }
     group.count += members.length;
   };
   const sectionOrder = new Map(sections.map((section, index) => [section.id, index]));
-  if (options.mode === "section")
+  if (options.mode === "section") {
     for (const section of sections) {
       const scope: GroupScope = { kind: "section", sectionId: section.id };
       groups.set(groupKey(scope), { scope, roots: [], rows: new Set(), count: 0 });
     }
+  }
   for (const tree of collectTrees(forest, threads.filter(isMember))) {
     const effectiveTab =
       heldTree?.rootId === tree.root.id
         ? heldTree.tab
         : tabOfTree(tree, forest, isMember, pullRequests);
-    if (tab !== "all" && effectiveTab !== tab) continue;
+    if (tab !== "all" && effectiveTab !== tab) {
+      continue;
+    }
     add(scopeOf(tree.root, tree.members), tree);
   }
-  for (const tree of collectTrees(forest, threads.filter(isSnoozedMember)))
+  for (const tree of collectTrees(forest, threads.filter(isSnoozedMember))) {
     add({ kind: "snoozed" }, tree);
+  }
   const rank = (scope: GroupScope) => GROUP_RANKS[scope.kind];
   const groupOrder = [...groups.values()].sort(({ scope: a }, { scope: b }) => {
-    if (rank(a) !== rank(b)) return rank(a) - rank(b);
-    if (a.kind === "section" && b.kind === "section")
+    if (rank(a) !== rank(b)) {
+      return rank(a) - rank(b);
+    }
+    if (a.kind === "section" && b.kind === "section") {
       return (sectionOrder.get(a.sectionId) ?? 0) - (sectionOrder.get(b.sectionId) ?? 0);
+    }
     return labelOf(a).localeCompare(labelOf(b));
   });
   const result: ListItem[] = [];
@@ -321,7 +362,9 @@ export function visibleItems(
     const key = groupKey(scope);
     const collapsed = options.collapsedGroups.includes(key);
     result.push({ kind: "group", id: key, scope, label: labelOf(scope), count, collapsed });
-    if (collapsed) continue;
+    if (collapsed) {
+      continue;
+    }
     const append = (thread: PluginSidebarThread, depth: number): void => {
       const descendants = forest.childrenOf(thread).filter((child) => rows.has(child.id));
       const folded = options.collapsedThreads.includes(thread.id);
@@ -334,11 +377,15 @@ export function visibleItems(
         collapsed: folded,
         context: !(scope.kind === "snoozed" ? isSnoozedMember : isMember)(thread),
       });
-      if (!folded)
-        for (const child of descendants.sort((a, b) => compare(a, b, options)))
+      if (!folded) {
+        for (const child of descendants.sort((a, b) => compare(a, b, options))) {
           append(child, depth + 1);
+        }
+      }
     };
-    for (const root of roots.sort((a, b) => compare(a, b, options))) append(root, 0);
+    for (const root of roots.sort((a, b) => compare(a, b, options))) {
+      append(root, 0);
+    }
   }
   return result;
 }

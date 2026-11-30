@@ -1,6 +1,7 @@
 import { retainCapture } from "./capture-history.js";
 import { fitViewState } from "./view-budget.js";
-import { parseViewState, type ViewState, type ViewRow } from "./subagents-contract.js";
+import { parseViewState } from "./subagents-contract.js";
+import type { ViewState, ViewRow } from "./subagents-contract.js";
 /** Newest first. Previous attribution is local to one mounted thread reader. */
 export function restoreViewHistory(
   values: readonly unknown[],
@@ -11,9 +12,11 @@ export function restoreViewHistory(
     .map(parseViewState)
     .filter((s): s is ViewState => !!s);
   const latest = states[0];
-  if (!latest) return;
+  if (!latest) {
+    return;
+  }
   const rows = new Map<string, ViewRow>();
-  for (const state of states)
+  for (const state of states) {
     for (const original of state.rows) {
       const previous = rows.get(original.id);
       if (!previous) {
@@ -29,13 +32,17 @@ export function restoreViewHistory(
         );
       }
     }
+  }
   // Replay captures in live-store order; row identity and ordering remain newest first.
-  for (const state of [...states].reverse())
+  for (const state of [...states].reverse()) {
     for (const original of state.rows) {
       const row = rows.get(original.id);
-      if (!row) throw new Error(`Missing archived row ${original.id}`);
+      if (!row) {
+        throw new Error(`Missing archived row ${original.id}`);
+      }
       row.capture = retainCapture(original.capture, row.capture);
     }
+  }
   const previousRows = new Map(previous?.rows.map((row) => [row.id, row]));
   for (const row of rows.values()) {
     const prior = previousRows.get(row.id);
@@ -44,8 +51,9 @@ export function restoreViewHistory(
       prior?.capture?.task === undefined ||
       prior.sessionId !== row.sessionId ||
       prior.runId !== row.runId
-    )
+    ) {
       continue;
+    }
     row.capture = {
       ...(row.capture ?? { status: "not-captured", capturedAt: prior.capture.capturedAt }),
       task: prior.capture.task,

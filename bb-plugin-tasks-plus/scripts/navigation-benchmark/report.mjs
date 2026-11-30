@@ -1,26 +1,33 @@
 export function summarize(run) {
-  if (run.mode !== "latency") throw new Error("Profile runs are not final latency evidence.");
+  if (run.mode !== "latency") {
+    throw new Error("Profile runs are not final latency evidence.");
+  }
   const groups = Object.fromEntries(["warm", "cold", "failed", "save-pending"].map((k) => [k, []]));
   for (const sample of run.samples) {
-    if (!groups[sample.classification]) throw new Error("Unknown sample classification.");
+    if (!groups[sample.classification]) {
+      throw new Error("Unknown sample classification.");
+    }
     if (
       sample.status === "presented" &&
       (sample.rowKey !== sample.key || sample.detailKey !== sample.key)
-    )
+    ) {
       throw new Error("Task identity mismatch.");
+    }
     if (
       !Number.isFinite(sample.latencyMs) ||
       sample.latencyMs < 0 ||
       !Number.isFinite(sample.blankMs) ||
       sample.blankMs < 0
-    )
+    ) {
       throw new Error("Invalid sample timing.");
+    }
     groups[sample.classification].push(sample);
   }
-  if (groups.warm.length < 30 || groups.warm.some((s) => s.status !== "presented"))
+  if (groups.warm.length < 30 || groups.warm.some((s) => s.status !== "presented")) {
     throw new Error(
       "Need at least 30 warm movements and no failed warm samples. Preserve failures in the raw run.",
     );
+  }
   const values = groups.warm.map((s) => s.latencyMs).sort((a, b) => a - b);
   const n = values.length;
   return {

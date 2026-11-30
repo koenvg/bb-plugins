@@ -44,7 +44,9 @@ export function useLiveRpc<T>(
           return;
         })
         .catch(() => {
-          if (current && thisLoad === latestLoad) setLoadStatus({ status: "error", generation });
+          if (current && thisLoad === latestLoad) {
+            setLoadStatus({ status: "error", generation });
+          }
         });
     };
     reload.current = load;

@@ -4,12 +4,15 @@ import * as fs from "node:fs/promises";
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runLocalHarness } from "./local-lifecycle.mjs";
+
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(join(here, "../../package.json"));
 const { chromium } = require("@playwright/test");
 const output = resolve(process.argv[2]);
 const profile = process.argv[3] === "profile";
-if (!process.argv[2]) throw new Error("Usage: node home-measure.mjs NEW_OUTPUT_DIR [profile]");
+if (!process.argv[2]) {
+  throw new Error("Usage: node home-measure.mjs NEW_OUTPUT_DIR [profile]");
+}
 await runLocalHarness({
   output,
   phase: "home",
@@ -30,7 +33,9 @@ await runLocalHarness({
     server.stderr.on("data", (data) => {
       log += data;
     });
-    let browser, page, cdp;
+    let browser;
+    let page;
+    let cdp;
     try {
       const origin = await (() => {
         const { promise, resolve, reject } = Promise.withResolvers();
@@ -80,8 +85,9 @@ await runLocalHarness({
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(origin);
       await page.waitForSelector('[data-task-key="BENCH-11"]');
-      if (!(await page.locator(".task-list-columns").isVisible()))
+      if (!(await page.locator(".task-list-columns").isVisible())) {
         throw new Error("Wide HOME LIST columns required");
+      }
       await fs.writeFile(
         join(output, "browser.json"),
         JSON.stringify(
@@ -107,7 +113,7 @@ await runLocalHarness({
           const method = String(args[0]).split("/").at(-1);
           const call = { method, start: performance.now(), end: null, ok: false };
           b.calls.push(call);
-          b.pending++;
+          b.pending += 1;
           try {
             const response = await original(...args);
             const copy = await response.clone().json();
@@ -115,7 +121,7 @@ await runLocalHarness({
             return response;
           } finally {
             call.end = performance.now();
-            b.pending--;
+            b.pending -= 1;
           }
         };
         let last;
@@ -135,7 +141,9 @@ await runLocalHarness({
                     ?.closest("section")
                     ?.querySelector("[data-status-group-header]")
                     ?.getAttribute("data-status-group-header") === s.status;
-            if (matches && !s.visual) s.visual = performance.now();
+            if (matches && !s.visual) {
+              s.visual = performance.now();
+            }
             const calls = b.calls.slice(s.callStart);
             const completed =
               s.kind === "switch"
@@ -147,8 +155,10 @@ await runLocalHarness({
                 : calls.some((c) => c.method === "updateTask" && c.end && c.ok) &&
                   calls.some((c) => c.method === "listTasks" && c.end && c.ok);
             if (matches && completed && b.pending === 0) {
-              if (!s.complete) s.complete = performance.now();
-              s.settledFrames++;
+              if (!s.complete) {
+                s.complete = performance.now();
+              }
+              s.settledFrames += 1;
               if (s.settledFrames >= 3) {
                 s.end = performance.now();
                 s.calls = calls;
@@ -159,7 +169,9 @@ await runLocalHarness({
                 b.samples.push(s);
                 b.active = null;
               }
-            } else s.settledFrames = 0;
+            } else {
+              s.settledFrames = 0;
+            }
             if (performance.now() - s.start > 10000) {
               s.error = "timeout";
               b.samples.push(s);
@@ -170,7 +182,9 @@ await runLocalHarness({
         };
         requestAnimationFrame(frame);
         b.arm = (spec) => {
-          if (b.active) throw new Error("Previous interaction unfinished");
+          if (b.active) {
+            throw new Error("Previous interaction unfinished");
+          }
           b.active = {
             ...spec,
             start: null,
@@ -202,10 +216,14 @@ await runLocalHarness({
         })(),
       );
       await fs.writeFile(output + "/idle.json", JSON.stringify(idle));
-      if (idle.length < 100 || [...idle].sort((a, b) => a - b)[Math.floor(idle.length * 0.95)] > 20)
+      if (
+        idle.length < 100 ||
+        [...idle].sort((a, b) => a - b)[Math.floor(idle.length * 0.95)] > 20
+      ) {
         throw new Error(
           `Invalid idle cadence. ${idle.length} frames in 2500ms. See ${output}/idle.json`,
         );
+      }
       if (profile) {
         await cdp.send("Profiler.enable");
         await cdp.send("Profiler.start");
@@ -216,12 +234,16 @@ await runLocalHarness({
       }
       await Array.fromAsync(
         (function* () {
-          for (let run = 0; run < (profile ? 1 : 5); run++) yield run;
+          for (let run = 0; run < (profile ? 1 : 5); run += 1) {
+            yield run;
+          }
         })(),
         async (run) => {
           await Array.fromAsync(
             (function* () {
-              for (let i = 0; i < (profile ? 12 : 32); i++) yield i;
+              for (let i = 0; i < (profile ? 12 : 32); i += 1) {
+                yield i;
+              }
             })(),
             async (i) => {
               const key = i % 2 === 0 ? "BENCH-26" : "BENCH-21";
@@ -236,20 +258,24 @@ await runLocalHarness({
               });
               await page.keyboard.press(i % 2 === 0 ? "ArrowDown" : "ArrowUp");
               await page.waitForFunction(() => !window.bench.active);
-              if (await page.evaluate(() => Boolean(window.bench.samples.at(-1)?.error)))
+              if (await page.evaluate(() => Boolean(window.bench.samples.at(-1)?.error))) {
                 throw new Error("Interaction timeout");
+              }
               if (
                 !(await page.evaluate((key) => {
                   const state = window.lab.read();
                   return state.rendered && state.detailKey === key;
                 }, key))
-              )
+              ) {
                 throw new Error("Full selected ticket mismatch");
+              }
             },
           );
           await Array.fromAsync(
             (function* () {
-              for (let i = 0; i < (profile ? 12 : 32); i++) yield i;
+              for (let i = 0; i < (profile ? 12 : 32); i += 1) {
+                yield i;
+              }
             })(),
             async (i) => {
               await page.click('[data-task-key="BENCH-11"] button[aria-label^="Change status"]');
@@ -268,8 +294,9 @@ await runLocalHarness({
                 })
                 .click();
               await page.waitForFunction(() => !window.bench.active);
-              if (await page.evaluate(() => Boolean(window.bench.samples.at(-1)?.error)))
+              if (await page.evaluate(() => Boolean(window.bench.samples.at(-1)?.error))) {
                 throw new Error("Interaction timeout");
+              }
             },
           );
           const raw = await page.evaluate(() => ({
@@ -315,12 +342,18 @@ await runLocalHarness({
           const runStep = async () => {
             const chunk = await cdp.send("IO.read", { handle: stream });
             trace += chunk.data;
-            if (chunk.eof) return { kind: "break" };
+            if (chunk.eof) {
+              return { kind: "break" };
+            }
           };
           for await (const stepResult of (async function* () {
-            while (true) yield runStep();
+            while (true) {
+              yield runStep();
+            }
           })()) {
-            if (stepResult?.kind === "break") break;
+            if (stepResult?.kind === "break") {
+              break;
+            }
           }
         }
         await cdp.send("IO.close", { handle: stream });
@@ -328,7 +361,9 @@ await runLocalHarness({
       }
       await page.screenshot({ path: join(output, "fixture.png") });
       await fs.writeFile(join(output, "errors.json"), JSON.stringify({ errors, blocked }));
-      if (errors.length || blocked.length) throw new Error("Browser errors/network");
+      if (errors.length || blocked.length) {
+        throw new Error("Browser errors/network");
+      }
     } finally {
       await capture(
         "partial.json",

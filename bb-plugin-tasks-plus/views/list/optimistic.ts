@@ -25,7 +25,9 @@ function sameIds(
 ): boolean {
   const left = a ?? [];
   const right = b ?? [];
-  if (left.length !== right.length) return false;
+  if (left.length !== right.length) {
+    return false;
+  }
   const set = new Set(right);
   return left.every((id) => set.has(id));
 }
@@ -35,12 +37,16 @@ function hasFields(edit: TaskEdit): boolean {
 }
 
 function fieldSettled(task: Task, field: EditField, edit: TaskEdit): boolean {
-  if (field === "labelIds") return sameIds(edit.labelIds, task.labelIds);
+  if (field === "labelIds") {
+    return sameIds(edit.labelIds, task.labelIds);
+  }
   return task[field] === edit[field];
 }
 
 export function applyEdit(task: Task, edit: TaskEdit | undefined): Task {
-  if (edit === undefined || !hasFields(edit)) return task;
+  if (edit === undefined || !hasFields(edit)) {
+    return task;
+  }
   return {
     ...task,
     ...(edit.status !== undefined ? { status: edit.status } : {}),
@@ -52,7 +58,9 @@ export function applyEdit(task: Task, edit: TaskEdit | undefined): Task {
 }
 
 export function editedTasks(serverTasks: readonly Task[], entries: TaskEntries): Task[] {
-  if (entries.size === 0) return [...serverTasks];
+  if (entries.size === 0) {
+    return [...serverTasks];
+  }
   const tasks = serverTasks.map((task) => applyEdit(task, entries.get(task.id)?.edit));
   const placement = new Map<string, number>();
   for (const task of serverTasks) {
@@ -65,15 +73,23 @@ export function editedTasks(serverTasks: readonly Task[], entries: TaskEntries):
       placement.set(task.id, edit.position);
     }
   }
-  if (placement.size === 0) return tasks;
+  if (placement.size === 0) {
+    return tasks;
+  }
   // Match the list query's Manual order, including All projects. Do not mutate
   // task positions or send predicted ordering back to the server.
   return tasks.sort((a, b) => {
-    if (a.projectId !== b.projectId) return a.projectId < b.projectId ? -1 : 1;
-    if (a.status !== b.status) return a.status < b.status ? -1 : 1;
+    if (a.projectId !== b.projectId) {
+      return a.projectId < b.projectId ? -1 : 1;
+    }
+    if (a.status !== b.status) {
+      return a.status < b.status ? -1 : 1;
+    }
     const left = placement.get(a.id) ?? a.position;
     const right = placement.get(b.id) ?? b.position;
-    if (left !== right) return left < right ? -1 : 1;
+    if (left !== right) {
+      return left < right ? -1 : 1;
+    }
     if (left === Infinity) {
       return (entries.get(a.id)?.gens.status ?? 0) - (entries.get(b.id)?.gens.status ?? 0);
     }
@@ -119,7 +135,9 @@ export function beginEdit(
     delete gens.position;
   }
   for (const field of EDIT_FIELDS) {
-    if (patch[field] !== undefined) gens[field] = gen;
+    if (patch[field] !== undefined) {
+      gens[field] = gen;
+    }
   }
   const next = new Map(entries);
   next.set(taskId, { edit, gens, inFlight: (prev?.inFlight ?? 0) + 1 });
@@ -134,8 +152,11 @@ function finalize(
   inFlight: number,
 ): TaskEntries {
   const next = new Map(entries);
-  if (!hasFields(edit) && inFlight <= 0) next.delete(taskId);
-  else next.set(taskId, { edit, gens, inFlight: Math.max(0, inFlight) });
+  if (!hasFields(edit) && inFlight <= 0) {
+    next.delete(taskId);
+  } else {
+    next.set(taskId, { edit, gens, inFlight: Math.max(0, inFlight) });
+  }
   return next;
 }
 
@@ -147,7 +168,9 @@ export function settleSuccess(
   serverTask: Task,
 ): TaskEntries {
   const prev = entries.get(taskId);
-  if (prev === undefined) return entries;
+  if (prev === undefined) {
+    return entries;
+  }
   const { edit, gens } = makeEntry(prev);
   if (patch.status !== undefined && gens.status === gen) {
     edit.position = serverTask.position;
@@ -163,7 +186,9 @@ export function settleFailure(
   gen: number,
 ): TaskEntries {
   const prev = entries.get(taskId);
-  if (prev === undefined) return entries;
+  if (prev === undefined) {
+    return entries;
+  }
   const { edit, gens } = makeEntry(prev);
   for (const field of EDIT_FIELDS) {
     if (patch[field] !== undefined && gens[field] === gen) {
@@ -175,11 +200,17 @@ export function settleFailure(
 }
 
 function sameEntry(a: TaskEntry, b: TaskEntry): boolean {
-  if (a.inFlight !== b.inFlight) return false;
+  if (a.inFlight !== b.inFlight) {
+    return false;
+  }
   for (const field of EDIT_FIELDS) {
-    if (a.gens[field] !== b.gens[field]) return false;
+    if (a.gens[field] !== b.gens[field]) {
+      return false;
+    }
     if (field === "labelIds") {
-      if (!sameIds(a.edit.labelIds, b.edit.labelIds)) return false;
+      if (!sameIds(a.edit.labelIds, b.edit.labelIds)) {
+        return false;
+      }
     } else if (a.edit[field] !== b.edit[field]) {
       return false;
     }
@@ -188,26 +219,36 @@ function sameEntry(a: TaskEntry, b: TaskEntry): boolean {
 }
 
 function sameEntries(a: TaskEntries, b: TaskEntries): boolean {
-  if (a.size !== b.size) return false;
+  if (a.size !== b.size) {
+    return false;
+  }
   for (const [id, entryA] of a) {
     const entryB = b.get(id);
-    if (entryB === undefined || !sameEntry(entryA, entryB)) return false;
+    if (entryB === undefined || !sameEntry(entryA, entryB)) {
+      return false;
+    }
   }
   return true;
 }
 
 export function reconcileEntries(entries: TaskEntries, tasks: readonly Task[]): TaskEntries {
-  if (entries.size === 0) return entries;
+  if (entries.size === 0) {
+    return entries;
+  }
   const byId = new Map(tasks.map((task) => [task.id, task]));
   const next = new Map<string, TaskEntry>();
   for (const [id, entry] of entries) {
     const task = byId.get(id);
-    if (task === undefined) continue;
+    if (task === undefined) {
+      continue;
+    }
     const edit: TaskEdit = {};
     const gens: Partial<Record<EditField, number>> = {};
     for (const field of EDIT_FIELDS) {
       const value = entry.edit[field];
-      if (value === undefined || fieldSettled(task, field, entry.edit)) continue;
+      if (value === undefined || fieldSettled(task, field, entry.edit)) {
+        continue;
+      }
       Object.assign(edit, { [field]: value });
       gens[field] = entry.gens[field];
     }
@@ -221,7 +262,9 @@ export function reconcileEntries(entries: TaskEntries, tasks: readonly Task[]): 
 export function pendingIds(entries: TaskEntries): ReadonlySet<string> {
   const ids = new Set<string>();
   for (const [id, entry] of entries) {
-    if (entry.inFlight > 0) ids.add(id);
+    if (entry.inFlight > 0) {
+      ids.add(id);
+    }
   }
   return ids;
 }

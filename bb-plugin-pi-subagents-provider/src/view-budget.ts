@@ -1,4 +1,5 @@
-import { boundedValue, VIEW_BYTES, type Capture, type ViewState } from "./subagents-contract.js";
+import { boundedValue, VIEW_BYTES } from "./subagents-contract.js";
+import type { Capture, ViewState } from "./subagents-contract.js";
 
 function clip(text: string, limit: number, tail = false): string {
   const points = Array.from(text);
@@ -46,13 +47,21 @@ export function fitViewState(candidate: ViewState): ViewState {
   const state = structuredClone(candidate);
   function evict() {
     state.rows.pop();
-    state.omitted++;
+    state.omitted += 1;
     const ids = new Set(state.rows.map((row) => row.id));
-    for (const row of state.rows) if (row.parentId && !ids.has(row.parentId)) delete row.parentId;
+    for (const row of state.rows) {
+      if (row.parentId && !ids.has(row.parentId)) {
+        delete row.parentId;
+      }
+    }
   }
-  while (state.rows.length > 128) evict();
+  while (state.rows.length > 128) {
+    evict();
+  }
   const fits = () => boundedValue(state, VIEW_BYTES);
-  if (fits()) return state;
+  if (fits()) {
+    return state;
+  }
   for (const [task, output, messages, text] of [
     [512, 2048, 4, 256],
     [256, 1024, 2, 256],
@@ -61,10 +70,17 @@ export function fitViewState(candidate: ViewState): ViewState {
     [64, 256, 0, 0],
     [32, 64, 0, 0],
   ] as const) {
-    for (const row of state.rows)
-      if (row.capture) compact(row.capture, task, output, messages, text);
-    if (fits()) return state;
+    for (const row of state.rows) {
+      if (row.capture) {
+        compact(row.capture, task, output, messages, text);
+      }
+    }
+    if (fits()) {
+      return state;
+    }
   }
-  while (!fits() && state.rows.length) evict();
+  while (!fits() && state.rows.length) {
+    evict();
+  }
   return state;
 }

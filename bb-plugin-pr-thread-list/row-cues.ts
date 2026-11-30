@@ -34,7 +34,9 @@ export function isSettled(thread: PluginSidebarThread): boolean {
 
 /** Keep BB's accessible status wording; survive new kinds without guessing. */
 export function describeIndicator(thread: PluginSidebarThread): string | null {
-  if (thread.indicatorLabel) return thread.indicatorLabel;
+  if (thread.indicatorLabel) {
+    return thread.indicatorLabel;
+  }
   switch (thread.indicator) {
     case "none":
       return null;
@@ -79,7 +81,7 @@ const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ?
 
 export function workItems(thread: PluginSidebarThread): WorkItem[] {
   const items: WorkItem[] = [];
-  if (thread.queuedWork === "failed")
+  if (thread.queuedWork === "failed") {
     items.push({
       key: "queued",
       icon: "AlertCircle",
@@ -87,7 +89,7 @@ export function workItems(thread: PluginSidebarThread): WorkItem[] {
       title: "Queued message failed",
       error: true,
     });
-  else if (thread.queuedWork !== "none")
+  } else if (thread.queuedWork !== "none") {
     items.push({
       key: "queued",
       icon: "Clock",
@@ -95,17 +97,21 @@ export function workItems(thread: PluginSidebarThread): WorkItem[] {
       title: "Queued message waiting",
       error: false,
     });
+  }
   const { workflows, backgroundAgents, backgroundCommands, planMode } = thread.activity;
   const counts: [string, string, number, string][] = [
     ["workflows", "Workflow", workflows, "workflow"],
     ["agents", "Bot", backgroundAgents, "background agent"],
     ["commands", "Terminal", backgroundCommands, "background command"],
   ];
-  for (const [key, icon, count, noun] of counts)
-    if (count > 0)
+  for (const [key, icon, count, noun] of counts) {
+    if (count > 0) {
       items.push({ key, icon, text: String(count), title: plural(count, noun), error: false });
-  if (planMode > 0)
+    }
+  }
+  if (planMode > 0) {
     items.push({ key: "plan", icon: "ListTodo", text: "Plan", title: "Plan mode", error: false });
+  }
   return items;
 }
 
@@ -119,8 +125,11 @@ const UNITS: [number, string][] = [
 
 export function relativeTime(at: number, now: number): string {
   const elapsed = now - at;
-  for (const [size, unit] of UNITS)
-    if (elapsed >= size) return `${Math.floor(elapsed / size)}${unit}`;
+  for (const [size, unit] of UNITS) {
+    if (elapsed >= size) {
+      return `${Math.floor(elapsed / size)}${unit}`;
+    }
+  }
   return "now";
 }
 
@@ -145,16 +154,28 @@ function baseState(thread: PluginSidebarThread, hasDraft: boolean): RowState | n
     title,
     tone,
   });
-  if (thread.hasPendingInteraction || thread.indicator === "waiting-for-input")
+  if (thread.hasPendingInteraction || thread.indicator === "waiting-for-input") {
     return state("Needs you", "Thread needs user input", "danger");
-  if (thread.indicator === "unread-error") return state("Failed", "Unread thread error", "danger");
-  if (thread.queuedWork === "failed" || thread.indicator === "queued-failed")
+  }
+  if (thread.indicator === "unread-error") {
+    return state("Failed", "Unread thread error", "danger");
+  }
+  if (thread.queuedWork === "failed" || thread.indicator === "queued-failed") {
     return state("Not sent", "Queued message failed", "danger");
+  }
   const live = LIVE_INDICATORS[thread.indicator];
-  if (live) return state(live, live, "live");
-  if (isBusy(thread)) return state("Working", `Thread ${thread.runtimeStatus}`, "live");
-  if (hasActivity(thread)) return state("Background", "Background work running", "live");
-  if (thread.indicator === "draft" || hasDraft) return state("Draft", "Unsent draft", "muted");
+  if (live) {
+    return state(live, live, "live");
+  }
+  if (isBusy(thread)) {
+    return state("Working", `Thread ${thread.runtimeStatus}`, "live");
+  }
+  if (hasActivity(thread)) {
+    return state("Background", "Background work running", "live");
+  }
+  if (thread.indicator === "draft" || hasDraft) {
+    return state("Draft", "Unsent draft", "muted");
+  }
   return null;
 }
 

@@ -19,8 +19,9 @@ declare global {
     lab: typeof lab;
   }
 }
-if (process.env.NODE_ENV !== "production" || typeof React.act !== "undefined")
+if (process.env.NODE_ENV !== "production" || typeof React.act !== "undefined") {
   throw new Error("Production React is required");
+}
 const fixture: NavigationFixture = await fetch("/fixture.json").then((response) => response.json());
 const qualification = installQualificationObservers(
   window,
@@ -36,7 +37,9 @@ const ticketRegistration = app.tabs.find(
     tab.context.kind === "nav-panel" &&
     tab.context.panelId === "tasks",
 );
-if (!panel || !ticketRegistration) throw new Error("Missing Tasks panel or Ticket registration");
+if (!panel || !ticketRegistration) {
+  throw new Error("Missing Tasks panel or Ticket registration");
+}
 const Page = panel.component;
 const Ticket = ticketRegistration.component;
 const NativeHost = ({ subPath, ticketVisible }: { subPath: string; ticketVisible: boolean }) => {
@@ -63,7 +66,9 @@ slot = createLocalHost({
       body: JSON.stringify(input),
     });
     const body = await response.json();
-    if (!body.ok) throw new Error(body.error);
+    if (!body.ok) {
+      throw new Error(body.error);
+    }
     await Array.fromAsync(
       body.signals as { channel: string; payload: unknown }[],
       ({ channel, payload }) => slot.behavior.emitRealtime(channel, payload),
@@ -116,7 +121,9 @@ const lab = {
   },
   async invalidate(key: string) {
     const task = fixture.tasks.find((task) => task.key === key);
-    if (!task) throw new Error(`Unknown fixture task ${key}`);
+    if (!task) {
+      throw new Error(`Unknown fixture task ${key}`);
+    }
     qualification.ledger.invalidate("owned-invalidation", "tasks:changed");
     await slot.behavior.emitRealtime("tasks:changed", {
       taskId: task.id,

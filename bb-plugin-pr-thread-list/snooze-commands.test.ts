@@ -2,7 +2,8 @@ import { fail as missingValue } from "node:assert/strict";
 import { experimental_makePanelController } from "@get-bb/plugin-sdk/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PluginCommandContext, PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { createSnoozeClient, type SnoozeSnapshot } from "./snooze-client";
+import { createSnoozeClient } from "./snooze-client";
+import type { SnoozeSnapshot } from "./snooze-client";
 import { snoozeCommands } from "./snooze-commands";
 import { thread, snoozeSnapshot } from "./fixtures";
 
@@ -50,7 +51,9 @@ describe("command registration and availability", () => {
       { id: "snooze-next-week", title: "Threads: Snooze until next week" },
       { id: "wake-now", title: "Threads: Wake now" },
     ]);
-    for (const command of commands) expect(command).not.toHaveProperty("defaultShortcut");
+    for (const command of commands) {
+      expect(command).not.toHaveProperty("defaultShortcut");
+    }
   });
   it.each<Partial<PluginSidebarThread>>([
     {},

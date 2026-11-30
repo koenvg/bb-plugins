@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
 import {
   definePluginApp,
   experimental_Icon as Icon,
@@ -10,45 +11,39 @@ import {
   useSidebarThreadDraft,
   useSidebarThreadRowStatus,
   useSidebarThreadShortcut,
-  type PluginBrowserBbSdk,
-  type PluginSidebarSection,
-  type PluginSidebarThread,
-  type PluginSidebarThreadRowStatus,
-  type PluginThreadListProps,
-  type ExperimentalProviderIconProps,
 } from "@get-bb/plugin-sdk/app";
-import { NameDialog, type NameRequest } from "./name-dialog";
+import type {
+  PluginBrowserBbSdk,
+  PluginSidebarSection,
+  PluginSidebarThread,
+  PluginSidebarThreadRowStatus,
+  PluginThreadListProps,
+  ExperimentalProviderIconProps,
+} from "@get-bb/plugin-sdk/app";
+import { NameDialog } from "./name-dialog";
+import type { NameRequest } from "./name-dialog";
 import { useThreadListActions, useThreadListNavigation } from "./sidebar-actions";
 import {
   cancelPrPanelRequest,
   requestPrPanel,
 } from "../bb-plugin-github-insight/pr-panel-navigation";
-import { ActionMenu, FOCUS_RING, TOOL_BUTTON, type MenuItem } from "./action-menu";
+import { ActionMenu, FOCUS_RING, TOOL_BUTTON } from "./action-menu";
+import type { MenuItem } from "./action-menu";
 import { groupMenuItems, newThreadScope, snoozeMenuItems, threadMenuItems } from "./thread-actions";
 import { projectBadge } from "./project-badge";
 import { Tip } from "./tip";
 import { PrBadgeView } from "./pr-badge";
-import { readSummary, type PrSummary } from "./pr-insight";
+import { readSummary } from "./pr-insight";
+import type { PrSummary } from "./pr-insight";
 import { useSummaries } from "./use-summaries";
-import {
-  createSnoozeClient,
-  SnoozeOwner,
-  useSnoozeControls,
-  type SnoozeClient,
-} from "./snooze-client";
+import { createSnoozeClient, SnoozeOwner, useSnoozeControls } from "./snooze-client";
+import type { SnoozeClient } from "./snooze-client";
 import { snoozeCommands } from "./snooze-commands";
-import { wakeLabel, wakeTitle, type SnoozeControls } from "./snooze-model";
+import { wakeLabel, wakeTitle } from "./snooze-model";
+import type { SnoozeControls } from "./snooze-model";
 import { useNow } from "./use-now";
-import {
-  buildForest,
-  visibleItems,
-  naturalTreePlacements,
-  type TreePlacement,
-  type Lifecycle,
-  type ListItem,
-  type ListOptions,
-  type SortField,
-} from "./list-model";
+import { buildForest, visibleItems, naturalTreePlacements } from "./list-model";
+import type { TreePlacement, Lifecycle, ListItem, ListOptions, SortField } from "./list-model";
 import type { Tab } from "./tabs";
 import { DEFAULT_PREFERENCES, readPreferences, savePreferences } from "./preferences";
 import { isSettled, needsAttention, relativeTime, rowState, workItems } from "./row-cues";
@@ -115,7 +110,7 @@ const StateOrTime = ({
   const fade =
     "transition-opacity group-focus-within/row:opacity-0 group-hover/row:opacity-0 group-has-[[aria-haspopup=menu][aria-expanded=true]]/row:opacity-0 [@media(hover:none)]:hidden";
   const timeClass = `text-[11px] tabular-nums text-muted-foreground ${fade}`;
-  if (!state && wakeAt !== undefined)
+  if (!state && wakeAt !== undefined) {
     return (
       <time
         dateTime={new Date(wakeAt).toISOString()}
@@ -125,12 +120,14 @@ const StateOrTime = ({
         {wakeLabel(wakeAt)}
       </time>
     );
-  if (!state)
+  }
+  if (!state) {
     return (
       <time dateTime={new Date(thread.updatedAt).toISOString()} className={timeClass}>
         {relativeTime(thread.updatedAt, now)}
       </time>
     );
+  }
   return (
     <span
       title={state.title}
@@ -150,7 +147,7 @@ const RowDetail = ({
   rowStatus: PluginSidebarThreadRowStatus | null;
 }) => {
   const items = workItems(thread);
-  if (rowStatus)
+  if (rowStatus) {
     items.unshift({
       key: "status",
       icon: rowStatus.icon,
@@ -158,10 +155,11 @@ const RowDetail = ({
       title: rowStatus.label,
       error: rowStatus.tone === "error",
     });
+  }
   const branch = thread.environment?.branchName;
   const cell =
     "col-start-2 row-start-2 flex min-w-0 items-center gap-2 text-[11px] text-muted-foreground";
-  if (items.length === 0)
+  if (items.length === 0) {
     return branch ? (
       <span className={`${cell} gap-1`} title={branch}>
         <Icon name="GitBranch" className="size-3 shrink-0" aria-hidden />
@@ -170,6 +168,7 @@ const RowDetail = ({
     ) : (
       <span className={cell} />
     );
+  }
   return (
     <span className={cell}>
       {items.map((item) => (
@@ -279,8 +278,9 @@ const ThreadRow = ({
               event.ctrlKey ||
               event.shiftKey ||
               event.altKey
-            )
+            ) {
               return;
+            }
             event.preventDefault();
             cancelPrPanelRequest();
             actions.open(thread.id);
@@ -417,10 +417,14 @@ const TabBar = ({
     const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: TABS.length - 1 }[
       event.key
     ];
-    if (next === undefined) return;
+    if (next === undefined) {
+      return;
+    }
     event.preventDefault();
     const target = TABS[(next + TABS.length) % TABS.length];
-    if (!target) return;
+    if (!target) {
+      return;
+    }
     onSelect(target.value);
     event.currentTarget.querySelector<HTMLButtonElement>(`[data-tab="${target.value}"]`)?.focus();
   };
@@ -535,11 +539,17 @@ function samePlacements(
   previous: ReadonlyMap<string, TreePlacement>,
   current: ReadonlyMap<string, TreePlacement>,
 ) {
-  if (previous === current) return true;
-  if (previous.size !== current.size) return false;
+  if (previous === current) {
+    return true;
+  }
+  if (previous.size !== current.size) {
+    return false;
+  }
   for (const [id, placement] of current) {
     const prior = previous.get(id);
-    if (prior?.rootId !== placement.rootId || prior.tab !== placement.tab) return false;
+    if (prior?.rootId !== placement.rootId || prior.tab !== placement.tab) {
+      return false;
+    }
   }
   return true;
 }
@@ -623,10 +633,14 @@ const ThreadList = (props: PluginThreadListProps & { snoozeClient: SnoozeClient 
   const [viewportHeight, setViewportHeight] = useState(600);
   useEffect(() => {
     const node = scroller.current;
-    if (!node) return;
+    if (!node) {
+      return;
+    }
     const measure = () => setViewportHeight(node.clientHeight || 600);
     measure();
-    if (typeof ResizeObserver === "undefined") return;
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
@@ -645,8 +659,11 @@ const ThreadList = (props: PluginThreadListProps & { snoozeClient: SnoozeClient 
     let high = items.length;
     while (low < high) {
       const mid = (low + high) >> 1;
-      if ((offsets[mid + 1] ?? Infinity) <= y) low = mid + 1;
-      else high = mid;
+      if ((offsets[mid + 1] ?? Infinity) <= y) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
     }
     return Math.min(low, Math.max(0, items.length - 1));
   };
@@ -804,7 +821,9 @@ const ThreadList = (props: PluginThreadListProps & { snoozeClient: SnoozeClient 
 
 export default definePluginApp((app) => {
   const snoozeClient = createSnoozeClient();
-  for (const command of snoozeCommands(snoozeClient)) app.commands.register(command);
+  for (const command of snoozeCommands(snoozeClient)) {
+    app.commands.register(command);
+  }
   app.slots.experimental_appOverlay({
     id: "snooze-state",
     component: () => <SnoozeOwner client={snoozeClient} />,

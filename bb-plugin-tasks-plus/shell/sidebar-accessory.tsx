@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import {
-  useRealtime,
-  useRealtimeConnectionState,
-  type ExperimentalBadge,
-} from "@get-bb/plugin-sdk/app";
+import { useRealtime, useRealtimeConnectionState } from "@get-bb/plugin-sdk/app";
+import type { ExperimentalBadge } from "@get-bb/plugin-sdk/app";
 import { useTasksRpc } from "./data.js";
 import { useCommandNavigator } from "./command-bridge.js";
 
@@ -24,9 +21,13 @@ export function useTasksBadge(): ExperimentalBadge | null {
 
   const refresh = useCallback(() => {
     const request = requestState.current;
-    if (!request.isMounted) return;
+    if (!request.isMounted) {
+      return;
+    }
     request.refreshQueued = true;
-    if (request.isRunning) return;
+    if (request.isRunning) {
+      return;
+    }
     request.isRunning = true;
 
     const readCount = async () => {
@@ -37,7 +38,9 @@ export function useTasksBadge(): ExperimentalBadge | null {
       request.refreshQueued = false;
       try {
         const { openTaskCount } = await rpcRef.current.call("sidebarOpenTaskCount");
-        if (request.isMounted) setCount(openTaskCount);
+        if (request.isMounted) {
+          setCount(openTaskCount);
+        }
       } catch {
         // Keep the last count until a later refresh succeeds.
       }
@@ -56,7 +59,9 @@ export function useTasksBadge(): ExperimentalBadge | null {
   }, []);
 
   useEffect(() => {
-    if (connectionState === "connected") refresh();
+    if (connectionState === "connected") {
+      refresh();
+    }
   }, [connectionState, refresh]);
   useRealtime("tasks:changed", refresh);
   useRealtime("projects:changed", refresh);

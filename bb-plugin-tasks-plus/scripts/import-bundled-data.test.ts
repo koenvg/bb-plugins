@@ -27,7 +27,7 @@ it.skipIf(spawnSync("sqlite3", ["--version"]).status !== 0)(
       db.exec(legacySchema);
       db.exec(`INSERT INTO projects (id, name, prefix, color, created_at)
         VALUES ('project', 'Legacy', 'LEG', 'blue', 'created')`);
-      for (let number = 1; number <= 18; number++) {
+      for (let number = 1; number <= 18; number += 1) {
         db.prepare(`INSERT INTO tasks (id, project_id, number, title, description,
           status, priority, position, created_at, updated_at)
           VALUES (?, 'project', ?, 'Retained task', ?, 'todo', 'none', ?, 'created', 'updated')`).run(

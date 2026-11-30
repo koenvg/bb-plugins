@@ -286,7 +286,9 @@ describe("remembered Tasks entry", () => {
       initial.lifecycle.unmount();
       const reopened = open();
       await reopened.findByText("ClassSpotter");
-      if (raw.includes("99")) expect(window.localStorage.getItem(storageKey)).toBe(raw);
+      if (raw.includes("99")) {
+        expect(window.localStorage.getItem(storageKey)).toBe(raw);
+      }
     },
   );
 
@@ -370,8 +372,11 @@ describe("remembered Tasks entry", () => {
       );
       rememberProject();
       refreshing = true;
-      if (mode === "manual") fireEvent.click(slot.getByRole("button", { name: "Refresh tasks" }));
-      else await slot.behavior.emitRealtime("projects:changed", {});
+      if (mode === "manual") {
+        fireEvent.click(slot.getByRole("button", { name: "Refresh tasks" }));
+      } else {
+        await slot.behavior.emitRealtime("projects:changed", {});
+      }
       slot.lifecycle.rerender(<Panel subPath="" />);
       expect(slot.getByRole("status").textContent).toBe("Loading projects…");
       expect(remembered()).toEqual({ kind: "project", projectId: project.id });

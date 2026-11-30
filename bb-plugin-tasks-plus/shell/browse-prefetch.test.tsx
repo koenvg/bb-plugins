@@ -4,7 +4,8 @@ import { act, fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makeTask, rpcInput } from "../test-fixtures.js";
 import { EMPTY_FILTERS } from "../views/list/filter-bar.js";
-import { storeListPreference, type ListPreference } from "../views/list/list-preference.js";
+import { storeListPreference } from "../views/list/list-preference.js";
+import type { ListPreference } from "../views/list/list-preference.js";
 import { storeExpandedTasks } from "../views/list/expanded-tasks.js";
 import {
   acceptNavigation,

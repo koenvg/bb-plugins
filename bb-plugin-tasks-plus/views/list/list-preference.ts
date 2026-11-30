@@ -1,11 +1,9 @@
-import {
-  TASK_PRIORITIES,
-  TASK_STATUSES,
-  type TaskPriority,
-  type TaskStatus,
-} from "../../shared/contract.js";
-import { TASK_SORTS, type TaskSort } from "../../shared/pagination.js";
-import { EMPTY_FILTERS, type DependencyFilter, type ListFilterState } from "./filter-bar.js";
+import { TASK_PRIORITIES, TASK_STATUSES } from "../../shared/contract.js";
+import type { TaskPriority, TaskStatus } from "../../shared/contract.js";
+import { TASK_SORTS } from "../../shared/pagination.js";
+import type { TaskSort } from "../../shared/pagination.js";
+import { EMPTY_FILTERS } from "./filter-bar.js";
+import type { DependencyFilter, ListFilterState } from "./filter-bar.js";
 
 export const LIST_PREFERENCE_STORAGE_KEY = "bb-tasks:list-preferences";
 export const LIST_PREFERENCE_VERSION = 1 as const;
@@ -33,8 +31,12 @@ export function listPreferenceScope(
   projectId: string | null,
   activeOnly: boolean,
 ): ListPreferenceScope {
-  if (activeOnly) return "active";
-  if (projectId !== null) return `project:${projectId}`;
+  if (activeOnly) {
+    return "active";
+  }
+  if (projectId !== null) {
+    return `project:${projectId}`;
+  }
   return "all";
 }
 
@@ -43,12 +45,18 @@ const PRIORITY_SET = new Set<string>(TASK_PRIORITIES);
 const SORT_SET = new Set<string>(TASK_SORTS);
 
 function uniqueValidValues<T extends string>(values: unknown, allowed: ReadonlySet<string>): T[] {
-  if (!Array.isArray(values)) return [];
+  if (!Array.isArray(values)) {
+    return [];
+  }
   const seen = new Set<string>();
   const result: T[] = [];
   for (const value of values) {
-    if (typeof value !== "string" || !allowed.has(value)) continue;
-    if (seen.has(value)) continue;
+    if (typeof value !== "string" || !allowed.has(value)) {
+      continue;
+    }
+    if (seen.has(value)) {
+      continue;
+    }
     seen.add(value);
     result.push(value as T);
   }
@@ -56,13 +64,19 @@ function uniqueValidValues<T extends string>(values: unknown, allowed: ReadonlyS
 }
 
 function uniqueLabelNames(values: unknown): string[] {
-  if (!Array.isArray(values)) return [];
+  if (!Array.isArray(values)) {
+    return [];
+  }
   const seen = new Set<string>();
   const result: string[] = [];
   for (const value of values) {
-    if (typeof value !== "string") continue;
+    if (typeof value !== "string") {
+      continue;
+    }
     const name = value.trim();
-    if (name.length === 0 || seen.has(name)) continue;
+    if (name.length === 0 || seen.has(name)) {
+      continue;
+    }
     seen.add(name);
     result.push(name);
   }
@@ -116,7 +130,9 @@ interface ParsedStorage {
 function readStorage(): ParsedStorage | null {
   try {
     const raw = window.localStorage.getItem(LIST_PREFERENCE_STORAGE_KEY);
-    if (raw === null) return null;
+    if (raw === null) {
+      return null;
+    }
     const parsed: unknown = JSON.parse(raw);
     if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
       return null;

@@ -145,8 +145,12 @@ describe("complete task attachment enumeration", () => {
           )
           .join("\n"),
       );
-      for (const attachment of excluded) expect(prompt).not.toContain(attachment.id);
-      for (const attachment of expected) expect(prompt).not.toContain(attachment.blobPath);
+      for (const attachment of excluded) {
+        expect(prompt).not.toContain(attachment.id);
+      }
+      for (const attachment of expected) {
+        expect(prompt).not.toContain(attachment.blobPath);
+      }
       expect(attachmentQueries(prepare)).toHaveLength(1);
       expect(attachmentQueries(prepare)[0]).not.toMatch(/blob_path|SELECT \*/i);
     } finally {

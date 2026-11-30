@@ -26,22 +26,32 @@ export function createTaskInventory<T>(
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((listener) => listener());
   function invalidate(emit = true) {
-    if (disposed) return;
+    if (disposed) {
+      return;
+    }
     epoch = readEpoch();
-    revision++;
+    revision += 1;
     pending = undefined;
     snapshot = { ...snapshot, current: false, isLoading: true, error: null };
-    if (emit) notify();
+    if (emit) {
+      notify();
+    }
   }
   function read() {
-    if (epoch !== readEpoch()) invalidate(false);
+    if (epoch !== readEpoch()) {
+      invalidate(false);
+    }
     return snapshot;
   }
   function load(): Promise<void> {
     read();
-    if (disposed || snapshot.current) return Promise.resolve();
-    if (pending) return pending;
-    const token = ++revision;
+    if (disposed || snapshot.current) {
+      return Promise.resolve();
+    }
+    if (pending) {
+      return pending;
+    }
+    const token = (revision += 1);
     const requestEpoch = epoch;
     const canPublish = () => !disposed && token === revision && requestEpoch === readEpoch();
     snapshot = { ...snapshot, isLoading: true, error: null };
@@ -69,7 +79,9 @@ export function createTaskInventory<T>(
         },
       )
       .finally(() => {
-        if (token === revision) pending = undefined;
+        if (token === revision) {
+          pending = undefined;
+        }
       });
     notify();
     return pending;
@@ -88,7 +100,7 @@ export function createTaskInventory<T>(
     },
     dispose() {
       disposed = true;
-      revision++;
+      revision += 1;
       pending = undefined;
       listeners.clear();
       snapshot = { data: undefined, error: null, isLoading: true, current: false };

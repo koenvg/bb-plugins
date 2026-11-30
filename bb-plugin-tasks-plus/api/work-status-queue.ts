@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { TaskWorkStatus } from "../shared/contract.js";
+
 type Queue = NonNullable<
   NonNullable<TaskWorkStatus["pullRequests"]["items"][number]["rich"]>["queue"]
 >;
@@ -16,8 +17,12 @@ export function normalizeQueue(value: unknown): {
   queue?: Queue;
   reason?: "unsupported_queue" | "missing_prerequisites";
 } {
-  if (value === undefined) return { reason: "missing_prerequisites" };
-  if (value === null) return {};
+  if (value === undefined) {
+    return { reason: "missing_prerequisites" };
+  }
+  if (value === null) {
+    return {};
+  }
   const parsed = schema.safeParse(value);
   const fields = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
   const state = states.includes(fields.state as (typeof states)[number])

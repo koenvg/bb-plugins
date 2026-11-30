@@ -7,7 +7,9 @@ const serialize = (fixture) => JSON.stringify(fixture, null, 2) + "\n";
 // One digest for the canonical fixture file bytes and the browser-run identity.
 export const fixtureDigest = (fixture) => digest(serialize(fixture));
 export function createFixture(owner, count = 100) {
-  if (!/^bbp60-[a-z0-9-]{3,48}$/.test(owner)) throw new Error("Use an owned bbp60- name.");
+  if (!/^bbp60-[a-z0-9-]{3,48}$/.test(owner)) {
+    throw new Error("Use an owned bbp60- name.");
+  }
   const labels = ["Documentation", "Backend", "Review"].map((name, i) => ({
     id: `${owner}-label-${i}`,
     name,
@@ -64,16 +66,23 @@ export async function writeFixture(dir, owner) {
 }
 export async function cleanupFixture(dir, owner) {
   const directory = await lstat(dir);
-  if (!directory.isDirectory()) throw new Error("Not an owned directory.");
+  if (!directory.isDirectory()) {
+    throw new Error("Not an owned directory.");
+  }
   const linkCheck = await lstat(dir);
-  if (linkCheck.isSymbolicLink()) throw new Error("Not an owned directory.");
+  if (linkCheck.isSymbolicLink()) {
+    throw new Error("Not an owned directory.");
+  }
   const names = await readdir(dir);
   names.sort();
-  if (names.join(",") !== "fixture.json,ownership.json")
+  if (names.join(",") !== "fixture.json,ownership.json") {
     throw new Error("Unexpected files; cleanup refused.");
+  }
   await Array.fromAsync(names, async (name) => {
     const file = await lstat(join(dir, name));
-    if (!file.isFile()) throw new Error("Not an owned regular file.");
+    if (!file.isFile()) {
+      throw new Error("Not an owned regular file.");
+    }
   });
   const identity = JSON.parse(await readFile(join(dir, "ownership.json"), "utf8"));
   const bytes = await readFile(join(dir, "fixture.json"));
@@ -81,8 +90,9 @@ export async function cleanupFixture(dir, owner) {
     identity.owner !== owner ||
     JSON.parse(bytes).owner !== owner ||
     identity.sha256 !== digest(bytes)
-  )
+  ) {
     throw new Error("Owner or digest changed; cleanup refused.");
+  }
   await Array.fromAsync(names, (name) => unlink(join(dir, name)));
   await rmdir(dir);
 }

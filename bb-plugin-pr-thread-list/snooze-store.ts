@@ -37,7 +37,9 @@ export function createSnoozeStore(db: Database.Database) {
   );
   const replace = db.transaction(
     (ids: readonly string[], wakeAt: number, snoozedAt: number, groupId: string) => {
-      for (const id of ids) upsert.run(id, wakeAt, snoozedAt, groupId);
+      for (const id of ids) {
+        upsert.run(id, wakeAt, snoozedAt, groupId);
+      }
     },
   );
   const remove = db.prepare<[string]>("DELETE FROM snoozes WHERE thread_id = ?");

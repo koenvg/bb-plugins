@@ -31,10 +31,14 @@ export function useBoardData(projectId: string) {
         const tasks = await listAllTasks(rpc, { projectId });
         const subProgress = new Map<string, { done: number; total: number }>();
         for (const task of tasks) {
-          if (task.parentTaskId === null) continue;
+          if (task.parentTaskId === null) {
+            continue;
+          }
           const entry = subProgress.get(task.parentTaskId) ?? { done: 0, total: 0 };
           entry.total += 1;
-          if (task.status === "done") entry.done += 1;
+          if (task.status === "done") {
+            entry.done += 1;
+          }
           subProgress.set(task.parentTaskId, entry);
         }
         return {
@@ -60,7 +64,9 @@ export function useBoardData(projectId: string) {
   const working = useTasksQuery(
     async (rpc) => {
       const byTaskId = new Map<string, TaskThread[]>();
-      if (taskIds.length === 0) return byTaskId;
+      if (taskIds.length === 0) {
+        return byTaskId;
+      }
       const active = await listAllTasks(rpc, { projectId, activeOnly: true }).then(
         (tasks) => new Set(tasks.map((task) => task.id)),
         () => new Set<string>(),
@@ -99,7 +105,9 @@ export function useBoardData(projectId: string) {
   );
   useRealtime("tasks:changed", (payload) => {
     const event = payload as Partial<TasksChangedEvent> | null;
-    if (event?.projectId === projectId && event.resource === "attachments") attachments.refresh();
+    if (event?.projectId === projectId && event.resource === "attachments") {
+      attachments.refresh();
+    }
   });
   const metaByTaskId = new Map<string, BoardCardMeta>(
     current?.tasks.map((task) => [

@@ -1,12 +1,7 @@
 import { cliCommand } from "@get-bb/plugin-sdk";
 import { tasksRpcContract } from "../shared/contract";
-import {
-  JSON_OPTION,
-  REQUIRED_PROJECT_OPTION,
-  guard,
-  groupCommand,
-  type TasksDomain,
-} from "./common";
+import { JSON_OPTION, REQUIRED_PROJECT_OPTION, guard, groupCommand } from "./common";
+import type { TasksDomain } from "./common";
 import { requiredProject, projectLabels, resolveLabel } from "./boundary";
 import { table } from "./format";
 

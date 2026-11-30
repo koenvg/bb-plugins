@@ -14,9 +14,11 @@ import {
   experimental_useAppPanel,
 } from "@get-bb/plugin-sdk/app";
 import tasksApp from "../../app.js";
-import { createLocalHost, type LocalHostOptions } from "./local-host.js";
+import { createLocalHost } from "./local-host.js";
+import type { LocalHostOptions } from "./local-host.js";
 import { createSafeTaskTransition } from "../../views/detail/safe-transition.js";
 import { createTaskEditSession } from "../../views/detail/edit-session.js";
+
 const app = collectPluginAppRegistrations(tasksApp);
 const panel = app.navPanels[0] ?? missingValue("Expected app.navPanels[0]");
 const ticketRegistration =
@@ -31,9 +33,12 @@ const hosts: ReturnType<typeof createLocalHost>[] = [];
 const containers: HTMLElement[] = [];
 afterEach(() => {
   vi.useRealTimers();
-  while (hosts.length) (hosts.pop() ?? missingValue("Expected hosts.pop()")).dispose();
-  while (containers.length)
+  while (hosts.length) {
+    (hosts.pop() ?? missingValue("Expected hosts.pop()")).dispose();
+  }
+  while (containers.length) {
     (containers.pop() ?? missingValue("Expected containers.pop()")).remove();
+  }
 });
 function setup(
   rpc: LocalHostOptions["rpc"] = (_method: string, input: unknown) =>
@@ -94,8 +99,9 @@ describe("production-mounting host boundary without test renderer", () => {
     await waitFor(() => expect(read().ticketVisible).toBe(false));
     expect(read().controller.openTab({ tab: ticketRegistration })).toBe(true);
     await waitFor(() => expect(read().ticketVisible).toBe(true));
-    for (const key of ["rpc", "context", "navigate", "controller", "mount"] as const)
+    for (const key of ["rpc", "context", "navigate", "controller", "mount"] as const) {
       expect(read()[key]).toBe(initial[key]);
+    }
     expect(read().context).toEqual({ projectId: null, threadId: null });
     expect(created).toBe(1);
     expect(destroyed).toBe(0);
@@ -199,8 +205,9 @@ describe("production-mounting host boundary without test renderer", () => {
     const input = { nested: { title: "Original" } };
     const result = await read().rpc.call("echo", input);
     expect(result).toEqual({ input });
-    if (typeof result !== "object" || result === null || !("input" in result))
+    if (typeof result !== "object" || result === null || !("input" in result)) {
       throw new Error("Missing echo payload");
+    }
     expect(result.input).not.toBe(input);
     input.nested.title = "Changed";
     expect(
@@ -244,7 +251,9 @@ describe("production-mounting host boundary without test renderer", () => {
       }, [navigation]);
       const previous = useRef(subPath);
       useLayoutEffect(() => {
-        if (previous.current === subPath) return;
+        if (previous.current === subPath) {
+          return;
+        }
         previous.current = subPath;
         try {
           void transition.request(() => accepted.push(subPath));

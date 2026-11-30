@@ -40,9 +40,12 @@ export function createProbe({
   mode = "latency",
   timeoutMs = 5000,
 }) {
-  if (!["latency", "profile"].includes(mode)) throw new Error("Unknown measurement mode.");
-  if (win.innerWidth !== 1440 || win.innerHeight !== 900)
+  if (!["latency", "profile"].includes(mode)) {
+    throw new Error("Unknown measurement mode.");
+  }
+  if (win.innerWidth !== 1440 || win.innerHeight !== 900) {
     throw new Error("Use a 1440x900 viewport.");
+  }
   const samples = [];
   const longTasks = [];
   const requests = [];
@@ -59,13 +62,15 @@ export function createProbe({
       try {
         return originalDate.apply(this, args);
       } finally {
-        dateCalls++;
+        dateCalls += 1;
         dateMs += win.performance.now() - start;
       }
     };
   }
   function collect(type, target) {
-    if (!win.PerformanceObserver?.supportedEntryTypes.includes(type)) return false;
+    if (!win.PerformanceObserver?.supportedEntryTypes.includes(type)) {
+      return false;
+    }
     const observer = new win.PerformanceObserver((list) =>
       target.push(
         ...list
@@ -102,16 +107,21 @@ export function createProbe({
     active = null;
   }
   function frame() {
-    if (disposed || !active) return;
+    if (disposed || !active) {
+      return;
+    }
     const now = win.performance.now();
     const state = read();
     if (
       win.innerWidth !== 1440 ||
       win.innerHeight !== 900 ||
       win.document?.visibilityState === "hidden"
-    )
+    ) {
       return finish("failed", state, "Viewport or page visibility changed.");
-    if (now - active.startTime > timeoutMs) return finish("failed", state, "Presentation timeout.");
+    }
+    if (now - active.startTime > timeoutMs) {
+      return finish("failed", state, "Presentation timeout.");
+    }
     if (active.readyAt !== null) {
       // The previous frame could present the matching content. Recheck identity now.
       return finish(
@@ -120,13 +130,19 @@ export function createProbe({
         match(state, active) ? null : "Identity changed before presentation.",
       );
     }
-    if (match(state, active)) active.readyAt = now;
-    if (!state.rendered || !state.visible) active.blankMs += now - active.lastFrame;
+    if (match(state, active)) {
+      active.readyAt = now;
+    }
+    if (!state.rendered || !state.visible) {
+      active.blankMs += now - active.lastFrame;
+    }
     active.lastFrame = now;
     win.requestAnimationFrame(frame);
   }
   function keydown(event) {
-    if (!armed || disposed || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+    if (!armed || disposed || !["ArrowUp", "ArrowDown"].includes(event.key)) {
+      return;
+    }
     if (
       event.repeat ||
       event.isComposing ||
@@ -137,11 +153,13 @@ export function createProbe({
       event.target?.closest?.(
         'input,textarea,[contenteditable="true"],dialog[open],[role="dialog"],[role="menu"]',
       )
-    )
+    ) {
       return;
+    }
     const state = read();
-    if (state.rowKey !== armed.fromKey)
+    if (state.rowKey !== armed.fromKey) {
       throw new Error("Origin row does not match the armed movement.");
+    }
     const startTime = win.performance.now();
     active = {
       ...armed,
@@ -159,15 +177,18 @@ export function createProbe({
   return {
     samples,
     arm(sample) {
-      if (disposed || active || armed) throw new Error("Probe disposed or movement still pending.");
+      if (disposed || active || armed) {
+        throw new Error("Probe disposed or movement still pending.");
+      }
       if (
         !["warm", "cold", "failed", "save-pending"].includes(sample.classification) ||
         !sample.key ||
         !sample.fromKey ||
         !sample.title ||
         !sample.marker
-      )
+      ) {
         throw new Error("Provide explicit classification and fixture identity.");
+      }
       armed = { ...sample };
     },
     export() {
@@ -181,8 +202,12 @@ export function createProbe({
       };
     },
     dispose() {
-      if (disposed) return;
-      if (active) finish("failed", read(), "Probe disposed during movement.");
+      if (disposed) {
+        return;
+      }
+      if (active) {
+        finish("failed", read(), "Probe disposed during movement.");
+      }
       disposed = true;
       armed = null;
       win.removeEventListener("keydown", keydown, true);
@@ -194,7 +219,9 @@ export function createProbe({
         );
         observer.disconnect();
       }
-      if (mode === "profile") Date.prototype.toLocaleDateString = originalDate;
+      if (mode === "profile") {
+        Date.prototype.toLocaleDateString = originalDate;
+      }
     },
   };
 }

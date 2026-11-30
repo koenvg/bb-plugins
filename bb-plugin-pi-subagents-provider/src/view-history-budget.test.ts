@@ -2,6 +2,7 @@ import { fail as missingValue } from "node:assert/strict";
 import { expect, it } from "vitest";
 import { restoreViewHistory } from "./view-history.js";
 import type { ViewRow, ViewState } from "./subagents-contract.js";
+
 const row = (id: string): ViewRow => ({
   id,
   runId: id,

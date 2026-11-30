@@ -156,8 +156,9 @@ function baseRpc(
       let next = applyListFilters(tasks, input);
       const labelIds = input.labelIds;
       if (Array.isArray(labelIds)) {
-        if (labelIds.length === 0) next = [];
-        else {
+        if (labelIds.length === 0) {
+          next = [];
+        } else {
           const allowed = new Set(labelIds);
           next = next.filter((item) => item.labelIds.some((id) => allowed.has(id)));
         }

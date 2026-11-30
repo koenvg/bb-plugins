@@ -13,14 +13,20 @@ export function parseCreatorSource(description: string): CreatorSource {
   const sources = description
     .split(/\r?\n/)
     .filter((line) => /^\s*Source(?: discussion)?:?\s+/i.test(line));
-  if (sources.length === 0) return { reason: "missing" };
+  if (sources.length === 0) {
+    return { reason: "missing" };
+  }
   const ids = new Set<string>();
   for (const source of sources) {
     const references = [...source.matchAll(/\bbbthread[^\s)\]<>]*/gi)];
-    if (references.length === 0) return { reason: "malformed" };
+    if (references.length === 0) {
+      return { reason: "malformed" };
+    }
     for (const reference of references) {
       const id = reference[0].replace(/^bbthread:\/\//i, "").replace(/[.,;]$/, "");
-      if (!/^thr_[a-zA-Z0-9_]+$/.test(id)) return { reason: "malformed" };
+      if (!/^thr_[a-zA-Z0-9_]+$/.test(id)) {
+        return { reason: "malformed" };
+      }
       ids.add(id);
     }
   }
@@ -41,7 +47,7 @@ function backfillCreatorThreads(db: PluginDatabase): CreatorBackfillReport {
     const source = parseCreatorSource(row.description);
     if ("threadId" in source) {
       update.run(source.threadId, row.id);
-      report.backfilled++;
+      report.backfilled += 1;
     } else {
       report.skipped.push({ taskId: row.id, reason: source.reason });
     }
@@ -486,9 +492,13 @@ export function initializeTasksSchema(db: PluginDatabase): CreatorBackfillReport
   const migrate = db.transaction(() => {
     for (const [index, sql] of MIGRATIONS.entries()) {
       const version = index + 1;
-      if (hasVersion.get(version)) continue;
+      if (hasVersion.get(version)) {
+        continue;
+      }
       db.exec(sql);
-      if (version === 13) backfill = backfillCreatorThreads(db);
+      if (version === 13) {
+        backfill = backfillCreatorThreads(db);
+      }
       recordVersion.run(version, new Date().toISOString());
     }
   });

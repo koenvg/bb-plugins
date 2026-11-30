@@ -76,7 +76,9 @@ describe("browse delayed focus and save safety", () => {
       press("o");
       await acceptNavigation(slot);
       const other = document.createElement(target === "editor" ? "input" : "button");
-      if (target === "overlay") other.setAttribute("role", "dialog");
+      if (target === "overlay") {
+        other.setAttribute("role", "dialog");
+      }
       (target === "outside" ? document.body : detail(slot)).append(other);
       other.focus();
       await act(() => Promise.try(() => loaded.resolve({ task: tasks[0] })));
@@ -99,7 +101,9 @@ describe("browse delayed focus and save safety", () => {
       detail(slot).focus();
       press("Escape");
       const other = document.createElement(owner === "outside" ? "input" : "button");
-      if (owner === "overlay") other.setAttribute("role", "dialog");
+      if (owner === "overlay") {
+        other.setAttribute("role", "dialog");
+      }
       (owner === "outside" ? document.body : detail(slot)).append(other);
       const target = owner === "editor" ? title : other;
       target.focus();
@@ -109,7 +113,9 @@ describe("browse delayed focus and save safety", () => {
       expect(active).toBe(target);
       expect(row(slot, 1).getAttribute("aria-current")).toBe("true");
       expect(slot.inspection.navigateCalls).toEqual([]);
-      if (owner === "editor") title.blur();
+      if (owner === "editor") {
+        title.blur();
+      }
       // Consumed return intent must not revive on a later render.
       await slot.behavior.emitRealtime("tasks:changed", {});
       expect(document.activeElement).not.toBe(row(slot, 1));
@@ -127,7 +133,9 @@ describe("browse delayed focus and save safety", () => {
       detail(slot).focus();
       press("Escape");
       const other = document.createElement("input");
-      if (owner === "overlay") other.setAttribute("role", "dialog");
+      if (owner === "overlay") {
+        other.setAttribute("role", "dialog");
+      }
       document.body.append(other);
       other.focus();
       await act(() => Promise.try(() => saved.resolve({ ok: true, task: tasks[0] })));
@@ -258,8 +266,9 @@ describe("browse shortcut guards and pane actions", () => {
         "m",
         "c",
         "?",
-      ])
+      ]) {
         press(key, { [modifier]: true });
+      }
       expect(slot.inspection.navigateCalls).toEqual([]);
       expect(document.activeElement).toBe(detail(slot));
       expect(slot.queryByRole("menu")).toBeNull();
@@ -283,13 +292,16 @@ describe("browse shortcut guards and pane actions", () => {
       }
       parent.append(field);
       field.focus();
-      for (const key of ["j", "k", "o", "Enter", "Escape", "[", "]", "s", "p", "l", "d", "m"])
+      for (const key of ["j", "k", "o", "Enter", "Escape", "[", "]", "s", "p", "l", "d", "m"]) {
         press(key);
+      }
       expect(slot.inspection.navigateCalls).toEqual([]);
       expect(document.activeElement).toBe(field);
       expect(slot.getByRole("textbox", { name: "Task title" })).toBe(title);
       field.remove();
-      if (kind === "rich text child") parent.remove();
+      if (kind === "rich text child") {
+        parent.remove();
+      }
     },
   );
 
@@ -302,7 +314,9 @@ describe("browse shortcut guards and pane actions", () => {
       const overlay = document.createElement("div");
       overlay.setAttribute("role", role);
       document.body.append(overlay);
-      for (const key of ["j", "Escape", "s", "m"]) press(key);
+      for (const key of ["j", "Escape", "s", "m"]) {
+        press(key);
+      }
       expect(document.activeElement).toBe(detail(slot));
       expect(slot.inspection.navigateCalls).toEqual([]);
       overlay.remove();
@@ -317,7 +331,9 @@ describe("browse shortcut guards and pane actions", () => {
     });
     await slot.findByRole("textbox", { name: "Task title" });
     row(slot, 2).focus();
-    for (const key of ["s", "p", "l", "d", "m"]) press(key);
+    for (const key of ["s", "p", "l", "d", "m"]) {
+      press(key);
+    }
     expect(slot.queryByRole("menu")).toBeNull();
     expect(document.activeElement).toBe(row(slot, 2));
     detail(slot).focus();
@@ -342,7 +358,7 @@ describe("browse shortcut guards and pane actions", () => {
     const slot = setup("all?task=TSK-1");
     await slot.findByRole("textbox", { name: "Task title" });
     row(slot, 1).focus();
-    for (let n = 0; n < 2; n++) {
+    for (let n = 0; n < 2; n += 1) {
       press("Enter");
       expect(document.activeElement).toBe(detail(slot));
       press("Escape");

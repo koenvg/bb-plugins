@@ -1,14 +1,8 @@
 import type { PluginCliContext } from "@get-bb/plugin-sdk";
-import {
-  tasksRpcContract,
-  ULID_PATTERN,
-  type Project,
-  type Folder,
-  type Task,
-  type Preset,
-  type Label,
-} from "../shared/contract";
-import { CliError, type TasksDomain } from "./common";
+import { tasksRpcContract, ULID_PATTERN } from "../shared/contract";
+import type { Project, Folder, Task, Preset, Label } from "../shared/contract";
+import { CliError } from "./common";
+import type { TasksDomain } from "./common";
 
 const TASK_KEY_PATTERN = /^([A-Z][A-Z0-9]{0,9})-(\d+)$/;
 const BB_PROJECT_ID_PATTERN = /^proj_[A-Za-z0-9_-]+$/;
@@ -94,7 +88,9 @@ async function requiredProject(
   ctx: PluginCliContext,
   address: string | undefined,
 ): Promise<Project> {
-  if (address) return resolveProject(domain, address);
+  if (address) {
+    return resolveProject(domain, address);
+  }
   const projects = ctx.projectId ? await listProjects(domain) : [];
   const linked = projects.filter((project) => project.linkedBbProjectId === ctx.projectId);
   const suggestion = linked.length === 1 ? linked[0] : undefined;
@@ -112,7 +108,9 @@ async function resolveFolder(domain: TasksDomain, address: string): Promise<Fold
   ).folders;
   const normalizedId = address.trim().toUpperCase();
   const byId = folders.find((folder) => folder.id === normalizedId);
-  if (byId) return byId;
+  if (byId) {
+    return byId;
+  }
   const byName = folders.filter(
     (folder) => folder.name.toLowerCase() === address.trim().toLowerCase(),
   );
@@ -136,14 +134,20 @@ async function resolveTask(domain: TasksDomain, address: string): Promise<Task> 
     const result = tasksRpcContract.getTask.output.parse(
       await domain.getTask(tasksRpcContract.getTask.input.parse({ taskId: normalized })),
     );
-    if (!result.task) throw taskNotFound(address);
+    if (!result.task) {
+      throw taskNotFound(address);
+    }
     return result.task;
   }
-  if (!TASK_KEY_PATTERN.test(normalized)) throw taskNotFound(address);
+  if (!TASK_KEY_PATTERN.test(normalized)) {
+    throw taskNotFound(address);
+  }
   const result = tasksRpcContract.getTaskByKey.output.parse(
     await domain.getTaskByKey(tasksRpcContract.getTaskByKey.input.parse({ taskKey: normalized })),
   );
-  if (!result.task) throw taskNotFound(address);
+  if (!result.task) {
+    throw taskNotFound(address);
+  }
   return result.task;
 }
 

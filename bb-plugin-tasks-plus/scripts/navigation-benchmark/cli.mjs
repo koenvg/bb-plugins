@@ -12,12 +12,15 @@ try {
     console.log(`Removed verified owned fixture ${path}. No tracker writes.`);
   } else if (command === "report" && path && !owner) {
     const run = JSON.parse(await readFile(path, "utf8"));
-    if (run.error) throw new Error(`Run failed: ${run.error}. Keep the raw evidence.`);
+    if (run.error) {
+      throw new Error(`Run failed: ${run.error}. Keep the raw evidence.`);
+    }
     console.log(JSON.stringify(summarize(run), null, 2));
-  } else
+  } else {
     throw new Error(
       "Usage: bun cli.mjs fixture|cleanup DIRECTORY bbp60-OWNER; bun cli.mjs report RUN.json",
     );
+  }
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

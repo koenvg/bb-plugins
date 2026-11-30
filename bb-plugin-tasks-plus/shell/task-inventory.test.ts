@@ -45,7 +45,7 @@ describe("current session inventories", () => {
       .mockResolvedValueOnce([]);
     const resource = createTaskInventory<string[]>(fetch, () => generation, ["Seed"], current);
     const old = resource.load();
-    generation++;
+    generation += 1;
     pending.resolve(["Old"]);
     await old;
     expect(current).not.toHaveBeenCalled();

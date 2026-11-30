@@ -218,7 +218,7 @@ it.each([
     const pr = result.pullRequests.items[0] ?? missingValue("Expected task or pull request");
     expect(primaryBucket(pr).label).toBe(label);
     expect(pr.rich?.readiness).not.toBe("ready");
-    if (label === "Conflicts" && "blockers" in overrides)
+    if (label === "Conflicts" && "blockers" in overrides) {
       expect(pr.rich?.conditions).toEqual(
         expect.arrayContaining([
           "conflicts",
@@ -229,6 +229,7 @@ it.each([
           "review_required",
         ]),
       );
+    }
   },
 );
 
@@ -368,7 +369,9 @@ it.each([false, true])(
         ? {
             getMetadata: (id) =>
               Promise.try(() => {
-                if (id === "thr_b") throw new Error("offline");
+                if (id === "thr_b") {
+                  throw new Error("offline");
+                }
                 return { prSummary: clearSummary() };
               }),
           }
@@ -485,7 +488,7 @@ function setup(
     title: "Work",
     status: "in_review",
   });
-  for (const threadId of Object.keys(metadata))
+  for (const threadId of Object.keys(metadata)) {
     store.tasks.upsertTaskThread({
       taskId: task.id,
       threadId,
@@ -493,6 +496,7 @@ function setup(
       presetName: "Worker",
       liveStatus: "completed",
     });
+  }
   registerTasksApi(bb, store);
   const read = async (refresh?: { id: string; step: "start" | "continue" | "finish" }) =>
     tasksRpcContract.listTaskWorkStatus.output.parse(
@@ -826,7 +830,9 @@ it("isolates metadata read failures, preserves known counts and re-reads failed/
     {
       getMetadata: (id) =>
         Promise.try(() => {
-          if (id === "thr_b" && failed) throw new Error("offline");
+          if (id === "thr_b" && failed) {
+            throw new Error("offline");
+          }
           return { prSummary: id === "thr_none" ? undefined : summary() };
         }),
     },
@@ -886,13 +892,13 @@ it("bounds combined thread/environment/metadata retention at 4096 with explicit 
 });
 
 it("shares the global eight-read SDK concurrency limit with optional detection and metadata across simultaneous refreshes", async () => {
-  let active = 0,
-    peak = 0,
-    calls = 0;
+  let active = 0;
+  let peak = 0;
+  let calls = 0;
   const releases: (() => void)[] = [];
   const pause = async () => {
-    calls++;
-    peak = Math.max(peak, ++active);
+    calls += 1;
+    peak = Math.max(peak, (active += 1));
     await (() => {
       const { promise, resolve, reject } = Promise.withResolvers<void>();
       try {
@@ -902,7 +908,7 @@ it("shares the global eight-read SDK concurrency limit with optional detection a
       }
       return promise;
     })();
-    active--;
+    active -= 1;
   };
   const { read } = setup(
     Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`thr_${i}`, summary()])),
@@ -946,7 +952,9 @@ it("shares the global eight-read SDK concurrency limit with optional detection a
       await vi.advanceTimersByTimeAsync(0);
     };
     for await (const _ of (async function* () {
-      while (!done) yield runStep();
+      while (!done) {
+        yield runStep();
+      }
     })()) {
       continue;
     }

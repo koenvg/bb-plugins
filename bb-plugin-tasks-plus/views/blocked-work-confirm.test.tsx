@@ -152,7 +152,9 @@ async function expectListedBlockers(slot: Slot) {
 async function itemFor(slot: Slot, key: string) {
   await slot.findByText(key);
   const item = slot.container.querySelector(`[data-task-key="${key}"]`);
-  if (item === null) throw new Error(`${key} not found`);
+  if (item === null) {
+    throw new Error(`${key} not found`);
+  }
   return item as HTMLElement;
 }
 

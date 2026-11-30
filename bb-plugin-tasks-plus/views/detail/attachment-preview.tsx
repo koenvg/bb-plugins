@@ -1,18 +1,7 @@
-import {
-  useCallback,
-  useId,
-  useMemo,
-  useLayoutEffect,
-  useRef,
-  useSyncExternalStore,
-  type RefObject,
-} from "react";
-import {
-  MarkdownDocument,
-  createDocumentModel,
-  type DocumentView,
-  type DestinationPolicy,
-} from "@bb-plugins/markdown-document";
+import { useCallback, useId, useMemo, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import type { RefObject } from "react";
+import { MarkdownDocument, createDocumentModel } from "@bb-plugins/markdown-document";
+import type { DocumentView, DestinationPolicy } from "@bb-plugins/markdown-document";
 import { useBbNavigate } from "@get-bb/plugin-sdk/app";
 import "@bb-plugins/markdown-document/style.css";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "../../components/ui/dialog";
@@ -99,7 +88,9 @@ async function loadPreview(subject: Attachment, signal: AbortSignal): Promise<Re
     try {
       const runStep = async () => {
         const { value, done } = await reader.read();
-        if (done) return { kind: "break" } as const;
+        if (done) {
+          return { kind: "break" } as const;
+        }
         size += value.byteLength;
         if (size > limit || signal.aborted) {
           await reader.cancel();
@@ -108,9 +99,13 @@ async function loadPreview(subject: Attachment, signal: AbortSignal): Promise<Re
         chunks.push(value);
       };
       for await (const stepResult of (async function* () {
-        while (true) yield runStep();
+        while (true) {
+          yield runStep();
+        }
       })()) {
-        if (stepResult?.kind === "break") break;
+        if (stepResult?.kind === "break") {
+          break;
+        }
       }
     } finally {
       reader.releaseLock();
@@ -122,7 +117,9 @@ async function loadPreview(subject: Attachment, signal: AbortSignal): Promise<Re
       offset += chunk.byteLength;
     }
     const json: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-    if (!json || typeof json !== "object") throw new Error("invalid snapshot");
+    if (!json || typeof json !== "object") {
+      throw new Error("invalid snapshot");
+    }
     const data = json as Record<string, unknown>;
     if (
       data.attachmentId !== subject.id ||
@@ -138,8 +135,9 @@ async function loadPreview(subject: Attachment, signal: AbortSignal): Promise<Re
         new TextEncoder().encode(data.text),
       ) !== data.text ||
       hasBinaryTextControls(data.text)
-    )
+    ) {
       throw new Error("invalid snapshot");
+    }
     return {
       kind: "ready",
       snapshot: Object.freeze({
@@ -159,7 +157,9 @@ function attachmentNavigation(body: RefObject<HTMLElement | null>) {
     container: body,
     reveal(target: HTMLElement) {
       const container = body.current;
-      if (!container) return;
+      if (!container) {
+        return;
+      }
       container.scrollTop +=
         target.getBoundingClientRect().top - container.getBoundingClientRect().top - 16;
       target.focus({ preventScroll: true });
@@ -197,15 +197,18 @@ function usable(element: HTMLElement | null): element is HTMLElement {
     !element.isConnected ||
     element.matches(":disabled") ||
     element.closest('[hidden], [inert], [aria-hidden="true"]') !== null
-  )
+  ) {
     return false;
+  }
   for (
     let current: HTMLElement | null = element;
     current !== null;
     current = current.parentElement
   ) {
     const style = getComputedStyle(current);
-    if (style.display === "none" || style.visibility === "hidden") return false;
+    if (style.display === "none" || style.visibility === "hidden") {
+      return false;
+    }
   }
   return true;
 }
@@ -221,7 +224,9 @@ function createPreviewStore() {
     },
     publish(next: PreviewState) {
       snapshot = next;
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        listener();
+      }
     },
   };
 }
@@ -262,7 +267,7 @@ export function useAttachmentPreview({
     const owner = runtime.current;
     const previous = owner.ticket;
     owner.ticket = null;
-    owner.sequence++;
+    owner.sequence += 1;
     previous?.controller.abort();
   }, []);
   const close = useCallback(() => {
@@ -284,14 +289,17 @@ export function useAttachmentPreview({
     };
   }, [taskId, invalidate]);
   useLayoutEffect(() => {
-    if (preview.read() !== state) return;
+    if (preview.read() !== state) {
+      return;
+    }
     if (
       state.kind === "open" &&
       (state.taskId !== taskId ||
         (confirmedAttachments !== undefined &&
           !confirmedAttachments.some((attachment) => attachment.id === state.subject.id)))
-    )
+    ) {
       close();
+    }
   }, [taskId, confirmedAttachments, state, close, preview]);
 
   const start = (subject: Attachment, session: FocusSession) => {
@@ -315,39 +323,55 @@ export function useAttachmentPreview({
     });
     void loadPreview(subject, ticket.controller.signal).then((resource) => {
       const current = runtime.current;
-      if (!current.mounted || current.ticket !== ticket || current.taskId !== ticket.taskId) return;
+      if (!current.mounted || current.ticket !== ticket || current.taskId !== ticket.taskId) {
+        return;
+      }
       const value = preview.read();
-      if (value.kind !== "open" || value.sequence !== ticket.sequence) return;
+      if (value.kind !== "open" || value.sequence !== ticket.sequence) {
+        return;
+      }
       return void preview.publish({ ...value, resource });
     });
   };
   const open = (subject: Attachment, trigger: HTMLElement) => {
     const owner = runtime.current;
-    const session = { token: ++owner.focusToken, trigger };
+    const session = { token: (owner.focusToken += 1), trigger };
     owner.session = session;
     owner.closedSession = null;
     start(subject, session);
   };
   const removed = (id: string) => {
-    if (runtime.current.ticket?.attachmentId === id) close();
+    if (runtime.current.ticket?.attachmentId === id) {
+      close();
+    }
   };
   const focusToken = state.kind === "open" ? state.session.token : state.focusToken;
   const restoreFocus = () => {
     const owner = runtime.current;
     const session = owner.closedSession;
-    if (!owner.mounted || owner.session || !session || session.token !== focusToken) return;
+    if (!owner.mounted || owner.session || !session || session.token !== focusToken) {
+      return;
+    }
     queueMicrotask(() => {
-      if (!owner.mounted || owner.session || owner.closedSession !== session) return;
-      if (hasOpenOverlay(panel.current)) return;
+      if (!owner.mounted || owner.session || owner.closedSession !== session) {
+        return;
+      }
+      if (hasOpenOverlay(panel.current)) {
+        return;
+      }
       const target = usable(session.trigger) ? session.trigger : fallbackRef.current;
-      if (usable(target)) target.focus({ preventScroll: true });
+      if (usable(target)) {
+        target.focus({ preventScroll: true });
+      }
       owner.closedSession = null;
     });
   };
   const active = state.kind === "open" ? state : null;
   const setView = (view: DocumentView) => {
     const current = preview.read();
-    if (current.kind === "open" && current.view !== view) preview.publish({ ...current, view });
+    if (current.kind === "open" && current.view !== view) {
+      preview.publish({ ...current, view });
+    }
   };
   return {
     open,
@@ -356,7 +380,9 @@ export function useAttachmentPreview({
       <Dialog
         open={active !== null}
         onOpenChange={(value) => {
-          if (!value) close();
+          if (!value) {
+            close();
+          }
         }}
       >
         <DialogContent

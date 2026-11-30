@@ -1,7 +1,9 @@
 import { fail as missingValue } from "node:assert/strict";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { makeTask, makeAttachment } from "../../test-fixtures";
-import { tasksRpcContract, type Task, type TaskThread } from "../../shared/contract";
+import { tasksRpcContract } from "../../shared/contract";
+import type { Task, TaskThread } from "../../shared/contract";
 
 interface RequestRecord {
   method: string;
@@ -94,7 +96,9 @@ async function setup(page: Page) {
         result = { projects: [] };
         break;
       case "boardMove": {
-        if (state.moveGate) await state.moveGate;
+        if (state.moveGate) {
+          await state.moveGate;
+        }
         if (state.failMove) {
           result = tasksRpcContract.boardMove.output.parse({
             ok: false,
@@ -117,7 +121,7 @@ async function setup(page: Page) {
         throw new Error(`Unexpected fixture RPC ${method}`);
     }
     await route.fulfill({ json: result });
-    if (method === "boardMove" && !state.failMove)
+    if (method === "boardMove" && !state.failMove) {
       await page.evaluate(
         (taskId) =>
           window.boardFixture.emitRealtime("tasks:changed", {
@@ -126,6 +130,7 @@ async function setup(page: Page) {
           }),
         input.taskId,
       );
+    }
   });
   await page.goto("/tests/board-resources.html");
   await expect(page.getByRole("button", { name: "Open TSK-1: First card" })).toContainText(
@@ -226,8 +231,9 @@ test("real resource events, refresh, reconnect and tracker switches update the b
     fixture.attachments.push(makeAttachment("task-1"));
     (fixture.threads[0] ?? missingValue("Expected fixture.threads[0]")).presetName = action;
     (fixture.labels[0] ?? missingValue("Expected fixture.labels[0]")).name = action;
-    if (action === "refresh") await page.getByRole("button", { name: "Refresh tasks" }).click();
-    else {
+    if (action === "refresh") {
+      await page.getByRole("button", { name: "Refresh tasks" }).click();
+    } else {
       await page.evaluate(() => window.boardFixture.setRealtimeConnectionState("reconnecting"));
       await page.evaluate(() => window.boardFixture.setRealtimeConnectionState("connected"));
     }
@@ -235,8 +241,9 @@ test("real resource events, refresh, reconnect and tracker switches update the b
     await expect(card.getByLabel(`${fixture.attachments.length} attachments`)).toBeVisible();
     await page.waitForTimeout(600);
     const after = fixture.counts();
-    for (const resource of Object.keys(before) as (keyof typeof before)[])
+    for (const resource of Object.keys(before) as (keyof typeof before)[]) {
       expect(after[resource]).toBeGreaterThan(before[resource]);
+    }
   });
   await page.getByRole("button", { name: "Switch tracker" }).click();
   await expect(card).toHaveCount(0);
@@ -360,7 +367,9 @@ for (const scenario of ["tracker switch", "reparent"] as const) {
         makeTask({ id: "task-b", key: "NEW-1", projectId: "project-2", title: "Replacement card" }),
       );
       await page.getByRole("button", { name: "Switch tracker" }).evaluate((button) => {
-        if (!(button instanceof HTMLButtonElement)) throw new Error("Expected tracker button");
+        if (!(button instanceof HTMLButtonElement)) {
+          throw new Error("Expected tracker button");
+        }
         button.click();
       });
     } else {

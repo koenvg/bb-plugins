@@ -1,16 +1,11 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import type { Label, Task, TaskStatus, TaskThread } from "../../shared/contract.js";
-import { useBoardData, type BoardCardMeta } from "./data.js";
+import { useBoardData } from "./data.js";
+import type { BoardCardMeta } from "./data.js";
 import { useShortcuts } from "../../shell/shortcut-provider.js";
-import { PriorityEditor, StatusEditor, type EditFn } from "../list/property-menus.js";
+import { PriorityEditor, StatusEditor } from "../list/property-menus.js";
+import type { EditFn } from "../list/property-menus.js";
 import {
   focusedTaskKey,
   moveFocusAcrossColumns,
@@ -27,7 +22,8 @@ import {
 } from "./drop-position.js";
 import { PriorityIcon, StatusIcon } from "./icons.js";
 import { STATUS_LABELS } from "../list/lib.js";
-import { DependencyChip, type DependencyFilter } from "../list/filter-bar.js";
+import { DependencyChip } from "../list/filter-bar.js";
+import type { DependencyFilter } from "../list/filter-bar.js";
 import { DependencyBadges, useBlockedWorkConfirm } from "../dependencies.js";
 import { Button } from "@/components/ui/button";
 import { DelayedLoading } from "@/components/ui/delayed-loading";
@@ -56,7 +52,9 @@ function groupColumns(tasks: readonly Task[]): ColumnMap {
     done: [],
     canceled: [],
   };
-  for (const task of tasks) columns[task.status].push(task);
+  for (const task of tasks) {
+    columns[task.status].push(task);
+  }
   return columns;
 }
 
@@ -78,7 +76,9 @@ interface DragState {
 }
 
 const WorkingAgentsChip = ({ threads }: { threads: TaskThread[] }) => {
-  if (threads.length === 0) return null;
+  if (threads.length === 0) {
+    return null;
+  }
   return (
     <span className="flex min-w-0 items-center gap-1 font-medium text-success">
       <span aria-hidden className="size-1.5 shrink-0 animate-pulse rounded-full bg-success" />
@@ -159,12 +159,13 @@ const TaskCard = ({
       </div>
     </>
   );
-  if (!onClick)
+  if (!onClick) {
     return (
       <div className={className} data-task-key={task.key}>
         {content}
       </div>
     );
+  }
   return (
     <div
       ref={cardRef}
@@ -179,10 +180,14 @@ const TaskCard = ({
         }
       }}
       onClick={(event) => {
-        if (event.currentTarget.contains(event.target as Node)) onClick();
+        if (event.currentTarget.contains(event.target as Node)) {
+          onClick();
+        }
       }}
       onKeyDown={(event) => {
-        if (event.target !== event.currentTarget) return;
+        if (event.target !== event.currentTarget) {
+          return;
+        }
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
           onClick();
@@ -218,7 +223,9 @@ const CardMenuAnchor = ({
       onEdit={onEdit}
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) {
+          onClose();
+        }
       }}
       onCloseAutoFocus={(event) => {
         event.preventDefault();
@@ -264,7 +271,9 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
   const { scope, tasks } = board;
   const { rpc } = scope;
   const source = useMemo(() => {
-    if (tasks === undefined) return undefined;
+    if (tasks === undefined) {
+      return undefined;
+    }
     return groupColumns(
       dependency === undefined
         ? tasks
@@ -309,7 +318,9 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
     draggedTaskId: string,
   ): { status: TaskStatus; index: number } | null => {
     const view = committedColumns.current;
-    if (view?.scope !== scope) return null;
+    if (view?.scope !== scope) {
+      return null;
+    }
     const current = view.columns;
     const boardRect = boardRef.current?.getBoundingClientRect();
     if (
@@ -323,14 +334,20 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
     }
     for (const status of visibleBoardStatuses(current)) {
       const columnElement = columnRefs.current.get(status);
-      if (!columnElement) continue;
+      if (!columnElement) {
+        continue;
+      }
       const rect = columnElement.getBoundingClientRect();
-      if (x < rect.left - 6 || x > rect.right + 6) continue;
+      if (x < rect.left - 6 || x > rect.right + 6) {
+        continue;
+      }
       const centers = current[status]
         .filter((task) => task.id !== draggedTaskId)
         .map((task) => {
           const cardElement = cardRefs.current.get(task.id);
-          if (!cardElement) return Number.NEGATIVE_INFINITY;
+          if (!cardElement) {
+            return Number.NEGATIVE_INFINITY;
+          }
           const cardRect = cardElement.getBoundingClientRect();
           return cardRect.top + cardRect.height / 2;
         });
@@ -343,9 +360,13 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
 
   const commitDrop = async (taskId: string, toStatus: TaskStatus, dropIndex: number) => {
     const view = committedColumns.current;
-    if (view?.scope !== scope) return;
+    if (view?.scope !== scope) {
+      return;
+    }
     const task = findBoardTask(view.columns, taskId);
-    if (!task) return;
+    if (!task) {
+      return;
+    }
     if (
       toStatus === "in_progress" &&
       task.status !== "in_progress" &&
@@ -354,7 +375,9 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
       return;
     }
     const ready = committedColumns.current;
-    if (ready?.scope !== scope || !findBoardTask(ready.columns, taskId)) return;
+    if (ready?.scope !== scope || !findBoardTask(ready.columns, taskId)) {
+      return;
+    }
     const current = ready.columns;
     const neighbors = dropNeighborsForIndex(
       current[toStatus].map((task) => task.id),
@@ -376,7 +399,9 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
       })
       .then(
         (result) => {
-          if (committedColumns.current?.scope !== scope) return;
+          if (committedColumns.current?.scope !== scope) {
+            return;
+          }
           if (!result.ok) {
             setMoveFailure({ scope, message: result.error.message });
             board.refresh();
@@ -384,7 +409,9 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
           return;
         },
         (moveError) => {
-          if (committedColumns.current?.scope !== scope) return;
+          if (committedColumns.current?.scope !== scope) {
+            return;
+          }
           setMoveFailure({ scope, message: errorMessage(moveError) });
           board.refresh();
         },
@@ -392,7 +419,9 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
   };
 
   const handleCardPointerDown = (event: ReactPointerEvent<HTMLDivElement>, task: Task) => {
-    if (event.button !== 0 || dragCleanupRef.current) return;
+    if (event.button !== 0 || dragCleanupRef.current) {
+      return;
+    }
     const rect = event.currentTarget.getBoundingClientRect();
     const start = {
       x: event.clientX,
@@ -421,7 +450,9 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
     const onMove = (moveEvent: PointerEvent) => {
       if (!active) {
         const distance = Math.hypot(moveEvent.clientX - start.x, moveEvent.clientY - start.y);
-        if (distance < DRAG_THRESHOLD_PX) return;
+        if (distance < DRAG_THRESHOLD_PX) {
+          return;
+        }
         active = true;
       }
       moveEvent.preventDefault();
@@ -430,10 +461,14 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
     const finish = (upEvent: PointerEvent | null) => {
       dragCleanupRef.current?.();
       dragCleanupRef.current = null;
-      if (!active) return;
+      if (!active) {
+        return;
+      }
       if (upEvent) {
         const target = findDropTarget(upEvent.clientX, upEvent.clientY, task.id);
-        if (target) void commitDrop(task.id, target.status, target.index);
+        if (target) {
+          void commitDrop(task.id, target.status, target.index);
+        }
       }
       setGesture(null);
       suppressClickRef.current = true;
@@ -455,7 +490,9 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
   };
 
   const openTask = (task: Task) => {
-    if (suppressClickRef.current) return;
+    if (suppressClickRef.current) {
+      return;
+    }
     navigation.go({ kind: "task", taskKey: task.key });
   };
 
@@ -465,7 +502,9 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
   } | null>(null);
   const openCardMenu = (menu: CardMenu) => {
     const taskKey = focusedTaskKey(boardRef.current);
-    if (taskKey === null) return false;
+    if (taskKey === null) {
+      return false;
+    }
     setCardMenu({ taskKey, menu });
   };
   const editCard: EditFn = (task, patch) => {
@@ -485,7 +524,9 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
     "board.left": () => moveFocusAcrossColumns(boardRef.current, -1),
     "board.open": () => {
       const taskKey = focusedTaskKey(boardRef.current);
-      if (taskKey === null) return false;
+      if (taskKey === null) {
+        return false;
+      }
       navigation.go({ kind: "task", taskKey });
     },
   });
@@ -522,7 +563,9 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
     );
     const children: ReactNode[] = [];
     for (const task of cards) {
-      if (task.id === indicatorBeforeTaskId) children.push(indicator);
+      if (task.id === indicatorBeforeTaskId) {
+        children.push(indicator);
+      }
       children.push(
         <TaskCard
           key={task.id}
@@ -531,8 +574,11 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
           meta={metaByTaskId.get(task.id) ?? EMPTY_META}
           dragging={drag?.taskId === task.id}
           cardRef={(element) => {
-            if (element) cardRefs.current.set(task.id, element);
-            else cardRefs.current.delete(task.id);
+            if (element) {
+              cardRefs.current.set(task.id, element);
+            } else {
+              cardRefs.current.delete(task.id);
+            }
           }}
           onPointerDown={(event) => handleCardPointerDown(event, task)}
           onClick={() => openTask(task)}
@@ -550,7 +596,9 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
         />,
       );
     }
-    if (indicatorBeforeTaskId === null) children.push(indicator);
+    if (indicatorBeforeTaskId === null) {
+      children.push(indicator);
+    }
 
     return (
       <div key={status} className="flex max-h-full w-[230px] shrink-0 flex-col">
@@ -570,8 +618,11 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
         </div>
         <div
           ref={(element) => {
-            if (element) columnRefs.current.set(status, element);
-            else columnRefs.current.delete(status);
+            if (element) {
+              columnRefs.current.set(status, element);
+            } else {
+              columnRefs.current.delete(status);
+            }
           }}
           data-board-column={status}
           className={cn(
@@ -623,7 +674,9 @@ export const BoardView = ({ projectId }: BoardViewProps) => {
         <NewTaskDialog
           open={quickAddStatus !== null}
           onOpenChange={(open) => {
-            if (!open) setQuickAddStatus(null);
+            if (!open) {
+              setQuickAddStatus(null);
+            }
           }}
           projectId={projectId}
           defaultStatus={quickAddStatus ?? undefined}

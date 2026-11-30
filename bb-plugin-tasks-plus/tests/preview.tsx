@@ -15,7 +15,9 @@ const documentFixture = params.has("report") ? readingReport : previewDocument;
 const { fileName: name, source: text } = documentFixture;
 document.documentElement.dataset.documentWidth = params.get("documentWidth") || "auto";
 const parity = params.has("parity");
-if (parity) document.documentElement.dataset.documentParity = "true";
+if (parity) {
+  document.documentElement.dataset.documentParity = "true";
+}
 const attachment: Attachment = {
   id: previewDocument.id,
   taskId: "fixture-task",
@@ -32,7 +34,7 @@ window.fetch = async (input, init) => {
     document.documentElement.dataset.reads = String(
       Number(document.documentElement.dataset.reads || 0) + 1,
     );
-    if (mode === "delayed")
+    if (mode === "delayed") {
       await (() => {
         const { promise, resolve, reject } = Promise.withResolvers<void>();
         try {
@@ -42,11 +44,13 @@ window.fetch = async (input, init) => {
         }
         return promise;
       })();
+    }
     if (
       mode === "error" ||
       (mode === "recoverable" && document.documentElement.dataset.reads === "1")
-    )
+    ) {
       return new Response("", { status: 500 });
+    }
     const source =
       mode === "empty"
         ? ""

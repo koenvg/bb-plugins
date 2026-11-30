@@ -1,7 +1,8 @@
 import type { PullRequestResult } from "./pr-status.js";
 import type { TaskWorkStatus } from "../shared/contract.js";
 import { canonicalPrIdentity } from "./work-status-pr-identity.js";
-import { richDetails, type RichObservation } from "./work-status-rich.js";
+import { richDetails } from "./work-status-rich.js";
+import type { RichObservation } from "./work-status-rich.js";
 
 type WorkPr = TaskWorkStatus["pullRequests"]["items"][number];
 type HostPr = Pick<WorkPr, "url" | "number" | "title" | "state" | "updatedAt">;
@@ -12,8 +13,12 @@ export type PrObservation =
 
 /** Identity/lifecycle are independent from rich check/review quality. */
 export function normalizeHostPr(result: PullRequestResult): PrObservation {
-  if (result.outcome === "absent") return { outcome: "absent" };
-  if (result.outcome !== "available") return { outcome: "unavailable" };
+  if (result.outcome === "absent") {
+    return { outcome: "absent" };
+  }
+  if (result.outcome !== "available") {
+    return { outcome: "unavailable" };
+  }
   try {
     const pr = result.pullRequest;
     const url = canonicalPrIdentity(pr.url, pr.number);
@@ -22,8 +27,9 @@ export function normalizeHostPr(result: PullRequestResult): PrObservation {
       typeof pr.title !== "string" ||
       typeof pr.updatedAt !== "string" ||
       !["open", "draft", "merged", "closed"].includes(pr.state)
-    )
+    ) {
       return { outcome: "unavailable" };
+    }
     return {
       outcome: "found",
       pullRequest: {
@@ -77,14 +83,21 @@ export function taskPullRequests(
   for (const threadId of new Set(threadIds)) {
     const host = observations.get(threadId);
     let rich = metadata.get(threadId);
-    if (rich?.time !== undefined && rich.time > now)
+    if (rich?.time !== undefined && rich.time > now) {
       rich = { ...rich, reason: "invalid_metadata", rich: undefined };
+    }
     // A current association/absence read supersedes metadata for a former PR.
-    if (host?.outcome === "absent") continue;
+    if (host?.outcome === "absent") {
+      continue;
+    }
     const hostPr = host?.outcome === "found" ? host.pullRequest : undefined;
-    if (!hostPr) unavailableThreadIds.push(threadId);
+    if (!hostPr) {
+      unavailableThreadIds.push(threadId);
+    }
     const identity = hostPr ?? rich?.identity;
-    if (!identity) continue;
+    if (!identity) {
+      continue;
+    }
     const group = byUrl.get(identity.url) ?? {
       threadIds: [],
       hosts: [],
@@ -94,7 +107,9 @@ export function taskPullRequests(
       identity,
     };
     group.threadIds.push(threadId);
-    if (!hostPr) group.association = "uncertain";
+    if (!hostPr) {
+      group.association = "uncertain";
+    }
     if (hostPr) {
       group.hosts.push(hostPr);
       group.lifecycle.push({
@@ -102,8 +117,9 @@ export function taskPullRequests(
         time: Date.parse(hostPr.updatedAt),
       });
     }
-    if (rich?.identity && rich.identity.url !== identity.url)
+    if (rich?.identity && rich.identity.url !== identity.url) {
       rich = { reason: "identity_mismatch" };
+    }
     if (rich) {
       group.rich.push(rich);
       if (
@@ -111,11 +127,12 @@ export function taskPullRequests(
         rich.rich &&
         rich.reason !== "refresh_error" &&
         rich.reason !== "invalid_metadata"
-      )
+      ) {
         group.lifecycle.push({
           state: rich.identity.state,
           time: rich.time ?? NaN,
         });
+      }
     }
     byUrl.set(identity.url, group);
   }

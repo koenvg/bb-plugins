@@ -93,7 +93,9 @@ describe("basic list PR lifecycle without optional plugins", () => {
         ),
       pullRequest,
     );
-    for (const id of ["thr_a", "thr_b", "thr_draft", "thr_merged", "thr_closed"]) attach(id);
+    for (const id of ["thr_a", "thr_b", "thr_draft", "thr_merged", "thr_closed"]) {
+      attach(id);
+    }
     const before = store.tasks.listTaskThreads(task.id);
     const result = await read();
     expect(result.pullRequests.availability).toBe("available");
@@ -134,17 +136,24 @@ describe("basic list PR lifecycle without optional plugins", () => {
   it("keeps merged work alongside partial, explicit unavailable, unreadable and removed attachments, and confirms absence only from completed reads", async () => {
     const pullRequest = vi.fn((input: { environmentId: string }) =>
       Promise.try(({ environmentId }: { environmentId: string }) => {
-        if (environmentId === "env_absent") return { outcome: "absent" };
-        if (environmentId === "env_error") throw new Error("offline");
-        if (environmentId === "env_unavailable")
+        if (environmentId === "env_absent") {
+          return { outcome: "absent" };
+        }
+        if (environmentId === "env_error") {
+          throw new Error("offline");
+        }
+        if (environmentId === "env_unavailable") {
           return { outcome: "unavailable", message: "offline" };
+        }
         return pr("merged");
       }, input),
     );
     const { read, attach } = setup(
       (input) =>
         Promise.try(({ threadId }) => {
-          if (threadId === "thr_unreadable") throw new Error("offline");
+          if (threadId === "thr_unreadable") {
+            throw new Error("offline");
+          }
           return makeThreadResponse({
             id: threadId,
             environmentId: threadId === "thr_no_env" ? null : `env_${threadId.slice(4)}`,
@@ -161,8 +170,9 @@ describe("basic list PR lifecycle without optional plugins", () => {
       "thr_unreadable",
       "thr_removed",
       "thr_no_env",
-    ])
+    ]) {
       attach(id);
+    }
     const result = await read();
     expect(result.pullRequests).toMatchObject({
       availability: "partial",
@@ -331,11 +341,11 @@ describe("basic list PR lifecycle without optional plugins", () => {
   );
 
   it("shares environment and thread concurrency globally across refresh sessions", async () => {
-    let active = 0,
-      peak = 0;
+    let active = 0;
+    let peak = 0;
     const releases: (() => void)[] = [];
     const pause = async () => {
-      peak = Math.max(peak, ++active);
+      peak = Math.max(peak, (active += 1));
       await (() => {
         const { promise, resolve, reject } = Promise.withResolvers<void>();
         try {
@@ -345,7 +355,7 @@ describe("basic list PR lifecycle without optional plugins", () => {
         }
         return promise;
       })();
-      active--;
+      active -= 1;
     };
     const get = vi.fn(async ({ threadId }: { threadId: string }) => {
       await pause();
@@ -359,7 +369,9 @@ describe("basic list PR lifecycle without optional plugins", () => {
       return pr();
     });
     const { bb, store, task, attach } = setup(get, pullRequest);
-    for (let i = 0; i < 12; i++) attach(`thr_${i}`);
+    for (let i = 0; i < 12; i += 1) {
+      attach(`thr_${i}`);
+    }
     const reader = createWorkStatusReader({
       store: store.tasks,
       threads: bb.sdk.threads,
@@ -381,7 +393,9 @@ describe("basic list PR lifecycle without optional plugins", () => {
         })();
       };
       for await (const _ of (async function* () {
-        while (pullRequest.mock.calls.length < 8) yield runStep();
+        while (pullRequest.mock.calls.length < 8) {
+          yield runStep();
+        }
       })()) {
         continue;
       }
@@ -406,7 +420,9 @@ describe("basic list PR lifecycle without optional plugins", () => {
         })();
       };
       for await (const _ of (async function* () {
-        while (!done) yield runStep();
+        while (!done) {
+          yield runStep();
+        }
       })()) {
         continue;
       }
