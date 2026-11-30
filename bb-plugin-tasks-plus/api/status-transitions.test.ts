@@ -27,12 +27,12 @@ async function setup() {
     pluginId: "tasks",
     sdk: {
       threads: {
-        spawn: () => Promise.resolve({ id: "thr_worker" }),
         get: (input) =>
           Promise.try(
             ({ threadId }) => makeThreadResponse({ id: threadId, status: "idle" }),
             input,
           ),
+        spawn: () => Promise.resolve({ id: "thr_worker" }),
       },
     },
   });
@@ -41,13 +41,13 @@ async function setup() {
   const db = bb.storage.database();
   const store = createStore(bb);
   const project = store.tasks.createProject({
-    name: "Transitions",
-    prefix: "TRN",
     color: "blue",
     linkedBbProjectId: "proj_fixture",
+    name: "Transitions",
+    prefix: "TRN",
   });
   const task = (status: TaskStatus = "backlog", createdByThreadId?: string) =>
-    store.tasks.createTask({ projectId: project.id, title: "Original", status, createdByThreadId });
+    store.tasks.createTask({ createdByThreadId, projectId: project.id, status, title: "Original" });
   const rows = () =>
     db
       .prepare<[], TaskStatusTransition>(`SELECT id, task_id AS taskId,
@@ -56,18 +56,18 @@ async function setup() {
       .all();
   const preset = () =>
     store.tasks.createPreset({
-      name: "Fixture worker",
-      providerId: "claude-code",
+      baseBranch: null,
+      environmentKind: "project-default",
+      instructions: "",
+      machineId: null,
       modelId: "claude-sonnet-5",
+      name: "Fixture worker",
+      permissionMode: "full",
+      providerId: "claude-code",
       reasoningLevel: "high",
       serviceTier: null,
-      permissionMode: "full",
-      environmentKind: "project-default",
-      baseBranch: null,
-      machineId: null,
-      instructions: "",
     });
-  return { bb, harness, db, store, project, task, rows, preset };
+  return { bb, db, harness, preset, project, rows, store, task };
 }
 
 type Fixture = Awaited<ReturnType<typeof setup>>;
@@ -75,11 +75,11 @@ function expectRows(f: Fixture, expected: [string, TaskStatus, TaskStatus][]) {
   const rows = f.rows();
   expect(rows).toEqual(
     expected.map(([taskId, fromStatus, toStatus], index) => ({
+      changedAt: rows[index]?.changedAt,
+      fromStatus,
       id: index + 1,
       taskId,
-      fromStatus,
       toStatus,
-      changedAt: rows[index]?.changedAt,
     })),
   );
   for (const row of rows) {
@@ -96,7 +96,7 @@ describe("status history through public RPC and SDK CLI fixtures", () => {
         ["in_progress", "in_review", "done", "done", "todo"] as const,
         async (status) => {
           expect(
-            await f.harness.behavior.callRpc(method, { taskId: task.id, status }),
+            await f.harness.behavior.callRpc(method, { status, taskId: task.id }),
           ).toMatchObject({
             ok: true,
             task: { id: task.id, status },
@@ -118,10 +118,10 @@ describe("status history through public RPC and SDK CLI fixtures", () => {
         Array.from({ length: 2 }, (_, index) => index),
         async () => {
           expect(
-            await f.harness.behavior.callRpc(method, { taskId: task.id, status: "todo" }),
+            await f.harness.behavior.callRpc(method, { status: "todo", taskId: task.id }),
           ).toMatchObject({
             ok: true,
-            task: { status: "todo", createdByThreadId: "thr_creator" },
+            task: { createdByThreadId: "thr_creator", status: "todo" },
           });
         },
       );
@@ -140,15 +140,15 @@ describe("status history through public RPC and SDK CLI fixtures", () => {
       const f = await setup();
       const task = f.task("in_review");
       f.store.tasks.upsertTaskThread({
+        liveStatus: "completed",
+        presetName: "Fixture",
         taskId: task.id,
         threadId: "thr_worker",
         title: "Worker",
-        presetName: "Fixture",
-        liveStatus: "completed",
       });
       f.harness.sdk.stub("threads.get", (input) =>
         Promise.try(
-          ({ threadId }) => makeThreadResponse({ id: threadId, environmentId: "env_work" }),
+          ({ threadId }) => makeThreadResponse({ environmentId: "env_work", id: threadId }),
           input,
         ),
       );
@@ -158,35 +158,35 @@ describe("status history through public RPC and SDK CLI fixtures", () => {
           Promise.resolve({
             outcome: "available",
             pullRequest: {
-              number: 347,
-              url: "https://github.com/acme/tasks/pull/347",
-              title: "Work",
-              state: "open",
-              baseRefName: "main",
-              headRefName: "work",
-              updatedAt: "2026-01-01T00:00:00.000Z",
-              checks: {
-                state: "passing",
-                totalCount: 1,
-                passedCount: 1,
-                failedCount: 0,
-                pendingCount: 0,
-              },
-              review: { state: "none", reviewRequestCount: 0 },
-              mergeability: { state: "mergeable", mergeStateStatus: null, mergeable: null },
               attention: "none",
               autoMerge: false,
+              baseRefName: "main",
+              checks: {
+                failedCount: 0,
+                passedCount: 1,
+                pendingCount: 0,
+                state: "passing",
+                totalCount: 1,
+              },
+              headRefName: "work",
               inMergeQueue: false,
+              mergeability: { mergeStateStatus: null, mergeable: null, state: "mergeable" },
+              number: 347,
+              review: { reviewRequestCount: 0, state: "none" },
+              state: "open",
+              title: "Work",
+              updatedAt: "2026-01-01T00:00:00.000Z",
+              url: "https://github.com/acme/tasks/pull/347",
             },
           }),
         ),
       );
       const before = f.store.tasks.getTask(task.id);
       expect(
-        await f.harness.behavior.callRpc(method, { taskId: task.id, status: "done" }),
+        await f.harness.behavior.callRpc(method, { status: "done", taskId: task.id }),
       ).toMatchObject({
-        ok: false,
         error: { code: "task_pr_open" },
+        ok: false,
       });
       expect(f.store.tasks.getTask(task.id)).toEqual(before);
       expectRows(f, []);
@@ -195,7 +195,7 @@ describe("status history through public RPC and SDK CLI fixtures", () => {
         mockPrStatusRpc(() => Promise.resolve({ outcome: "absent" })),
       );
       expect(
-        await f.harness.behavior.callRpc(method, { taskId: task.id, status: "done" }),
+        await f.harness.behavior.callRpc(method, { status: "done", taskId: task.id }),
       ).toMatchObject({ ok: true, task: { status: "done" } });
       expectRows(f, [[task.id, "in_review", "done"]]);
     });
@@ -205,9 +205,9 @@ describe("status history through public RPC and SDK CLI fixtures", () => {
     const f = await setup();
     const task = f.task("todo");
     const label = f.store.tasks.createLabel({
-      projectId: f.project.id,
-      name: "Label",
       color: "blue",
+      name: "Label",
+      projectId: f.project.id,
     });
     f.store.tasks.updateTask(task.id, { status: "in_progress" });
     const before = f.store.tasks.getTask(task.id);
@@ -216,10 +216,10 @@ describe("status history through public RPC and SDK CLI fixtures", () => {
       BEGIN SELECT RAISE(ABORT, 'forced label failure'); END;`);
     await expect(
       f.harness.behavior.callRpc("updateTask", {
-        taskId: task.id,
-        status: "in_review",
-        title: "Must roll back",
         labelIds: [label.id],
+        status: "in_review",
+        taskId: task.id,
+        title: "Must roll back",
       }),
     ).rejects.toThrow("forced label failure");
     expect(f.store.tasks.getTask(task.id)).toEqual(before);
@@ -228,22 +228,22 @@ describe("status history through public RPC and SDK CLI fixtures", () => {
     f.db.exec("DROP TRIGGER test_abort_label");
     expect(
       await f.harness.behavior.callRpc("updateTask", {
-        taskId: task.id,
-        status: "in_review",
-        title: "Must roll back",
-        labelIds: [label.id],
         addBlockerTaskIds: [task.id],
+        labelIds: [label.id],
+        status: "in_review",
+        taskId: task.id,
+        title: "Must roll back",
       }),
-    ).toMatchObject({ ok: false, error: { code: "dependency_self" } });
+    ).toMatchObject({ error: { code: "dependency_self" }, ok: false });
     expect(f.store.tasks.getTask(task.id)).toEqual(before);
     expect(f.rows()).toEqual(history);
     expect(f.store.taskLabelIds([task.id]).get(task.id)).toEqual([]);
     expect(f.store.tasks.listBlockers(task.id)).toEqual([]);
     expect(
       await f.harness.behavior.callRpc("updateTask", {
-        taskId: task.id,
-        status: "in_review",
         labelIds: [label.id],
+        status: "in_review",
+        taskId: task.id,
       }),
     ).toMatchObject({ ok: true, task: { status: "in_review" } });
     expectRows(f, [
@@ -261,9 +261,9 @@ describe("status history through public RPC and SDK CLI fixtures", () => {
     expect(created).toMatchObject({ exitCode: 0, stderr: "" });
     const task = JSON.parse(created.stdout).task;
     expect(task).toMatchObject({
+      createdByThreadId: "thr_creator",
       key: "TRN-1",
       status: "backlog",
-      createdByThreadId: "thr_creator",
     });
     expectRows(f, []);
     expect(
@@ -318,12 +318,12 @@ describe("status history through fixture-only delegation", () => {
       const task = f.task(status);
       const preset = f.preset();
       expect(
-        await f.harness.behavior.callRpc("delegate", { taskId: task.id, presetId: preset.id }),
+        await f.harness.behavior.callRpc("delegate", { presetId: preset.id, taskId: task.id }),
       ).toEqual({ threadId: "thr_worker" });
       const promoted = status === "backlog" || status === "todo";
       expect(f.store.tasks.getTask(task.id)?.status).toBe(promoted ? "in_progress" : status);
       expect(f.store.tasks.listTaskThreads(task.id)).toMatchObject([
-        { threadId: "thr_worker", liveStatus: "idle" },
+        { liveStatus: "idle", threadId: "thr_worker" },
       ]);
       expectRows(f, promoted ? [[task.id, status, "in_progress"]] : []);
     },
@@ -340,7 +340,7 @@ describe("status history through fixture-only delegation", () => {
       }),
     );
     await expect(
-      f.harness.behavior.callRpc("delegate", { taskId: task.id, presetId: preset.id }),
+      f.harness.behavior.callRpc("delegate", { presetId: preset.id, taskId: task.id }),
     ).rejects.toThrow("fixture spawn refused");
     expect(f.store.tasks.getTask(task.id)).toEqual(before);
     expect(f.store.tasks.listTaskThreads(task.id)).toEqual([]);
@@ -349,14 +349,14 @@ describe("status history through fixture-only delegation", () => {
     f.db.exec(`CREATE TRIGGER test_abort_history BEFORE INSERT ON task_status_transitions
       BEGIN SELECT RAISE(ABORT, 'forced promotion failure'); END;`);
     await expect(
-      f.harness.behavior.callRpc("delegate", { taskId: task.id, presetId: preset.id }),
+      f.harness.behavior.callRpc("delegate", { presetId: preset.id, taskId: task.id }),
     ).rejects.toThrow("forced promotion failure");
     expect(f.store.tasks.getTask(task.id)).toEqual(before);
     expect(f.store.tasks.listTaskThreads(task.id)).toEqual([]);
     expectRows(f, []);
     f.db.exec("DROP TRIGGER test_abort_history");
     expect(
-      await f.harness.behavior.callRpc("delegate", { taskId: task.id, presetId: preset.id }),
+      await f.harness.behavior.callRpc("delegate", { presetId: preset.id, taskId: task.id }),
     ).toEqual({ threadId: "thr_worker" });
     expectRows(f, [[task.id, "todo", "in_progress"]]);
   });

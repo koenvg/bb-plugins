@@ -17,8 +17,8 @@ it("owns one snooze reader, clears controls on cleanup, and ignores old generati
       { component: () => <SnoozeOwner client={client} /> },
       {},
       {
-        sidebarThreads: { threads: [thread()], experimental_archived: archivedReady },
         rpc: { listSnoozes, snooze: () => ({}), wake: () => ({}) },
+        sidebarThreads: { experimental_archived: archivedReady, threads: [thread()] },
       },
     );
   const first = mount(() => pending);
@@ -49,11 +49,11 @@ it("keeps one early-wake operation in flight across realtime refreshes", async (
     { component: () => <SnoozeOwner client={client} /> },
     {},
     {
-      sidebarThreads: {
-        threads: [thread({ hasPendingInteraction: true })],
-        experimental_archived: archivedReady,
-      },
       rpc: { listSnoozes: () => snoozeSnapshot({ t1: Date.now() + 100_000 }), wake },
+      sidebarThreads: {
+        experimental_archived: archivedReady,
+        threads: [thread({ hasPendingInteraction: true })],
+      },
     },
   );
   await waitFor(() => expect(wake).toHaveBeenCalledOnce());
@@ -70,21 +70,21 @@ it("keeps the full group's effective state awake with one request while multiple
     { component: () => <SnoozeOwner client={client} /> },
     {},
     {
+      rpc: {
+        listSnoozes: () =>
+          snoozeSnapshot(
+            { child: later, parent: later, quiet: later },
+            { child: "g", parent: "g", quiet: "g" },
+          ),
+        wake,
+      },
       sidebarThreads: {
         experimental_archived: archivedReady,
         threads: [
           thread({ id: "parent", queuedWork: "failed" }),
-          thread({ id: "child", parentThreadId: "parent", hasPendingInteraction: true }),
+          thread({ hasPendingInteraction: true, id: "child", parentThreadId: "parent" }),
           thread({ id: "quiet", parentThreadId: "parent" }),
         ],
-      },
-      rpc: {
-        listSnoozes: () =>
-          snoozeSnapshot(
-            { parent: later, child: later, quiet: later },
-            { parent: "g", child: "g", quiet: "g" },
-          ),
-        wake,
       },
     },
   );
@@ -104,8 +104,8 @@ it("fails closed when a server snapshot is missing group membership", async () =
     { component: () => <SnoozeOwner client={client} /> },
     {},
     {
-      sidebarThreads: { threads: [thread()], experimental_archived: archivedReady },
       rpc: { listSnoozes: () => ({ snoozes: {} }), snooze },
+      sidebarThreads: { experimental_archived: archivedReady, threads: [thread()] },
     },
   );
   await act(async () => {});
@@ -132,11 +132,11 @@ it("retries a failed group wake on the next realtime refresh", async () => {
     { component: () => <SnoozeOwner client={client} /> },
     {},
     {
-      sidebarThreads: {
-        threads: [thread({ id: "child", hasPendingInteraction: true })],
-        experimental_archived: archivedReady,
-      },
       rpc: { listSnoozes: () => snoozeSnapshot({ child: later }, { child: "g" }), wake },
+      sidebarThreads: {
+        experimental_archived: archivedReady,
+        threads: [thread({ hasPendingInteraction: true, id: "child" })],
+      },
     },
   );
   await waitFor(() => expect(wake).toHaveBeenCalledOnce());
@@ -156,8 +156,8 @@ it.each([
     { component: () => <SnoozeOwner client={client} /> },
     {},
     {
-      sidebarThreads: { threads: [thread()], experimental_archived: archived },
       rpc: { listSnoozes: () => snoozeSnapshot(), snooze },
+      sidebarThreads: { experimental_archived: archived, threads: [thread()] },
     },
   );
   await waitFor(() => expect(client.getSnapshot().snoozesReady).toBe(true));
@@ -175,11 +175,11 @@ it("loads additional archived pages for complete descendant eligibility", async 
     { component: () => <SnoozeOwner client={client} /> },
     {},
     {
-      sidebarThreads: {
-        threads: [thread()],
-        experimental_archived: { ...archivedReady, hasNextPage: true, fetchNextPage },
-      },
       rpc: { listSnoozes: () => snoozeSnapshot() },
+      sidebarThreads: {
+        experimental_archived: { ...archivedReady, fetchNextPage, hasNextPage: true },
+        threads: [thread()],
+      },
     },
   );
   await waitFor(() => expect(fetchNextPage).toHaveBeenCalledOnce());

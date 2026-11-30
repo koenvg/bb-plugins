@@ -16,17 +16,17 @@ export interface SnoozeSnapshot {
 }
 
 const STOPPED: SnoozeSnapshot = {
+  controls: null,
+  groups: {},
+  snoozes: {},
+  snoozesReady: false,
   threads: [],
   threadsReady: false,
-  snoozes: {},
-  groups: {},
-  snoozesReady: false,
-  controls: null,
 };
 const NO_CONTROLS: SnoozeControls = {
-  snoozed: new Map(),
   canSnooze: () => false,
   snooze: async () => {},
+  snoozed: new Map(),
   wake: async () => {},
 };
 
@@ -41,12 +41,6 @@ export function createSnoozeClient() {
   };
   return {
     getSnapshot: () => snapshot,
-    subscribe: (listener: () => void) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
     start() {
       const token = (generation += 1);
       let currentControls: SnoozeControls | null = null;
@@ -57,6 +51,12 @@ export function createSnoozeClient() {
         ready() && canSnoozeSubtree(snapshot.threads, id) && !active(id);
       publish(STOPPED);
       return {
+        stop() {
+          if (token === generation) {
+            generation += 1;
+            publish(STOPPED);
+          }
+        },
         update(next: SnoozeSnapshot) {
           if (token !== generation) {
             return;
@@ -65,7 +65,6 @@ export function createSnoozeClient() {
           publish({
             ...next,
             controls: currentControls && {
-              snoozed: currentControls.snoozed,
               canSnooze: eligible,
               snooze: (id, at) =>
                 Promise.try(() => {
@@ -73,6 +72,7 @@ export function createSnoozeClient() {
                     return currentControls?.snooze(id, at);
                   }
                 }),
+              snoozed: currentControls.snoozed,
               wake: (id) =>
                 Promise.try(() => {
                   if (ready() && active(id)) {
@@ -82,12 +82,12 @@ export function createSnoozeClient() {
             },
           });
         },
-        stop() {
-          if (token === generation) {
-            generation += 1;
-            publish(STOPPED);
-          }
-        },
+      };
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
       };
     },
   };
@@ -133,12 +133,12 @@ export const SnoozeOwner = ({ client }: { client: SnoozeClient }) => {
   }, [client]);
   useLayoutEffect(() => {
     owner.current?.update({
+      controls: snoozes,
+      groups: snoozes.groups,
+      snoozes: snoozes.values,
+      snoozesReady: snoozes.ready,
       threads,
       threadsReady,
-      snoozes: snoozes.values,
-      groups: snoozes.groups,
-      snoozesReady: snoozes.ready,
-      controls: snoozes,
     });
   }, [threads, threadsReady, snoozes]);
   return null;

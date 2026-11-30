@@ -6,22 +6,22 @@ import { errorMessage } from "../shared/errors";
 import { oneLine } from "./format";
 
 const JSON_OPTION = {
-  type: "boolean",
   description: "Emit machine-readable JSON",
+  type: "boolean",
 } as const;
 
 const MACHINE_OPTION = {
-  type: "string",
-  placeholder: "id-or-name",
   description:
     "Enrolled machine that owns the file paths; defaults to the invoking thread's machine, otherwise the server's",
+  placeholder: "id-or-name",
+  type: "string",
 } as const;
 
 const PROJECT_OPTION = {
-  type: "string",
-  placeholder: "prefix-or-id",
   description:
     "Tracker project prefix or id such as ABC, never a bb project id (proj_...); run bb tasks project list",
+  placeholder: "prefix-or-id",
+  type: "string",
 } as const;
 
 const REQUIRED_PROJECT_OPTION = {
@@ -30,8 +30,8 @@ const REQUIRED_PROJECT_OPTION = {
 } as const;
 
 const KEY_POSITIONAL = {
-  name: "key-or-id",
   description: "Task key such as ABC-12 (case-insensitive) or its ULID",
+  name: "key-or-id",
   required: true,
 } as const;
 
@@ -86,8 +86,8 @@ function withWarnings(stdout: string, warnings: readonly string[]): string | Plu
   }
   return {
     exitCode: 0,
-    stdout,
     stderr: warnings.map((warning) => `warning: ${warning}`).join("\n"),
+    stdout,
   };
 }
 
@@ -98,20 +98,19 @@ function groupCommand(
 ) {
   const width = Math.max(...subcommands.map(([name]) => name.length));
   return cliCommand({
-    summary,
-    hidden: true,
     description: [
       "Subcommands:",
       ...subcommands.map(([name, text]) => `  bb tasks ${group} ${name.padEnd(width)}  ${text}`),
     ].join("\n"),
+    hidden: true,
+    options: { json: JSON_OPTION },
     positionals: [
       {
-        name: "subcommand",
         description: `One of: ${subcommands.map(([name]) => name).join(", ")}`,
+        name: "subcommand",
         variadic: true,
       },
     ],
-    options: { json: JSON_OPTION },
     run(input) {
       const [subcommand] = input.positionals.subcommand;
       if (subcommand === undefined) {
@@ -122,10 +121,17 @@ function groupCommand(
         hint: `run bb tasks ${group} --help for its subcommands`,
       });
     },
+    summary,
   });
 }
 
+// The SDK enumerates command and option keys for help text and parser errors.
+function orderedCliFields<const T extends readonly (readonly [string, unknown])[]>(entries: T) {
+  return Object.fromEntries(entries) as { [Entry in T[number] as Entry[0]]: Entry[1] };
+}
+
 export {
+  orderedCliFields,
   JSON_OPTION,
   MACHINE_OPTION,
   PROJECT_OPTION,

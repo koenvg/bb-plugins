@@ -22,20 +22,20 @@ export interface RichObservation {
 const identitySchema = z
   .object({
     number: z.number().int().positive(),
-    url: z.string(),
     state: z.enum(["open", "draft", "merged", "closed"]),
+    url: z.string(),
   })
   .strict();
 const timeSchema = z.string().datetime({ offset: true });
 const producerSchema = z.object({
-  version: z.literal(1),
-  updatedAt: timeSchema,
-  pr: identitySchema,
-  checks: prChecksSchema,
-  reviewers: prReviewersSchema,
   blockers: z.array(z.string()).max(100),
-  mergeQueue: z.unknown().optional(),
+  checks: prChecksSchema,
   error: z.string().nullable(),
+  mergeQueue: z.unknown().optional(),
+  pr: identitySchema,
+  reviewers: prReviewersSchema,
+  updatedAt: timeSchema,
+  version: z.literal(1),
 });
 
 /** Validate the producer's version-1 packet, retaining unorderable evidence, too. */
@@ -80,14 +80,14 @@ export function normalizeRichMetadata(metadata: unknown): RichObservation {
   const reason: RichReason | undefined = value.error !== null ? "refresh_error" : conditionReason;
   return {
     ...evidence,
+    queueEvidence: value.mergeQueue,
     reason,
     rich: {
-      refreshedAt: value.updatedAt,
       checks: value.checks,
+      refreshedAt: value.updatedAt,
       reviewers: value.reviewers,
       ...normalized,
     },
-    queueEvidence: value.mergeQueue,
   };
 }
 
@@ -118,10 +118,10 @@ export function richDetails(
   const fingerprints = new Set(
     current.map((o) =>
       JSON.stringify({
-        state: o.identity?.state,
-        rich: o.rich,
-        reason: o.reason,
         queue: o.queueEvidence,
+        reason: o.reason,
+        rich: o.rich,
+        state: o.identity?.state,
       }),
     ),
   );

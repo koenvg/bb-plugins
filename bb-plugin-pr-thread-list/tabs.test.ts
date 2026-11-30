@@ -9,27 +9,27 @@ const pr = (
   state: PrState = "open",
   overrides: Partial<PrSummary> = {},
 ): PrSummary => ({
-  number: 42,
-  url: "https://example.com/pull/42",
-  state,
-  failedChecks: 0,
-  passedChecks: 0,
-  runningChecks: 0,
-  waitingChecks: 0,
-  pendingReviews: 0,
   blockers,
+  failedChecks: 0,
   failedNames: [],
-  pendingNames: [],
   mergeQueue: null,
+  number: 42,
+  passedChecks: 0,
+  pendingNames: [],
+  pendingReviews: 0,
+  runningChecks: 0,
+  state,
+  url: "https://example.com/pull/42",
+  waitingChecks: 0,
   ...overrides,
 });
 const queued = (state: MergeQueueState, blockers: BlockerCode[] = []) =>
   pr(blockers, "open", { mergeQueue: { position: 2, state } });
 const activity = {
-  workflows: 0,
   backgroundAgents: 1,
   backgroundCommands: 0,
   planMode: 0,
+  workflows: 0,
 };
 
 describe("tabFor", () => {
@@ -126,8 +126,8 @@ describe("threadsWithActiveDescendant", () => {
     expect(
       ids([
         thread({ id: "top" }),
-        thread({ id: "arch", parentThreadId: "top", status: "active", isArchived: true }),
-        thread({ id: "hidden", parentThreadId: "top", status: "active", isHidden: true }),
+        thread({ id: "arch", isArchived: true, parentThreadId: "top", status: "active" }),
+        thread({ id: "hidden", isHidden: true, parentThreadId: "top", status: "active" }),
       ]),
     ).toEqual([]);
   });
@@ -135,14 +135,14 @@ describe("threadsWithActiveDescendant", () => {
     expect(
       ids([
         thread({ id: "top" }),
-        thread({ id: "mid", parentThreadId: "top", isArchived: true }),
+        thread({ id: "mid", isArchived: true, parentThreadId: "top" }),
         thread({ id: "leaf", parentThreadId: "mid", status: "active" }),
       ]),
     ).toEqual(["mid", "top"]);
   });
   it("ignores a descendant with only unread output", () => {
     expect(
-      ids([thread({ id: "top" }), thread({ id: "done", parentThreadId: "top", isUnread: true })]),
+      ids([thread({ id: "top" }), thread({ id: "done", isUnread: true, parentThreadId: "top" })]),
     ).toEqual([]);
   });
   it("stops on cyclic parent references", () => {

@@ -18,7 +18,7 @@ export function reportPolicy(prompt: string): string {
 export function measureContext(kind: string, context: string, authored: string): void {
   if (process.env.TASK_CONTEXT_MEASURE === "1") {
     console.info(
-      JSON.stringify({ kind, totalWords: wordCount(context), authoredWords: wordCount(authored) }),
+      JSON.stringify({ authoredWords: wordCount(authored), kind, totalWords: wordCount(context) }),
     );
   }
 }
@@ -57,8 +57,8 @@ export function createAgentContextFixture() {
     pluginId: "tasks",
     sdk: {
       threads: {
-        spawn: () => Promise.resolve({ id: "thr_context" }),
         get: () => Promise.try(() => makeThreadResponse({ id: "thr_context", status: "starting" })),
+        spawn: () => Promise.resolve({ id: "thr_context" }),
       },
     },
   });
@@ -73,96 +73,96 @@ export function createAgentContextFixture() {
   }
 
   const project = store.tasks.createProject({
-    name: "Context fixture",
-    prefix: "CTX",
     color: "blue",
     linkedBbProjectId: "proj_context",
+    name: "Context fixture",
+    prefix: "CTX",
   });
   const description =
     "\n    Keep this scope restriction and [spec](https://example.test/spec).\n\n" +
     "Complete user requirement. ".repeat(100) +
     "Do not deploy.\n";
   const task = store.tasks.createTask({
-    projectId: project.id,
-    title: "Assigned context",
     description,
-    status: "todo",
-    priority: "urgent",
     dueDate: "2026-10-20",
+    priority: "urgent",
+    projectId: project.id,
+    status: "todo",
+    title: "Assigned context",
   });
   const subtask = store.tasks.createTask({
-    projectId: project.id,
     parentTaskId: task.id,
-    title: "Subtask sentinel",
+    projectId: project.id,
     status: "in_review",
+    title: "Subtask sentinel",
   });
   const blocker = store.tasks.createTask({
     projectId: project.id,
-    title: "Blocker sentinel",
     status: "todo",
+    title: "Blocker sentinel",
   });
   store.tasks.addTaskDependency(blocker.id, task.id);
   const label = store.tasks.createLabel({
-    projectId: project.id,
-    name: "Label sentinel",
     color: "blue",
+    name: "Label sentinel",
+    projectId: project.id,
   });
   store.tasks.addTaskLabel(task.id, label.id);
   const taskAttachment = store.tasks.createAttachment({
-    taskId: task.id,
+    blobPath: "blobs/task-sentinel.md",
     fileName: "task-sentinel.md",
+    isImage: false,
     mime: "text/markdown",
     sizeBytes: 0,
-    blobPath: "blobs/task-sentinel.md",
-    isImage: false,
+    taskId: task.id,
   });
   const retainedAttachment = store.tasks.createAttachment({
-    taskId: task.id,
+    blobPath: "blobs/retained-sentinel.md",
     fileName: "retained-sentinel.md",
+    isImage: false,
     mime: "text/markdown",
     sizeBytes: 0,
-    blobPath: "blobs/retained-sentinel.md",
-    isImage: false,
+    taskId: task.id,
   });
   const thread = store.tasks.upsertTaskThread({
+    liveStatus: "idle",
+    presetName: "Attached",
     taskId: task.id,
     threadId: "thr_prior_sentinel",
     title: "Prior thread sentinel",
-    presetName: "Attached",
-    liveStatus: "idle",
   });
   const presetInstructions =
     "\n" + "Preserve preset restriction. ".repeat(50) + "No unrelated changes.\n";
   const extraInstructions =
     "\n" + "Preserve explicit restriction. ".repeat(50) + "Run the relevant checks.\n";
   const preset = store.tasks.createPreset({
-    name: "Fixture worker",
-    providerId: "claude-code",
+    baseBranch: null,
+    builtin: false,
+    environmentKind: "project-default",
+    instructions: presetInstructions,
+    machineId: null,
     modelId: "claude-sonnet-5",
+    name: "Fixture worker",
+    permissionMode: "full",
+    providerId: "claude-code",
     reasoningLevel: "high",
     serviceTier: "fast",
-    permissionMode: "full",
-    environmentKind: "project-default",
-    baseBranch: null,
-    machineId: null,
-    instructions: presetInstructions,
-    builtin: false,
   });
   return {
     bb,
-    harness,
-    store,
-    provider,
-    project,
-    task,
-    subtask,
     blocker,
+    extraInstructions,
+    harness,
     label,
-    thread,
-    taskAttachment,
-    retainedAttachment,
     preset,
     presetInstructions,
-    extraInstructions,
+    project,
+    provider,
+    retainedAttachment,
+    store,
+    subtask,
+    task,
+    taskAttachment,
+    thread,
   };
 }

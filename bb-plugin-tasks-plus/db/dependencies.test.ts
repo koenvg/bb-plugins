@@ -27,13 +27,13 @@ const setup = function setup() {
   const db = bb.storage.database();
   const store = createTasksStore(db);
   const project = store.createProject({
+    color: "blue",
     name: "ABC project",
     prefix: "ABC",
-    color: "blue",
   });
   const task = (title: string, status: TaskStatus = "todo") =>
-    store.createTask({ projectId: project.id, title, status });
-  return { db, store, project, task };
+    store.createTask({ projectId: project.id, status, title });
+  return { db, project, store, task };
 };
 
 const dependencyError = function dependencyError(run: () => unknown): TaskDependencyError {
@@ -182,9 +182,9 @@ describe("task dependency links", () => {
   it("saves a link between tasks of different projects", () => {
     const { store, task } = setup();
     const other = store.createProject({
+      color: "green",
       name: "XYZ project",
       prefix: "XYZ",
-      color: "green",
     });
     const xyz1 = store.createTask({ projectId: other.id, title: "Other" });
     const abc = task("Blocked");
@@ -204,10 +204,10 @@ describe("task dependency state", () => {
     const state = store.dependencyState([blocked.id, blocker.id]);
 
     expect(state.get(blocked.id)).toEqual({
-      blockedBy: [{ id: blocker.id, key: "ABC-1", title: "Blocker", status: "todo" }],
+      blockedBy: [{ id: blocker.id, key: "ABC-1", status: "todo", title: "Blocker" }],
       blocks: [],
-      openBlockerIds: [blocker.id],
       openBlockedIds: [],
+      openBlockerIds: [blocker.id],
     });
     expect(state.get(blocker.id)?.openBlockedIds).toEqual([blocked.id]);
   });
@@ -242,10 +242,10 @@ describe("task dependency state", () => {
     const { store, task } = setup();
     const parent = task("Parent");
     store.createTask({
-      projectId: parent.projectId,
-      title: "Child",
-      status: "todo",
       parentTaskId: parent.id,
+      projectId: parent.projectId,
+      status: "todo",
+      title: "Child",
     });
 
     expect(store.dependencyState([parent.id]).get(parent.id)?.openBlockerIds).toEqual([]);
@@ -261,8 +261,8 @@ describe("task dependency state", () => {
     expect(store.dependencyState([blocked.id]).get(blocked.id)).toEqual({
       blockedBy: [],
       blocks: [],
-      openBlockerIds: [],
       openBlockedIds: [],
+      openBlockerIds: [],
     });
   });
 
@@ -296,10 +296,10 @@ describe("task dependency list filters", () => {
       let pages = 0;
       do {
         const page = store.listTasksPage({
-          projectId: project.id,
-          statuses: ["todo"],
           dependency,
           limit: 2,
+          projectId: project.id,
+          statuses: ["todo"],
           ...(cursor === undefined ? {} : { cursor }),
         });
         keys.push(...page.tasks.map((t) => t.key));
@@ -324,17 +324,17 @@ describe("task dependency list filters", () => {
     task("One");
     task("Two");
     const page = store.listTasksPage({
-      projectId: project.id,
       dependency: "ready",
       limit: 1,
+      projectId: project.id,
     });
 
     expect(() =>
       store.listTasksPage({
-        projectId: project.id,
+        cursor: page.nextCursor ?? "",
         dependency: "blocked",
         limit: 1,
-        cursor: page.nextCursor ?? "",
+        projectId: project.id,
       }),
     ).toThrow(/does not match the current filters/);
   });

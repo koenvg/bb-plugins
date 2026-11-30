@@ -79,9 +79,66 @@ export function createStore(bb: BbPluginApi): TasksApiStore {
   });
 
   return {
-    tasks,
-    transaction<T>(operation: () => T): T {
-      return database.transaction(operation)();
+    openTaskCount(): number {
+      return (
+        database
+          .prepare<[], CountRow>(
+            `
+              SELECT COUNT(*) AS count
+              FROM tasks
+              WHERE status NOT IN ('done', 'canceled')
+            `,
+          )
+          .get()?.count ?? 0
+      );
+    },
+    projectPrefixExists(prefix: string, excludingProjectId: string): boolean {
+      return Boolean(
+        database
+          .prepare<[string, string], PrefixRow>(
+            `
+              SELECT 1 AS found FROM projects
+              WHERE prefix = ? COLLATE NOCASE AND id <> ?
+              LIMIT 1
+            `,
+          )
+          .get(prefix, excludingProjectId),
+      );
+    },
+    projectTaskCount(projectId: string): number {
+      return (
+        database
+          .prepare<[string], CountRow>("SELECT COUNT(*) AS count FROM tasks WHERE project_id = ?")
+          .get(projectId)?.count ?? 0
+      );
+    },
+    sidebarSummary(): SidebarProjectSummary[] {
+      return database
+        .prepare<[], SummaryRow>(
+          `
+            SELECT
+              p.id AS project_id,
+              COUNT(DISTINCT CASE
+                WHEN t.status NOT IN ('done', 'canceled') THEN t.id
+              END) AS task_count,
+              COUNT(DISTINCT CASE
+                WHEN tt.live_status IN ('starting', 'working') THEN tt.thread_id
+              END) AS active_agent_count
+            FROM projects p
+            LEFT JOIN tasks t
+              ON t.project_id = p.id
+              AND t.parent_task_id IS NULL
+            LEFT JOIN task_threads tt ON tt.task_id = t.id
+            GROUP BY p.id
+            ORDER BY p.name COLLATE NOCASE, p.id
+          `,
+        )
+        .all()
+        .map((row) => ({
+          activeAgentCount: row.active_agent_count,
+          projectId: row.project_id,
+          taskCount: row.task_count,
+        }));
     },
     taskLabelIds(taskIds: readonly string[]): Map<string, string[]> {
       const labelsByTask = new Map<string, string[]>();
@@ -111,66 +168,9 @@ export function createStore(bb: BbPluginApi): TasksApiStore {
       }
       return labelsByTask;
     },
-    projectTaskCount(projectId: string): number {
-      return (
-        database
-          .prepare<[string], CountRow>("SELECT COUNT(*) AS count FROM tasks WHERE project_id = ?")
-          .get(projectId)?.count ?? 0
-      );
-    },
-    projectPrefixExists(prefix: string, excludingProjectId: string): boolean {
-      return Boolean(
-        database
-          .prepare<[string, string], PrefixRow>(
-            `
-              SELECT 1 AS found FROM projects
-              WHERE prefix = ? COLLATE NOCASE AND id <> ?
-              LIMIT 1
-            `,
-          )
-          .get(prefix, excludingProjectId),
-      );
-    },
-    openTaskCount(): number {
-      return (
-        database
-          .prepare<[], CountRow>(
-            `
-              SELECT COUNT(*) AS count
-              FROM tasks
-              WHERE status NOT IN ('done', 'canceled')
-            `,
-          )
-          .get()?.count ?? 0
-      );
-    },
-    sidebarSummary(): SidebarProjectSummary[] {
-      return database
-        .prepare<[], SummaryRow>(
-          `
-            SELECT
-              p.id AS project_id,
-              COUNT(DISTINCT CASE
-                WHEN t.status NOT IN ('done', 'canceled') THEN t.id
-              END) AS task_count,
-              COUNT(DISTINCT CASE
-                WHEN tt.live_status IN ('starting', 'working') THEN tt.thread_id
-              END) AS active_agent_count
-            FROM projects p
-            LEFT JOIN tasks t
-              ON t.project_id = p.id
-              AND t.parent_task_id IS NULL
-            LEFT JOIN task_threads tt ON tt.task_id = t.id
-            GROUP BY p.id
-            ORDER BY p.name COLLATE NOCASE, p.id
-          `,
-        )
-        .all()
-        .map((row) => ({
-          projectId: row.project_id,
-          taskCount: row.task_count,
-          activeAgentCount: row.active_agent_count,
-        }));
+    tasks,
+    transaction<T>(operation: () => T): T {
+      return database.transaction(operation)();
     },
   };
 }
@@ -189,7 +189,7 @@ function fail(code: TasksDomainError["code"], message: string): never {
 }
 
 function taskFailure(error: TasksDomainFailureError) {
-  return { ok: false as const, error: error.detail };
+  return { error: error.detail, ok: false as const };
 }
 
 export function publishTasksChanged(
@@ -198,7 +198,7 @@ export function publishTasksChanged(
   projectId: string,
   changeId?: string,
 ): void {
-  const payload: TasksChangedEvent = { taskId, projectId, ...(changeId ? { changeId } : {}) };
+  const payload: TasksChangedEvent = { projectId, taskId, ...(changeId ? { changeId } : {}) };
   bb.realtime.publish("tasks:changed", payload);
 }
 
@@ -230,20 +230,20 @@ function apiTasks(store: TasksApiStore, tasks: StoredTask[]): Task[] {
     const openBlockerCount = state?.openBlockerIds.length ?? 0;
     return {
       ...task,
-      labelIds: labelsByTask.get(task.id) ?? [],
+      blocked: openBlockerCount > 0,
       blockedBy: state?.blockedBy ?? [],
       blocks: state?.blocks ?? [],
-      openBlockerCount,
+      labelIds: labelsByTask.get(task.id) ?? [],
       openBlockedCount: state?.openBlockedIds.length ?? 0,
-      blocked: openBlockerCount > 0,
+      openBlockerCount,
     };
   });
 }
 
 function dependencyFailure(error: TaskDependencyError) {
   return {
-    ok: false as const,
     error: { code: error.code, message: error.message },
+    ok: false as const,
   };
 }
 
@@ -339,13 +339,13 @@ function replaceTaskLabels(
 
 function attachmentMetadata(attachment: StoredAttachment): AttachmentMetadata {
   return {
-    id: attachment.id,
-    taskId: attachment.taskId,
+    createdAt: attachment.createdAt,
     fileName: attachment.fileName,
+    id: attachment.id,
+    isImage: attachment.isImage,
     mime: attachment.mime,
     sizeBytes: attachment.sizeBytes,
-    isImage: attachment.isImage,
-    createdAt: attachment.createdAt,
+    taskId: attachment.taskId,
   };
 }
 
@@ -385,7 +385,7 @@ async function recordedMergedPullRequest(
 ): Promise<Omit<TaskPullRequest, "threadIds"> | null> {
   try {
     const { identity, time, rich, reason } = normalizeRichMetadata(
-      await bb.sdk.threads.getPluginMetadata({ threadId, pluginId: "github-insight" }),
+      await bb.sdk.threads.getPluginMetadata({ pluginId: "github-insight", threadId }),
     );
     if (
       identity?.state !== "merged" ||
@@ -482,7 +482,7 @@ async function listTaskPullRequests(
         return;
       }
       const { url, number, title, state, updatedAt } = result.pullRequest;
-      addPullRequest({ url, number, title, state, updatedAt }, threadIds);
+      addPullRequest({ number, state, title, updatedAt, url }, threadIds);
     },
   );
 
@@ -535,102 +535,84 @@ export function registerHandlers(
   webhooks?: Pick<Webhooks, "taskCreated">,
 ): PluginRpcHandlers<typeof tasksRpcContract> {
   const readWorkStatus = createWorkStatusReader({
-    store: store.tasks,
-    threads: bb.sdk.threads,
-    plugins: bb.sdk.plugins,
     metadata: bb.sdk.threads,
     now: () => new Date(),
+    plugins: bb.sdk.plugins,
+    store: store.tasks,
+    threads: bb.sdk.threads,
   });
   bb.onDispose(readWorkStatus.dispose);
   return {
-    getTaskStats(input) {
-      const { tasks, projects } = store.tasks.readTaskStatsInputs(input.projectId);
-      return aggregateTaskStats(tasks, projects, input.includeInterrupted);
+    addTaskDependency(input) {
+      try {
+        const added = store.tasks.addTaskDependency(input.blockerTaskId, input.blockedTaskId);
+        const [blocker, blocked] = apiTasks(
+          store,
+          [input.blockerTaskId, input.blockedTaskId].map((taskId) => {
+            const task = store.tasks.getTask(taskId);
+            if (!task) {
+              throw new Error(`Missing dependency task ${taskId}`);
+            }
+            return task;
+          }),
+        );
+        if (added) {
+          publishTasksChanged(bb, blocker.id, blocker.projectId);
+          publishTasksChanged(bb, blocked.id, blocked.projectId);
+        }
+        return { added, blocked, blocker, ok: true };
+      } catch (error) {
+        if (error instanceof TaskDependencyError) {
+          return dependencyFailure(error);
+        }
+        throw error;
+      }
+    },
+    async boardMove(input) {
+      try {
+        const current = store.tasks.getTask(input.taskId);
+        if (!current) {
+          throw new Error(`Task not found: ${input.taskId}`);
+        }
+        const assertAttachmentsUnchanged =
+          input.status === "done" ? await prepareTaskCompletion(bb, store, current) : undefined;
+        const result = store.transaction(() => {
+          assertAttachmentsUnchanged?.();
+          const moved = store.tasks.updatePosition(current.id, {
+            afterTaskId: input.afterTaskId,
+            beforeTaskId: input.beforeTaskId,
+            status: input.status,
+          });
+          return { task: apiTask(store, moved) };
+        });
+        publishTasksChanged(bb, result.task.id, result.task.projectId);
+        return { ok: true, task: result.task };
+      } catch (error) {
+        if (error instanceof TasksDomainFailureError) {
+          return taskFailure(error);
+        }
+        throw error;
+      }
     },
     createFolder(input) {
       const folder = store.tasks.createFolder(input);
       publishProjectsChanged(bb, null);
       return { folder };
     },
-    renameFolder(input) {
-      const folder = store.tasks.updateFolder(input.folderId, {
-        name: input.name,
-      });
+    createLabel(input) {
+      const label = store.tasks.createLabel(input);
+      publishProjectsChanged(bb, label.projectId);
+      return { label };
+    },
+    createPreset(input) {
+      const preset = store.tasks.createPreset({ ...input, builtin: false });
       publishProjectsChanged(bb, null);
-      return { folder };
-    },
-    moveFolder(input) {
-      const folder = store.tasks.updateFolder(input.folderId, {
-        parentFolderId: input.parentFolderId,
-      });
-      publishProjectsChanged(bb, null);
-      return { folder };
-    },
-    deleteFolder(input) {
-      const result = store.tasks.deleteFolder(input.folderId);
-      if (result.deleted) {
-        publishProjectsChanged(bb, null);
-      }
-      return result;
-    },
-    listFolders() {
-      return { folders: store.tasks.listFolders() };
+      return { preset };
     },
     createProject(input) {
       const project = store.tasks.createProject(input);
       publishProjectsChanged(bb, project.id);
       return { project };
-    },
-    updateProject(input) {
-      const { projectId, ...changes } = input;
-      const project = store.tasks.updateProject(projectId, changes);
-      publishProjectsChanged(bb, project.id);
-      return { project };
-    },
-    renameProjectPrefix(input) {
-      try {
-        if (store.projectPrefixExists(input.prefix, input.projectId)) {
-          fail("project_prefix_conflict", `Project prefix is already in use: ${input.prefix}`);
-        }
-        const project = store.tasks.updateProject(input.projectId, {
-          prefix: input.prefix,
-        });
-        publishProjectsChanged(bb, project.id);
-        return { ok: true, project };
-      } catch (error) {
-        if (error instanceof TasksDomainFailureError) {
-          return taskFailure(error);
-        }
-        throw error;
-      }
-    },
-    async deleteProject(input) {
-      try {
-        if (!input.force && store.projectTaskCount(input.projectId) > 0) {
-          fail(
-            "project_not_empty",
-            "A project must be empty before it can be deleted; pass force: true to delete its tasks",
-          );
-        }
-        const taskIds = store.tasks
-          .listTasks({ projectId: input.projectId })
-          .map((task) => task.id);
-        const attachments = attachmentsForTasks(store.tasks, taskIds);
-        const deleted = store.tasks.deleteProject(input.projectId);
-        if (deleted) {
-          await removeAttachmentBlobs(bb, store.tasks, attachments);
-          publishProjectsChanged(bb, input.projectId);
-        }
-        return { ok: true, deleted };
-      } catch (error) {
-        if (error instanceof TasksDomainFailureError) {
-          return taskFailure(error);
-        }
-        throw error;
-      }
-    },
-    listProjects(input) {
-      return { projects: store.tasks.listProjects(input.folderId) };
     },
     createTask(input) {
       return Promise.try(() => {
@@ -639,14 +621,14 @@ export function registerHandlers(
           validateTaskLabels(store, input.projectId, input.labelIds);
           const task = store.transaction(() => {
             const created = store.tasks.createTask({
-              projectId: input.projectId,
-              title: input.title,
+              createdByThreadId: input.createdByThreadId,
               description: input.description,
-              status: input.status,
-              priority: input.priority,
               dueDate: input.dueDate,
               parentTaskId: input.parentTaskId,
-              createdByThreadId: input.createdByThreadId,
+              priority: input.priority,
+              projectId: input.projectId,
+              status: input.status,
+              title: input.title,
             });
             replaceTaskLabels(store, created.id, input.labelIds);
             return apiTask(store, created);
@@ -668,77 +650,74 @@ export function registerHandlers(
         }
       });
     },
-    getTask(input) {
-      const task = store.tasks.getTask(input.taskId);
-      return { task: task ? apiTask(store, task) : null };
-    },
-    getTaskByKey(input) {
-      const task = store.tasks.getTaskByKey(input.taskKey);
-      return { task: task ? apiTask(store, task) : null };
-    },
-    getTasksForThread(input) {
-      return {
-        tasks: apiTasks(store, store.tasks.listTasksForThread(input.threadId)),
-      };
-    },
-    async updateTask(input) {
+    async deleteAttachment(input) {
       try {
-        const current = store.tasks.getTask(input.taskId);
-        if (!current) {
-          throw new Error(`Task not found: ${input.taskId}`);
-        }
-        const assertAttachmentsUnchanged =
-          input.status === "done" ? await prepareTaskCompletion(bb, store, current) : undefined;
-        const parentTaskId =
-          input.parentTaskId === undefined ? current.parentTaskId : input.parentTaskId;
-        validateTaskParent(store, current.projectId, parentTaskId, current.id);
-        if (input.labelIds) {
-          validateTaskLabels(store, current.projectId, input.labelIds);
-        }
-
-        const result = store.transaction(() => {
-          assertAttachmentsUnchanged?.();
-          store.tasks.updateTask(current.id, {
-            title: input.title,
-            description: input.description,
-            status: input.status,
-            priority: input.priority,
-            dueDate: input.dueDate,
-            parentTaskId: input.parentTaskId,
-          });
-          if (input.labelIds) {
-            replaceTaskLabels(store, current.id, input.labelIds);
-          }
-          const linkedTaskIds = changeTaskBlockers(store, current.id, input);
-
-          const updated = store.tasks.getTask(current.id);
-          if (!updated) {
-            throw new Error(`Missing updated task ${current.id}`);
-          }
-          return {
-            task: apiTask(store, updated),
-            linkedTaskIds,
-          };
+        const attachment = await deleteAttachmentById(bb, store.tasks, input.attachmentId, {
+          removeDescriptionReferences: input.removeDescriptionReferences,
         });
-
-        const changeId = crypto.randomUUID();
-        publishTasksChanged(bb, result.task.id, result.task.projectId, changeId);
-        for (const taskId of result.linkedTaskIds) {
-          const linked = store.tasks.getTask(taskId);
-          if (linked) {
-            publishTasksChanged(bb, linked.id, linked.projectId);
-          }
+        return attachment
+          ? {
+              attachment: attachmentMetadata(attachment),
+              deleted: true,
+              ok: true,
+            }
+          : { attachment: null, deleted: false, ok: true };
+      } catch (error) {
+        if (error instanceof AttachmentReferencedError) {
+          return {
+            error: {
+              code: "attachment_referenced",
+              message: error.message,
+            },
+            ok: false,
+          };
         }
-        const warnings = input.status === "in_progress" ? blockedWorkWarnings(result.task) : [];
-        return warnings.length > 0
-          ? { ok: true, task: result.task, changeId, warnings }
-          : { ok: true, task: result.task, changeId };
+        throw error;
+      }
+    },
+    deleteFolder(input) {
+      const result = store.tasks.deleteFolder(input.folderId);
+      if (result.deleted) {
+        publishProjectsChanged(bb, null);
+      }
+      return result;
+    },
+    deleteLabel(input) {
+      const label = store.tasks.getLabel(input.labelId);
+      const deleted = store.tasks.deleteLabel(input.labelId);
+      if (deleted && label) {
+        publishProjectsChanged(bb, label.projectId);
+      }
+      return { deleted };
+    },
+    deletePreset(input) {
+      const deleted = store.tasks.deletePreset(input.presetId);
+      if (deleted) {
+        publishProjectsChanged(bb, null);
+      }
+      return { deleted };
+    },
+    async deleteProject(input) {
+      try {
+        if (!input.force && store.projectTaskCount(input.projectId) > 0) {
+          fail(
+            "project_not_empty",
+            "A project must be empty before it can be deleted; pass force: true to delete its tasks",
+          );
+        }
+        const taskIds = store.tasks
+          .listTasks({ projectId: input.projectId })
+          .map((task) => task.id);
+        const attachments = attachmentsForTasks(store.tasks, taskIds);
+        const deleted = store.tasks.deleteProject(input.projectId);
+        if (deleted) {
+          await removeAttachmentBlobs(bb, store.tasks, attachments);
+          publishProjectsChanged(bb, input.projectId);
+        }
+        return { deleted, ok: true };
       } catch (error) {
         if (error instanceof TasksDomainFailureError) {
           return taskFailure(error);
-        }
-        if (error instanceof TaskDependencyError) {
-          return dependencyFailure(error);
         }
         throw error;
       }
@@ -753,49 +732,95 @@ export function registerHandlers(
       }
       return { deleted };
     },
-    listTasks(input) {
-      const page = store.tasks.listTasksPage({
-        projectId: input.projectId,
-        statuses: input.statuses,
-        priorities: input.priorities,
-        labelIds: input.labelIds,
-        activeOnly: input.activeOnly,
-        parentTaskId: input.parentTaskId,
-        search: input.search,
-        dependency: input.dependency,
-        sort: input.sort,
-        limit: input.limit,
-        cursor: input.cursor,
-      });
+    getTask(input) {
+      const task = store.tasks.getTask(input.taskId);
+      return { task: task ? apiTask(store, task) : null };
+    },
+    getTaskByKey(input) {
+      const task = store.tasks.getTaskByKey(input.taskKey);
+      return { task: task ? apiTask(store, task) : null };
+    },
+    getTaskStats(input) {
+      const { tasks, projects } = store.tasks.readTaskStatsInputs(input.projectId);
+      return aggregateTaskStats(tasks, projects, input.includeInterrupted);
+    },
+    getTasksForThread(input) {
       return {
-        tasks: apiTasks(store, page.tasks),
-        nextCursor: page.nextCursor,
+        tasks: apiTasks(store, store.tasks.listTasksForThread(input.threadId)),
       };
     },
-    addTaskDependency(input) {
-      try {
-        const added = store.tasks.addTaskDependency(input.blockerTaskId, input.blockedTaskId);
-        const [blocker, blocked] = apiTasks(
-          store,
-          [input.blockerTaskId, input.blockedTaskId].map((taskId) => {
-            const task = store.tasks.getTask(taskId);
-            if (!task) {
-              throw new Error(`Missing dependency task ${taskId}`);
-            }
-            return task;
-          }),
-        );
-        if (added) {
-          publishTasksChanged(bb, blocker.id, blocker.projectId);
-          publishTasksChanged(bb, blocked.id, blocked.projectId);
-        }
-        return { ok: true, added, blocker, blocked };
-      } catch (error) {
-        if (error instanceof TaskDependencyError) {
-          return dependencyFailure(error);
-        }
-        throw error;
-      }
+    listAttachments(input) {
+      const attachments = store.tasks.listAttachmentsForTask(input.taskId);
+      return {
+        attachments: attachments.map(attachmentMetadata),
+      };
+    },
+    async listBbProjects() {
+      const projects = await bb.sdk.projects.list({ includePersonal: true });
+      return {
+        bbProjects: projects.map((project) => ({
+          id: project.id,
+          name: project.name,
+        })),
+      };
+    },
+    listFolders() {
+      return { folders: store.tasks.listFolders() };
+    },
+    listLabels(input) {
+      return { labels: store.tasks.listLabels(input.projectId) };
+    },
+    async listMachines() {
+      const machines = await bb.sdk.hosts.list();
+      return {
+        machines: machines.map((machine) => ({
+          id: machine.id,
+          name: machine.name,
+        })),
+      };
+    },
+    listPresets() {
+      return { presets: store.tasks.listPresets() };
+    },
+    listProjects(input) {
+      return { projects: store.tasks.listProjects(input.folderId) };
+    },
+    listTaskPullRequests(input) {
+      return Promise.try(() => {
+        return listTaskPullRequests(bb, store, input.taskId);
+      });
+    },
+    listTaskThreads(input) {
+      return { taskThreads: store.tasks.listTaskThreads(input.taskId) };
+    },
+    listTaskWorkStatus(input) {
+      return readWorkStatus(input.taskIds, input.refresh);
+    },
+    listTasks(input) {
+      const page = store.tasks.listTasksPage({
+        activeOnly: input.activeOnly,
+        cursor: input.cursor,
+        dependency: input.dependency,
+        labelIds: input.labelIds,
+        limit: input.limit,
+        parentTaskId: input.parentTaskId,
+        priorities: input.priorities,
+        projectId: input.projectId,
+        search: input.search,
+        sort: input.sort,
+        statuses: input.statuses,
+      });
+      return {
+        nextCursor: page.nextCursor,
+        tasks: apiTasks(store, page.tasks),
+      };
+    },
+    moveFolder(input) {
+      const folder = store.tasks.updateFolder(input.folderId, {
+        parentFolderId: input.parentFolderId,
+      });
+      publishProjectsChanged(bb, null);
+      return { folder };
     },
     removeTaskDependency(input) {
       const removed = store.tasks.removeTaskDependency(input.blockerTaskId, input.blockedTaskId);
@@ -809,25 +834,23 @@ export function registerHandlers(
       }
       return { removed };
     },
-    async boardMove(input) {
+    renameFolder(input) {
+      const folder = store.tasks.updateFolder(input.folderId, {
+        name: input.name,
+      });
+      publishProjectsChanged(bb, null);
+      return { folder };
+    },
+    renameProjectPrefix(input) {
       try {
-        const current = store.tasks.getTask(input.taskId);
-        if (!current) {
-          throw new Error(`Task not found: ${input.taskId}`);
+        if (store.projectPrefixExists(input.prefix, input.projectId)) {
+          fail("project_prefix_conflict", `Project prefix is already in use: ${input.prefix}`);
         }
-        const assertAttachmentsUnchanged =
-          input.status === "done" ? await prepareTaskCompletion(bb, store, current) : undefined;
-        const result = store.transaction(() => {
-          assertAttachmentsUnchanged?.();
-          const moved = store.tasks.updatePosition(current.id, {
-            status: input.status,
-            beforeTaskId: input.beforeTaskId,
-            afterTaskId: input.afterTaskId,
-          });
-          return { task: apiTask(store, moved) };
+        const project = store.tasks.updateProject(input.projectId, {
+          prefix: input.prefix,
         });
-        publishTasksChanged(bb, result.task.id, result.task.projectId);
-        return { ok: true, task: result.task };
+        publishProjectsChanged(bb, project.id);
+        return { ok: true, project };
       } catch (error) {
         if (error instanceof TasksDomainFailureError) {
           return taskFailure(error);
@@ -835,115 +858,14 @@ export function registerHandlers(
         throw error;
       }
     },
-    createLabel(input) {
-      const label = store.tasks.createLabel(input);
-      publishProjectsChanged(bb, label.projectId);
-      return { label };
-    },
-    updateLabel(input) {
-      const label = store.tasks.updateLabel(input.labelId, {
-        name: input.name,
-        color: input.color,
-      });
-      publishProjectsChanged(bb, label.projectId);
-      return { label };
-    },
-    deleteLabel(input) {
-      const label = store.tasks.getLabel(input.labelId);
-      const deleted = store.tasks.deleteLabel(input.labelId);
-      if (deleted && label) {
-        publishProjectsChanged(bb, label.projectId);
-      }
-      return { deleted };
-    },
-    listLabels(input) {
-      return { labels: store.tasks.listLabels(input.projectId) };
-    },
-    listAttachments(input) {
-      const attachments = store.tasks.listAttachmentsForTask(input.taskId);
-      return {
-        attachments: attachments.map(attachmentMetadata),
-      };
-    },
-    async deleteAttachment(input) {
-      try {
-        const attachment = await deleteAttachmentById(bb, store.tasks, input.attachmentId, {
-          removeDescriptionReferences: input.removeDescriptionReferences,
-        });
-        return attachment
-          ? {
-              ok: true,
-              deleted: true,
-              attachment: attachmentMetadata(attachment),
-            }
-          : { ok: true, deleted: false, attachment: null };
-      } catch (error) {
-        if (error instanceof AttachmentReferencedError) {
-          return {
-            ok: false,
-            error: {
-              code: "attachment_referenced",
-              message: error.message,
-            },
-          };
-        }
-        throw error;
-      }
-    },
-    listTaskWorkStatus(input) {
-      return readWorkStatus(input.taskIds, input.refresh);
-    },
-    listTaskThreads(input) {
-      return { taskThreads: store.tasks.listTaskThreads(input.taskId) };
-    },
-    listTaskPullRequests(input) {
-      return Promise.try(() => {
-        return listTaskPullRequests(bb, store, input.taskId);
-      });
-    },
-    createPreset(input) {
-      const preset = store.tasks.createPreset({ ...input, builtin: false });
-      publishProjectsChanged(bb, null);
-      return { preset };
-    },
-    updatePreset(input) {
-      const { presetId, ...changes } = input;
-      const preset = store.tasks.updatePreset(
-        presetId,
-        changes.environmentKind === "project-default"
-          ? { ...changes, baseBranch: null, machineId: null }
-          : changes,
-      );
-      publishProjectsChanged(bb, null);
-      return { preset };
-    },
-    deletePreset(input) {
-      const deleted = store.tasks.deletePreset(input.presetId);
-      if (deleted) {
-        publishProjectsChanged(bb, null);
-      }
-      return { deleted };
-    },
-    listPresets() {
-      return { presets: store.tasks.listPresets() };
-    },
-    async listMachines() {
-      const machines = await bb.sdk.hosts.list();
-      return {
-        machines: machines.map((machine) => ({
-          id: machine.id,
-          name: machine.name,
-        })),
-      };
-    },
     async searchThreads(input) {
       const query = input.query.trim();
       const limit = Math.min(input.limit ?? MAX_THREAD_SEARCH_RESULTS, 10);
       const candidates =
         query.length >= 2
           ? await bb.sdk.threads.search({
-              query,
               limitPerGroup: String(MAX_THREAD_SEARCH_RESULTS),
+              query,
             })
           : null;
       let threads;
@@ -967,18 +889,9 @@ export function registerHandlers(
           .slice(0, limit)
           .map((thread) => ({
             id: thread.id,
-            title: thread.title ?? thread.titleFallback ?? "Untitled thread",
             status: thread.status,
+            title: thread.title ?? thread.titleFallback ?? "Untitled thread",
           })),
-      };
-    },
-    async listBbProjects() {
-      const projects = await bb.sdk.projects.list({ includePersonal: true });
-      return {
-        bbProjects: projects.map((project) => ({
-          id: project.id,
-          name: project.name,
-        })),
       };
     },
     sidebarOpenTaskCount() {
@@ -986,6 +899,93 @@ export function registerHandlers(
     },
     sidebarSummary() {
       return { projects: store.sidebarSummary() };
+    },
+    updateLabel(input) {
+      const label = store.tasks.updateLabel(input.labelId, {
+        color: input.color,
+        name: input.name,
+      });
+      publishProjectsChanged(bb, label.projectId);
+      return { label };
+    },
+    updatePreset(input) {
+      const { presetId, ...changes } = input;
+      const preset = store.tasks.updatePreset(
+        presetId,
+        changes.environmentKind === "project-default"
+          ? { ...changes, baseBranch: null, machineId: null }
+          : changes,
+      );
+      publishProjectsChanged(bb, null);
+      return { preset };
+    },
+    updateProject(input) {
+      const { projectId, ...changes } = input;
+      const project = store.tasks.updateProject(projectId, changes);
+      publishProjectsChanged(bb, project.id);
+      return { project };
+    },
+    async updateTask(input) {
+      try {
+        const current = store.tasks.getTask(input.taskId);
+        if (!current) {
+          throw new Error(`Task not found: ${input.taskId}`);
+        }
+        const assertAttachmentsUnchanged =
+          input.status === "done" ? await prepareTaskCompletion(bb, store, current) : undefined;
+        const parentTaskId =
+          input.parentTaskId === undefined ? current.parentTaskId : input.parentTaskId;
+        validateTaskParent(store, current.projectId, parentTaskId, current.id);
+        if (input.labelIds) {
+          validateTaskLabels(store, current.projectId, input.labelIds);
+        }
+
+        const result = store.transaction(() => {
+          assertAttachmentsUnchanged?.();
+          store.tasks.updateTask(current.id, {
+            description: input.description,
+            dueDate: input.dueDate,
+            parentTaskId: input.parentTaskId,
+            priority: input.priority,
+            status: input.status,
+            title: input.title,
+          });
+          if (input.labelIds) {
+            replaceTaskLabels(store, current.id, input.labelIds);
+          }
+          const linkedTaskIds = changeTaskBlockers(store, current.id, input);
+
+          const updated = store.tasks.getTask(current.id);
+          if (!updated) {
+            throw new Error(`Missing updated task ${current.id}`);
+          }
+          return {
+            linkedTaskIds,
+            task: apiTask(store, updated),
+          };
+        });
+
+        const changeId = crypto.randomUUID();
+        publishTasksChanged(bb, result.task.id, result.task.projectId, changeId);
+        for (const taskId of result.linkedTaskIds) {
+          const linked = store.tasks.getTask(taskId);
+          if (linked) {
+            publishTasksChanged(bb, linked.id, linked.projectId);
+          }
+        }
+        const warnings = input.status === "in_progress" ? blockedWorkWarnings(result.task) : [];
+        return warnings.length > 0
+          ? { changeId, ok: true, task: result.task, warnings }
+          : { changeId, ok: true, task: result.task };
+      } catch (error) {
+        if (error instanceof TasksDomainFailureError) {
+          return taskFailure(error);
+        }
+        if (error instanceof TaskDependencyError) {
+          return dependencyFailure(error);
+        }
+        throw error;
+      }
     },
   };
 }

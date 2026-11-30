@@ -27,13 +27,13 @@ export const stageFiles = function stageFiles(files: readonly File[]): StagedAtt
     nextStagedId += 1;
     if (oversized) {
       return {
-        id,
-        file,
-        status: "oversized",
         error: `Over the 25 MB attachment limit (${formatFileSize(file.size)})`,
+        file,
+        id,
+        status: "oversized",
       };
     }
-    return { id, file, status: "staged" };
+    return { file, id, status: "staged" };
   });
 };
 
@@ -48,9 +48,9 @@ export const uploadStagedAttachments = async function uploadStagedAttachments(
     } catch (error) {
       failed.push({
         ...entry,
-        status: "failed",
-        owner,
         error: errorMessage(error),
+        owner,
+        status: "failed",
       });
     }
   });

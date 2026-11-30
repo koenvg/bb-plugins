@@ -30,7 +30,7 @@ const fixture = async function fixture() {
   disposers.push(() => host.harness.dispose());
   await plugin(host.bb);
   const store = createStore(host.bb);
-  const project = store.tasks.createProject({ name: "Creator", prefix: "CRT", color: "blue" });
+  const project = store.tasks.createProject({ color: "blue", name: "Creator", prefix: "CRT" });
   const cli = (args: string[], inside = false) =>
     host.harness.runCli(args, inside ? { threadId: "thr_creator" } : {});
   const create = async (inside: boolean) => {
@@ -52,7 +52,7 @@ const fixture = async function fixture() {
       JSON.parse(result.stdout ?? missingValue("Expected result.stdout")) as { tasks: Task[] }
     ).tasks;
   };
-  return { ...host, store, project, cli, create, list, get };
+  return { ...host, cli, create, get, list, project, store };
 };
 
 describe("creator attribution without dependency policy", () => {
@@ -61,9 +61,9 @@ describe("creator attribution without dependency policy", () => {
     const agent = await f.create(true);
     const human = await f.create(false);
     expect(agent).toMatchObject({
+      blocked: false,
       createdByThreadId: "thr_creator",
       openBlockerCount: 0,
-      blocked: false,
     });
     expect(agent).not.toHaveProperty("creatorThreadBlocked");
     expect(human.createdByThreadId).toBeNull();
@@ -83,15 +83,15 @@ describe("creator attribution without dependency policy", () => {
     await Array.fromAsync([undefined, "thr_creator"], async (createdByThreadId) => {
       const result = tasksRpcContract.createTask.output.parse(
         await f.harness.callRpc("createTask", {
-          projectId: f.project.id,
-          title: "Ready",
-          status: "todo",
           createdByThreadId,
+          projectId: f.project.id,
+          status: "todo",
+          title: "Ready",
         }),
       );
       expect(result).toMatchObject({
         ok: true,
-        task: { status: "todo", createdByThreadId: createdByThreadId ?? null, blocked: false },
+        task: { blocked: false, createdByThreadId: createdByThreadId ?? null, status: "todo" },
       });
       if (!result.ok) {
         throw new Error("Creation failed");
@@ -99,18 +99,18 @@ describe("creator attribution without dependency policy", () => {
       expect(result.task).not.toHaveProperty("creatorThreadBlocked");
       const neighbor = f.store.tasks.createTask({
         projectId: f.project.id,
-        title: "Neighbor",
         status: "todo",
+        title: "Neighbor",
       });
       await Array.fromAsync(["updateTask", "boardMove", "boardMove"] as const, async (method) => {
         const response = await f.harness.callRpc(method, {
-          taskId: result.task.id,
           status: "todo",
+          taskId: result.task.id,
           ...(method === "updateTask" ? { title: "Edited" } : { beforeTaskId: neighbor.id }),
         });
         expect(response).toMatchObject({
           ok: true,
-          task: { status: "todo", createdByThreadId: createdByThreadId ?? null },
+          task: { createdByThreadId: createdByThreadId ?? null, status: "todo" },
         });
       });
     });
@@ -129,7 +129,7 @@ describe("creator attribution without dependency policy", () => {
     f.store.tasks.addTaskDependency(blocker.id, dependent.id);
     const blocked = await f.list("--blocked");
     expect(blocked).toMatchObject([
-      { id: dependent.id, openBlockerCount: 1, blocked: true, blockedBy: [{ id: blocker.id }] },
+      { blocked: true, blockedBy: [{ id: blocker.id }], id: dependent.id, openBlockerCount: 1 },
     ]);
     const result = await f.list("--ready");
     expect(result.map((task) => task.id).sort()).toEqual([ready.id, blocker.id].sort());
@@ -147,16 +147,16 @@ describe("creator attribution without dependency policy", () => {
       expect(await f.list("--blocked")).toEqual([]);
       const result2 = await f.list("--ready");
       expect(result2.find((task) => task.id === dependent.id)).toMatchObject({
-        openBlockerCount: 0,
         blocked: false,
         blockedBy: [{ id: blocker.id, status }],
+        openBlockerCount: 0,
       });
     });
     f.store.tasks.updateTask(ready.id, { status: "todo" });
     f.store.tasks.updatePosition(ready.id, { status: "todo" });
     expect(f.store.tasks.getTask(ready.id)).toMatchObject({
-      status: "todo",
       createdByThreadId: "thr_creator",
+      status: "todo",
     });
     expect(f.get).not.toHaveBeenCalled();
   });
@@ -165,10 +165,10 @@ describe("creator attribution without dependency policy", () => {
     const f = await fixture();
     const create = (title: string, createdByThreadId: string) =>
       f.store.tasks.createTask({
-        projectId: f.project.id,
-        title,
-        status: "todo",
         createdByThreadId,
+        projectId: f.project.id,
+        status: "todo",
+        title,
       });
     const blockedCache = create("Blocked cache only", "thr_creator");
     const clearCache = create("Clear cache only", "thr_clear");
@@ -192,9 +192,9 @@ describe("creator attribution without dependency policy", () => {
         const runStep = async () => {
           const page = tasksRpcContract.listTasks.output.parse(
             await f.harness.callRpc("listTasks", {
-              projectId: f.project.id,
               dependency,
               limit: 1,
+              projectId: f.project.id,
               ...(cursor ? { cursor } : {}),
             }),
           );
@@ -244,9 +244,9 @@ describe("creator attribution without dependency policy", () => {
     const f = await fixture();
     expect(() =>
       f.store.tasks.createTask({
+        createdByThreadId: "bad id",
         projectId: f.project.id,
         title: "Invalid",
-        createdByThreadId: "bad id",
       }),
     ).toThrow();
     const task = await f.create(true);
@@ -256,8 +256,8 @@ describe("creator attribution without dependency policy", () => {
     ).toBe(false);
     expect(
       tasksRpcContract.updateTask.output.safeParse({
-        ok: false,
         error: { code: "creator_thread_open", message: "Legacy" },
+        ok: false,
       }).success,
     ).toBe(false);
   });

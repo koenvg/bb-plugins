@@ -20,12 +20,12 @@ const INLINE_RASTER_MIMES = new Set([
 ]);
 
 const RASTER_MIME_BY_EXTENSION: Readonly<Record<string, string>> = {
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".gif": "image/gif",
-  ".webp": "image/webp",
   ".avif": "image/avif",
+  ".gif": "image/gif",
+  ".jpeg": "image/jpeg",
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
 };
 
 const UPLOAD_PATH = "/attachments/upload";
@@ -132,7 +132,7 @@ export async function removeAttachmentBlobs(
   const removals = await Promise.allSettled(
     attachments.map(async (attachment) => {
       const absolutePath = pathInside(root, attachment.blobPath);
-      await rm(dirname(absolutePath), { recursive: true, force: true });
+      await rm(dirname(absolutePath), { force: true, recursive: true });
     }),
   );
   const failures = removals.flatMap((result, index) => {
@@ -267,9 +267,9 @@ function attachmentParameters(context: PluginHttpContext): {
   const requestedMime =
     query.mime ?? context.req.header("x-mime-type") ?? context.req.header("content-type") ?? "";
   return {
-    owner,
     fileName: sanitizeFileName(requestedFileName),
     mime: normalizeMime(requestedMime),
+    owner,
   };
 }
 
@@ -335,11 +335,11 @@ async function persistAttachment(
   const safeMime = normalizeMime(mime);
   const attachment = store.createAttachment({
     ...owner,
+    blobPath: join("blobs", "pending", safeFileName),
     fileName: safeFileName,
+    isImage: isInlineRasterMime(safeMime),
     mime: safeMime,
     sizeBytes,
-    blobPath: join("blobs", "pending", safeFileName),
-    isImage: isInlineRasterMime(safeMime),
   });
   const blobPath = join("blobs", attachment.id, safeFileName);
   const absolutePath = pathInside(requireStoreRoot(store), blobPath);
@@ -352,7 +352,7 @@ async function persistAttachment(
     });
   } catch (error) {
     store.deleteAttachment(attachment.id);
-    await rm(dirname(absolutePath), { recursive: true, force: true });
+    await rm(dirname(absolutePath), { force: true, recursive: true });
     throw error;
   }
 }
@@ -453,9 +453,9 @@ export function publishAttachmentChanged(
     return;
   }
   bb.realtime.publish("tasks:changed", {
-    taskId: task.id,
     projectId: task.projectId,
     resource: "attachments",
+    taskId: task.id,
   });
 }
 
@@ -520,8 +520,8 @@ async function readPreview(root: string, attachment: Attachment) {
     }
     return Object.freeze({
       attachmentId: attachment.id,
-      fileName: attachment.fileName,
       byteSize: size,
+      fileName: attachment.fileName,
       text,
     });
   } finally {
@@ -637,9 +637,9 @@ export function registerAttachments(
     const disposition = isInlineRasterMime(attachment.mime) ? "inline" : "attachment";
     return new Response(new Uint8Array(await readFile(absolutePath)), {
       headers: {
-        "Content-Type": attachment.mime,
-        "Content-Length": String(attachment.sizeBytes),
         "Content-Disposition": buildContentDisposition(disposition, attachment.fileName),
+        "Content-Length": String(attachment.sizeBytes),
+        "Content-Type": attachment.mime,
         "X-Content-Type-Options": "nosniff",
       },
     });

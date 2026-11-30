@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-const SIDE = { start: "left-0", end: "right-0" };
+const SIDE = { end: "right-0", start: "left-0" };
 
 export const Tip = ({
   text,

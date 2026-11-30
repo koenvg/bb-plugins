@@ -16,10 +16,10 @@ describe("list preferences", () => {
     const storage = memory();
     const next = {
       ...DEFAULT_PREFERENCES,
-      tab: "all" as const,
-      mode: "machine" as const,
-      lifecycles: ["active", "archived"] as const,
       collapsedGroups: ["machine:m1"],
+      lifecycles: ["active", "archived"] as const,
+      mode: "machine" as const,
+      tab: "all" as const,
     };
     savePreferences(next, storage);
     expect(storage.getItem(STORAGE_KEY)).toContain('"version":1');
@@ -33,26 +33,26 @@ describe("list preferences", () => {
     storage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        version: 1,
-        mode: "invalid",
-        tab: "focus",
-        lifecycles: [],
-        sort: "title",
         collapsedGroups: [4, "project:p1"],
         foreign: "data",
+        lifecycles: [],
+        mode: "invalid",
+        sort: "title",
+        tab: "focus",
+        version: 1,
       }),
     );
     expect(readPreferences(storage)).toEqual({
       ...DEFAULT_PREFERENCES,
-      sort: "title",
       collapsedGroups: ["project:p1"],
+      sort: "title",
     });
   });
 
   it("opens on Needs attention when no tab was saved", () => {
     const storage = memory();
     expect(readPreferences(storage).tab).toBe("attention");
-    storage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mode: "machine" }));
+    storage.setItem(STORAGE_KEY, JSON.stringify({ mode: "machine", version: 1 }));
     expect(readPreferences(storage)).toEqual({
       ...DEFAULT_PREFERENCES,
       mode: "machine",

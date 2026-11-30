@@ -14,8 +14,8 @@ export default function plugin(bb: BbPluginApi): void {
   bb.background.service("summary-watch", {
     start: (signal) =>
       watchSummaries({
-        read: () => listSummaries(bb.sdk),
         onChange: () => bb.realtime.publish(SUMMARIES_CHANGED_CHANNEL, {}),
+        read: () => listSummaries(bb.sdk),
         signal,
       }),
   });

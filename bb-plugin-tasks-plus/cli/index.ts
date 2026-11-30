@@ -24,10 +24,6 @@ export const registerTasksCli = function registerTasksCli(
   const workspace = workspaceCommands(domain, status);
   bb.cli.register(
     defineCli({
-      name: "tasks",
-      summary: "Create and manage task-tracker projects, tasks, labels",
-      description:
-        "Tasks are addressed by key (ABC-12) or ULID. --project takes a tracker project prefix or id, never a bb project id (proj_...).",
       commands: {
         status: workspace.status,
         ...projectCommands(bb, store, domain),
@@ -39,6 +35,10 @@ export const registerTasksCli = function registerTasksCli(
         ...(webhooks ? webhookCommands(bb, domain, webhooks) : {}),
         "seed-demo": workspace["seed-demo"],
       },
+      description:
+        "Tasks are addressed by key (ABC-12) or ULID. --project takes a tracker project prefix or id, never a bb project id (proj_...).",
+      name: "tasks",
+      summary: "Create and manage task-tracker projects, tasks, labels",
     }),
   );
 };

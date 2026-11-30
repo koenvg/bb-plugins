@@ -12,16 +12,16 @@ function setup(metadata: Metadata, options: { listThreads?: () => Promise<unknow
         plugins: {
           list: () =>
             Promise.resolve({
-              plugins: [{ id: "github-insight", enabled: true, status: "running" }],
+              plugins: [{ enabled: true, id: "github-insight", status: "running" }],
             }),
         },
         threads: {
+          getPluginMetadata: (input: { threadId: string }) =>
+            Promise.try(({ threadId }: { threadId: string }) => metadata[threadId] ?? {}, input),
           list:
             options.listThreads ??
             (() =>
-              Promise.try(() => Object.keys(metadata).map((id) => ({ id, archivedAt: null })))),
-          getPluginMetadata: (input: { threadId: string }) =>
-            Promise.try(({ threadId }: { threadId: string }) => metadata[threadId] ?? {}, input),
+              Promise.try(() => Object.keys(metadata).map((id) => ({ archivedAt: null, id })))),
         },
       } as never,
     });
@@ -73,12 +73,12 @@ describe("summary-watch", () => {
   });
 
   it("publishes once for each read that finds a changed, added, or removed summary", async () => {
-    const metadata: Metadata = { thr_1: { prSummary: { version: 1, n: 1 } }, thr_2: {} };
+    const metadata: Metadata = { thr_1: { prSummary: { n: 1, version: 1 } }, thr_2: {} };
     const harness = await setup(metadata);
     const run = harness.behavior.runService("summary-watch");
     await settle();
 
-    metadata.thr_1 = { prSummary: { version: 1, n: 2 } };
+    metadata.thr_1 = { prSummary: { n: 2, version: 1 } };
     await advance(5_000);
     expect(changes(harness)).toHaveLength(1);
 
@@ -111,12 +111,12 @@ describe("summary-watch", () => {
         plugins: {
           list: () =>
             Promise.try(() => ({
-              plugins: [{ id: "github-insight", enabled, status: "running" }],
+              plugins: [{ enabled, id: "github-insight", status: "running" }],
             })),
         },
         threads: {
-          list: () => Promise.resolve([{ id: "thr_1", archivedAt: null }]),
           getPluginMetadata: () => Promise.resolve({}),
+          list: () => Promise.resolve([{ archivedAt: null, id: "thr_1" }]),
         },
       } as never,
     });
@@ -133,14 +133,14 @@ describe("summary-watch", () => {
 
   it("keeps the last summaries when a read fails and reads again on the next tick", async () => {
     let fail = false;
-    const metadata: Metadata = { thr_1: { prSummary: { version: 1, n: 1 } } };
+    const metadata: Metadata = { thr_1: { prSummary: { n: 1, version: 1 } } };
     const harness = await setup(metadata, {
       listThreads: () =>
         Promise.try(() => {
           if (fail) {
             throw new Error("server busy");
           }
-          return [{ id: "thr_1", archivedAt: null }];
+          return [{ archivedAt: null, id: "thr_1" }];
         }),
     });
     const run = harness.behavior.runService("summary-watch");
@@ -151,7 +151,7 @@ describe("summary-watch", () => {
     expect(changes(harness)).toEqual([]);
 
     fail = false;
-    metadata.thr_1 = { prSummary: { version: 1, n: 2 } };
+    metadata.thr_1 = { prSummary: { n: 2, version: 1 } };
     await advance(5_000);
     expect(changes(harness)).toHaveLength(1);
     run.controller.abort();

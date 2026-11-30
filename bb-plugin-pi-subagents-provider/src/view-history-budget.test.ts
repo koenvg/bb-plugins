@@ -4,25 +4,25 @@ import { restoreViewHistory } from "./view-history.js";
 import type { ViewRow, ViewState } from "./subagents-contract.js";
 
 const row = (id: string): ViewRow => ({
+  generation: 1,
   id,
+  incomplete: false,
+  kind: "subagent",
+  label: "reader",
+  observedAt: 1,
   runId: id,
   sessionId: "pi",
-  generation: 1,
   source: "background",
-  label: "reader",
-  kind: "subagent",
   state: "complete",
-  incomplete: false,
-  observedAt: 1,
 });
 const state = (rows: ViewRow[], omitted: number): ViewState => ({
-  kind: "pi-subagents-view",
-  version: 1,
-  updatedAt: 1,
   availability: "available",
-  reason: "",
+  kind: "pi-subagents-view",
   omitted,
+  reason: "",
   rows,
+  updatedAt: 1,
+  version: 1,
 });
 
 it("counts only rows excluded by this replay on top of the latest cumulative omissions", () => {
@@ -42,14 +42,14 @@ it("counts only rows excluded by this replay on top of the latest cumulative omi
 
 it("retains older terminal output when newer failed captures and mounted task attribution merge", () => {
   const latest = state(
-    [{ ...row("r"), capture: { status: "timeout", capturedAt: 2, reason: "No reply" } }],
+    [{ ...row("r"), capture: { capturedAt: 2, reason: "No reply", status: "timeout" } }],
     7,
   );
   const older = state(
     [
       {
         ...row("r"),
-        capture: { status: "captured", capturedAt: 1, finalOutput: "accepted answer" },
+        capture: { capturedAt: 1, finalOutput: "accepted answer", status: "captured" },
       },
     ],
     90,
@@ -59,10 +59,10 @@ it("retains older terminal output when newer failed captures and mounted task at
       {
         ...row("r"),
         capture: {
-          status: "captured",
           capturedAt: 1,
+          status: "captured",
           task: "original task",
-          truncated: { task: true, finalOutput: false, messages: 0 },
+          truncated: { finalOutput: false, messages: 0, task: true },
         },
       },
     ],
@@ -72,12 +72,12 @@ it("retains older terminal output when newer failed captures and mounted task at
     restoreViewHistory([latest, older], mounted) ?? missingValue("Expected a non-null value");
   expect(result.omitted).toBe(7);
   expect((result.rows[0] ?? missingValue("Expected result.rows[0]")).capture).toMatchObject({
-    status: "timeout",
-    capturedAt: 1,
     attemptedAt: 2,
+    capturedAt: 1,
     finalOutput: "accepted answer",
+    status: "timeout",
     task: "original task",
-    truncated: { task: true, finalOutput: false, messages: 0 },
+    truncated: { finalOutput: false, messages: 0, task: true },
   });
   expect(restoreViewHistory([result], result)).toEqual(result);
 });

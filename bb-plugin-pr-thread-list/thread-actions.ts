@@ -36,11 +36,11 @@ export function threadMenuItems(
       label: "Rename",
       run: () =>
         requestName({
-          title: "Rename thread",
-          initialName: thread.displayTitle,
           action: "Rename",
-          save: actions.rename,
           failure: "Could not rename.",
+          initialName: thread.displayTitle,
+          save: actions.rename,
+          title: "Rename thread",
         }),
     },
   ];
@@ -60,9 +60,9 @@ export function threadMenuItems(
       label: "Move up",
       run: () =>
         sdk.threads.reorderPinned({
-          threadId: id,
-          previousThreadId: pinned[index - 2]?.id ?? null,
           nextThreadId: before.id,
+          previousThreadId: pinned[index - 2]?.id ?? null,
+          threadId: id,
         }),
     });
   }
@@ -72,23 +72,23 @@ export function threadMenuItems(
       label: "Move down",
       run: () =>
         sdk.threads.reorderPinned({
-          threadId: id,
-          previousThreadId: after.id,
           nextThreadId: pinned[index + 2]?.id ?? null,
+          previousThreadId: after.id,
+          threadId: id,
         }),
     });
   }
   if (thread.sectionId !== null) {
     items.push({
       label: "Move to Threads",
-      run: () => sdk.threads.update({ threadId: id, sectionId: null }),
+      run: () => sdk.threads.update({ sectionId: null, threadId: id }),
     });
   }
   for (const section of sections) {
     if (section.id !== thread.sectionId) {
       items.push({
         label: `Move to ${section.name}`,
-        run: () => sdk.threads.update({ threadId: id, sectionId: section.id }),
+        run: () => sdk.threads.update({ sectionId: section.id, threadId: id }),
       });
     }
   }
@@ -98,8 +98,8 @@ export function threadMenuItems(
       label: "New thread in environment",
       run: () =>
         actions.openNewThread({
-          projectId: thread.projectId,
           environmentId,
+          projectId: thread.projectId,
         }),
     });
   }
@@ -121,10 +121,10 @@ export function snoozeMenuItems(
   if (wakeAt !== undefined) {
     return [
       {
-        section,
-        label: "Wake now",
         failure: "Could not wake the thread.",
+        label: "Wake now",
         run: () => wake(thread.id),
+        section,
       },
     ];
   }
@@ -133,14 +133,14 @@ export function snoozeMenuItems(
   }
   // Recomputed at click time: a menu rendered yesterday must not snooze into the past.
   return snoozePresets(new Date()).map(({ label, wakeAt: shown }) => ({
-    section,
-    label,
     failure: "Could not snooze the thread.",
+    label,
     run: () =>
       snooze(
         thread.id,
         snoozePresets(new Date()).find((preset) => preset.label === label)?.wakeAt ?? shown,
       ),
+    section,
   }));
 }
 
@@ -170,11 +170,11 @@ export function groupMenuItems(
       label: "Rename section",
       run: () =>
         requestName({
-          title: "Rename section",
-          initialName: group.label,
           action: "Rename",
-          save: (name) => sdk.threadSections.update({ id: scope.sectionId, name }),
           failure: "Could not rename section.",
+          initialName: group.label,
+          save: (name) => sdk.threadSections.update({ id: scope.sectionId, name }),
+          title: "Rename section",
         }),
     },
   ];

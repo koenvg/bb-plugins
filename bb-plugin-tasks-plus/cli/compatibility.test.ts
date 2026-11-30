@@ -54,8 +54,8 @@ describe("CLI compatibility", () => {
         const argv = command ? command.split(" ") : [];
         results[command || "root"] = {
           help: await harness.behavior.runCli([...argv, "--help"]),
-          textError: await harness.behavior.runCli([...argv, "--unknown-option"]),
           jsonError: await harness.behavior.runCli([...argv, "--unknown-option", "--json"]),
+          textError: await harness.behavior.runCli([...argv, "--unknown-option"]),
         };
       });
       expect(results).toMatchSnapshot();

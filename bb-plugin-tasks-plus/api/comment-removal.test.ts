@@ -16,7 +16,7 @@ describe("removed comment operations", () => {
     registerTasksApi(bb, store);
     registerTasksCli(bb, store, { name: "Tasks", version: "0.1.2" });
     try {
-      const project = store.tasks.createProject({ name: "Removal", prefix: "REM", color: "blue" });
+      const project = store.tasks.createProject({ color: "blue", name: "Removal", prefix: "REM" });
       const task = store.tasks.createTask({ projectId: project.id, title: "Retained task" });
       const before = store.tasks.getTask(task.id);
       await Array.fromAsync(
@@ -24,13 +24,13 @@ describe("removed comment operations", () => {
         async (method) => {
           expect(tasksRpcContract).not.toHaveProperty(method);
           await expect(
-            harness.callRpc(method, { taskId: task.id, body: "Old body", notify: true }),
+            harness.callRpc(method, { body: "Old body", notify: true, taskId: task.id }),
           ).rejects.toThrow();
         },
       );
       await Array.fromAsync(["updateTask", "boardMove"], async (method) => {
         await expect(
-          harness.callRpc(method, { taskId: task.id, status: "in_progress", authorName: "Legacy" }),
+          harness.callRpc(method, { authorName: "Legacy", status: "in_progress", taskId: task.id }),
         ).rejects.toThrow();
       });
       const old = await harness.runCli(["comment", task.key, "--body", "Old body", "--notify"]);
@@ -57,18 +57,18 @@ describe("removed comment operations", () => {
     registerAttachments(bb, store.tasks);
     registerTasksCli(bb, store, { name: "Tasks", version: "0.1.2" });
     try {
-      const project = store.tasks.createProject({ name: "Removal", prefix: "REM", color: "blue" });
+      const project = store.tasks.createProject({ color: "blue", name: "Removal", prefix: "REM" });
       const task = store.tasks.createTask({ projectId: project.id, title: "Owner" });
       const other = store.tasks.createTask({ projectId: project.id, title: "Other" });
       const file = await saveAttachmentFromBytes(store.tasks, Buffer.from("retained bytes"), {
-        taskId: task.id,
         fileName: "retained.txt",
         mime: "text/plain",
+        taskId: task.id,
       });
       harness.realtimeSignals.length = 0;
       const legacyId = "01HZZZZZZZZZZZZZZZZZZZZZC1";
       await Array.fromAsync(
-        [{ commentId: legacyId }, { taskId: task.id, commentId: legacyId }],
+        [{ commentId: legacyId }, { commentId: legacyId, taskId: task.id }],
         async (input) => {
           await expect(harness.callRpc("listAttachments", input)).rejects.toThrow();
         },
@@ -184,26 +184,26 @@ describe("removed comment operations", () => {
             .map((column) => column.name),
         ).not.toContain("comment_id");
         expect(db.prepare("SELECT * FROM attachments").get()).toEqual({
-          id: fileId,
-          task_id: taskId,
+          blob_path: "legacy.blob",
+          created_at: "created",
           file_name: fileName,
+          id: fileId,
+          is_image: 0,
           mime: "application/octet-stream",
           size_bytes: bytes.length,
-          blob_path: "legacy.blob",
-          is_image: 0,
-          created_at: "created",
+          task_id: taskId,
         });
         const list = await harness.callRpc("listAttachments", { taskId });
         expect(list).toEqual({
           attachments: [
             {
-              id: fileId,
-              taskId,
+              createdAt: "created",
               fileName,
+              id: fileId,
+              isImage: false,
               mime: "application/octet-stream",
               sizeBytes: bytes.length,
-              isImage: false,
-              createdAt: "created",
+              taskId,
             },
           ],
         });
@@ -215,8 +215,8 @@ describe("removed comment operations", () => {
         expect(preview.status).toBe(200);
         expect(await preview.json()).toEqual({
           attachmentId: fileId,
-          fileName,
           byteSize: bytes.length,
+          fileName,
           text,
         });
         const response = await harness.fetchHttp("GET", url);

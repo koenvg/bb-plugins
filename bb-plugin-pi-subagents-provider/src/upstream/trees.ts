@@ -49,7 +49,7 @@ function parseEntries(input: unknown): Entry[] {
       throw new Error("Incomplete tree coverage");
     }
     seen.add(entry.path);
-    return { path: entry.path, type: entry.type, mode: entry.mode, sha: id(entry.sha) };
+    return { mode: entry.mode, path: entry.path, sha: id(entry.sha), type: entry.type };
   });
 }
 

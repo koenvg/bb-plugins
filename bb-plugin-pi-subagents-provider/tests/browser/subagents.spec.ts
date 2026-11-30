@@ -32,14 +32,14 @@ async function paintedReference(locator: Locator, text: string) {
     }
     const previous = node.previousElementSibling?.getBoundingClientRect();
     return {
-      width: rect.width,
-      height: rect.height,
-      unclipped,
-      hit: hit === node || node.contains(hit),
-      separated: !previous || previous.right <= rect.left,
       color: style.color,
+      height: rect.height,
+      hit: hit === node || node.contains(hit),
       opacity: style.opacity,
+      separated: !previous || previous.right <= rect.left,
+      unclipped,
       visibility: style.visibility,
+      width: rect.width,
     };
   });
   expect(facts.width).toBeGreaterThan(4);
@@ -53,11 +53,11 @@ async function paintedReference(locator: Locator, text: string) {
 }
 
 test("live captures preserve the reading position and focus", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 520 });
+  await page.setViewportSize({ height: 520, width: 375 });
   await page.goto("/?scenario=reader");
-  const agents = page.getByRole("tab", { name: "Agents", exact: true });
+  const agents = page.getByRole("tab", { exact: true, name: "Agents" });
   await page.getByRole("button", { name: /Review alpha captured attribution.*Entry 4/ }).click();
-  const alpha = page.getByRole("tab", { name: label, exact: true });
+  const alpha = page.getByRole("tab", { exact: true, name: label });
   const reader = page.getByRole("region", { name: "Captured conversation" });
   await reader.locator(".pi-subagents-conversation > summary").click();
   const anchor = reader.locator("summary").filter({ hasText: /^Captured tool 9\s*Call/ });
@@ -96,10 +96,10 @@ test("live captures preserve the reading position and focus", async ({ page }) =
 
 for (const scenario of ["reader", "reader-layout"]) {
   test(`live captures preserve the unfocused midpoint in ${scenario}`, async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 520 });
+    await page.setViewportSize({ height: 520, width: 375 });
     await page.goto(`/?scenario=${scenario}`);
     await page.getByRole("button", { name: /Review alpha captured attribution.*Entry 4/ }).click();
-    const tab = page.getByRole("tab", { name: label, exact: true });
+    const tab = page.getByRole("tab", { exact: true, name: label });
     const reader = page.getByRole("region", { name: "Captured conversation" });
     await reader.locator(".pi-subagents-conversation > summary").click();
     await tab.focus();
@@ -144,15 +144,15 @@ for (const scenario of ["reader", "reader-layout"]) {
 }
 
 for (const size of [
-  { name: "wide", width: 1280, path: "/", narrow: false },
-  { name: "360px panel in wide viewport", width: 1280, path: "/?layout=panel", narrow: true },
-  { name: "375px viewport", width: 375, path: "/", narrow: true },
+  { name: "wide", narrow: false, path: "/", width: 1280 },
+  { name: "360px panel in wide viewport", narrow: true, path: "/?layout=panel", width: 1280 },
+  { name: "375px viewport", narrow: true, path: "/", width: 375 },
 ]) {
   test(`repeated labels keep captured identity at ${size.name}`, async ({ page }, info) => {
-    await page.setViewportSize({ width: size.width, height: 900 });
+    await page.setViewportSize({ height: 900, width: size.width });
     await page.goto(size.path);
-    const agents = page.getByRole("tab", { name: "Agents", exact: true });
-    const overview = page.getByRole("tabpanel", { name: "Agents", exact: true });
+    const agents = page.getByRole("tab", { exact: true, name: "Agents" });
+    const overview = page.getByRole("tabpanel", { exact: true, name: "Agents" });
     const betaRow = overview.getByRole("button", {
       name: /Review beta captured attribution.*Entry 3/,
     });
@@ -203,15 +203,15 @@ for (const size of [
     }
 
     await betaRow.click();
-    let betaTab = page.getByRole("tab", { name: label, exact: true });
+    let betaTab = page.getByRole("tab", { exact: true, name: label });
     await expect(betaTab).toHaveAttribute("aria-selected", "true");
     await agents.click();
     await page.keyboard.press("Tab");
     await page.keyboard.press("End");
     await expect(alphaRow).toBeFocused();
     await page.keyboard.press("Enter");
-    const alphaTab = page.getByRole("tab", { name: `${label} Entry 4`, exact: true });
-    betaTab = page.getByRole("tab", { name: `${label} Entry 3`, exact: true });
+    const alphaTab = page.getByRole("tab", { exact: true, name: `${label} Entry 4` });
+    betaTab = page.getByRole("tab", { exact: true, name: `${label} Entry 3` });
     await expect(page.getByRole("tab")).toHaveCount(3);
     await expect(alphaTab).toBeFocused();
     await expect(alphaTab).toHaveAttribute("aria-selected", "true");
@@ -219,8 +219,8 @@ for (const size of [
     await expect(alphaTab.locator(".pi-subagents-tab-label")).toHaveText(label);
     await ellipsis(alphaTab.locator(".pi-subagents-tab-label"));
 
-    const alphaPanel = page.getByRole("tabpanel", { name: `${label} Entry 4`, exact: true });
-    await expect(alphaPanel.getByRole("heading", { name: label, exact: true })).toBeVisible();
+    const alphaPanel = page.getByRole("tabpanel", { exact: true, name: `${label} Entry 4` });
+    await expect(alphaPanel.getByRole("heading", { exact: true, name: label })).toBeVisible();
     await alphaPanel.locator(".pi-subagents-task > summary").click();
     await expect(alphaPanel.locator(".pi-subagents-task .pi-subagents-prose")).toBeVisible();
     expect(await alphaPanel.locator(".pi-subagents-task .pi-subagents-prose").textContent()).toBe(
@@ -234,14 +234,14 @@ for (const size of [
     ).toBeVisible();
     await alphaPanel.locator(".pi-subagents-capture > summary").click();
     const transcript = alphaPanel.getByRole("region", { name: "Captured conversation" });
-    await alphaPanel.getByRole("button", { name: "Final output", exact: true }).focus();
+    await alphaPanel.getByRole("button", { exact: true, name: "Final output" }).focus();
     await page.keyboard.press("Tab");
     await expect(transcript).toBeFocused();
     if (size.width === 375) {
-      await page.setViewportSize({ width: size.width, height: 420 });
+      await page.setViewportSize({ height: 420, width: size.width });
       await page.keyboard.press("PageDown");
       await expect.poll(() => transcript.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
-      await page.setViewportSize({ width: size.width, height: 900 });
+      await page.setViewportSize({ height: 900, width: size.width });
     }
     await expect(
       alphaPanel.getByText("Run captured-alpha-run · background · subagent", { exact: true }),
@@ -249,7 +249,7 @@ for (const size of [
     await expect(
       alphaPanel.getByText("1 transcript entries omitted.", { exact: true }),
     ).toBeVisible();
-    await alphaPanel.getByRole("button", { name: "Final output", exact: true }).click();
+    await alphaPanel.getByRole("button", { exact: true, name: "Final output" }).click();
     await expect(alphaPanel.getByRole("region", { name: "Final output" })).toBeFocused();
     await expect(alphaPanel.locator(".pi-subagents-output .pi-subagents-prose")).toHaveText(
       "ALPHA final-output sentinel. Only the alpha review is complete.",
@@ -262,7 +262,7 @@ for (const size of [
     await paintedReference(betaTab.locator(".pi-subagents-tab-reference"), "3");
     await expect(betaTab.locator(".pi-subagents-tab-label")).toHaveText(label);
     await ellipsis(betaTab.locator(".pi-subagents-tab-label"));
-    const betaPanel = page.getByRole("tabpanel", { name: `${label} Entry 3`, exact: true });
+    const betaPanel = page.getByRole("tabpanel", { exact: true, name: `${label} Entry 3` });
     await betaPanel.locator(".pi-subagents-task > summary").click();
     await expect(betaPanel.locator(".pi-subagents-task .pi-subagents-prose")).toBeVisible();
     expect(await betaPanel.locator(".pi-subagents-task .pi-subagents-prose").textContent()).toBe(
@@ -281,7 +281,7 @@ for (const size of [
     await expect(
       betaPanel.getByText("3 transcript entries omitted.", { exact: true }),
     ).toBeVisible();
-    await betaPanel.getByRole("button", { name: "Final output", exact: true }).click();
+    await betaPanel.getByRole("button", { exact: true, name: "Final output" }).click();
     await expect(betaPanel.getByRole("region", { name: "Final output" })).toBeFocused();
     await expect(betaPanel.locator(".pi-subagents-output .pi-subagents-prose")).toHaveText(
       "BETA final-output sentinel. Only the beta review is complete.",
@@ -297,15 +297,15 @@ for (const size of [
     }
     const closedPanelId = await alphaPanel.getAttribute("id");
     const closeAlpha = page.getByRole("button", {
-      name: `Close ${label} Entry 4 tab`,
       exact: true,
+      name: `Close ${label} Entry 4 tab`,
     });
     await expect(closeAlpha).toHaveAttribute("title", "Close view only. Does not stop the run.");
     await closeAlpha.click();
     await expect(page.locator(`[id="${closedPanelId}"]`)).toHaveCount(0);
     await expect(page.locator(`[id="${retainedPanelId}"]`)).toBeVisible();
-    const remainingTab = page.getByRole("tab", { name: label, exact: true });
-    const remainingPanel = page.getByRole("tabpanel", { name: label, exact: true });
+    const remainingTab = page.getByRole("tab", { exact: true, name: label });
+    const remainingPanel = page.getByRole("tabpanel", { exact: true, name: label });
     await expect(remainingTab).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tab")).toHaveCount(2);
     await expect(remainingPanel.locator(".pi-subagents-output .pi-subagents-prose")).toHaveText(
@@ -315,7 +315,7 @@ for (const size of [
       remainingPanel.getByText("Run captured-beta-run · background · subagent", { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: `Close ${label} tab`, exact: true }),
+      page.getByRole("button", { exact: true, name: `Close ${label} tab` }),
     ).toBeAttached();
     await agents.click();
     await expect(overview).toBeVisible();
@@ -338,7 +338,7 @@ for (const layout of ["wide", "panel"]) {
   test(`reported activity stays visible and separate from execution in the ${layout} layout`, async ({
     page,
   }, info) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ height: 900, width: 1280 });
     await page.goto(`/?scenario=activity${layout === "panel" ? "&layout=panel" : ""}`);
     const overview = page.getByRole("navigation", { name: "Observed children" });
     const observation = "Last observed activity: Needs attention · Reported tool: bash";
@@ -387,7 +387,7 @@ for (const layout of ["wide", "panel"]) {
     await expect(detail.locator("header .pi-subagents-activity")).toBeVisible();
     await expect(detail.getByLabel("Execution state: running")).toBeVisible();
     await expect(detail.locator(".pi-subagents-capture .pi-subagents-activity")).toHaveCount(0);
-    await page.getByRole("tab", { name: "Agents", exact: true }).click();
+    await page.getByRole("tab", { exact: true, name: "Agents" }).click();
     await overview.getByRole("button", { name: /Completed review/ }).click();
     const terminal = page.getByRole("article", { name: "Child detail" });
     await expect(terminal.getByLabel("Execution state: complete")).toBeVisible();
@@ -395,7 +395,7 @@ for (const layout of ["wide", "panel"]) {
       "Last observed activity: Needs attention · Reported tool: read",
     );
     await expect(terminal.locator("header .pi-subagents-activity")).toBeVisible();
-    await terminal.getByRole("button", { name: "Final output", exact: true }).click();
+    await terminal.getByRole("button", { exact: true, name: "Final output" }).click();
     await expect(terminal.getByRole("region", { name: "Final output" })).toBeFocused();
     await expect(terminal.locator(".pi-subagents-output .pi-subagents-prose")).toHaveText(
       "SYNTHETIC retained final answer. Attention does not erase this result.",

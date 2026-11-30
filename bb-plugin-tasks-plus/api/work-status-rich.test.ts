@@ -9,22 +9,22 @@ import { primaryBucket } from "../views/list/pr-presentation.js";
 
 function clearSummary(overrides: Record<string, unknown> = {}) {
   return summary({
+    blockers: [],
     checks: {
-      failed: 0,
-      running: 0,
       cancelled: 0,
-      passed: 3,
-      skipped: 0,
+      failed: 0,
       failedNames: [],
+      passed: 3,
+      running: 0,
+      skipped: 0,
     },
+    mergeQueue: null,
     reviewers: {
-      pending: 0,
       approved: 1,
       changesRequested: 0,
+      pending: 0,
       pendingNames: [],
     },
-    blockers: [],
-    mergeQueue: null,
     ...overrides,
   });
 }
@@ -51,16 +51,16 @@ it("reads a summary without a waiting count from an older producer", async () =>
 it("shows a check waiting for the user instead of Ready", async () => {
   const { read } = setup({
     thr_a: clearSummary({
-      checks: {
-        failed: 0,
-        waiting: 1,
-        running: 0,
-        cancelled: 0,
-        passed: 3,
-        skipped: 0,
-        failedNames: [],
-      },
       blockers: ["checks_waiting"],
+      checks: {
+        cancelled: 0,
+        failed: 0,
+        failedNames: [],
+        passed: 3,
+        running: 0,
+        skipped: 0,
+        waiting: 1,
+      },
     }),
   });
   const result = await read();
@@ -84,17 +84,17 @@ it("withholds Ready from fresh metadata when the current environment PR associat
   const result = await read();
   expect(result.pullRequests).toMatchObject({
     availability: "partial",
-    unavailableThreadIds: ["thr_a"],
     items: [
       {
-        url: URL,
-        state: "open",
-        threadIds: ["thr_a"],
         details: "incomplete",
         detailsReason: "association_unavailable",
-        rich: { readiness: "unknown", checks: { passed: 3 } },
+        rich: { checks: { passed: 3 }, readiness: "unknown" },
+        state: "open",
+        threadIds: ["thr_a"],
+        url: URL,
       },
     ],
+    unavailableThreadIds: ["thr_a"],
   });
   expect(
     primaryBucket(
@@ -121,7 +121,7 @@ it("retains a known conflict when current association uncertainty suppresses Rea
   expect(pr).toMatchObject({
     details: "incomplete",
     detailsReason: "association_unavailable",
-    rich: { readiness: "blocked", conditions: ["conflicts"] },
+    rich: { conditions: ["conflicts"], readiness: "blocked" },
   });
   expect(primaryBucket(pr).label).toBe("Conflicts");
 });
@@ -130,7 +130,7 @@ it.each(["merged", "closed"] as const)(
   "preserves historical %s lifecycle/counts when the current association is unavailable",
   async (state) => {
     const { read } = setup(
-      { thr_a: clearSummary({ pr: { url: URL, number: 42, state } }) },
+      { thr_a: clearSummary({ pr: { number: 42, state, url: URL } }) },
       {
         host: () =>
           Promise.try(() => {
@@ -141,10 +141,10 @@ it.each(["merged", "closed"] as const)(
     const result = await read();
     const pr = result.pullRequests.items[0] ?? missingValue("Expected task or pull request");
     expect(pr).toMatchObject({
-      state,
       details: "available",
-      threadIds: ["thr_a"],
       rich: { checks: { passed: 3 } },
+      state,
+      threadIds: ["thr_a"],
     });
     expect(primaryBucket(pr).label).toBe(state === "merged" ? "Merged" : "Closed");
   },
@@ -159,12 +159,12 @@ it.each([
   [
     {
       checks: {
-        failed: 0,
-        running: 0,
         cancelled: 0,
-        passed: 3,
-        skipped: 0,
+        failed: 0,
         failedNames: ["unit"],
+        passed: 3,
+        running: 0,
+        skipped: 0,
       },
     },
     "contradictory_evidence",
@@ -172,9 +172,9 @@ it.each([
   [
     {
       reviewers: {
-        pending: 0,
         approved: 1,
         changesRequested: 0,
+        pending: 0,
         pendingNames: ["koen"],
       },
     },
@@ -205,7 +205,7 @@ it.each([
     },
     "Conflicts",
   ],
-  [{ mergeable: "CONFLICTING", mergeStateStatus: "CLEAN" }, "Conflicts"],
+  [{ mergeStateStatus: "CLEAN", mergeable: "CONFLICTING" }, "Conflicts"],
   [{ reviewDecision: "CHANGES_REQUESTED" }, "Changes requested"],
   [{ mergeStateStatus: "BLOCKED" }, "Other merge blockers"],
   [{ unresolvedThreads: 2 }, "Unresolved comments"],
@@ -233,6 +233,24 @@ it.each([
   },
 );
 
+it("reports PR observations in display order", async () => {
+  const { read } = setup({
+    thr_a: clearSummary({
+      mergeStateStatus: "CLEAN",
+      mergeable: "MERGEABLE",
+      reviewDecision: "APPROVED",
+      unresolvedThreads: 2,
+    }),
+  });
+  const status = await read();
+  expect(status.pullRequests.items[0]?.rich?.mergeObservations).toEqual([
+    'mergeable: "MERGEABLE"',
+    'mergeStateStatus: "CLEAN"',
+    'reviewDecision: "APPROVED"',
+    "unresolvedThreads: 2",
+  ]);
+});
+
 it.each([
   ["queued", "Queued"],
   ["awaiting_checks", "Queued, awaiting checks"],
@@ -246,7 +264,7 @@ it.each([
   const pr = result.pullRequests.items[0] ?? missingValue("Expected task or pull request");
   expect(pr).toMatchObject({
     details: "available",
-    rich: { queue: { state, position: 2 } },
+    rich: { queue: { position: 2, state } },
   });
   expect(primaryBucket(pr)).toMatchObject({
     label,
@@ -256,9 +274,9 @@ it.each([
 });
 
 it.each([
-  [{ state: "queued", position: 2, newRule: "blocked" }, "Queued"],
-  [{ state: "failed", position: "invalid" }, "Queue failed"],
-  [{ state: "FUTURE", position: 2 }, "Open"],
+  [{ newRule: "blocked", position: 2, state: "queued" }, "Queued"],
+  [{ position: "invalid", state: "failed" }, "Queue failed"],
+  [{ position: 2, state: "FUTURE" }, "Open"],
   [{}, "Open"],
   [false, "Open"],
 ])(
@@ -345,8 +363,8 @@ it.each(["draft", "merged", "closed"] as const)(
   async (state) => {
     const { read } = setup({
       thr_a: clearSummary({
-        pr: { number: 42, url: URL, state },
         blockers: ["conflicts", "checks_failed"],
+        pr: { number: 42, state, url: URL },
       }),
     });
     const result = await read();
@@ -392,26 +410,26 @@ afterEach(async () => {
 const URL = "https://github.com/acme/bb/pull/42";
 function summary(overrides: Record<string, unknown> = {}) {
   return {
-    version: 1,
-    updatedAt: "2026-10-02T11:45:00Z",
-    pr: { number: 42, url: URL, state: "open" },
+    blockers: ["checks_failed", "checks_running", "review_required", "changes_requested"],
     checks: {
-      failed: 2,
-      running: 1,
       cancelled: 0,
-      passed: 3,
-      skipped: 1,
+      failed: 2,
       failedNames: ["unit", "lint"],
+      passed: 3,
+      running: 1,
+      skipped: 1,
     },
+    error: null,
+    mergeQueue: null,
+    pr: { number: 42, state: "open", url: URL },
     reviewers: {
-      pending: 1,
       approved: 1,
       changesRequested: 1,
+      pending: 1,
       pendingNames: ["koen"],
     },
-    blockers: ["checks_failed", "checks_running", "review_required", "changes_requested"],
-    mergeQueue: null,
-    error: null,
+    updatedAt: "2026-10-02T11:45:00Z",
+    version: 1,
     ...overrides,
   };
 }
@@ -429,7 +447,7 @@ function setup(
     options.plugins ??
       (() =>
         Promise.resolve({
-          plugins: [{ id: "github-insight", enabled: true, status: "running" }],
+          plugins: [{ enabled: true, id: "github-insight", status: "running" }],
         })),
   );
   const getMetadata = vi.fn((input: { threadId: string }) =>
@@ -448,10 +466,10 @@ function setup(
               outcome: "available",
               pullRequest: {
                 number: 42,
-                url: URL,
                 state: "open",
                 title: "Work",
                 updatedAt: "2026-10-02T11:00:00Z",
+                url: URL,
               },
             },
       input,
@@ -460,15 +478,15 @@ function setup(
   const { bb, harness } = createFakePluginHost({
     pluginId: "tasks",
     sdk: {
-      plugins: { list: plugins, callRpc: mockPrStatusRpc(host) },
+      plugins: { callRpc: mockPrStatusRpc(host), list: plugins },
       threads: {
         get: (input: { threadId: string }) =>
           Promise.try(
             ({ threadId }: { threadId: string }) =>
               makeThreadResponse({
-                id: threadId,
-                environmentId: `env_${threadId}`,
                 archivedAt: 1,
+                environmentId: `env_${threadId}`,
+                id: threadId,
               }),
             input,
           ),
@@ -479,22 +497,22 @@ function setup(
   disposers.push(() => harness.lifecycle.dispose());
   const store = createStore(bb);
   const project = store.tasks.createProject({
+    color: "blue",
     name: "Rich",
     prefix: "RCH",
-    color: "blue",
   });
   const task = store.tasks.createTask({
     projectId: project.id,
-    title: "Work",
     status: "in_review",
+    title: "Work",
   });
   for (const threadId of Object.keys(metadata)) {
     store.tasks.upsertTaskThread({
+      liveStatus: "completed",
+      presetName: "Worker",
       taskId: task.id,
       threadId,
       title: threadId,
-      presetName: "Worker",
-      liveStatus: "completed",
     });
   }
   registerTasksApi(bb, store);
@@ -505,7 +523,7 @@ function setup(
         ...(refresh ? { refresh } : {}),
       }),
     ).byTaskId[task.id] ?? missingValue("Expected a non-null value");
-  return { read, store, task, harness, plugins, getMetadata, host };
+  return { getMetadata, harness, host, plugins, read, store, task };
 }
 
 it("reads producer-shaped rich details for attached archived threads without mutating workflow, associations or external state", async () => {
@@ -513,27 +531,27 @@ it("reads producer-shaped rich details for attached archived threads without mut
   const before = store.tasks.listTaskThreads(task.id);
   const result = await read();
   expect(result.pullRequests.items[0]).toMatchObject({
-    state: "open",
     details: "available",
     rich: {
-      refreshedAt: "2026-10-02T11:45:00Z",
-      checks: { failed: 2, running: 1, passed: 3 },
-      reviewers: { pending: 1, changesRequested: 1 },
+      checks: { failed: 2, passed: 3, running: 1 },
       conditions: expect.arrayContaining([
         "checks_failed",
         "checks_running",
         "changes_requested",
         "review_required",
       ]),
+      refreshedAt: "2026-10-02T11:45:00Z",
+      reviewers: { changesRequested: 1, pending: 1 },
     },
+    state: "open",
   });
   expect(result.threads[0]).toMatchObject({
     archive: "archived",
     execution: "idle",
   });
   expect(getMetadata).toHaveBeenCalledWith({
-    threadId: "thr_a",
     pluginId: "github-insight",
+    threadId: "thr_a",
   });
   expect(plugins).toHaveBeenCalledTimes(1);
   expect(store.tasks.getTask(task.id)?.status).toBe("in_review");
@@ -547,8 +565,8 @@ it.each(["open", "draft", "merged", "closed"] as const)(
     const { read } = setup(
       {
         thr_a: summary({
+          pr: { number: 42, state, url: URL },
           updatedAt: "2020-01-01T00:00:00Z",
-          pr: { number: 42, url: URL, state },
         }),
       },
       {
@@ -557,19 +575,19 @@ it.each(["open", "draft", "merged", "closed"] as const)(
             outcome: "available",
             pullRequest: {
               number: 42,
-              url: URL,
               state,
               title: "Work",
               updatedAt: "2026-10-02T11:00:00Z",
+              url: URL,
             },
           })),
       },
     );
     const result = await read();
     expect(result.pullRequests.items[0]).toMatchObject({
-      state,
       details: state === "open" || state === "draft" ? "stale" : "available",
       rich: { refreshedAt: "2020-01-01T00:00:00Z" },
+      state,
     });
   },
 );
@@ -582,7 +600,7 @@ it.each([
   [summary({ error: "GitHub offline" }), "unavailable", "refresh_error"],
   [summary({ blockers: ["future_rule", "checks_failed"] }), "incomplete", "unsupported_conditions"],
   [
-    summary({ mergeQueue: { state: "WAITING", extra: "unknown" } }),
+    summary({ mergeQueue: { extra: "unknown", state: "WAITING" } }),
     "incomplete",
     "unsupported_queue",
   ],
@@ -593,44 +611,44 @@ it.each([
     const { read } = setup({ thr_a: packet });
     const result = await read();
     expect(result.pullRequests.items[0]).toMatchObject({
-      url: URL,
-      state: "open",
       details,
       detailsReason: reason,
+      state: "open",
+      url: URL,
     });
   },
 );
 
 it("uses newest same-PR evidence, retains all associations, and falls back to old valid terminal metadata when host is unreadable", async () => {
   const fresh = summary({
-    updatedAt: "2026-10-02T11:55:00Z",
-    checks: {
-      failed: 0,
-      running: 0,
-      cancelled: 0,
-      passed: 9,
-      skipped: 0,
-      failedNames: [],
-    },
     blockers: [],
+    checks: {
+      cancelled: 0,
+      failed: 0,
+      failedNames: [],
+      passed: 9,
+      running: 0,
+      skipped: 0,
+    },
+    updatedAt: "2026-10-02T11:55:00Z",
   });
-  const { read } = setup({ thr_old: summary(), thr_new: fresh });
+  const { read } = setup({ thr_new: fresh, thr_old: summary() });
   const result = await read();
   expect(result.pullRequests.items).toEqual([
     expect.objectContaining({
       details: "available",
-      threadIds: expect.arrayContaining(["thr_old", "thr_new"]),
       rich: expect.objectContaining({
-        refreshedAt: "2026-10-02T11:55:00Z",
         checks: expect.objectContaining({ failed: 0, passed: 9 }),
+        refreshedAt: "2026-10-02T11:55:00Z",
       }),
+      threadIds: expect.arrayContaining(["thr_old", "thr_new"]),
     }),
   ]);
   const terminal = setup(
     {
       thr_a: summary({
+        pr: { number: 42, state: "merged", url: URL },
         updatedAt: "2020-01-01T00:00:00Z",
-        pr: { number: 42, url: URL, state: "merged" },
       }),
     },
     {
@@ -645,9 +663,9 @@ it("uses newest same-PR evidence, retains all associations, and falls back to ol
     availability: "partial",
     items: [
       expect.objectContaining({
-        url: URL,
-        state: "merged",
         details: "available",
+        state: "merged",
+        url: URL,
       }),
     ],
     unavailableThreadIds: ["thr_a"],
@@ -665,18 +683,18 @@ it.each([
   "does not lose unorderable malformed rich evidence in attachment order %s %s %s",
   async (...order) => {
     const packets = {
-      thr_old: summary({ updatedAt: "2026-10-02T11:00:00Z" }),
       thr_bad: summary({ updatedAt: "invalid" }),
       thr_new: summary({ updatedAt: "2026-10-02T11:55:00Z" }),
+      thr_old: summary({ updatedAt: "2026-10-02T11:00:00Z" }),
     };
     const { read } = setup(
       Object.fromEntries(order.map((id) => [id, packets[id as keyof typeof packets]])),
     );
     const result = await read();
     expect(result.pullRequests.items[0]).toMatchObject({
-      state: "open",
       details: "unavailable",
       detailsReason: "conflict",
+      state: "open",
       threadIds: expect.arrayContaining(order),
     });
   },
@@ -688,12 +706,12 @@ it.each([
   [
     summary({
       checks: {
-        failed: 9,
-        running: 1,
         cancelled: 0,
-        passed: 3,
-        skipped: 1,
+        failed: 9,
         failedNames: [],
+        passed: 3,
+        running: 1,
+        skipped: 1,
       },
     }),
     "unavailable",
@@ -714,26 +732,26 @@ it("uses newer lifecycle evidence but never applies details across an incompatib
         outcome: "available",
         pullRequest: {
           number: 42,
-          url: URL,
-          title: "Merged",
           state: "merged",
+          title: "Merged",
           updatedAt: "2026-10-02T11:59:00Z",
+          url: URL,
         },
       })),
   });
   const result = await read();
   expect(result.pullRequests.items[0]).toMatchObject({
-    state: "merged",
     details: "unavailable",
     detailsReason: "lifecycle_mismatch",
+    state: "merged",
   });
   const newerMetadata = setup({
-    thr_a: summary({ pr: { number: 42, url: URL, state: "draft" } }),
+    thr_a: summary({ pr: { number: 42, state: "draft", url: URL } }),
   });
   const result2 = await newerMetadata.read();
   expect(result2.pullRequests.items[0]).toMatchObject({
-    state: "draft",
     details: "available",
+    state: "draft",
   });
   const different = setup(undefined, {
     host: () =>
@@ -741,19 +759,19 @@ it("uses newer lifecycle evidence but never applies details across an incompatib
         outcome: "available",
         pullRequest: {
           number: 42,
-          url: "https://github.com/acme/other/pull/42",
-          title: "Other",
           state: "open",
+          title: "Other",
           updatedAt: "2026-10-02T11:59:00Z",
+          url: "https://github.com/acme/other/pull/42",
         },
       }),
   });
   const result3 = await different.read();
   expect(result3.pullRequests.items).toEqual([
     expect.objectContaining({
-      url: "https://github.com/acme/other/pull/42",
       details: "unavailable",
       detailsReason: "identity_mismatch",
+      url: "https://github.com/acme/other/pull/42",
     }),
   ]);
   const absent = setup(undefined, {
@@ -770,13 +788,13 @@ it("uses newer lifecycle evidence but never applies details across an incompatib
 it("keeps unresolved equal-time lifecycle conflicts unavailable", async () => {
   const { read } = setup({
     thr_a: summary(),
-    thr_b: summary({ pr: { number: 42, url: URL, state: "merged" } }),
+    thr_b: summary({ pr: { number: 42, state: "merged", url: URL } }),
   });
   const result = await read();
   expect(result.pullRequests.items[0]).toMatchObject({
-    state: "unknown",
     details: "unavailable",
     detailsReason: "conflict",
+    state: "unknown",
   });
 });
 
@@ -785,7 +803,7 @@ it.each([
   [
     () =>
       Promise.resolve({
-        plugins: [{ id: "github-insight", enabled: false, status: "running" }],
+        plugins: [{ enabled: false, id: "github-insight", status: "running" }],
       }),
     "integration_disabled",
   ],
@@ -799,7 +817,7 @@ it.each([
   [
     () =>
       Promise.resolve({
-        plugins: [{ id: "github-insight", enabled: true, status: "error" }],
+        plugins: [{ enabled: true, id: "github-insight", status: "error" }],
       }),
     "integration_error",
   ],
@@ -811,9 +829,9 @@ it.each([
     await Array.fromAsync(["start", "continue", "finish"] as const, async (step) => {
       const { pullRequests } = await read({ id, step });
       expect(pullRequests.items[0]).toMatchObject({
-        state: "open",
         details: "unavailable",
         detailsReason: reason,
+        state: "open",
       });
     });
     expect(detection).toHaveBeenCalledTimes(1);
@@ -913,28 +931,28 @@ it("shares the global eight-read SDK concurrency limit with optional detection a
   const { read } = setup(
     Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`thr_${i}`, summary()])),
     {
-      plugins: async () => {
+      getMetadata: async () => {
         await pause();
-        return {
-          plugins: [{ id: "github-insight", enabled: true, status: "running" }],
-        };
+        return { prSummary: summary() };
       },
       host: async () => {
         await pause();
         return {
           outcome: "available",
           pullRequest: {
-            url: URL,
             number: 42,
             state: "open",
             title: "Work",
             updatedAt: "2026-10-02T11:00:00Z",
+            url: URL,
           },
         };
       },
-      getMetadata: async () => {
+      plugins: async () => {
         await pause();
-        return { prSummary: summary() };
+        return {
+          plugins: [{ enabled: true, id: "github-insight", status: "running" }],
+        };
       },
     },
   );

@@ -22,9 +22,9 @@ function isolatedGit(environment: NodeJS.ProcessEnv) {
     Object.entries(environment).filter(([key]) => !key.startsWith("GIT_")),
   );
   Object.assign(env, {
-    GIT_OPTIONAL_LOCKS: "0",
-    GIT_CONFIG_NOSYSTEM: "1",
     GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_OPTIONAL_LOCKS: "0",
   });
   return async (cwd: string, args: string[]) => {
     const result = await exec(
@@ -33,8 +33,8 @@ function isolatedGit(environment: NodeJS.ProcessEnv) {
       {
         cwd,
         env,
-        timeout: 5000,
         maxBuffer: 1024 * 1024,
+        timeout: 5000,
       },
     );
     return result.stdout;
@@ -135,9 +135,9 @@ export async function inspectStableSource(
     await readCommittedBaseline(packageDir, environment);
     const revision = await git(root, ["rev-parse", "HEAD"]);
     return {
+      packageDir,
       ready: true,
       root,
-      packageDir,
       sourceRevision: revision.trim(),
     };
   } catch {

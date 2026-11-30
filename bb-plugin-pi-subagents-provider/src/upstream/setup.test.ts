@@ -5,34 +5,34 @@ import type { ScheduleRecord, SetupPorts } from "./setup.ts";
 const projectId = "proj_fixture";
 const serverHostId = "host_fixture";
 const source = {
-  projectId,
-  hostId: serverHostId,
-  path: "/srv/bb-fixture",
-  kind: "project-source" as const,
-  expiresAt: null,
   durable: true,
+  expiresAt: null,
+  hostId: serverHostId,
+  kind: "project-source" as const,
+  path: "/srv/bb-fixture",
+  projectId,
 };
 function ports() {
   const scheduler = {
-    list: vi.fn(() => Promise.resolve({ complete: true, records: [] as ScheduleRecord[] })),
     create: vi.fn(),
-    update: vi.fn(),
+    delete: vi.fn(),
+    list: vi.fn(() => Promise.resolve({ complete: true, records: [] as ScheduleRecord[] })),
+    pause: vi.fn(),
     resume: vi.fn(),
     run: vi.fn(),
-    pause: vi.fn(),
-    delete: vi.fn(),
+    update: vi.fn(),
   };
   const p: SetupPorts = {
-    sources: vi.fn(() => Promise.try(() => ({ complete: true, records: [source] }))),
     inspect: vi.fn((root: string) =>
       Promise.try(() => ({
+        packageDir: `${root}/bb-plugin-pi-subagents-provider`,
         ready: true as const,
         root,
-        packageDir: `${root}/bb-plugin-pi-subagents-provider`,
         sourceRevision: "a".repeat(40),
       })),
     ),
     schedules: scheduler.list,
+    sources: vi.fn(() => Promise.try(() => ({ complete: true, records: [source] }))),
   };
   return { p, scheduler };
 }
@@ -57,9 +57,9 @@ describe("inert project-owned weekly setup planning", () => {
     expect(first).toMatchObject({
       action: "create-after-approval",
       cron: "0 9 * * 1",
-      timezone: "UTC",
       projectId,
       source: source.path,
+      timezone: "UTC",
     });
     if (first.action !== "create-after-approval") {
       throw new Error("expected plan");
@@ -68,16 +68,16 @@ describe("inert project-owned weekly setup planning", () => {
       complete: true,
       records: [
         {
-          id: "owned-fixture",
-          projectId,
-          name: first.name,
-          script: first.script,
           cron: first.cron,
-          timezone: first.timezone,
-          mode: "script",
-          interpreter: "bash",
-          workingDirectory: { type: "automation-storage" },
           enabled: true,
+          id: "owned-fixture",
+          interpreter: "bash",
+          mode: "script",
+          name: first.name,
+          projectId,
+          script: first.script,
+          timezone: first.timezone,
+          workingDirectory: { type: "automation-storage" },
         },
       ],
     });
@@ -134,16 +134,16 @@ describe("inert project-owned weekly setup planning", () => {
       throw new Error("expected plan");
     }
     const record = {
-      id: "fixture",
-      projectId,
-      name: plan.name,
-      script: plan.script,
       cron: plan.cron,
-      timezone: plan.timezone,
-      mode: "script",
-      interpreter: "bash",
-      workingDirectory: { type: "automation-storage" },
       enabled: false,
+      id: "fixture",
+      interpreter: "bash",
+      mode: "script",
+      name: plan.name,
+      projectId,
+      script: plan.script,
+      timezone: plan.timezone,
+      workingDirectory: { type: "automation-storage" },
     };
     scheduler.list.mockResolvedValue({ complete: true, records: [record] });
     expect(await planWeeklyCheck({ projectId, serverHostId }, p)).toMatchObject({

@@ -60,12 +60,12 @@ describe("activeSnoozes", () => {
 
   it("drops a snooze of a thread that needs the user or is archived", () => {
     const threads = [
-      thread({ id: "asks", hasPendingInteraction: true }),
+      thread({ hasPendingInteraction: true, id: "asks" }),
       thread({ id: "failed", indicator: "unread-error" }),
       thread({ id: "archived", isArchived: true }),
     ];
 
-    expect(activeSnoozes(threads, { asks: later, failed: later, archived: later }, now).size).toBe(
+    expect(activeSnoozes(threads, { archived: later, asks: later, failed: later }, now).size).toBe(
       0,
     );
   });
@@ -78,9 +78,9 @@ describe("activeSnoozes", () => {
 describe("snoozesToEnd", () => {
   it("names snoozed threads that need the user", () => {
     const threads = [
-      thread({ id: "asks", hasPendingInteraction: true }),
+      thread({ hasPendingInteraction: true, id: "asks" }),
       thread({ id: "quiet" }),
-      thread({ id: "unsnoozed", hasPendingInteraction: true }),
+      thread({ hasPendingInteraction: true, id: "unsnoozed" }),
     ];
 
     expect(snoozesToEnd(threads, { asks: 1, quiet: 1 })).toEqual(["asks"]);
@@ -91,12 +91,12 @@ describe("group early wake", () => {
   it("removes every stored member when any grouped descendant needs attention", () => {
     const rows = [
       thread({ id: "parent" }),
-      thread({ id: "child", parentThreadId: "parent", hasPendingInteraction: true }),
+      thread({ hasPendingInteraction: true, id: "child", parentThreadId: "parent" }),
       thread({ id: "sibling", parentThreadId: "parent" }),
       thread({ id: "other" }),
     ];
-    const snoozes = { parent: 100, child: 100, sibling: 100, other: 100 };
-    const groups = { parent: "family", child: "family", sibling: "family", other: "other" };
+    const snoozes = { child: 100, other: 100, parent: 100, sibling: 100 };
+    const groups = { child: "family", other: "other", parent: "family", sibling: "family" };
     expect(activeSnoozes(rows, snoozes, 0, groups)).toEqual(new Map([["other", 100]]));
     expect(snoozesToEnd(rows, snoozes, groups)).toEqual(["child"]);
   });
@@ -106,7 +106,7 @@ describe("group early wake", () => {
       thread({ id: "parent", queuedWork: "failed" }),
       thread({ id: "child", indicator: "unread-error" }),
     ];
-    expect(snoozesToEnd(rows, { parent: 100, child: 100 }, { parent: "g", child: "g" })).toEqual([
+    expect(snoozesToEnd(rows, { child: 100, parent: 100 }, { child: "g", parent: "g" })).toEqual([
       "parent",
     ]);
   });
@@ -114,11 +114,11 @@ describe("group early wake", () => {
   it("does not wake a group for an outside child or an archived member", () => {
     const rows = [
       thread({ id: "parent" }),
-      thread({ id: "archived", isArchived: true, hasPendingInteraction: true }),
-      thread({ id: "new", parentThreadId: "parent", hasPendingInteraction: true }),
+      thread({ hasPendingInteraction: true, id: "archived", isArchived: true }),
+      thread({ hasPendingInteraction: true, id: "new", parentThreadId: "parent" }),
     ];
     expect(
-      activeSnoozes(rows, { parent: 100, archived: 100 }, 0, { parent: "g", archived: "g" }),
+      activeSnoozes(rows, { archived: 100, parent: 100 }, 0, { archived: "g", parent: "g" }),
     ).toEqual(new Map([["parent", 100]]));
   });
 });

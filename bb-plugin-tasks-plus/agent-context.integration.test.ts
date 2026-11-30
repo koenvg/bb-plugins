@@ -26,9 +26,9 @@ describe("task context and on-demand details", () => {
       expect(harness.sdk.callsTo("threads.spawn")).toEqual([]);
 
       await harness.callRpc("delegate", {
-        taskId: task.id,
-        presetId: preset.id,
         extraInstructions,
+        presetId: preset.id,
+        taskId: task.id,
       });
       const taskAfterDispatch = store.tasks.getTask(task.id);
       const linksAfterDispatch = store.tasks.listTaskThreads(task.id);
@@ -40,7 +40,7 @@ describe("task context and on-demand details", () => {
       expect(detail.attachments).toEqual(
         expect.arrayContaining(
           [taskAttachment, retainedAttachment].map(({ id, fileName, taskId }) =>
-            expect.objectContaining({ id, fileName, taskId }),
+            expect.objectContaining({ fileName, id, taskId }),
           ),
         ),
       );

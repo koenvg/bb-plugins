@@ -16,7 +16,7 @@ function setup() {
   const { bb, harness } = createFakePluginHost({ pluginId: "tasks" });
   const database = bb.storage.database();
   const store = createTasksStore(database);
-  const project = store.createProject({ name: "Preview", prefix: "PRE", color: "blue" });
+  const project = store.createProject({ color: "blue", name: "Preview", prefix: "PRE" });
   const task = store.createTask({ projectId: project.id, title: "Generic preview owner" });
   const route = vi.spyOn(bb.http, "route");
   registerAttachments(bb, store);
@@ -26,7 +26,7 @@ function setup() {
       missingValue("Expected a non-null value")
     ).file,
   );
-  return { bb, harness, store, task, root, route };
+  return { bb, harness, root, route, store, task };
 }
 
 async function realOpen() {
@@ -45,9 +45,9 @@ describe("registered saved attachment preview", () => {
         const text = "\uFEFF---\r\ntitle: notes\r\n---\r\n\r\n\tcode  \r\n";
         const bytes = Buffer.from(text);
         const attachment = await saveAttachmentFromBytes(store, bytes, {
-          taskId: task.id,
           fileName,
           mime: "application/octet-stream",
+          taskId: task.id,
         });
         const response = await harness.fetchHttp(
           "GET",
@@ -56,8 +56,8 @@ describe("registered saved attachment preview", () => {
         expect(response.status).toBe(200);
         expect(await response.json()).toEqual({
           attachmentId: attachment.id,
-          fileName,
           byteSize: bytes.length,
+          fileName,
           text,
         });
         const download = await harness.fetchHttp(
@@ -120,9 +120,9 @@ describe("registered saved attachment preview", () => {
         ],
         async ([fileName, mime]) => {
           const attachment = await saveAttachmentFromBytes(store, Buffer.from("hello"), {
-            taskId: task.id,
             fileName,
             mime,
+            taskId: task.id,
           });
           const response = await harness.fetchHttp(
             "GET",
@@ -133,12 +133,12 @@ describe("registered saved attachment preview", () => {
         },
       );
       const attachment = store.createAttachment({
-        taskId: task.id,
+        blobPath: "blobs/absent",
         fileName: "missing.md",
+        isImage: false,
         mime: "text/plain",
         sizeBytes: 0,
-        blobPath: "blobs/absent",
-        isImage: false,
+        taskId: task.id,
       });
       const http = await harness.fetchHttp(
         "GET",
@@ -170,8 +170,8 @@ describe("registered saved attachment preview", () => {
     const { harness, store, task } = setup();
     try {
       const attachment = await saveAttachmentFromBytes(store, bytes, {
-        taskId: task.id,
         fileName: "bad.md",
+        taskId: task.id,
       });
       const response = await harness.fetchHttp(
         "GET",
@@ -192,8 +192,8 @@ describe("registered saved attachment preview", () => {
       try {
         const bytes = Buffer.alloc(size, 65);
         const attachment = await saveAttachmentFromBytes(store, bytes, {
-          taskId: task.id,
           fileName: "large.md",
+          taskId: task.id,
         });
         store.updateAttachment(attachment.id, { sizeBytes: 0 });
         const response = await harness.fetchHttp(
@@ -206,8 +206,8 @@ describe("registered saved attachment preview", () => {
             ? { error: { code: "too-large" } }
             : {
                 attachmentId: attachment.id,
-                fileName: "large.md",
                 byteSize: size,
+                fileName: "large.md",
                 text: "A".repeat(size),
               },
         );
@@ -233,8 +233,8 @@ describe("registered saved attachment preview", () => {
     const { harness, store, task, root } = setup();
     try {
       const attachment = await saveAttachmentFromBytes(store, Buffer.from("A"), {
-        taskId: task.id,
         fileName: "growing.md",
+        taskId: task.id,
       });
       const handle = await actual.open(join(root, attachment.blobPath), "r");
       const read = handle.read.bind(handle);

@@ -13,8 +13,8 @@ export function useLiveRpc<T>(
   const [value, setValue] = useState<T | null>(null);
   const [connectionVersion, setConnectionVersion] = useState({ connection, generation: 0 });
   const [loadStatus, setLoadStatus] = useState<{ status: RpcLoadStatus; generation: number }>({
-    status: "loading",
     generation: 0,
+    status: "loading",
   });
   // Adjust before commit: a connected render must not publish pre-reconnect readiness.
   if (connection !== connectionVersion.connection) {
@@ -34,18 +34,18 @@ export function useLiveRpc<T>(
     const load = () => {
       latestLoad += 1;
       const thisLoad = latestLoad;
-      setLoadStatus({ status: "loading", generation });
+      setLoadStatus({ generation, status: "loading" });
       read()
         .then((result) => {
           if (current && thisLoad === latestLoad) {
             setValue(result);
-            setLoadStatus({ status: "ready", generation });
+            setLoadStatus({ generation, status: "ready" });
           }
           return;
         })
         .catch(() => {
           if (current && thisLoad === latestLoad) {
-            setLoadStatus({ status: "error", generation });
+            setLoadStatus({ generation, status: "error" });
           }
         });
     };

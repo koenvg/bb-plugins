@@ -38,7 +38,7 @@ export function wakeLabel(wakeAt: number): string {
 }
 
 export const wakeTitle = (wakeAt: number) =>
-  `Snoozed until ${new Date(wakeAt).toLocaleString("en-US", { dateStyle: "full", timeStyle: "short", hourCycle: "h23" })}`;
+  `Snoozed until ${new Date(wakeAt).toLocaleString("en-US", { dateStyle: "full", hourCycle: "h23", timeStyle: "short" })}`;
 
 export const canSnooze = (thread: PluginSidebarThread) =>
   !thread.isArchived && !thread.isHidden && !needsAttention(thread);

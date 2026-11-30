@@ -78,7 +78,7 @@ export const ActionMenu = ({
       );
       setPosition(
         below >= 240 || below >= above
-          ? { top: rect.bottom + GAP, left, maxHeight: below }
+          ? { left, maxHeight: below, top: rect.bottom + GAP }
           : { bottom: window.innerHeight - rect.top + GAP, left, maxHeight: above },
       );
     }
@@ -180,7 +180,7 @@ function sectionsOf(items: readonly MenuItem[]) {
     if (last && last.section === item.section) {
       last.entries.push(item);
     } else {
-      sections.push({ section: item.section, entries: [item] });
+      sections.push({ entries: [item], section: item.section });
     }
   }
   return sections;

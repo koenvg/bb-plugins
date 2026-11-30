@@ -24,15 +24,15 @@ export function githubTransport(fetcher: typeof fetch = fetch, bounds = byteLimi
       throw new Error("Invalid upstream request");
     }
     const response = await fetcher(url.href, {
+      credentials: "omit",
+      headers: { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" },
       method: "GET",
       redirect: "error",
-      credentials: "omit",
       signal,
-      headers: { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" },
     });
     if (response.status !== 200) {
       await response.body?.cancel();
-      return { status: response.status, data: null, next: false };
+      return { data: null, next: false, status: response.status };
     }
     const reader = response.body?.getReader();
     if (!reader) {
@@ -77,7 +77,7 @@ export function githubTransport(fetcher: typeof fetch = fetch, bounds = byteLimi
       } catch {
         throw new Error("Invalid upstream JSON");
       }
-      return { status: 200, data, next: hasNextPage(response.headers.get("link"), url) };
+      return { data, next: hasNextPage(response.headers.get("link"), url), status: 200 };
     } finally {
       await reader.cancel();
     }

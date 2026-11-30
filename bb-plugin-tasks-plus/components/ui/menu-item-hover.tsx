@@ -12,18 +12,18 @@ interface MenuHoverContextValue {
 }
 
 const MenuHoverContext = React.createContext<MenuHoverContextValue>({
+  clearLastHovered: () => undefined,
   lastHoveredId: null,
   setLastHovered: () => undefined,
-  clearLastHovered: () => undefined,
 });
 
 export const MenuHoverProvider = ({ children }: { children: React.ReactNode }) => {
   const [lastHoveredId, setLastHoveredId] = React.useState<string | null>(null);
   const value = React.useMemo<MenuHoverContextValue>(
     () => ({
+      clearLastHovered: () => setLastHoveredId(null),
       lastHoveredId,
       setLastHovered: setLastHoveredId,
-      clearLastHovered: () => setLastHoveredId(null),
     }),
     [lastHoveredId],
   );
@@ -73,11 +73,11 @@ export const useMenuItemHover = function useMenuItemHover(handlers?: MenuItemHov
   );
 
   return {
-    isLastHovered,
     hoverProps: {
       "data-last-hovered": isLastHovered ? "" : undefined,
-      onPointerEnter,
       onKeyDown,
+      onPointerEnter,
     },
+    isLastHovered,
   };
 };

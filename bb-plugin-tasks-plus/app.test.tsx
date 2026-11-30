@@ -21,21 +21,21 @@ it("does not register the removed Orchestrator approval renderer", () => {
   expect(app.navPanels.map(({ id }) => id)).toContain("tasks");
   expect(app.tabs).toContainEqual(
     expect.objectContaining({
-      id: "task",
-      context: { kind: "thread" },
       availability: "action",
+      context: { kind: "thread" },
+      id: "task",
     }),
   );
 });
 it("registers inline Tasks navigation without a fixed Navigation pane", () => {
   expect(app.tabs.filter((tab) => tab.availability === "fixed")).toMatchObject([
     {
-      id: "ticket",
-      context: { kind: "nav-panel", panelId: "tasks" },
       availability: "fixed",
-      title: "Ticket",
+      context: { kind: "nav-panel", panelId: "tasks" },
       icon: "ListTodo",
+      id: "ticket",
       layout: "flush",
+      title: "Ticket",
     },
   ]);
   expect(app.navPanels[0]?.experimental_useBadge).toBeTypeOf("function");
@@ -60,8 +60,8 @@ describe("Tasks navigation badge data", () => {
     expect(slot.getByLabelText("123 open tasks").textContent).toBe("123");
     openTaskCount = 13;
     await slot.behavior.emitRealtime("tasks:changed", {
-      taskId: "01HZZZZZZZZZZZZZZZZZZZZZT1",
       projectId: "01HZZZZZZZZZZZZZZZZZZZZZP1",
+      taskId: "01HZZZZZZZZZZZZZZZZZZZZZT1",
     });
 
     await waitFor(() => expect(slot.getByText("13")).toBeDefined());
@@ -98,15 +98,15 @@ describe("Tasks navigation badge data", () => {
 
     openTaskCount = 1;
     await slot.behavior.emitRealtime("tasks:changed", {
-      taskId: "01HZZZZZZZZZZZZZZZZZZZZZT1",
       projectId: "01HZZZZZZZZZZZZZZZZZZZZZP1",
+      taskId: "01HZZZZZZZZZZZZZZZZZZZZZT1",
     });
     expect(await slot.findByText("1")).toBeDefined();
 
     openTaskCount = 0;
     await slot.behavior.emitRealtime("tasks:changed", {
-      taskId: "01HZZZZZZZZZZZZZZZZZZZZZT1",
       projectId: "01HZZZZZZZZZZZZZZZZZZZZZP1",
+      taskId: "01HZZZZZZZZZZZZZZZZZZZZZT1",
     });
     await waitFor(() => expect(slot.queryByText("1")).toBeNull());
     expect(slot.queryByText("0")).toBeNull();
@@ -135,12 +135,12 @@ describe("Tasks navigation badge data", () => {
     await waitFor(() => expect(calls).toBe(1));
     expect(slot.queryByRole("status")).toBeNull();
     await slot.behavior.emitRealtime("tasks:changed", {
-      taskId: "01HZZZZZZZZZZZZZZZZZZZZZT1",
       projectId: "01HZZZZZZZZZZZZZZZZZZZZZP1",
+      taskId: "01HZZZZZZZZZZZZZZZZZZZZZT1",
     });
     await slot.behavior.emitRealtime("tasks:changed", {
-      taskId: "01HZZZZZZZZZZZZZZZZZZZZZT2",
       projectId: "01HZZZZZZZZZZZZZZZZZZZZZP1",
+      taskId: "01HZZZZZZZZZZZZZZZZZZZZZT2",
     });
     await slot.behavior.emitRealtime("projects:changed", {
       projectId: "01HZZZZZZZZZZZZZZZZZZZZZP1",
@@ -163,8 +163,8 @@ it("blocks webhook actions until repaired and confirms only the selected deletio
     app.settingsSections.find(({ id }) => id === "webhooks") ??
     missingValue("Expected a non-null value");
   expect(section).toBeDefined();
-  const first = { id: `wh_${"a".repeat(32)}`, scope: { kind: "global" }, hasAuthorization: true };
-  const second = { id: `wh_${"b".repeat(32)}`, scope: { kind: "global" }, hasAuthorization: false };
+  const first = { hasAuthorization: true, id: `wh_${"a".repeat(32)}`, scope: { kind: "global" } };
+  const second = { hasAuthorization: false, id: `wh_${"b".repeat(32)}`, scope: { kind: "global" } };
   let blocked = true;
   let endpoints = [first, second];
   const slot = renderSlot(
@@ -172,12 +172,12 @@ it("blocks webhook actions until repaired and confirms only the selected deletio
     {},
     {
       rpc: {
-        listWebhooks: () =>
-          blocked ? { state: "blocked" } : { state: "healthy", endpoints, trackers: [] },
         deleteWebhook: (input: unknown) => {
           endpoints = endpoints.filter((endpoint) => endpoint.id !== (input as { id: string }).id);
-          return { ok: true, endpoint: first };
+          return { endpoint: first, ok: true };
         },
+        listWebhooks: () =>
+          blocked ? { state: "blocked" } : { endpoints, state: "healthy", trackers: [] },
       },
     },
   );
@@ -210,10 +210,10 @@ it("renames only the selected duplicate, preserving the draft on error and resto
     app.settingsSections.find(({ id }) => id === "webhooks") ??
     missingValue("Expected a non-null value");
   const endpoints = ["a", "b"].map((letter) => ({
+    hasAuthorization: false,
     id: `wh_${letter.repeat(32)}`,
     name: "Release alerts",
     scope: { kind: "global" },
-    hasAuthorization: false,
   }));
   const [first, second] = endpoints;
   let save: (result: unknown) => void = () => {};
@@ -222,7 +222,7 @@ it("renames only the selected duplicate, preserving the draft on error and resto
     {},
     {
       rpc: {
-        listWebhooks: () => ({ state: "healthy", endpoints, trackers: [] }),
+        listWebhooks: () => ({ endpoints, state: "healthy", trackers: [] }),
         renameWebhook: () =>
           (() => {
             const { promise, resolve } = Promise.withResolvers<unknown>();
@@ -261,12 +261,12 @@ it("renames only the selected duplicate, preserving the draft on error and resto
       input: { id: (second ?? missingValue("Expected second")).id, name: "Release digest" },
     }),
   ]);
-  await act(() => Promise.try(() => save({ ok: false, code: "storage_error" })));
+  await act(() => Promise.try(() => save({ code: "storage_error", ok: false })));
   expect(reopened.getByRole("alert").textContent).toMatch(/Try again/);
   expect(name.value).toBe("Release digest");
   fireEvent.click(reopened.getByRole("button", { name: "Save name" }));
   (second ?? missingValue("Expected second")).name = "Release digest";
-  await act(() => Promise.try(() => save({ ok: true, endpoint: second })));
+  await act(() => Promise.try(() => save({ endpoint: second, ok: true })));
   await waitFor(() => expect(document.activeElement).toBe(trigger));
   expect(slot.getByText("Release alerts")).toBeDefined();
   expect(slot.getByText("Release digest")).toBeDefined();

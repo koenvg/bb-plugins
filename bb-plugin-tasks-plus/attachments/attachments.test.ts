@@ -11,9 +11,9 @@ function setup(options?: Parameters<typeof registerAttachments>[2]) {
   const db = bb.storage.database();
   const store = createTasksStore(db);
   const project = store.createProject({
+    color: "blue",
     name: "Attachments",
     prefix: "ATT",
-    color: "blue",
   });
   const task = store.createTask({
     projectId: project.id,
@@ -27,7 +27,7 @@ function setup(options?: Parameters<typeof registerAttachments>[2]) {
   if (!database) {
     throw new Error("test database path is missing");
   }
-  return { bb, harness, store, task, root: dirname(database.file) };
+  return { bb, harness, root: dirname(database.file), store, task };
 }
 
 function upload(
@@ -38,7 +38,7 @@ function upload(
   mime = "image/png",
 ) {
   return Promise.try(() => {
-    const query = new URLSearchParams({ taskId, fileName, mime });
+    const query = new URLSearchParams({ fileName, mime, taskId });
     return harness.fetchHttp("POST", `/attachments/upload?${query}`, {
       body,
       headers: { "content-type": mime },
@@ -71,11 +71,11 @@ describe("task attachments", () => {
 
       expect(result.url).toBe(attachmentDownloadUrl(result.attachmentId));
       expect(attachment).toMatchObject({
-        taskId: task.id,
         fileName: "unsafe.png",
+        isImage: true,
         mime: "image/png",
         sizeBytes: 9,
-        isImage: true,
+        taskId: task.id,
       });
       expect(attachment?.blobPath).toBe(join("blobs", result.attachmentId, "unsafe.png"));
       if (!attachment) {
@@ -85,7 +85,7 @@ describe("task attachments", () => {
       expect(harness.realtimeSignals).toEqual([
         {
           channel: "tasks:changed",
-          payload: { taskId: task.id, projectId: task.projectId, resource: "attachments" },
+          payload: { projectId: task.projectId, resource: "attachments", taskId: task.id },
         },
       ]);
     } finally {
@@ -270,8 +270,8 @@ describe("task attachments", () => {
       };
 
       expect(store.getAttachment(attachmentId)).toMatchObject({
-        mime: "image/svg+xml",
         isImage: false,
+        mime: "image/svg+xml",
       });
 
       const downloaded = await harness.fetchHttp(
@@ -316,11 +316,11 @@ describe("task attachments", () => {
       expect(harness.realtimeSignals).toEqual([
         {
           channel: "tasks:changed",
-          payload: { taskId: task.id, projectId: task.projectId, resource: "attachments" },
+          payload: { projectId: task.projectId, resource: "attachments", taskId: task.id },
         },
         {
           channel: "tasks:changed",
-          payload: { taskId: task.id, projectId: task.projectId, resource: "attachments" },
+          payload: { projectId: task.projectId, resource: "attachments", taskId: task.id },
         },
       ]);
     } finally {

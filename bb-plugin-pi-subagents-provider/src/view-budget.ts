@@ -7,7 +7,7 @@ function clip(text: string, limit: number, tail = false): string {
 }
 
 function compact(capture: Capture, task: number, output: number, messages: number, text: number) {
-  const truncated = capture.truncated ?? { task: false, finalOutput: false, messages: 0 };
+  const truncated = capture.truncated ?? { finalOutput: false, messages: 0, task: false };
   capture.truncated = { ...truncated };
   if (capture.task !== undefined) {
     const value = clip(capture.task, task);
@@ -21,7 +21,7 @@ function compact(capture: Capture, task: number, output: number, messages: numbe
   }
   if (capture.messages) {
     const selected = capture.messages
-      .map((message, index) => ({ message, index }))
+      .map((message, index) => ({ index, message }))
       .sort(
         (a, b) =>
           Number(b.message.isError === true) - Number(a.message.isError === true) ||

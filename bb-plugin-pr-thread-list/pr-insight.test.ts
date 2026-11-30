@@ -6,13 +6,13 @@ const TWO_HOURS_AGO = "2026-10-01T10:00:00.000Z";
 
 function summary(overrides: Record<string, unknown> = {}, pr: Record<string, unknown> = {}) {
   return {
-    version: 1,
-    updatedAt: "2026-10-01T11:50:00.000Z",
-    pr: { number: 42, url: "https://example.com/pull/42", state: "open", ...pr },
-    checks: { failed: 1, running: 2, cancelled: 0, passed: 5, skipped: 0, failedNames: ["lint"] },
-    reviewers: { pending: 1, approved: 0, changesRequested: 0, pendingNames: ["ana"] },
     blockers: ["checks_failed", "review_required"],
+    checks: { cancelled: 0, failed: 1, failedNames: ["lint"], passed: 5, running: 2, skipped: 0 },
     error: null,
+    pr: { number: 42, state: "open", url: "https://example.com/pull/42", ...pr },
+    reviewers: { approved: 0, changesRequested: 0, pending: 1, pendingNames: ["ana"] },
+    updatedAt: "2026-10-01T11:50:00.000Z",
+    version: 1,
     ...overrides,
   };
 }
@@ -20,28 +20,28 @@ function summary(overrides: Record<string, unknown> = {}, pr: Record<string, unk
 describe("github-insight PR summary", () => {
   it("reads the PR, counts, names and blockers", () => {
     expect(readSummary(summary(), NOW)).toEqual({
-      number: 42,
-      url: "https://example.com/pull/42",
-      state: "open",
-      failedChecks: 1,
-      passedChecks: 5,
-      runningChecks: 2,
-      waitingChecks: 0,
-      pendingReviews: 1,
       blockers: ["checks_failed", "review_required"],
+      failedChecks: 1,
       failedNames: ["lint"],
-      pendingNames: ["ana"],
       mergeQueue: null,
+      number: 42,
+      passedChecks: 5,
+      pendingNames: ["ana"],
+      pendingReviews: 1,
+      runningChecks: 2,
+      state: "open",
+      url: "https://example.com/pull/42",
+      waitingChecks: 0,
     });
   });
   it("reads the waiting check count and blocker", () => {
-    const checks = { failed: 0, waiting: 1, running: 0, cancelled: 0, passed: 5, skipped: 0 };
+    const checks = { cancelled: 0, failed: 0, passed: 5, running: 0, skipped: 0, waiting: 1 };
     expect(
       readSummary(
-        summary({ checks: { ...checks, failedNames: [] }, blockers: ["checks_waiting"] }),
+        summary({ blockers: ["checks_waiting"], checks: { ...checks, failedNames: [] } }),
         NOW,
       ),
-    ).toMatchObject({ waitingChecks: 1, runningChecks: 0, blockers: ["checks_waiting"] });
+    ).toMatchObject({ blockers: ["checks_waiting"], runningChecks: 0, waitingChecks: 1 });
   });
   it("rejects an open or draft summary older than one hour", () => {
     expect(readSummary(summary({ updatedAt: TWO_HOURS_AGO }), NOW)).toBeNull();
@@ -61,7 +61,7 @@ describe("github-insight PR summary", () => {
     expect(readSummary(undefined, NOW)).toBeNull();
     expect(readSummary(summary({}, { state: "queued" }), NOW)).toBeNull();
     expect(readSummary(summary({}, { number: "42" }), NOW)).toBeNull();
-    expect(readSummary(summary({ checks: { failed: -1, running: 0, passed: 0 } }), NOW)).toBeNull();
+    expect(readSummary(summary({ checks: { failed: -1, passed: 0, running: 0 } }), NOW)).toBeNull();
     expect(readSummary(summary({ reviewers: { pending: 1.5 } }), NOW)).toBeNull();
   });
   it("reads the merge queue entry", () => {

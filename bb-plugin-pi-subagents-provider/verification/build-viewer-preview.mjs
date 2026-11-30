@@ -6,10 +6,10 @@ const outdir = fileURLToPath(
 );
 await mkdir(outdir, { recursive: true });
 const result = await Bun.build({
+  define: { "process.env.NODE_ENV": '"development"' },
   entrypoints: [fileURLToPath(new URL("./viewer-preview.tsx", import.meta.url))],
   outdir,
   target: "browser",
-  define: { "process.env.NODE_ENV": '"development"' },
 });
 if (!result.success) {
   console.error(result.logs);

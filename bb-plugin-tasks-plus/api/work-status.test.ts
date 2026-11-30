@@ -20,25 +20,25 @@ function setup(
   });
   const store = createStore(bb);
   const project = store.tasks.createProject({
+    color: "blue",
     name: "Work",
     prefix: "WRK",
-    color: "blue",
   });
   const task = store.tasks.createTask({
     projectId: project.id,
-    title: "Work",
     status: "in_review",
+    title: "Work",
   });
   registerTasksApi(bb, store);
   const attach = (threadId: string, taskId = task.id) =>
     store.tasks.upsertTaskThread({
+      liveStatus: "completed",
+      presetName: "Worker",
       taskId,
       threadId,
-      presetName: "Worker",
       title: threadId,
-      liveStatus: "completed",
     });
-  return { bb, harness, store, project, task, attach, get };
+  return { attach, bb, get, harness, project, store, task };
 }
 
 describe("read-only task work status", () => {
@@ -47,7 +47,7 @@ describe("read-only task work status", () => {
     async (status) => {
       const get = vi.fn((input: { threadId: string }) =>
         Promise.try(({ threadId }: { threadId: string }) => {
-          const thread = makeThreadResponse({ id: threadId, activeBackgroundAgentCount: 1 });
+          const thread = makeThreadResponse({ activeBackgroundAgentCount: 1, id: threadId });
           Reflect.set(thread, "status", status);
           return thread;
         }, input),
@@ -62,7 +62,7 @@ describe("read-only task work status", () => {
           byTaskId: {
             [task.id]: {
               threads: [
-                { threadId: "thr_unknown", execution: "unavailable", archive: "unarchived" },
+                { archive: "unarchived", execution: "unavailable", threadId: "thr_unknown" },
               ],
             },
           },
@@ -77,12 +77,12 @@ describe("read-only task work status", () => {
   );
   it("normalizes all execution states and isolates unreadable items without trusting completed cache", async () => {
     const statuses = {
+      active: "working",
+      error: "failed",
+      idle: "idle",
       pending: "starting",
       starting: "starting",
-      active: "working",
       stopping: "working",
-      idle: "idle",
-      error: "failed",
     } as const;
     const get = vi.fn((input: { threadId: string }) =>
       Promise.try(({ threadId }: { threadId: string }) => {
@@ -92,8 +92,8 @@ describe("read-only task work status", () => {
         }
         return makeThreadResponse({
           id: threadId,
-          title: `Current ${status}`,
           status: status as keyof typeof statuses,
+          title: `Current ${status}`,
         });
       }, input),
     );
@@ -189,9 +189,9 @@ describe("read-only task work status", () => {
       attach(`thr_${i}`, other.id);
     }
     const read = createWorkStatusReader({
+      now: () => new Date("2026-10-02T00:00:00Z"),
       store: store.tasks,
       threads: bb.sdk.threads,
-      now: () => new Date("2026-10-02T00:00:00Z"),
     });
     const a = read([task.id, other.id]);
     const b = read([other.id]);
@@ -243,10 +243,10 @@ describe("read-only task work status", () => {
           throw new Error("not found");
         }
         return makeThreadResponse({
-          id: threadId,
-          status: "error",
           archivedAt: 1,
           deletedAt: 0,
+          id: threadId,
+          status: "error",
         });
       }, input),
     );
@@ -262,19 +262,19 @@ describe("read-only task work status", () => {
         [task.id]: {
           threads: expect.arrayContaining([
             expect.objectContaining({
+              archive: "unknown",
+              execution: "removed",
               threadId: "thr_missing",
-              execution: "removed",
-              archive: "unknown",
             }),
             expect.objectContaining({
+              archive: "unknown",
+              execution: "removed",
               threadId: "thr_deleted",
-              execution: "removed",
-              archive: "unknown",
             }),
             expect.objectContaining({
-              threadId: "thr_error",
-              execution: "unavailable",
               archive: "unknown",
+              execution: "unavailable",
+              threadId: "thr_error",
             }),
           ]),
         },
@@ -293,9 +293,9 @@ describe("read-only task work status", () => {
     const get = vi.fn((input: { threadId: string }) =>
       Promise.try(({ threadId }: { threadId: string }) => {
         const thread = makeThreadResponse({
+          archivedAt: 1,
           id: threadId,
           status: "idle",
-          archivedAt: 1,
         });
         if (threadId === "thr_unknown_existence") {
           Reflect.deleteProperty(thread, "deletedAt");
@@ -316,14 +316,14 @@ describe("read-only task work status", () => {
         [task.id]: {
           threads: expect.arrayContaining([
             expect.objectContaining({
-              threadId: "thr_unknown_archive",
-              execution: "idle",
               archive: "unknown",
+              execution: "idle",
+              threadId: "thr_unknown_archive",
             }),
             expect.objectContaining({
-              threadId: "thr_unknown_existence",
-              execution: "unavailable",
               archive: "unknown",
+              execution: "unavailable",
+              threadId: "thr_unknown_existence",
             }),
           ]),
         },
@@ -337,9 +337,9 @@ describe("read-only task work status", () => {
       Promise.try(
         ({ threadId }: { threadId: string }) =>
           makeThreadResponse({
+            archivedAt: threadId === "thr_archived" ? 1 : null,
             id: threadId,
             status: "error",
-            archivedAt: threadId === "thr_archived" ? 1 : null,
           }),
         input,
       ),
@@ -355,14 +355,14 @@ describe("read-only task work status", () => {
         [task.id]: {
           threads: expect.arrayContaining([
             expect.objectContaining({
-              threadId: "thr_archived",
-              execution: "failed",
               archive: "archived",
+              execution: "failed",
+              threadId: "thr_archived",
             }),
             expect.objectContaining({
-              threadId: "thr_unarchived",
-              execution: "failed",
               archive: "unarchived",
+              execution: "failed",
+              threadId: "thr_unarchived",
             }),
           ]),
         },
@@ -393,8 +393,8 @@ describe("read-only task work status", () => {
     attach("thr_shared");
     const call = (i: number, step: "start" | "continue" | "finish", taskIds = [task.id]) =>
       harness.behavior.callRpc("listTaskWorkStatus", {
-        taskIds,
         refresh: { id: refreshId(i), step },
+        taskIds,
       });
     try {
       await Array.fromAsync(
@@ -460,9 +460,9 @@ describe("read-only task work status", () => {
       threadId: `thr_${i}`,
     }));
     const read = createWorkStatusReader({
+      now: () => new Date(),
       store: { getTask: () => task, listTaskThreads: () => attached },
       threads: bb.sdk.threads,
-      now: () => new Date(),
     });
     try {
       const first = await read([task.id], { id: refreshId(0), step: "start" });
@@ -489,10 +489,10 @@ describe("read-only task work status", () => {
       expect(
         (second.byTaskId[task.id] ?? missingValue("Expected second.byTaskId[task.id]")).threads,
       ).toEqual([
-        expect.objectContaining({ threadId: "thr_0", execution: "idle" }),
+        expect.objectContaining({ execution: "idle", threadId: "thr_0" }),
         expect.objectContaining({
-          threadId: `thr_${WORK_STATUS_REFRESH_THREAD_LIMIT}`,
           execution: "unavailable",
+          threadId: `thr_${WORK_STATUS_REFRESH_THREAD_LIMIT}`,
         }),
       ]);
       await read([task.id], { id: refreshId(1), step: "start" });
@@ -534,8 +534,8 @@ describe("read-only task work status", () => {
     try {
       const requests = [0, 1].map((i) =>
         harness.behavior.callRpc("listTaskWorkStatus", {
-          taskIds: [task.id],
           refresh: { id: refreshId(i), step: "start" },
+          taskIds: [task.id],
         }),
       );
       await vi.waitFor(() => expect(active).toBe(8));
@@ -565,8 +565,8 @@ describe("read-only task work status", () => {
       expect(get).toHaveBeenCalledTimes(24);
       await Array.fromAsync([0, 1], async (i) => {
         await harness.behavior.callRpc("listTaskWorkStatus", {
-          taskIds: [],
           refresh: { id: refreshId(i), step: "finish" },
+          taskIds: [],
         });
       });
     } finally {

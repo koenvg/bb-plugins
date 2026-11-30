@@ -35,8 +35,8 @@ const MENU_ITEM_DESTRUCTIVE_TOUCH_CLASS =
 
 const ResponsiveMenuContext = React.createContext<ResponsiveOverlayContextValue>({
   isCompactViewport: false,
-  open: false,
   onOpenChange: () => undefined,
+  open: false,
 });
 
 const useResponsiveMenu = function useResponsiveMenu() {
@@ -201,8 +201,8 @@ const DropdownMenuItem = React.forwardRef<
 ) {
   const { isCompactViewport, onOpenChange } = useResponsiveMenu();
   const { hoverProps } = useMenuItemHover({
-    onPointerEnter: callerPointerEnter,
     onKeyDown: callerKeyDown,
+    onPointerEnter: callerPointerEnter,
   });
 
   if (isCompactViewport) {
@@ -287,8 +287,8 @@ const DropdownMenuCheckboxItem = React.forwardRef<
 ) {
   const { isCompactViewport, onOpenChange } = useResponsiveMenu();
   const { hoverProps } = useMenuItemHover({
-    onPointerEnter: callerPointerEnter,
     onKeyDown: callerKeyDown,
+    onPointerEnter: callerPointerEnter,
   });
 
   if (isCompactViewport) {
@@ -387,8 +387,8 @@ const DropdownMenuRadioItem = React.forwardRef<
 ) {
   const { isCompactViewport } = useResponsiveMenu();
   const { hoverProps } = useMenuItemHover({
-    onPointerEnter: callerPointerEnter,
     onKeyDown: callerKeyDown,
+    onPointerEnter: callerPointerEnter,
   });
 
   if (isCompactViewport) {
@@ -519,8 +519,8 @@ const DropdownMenuSubTrigger = React.forwardRef<
   ref,
 ) {
   const { hoverProps } = useMenuItemHover({
-    onPointerEnter: callerPointerEnter,
     onKeyDown: callerKeyDown,
+    onPointerEnter: callerPointerEnter,
   });
 
   return (

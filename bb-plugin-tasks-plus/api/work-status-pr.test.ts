@@ -17,7 +17,7 @@ const pr = (
   updatedAt = "2026-10-02T00:00:00Z",
 ) => ({
   outcome: "available" as const,
-  pullRequest: { url, number: 42, title: "Work", state, updatedAt },
+  pullRequest: { number: 42, state, title: "Work", updatedAt, url },
 });
 const refresh = (i: number, step: "start" | "continue" | "finish") => ({
   id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
@@ -29,28 +29,28 @@ function setup(
 ) {
   const { bb, harness } = createFakePluginHost({
     pluginId: "tasks",
-    sdk: { threads: { get }, plugins: { callRpc: mockPrStatusRpc(pullRequest) } },
+    sdk: { plugins: { callRpc: mockPrStatusRpc(pullRequest) }, threads: { get } },
   });
   disposers.push(() => harness.lifecycle.dispose());
   const store = createStore(bb);
   const project = store.tasks.createProject({
+    color: "blue",
     name: "PRs",
     prefix: "PRS",
-    color: "blue",
   });
   const task = store.tasks.createTask({
     projectId: project.id,
-    title: "Work",
     status: "in_review",
+    title: "Work",
   });
   registerTasksApi(bb, store);
   const attach = (id: string) =>
     store.tasks.upsertTaskThread({
+      liveStatus: "completed",
+      presetName: "Worker",
       taskId: task.id,
       threadId: id,
       title: id,
-      presetName: "Worker",
-      liveStatus: "completed",
     });
   const read = async () =>
     tasksRpcContract.listTaskWorkStatus.output.parse(
@@ -58,7 +58,7 @@ function setup(
         taskIds: [task.id],
       }),
     ).byTaskId[task.id] ?? missingValue("Expected a non-null value");
-  return { bb, harness, store, task, attach, read };
+  return { attach, bb, harness, read, store, task };
 }
 
 describe("basic list PR lifecycle without optional plugins", () => {
@@ -84,9 +84,9 @@ describe("basic list PR lifecycle without optional plugins", () => {
         Promise.try(
           ({ threadId }) =>
             makeThreadResponse({
-              id: threadId,
-              environmentId: `env_${threadId.slice(4)}`,
               archivedAt: 1,
+              environmentId: `env_${threadId.slice(4)}`,
+              id: threadId,
               status: "error",
             }),
           input,
@@ -103,14 +103,14 @@ describe("basic list PR lifecycle without optional plugins", () => {
     expect(result.pullRequests.items).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          url: "https://github.com/acme/bb/pull/42",
-          state: "open",
           details: "unavailable",
+          state: "open",
           threadIds: expect.arrayContaining(["thr_a", "thr_b"]),
+          url: "https://github.com/acme/bb/pull/42",
         }),
         expect.objectContaining({
-          url: "https://github.com/acme/other/pull/42",
           state: "draft",
+          url: "https://github.com/acme/other/pull/42",
         }),
         expect.objectContaining({ state: "merged" }),
         expect.objectContaining({ state: "closed" }),
@@ -143,7 +143,7 @@ describe("basic list PR lifecycle without optional plugins", () => {
           throw new Error("offline");
         }
         if (environmentId === "env_unavailable") {
-          return { outcome: "unavailable", message: "offline" };
+          return { message: "offline", outcome: "unavailable" };
         }
         return pr("merged");
       }, input),
@@ -155,9 +155,9 @@ describe("basic list PR lifecycle without optional plugins", () => {
             throw new Error("offline");
           }
           return makeThreadResponse({
-            id: threadId,
-            environmentId: threadId === "thr_no_env" ? null : `env_${threadId.slice(4)}`,
             deletedAt: threadId === "thr_removed" ? 1 : null,
+            environmentId: threadId === "thr_no_env" ? null : `env_${threadId.slice(4)}`,
+            id: threadId,
           });
         }, input),
       pullRequest,
@@ -189,7 +189,7 @@ describe("basic list PR lifecycle without optional plugins", () => {
     const absent = setup(
       (input) =>
         Promise.try(
-          ({ threadId }) => makeThreadResponse({ id: threadId, environmentId: "env_absent" }),
+          ({ threadId }) => makeThreadResponse({ environmentId: "env_absent", id: threadId }),
           input,
         ),
       pullRequest,
@@ -212,7 +212,7 @@ describe("basic list PR lifecycle without optional plugins", () => {
     const { read, attach } = setup(
       (input) =>
         Promise.try(
-          ({ threadId }) => makeThreadResponse({ id: threadId, environmentId: "env_pr" }),
+          ({ threadId }) => makeThreadResponse({ environmentId: "env_pr", id: threadId }),
           input,
         ),
       () => Promise.try(() => pr("open", url)),
@@ -232,8 +232,8 @@ describe("basic list PR lifecycle without optional plugins", () => {
         Promise.try(
           ({ threadId }) =>
             makeThreadResponse({
-              id: threadId,
               environmentId: `env_${threadId.slice(4)}`,
+              id: threadId,
             }),
           input,
         ),
@@ -258,8 +258,8 @@ describe("basic list PR lifecycle without optional plugins", () => {
         Promise.try(
           ({ threadId }) =>
             makeThreadResponse({
-              id: threadId,
               environmentId: `env_${threadId.slice(4)}`,
+              id: threadId,
             }),
           input,
         ),
@@ -273,9 +273,9 @@ describe("basic list PR lifecycle without optional plugins", () => {
     conflicting.attach("thr_b");
     const result2 = await conflicting.read();
     expect(result2.pullRequests.items[0]).toMatchObject({
-      url: "https://github.com/acme/bb/pull/42",
       state: "unknown",
       threadIds: expect.arrayContaining(["thr_a", "thr_b"]),
+      url: "https://github.com/acme/bb/pull/42",
     });
   });
 
@@ -296,8 +296,8 @@ describe("basic list PR lifecycle without optional plugins", () => {
           Promise.try(
             ({ threadId }) =>
               makeThreadResponse({
-                id: threadId,
                 environmentId: `env_${threadId.slice(4)}`,
+                id: threadId,
               }),
             input,
           ),
@@ -322,10 +322,10 @@ describe("basic list PR lifecycle without optional plugins", () => {
         availability: "available",
         items: [
           {
-            url: "https://github.com/acme/bb/pull/42",
+            details: "unavailable",
             state: "unknown",
             threadIds: expect.arrayContaining(order),
-            details: "unavailable",
+            url: "https://github.com/acme/bb/pull/42",
           },
         ],
         unavailableThreadIds: [],
@@ -360,8 +360,8 @@ describe("basic list PR lifecycle without optional plugins", () => {
     const get = vi.fn(async ({ threadId }: { threadId: string }) => {
       await pause();
       return makeThreadResponse({
-        id: threadId,
         environmentId: `env_${threadId}`,
+        id: threadId,
       });
     });
     const pullRequest = vi.fn(async () => {
@@ -373,10 +373,10 @@ describe("basic list PR lifecycle without optional plugins", () => {
       attach(`thr_${i}`);
     }
     const reader = createWorkStatusReader({
+      now: () => new Date(),
+      plugins: bb.sdk.plugins,
       store: store.tasks,
       threads: bb.sdk.threads,
-      plugins: bb.sdk.plugins,
-      now: () => new Date(),
     });
     const first = reader([task.id], refresh(1, "start"));
     {
@@ -439,7 +439,7 @@ describe("basic list PR lifecycle without optional plugins", () => {
     const get = vi.fn((input: { threadId: string }) =>
       Promise.try(
         ({ threadId }: { threadId: string }) =>
-          makeThreadResponse({ id: threadId, environmentId: `env_${threadId}` }),
+          makeThreadResponse({ environmentId: `env_${threadId}`, id: threadId }),
         input,
       ),
     );
@@ -453,10 +453,10 @@ describe("basic list PR lifecycle without optional plugins", () => {
       threadId: `thr_${i}`,
     }));
     const reader = createWorkStatusReader({
+      now: () => new Date(),
+      plugins: bb.sdk.plugins,
       store: { getTask: () => task, listTaskThreads: () => attached },
       threads: bb.sdk.threads,
-      plugins: bb.sdk.plugins,
-      now: () => new Date(),
     });
     const first = await reader([task.id], refresh(1, "start"));
     expect(get).toHaveBeenCalledTimes(2050);

@@ -149,11 +149,11 @@ const RowDetail = ({
   const items = workItems(thread);
   if (rowStatus) {
     items.unshift({
-      key: "status",
+      error: rowStatus.tone === "error",
       icon: rowStatus.icon,
+      key: "status",
       text: rowStatus.label,
       title: rowStatus.label,
-      error: rowStatus.tone === "error",
     });
   }
   const branch = thread.environment?.branchName;
@@ -336,9 +336,9 @@ const ThreadRow = ({
 };
 
 const TABS = [
-  { value: "attention", label: "Needs attention", empty: "Nothing needs you." },
-  { value: "inflight", label: "In flight", empty: "Nothing in flight." },
-  { value: "all", label: "All", empty: "No threads" },
+  { empty: "Nothing needs you.", label: "Needs attention", value: "attention" },
+  { empty: "Nothing in flight.", label: "In flight", value: "inflight" },
+  { empty: "No threads", label: "All", value: "all" },
 ] as const satisfies readonly { value: Tab; label: string; empty: string }[];
 const ACTIVE_ONLY: readonly Lifecycle[] = ["active"];
 const LIFECYCLES: [readonly Lifecycle[], string][] = [
@@ -352,12 +352,12 @@ const BY_DATE: [ListOptions["direction"], string][] = [
   ["asc", "Oldest first"],
 ];
 const DIRECTIONS: Record<SortField, [ListOptions["direction"], string][]> = {
-  updated: BY_DATE,
   created: BY_DATE,
   title: [
     ["asc", "A to Z"],
     ["desc", "Z to A"],
   ],
+  updated: BY_DATE,
 };
 
 function listOptionItems(
@@ -371,18 +371,18 @@ function listOptionItems(
     choices: [ListOptions[K], string][],
   ) =>
     choices.map(([value, label]): MenuItem => ({
-      section,
-      label,
       checked: prefs[key] === value,
+      label,
       run: () => update({ [key]: value }),
+      section,
     }));
   const lifecycles =
     prefs.tab === "all"
       ? LIFECYCLES.map(([value, label]): MenuItem => ({
-          section: "Show",
-          label,
           checked: prefs.lifecycles.join(",") === value.join(","),
+          label,
           run: () => update({ lifecycles: value }),
+          section: "Show",
         }))
       : [];
   return [
@@ -414,7 +414,7 @@ const TabBar = ({
   const ids = useId();
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     const index = TABS.findIndex(({ value }) => value === tab);
-    const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: TABS.length - 1 }[
+    const next = { ArrowLeft: index - 1, ArrowRight: index + 1, End: TABS.length - 1, Home: 0 }[
       event.key
     ];
     if (next === undefined) {
@@ -609,7 +609,7 @@ const ThreadList = (props: PluginThreadListProps & { snoozeClient: SnoozeClient 
   const [previous, setPrevious] = useState<{
     placements: ReadonlyMap<string, TreePlacement>;
     heldTree: TreePlacement | undefined;
-  }>({ placements: new Map(), heldTree: undefined });
+  }>({ heldTree: undefined, placements: new Map() });
   const selected = props.activeThreadId ? placements.get(props.activeThreadId) : undefined;
   const priorPlacement = props.activeThreadId
     ? previous.placements.get(props.activeThreadId)
@@ -622,7 +622,7 @@ const ThreadList = (props: PluginThreadListProps & { snoozeClient: SnoozeClient 
         : selected
     : undefined;
   if (!samePlacements(previous.placements, placements) || previous.heldTree !== heldTree) {
-    setPrevious({ placements, heldTree });
+    setPrevious({ heldTree, placements });
   }
   const items = useMemo(
     () => visibleItems(threads, projects, sections, prefs, pullRequests, snoozes.snoozed, heldTree),
@@ -710,11 +710,11 @@ const ThreadList = (props: PluginThreadListProps & { snoozeClient: SnoozeClient 
             className={TOOL_BUTTON}
             onClick={() => {
               requestName({
-                title: "Create section",
-                initialName: "",
                 action: "Create",
-                save: (name) => sdk.threadSections.create({ name }),
                 failure: "Could not create section.",
+                initialName: "",
+                save: (name) => sdk.threadSections.create({ name }),
+                title: "Create section",
               });
             }}
           >
@@ -825,13 +825,13 @@ export default definePluginApp((app) => {
     app.commands.register(command);
   }
   app.slots.experimental_appOverlay({
-    id: "snooze-state",
     component: () => <SnoozeOwner client={snoozeClient} />,
+    id: "snooze-state",
   });
   app.slots.experimental_threadList({
+    component: (props) => <ThreadList {...props} snoozeClient={snoozeClient} />,
+    description: "Threads and the status of their branch pull requests.",
     id: "pr-status",
     title: "Threads with PRs",
-    description: "Threads and the status of their branch pull requests.",
-    component: (props) => <ThreadList {...props} snoozeClient={snoozeClient} />,
   });
 });

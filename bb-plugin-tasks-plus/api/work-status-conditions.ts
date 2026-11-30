@@ -51,12 +51,12 @@ export function normalizeConditions(
     reason = "contradictory_evidence";
   }
 
-  const decisions: Record<string, readonly unknown[]> = {
-    mergeable: ["MERGEABLE", "CONFLICTING"],
-    mergeStateStatus: ["BEHIND", "BLOCKED", "CLEAN", "DIRTY", "DRAFT", "HAS_HOOKS", "UNSTABLE"],
-    reviewDecision: [null, "APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED"],
-  };
-  for (const [field, known] of Object.entries(decisions)) {
+  const decisions: readonly (readonly [string, readonly unknown[]])[] = [
+    ["mergeable", ["MERGEABLE", "CONFLICTING"]],
+    ["mergeStateStatus", ["BEHIND", "BLOCKED", "CLEAN", "DIRTY", "DRAFT", "HAS_HOOKS", "UNSTABLE"]],
+    ["reviewDecision", [null, "APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED"]],
+  ];
+  for (const [field, known] of decisions) {
     if (!(field in fields)) {
       continue;
     }

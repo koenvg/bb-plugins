@@ -24,9 +24,9 @@ const receiver = async function receiver(statuses = [204]) {
       chunks.push(Buffer.from(chunk));
     }
     requests.push({
-      url: req.url ?? missingValue("Expected req.url"),
       authorization: req.headers.authorization,
       body: JSON.parse(Buffer.concat(chunks).toString()),
+      url: req.url ?? missingValue("Expected req.url"),
     });
     res.writeHead(
       statuses[Math.min(requests.length - 1, statuses.length - 1)] ??
@@ -62,10 +62,9 @@ const fixture = async function fixture(
   onSettingsRead?: (values: Record<string, unknown>) => void | Promise<void>,
 ) {
   const directory = await mkdtemp(join(tmpdir(), "tasks-webhooks-"));
-  cleanup.push(() => rm(directory, { recursive: true, force: true }));
+  cleanup.push(() => rm(directory, { force: true, recursive: true }));
   const host = createFakePluginHost({
     pluginId: "tasks",
-    settings,
     sdk: {
       files: {
         read: async ({ path }) => {
@@ -75,14 +74,15 @@ const fixture = async function fixture(
           }
           const bytes = await readFile(path);
           return {
-            path,
             content: bytes.toString(isUtf8(bytes) ? "utf8" : "base64"),
             contentEncoding: isUtf8(bytes) ? ("utf8" as const) : ("base64" as const),
+            path,
             sizeBytes: bytes.length,
           };
         },
       },
     },
+    settings,
   });
   if (onSettingsRead) {
     const define = host.bb.settings.define.bind(host.bb.settings);
@@ -128,15 +128,15 @@ const fixture = async function fixture(
   };
   return {
     ...host,
-    run,
     add,
     config,
-    project,
     directory,
+    project,
     reload: async () => {
       current = await current.harness.reload(plugin);
       return current;
     },
+    run,
   };
 };
 
@@ -154,9 +154,9 @@ describe("bb tasks webhook", () => {
     const beta = await f.project("BETA");
     const { endpoint: summary } = await f.add(global.url, undefined, "Bearer exact-secret");
     expect(summary).toEqual({
+      hasAuthorization: true,
       id: expect.stringMatching(/^wh_[a-f0-9]{32}$/),
       scope: { kind: "global" },
-      hasAuthorization: true,
     });
     await f.add(tracker.url, alpha.id);
     await f.add(other.url, "BETA");
@@ -170,18 +170,18 @@ describe("bb tasks webhook", () => {
     await waitForCount(other.requests, 1);
     expect(global.requests.map((r) => r.body)).toEqual([
       {
+        createdAt: cli.task.createdAt,
         event: "task.created",
         key: "ALPHA-1",
         project: "ALPHA",
         title: "Created by CLI",
-        createdAt: cli.task.createdAt,
       },
       {
+        createdAt: rpc.task.createdAt,
         event: "task.created",
         key: "BETA-1",
         project: "BETA",
         title: "Created by RPC",
-        createdAt: rpc.task.createdAt,
       },
     ]);
     expect(global.requests.map((r) => r.authorization)).toEqual([
@@ -203,15 +203,15 @@ describe("bb tasks webhook", () => {
     expect(await f.run(["webhook", "list"])).toEqual({ endpoints: [endpoint] });
     expect(await f.run(["webhook", "test", endpoint.id])).toEqual({
       endpoint,
-      outcome: { code: "delivered", attempts: 1, status: 204 },
+      outcome: { attempts: 1, code: "delivered", status: 204 },
     });
     expect((target.requests[0] ?? missingValue("Expected target.requests[0]")).body).toEqual({
+      createdAt: expect.any(String),
       event: "task.created",
       key: "WEBHOOK-0",
       project: "WEBHOOK",
-      title: "Webhook test sample",
-      createdAt: expect.any(String),
       test: true,
+      title: "Webhook test sample",
     });
     expect(await f.run(["list"])).toMatchObject({ tasks: [] });
     await f.reload();
@@ -220,21 +220,21 @@ describe("bb tasks webhook", () => {
     const created = await f.run(["create", "--project", "RELOAD", "--title", "After reload"]);
     await waitForCount(target.requests, 2);
     expect(target.requests[1]).toEqual({
-      url: "/hook?token=url-secret",
       authorization: "Bearer hidden",
       body: {
+        createdAt: created.task.createdAt,
         event: "task.created",
         key: "RELOAD-1",
         project: "RELOAD",
         title: "After reload",
-        createdAt: created.task.createdAt,
       },
+      url: "/hook?token=url-secret",
     });
-    expect(await f.run(["webhook", "delete", endpoint.id])).toEqual({ endpoint, deleted: true });
+    expect(await f.run(["webhook", "delete", endpoint.id])).toEqual({ deleted: true, endpoint });
     expect(await f.run(["webhook", "list"])).toEqual({ endpoints: [] });
     expect(f.harness.registrations.settingsDescriptors.taskWebhooks).toMatchObject({
-      type: "string",
       secret: true,
+      type: "string",
     });
   });
 
@@ -260,7 +260,7 @@ describe("bb tasks webhook", () => {
     const { endpoint } = await f.add(target.url, undefined, "Bearer hidden");
     expect(await f.run(["webhook", "test", endpoint.id])).toEqual({
       endpoint,
-      outcome: { code: "delivered", attempts: 2, status: 204 },
+      outcome: { attempts: 2, code: "delivered", status: 204 },
     });
     expect(target.requests.map((r) => r.body)).toEqual([
       (target.requests[0] ?? missingValue("Expected target.requests[0]")).body,
@@ -275,7 +275,7 @@ describe("bb tasks webhook", () => {
       const f = await fixture();
       const { endpoint } = await f.add(target.url, undefined, "Bearer hidden");
       const outcome = await f.run(["webhook", "test", endpoint.id]);
-      expect(outcome).toEqual({ endpoint, outcome: { code: "http_error", attempts: 1, status } });
+      expect(outcome).toEqual({ endpoint, outcome: { attempts: 1, code: "http_error", status } });
       expect(target.requests.length).toBe(1);
       expect(f.harness.logEntries.filter((r) => r.level === "warn").map((r) => r.message)).toEqual([
         `Webhook ${endpoint.id} attempts=1 code=http_error status=${status}`,
@@ -316,9 +316,9 @@ describe("bb tasks webhook", () => {
     const { label } = await f.run(["label", "create", "--project", "ROLL", "--name", "Failure"]);
     await expect(
       f.harness.callRpc("createTask", {
+        labelIds: [label.id],
         projectId: p.id,
         title: "Rolled back",
-        labelIds: [label.id],
       }),
     ).rejects.toThrow("rollback");
     expect(await f.run(["list", "--project", "ROLL"])).toMatchObject({ tasks: [] });
@@ -334,10 +334,10 @@ describe("bb tasks webhook", () => {
     { url: "https://user:private@example.com" },
     { url: "https://example.com/#private" },
     { url: "file:///private" },
-    { url: "https://example.com", authorization: "private\r\nInjected: yes" },
-    { url: "https://example.com", authorization: " private " },
-    { url: "https://example.com", authorization: "x".repeat(4097) },
-    { url: "https://example.com", unexpected: "private" },
+    { authorization: "private\r\nInjected: yes", url: "https://example.com" },
+    { authorization: " private ", url: "https://example.com" },
+    { authorization: "x".repeat(4097), url: "https://example.com" },
+    { unexpected: "private", url: "https://example.com" },
     "{private malformed JSON",
   ])("rejects invalid endpoint input without echoing secrets", async (input) => {
     const f = await fixture();
@@ -347,8 +347,8 @@ describe("bb tasks webhook", () => {
     );
     expect(result).toMatchObject({ exitCode: 1, stderr: "Invalid webhook configuration\n" });
     expect(JSON.parse(result.stdout)).toEqual({
-      ok: false,
       error: { code: "webhook_invalid_input", message: "Invalid webhook configuration" },
+      ok: false,
     });
     expect(JSON.stringify(result)).not.toContain("private");
     expect(await f.run(["webhook", "list"])).toEqual({ endpoints: [] });
@@ -367,8 +367,8 @@ describe("bb tasks webhook", () => {
       );
       expect(result).toMatchObject({ exitCode: 1, stderr: "Could not read webhook config file\n" });
       expect(JSON.parse(result.stdout)).toEqual({
-        ok: false,
         error: { code: "webhook_file_error", message: "Could not read webhook config file" },
+        ok: false,
       });
       expect(result.stdout).not.toContain(path);
     });
@@ -382,8 +382,8 @@ describe("bb tasks webhook", () => {
     const result = await f.harness.runCli(["webhook", "list", "--json"]);
     expect(result).toMatchObject({ exitCode: 1, stderr: "Invalid stored webhook configuration\n" });
     expect(JSON.parse(result.stdout)).toEqual({
-      ok: false,
       error: { code: "webhook_invalid_stored", message: "Invalid stored webhook configuration" },
+      ok: false,
     });
     await f.run(["create", "--project", "SAFE", "--title", "No delivery"]);
     await f.harness.setSettings({ taskWebhooks: null });
@@ -405,45 +405,45 @@ describe("bb tasks webhook", () => {
     const rpc = f.harness.behavior.callRpc;
     const scope = { kind: "tracker", projectId: tracker.id };
     const input = {
-      url: "https://127.0.0.1:1/synthetic-secret",
       authorization: "Bearer fixture-secret",
       scope,
+      url: "https://127.0.0.1:1/synthetic-secret",
     };
     const added = (await rpc("addWebhook", input)) as { ok: true; endpoint: { id: string } };
     const endpoint = {
+      hasAuthorization: true,
       id: expect.stringMatching(/^wh_[a-f0-9]{32}$/),
       scope,
-      hasAuthorization: true,
     };
-    expect(added).toEqual({ ok: true, endpoint });
+    expect(added).toEqual({ endpoint, ok: true });
     expect(await rpc("listWebhooks", null)).toEqual({
-      state: "healthy",
       endpoints: [cli.endpoint, endpoint],
-      trackers: [{ id: tracker.id, prefix: tracker.prefix, name: tracker.name }],
+      state: "healthy",
+      trackers: [{ id: tracker.id, name: tracker.name, prefix: tracker.prefix }],
     });
     expect(await f.run(["webhook", "list"])).toEqual({ endpoints: [cli.endpoint, added.endpoint] });
     expect(await rpc("testWebhook", { id: cli.endpoint.id })).toEqual({
       ok: true,
-      outcome: { code: "http_error", attempts: 1, status: 403 },
+      outcome: { attempts: 1, code: "http_error", status: 403 },
     });
     expect(target.requests).toEqual([
       {
-        url: "/hook?token=url-secret",
         authorization: "Bearer fixture-secret",
         body: expect.objectContaining({ event: "task.created", test: true }),
+        url: "/hook?token=url-secret",
       },
     ]);
-    expect(await rpc("deleteWebhook", { id: added.endpoint.id })).toEqual({ ok: true, endpoint });
+    expect(await rpc("deleteWebhook", { id: added.endpoint.id })).toEqual({ endpoint, ok: true });
     expect(await f.run(["webhook", "list"])).toEqual({ endpoints: [cli.endpoint] });
     expect(await rpc("addWebhook", input)).toMatchObject({ ok: true });
     const missing = { ...scope, projectId: "00000000000000000000000000" };
     expect(await rpc("addWebhook", { ...input, scope: missing })).toEqual({
-      ok: false,
       code: "tracker_not_found",
+      ok: false,
     });
     expect(await rpc("addWebhook", { ...input, url: { private: target.url } })).toEqual({
-      ok: false,
       code: "invalid_input",
+      ok: false,
     });
     expect(JSON.stringify(f.harness.logEntries)).not.toMatch(
       /url-secret|fixture-secret|private response body/,
@@ -457,35 +457,35 @@ describe("bb tasks webhook", () => {
     const authorization = "Bearer legacy-secret";
     const f = await fixture({
       taskWebhooks: JSON.stringify({
+        endpoints: [{ authorization, id, scope, url: legacy.url }],
         version: 1,
-        endpoints: [{ id, scope, url: legacy.url, authorization }],
       }),
     });
-    const unnamed = { id, scope, hasAuthorization: true };
+    const unnamed = { hasAuthorization: true, id, scope };
     expect(await f.run(["webhook", "list"])).toEqual({ endpoints: [unnamed] });
     const file = await f.config({
-      url: "https://127.0.0.1:1/other-secret",
       name: "  Build alerts  ",
+      url: "https://127.0.0.1:1/other-secret",
     });
     const { endpoint: other } = await f.run(["webhook", "create", "--config-file", file]);
     expect(other).toEqual({
+      hasAuthorization: false,
       id: expect.stringMatching(/^wh_[a-f0-9]{32}$/),
       name: "Build alerts",
       scope,
-      hasAuthorization: false,
     });
     expect(other.id).not.toBe(id);
     const rpc = f.harness.behavior.callRpc;
     const named = { ...unnamed, name: "Build alerts" };
     expect(await rpc("renameWebhook", { id, name: "  Build alerts  " })).toEqual({
-      ok: true,
       endpoint: named,
+      ok: true,
     });
     expect(legacy.requests).toEqual([]);
     const reloaded = await f.reload();
     expect(await reloaded.harness.callRpc("listWebhooks", null)).toEqual({
-      state: "healthy",
       endpoints: [named, other],
+      state: "healthy",
       trackers: [],
     });
     expect(await f.run(["webhook", "rename", id, "--name", ""])).toEqual({ endpoint: unnamed });
@@ -494,20 +494,20 @@ describe("bb tasks webhook", () => {
     expect(await f.run(["webhook", "list"])).toEqual({ endpoints: [unnamed, other] });
     expect(await f.run(["webhook", "test", id])).toEqual({
       endpoint: unnamed,
-      outcome: { code: "delivered", attempts: 1, status: 204 },
+      outcome: { attempts: 1, code: "delivered", status: 204 },
     });
     expect(legacy.requests).toEqual([
       {
-        url: "/hook?token=url-secret",
         authorization,
         body: {
+          createdAt: expect.any(String),
           event: "task.created",
           key: "WEBHOOK-0",
           project: "WEBHOOK",
-          title: "Webhook test sample",
-          createdAt: expect.any(String),
           test: true,
+          title: "Webhook test sample",
         },
+        url: "/hook?token=url-secret",
       },
     ]);
   });
@@ -518,18 +518,18 @@ describe("bb tasks webhook", () => {
     const scope = { kind: "global" };
     const url = "https://127.0.0.1:1/private-url";
     const name = "N".repeat(80);
-    const { endpoint } = (await rpc("addWebhook", { scope, url, name: `  ${name}  ` })) as {
+    const { endpoint } = (await rpc("addWebhook", { name: `  ${name}  `, scope, url })) as {
       endpoint: { id: string; name?: string };
     };
-    expect(endpoint).toEqual({ id: expect.any(String), scope, name, hasAuthorization: false });
+    expect(endpoint).toEqual({ hasAuthorization: false, id: expect.any(String), name, scope });
     const invalid = "private-label".repeat(10);
-    expect(await rpc("addWebhook", { scope, url, name: invalid })).toEqual({
-      ok: false,
+    expect(await rpc("addWebhook", { name: invalid, scope, url })).toEqual({
       code: "invalid_name",
+      ok: false,
     });
     expect(await rpc("renameWebhook", { id: endpoint.id, name: { invalid } })).toEqual({
-      ok: false,
       code: "invalid_name",
+      ok: false,
     });
     const result = await f.harness.runCli(
       ["webhook", "rename", endpoint.id, "--name", invalid, "--json"],
@@ -537,11 +537,11 @@ describe("bb tasks webhook", () => {
     );
     expect(result.exitCode).not.toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({
-      ok: false,
       error: {
         code: "webhook_invalid_name",
         message: "Webhook name must be text with at most 80 characters",
       },
+      ok: false,
     });
     expect(await f.run(["webhook", "list"])).toEqual({ endpoints: [endpoint] });
   });
@@ -551,13 +551,13 @@ describe("bb tasks webhook", () => {
     const id = `wh_${"a".repeat(32)}`;
     const f = await fixture({
       taskWebhooks: JSON.stringify({
-        version: 1,
         endpoints: [{ id, scope, url: "https://example.test/old" }],
+        version: 1,
       }),
     });
     const rpc = f.harness.behavior.callRpc;
     const add = rpc("addWebhook", { scope, url: "https://example.test/new" });
-    const replacement = JSON.stringify({ version: 1, endpoints: [] });
+    const replacement = JSON.stringify({ endpoints: [], version: 1 });
     const [, created] = await Promise.all([
       expect(f.harness.setSettings({ taskWebhooks: replacement })).rejects.toThrow(
         "Use the Webhooks form or the Tasks webhook commands.",
@@ -567,8 +567,8 @@ describe("bb tasks webhook", () => {
     expect(created).toMatchObject({ ok: true });
     expect(await f.run(["webhook", "list"])).toEqual({
       endpoints: [
-        { id, scope, hasAuthorization: false },
-        { id: expect.stringMatching(/^wh_[a-f0-9]{32}$/), scope, hasAuthorization: false },
+        { hasAuthorization: false, id, scope },
+        { hasAuthorization: false, id: expect.stringMatching(/^wh_[a-f0-9]{32}$/), scope },
       ],
     });
   });
@@ -587,8 +587,8 @@ describe("bb tasks webhook", () => {
 
     storageError = true;
     expect(await rpc("renameWebhook", { id: endpoint.id, name: "Not saved" })).toEqual({
-      ok: false,
       code: "storage_error",
+      ok: false,
     });
     await f.run(["create", "--project", "RETRY", "--title", "Created during storage outage"]);
     await waitForCount(target.requests, 1);
@@ -600,18 +600,18 @@ describe("bb tasks webhook", () => {
     const cli = await f.harness.runCli(["webhook", "list", "--json"]);
     expect(cli.stderr).toBe("Webhook configuration unavailable\n");
     expect(JSON.parse(cli.stdout)).toEqual({
-      ok: false,
       error: { code: "webhook_storage_error", message: "Webhook configuration unavailable" },
+      ok: false,
     });
 
     storageError = false;
     expect(await rpc("listWebhooks", null)).toMatchObject({
-      state: "healthy",
       endpoints: [endpoint],
+      state: "healthy",
     });
     expect(await rpc("renameWebhook", { id: endpoint.id, name: "Saved" })).toEqual({
-      ok: true,
       endpoint: { ...endpoint, name: "Saved" },
+      ok: true,
     });
   });
 
@@ -623,8 +623,8 @@ describe("bb tasks webhook", () => {
     const f = await fixture(
       {
         taskWebhooks: JSON.stringify({
+          endpoints: [{ id, name: "Already saved", scope, url: target.url }],
           version: 1,
-          endpoints: [{ id, scope, url: target.url, name: "Already saved" }],
         }),
       },
       (values) => {
@@ -638,16 +638,16 @@ describe("bb tasks webhook", () => {
     );
     const rpc = f.harness.behavior.callRpc;
     await expect(rpc("listWebhooks", null)).rejects.toThrow("Could not load webhook settings");
-    expect(await rpc("testWebhook", { id })).toEqual({ ok: false, code: "storage_error" });
+    expect(await rpc("testWebhook", { id })).toEqual({ code: "storage_error", ok: false });
     storage = "healthy";
     expect(await rpc("listWebhooks", null)).toEqual({
+      endpoints: [{ hasAuthorization: false, id, name: "Already saved", scope }],
       state: "healthy",
-      endpoints: [{ id, scope, name: "Already saved", hasAuthorization: false }],
       trackers: [],
     });
     storage = "malformed";
     expect(await rpc("listWebhooks", null)).toEqual({ state: "blocked" });
-    expect(await rpc("testWebhook", { id })).toEqual({ ok: false, code: "invalid_stored" });
+    expect(await rpc("testWebhook", { id })).toEqual({ code: "invalid_stored", ok: false });
     expect(target.requests).toEqual([]);
   });
 
@@ -696,10 +696,10 @@ describe("bb tasks webhook", () => {
     })();
     resume();
     await list;
-    expect(await rename).toEqual({ ok: true, endpoint: { ...endpoint, name: "New name" } });
+    expect(await rename).toEqual({ endpoint: { ...endpoint, name: "New name" }, ok: true });
     expect(await f.run(["webhook", "test", endpoint.id])).toEqual({
       endpoint: { ...endpoint, name: "New name" },
-      outcome: { code: "delivered", attempts: 1, status: 204 },
+      outcome: { attempts: 1, code: "delivered", status: 204 },
     });
   });
 
@@ -741,8 +741,8 @@ describe("bb tasks webhook", () => {
     } finally {
       resume();
     }
-    expect(await list).toEqual({ state: "healthy", endpoints: [], trackers: [] });
-    expect(await rpc("testWebhook", { id: endpoint.id })).toEqual({ ok: false, code: "not_found" });
+    expect(await list).toEqual({ endpoints: [], state: "healthy", trackers: [] });
+    expect(await rpc("testWebhook", { id: endpoint.id })).toEqual({ code: "not_found", ok: false });
     expect(target.requests).toEqual([]);
   });
 
@@ -760,7 +760,7 @@ describe("bb tasks webhook", () => {
       const runStep = async ([method, input]: typeof stepItems extends Iterable<infer Item>
         ? Item
         : never) => {
-        expect(await rpc(method, input)).toEqual({ ok: false, code: "invalid_stored" });
+        expect(await rpc(method, input)).toEqual({ code: "invalid_stored", ok: false });
       };
       for await (const _ of (async function* () {
         for (const stepInput of stepItems) {
@@ -831,9 +831,9 @@ describe("bb tasks webhook", () => {
     });
     expect(JSON.parse(result.stdout)).toEqual({
       endpoint: {
+        hasAuthorization: false,
         id: expect.stringMatching(/^wh_[a-f0-9]{32}$/),
         scope: { kind: "global" },
-        hasAuthorization: false,
       },
     });
     await Array.fromAsync(["delete", "test"], async (command) => {
@@ -844,8 +844,8 @@ describe("bb tasks webhook", () => {
         "--json",
       ]);
       expect(JSON.parse(missing.stdout)).toEqual({
-        ok: false,
         error: { code: "webhook_not_found", message: "Webhook endpoint not found" },
+        ok: false,
       });
       expect(missing.stderr).toBe("Webhook endpoint not found\n");
     });

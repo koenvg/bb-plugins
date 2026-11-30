@@ -68,13 +68,13 @@ export function useSnoozes(
   }, [threads, threadsReady, status, snoozes, groups, wake]);
   return useMemo(
     () => ({
-      snoozed,
-      snooze,
-      wake,
       canSnooze,
-      ready: status === "ready",
-      values: snoozes,
       groups,
+      ready: status === "ready",
+      snooze,
+      snoozed,
+      values: snoozes,
+      wake,
     }),
     [snoozed, snooze, wake, canSnooze, status, snoozes, groups],
   );

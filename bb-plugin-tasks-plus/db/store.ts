@@ -167,21 +167,21 @@ interface PresetRow {
 
 const taskCursorSchema = z
   .object({
-    version: z.literal(1),
-    revision: z.number().int().nonnegative(),
-    query: z.string().length(43),
-    sort: z.enum(["manual", "priority", "due"]),
     key: z
       .object({
-        priority: z.number().int().min(0).max(5),
-        dueNull: z.number().int().min(0).max(1),
         dueDate: z.string(),
+        dueNull: z.number().int().min(0).max(1),
+        id: z.string(),
+        position: z.number().finite(),
+        priority: z.number().int().min(0).max(5),
         projectId: z.string(),
         status: z.string(),
-        position: z.number().finite(),
-        id: z.string(),
       })
       .strict(),
+    query: z.string().length(43),
+    revision: z.number().int().nonnegative(),
+    sort: z.enum(["manual", "priority", "due"]),
+    version: z.literal(1),
   })
   .strict();
 
@@ -214,20 +214,25 @@ const taskQueryFingerprint = function taskQueryFingerprint(
   filters: ListTasksFilters,
   sort: TaskSort,
 ): string {
-  const normalized = JSON.stringify({
-    projectId: filters.projectId ?? null,
-    statuses: normalizedFilterValues(filters.statuses),
-    priorities: normalizedFilterValues(filters.priorities),
-    labelIds: normalizedFilterValues(filters.labelIds),
-    activeOnly: filters.activeOnly === true,
-    parentTaskId:
-      filters.parentTaskId === undefined
-        ? { specified: false, value: null }
-        : { specified: true, value: filters.parentTaskId },
-    search: filters.search?.trim() || null,
-    ...(filters.dependency === undefined ? {} : { dependency: filters.dependency }),
-    sort,
-  });
+  // Cursor fingerprints must match tokens issued before the lint migration.
+  const normalized = JSON.stringify(
+    Object.fromEntries([
+      ["projectId", filters.projectId ?? null],
+      ["statuses", normalizedFilterValues(filters.statuses)],
+      ["priorities", normalizedFilterValues(filters.priorities)],
+      ["labelIds", normalizedFilterValues(filters.labelIds)],
+      ["activeOnly", filters.activeOnly === true],
+      [
+        "parentTaskId",
+        filters.parentTaskId === undefined
+          ? { specified: false, value: null }
+          : { specified: true, value: filters.parentTaskId },
+      ],
+      ["search", filters.search?.trim() || null],
+      ["dependency", filters.dependency],
+      ["sort", sort],
+    ]),
+  );
   return createHash("sha256").update(normalized).digest("base64url");
 };
 
@@ -357,69 +362,69 @@ const validateBlobPath = function validateBlobPath(blobPath: string): string {
 
 const folderFromRow = function folderFromRow(row: FolderRow): Folder {
   return {
+    createdAt: row.created_at,
     id: row.id,
     name: row.name,
     parentFolderId: row.parent_folder_id,
-    createdAt: row.created_at,
   };
 };
 
 const projectFromRow = function projectFromRow(row: ProjectRow): Project {
   return {
-    id: row.id,
-    name: row.name,
-    prefix: row.prefix,
-    nextTaskNumber: row.next_task_number,
     color: row.color,
-    folderId: row.folder_id,
-    linkedBbProjectId: row.linked_bb_project_id,
     createdAt: row.created_at,
+    folderId: row.folder_id,
+    id: row.id,
+    linkedBbProjectId: row.linked_bb_project_id,
+    name: row.name,
+    nextTaskNumber: row.next_task_number,
+    prefix: row.prefix,
   };
 };
 
 const taskFromRow = function taskFromRow(row: TaskRow): Task {
   return {
-    id: row.id,
-    projectId: row.project_id,
-    number: row.number,
-    key: `${row.project_prefix}-${row.number}`,
-    title: row.title,
-    description: row.description,
-    status: row.status,
-    priority: row.priority,
-    dueDate: row.due_date,
-    parentTaskId: row.parent_task_id,
-    createdByThreadId: row.created_by_thread_id,
-    position: row.position,
     createdAt: row.created_at,
+    createdByThreadId: row.created_by_thread_id,
+    description: row.description,
+    dueDate: row.due_date,
+    id: row.id,
+    key: `${row.project_prefix}-${row.number}`,
+    number: row.number,
+    parentTaskId: row.parent_task_id,
+    position: row.position,
+    priority: row.priority,
+    projectId: row.project_id,
+    status: row.status,
+    title: row.title,
     updatedAt: row.updated_at,
   };
 };
 
 const labelFromRow = function labelFromRow(row: LabelRow): Label {
   return {
-    id: row.id,
-    projectId: row.project_id,
-    name: row.name,
     color: row.color,
+    id: row.id,
+    name: row.name,
+    projectId: row.project_id,
   };
 };
 
 const taskLabelFromRow = function taskLabelFromRow(row: TaskLabelRow): TaskLabel {
-  return { taskId: row.task_id, labelId: row.label_id };
+  return { labelId: row.label_id, taskId: row.task_id };
 };
 
 const attachmentMetadataFromRow = function attachmentMetadataFromRow(
   row: Omit<AttachmentRow, "blob_path">,
 ): AttachmentMetadata {
   return {
-    id: row.id,
-    taskId: row.task_id,
+    createdAt: row.created_at,
     fileName: row.file_name,
+    id: row.id,
+    isImage: row.is_image === 1,
     mime: row.mime,
     sizeBytes: row.size_bytes,
-    isImage: row.is_image === 1,
-    createdAt: row.created_at,
+    taskId: row.task_id,
   };
 };
 
@@ -429,32 +434,32 @@ const attachmentFromRow = function attachmentFromRow(row: AttachmentRow): Attach
 
 const taskThreadFromRow = function taskThreadFromRow(row: TaskThreadRow): TaskThread {
   return {
+    attachedAt: row.attached_at,
     id: row.id,
+    liveStatus: row.live_status,
+    presetName: row.preset_name,
     taskId: row.task_id,
     threadId: row.thread_id,
-    presetName: row.preset_name,
     title: row.title,
-    liveStatus: row.live_status,
-    attachedAt: row.attached_at,
     updatedAt: row.updated_at,
   };
 };
 
 const presetFromRow = function presetFromRow(row: PresetRow): Preset {
   return {
-    id: row.id,
-    name: row.name,
-    providerId: row.provider_id,
-    modelId: row.model_id,
-    reasoningLevel: presetReasoningLevelSchema.parse(row.reasoning_level),
-    serviceTier: row.service_tier === null ? null : presetServiceTierSchema.parse(row.service_tier),
-    permissionMode: presetPermissionModeSchema.parse(row.permission_mode),
-    environmentKind: row.environment_kind,
     baseBranch: row.base_branch,
-    machineId: row.machine_id,
-    instructions: row.instructions,
     builtin: row.builtin === 1,
     createdAt: row.created_at,
+    environmentKind: row.environment_kind,
+    id: row.id,
+    instructions: row.instructions,
+    machineId: row.machine_id,
+    modelId: row.model_id,
+    name: row.name,
+    permissionMode: presetPermissionModeSchema.parse(row.permission_mode),
+    providerId: row.provider_id,
+    reasoningLevel: presetReasoningLevelSchema.parse(row.reasoning_level),
+    serviceTier: row.service_tier === null ? null : presetServiceTierSchema.parse(row.service_tier),
   };
 };
 
@@ -474,7 +479,7 @@ const validatePresetEnvironment = function validatePresetEnvironment(input: {
   if (input.environmentKind === "project-default" && (baseBranch !== null || machineId !== null)) {
     throw new Error("Preset baseBranch and machineId require environmentKind new-worktree");
   }
-  return { environmentKind: input.environmentKind, baseBranch, machineId };
+  return { baseBranch, environmentKind: input.environmentKind, machineId };
 };
 
 export const escapeLike = function escapeLike(value: string): string {
@@ -603,8 +608,8 @@ export const createTasksStore = function createTasksStore(
     const movedFolderIds = selectChildFolderIds.all(id).map((row) => row.id);
     const deleted = deleteFolderRow.run(id).changes > 0;
     return deleted
-      ? { deleted, movedProjectIds, movedFolderIds }
-      : { deleted, movedProjectIds: [], movedFolderIds: [] };
+      ? { deleted, movedFolderIds, movedProjectIds }
+      : { deleted, movedFolderIds: [], movedProjectIds: [] };
   });
 
   const deleteFolder = function deleteFolder(id: string): DeleteFolderResult {
@@ -751,20 +756,20 @@ export const createTasksStore = function createTasksStore(
         let task = tasks.get(row.id);
         if (!task) {
           const { id, key, title, projectId, priority, status } = row;
-          task = { id, key, title, projectId, priority, status, transitions: [] };
+          task = { id, key, priority, projectId, status, title, transitions: [] };
           tasks.set(id, task);
         }
         if (row.transitionId !== null) {
           task.transitions.push({
+            changedAt: row.changedAt,
+            fromStatus: row.fromStatus,
             id: row.transitionId,
             taskId: row.id,
-            fromStatus: row.fromStatus,
             toStatus: row.toStatus,
-            changedAt: row.changedAt,
           });
         }
       }
-      return { tasks: [...tasks.values()], projects };
+      return { projects, tasks: [...tasks.values()] };
     },
   );
 
@@ -1088,25 +1093,25 @@ export const createTasksStore = function createTasksStore(
       const pageRows = rows.slice(0, limit);
       const last = pageRows.at(-1);
       return {
-        tasks: pageRows.map(taskFromRow),
         nextCursor:
           hasMore && last !== undefined
             ? encodeTaskCursor({
-                version: 1,
-                revision,
-                query,
-                sort,
                 key: {
-                  priority: last.cursor_priority,
-                  dueNull: last.cursor_due_null,
                   dueDate: last.cursor_due_date,
+                  dueNull: last.cursor_due_null,
+                  id: last.cursor_id,
+                  position: last.cursor_position,
+                  priority: last.cursor_priority,
                   projectId: last.cursor_project_id,
                   status: last.cursor_status,
-                  position: last.cursor_position,
-                  id: last.cursor_id,
                 },
+                query,
+                revision,
+                sort,
+                version: 1,
               })
             : null,
+        tasks: pageRows.map(taskFromRow),
       };
     });
 
@@ -1346,8 +1351,8 @@ export const createTasksStore = function createTasksStore(
         );
       }
       const chain = findBlockerChain.get({
-        blocker: blocker.id,
         blocked: blocked.id,
+        blocker: blocker.id,
       });
       if (chain) {
         const keys = chain.path.split(",").map((id) => requireTask(id).key);
@@ -1429,8 +1434,8 @@ export const createTasksStore = function createTasksStore(
       states.set(taskId, {
         blockedBy: [],
         blocks: [],
-        openBlockerIds: [],
         openBlockedIds: [],
+        openBlockerIds: [],
       });
     }
     for (let offset = 0; offset < taskIds.length; offset += 500) {
@@ -1468,8 +1473,8 @@ export const createTasksStore = function createTasksStore(
           blocked.blockedBy.push({
             id: row.blocker_id,
             key: row.blocker_key,
-            title: row.blocker_title,
             status: row.blocker_status,
+            title: row.blocker_title,
           });
           if (isOpenStatus(row.blocker_status)) {
             blocked.openBlockerIds.push(row.blocker_id);
@@ -1480,8 +1485,8 @@ export const createTasksStore = function createTasksStore(
           blocker.blocks.push({
             id: row.blocked_id,
             key: row.blocked_key,
-            title: row.blocked_title,
             status: row.blocked_status,
+            title: row.blocked_title,
           });
           if (isOpenStatus(row.blocker_status) && isOpenStatus(row.blocked_status)) {
             blocker.openBlockedIds.push(row.blocked_id);
@@ -1556,7 +1561,7 @@ export const createTasksStore = function createTasksStore(
       ON CONFLICT (task_id, label_id) DO NOTHING
     `,
     ).run(taskId, labelId);
-    return { taskId, labelId };
+    return { labelId, taskId };
   };
 
   const removeTaskLabel = function removeTaskLabel(taskId: string, labelId: string): boolean {
@@ -1870,8 +1875,8 @@ export const createTasksStore = function createTasksStore(
   const updatePreset = function updatePreset(id: string, input: UpdatePresetInput): Preset {
     const current = requirePreset(id);
     const environment = validatePresetEnvironment({
-      environmentKind: input.environmentKind ?? current.environmentKind,
       baseBranch: input.baseBranch === undefined ? current.baseBranch : input.baseBranch,
+      environmentKind: input.environmentKind ?? current.environmentKind,
       machineId: input.machineId === undefined ? current.machineId : input.machineId,
     });
     db.prepare<
@@ -1927,60 +1932,60 @@ export const createTasksStore = function createTasksStore(
   };
 
   return {
-    createFolder,
-    getFolder,
-    listFolders,
-    updateFolder,
-    deleteFolder,
-    createProject,
-    getProject,
-    listProjects,
-    updateProject,
-    deleteProject,
-    createTask,
-    getTask,
-    listTaskStatusTransitions,
-    readTaskStatsInputs,
-    getTaskByKey,
-    listTasksPage,
-    listTasks,
-    listSubtasks,
-    updateTask,
-    updatePosition,
-    deleteTask,
     addTaskDependency,
-    removeTaskDependency,
-    listBlockers,
-    listBlockedTasks,
-    dependencyState,
-    createLabel,
-    getLabel,
-    listLabels,
-    updateLabel,
-    deleteLabel,
     addTaskLabel,
-    removeTaskLabel,
-    listTaskLabels,
-    listLabelsForTask,
     createAttachment,
-    getAttachment,
-    listAttachmentsForTask,
-    listTaskAttachments,
-    updateAttachment,
+    createFolder,
+    createLabel,
+    createPreset,
+    createProject,
+    createTask,
     deleteAttachment,
-    upsertTaskThread,
+    deleteFolder,
+    deleteLabel,
+    deletePreset,
+    deleteProject,
+    deleteTask,
+    deleteTaskThread,
+    dependencyState,
+    getAttachment,
+    getFolder,
+    getLabel,
+    getPreset,
+    getProject,
+    getTask,
+    getTaskByKey,
     getTaskThread,
     getTaskThreadByThreadId,
-    listTaskThreadsByThreadId,
-    listTasksForThread,
-    listTaskThreads,
-    updateTaskThreadStatus,
-    deleteTaskThread,
-    createPreset,
-    getPreset,
+    listAttachmentsForTask,
+    listBlockedTasks,
+    listBlockers,
+    listFolders,
+    listLabels,
+    listLabelsForTask,
     listPresets,
+    listProjects,
+    listSubtasks,
+    listTaskAttachments,
+    listTaskLabels,
+    listTaskStatusTransitions,
+    listTaskThreads,
+    listTaskThreadsByThreadId,
+    listTasks,
+    listTasksForThread,
+    listTasksPage,
+    readTaskStatsInputs,
+    removeTaskDependency,
+    removeTaskLabel,
+    updateAttachment,
+    updateFolder,
+    updateLabel,
+    updatePosition,
     updatePreset,
-    deletePreset,
+    updateProject,
+    updateTask,
+    updateTaskThreadStatus,
+    upsertTaskThread,
   };
 };
 

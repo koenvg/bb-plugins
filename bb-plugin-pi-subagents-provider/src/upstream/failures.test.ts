@@ -7,10 +7,10 @@ const base = "a".repeat(40);
 const head = "b".repeat(40);
 const tree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const baseline = {
-  schemaVersion: 1,
-  repository: "https://github.com/get-bb/bb.git",
   branch: "main",
+  repository: "https://github.com/get-bb/bb.git",
   revision: base,
+  schemaVersion: 1,
   sourcePath: "plugins/provider-pi",
   watchedContractPaths: ["packages/plugin-sdk"],
 };
@@ -19,15 +19,15 @@ const malicious =
 const responses = [
   { commit: { sha: head } },
   {
+    ahead_by: 1,
     base_commit: { sha: base },
+    commits: [{ sha: head }],
     merge_base_commit: { sha: base },
     status: "ahead",
     total_commits: 1,
-    ahead_by: 1,
-    commits: [{ sha: head }],
   },
-  { sha: head, parents: [{ sha: base }], commit: { tree: { sha: tree } }, files: [] },
-  { sha: base, commit: { tree: { sha: tree } } },
+  { commit: { tree: { sha: tree } }, files: [], parents: [{ sha: base }], sha: head },
+  { commit: { tree: { sha: tree } }, sha: base },
 ];
 const stages = ["branch", "comparison", "commit-files", "tree-coverage", "tree-coverage"] as const;
 
@@ -38,16 +38,16 @@ const failures: {
   bytes?: "response" | "total";
 }[] = [
   {
+    bytes: "response",
     label: "per-response byte limit",
     reason: "Upstream response bound exhausted",
     respond: () => new Response(JSON.stringify({ malicious: malicious.repeat(20) })),
-    bytes: "response",
   },
   {
+    bytes: "total",
     label: "cumulative byte limit",
     reason: "Upstream response bound exhausted",
     respond: () => new Response(JSON.stringify({ malicious })),
-    bytes: "total",
   },
   { label: "missing body", reason: "Missing upstream body", respond: () => new Response(null) },
   {
@@ -107,11 +107,11 @@ const failures: {
   ...([403, 429, 500] as const).map((status) => ({
     label: `HTTP ${status}`,
     reason: status === 500 ? "Upstream unavailable" : "Upstream access refused or rate limited",
-    respond: () => new Response(malicious, { status, headers: { link: malicious } }),
+    respond: () => new Response(malicious, { headers: { link: malicious }, status }),
   })),
 ];
 
-describe.each(stages.map((stage, index) => ({ stage, index })))(
+describe.each(stages.map((stage, index) => ({ index, stage })))(
   "safe failures at $stage request $index",
   ({ stage, index }) => {
     it.each(failures)("reports $label without remote text or a retry", async (failure) => {
@@ -127,24 +127,24 @@ describe.each(stages.map((stage, index) => ({ stage, index })))(
         responseBytes: failure.bytes === "response" ? 1024 : 4 * 1024 * 1024,
         totalBytes: failure.bytes === "total" ? priorBytes + 1 : 32 * 1024 * 1024,
       });
-      const result = await checkUpstream(baseline, { transport, now: () => 0 });
+      const result = await checkUpstream(baseline, { now: () => 0, transport });
       const expected = {
-        status: "inconclusive",
+        baseline: base,
         reason: failure.reason,
         stage,
-        baseline: base,
+        status: "inconclusive",
         ...(index > 0 ? { head } : {}),
       };
       // Exact output also rules out raw errors, stacks, headers, bodies and request paths.
       expect(result).toEqual(expected);
       expect(runOutput(result)).toEqual({
         exitCode: 1,
+        stderr: `{"status":"inconclusive","reason":${JSON.stringify(failure.reason)},"stage":${JSON.stringify(stage)},"baseline":${JSON.stringify(base)}${index > 0 ? `,"head":${JSON.stringify(head)}` : ""}}\n`,
         stdout: "",
-        stderr: `${JSON.stringify(expected)}\n`,
       });
       expect(fetcher).toHaveBeenCalledTimes(index + 1);
       for (const [, options] of fetcher.mock.calls) {
-        expect(options).toMatchObject({ method: "GET", redirect: "error", credentials: "omit" });
+        expect(options).toMatchObject({ credentials: "omit", method: "GET", redirect: "error" });
       }
     });
   },
@@ -169,15 +169,15 @@ it.each([
       new Response("{}", { headers: { link: link.replace("RANGE", `${base}...${head}`) } }),
     );
   const result = await checkUpstream(baseline, {
-    transport: githubTransport(fetcher),
     now: () => 0,
+    transport: githubTransport(fetcher),
   });
   expect(result).toEqual({
-    status: "inconclusive",
-    reason,
-    stage: "comparison",
     baseline: base,
     head,
+    reason,
+    stage: "comparison",
+    status: "inconclusive",
   });
   expect(runOutput(result).exitCode).toBe(1);
   expect(fetcher).toHaveBeenCalledTimes(2);
@@ -187,12 +187,12 @@ it("reports baseline-stage failures without making requests", async () => {
   const transport = vi.fn();
   const result = await checkUpstream(
     { ...baseline, revision: malicious },
-    { transport, now: () => 0 },
+    { now: () => 0, transport },
   );
   expect(result).toEqual({
-    status: "inconclusive",
     reason: "Missing or invalid baseline or upstream data",
     stage: "baseline",
+    status: "inconclusive",
   });
   expect(transport).not.toHaveBeenCalled();
 });
@@ -201,13 +201,13 @@ it("retains the request-timeout category and stage", async () => {
   vi.useFakeTimers();
   try {
     const transport = vi.fn<Transport>(() => Promise.withResolvers<never>().promise);
-    const pending = checkUpstream(baseline, { transport, now: () => 0, bounds: { requestMs: 1 } });
+    const pending = checkUpstream(baseline, { bounds: { requestMs: 1 }, now: () => 0, transport });
     await vi.advanceTimersByTimeAsync(1);
     expect(await pending).toEqual({
-      status: "inconclusive",
+      baseline: base,
       reason: "Upstream request timed out",
       stage: "branch",
-      baseline: base,
+      status: "inconclusive",
     });
     expect(transport).toHaveBeenCalledTimes(1);
     expect(transport.mock.calls[0][1].aborted).toBe(true);

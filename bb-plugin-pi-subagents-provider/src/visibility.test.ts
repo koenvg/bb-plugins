@@ -8,17 +8,17 @@ describe("provider visibility raw events", () => {
         jsonrpc: "2.0",
         method: "thread/contextWindowUsage/updated",
         params: {
-          threadId: "t1",
           contextWindowUsage: {
-            usedTokens: 12,
-            modelContextWindow: 100,
             estimated: false,
+            modelContextWindow: 100,
+            usedTokens: 12,
           },
+          threadId: "t1",
         },
       }),
     ).toEqual({
-      kind: "thread/contextWindowUsage/updated",
       coverage: "normalized",
+      kind: "thread/contextWindowUsage/updated",
     });
 
     expect(
@@ -30,8 +30,8 @@ describe("provider visibility raw events", () => {
         },
       }),
     ).toEqual({
-      kind: "error",
       coverage: "normalized",
+      kind: "error",
     });
   });
 });

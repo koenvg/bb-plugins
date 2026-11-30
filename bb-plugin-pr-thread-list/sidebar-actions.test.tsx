@@ -42,10 +42,10 @@ it.each(["missing", "disabled"])("does not invoke %s native delete actions", asy
           ? []
           : [
               {
+                action: { disabled: true, icon: "Trash2", label: "Delete", run },
+                group: "lifecycle",
                 key: "bb--core/delete",
                 pluginId: "bb--core",
-                group: "lifecycle",
-                action: { label: "Delete", icon: "Trash2", disabled: true, run },
               },
             ],
     },
@@ -61,10 +61,10 @@ it("delegates deletion to the row-bound host action, not a direct SDK mutation",
   const run = vi.fn(async () => {});
   const resolve = vi.fn((_target: PluginThreadActionTarget) => [
     {
+      action: { icon: "Trash2" as const, label: "Delete", run },
+      group: "lifecycle",
       key: "bb--core/delete",
       pluginId: "bb--core",
-      group: "lifecycle",
-      action: { label: "Delete", icon: "Trash2" as const, run },
     },
   ]);
   const slot = renderSlot({ component: DeleteControl }, {}, { threadActions: resolve });

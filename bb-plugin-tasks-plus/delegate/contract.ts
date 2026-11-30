@@ -6,12 +6,11 @@ const threadIdSchema = z.string().startsWith("thr_");
 
 export const delegationRpcContract = defineRpcContract({
   delegate: {
+    // The RPC reports validation issues in the order these fields are added.
     input: z
-      .object({
-        taskId: idSchema,
-        presetId: idSchema,
-        extraInstructions: z.string().optional(),
-      })
+      .object({ taskId: idSchema })
+      .extend({ presetId: idSchema })
+      .extend({ extraInstructions: z.string().optional() })
       .strict(),
     output: z.object({ threadId: threadIdSchema }).strict(),
   },

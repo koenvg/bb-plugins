@@ -12,14 +12,14 @@ describe("dependency readiness without comments", () => {
       registerTasksApi(bb, store);
       try {
         const project = store.tasks.createProject({
+          color: "blue",
           name: "Dependencies",
           prefix: "DEP",
-          color: "blue",
         });
         const blocker = store.tasks.createTask({ projectId: project.id, title: "Blocker" });
         const task = store.tasks.createTask({ projectId: project.id, title: "Blocked" });
         store.tasks.addTaskDependency(blocker.id, task.id);
-        await harness.callRpc("updateTask", { taskId: blocker.id, status });
+        await harness.callRpc("updateTask", { status, taskId: blocker.id });
         expect(
           (
             store.tasks.dependencyState([task.id]).get(task.id) ??
@@ -28,9 +28,9 @@ describe("dependency readiness without comments", () => {
         ).toEqual([]);
         expect(harness.realtimeSignals).toContainEqual({
           channel: "tasks:changed",
-          payload: { taskId: task.id, projectId: project.id },
+          payload: { projectId: project.id, taskId: task.id },
         });
-        await harness.callRpc("updateTask", { taskId: blocker.id, status: "todo" });
+        await harness.callRpc("updateTask", { status: "todo", taskId: blocker.id });
         expect(
           (
             store.tasks.dependencyState([task.id]).get(task.id) ??
@@ -60,16 +60,16 @@ describe("dependency readiness without comments", () => {
     registerTasksApi(bb, store);
     try {
       const project = store.tasks.createProject({
+        color: "blue",
         name: "Dependencies",
         prefix: "DEP",
-        color: "blue",
       });
       const one = store.tasks.createTask({ projectId: project.id, title: "One" });
       const two = store.tasks.createTask({ projectId: project.id, title: "Two" });
       const task = store.tasks.createTask({ projectId: project.id, title: "Blocked" });
       store.tasks.addTaskDependency(one.id, task.id);
       store.tasks.addTaskDependency(two.id, task.id);
-      await harness.callRpc("updateTask", { taskId: one.id, status: "done" });
+      await harness.callRpc("updateTask", { status: "done", taskId: one.id });
       expect(
         (
           store.tasks.dependencyState([task.id]).get(task.id) ??
@@ -77,10 +77,10 @@ describe("dependency readiness without comments", () => {
         ).openBlockerIds,
       ).toEqual([two.id]);
       harness.realtimeSignals.length = 0;
-      await harness.callRpc("updateTask", { taskId: one.id, status: "done" });
+      await harness.callRpc("updateTask", { status: "done", taskId: one.id });
       expect(harness.realtimeSignals).not.toContainEqual({
         channel: "tasks:changed",
-        payload: { taskId: task.id, projectId: project.id },
+        payload: { projectId: project.id, taskId: task.id },
       });
       expect(harness.sdk.callsTo("threads.send")).toEqual([]);
     } finally {
