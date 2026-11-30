@@ -2,22 +2,22 @@ import type { PluginKvStorage } from "@get-bb/plugin-sdk";
 import { describe, expect, it } from "vitest";
 import { createViewedMarksStore } from "./viewed-marks-store";
 
-const PR = { owner: "collibra", repo: "frontend", number: 42 };
+const PR = { number: 42, owner: "collibra", repo: "frontend" };
 const KEY = "viewed:v1:collibra/frontend#42";
 
 function fakeKv(rows: Record<string, unknown> = {}) {
   const data = new Map(Object.entries(rows));
   const kv: PluginKvStorage = {
-    get: async <T>(key: string) => data.get(key) as T | undefined,
-    set: async (key, value) => {
-      data.set(key, value);
-    },
     delete: async (key) => {
       data.delete(key);
     },
+    get: async <T>(key: string) => data.get(key) as T | undefined,
     list: async (prefix = "") => [...data.keys()].filter((key) => key.startsWith(prefix)),
+    set: async (key, value) => {
+      data.set(key, value);
+    },
   };
-  return { kv, data };
+  return { data, kv };
 }
 
 describe("createViewedMarksStore", () => {
@@ -28,15 +28,15 @@ describe("createViewedMarksStore", () => {
   });
 
   it("reads no marks from invalid stored data", async () => {
-    const store = createViewedMarksStore(fakeKv({ [KEY]: { v: 2, marks: "x" } }).kv);
+    const store = createViewedMarksStore(fakeKv({ [KEY]: { marks: "x", v: 2 } }).kv);
 
     expect(await store.get(PR)).toEqual({});
   });
 
   it("reads the marks of the PR only", async () => {
     const { kv } = fakeKv({
-      [KEY]: { v: 1, marks: { "a.ts": "1:aa" } },
-      "viewed:v1:collibra/frontend#43": { v: 1, marks: { "b.ts": "1:bb" } },
+      [KEY]: { marks: { "a.ts": "1:aa" }, v: 1 },
+      "viewed:v1:collibra/frontend#43": { marks: { "b.ts": "1:bb" }, v: 1 },
     });
 
     expect(await createViewedMarksStore(kv).get(PR)).toEqual({ "a.ts": "1:aa" });
@@ -52,11 +52,11 @@ describe("createViewedMarksStore", () => {
     ]);
 
     expect(results).toEqual([{ kind: "ok" }, { kind: "ok" }]);
-    expect(data.get(KEY)).toEqual({ v: 1, marks: { "a.ts": "1:aa", "b.ts": "1:bb" } });
+    expect(data.get(KEY)).toEqual({ marks: { "a.ts": "1:aa", "b.ts": "1:bb" }, v: 1 });
   });
 
   it("deletes the entry when the last mark is removed", async () => {
-    const { kv, data } = fakeKv({ [KEY]: { v: 1, marks: { "a.ts": "1:aa" } } });
+    const { kv, data } = fakeKv({ [KEY]: { marks: { "a.ts": "1:aa" }, v: 1 } });
 
     await createViewedMarksStore(kv).update(PR, {}, ["a.ts"]);
 
@@ -93,6 +93,6 @@ describe("createViewedMarksStore", () => {
     ]);
 
     expect(results[1]).toEqual({ kind: "ok" });
-    expect(data.get(KEY)).toEqual({ v: 1, marks: { "b.ts": "1:bb" } });
+    expect(data.get(KEY)).toEqual({ marks: { "b.ts": "1:bb" }, v: 1 });
   });
 });

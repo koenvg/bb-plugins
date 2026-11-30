@@ -29,31 +29,31 @@ describe("countLocalCommitsAhead", { timeout: 20_000 }, () => {
   }, 20_000);
 
   afterEach(async () => {
-    await rm(remote, { recursive: true, force: true });
-    await rm(worktree, { recursive: true, force: true });
+    await rm(remote, { force: true, recursive: true });
+    await rm(worktree, { force: true, recursive: true });
   });
 
   it("counts commits that are not on the remote branch", async () => {
     await commit("second");
     await commit("third");
 
-    expect(await countLocalCommitsAhead({ path: worktree, branch: "feature" })).toEqual({
-      kind: "count",
+    expect(await countLocalCommitsAhead({ branch: "feature", path: worktree })).toEqual({
       count: 2,
+      kind: "count",
     });
   });
 
   it("counts none when the worktree matches the remote branch", async () => {
-    expect(await countLocalCommitsAhead({ path: worktree, branch: "feature" })).toEqual({
-      kind: "count",
+    expect(await countLocalCommitsAhead({ branch: "feature", path: worktree })).toEqual({
       count: 0,
+      kind: "count",
     });
   });
 
   it("does not know when another branch is checked out", async () => {
     git(worktree, "checkout", "-qb", "other");
 
-    expect(await countLocalCommitsAhead({ path: worktree, branch: "feature" })).toEqual({
+    expect(await countLocalCommitsAhead({ branch: "feature", path: worktree })).toEqual({
       kind: "unknown",
     });
   });
@@ -61,7 +61,7 @@ describe("countLocalCommitsAhead", { timeout: 20_000 }, () => {
   it("does not know when the remote branch does not exist", async () => {
     git(worktree, "checkout", "-qb", "local-only");
 
-    expect(await countLocalCommitsAhead({ path: worktree, branch: "local-only" })).toEqual({
+    expect(await countLocalCommitsAhead({ branch: "local-only", path: worktree })).toEqual({
       kind: "unknown",
     });
   });
@@ -69,11 +69,11 @@ describe("countLocalCommitsAhead", { timeout: 20_000 }, () => {
   it("does not know when the path is not a git worktree", async () => {
     const empty = await mkdtemp(join(tmpdir(), "local-commits-empty-"));
     try {
-      expect(await countLocalCommitsAhead({ path: empty, branch: "feature" })).toEqual({
+      expect(await countLocalCommitsAhead({ branch: "feature", path: empty })).toEqual({
         kind: "unknown",
       });
     } finally {
-      await rm(empty, { recursive: true, force: true });
+      await rm(empty, { force: true, recursive: true });
     }
   });
 });

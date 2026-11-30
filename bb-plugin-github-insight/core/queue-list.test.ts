@@ -16,9 +16,9 @@ describe("queueListOf", () => {
     const list = listed(
       ok(
         view([
-          queuePr({ repo: "acme/api", number: 1, review: "reviewed" }),
-          queuePr({ repo: "acme/web", number: 2 }),
-          queuePr({ repo: "acme/api", number: 3 }),
+          queuePr({ number: 1, repo: "acme/api", review: "reviewed" }),
+          queuePr({ number: 2, repo: "acme/web" }),
+          queuePr({ number: 3, repo: "acme/api" }),
         ]),
       ),
     );
@@ -34,21 +34,21 @@ describe("queueListOf", () => {
     const list = listed(ok(view([queuePr()])));
 
     expect(list).toEqual({
-      loadedAt: "2026-10-02T09:30:00.000Z",
-      truncated: false,
       error: null,
+      loadedAt: "2026-10-02T09:30:00.000Z",
       prs: [
         {
+          author: "alice",
           key: "acme/api#15",
+          labels: [],
+          marks: [],
+          section: "needs_review",
+          thread: null,
           title: "Add rate limits",
           url: "https://github.com/acme/api/pull/15",
-          author: "alice",
-          section: "needs_review",
-          marks: [],
-          labels: [],
-          thread: null,
         },
       ],
+      truncated: false,
     });
   });
 
@@ -57,8 +57,8 @@ describe("queueListOf", () => {
       ok(
         view([
           queuePr({
-            review: "updated_since_review",
             newActivity: ["new_comments", "requested_again"],
+            review: "updated_since_review",
           }),
         ]),
       ),
@@ -68,13 +68,13 @@ describe("queueListOf", () => {
   });
 
   it.each([
-    [{ status: "running", returned: null }, "running"],
-    [{ status: "needs_you", returned: null }, "needs_you"],
-    [{ status: "idle", returned: null }, "idle"],
-    [{ status: "error", returned: null }, "failed"],
-    [{ status: "idle", returned: "finished" }, "finished"],
-    [{ status: "idle", returned: "failed" }, "failed"],
-    [{ status: "running", returned: "needs_you" }, "needs_you"],
+    [{ returned: null, status: "running" }, "running"],
+    [{ returned: null, status: "needs_you" }, "needs_you"],
+    [{ returned: null, status: "idle" }, "idle"],
+    [{ returned: null, status: "error" }, "failed"],
+    [{ returned: "finished", status: "idle" }, "finished"],
+    [{ returned: "failed", status: "idle" }, "failed"],
+    [{ returned: "needs_you", status: "running" }, "needs_you"],
   ] as const)("shows the linked thread %o as %s", (thread, status) => {
     const list = listed(ok(view([queuePr({ thread: { ...reviewThread, ...thread } })])));
 
@@ -83,8 +83,8 @@ describe("queueListOf", () => {
 
   it("lists the label names of a PR in GitHub order", () => {
     const labels = [
-      { name: "DO NOT MERGE", color: "B60205" },
-      { name: "DO NOT REVIEW", color: "D93F0B" },
+      { color: "B60205", name: "DO NOT MERGE" },
+      { color: "D93F0B", name: "DO NOT REVIEW" },
     ];
 
     const list = listed(ok(view([queuePr({ labels })])));
@@ -99,8 +99,8 @@ describe("queueListOf", () => {
   it("lists the last good queue with the refresh error", () => {
     const list = listed({
       kind: "error",
-      message: "gh: rate limited",
       lastGood: view([queuePr()]),
+      message: "gh: rate limited",
     });
 
     expect(list.error).toBe("gh: rate limited");
@@ -108,7 +108,7 @@ describe("queueListOf", () => {
   });
 
   it("reports the error when no queue ever loaded", () => {
-    expect(queueListOf({ kind: "error", message: "gh: not logged in", lastGood: null })).toEqual({
+    expect(queueListOf({ kind: "error", lastGood: null, message: "gh: not logged in" })).toEqual({
       kind: "error",
       message: "gh: not logged in",
     });
@@ -123,11 +123,11 @@ describe("formatQueueList", () => {
   it("prints one line per PR under its section, with the error first", () => {
     const list = listed({
       kind: "error",
-      message: "gh: rate limited",
       lastGood: view([
         queuePr({ number: 1, review: "updated_since_review", thread: reviewThread }),
-        queuePr({ number: 2, title: "Fix cache", author: null, review: "reviewed" }),
+        queuePr({ author: null, number: 2, review: "reviewed", title: "Fix cache" }),
       ]),
+      message: "gh: rate limited",
     });
 
     expect(formatQueueList(list)).toBe(
@@ -148,8 +148,8 @@ describe("formatQueueList", () => {
       ok(
         view([
           queuePr({
+            labels: [{ color: "D93F0B", name: "DO NOT REVIEW" }],
             review: "updated_since_review",
-            labels: [{ name: "DO NOT REVIEW", color: "D93F0B" }],
           }),
         ]),
       ),

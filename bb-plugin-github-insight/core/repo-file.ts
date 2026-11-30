@@ -3,7 +3,7 @@ import { imagePathSchema, imageShaSchema } from "./image-content";
 import { imageRepoSchema } from "./pr-image-basis";
 
 export const repoFileSchema = imageRepoSchema
-  .extend({ sha: imageShaSchema, path: imagePathSchema })
+  .extend({ path: imagePathSchema, sha: imageShaSchema })
   .strict();
 export type RepoFile = z.infer<typeof repoFileSchema>;
 
@@ -22,9 +22,9 @@ export function repoFileFromRawUrl(url: string): RepoFile | null {
   const [, owner, repo, sha, encodedPath = ""] = RAW_FILE_URL.exec(url) ?? [];
   const parsed = repoFileSchema.safeParse({
     owner,
+    path: decodedPath(encodedPath),
     repo,
     sha,
-    path: decodedPath(encodedPath),
   });
   return parsed.success ? parsed.data : null;
 }

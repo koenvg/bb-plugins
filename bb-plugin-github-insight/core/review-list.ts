@@ -25,18 +25,18 @@ export interface ReviewListEntry {
 
 export function reviewListEntries(placement: ThreadPlacement, drafts: Drafts): ReviewListEntry[] {
   return openThreads(placement).map(({ thread, line, outdated }) => ({
-    id: thread.id,
-    path: thread.path,
-    line,
-    outdated,
-    hasDraft: thread.id in drafts,
-    hasMoreComments: thread.hasMoreComments,
     comments: thread.comments.map(({ author, createdAt, body, url }) => ({
       author,
-      createdAt,
       body: capCommentBody(body),
+      createdAt,
       url,
     })),
+    hasDraft: thread.id in drafts,
+    hasMoreComments: thread.hasMoreComments,
+    id: thread.id,
+    line,
+    outdated,
+    path: thread.path,
   }));
 }
 

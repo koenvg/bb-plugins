@@ -7,9 +7,9 @@ export const PR_FILES_PAGE_MAX_BYTES = 6 * 1024 * 1024;
 
 const pageFileSchema = z.object({
   filename: z.string(),
+  patch: z.string().optional(),
   previous_filename: z.string().optional(),
   status: z.string(),
-  patch: z.string().optional(),
 });
 type PageFile = z.infer<typeof pageFileSchema>;
 

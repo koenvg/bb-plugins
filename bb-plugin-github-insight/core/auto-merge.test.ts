@@ -7,13 +7,13 @@ const reviewRequired = { code: "review_required", text: "Review required" } as c
 const failed = { code: "checks_failed", text: "1 check failed" } as const;
 
 const waitingForChecks: AutoMergeActionInput = {
-  prState: "open",
-  blockers: [running],
-  isMergeQueueEnabled: false,
+  allowedMethods: { MERGE: true, REBASE: true, SQUASH: true },
   autoMergeAllowed: true,
   autoMergeMethod: null,
+  blockers: [running],
   defaultMethod: "SQUASH",
-  allowedMethods: { MERGE: true, SQUASH: true, REBASE: true },
+  isMergeQueueEnabled: false,
+  prState: "open",
 };
 
 describe("buildAutoMergeAction", () => {
@@ -43,7 +43,7 @@ describe("buildAutoMergeAction", () => {
     ["a merge queue repo", { isMergeQueueEnabled: true }],
     [
       "a default method the repo does not allow",
-      { allowedMethods: { MERGE: true, SQUASH: false, REBASE: true } },
+      { allowedMethods: { MERGE: true, REBASE: true, SQUASH: false } },
     ],
     ["a PR without blockers", { blockers: [] }],
   ] as const)("offers nothing for %s", (_, overrides) => {
@@ -52,19 +52,19 @@ describe("buildAutoMergeAction", () => {
 
   it("offers to disable auto-merge that is on, also with other blockers", () => {
     expect(
-      buildAutoMergeAction({ ...waitingForChecks, blockers: [failed], autoMergeMethod: "MERGE" }),
+      buildAutoMergeAction({ ...waitingForChecks, autoMergeMethod: "MERGE", blockers: [failed] }),
     ).toEqual({ kind: "disable", method: "MERGE" });
   });
 
   it("offers to disable auto-merge on a draft", () => {
     expect(
-      buildAutoMergeAction({ ...waitingForChecks, prState: "draft", autoMergeMethod: "SQUASH" }),
+      buildAutoMergeAction({ ...waitingForChecks, autoMergeMethod: "SQUASH", prState: "draft" }),
     ).toEqual({ kind: "disable", method: "SQUASH" });
   });
 
   it("offers nothing for a merged PR with an old auto-merge request", () => {
     expect(
-      buildAutoMergeAction({ ...waitingForChecks, prState: "merged", autoMergeMethod: "SQUASH" }),
+      buildAutoMergeAction({ ...waitingForChecks, autoMergeMethod: "SQUASH", prState: "merged" }),
     ).toEqual({ kind: "none" });
   });
 });

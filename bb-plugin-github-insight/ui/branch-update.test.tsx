@@ -19,38 +19,38 @@ const banner = prSummarySlot(app);
 
 const HEAD = "head-a";
 const behind: PrInsight = {
-  pr: {
-    number: 42,
-    title: "Behind branch",
-    state: "open",
-    url: "https://github.com/o/r/pull/42",
-    headOid: HEAD,
-    headRefName: "feature",
-    headOwner: null,
-    isCrossRepository: false,
-    baseRefName: "main",
-    author: "koenvg",
-    additions: 1,
-    deletions: 0,
-    changedFiles: 1,
-  },
-  mergeAction: { kind: "none" },
   autoMergeAction: { kind: "none" },
-  canUpdateBranch: true,
   blockers: [{ code: "behind", text: "Branch out of date" }],
+  canUpdateBranch: true,
   checks: [],
-  reviewers: [],
+  mergeAction: { kind: "none" },
   mergeQueue: null,
+  pr: {
+    additions: 1,
+    author: "koenvg",
+    baseRefName: "main",
+    changedFiles: 1,
+    deletions: 0,
+    headOid: HEAD,
+    headOwner: null,
+    headRefName: "feature",
+    isCrossRepository: false,
+    number: 42,
+    state: "open",
+    title: "Behind branch",
+    url: "https://github.com/o/r/pull/42",
+  },
+  reviewers: [],
 };
 
 function ok(insight: PrInsight): InsightResult {
-  return { kind: "ok", insight, refreshedAt: Date.now(), error: null };
+  return { error: null, insight, kind: "ok", refreshedAt: Date.now() };
 }
 
 function renderTab({
   insight = behind,
   runPrAction = async (): Promise<ActionResult> => ({ kind: "ok" }),
-  localCommits = { kind: "count", count: 0 } as LocalCommitsAhead,
+  localCommits = { count: 0, kind: "count" } as LocalCommitsAhead,
 }: {
   insight?: PrInsight;
   runPrAction?: (input: {
@@ -63,18 +63,18 @@ function renderTab({
   const localCommitsAhead = vi.fn(async () => localCommits);
   const slot = renderSlot<ExperimentalThreadActionTabProps, Methods>(
     tab,
-    { threadId: "thr_update", params: null, environment: null },
+    { environment: null, params: null, threadId: "thr_update" },
     {
       rpc: {
         getInsight: async () => ok(insight),
+        getTimeline: () => ({ kind: "no_pr" as const }),
+        localCommitsAhead,
         refresh: async () => ok(insight),
         runPrAction: run,
-        localCommitsAhead,
-        getTimeline: () => ({ kind: "no_pr" as const }),
       },
     },
   );
-  return { view: within(slot.container), run, localCommitsAhead };
+  return { localCommitsAhead, run, view: within(slot.container) };
 }
 
 async function openMenu(view: ReturnType<typeof within>) {
@@ -147,7 +147,7 @@ describe("Update branch", () => {
   });
 
   it("blocks the rebase while the worktree has unpushed commits", async () => {
-    const { view } = renderTab({ localCommits: { kind: "count", count: 2 } });
+    const { view } = renderTab({ localCommits: { count: 2, kind: "count" } });
     await openMenu(view);
 
     expect(await view.findByText("2 unpushed commits. Push first.")).toBeTruthy();
@@ -170,8 +170,8 @@ describe("Update branch", () => {
     fireEvent.click(toggle);
     fireEvent.click(toggle);
     fireEvent.click(toggle);
-    await act(async () => answers[1]({ kind: "count", count: 0 }));
-    await act(async () => answers[0]({ kind: "count", count: 3 }));
+    await act(async () => answers[1]({ count: 0, kind: "count" }));
+    await act(async () => answers[0]({ count: 3, kind: "count" }));
 
     expect(view.queryByText("3 unpushed commits. Push first.")).toBeNull();
     expect(
@@ -233,14 +233,14 @@ describe("Update branch", () => {
       banner,
       {},
       {
+        composer: { scope: { kind: "thread", threadId: "thr_update" } },
         rpc: {
           getInsight: async () => ok(behind),
+          getTimeline: () => ({ kind: "no_pr" }),
+          localCommitsAhead: async () => ({ kind: "unknown" }),
           refresh: async () => ok(behind),
           runPrAction: async () => ({ kind: "ok" }),
-          localCommitsAhead: async () => ({ kind: "unknown" }),
-          getTimeline: () => ({ kind: "no_pr" }),
         },
-        composer: { scope: { kind: "thread", threadId: "thr_update" } },
       },
     );
 

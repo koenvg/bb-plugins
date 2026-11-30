@@ -15,7 +15,7 @@ export function requestPrPanel(
   target: Window = window,
 ): void {
   const client = target as Client;
-  client[PENDING] = { threadId, token: Symbol(), expiresAt: Date.now() + 30_000 };
+  client[PENDING] = { expiresAt: Date.now() + 30_000, threadId, token: Symbol() };
   navigate();
   const event = target.document.createEvent("Event");
   event.initEvent(EVENT, false, false);

@@ -15,10 +15,10 @@ export function mountSpeedBorders() {
     root.render(<SpeedBorders effect={readSpeedEffect(value)} motion={motion} />);
   set();
   return {
-    set,
     dispose: () => {
       root.unmount();
       node.remove();
     },
+    set,
   };
 }

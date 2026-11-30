@@ -15,23 +15,23 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 function queuePr(repo: string, number: number, overrides: Partial<QueuePr> = {}): QueuePr {
   return {
-    repo,
-    number,
-    title: `PR ${number}`,
-    author: "octocat",
-    createdAt: "2026-09-30T10:00:00Z",
-    updatedAt: "2026-10-01T10:00:00Z",
-    draft: false,
-    labels: [],
-    ci: "passed",
-    reviewDecision: "REVIEW_REQUIRED",
-    yourReview: null,
-    headRefName: `feature-${number}`,
-    headOid: `head-${number}`,
-    url: `https://github.com/${repo}/pull/${number}`,
-    state: "open",
-    closedAt: null,
     activity: null,
+    author: "octocat",
+    ci: "passed",
+    closedAt: null,
+    createdAt: "2026-09-30T10:00:00Z",
+    draft: false,
+    headOid: `head-${number}`,
+    headRefName: `feature-${number}`,
+    labels: [],
+    number,
+    repo,
+    reviewDecision: "REVIEW_REQUIRED",
+    state: "open",
+    title: `PR ${number}`,
+    updatedAt: "2026-10-01T10:00:00Z",
+    url: `https://github.com/${repo}/pull/${number}`,
+    yourReview: null,
     ...overrides,
   };
 }
@@ -42,9 +42,9 @@ function queueOf(
   gone: PullRequestRef[] = [],
 ): FetchedQueue {
   return {
-    requests: { groups: prs.map((pr) => ({ repo: pr.repo, prs: [pr] })), truncated: false },
-    tracked,
     gone,
+    requests: { groups: prs.map((pr) => ({ prs: [pr], repo: pr.repo })), truncated: false },
+    tracked,
   };
 }
 
@@ -54,7 +54,7 @@ function project(
   updatedAt: number,
   kind: QueueProject["kind"] = "standard",
 ): QueueProject {
-  return { id, kind, gitRemoteUrl, updatedAt };
+  return { gitRemoteUrl, id, kind, updatedAt };
 }
 
 function thread(
@@ -65,13 +65,13 @@ function thread(
   overrides: Partial<QueueThread> = {},
 ): QueueThread {
   return {
-    id,
-    environmentId,
-    updatedAt,
     archivedAt,
     createdAt: 1,
-    status: "active",
+    environmentId,
     hasPendingInteraction: false,
+    id,
+    status: "active",
+    updatedAt,
     ...overrides,
   };
 }
@@ -83,11 +83,11 @@ function reviewThread(id: string, overrides: Partial<QueueThread> = {}): QueueTh
 function reviewPrEntry(repo: string, number: number) {
   return {
     "review-pr": {
-      v: 1,
-      repo,
       number,
+      repo,
       title: `PR ${number}`,
       url: `https://github.com/${repo}/pull/${number}`,
+      v: 1,
     },
   };
 }
@@ -97,20 +97,20 @@ function metadataOf(byThread: Record<string, unknown>) {
 }
 
 function linkedTo(owner: string, repo: string, number: number): PrResolution {
-  return { kind: "pr", target: { ref: { owner, repo, number }, hostId: "host-1", openOnBb: true } };
+  return { kind: "pr", target: { hostId: "host-1", openOnBb: true, ref: { number, owner, repo } } };
 }
 
 function fakeKv(entries = new Map<string, unknown>()) {
   return {
-    entries,
-    get: async <T>(key: string) => entries.get(key) as T | undefined,
-    set: async (key: string, value: unknown) => {
-      entries.set(key, structuredClone(value));
-    },
     delete: async (key: string) => {
       entries.delete(key);
     },
+    entries,
+    get: async <T>(key: string) => entries.get(key) as T | undefined,
     list: async (prefix: string) => [...entries.keys()].filter((key) => key.startsWith(prefix)),
+    set: async (key: string, value: unknown) => {
+      entries.set(key, structuredClone(value));
+    },
   };
 }
 
@@ -118,7 +118,7 @@ function mark(repo: string, number: number, headOid: string, markedAt = 1) {
   const [owner, name] = repo.split("/");
   return [
     `reviewed:${repo}#${number}`,
-    { v: 1, owner, repo: name, number, headOid, markedAt },
+    { headOid, markedAt, number, owner, repo: name, v: 1 },
   ] as const;
 }
 
@@ -129,29 +129,29 @@ function serviceWith(overrides: Partial<ReviewQueueServiceDeps> = {}) {
   const published: LoadedReviewQueue[] = [];
   const kv = fakeKv();
   const service = createReviewQueueService({
-    primaryHostId: async () => "host-1",
+    archiveThread: async (threadId) => {
+      archived.push(threadId);
+    },
     fetchReviewQueue: async (hostId, tracked) => {
       hostIds.push(hostId);
       trackedCalls.push(tracked);
       return queueOf([queuePr("Acme/API", 15)]);
     },
-    scanTeamPrs: async () => ({ refs: [], scannedThrough: {} }),
-    listProjects: async () => [],
-    listThreads: async () => [],
-    listReviewThreads: async () => [],
-    readPluginMetadata: async () => ({}),
-    spawnReviewThread: async () => "thr_spawned",
-    archiveThread: async (threadId) => {
-      archived.push(threadId);
-    },
-    resolveEnvironmentPr: async () => ({ kind: "no_pr" }),
     kv,
-    publish: (result) => published.push(result),
-    warn: () => {},
+    listProjects: async () => [],
+    listReviewThreads: async () => [],
+    listThreads: async () => [],
     now: () => 1_000,
+    primaryHostId: async () => "host-1",
+    publish: (result) => published.push(result),
+    readPluginMetadata: async () => ({}),
+    resolveEnvironmentPr: async () => ({ kind: "no_pr" }),
+    scanTeamPrs: async () => ({ refs: [], scannedThrough: {} }),
+    spawnReviewThread: async () => "thr_spawned",
+    warn: () => {},
     ...overrides,
   });
-  return { service, hostIds, trackedCalls, archived, published, kv };
+  return { archived, hostIds, kv, published, service, trackedCalls };
 }
 
 function viewOf(result: LoadedReviewQueue): ReviewQueueView {
@@ -329,7 +329,7 @@ describe("review queue service", () => {
       throw new Error("expected ok");
     }
     const { kind: _kind, ...lastGood } = good;
-    expect(result).toEqual({ kind: "error", message: "gh not logged in", lastGood });
+    expect(result).toEqual({ kind: "error", lastGood, message: "gh not logged in" });
     expect(await service.getReviewQueue()).toEqual(result);
   });
 
@@ -342,8 +342,8 @@ describe("review queue service", () => {
 
     expect(await service.refreshReviewQueue()).toEqual({
       kind: "error",
-      message: "gh not installed",
       lastGood: null,
+      message: "gh not installed",
     });
   });
 
@@ -352,14 +352,14 @@ describe("review queue service", () => {
 
     const result = await service.refreshReviewQueue();
 
-    expect(result).toEqual({ kind: "error", message: "No host available", lastGood: null });
+    expect(result).toEqual({ kind: "error", lastGood: null, message: "No host available" });
     expect(hostIds).toEqual([]);
   });
 
   it("links a review thread by its metadata before its agent checks out the PR", async () => {
     const { service } = serviceWith({
-      listThreads: async () => [thread("thr_review", "env_review", 1)],
       listReviewThreads: async () => [reviewThread("thr_review")],
+      listThreads: async () => [thread("thr_review", "env_review", 1)],
       readPluginMetadata: metadataOf({ thr_review: reviewPrEntry("acme/api", 15) }),
     });
 
@@ -370,8 +370,8 @@ describe("review queue service", () => {
 
   it("links the most recently updated thread across PR and metadata links", async () => {
     const { service } = serviceWith({
-      listThreads: async () => [thread("thr_branch", "env_branch", 5)],
       listReviewThreads: async () => [reviewThread("thr_review", { updatedAt: 3 })],
+      listThreads: async () => [thread("thr_branch", "env_branch", 5)],
       readPluginMetadata: metadataOf({ thr_review: reviewPrEntry("acme/api", 15) }),
       resolveEnvironmentPr: async () => linkedTo("acme", "api", 15),
     });
@@ -394,7 +394,7 @@ describe("review queue service", () => {
     async (status, hasPendingInteraction, shown) => {
       const { service } = serviceWith({
         listReviewThreads: async () => [
-          reviewThread("thr_review", { status, hasPendingInteraction }),
+          reviewThread("thr_review", { hasPendingInteraction, status }),
         ],
         readPluginMetadata: metadataOf({ thr_review: reviewPrEntry("acme/api", 15) }),
       });
@@ -403,9 +403,9 @@ describe("review queue service", () => {
 
       expect(pr.thread).toEqual({
         id: "thr_review",
-        status: shown,
         isReviewThread: true,
         returned: shown === "needs_you" ? "needs_you" : null,
+        status: shown,
       });
     },
   );
@@ -420,21 +420,21 @@ describe("review queue service", () => {
 
     expect(pr.thread).toEqual({
       id: "thr_branch",
-      status: "idle",
       isReviewThread: false,
       returned: null,
+      status: "idle",
     });
   });
 
   it("links no thread from archived threads and threads without valid metadata", async () => {
     const { service } = serviceWith({
-      listThreads: async () => [thread("thr_archived", "env_1", 1, 5)],
       listReviewThreads: async () => [
         reviewThread("thr_archived", { archivedAt: 5 }),
         reviewThread("thr_plain"),
         reviewThread("thr_v2"),
         reviewThread("thr_broken"),
       ],
+      listThreads: async () => [thread("thr_archived", "env_1", 1, 5)],
       readPluginMetadata: async (threadId) => {
         if (threadId === "thr_broken") {
           throw new Error("thread not found");
@@ -475,8 +475,8 @@ describe("PR list content", () => {
 
     expect(trackedCalls).toEqual([
       [
-        { owner: "acme", repo: "api", number: 15 },
-        { owner: "acme", repo: "web", number: 3 },
+        { number: 15, owner: "acme", repo: "api" },
+        { number: 3, owner: "acme", repo: "web" },
       ],
     ]);
   });
@@ -530,8 +530,8 @@ describe("PR list content", () => {
           [],
           [],
           [
-            { owner: "acme", repo: "api", number: 15 },
-            { owner: "acme", repo: "web", number: 3 },
+            { number: 15, owner: "acme", repo: "api" },
+            { number: 3, owner: "acme", repo: "web" },
           ],
         ),
       listReviewThreads: async () => [reviewThread("thr_review")],
@@ -549,10 +549,10 @@ describe("PR list content", () => {
 describe("team PRs", () => {
   const NOW = Date.parse("2026-10-21T09:00:00Z");
   const WEEK = 7 * 24 * 3_600_000;
-  const pr41 = { owner: "acme", repo: "api", number: 41 };
+  const pr41 = { number: 41, owner: "acme", repo: "api" };
 
   function teamStore(refs: PullRequestRef[], scannedThrough: Record<string, string> = {}) {
-    return ["team-prs", { v: 1, refs, scannedThrough }] as const;
+    return ["team-prs", { refs, scannedThrough, v: 1 }] as const;
   }
 
   function scanning(found: PullRequestRef[] | Error) {
@@ -576,8 +576,8 @@ describe("team PRs", () => {
 
   it("lists a team PR after its review request is gone", async () => {
     const { service, kv } = serviceWith({
-      now: () => NOW,
       fetchReviewQueue: async () => queueOf([], [queuePr("acme/api", 41)]),
+      now: () => NOW,
     });
     kv.entries.set(...teamStore([pr41]));
 
@@ -590,23 +590,23 @@ describe("team PRs", () => {
   it("lists a merged team PR with its merged state", async () => {
     const mergedAt = new Date(NOW - 3_600_000).toISOString();
     const { service, kv } = serviceWith({
-      now: () => NOW,
       fetchReviewQueue: async () =>
-        queueOf([], [queuePr("acme/api", 41, { state: "merged", closedAt: mergedAt })]),
+        queueOf([], [queuePr("acme/api", 41, { closedAt: mergedAt, state: "merged" })]),
+      now: () => NOW,
     });
     kv.entries.set(...teamStore([pr41]));
 
     expect(firstReviewRequest(await service.refreshReviewQueue())).toMatchObject({
+      closedAt: mergedAt,
       number: 41,
       state: "merged",
-      closedAt: mergedAt,
     });
   });
 
   it("drops a gone team PR and forgets it", async () => {
     const { service, kv } = serviceWith({
-      now: () => NOW,
       fetchReviewQueue: async () => queueOf([], [], [pr41]),
+      now: () => NOW,
     });
     kv.entries.set(...teamStore([pr41]));
 
@@ -617,14 +617,14 @@ describe("team PRs", () => {
   it("fetches and lists the team PRs a scan finds, and remembers them", async () => {
     const trackedCalls: PullRequestRef[][] = [];
     const { service, kv } = serviceWith({
-      now: () => NOW,
-      scanTeamPrs: scanning([pr41]).scanTeamPrs,
       fetchReviewQueue: async (_hostId, tracked) => {
         trackedCalls.push(tracked);
         return tracked.length === 0
           ? queueOf([queuePr("acme/api", 15)])
           : queueOf([queuePr("acme/api", 15)], [queuePr("acme/api", 41)]);
       },
+      now: () => NOW,
+      scanTeamPrs: scanning([pr41]).scanTeamPrs,
     });
 
     const result = await service.refreshReviewQueue();
@@ -632,21 +632,21 @@ describe("team PRs", () => {
     expect(trackedCalls).toEqual([[], [pr41]]);
     expect(sections(result).needsReview).toEqual([["acme/api", [15, 41]]]);
     expect(kv.entries.get("team-prs")).toEqual({
-      v: 1,
       refs: [pr41],
       scannedThrough: { "acme/api": new Date(NOW).toISOString() },
+      v: 1,
     });
   });
 
   it("scans the repositories of review requests and team PRs, a week back the first time", async () => {
     const scan = scanning([]);
     const { service, kv } = serviceWith({
+      fetchReviewQueue: async () => queueOf([queuePr("Acme/API", 15)], [queuePr("acme/web", 3)]),
       now: () => NOW,
       scanTeamPrs: scan.scanTeamPrs,
-      fetchReviewQueue: async () => queueOf([queuePr("Acme/API", 15)], [queuePr("acme/web", 3)]),
     });
     kv.entries.set(
-      ...teamStore([{ owner: "acme", repo: "web", number: 3 }], {
+      ...teamStore([{ number: 3, owner: "acme", repo: "web" }], {
         "acme/web": "2026-10-21T08:00:00.000Z",
       }),
     );
@@ -667,12 +667,12 @@ describe("team PRs", () => {
   it("finds a stored team PR again without adding or fetching it twice", async () => {
     const trackedCalls: PullRequestRef[][] = [];
     const { service, kv } = serviceWith({
-      now: () => NOW,
-      scanTeamPrs: scanning([pr41]).scanTeamPrs,
       fetchReviewQueue: async (_hostId, tracked) => {
         trackedCalls.push(tracked);
         return queueOf([], [queuePr("acme/api", 41)]);
       },
+      now: () => NOW,
+      scanTeamPrs: scanning([pr41]).scanTeamPrs,
     });
     kv.entries.set(...teamStore([pr41]));
 
@@ -685,9 +685,9 @@ describe("team PRs", () => {
   it("keeps the scanned time and still loads the queue when the scan fails", async () => {
     const warnings: string[] = [];
     const { service, kv } = serviceWith({
+      fetchReviewQueue: async () => queueOf([], [queuePr("acme/api", 41)]),
       now: () => NOW,
       scanTeamPrs: scanning(new Error("gh: HTTP 502")).scanTeamPrs,
-      fetchReviewQueue: async () => queueOf([], [queuePr("acme/api", 41)]),
       warn: (message) => warnings.push(message),
     });
     const stored = teamStore([pr41], { "acme/api": "2026-10-21T08:00:00.000Z" });
@@ -703,8 +703,8 @@ describe("team PRs", () => {
   it("scans nothing without review requests or team PRs", async () => {
     const scan = scanning([]);
     const { service } = serviceWith({
-      scanTeamPrs: scan.scanTeamPrs,
       fetchReviewQueue: async () => queueOf([]),
+      scanTeamPrs: scan.scanTeamPrs,
     });
 
     await service.refreshReviewQueue();
@@ -778,7 +778,7 @@ describe("new activity after the mark", () => {
   }
 
   function seenComments(...ids: string[]) {
-    return ["comment-seen:v1:acme/api#15", { v: 1, ids }] as const;
+    return ["comment-seen:v1:acme/api#15", { ids, v: 1 }] as const;
   }
 
   function serviceWithTracked(requested: QueuePr[], tracked: QueuePr[]) {
@@ -792,8 +792,8 @@ describe("new activity after the mark", () => {
     const result = await service.refreshReviewQueue();
 
     expect(firstReviewRequest(result)).toMatchObject({
-      review: "reviewed",
       newActivity: ["new_comments"],
+      review: "reviewed",
     });
     expect(sections(result)).toEqual({ needsReview: [["acme/api", [15]]], reviewed: [] });
   });
@@ -818,8 +818,8 @@ describe("new activity after the mark", () => {
     const result = await service.refreshReviewQueue();
 
     expect(firstReviewRequest(result)).toMatchObject({
-      requested: true,
       newActivity: ["requested_again"],
+      requested: true,
     });
     expect(sections(result).reviewed).toEqual([]);
   });
@@ -832,8 +832,8 @@ describe("new activity after the mark", () => {
     kv.entries.set(...mark("acme/api", 15, "abc123", MARKED_AT));
 
     expect(firstReviewRequest(await service.refreshReviewQueue())).toMatchObject({
-      review: "updated_since_review",
       newActivity: ["new_comments", "requested_again"],
+      review: "updated_since_review",
     });
   });
 
@@ -862,7 +862,7 @@ describe("new activity after the mark", () => {
     kv.entries.set(...mark("acme/api", 15, "head-15", MARKED_AT));
     await service.refreshReviewQueue();
 
-    await service.markReviewed({ repo: "acme/api", number: 15, headOid: "head-15" });
+    await service.markReviewed({ headOid: "head-15", number: 15, repo: "acme/api" });
 
     await vi.waitFor(() => expect(published).toHaveLength(2));
     expect(firstReviewRequest(published[1]).newActivity).toEqual([]);
@@ -953,8 +953,8 @@ describe("new activity after the mark", () => {
     kv.entries.set(...seenComments("PRRC_1"));
 
     expect(firstReviewRequest(await service.refreshReviewQueue())).toMatchObject({
-      review: "updated_since_review",
       newActivity: [],
+      review: "updated_since_review",
     });
   });
 
@@ -964,10 +964,10 @@ describe("new activity after the mark", () => {
     await service.refreshReviewQueue();
 
     expect(
-      await service.markCommentsSeen({ owner: "acme", repo: "api", number: 15 }, ["PRRC_1"]),
+      await service.markCommentsSeen({ number: 15, owner: "acme", repo: "api" }, ["PRRC_1"]),
     ).toEqual({ kind: "ok" });
 
-    expect(kv.entries.get("comment-seen:v1:acme/api#15")).toEqual({ v: 1, ids: ["PRRC_1"] });
+    expect(kv.entries.get("comment-seen:v1:acme/api#15")).toEqual({ ids: ["PRRC_1"], v: 1 });
     expect(firstReviewRequest(requireFixtureValue(published.at(-1))).newActivity).toEqual([]);
   });
 
@@ -978,7 +978,7 @@ describe("new activity after the mark", () => {
     };
 
     expect(
-      await service.markCommentsSeen({ owner: "acme", repo: "api", number: 15 }, ["PRRC_1"]),
+      await service.markCommentsSeen({ number: 15, owner: "acme", repo: "api" }, ["PRRC_1"]),
     ).toEqual({ kind: "error", message: "disk full" });
   });
 
@@ -991,7 +991,7 @@ describe("new activity after the mark", () => {
     kv.entries.set(...seenComments("PRRC_1"));
     await service.refreshReviewQueue();
 
-    await service[action]({ repo: "acme/api", number: 15, headOid: "head-15" });
+    await service[action]({ headOid: "head-15", number: 15, repo: "acme/api" });
 
     expect(kv.entries.has("comment-seen:v1:acme/api#15")).toBe(false);
   });
@@ -1004,7 +1004,7 @@ describe("new activity after the mark", () => {
     };
 
     expect(
-      await service.markReviewed({ repo: "acme/api", number: 15, headOid: "head-15" }),
+      await service.markReviewed({ headOid: "head-15", number: 15, repo: "acme/api" }),
     ).toEqual({ kind: "ok" });
     expect(warnings).toEqual(["Could not delete seen comments of acme/api#15: disk full"]);
   });
@@ -1014,11 +1014,11 @@ describe("new activity after the mark", () => {
     kv.entries.set(...mark("acme/api", 15, "head-15", MARKED_AT));
     kv.entries.set(...seenComments("PRRC_1"));
 
-    expect(await service.newCommentBasis({ owner: "acme", repo: "api", number: 15 })).toEqual({
+    expect(await service.newCommentBasis({ number: 15, owner: "acme", repo: "api" })).toEqual({
       markedAt: MARKED_AT,
       seen: new Set(["PRRC_1"]),
     });
-    expect(await service.newCommentBasis({ owner: "acme", repo: "api", number: 16 })).toEqual({
+    expect(await service.newCommentBasis({ number: 16, owner: "acme", repo: "api" })).toEqual({
       markedAt: null,
       seen: new Set(),
     });
@@ -1031,7 +1031,7 @@ describe("new activity after the mark", () => {
   ])("drops a stored queue from before %s", async (_, v) => {
     const { service, kv } = serviceWith();
     const loaded = await service.refreshReviewQueue();
-    kv.entries.set(REVIEW_QUEUE_STORAGE_KEY, { v, result: loaded });
+    kv.entries.set(REVIEW_QUEUE_STORAGE_KEY, { result: loaded, v });
 
     expect(await service.getReviewQueue()).toEqual({ kind: "loading" });
   });
@@ -1043,7 +1043,7 @@ describe("new activity after the mark", () => {
     const prs = (stored.needsReview as { prs: Record<string, unknown>[] }[])[0].prs;
     delete prs[0].newActivity;
     delete prs[0].activity;
-    kv.entries.set(REVIEW_QUEUE_STORAGE_KEY, { v: 6, result: stored });
+    kv.entries.set(REVIEW_QUEUE_STORAGE_KEY, { result: stored, v: 6 });
 
     expect(firstReviewRequest((await service.getReviewQueue()) as LoadedReviewQueue)).toMatchObject(
       { activity: null, newActivity: [] },
@@ -1056,7 +1056,7 @@ describe("new activity after the mark", () => {
     const stored = structuredClone(loaded) as { kind: "ok" } & Record<string, unknown>;
     const prs = (stored.needsReview as { prs: Record<string, unknown>[] }[])[0].prs;
     delete prs[0].labels;
-    kv.entries.set(REVIEW_QUEUE_STORAGE_KEY, { v: 6, result: stored });
+    kv.entries.set(REVIEW_QUEUE_STORAGE_KEY, { result: stored, v: 6 });
 
     expect(firstReviewRequest((await service.getReviewQueue()) as LoadedReviewQueue)).toMatchObject(
       { labels: [] },
@@ -1102,8 +1102,8 @@ describe("stored review queue", () => {
   it("reads an entry of another version as loading", async () => {
     const { service, kv } = serviceWith();
     kv.entries.set(REVIEW_QUEUE_STORAGE_KEY, {
+      result: { kind: "error", lastGood: null, message: "x" },
       v: 1,
-      result: { kind: "error", message: "x", lastGood: null },
     });
 
     expect(await service.getReviewQueue()).toEqual({ kind: "loading" });
@@ -1182,14 +1182,14 @@ describe("review-queue background service", () => {
 
 describe("startReview", () => {
   const pr = {
-    repo: "acme/api",
     number: 15,
+    repo: "acme/api",
     title: "PR 15",
     url: "https://github.com/acme/api/pull/15",
   };
   const request = {
+    environment: { environmentProviderId: "git-worktree", inputs: {}, type: "provider" },
     projectId: "prj_api",
-    environment: { type: "provider", environmentProviderId: "git-worktree", inputs: {} },
   } as NewThreadRequest;
 
   it("spawns the review thread and publishes it linked without a GitHub call", async () => {
@@ -1228,7 +1228,7 @@ describe("startReview", () => {
     await service.refreshReviewQueue();
     const checkout = {
       ...request,
-      environment: { type: "provider", environmentProviderId: "project-checkout", inputs: {} },
+      environment: { environmentProviderId: "project-checkout", inputs: {}, type: "provider" },
     } as NewThreadRequest;
 
     await expect(service.startReview(pr, checkout)).rejects.toThrow(SHARED_ENVIRONMENT_MESSAGE);
@@ -1323,11 +1323,11 @@ describe("archiveReview", () => {
   it("publishes the view without the archived thread and without a GitHub call", async () => {
     const reviewThreads = [reviewThread("thr_review")];
     const { service, hostIds, published } = serviceWith({
-      listReviewThreads: async () => reviewThreads,
-      readPluginMetadata: metadataOf({ thr_review: reviewPrEntry("acme/api", 15) }),
       archiveThread: async (threadId) => {
         reviewThreads.splice(0, reviewThreads.length, reviewThread(threadId, { archivedAt: 5 }));
       },
+      listReviewThreads: async () => reviewThreads,
+      readPluginMetadata: metadataOf({ thr_review: reviewPrEntry("acme/api", 15) }),
     });
     const loaded = await service.refreshReviewQueue();
     expect(firstReviewRequest(loaded).thread?.id).toBe("thr_review");
@@ -1363,10 +1363,10 @@ describe("archiveReview", () => {
 
   it("reports a failed archive", async () => {
     const { service } = serviceWith({
-      readPluginMetadata: metadataOf({ thr_review: reviewPrEntry("acme/api", 15) }),
       archiveThread: async () => {
         throw new Error("thread not found");
       },
+      readPluginMetadata: metadataOf({ thr_review: reviewPrEntry("acme/api", 15) }),
     });
 
     expect(await service.archiveReview("thr_review")).toEqual({
@@ -1381,15 +1381,15 @@ describe("archiveReview on a PR kept only by its thread", () => {
     const reviewThreads = [reviewThread("thr_review")];
     let fetches = 0;
     const { service, published } = serviceWith({
+      archiveThread: async (threadId) => {
+        reviewThreads.splice(0, reviewThreads.length, reviewThread(threadId, { archivedAt: 5 }));
+      },
       fetchReviewQueue: async () => {
         fetches += 1;
         return queueOf([], [queuePr("acme/api", 15)]);
       },
       listReviewThreads: async () => reviewThreads,
       readPluginMetadata: metadataOf({ thr_review: reviewPrEntry("acme/api", 15) }),
-      archiveThread: async (threadId) => {
-        reviewThreads.splice(0, reviewThreads.length, reviewThread(threadId, { archivedAt: 5 }));
-      },
     });
     await service.refreshReviewQueue();
 
@@ -1407,7 +1407,7 @@ describe("markReviewed", () => {
     await service.refreshReviewQueue();
 
     expect(
-      await service.markReviewed({ repo: "Acme/API", number: 15, headOid: "head-15" }),
+      await service.markReviewed({ headOid: "head-15", number: 15, repo: "Acme/API" }),
     ).toEqual({ kind: "ok" });
 
     await vi.waitFor(() => expect(published).toHaveLength(2));
@@ -1430,9 +1430,9 @@ describe("markReviewed", () => {
     const firstRelink = deferred<undefined>();
     gate = firstRelink;
 
-    const first = service.markReviewed({ repo: "acme/api", number: 15, headOid: "head-15" });
+    const first = service.markReviewed({ headOid: "head-15", number: 15, repo: "acme/api" });
     await vi.waitFor(() => expect(gate).toBeNull());
-    const second = service.markReviewed({ repo: "acme/api", number: 16, headOid: "head-16" });
+    const second = service.markReviewed({ headOid: "head-16", number: 16, repo: "acme/api" });
     for (let i = 0; i < 20; i += 1) {
       await new Promise((resolve) => setImmediate(resolve));
     }
@@ -1454,7 +1454,7 @@ describe("markReviewed", () => {
   it("rejects a repository that is not owner/name", async () => {
     const { service } = serviceWith();
 
-    expect(await service.markReviewed({ repo: "acme", number: 15, headOid: "head-15" })).toEqual({
+    expect(await service.markReviewed({ headOid: "head-15", number: 15, repo: "acme" })).toEqual({
       kind: "error",
       message: "Repository must be owner/name",
     });
@@ -1466,7 +1466,7 @@ describe("markReviewed", () => {
     });
     await service.refreshReviewQueue();
 
-    await service.markReviewed({ repo: "acme/api", number: 15, headOid: "abc123" });
+    await service.markReviewed({ headOid: "abc123", number: 15, repo: "acme/api" });
 
     await vi.waitFor(() => expect(published).toHaveLength(2));
     expect(firstReviewRequest(published[1]).review).toBe("updated_since_review");
@@ -1483,7 +1483,7 @@ describe("markReviewed", () => {
     await service.refreshReviewQueue();
     marked = true;
 
-    await service.markReviewed({ repo: "acme/web", number: 3, headOid: "head-3" });
+    await service.markReviewed({ headOid: "head-3", number: 3, repo: "acme/web" });
 
     await vi.waitFor(() => expect(published).toHaveLength(2));
     expect(sections(published[1]).reviewed).toEqual([["acme/web", [3]]]);
@@ -1505,7 +1505,7 @@ describe("markReviewed", () => {
     });
 
     expect(
-      await service.markReviewed({ repo: "acme/api", number: 15, headOid: "head-15" }),
+      await service.markReviewed({ headOid: "head-15", number: 15, repo: "acme/api" }),
     ).toEqual({
       kind: "error",
       message: "disk full",
@@ -1519,7 +1519,7 @@ describe("markNeedsReview", () => {
     kv.entries.set(...mark("acme/api", 15, "head-15"));
     await service.refreshReviewQueue();
 
-    expect(await service.markNeedsReview({ repo: "Acme/API", number: 15 })).toEqual({ kind: "ok" });
+    expect(await service.markNeedsReview({ number: 15, repo: "Acme/API" })).toEqual({ kind: "ok" });
 
     await vi.waitFor(() => expect(published).toHaveLength(2));
     expect(firstReviewRequest(published[1]).review).toBe("needs_review");
@@ -1533,7 +1533,7 @@ describe("markNeedsReview", () => {
     kv.entries.set(...mark("acme/api", 15, "head-15"));
     await service.refreshReviewQueue();
 
-    await service.markNeedsReview({ repo: "acme/api", number: 15 });
+    await service.markNeedsReview({ number: 15, repo: "acme/api" });
 
     await vi.waitFor(() => expect(published).toHaveLength(2));
     expect(allPrs(published[1])).toEqual([]);
@@ -1550,7 +1550,7 @@ describe("markNeedsReview", () => {
       },
     });
 
-    expect(await service.markNeedsReview({ repo: "acme/api", number: 15 })).toEqual({
+    expect(await service.markNeedsReview({ number: 15, repo: "acme/api" })).toEqual({
       kind: "error",
       message: "disk full",
     });
@@ -1559,14 +1559,14 @@ describe("markNeedsReview", () => {
 
 describe("unseen PRs", () => {
   function seen(...keys: string[]) {
-    return ["review-seen", { v: 1, keys }] as const;
+    return ["review-seen", { keys, v: 1 }] as const;
   }
 
   it("reads a stored view from before unseen tracking as all seen", async () => {
     const { service, kv } = serviceWith();
     kv.entries.set(REVIEW_QUEUE_STORAGE_KEY, {
+      result: { kind: "ok", loadedAt: 1, needsReview: [], reviewed: [], truncated: false },
       v: 6,
-      result: { kind: "ok", needsReview: [], reviewed: [], truncated: false, loadedAt: 1 },
     });
 
     expect(await service.getReviewQueue()).toMatchObject({ hasUnseen: false });
@@ -1598,7 +1598,7 @@ describe("unseen PRs", () => {
     const { service, published } = serviceWith();
     await service.refreshReviewQueue();
 
-    expect(await service.markQueueSeen({ prs: [{ repo: "Acme/API", number: 15 }] })).toEqual({
+    expect(await service.markQueueSeen({ prs: [{ number: 15, repo: "Acme/API" }] })).toEqual({
       kind: "ok",
     });
 
@@ -1612,7 +1612,7 @@ describe("unseen PRs", () => {
     kv.entries.set(...seen("acme/api#15", "acme/api#16"));
 
     expect(viewOf(await service.refreshReviewQueue()).hasUnseen).toBe(false);
-    expect(kv.entries.get("review-seen")).toEqual({ v: 1, keys: ["acme/api#16"] });
+    expect(kv.entries.get("review-seen")).toEqual({ keys: ["acme/api#16"], v: 1 });
 
     prs = [queuePr("acme/api", 15), queuePr("acme/api", 16)];
     expect(viewOf(await service.refreshReviewQueue()).hasUnseen).toBe(true);
@@ -1624,7 +1624,7 @@ describe("unseen PRs", () => {
     kv.entries.set(...seen("acme/api#15", "acme/api#16"));
     await service.refreshReviewQueue();
 
-    await service.markQueueSeen({ prs: [{ repo: "acme/api", number: 15 }] });
+    await service.markQueueSeen({ prs: [{ number: 15, repo: "acme/api" }] });
     prs = [queuePr("acme/api", 15), queuePr("acme/api", 16)];
 
     expect(viewOf(await service.refreshReviewQueue()).hasUnseen).toBe(true);
@@ -1650,7 +1650,7 @@ describe("returned review threads", () => {
     delete stored.hasReturned;
     const prs = (stored.needsReview as { prs: { thread: Record<string, unknown> }[] }[])[0].prs;
     delete prs[0].thread.returned;
-    kv.entries.set(REVIEW_QUEUE_STORAGE_KEY, { v: 6, result: stored });
+    kv.entries.set(REVIEW_QUEUE_STORAGE_KEY, { result: stored, v: 6 });
 
     expect(returnedOf((await service.getReviewQueue()) as LoadedReviewQueue)).toEqual({
       row: null,
@@ -1824,8 +1824,8 @@ describe("linked thread status", () => {
 
     await vi.waitFor(() => expect(published).toHaveLength(3));
     expect(firstReviewRequest(published[2]).thread).toMatchObject({
-      status: "running",
       returned: null,
+      status: "running",
     });
   });
 

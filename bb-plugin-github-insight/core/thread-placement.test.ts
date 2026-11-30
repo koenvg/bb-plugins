@@ -8,42 +8,42 @@ import type { ReviewThread } from "./review-threads";
 import { commentHolders, openThreadCounts, placeThreads, visibleThreads } from "./thread-placement";
 
 const file: ReviewFile = {
+  patch: ["@@ -10,3 +10,4 @@", " keep", "-old", "+new", "+added", " tail"].join("\n"),
   path: "src/a.ts",
   previousPath: null,
   status: "modified",
-  patch: ["@@ -10,3 +10,4 @@", " keep", "-old", "+new", "+added", " tail"].join("\n"),
 };
 
 function thread(fields: Partial<ReviewThread>): ReviewThread {
   return {
-    id: "t1",
-    resolved: false,
-    outdated: false,
-    path: "src/a.ts",
-    line: 11,
-    originalLine: 11,
-    side: "RIGHT",
     comments: [],
     hasMoreComments: false,
+    id: "t1",
+    line: 11,
+    originalLine: 11,
+    outdated: false,
+    path: "src/a.ts",
+    resolved: false,
+    side: "RIGHT",
     ...fields,
   };
 }
 
 describe("placeThreads", () => {
   it("puts a RIGHT thread on the additions side of its line", () => {
-    const placement = placeThreads([file], [thread({ side: "RIGHT", line: 12 })]);
+    const placement = placeThreads([file], [thread({ line: 12, side: "RIGHT" })]);
 
     expect(placement.placed).toEqual([
-      { thread: expect.objectContaining({ id: "t1" }), side: "additions", lineNumber: 12 },
+      { lineNumber: 12, side: "additions", thread: expect.objectContaining({ id: "t1" }) },
     ]);
     expect(placement.outdated).toEqual([]);
   });
 
   it("puts a LEFT thread on the deletions side of its line", () => {
-    const placement = placeThreads([file], [thread({ side: "LEFT", line: 11 })]);
+    const placement = placeThreads([file], [thread({ line: 11, side: "LEFT" })]);
 
     expect(placement.placed).toEqual([
-      expect.objectContaining({ side: "deletions", lineNumber: 11 }),
+      expect.objectContaining({ lineNumber: 11, side: "deletions" }),
     ]);
   });
 
@@ -51,8 +51,8 @@ describe("placeThreads", () => {
     const placement = placeThreads(
       [file],
       [
-        thread({ id: "right", side: "RIGHT", line: 13 }),
-        thread({ id: "left", side: "LEFT", line: 12 }),
+        thread({ id: "right", line: 13, side: "RIGHT" }),
+        thread({ id: "left", line: 12, side: "LEFT" }),
       ],
     );
 
@@ -60,7 +60,7 @@ describe("placeThreads", () => {
   });
 
   it("moves a thread that GitHub marks outdated to outdated", () => {
-    const placement = placeThreads([file], [thread({ outdated: true, line: 11 })]);
+    const placement = placeThreads([file], [thread({ line: 11, outdated: true })]);
 
     expect(placement.placed).toEqual([]);
     expect(placement.outdated.map(({ id }) => id)).toEqual(["t1"]);
@@ -74,8 +74,8 @@ describe("placeThreads", () => {
     const placement = placeThreads(
       [file],
       [
-        thread({ id: "after", side: "RIGHT", line: 14 }),
-        thread({ id: "before", side: "LEFT", line: 9 }),
+        thread({ id: "after", line: 14, side: "RIGHT" }),
+        thread({ id: "before", line: 9, side: "LEFT" }),
       ],
     );
 
@@ -86,7 +86,7 @@ describe("placeThreads", () => {
     const deletionsOnly: ReviewFile = { ...file, patch: "@@ -20,2 +20,0 @@\n-a\n-b" };
 
     expect(
-      placeThreads([deletionsOnly], [thread({ side: "RIGHT", line: 21 })]).outdated,
+      placeThreads([deletionsOnly], [thread({ line: 21, side: "RIGHT" })]).outdated,
     ).toHaveLength(1);
   });
 
@@ -120,13 +120,13 @@ describe("placeThreads", () => {
 describe("openThreadCounts", () => {
   it("counts unresolved threads, and the unresolved outdated ones apart", () => {
     const counts = openThreadCounts({
-      placed: [
-        { thread: thread({ id: "open" }), side: "additions", lineNumber: 11 },
-        { thread: thread({ id: "resolved", resolved: true }), side: "additions", lineNumber: 11 },
-      ],
       outdated: [
         thread({ id: "outdated", outdated: true }),
         thread({ id: "gone", resolved: true }),
+      ],
+      placed: [
+        { lineNumber: 11, side: "additions", thread: thread({ id: "open" }) },
+        { lineNumber: 11, side: "additions", thread: thread({ id: "resolved", resolved: true }) },
       ],
     });
 

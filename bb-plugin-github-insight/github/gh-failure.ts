@@ -32,8 +32,8 @@ export function ghProcessError(error: unknown): GhProcessError {
   const code = "code" in fields ? fields.code : undefined;
   return {
     code: typeof code === "string" || typeof code === "number" ? code : undefined,
-    stderr: "stderr" in fields ? String(fields.stderr) : "",
     message: error instanceof Error ? error.message : String(error),
+    stderr: "stderr" in fields ? String(fields.stderr) : "",
   };
 }
 

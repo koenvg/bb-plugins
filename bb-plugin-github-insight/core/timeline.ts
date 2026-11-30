@@ -9,44 +9,44 @@ const loginSchema = z.object({ login: z.string() }).nullable();
 const lifecycleNode = <T extends string>(typename: T) =>
   z.object({
     __typename: z.literal(typename),
-    id: z.string(),
     actor: loginSchema,
     createdAt: z.string(),
+    id: z.string(),
   });
 
 const nodeSchema = z.discriminatedUnion("__typename", [
   z.object({
     __typename: z.literal("IssueComment"),
-    id: z.string(),
     author: actorSchema,
     body: z.string(),
     bodyHTML: z.string(),
     createdAt: z.string(),
+    id: z.string(),
     url: z.string(),
   }),
   z.object({
     __typename: z.literal("PullRequestReview"),
-    id: z.string(),
     author: actorSchema,
-    state: z.enum(["PENDING", "COMMENTED", "APPROVED", "CHANGES_REQUESTED", "DISMISSED"]),
     body: z.string(),
     bodyHTML: z.string(),
+    comments: z.object({
+      nodes: z.array(z.object({ id: z.string() })),
+      totalCount: z.number(),
+    }),
+    id: z.string(),
+    state: z.enum(["PENDING", "COMMENTED", "APPROVED", "CHANGES_REQUESTED", "DISMISSED"]),
     submittedAt: z.string().nullable(),
     url: z.string(),
-    comments: z.object({
-      totalCount: z.number(),
-      nodes: z.array(z.object({ id: z.string() })),
-    }),
   }),
   z.object({
     __typename: z.literal("PullRequestCommit"),
-    id: z.string(),
     commit: z.object({
-      oid: z.string(),
-      messageHeadline: z.string(),
-      committedDate: z.string(),
       author: z.object({ name: z.string().nullable(), user: loginSchema }).nullable(),
+      committedDate: z.string(),
+      messageHeadline: z.string(),
+      oid: z.string(),
     }),
+    id: z.string(),
   }),
   lifecycleNode("ReadyForReviewEvent"),
   lifecycleNode("ClosedEvent"),
@@ -56,45 +56,45 @@ const nodeSchema = z.discriminatedUnion("__typename", [
 
 const timelinePageSchema = z.object({
   data: z.object({
-    viewer: z.object({ login: z.string() }),
     repository: z.object({
       pullRequest: z.object({
-        id: z.string(),
+        author: loginSchema,
         body: z.string(),
         bodyHTML: z.string(),
-        author: loginSchema,
         createdAt: z.string(),
+        id: z.string(),
         locked: z.boolean(),
-        viewerCanUpdate: z.boolean(),
         timelineItems: z.object({
+          nodes: z.array(nodeSchema),
           pageInfo: z.object({
             hasPreviousPage: z.boolean(),
             startCursor: z.string().nullable(),
           }),
-          nodes: z.array(nodeSchema),
         }),
+        viewerCanUpdate: z.boolean(),
       }),
     }),
+    viewer: z.object({ login: z.string() }),
   }),
 });
 
 const reviewStateSchema = z.enum(["commented", "approved", "changes_requested", "dismissed"]);
 const lifecycleKindSchema = z.enum(["ready_for_review", "closed", "reopened", "merged"]);
 
-const eventBase = { id: z.string(), actor: z.string().nullable(), at: z.string() };
+const eventBase = { actor: z.string().nullable(), at: z.string(), id: z.string() };
 
 export const timelineEventSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("comment"), ...eventBase, body: z.string(), url: z.string() }),
   z.object({
     kind: z.literal("review"),
     ...eventBase,
-    state: reviewStateSchema,
     body: z.string(),
-    url: z.string(),
-    inlineCount: z.number(),
     inlineCommentIds: z.array(z.string()),
+    inlineCount: z.number(),
+    state: reviewStateSchema,
+    url: z.string(),
   }),
-  z.object({ kind: z.literal("commit"), ...eventBase, oid: z.string(), headline: z.string() }),
+  z.object({ kind: z.literal("commit"), ...eventBase, headline: z.string(), oid: z.string() }),
   ...lifecycleKindSchema.options.map((kind) => z.object({ kind: z.literal(kind), ...eventBase })),
 ]);
 
@@ -106,9 +106,9 @@ export type TimelineEntry =
   | { kind: "commits"; id: string; actor: string | null; at: string; commits: CommitEvent[] };
 
 export const prDescriptionSchema = z.object({
-  body: z.string(),
-  author: z.string().nullable(),
   at: z.string(),
+  author: z.string().nullable(),
+  body: z.string(),
 });
 export type PrDescription = z.infer<typeof prDescriptionSchema>;
 
@@ -126,21 +126,21 @@ export interface TimelinePage {
 type Node = z.infer<typeof nodeSchema>;
 
 const LIFECYCLE_KIND = {
-  ReadyForReviewEvent: "ready_for_review",
   ClosedEvent: "closed",
-  ReopenedEvent: "reopened",
   MergedEvent: "merged",
+  ReadyForReviewEvent: "ready_for_review",
+  ReopenedEvent: "reopened",
 } as const;
 
 function toEvent(node: Node, signMedia: SignMedia): TimelineEvent | null {
   switch (node.__typename) {
     case "IssueComment":
       return {
-        kind: "comment",
-        id: node.id,
         actor: node.author?.login ?? null,
         at: node.createdAt,
         body: signMedia(node.body, node.bodyHTML),
+        id: node.id,
+        kind: "comment",
         url: node.url,
       };
     case "PullRequestReview":
@@ -148,33 +148,33 @@ function toEvent(node: Node, signMedia: SignMedia): TimelineEvent | null {
         return null;
       }
       return {
-        kind: "review",
-        id: node.id,
         actor: node.author?.login ?? null,
         at: node.submittedAt,
-        state: reviewStateSchema.parse(node.state.toLowerCase()),
         body: signMedia(node.body, node.bodyHTML),
-        url: node.url,
-        inlineCount: node.comments.totalCount,
+        id: node.id,
         inlineCommentIds: node.comments.nodes.map(({ id }) => id),
+        inlineCount: node.comments.totalCount,
+        kind: "review",
+        state: reviewStateSchema.parse(node.state.toLowerCase()),
+        url: node.url,
       };
     case "PullRequestCommit": {
       const { author } = node.commit;
       return {
-        kind: "commit",
-        id: node.id,
         actor: author?.user?.login ?? author?.name ?? null,
         at: node.commit.committedDate,
-        oid: node.commit.oid,
         headline: node.commit.messageHeadline,
+        id: node.id,
+        kind: "commit",
+        oid: node.commit.oid,
       };
     }
     default:
       return {
-        kind: LIFECYCLE_KIND[node.__typename],
-        id: node.id,
         actor: node.actor?.login ?? null,
         at: node.createdAt,
+        id: node.id,
+        kind: LIFECYCLE_KIND[node.__typename],
       };
   }
 }
@@ -220,14 +220,11 @@ export function parseTimelinePage(response: unknown, signMedia: SignMedia): Time
   const { pullRequest } = repository;
   const { nodes, pageInfo } = pullRequest.timelineItems;
   return {
-    prNodeId: pullRequest.id,
     description: {
-      body: signMedia(pullRequest.body, pullRequest.bodyHTML),
-      author: pullRequest.author?.login ?? null,
       at: pullRequest.createdAt,
+      author: pullRequest.author?.login ?? null,
+      body: signMedia(pullRequest.body, pullRequest.bodyHTML),
     },
-    locked: pullRequest.locked,
-    viewerCanUpdate: pullRequest.viewerCanUpdate,
     events: nodes.flatMap((node) => {
       if (isMergeClose(node, nodes)) {
         return [];
@@ -235,10 +232,13 @@ export function parseTimelinePage(response: unknown, signMedia: SignMedia): Time
       const event = toEvent(node, signMedia);
       return event === null ? [] : [event];
     }),
+    locked: pullRequest.locked,
+    olderCursor: pageInfo.hasPreviousPage ? pageInfo.startCursor : null,
     othersComments: othersCommentsOf(nodes, viewer.login),
     ownPrRepliedAt:
       pullRequest.author?.login === viewer.login ? viewerRepliedAt(nodes, viewer.login) : null,
-    olderCursor: pageInfo.hasPreviousPage ? pageInfo.startCursor : null,
+    prNodeId: pullRequest.id,
+    viewerCanUpdate: pullRequest.viewerCanUpdate,
   };
 }
 
@@ -253,11 +253,11 @@ export function groupTimeline(events: readonly TimelineEvent[]): TimelineEntry[]
       last.at = event.at;
     } else {
       entries.push({
-        kind: "commits",
-        id: event.id,
         actor: event.actor,
         at: event.at,
         commits: [event],
+        id: event.id,
+        kind: "commits",
       });
     }
   }

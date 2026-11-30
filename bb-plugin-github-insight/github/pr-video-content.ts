@@ -5,10 +5,10 @@ import { readRepoFile } from "./repo-file";
 
 let activeReads = 0;
 const videoFailures = {
-  too_large: "Video exceeds the 8 MiB preview limit. Use a local player for larger files.",
   auth: "GitHub credentials on this host cannot read this video",
   missing: "Video not found at this revision",
   read: "Could not read video from GitHub. Retry or use a local player.",
+  too_large: "Video exceeds the 8 MiB preview limit. Use a local player for larger files.",
 } as const;
 export async function readPrVideo(file: RepoFile, signal: AbortSignal): Promise<VideoWireResult> {
   if (activeReads >= 2) {

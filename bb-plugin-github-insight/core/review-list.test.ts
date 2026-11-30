@@ -9,7 +9,7 @@ import { MAX_COMMENT_BODY_CHARS, parseReviewThreads } from "./review-threads";
 import { placeThreads } from "./thread-placement";
 
 const placement = placeThreads(parsePrFiles(prFiles), parseReviewThreads([reviewThreads]));
-const draft = { body: "Fixed", updatedAt: 1, source: "agent" as const };
+const draft = { body: "Fixed", source: "agent" as const, updatedAt: 1 };
 
 describe("reviewListEntries", () => {
   it("lists the unresolved threads with their line and outdated state", () => {
@@ -35,8 +35,8 @@ describe("reviewListEntries", () => {
 
     expect(first.comments[0]).toEqual({
       author: "a-bandziuk",
-      createdAt: "2026-09-18T14:31:50Z",
       body: expect.stringMatching(/^\S/),
+      createdAt: "2026-09-18T14:31:50Z",
       url: expect.stringMatching(/^https:\/\/github\.com\//),
     });
   });
@@ -49,8 +49,8 @@ describe("reviewListEntries", () => {
     };
     const entries = reviewListEntries(
       {
-        placed: [{ ...placed, thread: { ...placed.thread, comments: [longComment] } }],
         outdated: [],
+        placed: [{ ...placed, thread: { ...placed.thread, comments: [longComment] } }],
       },
       {},
     );
@@ -63,21 +63,21 @@ describe("reviewListEntries", () => {
 
 describe("formatReviewList", () => {
   const entry: ReviewListEntry = {
-    id: "PRRT_a",
-    path: "src/a.ts",
-    line: 12,
-    outdated: true,
-    hasDraft: true,
-    hasMoreComments: false,
     comments: [
       {
         author: "alice",
-        createdAt: "2026-09-18T14:34:40Z",
         body: "Rename this.\nPlease.",
+        createdAt: "2026-09-18T14:34:40Z",
         url: "u1",
       },
-      { author: "bob", createdAt: "2026-09-18T15:00:00Z", body: "Agreed.", url: "u2" },
+      { author: "bob", body: "Agreed.", createdAt: "2026-09-18T15:00:00Z", url: "u2" },
     ],
+    hasDraft: true,
+    hasMoreComments: false,
+    id: "PRRT_a",
+    line: 12,
+    outdated: true,
+    path: "src/a.ts",
   };
 
   it("prints each thread with its tags and indented comments", () => {
@@ -98,11 +98,11 @@ describe("formatReviewList", () => {
     const text = formatReviewList([
       {
         ...entry,
-        line: null,
-        outdated: false,
+        comments: [],
         hasDraft: false,
         hasMoreComments: true,
-        comments: [],
+        line: null,
+        outdated: false,
       },
     ]);
 
@@ -124,15 +124,15 @@ describe("formatReviewList", () => {
 
 describe("formatReviewDrafts", () => {
   const comment: ListedCommentDraft = {
-    id: "a1b2c3d4",
-    path: "src/a.ts",
-    side: "RIGHT",
-    line: 42,
-    startLine: null,
     body: "Null check missing.\nSee below.",
     commitOid: "abc123",
-    updatedAt: 1,
+    id: "a1b2c3d4",
+    line: 42,
+    path: "src/a.ts",
+    side: "RIGHT",
     source: "agent",
+    startLine: null,
+    updatedAt: 1,
   };
 
   it("prints nothing without drafts", () => {
@@ -142,15 +142,15 @@ describe("formatReviewDrafts", () => {
   it("prints each comment draft with its id, path, line or range, side, and body, then the summary", () => {
     const range = {
       ...comment,
+      body: "Why?",
       id: "e5f6a7b8",
+      line: 12,
       side: "LEFT" as const,
       startLine: 10,
-      line: 12,
-      body: "Why?",
     };
 
     expect(
-      formatReviewDrafts([comment, range], { body: "Looks good.", updatedAt: 1, source: "agent" }),
+      formatReviewDrafts([comment, range], { body: "Looks good.", source: "agent", updatedAt: 1 }),
     ).toBe(
       [
         "Comment drafts:",
@@ -168,7 +168,7 @@ describe("formatReviewDrafts", () => {
   });
 
   it("prints only the summary when there are no comment drafts", () => {
-    expect(formatReviewDrafts([], { body: "LGTM", updatedAt: 1, source: "user" })).toBe(
+    expect(formatReviewDrafts([], { body: "LGTM", source: "user", updatedAt: 1 })).toBe(
       "Summary draft:\n    LGTM\n",
     );
   });

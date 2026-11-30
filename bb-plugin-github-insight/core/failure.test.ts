@@ -9,9 +9,9 @@ function annotation(
 ): AnnotationNode {
   return {
     annotationLevel: level,
+    location: { start: { line } },
     message,
     path: "src/app.ts",
-    location: { start: { line } },
   };
 }
 
@@ -19,8 +19,8 @@ function detailsResponse(runs: Record<string, AnnotationNode[]>): unknown {
   return {
     data: {
       nodes: Object.entries(runs).map(([id, nodes]) => ({
-        id,
         annotations: { nodes },
+        id,
       })),
     },
   };
@@ -39,7 +39,7 @@ describe("parseFailureAnnotations", () => {
     );
 
     expect(annotations.get("CR_1")).toEqual([
-      { path: "src/app.ts", line: 12, message: "Process completed with exit code 1." },
+      { line: 12, message: "Process completed with exit code 1.", path: "src/app.ts" },
     ]);
   });
 
@@ -54,14 +54,14 @@ describe("checkFailure", () => {
   it("uses the first failure annotation when the check has no reason text", () => {
     const failure = checkFailure(
       ["", null],
-      [{ path: ".github", line: 1, message: "Process completed with exit code 1." }],
+      [{ line: 1, message: "Process completed with exit code 1.", path: ".github" }],
     );
 
     expect(failure.reason).toBe("Process completed with exit code 1.");
   });
 
   it("prefers the first reason text that is not blank", () => {
-    const annotations = [{ path: "a", line: 1, message: "annotation" }];
+    const annotations = [{ line: 1, message: "annotation", path: "a" }];
 
     expect(checkFailure(["3 tests failed", "s"], annotations).reason).toBe("3 tests failed");
     expect(checkFailure([" ", "Lint failed"], annotations).reason).toBe("Lint failed");
@@ -69,9 +69,9 @@ describe("checkFailure", () => {
 
   it("shows at most 5 annotations and gives the total", () => {
     const annotations = Array.from({ length: 7 }, (_, index) => ({
-      path: "src/app.ts",
       line: index + 1,
       message: `error ${index + 1}`,
+      path: "src/app.ts",
     }));
 
     const failure = checkFailure([null, null], annotations);

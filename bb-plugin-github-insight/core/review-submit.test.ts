@@ -3,50 +3,50 @@ import { submitRules } from "./review-submit";
 import type { SubmitRulesInput } from "./review-submit";
 
 const otherPr: SubmitRulesInput = {
-  viewerIsAuthor: false,
-  state: "OPEN",
   body: "Summary",
   commentCount: 0,
+  state: "OPEN",
+  viewerIsAuthor: false,
 };
 
 describe("submitRules", () => {
   it.each<[string, Partial<SubmitRulesInput>, Record<string, string | null>]>([
-    ["another person's PR", {}, { COMMENT: null, APPROVE: null, REQUEST_CHANGES: null }],
+    ["another person's PR", {}, { APPROVE: null, COMMENT: null, REQUEST_CHANGES: null }],
     ["the viewer's own PR", { viewerIsAuthor: true }, { COMMENT: null }],
     [
       "an empty body",
       { body: "" },
       {
-        COMMENT: "Add a summary or a comment",
         APPROVE: null,
+        COMMENT: "Add a summary or a comment",
         REQUEST_CHANGES: "Add a summary to request changes",
       },
     ],
     [
       "a blank body with 2 comment drafts",
       { body: "  \n", commentCount: 2 },
-      { COMMENT: null, APPROVE: null, REQUEST_CHANGES: "Add a summary to request changes" },
+      { APPROVE: null, COMMENT: null, REQUEST_CHANGES: "Add a summary to request changes" },
     ],
     [
       "an empty body on the viewer's own PR",
-      { viewerIsAuthor: true, body: "" },
+      { body: "", viewerIsAuthor: true },
       { COMMENT: "Add a summary or a comment" },
     ],
     [
       "a merged PR",
       { state: "MERGED" },
       {
-        COMMENT: "Pull request is merged",
         APPROVE: "Pull request is merged",
+        COMMENT: "Pull request is merged",
         REQUEST_CHANGES: "Pull request is merged",
       },
     ],
     [
       "a closed PR with an empty body",
-      { state: "CLOSED", body: "" },
+      { body: "", state: "CLOSED" },
       {
-        COMMENT: "Pull request is closed",
         APPROVE: "Pull request is closed",
+        COMMENT: "Pull request is closed",
         REQUEST_CHANGES: "Pull request is closed",
       },
     ],

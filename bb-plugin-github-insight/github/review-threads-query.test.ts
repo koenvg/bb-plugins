@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { reviewThreadsPageArgs } from "./review-threads-query";
 
-const pr = { owner: "collibra", repo: "frontend", number: 25259 };
+const pr = { number: 25259, owner: "collibra", repo: "frontend" };
 
 describe("reviewThreadsPageArgs", () => {
   it("passes the cursor only after the first page", () => {

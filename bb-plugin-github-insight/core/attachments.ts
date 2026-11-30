@@ -14,17 +14,17 @@ export interface AttachSpec {
 
 const IMAGE_TYPES = [
   {
-    type: "image/png",
     extension: ".png",
-    named: /\.png$/i,
     magic: [[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]],
+    named: /\.png$/i,
+    type: "image/png",
   },
-  { type: "image/jpeg", extension: ".jpg", named: /\.jpe?g$/i, magic: [[0xff, 0xd8, 0xff]] },
+  { extension: ".jpg", magic: [[0xff, 0xd8, 0xff]], named: /\.jpe?g$/i, type: "image/jpeg" },
   {
-    type: "image/gif",
     extension: ".gif",
-    named: /\.gif$/i,
     magic: [ascii("GIF87a"), ascii("GIF89a")],
+    named: /\.gif$/i,
+    type: "image/gif",
   },
 ] as const;
 
@@ -41,7 +41,7 @@ function ascii(text: string): number[] {
 export function parseAttachSpec(raw: string): AttachSpec {
   const hash = raw.indexOf("#");
   const path = hash === -1 ? raw : raw.slice(0, hash);
-  return { path, alt: hash === -1 ? stem(baseName(path)) : raw.slice(hash + 1) };
+  return { alt: hash === -1 ? stem(baseName(path)) : raw.slice(hash + 1), path };
 }
 
 export function imageContentType(bytes: Uint8Array): ImageContentType | null {

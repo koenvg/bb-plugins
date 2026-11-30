@@ -9,33 +9,33 @@ import { PANEL_PATH } from "./ui/pull-requests-routes";
 
 export default definePluginApp((app) => {
   app.slots.navPanel({
-    id: "pull-requests",
-    title: "Pull Requests",
-    icon: "GitPullRequest",
-    path: PANEL_PATH,
     component: PullRequestsPanel,
     experimental_useBadge: usePrSidebarBadge,
+    icon: "GitPullRequest",
+    id: "pull-requests",
+    path: PANEL_PATH,
+    title: "Pull Requests",
   });
-  app.slots.experimental_appOverlay({ id: "pr-rail-badge", component: PrRailBadge });
+  app.slots.experimental_appOverlay({ component: PrRailBadge, id: "pr-rail-badge" });
   app.slots.experimental_tab({
-    context: { kind: "thread" },
     availability: "action",
+    component: PrPanel,
+    context: { kind: "thread" },
     icon: "GitPullRequest",
     id: "pr",
-    title: "PR",
     layout: "flush",
-    component: PrPanel,
+    title: "PR",
   });
   app.composer.customize({
+    banners: [{ chrome: "bare", component: ComposerPrController, id: "pr-controller" }],
     id: "pr-insight",
     scopes: ["thread"],
-    banners: [{ id: "pr-controller", chrome: "bare", component: ComposerPrController }],
   });
   app.slots.experimental_threadContextSegment({
-    id: "pr-insight",
-    title: "GitHub Insight",
     group: "2_pullRequest",
+    id: "pr-insight",
     summary: ComposerBanner,
+    title: "GitHub Insight",
     useVisible: usePrSummaryVisible,
   });
   for (const command of GITHUB_COMMANDS) {

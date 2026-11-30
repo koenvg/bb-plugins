@@ -17,7 +17,7 @@ describe("updatePullRequestBranchArgs", () => {
   it.each(["MERGE", "REBASE"] as const)(
     "passes the PR id, head commit, and %s as raw GraphQL variables",
     (updateMethod) => {
-      const args = updatePullRequestBranchArgs({ pullRequestId, expectedHeadOid, updateMethod });
+      const args = updatePullRequestBranchArgs({ expectedHeadOid, pullRequestId, updateMethod });
 
       expect(args).toEqual([
         "api",
@@ -39,7 +39,7 @@ describe("updatePullRequestBranchArgs", () => {
 
 describe("enableAutoMergeArgs", () => {
   it("passes the PR id, method, and head commit as raw GraphQL variables", () => {
-    const args = enableAutoMergeArgs({ pullRequestId, mergeMethod: "SQUASH", expectedHeadOid });
+    const args = enableAutoMergeArgs({ expectedHeadOid, mergeMethod: "SQUASH", pullRequestId });
 
     expect(args).toEqual([
       "api",

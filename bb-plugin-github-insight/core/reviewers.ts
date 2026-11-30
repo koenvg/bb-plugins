@@ -17,16 +17,16 @@ export const reviewRequestNodeSchema = z.object({
 export type ReviewRequestNode = z.infer<typeof reviewRequestNodeSchema>;
 
 export const reviewNodeSchema = z.object({
-  state: z.enum(["APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED", "PENDING"]),
   author: loginActorSchema.nullable(),
+  state: z.enum(["APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED", "PENDING"]),
 });
 export type ReviewNode = z.infer<typeof reviewNodeSchema>;
 
 export const reviewerSchema = z.object({
-  name: z.string(),
-  kind: z.enum(["user", "team", "bot"]),
-  state: z.enum(["pending", "approved", "changes_requested", "commented", "dismissed"]),
   codeOwner: z.boolean(),
+  kind: z.enum(["user", "team", "bot"]),
+  name: z.string(),
+  state: z.enum(["pending", "approved", "changes_requested", "commented", "dismissed"]),
 });
 export type Reviewer = z.infer<typeof reviewerSchema>;
 
@@ -52,9 +52,9 @@ function requestedReviewer(request: ReviewRequestNode): Reviewer | null {
   }
   const identity =
     reviewer.__typename === "Team"
-      ? { name: reviewer.slug, kind: "team" as const }
-      : { name: reviewer.login, kind: actorKind(reviewer) };
-  return { ...identity, state: "pending", codeOwner: request.asCodeOwner };
+      ? { kind: "team" as const, name: reviewer.slug }
+      : { kind: actorKind(reviewer), name: reviewer.login };
+  return { ...identity, codeOwner: request.asCodeOwner, state: "pending" };
 }
 
 function reviewedReviewer(review: ReviewNode): Reviewer | null {
@@ -62,10 +62,10 @@ function reviewedReviewer(review: ReviewNode): Reviewer | null {
     return null;
   }
   return {
-    name: review.author.login,
-    kind: actorKind(review.author),
-    state: REVIEW_STATE[review.state],
     codeOwner: false,
+    kind: actorKind(review.author),
+    name: review.author.login,
+    state: REVIEW_STATE[review.state],
   };
 }
 

@@ -51,10 +51,10 @@ export function queueListOf(result: ReviewQueueResult): QueueListLoad {
 
 function listOf(view: ReviewQueueView, error: string | null): QueueList {
   return {
-    loadedAt: new Date(view.loadedAt).toISOString(),
-    truncated: view.truncated,
     error,
+    loadedAt: new Date(view.loadedAt).toISOString(),
     prs: [...entriesOf(view.needsReview, "needs_review"), ...entriesOf(view.reviewed, "reviewed")],
+    truncated: view.truncated,
   };
 }
 
@@ -64,14 +64,14 @@ function entriesOf(groups: QueueSection, section: Section): QueueListEntry[] {
 
 function entryOf(pr: LinkedQueuePr, section: Section): QueueListEntry {
   return {
+    author: pr.author,
     key: `${pr.repo}#${pr.number}`,
+    labels: pr.labels.map((label) => label.name),
+    marks: attentionReasons(pr).map((reason) => ATTENTION_TEXT[reason]),
+    section,
+    thread: pr.thread === null ? null : { id: pr.thread.id, status: agentStateOf(pr.thread) },
     title: pr.title,
     url: pr.url,
-    author: pr.author,
-    section,
-    marks: attentionReasons(pr).map((reason) => ATTENTION_TEXT[reason]),
-    labels: pr.labels.map((label) => label.name),
-    thread: pr.thread === null ? null : { id: pr.thread.id, status: agentStateOf(pr.thread) },
   };
 }
 

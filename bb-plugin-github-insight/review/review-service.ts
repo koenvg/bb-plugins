@@ -119,7 +119,7 @@ export type ReviewService = ReturnType<typeof createReviewService>;
 
 function prDataKey({ head, files, collected, imageBasis }: LoadedPr): string {
   const { threads, othersComments, complete } = collected;
-  return JSON.stringify({ head, files, threads, othersComments, complete, imageBasis });
+  return JSON.stringify({ complete, files, head, imageBasis, othersComments, threads });
 }
 
 function samePr(a: LoadedPr, b: LoadedPr): boolean {
@@ -164,7 +164,7 @@ export function createReviewService(deps: ReviewServiceDeps) {
       const { merge_base_commit } = z
         .object({ merge_base_commit: z.object({ sha: imageShaSchema }) })
         .parse(compared);
-      return { ...refs, mergeBaseSha: merge_base_commit.sha, hostId: target.hostId };
+      return { ...refs, hostId: target.hostId, mergeBaseSha: merge_base_commit.sha };
     } catch {
       return null;
     }
@@ -180,7 +180,7 @@ export function createReviewService(deps: ReviewServiceDeps) {
     ]);
     let refs = parseImageRefs(rawHead);
     if (refs === null || !hasPreviewFiles(files)) {
-      return { head: parsePrHead(rawHead), files, imageBasis: null };
+      return { files, head: parsePrHead(rawHead), imageBasis: null };
     }
     // Previews need files read strictly between two equal head reads, so they show the head's revisions.
     files = await readFiles();
@@ -202,7 +202,7 @@ export function createReviewService(deps: ReviewServiceDeps) {
       refs = nextRefs;
       files = await readFiles();
     }
-    return { head: parsePrHead(rawHead), files, imageBasis };
+    return { files, head: parsePrHead(rawHead), imageBasis };
   }
 
   async function readPr(target: PrTarget): Promise<LoadedPr> {
@@ -210,7 +210,7 @@ export function createReviewService(deps: ReviewServiceDeps) {
       readHeadAndFiles(target),
       collectReviewThreads((after) => deps.fetchReviewThreadsPage(target, after)),
     ]);
-    return { head, files, collected, imageBasis, hostId: target.hostId };
+    return { collected, files, head, hostId: target.hostId, imageBasis };
   }
 
   async function fetchPr(target: PrTarget): Promise<LoadedPr> {
@@ -264,7 +264,7 @@ export function createReviewService(deps: ReviewServiceDeps) {
       deps.drafts.comments(pr),
       deps.drafts.summary(pr),
     ]);
-    return { drafts, commentDrafts, summaryDraft };
+    return { commentDrafts, drafts, summaryDraft };
   }
 
   function signedThreads({ threads, bodyHtml }: CollectedReviewThreads): ReviewThread[] {
@@ -349,7 +349,7 @@ export function createReviewService(deps: ReviewServiceDeps) {
     const newIds = newCommentIds(collected.othersComments, markedAt, seen);
     return {
       allThreadsRead: collected.complete,
-      review: { head, files, imageBasis, threads, viewedMarks, newCommentIds: newIds, ...drafts },
+      review: { files, head, imageBasis, newCommentIds: newIds, threads, viewedMarks, ...drafts },
     };
   }
 
@@ -367,7 +367,7 @@ export function createReviewService(deps: ReviewServiceDeps) {
         loadedPr(target),
         deps.drafts.comments(target.ref),
       ]);
-      return { basis: { head, files, commentDrafts } };
+      return { basis: { commentDrafts, files, head } };
     });
   }
 
@@ -389,26 +389,26 @@ export function createReviewService(deps: ReviewServiceDeps) {
   ): Promise<CommentDraftCreation> {
     const placed = checkAnchor(basis.files, input.anchor);
     if (!placed.ok) {
-      return { kind: "error", reason: "anchor", message: placed.reason };
+      return { kind: "error", message: placed.reason, reason: "anchor" };
     }
     const oneCommit = checkOneCommit(basis.commentDrafts, basis.head.oid);
     if (!oneCommit.ok) {
-      return { kind: "error", reason: "commit", message: oneCommit.message };
+      return { kind: "error", message: oneCommit.message, reason: "commit" };
     }
     const body = input.source === "agent" ? await input.readBody() : "";
     if (input.source === "agent" && !hasText(body)) {
-      return { kind: "error", reason: "empty", message: "Comment is empty" };
+      return { kind: "error", message: "Comment is empty", reason: "empty" };
     }
     const draftId = deps.newDraftId();
     await deps.drafts.saveComment(pr, draftId, {
       ...input.anchor,
       body,
       commitOid: basis.head.oid,
-      updatedAt: deps.now(),
       source: input.source,
+      updatedAt: deps.now(),
     });
     deps.publishDrafts({ threadId });
-    return { kind: "created", draftId };
+    return { draftId, kind: "created" };
   }
 
   function loadTarget(threadId: string): Promise<TargetLoad> {
@@ -498,7 +498,7 @@ export function createReviewService(deps: ReviewServiceDeps) {
       return { kind: "error", message: "The selected review threads are resolved or gone" };
     }
     const delivery = await deps.sendMessage(threadId, buildAgentPrompt(threads));
-    return { kind: "sent", delivery, threadCount: threads.length };
+    return { delivery, kind: "sent", threadCount: threads.length };
   }
 
   function getPrContent(
@@ -554,7 +554,7 @@ export function createReviewService(deps: ReviewServiceDeps) {
       }
       const reader = kind === "video" ? deps.readPrVideo : deps.readPrImage;
       const result =
-        (await reader?.(target, { ...repo, sha, path: sidePath })) ??
+        (await reader?.(target, { ...repo, path: sidePath, sha })) ??
         imageError("read", "Preview reader unavailable");
       const current = loadedPrs.peek(prKey(target.ref))?.imageBasis;
       return current && imageBasisKey(current) === expectedBasisKey
@@ -566,24 +566,24 @@ export function createReviewService(deps: ReviewServiceDeps) {
   }
 
   return {
+    commentDraft,
+    createCommentDraft,
+    deleteCommentDraft,
+    editCommentDraft,
     getPrImage: (threadId: string, key: string, path: string, side: ImageSide) =>
       getPrContent("image", threadId, key, path, side),
     getPrVideo: (threadId: string, key: string, path: string, side: ImageSide) =>
       getPrContent("video", threadId, key, path, side),
     load,
-    loadForDisplay,
-    prefetch,
-    loadDrafts,
     loadBasis,
+    loadDrafts,
+    loadForDisplay,
     loadTarget,
+    markCommentsSeen,
+    prefetch,
     saveDraft,
-    createCommentDraft,
-    commentDraft,
-    editCommentDraft,
-    deleteCommentDraft,
     saveSummaryDraft,
     sendToAgent,
     updateViewed,
-    markCommentsSeen,
   };
 }

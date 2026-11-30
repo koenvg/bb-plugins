@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { timelinePageArgs } from "./timeline-query";
 
-const pr = { owner: "cli", repo: "cli", number: 9000 };
+const pr = { number: 9000, owner: "cli", repo: "cli" };
 
 describe("timelinePageArgs", () => {
   it("passes the cursor only for older pages", () => {

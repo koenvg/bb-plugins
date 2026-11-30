@@ -15,17 +15,17 @@ function team(combinedSlug: string) {
 function pr(number: number, requests: unknown[], updatedAt = "2026-10-20T10:00:00Z") {
   return {
     number,
-    updatedAt,
     repository: { nameWithOwner: "Collibra/Frontend" },
     timelineItems: { nodes: requests },
+    updatedAt,
   };
 }
 
 function page(nodes: unknown[], endCursor: string | null = null, login = "KoenVanGeert") {
   return {
     data: {
+      search: { nodes, pageInfo: { endCursor, hasNextPage: endCursor !== null } },
       viewer: { login },
-      search: { pageInfo: { hasNextPage: endCursor !== null, endCursor }, nodes },
     },
   };
 }
@@ -33,8 +33,8 @@ function page(nodes: unknown[], endCursor: string | null = null, login = "KoenVa
 describe("parseViewerTeams", () => {
   it("reads each team of every page as its lowercase org/slug", () => {
     const response = [
-      [{ slug: "AI-Governance", organization: { login: "Collibra" } }],
-      [{ slug: "engineering", organization: { login: "collibra" } }],
+      [{ organization: { login: "Collibra" }, slug: "AI-Governance" }],
+      [{ organization: { login: "collibra" }, slug: "engineering" }],
     ];
 
     expect(parseViewerTeams(response)).toEqual(
@@ -47,7 +47,7 @@ describe("parseTeamPrPage", () => {
   it("keeps a PR once requested from a team of the viewer, matching the slug in any case", () => {
     const parsed = parseTeamPrPage(page([pr(7, [team("Collibra/AI-Governance")])]), TEAMS);
 
-    expect(parsed.refs).toEqual([{ owner: "collibra", repo: "frontend", number: 7 }]);
+    expect(parsed.refs).toEqual([{ number: 7, owner: "collibra", repo: "frontend" }]);
   });
 
   it("keeps a PR once requested from the viewer in person", () => {
@@ -85,18 +85,18 @@ describe("parseTeamPrPage", () => {
 
 describe("scanTeamPrs", () => {
   const STARTED_AT = "2026-10-21T09:00:00.000Z";
-  const teams = [[{ slug: "ai-governance", organization: { login: "collibra" } }]];
+  const teams = [[{ organization: { login: "collibra" }, slug: "ai-governance" }]];
 
   function sourceOf(pages: (request: RepoSince & { after: string | null }) => unknown) {
     const requests: (RepoSince & { after: string | null })[] = [];
     return {
       requests,
       source: {
-        fetchViewerTeams: async () => teams,
         fetchPage: async (request: RepoSince & { after: string | null }) => {
           requests.push(request);
           return pages(request);
         },
+        fetchViewerTeams: async () => teams,
       },
     };
   }
@@ -116,8 +116,8 @@ describe("scanTeamPrs", () => {
     expect(requests.map(({ after }) => after)).toEqual([null, "c1"]);
     expect(scan).toEqual({
       refs: [
-        { owner: "collibra", repo: "frontend", number: 1 },
-        { owner: "collibra", repo: "frontend", number: 3 },
+        { number: 1, owner: "collibra", repo: "frontend" },
+        { number: 3, owner: "collibra", repo: "frontend" },
       ],
       scannedThrough: { "collibra/frontend": STARTED_AT },
     });

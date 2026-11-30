@@ -19,14 +19,14 @@ describe("reviewQueueBatchArgs first request", () => {
   it("asks for each tracked PR by repository and number in the same request", () => {
     expect(
       firstRequest([
-        { owner: "acme", repo: "api", number: 15 },
-        { owner: "acme", repo: "web", number: 3 },
+        { number: 15, owner: "acme", repo: "api" },
+        { number: 3, owner: "acme", repo: "web" },
       ]),
     ).toMatchSnapshot();
   });
 
   it("asks for comment and request activity on tracked PRs only", () => {
-    const query = queryOf(firstRequest([{ owner: "acme", repo: "api", number: 15 }]));
+    const query = queryOf(firstRequest([{ number: 15, owner: "acme", repo: "api" }]));
 
     expect(query).toContain("viewer { login }");
     expect(query).toContain("nodes { ...QueuePr }");
@@ -34,14 +34,14 @@ describe("reviewQueueBatchArgs first request", () => {
   });
 
   it("asks for the id of each PR comment and review, so a seen one stops counting", () => {
-    const query = queryOf(firstRequest([{ owner: "acme", repo: "api", number: 15 }]));
+    const query = queryOf(firstRequest([{ number: 15, owner: "acme", repo: "api" }]));
 
     expect(query).toContain("comments(last: 10) { nodes { id createdAt");
     expect(query).toMatch(/reviews\(last: 10\) \{\s+nodes \{ id submittedAt/);
   });
 
   it("passes the tracked repository names as variables, not inside the query", () => {
-    const args = firstRequest([{ owner: 'acme"', repo: "api", number: 15 }]);
+    const args = firstRequest([{ number: 15, owner: 'acme"', repo: "api" }]);
     const query = queryOf(args);
 
     expect(query).not.toContain("acme");
@@ -49,14 +49,14 @@ describe("reviewQueueBatchArgs first request", () => {
   });
 
   it("asks for at most 10 inline comments per review", () => {
-    const query = queryOf(firstRequest([{ owner: "acme", repo: "api", number: 15 }]));
+    const query = queryOf(firstRequest([{ number: 15, owner: "acme", repo: "api" }]));
 
     expect(query).toContain("comments(first: 10) { nodes { id createdAt publishedAt } }");
   });
 });
 
 function trackedRefs(count: number) {
-  return Array.from({ length: count }, (_, number) => ({ owner: "acme", repo: "api", number }));
+  return Array.from({ length: count }, (_, number) => ({ number, owner: "acme", repo: "api" }));
 }
 
 describe("reviewQueueBatchArgs", () => {

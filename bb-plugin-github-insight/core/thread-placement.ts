@@ -5,15 +5,15 @@ import { reviewThreadSchema } from "./review-threads";
 import type { ReviewThread } from "./review-threads";
 
 export const placedThreadSchema = z.object({
-  thread: reviewThreadSchema,
-  side: z.enum(["additions", "deletions"]),
   lineNumber: z.number(),
+  side: z.enum(["additions", "deletions"]),
+  thread: reviewThreadSchema,
 });
 export type PlacedThread = z.infer<typeof placedThreadSchema>;
 
 export const threadPlacementSchema = z.object({
-  placed: z.array(placedThreadSchema),
   outdated: z.array(reviewThreadSchema),
+  placed: z.array(placedThreadSchema),
 });
 export type ThreadPlacement = z.infer<typeof threadPlacementSchema>;
 
@@ -23,14 +23,14 @@ export function placeThreads(files: ReviewFile[], threads: ReviewThread[]): Thre
       file.patch === null ? [] : [[file.path, diffLines(file.patch)] as const],
     ),
   );
-  const placement: ThreadPlacement = { placed: [], outdated: [] };
+  const placement: ThreadPlacement = { outdated: [], placed: [] };
   for (const thread of threads) {
     const side = thread.side === "RIGHT" ? "additions" : "deletions";
     const lines = linesByPath.get(thread.path);
     if (thread.outdated || thread.line === null || !lines?.[side].has(thread.line)) {
       placement.outdated.push(thread);
     } else {
-      placement.placed.push({ thread, side, lineNumber: thread.line });
+      placement.placed.push({ lineNumber: thread.line, side, thread });
     }
   }
   return placement;
@@ -46,8 +46,8 @@ export function visibleThreads(
   }
   const shows = (thread: ReviewThread) => !thread.resolved || revealedThreadIds.has(thread.id);
   return {
-    placed: threads.placed.filter(({ thread }) => shows(thread)),
     outdated: threads.outdated.filter(shows),
+    placed: threads.placed.filter(({ thread }) => shows(thread)),
   };
 }
 
@@ -64,8 +64,8 @@ export function commentHolders(
   const placed = placement.placed.filter(({ thread }) => holds(thread));
   const outdated = placement.outdated.filter(holds);
   return {
-    threadIds: new Set([...placed.map(({ thread }) => thread.id), ...outdated.map(({ id }) => id)]),
     paths: new Set(placed.map(({ thread }) => thread.path)),
+    threadIds: new Set([...placed.map(({ thread }) => thread.id), ...outdated.map(({ id }) => id)]),
   };
 }
 
@@ -85,10 +85,10 @@ export function openThreads(placement: ThreadPlacement): OpenThread[] {
   return [
     ...placement.placed
       .filter(({ thread }) => !thread.resolved)
-      .map(({ thread, lineNumber }) => ({ thread, line: lineNumber, outdated: false })),
+      .map(({ thread, lineNumber }) => ({ line: lineNumber, outdated: false, thread })),
     ...placement.outdated
       .filter((thread) => !thread.resolved)
-      .map((thread) => ({ thread, line: thread.originalLine, outdated: true })),
+      .map((thread) => ({ line: thread.originalLine, outdated: true, thread })),
   ];
 }
 

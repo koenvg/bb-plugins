@@ -5,12 +5,12 @@ import type { PullRequestRef } from "../core/pr-ref";
 const PREFIX = "reviewed:";
 
 const markEntrySchema = z.object({
-  v: z.literal(1),
-  owner: z.string(),
-  repo: z.string(),
-  number: z.number(),
   headOid: z.string(),
   markedAt: z.number(),
+  number: z.number(),
+  owner: z.string(),
+  repo: z.string(),
+  v: z.literal(1),
 });
 
 export interface ReviewedMark {
@@ -27,7 +27,7 @@ function markOf(stored: unknown): ReviewedMark | null {
     return null;
   }
   const { owner, repo, number, headOid, markedAt } = entry.data;
-  return { ref: { owner, repo, number }, headOid, markedAt };
+  return { headOid, markedAt, ref: { number, owner, repo } };
 }
 
 function keyOf({ owner, repo, number }: PullRequestRef): string {
@@ -39,16 +39,6 @@ export function createReviewedMarks(
   now: () => number,
 ) {
   return {
-    save: (ref: PullRequestRef, headOid: string) =>
-      kv.set(keyOf(ref), {
-        v: 1,
-        owner: ref.owner.toLowerCase(),
-        repo: ref.repo.toLowerCase(),
-        number: ref.number,
-        headOid,
-        markedAt: now(),
-      }),
-
     delete: (ref: PullRequestRef) => kv.delete(keyOf(ref)),
 
     get: async (ref: PullRequestRef) => markOf(await kv.get(keyOf(ref))),
@@ -59,5 +49,15 @@ export function createReviewedMarks(
       );
       return marks.filter((mark) => mark !== null);
     },
+
+    save: (ref: PullRequestRef, headOid: string) =>
+      kv.set(keyOf(ref), {
+        headOid,
+        markedAt: now(),
+        number: ref.number,
+        owner: ref.owner.toLowerCase(),
+        repo: ref.repo.toLowerCase(),
+        v: 1,
+      }),
   };
 }

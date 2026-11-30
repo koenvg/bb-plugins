@@ -20,7 +20,7 @@ export async function countLocalCommitsAhead({
     const count = Number(
       await git(path, ["rev-list", "--count", `refs/remotes/origin/${branch}..HEAD`]),
     );
-    return Number.isInteger(count) ? { kind: "count", count } : { kind: "unknown" };
+    return Number.isInteger(count) ? { count, kind: "count" } : { kind: "unknown" };
   } catch {
     return { kind: "unknown" };
   }

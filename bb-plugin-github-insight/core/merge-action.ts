@@ -15,8 +15,8 @@ export type RunnableMergeAction = Extract<MergeAction, { kind: "enqueue" | "merg
 
 export const MERGE_METHOD_LABEL: Record<MergeMethod, string> = {
   MERGE: "Create merge commit",
-  SQUASH: "Squash and merge",
   REBASE: "Rebase and merge",
+  SQUASH: "Squash and merge",
 };
 
 export interface MergeActionInput {

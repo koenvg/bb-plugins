@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { fitPrFilesPage, prFilesPageArgs } from "./pr-files-query";
 
 function file(filename: string, patchBytes: number) {
-  return { filename, status: "modified", sha: "abc", patch: "+".repeat(patchBytes) };
+  return { filename, patch: "+".repeat(patchBytes), sha: "abc", status: "modified" };
 }
 
 describe("prFilesPageArgs", () => {
   it("asks for one page of 100 files", () => {
-    expect(prFilesPageArgs({ owner: "o", repo: "r", number: 7, page: 3 })).toEqual([
+    expect(prFilesPageArgs({ number: 7, owner: "o", page: 3, repo: "r" })).toEqual([
       "api",
       "repos/o/r/pulls/7/files?per_page=100&page=3",
     ]);
@@ -17,7 +17,7 @@ describe("prFilesPageArgs", () => {
 describe("fitPrFilesPage", () => {
   it("keeps only the fields the review reads", () => {
     expect(fitPrFilesPage([file("a.ts", 3)])).toEqual([
-      { filename: "a.ts", status: "modified", patch: "+++" },
+      { filename: "a.ts", patch: "+++", status: "modified" },
     ]);
   });
 

@@ -4,17 +4,17 @@ import { buildMergeAction } from "./merge-action";
 import type { MergeActionInput, MergeMethod } from "./merge-action";
 
 function only(method: MergeMethod): MergeActionInput["allowedMethods"] {
-  return { MERGE: false, SQUASH: false, REBASE: false, [method]: true };
+  return { MERGE: false, REBASE: false, SQUASH: false, [method]: true };
 }
 
 function input(overrides: Partial<MergeActionInput> = {}): MergeActionInput {
   return {
-    prState: "open",
+    allowedMethods: { MERGE: true, REBASE: true, SQUASH: true },
     blockers: [],
-    isMergeQueueEnabled: false,
-    isInMergeQueue: false,
     defaultMethod: "SQUASH",
-    allowedMethods: { MERGE: true, SQUASH: true, REBASE: true },
+    isInMergeQueue: false,
+    isMergeQueueEnabled: false,
+    prState: "open",
     ...overrides,
   };
 }
@@ -28,7 +28,7 @@ describe("buildMergeAction", () => {
     "merges with the default method %s when the repository allows it",
     (method) => {
       const action = buildMergeAction(
-        input({ defaultMethod: method, allowedMethods: only(method) }),
+        input({ allowedMethods: only(method), defaultMethod: method }),
       );
 
       expect(action).toEqual({ kind: "merge", method });
@@ -47,7 +47,7 @@ describe("buildMergeAction", () => {
 
   it("gives no action when the repository does not allow the default method", () => {
     const action = buildMergeAction(
-      input({ defaultMethod: "REBASE", allowedMethods: { ...only("MERGE"), SQUASH: true } }),
+      input({ allowedMethods: { ...only("MERGE"), SQUASH: true }, defaultMethod: "REBASE" }),
     );
 
     expect(action).toEqual({ kind: "none" });
@@ -59,7 +59,7 @@ describe("buildMergeAction", () => {
 
   it("enqueues even when the repository does not allow the default method", () => {
     const action = buildMergeAction(
-      input({ isMergeQueueEnabled: true, defaultMethod: "REBASE", allowedMethods: only("SQUASH") }),
+      input({ allowedMethods: only("SQUASH"), defaultMethod: "REBASE", isMergeQueueEnabled: true }),
     );
 
     expect(action).toEqual({ kind: "enqueue" });
@@ -68,7 +68,7 @@ describe("buildMergeAction", () => {
   it("gives no action for a PR with a blocker on a merge queue branch", () => {
     const blockers: Blocker[] = [{ code: "checks_failed", text: "1 check failed" }];
 
-    expect(buildMergeAction(input({ isMergeQueueEnabled: true, blockers }))).toEqual({
+    expect(buildMergeAction(input({ blockers, isMergeQueueEnabled: true }))).toEqual({
       kind: "none",
     });
   });
@@ -77,7 +77,7 @@ describe("buildMergeAction", () => {
     const blockers: Blocker[] = [{ code: "checks_running", text: "2 checks running" }];
 
     const action = buildMergeAction(
-      input({ isMergeQueueEnabled: true, isInMergeQueue: true, blockers }),
+      input({ blockers, isInMergeQueue: true, isMergeQueueEnabled: true }),
     );
 
     expect(action).toEqual({ kind: "queued" });
@@ -86,7 +86,7 @@ describe("buildMergeAction", () => {
   it.each(["merged", "closed"] as const)(
     "gives no action for a %s PR that was queued",
     (prState) => {
-      expect(buildMergeAction(input({ prState, isInMergeQueue: true }))).toEqual({ kind: "none" });
+      expect(buildMergeAction(input({ isInMergeQueue: true, prState }))).toEqual({ kind: "none" });
     },
   );
 });

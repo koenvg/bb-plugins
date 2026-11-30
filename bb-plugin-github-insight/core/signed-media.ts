@@ -36,7 +36,7 @@ function signedMediaOf(html: string): Map<string, SignedMedia> {
     const parsed = new URL(url);
     const assetId = parsed.pathname.match(ASSET_ID)?.[0];
     if (assetId !== undefined) {
-      media.set(assetId, { url, video: tag === "video", expiresAt: expiresAt(parsed) });
+      media.set(assetId, { expiresAt: expiresAt(parsed), url, video: tag === "video" });
     }
   }
   return media;

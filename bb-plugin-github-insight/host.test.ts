@@ -18,7 +18,7 @@ vi.mock("node:child_process", async () => {
 });
 
 vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-  github.requests.push({ url, body: init.body });
+  github.requests.push({ body: init.body, url });
   return github.failures.shift() ?? new Response(github.body);
 });
 
@@ -53,8 +53,8 @@ describe("fetchPrFiles", () => {
   it("returns less than the 8 MiB host output cap when the patches add up to more", async () => {
     const files = Array.from({ length: 100 }, (_, index) => ({
       filename: `src/file-${index}.ts`,
-      status: "modified",
       patch: "+".repeat(200 * 1024),
+      status: "modified",
     }));
     github.body = JSON.stringify(files);
     const context = { signal: new AbortController().signal } as Parameters<
@@ -62,7 +62,7 @@ describe("fetchPrFiles", () => {
     >[1];
 
     const result = await host.handlers.fetchPrFiles(
-      { owner: "o", repo: "r", number: 1, page: 1 },
+      { number: 1, owner: "o", page: 1, repo: "r" },
       context,
     );
 
@@ -73,10 +73,10 @@ describe("fetchPrFiles", () => {
 
 describe("fetchReviewQueue", () => {
   const queueResponse = JSON.stringify({
-    data: { viewer: { login: "me" }, reviewRequests: { issueCount: 0, nodes: [] } },
+    data: { reviewRequests: { issueCount: 0, nodes: [] }, viewer: { login: "me" } },
   });
   const tracked = (count: number) =>
-    Array.from({ length: count }, (_, number) => ({ owner: "acme", repo: "api", number }));
+    Array.from({ length: count }, (_, number) => ({ number, owner: "acme", repo: "api" }));
 
   beforeEach(() => {
     github.requests.length = 0;
@@ -100,8 +100,8 @@ describe("fetchReviewQueue", () => {
     github.failures.push(httpError(502));
 
     expect(await fetchReviewQueue(17)).toEqual({
-      ok: false,
       failure: { kind: "failed", message: "gh: HTTP 502" },
+      ok: false,
     });
   });
 
@@ -112,8 +112,8 @@ describe("fetchReviewQueue", () => {
     );
 
     expect(await fetchReviewQueue(9)).toMatchObject({
-      ok: false,
       failure: { kind: "rate_limited" },
+      ok: false,
     });
   });
 
@@ -122,15 +122,15 @@ describe("fetchReviewQueue", () => {
       Response.json(
         { message: "API rate limit exceeded for user ID 1." },
         {
-          status: 403,
           headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1790000000" },
+          status: 403,
         },
       ),
     );
 
     expect(await fetchReviewQueue(0)).toEqual({
-      ok: false,
       failure: { kind: "rate_limited", resetAt: 1_790_000_000_000 },
+      ok: false,
     });
     expect(github.requests).toHaveLength(1);
   });
@@ -138,7 +138,7 @@ describe("fetchReviewQueue", () => {
   it("retries a request once when GitHub times out", async () => {
     github.failures.push(httpError(504));
 
-    expect(await fetchReviewQueue(0)).toEqual({ ok: true, data: [JSON.parse(queueResponse)] });
+    expect(await fetchReviewQueue(0)).toEqual({ data: [JSON.parse(queueResponse)], ok: true });
     expect(github.requests).toHaveLength(2);
   });
 
@@ -146,8 +146,8 @@ describe("fetchReviewQueue", () => {
     github.failures.push(httpError(504), httpError(504));
 
     expect(await fetchReviewQueue(0)).toEqual({
-      ok: false,
       failure: { kind: "failed", message: "gh: HTTP 504" },
+      ok: false,
     });
     expect(github.requests).toHaveLength(2);
   });
@@ -171,13 +171,13 @@ describe("renderMarkdown", () => {
       context,
     );
 
-    expect(result).toEqual({ ok: true, html: github.body });
+    expect(result).toEqual({ html: github.body, ok: true });
     expect(github.requests).toHaveLength(1);
     expect(github.requests[0].url).toBe("https://api.github.com/markdown");
     expect(JSON.parse(String(github.requests[0].body))).toEqual({
-      text: "<img src=x>",
-      mode: "gfm",
       context: "octo/app",
+      mode: "gfm",
+      text: "<img src=x>",
     });
   });
 
@@ -186,6 +186,6 @@ describe("renderMarkdown", () => {
 
     expect(
       await host.handlers.renderMarkdown({ owner: "octo", repo: "app", text: "x" }, context),
-    ).toEqual({ ok: false, failure: { kind: "failed", message: "gh: HTTP 502" } });
+    ).toEqual({ failure: { kind: "failed", message: "gh: HTTP 502" }, ok: false });
   });
 });

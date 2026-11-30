@@ -3,9 +3,9 @@ import { enqueuePullRequestArgs, mergePullRequestArgs } from "./merge-mutations"
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const request = {
-  pullRequestId: "PR_kwDOHI7l-88AAAABEiddXg",
-  mergeMethod: "SQUASH",
   expectedHeadOid: "2c850077d3529aa67c8178c80d09517377124ea9",
+  mergeMethod: "SQUASH",
+  pullRequestId: "PR_kwDOHI7l-88AAAABEiddXg",
 } as const;
 
 describe("mergePullRequestArgs", () => {
@@ -40,8 +40,8 @@ describe("mergePullRequestArgs", () => {
 
 describe("enqueuePullRequestArgs", () => {
   const enqueue = {
-    pullRequestId: request.pullRequestId,
     expectedHeadOid: request.expectedHeadOid,
+    pullRequestId: request.pullRequestId,
   };
 
   it("passes the PR id and head commit as raw GraphQL variables", () => {

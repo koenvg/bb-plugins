@@ -11,36 +11,36 @@ import type {
 
 export function queuePr(overrides: Partial<LinkedQueuePr> = {}): LinkedQueuePr {
   return {
-    repo: "acme/api",
-    number: 15,
-    title: "Add rate limits",
-    author: "alice",
-    createdAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
-    updatedAt: new Date().toISOString(),
-    draft: false,
-    labels: [],
-    ci: "passed",
-    reviewDecision: "REVIEW_REQUIRED",
-    yourReview: null,
-    headRefName: "rate-limits",
-    headOid: "head-15",
-    url: "https://github.com/acme/api/pull/15",
-    state: "open",
-    closedAt: null,
     activity: null,
-    requested: true,
-    projectIds: ["prj_api", "prj_api_old"],
-    review: "needs_review",
+    author: "alice",
+    ci: "passed",
+    closedAt: null,
+    createdAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+    draft: false,
+    headOid: "head-15",
+    headRefName: "rate-limits",
+    labels: [],
     newActivity: [],
+    number: 15,
+    projectIds: ["prj_api", "prj_api_old"],
+    repo: "acme/api",
+    requested: true,
+    review: "needs_review",
+    reviewDecision: "REVIEW_REQUIRED",
+    state: "open",
     thread: null,
+    title: "Add rate limits",
+    updatedAt: new Date().toISOString(),
+    url: "https://github.com/acme/api/pull/15",
+    yourReview: null,
     ...overrides,
   };
 }
 
 export function section(prs: LinkedQueuePr[]): QueueSection {
   return [...new Set(prs.map((pr) => pr.repo))].map((repo) => ({
-    repo,
     prs: prs.filter((pr) => pr.repo === repo),
+    repo,
   }));
 }
 
@@ -48,20 +48,20 @@ const LOADED_AT = Date.parse("2026-10-02T09:30:00Z");
 
 export function view(prs: LinkedQueuePr[], truncated = false): ReviewQueueView {
   return {
+    hasReturned: false,
+    hasUnseen: false,
+    loadedAt: LOADED_AT,
     needsReview: section(prs.filter((pr) => !isReviewed(pr))),
     reviewed: section(prs.filter(isReviewed)),
     truncated,
-    loadedAt: LOADED_AT,
-    hasUnseen: false,
-    hasReturned: false,
   };
 }
 
 export const reviewThread = {
   id: "thr_review",
-  status: "running",
   isReviewThread: true,
   returned: null,
+  status: "running",
 } as const;
 
 export function ok(queueView: ReviewQueueView): LoadedReviewQueue {
@@ -69,32 +69,32 @@ export function ok(queueView: ReviewQueueView): LoadedReviewQueue {
 }
 
 export const unusedRpc = {
-  getInsight: () => ({ kind: "no_pr" as const }),
-  refresh: () => ({ kind: "no_pr" as const }),
-  getPrVideo: () => ({ kind: "error" as const, code: "read" as const, message: "unavailable" }),
-  getPrImage: () => ({ kind: "error" as const, code: "read" as const, message: "unavailable" }),
-  getPrBodyImage: () => ({ kind: "error" as const, code: "read" as const, message: "unavailable" }),
-  getReview: () => ({ kind: "no_pr" as const }),
-  getDrafts: () => ({ kind: "no_pr" as const }),
-  prefetchPr: () => ({}),
-  getTimeline: () => ({ kind: "no_pr" as const }),
   addPrComment: () => ({ kind: "error" as const, message: "unused" }),
-  sendToAgent: () => ({ kind: "error" as const, message: "unused" }),
-  reply: () => ({ kind: "post_failed" as const, message: "unused" }),
-  setResolved: () => ({ kind: "error" as const, message: "unused" }),
-  saveDraft: () => ({ kind: "error" as const, message: "unused" }),
-  discardDraft: () => ({ kind: "error" as const, message: "unused" }),
   createCommentDraft: () => ({ kind: "error" as const, message: "unused" }),
-  saveCommentDraft: () => ({ kind: "error" as const, message: "unused" }),
   deleteCommentDraft: () => ({ kind: "error" as const, message: "unused" }),
-  saveSummaryDraft: () => ({ kind: "error" as const, message: "unused" }),
-  updateViewed: () => ({ kind: "error" as const, message: "unused" }),
-  markCommentsSeen: () => ({ kind: "error" as const, message: "unused" }),
-  submitReview: () => ({ kind: "error" as const, message: "unused", url: null }),
-  runPrAction: () => ({ kind: "error" as const, message: "unused" }),
-  localCommitsAhead: () => ({ kind: "unknown" as const }),
+  discardDraft: () => ({ kind: "error" as const, message: "unused" }),
+  getDrafts: () => ({ kind: "no_pr" as const }),
+  getInsight: () => ({ kind: "no_pr" as const }),
+  getPrBodyImage: () => ({ code: "read" as const, kind: "error" as const, message: "unavailable" }),
+  getPrImage: () => ({ code: "read" as const, kind: "error" as const, message: "unavailable" }),
   getPrInsight: () => ({ kind: "no_pr" as const }),
+  getPrVideo: () => ({ code: "read" as const, kind: "error" as const, message: "unavailable" }),
+  getReview: () => ({ kind: "no_pr" as const }),
+  getTimeline: () => ({ kind: "no_pr" as const }),
+  localCommitsAhead: () => ({ kind: "unknown" as const }),
+  markCommentsSeen: () => ({ kind: "error" as const, message: "unused" }),
+  prefetchPr: () => ({}),
+  refresh: () => ({ kind: "no_pr" as const }),
   refreshPrInsight: () => ({ kind: "no_pr" as const }),
+  reply: () => ({ kind: "post_failed" as const, message: "unused" }),
+  runPrAction: () => ({ kind: "error" as const, message: "unused" }),
+  saveCommentDraft: () => ({ kind: "error" as const, message: "unused" }),
+  saveDraft: () => ({ kind: "error" as const, message: "unused" }),
+  saveSummaryDraft: () => ({ kind: "error" as const, message: "unused" }),
+  sendToAgent: () => ({ kind: "error" as const, message: "unused" }),
+  setResolved: () => ({ kind: "error" as const, message: "unused" }),
+  submitReview: () => ({ kind: "error" as const, message: "unused", url: null }),
+  updateViewed: () => ({ kind: "error" as const, message: "unused" }),
 };
 
 export type QueueHandler = () => ReviewQueueResult | Promise<ReviewQueueResult>;
@@ -115,7 +115,13 @@ export interface PanelRpc {
 export function panelRpc(getReviewQueue: QueueHandler, rpc: Partial<PanelRpc> = {}) {
   return {
     ...unusedRpc,
+    archiveReview: () => ({ kind: "ok" as const }),
+    getPrimaryHost: () => ({ hostId: "host-1" }),
     getReviewQueue,
+    markNeedsReview: () => ({ kind: "ok" as const }),
+    markQueueSeen: () => ({ kind: "ok" as const }),
+    markReviewed: () => ({ kind: "ok" as const }),
+    markThreadOpened: () => ({ kind: "ok" as const }),
     refreshReviewQueue: async () => {
       const result = await getReviewQueue();
       if (result.kind === "loading") {
@@ -124,12 +130,6 @@ export function panelRpc(getReviewQueue: QueueHandler, rpc: Partial<PanelRpc> = 
       return result;
     },
     startReview: () => ({ threadId: "thr_new" }),
-    getPrimaryHost: () => ({ hostId: "host-1" }),
-    archiveReview: () => ({ kind: "ok" as const }),
-    markReviewed: () => ({ kind: "ok" as const }),
-    markNeedsReview: () => ({ kind: "ok" as const }),
-    markQueueSeen: () => ({ kind: "ok" as const }),
-    markThreadOpened: () => ({ kind: "ok" as const }),
     ...rpc,
   };
 }

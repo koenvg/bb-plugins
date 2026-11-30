@@ -80,7 +80,7 @@ const HOST_RATE_LIMIT_MESSAGE = "gh pr view failed: GraphQL: API rate limit alre
 
 describe("getInsight", () => {
   it("reports no PR and makes no GitHub call for a thread without an environment", async () => {
-    const harness = await setup({ threads: [{ id: "thr_1", environmentId: null }] });
+    const harness = await setup({ threads: [{ environmentId: null, id: "thr_1" }] });
 
     const result = await harness.behavior.callRpc("getInsight", {
       threadId: "thr_1",
@@ -91,7 +91,7 @@ describe("getInsight", () => {
   });
 
   it("reports no PR and makes no GitHub call when bb links no PR", async () => {
-    const harness = await setup({ threads: [{ id: "thr_1", environmentId: "env_1" }] });
+    const harness = await setup({ threads: [{ environmentId: "env_1", id: "thr_1" }] });
 
     const result = await harness.behavior.callRpc("getInsight", {
       threadId: "thr_1",
@@ -106,9 +106,9 @@ describe("getInsight", () => {
     async (hasPreviousReading) => {
       const pullRequests: Record<string, PullRequestResult> = { env_1: linkedPr(25337) };
       const harness = await setup({
-        threads: [{ id: "thr_1", environmentId: "env_1" }],
-        pullRequests,
         host: pages(),
+        pullRequests,
+        threads: [{ environmentId: "env_1", id: "thr_1" }],
       });
       if (hasPreviousReading) {
         expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_1" })).toMatchObject({
@@ -119,8 +119,8 @@ describe("getInsight", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.advanceTimersByTime(60_000);
       pullRequests.env_1 = {
-        outcome: "unavailable",
         message: "gh pr view failed: no git remotes found",
+        outcome: "unavailable",
       };
 
       expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_1" })).toEqual({
@@ -132,9 +132,9 @@ describe("getInsight", () => {
       try {
         await settle();
         expect(metadataUpdates(harness).at(-1)).toEqual({
-          threadId: "thr_1",
           pluginId: "github-insight",
           remove: ["prSummary"],
+          threadId: "thr_1",
         });
         expect(harness.experimental_hostRpcCalls).toHaveLength(previousHostCalls);
       } finally {
@@ -146,9 +146,9 @@ describe("getInsight", () => {
 
   it("reads every contexts page and the failure details through the thread's host", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: pages(),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const result = await harness.behavior.callRpc("getInsight", {
@@ -157,31 +157,31 @@ describe("getInsight", () => {
 
     expect(harness.experimental_hostRpcCalls).toEqual([
       expect.objectContaining({
-        method: "fetchOverviewPage",
         hostId: "host-1",
-        input: { owner: "collibra", repo: "frontend", number: 25337, after: null },
+        input: { after: null, number: 25337, owner: "collibra", repo: "frontend" },
+        method: "fetchOverviewPage",
       }),
       expect.objectContaining({
-        input: { owner: "collibra", repo: "frontend", number: 25337, after: "MTAw" },
+        input: { after: "MTAw", number: 25337, owner: "collibra", repo: "frontend" },
       }),
       expect.objectContaining({
-        method: "fetchCheckRunDetails",
         hostId: "host-1",
         input: { ids: ["CR_kwDOHI7l-88AAAAZCnAPSQ", "CR_kwDOHI7l-88AAAAZCnoC7g"] },
+        method: "fetchCheckRunDetails",
       }),
     ]);
     expect(result).toMatchObject({
-      kind: "ok",
-      insight: { pr: { number: 25337, state: "open" } },
       error: null,
+      insight: { pr: { number: 25337, state: "open" } },
+      kind: "ok",
     });
   });
 
   it("reuses the last refresh instead of calling GitHub again", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: pages(),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
@@ -196,9 +196,9 @@ describe("getInsight", () => {
     [{ kind: "rate_limited", resetAt: null } as const, "rate limited"],
   ])("names the gh failure %j", async (failure, message) => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: () => failed(failure),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const result = await harness.behavior.callRpc("getInsight", {
@@ -210,8 +210,8 @@ describe("getInsight", () => {
 
   it("reports an error when bb cannot read the PR", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: { outcome: "unavailable", message: "gh not found" } },
+      pullRequests: { env_1: { message: "gh not found", outcome: "unavailable" } },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const result = await harness.behavior.callRpc("getInsight", {
@@ -225,17 +225,17 @@ describe("getInsight", () => {
 
 describe("getInsight after a rate-limited PR lookup", () => {
   it("shows the last PR data with the rate limited error", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-12T10:00:00Z") });
+    vi.useFakeTimers({ now: new Date("2026-10-12T10:00:00Z"), toFake: ["Date"] });
     const pullRequests: Record<string, PullRequestResult> = { env_1: linkedPr(25337) };
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests,
       host: (call) => (call.method === "readRateLimitReset" ? { resetAt: null } : pages()(call)),
+      pullRequests,
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     const good = (await harness.behavior.callRpc("getInsight", { threadId: "thr_1" })) as object;
 
     vi.advanceTimersByTime(60_000);
-    pullRequests.env_1 = { outcome: "unavailable", message: HOST_RATE_LIMIT_MESSAGE };
+    pullRequests.env_1 = { message: HOST_RATE_LIMIT_MESSAGE, outcome: "unavailable" };
 
     expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_1" })).toEqual({
       ...good,
@@ -245,15 +245,15 @@ describe("getInsight after a rate-limited PR lookup", () => {
 
   it("shows rate limited for a thread whose PR was never looked up", async () => {
     const harness = await setup({
-      threads: [
-        { id: "thr_1", environmentId: "env_1" },
-        { id: "thr_2", environmentId: "env_2" },
-      ],
+      host: () => ({ resetAt: null }),
       pullRequests: {
-        env_1: { outcome: "unavailable", message: HOST_RATE_LIMIT_MESSAGE },
+        env_1: { message: HOST_RATE_LIMIT_MESSAGE, outcome: "unavailable" },
         env_2: linkedPr(25337),
       },
-      host: () => ({ resetAt: null }),
+      threads: [
+        { environmentId: "env_1", id: "thr_1" },
+        { environmentId: "env_2", id: "thr_2" },
+      ],
     });
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
 
@@ -268,9 +268,9 @@ describe("refresh", () => {
   it("calls GitHub again at once and returns the new data", async () => {
     let first: unknown = pageOne;
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: (call) => pages(first)(call),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
     first = withPrState("MERGED");
@@ -279,18 +279,18 @@ describe("refresh", () => {
 
     expect(overviewRefreshes(harness)).toHaveLength(2);
     expect(result).toMatchObject({
-      kind: "ok",
       insight: { pr: { state: "merged" } },
+      kind: "ok",
     });
   });
 
   it("keeps the last good data with its time when a refresh fails", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-09-24T10:00:00Z") });
+    vi.useFakeTimers({ now: new Date("2026-09-24T10:00:00Z"), toFake: ["Date"] });
     let host: (call: HostCall) => unknown = pages();
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: (call) => host(call),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
     vi.setSystemTime(new Date("2026-09-24T10:05:00Z"));
@@ -299,18 +299,18 @@ describe("refresh", () => {
     const result = await harness.behavior.callRpc("refresh", { threadId: "thr_1" });
 
     expect(result).toMatchObject({
-      kind: "ok",
-      insight: { pr: { number: 25337 } },
-      refreshedAt: Date.parse("2026-09-24T10:00:00Z"),
       error: "gh not logged in",
+      insight: { pr: { number: 25337 } },
+      kind: "ok",
+      refreshedAt: Date.parse("2026-09-24T10:00:00Z"),
     });
   });
 
   it("does not tell open tabs when a refresh finds the same data", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: pages(),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("refresh", { threadId: "thr_1" });
 
@@ -321,17 +321,17 @@ describe("refresh", () => {
 });
 
 describe("getPrInsight", () => {
-  const REF = { owner: "collibra", repo: "frontend", number: 25337 };
+  const REF = { number: 25337, owner: "collibra", repo: "frontend" };
 
   it("reads a PR without a thread through the primary host", async () => {
-    const harness = await setup({ threads: [], primaryHostId: "host-7", host: pages() });
+    const harness = await setup({ host: pages(), primaryHostId: "host-7", threads: [] });
 
     const result = await harness.behavior.callRpc("getPrInsight", REF);
 
     expect(result).toMatchObject({
-      kind: "ok",
-      insight: { pr: { number: 25337, state: "open" } },
       error: null,
+      insight: { pr: { number: 25337, state: "open" } },
+      kind: "ok",
     });
     expect(overviewRefreshes(harness)).toEqual([
       expect.objectContaining({ hostId: "host-7", input: { ...REF, after: null } }),
@@ -339,7 +339,7 @@ describe("getPrInsight", () => {
   });
 
   it("writes no thread summary for a PR without a thread", async () => {
-    const harness = await setup({ threads: [], host: pages() });
+    const harness = await setup({ host: pages(), threads: [] });
 
     await harness.behavior.callRpc("getPrInsight", REF);
 
@@ -348,9 +348,9 @@ describe("getPrInsight", () => {
 
   it("serves the reading a thread already made", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: pages(),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     const fromThread = await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
 
@@ -362,9 +362,9 @@ describe("getPrInsight", () => {
 
   it("gives a thread the reading the PR request made", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: pages(),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     const fromRef = await harness.behavior.callRpc("getPrInsight", REF);
 
@@ -375,29 +375,29 @@ describe("getPrInsight", () => {
   });
 
   it("serves a stored reading and reads GitHub again in the background", async () => {
-    const harness = await setup({ threads: [], host: pages() });
+    const harness = await setup({ host: pages(), threads: [] });
     await harness.behavior.callRpc("getPrInsight", REF);
     const stored = await harness.kv.get("insight:collibra/frontend#25337");
     const restarted = await setup({
-      threads: [],
       host: pages(withPrState("MERGED")),
       kv: { "insight:collibra/frontend#25337": stored },
+      threads: [],
     });
 
     const result = await restarted.behavior.callRpc("getPrInsight", REF);
     await settle();
 
-    expect(result).toMatchObject({ kind: "ok", insight: { pr: { state: "open" } } });
+    expect(result).toMatchObject({ insight: { pr: { state: "open" } }, kind: "ok" });
     expect(await restarted.behavior.callRpc("getPrInsight", REF)).toMatchObject({
-      kind: "ok",
       insight: { pr: { state: "merged" } },
+      kind: "ok",
     });
   });
 
   it("reads GitHub again in the background once the reading is a minute old", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-12T10:00:00Z") });
+    vi.useFakeTimers({ now: new Date("2026-10-12T10:00:00Z"), toFake: ["Date"] });
     let first: unknown = pageOne;
-    const harness = await setup({ threads: [], host: (call) => pages(first)(call) });
+    const harness = await setup({ host: (call) => pages(first)(call), threads: [] });
     await harness.behavior.callRpc("getPrInsight", REF);
     first = withPrState("MERGED");
 
@@ -408,16 +408,16 @@ describe("getPrInsight", () => {
     const stale = await harness.behavior.callRpc("getPrInsight", REF);
     await settle();
 
-    expect(stale).toMatchObject({ kind: "ok", insight: { pr: { state: "open" } } });
+    expect(stale).toMatchObject({ insight: { pr: { state: "open" } }, kind: "ok" });
     expect(overviewRefreshes(harness)).toHaveLength(2);
     expect(harness.realtimeSignals.at(-1)).toEqual({
       channel: "insight.updated",
-      payload: { threadIds: [], prKeys: ["collibra/frontend#25337"] },
+      payload: { prKeys: ["collibra/frontend#25337"], threadIds: [] },
     });
   });
 
   it("reports an error and calls GitHub not at all without a primary host", async () => {
-    const harness = await setup({ threads: [], primaryHostId: null, host: pages() });
+    const harness = await setup({ host: pages(), primaryHostId: null, threads: [] });
 
     expect(await harness.behavior.callRpc("getPrInsight", REF)).toEqual({
       kind: "error",
@@ -428,9 +428,9 @@ describe("getPrInsight", () => {
 
   it("makes no GitHub call while rate limited", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25338) },
       host: () => failed({ kind: "rate_limited", resetAt: null }),
+      pullRequests: { env_1: linkedPr(25338) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
     const callsBefore = harness.experimental_hostRpcCalls.length;
@@ -444,37 +444,37 @@ describe("getPrInsight", () => {
 
   it("calls GitHub again at once on refresh", async () => {
     let first: unknown = pageOne;
-    const harness = await setup({ threads: [], host: (call) => pages(first)(call) });
+    const harness = await setup({ host: (call) => pages(first)(call), threads: [] });
     await harness.behavior.callRpc("getPrInsight", REF);
     first = withPrState("MERGED");
 
     const result = await harness.behavior.callRpc("refreshPrInsight", REF);
 
     expect(overviewRefreshes(harness)).toHaveLength(2);
-    expect(result).toMatchObject({ kind: "ok", insight: { pr: { state: "merged" } } });
+    expect(result).toMatchObject({ insight: { pr: { state: "merged" } }, kind: "ok" });
   });
 
   it("refreshes the summary of a thread on the same PR", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: pages(),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
 
     await harness.behavior.callRpc("refreshPrInsight", REF);
 
     expect(harness.realtimeSignals.at(-1)?.payload).toEqual({
-      threadIds: ["thr_1"],
       prKeys: ["collibra/frontend#25337"],
+      threadIds: ["thr_1"],
     });
   });
 
   it("keeps the stored reading of a thread PR when the poller prunes", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: pages(),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("getPrInsight", REF);
     await harness.behavior.callRpc("getPrInsight", { ...REF, number: 25338 });
@@ -507,32 +507,32 @@ describe("insight snapshot", () => {
 
   async function storedReading(first: unknown = pageOne) {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: pages(first),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
     return harness.kv.get(KEY);
   }
 
   it("stores the last good reading of the PR", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-09-24T10:00:00Z") });
+    vi.useFakeTimers({ now: new Date("2026-09-24T10:00:00Z"), toFake: ["Date"] });
 
     expect(await storedReading()).toMatchObject({
-      v: 1,
-      refreshedAt: Date.parse("2026-09-24T10:00:00Z"),
       reading: {
         insight: { pr: { number: 25337 } },
         pullRequestId: "PR_kwDOHI7l-88AAAABEiddXg",
       },
+      refreshedAt: Date.parse("2026-09-24T10:00:00Z"),
+      v: 1,
     });
   });
 
   it("does not store again when a refresh finds the same data", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: pages(),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
     const stored = (await harness.kv.get(KEY)) as Record<string, unknown>;
@@ -545,9 +545,9 @@ describe("insight snapshot", () => {
 
   it("does not store a failed first read", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: () => failed({ kind: "gh_logged_out" }),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
@@ -558,29 +558,29 @@ describe("insight snapshot", () => {
   it("returns the stored reading after a restart without waiting for GitHub", async () => {
     const stored = await storedReading(withTitle("Stored title"));
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: () => new Promise(() => {}),
       kv: { [KEY]: stored },
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const result = await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
 
     expect(result).toMatchObject({
-      kind: "ok",
-      insight: { pr: { title: "Stored title" } },
-      refreshedAt: (stored as { refreshedAt: number }).refreshedAt,
       error: null,
+      insight: { pr: { title: "Stored title" } },
+      kind: "ok",
+      refreshedAt: (stored as { refreshedAt: number }).refreshedAt,
     });
   });
 
   it("refreshes a stored reading in the background and tells open tabs", async () => {
     const stored = await storedReading(withTitle("Stored title"));
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: pages(),
       kv: { [KEY]: stored },
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
@@ -590,20 +590,20 @@ describe("insight snapshot", () => {
     expect(harness.realtimeSignals).toHaveLength(1);
     const result = await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
     expect(result).toMatchObject({
-      kind: "ok",
       insight: { pr: { title: pageOne.data.repository.pullRequest.title } },
+      kind: "ok",
     });
   });
 
   it("tells open tabs and stores the new time when the background refresh finds the same data", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-09-24T10:00:00Z") });
+    vi.useFakeTimers({ now: new Date("2026-09-24T10:00:00Z"), toFake: ["Date"] });
     const stored = await storedReading();
     vi.setSystemTime(new Date("2026-09-24T13:00:00Z"));
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: pages(),
       kv: { [KEY]: stored },
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
@@ -617,23 +617,23 @@ describe("insight snapshot", () => {
 
   it("calls GitHub when the stored value has an unknown version", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: pages(),
       kv: { [KEY]: { v: 0 } },
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const result = await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
 
-    expect(result).toMatchObject({ kind: "ok", insight: { pr: { number: 25337 } } });
+    expect(result).toMatchObject({ insight: { pr: { number: 25337 } }, kind: "ok" });
     expect(overviewRefreshes(harness)).toHaveLength(1);
   });
 
   it("returns no PR instead of a stored reading when bb links no PR", async () => {
     const stored = await storedReading();
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
       kv: { [KEY]: stored },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_1" })).toEqual({
@@ -645,10 +645,10 @@ describe("insight snapshot", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const stored = await storedReading();
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: pages(),
       kv: { [KEY]: stored, "insight:o/r#1": stored },
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const run = harness.behavior.runService("pr-poller");
@@ -662,9 +662,9 @@ describe("insight snapshot", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const stored = await storedReading();
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: { outcome: "unavailable", message: "gh not found" } },
       kv: { [KEY]: stored },
+      pullRequests: { env_1: { message: "gh not found", outcome: "unavailable" } },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const run = harness.behavior.runService("pr-poller");
@@ -678,8 +678,8 @@ describe("insight snapshot", () => {
 describe("pr-poller", () => {
   beforeEach(() => {
     vi.useFakeTimers({
-      toFake: ["setTimeout", "clearTimeout", "Date"],
       now: new Date("2026-09-24T10:00:00Z"),
+      toFake: ["setTimeout", "clearTimeout", "Date"],
     });
   });
 
@@ -690,9 +690,9 @@ describe("pr-poller", () => {
 
   it("refreshes an open PR every 60 seconds", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: pages(),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const run = harness.behavior.runService("pr-poller");
@@ -714,11 +714,6 @@ describe("pr-poller", () => {
       let unavailable = true;
       const pullRequests = { env_1: linkedPr(25337), env_2: linkedPr(25338) };
       const harness = await setup({
-        threads: [
-          { id: "thr_1", environmentId: "env_1" },
-          { id: "thr_2", environmentId: "env_2" },
-        ],
-        pullRequests,
         host: (call) => {
           if (call.method !== "fetchOverviewPage") {
             return pages()(call);
@@ -732,13 +727,18 @@ describe("pr-poller", () => {
                 pullRequest: {
                   ...pageOne.data.repository.pullRequest,
                   number,
-                  url: `https://github.com/collibra/frontend/pull/${number}`,
                   state,
+                  url: `https://github.com/collibra/frontend/pull/${number}`,
                 },
               },
             },
           })(call);
         },
+        pullRequests,
+        threads: [
+          { environmentId: "env_1", id: "thr_1" },
+          { environmentId: "env_2", id: "thr_2" },
+        ],
       });
       await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
       await harness.behavior.callRpc("getInsight", { threadId: "thr_2" });
@@ -750,7 +750,7 @@ describe("pr-poller", () => {
         reading: { insight: { pr: { number: 25338, state: "open" } } },
       });
       expect(unresolvedSummary).toMatchObject({
-        set: { prSummary: { pr: { number: 25338, state: "open" }, error: null } },
+        set: { prSummary: { error: null, pr: { number: 25338, state: "open" } } },
       });
       await harness.kv.set("insight:orphan/repo#1", unresolvedReading);
       const read = (environmentId: string) => {
@@ -782,24 +782,24 @@ describe("pr-poller", () => {
         await settle();
         expect.soft(metadataUpdates(harness).slice(updatesBefore)).toEqual([
           {
-            threadId: "thr_1",
             pluginId: "github-insight",
             set: {
               prSummary: expect.objectContaining({
+                error: null,
                 pr: {
                   number: 25337,
-                  url: "https://github.com/collibra/frontend/pull/25337",
                   state: "merged",
+                  url: "https://github.com/collibra/frontend/pull/25337",
                 },
-                error: null,
               }),
             },
+            threadId: "thr_1",
           },
         ]);
         expect.soft(harness.realtimeSignals.slice(signalsBefore)).toEqual([
           {
             channel: "insight.updated",
-            payload: { threadIds: ["thr_1"], prKeys: ["collibra/frontend#25337"] },
+            payload: { prKeys: ["collibra/frontend#25337"], threadIds: ["thr_1"] },
           },
         ]);
         expect(await harness.kv.get("insight:collibra/frontend#25338")).toEqual(unresolvedReading);
@@ -815,8 +815,8 @@ describe("pr-poller", () => {
         unavailable = false;
         await advance(60_000);
         expect(metadataUpdates(harness).at(-1)).toMatchObject({
+          set: { prSummary: { error: null, pr: { number: 25338, state: "merged" } } },
           threadId: "thr_2",
-          set: { prSummary: { pr: { number: 25338, state: "merged" }, error: null } },
         });
         expect(await harness.kv.get("insight:collibra/frontend#25338")).toMatchObject({
           reading: { insight: { pr: { number: 25338, state: "merged" } } },
@@ -834,9 +834,9 @@ describe("pr-poller", () => {
 
   it("refreshes the PR of a hidden thread", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1", visibility: "hidden" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: pages(),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1", visibility: "hidden" }],
     });
 
     const run = harness.behavior.runService("pr-poller");
@@ -848,12 +848,12 @@ describe("pr-poller", () => {
 
   it("tells open tabs of every thread on the PR that the data changed", async () => {
     const harness = await setup({
-      threads: [
-        { id: "thr_1", environmentId: "env_1" },
-        { id: "thr_2", environmentId: "env_2" },
-      ],
-      pullRequests: { env_1: linkedPr(25337), env_2: linkedPr(25337) },
       host: pages(),
+      pullRequests: { env_1: linkedPr(25337), env_2: linkedPr(25337) },
+      threads: [
+        { environmentId: "env_1", id: "thr_1" },
+        { environmentId: "env_2", id: "thr_2" },
+      ],
     });
     const run = harness.behavior.runService("pr-poller");
     await settle();
@@ -861,7 +861,7 @@ describe("pr-poller", () => {
     expect(harness.realtimeSignals).toEqual([
       {
         channel: "insight.updated",
-        payload: { threadIds: ["thr_1", "thr_2"], prKeys: ["collibra/frontend#25337"] },
+        payload: { prKeys: ["collibra/frontend#25337"], threadIds: ["thr_1", "thr_2"] },
       },
     ]);
     run.controller.abort();
@@ -869,14 +869,14 @@ describe("pr-poller", () => {
 
   it("refreshes a PR once when several threads share it", async () => {
     const harness = await setup({
-      threads: [
-        { id: "thr_1", environmentId: "env_1" },
-        { id: "thr_2", environmentId: "env_1" },
-        { id: "thr_3", environmentId: "env_2" },
-        { id: "thr_4", environmentId: null },
-      ],
-      pullRequests: { env_1: linkedPr(25337), env_2: linkedPr(25337) },
       host: pages(),
+      pullRequests: { env_1: linkedPr(25337), env_2: linkedPr(25337) },
+      threads: [
+        { environmentId: "env_1", id: "thr_1" },
+        { environmentId: "env_1", id: "thr_2" },
+        { environmentId: "env_2", id: "thr_3" },
+        { environmentId: null, id: "thr_4" },
+      ],
     });
 
     const run = harness.behavior.runService("pr-poller");
@@ -889,14 +889,10 @@ describe("pr-poller", () => {
   it("runs at most 4 refreshes at the same time", async () => {
     const pending: (() => void)[] = [];
     const threads = [1, 2, 3, 4, 5, 6].map((index) => ({
-      id: `thr_${index}`,
       environmentId: `env_${index}`,
+      id: `thr_${index}`,
     }));
     const harness = await setup({
-      threads,
-      pullRequests: Object.fromEntries(
-        threads.map((thread, index) => [thread.environmentId, linkedPr(index + 1)]),
-      ),
       host: (call) => {
         const { after } = call.input as { after?: string | null };
         if (after !== null) {
@@ -906,6 +902,10 @@ describe("pr-poller", () => {
           pending.push(() => resolve(pages()(call)));
         });
       },
+      pullRequests: Object.fromEntries(
+        threads.map((thread, index) => [thread.environmentId, linkedPr(index + 1)]),
+      ),
+      threads,
     });
 
     const run = harness.behavior.runService("pr-poller");
@@ -920,9 +920,9 @@ describe("pr-poller", () => {
 
   it("stops when aborted while a GitHub call never answers", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: () => new Promise(() => {}),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const run = harness.behavior.runService("pr-poller");
@@ -938,9 +938,9 @@ describe("pr-poller", () => {
 
   it("stops refreshing a merged PR after one last refresh that records it", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337, "merged") },
       host: pages(withPrState("MERGED")),
+      pullRequests: { env_1: linkedPr(25337, "merged") },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const run = harness.behavior.runService("pr-poller");
@@ -949,8 +949,8 @@ describe("pr-poller", () => {
 
     expect(overviewRefreshes(harness)).toHaveLength(1);
     expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_1" })).toMatchObject({
-      kind: "ok",
       insight: { pr: { state: "merged" } },
+      kind: "ok",
     });
     run.controller.abort();
   });
@@ -958,9 +958,9 @@ describe("pr-poller", () => {
   it("refreshes a closed PR again when bb reports it open again 15 minutes later", async () => {
     const pullRequests = { env_1: linkedPr(25337, "closed") };
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests,
       host: pages(withPrState("CLOSED")),
+      pullRequests,
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     const run = harness.behavior.runService("pr-poller");
     await settle();
@@ -976,16 +976,16 @@ describe("pr-poller", () => {
 
   it("makes no PR lookup or GitHub call after bb's PR lookup is rate limited, until the reset time", async () => {
     const pullRequests: Record<string, PullRequestResult> = {
-      env_1: { outcome: "unavailable", message: HOST_RATE_LIMIT_MESSAGE },
+      env_1: { message: HOST_RATE_LIMIT_MESSAGE, outcome: "unavailable" },
     };
     const resetAt = Date.now() + 12 * 60_000;
     const lookups: string[] = [];
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
+      host: (call) => (call.method === "readRateLimitReset" ? { resetAt } : pages()(call)),
       pullRequests: new Proxy(pullRequests, {
         get: (target, key: string) => (lookups.push(key), target[key]),
       }),
-      host: (call) => (call.method === "readRateLimitReset" ? { resetAt } : pages()(call)),
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const run = harness.behavior.runService("pr-poller");
@@ -1005,25 +1005,25 @@ describe("pr-poller", () => {
 
   it("keeps the global pause for a mixed unavailable, rate-limited and healthy inventory", async () => {
     const pullRequests: Record<string, PullRequestResult> = {
-      env_2: { outcome: "unavailable", message: HOST_RATE_LIMIT_MESSAGE },
+      env_2: { message: HOST_RATE_LIMIT_MESSAGE, outcome: "unavailable" },
       env_3: linkedPr(25337),
     };
     const resetAt = Date.now() + 12 * 60_000;
     let state: "OPEN" | "MERGED" = "OPEN";
     const harness = await setup({
-      threads: [
-        { id: "thr_1", environmentId: "env_1" },
-        { id: "thr_2", environmentId: "env_2" },
-        { id: "thr_3", environmentId: "env_3" },
-      ],
-      pullRequests,
       host: (call) =>
         call.method === "readRateLimitReset" ? { resetAt } : pages(withPrState(state))(call),
+      pullRequests,
+      threads: [
+        { environmentId: "env_1", id: "thr_1" },
+        { environmentId: "env_2", id: "thr_2" },
+        { environmentId: "env_3", id: "thr_3" },
+      ],
     });
     expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_3" })).toMatchObject({
-      kind: "ok",
-      insight: { pr: { number: 25337, state: "open" } },
       error: null,
+      insight: { pr: { number: 25337, state: "open" } },
+      kind: "ok",
     });
     harness.sdk.stub("environments.get", async ({ environmentId }: { environmentId: string }) => {
       if (environmentId === "env_1") {
@@ -1037,9 +1037,9 @@ describe("pr-poller", () => {
     try {
       await settle();
       expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_3" })).toMatchObject({
-        kind: "ok",
-        insight: { pr: { number: 25337, state: "open" } },
         error: "rate limited",
+        insight: { pr: { number: 25337, state: "open" } },
+        kind: "ok",
       });
       await advance(resetAt - Date.now() - 1);
       expect(overviewRefreshes(harness)).toHaveLength(1);
@@ -1048,18 +1048,18 @@ describe("pr-poller", () => {
       pullRequests.env_2 = { outcome: "absent" };
       await advance(1);
       expect(metadataUpdates(harness)).toContainEqual({
-        threadId: "thr_3",
         pluginId: "github-insight",
         set: {
           prSummary: expect.objectContaining({
+            error: null,
             pr: {
               number: 25337,
-              url: "https://github.com/collibra/frontend/pull/25337",
               state: "merged",
+              url: "https://github.com/collibra/frontend/pull/25337",
             },
-            error: null,
           }),
         },
+        threadId: "thr_3",
       });
       expect(await harness.kv.get("insight:collibra/frontend#25337")).toMatchObject({
         reading: { insight: { pr: { number: 25337, state: "merged" } } },
@@ -1074,9 +1074,9 @@ describe("pr-poller", () => {
     let host = (_call: HostCall): unknown =>
       failed({ kind: "rate_limited", resetAt: Date.now() + 10 * 60_000 });
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: (call) => host(call),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const run = harness.behavior.runService("pr-poller");
@@ -1093,9 +1093,9 @@ describe("pr-poller", () => {
   it("waits 5 minutes after a rate limit without a reset time", async () => {
     let host = (_call: HostCall): unknown => failed({ kind: "rate_limited", resetAt: null });
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: (call) => host(call),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const run = harness.behavior.runService("pr-poller");
@@ -1111,8 +1111,8 @@ describe("pr-poller", () => {
 
   it("keeps the latest reset time when refreshes in one poll disagree", async () => {
     const threads = [1, 2].map((index) => ({
-      id: `thr_${index}`,
       environmentId: `env_${index}`,
+      id: `thr_${index}`,
     }));
     let host = ({ input }: HostCall): unknown =>
       failed({
@@ -1120,9 +1120,9 @@ describe("pr-poller", () => {
         resetAt: (input as { number: number }).number === 1 ? Date.now() + 40 * 60_000 : null,
       });
     const harness = await setup({
-      threads,
-      pullRequests: { env_1: linkedPr(1), env_2: linkedPr(2) },
       host: (call) => host(call),
+      pullRequests: { env_1: linkedPr(1), env_2: linkedPr(2) },
+      threads,
     });
 
     const run = harness.behavior.runService("pr-poller");
@@ -1137,9 +1137,9 @@ describe("pr-poller", () => {
   it("lets the user refresh while the poller waits on a rate limit", async () => {
     let host = (_call: HostCall): unknown => failed({ kind: "rate_limited", resetAt: null });
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: (call) => host(call),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     const run = harness.behavior.runService("pr-poller");
     await settle();
@@ -1147,18 +1147,18 @@ describe("pr-poller", () => {
 
     const result = await harness.behavior.callRpc("refresh", { threadId: "thr_1" });
 
-    expect(result).toMatchObject({ kind: "ok", error: null });
+    expect(result).toMatchObject({ error: null, kind: "ok" });
     run.controller.abort();
   });
 
   it("does not call GitHub for a newly opened tab while the poller waits on a rate limit", async () => {
     const harness = await setup({
-      threads: [
-        { id: "thr_1", environmentId: "env_1" },
-        { id: "thr_2", environmentId: "env_2" },
-      ],
-      pullRequests: { env_1: linkedPr(1), env_2: linkedPr(2) },
       host: () => failed({ kind: "rate_limited", resetAt: null }),
+      pullRequests: { env_1: linkedPr(1), env_2: linkedPr(2) },
+      threads: [
+        { environmentId: "env_1", id: "thr_1" },
+        { environmentId: "env_2", id: "thr_2" },
+      ],
     });
     const run = harness.behavior.runService("pr-poller");
     await settle();
@@ -1174,11 +1174,6 @@ describe("pr-poller", () => {
   it("tells a thread that joins a running refresh when it finishes", async () => {
     let finish: () => void = () => {};
     const harness = await setup({
-      threads: [
-        { id: "thr_1", environmentId: "env_1" },
-        { id: "thr_2", environmentId: "env_1" },
-      ],
-      pullRequests: { env_1: linkedPr(25337) },
       host: (call) => {
         const { after } = call.input as { after?: string | null };
         if (after !== null) {
@@ -1188,6 +1183,11 @@ describe("pr-poller", () => {
           finish = () => resolve(pages()(call));
         });
       },
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [
+        { environmentId: "env_1", id: "thr_1" },
+        { environmentId: "env_1", id: "thr_2" },
+      ],
     });
     const first = harness.behavior.callRpc("refresh", { threadId: "thr_1" });
     await settle();
@@ -1200,22 +1200,22 @@ describe("pr-poller", () => {
     expect(harness.realtimeSignals).toEqual([
       {
         channel: "insight.updated",
-        payload: { threadIds: ["thr_1", "thr_2"], prKeys: ["collibra/frontend#25337"] },
+        payload: { prKeys: ["collibra/frontend#25337"], threadIds: ["thr_1", "thr_2"] },
       },
     ]);
   });
 
   it("skips the rest of a poll once GitHub rate-limits it", async () => {
     const threads = [1, 2, 3, 4, 5, 6].map((index) => ({
-      id: `thr_${index}`,
       environmentId: `env_${index}`,
+      id: `thr_${index}`,
     }));
     const harness = await setup({
-      threads,
+      host: () => failed({ kind: "rate_limited", resetAt: null }),
       pullRequests: Object.fromEntries(
         threads.map((thread, index) => [thread.environmentId, linkedPr(index + 1)]),
       ),
-      host: () => failed({ kind: "rate_limited", resetAt: null }),
+      threads,
     });
 
     const run = harness.behavior.runService("pr-poller");
@@ -1239,8 +1239,8 @@ describe("pr-poller", () => {
 describe("refresh on idle", () => {
   beforeEach(() => {
     vi.useFakeTimers({
-      toFake: ["setTimeout", "clearTimeout", "Date"],
       now: new Date("2026-09-24T10:00:00Z"),
+      toFake: ["setTimeout", "clearTimeout", "Date"],
     });
   });
 
@@ -1251,17 +1251,17 @@ describe("refresh on idle", () => {
 
   async function goIdle(harness: Awaited<ReturnType<typeof setup>>, threadId: string) {
     await harness.behavior.emitThreadEvent("thread.idle", {
-      thread: makeThreadResponse({ id: threadId }),
       lastAssistantText: null,
+      thread: makeThreadResponse({ id: threadId }),
     });
     await settle();
   }
 
   it("refreshes the PR and writes the summary when its thread goes idle", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: pages(),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     await goIdle(harness, "thr_1");
@@ -1269,8 +1269,8 @@ describe("refresh on idle", () => {
     expect(overviewRefreshes(harness)).toHaveLength(1);
     expect(metadataUpdates(harness)).toEqual([
       expect.objectContaining({
-        threadId: "thr_1",
         set: { prSummary: expect.objectContaining({ version: 1 }) },
+        threadId: "thr_1",
       }),
     ]);
   });
@@ -1279,8 +1279,6 @@ describe("refresh on idle", () => {
     let release: () => void = () => {};
     const answer = pages();
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: (call) => {
         if (overviewRefreshes(harness).length > 1 || call.method !== "fetchOverviewPage") {
           return answer(call);
@@ -1289,6 +1287,8 @@ describe("refresh on idle", () => {
           release = () => resolve(answer(call));
         });
       },
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     const run = harness.behavior.runService("pr-poller");
     await settle();
@@ -1304,9 +1304,9 @@ describe("refresh on idle", () => {
   it("tries once more after 10 seconds when bb links the PR late", async () => {
     const pullRequests: Record<string, PullRequestResult> = {};
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests,
       host: pages(),
+      pullRequests,
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     await goIdle(harness, "thr_1");
@@ -1321,9 +1321,9 @@ describe("refresh on idle", () => {
   it("finds the PR an agent opened while bb's earlier no-PR answer is still stored", async () => {
     const pullRequests: Record<string, PullRequestResult> = {};
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests,
       host: pages(),
+      pullRequests,
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_1" })).toEqual({
       kind: "no_pr",
@@ -1337,8 +1337,8 @@ describe("refresh on idle", () => {
 
   it("stops after the second try when bb still links no PR", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
       host: pages(),
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     await goIdle(harness, "thr_1");
@@ -1350,9 +1350,9 @@ describe("refresh on idle", () => {
 
   it("makes no GitHub request while the service waits on a rate limit", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: () => failed({ kind: "rate_limited", resetAt: null }),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     const run = harness.behavior.runService("pr-poller");
     await settle();
@@ -1366,9 +1366,9 @@ describe("refresh on idle", () => {
 
   it("makes no GitHub request for a PR that is merged on GitHub and on bb", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337, "merged") },
       host: pages(withPrState("MERGED")),
+      pullRequests: { env_1: linkedPr(25337, "merged") },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     const run = harness.behavior.runService("pr-poller");
     await settle();
@@ -1381,15 +1381,15 @@ describe("refresh on idle", () => {
 
   it("logs a warning and does not throw when bb cannot read the PR", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
       pullRequests: {
-        env_1: { outcome: "unavailable", message: "gh is not signed in" } as PullRequestResult,
+        env_1: { message: "gh is not signed in", outcome: "unavailable" } as PullRequestResult,
       },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const { errors } = await harness.behavior.emitThreadEvent("thread.idle", {
-      thread: makeThreadResponse({ id: "thr_1" }),
       lastAssistantText: null,
+      thread: makeThreadResponse({ id: "thr_1" }),
     });
     await settle();
 
@@ -1402,8 +1402,8 @@ describe("refresh on idle", () => {
 
   it("does not try again after the plugin unloads during the wait", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
       host: pages(),
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     await goIdle(harness, "thr_1");
@@ -1416,34 +1416,34 @@ describe("refresh on idle", () => {
 
 describe("prSummary metadata", () => {
   it("writes the summary to the metadata of every thread on the PR", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-09-24T10:00:00Z") });
+    vi.useFakeTimers({ now: new Date("2026-09-24T10:00:00Z"), toFake: ["Date"] });
     const harness = await setup({
-      threads: [
-        { id: "thr_1", environmentId: "env_1" },
-        { id: "thr_2", environmentId: "env_2" },
-      ],
-      pullRequests: { env_1: linkedPr(25337), env_2: linkedPr(25337) },
       host: pages(),
+      pullRequests: { env_1: linkedPr(25337), env_2: linkedPr(25337) },
+      threads: [
+        { environmentId: "env_1", id: "thr_1" },
+        { environmentId: "env_2", id: "thr_2" },
+      ],
     });
     const run = harness.behavior.runService("pr-poller");
     await settle();
 
     expect(metadataUpdates(harness)).toEqual(
       ["thr_1", "thr_2"].map((threadId) => ({
-        threadId,
         pluginId: "github-insight",
         set: {
           prSummary: expect.objectContaining({
-            version: 1,
-            updatedAt: "2026-09-24T10:00:00.000Z",
+            error: null,
             pr: {
               number: 25337,
-              url: "https://github.com/collibra/frontend/pull/25337",
               state: "open",
+              url: "https://github.com/collibra/frontend/pull/25337",
             },
-            error: null,
+            updatedAt: "2026-09-24T10:00:00.000Z",
+            version: 1,
           }),
         },
+        threadId,
       })),
     );
     run.controller.abort();
@@ -1451,9 +1451,9 @@ describe("prSummary metadata", () => {
 
   it("does not write when a refresh finds the same summary", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: pages(),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("refresh", { threadId: "thr_1" });
 
@@ -1464,13 +1464,13 @@ describe("prSummary metadata", () => {
 
   it("writes the newer refresh time every 30 minutes when the data stays the same", async () => {
     vi.useFakeTimers({
-      toFake: ["setTimeout", "clearTimeout", "Date"],
       now: new Date("2026-09-24T10:00:00Z"),
+      toFake: ["setTimeout", "clearTimeout", "Date"],
     });
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: pages(),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     const run = harness.behavior.runService("pr-poller");
     await settle();
@@ -1489,12 +1489,12 @@ describe("prSummary metadata", () => {
   });
 
   it("keeps the last good data and sets the error when a refresh fails", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-09-24T10:00:00Z") });
+    vi.useFakeTimers({ now: new Date("2026-09-24T10:00:00Z"), toFake: ["Date"] });
     let host: (call: HostCall) => unknown = pages();
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: (call) => host(call),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("refresh", { threadId: "thr_1" });
     vi.setSystemTime(new Date("2026-09-24T10:05:00Z"));
@@ -1509,9 +1509,9 @@ describe("prSummary metadata", () => {
   it("puts a fixed error text in the summary instead of raw gh output", async () => {
     let host: (call: HostCall) => unknown = pages();
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: (call) => host(call),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("refresh", { threadId: "thr_1" });
     host = () => failed({ kind: "failed", message: "HTTP 502 from api.github.com" });
@@ -1525,12 +1525,12 @@ describe("prSummary metadata", () => {
   it("removes the old summary when the first refresh of a thread's new PR fails", async () => {
     const pullRequests: Record<string, PullRequestResult> = { env_1: linkedPr(1) };
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests,
       host: (call) =>
         (call.input as { number?: number }).number === 2
           ? failed({ kind: "gh_logged_out" })
           : pages()(call),
+      pullRequests,
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("refresh", { threadId: "thr_1" });
     pullRequests.env_1 = linkedPr(2);
@@ -1538,22 +1538,22 @@ describe("prSummary metadata", () => {
     await harness.behavior.callRpc("refresh", { threadId: "thr_1" });
 
     expect(metadataUpdates(harness)[1]).toEqual({
-      threadId: "thr_1",
       pluginId: "github-insight",
       remove: ["prSummary"],
+      threadId: "thr_1",
     });
   });
 
   it("removes the summary once when bb no longer links a PR to the thread", async () => {
     vi.useFakeTimers({
-      toFake: ["setTimeout", "clearTimeout", "Date"],
       now: new Date("2026-09-24T10:00:00Z"),
+      toFake: ["setTimeout", "clearTimeout", "Date"],
     });
     const pullRequests: Record<string, PullRequestResult> = { env_1: linkedPr(25337) };
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests,
       host: pages(),
+      pullRequests,
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     const run = harness.behavior.runService("pr-poller");
     await settle();
@@ -1563,32 +1563,32 @@ describe("prSummary metadata", () => {
     await settle();
 
     expect(metadataUpdates(harness).slice(1)).toEqual([
-      { threadId: "thr_1", pluginId: "github-insight", remove: ["prSummary"] },
+      { pluginId: "github-insight", remove: ["prSummary"], threadId: "thr_1" },
     ]);
     run.controller.abort();
   });
 
   it("removes the summary of a thread without an environment", async () => {
-    const harness = await setup({ threads: [{ id: "thr_1", environmentId: null }] });
+    const harness = await setup({ threads: [{ environmentId: null, id: "thr_1" }] });
 
     const run = harness.behavior.runService("pr-poller");
     await settle();
     run.controller.abort();
 
     expect(metadataUpdates(harness)).toEqual([
-      { threadId: "thr_1", pluginId: "github-insight", remove: ["prSummary"] },
+      { pluginId: "github-insight", remove: ["prSummary"], threadId: "thr_1" },
     ]);
   });
 
   it("keeps the summary when bb cannot read the PR", async () => {
     const pullRequests: Record<string, PullRequestResult> = { env_1: linkedPr(25337) };
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests,
       host: pages(),
+      pullRequests,
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("refresh", { threadId: "thr_1" });
-    pullRequests.env_1 = { outcome: "unavailable", message: "gh not found" };
+    pullRequests.env_1 = { message: "gh not found", outcome: "unavailable" };
 
     await harness.behavior.callRpc("refresh", { threadId: "thr_1" });
 
@@ -1597,9 +1597,9 @@ describe("prSummary metadata", () => {
 
   it("still returns the insight when the metadata write fails", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host: pages(),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     harness.sdk.stub("threads.updatePluginMetadata", async () => {
       throw new Error("HTTP 500");
@@ -1607,7 +1607,7 @@ describe("prSummary metadata", () => {
 
     const result = await harness.behavior.callRpc("refresh", { threadId: "thr_1" });
 
-    expect(result).toMatchObject({ kind: "ok", error: null });
+    expect(result).toMatchObject({ error: null, kind: "ok" });
   });
 });
 
@@ -1628,21 +1628,21 @@ const DRAFT_FILE = "apps/shell/e2e/utils/elements/createTreeGrid.ts";
 
 function commentDraftRow(commitOid: string, line: number) {
   return {
-    v: 1,
-    path: DRAFT_FILE,
-    side: "RIGHT",
-    line,
-    startLine: null,
     body: `Line ${line}`,
     commitOid,
-    updatedAt: 1,
+    line,
+    path: DRAFT_FILE,
+    side: "RIGHT",
     source: "agent",
+    startLine: null,
+    updatedAt: 1,
+    v: 1,
   };
 }
 
 describe("getReview", () => {
   it("reports no PR and makes no GitHub call when bb links no PR", async () => {
-    const harness = await setup({ threads: [{ id: "thr_1", environmentId: "env_1" }] });
+    const harness = await setup({ threads: [{ environmentId: "env_1", id: "thr_1" }] });
 
     const result = await harness.behavior.callRpc("getReview", { threadId: "thr_1" });
 
@@ -1652,36 +1652,36 @@ describe("getReview", () => {
 
   it("reads the PR files and review threads through the thread's host", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25259) },
       host: recordedReviewHost,
+      pullRequests: { env_1: linkedPr(25259) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     await harness.behavior.callRpc("getReview", { threadId: "thr_1" });
 
-    const pr = { owner: "collibra", repo: "frontend", number: 25259 };
+    const pr = { number: 25259, owner: "collibra", repo: "frontend" };
     expect(harness.experimental_hostRpcCalls).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          method: "fetchPrFiles",
           hostId: "host-1",
           input: { ...pr, page: 1 },
+          method: "fetchPrFiles",
         }),
         expect.objectContaining({
-          method: "fetchReviewThreads",
           hostId: "host-1",
           input: { ...pr, after: null },
+          method: "fetchReviewThreads",
         }),
-        expect.objectContaining({ method: "fetchPrHead", hostId: "host-1", input: pr }),
+        expect.objectContaining({ hostId: "host-1", input: pr, method: "fetchPrHead" }),
       ]),
     );
   });
 
   it("returns the files and places the threads on their lines", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25259) },
       host: recordedReviewHost,
+      pullRequests: { env_1: linkedPr(25259) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const result = (await harness.behavior.callRpc("getReview", {
@@ -1708,12 +1708,12 @@ describe("getReview", () => {
 
   it("shows review comments with the signed URLs of their attachments", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25259) },
       host: (call: HostCall) =>
         call.method === "fetchReviewThreads"
           ? ok(reviewThreadsWithAttachment())
           : recordedReviewHost(call),
+      pullRequests: { env_1: linkedPr(25259) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const result = (await harness.behavior.callRpc("getReview", {
@@ -1730,20 +1730,20 @@ describe("getReview", () => {
 
   it("returns the PR head, the comment drafts at the head and at an older commit, and the summary draft", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25259) },
       host: recordedReviewHost,
       kv: {
+        "comment:collibra/frontend#1:d_other": commentDraftRow("def456", 30),
         "comment:collibra/frontend#25259:d_head": commentDraftRow("def456", 10),
         "comment:collibra/frontend#25259:d_old": commentDraftRow("abc123", 20),
-        "comment:collibra/frontend#1:d_other": commentDraftRow("def456", 30),
         "summary:collibra/frontend#25259": {
-          v: 1,
           body: "Two issues",
-          updatedAt: 1,
           source: "agent",
+          updatedAt: 1,
+          v: 1,
         },
       },
+      pullRequests: { env_1: linkedPr(25259) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const result = (await harness.behavior.callRpc("getReview", {
@@ -1754,8 +1754,8 @@ describe("getReview", () => {
       throw new Error(`expected ok, got ${result.kind}`);
     }
     expect(result.head).toEqual({
-      prNodeId: "PR_kwDOUoz3mM8AAAABGSCovQ",
       oid: "def456",
+      prNodeId: "PR_kwDOUoz3mM8AAAABGSCovQ",
       state: "OPEN",
       viewerIsAuthor: false,
       viewerReview: null,
@@ -1764,31 +1764,31 @@ describe("getReview", () => {
       ["d_head", "def456"],
       ["d_old", "abc123"],
     ]);
-    expect(result.summaryDraft).toEqual({ body: "Two issues", updatedAt: 1, source: "agent" });
+    expect(result.summaryDraft).toEqual({ body: "Two issues", source: "agent", updatedAt: 1 });
   });
 
   it("returns no drafts when the PR has none", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25259) },
       host: recordedReviewHost,
+      pullRequests: { env_1: linkedPr(25259) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const result = (await harness.behavior.callRpc("getReview", {
       threadId: "thr_1",
     })) as ReviewResult;
 
-    expect(result).toMatchObject({ kind: "ok", commentDrafts: [], summaryDraft: null });
+    expect(result).toMatchObject({ commentDrafts: [], kind: "ok", summaryDraft: null });
   });
 
   it.each(["fetchPrFiles", "fetchReviewThreads", "fetchPrHead"])(
     "names the gh failure when %s fails",
     async (failing) => {
       const harness = await setup({
-        threads: [{ id: "thr_1", environmentId: "env_1" }],
-        pullRequests: { env_1: linkedPr(25259) },
         host: (call) =>
           call.method === failing ? failed({ kind: "gh_logged_out" }) : recordedReviewHost(call),
+        pullRequests: { env_1: linkedPr(25259) },
+        threads: [{ environmentId: "env_1", id: "thr_1" }],
       });
 
       const result = await harness.behavior.callRpc("getReview", { threadId: "thr_1" });
@@ -1803,12 +1803,12 @@ describe("getReview", () => {
       head,
       setup: () =>
         setup({
-          threads: [{ id: "thr_1", environmentId: "env_1" }],
-          pullRequests: { env_1: linkedPr(25259) },
           host: (call) =>
             call.method === "fetchPrHead"
               ? ok(prHeadResponse({ oid: head.oid }))
               : recordedReviewHost(call),
+          pullRequests: { env_1: linkedPr(25259) },
+          threads: [{ environmentId: "env_1", id: "thr_1" }],
         }),
     };
   }
@@ -1817,7 +1817,7 @@ describe("getReview", () => {
     harness.realtimeSignals.filter(({ channel }) => channel === "review.updated");
 
   it("returns the stored review within a minute without a GitHub call", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-26T10:00:00Z") });
+    vi.useFakeTimers({ now: new Date("2026-11-26T10:00:00Z"), toFake: ["Date"] });
     const harness = await reviewWithHead().setup();
     await harness.behavior.callRpc("getReview", { threadId: "thr_1" });
     vi.advanceTimersByTime(59_999);
@@ -1829,7 +1829,7 @@ describe("getReview", () => {
   });
 
   it("returns the stored review at once after a minute, then tells the tab GitHub changed", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-26T10:00:00Z") });
+    vi.useFakeTimers({ now: new Date("2026-11-26T10:00:00Z"), toFake: ["Date"] });
     const pr = reviewWithHead();
     const harness = await pr.setup();
     await harness.behavior.callRpc("getReview", { threadId: "thr_1" });
@@ -1840,16 +1840,16 @@ describe("getReview", () => {
     await settle();
     const updated = await harness.behavior.callRpc("getReview", { threadId: "thr_1" });
 
-    expect(stale).toMatchObject({ kind: "ok", head: { oid: "def456" } });
+    expect(stale).toMatchObject({ head: { oid: "def456" }, kind: "ok" });
     expect(reviewSignals(harness)).toEqual([
       { channel: "review.updated", payload: { threadId: "thr_1" } },
     ]);
-    expect(updated).toMatchObject({ kind: "ok", head: { oid: "fff999" } });
+    expect(updated).toMatchObject({ head: { oid: "fff999" }, kind: "ok" });
     expect(harness.experimental_hostRpcCalls).toHaveLength(6);
   });
 
   it("tells the tab nothing when GitHub did not change", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-26T10:00:00Z") });
+    vi.useFakeTimers({ now: new Date("2026-11-26T10:00:00Z"), toFake: ["Date"] });
     const harness = await reviewWithHead().setup();
     await harness.behavior.callRpc("getReview", { threadId: "thr_1" });
     vi.advanceTimersByTime(60_000);
@@ -1867,9 +1867,9 @@ describe("getReview", () => {
     await harness.behavior.callRpc("getReview", { threadId: "thr_1" });
     pr.head.oid = "fff999";
 
-    const fresh = await harness.behavior.callRpc("getReview", { threadId: "thr_1", fresh: true });
+    const fresh = await harness.behavior.callRpc("getReview", { fresh: true, threadId: "thr_1" });
 
-    expect(fresh).toMatchObject({ kind: "ok", head: { oid: "fff999" } });
+    expect(fresh).toMatchObject({ head: { oid: "fff999" }, kind: "ok" });
   });
 
   it("shares one GitHub read between a prefetch and the first load", async () => {
@@ -1909,7 +1909,6 @@ describe("new comments", () => {
     const pullRequest = data.repository.pullRequest;
     return {
       data: {
-        viewer: { login: viewer },
         repository: {
           pullRequest: {
             ...pullRequest,
@@ -1928,29 +1927,30 @@ describe("new comments", () => {
             },
           },
         },
+        viewer: { login: viewer },
       },
     };
   }
 
   function reviewedBy(viewer: string, kv: Record<string, unknown>) {
     return setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25259) },
       host: (call: HostCall) =>
         call.method === "fetchReviewThreads" ? ok(threadsSeenBy(viewer)) : recordedReviewHost(call),
       kv,
+      pullRequests: { env_1: linkedPr(25259) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
   }
 
   function markedAt(at: string) {
     return {
       [MARK_KEY]: {
-        v: 1,
-        owner: "collibra",
-        repo: "frontend",
-        number: 25259,
         headOid: "abc",
         markedAt: Date.parse(at),
+        number: 25259,
+        owner: "collibra",
+        repo: "frontend",
+        v: 1,
       },
     };
   }
@@ -1984,20 +1984,20 @@ describe("new comments", () => {
     const harness = await reviewedBy("a-bandziuk", markedAt("2026-09-18T15:00:00Z"));
 
     const saved = await harness.behavior.callRpc("markCommentsSeen", {
-      threadId: "thr_1",
       commentIds: [REPLIES[0]],
+      threadId: "thr_1",
     });
 
     expect(saved).toEqual({ kind: "ok" });
-    expect(await harness.kv.get(SEEN_KEY)).toEqual({ v: 1, ids: [REPLIES[0]] });
+    expect(await harness.kv.get(SEEN_KEY)).toEqual({ ids: [REPLIES[0]], v: 1 });
     expect(await newCommentIdsOf(harness)).toEqual(REPLIES.slice(1));
   });
 
   it("rejects seen comments for a thread without a PR", async () => {
-    const harness = await setup({ threads: [{ id: "thr_1", environmentId: "env_1" }] });
+    const harness = await setup({ threads: [{ environmentId: "env_1", id: "thr_1" }] });
 
     expect(
-      await harness.behavior.callRpc("markCommentsSeen", { threadId: "thr_1", commentIds: ["c1"] }),
+      await harness.behavior.callRpc("markCommentsSeen", { commentIds: ["c1"], threadId: "thr_1" }),
     ).toEqual({ kind: "error", message: "No pull request for this thread" });
   });
 });
@@ -2007,20 +2007,20 @@ describe("viewed marks", () => {
 
   function twoThreadsOnOnePr(kv: Record<string, unknown> = {}) {
     return setup({
-      threads: [
-        { id: "thr_1", environmentId: "env_1" },
-        { id: "thr_2", environmentId: "env_2" },
-      ],
-      pullRequests: { env_1: linkedPr(25259), env_2: linkedPr(25259) },
       host: recordedReviewHost,
       kv,
+      pullRequests: { env_1: linkedPr(25259), env_2: linkedPr(25259) },
+      threads: [
+        { environmentId: "env_1", id: "thr_1" },
+        { environmentId: "env_2", id: "thr_2" },
+      ],
     });
   }
 
   it("returns the stored marks of the PR with the review, and not the marks of another PR", async () => {
     const harness = await twoThreadsOnOnePr({
-      [KEY]: { v: 1, marks: { "a.ts": "1:aa" } },
-      "viewed:v1:collibra/frontend#1": { v: 1, marks: { "b.ts": "1:bb" } },
+      [KEY]: { marks: { "a.ts": "1:aa" }, v: 1 },
+      "viewed:v1:collibra/frontend#1": { marks: { "b.ts": "1:bb" }, v: 1 },
     });
 
     const result = (await harness.behavior.callRpc("getReview", {
@@ -2034,40 +2034,40 @@ describe("viewed marks", () => {
     const harness = await twoThreadsOnOnePr();
 
     const saved = await harness.behavior.callRpc("updateViewed", {
-      threadId: "thr_1",
-      set: { "a.ts": "1:aa" },
       remove: [],
+      set: { "a.ts": "1:aa" },
+      threadId: "thr_1",
     });
     const result = (await harness.behavior.callRpc("getReview", {
       threadId: "thr_2",
     })) as ReviewResult;
 
     expect(saved).toEqual({ kind: "ok" });
-    expect(await harness.kv.get(KEY)).toEqual({ v: 1, marks: { "a.ts": "1:aa" } });
+    expect(await harness.kv.get(KEY)).toEqual({ marks: { "a.ts": "1:aa" }, v: 1 });
     expect(result).toMatchObject({ kind: "ok", viewedMarks: { "a.ts": "1:aa" } });
   });
 
   it("removes marks", async () => {
     const harness = await twoThreadsOnOnePr({
-      [KEY]: { v: 1, marks: { "a.ts": "1:aa", "b.ts": "1:bb" } },
+      [KEY]: { marks: { "a.ts": "1:aa", "b.ts": "1:bb" }, v: 1 },
     });
 
     await harness.behavior.callRpc("updateViewed", {
-      threadId: "thr_1",
-      set: {},
       remove: ["a.ts"],
+      set: {},
+      threadId: "thr_1",
     });
 
-    expect(await harness.kv.get(KEY)).toEqual({ v: 1, marks: { "b.ts": "1:bb" } });
+    expect(await harness.kv.get(KEY)).toEqual({ marks: { "b.ts": "1:bb" }, v: 1 });
   });
 
   it("reports an error and makes no GitHub call when bb links no PR", async () => {
-    const harness = await setup({ threads: [{ id: "thr_1", environmentId: "env_1" }] });
+    const harness = await setup({ threads: [{ environmentId: "env_1", id: "thr_1" }] });
 
     const result = await harness.behavior.callRpc("updateViewed", {
-      threadId: "thr_1",
-      set: { "a.ts": "1:aa" },
       remove: [],
+      set: { "a.ts": "1:aa" },
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "error", message: "No pull request for this thread" });
@@ -2078,9 +2078,9 @@ describe("viewed marks", () => {
     const harness = await twoThreadsOnOnePr();
 
     await harness.behavior.callRpc("updateViewed", {
-      threadId: "thr_1",
-      set: { "a.ts": "1:aa" },
       remove: [],
+      set: { "a.ts": "1:aa" },
+      threadId: "thr_1",
     });
 
     expect(harness.realtimeSignals).toHaveLength(0);
@@ -2114,31 +2114,31 @@ describe("reply and resolve", () => {
 
   function setupWithPr(host = writeHost()) {
     return setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25259) },
       host,
+      pullRequests: { env_1: linkedPr(25259) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
   }
 
   function writes(harness: Awaited<ReturnType<typeof setup>>) {
     return harness.experimental_hostRpcCalls
       .filter(({ method }) => method === "replyToThread" || method === "setThreadResolved")
-      .map(({ method, input, hostId }) => ({ method, input, hostId }));
+      .map(({ method, input, hostId }) => ({ hostId, input, method }));
   }
 
   it("posts the reply through the thread's host and makes no other write", async () => {
     const harness = await setupWithPr();
 
     const result = await harness.behavior.callRpc("reply", {
-      threadId: "thr_1",
-      reviewThreadId: REVIEW_THREAD,
       body: BODY,
       resolve: false,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "posted", pendingReviewUrl: null, resolveError: null });
     expect(writes(harness)).toEqual([
-      { method: "replyToThread", input: { threadId: REVIEW_THREAD, body: BODY }, hostId: "host-1" },
+      { hostId: "host-1", input: { body: BODY, threadId: REVIEW_THREAD }, method: "replyToThread" },
     ]);
   });
 
@@ -2146,16 +2146,16 @@ describe("reply and resolve", () => {
     const harness = await setupWithPr();
 
     const result = await harness.behavior.callRpc("reply", {
-      threadId: "thr_1",
-      reviewThreadId: REVIEW_THREAD,
       body: BODY,
       resolve: true,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "posted", pendingReviewUrl: null, resolveError: null });
     expect(writes(harness).map(({ method, input }) => [method, input])).toEqual([
-      ["replyToThread", { threadId: REVIEW_THREAD, body: BODY }],
-      ["setThreadResolved", { threadId: REVIEW_THREAD, resolved: true }],
+      ["replyToThread", { body: BODY, threadId: REVIEW_THREAD }],
+      ["setThreadResolved", { resolved: true, threadId: REVIEW_THREAD }],
     ]);
   });
 
@@ -2165,10 +2165,10 @@ describe("reply and resolve", () => {
     );
 
     const result = await harness.behavior.callRpc("reply", {
-      threadId: "thr_1",
-      reviewThreadId: REVIEW_THREAD,
       body: BODY,
       resolve: true,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "post_failed", message: "Could not resolve to a node" });
@@ -2179,10 +2179,10 @@ describe("reply and resolve", () => {
     const harness = await setupWithPr(writeHost({ resolve: failed({ kind: "gh_logged_out" }) }));
 
     const result = await harness.behavior.callRpc("reply", {
-      threadId: "thr_1",
-      reviewThreadId: REVIEW_THREAD,
       body: BODY,
       resolve: true,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({
@@ -2201,10 +2201,10 @@ describe("reply and resolve", () => {
     });
 
     const result = await harness.behavior.callRpc("reply", {
-      threadId: "thr_1",
-      reviewThreadId: REVIEW_THREAD,
       body: BODY,
       resolve: true,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({
@@ -2218,10 +2218,10 @@ describe("reply and resolve", () => {
     const harness = await setupWithPr(writeHost({ reply: ok({ data: null }) }));
 
     const result = await harness.behavior.callRpc("reply", {
-      threadId: "thr_1",
-      reviewThreadId: REVIEW_THREAD,
       body: BODY,
       resolve: false,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "posted", pendingReviewUrl: null, resolveError: null });
@@ -2231,10 +2231,10 @@ describe("reply and resolve", () => {
     const harness = await setupWithPr(writeHost({ reply: replyResponse("PENDING") }));
 
     const result = await harness.behavior.callRpc("reply", {
-      threadId: "thr_1",
-      reviewThreadId: REVIEW_THREAD,
       body: BODY,
       resolve: false,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({
@@ -2246,20 +2246,20 @@ describe("reply and resolve", () => {
 
   it("does not write when the thread has no PR", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: null }],
       host: writeHost(),
+      threads: [{ environmentId: null, id: "thr_1" }],
     });
 
     const reply = await harness.behavior.callRpc("reply", {
-      threadId: "thr_1",
-      reviewThreadId: REVIEW_THREAD,
       body: BODY,
       resolve: true,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
     });
     const resolve = await harness.behavior.callRpc("setResolved", {
-      threadId: "thr_1",
-      reviewThreadId: REVIEW_THREAD,
       resolved: true,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
     });
 
     expect(reply).toEqual({ kind: "post_failed", message: "No pull request for this thread" });
@@ -2271,17 +2271,17 @@ describe("reply and resolve", () => {
     const harness = await setupWithPr();
 
     const result = await harness.behavior.callRpc("setResolved", {
-      threadId: "thr_1",
-      reviewThreadId: REVIEW_THREAD,
       resolved,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "ok" });
     expect(writes(harness)).toEqual([
       {
-        method: "setThreadResolved",
-        input: { threadId: REVIEW_THREAD, resolved },
         hostId: "host-1",
+        input: { resolved, threadId: REVIEW_THREAD },
+        method: "setThreadResolved",
       },
     ]);
   });
@@ -2290,15 +2290,15 @@ describe("reply and resolve", () => {
     const harness = await setupWithPr();
 
     await harness.behavior.callRpc("setResolved", {
-      threadId: "thr_1",
-      reviewThreadId: REVIEW_THREAD,
       resolved: true,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
     });
 
     expect(metadataUpdates(harness)).toEqual([
       expect.objectContaining({
-        threadId: "thr_1",
         set: { prSummary: expect.objectContaining({ version: 1 }) },
+        threadId: "thr_1",
       }),
     ]);
   });
@@ -2321,9 +2321,9 @@ describe("reply and resolve", () => {
     await settle();
 
     const resolving = harness.behavior.callRpc("setResolved", {
-      threadId: "thr_1",
-      reviewThreadId: REVIEW_THREAD,
       resolved: true,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
     });
     await settle();
     releaseFirst();
@@ -2341,10 +2341,10 @@ describe("reply and resolve", () => {
     const harness = await setupWithPr();
 
     await harness.behavior.callRpc("reply", {
-      threadId: "thr_1",
-      reviewThreadId: REVIEW_THREAD,
       body: BODY,
       resolve: true,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
     });
 
     expect(metadataUpdates(harness)).toHaveLength(1);
@@ -2356,9 +2356,9 @@ describe("reply and resolve", () => {
     );
 
     const result = await harness.behavior.callRpc("setResolved", {
-      threadId: "thr_1",
-      reviewThreadId: REVIEW_THREAD,
       resolved: true,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "error", message: "rate limited" });
@@ -2368,20 +2368,20 @@ describe("reply and resolve", () => {
 describe("getDrafts", () => {
   const OPEN_THREAD = "PRRT_kwDOHI7l-86jxula";
   const RESOLVED_THREAD = "PRRT_kwDOHI7l-86jvKxS";
-  const replyDraft = { body: "Reply", updatedAt: 1, source: "agent" };
+  const replyDraft = { body: "Reply", source: "agent", updatedAt: 1 };
   const KV = {
     "comment:collibra/frontend#25259:d1": commentDraftRow("def456", 10),
-    "summary:collibra/frontend#25259": { v: 1, body: "Summary", updatedAt: 1, source: "agent" },
+    "summary:collibra/frontend#25259": { body: "Summary", source: "agent", updatedAt: 1, v: 1 },
     [`draft:collibra/frontend#25259:${OPEN_THREAD}`]: replyDraft,
     [`draft:collibra/frontend#25259:${RESOLVED_THREAD}`]: replyDraft,
   };
 
   function setupWithPr() {
     return setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25259) },
       host: recordedReviewHost,
       kv: KV,
+      pullRequests: { env_1: linkedPr(25259) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
   }
 
@@ -2393,11 +2393,11 @@ describe("getDrafts", () => {
     const result = await harness.behavior.callRpc("getDrafts", { threadId: "thr_1" });
 
     expect(result).toEqual({
-      kind: "ok",
-      drafts: { [OPEN_THREAD]: replyDraft },
-      commentDrafts: [{ ...commentDraftRow("def456", 10), v: undefined, id: "d1" }],
-      summaryDraft: { body: "Summary", updatedAt: 1, source: "agent" },
+      commentDrafts: [{ ...commentDraftRow("def456", 10), id: "d1", v: undefined }],
       draftMedia: {},
+      drafts: { [OPEN_THREAD]: replyDraft },
+      kind: "ok",
+      summaryDraft: { body: "Summary", source: "agent", updatedAt: 1 },
     });
     expect(harness.experimental_hostRpcCalls).toHaveLength(reads);
   });
@@ -2415,7 +2415,7 @@ describe("getDrafts", () => {
   });
 
   it("reports no PR for a thread without one", async () => {
-    const harness = await setup({ threads: [{ id: "thr_1", environmentId: null }] });
+    const harness = await setup({ threads: [{ environmentId: null, id: "thr_1" }] });
 
     expect(await harness.behavior.callRpc("getDrafts", { threadId: "thr_1" })).toEqual({
       kind: "no_pr",
@@ -2442,11 +2442,11 @@ describe("draft media", () => {
     },
   ) {
     return setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25259) },
       host: (call) =>
         call.method === "renderMarkdown" ? renderMarkdown() : recordedReviewHost(call),
       kv,
+      pullRequests: { env_1: linkedPr(25259) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
   }
 
@@ -2454,8 +2454,8 @@ describe("draft media", () => {
     harness.experimental_hostRpcCalls.filter(({ method }) => method === "renderMarkdown");
 
   const signedHtml = () => ({
-    ok: true,
     html: `<p><img src="${signed(ID_A)}"><img src="${signed(ID_B)}"></p>`,
+    ok: true,
   });
 
   it("maps each attachment of the comment drafts to its signed URL with one render", async () => {
@@ -2469,8 +2469,8 @@ describe("draft media", () => {
     })) as DraftsResult;
 
     const expected = { [asset(ID_A)]: signed(ID_A), [asset(ID_B)]: signed(ID_B) };
-    expect(review).toMatchObject({ kind: "ok", draftMedia: expected });
-    expect(drafts).toMatchObject({ kind: "ok", draftMedia: expected });
+    expect(review).toMatchObject({ draftMedia: expected, kind: "ok" });
+    expect(drafts).toMatchObject({ draftMedia: expected, kind: "ok" });
     const calls = renderCalls(harness);
     expect(calls).toHaveLength(2);
     expect(calls[0].input).toEqual({
@@ -2482,8 +2482,8 @@ describe("draft media", () => {
 
   it("leaves out an attachment that GitHub did not sign", async () => {
     const harness = await setupWithDrafts(() => ({
-      ok: true,
       html: `<p><img src="${signed(ID_B)}"></p>`,
+      ok: true,
     }));
 
     expect(await harness.behavior.callRpc("getReview", { threadId: "thr_1" })).toMatchObject({
@@ -2493,13 +2493,13 @@ describe("draft media", () => {
 
   it("loads the review with no signed URLs when rendering fails", async () => {
     const harness = await setupWithDrafts(() => ({
-      ok: false,
       failure: { kind: "failed", message: "gh: HTTP 502" },
+      ok: false,
     }));
 
     const review = await harness.behavior.callRpc("getReview", { threadId: "thr_1" });
 
-    expect(review).toMatchObject({ kind: "ok", draftMedia: {} });
+    expect(review).toMatchObject({ draftMedia: {}, kind: "ok" });
     expect((review as Extract<ReviewResult, { kind: "ok" }>).commentDrafts).toHaveLength(2);
   });
 
@@ -2529,7 +2529,7 @@ describe("drafts from the tab", () => {
         method === "fetchReviewThreads" ||
         method === "fetchPrHead"
       ) {
-        return recordedReviewHost({ method, input: null });
+        return recordedReviewHost({ input: null, method });
       }
       if (method === "replyToThread") {
         return reply;
@@ -2543,9 +2543,9 @@ describe("drafts from the tab", () => {
 
   function setupWithPr(host = reviewHost()) {
     return setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25259) },
       host,
+      pullRequests: { env_1: linkedPr(25259) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
   }
 
@@ -2561,18 +2561,18 @@ describe("drafts from the tab", () => {
 
   async function saveDraft(harness: Awaited<ReturnType<typeof setup>>, body: string) {
     return harness.behavior.callRpc("saveDraft", {
-      threadId: "thr_1",
-      reviewThreadId: REVIEW_THREAD,
       body,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
     });
   }
 
   async function post(harness: Awaited<ReturnType<typeof setup>>, resolve: boolean) {
     return harness.behavior.callRpc("reply", {
-      threadId: "thr_1",
-      reviewThreadId: REVIEW_THREAD,
       body: "Edited",
       resolve,
+      reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
     });
   }
 
@@ -2587,7 +2587,7 @@ describe("drafts from the tab", () => {
     expect(harness.experimental_hostRpcCalls).toHaveLength(0);
     expect(harness.realtimeSignals).toHaveLength(0);
     expect(await draftsOf(harness)).toEqual({
-      [REVIEW_THREAD]: { body: "Edited", updatedAt: 1_700_000_000_000, source: "user" },
+      [REVIEW_THREAD]: { body: "Edited", source: "user", updatedAt: 1_700_000_000_000 },
     });
   });
 
@@ -2617,8 +2617,8 @@ describe("drafts from the tab", () => {
     await saveDraft(harness, "Edited");
 
     const result = await harness.behavior.callRpc("discardDraft", {
-      threadId: "thr_1",
       reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "ok" });
@@ -2631,14 +2631,14 @@ describe("drafts from the tab", () => {
 
   it("does not save or discard a draft when the thread has no PR", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: null }],
       host: reviewHost(),
+      threads: [{ environmentId: null, id: "thr_1" }],
     });
 
     const saved = await saveDraft(harness, "Edited");
     const discarded = await harness.behavior.callRpc("discardDraft", {
-      threadId: "thr_1",
       reviewThreadId: REVIEW_THREAD,
+      threadId: "thr_1",
     });
 
     expect(saved).toEqual({ kind: "error", message: "No pull request for this thread" });
@@ -2654,10 +2654,10 @@ describe("comment and summary drafts from the tab", () => {
 
   function setupWithPr() {
     return setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25259) },
       host: recordedReviewHost,
       kv: KV,
+      pullRequests: { env_1: linkedPr(25259) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
   }
 
@@ -2684,20 +2684,20 @@ describe("comment and summary drafts from the tab", () => {
     const harness = await setupWithPr();
 
     const result = await harness.behavior.callRpc("saveCommentDraft", {
-      threadId: "thr_1",
-      draftId: "d1",
       body: "Edited",
+      draftId: "d1",
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "ok" });
     expect(harness.experimental_hostRpcCalls).toHaveLength(0);
     expect((await reviewOf(harness)).commentDrafts[0]).toEqual({
       ...commentDraftRow("abc123", 10),
-      v: undefined,
-      id: "d1",
       body: "Edited",
-      updatedAt: 1_700_000_000_000,
+      id: "d1",
       source: "user",
+      updatedAt: 1_700_000_000_000,
+      v: undefined,
     });
   });
 
@@ -2705,9 +2705,9 @@ describe("comment and summary drafts from the tab", () => {
     const harness = await setupWithPr();
 
     const result = await harness.behavior.callRpc("saveCommentDraft", {
-      threadId: "thr_1",
-      draftId: "d9",
       body: "Edited",
+      draftId: "d9",
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "error", message: "Comment draft d9 is gone" });
@@ -2718,8 +2718,8 @@ describe("comment and summary drafts from the tab", () => {
     const harness = await setupWithPr();
 
     const result = await harness.behavior.callRpc("deleteCommentDraft", {
-      threadId: "thr_1",
       draftId: "d1",
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "ok" });
@@ -2734,16 +2734,16 @@ describe("comment and summary drafts from the tab", () => {
     const harness = await setupWithPr();
 
     const result = await harness.behavior.callRpc("saveSummaryDraft", {
-      threadId: "thr_1",
       body: "Looks good",
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "ok" });
     expect(harness.experimental_hostRpcCalls).toHaveLength(0);
     expect((await reviewOf(harness)).summaryDraft).toEqual({
       body: "Looks good",
-      updatedAt: 1_700_000_000_000,
       source: "user",
+      updatedAt: 1_700_000_000_000,
     });
   });
 
@@ -2751,31 +2751,31 @@ describe("comment and summary drafts from the tab", () => {
     const harness = await setupWithPr();
 
     await harness.behavior.callRpc("saveCommentDraft", {
-      threadId: "thr_1",
-      draftId: "d1",
       body: "Edited",
+      draftId: "d1",
+      threadId: "thr_1",
     });
-    await harness.behavior.callRpc("saveSummaryDraft", { threadId: "thr_1", body: "Looks good" });
+    await harness.behavior.callRpc("saveSummaryDraft", { body: "Looks good", threadId: "thr_1" });
 
     expect(harness.realtimeSignals).toHaveLength(0);
   });
 
   it("does not touch drafts when the thread has no PR", async () => {
-    const harness = await setup({ threads: [{ id: "thr_1", environmentId: null }], kv: KV });
+    const harness = await setup({ kv: KV, threads: [{ environmentId: null, id: "thr_1" }] });
     const noPr = { kind: "error", message: "No pull request for this thread" };
 
     expect(
       await harness.behavior.callRpc("saveCommentDraft", {
-        threadId: "thr_1",
-        draftId: "d1",
         body: "x",
+        draftId: "d1",
+        threadId: "thr_1",
       }),
     ).toEqual(noPr);
     expect(
-      await harness.behavior.callRpc("deleteCommentDraft", { threadId: "thr_1", draftId: "d1" }),
+      await harness.behavior.callRpc("deleteCommentDraft", { draftId: "d1", threadId: "thr_1" }),
     ).toEqual(noPr);
     expect(
-      await harness.behavior.callRpc("saveSummaryDraft", { threadId: "thr_1", body: "x" }),
+      await harness.behavior.callRpc("saveSummaryDraft", { body: "x", threadId: "thr_1" }),
     ).toEqual(noPr);
     expect(harness.realtimeSignals).toHaveLength(0);
   });
@@ -2784,10 +2784,10 @@ describe("comment and summary drafts from the tab", () => {
 describe("createCommentDraft", () => {
   function setupWithPr(kv: Record<string, unknown> = {}, host = recordedReviewHost) {
     return setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25259) },
       host,
       kv,
+      pullRequests: { env_1: linkedPr(25259) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
   }
 
@@ -2814,24 +2814,24 @@ describe("createCommentDraft", () => {
     const harness = await setupWithPr();
 
     const result = await harness.behavior.callRpc("createCommentDraft", {
-      threadId: "thr_1",
+      line: 147,
       path: DRAFT_FILE,
       side: "LEFT",
-      line: 147,
+      threadId: "thr_1",
     });
 
     const [draft] = await commentDraftsOf(harness);
-    expect(result).toEqual({ kind: "created", draftId: draft.id });
+    expect(result).toEqual({ draftId: draft.id, kind: "created" });
     expect(draft).toEqual({
-      id: expect.stringMatching(/^[a-z0-9]{8}$/),
-      path: DRAFT_FILE,
-      side: "LEFT",
-      line: 147,
-      startLine: null,
       body: "",
       commitOid: "def456",
-      updatedAt: 1_700_000_000_000,
+      id: expect.stringMatching(/^[a-z0-9]{8}$/),
+      line: 147,
+      path: DRAFT_FILE,
+      side: "LEFT",
       source: "user",
+      startLine: null,
+      updatedAt: 1_700_000_000_000,
     });
     expect(harness.realtimeSignals).toEqual([
       { channel: "review.drafts-updated", payload: { threadId: "thr_1" } },
@@ -2842,10 +2842,10 @@ describe("createCommentDraft", () => {
     const harness = await setupWithPr();
 
     const result = await harness.behavior.callRpc("createCommentDraft", {
-      threadId: "thr_1",
+      line: 300,
       path: DRAFT_FILE,
       side: "RIGHT",
-      line: 300,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({
@@ -2862,10 +2862,10 @@ describe("createCommentDraft", () => {
     });
 
     const result = await harness.behavior.callRpc("createCommentDraft", {
-      threadId: "thr_1",
+      line: 3,
       path: DRAFT_FILE,
       side: "RIGHT",
-      line: 3,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({
@@ -2877,7 +2877,7 @@ describe("createCommentDraft", () => {
 
   it("adds a second comment draft on a line that has one", async () => {
     const harness = await setupWithPr();
-    const onLine3 = { threadId: "thr_1", path: DRAFT_FILE, side: "RIGHT", line: 3 } as const;
+    const onLine3 = { line: 3, path: DRAFT_FILE, side: "RIGHT", threadId: "thr_1" } as const;
 
     await harness.behavior.callRpc("createCommentDraft", onLine3);
     await harness.behavior.callRpc("createCommentDraft", onLine3);
@@ -2897,10 +2897,10 @@ describe("createCommentDraft", () => {
       );
 
       const result = await harness.behavior.callRpc("createCommentDraft", {
-        threadId: "thr_1",
+        line: 300,
         path: DRAFT_FILE,
         side: "RIGHT",
-        line: 300,
+        threadId: "thr_1",
       });
 
       expect(result).toEqual({ kind: "error", message });
@@ -2916,10 +2916,10 @@ describe("createCommentDraft", () => {
     });
 
     const result = await harness.behavior.callRpc("createCommentDraft", {
-      threadId: "thr_1",
+      line: 300,
       path: DRAFT_FILE,
       side: "RIGHT",
-      line: 300,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({
@@ -2936,26 +2936,26 @@ describe("createCommentDraft", () => {
     const reads = harness.experimental_hostRpcCalls.length;
 
     const result = (await harness.behavior.callRpc("createCommentDraft", {
-      threadId: "thr_1",
+      line: 3,
       path: DRAFT_FILE,
       side: "RIGHT",
-      line: 3,
+      threadId: "thr_1",
     })) as CreateCommentDraftResult;
 
-    expect(result).toEqual({ kind: "created", draftId: expect.stringMatching(/^[a-z0-9]{8}$/) });
+    expect(result).toEqual({ draftId: expect.stringMatching(/^[a-z0-9]{8}$/), kind: "created" });
     if (result.kind !== "created") {
       throw new Error("expected a created draft");
     }
     expect(await harness.kv.get(`comment:collibra/frontend#25259:${result.draftId}`)).toEqual({
-      v: 1,
-      path: DRAFT_FILE,
-      side: "RIGHT",
-      line: 3,
-      startLine: null,
       body: "",
       commitOid: "def456",
-      updatedAt: 1_700_000_000_000,
+      line: 3,
+      path: DRAFT_FILE,
+      side: "RIGHT",
       source: "user",
+      startLine: null,
+      updatedAt: 1_700_000_000_000,
+      v: 1,
     });
     expect(harness.experimental_hostRpcCalls).toHaveLength(reads);
     expect(harness.realtimeSignals).toEqual([
@@ -2965,7 +2965,7 @@ describe("createCommentDraft", () => {
 
   it("loads the PR from GitHub once when no load has run yet", async () => {
     const harness = await setupWithPr();
-    const onLine3 = { threadId: "thr_1", path: DRAFT_FILE, side: "RIGHT", line: 3 } as const;
+    const onLine3 = { line: 3, path: DRAFT_FILE, side: "RIGHT", threadId: "thr_1" } as const;
 
     await harness.behavior.callRpc("createCommentDraft", onLine3);
     await harness.behavior.callRpc("createCommentDraft", onLine3);
@@ -2983,26 +2983,26 @@ describe("createCommentDraft", () => {
     );
     await harness.behavior.callRpc("getReview", { threadId: "thr_1" });
     oid = "fff999";
-    await harness.behavior.callRpc("getReview", { threadId: "thr_1", fresh: true });
+    await harness.behavior.callRpc("getReview", { fresh: true, threadId: "thr_1" });
 
     await harness.behavior.callRpc("createCommentDraft", {
-      threadId: "thr_1",
+      line: 3,
       path: DRAFT_FILE,
       side: "RIGHT",
-      line: 3,
+      threadId: "thr_1",
     });
 
     expect((await commentDraftsOf(harness)).map(({ commitOid }) => commitOid)).toEqual(["fff999"]);
   });
 
   it("refuses a thread without a pull request", async () => {
-    const harness = await setup({ threads: [{ id: "thr_1", environmentId: "env_1" }] });
+    const harness = await setup({ threads: [{ environmentId: "env_1", id: "thr_1" }] });
 
     const result = await harness.behavior.callRpc("createCommentDraft", {
-      threadId: "thr_1",
+      line: 3,
       path: DRAFT_FILE,
       side: "RIGHT",
-      line: 3,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "error", message: "No pull request for this thread" });
@@ -3023,10 +3023,10 @@ describe("submitReview", () => {
     "comment:collibra/frontend#25259:d2": { ...commentDraftRow("abc123", 20), startLine: 18 },
     "comment:collibra/frontend#25259:d3": commentDraftRow("abc123", 30),
     "summary:collibra/frontend#25259": {
-      v: 1,
       body: "Agent summary",
-      updatedAt: 1,
       source: "agent",
+      updatedAt: 1,
+      v: 1,
     },
   };
   const SUBMITTED = ok({
@@ -3055,17 +3055,17 @@ describe("submitReview", () => {
 
   function setupWithPr(host = submitHost(), kv: Record<string, unknown> = DRAFTS) {
     return setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25259) },
       host,
       kv,
+      pullRequests: { env_1: linkedPr(25259) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
   }
 
   function writes(harness: Awaited<ReturnType<typeof setup>>) {
     return harness.experimental_hostRpcCalls
       .filter(({ method }) => !READS.has(method))
-      .map(({ method, input, hostId }) => ({ method, input, hostId }));
+      .map(({ method, input, hostId }) => ({ hostId, input, method }));
   }
 
   async function reviewOf(harness: Awaited<ReturnType<typeof setup>>) {
@@ -3082,26 +3082,26 @@ describe("submitReview", () => {
     const harness = await setupWithPr();
 
     const result = await harness.behavior.callRpc("submitReview", {
-      threadId: "thr_1",
-      event: "APPROVE",
       body: "Ship it",
+      event: "APPROVE",
+      threadId: "thr_1",
     });
     expect(result).toEqual({ kind: "submitted" });
     expect(writes(harness)).toEqual([
       {
-        method: "submitReview",
         hostId: "host-1",
         input: {
-          pullRequestId: "PR_kwDOUoz3mM8AAAABGSCovQ",
+          body: "Ship it",
           commitOid: "abc123",
           event: "APPROVE",
-          body: "Ship it",
+          pullRequestId: "PR_kwDOUoz3mM8AAAABGSCovQ",
           threads: [
-            { path: DRAFT_FILE, side: "RIGHT", line: 10, startLine: null, body: "Line 10" },
-            { path: DRAFT_FILE, side: "RIGHT", line: 20, startLine: 18, body: "Line 20" },
-            { path: DRAFT_FILE, side: "RIGHT", line: 30, startLine: null, body: "Line 30" },
+            { body: "Line 10", line: 10, path: DRAFT_FILE, side: "RIGHT", startLine: null },
+            { body: "Line 20", line: 20, path: DRAFT_FILE, side: "RIGHT", startLine: 18 },
+            { body: "Line 30", line: 30, path: DRAFT_FILE, side: "RIGHT", startLine: null },
           ],
         },
+        method: "submitReview",
       },
     ]);
   });
@@ -3110,9 +3110,9 @@ describe("submitReview", () => {
     const harness = await setupWithPr();
 
     await harness.behavior.callRpc("submitReview", {
-      threadId: "thr_1",
-      event: "APPROVE",
       body: "Ship it",
+      event: "APPROVE",
+      threadId: "thr_1",
     });
 
     expect(harness.realtimeSignals).toContainEqual({
@@ -3121,8 +3121,8 @@ describe("submitReview", () => {
     });
     expect(metadataUpdates(harness)).toEqual([
       expect.objectContaining({
-        threadId: "thr_1",
         set: { prSummary: expect.objectContaining({ version: 1 }) },
+        threadId: "thr_1",
       }),
     ]);
     expect(await reviewOf(harness)).toMatchObject({ commentDrafts: [], summaryDraft: null });
@@ -3132,18 +3132,18 @@ describe("submitReview", () => {
     const harness = await setupWithPr(submitHost(), {});
 
     const result = await harness.behavior.callRpc("submitReview", {
-      threadId: "thr_1",
-      event: "APPROVE",
       body: "",
+      event: "APPROVE",
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "submitted" });
     expect(writes(harness).map(({ input }) => input)).toEqual([
       {
-        pullRequestId: "PR_kwDOUoz3mM8AAAABGSCovQ",
+        body: "",
         commitOid: "def456",
         event: "APPROVE",
-        body: "",
+        pullRequestId: "PR_kwDOUoz3mM8AAAABGSCovQ",
         threads: [],
       },
     ]);
@@ -3153,9 +3153,9 @@ describe("submitReview", () => {
     const harness = await setupWithPr(submitHost(), {});
 
     await harness.behavior.callRpc("submitReview", {
-      threadId: "thr_1",
-      event: "APPROVE",
       body: "",
+      event: "APPROVE",
+      threadId: "thr_1",
     });
     await settle();
 
@@ -3163,16 +3163,16 @@ describe("submitReview", () => {
       harness.experimental_hostRpcCalls
         .filter(({ method }) => method === "fetchReviewQueue")
         .map(({ input }) => input),
-    ).toEqual([{ tracked: [{ owner: "collibra", repo: "frontend", number: 25259 }] }]);
+    ).toEqual([{ tracked: [{ number: 25259, owner: "collibra", repo: "frontend" }] }]);
   });
 
   it("keeps all drafts and names the GitHub error when the submit fails", async () => {
     const harness = await setupWithPr(submitHost({ submit: failed({ kind: "gh_logged_out" }) }));
 
     const result = await harness.behavior.callRpc("submitReview", {
-      threadId: "thr_1",
-      event: "COMMENT",
       body: "Notes",
+      event: "COMMENT",
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "error", message: "gh not logged in", url: null });
@@ -3190,9 +3190,9 @@ describe("submitReview", () => {
     );
 
     const result = await harness.behavior.callRpc("submitReview", {
-      threadId: "thr_1",
-      event: "COMMENT",
       body: "Notes",
+      event: "COMMENT",
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({
@@ -3212,9 +3212,9 @@ describe("submitReview", () => {
     const harness = await setupWithPr(submitHost({ head: { state } }));
 
     const result = await harness.behavior.callRpc("submitReview", {
-      threadId: "thr_1",
-      event: "COMMENT",
       body: "Notes",
+      event: "COMMENT",
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "error", message, url: null });
@@ -3226,9 +3226,9 @@ describe("submitReview", () => {
     const harness = await setupWithPr();
 
     const result = await harness.behavior.callRpc("submitReview", {
-      threadId: "thr_1",
-      event: "REQUEST_CHANGES",
       body: " ",
+      event: "REQUEST_CHANGES",
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({
@@ -3243,9 +3243,9 @@ describe("submitReview", () => {
     const harness = await setupWithPr(submitHost({ head: { viewerDidAuthor: true } }));
 
     const result = await harness.behavior.callRpc("submitReview", {
-      threadId: "thr_1",
-      event: "APPROVE",
       body: "",
+      event: "APPROVE",
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({
@@ -3263,15 +3263,15 @@ describe("submitReview", () => {
     });
 
     const result = await harness.behavior.callRpc("submitReview", {
-      threadId: "thr_1",
-      event: "COMMENT",
       body: "",
+      event: "COMMENT",
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "submitted" });
     expect(writes(harness).map(({ input }) => input)).toEqual([
       expect.objectContaining({
-        threads: [{ path: DRAFT_FILE, side: "RIGHT", line: 20, startLine: null, body: "Line 20" }],
+        threads: [{ body: "Line 20", line: 20, path: DRAFT_FILE, side: "RIGHT", startLine: null }],
       }),
     ]);
     expect((await reviewOf(harness)).commentDrafts).toEqual([]);
@@ -3283,9 +3283,9 @@ describe("submitReview", () => {
     });
 
     const result = await harness.behavior.callRpc("submitReview", {
-      threadId: "thr_1",
-      event: "COMMENT",
       body: "",
+      event: "COMMENT",
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "error", message: "Add a summary or a comment", url: null });
@@ -3299,9 +3299,9 @@ describe("submitReview", () => {
     });
 
     const result = await harness.behavior.callRpc("submitReview", {
-      threadId: "thr_1",
-      event: "COMMENT",
       body: "",
+      event: "COMMENT",
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({
@@ -3319,9 +3319,9 @@ describe("submitReview", () => {
     );
 
     const result = await harness.behavior.callRpc("submitReview", {
-      threadId: "thr_1",
-      event: "COMMENT",
       body: "x",
+      event: "COMMENT",
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "error", message: "gh not logged in", url: null });
@@ -3329,12 +3329,12 @@ describe("submitReview", () => {
   });
 
   it("does not write when the thread has no PR", async () => {
-    const harness = await setup({ threads: [{ id: "thr_1", environmentId: null }], kv: DRAFTS });
+    const harness = await setup({ kv: DRAFTS, threads: [{ environmentId: null, id: "thr_1" }] });
 
     const result = await harness.behavior.callRpc("submitReview", {
-      threadId: "thr_1",
-      event: "COMMENT",
       body: "x",
+      event: "COMMENT",
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({
@@ -3357,8 +3357,8 @@ function acmeApiPr(number: number): PullRequestResult {
 function teamPrPage(...nodes: unknown[]) {
   return {
     data: {
+      search: { nodes, pageInfo: { endCursor: null, hasNextPage: false } },
       viewer: { login: "me" },
-      search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes },
     },
   };
 }
@@ -3366,7 +3366,7 @@ function teamPrPage(...nodes: unknown[]) {
 function queueHost(teamPage = teamPrPage(), trackedResponse: unknown = reviewQueue) {
   return ({ method, input }: HostCall) => {
     if (method === "fetchViewerTeams") {
-      return ok([[{ slug: "core", organization: { login: "acme" } }]]);
+      return ok([[{ organization: { login: "acme" }, slug: "core" }]]);
     }
     if (method === "fetchTeamPrPage") {
       return ok(teamPage);
@@ -3382,14 +3382,14 @@ function hostMethods(harness: Awaited<ReturnType<typeof setup>>) {
 
 describe("review queue", () => {
   it("reports loading before the first load and makes no GitHub call", async () => {
-    const harness = await setup({ threads: [], host: queueHost() });
+    const harness = await setup({ host: queueHost(), threads: [] });
 
     expect(await harness.behavior.callRpc("getReviewQueue", {})).toEqual({ kind: "loading" });
     expect(harness.experimental_hostRpcCalls).toHaveLength(0);
   });
 
   it("loads in the review-queue service, stores and publishes the view, and serves it", async () => {
-    const harness = await setup({ threads: [], host: queueHost() });
+    const harness = await setup({ host: queueHost(), threads: [] });
 
     const run = harness.behavior.runService("review-queue");
     await settle();
@@ -3411,20 +3411,19 @@ describe("review queue", () => {
   it("lists a merged PR once requested from the viewer's team, from the scan of a requested repository", async () => {
     const merged = {
       ...reviewQueueTracked.data.t0.pullRequest,
-      number: 41,
-      url: "https://github.com/acme/api/pull/41",
-      state: "MERGED",
-      mergedAt: new Date(Date.now() - 3_600_000).toISOString(),
       closedAt: new Date(Date.now() - 3_600_000).toISOString(),
+      mergedAt: new Date(Date.now() - 3_600_000).toISOString(),
+      number: 41,
+      state: "MERGED",
+      url: "https://github.com/acme/api/pull/41",
     };
     const teamRequest = (number: number, reviewer: unknown) => ({
       number,
-      updatedAt: "2026-10-01T10:00:00Z",
       repository: { nameWithOwner: "acme/api" },
       timelineItems: { nodes: [{ requestedReviewer: reviewer }] },
+      updatedAt: "2026-10-01T10:00:00Z",
     });
     const harness = await setup({
-      threads: [],
       host: queueHost(
         teamPrPage(
           teamRequest(41, { __typename: "Team", combinedSlug: "Acme/Core" }),
@@ -3432,13 +3431,14 @@ describe("review queue", () => {
         ),
         { data: { ...reviewQueue.data, t0: { pullRequest: merged } } },
       ),
+      threads: [],
     });
 
     const result = (await harness.behavior.callRpc("refreshReviewQueue", {})) as LoadedReviewQueue;
 
     expect(harness.experimental_hostRpcCalls.at(-1)).toMatchObject({
+      input: { tracked: [{ number: 41, owner: "acme", repo: "api" }] },
       method: "fetchReviewQueue",
-      input: { tracked: [{ owner: "acme", repo: "api", number: 41 }] },
     });
     if (result.kind !== "ok") {
       throw new Error(result.message);
@@ -3449,7 +3449,7 @@ describe("review queue", () => {
   });
 
   it("serves the stored view after a plugin reload", async () => {
-    const harness = await setup({ threads: [], host: queueHost() });
+    const harness = await setup({ host: queueHost(), threads: [] });
     const loaded = await harness.behavior.callRpc("refreshReviewQueue", {});
 
     const reloaded = await harness.lifecycle.reload(plugin);
@@ -3459,27 +3459,27 @@ describe("review queue", () => {
 
   it("fetches the queue on the primary host and links projects and threads", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1", archivedAt: null, updatedAt: 1 }],
-      pullRequests: { env_1: linkedPr(15) },
+      host: queueHost(),
+      primaryHostId: "host-7",
       projects: [
         {
+          gitRemoteUrl: "git@github.com:Acme/API.git",
           id: "prj_api",
           kind: "standard",
-          gitRemoteUrl: "git@github.com:Acme/API.git",
           updatedAt: 1,
         },
       ],
-      primaryHostId: "host-7",
-      host: queueHost(),
+      pullRequests: { env_1: linkedPr(15) },
+      threads: [{ archivedAt: null, environmentId: "env_1", id: "thr_1", updatedAt: 1 }],
     });
 
     const result = (await harness.behavior.callRpc("refreshReviewQueue", {})) as LoadedReviewQueue;
 
     expect(harness.experimental_hostRpcCalls[0]).toEqual(
       expect.objectContaining({
-        method: "fetchReviewQueue",
-        input: { tracked: [] },
         hostId: "host-7",
+        input: { tracked: [] },
+        method: "fetchReviewQueue",
       }),
     );
     expect(new Set(harness.experimental_hostRpcCalls.map((call) => call.hostId))).toEqual(
@@ -3499,54 +3499,54 @@ describe("review queue", () => {
 
   it("links a hidden thread and the hidden review threads of this plugin, and fetches their PRs", async () => {
     const harness = await setup({
-      threads: [
-        { id: "thr_hidden", environmentId: "env_1", visibility: "hidden", updatedAt: 2 },
-        {
-          id: "thr_review",
-          environmentId: "env_2",
-          visibility: "hidden",
-          originPluginId: "github-insight",
-          createdAt: 5,
-          updatedAt: 1,
-          status: "idle",
-        },
-        {
-          id: "thr_foreign",
-          environmentId: null,
-          visibility: "hidden",
-          originPluginId: "other-plugin",
-        },
-      ],
-      pullRequests: { env_1: acmeApiPr(15) },
+      host: queueHost(),
       pluginMetadata: {
-        thr_review: {
-          "review-pr": {
-            v: 1,
-            repo: "acme/api",
-            number: 12,
-            title: "Add caching",
-            url: "https://github.com/acme/api/pull/12",
-          },
-        },
         thr_foreign: {
           "review-pr": {
-            v: 1,
-            repo: "acme/api",
             number: 9,
+            repo: "acme/api",
             title: "x",
             url: "https://github.com/acme/api/pull/9",
+            v: 1,
+          },
+        },
+        thr_review: {
+          "review-pr": {
+            number: 12,
+            repo: "acme/api",
+            title: "Add caching",
+            url: "https://github.com/acme/api/pull/12",
+            v: 1,
           },
         },
       },
       projects: [
         {
+          gitRemoteUrl: "git@github.com:Acme/API.git",
           id: "prj_api",
           kind: "standard",
-          gitRemoteUrl: "git@github.com:Acme/API.git",
           updatedAt: 1,
         },
       ],
-      host: queueHost(),
+      pullRequests: { env_1: acmeApiPr(15) },
+      threads: [
+        { environmentId: "env_1", id: "thr_hidden", updatedAt: 2, visibility: "hidden" },
+        {
+          createdAt: 5,
+          environmentId: "env_2",
+          id: "thr_review",
+          originPluginId: "github-insight",
+          status: "idle",
+          updatedAt: 1,
+          visibility: "hidden",
+        },
+        {
+          environmentId: null,
+          id: "thr_foreign",
+          originPluginId: "other-plugin",
+          visibility: "hidden",
+        },
+      ],
     });
 
     const result = (await harness.behavior.callRpc("refreshReviewQueue", {})) as LoadedReviewQueue;
@@ -3558,36 +3558,36 @@ describe("review queue", () => {
     expect(api.prs.map(({ number, thread }) => ({ number, thread }))).toEqual([
       {
         number: 15,
-        thread: { id: "thr_hidden", status: "idle", isReviewThread: false, returned: null },
+        thread: { id: "thr_hidden", isReviewThread: false, returned: null, status: "idle" },
       },
       {
         number: 12,
-        thread: { id: "thr_review", status: "idle", isReviewThread: true, returned: null },
+        thread: { id: "thr_review", isReviewThread: true, returned: null, status: "idle" },
       },
     ]);
     expect(harness.experimental_hostRpcCalls[0].input).toEqual({
-      tracked: [{ owner: "acme", repo: "api", number: 12 }],
+      tracked: [{ number: 12, owner: "acme", repo: "api" }],
     });
   });
 
   it("reports the gh failure text", async () => {
-    const harness = await setup({ threads: [], host: () => failed({ kind: "gh_logged_out" }) });
+    const harness = await setup({ host: () => failed({ kind: "gh_logged_out" }), threads: [] });
 
     const result = await harness.behavior.callRpc("refreshReviewQueue", {});
 
-    expect(result).toEqual({ kind: "error", message: "gh not logged in", lastGood: null });
+    expect(result).toEqual({ kind: "error", lastGood: null, message: "gh not logged in" });
   });
 
   it("reports no host available without a primary host", async () => {
-    const harness = await setup({ threads: [], primaryHostId: null });
+    const harness = await setup({ primaryHostId: null, threads: [] });
 
     const result = await harness.behavior.callRpc("refreshReviewQueue", {});
 
-    expect(result).toEqual({ kind: "error", message: "No host available", lastGood: null });
+    expect(result).toEqual({ kind: "error", lastGood: null, message: "No host available" });
     expect(harness.experimental_hostRpcCalls).toHaveLength(0);
   });
   it("publishes a seen queue after the panel marks the PRs it shows", async () => {
-    const harness = await setup({ threads: [], host: queueHost() });
+    const harness = await setup({ host: queueHost(), threads: [] });
     const loaded = (await harness.behavior.callRpc("refreshReviewQueue", {})) as LoadedReviewQueue;
     const loadCalls = harness.experimental_hostRpcCalls.length;
     if (loaded.kind !== "ok") {
@@ -3595,35 +3595,35 @@ describe("review queue", () => {
     }
     expect(loaded.hasUnseen).toBe(true);
     const prs = loaded.needsReview.flatMap((group) =>
-      group.prs.map(({ repo, number }) => ({ repo, number })),
+      group.prs.map(({ repo, number }) => ({ number, repo })),
     );
 
     expect(await harness.behavior.callRpc("markQueueSeen", { prs })).toEqual({ kind: "ok" });
 
     const update = requireFixtureValue(harness.realtimeSignals.at(-1)).payload as LoadedReviewQueue;
-    expect(update).toMatchObject({ kind: "ok", hasUnseen: false });
+    expect(update).toMatchObject({ hasUnseen: false, kind: "ok" });
     expect(harness.experimental_hostRpcCalls).toHaveLength(loadCalls);
   });
 });
 
 describe("startReview", () => {
   const request = {
+    environment: {
+      hostId: "host-1",
+      type: "host",
+      workspace: { baseBranch: { kind: "default" }, type: "managed-worktree" },
+    },
+    executionInputSources: {},
+    input: [{ mentions: [], text: "gh pr checkout 15", type: "text" }],
+    model: "opus",
+    permissionMode: "default",
     projectId: "prj_api",
     providerId: "claude-code",
-    model: "opus",
     reasoningLevel: "high",
-    permissionMode: "default",
-    executionInputSources: {},
-    environment: {
-      type: "host",
-      hostId: "host-1",
-      workspace: { type: "managed-worktree", baseBranch: { kind: "default" } },
-    },
-    input: [{ type: "text", text: "gh pr checkout 15", mentions: [] }],
   } as unknown as NewThreadRequest;
   const pr = {
-    repo: "acme/api",
     number: 15,
+    repo: "acme/api",
     title: "Add rate limits",
     url: "https://github.com/acme/api/pull/15",
   };
@@ -3631,11 +3631,11 @@ describe("startReview", () => {
   it("spawns a hidden thread from the composer request with the review-pr metadata", async () => {
     const spawned: unknown[] = [];
     const harness = await setup({
-      threads: [],
       spawn: async (args) => {
         spawned.push(args);
         return makeThreadResponse({ id: "thr_review" });
       },
+      threads: [],
     });
 
     const result = await harness.behavior.callRpc("startReview", { pr, request });
@@ -3643,10 +3643,10 @@ describe("startReview", () => {
     expect(spawned).toEqual([
       {
         ...request,
-        visibility: "hidden",
-        pluginMetadata: { "review-pr": { v: 1, ...pr } },
         origin: "plugin",
         originPluginId: "github-insight",
+        pluginMetadata: { "review-pr": { v: 1, ...pr } },
+        visibility: "hidden",
       },
     ]);
     expect(result).toEqual({ threadId: "thr_review" });
@@ -3654,9 +3654,9 @@ describe("startReview", () => {
 
   it("publishes the queue with the new thread on its PR row without a GitHub call", async () => {
     const harness = await setup({
-      threads: [],
       host: queueHost(),
       spawn: async () => makeThreadResponse({ id: "thr_review" }),
+      threads: [],
     });
     await harness.behavior.callRpc("refreshReviewQueue", {});
     const loadCalls = harness.experimental_hostRpcCalls.length;
@@ -3687,25 +3687,25 @@ describe("startReview", () => {
     "publishes the review thread as returned on %s without a GitHub call",
     async (event) => {
       const harness = await setup({
-        threads: [],
         host: queueHost(),
         pluginMetadata: { thr_review: { "review-pr": { v: 1, ...pr } } },
+        threads: [],
       });
       harness.sdk.stub("threads.list", async () => [
         makeThreadResponse({
           id: "thr_review",
           originPluginId: "github-insight",
-          visibility: "hidden",
           status: event === "thread.idle" ? "idle" : "error",
+          visibility: "hidden",
         }),
       ]);
       await harness.behavior.callRpc("refreshReviewQueue", {});
 
       const thread = makeThreadResponse({ id: "thr_review" });
       if (event === "thread.idle") {
-        await harness.behavior.emitThreadEvent(event, { thread, lastAssistantText: null });
+        await harness.behavior.emitThreadEvent(event, { lastAssistantText: null, thread });
       } else {
-        await harness.behavior.emitThreadEvent(event, { thread, error: "boom" });
+        await harness.behavior.emitThreadEvent(event, { error: "boom", thread });
       }
       await settle();
 
@@ -3714,28 +3714,28 @@ describe("startReview", () => {
       ).toHaveLength(1);
       const update = requireFixtureValue(harness.realtimeSignals.at(-1))
         .payload as LoadedReviewQueue;
-      expect(update).toMatchObject({ kind: "ok", hasReturned: true });
+      expect(update).toMatchObject({ hasReturned: true, kind: "ok" });
     },
   );
 
   it("publishes the thread as not returned after the user opens it", async () => {
     const harness = await setup({
-      threads: [],
       host: queueHost(),
       pluginMetadata: { thr_review: { "review-pr": { v: 1, ...pr } } },
+      threads: [],
     });
     harness.sdk.stub("threads.list", async () => [
       makeThreadResponse({
         id: "thr_review",
         originPluginId: "github-insight",
-        visibility: "hidden",
         status: "idle",
+        visibility: "hidden",
       }),
     ]);
     await harness.behavior.callRpc("refreshReviewQueue", {});
     await harness.behavior.emitThreadEvent("thread.idle", {
-      thread: makeThreadResponse({ id: "thr_review" }),
       lastAssistantText: null,
+      thread: makeThreadResponse({ id: "thr_review" }),
     });
     await settle();
 
@@ -3744,14 +3744,14 @@ describe("startReview", () => {
     });
 
     const update = requireFixtureValue(harness.realtimeSignals.at(-1)).payload as LoadedReviewQueue;
-    expect(update).toMatchObject({ kind: "ok", hasReturned: false });
+    expect(update).toMatchObject({ hasReturned: false, kind: "ok" });
   });
 
   it("rejects a project checkout environment without spawning", async () => {
     const harness = await setup({ threads: [] });
     const checkout = {
       ...request,
-      environment: { type: "provider", environmentProviderId: "project-checkout", inputs: {} },
+      environment: { environmentProviderId: "project-checkout", inputs: {}, type: "provider" },
     } as unknown as NewThreadRequest;
 
     await expect(
@@ -3762,10 +3762,10 @@ describe("startReview", () => {
 
   it("rejects when spawn fails", async () => {
     const harness = await setup({
-      threads: [],
       spawn: async () => {
         throw new Error("project not found");
       },
+      threads: [],
     });
 
     await expect(harness.behavior.callRpc("startReview", { pr, request })).rejects.toThrow(
@@ -3776,13 +3776,13 @@ describe("startReview", () => {
 
 describe("getPrimaryHost", () => {
   it("returns the primary host ID", async () => {
-    const harness = await setup({ threads: [], primaryHostId: "host-7" });
+    const harness = await setup({ primaryHostId: "host-7", threads: [] });
 
     expect(await harness.behavior.callRpc("getPrimaryHost", {})).toEqual({ hostId: "host-7" });
   });
 
   it("returns null without a primary host", async () => {
-    const harness = await setup({ threads: [], primaryHostId: null });
+    const harness = await setup({ primaryHostId: null, threads: [] });
 
     expect(await harness.behavior.callRpc("getPrimaryHost", {})).toEqual({ hostId: null });
   });
@@ -3790,17 +3790,17 @@ describe("getPrimaryHost", () => {
 
 describe("archiveReview", () => {
   const reviewPr = {
-    v: 1,
-    repo: "acme/api",
     number: 15,
+    repo: "acme/api",
     title: "Add rate limits",
     url: "https://github.com/acme/api/pull/15",
+    v: 1,
   };
 
   it("archives a thread with review-pr metadata", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_review", environmentId: null }],
       pluginMetadata: { thr_review: { "review-pr": reviewPr } },
+      threads: [{ environmentId: null, id: "thr_review" }],
     });
 
     const result = await harness.behavior.callRpc("archiveReview", { threadId: "thr_review" });
@@ -3813,8 +3813,8 @@ describe("archiveReview", () => {
 
   it("refuses a thread without review-pr metadata", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_other", environmentId: null }],
       pluginMetadata: { thr_other: { prSummary: {} } },
+      threads: [{ environmentId: null, id: "thr_other" }],
     });
 
     const result = await harness.behavior.callRpc("archiveReview", { threadId: "thr_other" });
@@ -3847,9 +3847,9 @@ describe("runPrAction", () => {
 
   function setupWithPr(host = mergeHost()) {
     return setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
       host,
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
   }
 
@@ -3857,7 +3857,7 @@ describe("runPrAction", () => {
     return (harness: Awaited<ReturnType<typeof setup>>) =>
       harness.experimental_hostRpcCalls
         .filter((call) => call.method === method)
-        .map(({ input, hostId }) => ({ input, hostId }));
+        .map(({ input, hostId }) => ({ hostId, input }));
   }
   const merges = writes("mergePullRequest");
   const enqueues = writes("enqueuePullRequest");
@@ -3867,20 +3867,20 @@ describe("runPrAction", () => {
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
 
     const result = await harness.behavior.callRpc("runPrAction", {
-      threadId: "thr_1",
       action: "merge",
       expectedHeadOid: HEAD,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "ok" });
     expect(merges(harness)).toEqual([
       {
-        input: {
-          pullRequestId: "PR_kwDOHI7l-88AAAABEiddXg",
-          mergeMethod: "SQUASH",
-          expectedHeadOid: HEAD,
-        },
         hostId: "host-1",
+        input: {
+          expectedHeadOid: HEAD,
+          mergeMethod: "SQUASH",
+          pullRequestId: "PR_kwDOHI7l-88AAAABEiddXg",
+        },
       },
     ]);
     expect(overviewRefreshes(harness)).toHaveLength(2);
@@ -3891,20 +3891,20 @@ describe("runPrAction", () => {
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
 
     const result = await harness.behavior.callRpc("runPrAction", {
-      threadId: "thr_1",
       action: "update-rebase",
       expectedHeadOid: HEAD,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "ok" });
     expect(writes("updatePullRequestBranch")(harness)).toEqual([
       {
+        hostId: "host-1",
         input: {
-          pullRequestId: "PR_kwDOHI7l-88AAAABEiddXg",
           expectedHeadOid: HEAD,
+          pullRequestId: "PR_kwDOHI7l-88AAAABEiddXg",
           updateMethod: "REBASE",
         },
-        hostId: "host-1",
       },
     ]);
     expect(overviewRefreshes(harness)).toHaveLength(2);
@@ -3914,9 +3914,9 @@ describe("runPrAction", () => {
     const harness = await setupWithPr();
 
     const result = await harness.behavior.callRpc("runPrAction", {
-      threadId: "thr_1",
       action: "merge",
       expectedHeadOid: HEAD,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "error", message: "Refresh the PR and try again." });
@@ -3935,9 +3935,9 @@ describe("runPrAction", () => {
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
 
     const result = await harness.behavior.callRpc("runPrAction", {
-      threadId: "thr_1",
       action: "merge",
       expectedHeadOid: HEAD,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({
@@ -3960,9 +3960,9 @@ describe("runPrAction", () => {
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
 
     const result = await harness.behavior.callRpc("runPrAction", {
-      threadId: "thr_1",
       action: "merge",
       expectedHeadOid: HEAD,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "ok" });
@@ -3980,14 +3980,14 @@ describe("runPrAction", () => {
     const { id, headRefOid } = readyToEnqueuePage.data.repository.pullRequest;
 
     const result = await harness.behavior.callRpc("runPrAction", {
-      threadId: "thr_1",
       action: "enqueue",
       expectedHeadOid: headRefOid,
+      threadId: "thr_1",
     });
 
     expect(result).toEqual({ kind: "ok" });
     expect(enqueues(harness)).toEqual([
-      { input: { pullRequestId: id, expectedHeadOid: headRefOid }, hostId: "host-1" },
+      { hostId: "host-1", input: { expectedHeadOid: headRefOid, pullRequestId: id } },
     ]);
     expect(merges(harness)).toEqual([]);
     expect(overviewRefreshes(harness)).toHaveLength(2);
@@ -4013,15 +4013,15 @@ describe("localCommitsAhead", () => {
           ...pageOne.data.repository,
           pullRequest: {
             ...pageOne.data.repository.pullRequest,
-            isCrossRepository: true,
             headRepositoryOwner: { login: "alice" },
+            isCrossRepository: true,
           },
         },
       },
     };
   }
 
-  function counting(count: unknown = { kind: "count", count: 2 }, first: unknown = pageOne) {
+  function counting(count: unknown = { count: 2, kind: "count" }, first: unknown = pageOne) {
     const overview = pages(first);
     return (call: HostCall) => {
       if (call.method !== "countLocalCommitsAhead") {
@@ -4043,10 +4043,10 @@ describe("localCommitsAhead", () => {
   ) {
     const environmentId = options.environmentId === undefined ? "env_1" : options.environmentId;
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId }],
-      pullRequests: { env_1: linkedPr(25337) },
-      host: options.host ?? counting(),
       environments: { env_1: { path: options.path === undefined ? "/work/tree" : options.path } },
+      host: options.host ?? counting(),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId, id: "thr_1" }],
     });
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
     return harness;
@@ -4055,7 +4055,7 @@ describe("localCommitsAhead", () => {
   function countCalls(harness: Awaited<ReturnType<typeof setup>>) {
     return harness.experimental_hostRpcCalls
       .filter((call) => call.method === "countLocalCommitsAhead")
-      .map(({ input, hostId }) => ({ input, hostId }));
+      .map(({ input, hostId }) => ({ hostId, input }));
   }
 
   it("counts the local commits in the thread's worktree on its host", async () => {
@@ -4063,9 +4063,9 @@ describe("localCommitsAhead", () => {
 
     const result = await harness.behavior.callRpc("localCommitsAhead", { threadId: "thr_1" });
 
-    expect(result).toEqual({ kind: "count", count: 2 });
+    expect(result).toEqual({ count: 2, kind: "count" });
     expect(countCalls(harness)).toEqual([
-      { input: { path: "/work/tree", branch: "feat/ootb-domain-type-ids" }, hostId: "host-1" },
+      { hostId: "host-1", input: { branch: "feat/ootb-domain-type-ids", path: "/work/tree" } },
     ]);
   });
 
@@ -4117,10 +4117,10 @@ describe("localCommitsAhead", () => {
 
   it("does not know before the tab has read the PR", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(25337) },
-      host: counting(),
       environments: { env_1: { path: "/work/tree" } },
+      host: counting(),
+      pullRequests: { env_1: linkedPr(25337) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     expect(await harness.behavior.callRpc("localCommitsAhead", { threadId: "thr_1" })).toEqual({

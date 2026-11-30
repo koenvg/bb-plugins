@@ -26,14 +26,14 @@ function command(id: string) {
 function context(threadId: string | null, accepted = true) {
   const opened: ExperimentalOpenTabOptions[] = [];
   const ctx: PluginCommandContext = {
-    threadId,
-    projectId: null,
     experimental_panel: experimental_makePanelController({
       openTab: (options) => {
         opened.push(options);
         return accepted;
       },
     }),
+    projectId: null,
+    threadId,
   };
   return { ctx, opened };
 }
@@ -65,33 +65,33 @@ describe("GitHub palette commands", () => {
 
   function ok(mergeAction: MergeAction): InsightResult {
     return {
-      kind: "ok",
-      insight: {
-        pr: {
-          number: 1,
-          title: "t",
-          state: "open",
-          url: "https://github.com/o/r/pull/1",
-          headOid: "abc",
-          headRefName: "feature",
-          headOwner: null,
-          isCrossRepository: false,
-          baseRefName: "main",
-          author: "koenvg",
-          additions: 1,
-          deletions: 0,
-          changedFiles: 1,
-        },
-        mergeAction,
-        blockers: [],
-        reviewers: [],
-        checks: [],
-        mergeQueue: null,
-        autoMergeAction: { kind: "none" },
-        canUpdateBranch: false,
-      },
-      refreshedAt: 0,
       error: null,
+      insight: {
+        autoMergeAction: { kind: "none" },
+        blockers: [],
+        canUpdateBranch: false,
+        checks: [],
+        mergeAction,
+        mergeQueue: null,
+        pr: {
+          additions: 1,
+          author: "koenvg",
+          baseRefName: "main",
+          changedFiles: 1,
+          deletions: 0,
+          headOid: "abc",
+          headOwner: null,
+          headRefName: "feature",
+          isCrossRepository: false,
+          number: 1,
+          state: "open",
+          title: "t",
+          url: "https://github.com/o/r/pull/1",
+        },
+        reviewers: [],
+      },
+      kind: "ok",
+      refreshedAt: 0,
     };
   }
 
@@ -161,20 +161,20 @@ describe("GitHub palette commands", () => {
       const threadId = `thr_${id}`;
       const subTabs = listen(threadId, "pr");
       const followUps = {
-        overview: listen(threadId, "overview"),
         files: listen(threadId, "files"),
+        overview: listen(threadId, "overview"),
       };
       const { ctx, opened } = context(threadId);
 
       void command(id).run(ctx);
 
       expect(opened).toEqual([
-        { tab: { id: "pr", context: { kind: "thread" }, availability: "action" } },
+        { tab: { availability: "action", context: { kind: "thread" }, id: "pr" } },
       ]);
       expect(subTabs).toEqual(subTab === null ? [] : [subTab]);
       expect(followUps).toEqual({
-        overview: followUp?.[0] === "overview" ? [followUp[1]] : [],
         files: followUp?.[0] === "files" ? [followUp[1]] : [],
+        overview: followUp?.[0] === "overview" ? [followUp[1]] : [],
       });
     },
   );

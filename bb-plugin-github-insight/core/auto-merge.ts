@@ -12,8 +12,8 @@ export type AutoMergeAction = z.infer<typeof autoMergeActionSchema>;
 
 export const AUTO_MERGE_METHOD_LABEL: Record<MergeMethod, string> = {
   MERGE: "merge",
-  SQUASH: "squash",
   REBASE: "rebase",
+  SQUASH: "squash",
 };
 
 const WAITING_BLOCKERS: ReadonlySet<Blocker["code"]> = new Set([

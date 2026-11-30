@@ -142,11 +142,11 @@ export function createVoiceKeyboardControls() {
   }
   function newSession(form: HTMLFormElement, keyboard: boolean): Session {
     return {
+      confirmed: false,
       form,
       keyboard,
       restore: ownsFocus(form),
       sawActive: form.hasAttribute(ACTIVE),
-      confirmed: false,
     };
   }
   function hint(control: HTMLButtonElement | null, value: string) {
@@ -265,7 +265,7 @@ export function createVoiceKeyboardControls() {
       return;
     }
     lastFocused = form;
-    pendingStart = { form, errors: voiceErrors() };
+    pendingStart = { errors: voiceErrors(), form };
     // Latch before React/native handlers run.
     session = newSession(form, true);
     mic.click();
@@ -348,10 +348,6 @@ export function createVoiceKeyboardControls() {
     lastFocused = focusedForm();
     const observer = new MutationObserver(sync);
     observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-      attributes: true,
       attributeFilter: [
         ACTIVE,
         "contenteditable",
@@ -363,6 +359,10 @@ export function createVoiceKeyboardControls() {
         "aria-hidden",
         "data-voice-transition",
       ],
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true,
     });
     window.addEventListener("keydown", keyDown, true);
     window.addEventListener("keyup", keyUp, true);
@@ -392,5 +392,5 @@ export function createVoiceKeyboardControls() {
     signal.addEventListener("abort", dispose, { once: true });
     return dispose;
   }
-  return { mount, canStart, start };
+  return { canStart, mount, start };
 }

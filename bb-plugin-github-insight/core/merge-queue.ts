@@ -18,10 +18,10 @@ export const mergeQueueEntrySchema = z
 type MergeQueueEntry = z.infer<typeof mergeQueueEntrySchema>;
 
 const QUEUE_STATE: Record<NonNullable<MergeQueueEntry>["state"], MergeQueueState> = {
-  QUEUED: "queued",
   AWAITING_CHECKS: "awaiting_checks",
-  MERGEABLE: "merging",
   LOCKED: "merging",
+  MERGEABLE: "merging",
+  QUEUED: "queued",
   UNMERGEABLE: "failed",
 };
 

@@ -89,7 +89,7 @@ ${PR_FRAGMENT}${tracked.length === 0 ? "" : ACTIVITY_FRAGMENT}`;
 }
 
 export function reviewQueueBatchArgs(tracked: readonly PullRequestRef[]): string[][] {
-  const refs = tracked.map((ref, index) => ({ ref, index }));
+  const refs = tracked.map((ref, index) => ({ index, ref }));
   const batches = [queryArgs(refs.slice(0, BATCH_SIZE), REVIEW_REQUESTS)];
   for (let start = BATCH_SIZE; start < refs.length; start += BATCH_SIZE) {
     batches.push(queryArgs(refs.slice(start, start + BATCH_SIZE), ""));

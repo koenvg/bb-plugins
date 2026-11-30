@@ -23,11 +23,11 @@ function mountDestination(threadId: string) {
     banner,
     {},
     {
-      pluginId: "github-insight",
-      context: { threadId },
       composer: { scope: { kind: "thread", threadId } },
-      rpc: { getInsight: () => ({ kind: "no_pr" }) },
+      context: { threadId },
       experimental_panel: { openTab: () => true },
+      pluginId: "github-insight",
+      rpc: { getInsight: () => ({ kind: "no_pr" }) },
     },
   );
 }
@@ -35,39 +35,39 @@ function mountDestination(threadId: string) {
 function mountSidebar(activeThreadId: string) {
   const onNavigate = vi.fn();
   const summary = {
-    version: 1,
-    updatedAt: new Date().toISOString(),
-    pr: { number: 42, state: "open", url: "https://github.com/o/r/pull/42" },
-    checks: { failed: 1, running: 0, cancelled: 0, passed: 0, skipped: 0, failedNames: ["test"] },
-    reviewers: { pending: 0, approved: 0, changesRequested: 0, pendingNames: [] },
     blockers: ["checks_failed"],
+    checks: { cancelled: 0, failed: 1, failedNames: ["test"], passed: 0, running: 0, skipped: 0 },
     error: null,
+    pr: { number: 42, state: "open", url: "https://github.com/o/r/pull/42" },
+    reviewers: { approved: 0, changesRequested: 0, pending: 0, pendingNames: [] },
+    updatedAt: new Date().toISOString(),
+    version: 1,
   };
   const slot = renderSlot(
     sidebarApp.threadLists[0],
     {
-      activeThreadId,
       activeProjectId: "p1",
+      activeThreadId,
       isCompactViewport: true,
       onNavigate,
       searchQuery: "",
     },
     {
       pluginId: "pr-thread-list",
-      sidebarThreads: {
-        threads: [
-          thread({ id: "thread-a" }),
-          thread({ id: "thread-b", displayTitle: "Destination" }),
-        ],
-        projects: [project],
-        sections: [],
-      },
       rpc: {
         listSummaries: () => ({ insightAvailable: true, summaries: { "thread-b": summary } }),
       },
+      sidebarThreads: {
+        projects: [project],
+        sections: [],
+        threads: [
+          thread({ id: "thread-a" }),
+          thread({ displayTitle: "Destination", id: "thread-b" }),
+        ],
+      },
     },
   );
-  return { slot, onNavigate };
+  return { onNavigate, slot };
 }
 
 it("navigates from the sidebar to the correct destination and opens its owner-plugin PR action", async () => {
@@ -86,14 +86,14 @@ it("navigates from the sidebar to the correct destination and opens its owner-pl
     expect(destination.inspection.experimental_panelCalls).toEqual([
       {
         method: "openTab",
-        options: { tab: { id: "pr", context: { kind: "thread" }, availability: "action" } },
+        options: { tab: { availability: "action", context: { kind: "thread" }, id: "pr" } },
       },
     ]),
   );
   expect(destination.inspection.rpcCalls).toContainEqual(
     expect.objectContaining({
-      method: "getInsight",
       input: { threadId: "thread-b" },
+      method: "getInsight",
     }),
   );
   expect(within(destination.container).queryByRole("button")).toBeNull();
@@ -111,7 +111,7 @@ it("also opens the PR action when the clicked thread is already mounted", async 
   expect(destination.inspection.experimental_panelCalls).toEqual([
     {
       method: "openTab",
-      options: { tab: { id: "pr", context: { kind: "thread" }, availability: "action" } },
+      options: { tab: { availability: "action", context: { kind: "thread" }, id: "pr" } },
     },
   ]);
 });

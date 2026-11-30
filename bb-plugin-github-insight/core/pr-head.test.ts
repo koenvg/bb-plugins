@@ -5,8 +5,8 @@ import { changedFilesOf, parsePrHead } from "./pr-head";
 describe("parsePrHead", () => {
   it("reads the recorded response", () => {
     expect(parsePrHead(recordedHead)).toEqual({
-      prNodeId: "PR_kwDOUoz3mM8AAAABGSCovQ",
       oid: "04b72695435c99fa6191dabebcd37de55730d7c1",
+      prNodeId: "PR_kwDOUoz3mM8AAAABGSCovQ",
       state: "MERGED",
       viewerIsAuthor: true,
       viewerReview: null,
@@ -16,22 +16,22 @@ describe("parsePrHead", () => {
   it("reads the viewer's latest submitted review", () => {
     const head = parsePrHead(
       withLatestReview({
+        commit: { oid: "abc123" },
         state: "APPROVED",
         submittedAt: "2026-10-07T09:00:00Z",
-        commit: { oid: "abc123" },
       }),
     );
 
     expect(head.viewerReview).toEqual({
+      commitOid: "abc123",
       state: "APPROVED",
       submittedAt: "2026-10-07T09:00:00Z",
-      commitOid: "abc123",
     });
   });
 
   it("ignores the viewer's pending review", () => {
     const head = parsePrHead(
-      withLatestReview({ state: "PENDING", submittedAt: null, commit: { oid: "abc123" } }),
+      withLatestReview({ commit: { oid: "abc123" }, state: "PENDING", submittedAt: null }),
     );
 
     expect(head.viewerReview).toBeNull();

@@ -30,8 +30,8 @@ export function createLocalCommitsLookup(deps: LocalCommitsLookupDeps) {
         return UNKNOWN;
       }
       return await deps.countLocalCommitsAhead(hostId, {
-        path,
         branch: cached.insight.pr.headRefName,
+        path,
       });
     } catch (error) {
       deps.warn(`Local commit check for thread ${threadId} failed: ${String(error)}`);

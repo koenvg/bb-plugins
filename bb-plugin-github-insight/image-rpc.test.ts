@@ -16,8 +16,8 @@ function head(sha = headSha) {
         pullRequest: {
           ...response.data.repository.pullRequest,
           baseRefOid: baseSha,
-          baseRepository: { owner: { login: "collibra" }, name: "frontend" },
-          headRepository: { owner: { login: "fork-owner" }, name: "frontend" },
+          baseRepository: { name: "frontend", owner: { login: "collibra" } },
+          headRepository: { name: "frontend", owner: { login: "fork-owner" } },
         },
       },
     },
@@ -33,8 +33,6 @@ function deferred<T>() {
 async function fixture(status = "renamed", moving = false, path = "new.png") {
   let reads = 0;
   const harness = await setup({
-    threads: [{ id: "thr_1", environmentId: "env_1" }],
-    pullRequests: { env_1: linkedPr(43) },
     host: ({ method }) => {
       if (method === "fetchPrHead") {
         return ok(
@@ -51,10 +49,12 @@ async function fixture(status = "renamed", moving = false, path = "new.png") {
         return ok({ merge_base_commit: { sha: mergeBaseSha } });
       }
       if (method === "readPrImage") {
-        return { kind: "ready", content: "iVBORw0KGgoAAAAA", mime: "image/png", sizeBytes: 12 };
+        return { content: "iVBORw0KGgoAAAAA", kind: "ready", mime: "image/png", sizeBytes: 12 };
       }
       throw new Error(`Unexpected ${method}`);
     },
+    pullRequests: { env_1: linkedPr(43) },
+    threads: [{ environmentId: "env_1", id: "thr_1" }],
   });
   const review = (await harness.behavior.callRpc("getReview", { threadId: "thr_1" })) as Extract<
     ReviewResult,
@@ -71,8 +71,6 @@ describe("PR image RPC", () => {
       const events: string[] = [];
       let headReads = 0;
       const harness = await setup({
-        threads: [{ id: "thr_1", environmentId: "env_1" }],
-        pullRequests: { env_1: linkedPr(43) },
         host: ({ method }) => {
           if (method === "fetchPrHead") {
             events.push("head");
@@ -97,6 +95,8 @@ describe("PR image RPC", () => {
           }
           throw new Error(`Unexpected ${method}`);
         },
+        pullRequests: { env_1: linkedPr(43) },
+        threads: [{ environmentId: "env_1", id: "thr_1" }],
       });
       const loading = harness.behavior.callRpc("getReview", { threadId: "thr_1" });
       try {
@@ -108,38 +108,36 @@ describe("PR image RPC", () => {
         await loading;
       }
       expect(await loading).toMatchObject({
-        kind: "ok",
+        files: [{ patch: null, path: "new.png", previousPath: null, status: "added" }],
         head: { oid: headSha },
-        files: [{ path: "new.png", previousPath: null, status: "added", patch: null }],
         imageBasis: { headSha, mergeBaseSha },
+        kind: "ok",
       });
       expect(events).toEqual(["head", "files", "threads", "files", "head", "compare"]);
     },
   );
 
   it.each([
-    { name: "empty", files: [], expectedFiles: [] },
+    { expectedFiles: [], files: [], name: "empty" },
     {
-      name: "text and SVG only",
-      files: [
-        { filename: "readme.md", status: "modified", patch: "@@ -1 +1 @@\n-old\n+new" },
-        { filename: "logo.svg", status: "added" },
-      ],
       expectedFiles: [
         {
+          patch: "@@ -1 +1 @@\n-old\n+new",
           path: "readme.md",
           previousPath: null,
           status: "modified",
-          patch: "@@ -1 +1 @@\n-old\n+new",
         },
-        { path: "logo.svg", previousPath: null, status: "added", patch: null },
+        { patch: null, path: "logo.svg", previousPath: null, status: "added" },
       ],
+      files: [
+        { filename: "readme.md", patch: "@@ -1 +1 @@\n-old\n+new", status: "modified" },
+        { filename: "logo.svg", status: "added" },
+      ],
+      name: "text and SVG only",
     },
   ])("skips optional image revisions for $name file lists", async ({ files, expectedFiles }) => {
     const calls: string[] = [];
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(43) },
       host: ({ method }) => {
         calls.push(method);
         if (method === "fetchPrHead") {
@@ -153,11 +151,13 @@ describe("PR image RPC", () => {
         }
         throw new Error(`Unexpected ${method}`);
       },
+      pullRequests: { env_1: linkedPr(43) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     const review = (await harness.behavior.callRpc("getReview", {
       threadId: "thr_1",
     })) as ReviewResult;
-    expect(review).toMatchObject({ kind: "ok", head: { oid: headSha }, imageBasis: null });
+    expect(review).toMatchObject({ head: { oid: headSha }, imageBasis: null, kind: "ok" });
     if (review.kind !== "ok") {
       throw new Error("Expected loaded review");
     }
@@ -169,25 +169,25 @@ describe("PR image RPC", () => {
     const { harness, review } = await fixture("renamed", false, "renamed.bin");
     expect(review.imageBasis).toEqual({
       baseRepo: { owner: "collibra", repo: "frontend" },
-      headRepo: { owner: "fork-owner", repo: "frontend" },
       baseSha,
+      headRepo: { owner: "fork-owner", repo: "frontend" },
       headSha,
-      mergeBaseSha,
       hostId: "host-1",
+      mergeBaseSha,
     });
     expect(
       await harness.behavior.callRpc("getPrImage", {
-        threadId: "thr_1",
         expectedBasisKey: imageBasisKey(requireFixtureValue(review.imageBasis)),
         path: "renamed.bin",
         side: "before",
+        threadId: "thr_1",
       }),
-    ).toEqual({ kind: "ready", content: "iVBORw0KGgoAAAAA", mime: "image/png", sizeBytes: 12 });
+    ).toEqual({ content: "iVBORw0KGgoAAAAA", kind: "ready", mime: "image/png", sizeBytes: 12 });
     expect(
       harness.experimental_hostRpcCalls
         .filter(({ method }) => method === "readPrImage")
         .map(({ input }) => input),
-    ).toEqual([{ owner: "collibra", repo: "frontend", sha: mergeBaseSha, path: "old.png" }]);
+    ).toEqual([{ owner: "collibra", path: "old.png", repo: "frontend", sha: mergeBaseSha }]);
   });
 
   it.each(["files", "threads"])(
@@ -197,8 +197,6 @@ describe("PR image RPC", () => {
       const threadRead = deferred<unknown>();
       const events: string[] = [];
       const harness = await setup({
-        threads: [{ id: "thr_1", environmentId: "env_1" }],
-        pullRequests: { env_1: linkedPr(43) },
         host: ({ method }) => {
           events.push(method);
           if (method === "fetchPrHead") {
@@ -212,6 +210,8 @@ describe("PR image RPC", () => {
           }
           throw new Error(`Unexpected ${method}`);
         },
+        pullRequests: { env_1: linkedPr(43) },
+        threads: [{ environmentId: "env_1", id: "thr_1" }],
       });
       let result: unknown = null;
       const loading = harness.behavior.callRpc("getReview", { threadId: "thr_1" }).then((value) => {
@@ -239,34 +239,34 @@ describe("PR image RPC", () => {
     const { harness, review } = await fixture();
     expect(review.imageBasis).toEqual({
       baseRepo: { owner: "collibra", repo: "frontend" },
-      headRepo: { owner: "fork-owner", repo: "frontend" },
       baseSha,
+      headRepo: { owner: "fork-owner", repo: "frontend" },
       headSha,
-      mergeBaseSha,
       hostId: "host-1",
+      mergeBaseSha,
     });
     for (const side of ["before", "after"]) {
       expect(
         await harness.behavior.callRpc("getPrImage", {
-          threadId: "thr_1",
           expectedBasisKey: imageBasisKey(requireFixtureValue(review.imageBasis)),
           path: "new.png",
           side,
+          threadId: "thr_1",
         }),
-      ).toEqual({ kind: "ready", content: "iVBORw0KGgoAAAAA", mime: "image/png", sizeBytes: 12 });
+      ).toEqual({ content: "iVBORw0KGgoAAAAA", kind: "ready", mime: "image/png", sizeBytes: 12 });
     }
     expect(
       harness.experimental_hostRpcCalls
         .filter(({ method }) => method === "readPrImage")
-        .map(({ input, hostId }) => ({ input, hostId })),
+        .map(({ input, hostId }) => ({ hostId, input })),
     ).toEqual([
       {
         hostId: "host-1",
-        input: { owner: "collibra", repo: "frontend", sha: mergeBaseSha, path: "old.png" },
+        input: { owner: "collibra", path: "old.png", repo: "frontend", sha: mergeBaseSha },
       },
       {
         hostId: "host-1",
-        input: { owner: "fork-owner", repo: "frontend", sha: headSha, path: "new.png" },
+        input: { owner: "fork-owner", path: "new.png", repo: "frontend", sha: headSha },
       },
     ]);
   });
@@ -277,10 +277,10 @@ describe("PR image RPC", () => {
     const { harness, review } = await fixture(status);
     expect(
       await harness.behavior.callRpc("getPrImage", {
-        threadId: "thr_1",
         expectedBasisKey: imageBasisKey(requireFixtureValue(review.imageBasis)),
         path: "new.png",
         side,
+        threadId: "thr_1",
       }),
     ).toEqual({ kind: "absent" });
     expect(
@@ -295,12 +295,12 @@ describe("PR image RPC", () => {
     ]) {
       expect(
         await harness.behavior.callRpc("getPrImage", {
-          threadId: "thr_1",
           expectedBasisKey: key,
           path,
           side: "after",
+          threadId: "thr_1",
         }),
-      ).toMatchObject({ kind: "error", code: "stale" });
+      ).toMatchObject({ code: "stale", kind: "error" });
     }
   });
   it("retries file pagination when the PR head moves", async () => {
@@ -313,19 +313,19 @@ describe("PR image RPC", () => {
 });
 
 describe("PR body image RPC", () => {
-  const request = { owner: "collibra", repo: "frontend", sha: headSha, path: "docs/top.png" };
-  const ready = { kind: "ready", content: "iVBORw0KGgoAAAAA", mime: "image/png", sizeBytes: 12 };
+  const request = { owner: "collibra", path: "docs/top.png", repo: "frontend", sha: headSha };
+  const ready = { content: "iVBORw0KGgoAAAAA", kind: "ready", mime: "image/png", sizeBytes: 12 };
 
   it("reads the repo file on the host of the thread's PR", async () => {
     const harness = await setup({
-      threads: [{ id: "thr_1", environmentId: "env_1" }],
-      pullRequests: { env_1: linkedPr(43) },
       host: ({ method }) => {
         if (method === "readPrImage") {
           return ready;
         }
         throw new Error(`Unexpected ${method}`);
       },
+      pullRequests: { env_1: linkedPr(43) },
+      threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     expect(
@@ -334,16 +334,16 @@ describe("PR body image RPC", () => {
     expect(
       harness.experimental_hostRpcCalls
         .filter(({ method }) => method === "readPrImage")
-        .map(({ input, hostId }) => ({ input, hostId })),
+        .map(({ input, hostId }) => ({ hostId, input })),
     ).toEqual([{ hostId: "host-1", input: request }]);
   });
 
   it("reads nothing for a thread without a PR", async () => {
-    const harness = await setup({ threads: [{ id: "thr_1", environmentId: null }] });
+    const harness = await setup({ threads: [{ environmentId: null, id: "thr_1" }] });
 
     expect(
       await harness.behavior.callRpc("getPrBodyImage", { threadId: "thr_1", ...request }),
-    ).toMatchObject({ kind: "error", code: "read" });
+    ).toMatchObject({ code: "read", kind: "error" });
     expect(harness.experimental_hostRpcCalls).toEqual([]);
   });
 });

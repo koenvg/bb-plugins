@@ -3,14 +3,14 @@ import type { AddPullRequestReviewRequest } from "../contract";
 import { ADD_REVIEW_ARGS, addPullRequestReviewInput, submitReviewError } from "./review-mutations";
 
 const request: AddPullRequestReviewRequest = {
-  pullRequestId: "PR_kwDOUoz3mM8AAAABGSCovQ",
+  body: "Two problems",
   commitOid: "04b72695435c99fa6191dabebcd37de55730d7c1",
   event: "REQUEST_CHANGES",
-  body: "Two problems",
+  pullRequestId: "PR_kwDOUoz3mM8AAAABGSCovQ",
   threads: [
-    { path: "src/a.ts", side: "RIGHT", line: 42, startLine: null, body: "Null check missing" },
-    { path: "src/a.ts", side: "RIGHT", line: 50, startLine: 45, body: "Extract a helper" },
-    { path: "src/b.ts", side: "LEFT", line: 7, startLine: null, body: "Why remove this?" },
+    { body: "Null check missing", line: 42, path: "src/a.ts", side: "RIGHT", startLine: null },
+    { body: "Extract a helper", line: 50, path: "src/a.ts", side: "RIGHT", startLine: 45 },
+    { body: "Why remove this?", line: 7, path: "src/b.ts", side: "LEFT", startLine: null },
   ],
 };
 
@@ -20,21 +20,21 @@ describe("addPullRequestReviewInput", () => {
 
     expect(query).toContain("addPullRequestReview(");
     expect(variables).toEqual({
-      pullRequestId: request.pullRequestId,
+      body: "Two problems",
       commitOID: request.commitOid,
       event: "REQUEST_CHANGES",
-      body: "Two problems",
+      pullRequestId: request.pullRequestId,
       threads: [
-        { path: "src/a.ts", side: "RIGHT", line: 42, body: "Null check missing" },
+        { body: "Null check missing", line: 42, path: "src/a.ts", side: "RIGHT" },
         {
+          body: "Extract a helper",
+          line: 50,
           path: "src/a.ts",
           side: "RIGHT",
-          line: 50,
           startLine: 45,
           startSide: "RIGHT",
-          body: "Extract a helper",
         },
-        { path: "src/b.ts", side: "LEFT", line: 7, body: "Why remove this?" },
+        { body: "Why remove this?", line: 7, path: "src/b.ts", side: "LEFT" },
       ],
     });
   });
@@ -48,13 +48,13 @@ describe("addPullRequestReviewInput", () => {
 
   it("leaves out an empty body", () => {
     const { variables } = JSON.parse(
-      addPullRequestReviewInput({ ...request, event: "APPROVE", body: "", threads: [] }),
+      addPullRequestReviewInput({ ...request, body: "", event: "APPROVE", threads: [] }),
     );
 
     expect(variables).toEqual({
-      pullRequestId: request.pullRequestId,
       commitOID: request.commitOid,
       event: "APPROVE",
+      pullRequestId: request.pullRequestId,
       threads: [],
     });
   });

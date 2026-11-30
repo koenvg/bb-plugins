@@ -2,9 +2,9 @@ import { z } from "zod";
 
 const restFileSchema = z.object({
   filename: z.string(),
+  patch: z.string().optional(),
   previous_filename: z.string().optional(),
   status: z.string(),
-  patch: z.string().optional(),
 });
 
 const restFilePageSchema = z.array(restFileSchema);
@@ -15,20 +15,20 @@ export const PR_FILES_PER_PAGE = 100;
 const MAX_PR_FILE_PAGES = 3000 / PR_FILES_PER_PAGE;
 
 export const reviewFileSchema = z.object({
+  patch: z.string().nullable(),
   path: z.string(),
   previousPath: z.string().nullable(),
   status: z.string(),
-  patch: z.string().nullable(),
 });
 export type ReviewFile = z.infer<typeof reviewFileSchema>;
 
 export function parsePrFiles(pages: unknown): ReviewFile[] {
   return restFilePagesSchema.parse(pages).flatMap((page) =>
     page.map((file) => ({
+      patch: file.patch ?? null,
       path: file.filename,
       previousPath: file.previous_filename ?? null,
       status: file.status,
-      patch: file.patch ?? null,
     })),
   );
 }

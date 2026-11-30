@@ -27,14 +27,14 @@ export function addPullRequestReviewInput({
   threads,
 }: AddPullRequestReviewRequest): string {
   const variables = {
-    pullRequestId,
     commitOID: commitOid,
     event,
+    pullRequestId,
     ...(body === "" ? {} : { body }),
     threads: threads.map(({ path, side, line, startLine, body }) => ({
+      line,
       path,
       side,
-      line,
       ...(startLine === null ? {} : { startLine, startSide: side }),
       body,
     })),

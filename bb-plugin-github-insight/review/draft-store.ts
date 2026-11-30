@@ -35,9 +35,9 @@ async function draftRows(kv: PluginKvStorage, pr: PullRequestRef) {
   const prefix = prefixOf(pr);
   return Promise.all(
     (await kv.list(prefix)).map(async (key) => ({
+      draft: draftSchema.safeParse(await kv.get(key)),
       key,
       reviewThreadId: key.slice(prefix.length),
-      draft: draftSchema.safeParse(await kv.get(key)),
     })),
   );
 }
@@ -62,39 +62,8 @@ function splitDrafts(
 
 export function createDraftStore(kv: PluginKvStorage) {
   return {
-    save: (pr: PullRequestRef, reviewThreadId: string, draft: Draft) =>
-      kv.set(prefixOf(pr) + reviewThreadId, draft),
-
-    delete: (pr: PullRequestRef, reviewThreadId: string) =>
-      kv.delete(prefixOf(pr) + reviewThreadId),
-
-    async liveDrafts(pr: PullRequestRef, collected: CollectedReviewThreads): Promise<Drafts> {
-      const { drafts, staleKeys } = splitDrafts(await draftRows(kv, pr), collected);
-      await Promise.all(staleKeys.map((key) => kv.delete(key)));
-      return drafts;
-    },
-
-    knownDrafts: async (pr: PullRequestRef, collected: CollectedReviewThreads) =>
-      splitDrafts(await draftRows(kv, pr), collected).drafts,
-
-    saveComment: (pr: PullRequestRef, draftId: string, draft: CommentDraft) =>
-      kv.set(commentPrefixOf(pr) + draftId, commentDraftEntry(draft)),
-
     comment: async (pr: PullRequestRef, draftId: string) =>
       readCommentDraft(await kv.get(commentPrefixOf(pr) + draftId)),
-
-    async editComment(pr: PullRequestRef, draftId: string, edit: CommentEdit): Promise<boolean> {
-      const key = commentPrefixOf(pr) + draftId;
-      const draft = readCommentDraft(await kv.get(key));
-      if (draft === null) {
-        return false;
-      }
-      await kv.set(key, commentDraftEntry({ ...draft, ...edit }));
-      return true;
-    },
-
-    deleteComment: (pr: PullRequestRef, draftId: string) =>
-      kv.delete(commentPrefixOf(pr) + draftId),
 
     async comments(pr: PullRequestRef): Promise<ListedCommentDraft[]> {
       const prefix = commentPrefixOf(pr);
@@ -107,14 +76,45 @@ export function createDraftStore(kv: PluginKvStorage) {
       return listed.filter((draft) => draft !== null).sort(byPosition);
     },
 
-    saveSummary: (pr: PullRequestRef, draft: SummaryDraft) =>
-      kv.set(summaryKeyOf(pr), summaryDraftEntry(draft)),
+    delete: (pr: PullRequestRef, reviewThreadId: string) =>
+      kv.delete(prefixOf(pr) + reviewThreadId),
 
-    summary: async (pr: PullRequestRef) => readSummaryDraft(await kv.get(summaryKeyOf(pr))),
+    deleteComment: (pr: PullRequestRef, draftId: string) =>
+      kv.delete(commentPrefixOf(pr) + draftId),
 
     async deleteReviewDrafts(pr: PullRequestRef) {
       const keys = [...(await kv.list(commentPrefixOf(pr))), summaryKeyOf(pr)];
       await Promise.all(keys.map((key) => kv.delete(key)));
     },
+
+    async editComment(pr: PullRequestRef, draftId: string, edit: CommentEdit): Promise<boolean> {
+      const key = commentPrefixOf(pr) + draftId;
+      const draft = readCommentDraft(await kv.get(key));
+      if (draft === null) {
+        return false;
+      }
+      await kv.set(key, commentDraftEntry({ ...draft, ...edit }));
+      return true;
+    },
+
+    knownDrafts: async (pr: PullRequestRef, collected: CollectedReviewThreads) =>
+      splitDrafts(await draftRows(kv, pr), collected).drafts,
+
+    async liveDrafts(pr: PullRequestRef, collected: CollectedReviewThreads): Promise<Drafts> {
+      const { drafts, staleKeys } = splitDrafts(await draftRows(kv, pr), collected);
+      await Promise.all(staleKeys.map((key) => kv.delete(key)));
+      return drafts;
+    },
+
+    save: (pr: PullRequestRef, reviewThreadId: string, draft: Draft) =>
+      kv.set(prefixOf(pr) + reviewThreadId, draft),
+
+    saveComment: (pr: PullRequestRef, draftId: string, draft: CommentDraft) =>
+      kv.set(commentPrefixOf(pr) + draftId, commentDraftEntry(draft)),
+
+    saveSummary: (pr: PullRequestRef, draft: SummaryDraft) =>
+      kv.set(summaryKeyOf(pr), summaryDraftEntry(draft)),
+
+    summary: async (pr: PullRequestRef) => readSummaryDraft(await kv.get(summaryKeyOf(pr))),
   };
 }

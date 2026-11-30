@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readNotFoundPartial } from "./not-found-partial";
 
-const notFound = (path: string[]) => ({ type: "NOT_FOUND", path, message: "Could not resolve" });
+const notFound = (path: string[]) => ({ message: "Could not resolve", path, type: "NOT_FOUND" });
 
 describe("readNotFoundPartial", () => {
   it("returns the response when every error is NOT_FOUND", () => {
@@ -16,7 +16,7 @@ describe("readNotFoundPartial", () => {
   it("refuses a response with another error type", () => {
     const response = {
       data: { t0: null },
-      errors: [notFound(["t0"]), { type: "FORBIDDEN", message: "no" }],
+      errors: [notFound(["t0"]), { message: "no", type: "FORBIDDEN" }],
     };
 
     expect(readNotFoundPartial(JSON.stringify(response))).toBeNull();

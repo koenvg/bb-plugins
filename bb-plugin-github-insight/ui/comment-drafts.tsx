@@ -28,7 +28,7 @@ interface LocalState {
   error: string | null;
 }
 
-const IDLE: LocalState = { typedText: null, busy: false, error: null };
+const IDLE: LocalState = { busy: false, error: null, typedText: null };
 
 interface CommentDraftState {
   text: string;
@@ -78,7 +78,7 @@ export const CommentDraftsProvider = ({
   }, []);
 
   const saveCommentDraft = useCallback(
-    (draftId: string, body: string) => rpc.call("saveCommentDraft", { threadId, draftId, body }),
+    (draftId: string, body: string) => rpc.call("saveCommentDraft", { body, draftId, threadId }),
     [rpc, threadId],
   );
   const reportSaveError = useCallback(
@@ -90,7 +90,7 @@ export const CommentDraftsProvider = ({
   const stateOf = useCallback(
     (draft: ListedCommentDraft): CommentDraftState => {
       const { typedText, busy, error } = states[draft.id] ?? IDLE;
-      return { text: typedText ?? draft.body, busy, error };
+      return { busy, error, text: typedText ?? draft.body };
     },
     [states],
   );
@@ -109,7 +109,7 @@ export const CommentDraftsProvider = ({
       update(draftId, { busy: true, error: null });
       await draftSaves.flush(draftId);
       const result = await rpc
-        .call("deleteCommentDraft", { threadId, draftId })
+        .call("deleteCommentDraft", { draftId, threadId })
         .catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }));
       if (result.kind === "error") {
         update(draftId, { busy: false, error: result.message });
@@ -128,7 +128,7 @@ export const CommentDraftsProvider = ({
     async (path: string, side: DiffSide, line: number) => {
       setCreateError(null);
       const result = await rpc
-        .call("createCommentDraft", { threadId, path, side, line })
+        .call("createCommentDraft", { line, path, side, threadId })
         .catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }));
       if (result.kind === "error") {
         setCreateError(result.message);
@@ -142,11 +142,11 @@ export const CommentDraftsProvider = ({
   const clearFocus = useCallback(() => setFocusDraftId(null), []);
 
   const value = useMemo<CommentDrafts>(
-    () => ({ draftMedia, stateOf, setText, remove, flushAll: draftSaves.flushAll }),
+    () => ({ draftMedia, flushAll: draftSaves.flushAll, remove, setText, stateOf }),
     [draftMedia, stateOf, setText, remove, draftSaves],
   );
   const newComments = useMemo<NewComments>(
-    () => ({ create, createError, focusDraftId, clearFocus }),
+    () => ({ clearFocus, create, createError, focusDraftId }),
     [create, createError, focusDraftId, clearFocus],
   );
 

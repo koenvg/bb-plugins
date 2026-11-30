@@ -48,26 +48,26 @@ describe("parseReviewQueue", () => {
 
   it("maps a node to a QueuePr", () => {
     expect(byNumber(queue, 12)).toEqual({
-      repo: "acme/api",
-      number: 12,
-      title: "Add retries",
-      author: "alice",
-      createdAt: "2026-09-30T08:00:00Z",
-      updatedAt: "2026-10-02T09:00:00Z",
-      draft: false,
-      labels: [
-        { name: "DO NOT MERGE", color: "B60205" },
-        { name: "DO NOT REVIEW", color: "D93F0B" },
-      ],
-      ci: "passed",
-      reviewDecision: "REVIEW_REQUIRED",
-      yourReview: "APPROVED",
-      headRefName: "alice/retries",
-      headOid: "a12a12a12a12a12a12a12a12a12a12a12a12a12a",
-      url: "https://github.com/acme/api/pull/12",
-      state: "open",
-      closedAt: null,
       activity: null,
+      author: "alice",
+      ci: "passed",
+      closedAt: null,
+      createdAt: "2026-09-30T08:00:00Z",
+      draft: false,
+      headOid: "a12a12a12a12a12a12a12a12a12a12a12a12a12a",
+      headRefName: "alice/retries",
+      labels: [
+        { color: "B60205", name: "DO NOT MERGE" },
+        { color: "D93F0B", name: "DO NOT REVIEW" },
+      ],
+      number: 12,
+      repo: "acme/api",
+      reviewDecision: "REVIEW_REQUIRED",
+      state: "open",
+      title: "Add retries",
+      updatedAt: "2026-10-02T09:00:00Z",
+      url: "https://github.com/acme/api/pull/12",
+      yourReview: "APPROVED",
     });
   });
 
@@ -161,11 +161,11 @@ describe("parseReviewQueue", () => {
 
 describe("parseReviewQueue with tracked PRs", () => {
   const refs = [
-    { owner: "acme", repo: "api", number: 15 },
-    { owner: "acme", repo: "web", number: 8 },
-    { owner: "gone", repo: "repo", number: 1 },
-    { owner: "acme", repo: "api", number: 99 },
-    { owner: "acme", repo: "api", number: 12 },
+    { number: 15, owner: "acme", repo: "api" },
+    { number: 8, owner: "acme", repo: "web" },
+    { number: 1, owner: "gone", repo: "repo" },
+    { number: 99, owner: "acme", repo: "api" },
+    { number: 12, owner: "acme", repo: "api" },
   ];
   const fetched = parseReviewQueue([trackedFixture], refs, NOW);
 
@@ -189,7 +189,7 @@ describe("parseReviewQueue with tracked PRs", () => {
 
   it("reads the labels of tracked PRs", () => {
     expect(fetched.tracked.map((pr) => [pr.number, pr.labels])).toEqual([
-      [15, [{ name: "DO NOT REVIEW", color: "D93F0B" }]],
+      [15, [{ color: "D93F0B", name: "DO NOT REVIEW" }]],
       [8, []],
       [12, []],
     ]);
@@ -238,7 +238,7 @@ describe("parseReviewQueue with tracked PRs", () => {
     const { viewer, reviewRequests, ...trackedData } = trackedFixture.data;
 
     const batched = parseReviewQueue(
-      [{ data: { viewer, reviewRequests } }, { data: { viewer, ...trackedData } }],
+      [{ data: { reviewRequests, viewer } }, { data: { viewer, ...trackedData } }],
       refs,
       NOW,
     );
@@ -248,7 +248,7 @@ describe("parseReviewQueue with tracked PRs", () => {
 });
 
 describe("parseReviewQueue activity on tracked PRs", () => {
-  const ref = { owner: "acme", repo: "api", number: 15 };
+  const ref = { number: 15, owner: "acme", repo: "api" };
   const trackedNode = trackedFixture.data.t0.pullRequest;
   const person = (login: string) => ({ __typename: "User", login });
   const bot = { __typename: "Bot", login: "github-actions" };
@@ -256,7 +256,6 @@ describe("parseReviewQueue activity on tracked PRs", () => {
   function activityOf(nodes: { comments?: unknown[]; reviews?: unknown[]; requests?: unknown[] }) {
     const response = {
       data: {
-        viewer: { login: "me" },
         reviewRequests: { issueCount: 0, nodes: [] },
         t0: {
           pullRequest: {
@@ -266,6 +265,7 @@ describe("parseReviewQueue activity on tracked PRs", () => {
             timelineItems: { nodes: nodes.requests ?? [] },
           },
         },
+        viewer: { login: "me" },
       },
     };
     return parseReviewQueue([response], [ref], NOW).tracked[0].activity;
@@ -278,15 +278,15 @@ describe("parseReviewQueue activity on tracked PRs", () => {
     comments: { id: string; createdAt: string; publishedAt: string | null }[] = [],
     id = "PRR_1",
   ) {
-    return { id, submittedAt, body, author, comments: { nodes: comments } };
+    return { author, body, comments: { nodes: comments }, id, submittedAt };
   }
 
   function prComment(id: string, createdAt: string, author: unknown) {
-    return { id, createdAt, author };
+    return { author, createdAt, id };
   }
 
   function inline(id: string, createdAt: string, publishedAt: string | null = createdAt) {
-    return { id, createdAt, publishedAt };
+    return { createdAt, id, publishedAt };
   }
 
   it("has no activity on review request rows", () => {

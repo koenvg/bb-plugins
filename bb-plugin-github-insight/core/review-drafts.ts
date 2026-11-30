@@ -5,11 +5,11 @@ export const summaryDraftSchema = draftSchema;
 export type SummaryDraft = z.infer<typeof summaryDraftSchema>;
 
 export const commentDraftSchema = draftSchema.extend({
+  commitOid: z.string().min(1),
+  line: z.number().int().positive(),
   path: z.string().min(1),
   side: z.enum(["LEFT", "RIGHT"]),
-  line: z.number().int().positive(),
   startLine: z.number().int().positive().nullable(),
-  commitOid: z.string().min(1),
 });
 export type CommentDraft = z.infer<typeof commentDraftSchema>;
 

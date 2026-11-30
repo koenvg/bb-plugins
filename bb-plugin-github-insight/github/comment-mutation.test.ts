@@ -3,7 +3,7 @@ import { addCommentArgs } from "./comment-mutation";
 
 describe("addCommentArgs", () => {
   it("sends the PR node id and the body as raw strings", () => {
-    const args = addCommentArgs({ subjectId: "PR_1", body: "@notes.md is fine" });
+    const args = addCommentArgs({ body: "@notes.md is fine", subjectId: "PR_1" });
 
     expect(args).toEqual(
       expect.arrayContaining(["-f", "subjectId=PR_1", "-f", "body=@notes.md is fine"]),

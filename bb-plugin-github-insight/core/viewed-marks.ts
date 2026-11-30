@@ -7,7 +7,7 @@ import type { ReviewFile } from "./pr-files";
 export const viewedMarksSchema = z.record(z.string(), z.string());
 export type ViewedMarks = Readonly<z.infer<typeof viewedMarksSchema>>;
 
-export const storedViewedSchema = z.object({ v: z.literal(1), marks: viewedMarksSchema });
+export const storedViewedSchema = z.object({ marks: viewedMarksSchema, v: z.literal(1) });
 
 export function fileIdentity(file: ReviewFile): string | null {
   if (isRasterPath(file.path) || isRasterPath(file.previousPath ?? "")) {
@@ -41,5 +41,5 @@ export function viewedSummary(
     }
   }
   const markable = [...identities.values()].filter((identity) => identity !== null).length;
-  return { viewed, markable, stale };
+  return { markable, stale, viewed };
 }

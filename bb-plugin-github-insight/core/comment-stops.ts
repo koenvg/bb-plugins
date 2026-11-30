@@ -16,7 +16,7 @@ interface FileComment {
 }
 
 const SIDE_ORDER: Record<DiffSide, number> = { LEFT: 0, RIGHT: 1 };
-const KIND_ORDER: Record<CommentStop["kind"], number> = { thread: 0, draft: 1 };
+const KIND_ORDER: Record<CommentStop["kind"], number> = { draft: 1, thread: 0 };
 
 export function commentStops({
   files,
@@ -37,24 +37,24 @@ export function commentStops({
   const byPath = new Map<string, FileComment[]>(files.map((file) => [file.path, []]));
   for (const { thread, side, lineNumber } of visible.placed) {
     byPath.get(thread.path)?.push({
-      stop: { kind: "thread", id: thread.id, filePath: thread.path },
       line: lineNumber,
       side: side === "deletions" ? "LEFT" : "RIGHT",
+      stop: { filePath: thread.path, id: thread.id, kind: "thread" },
     });
   }
   for (const draft of drafts) {
     byPath.get(draft.path)?.push({
-      stop: { kind: "draft", id: draft.id, filePath: draft.path },
       line: draft.line,
       side: draft.side,
+      stop: { filePath: draft.path, id: draft.id, kind: "draft" },
     });
   }
   return [
-    ...olderDrafts.map((draft): CommentStop => ({ kind: "draft", id: draft.id, filePath: null })),
+    ...olderDrafts.map((draft): CommentStop => ({ filePath: null, id: draft.id, kind: "draft" })),
     ...visible.outdated.map((thread): CommentStop => ({
-      kind: "thread",
-      id: thread.id,
       filePath: null,
+      id: thread.id,
+      kind: "thread",
     })),
     ...[...byPath.values()].flatMap((comments) =>
       comments.sort(byPlaceInFile).map(({ stop }) => stop),

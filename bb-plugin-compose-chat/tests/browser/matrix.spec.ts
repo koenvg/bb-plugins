@@ -27,103 +27,103 @@ declare global {
 // Keep the complete Python matrix, including both split-send regression cases.
 const cases = [
   {
+    height: 1046,
+    layout: "expanded",
     name: "hero-dark",
-    width: 1504,
-    height: 1046,
-    theme: "dark",
-    layout: "expanded",
     screenshot: "hero-repro.png",
+    theme: "dark",
+    width: 1504,
   },
   {
+    height: 1046,
+    layout: "expanded",
     name: "desktop-dark",
-    width: 1440,
-    height: 1046,
-    theme: "dark",
-    layout: "expanded",
     screenshot: "desktop.png",
+    theme: "dark",
+    width: 1440,
   },
   {
+    height: 1046,
+    layout: "expanded",
     name: "desktop-light",
-    width: 1440,
-    height: 1046,
-    theme: "light",
-    layout: "expanded",
     screenshot: "desktop-light.png",
-  },
-  {
-    name: "user-width",
-    width: 1615,
-    height: 990,
-    theme: "dark",
-    layout: "expanded",
-    screenshot: "user-1615.png",
-  },
-  {
-    name: "mobile-dark",
-    width: 390,
-    height: 844,
-    theme: "dark",
-    layout: "expanded",
-    touch: true,
-    screenshot: "mobile.png",
-  },
-  {
-    name: "mobile-light",
-    width: 390,
-    height: 844,
     theme: "light",
+    width: 1440,
+  },
+  {
+    height: 990,
     layout: "expanded",
+    name: "user-width",
+    screenshot: "user-1615.png",
+    theme: "dark",
+    width: 1615,
+  },
+  {
+    height: 844,
+    layout: "expanded",
+    name: "mobile-dark",
+    screenshot: "mobile.png",
+    theme: "dark",
     touch: true,
+    width: 390,
+  },
+  {
+    height: 844,
+    layout: "expanded",
+    name: "mobile-light",
     screenshot: "mobile-light.png",
+    theme: "light",
+    touch: true,
+    width: 390,
   },
-  { name: "custom-tokens", width: 1440, height: 1046, theme: "custom", layout: "expanded" },
-  { name: "compact-dark", width: 1440, height: 1046, theme: "dark", layout: "compact" },
-  { name: "compact-touch", width: 390, height: 844, theme: "dark", layout: "compact", touch: true },
-  { name: "new-thread", width: 1440, height: 1046, theme: "light", layout: "new" },
-  { name: "new-thread-touch", width: 390, height: 844, theme: "light", layout: "new", touch: true },
+  { height: 1046, layout: "expanded", name: "custom-tokens", theme: "custom", width: 1440 },
+  { height: 1046, layout: "compact", name: "compact-dark", theme: "dark", width: 1440 },
+  { height: 844, layout: "compact", name: "compact-touch", theme: "dark", touch: true, width: 390 },
+  { height: 1046, layout: "new", name: "new-thread", theme: "light", width: 1440 },
+  { height: 844, layout: "new", name: "new-thread-touch", theme: "light", touch: true, width: 390 },
   {
-    name: "disabled-action",
-    width: 1440,
-    height: 1046,
-    theme: "dark",
-    layout: "expanded",
     disabled: true,
+    height: 1046,
+    layout: "expanded",
+    name: "disabled-action",
+    theme: "dark",
+    width: 1440,
   },
   {
+    height: 844,
+    layout: "expanded",
     name: "reduced-motion",
-    width: 390,
-    height: 844,
-    theme: "dark",
-    layout: "expanded",
-    touch: true,
     reduced: true,
-  },
-  {
-    name: "long-draft",
+    theme: "dark",
+    touch: true,
     width: 390,
+  },
+  {
     height: 844,
-    theme: "dark",
     layout: "expanded",
-    touch: true,
     long: true,
+    name: "long-draft",
+    theme: "dark",
+    touch: true,
+    width: 390,
   },
   {
+    height: 1046,
+    layout: "expanded",
     name: "split-send-empty",
-    width: 1440,
-    height: 1046,
-    theme: "dark",
-    layout: "expanded",
-    touch: true,
     split: "empty",
+    theme: "dark",
+    touch: true,
+    width: 1440,
   },
   {
-    name: "split-send-draft",
-    width: 1440,
     height: 1046,
-    theme: "dark",
     layout: "expanded",
-    touch: true,
+    name: "split-send-draft",
     split: "draft",
+    theme: "dark",
+    touch: true,
+    width: 1440,
   },
 ] satisfies {
   name: string;
@@ -144,16 +144,16 @@ const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("h
 for (const entry of cases) {
   test.describe(entry.name, () => {
     test.use({
-      viewport: { width: entry.width, height: entry.height },
       hasTouch: entry.touch ?? false,
       isMobile: entry.touch ?? false,
       reducedMotion: entry.reduced ? "reduce" : "no-preference",
+      viewport: { height: entry.height, width: entry.width },
     });
 
     test("native controls and scoped CSS", async ({ page, request }, testInfo) => {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
-      const params = new URLSearchParams({ theme: entry.theme, layout: entry.layout });
+      const params = new URLSearchParams({ layout: entry.layout, theme: entry.theme });
       if (entry.disabled) {
         params.set("disabled", "1");
       }
@@ -181,7 +181,7 @@ for (const entry of cases) {
       // Use a real browser key event, not focus() on the expected next control.
       await page.locator('textarea[aria-label="Message"]').focus();
       await page.keyboard.press("Tab");
-      const actions = page.getByRole("button", { name: "Prompt actions", exact: true });
+      const actions = page.getByRole("button", { exact: true, name: "Prompt actions" });
       await expect(actions).toBeFocused();
       expect(await actions.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
       expect(
@@ -209,8 +209,8 @@ for (const entry of cases) {
         // Match the old capture settling interval after blur and scroll.
         await page.waitForTimeout(200);
         const png = await page.screenshot({
-          path: testInfo.outputPath(entry.screenshot),
           fullPage: false,
+          path: testInfo.outputPath(entry.screenshot),
         });
         const scale = await page.evaluate(() => devicePixelRatio);
         const pixels = validateScreenshot(png, entry.width, entry.height, scale);
@@ -241,25 +241,25 @@ for (const entry of cases) {
           provenance,
           JSON.stringify(
             {
-              synthetic: true,
-              case: entry.name,
-              viewport: [entry.width, entry.height],
               capture: {
                 file: entry.screenshot,
                 method: "playwright-page",
-                pixels,
                 pixelScale: scale,
+                pixels,
                 sha256: hash(png),
               },
+              case: entry.name,
               sources,
+              synthetic: true,
+              viewport: [entry.width, entry.height],
             },
             null,
             2,
           ),
         );
         await testInfo.attach("screenshot-provenance", {
-          path: provenance,
           contentType: "application/json",
+          path: provenance,
         });
       }
     });

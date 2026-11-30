@@ -128,10 +128,10 @@ export function createTimelineService(deps: TimelineServiceDeps) {
       return resolution;
     }
     const posted = await write(() =>
-      deps.addComment(resolution.target, { subjectId: prNodeId, body }),
+      deps.addComment(resolution.target, { body, subjectId: prNodeId }),
     );
     return posted.ok ? { kind: "ok" } : { kind: "error", message: posted.message };
   }
 
-  return { getTimeline, prefetch, addPrComment };
+  return { addPrComment, getTimeline, prefetch };
 }

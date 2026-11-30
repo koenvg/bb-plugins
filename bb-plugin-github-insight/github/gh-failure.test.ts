@@ -8,7 +8,7 @@ import {
 
 describe("classifyGhFailure", () => {
   it("reports gh not installed when the binary is missing", () => {
-    expect(classifyGhFailure({ code: "ENOENT", stderr: "", message: "spawn gh ENOENT" })).toEqual({
+    expect(classifyGhFailure({ code: "ENOENT", message: "spawn gh ENOENT", stderr: "" })).toEqual({
       kind: "gh_missing",
     });
   });
@@ -17,10 +17,10 @@ describe("classifyGhFailure", () => {
     expect(
       classifyGhFailure({
         code: 4,
+        message: "Command failed: gh api graphql",
         stderr:
           "To get started with GitHub CLI, please run:  gh auth login\n" +
           "Alternatively, populate the GH_TOKEN environment variable with a GitHub API authentication token.\n",
-        message: "Command failed: gh api graphql",
       }),
     ).toEqual({ kind: "gh_logged_out" });
   });
@@ -29,8 +29,8 @@ describe("classifyGhFailure", () => {
     expect(
       classifyGhFailure({
         code: 1,
-        stderr: "gh: Bad credentials (HTTP 401)\n",
         message: "Command failed: gh api graphql",
+        stderr: "gh: Bad credentials (HTTP 401)\n",
       }),
     ).toEqual({ kind: "gh_logged_out" });
   });
@@ -41,7 +41,7 @@ describe("classifyGhFailure", () => {
     "gh: You have exceeded a secondary rate limit. Please wait a few minutes before you try again. (HTTP 403)\n",
   ])("reports rate limited for %j", (stderr) => {
     expect(
-      classifyGhFailure({ code: 1, stderr, message: "Command failed: gh api graphql" }),
+      classifyGhFailure({ code: 1, message: "Command failed: gh api graphql", stderr }),
     ).toEqual({ kind: "rate_limited", resetAt: null });
   });
 
@@ -49,8 +49,8 @@ describe("classifyGhFailure", () => {
     expect(
       classifyGhFailure({
         code: 1,
-        stderr: "GraphQL: Could not resolve to a Repository with the name 'o/r'. (repository)\n",
         message: "Command failed: gh api graphql",
+        stderr: "GraphQL: Could not resolve to a Repository with the name 'o/r'. (repository)\n",
       }),
     ).toEqual({
       kind: "failed",
@@ -60,7 +60,7 @@ describe("classifyGhFailure", () => {
 
   it("falls back to the process message when stderr is empty", () => {
     expect(
-      classifyGhFailure({ code: "ETIMEDOUT", stderr: "", message: "spawn gh ETIMEDOUT" }),
+      classifyGhFailure({ code: "ETIMEDOUT", message: "spawn gh ETIMEDOUT", stderr: "" }),
     ).toEqual({ kind: "failed", message: "spawn gh ETIMEDOUT" });
   });
 });

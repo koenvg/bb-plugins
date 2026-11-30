@@ -3,7 +3,7 @@
 export function installVoiceFixture({ form, input, commands, version = "0.44" }) {
   const mic = form.querySelector('[aria-label="Start voice input"]');
   const command = commands.find((command) => command.id === "start-voice-input");
-  const context = { threadId: "fixture", projectId: "fixture", openPanel: () => false };
+  const context = { openPanel: () => false, projectId: "fixture", threadId: "fixture" };
   let binding = command.defaultShortcut;
   let starts = 0;
   let confirms = 0;
@@ -113,24 +113,24 @@ export function installVoiceFixture({ form, input, commands, version = "0.44" })
   input.value = "Keep my draft";
   input.focus();
   return {
-    get starts() {
-      return starts;
-    },
-    get confirms() {
-      return confirms;
-    },
-    get voiceSends() {
-      return voiceSends;
+    bind(next) {
+      binding = next;
     },
     get cancels() {
       return cancels;
     },
+    get confirms() {
+      return confirms;
+    },
+    finish,
+    get starts() {
+      return starts;
+    },
     get state() {
       return state();
     },
-    finish,
-    bind(next) {
-      binding = next;
+    get voiceSends() {
+      return voiceSends;
     },
   };
 }

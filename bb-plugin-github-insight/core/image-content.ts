@@ -5,14 +5,14 @@ export const imageSideSchema = z.enum(["before", "after"]);
 export type ImageSide = z.infer<typeof imageSideSchema>;
 export const imageResultSchema = z.discriminatedUnion("kind", [
   z.object({
-    kind: z.literal("ready"),
     content: z.string().max(5592408),
+    kind: z.literal("ready"),
     mime: z.enum(["image/png", "image/jpeg", "image/gif", "image/webp"]),
     sizeBytes: z.number().int().min(1).max(MAX_IMAGE_BYTES),
   }),
   z.object({
-    kind: z.literal("error"),
     code: z.enum(["unsupported", "too_large", "read", "stale", "decode", "auth", "missing"]),
+    kind: z.literal("error"),
     message: z.string(),
   }),
   z.object({ kind: z.literal("absent") }),
@@ -36,7 +36,7 @@ export function imageError(
   code: Extract<ImageWireResult, { kind: "error" }>["code"],
   message: string,
 ): ImageWireResult {
-  return { kind: "error", code, message };
+  return { code, kind: "error", message };
 }
 export function isRasterPath(path: string): boolean {
   return /\.(png|jpe?g|gif|webp)$/i.test(path);
@@ -72,7 +72,7 @@ export function imageBytes(bytes: Buffer): ImageWireResult {
           ? "image/webp"
           : null;
   return mime
-    ? { kind: "ready", content: bytes.toString("base64"), mime, sizeBytes: bytes.length }
+    ? { content: bytes.toString("base64"), kind: "ready", mime, sizeBytes: bytes.length }
     : imageError("unsupported", "Not a supported raster image (PNG, JPEG, GIF or WebP)");
 }
 export function imageWire(value: {

@@ -6,35 +6,35 @@ import type { PrInsight } from "./overview";
 import type { Reviewer } from "./reviewers";
 
 const pr: PrInsight["pr"] = {
-  number: 1,
-  title: "t",
-  state: "open",
-  url: "https://github.com/o/r/pull/1",
-  headOid: "abc",
-  headRefName: "feature",
-  headOwner: null,
-  isCrossRepository: false,
-  baseRefName: "main",
-  author: "koenvg",
   additions: 1,
-  deletions: 0,
+  author: "koenvg",
+  baseRefName: "main",
   changedFiles: 1,
+  deletions: 0,
+  headOid: "abc",
+  headOwner: null,
+  headRefName: "feature",
+  isCrossRepository: false,
+  number: 1,
+  state: "open",
+  title: "t",
+  url: "https://github.com/o/r/pull/1",
 };
 
 function pending(name: string): Reviewer {
-  return { name, kind: "user", state: "pending", codeOwner: false };
+  return { codeOwner: false, kind: "user", name, state: "pending" };
 }
 
 function insight(blockers: Blocker[], reviewers: Reviewer[] = []): PrInsight {
   return {
-    pr,
-    mergeAction: { kind: "none" },
     autoMergeAction: { kind: "none" },
-    canUpdateBranch: false,
     blockers,
-    reviewers,
+    canUpdateBranch: false,
     checks: [],
+    mergeAction: { kind: "none" },
     mergeQueue: null,
+    pr,
+    reviewers,
   };
 }
 
@@ -90,13 +90,13 @@ describe("bannerParts", () => {
 
   it("is empty for a queued PR whose GitHub state reports blockers", () => {
     const queued = buildBlockers({
-      prState: "open",
-      mergeable: "MERGEABLE",
-      mergeStateStatus: "BLOCKED",
-      reviewDecision: "REVIEW_REQUIRED",
-      unresolvedThreads: 0,
       checks: [{ name: "build", status: "running" }],
       mergeQueue: { position: 2, state: "queued" },
+      mergeStateStatus: "BLOCKED",
+      mergeable: "MERGEABLE",
+      prState: "open",
+      reviewDecision: "REVIEW_REQUIRED",
+      unresolvedThreads: 0,
     });
 
     expect(bannerParts(insight(queued, [pending("a")]))).toEqual([]);

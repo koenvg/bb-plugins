@@ -20,9 +20,9 @@ export const NO_PRIMARY_HOST_TEXT = "No host to read GitHub from";
 const FRESH: LookupOptions = { fresh: true };
 
 const storedReadingSchema = z.object({
-  v: z.literal(1),
-  refreshedAt: z.number(),
   reading: z.object({ insight: prInsightSchema, pullRequestId: z.string() }),
+  refreshedAt: z.number(),
+  v: z.literal(1),
 });
 
 export interface ThreadRef {
@@ -74,7 +74,7 @@ function toResult(entry: CacheEntry): InsightResult {
     return { kind: "error", message: entry.error };
   }
   const { insight, refreshedAt } = entry.good;
-  return { kind: "ok", insight, refreshedAt, error: entry.error };
+  return { error: entry.error, insight, kind: "ok", refreshedAt };
 }
 
 function sameData(previous: CacheEntry | undefined, next: CacheEntry): boolean {
@@ -82,7 +82,7 @@ function sameData(previous: CacheEntry | undefined, next: CacheEntry): boolean {
     return false;
   }
   const data = (entry: CacheEntry) =>
-    JSON.stringify({ insight: entry.good?.insight ?? null, error: entry.error });
+    JSON.stringify({ error: entry.error, insight: entry.good?.insight ?? null });
   return data(previous) === data(next);
 }
 
@@ -179,9 +179,9 @@ export function createInsightService(deps: InsightServiceDeps) {
     const { insight, pullRequestId, refreshedAt } = entry.good;
     try {
       await deps.kv.set(storedReadingKey(key), {
-        v: 1,
-        refreshedAt,
         reading: { insight, pullRequestId },
+        refreshedAt,
+        v: 1,
       } satisfies z.infer<typeof storedReadingSchema>);
     } catch (error) {
       deps.warn(`Storing PR insight for ${key} failed: ${errorText(error)}`);
@@ -199,11 +199,11 @@ export function createInsightService(deps: InsightServiceDeps) {
       }
       const { reading, refreshedAt } = stored.data;
       return {
-        good: { ...reading, refreshedAt },
         error: null,
+        fromStorage: true,
+        good: { ...reading, refreshedAt },
         summaryError: null,
         threadIds,
-        fromStorage: true,
       };
     } catch (error) {
       deps.warn(`Reading stored PR insight for ${key} failed: ${errorText(error)}`);
@@ -235,8 +235,8 @@ export function createInsightService(deps: InsightServiceDeps) {
     try {
       const reading = await deps.fetchInsight(group.target);
       next = {
-        good: { ...reading, refreshedAt: Date.now() },
         error: null,
+        good: { ...reading, refreshedAt: Date.now() },
         summaryError: null,
         threadIds: group.threadIds,
       };
@@ -246,12 +246,12 @@ export function createInsightService(deps: InsightServiceDeps) {
       deps.warn(`PR insight for ${key} failed: ${message}`);
       const failure = { summaryError: summaryErrorText(error), threadIds: group.threadIds };
       next = previous?.good
-        ? { good: previous.good, error: message, ...failure }
-        : { good: null, error: message, ...failure };
+        ? { error: message, good: previous.good, ...failure }
+        : { error: message, good: null, ...failure };
     }
     entries.set(key, next);
     if (previous?.fromStorage === true || !sameData(previous, next)) {
-      deps.publish({ threadIds: [...next.threadIds], prKeys: [key] });
+      deps.publish({ prKeys: [key], threadIds: [...next.threadIds] });
       await storeReading(key, next);
     }
     await syncSummaries(next);
@@ -268,7 +268,7 @@ export function createInsightService(deps: InsightServiceDeps) {
       return current.done;
     }
     const done = runRefresh(key, group).finally(() => running.delete(key));
-    running.set(key, { group, done });
+    running.set(key, { done, group });
     return done;
   }
 
@@ -312,7 +312,7 @@ export function createInsightService(deps: InsightServiceDeps) {
         groups.set(key, group);
       }),
     );
-    return { groups: [...groups.values()], threadIdsWithoutPr, everyPrResolved };
+    return { everyPrResolved, groups: [...groups.values()], threadIdsWithoutPr };
   }
 
   async function poll(): Promise<void> {
@@ -344,7 +344,7 @@ export function createInsightService(deps: InsightServiceDeps) {
 
   async function primaryTarget(ref: PullRequestRef): Promise<PrTarget | null> {
     const hostId = await deps.primaryHostId();
-    return hostId === null ? null : { ref, hostId, openOnBb: false };
+    return hostId === null ? null : { hostId, openOnBb: false, ref };
   }
 
   function isStale(entry: CacheEntry): boolean {
@@ -364,6 +364,23 @@ export function createInsightService(deps: InsightServiceDeps) {
   }
 
   return {
+    async cachedPr(threadId: string): Promise<CachedPr> {
+      const resolution = await deps.resolvePr(threadId);
+      if (resolution.kind !== "pr") {
+        return resolution;
+      }
+      const entry = entries.get(prKey(resolution.target.ref));
+      if (entry === undefined || entry.good === null) {
+        return { kind: "not_cached" };
+      }
+      return {
+        insight: entry.good.insight,
+        kind: "cached",
+        pullRequestId: entry.good.pullRequestId,
+        target: resolution.target,
+      };
+    },
+
     async getInsight(threadId: string): Promise<InsightResult> {
       const resolution = await deps.resolvePr(threadId);
       if (resolution.kind !== "pr") {
@@ -386,14 +403,6 @@ export function createInsightService(deps: InsightServiceDeps) {
       }
       if (isPaused()) {
         return { kind: "error", message: RATE_LIMITED_TEXT };
-      }
-      return toResult(await refreshThread(threadId, resolution.target));
-    },
-
-    async refresh(threadId: string): Promise<InsightResult> {
-      const resolution = await deps.resolvePr(threadId, FRESH);
-      if (resolution.kind !== "pr") {
-        return resolution;
       }
       return toResult(await refreshThread(threadId, resolution.target));
     },
@@ -424,29 +433,12 @@ export function createInsightService(deps: InsightServiceDeps) {
       return resultWhilePaused(entry);
     },
 
-    async refreshPrInsight(ref: PullRequestRef): Promise<InsightResult> {
-      const target = await primaryTarget(ref);
-      if (target === null) {
-        return { kind: "error", message: NO_PRIMARY_HOST_TEXT };
-      }
-      return toResult(await refreshLinkedThreads(target));
-    },
-
-    async cachedPr(threadId: string): Promise<CachedPr> {
-      const resolution = await deps.resolvePr(threadId);
+    async refresh(threadId: string): Promise<InsightResult> {
+      const resolution = await deps.resolvePr(threadId, FRESH);
       if (resolution.kind !== "pr") {
         return resolution;
       }
-      const entry = entries.get(prKey(resolution.target.ref));
-      if (entry === undefined || entry.good === null) {
-        return { kind: "not_cached" };
-      }
-      return {
-        kind: "cached",
-        target: resolution.target,
-        insight: entry.good.insight,
-        pullRequestId: entry.good.pullRequestId,
-      };
+      return toResult(await refreshThread(threadId, resolution.target));
     },
 
     async refreshAfterWrite(threadId: string): Promise<void> {
@@ -482,6 +474,14 @@ export function createInsightService(deps: InsightServiceDeps) {
       } catch (error) {
         deps.warn(`PR refresh on idle for thread ${threadId} failed: ${errorText(error)}`);
       }
+    },
+
+    async refreshPrInsight(ref: PullRequestRef): Promise<InsightResult> {
+      const target = await primaryTarget(ref);
+      if (target === null) {
+        return { kind: "error", message: NO_PRIMARY_HOST_TEXT };
+      }
+      return toResult(await refreshLinkedThreads(target));
     },
 
     async run(signal: AbortSignal): Promise<void> {

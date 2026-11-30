@@ -11,12 +11,12 @@ function view(
   overrides: Partial<ReviewQueueView> = {},
 ): ReviewQueueView {
   return {
+    hasReturned: false,
+    hasUnseen: false,
+    loadedAt: 1,
     needsReview,
     reviewed: [],
     truncated: false,
-    loadedAt: 1,
-    hasUnseen: false,
-    hasReturned: false,
     ...overrides,
   };
 }
@@ -34,37 +34,37 @@ describe("reviewBadge", () => {
     const badge = reviewBadge(
       view(
         [
-          { repo: "acme/api", prs: prs(10) },
-          { repo: "acme/web", prs: prs(1) },
+          { prs: prs(10), repo: "acme/api" },
+          { prs: prs(1), repo: "acme/web" },
         ],
-        { reviewed: [{ repo: "acme/docs", prs: prs(3) }] },
+        { reviewed: [{ prs: prs(3), repo: "acme/docs" }] },
       ),
     );
 
-    expect(badge).toEqual({ count: "11", unseen: false, returned: false });
+    expect(badge).toEqual({ count: "11", returned: false, unseen: false });
   });
 
   it("shows 50+ for a truncated list", () => {
-    expect(reviewBadge(view([{ repo: "acme/api", prs: prs(50) }], { truncated: true }))).toEqual({
+    expect(reviewBadge(view([{ prs: prs(50), repo: "acme/api" }], { truncated: true }))).toEqual({
       count: "50+",
-      unseen: false,
       returned: false,
+      unseen: false,
     });
   });
 
   it("passes the unseen and returned state through", () => {
     expect(
       reviewBadge(
-        view([{ repo: "acme/api", prs: prs(2) }], { hasUnseen: true, hasReturned: true }),
+        view([{ prs: prs(2), repo: "acme/api" }], { hasReturned: true, hasUnseen: true }),
       ),
-    ).toEqual({ count: "2", unseen: true, returned: true });
+    ).toEqual({ count: "2", returned: true, unseen: true });
   });
 
   it("shows a returned agent without a count when nothing waits", () => {
     expect(reviewBadge(view([], { hasReturned: true }))).toEqual({
       count: null,
-      unseen: false,
       returned: true,
+      unseen: false,
     });
   });
 });

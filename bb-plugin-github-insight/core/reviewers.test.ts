@@ -15,25 +15,25 @@ function review(
   state: ReviewNode["state"],
   typename: "User" | "Bot" = "User",
 ): ReviewNode {
-  return { state, author: { __typename: typename, login } };
+  return { author: { __typename: typename, login }, state };
 }
 
 describe("buildReviewers", () => {
   it("lists a code owner team with an open request as pending", () => {
     expect(buildReviewers([teamRequest("ai-governance")], [])).toEqual([
-      { name: "ai-governance", kind: "team", state: "pending", codeOwner: true },
+      { codeOwner: true, kind: "team", name: "ai-governance", state: "pending" },
     ]);
   });
 
   it("lists a user with an approving review as approved", () => {
     expect(buildReviewers([], [review("alice", "APPROVED")])).toEqual([
-      { name: "alice", kind: "user", state: "approved", codeOwner: false },
+      { codeOwner: false, kind: "user", name: "alice", state: "approved" },
     ]);
   });
 
   it("shows a re-requested reviewer as pending", () => {
     expect(buildReviewers([userRequest("bob")], [review("bob", "CHANGES_REQUESTED")])).toEqual([
-      { name: "bob", kind: "user", state: "pending", codeOwner: false },
+      { codeOwner: false, kind: "user", name: "bob", state: "pending" },
     ]);
   });
 
@@ -58,7 +58,7 @@ describe("buildReviewers", () => {
 
   it("marks bot reviewers as bots", () => {
     expect(buildReviewers([], [review("renovate", "APPROVED", "Bot")])).toEqual([
-      { name: "renovate", kind: "bot", state: "approved", codeOwner: false },
+      { codeOwner: false, kind: "bot", name: "renovate", state: "approved" },
     ]);
   });
 
@@ -66,7 +66,7 @@ describe("buildReviewers", () => {
     expect(
       buildReviewers(
         [{ asCodeOwner: true, requestedReviewer: null }],
-        [{ state: "APPROVED", author: null }],
+        [{ author: null, state: "APPROVED" }],
       ),
     ).toEqual([]);
   });

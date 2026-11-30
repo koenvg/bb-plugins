@@ -7,9 +7,9 @@ import type { PluginCommandRegistration } from "@get-bb/plugin-sdk/app";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
 const context = {
-  threadId: "thread",
-  projectId: "project",
   experimental_panel: experimental_makePanelController(),
+  projectId: "project",
+  threadId: "thread",
 };
 const mounts: (() => Promise<void>)[] = [];
 const settle = async () => {
@@ -84,10 +84,10 @@ function fixture(version: "0.44" | "0.45" = "0.44") {
       editor.append(` ${text}`);
     }
   }
-  return { form, editor, mic, starts, confirms, voiceSends, cancels, submits, active, finish };
+  return { active, cancels, confirms, editor, finish, form, mic, starts, submits, voiceSends };
 }
 function key(target: EventTarget, key: string, options: KeyboardEventInit = {}) {
-  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...options });
+  const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key, ...options });
   target.dispatchEvent(event);
   return event;
 }
@@ -119,11 +119,11 @@ describe("Compose Chat voice keyboard controls through the public app boundary",
   it("registers explicit Control, not Mod or Meta, and a public content script", async () => {
     const { app, command } = await mount();
     expect(command?.defaultShortcut).toMatchObject({
-      key: "Space",
       control: true,
-      shift: true,
-      mod: false,
+      key: "Space",
       meta: false,
+      mod: false,
+      shift: true,
     });
     expect(app.contentScripts.map((script) => script.id)).toContain("voice-keyboard");
   });

@@ -30,10 +30,10 @@ const MINUTE = 60_000;
 export const LOOKUP_SHARE_MS = 30_000;
 const NO_PR_TTL_MS = 5 * MINUTE;
 const PR_TTL_MS: Record<LinkedPrState, number> = {
-  open: MINUTE,
-  draft: MINUTE,
   closed: 15 * MINUTE,
+  draft: MINUTE,
   merged: 60 * MINUTE,
+  open: MINUTE,
 };
 
 const RATE_LIMITED: PrResolution = { kind: "error", message: RATE_LIMITED_TEXT };
@@ -54,7 +54,7 @@ export function createPrLookup({ sdk, pause, readRateLimitReset }: PrLookupDeps)
   const running = new Map<string, { done: Promise<PrResolution>; released: Promise<void> }>();
 
   function store(environmentId: string, resolution: PrResolution, ttlMs: number): PrResolution {
-    stored.set(environmentId, { resolution, expiresAt: Date.now() + ttlMs });
+    stored.set(environmentId, { expiresAt: Date.now() + ttlMs, resolution });
     return resolution;
   }
 
@@ -97,9 +97,9 @@ export function createPrLookup({ sdk, pause, readRateLimitReset }: PrLookupDeps)
       return { kind: "error", message: `Not a github.com pull request: ${url}` };
     }
     const target = {
-      ref,
       hostId: environment.hostId,
       openOnBb: state === "open" || state === "draft",
+      ref,
     };
     return store(environmentId, { kind: "pr", target }, PR_TTL_MS[state]);
   }
@@ -159,5 +159,5 @@ export function createPrLookup({ sdk, pause, readRateLimitReset }: PrLookupDeps)
     return resolveEnvironmentPr(environmentId, options);
   }
 
-  return { resolvePr, resolveEnvironmentPr };
+  return { resolveEnvironmentPr, resolvePr };
 }

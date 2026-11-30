@@ -5,27 +5,27 @@ import type { OpenThread } from "./thread-placement";
 
 function comment(author: string, body: string, diffHunk = ""): ReviewComment {
   return {
-    id: `c_${author}`,
     author,
     avatarUrl: null,
     body,
     createdAt: "2026-09-18T14:31:50Z",
-    url: `https://github.com/o/r/pull/1#${author}`,
     diffHunk,
+    id: `c_${author}`,
+    url: `https://github.com/o/r/pull/1#${author}`,
   };
 }
 
 function thread(overrides: Partial<ReviewThread> = {}): ReviewThread {
   return {
-    id: "PRRT_one",
-    resolved: false,
-    outdated: false,
-    path: "src/grid.ts",
-    line: 12,
-    originalLine: 12,
-    side: "RIGHT",
     comments: [],
     hasMoreComments: false,
+    id: "PRRT_one",
+    line: 12,
+    originalLine: 12,
+    outdated: false,
+    path: "src/grid.ts",
+    resolved: false,
+    side: "RIGHT",
     ...overrides,
   };
 }
@@ -37,23 +37,23 @@ describe("buildAgentPrompt", () => {
   it("lists each thread with its id, path, line, snippet, and comments, then the rules", () => {
     const threads: OpenThread[] = [
       {
+        line: 12,
+        outdated: false,
         thread: thread({
           comments: [comment("reviewer", "Why push 2?", HUNK), comment("author", "Good point.")],
         }),
-        line: 12,
-        outdated: false,
       },
       {
+        line: 7,
+        outdated: true,
         thread: thread({
+          comments: [comment("reviewer", "Rename this.")],
           id: "PRRT_two",
-          path: "src/old.ts",
           line: null,
           originalLine: 7,
           outdated: true,
-          comments: [comment("reviewer", "Rename this.")],
+          path: "src/old.ts",
         }),
-        line: 7,
-        outdated: true,
       },
     ];
 
@@ -105,9 +105,9 @@ describe("buildAgentPrompt", () => {
 
       const prompt = buildAgentPrompt([
         {
-          thread: thread({ comments: [comment("reviewer", "Hm", hunk)] }),
           line: 30,
           outdated: false,
+          thread: thread({ comments: [comment("reviewer", "Hm", hunk)] }),
         },
       ]);
 
@@ -120,7 +120,7 @@ describe("buildAgentPrompt", () => {
     const hunk = "@@ -1,2 +1,2 @@\n-const a = ```;\n+const a = '';";
 
     const prompt = buildAgentPrompt([
-      { thread: thread({ comments: [comment("reviewer", "Hm", hunk)] }), line: 1, outdated: false },
+      { line: 1, outdated: false, thread: thread({ comments: [comment("reviewer", "Hm", hunk)] }) },
     ]);
 
     expect(prompt).toContain("````diff\n@@ -1,2 +1,2 @@\n-const a = ```;\n+const a = '';\n````");
@@ -129,15 +129,15 @@ describe("buildAgentPrompt", () => {
   it("says when the line is unknown and when GitHub has more comments", () => {
     const prompt = buildAgentPrompt([
       {
+        line: null,
+        outdated: true,
         thread: thread({
+          comments: [comment("reviewer", "Hm")],
+          hasMoreComments: true,
           line: null,
           originalLine: null,
           outdated: true,
-          hasMoreComments: true,
-          comments: [comment("reviewer", "Hm")],
         }),
-        line: null,
-        outdated: true,
       },
     ]);
 

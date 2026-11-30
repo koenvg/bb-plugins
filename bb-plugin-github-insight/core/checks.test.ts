@@ -13,16 +13,16 @@ import type { CheckNode, CheckRunNode, StatusContextNode } from "./checks";
 function checkRun(overrides: Partial<CheckRunNode> = {}): CheckRunNode {
   return {
     __typename: "CheckRun",
-    id: "CR_1",
-    databaseId: 1,
-    name: "build",
-    status: "COMPLETED",
     conclusion: "SUCCESS",
+    databaseId: 1,
     detailsUrl: "https://github.com/o/r/actions/runs/1/job/1",
-    startedAt: "2026-09-24T10:00:00Z",
-    title: null,
-    summary: null,
+    id: "CR_1",
     isRequired: false,
+    name: "build",
+    startedAt: "2026-09-24T10:00:00Z",
+    status: "COMPLETED",
+    summary: null,
+    title: null,
     ...overrides,
   };
 }
@@ -31,11 +31,11 @@ function statusContext(overrides: Partial<StatusContextNode> = {}): StatusContex
   return {
     __typename: "StatusContext",
     context: "Storybook Publish",
-    state: "SUCCESS",
-    description: null,
-    targetUrl: "https://example.com/storybook",
     createdAt: "2026-09-24T10:00:00Z",
+    description: null,
     isRequired: false,
+    state: "SUCCESS",
+    targetUrl: "https://example.com/storybook",
     ...overrides,
   };
 }
@@ -92,17 +92,17 @@ describe("latestCheckCandidates", () => {
   it("shows a check re-run after a cancel once, as passed", () => {
     const checks = buildChecks([
       checkRun({
+        conclusion: "CANCELLED",
         databaseId: 1,
         name: "renovate-gate",
-        conclusion: "CANCELLED",
         startedAt: "2026-09-24T10:00:00Z",
       }),
       checkRun({
-        databaseId: 2,
-        name: "renovate-gate",
         conclusion: "SUCCESS",
-        startedAt: "2026-09-24T10:05:00Z",
+        databaseId: 2,
         detailsUrl: "https://github.com/o/r/actions/runs/2/job/2",
+        name: "renovate-gate",
+        startedAt: "2026-09-24T10:05:00Z",
       }),
     ]);
 
@@ -117,8 +117,8 @@ describe("latestCheckCandidates", () => {
 
   it("breaks a startedAt tie by the higher databaseId", () => {
     const checks = buildChecks([
-      checkRun({ databaseId: 9, conclusion: "FAILURE" }),
-      checkRun({ databaseId: 3, conclusion: "SUCCESS" }),
+      checkRun({ conclusion: "FAILURE", databaseId: 9 }),
+      checkRun({ conclusion: "SUCCESS", databaseId: 3 }),
     ]);
 
     expect(checks.map((check) => check.status)).toEqual(["failed"]);
@@ -126,12 +126,12 @@ describe("latestCheckCandidates", () => {
 
   it("treats a queued re-run without startedAt as the newest run", () => {
     const checks = buildChecks([
-      checkRun({ databaseId: 1, conclusion: "FAILURE" }),
+      checkRun({ conclusion: "FAILURE", databaseId: 1 }),
       checkRun({
-        databaseId: 2,
-        status: "QUEUED",
         conclusion: null,
+        databaseId: 2,
         startedAt: null,
+        status: "QUEUED",
       }),
     ]);
 
@@ -139,27 +139,27 @@ describe("latestCheckCandidates", () => {
   });
 
   describe.each([
-    { queuedId: 1, completedId: 2, runId: "completed", status: "passed", required: true },
-    { queuedId: 2, completedId: 1, runId: "queued", status: "running", required: false },
+    { completedId: 2, queuedId: 1, required: true, runId: "completed", status: "passed" },
+    { completedId: 1, queuedId: 2, required: false, runId: "queued", status: "running" },
   ] as const)("queued attempt $queuedId versus completed attempt $completedId", (expected) => {
     it.each([false, true])("selects the newest attempt with reversed input %s", (reverse) => {
       const nodes = [
         checkRun({
-          id: "queued",
-          databaseId: expected.queuedId,
-          name: "Tests",
-          status: "QUEUED",
           conclusion: null,
-          startedAt: null,
+          databaseId: expected.queuedId,
           detailsUrl: "https://github.com/o/r/actions/runs/queued",
+          id: "queued",
+          name: "Tests",
+          startedAt: null,
+          status: "QUEUED",
         }),
         checkRun({
-          id: "completed",
           databaseId: expected.completedId,
+          detailsUrl: "https://github.com/o/r/actions/runs/completed",
+          id: "completed",
+          isRequired: true,
           name: "Tests",
           startedAt: "2026-10-15T12:00:00Z",
-          detailsUrl: "https://github.com/o/r/actions/runs/completed",
-          isRequired: true,
         }),
       ];
       const candidates = latestCheckCandidates(reverse ? nodes.slice().reverse() : nodes);
@@ -167,11 +167,11 @@ describe("latestCheckCandidates", () => {
       expect(candidates.map((candidate) => candidate.runId)).toEqual([expected.runId]);
       expect(candidates.map((candidate) => toCheck(candidate, new Map()))).toEqual([
         {
+          failure: null,
           name: "Tests",
+          required: expected.required,
           status: expected.status,
           url: `https://github.com/o/r/actions/runs/${expected.runId}`,
-          required: expected.required,
-          failure: null,
         },
       ]);
     });
@@ -182,25 +182,25 @@ describe("latestCheckCandidates", () => {
     (first, second, third) => {
       const attempts = [
         checkRun({
-          id: "old-cancelled",
-          databaseId: 1,
           conclusion: "CANCELLED",
+          databaseId: 1,
+          id: "old-cancelled",
           startedAt: "2026-10-15T12:10:00Z",
         }),
         checkRun({
-          id: "queued",
-          databaseId: 2,
-          status: "QUEUED",
           conclusion: null,
+          databaseId: 2,
+          id: "queued",
           startedAt: null,
+          status: "QUEUED",
         }),
         checkRun({
-          id: "latest-failed",
-          databaseId: 3,
           conclusion: "FAILURE",
-          startedAt: "2026-10-15T12:00:00Z",
+          databaseId: 3,
           detailsUrl: "https://github.com/o/r/actions/runs/3/job/3",
+          id: "latest-failed",
           isRequired: true,
+          startedAt: "2026-10-15T12:00:00Z",
         }),
       ];
       const candidates = latestCheckCandidates([
@@ -209,55 +209,55 @@ describe("latestCheckCandidates", () => {
         attempts[third],
       ]);
       const annotations = new Map([
-        ["old-cancelled", [{ path: "old.ts", line: 1, message: "old failure" }]],
-        ["latest-failed", [{ path: "latest.ts", line: 3, message: "latest failure" }]],
+        ["old-cancelled", [{ line: 1, message: "old failure", path: "old.ts" }]],
+        ["latest-failed", [{ line: 3, message: "latest failure", path: "latest.ts" }]],
       ]);
 
       expect(candidates.map((candidate) => candidate.runId)).toEqual(["latest-failed"]);
       expect(failingCheckRunIds(candidates)).toEqual(["latest-failed"]);
       expect(candidates.map((candidate) => toCheck(candidate, annotations))).toEqual([
         {
+          failure: {
+            annotationCount: 1,
+            annotations: [{ line: 3, message: "latest failure", path: "latest.ts" }],
+            reason: "latest failure",
+          },
           name: "build",
+          required: true,
           status: "failed",
           url: "https://github.com/o/r/actions/runs/3/job/3",
-          required: true,
-          failure: {
-            reason: "latest failure",
-            annotations: [{ path: "latest.ts", line: 3, message: "latest failure" }],
-            annotationCount: 1,
-          },
         },
       ]);
     },
   );
 
   describe.each([
-    { queuedId: 1, completedId: 2, runId: null, status: "failed", required: true },
-    { queuedId: 2, completedId: 1, runId: "queued", status: "running", required: false },
+    { completedId: 2, queuedId: 1, required: true, runId: null, status: "failed" },
+    { completedId: 1, queuedId: 2, required: false, runId: "queued", status: "running" },
   ] as const)("same-name status context with queued attempt $queuedId", (expected) => {
     it.each(threeNodeOrders)(
       "compares source winners by recency in permutation %s %s %s",
       (first, second, third) => {
         const nodes = [
           checkRun({
-            id: "queued",
-            databaseId: expected.queuedId,
-            status: "QUEUED",
             conclusion: null,
-            startedAt: null,
+            databaseId: expected.queuedId,
             detailsUrl: "https://github.com/o/r/actions/runs/queued",
+            id: "queued",
+            startedAt: null,
+            status: "QUEUED",
           }),
           checkRun({
-            id: "completed",
             databaseId: expected.completedId,
+            id: "completed",
             startedAt: "2026-10-15T12:00:00Z",
           }),
           statusContext({
             context: "build",
-            state: "FAILURE",
             createdAt: "2026-10-15T13:00:00Z",
             description: "status failure",
             isRequired: true,
+            state: "FAILURE",
           }),
         ];
         const candidates = latestCheckCandidates([nodes[first], nodes[second], nodes[third]]);
@@ -265,17 +265,17 @@ describe("latestCheckCandidates", () => {
         expect(candidates.map((candidate) => candidate.runId)).toEqual([expected.runId]);
         expect(candidates.map((candidate) => toCheck(candidate, new Map()))).toEqual([
           {
+            failure:
+              expected.runId === null
+                ? { annotationCount: 0, annotations: [], reason: "status failure" }
+                : null,
             name: "build",
+            required: expected.required,
             status: expected.status,
             url:
               expected.runId === null
                 ? "https://example.com/storybook"
                 : "https://github.com/o/r/actions/runs/queued",
-            required: expected.required,
-            failure:
-              expected.runId === null
-                ? { reason: "status failure", annotations: [], annotationCount: 0 }
-                : null,
           },
         ]);
       },
@@ -284,8 +284,8 @@ describe("latestCheckCandidates", () => {
 
   it("keeps the newest status context by createdAt", () => {
     const checks = buildChecks([
-      statusContext({ state: "SUCCESS", createdAt: "2026-09-24T11:00:00Z" }),
-      statusContext({ state: "PENDING", createdAt: "2026-09-24T10:00:00Z" }),
+      statusContext({ createdAt: "2026-09-24T11:00:00Z", state: "SUCCESS" }),
+      statusContext({ createdAt: "2026-09-24T10:00:00Z", state: "PENDING" }),
     ]);
 
     expect(checks).toMatchObject([
@@ -307,26 +307,26 @@ describe("latestCheckCandidates", () => {
 describe("toCheck", () => {
   it("gives a failed status context its description as reason", () => {
     const [check] = buildChecks([
-      statusContext({ state: "ERROR", description: "Storybook build failed" }),
+      statusContext({ description: "Storybook build failed", state: "ERROR" }),
     ]);
 
     expect(check?.failure).toEqual({
-      reason: "Storybook build failed",
-      annotations: [],
       annotationCount: 0,
+      annotations: [],
+      reason: "Storybook build failed",
     });
   });
 
   it("gives a failed check run the annotations of its run", () => {
-    const [candidate] = latestCheckCandidates([checkRun({ id: "CR_9", conclusion: "FAILURE" })]);
-    const annotation = { path: "src/a.ts", line: 3, message: "boom" };
+    const [candidate] = latestCheckCandidates([checkRun({ conclusion: "FAILURE", id: "CR_9" })]);
+    const annotation = { line: 3, message: "boom", path: "src/a.ts" };
 
     const check = toCheck(candidate, new Map([["CR_9", [annotation]]]));
 
     expect(check.failure).toEqual({
-      reason: "boom",
-      annotations: [annotation],
       annotationCount: 1,
+      annotations: [annotation],
+      reason: "boom",
     });
   });
 
@@ -348,9 +348,9 @@ describe("failingCheckRunIds", () => {
   it("lists only the failed and cancelled check runs", () => {
     const ids = failingCheckRunIds(
       latestCheckCandidates([
-        checkRun({ id: "CR_failed", name: "a", conclusion: "FAILURE" }),
-        checkRun({ id: "CR_cancelled", name: "b", conclusion: "CANCELLED" }),
-        checkRun({ id: "CR_passed", name: "c", conclusion: "SUCCESS" }),
+        checkRun({ conclusion: "FAILURE", id: "CR_failed", name: "a" }),
+        checkRun({ conclusion: "CANCELLED", id: "CR_cancelled", name: "b" }),
+        checkRun({ conclusion: "SUCCESS", id: "CR_passed", name: "c" }),
         statusContext({ state: "FAILURE" }),
       ]),
     );
@@ -364,8 +364,8 @@ describe("markWaitingStatuses", () => {
   const quietFor = (ms: number) => Date.parse(pendingSince) + ms;
   const uiReview = statusContext({
     context: "UI Review",
-    state: "PENDING",
     createdAt: pendingSince,
+    state: "PENDING",
   });
   const statusOf = (nodes: readonly CheckNode[], now: number, name: string) =>
     markWaitingStatuses(latestCheckCandidates(nodes), now).find((c) => c.name === name)?.status;
@@ -383,12 +383,12 @@ describe("markWaitingStatuses", () => {
   });
 
   it("keeps a quiet pending status running while a check run is running", () => {
-    const build = checkRun({ status: "IN_PROGRESS", conclusion: null });
+    const build = checkRun({ conclusion: null, status: "IN_PROGRESS" });
     expect(statusOf([build, uiReview], quietFor(20 * 60_000), "UI Review")).toBe("running");
   });
 
   it("never marks a check run as waiting", () => {
-    const e2e = checkRun({ name: "e2e", status: "QUEUED", conclusion: null, startedAt: null });
+    const e2e = checkRun({ conclusion: null, name: "e2e", startedAt: null, status: "QUEUED" });
     expect(statusOf([e2e], quietFor(30 * 60_000), "e2e")).toBe("running");
   });
 
