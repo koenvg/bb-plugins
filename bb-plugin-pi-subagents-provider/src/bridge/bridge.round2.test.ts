@@ -1,5 +1,6 @@
 import { fail as missingValue } from "node:assert/strict";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { handleLine } from "./bridge.js";
 import { PI_BRIDGE_ARGS_ENV, PI_BRIDGE_COMMAND_ENV } from "./rpc-child.js";
@@ -9,6 +10,13 @@ import type { FakePiBridgeHarness } from "./test-support.js";
 let harness: FakePiBridgeHarness;
 let nextId = 1000;
 
+async function waitWhile(deadline: number, ms: number, pending: () => boolean): Promise<void> {
+  if (Date.now() >= deadline || !pending()) {
+    return;
+  }
+  await delay(ms);
+  await waitWhile(deadline, ms, pending);
+}
 beforeEach(async () => {
   harness = await startFakePiBridge({
     initialize: true,
@@ -57,7 +65,8 @@ function turnStart(threadId: string, text: string, clientRequestId: string): voi
 
 it("a child that dies mid-run does not take the bridge down: the next write is answered, not thrown", async () => {
   const threadId = "thr_r2_epipe";
-  expect((await harness.startThread(threadId)).result).toMatchObject({
+  const result2 = await harness.startThread(threadId);
+  expect(result2.result).toMatchObject({
     providerThreadId: expect.stringMatching(/^pi_/u),
   });
   turnStart(threadId, "/die", "creq_ab23456789");
@@ -263,9 +272,7 @@ it("a steer still queued when the run ends is reported dropped through the deliv
   );
   await harness.waitForDelta(threadId, (d) => d.kind === "turn.boundary");
   const deadline = Date.now() + 10_000;
-  while (Date.now() < deadline && !harness.messages.some((m) => m.method === "error")) {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
+  await waitWhile(deadline, 10, () => !harness.messages.some((m) => m.method === "error"));
   const error = harness.messages.find((m) => m.method === "error");
   expect(error?.params).toMatchObject({
     message: expect.stringContaining("Pi turn ended before steer was consumed"),
@@ -296,12 +303,11 @@ it("recovers from one transient model mismatch by respawning", async () => {
   const spawned = harness.readProcessLog().spawned.filter((pid) => !catalogPids.has(pid));
   expect(spawned).toHaveLength(2);
   const deadline = Date.now() + 10_000;
-  while (
-    Date.now() < deadline &&
-    !spawned.slice(0, 1).every((pid) => harness.readProcessLog().exited.includes(pid))
-  ) {
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
+  await waitWhile(
+    deadline,
+    25,
+    () => !spawned.slice(0, 1).every((pid) => harness.readProcessLog().exited.includes(pid)),
+  );
   expect(harness.readProcessLog().exited).toContain(spawned[0]);
   expect(harness.messages.some((m) => m.method === "error")).toBe(false);
   expect(harness.messages.some((m) => m.method === "session/ended")).toBe(false);
@@ -315,13 +321,10 @@ it("a child whose extension never reports ready is a construction error, not a h
     message: expect.stringContaining("did not report ready"),
   });
   const deadline = Date.now() + 10_000;
-  while (Date.now() < deadline) {
+  await waitWhile(deadline, 25, () => {
     const log = harness.readProcessLog();
-    if (log.spawned.length > 0 && log.spawned.every((pid) => log.exited.includes(pid))) {
-      break;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
+    return !(log.spawned.length > 0 && log.spawned.every((pid) => log.exited.includes(pid)));
+  });
   const log = harness.readProcessLog();
   expect(log.spawned.every((pid) => log.exited.includes(pid))).toBe(true);
 }, 60_000);
@@ -336,12 +339,12 @@ it("evicts an idle catalog child", async () => {
   const { spawned } = harness.readProcessLog();
   expect(spawned).toHaveLength(1);
   const deadline = Date.now() + 10_000;
-  while (
-    Date.now() < deadline &&
-    !harness.readProcessLog().exited.includes(spawned[0] ?? missingValue("Expected spawned[0]"))
-  ) {
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
+  await waitWhile(
+    deadline,
+    25,
+    () =>
+      !harness.readProcessLog().exited.includes(spawned[0] ?? missingValue("Expected spawned[0]")),
+  );
   expect(harness.readProcessLog().exited).toContain(spawned[0]);
   await harness.request((nextId += 1), "model/list", {
     cwd: harness.workspaceDir,

@@ -32,9 +32,9 @@ const targets: ReaderTarget[] = [
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
   cleanup();
-  for (const dispose of disposers.splice(0)) {
+  await Array.fromAsync(disposers.splice(0), async (dispose) => {
     await dispose();
-  }
+  });
 });
 async function mount(
   target: ReaderTarget,
@@ -47,25 +47,28 @@ async function mount(
   lineRange?: LineRequest,
 ) {
   const { bb, harness } = createFakePluginHost({
-    experimental_callHostRpc: async ({ input }) => input,
+    experimental_callHostRpc: ({ input }) => Promise.try(() => input),
     pluginId: "markdown-reader",
     sdk: {
       environments: {
-        get: async () => ({
-          hostId: "remote",
-          id: "env",
-          path: "/work",
-          projectId: "project",
-          status: "ready",
-        }),
+        get: () =>
+          Promise.try(() => ({
+            hostId: "remote",
+            id: "env",
+            path: "/work",
+            projectId: "project",
+            status: "ready",
+          })),
       },
       files: { read },
       threads: {
-        get: async () => ({ environmentId: "env", id: "thread", projectId: "project" }),
-        storageLocation: async () => ({
-          hostId: "remote",
-          storageRootPath: "/host-data/actual-storage-root",
-        }),
+        get: () =>
+          Promise.try(() => ({ environmentId: "env", id: "thread", projectId: "project" })),
+        storageLocation: () =>
+          Promise.try(() => ({
+            hostId: "remote",
+            storageRootPath: "/host-data/actual-storage-root",
+          })),
       },
     },
   });
@@ -105,7 +108,7 @@ describe("source to rendered reader integration", () => {
     "loads and refreshes $source.kind Preview/Raw through the validated read-only RPC",
     async (target) => {
       let text = "# First\r\n\r\nActual é text  \r\n";
-      const { slot, harness } = await mount(target, async () => file(text));
+      const { slot, harness } = await mount(target, () => Promise.try(() => file(text)));
       await slot.findByRole("heading", { name: "First" });
       fireEvent.click(slot.getByRole("button", { name: "Raw" }));
       expect(slot.getByLabelText("Raw Markdown").textContent).toBe(text);
@@ -142,59 +145,67 @@ describe("source to rendered reader integration", () => {
   it.each(targets)(
     "recovers $source.kind from missing, inaccessible, and disconnected reads with Retry",
     async (target) => {
-      for (const message of ["File missing", "Access denied", "Host disconnected"]) {
-        let fail = true;
-        const { slot, harness } = await mount(target, async () => {
-          if (fail) {
-            throw new Error(message);
-          }
-          return file("# Recovered");
-        });
-        await slot.findByText(message);
-        expect(slot.queryByRole("article")).toBeNull();
-        fail = false;
-        fireEvent.click(slot.getByRole("button", { name: "Retry" }));
-        await slot.findByRole("heading", { name: "Recovered" });
-        expect(slot.queryByRole("alert")).toBeNull();
-        expect(harness.inspection.sdk.callsTo("files.read")).toHaveLength(2);
-        slot.lifecycle.unmount();
-      }
+      await Array.fromAsync(
+        ["File missing", "Access denied", "Host disconnected"],
+        async (message) => {
+          let fail = true;
+          const { slot, harness } = await mount(target, () =>
+            Promise.try(() => {
+              if (fail) {
+                throw new Error(message);
+              }
+              return file("# Recovered");
+            }),
+          );
+          await slot.findByText(message);
+          expect(slot.queryByRole("article")).toBeNull();
+          fail = false;
+          fireEvent.click(slot.getByRole("button", { name: "Retry" }));
+          await slot.findByRole("heading", { name: "Recovered" });
+          expect(slot.queryByRole("alert")).toBeNull();
+          expect(harness.inspection.sdk.callsTo("files.read")).toHaveLength(2);
+          slot.lifecycle.unmount();
+        },
+      );
     },
   );
   it.each(targets)(
     "reports explicit empty, size, non-text and encoding states for $source.kind with bound Original",
     async (target) => {
-      for (const [response, message] of [
-        [file(""), "This file is empty."],
+      await Array.fromAsync(
         [
-          file("not sent to reader", "utf8", 1048577),
-          "This file exceeds the 1 MiB reader limit. Use BB preview.",
-        ],
-        [file("a\0b"), "This file contains non-text control characters. Use BB preview."],
-        [file("/w==", "base64", 1), "This file is not valid UTF-8 text. Use BB preview."],
-      ] as const) {
-        const { slot, harness } = await mount(target, async () => response);
-        await slot.findByText(message);
-        fireEvent.click(slot.getByRole("button", { name: "Raw" }));
-        if (response.content === "") {
-          expect(slot.getByLabelText("Raw Markdown").textContent).toBe("");
-          expect(slot.queryByRole("button", { name: "Open in BB preview" })).toBeNull();
-        } else {
-          expect(slot.queryByLabelText("Raw Markdown")).toBeNull();
-          fireEvent.click(slot.getByRole("button", { name: "Open in BB preview" }));
-          await slot.findByText(`Original for ${target.source.kind}`);
-        }
-        expect(harness.inspection.sdk.callsTo("files.read")).toHaveLength(1);
-        expect(slot.inspection.navigateCalls).toHaveLength(0);
-        slot.lifecycle.unmount();
-      }
+          [file(""), "This file is empty."],
+          [
+            file("not sent to reader", "utf8", 1048577),
+            "This file exceeds the 1 MiB reader limit. Use BB preview.",
+          ],
+          [file("a\0b"), "This file contains non-text control characters. Use BB preview."],
+          [file("/w==", "base64", 1), "This file is not valid UTF-8 text. Use BB preview."],
+        ] as const,
+        async ([response, message]) => {
+          const { slot, harness } = await mount(target, () => Promise.try(() => response));
+          await slot.findByText(message);
+          fireEvent.click(slot.getByRole("button", { name: "Raw" }));
+          if (response.content === "") {
+            expect(slot.getByLabelText("Raw Markdown").textContent).toBe("");
+            expect(slot.queryByRole("button", { name: "Open in BB preview" })).toBeNull();
+          } else {
+            expect(slot.queryByLabelText("Raw Markdown")).toBeNull();
+            fireEvent.click(slot.getByRole("button", { name: "Open in BB preview" }));
+            await slot.findByText(`Original for ${target.source.kind}`);
+          }
+          expect(harness.inspection.sdk.callsTo("files.read")).toHaveLength(1);
+          expect(slot.inspection.navigateCalls).toHaveLength(0);
+          slot.lifecycle.unmount();
+        },
+      );
     },
   );
   it.each(targets)(
     "labels $source.kind retained snapshots stale after rejection and clears the label after Retry",
     async (target) => {
       let response = file("# Last snapshot");
-      const { slot } = await mount(target, async () => response);
+      const { slot } = await mount(target, () => Promise.try(() => response));
       await slot.findByRole("heading", { name: "Last snapshot" });
       response = file("rejected source", "utf8", 1048577);
       fireEvent.click(slot.getByRole("button", { name: "Refresh" }));
@@ -215,7 +226,7 @@ describe("source to rendered reader integration", () => {
     "navigates $source.kind source lines without another SDK read or write",
     async (target) => {
       const text = "# Actual\r\n\r\n  Source é  \r\n";
-      const { slot, harness, Opener } = await mount(target, async () => file(text), {
+      const { slot, harness, Opener } = await mount(target, () => Promise.try(() => file(text)), {
         endLineNumber: 3,
         startLineNumber: 3,
       });

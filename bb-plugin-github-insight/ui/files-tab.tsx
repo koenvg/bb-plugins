@@ -68,13 +68,12 @@ function useReview(threadId: string) {
     void rpc.call("getDrafts", { threadId }).then(
       (drafts) => {
         if (request !== latestDraftsRequest.current) {
-          return;
+          return undefined;
         }
         if (drafts.kind !== "ok") {
-          reload();
-        } else {
-          patch((result) => (result.kind === "ok" ? { ...result, ...drafts } : result));
+          return reload();
         }
+        return patch((result) => (result.kind === "ok" ? { ...result, ...drafts } : result));
       },
       () => {
         if (request === latestDraftsRequest.current) {

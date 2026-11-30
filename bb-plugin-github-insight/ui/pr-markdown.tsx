@@ -82,33 +82,33 @@ const RepoImage = ({ file, alt }: { file: RepoFile; alt: string }) => {
     let live = true;
     let url: string | null = null;
     const publish = (state: RepoImageState) => setResult({ request, state });
-    request.rpc
-      .call("getPrBodyImage", request.args)
-      .then(imageBlobResult)
-      .then(
-        (result) => {
-          if (!live) {
-            return;
-          }
-          if (result.kind === "ready") {
-            url = URL.createObjectURL(result.blob);
-            publish({ kind: "ready", url });
-          } else {
-            publish({
-              kind: "error",
-              message: result.kind === "error" ? result.message : "Image not found",
-            });
-          }
-        },
-        (error: unknown) => {
-          if (live) {
-            publish({
-              kind: "error",
-              message: error instanceof Error ? error.message : "Could not load image",
-            });
-          }
-        },
-      );
+    async function readImage() {
+      let image: Awaited<ReturnType<typeof imageBlobResult>>;
+      try {
+        image = await imageBlobResult(await request.rpc.call("getPrBodyImage", request.args));
+      } catch (error) {
+        if (live) {
+          publish({
+            kind: "error",
+            message: error instanceof Error ? error.message : "Could not load image",
+          });
+        }
+        return;
+      }
+      if (!live) {
+        return;
+      }
+      if (image.kind === "ready") {
+        url = URL.createObjectURL(image.blob);
+        publish({ kind: "ready", url });
+      } else {
+        publish({
+          kind: "error",
+          message: image.kind === "error" ? image.message : "Image not found",
+        });
+      }
+    }
+    void readImage();
     return () => {
       live = false;
       if (url !== null) {

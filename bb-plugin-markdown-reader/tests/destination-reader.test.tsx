@@ -35,9 +35,9 @@ afterEach(async () => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
-  for (const dispose of disposers.splice(0)) {
+  await Array.fromAsync(disposers.splice(0), async (dispose) => {
     await dispose();
-  }
+  });
 });
 async function mount(
   target = targets[0],
@@ -46,34 +46,38 @@ async function mount(
 ) {
   let readFailure = false;
   const { bb, harness } = createFakePluginHost({
-    experimental_callHostRpc: async ({ input }) => input,
+    experimental_callHostRpc: ({ input }) => Promise.try(() => input),
     pluginId: "markdown-reader",
     sdk: {
       environments: {
-        get: async () => ({
-          hostId: "remote",
-          id: "env",
-          path: "/work",
-          projectId: "project",
-          status: "ready",
-        }),
+        get: () =>
+          Promise.try(() => ({
+            hostId: "remote",
+            id: "env",
+            path: "/work",
+            projectId: "project",
+            status: "ready",
+          })),
       },
       files: {
-        read: async () => {
-          if (readFailure) {
-            throw new Error("Source disconnected");
-          }
-          return {
-            content: text,
-            contentEncoding: "utf8",
-            sha256: "unchanged",
-            sizeBytes: text.length,
-          };
-        },
+        read: () =>
+          Promise.try(() => {
+            if (readFailure) {
+              throw new Error("Source disconnected");
+            }
+            return {
+              content: text,
+              contentEncoding: "utf8",
+              sha256: "unchanged",
+              sizeBytes: text.length,
+            };
+          }),
       },
       threads: {
-        get: async () => ({ environmentId: "env", id: "thread", projectId: "project" }),
-        storageLocation: async () => ({ hostId: "remote", storageRootPath: "/actual/storage" }),
+        get: () =>
+          Promise.try(() => ({ environmentId: "env", id: "thread", projectId: "project" })),
+        storageLocation: () =>
+          Promise.try(() => ({ hostId: "remote", storageRootPath: "/actual/storage" })),
       },
     },
   });
@@ -258,11 +262,20 @@ describe("rendered destinations and source-owned image transport", () => {
       result: DestinationResult;
       complete: () => void;
     }[] = [];
-    const { slot, Opener } = await mount(
-      targets[0],
-      "# Note\n\n![Picture](a.png)",
-      (result) =>
-        new Promise((resolve) => pending.push({ complete: () => resolve(result), result })),
+    const { slot, Opener } = await mount(targets[0], "# Note\n\n![Picture](a.png)", (result) =>
+      (() => {
+        const {
+          promise: pendingPromise,
+          resolve,
+          reject: fail,
+        } = Promise.withResolvers<DestinationResult>();
+        try {
+          pending.push({ complete: () => resolve(result), result });
+        } catch (error) {
+          fail(error);
+        }
+        return pendingPromise;
+      })(),
     );
     await waitFor(() => expect(pending).toHaveLength(1));
     slot.lifecycle.rerender(<Opener {...targets[1]} Original={() => <p>Bound Original</p>} />);
@@ -346,10 +359,12 @@ describe("rendered destinations and source-owned image transport", () => {
       const oversized = "https://example.com/" + "a".repeat(4100);
       const text = `[oversized](${oversized}) ![Oversized alt](${oversized}) [sibling](next.md) ![Good alt](picture.png)`;
       const { slot, harness } = await mount(target, text);
-      expect((await slot.findByRole("link", { name: "sibling" })).tagName).toBe("A");
+      const byRole = await slot.findByRole("link", { name: "sibling" });
+      expect(byRole.tagName).toBe("A");
       expect(slot.getByText("oversized").tagName).toBe("SPAN");
       expect(slot.getByText("Oversized alt")).toBeTruthy();
-      expect((await slot.findByRole("img", { name: "Good alt" })).getAttribute("src")).toContain(
+      const byRole2 = await slot.findByRole("img", { name: "Good alt" });
+      expect(byRole2.getAttribute("src")).toContain(
         "/api/v1/plugins/markdown-reader/http/image?asset=",
       );
       expect(slot.container.querySelectorAll("img")).toHaveLength(1);

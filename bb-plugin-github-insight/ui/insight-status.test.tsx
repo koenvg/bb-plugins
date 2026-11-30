@@ -46,16 +46,15 @@ const ok = (insight = base, error: string | null = null): InsightResult => ({
   refreshedAt,
 });
 function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
+  const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
 }
 function fixture(initial: InsightResult = ok()) {
   let current = initial;
-  const read = vi.fn(async (_input: { threadId: string }): Promise<InsightResult> => current);
-  const refresh = vi.fn(async (): Promise<InsightResult> => current);
+  const read = vi.fn((_input: { threadId: string }): Promise<InsightResult> =>
+    Promise.try(() => current),
+  );
+  const refresh = vi.fn((): Promise<InsightResult> => Promise.try(() => current));
   const options = {
     composer: { scope: { kind: "thread" as const, threadId: "a" } },
     rpc: { getInsight: read, getTimeline: () => ({ kind: "no_pr" as const }), refresh },
@@ -94,7 +93,7 @@ describe("PR insight availability in both views", () => {
     const panel = renderSlot(
       tab,
       { environment: null, params: null, threadId: "a" },
-      { rpc: { getInsight: async () => ok() } },
+      { rpc: { getInsight: () => Promise.try(() => ok()) } },
     );
 
     await within(panel.container).findByText("Thread A");
@@ -107,7 +106,7 @@ describe("PR insight availability in both views", () => {
     const first = renderSlot(
       tab,
       { environment: null, params: null, threadId: "a" },
-      { rpc: { getInsight: async () => ok() } },
+      { rpc: { getInsight: () => Promise.try(() => ok()) } },
     );
     await within(first.container).findByText("Thread A");
     expect(within(first.container).queryByRole("status", { name: "Updating" })).toBeNull();
@@ -116,7 +115,7 @@ describe("PR insight availability in both views", () => {
     const again = renderSlot(
       tab,
       { environment: null, params: null, threadId: "a" },
-      { rpc: { getInsight: () => new Promise<InsightResult>(() => {}) } },
+      { rpc: { getInsight: () => Promise.withResolvers<InsightResult>().promise } },
     );
 
     expect(await within(again.container).findByRole("status", { name: "Updating" })).toBeTruthy();
@@ -125,7 +124,7 @@ describe("PR insight availability in both views", () => {
   it("shows the last PR at once when the user returns to a thread", async () => {
     const options = {
       composer: { scope: { kind: "thread" as const, threadId: "a" } },
-      rpc: { getInsight: async () => ok() },
+      rpc: { getInsight: () => Promise.try(() => ok()) },
     };
     const first = renderSlot(tab, { environment: null, params: null, threadId: "a" }, options);
     await within(first.container).findByText("Thread A");
@@ -134,7 +133,7 @@ describe("PR insight availability in both views", () => {
     const again = renderSlot(
       tab,
       { environment: null, params: null, threadId: "a" },
-      { ...options, rpc: { getInsight: () => new Promise<InsightResult>(() => {}) } },
+      { ...options, rpc: { getInsight: () => Promise.withResolvers<InsightResult>().promise } },
     );
 
     expect(within(again.container).getByText("Thread A")).toBeTruthy();
@@ -156,25 +155,26 @@ describe("PR insight availability in both views", () => {
     for (const slot of [chat, panel]) {
       expect(within(slot.container).getByRole("status").textContent).toBe("Loading pull request…");
     }
-    await act(async () => pending.resolve({ kind: "no_pr" }));
+    await act(() => Promise.try(() => pending.resolve({ kind: "no_pr" })));
     expect(chat.container.textContent).toBe("");
     expect(within(panel.container).getByText("No pull request for this thread")).toBeTruthy();
   });
 
   it("shows a first-read failure and recovers through Retry without opening the panel", async () => {
     const f = fixture({ kind: "error", message: "gh not logged in" });
-    for (const view of f.views) {
-      expect((await view.findByRole("alert")).textContent).toContain("gh not logged in");
+    await Array.fromAsync(f.views, async (view) => {
+      const byRole = await view.findByRole("alert");
+      expect(byRole.textContent).toContain("gh not logged in");
       expect(view.getByRole("button", { name: "Retry" })).toBeTruthy();
       expect(view.queryByText("Draft")).toBeNull();
-    }
+    });
     f.set(ok());
     for (const view of f.views) {
       fireEvent.click(view.getByRole("button", { name: "Retry" }));
     }
-    for (const view of f.views) {
+    await Array.fromAsync(f.views, async (view) => {
       await view.findByText("Draft");
-    }
+    });
     expect(f.chat.inspection.navigateCalls).toEqual([]);
     expect(f.panel.inspection.navigateCalls).toEqual([]);
   });
@@ -185,9 +185,9 @@ describe("PR insight availability in both views", () => {
       const data = ok({ ...base, pr: { ...base.pr, state } });
       const f = fixture(data);
       const label = state === "draft" ? "Draft" : "Open";
-      for (const view of f.views) {
+      await Array.fromAsync(f.views, async (view) => {
         await view.findByText(label);
-      }
+      });
       f.read.mockRejectedValue(new Error("transport failed"));
       await f.reload();
       for (const view of f.views) {
@@ -213,10 +213,10 @@ describe("PR insight availability in both views", () => {
 
   it("keeps a server-cached draft with refresh error and last good time", async () => {
     const f = fixture(ok(base, "rate limited"));
-    for (const view of f.views) {
+    await Array.fromAsync(f.views, async (view) => {
       await view.findByText("Draft");
       expect(view.getByRole("alert").textContent).toContain("rate limited");
-    }
+    });
     for (const slot of [f.chat, f.panel]) {
       expect(slot.container.querySelector("time")?.getAttribute("datetime")).toBe(
         new Date(refreshedAt).toISOString(),
@@ -230,9 +230,9 @@ describe("PR insight availability in both views", () => {
       "previous failure",
     );
     const f = fixture(data);
-    for (const view of f.views) {
+    await Array.fromAsync(f.views, async (view) => {
       await view.findByText("Draft");
-    }
+    });
     const pending = deferred<InsightResult>();
     f.refresh.mockImplementation(() => pending.promise);
     for (const view of f.views) {
@@ -245,30 +245,30 @@ describe("PR insight availability in both views", () => {
     }
     expect(within(f.chat.container).getByText("Refreshing…")).toBeTruthy();
     expect(within(f.panel.container).getByRole("button", { name: "Refreshing…" })).toBeTruthy();
-    await act(async () => pending.resolve(ok(base)));
+    await act(() => Promise.try(() => pending.resolve(ok(base))));
   });
 
   it("forgets retained data after a confirmed no-PR result", async () => {
     const f = fixture();
-    for (const view of f.views) {
+    await Array.fromAsync(f.views, async (view) => {
       await view.findByText("Draft");
-    }
+    });
     f.set({ kind: "no_pr" });
     await f.reload();
     expect(f.chat.container.textContent).toBe("");
     f.read.mockRejectedValue(new Error("new failure"));
     await f.reload();
-    for (const view of f.views) {
+    await Array.fromAsync(f.views, async (view) => {
       await view.findByText("new failure");
       expect(view.queryByText("Draft")).toBeNull();
-    }
+    });
   });
 
   it("converges across lifecycle and queue transitions without new polling or fetch paths", async () => {
     const f = fixture();
-    for (const view of f.views) {
+    await Array.fromAsync(f.views, async (view) => {
       await view.findByText("Draft");
-    }
+    });
     const updates: [PrInsight, string][] = [
       [{ ...base, pr: { ...base.pr, state: "open" } }, "Open"],
       [
@@ -306,14 +306,14 @@ describe("PR insight availability in both views", () => {
       [{ ...base, pr: { ...base.pr, state: "closed" } }, "Closed"],
       [{ ...base, pr: { ...base.pr, state: "merged" } }, "Pull request merged"],
     ];
-    for (const [insight, text] of updates) {
+    await Array.fromAsync(updates, async ([insight, text]) => {
       f.set(ok(insight));
       await f.reload();
       for (const view of f.views) {
         expect(view.getByText(text)).toBeTruthy();
         expect(view.queryByText("Draft")).toBeNull();
       }
-    }
+    });
     expect(f.read).toHaveBeenCalledTimes(2 + updates.length * 2);
     expect(f.refresh).not.toHaveBeenCalled();
   });
@@ -329,7 +329,7 @@ describe("PR insight availability in both views", () => {
     await f.chat.behavior.setComposerScope({ kind: "thread", threadId: "b" });
     const view = within(f.chat.container);
     await view.findByText("B read failed");
-    await act(async () => pending.resolve(ok()));
+    await act(() => Promise.try(() => pending.resolve(ok())));
     expect(view.queryByText("Draft")).toBeNull();
     expect(view.getByText("B read failed")).toBeTruthy();
     expect(f.chat.container.querySelector("time")).toBeNull();

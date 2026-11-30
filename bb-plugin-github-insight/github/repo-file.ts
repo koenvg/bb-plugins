@@ -51,11 +51,10 @@ export async function readRepoFile(
       return { code: "too_large", ok: false };
     }
     const inline = contents.encoding === "base64" && contents.content !== "";
-    const content = inline
-      ? contents.content
-      : (await ghJson(`repos/${owner}/${repo}/git/blobs/${contents.sha}`, blobSchema, options))
-          .content;
-    const bytes = Buffer.from(content, "base64");
+    const blob = inline
+      ? contents
+      : await ghJson(`repos/${owner}/${repo}/git/blobs/${contents.sha}`, blobSchema, options);
+    const bytes = Buffer.from(blob.content, "base64");
     return bytes.length === contents.size ? { bytes, ok: true } : { code: "read", ok: false };
   } catch (error) {
     const fields = typeof error === "object" && error !== null ? error : {};

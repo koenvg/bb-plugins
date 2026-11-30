@@ -41,8 +41,10 @@ function seed(
     );
   }
 }
-async function cli(argv: string[]) {
-  return host.harness.behavior.runCli(argv);
+function cli(argv: string[]) {
+  return Promise.try(() => {
+    return host.harness.behavior.runCli(argv);
+  });
 }
 async function operations(argv: string[] = []) {
   const reply = await cli(["operations", ...argv, "--json"]);
@@ -100,7 +102,8 @@ it("lists bounded local summaries and inspects one record without BB calls or co
 it("records a verified acceptance locally and retains it across plugin restart without SDK calls", async () => {
   seed();
   await plugin(host.bb);
-  const before = (await operations()).operations[0];
+  const result2 = await operations();
+  const before = result2.operations[0];
   const resolved = await cli([
     "resolve-operation",
     "op-000",
@@ -114,7 +117,8 @@ it("records a verified acceptance locally and retains it across plugin restart w
     "--json",
   ]);
   expect(resolved.exitCode).toBe(0);
-  const after = (await operations()).operations[0];
+  const result3 = await operations();
+  const after = result3.operations[0];
   expect(after).toMatchObject({
     ...before,
     code: "OWNER_VERIFIED_ACCEPTED",
@@ -125,7 +129,8 @@ it("records a verified acceptance locally and retains it across plugin restart w
   });
   expect(host.harness.inspection.sdk.calls).toEqual([]);
   host = await host.harness.lifecycle.reload(plugin);
-  expect((await operations()).operations[0]).toEqual(after);
+  const result4 = await operations();
+  expect(result4.operations[0]).toEqual(after);
   expect(host.harness.inspection.sdk.calls).toEqual([]);
 });
 
@@ -161,7 +166,8 @@ it.each([
   seed();
   await plugin(host.bb);
   const before = await operations();
-  expect((await cli(["resolve-operation", "op-000", ...args, "--json"])).exitCode).toBe(1);
+  const result5 = await cli(["resolve-operation", "op-000", ...args, "--json"]);
+  expect(result5.exitCode).toBe(1);
   expect(await operations()).toEqual(before);
   expect(host.harness.inspection.sdk.calls).toEqual([]);
 });
@@ -182,19 +188,21 @@ it.each(["bb_send_message", "bb_stop_thread"])(
       "--verified",
     ];
     const result = tool === "bb_send_message" ? ["--delivery", "queued"] : [];
-    for (const target of [[], ["--thread", "thr_other"]]) {
-      expect((await cli([...common, ...target, ...result])).exitCode).toBe(1);
+    await Array.fromAsync([[], ["--thread", "thr_other"]], async (target) => {
+      const result6 = await cli([...common, ...target, ...result]);
+      expect(result6.exitCode).toBe(1);
       expect(await operations()).toEqual(before);
-    }
+    });
     if (tool === "bb_send_message") {
-      expect((await cli([...common, "--thread", "thr_original"])).exitCode).toBe(1);
+      const result7 = await cli([...common, "--thread", "thr_original"]);
+      expect(result7.exitCode).toBe(1);
       expect(await operations()).toEqual(before);
     }
-    expect((await cli([...common, "--thread", "thr_original", ...result])).exitCode).toBe(0);
+    const result8 = await cli([...common, "--thread", "thr_original", ...result]);
+    expect(result8.exitCode).toBe(0);
     const after = await operations();
-    expect((await cli([...common, "--thread", "thr_original", ...result])).stderr).toBe(
-      "OPERATION_ALREADY_FINAL",
-    );
+    const result9 = await cli([...common, "--thread", "thr_original", ...result]);
+    expect(result9.stderr).toBe("OPERATION_ALREADY_FINAL");
     expect(await operations()).toEqual(after);
     expect(host.harness.inspection.sdk.calls).toEqual([]);
   },
@@ -203,20 +211,18 @@ it.each(["bb_send_message", "bb_stop_thread"])(
 it("records verified failure without inventing a thread or a replay opportunity", async () => {
   seed();
   await plugin(host.bb);
-  expect(
-    (
-      await cli([
-        "resolve-operation",
-        "op-000",
-        "--outcome",
-        "failed",
-        "--project",
-        "proj_a",
-        "--verified",
-      ])
-    ).exitCode,
-  ).toBe(0);
-  expect((await operations()).operations[0]).toMatchObject({
+  const result10 = await cli([
+    "resolve-operation",
+    "op-000",
+    "--outcome",
+    "failed",
+    "--project",
+    "proj_a",
+    "--verified",
+  ]);
+  expect(result10.exitCode).toBe(0);
+  const result11 = await operations();
+  expect(result11.operations[0]).toMatchObject({
     code: "OWNER_VERIFIED_FAILED",
     resolvedAt: expect.any(Number),
     state: "failed",
@@ -238,14 +244,15 @@ it.each([
 ])("rejects malformed diagnostic input: %j", async (...args) => {
   seed();
   await plugin(host.bb);
-  expect((await cli(["operations", ...args])).exitCode).toBe(1);
+  const result12 = await cli(["operations", ...args]);
+  expect(result12.exitCode).toBe(1);
   expect(host.harness.inspection.sdk.calls).toEqual([]);
 });
 
 it("bounds encoded diagnostic output and retains a continuation with long identities", async () => {
   seed(50, { issuer: "https://issuer.example.org/" + "界".repeat(1900), owner: "界".repeat(256) });
   await plugin(host.bb);
-  for (const flags of [[], ["--json"]]) {
+  await Array.fromAsync([[], ["--json"]], async (flags) => {
     const result = await cli(["operations", ...flags]);
     expect(result.exitCode).toBe(0);
     expect(Buffer.byteLength(result.stdout)).toBeLessThan(65536);
@@ -253,7 +260,7 @@ it("bounds encoded diagnostic output and retains a continuation with long identi
     expect(page.operations.length).toBeGreaterThan(0);
     expect(page.operations.length).toBeLessThan(50);
     expect(page.nextCursor).toBe(page.operations.at(-1).operationId);
-  }
+  });
 });
 
 it.each(["accepted", "failed"])("cannot replace an existing final %s outcome", async (state) => {
@@ -300,6 +307,7 @@ it("only one concurrent local resolution can finalize an unresolved record", asy
   ]);
   expect(results.map((r) => r.exitCode)).toEqual([0, 1]);
   expect(results[1].stderr).toBe("OPERATION_ALREADY_FINAL");
-  expect((await operations()).operations[0]).toMatchObject({ state: "failed", threadId: null });
+  const result13 = await operations();
+  expect(result13.operations[0]).toMatchObject({ state: "failed", threadId: null });
   expect(host.harness.inspection.sdk.calls).toEqual([]);
 });

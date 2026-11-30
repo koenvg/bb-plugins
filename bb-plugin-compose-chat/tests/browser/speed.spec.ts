@@ -35,7 +35,7 @@ for (const { theme, layout, mobile } of cases) {
         el.append(span);
       });
       await expect(page.locator(".compose-speed-layer")).toHaveCount(0);
-      for (const tier of ["Fast", "Ultrafast"]) {
+      await Array.fromAsync(["Fast", "Ultrafast"], async (tier) => {
         await title.evaluate((el, tier) => el.setAttribute("title", `Codex (${tier} mode)`), tier);
         const layer = page.locator(`.compose-speed-layer[data-speed="${tier}"]`);
         await expect(layer).toHaveCount(1);
@@ -115,7 +115,7 @@ for (const { theme, layout, mobile } of cases) {
           return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el;
         });
         expect(hit).toBe(true);
-      }
+      });
       await page.evaluate(() => window.fixture.setSpeedEffect("Off"));
       await expect(page.locator(".compose-speed-layer")).toHaveCount(0);
       await page.evaluate(() => window.fixture.setSpeedEffect("Glow"));
@@ -157,7 +157,12 @@ test("Electric motion stays bounded, stops on switch, hide and reduced motion", 
     page.evaluate(
       () => (window as unknown as { speedProbe: { draws: number; deleted: number } }).speedProbe,
     );
-  await expect.poll(async () => (await probe()).draws).toBeGreaterThan(0);
+  await expect
+    .poll(async () => {
+      const result = await probe();
+      return result.draws;
+    })
+    .toBeGreaterThan(0);
   const pixels = await page
     .locator(".compose-speed-layer canvas")
     .evaluate((el) => (el as HTMLCanvasElement).width * (el as HTMLCanvasElement).height);
@@ -166,45 +171,63 @@ test("Electric motion stays bounded, stops on switch, hide and reduced motion", 
   await frame.evaluate((el) => ((el as HTMLElement).style.opacity = "0"));
   await expect(page.locator(".compose-speed-layer")).toBeHidden();
   await page.waitForTimeout(150);
-  const transparent = (await probe()).draws;
+  const result2 = await probe();
+  const transparent = result2.draws;
   await page.waitForTimeout(200);
-  expect((await probe()).draws).toBe(transparent);
+  const result3 = await probe();
+  expect(result3.draws).toBe(transparent);
   await frame.evaluate((el) => ((el as HTMLElement).style.opacity = "1"));
   await expect(page.locator(".compose-speed-layer")).toBeVisible();
-  await expect.poll(async () => (await probe()).draws).toBeGreaterThan(transparent);
-  const before = (await probe()).draws;
+  await expect
+    .poll(async () => {
+      const result4 = await probe();
+      return result4.draws;
+    })
+    .toBeGreaterThan(transparent);
+  const result5 = await probe();
+  const before = result5.draws;
   await page.waitForTimeout(1000);
-  expect((await probe()).draws - before).toBeLessThanOrEqual(17);
+  const result6 = await probe();
+  expect(result6.draws - before).toBeLessThanOrEqual(17);
   await page.evaluate(() => window.fixture.setSpeedEffect("Electric", false));
   await page.waitForTimeout(150);
-  const paused = (await probe()).draws;
+  const result7 = await probe();
+  const paused = result7.draws;
   await page.waitForTimeout(200);
-  expect((await probe()).draws).toBe(paused);
+  const result8 = await probe();
+  expect(result8.draws).toBe(paused);
   await page.evaluate(() => window.fixture.setSpeedEffect("Electric", true));
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.waitForTimeout(150);
-  const reduced = (await probe()).draws;
+  const result9 = await probe();
+  const reduced = result9.draws;
   await page.waitForTimeout(200);
-  expect((await probe()).draws).toBe(reduced);
+  const result10 = await probe();
+  expect(result10.draws).toBe(reduced);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.evaluate(() => {
     Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await page.waitForTimeout(150);
-  const hidden = (await probe()).draws;
+  const result11 = await probe();
+  const hidden = result11.draws;
   await page.waitForTimeout(200);
-  expect((await probe()).draws).toBe(hidden);
+  const result12 = await probe();
+  expect(result12.draws).toBe(hidden);
   await page.evaluate(() => {
     delete (document as unknown as { visibilityState?: string }).visibilityState;
     document.dispatchEvent(new Event("visibilitychange"));
     window.fixture.setSpeedEffect("Glow");
   });
   await expect(page.locator(".compose-speed-layer canvas")).toHaveCount(0);
-  expect((await probe()).deleted).toBeGreaterThan(0);
-  const stopped = (await probe()).draws;
+  const result13 = await probe();
+  expect(result13.deleted).toBeGreaterThan(0);
+  const result14 = await probe();
+  const stopped = result14.draws;
   await page.waitForTimeout(200);
-  expect((await probe()).draws).toBe(stopped);
+  const result15 = await probe();
+  expect(result15.draws).toBe(stopped);
 });
 
 test("Electric backing pixels never exceed the hard cap across frame sizes", async ({ page }) => {
@@ -222,7 +245,7 @@ test("Electric backing pixels never exceed the hard cap across frame sizes", asy
     [391, 141],
     [3200, 900],
   ];
-  for (const [width, height] of sizes) {
+  await Array.fromAsync(sizes, async ([width, height]) => {
     await frame.evaluate(
       (el, [w, h]) => {
         (el as HTMLElement).style.width = `${w}px`;
@@ -231,21 +254,31 @@ test("Electric backing pixels never exceed the hard cap across frame sizes", asy
       [width, height],
     );
     await expect
-      .poll(async () => (await page.locator(".compose-speed-frame").boundingBox())?.width)
+      .poll(async () => {
+        const result16 = await page.locator(".compose-speed-frame").boundingBox();
+        return result16?.width;
+      })
       .toBe(width);
     await expect
-      .poll(async () => (await page.locator(".compose-speed-frame").boundingBox())?.height)
+      .poll(async () => {
+        const result17 = await page.locator(".compose-speed-frame").boundingBox();
+        return result17?.height;
+      })
       .toBe(height);
     const canvas = page.locator(".compose-speed-layer canvas");
     await expect
-      .poll(async () => canvas.evaluate((el) => parseFloat((el as HTMLCanvasElement).style.width)))
+      .poll(() =>
+        Promise.try(() =>
+          canvas.evaluate((el) => parseFloat((el as HTMLCanvasElement).style.width)),
+        ),
+      )
       .toBe(width + 64);
     expect(
       await canvas.evaluate(
         (el) => (el as HTMLCanvasElement).width * (el as HTMLCanvasElement).height,
       ),
     ).toBeLessThanOrEqual(200000);
-  }
+  });
 });
 
 for (const theme of ["dark", "light"]) {
@@ -263,21 +296,24 @@ for (const theme of ["dark", "light"]) {
       const bounds = requireFixtureValue(await page.locator(".compose-speed-frame").boundingBox());
       const angle = () =>
         card.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--cursor-angle")));
-      for (const [x, y] of [
-        [25, 120],
-        [900, 150],
-      ]) {
-        expect(y).toBeLessThan(bounds.y);
-        await page.mouse.move(x, y);
-        const expected =
-          (Math.atan2(y - bounds.y - bounds.height / 2, x - bounds.x - bounds.width / 2) * 180) /
-            Math.PI +
-          90;
-        await expect.poll(angle).toBeCloseTo(expected, 2);
-        expect(
-          await card.evaluate((el) => getComputedStyle(el).getPropertyValue("--edge-proximity")),
-        ).toBe("100");
-      }
+      await Array.fromAsync(
+        [
+          [25, 120],
+          [900, 150],
+        ],
+        async ([x, y]) => {
+          expect(y).toBeLessThan(bounds.y);
+          await page.mouse.move(x, y);
+          const expected =
+            (Math.atan2(y - bounds.y - bounds.height / 2, x - bounds.x - bounds.width / 2) * 180) /
+              Math.PI +
+            90;
+          await expect.poll(angle).toBeCloseTo(expected, 2);
+          expect(
+            await card.evaluate((el) => getComputedStyle(el).getPropertyValue("--edge-proximity")),
+          ).toBe("100");
+        },
+      );
       const settled = await angle();
       await page.waitForTimeout(150);
       expect(await angle()).toBe(settled);

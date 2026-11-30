@@ -36,11 +36,12 @@ export function parsePrFiles(pages: unknown): ReviewFile[] {
 const PARALLEL_PAGE_READS = 6;
 
 async function readPages<T>(numbers: number[], read: (page: number) => Promise<T>): Promise<T[]> {
-  const pages: T[] = [];
-  for (let start = 0; start < numbers.length; start += PARALLEL_PAGE_READS) {
-    pages.push(...(await Promise.all(numbers.slice(start, start + PARALLEL_PAGE_READS).map(read))));
-  }
-  return pages;
+  const batches = Array.from(
+    { length: Math.ceil(numbers.length / PARALLEL_PAGE_READS) },
+    (_, index) => numbers.slice(index * PARALLEL_PAGE_READS, (index + 1) * PARALLEL_PAGE_READS),
+  );
+  const pages = await Array.fromAsync(batches, (batch) => Promise.all(batch.map(read)));
+  return pages.flat();
 }
 
 export async function collectPrFiles(
@@ -56,9 +57,14 @@ export async function collectPrFiles(
     const rest = Array.from({ length: Math.max(pageCount - 1, 0) }, (_, index) => index + 2);
     pages.push(...(await readPages(rest, readPage)));
   }
-  while (isFull(pages.at(-1)!) && pages.length < MAX_PR_FILE_PAGES) {
+  async function readRemainingPages(): Promise<void> {
+    if (!isFull(pages.at(-1)!) || pages.length >= MAX_PR_FILE_PAGES) {
+      return;
+    }
     pages.push(await readPage(pages.length + 1));
+    await readRemainingPages();
   }
+  await readRemainingPages();
   return parsePrFiles(pages);
 }
 

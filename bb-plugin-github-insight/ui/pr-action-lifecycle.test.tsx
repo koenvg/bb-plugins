@@ -45,10 +45,7 @@ afterEach(() => {
 });
 
 it("keeps an enqueue error when the RPC finishes before the button subscribes", async () => {
-  let show!: () => void;
-  const ready = new Promise<void>((resolve) => {
-    show = resolve;
-  });
+  const { promise: ready, resolve: show } = Promise.withResolvers<void>();
   const DelayedButton = () => {
     const [visible, setVisible] = useState(false);
     useEffect(() => {

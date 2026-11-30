@@ -7,10 +7,7 @@ import type { LoadMode } from "./use-thread-result";
 
 afterEach(cleanup);
 function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
+  const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
 }
 
@@ -18,8 +15,8 @@ describe("thread result refresh ownership", () => {
   it("reconciles a realtime reload after refresh without cancelling its result", async () => {
     const pending = deferred<{ head: string }>();
     let current = { head: "a" };
-    const fetch = vi.fn(async (_id: string, mode: LoadMode) =>
-      mode === "refresh" ? pending.promise : current,
+    const fetch = vi.fn((_id: string, mode: LoadMode) =>
+      Promise.try(() => (mode === "refresh" ? pending.promise : current)),
     );
     const hook = renderHook(() => useThreadResult("a", fetch));
     await waitFor(() => expect(hook.result.current.result).toEqual(current));
@@ -83,8 +80,8 @@ describe("thread result refresh ownership", () => {
   it("uses newer cache data when another update follows the refresh snapshot", async () => {
     const pending = deferred<{ head: string }>();
     let current = { head: "a" };
-    const fetch = vi.fn(async (_id: string, mode: LoadMode) =>
-      mode === "refresh" ? pending.promise : current,
+    const fetch = vi.fn((_id: string, mode: LoadMode) =>
+      Promise.try(() => (mode === "refresh" ? pending.promise : current)),
     );
     const hook = renderHook(() => useThreadResult("a", fetch));
     await waitFor(() => expect(hook.result.current.result).toEqual(current));
@@ -104,8 +101,8 @@ describe("thread result refresh ownership", () => {
 
   it("does not return an obsolete refresh after a thread switch", async () => {
     const pending = deferred<{ head: string }>();
-    const fetch = vi.fn(async (id: string, mode: LoadMode) =>
-      mode === "refresh" ? pending.promise : { head: id },
+    const fetch = vi.fn((id: string, mode: LoadMode) =>
+      Promise.try(() => (mode === "refresh" ? pending.promise : { head: id })),
     );
     const hook = renderHook(({ id }) => useThreadResult(id, fetch), { initialProps: { id: "a" } });
     await waitFor(() => expect(hook.result.current.result).toEqual({ head: "a" }));
@@ -130,29 +127,33 @@ describe("thread result refresh ownership", () => {
 describe("thread result snapshot", () => {
   it("shows the snapshot at once and replaces it when the load ends", async () => {
     const pending = deferred<{ head: string }>();
-    const fetch = vi.fn(async () => pending.promise);
+    const fetch = vi.fn(() => Promise.try(() => pending.promise));
     const snapshot = (id: string) => (id === "a" ? { head: "old" } : null);
     const hook = renderHook(() => useThreadResult("a", fetch, snapshot));
 
     expect(hook.result.current.result).toEqual({ head: "old" });
     expect(hook.result.current.revalidating).toBe(true);
 
-    await act(async () => pending.resolve({ head: "new" }));
+    await act(() => Promise.try(() => pending.resolve({ head: "new" })));
 
     expect(hook.result.current.result).toEqual({ head: "new" });
     expect(hook.result.current.revalidating).toBe(false);
   });
 
   it("is not revalidating without a snapshot", () => {
-    const hook = renderHook(() => useThreadResult("a", () => new Promise<never>(() => {})));
+    const hook = renderHook(() =>
+      useThreadResult("a", () => Promise.withResolvers<never>().promise),
+    );
 
     expect(hook.result.current.result).toBeNull();
     expect(hook.result.current.revalidating).toBe(false);
   });
 
   it("shows the snapshot of the new thread, never the result of the old one", async () => {
-    const fetch = vi.fn(async (id: string) =>
-      id === "a" ? { head: "a" } : new Promise<{ head: string }>(() => {}),
+    const fetch = vi.fn((id: string) =>
+      Promise.try(() =>
+        id === "a" ? { head: "a" } : Promise.withResolvers<{ head: string }>().promise,
+      ),
     );
     const snapshots: Record<string, { head: string }> = { c: { head: "c-old" } };
     const snapshot = (id: string) => snapshots[id] ?? null;

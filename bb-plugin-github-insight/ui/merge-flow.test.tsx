@@ -46,17 +46,14 @@ const ok = (insight: PrInsight = ready, error: string | null = null): InsightRes
   refreshedAt: 1,
 });
 function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
+  const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
 }
 function fixture(initial: InsightResult = ok()) {
   let current = initial;
-  const getInsight = vi.fn(async (): Promise<InsightResult> => current);
-  const refresh = vi.fn(async (): Promise<InsightResult> => current);
-  const write = vi.fn(async (): Promise<ActionResult> => ({ kind: "ok" }));
+  const getInsight = vi.fn((): Promise<InsightResult> => Promise.try(() => current));
+  const refresh = vi.fn((): Promise<InsightResult> => Promise.try(() => current));
+  const write = vi.fn((): Promise<ActionResult> => Promise.try(() => ({ kind: "ok" })));
   const options = {
     composer: { scope: { kind: "thread" as const, threadId: "flow" } },
     rpc: {
@@ -140,7 +137,7 @@ describe("palette command delivered during banner mount", () => {
         pr: { ...pr, headOid: "b" },
       });
       f.set(fresh);
-      await act(async () => load.resolve(fresh));
+      await act(() => Promise.try(() => load.resolve(fresh)));
       if (action === "merge") {
         const dialog = screen.getByRole("alertdialog");
         expect(within(dialog).getByText("Method: Rebase and merge")).toBeTruthy();
@@ -188,7 +185,7 @@ describe("shared tab and banner merge progress", () => {
       expect(within(chat.container).queryByText(/Ready to/)).toBeNull();
       await merge();
       expect(f.write).toHaveBeenCalledTimes(1);
-      await act(async () => pending.resolve({ kind: "error", message: "denied" }));
+      await act(() => Promise.try(() => pending.resolve({ kind: "error", message: "denied" })));
       expect(within(chat.container).getByRole("alert").textContent).toContain("denied");
       expect(within(panel.container).getByRole("alert").textContent).toContain("denied");
       expect(within(chat.container).getByRole("button", { name: label })).toHaveProperty(
@@ -237,7 +234,7 @@ describe("shared tab and banner merge progress", () => {
     f.set(ok({ ...ready, mergeAction: { kind: "none" }, pr: { ...pr, state: "merged" } }));
     await chat.behavior.emitRealtime("insight.updated", { threadIds: ["flow"] });
     await panel.behavior.emitRealtime("insight.updated", { threadIds: ["flow"] });
-    await act(async () => pending.resolve({ kind: "ok" }));
+    await act(() => Promise.try(() => pending.resolve({ kind: "ok" })));
     expect(within(chat.container).getByText("Pull request merged")).toBeTruthy();
     expect(within(panel.container).getByText("Pull request merged")).toBeTruthy();
   });
@@ -377,7 +374,7 @@ describe("palette merge without side-panel navigation", () => {
       });
       await confirm();
       expect(panel).toBe(selected);
-      await act(async () => pending.resolve({ kind: "error", message: "denied" }));
+      await act(() => Promise.try(() => pending.resolve({ kind: "error", message: "denied" })));
       expect(screen.getByRole("alert").textContent).toContain("denied");
       expect(open).not.toHaveBeenCalled();
       expect(panel).toBe(selected);
@@ -399,7 +396,7 @@ describe("palette merge without side-panel navigation", () => {
     await merge();
     await confirm();
     expect(selectedTab()).toBe("Files");
-    await act(async () => pending.resolve({ kind: "ok" }));
+    await act(() => Promise.try(() => pending.resolve({ kind: "ok" })));
 
     expect(selectedTab()).toBe("Files");
     expect(openPanel).not.toHaveBeenCalled();
@@ -465,13 +462,15 @@ describe("palette merge without side-panel navigation", () => {
     await merge();
     expect(screen.getByText("Loading pull request…")).toBeTruthy();
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    await act(async () =>
-      load.resolve(
-        ok({
-          ...ready,
-          mergeAction: { kind: "merge", method: "REBASE" },
-          pr: { ...pr, headOid: "b" },
-        }),
+    await act(() =>
+      Promise.try(() =>
+        load.resolve(
+          ok({
+            ...ready,
+            mergeAction: { kind: "merge", method: "REBASE" },
+            pr: { ...pr, headOid: "b" },
+          }),
+        ),
       ),
     );
     const dialog = screen.getByRole("alertdialog");
@@ -497,7 +496,7 @@ describe("palette merge without side-panel navigation", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(f.refresh).not.toHaveBeenCalled();
     expect(f.getInsight).toHaveBeenCalledTimes(1);
-    await act(async () => load.resolve(ok()));
+    await act(() => Promise.try(() => load.resolve(ok())));
     expect(screen.getByRole("alertdialog")).toBeTruthy();
     expect(f.write).not.toHaveBeenCalled();
   });
@@ -512,7 +511,7 @@ describe("palette merge without side-panel navigation", () => {
     await merge();
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(f.refresh).toHaveBeenCalledTimes(1);
-    await act(async () => load.resolve(ok()));
+    await act(() => Promise.try(() => load.resolve(ok())));
     expect(screen.getByRole("alertdialog")).toBeTruthy();
     expect(f.write).not.toHaveBeenCalled();
   });
@@ -540,7 +539,7 @@ describe("palette merge without side-panel navigation", () => {
       await chat.behavior.emitRealtime("insight.updated", { threadIds: ["flow"] });
       await merge();
       expect(screen.queryByRole("alertdialog")).toBeNull();
-      await act(async () => load.resolve(result));
+      await act(() => Promise.try(() => load.resolve(result)));
       expect(screen.queryByRole("alertdialog")).toBeNull();
       expect(
         screen
@@ -636,7 +635,7 @@ describe("palette merge without side-panel navigation", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(screen.getByRole("button", { name: "Enqueuing…" })).toHaveProperty("disabled", true);
     expect(f.write).toHaveBeenCalledTimes(1);
-    await act(async () => pending.resolve({ kind: "error", message: "denied" }));
+    await act(() => Promise.try(() => pending.resolve({ kind: "error", message: "denied" })));
     expect(screen.getByRole("alert").textContent).toContain("denied");
     expect(openPanel).not.toHaveBeenCalled();
   });
@@ -650,7 +649,7 @@ describe("palette merge without side-panel navigation", () => {
     await chat.behavior.emitRealtime("insight.updated", { threadIds: ["flow"] });
     await merge();
     await chat.behavior.setComposerScope({ kind: "thread", threadId: "other" });
-    await act(async () => pending.resolve(ok()));
+    await act(() => Promise.try(() => pending.resolve(ok())));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(f.write).not.toHaveBeenCalled();
     await chat.behavior.setComposerScope({ kind: "thread", threadId: "flow" });
@@ -677,7 +676,7 @@ describe("palette merge without side-panel navigation", () => {
       "disabled",
       true,
     );
-    await act(async () => pending.resolve({ kind: "ok" }));
+    await act(() => Promise.try(() => pending.resolve({ kind: "ok" })));
     expect(f.write).toHaveBeenCalledTimes(1);
   });
 

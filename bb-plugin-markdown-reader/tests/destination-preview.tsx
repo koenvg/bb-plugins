@@ -51,58 +51,60 @@ const slot = renderSlot(
     openFilePreview: () => true,
     openUrl: () => true,
     rpc: {
-      read_document: async () => {
-        document.documentElement.dataset.fixtureReads = String((reads += 1));
-        return {
-          kind: "ready",
-          snapshot: {
-            ...identity,
-            documentDirectory: identity.documentPath.slice(
-              0,
-              identity.documentPath.lastIndexOf("/"),
-            ),
-            sha256: "unchanged",
-            sizeBytes: text.length,
-            target,
-            text,
-          },
-        };
-      },
-      resolve_destinations: async (input): Promise<DestinationResult> => {
-        const { requests } = input as { requests: DestinationRequest[] };
-        const generation = (resolutions += 1);
-        document.documentElement.dataset.fixtureResolutions = String(generation);
-        return {
-          destinations: requests.map((request) => {
-            if (request.url.startsWith("https://")) {
-              return request.image
-                ? { kind: "image", remote: true, url: request.url }
-                : { kind: "external-url", url: request.url };
-            }
-            if (request.url === "next.md" && !request.image) {
-              return {
-                hostId: "remote",
-                kind: "local-file",
-                target:
-                  source === "host"
-                    ? { hostId: "remote", kind: "host", path: "/notes/next.md" }
-                    : source === "thread-storage"
-                      ? { kind: "thread-storage", path: "reports/next.md", threadId: "thread" }
-                      : { environmentId: "env", kind: "workspace", path: "reports/next.md" },
-              };
-            }
-            if (["picture.png", "escape.png"].includes(request.url) && request.image) {
-              return {
-                kind: "image",
-                remote: false,
-                url: `/api/v1/plugins/markdown-reader/http/image?asset=fixture-${generation}-${request.url.replace(".", "_")}`,
-              };
-            }
-            return { kind: "rejected", reason: "Unsafe or unsupported fixture destination" };
-          }),
-          identity,
-        };
-      },
+      read_document: () =>
+        Promise.try(() => {
+          document.documentElement.dataset.fixtureReads = String((reads += 1));
+          return {
+            kind: "ready",
+            snapshot: {
+              ...identity,
+              documentDirectory: identity.documentPath.slice(
+                0,
+                identity.documentPath.lastIndexOf("/"),
+              ),
+              sha256: "unchanged",
+              sizeBytes: text.length,
+              target,
+              text,
+            },
+          };
+        }),
+      resolve_destinations: (input): Promise<DestinationResult> =>
+        Promise.try(() => {
+          const { requests } = input as { requests: DestinationRequest[] };
+          const generation = (resolutions += 1);
+          document.documentElement.dataset.fixtureResolutions = String(generation);
+          return {
+            destinations: requests.map((request) => {
+              if (request.url.startsWith("https://")) {
+                return request.image
+                  ? { kind: "image", remote: true, url: request.url }
+                  : { kind: "external-url", url: request.url };
+              }
+              if (request.url === "next.md" && !request.image) {
+                return {
+                  hostId: "remote",
+                  kind: "local-file",
+                  target:
+                    source === "host"
+                      ? { hostId: "remote", kind: "host", path: "/notes/next.md" }
+                      : source === "thread-storage"
+                        ? { kind: "thread-storage", path: "reports/next.md", threadId: "thread" }
+                        : { environmentId: "env", kind: "workspace", path: "reports/next.md" },
+                };
+              }
+              if (["picture.png", "escape.png"].includes(request.url) && request.image) {
+                return {
+                  kind: "image",
+                  remote: false,
+                  url: `/api/v1/plugins/markdown-reader/http/image?asset=fixture-${generation}-${request.url.replace(".", "_")}`,
+                };
+              }
+              return { kind: "rejected", reason: "Unsafe or unsupported fixture destination" };
+            }),
+            identity,
+          };
+        }),
     },
   },
 );

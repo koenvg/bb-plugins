@@ -5,7 +5,7 @@ export function createKeyedQueue() {
     const run = (queues.get(key) ?? Promise.resolve()).then(task, task);
     const settled = run.catch(() => undefined);
     queues.set(key, settled);
-    void settled.then(() => {
+    void settled.finally(() => {
       if (queues.get(key) === settled) {
         queues.delete(key);
       }

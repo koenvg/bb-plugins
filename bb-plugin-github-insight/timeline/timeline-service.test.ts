@@ -20,18 +20,20 @@ function serviceWith(overrides: Partial<Deps> = {}) {
   const published: unknown[] = [];
   const clock = { now: 0 };
   const service = createTimelineService({
-    addComment: async (prTarget, request) => {
-      comments.push([prTarget, request]);
-      return { data: {} };
-    },
-    fetchTimelinePage: async (prTarget, before) => {
-      pages.push([prTarget, before]);
-      return timelines["cli-14578"];
-    },
-    newCommentBasis: async () => ({ markedAt: null, seen: new Set<string>() }),
+    addComment: (prTarget, request) =>
+      Promise.try(() => {
+        comments.push([prTarget, request]);
+        return { data: {} };
+      }),
+    fetchTimelinePage: (prTarget, before) =>
+      Promise.try(() => {
+        pages.push([prTarget, before]);
+        return timelines["cli-14578"];
+      }),
+    newCommentBasis: () => Promise.try(() => ({ markedAt: null, seen: new Set<string>() })),
     now: () => clock.now,
     publish: (update) => published.push(update),
-    resolvePr: async (): Promise<PrResolution> => ({ kind: "pr", target }),
+    resolvePr: (): Promise<PrResolution> => Promise.try(() => ({ kind: "pr", target })),
     signMedia: (markdown) => markdown,
     ...overrides,
   });
@@ -70,7 +72,7 @@ describe("timeline service", () => {
       }
     }
     const { service } = serviceWith({
-      fetchTimelinePage: async () => page,
+      fetchTimelinePage: () => Promise.try(() => page),
       signMedia: createMediaSigner(Date.now),
     });
 
@@ -88,10 +90,11 @@ describe("timeline service", () => {
 
   it("returns the PR comments from other people after the mark as new", async () => {
     const { service } = serviceWith({
-      newCommentBasis: async () => ({
-        markedAt: Date.parse("2026-10-06T00:00:00Z"),
-        seen: new Set(["IC_kwDODKw3uc8AAAABaFQoVw"]),
-      }),
+      newCommentBasis: () =>
+        Promise.try(() => ({
+          markedAt: Date.parse("2026-10-06T00:00:00Z"),
+          seen: new Set(["IC_kwDODKw3uc8AAAABaFQoVw"]),
+        })),
     });
 
     const result = await service.getTimeline("thr_1", null);
@@ -103,7 +106,7 @@ describe("timeline service", () => {
   it("returns no new comments on another person's PR with no mark", async () => {
     const page = structuredClone(timelines["cli-14578"]);
     page.data.viewer.login = "me";
-    const { service } = serviceWith({ fetchTimelinePage: async () => page });
+    const { service } = serviceWith({ fetchTimelinePage: () => Promise.try(() => page) });
 
     expect(await service.getTimeline("thr_1", null)).toMatchObject({ newCommentIds: [] });
   });
@@ -115,7 +118,9 @@ describe("timeline service", () => {
   });
 
   it("returns the PR comments from other people after your last reply on your own PR", async () => {
-    const { service } = serviceWith({ fetchTimelinePage: async () => withoutLastReply() });
+    const { service } = serviceWith({
+      fetchTimelinePage: () => Promise.try(() => withoutLastReply()),
+    });
 
     expect(await service.getTimeline("thr_1", null)).toMatchObject({
       newCommentIds: ["IC_kwDODKw3uc8AAAABaFQoVw"],
@@ -129,18 +134,19 @@ describe("timeline service", () => {
         Object.assign(node, { author: { __typename: "User", login: "williammartin" } });
       }
     }
-    const { service } = serviceWith({ fetchTimelinePage: async () => page });
+    const { service } = serviceWith({ fetchTimelinePage: () => Promise.try(() => page) });
 
     expect(await service.getTimeline("thr_1", null)).toMatchObject({ newCommentIds: [] });
   });
 
   it("skips a seen comment on your own PR", async () => {
     const { service } = serviceWith({
-      fetchTimelinePage: async () => withoutLastReply(),
-      newCommentBasis: async () => ({
-        markedAt: null,
-        seen: new Set(["IC_kwDODKw3uc8AAAABaFQoVw"]),
-      }),
+      fetchTimelinePage: () => Promise.try(() => withoutLastReply()),
+      newCommentBasis: () =>
+        Promise.try(() => ({
+          markedAt: null,
+          seen: new Set(["IC_kwDODKw3uc8AAAABaFQoVw"]),
+        })),
     });
 
     expect(await service.getTimeline("thr_1", null)).toMatchObject({ newCommentIds: [] });
@@ -161,7 +167,7 @@ describe("timeline service", () => {
       { kind: "error", message: "no remote" },
     ],
   ] as const)("returns %o from the PR lookup as %o", async (resolution, expected) => {
-    const { service, pages } = serviceWith({ resolvePr: async () => resolution });
+    const { service, pages } = serviceWith({ resolvePr: () => Promise.try(() => resolution) });
 
     expect(await service.getTimeline("thr_1", null)).toEqual(expected);
     expect(pages).toEqual([]);
@@ -169,9 +175,10 @@ describe("timeline service", () => {
 
   it("returns a GitHub failure as an error", async () => {
     const { service } = serviceWith({
-      fetchTimelinePage: async () => {
-        throw rateLimited;
-      },
+      fetchTimelinePage: () =>
+        Promise.try(() => {
+          throw rateLimited;
+        }),
     });
 
     expect(await service.getTimeline("thr_1", null)).toEqual({
@@ -195,9 +202,10 @@ describe("timeline service", () => {
 
   it("returns a GitHub rejection of a comment as an error", async () => {
     const { service } = serviceWith({
-      addComment: async () => {
-        throw rateLimited;
-      },
+      addComment: () =>
+        Promise.try(() => {
+          throw rateLimited;
+        }),
     });
 
     expect(
@@ -206,7 +214,9 @@ describe("timeline service", () => {
   });
 
   it("posts nothing for a thread without a PR", async () => {
-    const { service, comments } = serviceWith({ resolvePr: async () => ({ kind: "no_pr" }) });
+    const { service, comments } = serviceWith({
+      resolvePr: () => Promise.try(() => ({ kind: "no_pr" })),
+    });
 
     expect(
       await service.addPrComment({ body: "Thanks", prNodeId: "PR_1", threadId: "thr_1" }),
@@ -219,10 +229,11 @@ describe("timeline service", () => {
       let current: unknown = timelines["cli-14578"];
       const reads: (string | null)[] = [];
       const deps = serviceWith({
-        fetchTimelinePage: async (_target, before) => {
-          reads.push(before);
-          return current;
-        },
+        fetchTimelinePage: (_target, before) =>
+          Promise.try(() => {
+            reads.push(before);
+            return current;
+          }),
       });
       return { ...deps, change: () => (current = withoutLastReply()), reads };
     }

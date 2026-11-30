@@ -13,16 +13,19 @@ it("keeps a live thread's final viewer result after other threads fill the prese
     const threadId = "thr_cache_original";
     const first = await harness.startThread(threadId);
     const providerThreadId = (first.result as { providerThreadId: string }).providerThreadId;
-    for (let index = 0; index < 64; index += 1) {
-      const otherId = `thr_cache_other_${index}`;
-      const other = await harness.startThread(otherId);
-      await harness.request((requestId += 1), "thread/stop", {
-        activeTurnId: null,
-        intent: "release",
-        providerThreadId: (other.result as { providerThreadId: string }).providerThreadId,
-        threadId: otherId,
-      });
-    }
+    await Array.fromAsync(
+      Array.from({ length: 64 }, (_, index) => index),
+      async (index) => {
+        const otherId = `thr_cache_other_${index}`;
+        const other = await harness.startThread(otherId);
+        await harness.request((requestId += 1), "thread/stop", {
+          activeTurnId: null,
+          intent: "release",
+          providerThreadId: (other.result as { providerThreadId: string }).providerThreadId,
+          threadId: otherId,
+        });
+      },
+    );
     const since = harness.deltasOf(threadId).length;
     await harness.request((requestId += 1), "turn/start", {
       clientRequestId: "creq_ab23456789",

@@ -80,11 +80,13 @@ describe("sendToAgent", () => {
 
   it("says when the message is queued behind a busy agent", async () => {
     const harness = await setupWithPr();
-    harness.sdk.stub("threads.send", async () => ({
-      delivery: "queued",
-      ok: true,
-      queuedMessage: { content: [] },
-    }));
+    harness.sdk.stub("threads.send", () =>
+      Promise.try(() => ({
+        delivery: "queued",
+        ok: true,
+        queuedMessage: { content: [] },
+      })),
+    );
 
     const result = await harness.behavior.callRpc("sendToAgent", {
       reviewThreadIds: [PLACED],

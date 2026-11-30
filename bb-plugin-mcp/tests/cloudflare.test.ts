@@ -23,14 +23,18 @@ function claims(): JWTPayload {
     type: "app",
   };
 }
-async function signed(changes: Record<string, unknown> = {}) {
-  return new SignJWT({ ...claims(), ...changes })
-    .setProtectedHeader({ alg: "RS256", kid: "fixture" })
-    .sign(f.signingKey);
+function signed(changes: Record<string, unknown> = {}) {
+  return Promise.try(() => {
+    return new SignJWT({ ...claims(), ...changes })
+      .setProtectedHeader({ alg: "RS256", kid: "fixture" })
+      .sign(f.signingKey);
+  });
 }
 const start = { operationKey: "access-start", projectId: "proj_a", prompt: "Synthetic work only" };
 async function call(name: string, args: object, token?: string) {
-  return (await (await f.rpc("tools/call", { arguments: args, name }, token)).json()).result;
+  const result30 = await f.rpc("tools/call", { arguments: args, name }, token);
+  const result2 = await result30.json();
+  return result2.result;
 }
 function unavailable(result: unknown) {
   expect(result).toMatchObject({
@@ -48,14 +52,14 @@ function defaults() {
   };
 }
 function stubStart() {
-  const spawn = vi.fn<typeof f.host.bb.sdk.threads.spawn>(async () =>
-    makeThreadResponse({ id: "thr_cf", projectId: "proj_a" }),
+  const spawn = vi.fn<typeof f.host.bb.sdk.threads.spawn>(() =>
+    Promise.try(() => makeThreadResponse({ id: "thr_cf", projectId: "proj_a" })),
   );
-  const readDefaults = vi.fn(async () => defaults());
+  const readDefaults = vi.fn(() => Promise.try(() => defaults()));
   f.host.harness.sdk.stub("threads.spawn", spawn);
   f.host.harness.sdk.stub("projects.defaultExecutionOptions", readDefaults);
-  f.host.harness.sdk.stub("threads.get", async () =>
-    makeThreadResponse({ id: "thr_cf", projectId: "proj_a" }),
+  f.host.harness.sdk.stub("threads.get", () =>
+    Promise.try(() => makeThreadResponse({ id: "thr_cf", projectId: "proj_a" })),
   );
   return { readDefaults, spawn };
 }
@@ -64,9 +68,8 @@ it("uses the official MCP client and exact app assertion for reads, with truthfu
   await setup();
   const client = await f.client();
   try {
-    expect(
-      (await client.callTool({ arguments: {}, name: "bb_list_projects" })).structuredContent,
-    ).toEqual({
+    const result3 = await client.callTool({ arguments: {}, name: "bb_list_projects" });
+    expect(result3.structuredContent).toEqual({
       nextCursor: null,
       projects: [
         { id: "proj_a", name: "Allowed" },
@@ -121,7 +124,8 @@ it.each([
 ])("refuses invalid signed application claims without any BB calls: %j", async (changes) => {
   await setup();
   const token = await signed(changes);
-  expect((await f.rpc("tools/list", {}, token)).status).toBe(401);
+  const result4 = await f.rpc("tools/list", {}, token);
+  expect(result4.status).toBe(401);
   expect(f.host.harness.inspection.sdk.calls).toEqual([]);
   expect(JSON.stringify(f.logs)).not.toContain(token);
 });
@@ -141,34 +145,37 @@ it("refuses unknown keys, wrong signatures, unsigned tokens and wrong algorithms
       Buffer.from(JSON.stringify(claims())).toString("base64url") +
       ".",
   ];
-  for (const token of tokens) {
-    expect((await f.rpc("tools/list", {}, token)).status).toBe(401);
-  }
+  await Array.fromAsync(tokens, async (token) => {
+    const result31 = await f.rpc("tools/list", {}, token);
+    expect(result31.status).toBe(401);
+  });
   expect(f.host.harness.inspection.sdk.calls).toEqual([]);
 });
 
 it("never falls back to bearer, cookies, forwarding claims or a combined assertion", async () => {
   await setup();
   const valid = await f.token();
-  for (const headers of [
-    { authorization: "Bearer " + valid },
-    { cookie: "CF_Authorization=" + valid },
-    { "cf-access-authenticated-user-email": "owner@example.net", "x-forwarded-user": "owner-1" },
-    { "cf-access-jwt-assertion": valid + ", " + valid },
-    { "cf-access-jwt-assertion": "malformed" },
-    { "cf-access-jwt-assertion": "a".repeat(8193) },
-  ] as Record<string, string>[]) {
-    expect((await f.request("/mcp", { headers })).status).toBe(401);
-  }
+  await Array.fromAsync(
+    [
+      { authorization: "Bearer " + valid },
+      { cookie: "CF_Authorization=" + valid },
+      { "cf-access-authenticated-user-email": "owner@example.net", "x-forwarded-user": "owner-1" },
+      { "cf-access-jwt-assertion": valid + ", " + valid },
+      { "cf-access-jwt-assertion": "malformed" },
+      { "cf-access-jwt-assertion": "a".repeat(8193) },
+    ] as Record<string, string>[],
+    async (headers) => {
+      const result32 = await f.request("/mcp", { headers });
+      expect(result32.status).toBe(401);
+    },
+  );
   expect(f.host.harness.inspection.sdk.calls).toEqual([]);
   f.change({ authMode: "bearer-jwt" });
-  expect((await f.request("/mcp", { headers: { "cf-access-jwt-assertion": valid } })).status).toBe(
-    401,
-  );
+  const result5 = await f.request("/mcp", { headers: { "cf-access-jwt-assertion": valid } });
+  expect(result5.status).toBe(401);
   const bearer = await f.token();
-  expect(
-    (await f.rpc("tools/list", {}, bearer, { "cf-access-jwt-assertion": "invalid" })).status,
-  ).toBe(200);
+  const result6 = await f.rpc("tools/list", {}, bearer, { "cf-access-jwt-assertion": "invalid" });
+  expect(result6.status).toBe(200);
   expect(f.issuerCalls).toContain("/.well-known/openid-configuration");
 });
 
@@ -178,14 +185,14 @@ it("ignores token-selected key URLs and caches only trusted configured key sourc
     jku: "https://attacker.invalid/keys",
     x5u: "https://attacker.invalid/cert",
   });
-  expect((await f.rpc("tools/list", {}, token)).status).toBe(200);
-  expect((await f.rpc("tools/list", {}, token)).status).toBe(200);
+  const result7 = await f.rpc("tools/list", {}, token);
+  expect(result7.status).toBe(200);
+  const result8 = await f.rpc("tools/list", {}, token);
+  expect(result8.status).toBe(200);
   expect(f.issuerCalls).toEqual(["/cdn-cgi/access/certs"]);
-  const identity = await authenticator(async () => new Response(JSON.stringify(f.issuerKeys)))(
-    { "cf-access-jwt-assertion": token },
-    f.policy(),
-    f.policy(),
-  );
+  const identity = await authenticator(() =>
+    Promise.try(() => new Response(JSON.stringify(f.issuerKeys))),
+  )({ "cf-access-jwt-assertion": token }, f.policy(), f.policy());
   expect(identity).toEqual({
     audience: "dedicated-app",
     expiresAt: expect.any(Number),
@@ -201,7 +208,8 @@ it("ignores token-selected key URLs and caches only trusted configured key sourc
 it("accepts current/previous keys after bounded cache expiry and refuses unavailable/oversized keys", async () => {
   await setup();
   const previous = await signed();
-  expect((await f.rpc("tools/list", {}, previous)).status).toBe(200);
+  const result9 = await f.rpc("tools/list", {}, previous);
+  expect(result9.status).toBe(200);
   const next = await generateKeyPair("RS256");
   f.issuerKeys.keys.push({
     ...(await exportJWK(next.publicKey)),
@@ -211,27 +219,34 @@ it("accepts current/previous keys after bounded cache expiry and refuses unavail
   });
   vi.spyOn(Date, "now").mockReturnValue(Date.now() + 300001);
   const current = await f.token({}, next.privateKey, { kid: "rotated" });
-  expect((await f.rpc("tools/list", {}, current)).status).toBe(200);
-  expect((await f.rpc("tools/list", {}, previous)).status).toBe(200);
+  const result10 = await f.rpc("tools/list", {}, current);
+  expect(result10.status).toBe(200);
+  const result11 = await f.rpc("tools/list", {}, previous);
+  expect(result11.status).toBe(200);
   expect(f.issuerCalls).toEqual(["/cdn-cgi/access/certs", "/cdn-cgi/access/certs"]);
   vi.restoreAllMocks();
-  for (const response of [
-    new Response("{}", { status: 503 }),
-    new Response("x".repeat(32769)),
-    new Response("bad-json"),
-  ]) {
-    const fetcher = vi.fn<typeof fetch>(async (_url, init) => {
-      expect(init?.redirect).toBe("error");
-      expect(init?.signal).toBeInstanceOf(AbortSignal);
-      return response;
-    });
-    await expect(
-      authenticator(fetcher)({ "cf-access-jwt-assertion": previous }, f.policy(), f.policy()),
-    ).rejects.toThrow();
-    expect(fetcher.mock.calls[0]?.[0].toString()).toBe(
-      "https://issuer.example.org/cdn-cgi/access/certs",
-    );
-  }
+  await Array.fromAsync(
+    [
+      new Response("{}", { status: 503 }),
+      new Response("x".repeat(32769)),
+      new Response("bad-json"),
+    ],
+    async (response) => {
+      const fetcher = vi.fn<typeof fetch>((_url, init) =>
+        Promise.try(() => {
+          expect(init?.redirect).toBe("error");
+          expect(init?.signal).toBeInstanceOf(AbortSignal);
+          return response;
+        }),
+      );
+      await expect(
+        authenticator(fetcher)({ "cf-access-jwt-assertion": previous }, f.policy(), f.policy()),
+      ).rejects.toThrow();
+      expect(fetcher.mock.calls[0]?.[0].toString()).toBe(
+        "https://issuer.example.org/cdn-cgi/access/certs",
+      );
+    },
+  );
 });
 
 it.each([
@@ -241,13 +256,16 @@ it.each([
   await setup();
   f.change(policy);
   const token = await f.token({ permissions: ["control"], scope: "bb.read bb.control" });
-  for (const [name, args] of [
-    ["bb_start_thread", start],
-    ["bb_send_message", { message: "Synthetic", operationKey: "cf-send", threadId: "thr_cf" }],
-    ["bb_stop_thread", { operationKey: "cf-stop", threadId: "thr_cf" }],
-  ] as const) {
-    unavailable(await call(name, args, token));
-  }
+  await Array.fromAsync(
+    [
+      ["bb_start_thread", start],
+      ["bb_send_message", { message: "Synthetic", operationKey: "cf-send", threadId: "thr_cf" }],
+      ["bb_stop_thread", { operationKey: "cf-stop", threadId: "thr_cf" }],
+    ] as const,
+    async ([name, args]) => {
+      unavailable(await call(name, args, token));
+    },
+  );
   expect(f.host.harness.inspection.sdk.calls).toEqual([]);
 });
 
@@ -261,26 +279,33 @@ it("shares the local owner/app permission across grants and protects cached resu
   unavailable(await call("bb_start_thread", start, secondGrant));
   expect(spawn).not.toHaveBeenCalled();
   f.change({ accessPermission: "read-control" });
-  const accepted = (await call("bb_start_thread", start, firstGrant)).structuredContent;
+  const result12 = await call("bb_start_thread", start, firstGrant);
+  const accepted = result12.structuredContent;
   expect(accepted).toMatchObject({ state: "accepted", threadId: "thr_cf" });
-  expect((await call("bb_start_thread", start, secondGrant)).structuredContent).toEqual(accepted);
+  const result13 = await call("bb_start_thread", start, secondGrant);
+  expect(result13.structuredContent).toEqual(accepted);
   expect(spawn).toHaveBeenCalledTimes(1);
   f.change({ accessPermission: "read", controlEnabled: false });
   unavailable(await call("bb_start_thread", start, firstGrant));
-  expect(
-    (await call("bb_get_operation", { operationId: accepted.operationId }, secondGrant))
-      .structuredContent,
-  ).toEqual(accepted);
-  await f.restart();
-  f.host.harness.sdk.stub("threads.get", async () =>
-    makeThreadResponse({ id: "thr_cf", projectId: "proj_a" }),
+  const result14 = await call(
+    "bb_get_operation",
+    { operationId: accepted.operationId },
+    secondGrant,
   );
-  expect(
-    (await call("bb_get_operation", { operationId: accepted.operationId }, firstGrant))
-      .structuredContent,
-  ).toEqual(accepted);
+  expect(result14.structuredContent).toEqual(accepted);
+  await f.restart();
+  f.host.harness.sdk.stub("threads.get", () =>
+    Promise.try(() => makeThreadResponse({ id: "thr_cf", projectId: "proj_a" })),
+  );
+  const result15 = await call(
+    "bb_get_operation",
+    { operationId: accepted.operationId },
+    firstGrant,
+  );
+  expect(result15.structuredContent).toEqual(accepted);
   f.change({ accessPermission: "read-control", controlEnabled: true });
-  expect((await call("bb_start_thread", start, secondGrant)).structuredContent).toEqual(accepted);
+  const result16 = await call("bb_start_thread", start, secondGrant);
+  expect(result16.structuredContent).toEqual(accepted);
   expect(
     f.host.harness.inspection.sdk.calls.filter((c) => c.path === "threads.spawn"),
   ).toHaveLength(0);
@@ -291,21 +316,25 @@ it.each(["bb_send_message", "bb_stop_thread"])(
   async (name) => {
     await setup();
     f.change({ accessPermission: "read-control", controlEnabled: true });
-    f.host.harness.sdk.stub("threads.get", async () =>
-      makeThreadResponse({ id: "thr_cf", projectId: "proj_a" }),
+    f.host.harness.sdk.stub("threads.get", () =>
+      Promise.try(() => makeThreadResponse({ id: "thr_cf", projectId: "proj_a" })),
     );
-    f.host.harness.sdk.stub("threads.queuedMessages.list", async () => []);
-    f.host.harness.sdk.stub("threads.interactions.list", async () => []);
-    f.host.harness.sdk.stub("threads.send", async () => ({ delivery: "sent", ok: true }));
-    f.host.harness.sdk.stub("threads.stop", async () => ({ ok: true }));
+    f.host.harness.sdk.stub("threads.queuedMessages.list", () => Promise.try(() => []));
+    f.host.harness.sdk.stub("threads.interactions.list", () => Promise.try(() => []));
+    f.host.harness.sdk.stub("threads.send", () =>
+      Promise.try(() => ({ delivery: "sent", ok: true })),
+    );
+    f.host.harness.sdk.stub("threads.stop", () => Promise.try(() => ({ ok: true })));
     const args = {
       operationKey: name + "-1",
       threadId: "thr_cf",
       ...(name === "bb_send_message" ? { message: "Synthetic" } : {}),
     };
-    const accepted = (await call(name, args)).structuredContent;
+    const result17 = await call(name, args);
+    const accepted = result17.structuredContent;
     expect(accepted.state).toBe("accepted");
-    expect((await call(name, args)).structuredContent).toEqual(accepted);
+    const result18 = await call(name, args);
+    expect(result18.structuredContent).toEqual(accepted);
     const dispatch = f.host.harness.inspection.sdk.calls.filter(
       (c) => c.path === (name === "bb_send_message" ? "threads.send" : "threads.stop"),
     );
@@ -335,12 +364,12 @@ it.each([
   f.change({ accessPermission: "read-control", controlEnabled: true });
   const { spawn, readDefaults } = stubStart();
   let resolve!: (value: ReturnType<typeof defaults>) => void;
-  readDefaults.mockImplementation(
-    () =>
-      new Promise((yes) => {
-        resolve = yes;
-      }),
-  );
+  readDefaults.mockImplementation(() => {
+    const { promise: pendingPromise, resolve: yes } =
+      Promise.withResolvers<Parameters<NonNullable<typeof resolve>>[0]>();
+    resolve = yes;
+    return pendingPromise;
+  });
   const pending = call("bb_start_thread", start);
   await expect.poll(() => readDefaults.mock.calls.length).toBe(1);
   f.change(loss);
@@ -356,12 +385,12 @@ it.each([
 ])("discards project content when authenticated access changes during a read: %j", async (loss) => {
   await setup();
   let resolve!: (value: Awaited<ReturnType<typeof f.list>>) => void;
-  f.list.mockImplementation(
-    () =>
-      new Promise((yes) => {
-        resolve = yes;
-      }),
-  );
+  f.list.mockImplementation(() => {
+    const { promise: pendingPromise2, resolve: yes } =
+      Promise.withResolvers<Parameters<NonNullable<typeof resolve>>[0]>();
+    resolve = yes;
+    return pendingPromise2;
+  });
   const pending = call("bb_list_projects", {});
   await expect.poll(() => f.list.mock.calls.length).toBe(1);
   f.change(loss);
@@ -383,11 +412,14 @@ it.each([
   await setup();
   f.change({ accessPermission: "read-control", controlEnabled: true });
   const { spawn } = stubStart();
-  expect((await call("bb_start_thread", start)).structuredContent.state).toBe("accepted");
-  f.host.harness.sdk.stub("threads.get", async () => {
-    f.change(loss);
-    return makeThreadResponse({ id: "thr_cf", projectId: "proj_a" });
-  });
+  const result19 = await call("bb_start_thread", start);
+  expect(result19.structuredContent.state).toBe("accepted");
+  f.host.harness.sdk.stub("threads.get", () =>
+    Promise.try(() => {
+      f.change(loss);
+      return makeThreadResponse({ id: "thr_cf", projectId: "proj_a" });
+    }),
+  );
   unavailable(await call("bb_start_thread", start));
   expect(spawn).toHaveBeenCalledTimes(1);
 });
@@ -396,14 +428,18 @@ it("keeps the issuer/owner/tool/key ledger identity across an explicit mode chan
   await setup();
   f.change({ accessPermission: "read-control", controlEnabled: true });
   const { spawn } = stubStart();
-  const accepted = (await call("bb_start_thread", start)).structuredContent;
+  const result20 = await call("bb_start_thread", start);
+  const accepted = result20.structuredContent;
   f.change({ authMode: "bearer-jwt" });
-  expect(
-    (await call("bb_start_thread", start, await f.token({ scope: "bb.read bb.control" })))
-      .structuredContent,
-  ).toEqual(accepted);
+  const result21 = await call(
+    "bb_start_thread",
+    start,
+    await f.token({ scope: "bb.read bb.control" }),
+  );
+  expect(result21.structuredContent).toEqual(accepted);
   f.change({ authMode: "cloudflare-access" });
-  expect((await call("bb_start_thread", start)).structuredContent).toEqual(accepted);
+  const result22 = await call("bb_start_thread", start);
+  expect(result22.structuredContent).toEqual(accepted);
   expect(spawn).toHaveBeenCalledTimes(1);
 });
 
@@ -411,10 +447,12 @@ it("enforces assertion expiry after an awaited default lookup", async () => {
   await setup();
   f.change({ accessPermission: "read-control", controlEnabled: true });
   const { spawn, readDefaults } = stubStart();
-  readDefaults.mockImplementation(async () => {
-    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 900001);
-    return defaults();
-  });
+  readDefaults.mockImplementation(() =>
+    Promise.try(() => {
+      vi.spyOn(Date, "now").mockReturnValue(Date.now() + 900001);
+      return defaults();
+    }),
+  );
   unavailable(await call("bb_start_thread", start));
   expect(spawn).not.toHaveBeenCalled();
 });
@@ -422,21 +460,19 @@ it("enforces assertion expiry after an awaited default lookup", async () => {
 it("rejects forwarded Host/Origin and BB routes while allowing authenticated project discovery", async () => {
   await setup();
   const token = await f.token();
-  expect(
-    (
-      await f.rpc("tools/list", {}, token, {
-        host: "bb.example.net",
-        "x-forwarded-host": "mcp.example.org",
-      })
-    ).status,
-  ).toBe(403);
-  expect(
-    (await f.rpc("tools/list", {}, token, { origin: "https://other.example.net" })).status,
-  ).toBe(403);
-  expect(
-    (await f.request("/api/v1/projects", { headers: { "cf-access-jwt-assertion": token } })).status,
-  ).toBe(404);
-  expect((await call("bb_list_projects", {}, token)).structuredContent).toEqual({
+  const result23 = await f.rpc("tools/list", {}, token, {
+    host: "bb.example.net",
+    "x-forwarded-host": "mcp.example.org",
+  });
+  expect(result23.status).toBe(403);
+  const result24 = await f.rpc("tools/list", {}, token, { origin: "https://other.example.net" });
+  expect(result24.status).toBe(403);
+  const result25 = await f.request("/api/v1/projects", {
+    headers: { "cf-access-jwt-assertion": token },
+  });
+  expect(result25.status).toBe(404);
+  const result26 = await call("bb_list_projects", {}, token);
+  expect(result26.structuredContent).toEqual({
     nextCursor: null,
     projects: [
       { id: "proj_a", name: "Allowed" },
@@ -449,13 +485,22 @@ it("rejects forwarded Host/Origin and BB routes while allowing authenticated pro
 it("bounds unavailable key retrieval by the fetch abort signal", async () => {
   await setup();
   const token = await f.token();
-  const fetcher = vi.fn<typeof fetch>(
-    async (_url, init) =>
-      new Promise((_resolve, reject) => {
+  const fetcher = vi.fn<typeof fetch>((_url, init) =>
+    Promise.try(() => {
+      const {
+        promise: pendingPromise3,
+        resolve: _resolve,
+        reject,
+      } = Promise.withResolvers<never>();
+      try {
         init?.signal?.addEventListener("abort", () => reject(new Error("KEY_FETCH_ABORTED")), {
           once: true,
         });
-      }),
+      } catch (error) {
+        reject(error);
+      }
+      return pendingPromise3;
+    }),
   );
   await expect(
     authenticator(fetcher)({ "cf-access-jwt-assertion": token }, f.policy(), f.policy()),
@@ -472,18 +517,19 @@ it("keeps uncertain Cloudflare submissions unknown and never replays them after 
   );
   f.change({ accessPermission: "read-control", controlEnabled: true });
   const { spawn } = stubStart();
-  spawn.mockImplementation(() => new Promise(() => {}));
-  const pending = (await call("bb_start_thread", start)).structuredContent;
+  spawn.mockImplementation(() => Promise.withResolvers<never>().promise);
+  const result27 = await call("bb_start_thread", start);
+  const pending = result27.structuredContent;
   expect(pending.state).toBe("pending");
   await expect
-    .poll(
-      async () =>
-        (await call("bb_get_operation", { operationId: pending.operationId })).structuredContent
-          .state,
-    )
+    .poll(async () => {
+      const result28 = await call("bb_get_operation", { operationId: pending.operationId });
+      return result28.structuredContent.state;
+    })
     .toBe("unknown");
   await f.restart();
-  expect((await call("bb_start_thread", start)).structuredContent.state).toBe("unknown");
+  const result29 = await call("bb_start_thread", start);
+  expect(result29.structuredContent.state).toBe("unknown");
   expect(
     f.host.harness.inspection.sdk.calls.filter((c) => c.path === "threads.spawn"),
   ).toHaveLength(0);

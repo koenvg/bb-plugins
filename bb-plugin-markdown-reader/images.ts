@@ -59,18 +59,20 @@ export function createImageTransport(read: SourceAdapter["read"]) {
         });
       }
     },
-    async urlFor(target: ImageTarget): Promise<string> {
-      if (!mimeTypes[extname(target.path).toLowerCase()]) {
-        throw new Error("Unsupported image");
-      }
-      const iv = randomBytes(12);
-      const cipher = createCipheriv("aes-256-gcm", key, iv);
-      const encrypted = Buffer.concat([
-        cipher.update(JSON.stringify(target), "utf8"),
-        cipher.final(),
-      ]);
-      const asset = Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString("base64url");
-      return `${endpoint}?asset=${asset}`;
+    urlFor(target: ImageTarget): Promise<string> {
+      return Promise.try(() => {
+        if (!mimeTypes[extname(target.path).toLowerCase()]) {
+          throw new Error("Unsupported image");
+        }
+        const iv = randomBytes(12);
+        const cipher = createCipheriv("aes-256-gcm", key, iv);
+        const encrypted = Buffer.concat([
+          cipher.update(JSON.stringify(target), "utf8"),
+          cipher.final(),
+        ]);
+        const asset = Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString("base64url");
+        return `${endpoint}?asset=${asset}`;
+      });
     },
   };
 }

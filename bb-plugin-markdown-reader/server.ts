@@ -23,13 +23,17 @@ export default function plugin(bb: BbPluginApi) {
   });
   const reader = createSourceReader({
     environment: (environmentId) => bb.sdk.environments.get({ environmentId }),
-    findByName: async ({ hostId, rootPath, name }) =>
-      (await host.call("find_by_name", { name, rootPath }, { hostId })).paths,
+    findByName: async ({ hostId, rootPath, name }) => {
+      const result2 = await host.call("find_by_name", { name, rootPath }, { hostId });
+      return result2.paths;
+    },
     imageUrl: images.urlFor,
     project: (projectId) => bb.sdk.projects.get({ projectId }),
     read: (target) => bb.sdk.files.read(target),
-    resolveHostRoot: async ({ hostId, rootPath }) =>
-      (await host.call("resolve_root", { rootPath }, { hostId })).rootPath,
+    resolveHostRoot: async ({ hostId, rootPath }) => {
+      const result = await host.call("resolve_root", { rootPath }, { hostId });
+      return result.rootPath;
+    },
     storageLocation: (threadId) => bb.sdk.threads.storageLocation({ threadId }),
     thread: (threadId) => bb.sdk.threads.get({ threadId }),
   });

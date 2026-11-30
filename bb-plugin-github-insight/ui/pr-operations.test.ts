@@ -4,10 +4,7 @@ import type { ActionResult } from "../contract";
 
 const request = { action: "merge" as const, expectedHeadOid: "head-a" };
 function deferred() {
-  let resolve!: (result: ActionResult) => void;
-  const promise = new Promise<ActionResult>((done) => {
-    resolve = done;
-  });
+  const { promise, resolve } = Promise.withResolvers<ActionResult>();
   return { promise, resolve };
 }
 
@@ -58,7 +55,7 @@ describe("shared merge operations", () => {
     await operations.run("a", request, send);
     expect(send).toHaveBeenCalledTimes(1);
     expect(operations.snapshot("b")).toEqual({ kind: "idle" });
-    const sendB = vi.fn(async () => ({ kind: "ok" as const }));
+    const sendB = vi.fn(() => Promise.try(() => ({ kind: "ok" as const })));
     await operations.run("b", request, sendB);
     expect(sendB).toHaveBeenCalledTimes(1);
     pending.resolve({ kind: "error", message: "rejected" });
@@ -76,9 +73,11 @@ describe("shared merge operations", () => {
   it("releases the guard after an RPC rejects and supports dismissing errors", async () => {
     const operations = createPrOperations();
     const off = operations.subscribe("a", () => {});
-    await operations.run("a", request, async () => {
-      throw new Error("offline");
-    });
+    await operations.run("a", request, () =>
+      Promise.try(() => {
+        throw new Error("offline");
+      }),
+    );
     expect(operations.snapshot("a")).toEqual({
       action: "merge",
       headOid: "head-a",
@@ -87,7 +86,7 @@ describe("shared merge operations", () => {
     });
     operations.dismiss("a");
     expect(operations.snapshot("a")).toEqual({ kind: "idle" });
-    const send = vi.fn(async () => ({ kind: "ok" as const }));
+    const send = vi.fn(() => Promise.try(() => ({ kind: "ok" as const })));
     await operations.run("a", request, send);
     expect(send).toHaveBeenCalledTimes(1);
     off();
@@ -96,7 +95,9 @@ describe("shared merge operations", () => {
   it("keeps a fast enqueue error until its first subscriber leaves", async () => {
     const operations = createPrOperations();
     const enqueue = { action: "enqueue" as const, expectedHeadOid: "head-a" };
-    await operations.run("a", enqueue, async () => ({ kind: "error", message: "rejected" }));
+    await operations.run("a", enqueue, () =>
+      Promise.try(() => ({ kind: "error", message: "rejected" })),
+    );
 
     const off = operations.subscribe("a", () => {});
     expect(operations.snapshot("a")).toEqual({

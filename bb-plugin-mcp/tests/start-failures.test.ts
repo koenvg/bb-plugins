@@ -23,10 +23,16 @@ const defaults = {
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: Error) => void;
-  const promise = new Promise<T>((yes, no) => {
-    resolve = yes;
-    reject = no;
-  });
+  const promise = (() => {
+    const { promise: pendingPromise, resolve: yes, reject: no } = Promise.withResolvers<T>();
+    try {
+      resolve = yes;
+      reject = no;
+    } catch (error) {
+      no(error);
+    }
+    return pendingPromise;
+  })();
   return { promise, reject, resolve };
 }
 async function setup(options: Pick<Parameters<typeof operationControl>[0], "limits" | "now"> = {}) {
@@ -35,14 +41,16 @@ async function setup(options: Pick<Parameters<typeof operationControl>[0], "limi
     { limits: { responseWaitMs: 50, sdkDeadlineMs: 500, ...options.limits }, now: options.now },
   );
   f.change({ controlEnabled: true });
-  const spawn = vi.fn<typeof f.host.bb.sdk.threads.spawn>(async () =>
-    makeThreadResponse({ id: "thr_started", projectId: "proj_a", status: "pending" }),
+  const spawn = vi.fn<typeof f.host.bb.sdk.threads.spawn>(() =>
+    Promise.try(() =>
+      makeThreadResponse({ id: "thr_started", projectId: "proj_a", status: "pending" }),
+    ),
   );
-  const get = vi.fn<typeof f.host.bb.sdk.threads.get>(async () =>
-    makeThreadResponse({ id: "thr_started", projectId: "proj_a" }),
+  const get = vi.fn<typeof f.host.bb.sdk.threads.get>(() =>
+    Promise.try(() => makeThreadResponse({ id: "thr_started", projectId: "proj_a" })),
   );
-  const readDefaults = vi.fn<typeof f.host.bb.sdk.projects.defaultExecutionOptions>(
-    async () => defaults,
+  const readDefaults = vi.fn<typeof f.host.bb.sdk.projects.defaultExecutionOptions>(() =>
+    Promise.try(() => defaults),
   );
   f.host.harness.sdk.stub("projects.defaultExecutionOptions", readDefaults);
   f.host.harness.sdk.stub("threads.spawn", spawn);
@@ -54,10 +62,12 @@ async function call(name: string, args: object, credential?: string) {
   return { body: await response.json(), status: response.status };
 }
 async function start(credential: string, changes: object = {}) {
-  return (await call("bb_start_thread", { ...input, ...changes }, credential)).body.result;
+  const result2 = await call("bb_start_thread", { ...input, ...changes }, credential);
+  return result2.body.result;
 }
 async function poll(operationId: string, credential?: string) {
-  return (await call("bb_get_operation", { operationId }, credential)).body.result;
+  const result3 = await call("bb_get_operation", { operationId }, credential);
+  return result3.body.result;
 }
 function unavailable(result: { structuredContent?: unknown }) {
   expect(result).toMatchObject({
@@ -72,7 +82,8 @@ describe("authenticated start safety", () => {
     await setup();
     const client = await f.client();
     try {
-      const tools = (await client.listTools()).tools;
+      const tools2 = await client.listTools();
+      const tools = tools2.tools;
       expect(tools.map((t) => t.name)).toEqual([
         "bb_list_projects",
         "bb_list_providers",
@@ -118,7 +129,8 @@ describe("authenticated start safety", () => {
     { pluginMetadata: {} },
   ])("rejects invalid or privileged start input without any BB call: %j", async (changes) => {
     const { spawn, readDefaults, credential } = await setup();
-    expect((await start(credential, changes)).isError).toBe(true);
+    const result4 = await start(credential, changes);
+    expect(result4.isError).toBe(true);
     expect(spawn).not.toHaveBeenCalled();
     expect(readDefaults).not.toHaveBeenCalled();
   });
@@ -130,13 +142,17 @@ describe("authenticated start safety", () => {
     unavailable(await start(credential));
     f.change({ controlEnabled: true });
     unavailable(await start(credential, { projectId: "proj_personal" }));
-    for (const token of [
-      await f.token({ scope: "bb.control" }),
-      await f.token({ sub: "stranger" }),
-      await f.token({ exp: 1 }),
-    ]) {
-      expect((await call("bb_start_thread", input, token)).status).toBeGreaterThanOrEqual(401);
-    }
+    await Array.fromAsync(
+      [
+        await f.token({ scope: "bb.control" }),
+        await f.token({ sub: "stranger" }),
+        await f.token({ exp: 1 }),
+      ],
+      async (token) => {
+        const result30 = await call("bb_start_thread", input, token);
+        expect(result30.status).toBeGreaterThanOrEqual(401);
+      },
+    );
     expect(spawn).not.toHaveBeenCalled();
     expect(readDefaults).not.toHaveBeenCalled();
   });
@@ -164,7 +180,8 @@ describe("authenticated start safety", () => {
       owner: "owner-1",
       remoteEnabled: true,
     });
-    expect((await start(credential)).structuredContent.state).toBe("failed");
+    const result5 = await start(credential);
+    expect(result5.structuredContent.state).toBe("failed");
     expect(spawn).not.toHaveBeenCalled();
   });
 
@@ -177,9 +194,25 @@ describe("authenticated start safety", () => {
       scope: "bb.read bb.control",
     });
     await start(token);
-    await new Promise((resolve) => setTimeout(resolve, 1100));
+    await (() => {
+      const { promise: pendingPromise2, resolve, reject: fail2 } = Promise.withResolvers();
+      try {
+        setTimeout(resolve, 1100);
+      } catch (error) {
+        fail2(error);
+      }
+      return pendingPromise2;
+    })();
     ready.resolve(defaults);
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await (() => {
+      const { promise: pendingPromise3, resolve, reject: fail3 } = Promise.withResolvers();
+      try {
+        setTimeout(resolve, 10);
+      } catch (error) {
+        fail3(error);
+      }
+      return pendingPromise3;
+    })();
     expect(spawn).not.toHaveBeenCalled();
   });
 
@@ -187,12 +220,14 @@ describe("authenticated start safety", () => {
     "reports a confirmed pre-dispatch default failure without a fallback: %s",
     async (failure) => {
       const { spawn, readDefaults, credential } = await setup();
-      readDefaults.mockImplementation(async () => {
-        if (failure === "reject") {
-          throw new Error("Private BB error");
-        }
-        return null;
-      });
+      readDefaults.mockImplementation(() =>
+        Promise.try(() => {
+          if (failure === "reject") {
+            throw new Error("Private BB error");
+          }
+          return null;
+        }),
+      );
       const result = await start(credential);
       expect(result.structuredContent).toMatchObject({
         code: "START_NOT_DISPATCHED",
@@ -200,7 +235,8 @@ describe("authenticated start safety", () => {
         threadId: null,
       });
       const { operationId } = result.structuredContent;
-      expect((await poll(operationId, credential)).content).toEqual([
+      const result32 = await poll(operationId, credential);
+      expect(result32.content).toEqual([
         {
           text:
             `{"operationId":"${operationId}","state":"failed","threadId":null,` +
@@ -210,7 +246,8 @@ describe("authenticated start safety", () => {
       ]);
       expect(JSON.stringify(result)).not.toContain("Private BB error");
       readDefaults.mockResolvedValue(defaults);
-      expect((await start(credential)).structuredContent.state).toBe("failed");
+      const result6 = await start(credential);
+      expect(result6.structuredContent.state).toBe("failed");
       expect(spawn).not.toHaveBeenCalled();
     },
   );
@@ -277,10 +314,12 @@ describe("authenticated start safety", () => {
   it("rechecks access after the membership read before returning a cached result", async () => {
     const { get, credential } = await setup();
     const result = await start(credential);
-    get.mockImplementation(async () => {
-      f.change({ remoteEnabled: false });
-      return makeThreadResponse({ id: "thr_started", projectId: "proj_a" });
-    });
+    get.mockImplementation(() =>
+      Promise.try(() => {
+        f.change({ remoteEnabled: false });
+        return makeThreadResponse({ id: "thr_started", projectId: "proj_a" });
+      }),
+    );
     unavailable(await poll(result.structuredContent.operationId));
   });
 
@@ -288,9 +327,8 @@ describe("authenticated start safety", () => {
     const { credential, spawn } = await setup();
     const result = await start(credential);
     f.change({ controlEnabled: false });
-    expect((await poll(result.structuredContent.operationId)).structuredContent.state).toBe(
-      "accepted",
-    );
+    const result7 = await poll(result.structuredContent.operationId);
+    expect(result7.structuredContent.state).toBe("accepted");
     unavailable(await start(credential));
     unavailable(await poll("missing-operation"));
     expect(spawn).toHaveBeenCalledTimes(1);
@@ -306,13 +344,20 @@ describe("durable outcomes and loss", () => {
     const operationId = result.structuredContent.operationId;
     expect(result.structuredContent.state).toBe("pending");
     await expect
-      .poll(async () => (await poll(operationId)).structuredContent.state)
+      .poll(async () => {
+        const result8 = await poll(operationId);
+        return result8.structuredContent.state;
+      })
       .toBe("unknown");
-    expect((await start(credential)).structuredContent.state).toBe("unknown");
+    const result9 = await start(credential);
+    expect(result9.structuredContent.state).toBe("unknown");
     expect(spawn).toHaveBeenCalledTimes(1);
     work.resolve(makeThreadResponse({ id: "thr_started", projectId: "proj_a" }));
     await expect
-      .poll(async () => (await poll(operationId)).structuredContent.state)
+      .poll(async () => {
+        const result10 = await poll(operationId);
+        return result10.structuredContent.state;
+      })
       .toBe("accepted");
     expect(spawn).toHaveBeenCalledTimes(1);
   });
@@ -323,11 +368,23 @@ describe("durable outcomes and loss", () => {
     readDefaults.mockImplementation(() => ready.promise);
     const result = await start(credential);
     await expect
-      .poll(async () => (await poll(result.structuredContent.operationId)).structuredContent.state)
+      .poll(async () => {
+        const result11 = await poll(result.structuredContent.operationId);
+        return result11.structuredContent.state;
+      })
       .toBe("failed");
     ready.resolve(defaults);
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect((await start(credential)).structuredContent.state).toBe("failed");
+    await (() => {
+      const { promise: pendingPromise4, resolve, reject: fail4 } = Promise.withResolvers();
+      try {
+        setTimeout(resolve, 10);
+      } catch (error) {
+        fail4(error);
+      }
+      return pendingPromise4;
+    })();
+    const result12 = await start(credential);
+    expect(result12.structuredContent.state).toBe("failed");
     expect(spawn).not.toHaveBeenCalled();
   });
 
@@ -340,7 +397,8 @@ describe("durable outcomes and loss", () => {
       expect(result.structuredContent).toMatchObject({ state: "unknown", threadId: null });
       expect(result.structuredContent.meaning).toContain("Inspect BB");
       expect(JSON.stringify(result)).not.toContain("secret");
-      expect((await start(credential)).structuredContent.state).toBe("unknown");
+      const result13 = await start(credential);
+      expect(result13.structuredContent.state).toBe("unknown");
       expect(spawn).toHaveBeenCalledTimes(1);
     },
   );
@@ -355,15 +413,26 @@ describe("durable outcomes and loss", () => {
       const operationId = result.structuredContent.operationId;
       expect(result.structuredContent.state).toBe("pending");
       await f.restart(crash);
-      expect((await poll(operationId)).structuredContent.state).toBe("unknown");
-      const replacement = vi.fn<typeof f.host.bb.sdk.threads.spawn>(async () =>
-        makeThreadResponse({ id: "thr_duplicate", projectId: "proj_a" }),
+      const result14 = await poll(operationId);
+      expect(result14.structuredContent.state).toBe("unknown");
+      const replacement = vi.fn<typeof f.host.bb.sdk.threads.spawn>(() =>
+        Promise.try(() => makeThreadResponse({ id: "thr_duplicate", projectId: "proj_a" })),
       );
       f.host.harness.sdk.stub("threads.spawn", replacement);
-      expect((await start(credential)).structuredContent.state).toBe("unknown");
+      const result15 = await start(credential);
+      expect(result15.structuredContent.state).toBe("unknown");
       work.resolve(makeThreadResponse({ id: "thr_started", projectId: "proj_a" }));
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      expect((await poll(operationId)).structuredContent.state).toBe("unknown");
+      await (() => {
+        const { promise: pendingPromise5, resolve, reject: fail5 } = Promise.withResolvers();
+        try {
+          setTimeout(resolve, 10);
+        } catch (error) {
+          fail5(error);
+        }
+        return pendingPromise5;
+      })();
+      const result16 = await poll(operationId);
+      expect(result16.structuredContent.state).toBe("unknown");
       expect(spawn).toHaveBeenCalledTimes(1);
       expect(replacement).not.toHaveBeenCalled();
     },
@@ -373,14 +442,13 @@ describe("durable outcomes and loss", () => {
     const { credential } = await setup();
     const discarded = await start(credential);
     await f.restart();
-    f.host.harness.sdk.stub("threads.get", async () =>
-      makeThreadResponse({ id: "thr_started", projectId: "proj_a" }),
+    f.host.harness.sdk.stub("threads.get", () =>
+      Promise.try(() => makeThreadResponse({ id: "thr_started", projectId: "proj_a" })),
     );
     const replay = await start(credential);
     expect(replay.structuredContent).toEqual(discarded.structuredContent);
-    expect((await poll(replay.structuredContent.operationId)).structuredContent.state).toBe(
-      "accepted",
-    );
+    const result17 = await poll(replay.structuredContent.operationId);
+    expect(result17.structuredContent.state).toBe("accepted");
     expect(f.host.harness.inspection.sdk.callsTo("threads.spawn")).toHaveLength(0);
   });
 
@@ -417,19 +485,38 @@ describe("durable outcomes and loss", () => {
         .toBe(1);
       controller.abort();
       await request;
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await (() => {
+        const { promise: pendingPromise6, resolve, reject: fail6 } = Promise.withResolvers();
+        try {
+          setTimeout(resolve, 20);
+        } catch (error) {
+          fail6(error);
+        }
+        return pendingPromise6;
+      })();
       const replay = await start(credential);
       expect(replay.structuredContent.state).toBe(dispatched ? "unknown" : "failed");
       const operationId = replay.structuredContent.operationId;
       if (dispatched) {
         work.resolve(makeThreadResponse({ id: "thr_started", projectId: "proj_a" }));
         await expect
-          .poll(async () => (await poll(operationId)).structuredContent.state)
+          .poll(async () => {
+            const result18 = await poll(operationId);
+            return result18.structuredContent.state;
+          })
           .toBe("accepted");
         expect(spawn).toHaveBeenCalledTimes(1);
       } else {
         ready.resolve(defaults);
-        await new Promise((resolve) => setTimeout(resolve, 10));
+        await (() => {
+          const { promise: pendingPromise7, resolve, reject: fail7 } = Promise.withResolvers();
+          try {
+            setTimeout(resolve, 10);
+          } catch (error) {
+            fail7(error);
+          }
+          return pendingPromise7;
+        })();
         expect(spawn).not.toHaveBeenCalled();
       }
     },
@@ -441,12 +528,20 @@ describe("durable outcomes and loss", () => {
     readDefaults.mockImplementation(() => ready.promise);
     const result = await start(credential);
     await f.restart(true);
-    expect((await poll(result.structuredContent.operationId)).structuredContent.state).toBe(
-      "unknown",
-    );
-    expect((await start(credential)).structuredContent.state).toBe("unknown");
+    const result19 = await poll(result.structuredContent.operationId);
+    expect(result19.structuredContent.state).toBe("unknown");
+    const result20 = await start(credential);
+    expect(result20.structuredContent.state).toBe("unknown");
     ready.resolve(defaults);
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await (() => {
+      const { promise: pendingPromise8, resolve, reject: fail8 } = Promise.withResolvers();
+      try {
+        setTimeout(resolve, 10);
+      } catch (error) {
+        fail8(error);
+      }
+      return pendingPromise8;
+    })();
     expect(spawn).not.toHaveBeenCalled();
     expect(f.host.harness.inspection.sdk.callsTo("threads.spawn")).toHaveLength(0);
   });
@@ -456,12 +551,10 @@ describe("durable outcomes and loss", () => {
     const { spawn, credential } = await setup({ limits: { capacity: 1 }, now: () => now });
     const result = await start(credential);
     now += 24 * 60 * 60 * 1000;
-    expect((await start(credential)).structuredContent.operationId).toBe(
-      result.structuredContent.operationId,
-    );
-    expect((await start(credential, { operationKey: "new-key" })).content[0].text).toBe(
-      "LEDGER_FULL",
-    );
+    const result21 = await start(credential);
+    expect(result21.structuredContent.operationId).toBe(result.structuredContent.operationId);
+    const result22 = await start(credential, { operationKey: "new-key" });
+    expect(result22.content[0].text).toBe("LEDGER_FULL");
     now += 1;
     const newResult = await start(credential);
     expect(newResult.structuredContent.operationId).not.toBe(result.structuredContent.operationId);
@@ -474,44 +567,43 @@ describe("durable outcomes and loss", () => {
     spawn.mockRejectedValue(new Error("Reply lost"));
     const result = await start(credential);
     now += 365 * 24 * 60 * 60 * 1000;
-    expect((await start(credential)).structuredContent.operationId).toBe(
-      result.structuredContent.operationId,
-    );
-    expect((await start(credential, { operationKey: "new-key" })).content[0].text).toBe(
-      "LEDGER_FULL",
-    );
+    const result23 = await start(credential);
+    expect(result23.structuredContent.operationId).toBe(result.structuredContent.operationId);
+    const result24 = await start(credential, { operationKey: "new-key" });
+    expect(result24.content[0].text).toBe("LEDGER_FULL");
     await f.restart();
-    expect((await poll(result.structuredContent.operationId)).structuredContent.state).toBe(
-      "unknown",
-    );
-    expect((await start(credential)).structuredContent.state).toBe("unknown");
+    const result25 = await poll(result.structuredContent.operationId);
+    expect(result25.structuredContent.state).toBe("unknown");
+    const result26 = await start(credential);
+    expect(result26.structuredContent.state).toBe("unknown");
     expect(f.host.harness.inspection.sdk.callsTo("threads.spawn")).toHaveLength(0);
   });
   it("refuses a ninth unresolved dispatch without weakening the BB concurrency controls", async () => {
     const { spawn, credential } = await setup();
     const work = deferred<ReturnType<typeof makeThreadResponse>>();
     spawn.mockImplementation(() => work.promise);
-    for (let i = 0; i < 8; i += 1) {
-      expect((await start(credential, { operationKey: "slot-" + i })).structuredContent.state).toBe(
-        "pending",
-      );
-    }
-    expect((await start(credential, { operationKey: "slot-9" })).content[0].text).toBe(
-      "OPERATIONS_BUSY",
+    await Array.fromAsync(
+      Array.from({ length: 8 }, (_, index) => index),
+      async (i) => {
+        const result31 = await start(credential, { operationKey: "slot-" + i });
+        expect(result31.structuredContent.state).toBe("pending");
+      },
     );
+    const result27 = await start(credential, { operationKey: "slot-9" });
+    expect(result27.content[0].text).toBe("OPERATIONS_BUSY");
     expect(spawn).toHaveBeenCalledTimes(8);
     work.resolve(makeThreadResponse({ id: "thr_started", projectId: "proj_a" }));
   });
 
   it("bounds the start reply even when the membership SDK ignores cancellation", async () => {
     const { get, credential, spawn } = await setup({ limits: { responseWaitMs: 80 } });
-    get.mockImplementation(() => new Promise(() => {}));
+    get.mockImplementation(() => Promise.withResolvers<never>().promise);
     const began = Date.now();
     unavailable(await start(credential));
     expect(Date.now() - began).toBeLessThan(800);
-    for (let i = 0; i < 8; i += 1) {
+    await Array.fromAsync(Array.from({ length: 8 }), async () => {
       unavailable(await start(credential));
-    }
+    });
     expect(get).toHaveBeenCalledTimes(8);
     expect(spawn).toHaveBeenCalledTimes(1);
   });
@@ -521,12 +613,10 @@ describe("durable outcomes and loss", () => {
     const first = await start(credential, { projectId: " proj_a ", title: " Fixture " });
     const replay = await start(credential, { title: "Fixture" });
     expect(replay.structuredContent).toEqual(first.structuredContent);
-    expect((await start(credential, { title: "Other" })).content[0].text).toBe(
-      "OPERATION_CONFLICT",
-    );
-    expect(
-      (await start(credential, { prompt: " " + input.prompt, title: "Fixture" })).content[0].text,
-    ).toBe("OPERATION_CONFLICT");
+    const result28 = await start(credential, { title: "Other" });
+    expect(result28.content[0].text).toBe("OPERATION_CONFLICT");
+    const result29 = await start(credential, { prompt: " " + input.prompt, title: "Fixture" });
+    expect(result29.content[0].text).toBe("OPERATION_CONFLICT");
     expect(spawn).toHaveBeenCalledTimes(1);
     expect(spawn.mock.calls[0][0].prompt).toBe(input.prompt);
   });

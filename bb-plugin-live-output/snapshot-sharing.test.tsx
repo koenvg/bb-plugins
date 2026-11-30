@@ -114,12 +114,11 @@ it.each(["page", "footer"] as const)(
 );
 it("shares a pending request and its stale state, then publishes its result to the remaining consumer", async () => {
   let release!: (value: OutputSnapshot) => void;
-  const handler = vi.fn(
-    () =>
-      new Promise<OutputSnapshot>((resolve) => {
-        release = resolve;
-      }),
-  );
+  const handler = vi.fn(() => {
+    const { promise: pendingPromise, resolve } = Promise.withResolvers<OutputSnapshot>();
+    release = resolve;
+    return pendingPromise;
+  });
   const mount = await setup(handler);
   const page = mount("page");
   mount("footer");
@@ -130,9 +129,11 @@ it("shares a pending request and its stale state, then publishes its result to t
   expect(page.getByRole("status").textContent).toBe("Disconnected");
   expect(fixture.textContent).toContain("— tok/s");
   unmount(page);
-  await act(async () => {
-    release(snapshot());
-  });
+  await act(() =>
+    Promise.try(() => {
+      release(snapshot());
+    }),
+  );
   expect(fixture.textContent).toContain("10 tok/s");
   await tick();
   expect(handler).toHaveBeenCalledTimes(2);
@@ -179,12 +180,19 @@ it("shares failures and recovery while preserving per-slot connection state and 
 });
 it("discards old in-flight results and cached data after last-consumer teardown and remount", async () => {
   const releases: ((value: OutputSnapshot) => void)[] = [];
-  const handler = vi.fn(
-    () =>
-      new Promise<OutputSnapshot>((resolve) => {
-        releases.push(resolve);
-      }),
-  );
+  const handler = vi.fn(() => {
+    const {
+      promise: pendingPromise2,
+      resolve,
+      reject: fail3,
+    } = Promise.withResolvers<OutputSnapshot>();
+    try {
+      releases.push(resolve);
+    } catch (error) {
+      fail3(error);
+    }
+    return pendingPromise2;
+  });
   const mount = await setup(handler);
   const first = mount("page");
   const footer = mount("footer");
@@ -196,13 +204,17 @@ it("discards old in-flight results and cached data after last-consumer teardown 
   await flush();
   expect(handler).toHaveBeenCalledTimes(2);
   expect(next.getByRole("status").textContent).toBe("Starting");
-  await act(async () => {
-    releases[0](snapshot(400));
-  });
+  await act(() =>
+    Promise.try(() => {
+      releases[0](snapshot(400));
+    }),
+  );
   expect(next.getByRole("status").textContent).toBe("Starting");
-  await act(async () => {
-    releases[1](snapshot(40));
-  });
+  await act(() =>
+    Promise.try(() => {
+      releases[1](snapshot(40));
+    }),
+  );
   expect(next.getByLabelText("Current rate").textContent).toBe("10est. tokens/s");
   unmount(next);
   const fresh = mount("page");
@@ -218,7 +230,7 @@ it.each(["page", "footer"] as const)(
     const handler = vi
       .fn<() => OutputSnapshot | Promise<OutputSnapshot>>()
       .mockReturnValueOnce(snapshot())
-      .mockReturnValue(new Promise<OutputSnapshot>(() => {}));
+      .mockReturnValue(Promise.withResolvers<OutputSnapshot>().promise);
     const mount = await setup(handler);
     const first = mount(kind);
     await flush();
@@ -249,7 +261,7 @@ it.each(["page", "footer"] as const)(
 );
 it("keeps unrelated app registrations and their RPC data isolated", async () => {
   const firstHandler = vi.fn(() => snapshot(400));
-  const secondHandler = vi.fn(() => new Promise<OutputSnapshot>(() => {}));
+  const secondHandler = vi.fn(() => Promise.withResolvers<OutputSnapshot>().promise);
   const firstMount = await setup(firstHandler);
   const first = firstMount("page");
   await flush();
@@ -270,16 +282,20 @@ it("keeps the page poll alive when the host footer disappears and reuses it when
   mount("footer");
   await flush();
   const button = requireFixtureValue(fixture.querySelector("button"));
-  await act(async () => {
-    button.remove();
-  });
+  await act(() =>
+    Promise.try(() => {
+      button.remove();
+    }),
+  );
   expect(vi.getTimerCount()).toBe(1);
   await tick();
   expect(handler).toHaveBeenCalledTimes(2);
   expect(page.getByRole("status").textContent).toBe("Live");
-  await act(async () => {
-    requireFixtureValue(fixture.firstElementChild).append(button);
-  });
+  await act(() =>
+    Promise.try(() => {
+      requireFixtureValue(fixture.firstElementChild).append(button);
+    }),
+  );
   expect(handler).toHaveBeenCalledTimes(2);
   expect(fixture.textContent).toContain("10 tok/s");
 });

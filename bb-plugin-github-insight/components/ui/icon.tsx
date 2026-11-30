@@ -225,13 +225,14 @@ export function preloadExtendedIcons(): Promise<void> {
   if (getExtendedIcons() !== null) {
     return Promise.resolve();
   }
-  extendedIconsLoad ??= import("./icon-extended").then(
-    () => undefined,
-    (error: unknown) => {
+  extendedIconsLoad ??= (async () => {
+    try {
+      await import("./icon-extended");
+    } catch (error) {
       extendedIconsLoad = null;
       throw error;
-    },
-  );
+    }
+  })();
   return extendedIconsLoad;
 }
 

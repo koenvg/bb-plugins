@@ -19,15 +19,19 @@ export function useDraftSaves(save: SaveDraft, onError: (key: string, message: s
       }
       clearTimeout(pending.timer);
       unsaved.current.delete(key);
-      const saved = previous.then(async () => {
-        const result = await save(key, pending.body).catch((error: unknown) => ({
-          kind: "error" as const,
-          message: messageOf(error),
-        }));
+      const saved = (async () => {
+        await previous;
+        const request = save(key, pending.body);
+        let result: ActionResult;
+        try {
+          result = await request;
+        } catch (error) {
+          result = { kind: "error", message: messageOf(error) };
+        }
         if (result.kind === "error") {
           onError(key, result.message);
         }
-      });
+      })();
       saving.current.set(key, saved);
       return saved;
     },
@@ -45,13 +49,13 @@ export function useDraftSaves(save: SaveDraft, onError: (key: string, message: s
 
   const flushAll = useCallback(async () => {
     const keys = new Set([...unsaved.current.keys(), ...saving.current.keys()]);
-    await Promise.all([...keys].map(flush));
+    await Promise.all(Array.from(keys, flush));
   }, [flush]);
 
   useEffect(() => {
     const pending = unsaved.current;
     return () => {
-      for (const key of [...pending.keys()]) {
+      for (const key of pending.keys()) {
         void flush(key);
       }
     };

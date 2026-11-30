@@ -92,11 +92,12 @@ describe("scanTeamPrs", () => {
     return {
       requests,
       source: {
-        fetchPage: async (request: RepoSince & { after: string | null }) => {
-          requests.push(request);
-          return pages(request);
-        },
-        fetchViewerTeams: async () => teams,
+        fetchPage: (request: RepoSince & { after: string | null }) =>
+          Promise.try(() => {
+            requests.push(request);
+            return pages(request);
+          }),
+        fetchViewerTeams: () => Promise.try(() => teams),
       },
     };
   }

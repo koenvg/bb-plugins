@@ -19,10 +19,7 @@ const view: QuotaStatus = {
   },
 };
 function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
+  const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
 }
 
@@ -32,12 +29,13 @@ describe("shared badge/dashboard selection", () => {
     const pending = deferred<QuotaStatus>();
     let reads = 0;
     const api: QuotaApi = {
-      selection: async () => ({ hostId: "host_a", generation: 1 }),
-      selectHost: async ({ hostId }) => ({ hostId, generation: 2 }),
-      read: async ({ hostId }) => {
-        reads += 1;
-        return hostId === "host_a" ? pending.promise : view;
-      },
+      selection: () => Promise.try(() => ({ hostId: "host_a", generation: 1 })),
+      selectHost: ({ hostId }) => Promise.try(() => ({ hostId, generation: 2 })),
+      read: ({ hostId }) =>
+        Promise.try(() => {
+          reads += 1;
+          return hostId === "host_a" ? pending.promise : view;
+        }),
     };
     await store.connect(api);
     const badge = store.refresh(api);
@@ -55,12 +53,13 @@ describe("shared badge/dashboard selection", () => {
     const store = new QuotaSelectionStore();
     let reads = 0;
     const api: QuotaApi = {
-      selection: async () => ({ hostId: "host_a", generation: 1 }),
-      selectHost: async ({ hostId }) => ({ hostId, generation: 2 }),
-      read: async () => {
-        reads += 1;
-        return view;
-      },
+      selection: () => Promise.try(() => ({ hostId: "host_a", generation: 1 })),
+      selectHost: ({ hostId }) => Promise.try(() => ({ hostId, generation: 2 })),
+      read: () =>
+        Promise.try(() => {
+          reads += 1;
+          return view;
+        }),
     };
     expect(store.getSnapshot().ready).toBe(false);
     await store.connect(api);
@@ -80,9 +79,9 @@ describe("shared badge/dashboard selection", () => {
     const switched = deferred<QuotaStatus>();
     let reads = 0;
     const api: QuotaApi = {
-      selection: async () => ({ hostId: "host_a", generation: 1 }),
-      selectHost: async ({ hostId }) => ({ hostId, generation: 2 }),
-      read: async () => ((reads += 1) === 1 ? view : switched.promise),
+      selection: () => Promise.try(() => ({ hostId: "host_a", generation: 1 })),
+      selectHost: ({ hostId }) => Promise.try(() => ({ hostId, generation: 2 })),
+      read: () => Promise.try(() => ((reads += 1) === 1 ? view : switched.promise)),
     };
     await store.connect(api);
     await store.refresh(api);
@@ -103,14 +102,15 @@ describe("shared badge/dashboard selection", () => {
     const store = new QuotaSelectionStore();
     let unavailable = false;
     const api: QuotaApi = {
-      selection: async () => {
-        if (unavailable) {
-          throw new Error("disconnected");
-        }
-        return { hostId: "host_a", generation: 1 };
-      },
-      selectHost: async ({ hostId }) => ({ hostId, generation: 2 }),
-      read: async () => view,
+      selection: () =>
+        Promise.try(() => {
+          if (unavailable) {
+            throw new Error("disconnected");
+          }
+          return { hostId: "host_a", generation: 1 };
+        }),
+      selectHost: ({ hostId }) => Promise.try(() => ({ hostId, generation: 2 })),
+      read: () => Promise.try(() => view),
     };
     await store.connect(api);
     await store.refresh(api);
@@ -133,12 +133,13 @@ describe("shared badge/dashboard selection", () => {
     };
     let reads = 0;
     const api: QuotaApi = {
-      selection: async () => ({ hostId: "host_a", generation: 1 }),
-      selectHost: async ({ hostId }) => ({ hostId, generation: 2 }),
-      read: async () => {
-        reads += 1;
-        return { state: "fresh", reason: "ok", snapshot };
-      },
+      selection: () => Promise.try(() => ({ hostId: "host_a", generation: 1 })),
+      selectHost: ({ hostId }) => Promise.try(() => ({ hostId, generation: 2 })),
+      read: () =>
+        Promise.try(() => {
+          reads += 1;
+          return { state: "fresh", reason: "ok", snapshot };
+        }),
     };
     await store.connect(api);
     await store.refresh(api);
@@ -177,9 +178,9 @@ describe("shared badge/dashboard selection", () => {
       observedAt: new Date(1000000).toISOString(),
     };
     const api: QuotaApi = {
-      selection: async () => ({ hostId: "host_a", generation: 1 }),
-      selectHost: async ({ hostId }) => ({ hostId, generation: 2 }),
-      read: async () => ({ state: "fresh", reason: "ok", snapshot }),
+      selection: () => Promise.try(() => ({ hostId: "host_a", generation: 1 })),
+      selectHost: ({ hostId }) => Promise.try(() => ({ hostId, generation: 2 })),
+      read: () => Promise.try(() => ({ state: "fresh", reason: "ok", snapshot })),
     };
     await store.connect(api);
     await store.refresh(api);
@@ -199,14 +200,15 @@ describe("shared badge/dashboard selection", () => {
     const store = new QuotaSelectionStore(() => now);
     let fail = false;
     const api: QuotaApi = {
-      selection: async () => ({ hostId: "host_a", generation: 1 }),
-      selectHost: async ({ hostId }) => ({ hostId, generation: 2 }),
-      read: async () => {
-        if (fail) {
-          throw new Error("transport failure");
-        }
-        return view;
-      },
+      selection: () => Promise.try(() => ({ hostId: "host_a", generation: 1 })),
+      selectHost: ({ hostId }) => Promise.try(() => ({ hostId, generation: 2 })),
+      read: () =>
+        Promise.try(() => {
+          if (fail) {
+            throw new Error("transport failure");
+          }
+          return view;
+        }),
     };
     await store.connect(api);
     await store.refresh(api);

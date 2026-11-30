@@ -688,7 +688,8 @@ describe("review CLI", () => {
       );
       expect(result.stderr).toContain("Submit or delete those drafts first");
       expect(result.stderr).toContain("bb github-insight review comment delete <draft-id>");
-      expect((await commentDraftsOf(harness)).map((draft) => draft.body)).toEqual(["One", "Two"]);
+      const result2 = await commentDraftsOf(harness);
+      expect(result2.map((draft) => draft.body)).toEqual(["One", "Two"]);
     });
 
     it("uploads each --attach screenshot and adds it below the text", async () => {
@@ -713,7 +714,8 @@ describe("review CLI", () => {
         { cwd: "/work/repo", owner: "collibra", path: "shots/before.png", repo: "frontend" },
         { cwd: "/work/repo", owner: "collibra", path: "after.png", repo: "frontend" },
       ]);
-      expect((await commentDraftsOf(harness)).map(({ body }) => body)).toEqual([
+      const result3 = await commentDraftsOf(harness);
+      expect(result3.map(({ body }) => body)).toEqual([
         `Broken layout\n\n<img alt="Before: the #1 bug" src="${asset(1)}">\n<img alt="after" src="${asset(2)}">`,
       ]);
     });
@@ -726,9 +728,8 @@ describe("review CLI", () => {
       });
 
       expect(result.exitCode).toBe(0);
-      expect((await commentDraftsOf(harness)).map(({ body }) => body)).toEqual([
-        `<img alt="shot" src="${asset(1)}">`,
-      ]);
+      const result4 = await commentDraftsOf(harness);
+      expect(result4.map(({ body }) => body)).toEqual([`<img alt="shot" src="${asset(1)}">`]);
     });
 
     it("saves nothing and names the file when an upload fails", async () => {
@@ -882,7 +883,8 @@ describe("review CLI", () => {
 
       expect(result.exitCode).not.toBe(0);
       expect(result.stderr).toContain("Comment is empty");
-      expect((await commentDraftsOf(harness)).map((draft) => draft.body)).toEqual(["Old"]);
+      const result5 = await commentDraftsOf(harness);
+      expect(result5.map((draft) => draft.body)).toEqual(["Old"]);
     });
 
     it("adds a screenshot below the text with only --attach", async () => {
@@ -895,7 +897,8 @@ describe("review CLI", () => {
       );
 
       expect(result.exitCode).toBe(0);
-      expect((await commentDraftsOf(harness)).map(({ body }) => body)).toEqual([
+      const result6 = await commentDraftsOf(harness);
+      expect(result6.map(({ body }) => body)).toEqual([
         `Broken layout\n\n<img alt="Dialog" src="${asset(1)}">`,
       ]);
     });
@@ -912,9 +915,8 @@ describe("review CLI", () => {
         { threadId: "thr_1" },
       );
 
-      expect((await commentDraftsOf(harness)).map(({ body }) => body)).toEqual([
-        `New\n\n<img alt="b" src="${asset(2)}">`,
-      ]);
+      const result7 = await commentDraftsOf(harness);
+      expect(result7.map(({ body }) => body)).toEqual([`New\n\n<img alt="b" src="${asset(2)}">`]);
     });
 
     it("uploads nothing for an unknown draft id", async () => {
@@ -943,7 +945,8 @@ describe("review CLI", () => {
 
       expect(result.exitCode).not.toBe(0);
       expect(result.stderr).toContain("Could not attach notes.txt: Not a PNG, JPEG, or GIF image");
-      expect((await commentDraftsOf(harness)).map(({ body }) => body)).toEqual(["Old"]);
+      const result8 = await commentDraftsOf(harness);
+      expect(result8.map(({ body }) => body)).toEqual(["Old"]);
     });
 
     it("deletes a draft with a screenshot", async () => {
@@ -1009,7 +1012,8 @@ describe("review CLI", () => {
         expect(result.exitCode).not.toBe(0);
         expect(result.stderr).toContain("Unknown comment draft: nope1234");
         expect(result.stderr).toContain("bb github-insight review list");
-        expect((await commentDraftsOf(harness)).map((draft) => draft.body)).toEqual(["Keep"]);
+        const result9 = await commentDraftsOf(harness);
+        expect(result9.map((draft) => draft.body)).toEqual(["Keep"]);
         expect(harness.realtimeSignals).toHaveLength(1);
       },
     );
@@ -1136,12 +1140,17 @@ describe("review CLI", () => {
 
     async function setupWithDrafts() {
       const harness = await setupWithPr();
-      for (const args of [
-        ["--line", "3", "--body", "First"],
-        ["--start-line", "146", "--line", "147", "--body", "Second"],
-      ]) {
-        await harness.behavior.runCli(["review", "comment", FILE, ...args], { threadId: "thr_1" });
-      }
+      await Array.fromAsync(
+        [
+          ["--line", "3", "--body", "First"],
+          ["--start-line", "146", "--line", "147", "--body", "Second"],
+        ],
+        async (args) => {
+          await harness.behavior.runCli(["review", "comment", FILE, ...args], {
+            threadId: "thr_1",
+          });
+        },
+      );
       await harness.behavior.runCli(["review", "summary", "--body", "Two notes."], {
         threadId: "thr_1",
       });

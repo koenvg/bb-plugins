@@ -13,9 +13,9 @@ type ThreadListResult = Awaited<ReturnType<PluginBbSdk["threads"]["list"]>>;
 
 const hosts: ReturnType<typeof createFakePluginHost>["harness"][] = [];
 afterEach(async () => {
-  for (const host of hosts.splice(0)) {
+  await Array.fromAsync(hosts.splice(0), async (host) => {
     await host.lifecycle.dispose();
-  }
+  });
   vi.useRealTimers();
 });
 
@@ -34,22 +34,24 @@ describe("public plugin boundary", () => {
       sdk: {
         threads: {
           events: {
-            list: async (args) =>
-              args.afterSeq
-                ? []
-                : [
-                    {
-                      createdAt: 101_100,
-                      data: { delta: "é🙂", itemId: "item_a", providerThreadId: "provider_a" },
-                      id: "event_1",
-                      scope: { kind: "turn", turnId: "turn_a" },
-                      seq: 1,
-                      threadId: "thr_a",
-                      type: "item/agentMessage/delta",
-                    },
-                  ],
+            list: (args) =>
+              Promise.try(() =>
+                args.afterSeq
+                  ? []
+                  : [
+                      {
+                        createdAt: 101_100,
+                        data: { delta: "é🙂", itemId: "item_a", providerThreadId: "provider_a" },
+                        id: "event_1",
+                        scope: { kind: "turn", turnId: "turn_a" },
+                        seq: 1,
+                        threadId: "thr_a",
+                        type: "item/agentMessage/delta",
+                      },
+                    ],
+              ),
           },
-          list: async () => [],
+          list: () => Promise.try(() => []),
         },
       },
     });
@@ -100,9 +102,10 @@ describe("public plugin boundary", () => {
       pluginId: "live-output",
       sdk: {
         threads: {
-          list: async () => {
-            throw new Error("Bearer private-transcript-secret");
-          },
+          list: () =>
+            Promise.try(() => {
+              throw new Error("Bearer private-transcript-secret");
+            }),
         },
       },
     });
@@ -130,16 +133,20 @@ describe("public plugin boundary", () => {
       pluginId: "live-output",
       sdk: {
         threads: {
-          events: { list: async () => [] },
-          list: async () => {
-            if (!first) {
-              return [];
-            }
-            first = false;
-            return new Promise<ThreadListResult>((resolve) => {
-              release = resolve;
-            });
-          },
+          events: { list: () => Promise.try(() => []) },
+          list: () =>
+            Promise.try(() => {
+              if (!first) {
+                return [];
+              }
+              first = false;
+              return (() => {
+                const { promise: pendingPromise, resolve } =
+                  Promise.withResolvers<ThreadListResult>();
+                release = resolve;
+                return pendingPromise;
+              })();
+            }),
         },
       },
     });

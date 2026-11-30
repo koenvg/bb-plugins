@@ -13,10 +13,16 @@ type SendResult = Awaited<ReturnType<typeof f.host.bb.sdk.threads.send>>;
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;
-  const promise = new Promise<T>((yes, no) => {
-    resolve = yes;
-    reject = no;
-  });
+  const promise = (() => {
+    const { promise: pendingPromise, resolve: yes, reject: no } = Promise.withResolvers<T>();
+    try {
+      resolve = yes;
+      reject = no;
+    } catch (error) {
+      no(error);
+    }
+    return pendingPromise;
+  })();
   return { promise, reject, resolve };
 }
 async function setup(options: Parameters<typeof fixture>[1] = {}) {
@@ -25,45 +31,43 @@ async function setup(options: Parameters<typeof fixture>[1] = {}) {
     { limits: { responseWaitMs: 80, sdkDeadlineMs: 600, ...options.limits }, now: options.now },
   );
   f.change({ controlEnabled: true });
-  const get = vi.fn<typeof f.host.bb.sdk.threads.get>(async () =>
-    makeThreadResponse({ id: input.threadId, projectId: "proj_a" }),
+  const get = vi.fn<typeof f.host.bb.sdk.threads.get>(() =>
+    Promise.try(() => makeThreadResponse({ id: input.threadId, projectId: "proj_a" })),
   );
-  const send = vi.fn<typeof f.host.bb.sdk.threads.send>(async () => ({
-    delivery: "sent",
-    messageSequence: null,
-    ok: true,
-  }));
+  const send = vi.fn<typeof f.host.bb.sdk.threads.send>(() =>
+    Promise.try(() => ({
+      delivery: "sent",
+      messageSequence: null,
+      ok: true,
+    })),
+  );
   f.host.harness.sdk.stub("threads.get", get);
   f.host.harness.sdk.stub("threads.send", send);
   return { credential: await f.token({ scope: "bb.read bb.control" }), get, send };
 }
 async function restart(crash = false) {
   await f.restart(crash);
-  f.host.harness.sdk.stub("threads.get", async () =>
-    makeThreadResponse({ id: input.threadId, projectId: "proj_a" }),
+  f.host.harness.sdk.stub("threads.get", () =>
+    Promise.try(() => makeThreadResponse({ id: input.threadId, projectId: "proj_a" })),
   );
 }
 async function call(credential?: string, changes: object = {}) {
-  return (
-    await (
-      await f.rpc(
-        "tools/call",
-        { arguments: { ...input, ...changes }, name: "bb_send_message" },
-        credential,
-      )
-    ).json()
-  ).result;
+  const result39 = await f.rpc(
+    "tools/call",
+    { arguments: { ...input, ...changes }, name: "bb_send_message" },
+    credential,
+  );
+  const result2 = await result39.json();
+  return result2.result;
 }
 async function poll(operationId: string, credential?: string) {
-  return (
-    await (
-      await f.rpc(
-        "tools/call",
-        { arguments: { operationId }, name: "bb_get_operation" },
-        credential,
-      )
-    ).json()
-  ).result;
+  const result40 = await f.rpc(
+    "tools/call",
+    { arguments: { operationId }, name: "bb_get_operation" },
+    credential,
+  );
+  const result3 = await result40.json();
+  return result3.result;
 }
 function unavailable(reply: { structuredContent?: unknown }) {
   expect(reply).toMatchObject({
@@ -75,22 +79,29 @@ function unavailable(reply: { structuredContent?: unknown }) {
 it("sends an idle instruction once and inspects acceptance without claiming completed work", async () => {
   f = await fixture();
   f.change({ controlEnabled: true });
-  f.host.harness.sdk.stub("threads.get", async () =>
-    makeThreadResponse({ id: input.threadId, projectId: "proj_a", status: "idle" }),
+  f.host.harness.sdk.stub("threads.get", () =>
+    Promise.try(() =>
+      makeThreadResponse({ id: input.threadId, projectId: "proj_a", status: "idle" }),
+    ),
   );
-  const send = vi.fn<typeof f.host.bb.sdk.threads.send>(async () => ({
-    delivery: "sent",
-    messageSequence: null,
-    ok: true,
-  }));
+  const send = vi.fn<typeof f.host.bb.sdk.threads.send>(() =>
+    Promise.try(() => ({
+      delivery: "sent",
+      messageSequence: null,
+      ok: true,
+    })),
+  );
   f.host.harness.sdk.stub("threads.send", send);
   const credential = await f.token({ scope: "bb.read bb.control" });
-  const call = async () =>
-    (
-      await (
-        await f.rpc("tools/call", { arguments: input, name: "bb_send_message" }, credential)
-      ).json()
-    ).result;
+  const call = async () => {
+    const result41 = await f.rpc(
+      "tools/call",
+      { arguments: input, name: "bb_send_message" },
+      credential,
+    );
+    const result4 = await result41.json();
+    return result4.result;
+  };
   const reply = await call();
   expect(reply.structuredContent).toMatchObject({
     delivery: "sent",
@@ -99,11 +110,14 @@ it("sends an idle instruction once and inspects acceptance without claiming comp
     waitingOn: null,
   });
   expect(reply.structuredContent.meaning).toMatch(/not complete/);
-  expect((await call()).structuredContent).toEqual(reply.structuredContent);
+  const result5 = await call();
+  expect(result5.structuredContent).toEqual(reply.structuredContent);
   const operationId = reply.structuredContent.operationId;
-  const poll = await (
-    await f.rpc("tools/call", { arguments: { operationId }, name: "bb_get_operation" })
-  ).json();
+  const result6 = await f.rpc("tools/call", {
+    arguments: { operationId },
+    name: "bb_get_operation",
+  });
+  const poll = await result6.json();
   expect(poll.result.structuredContent).toEqual(reply.structuredContent);
   expect(send).toHaveBeenCalledTimes(1);
   expect(send.mock.calls[0][0]).toEqual({
@@ -147,10 +161,10 @@ it.each([
     expect(result.structuredContent.meaning).toMatch(/queued.*not complete/);
     expect(JSON.stringify(result)).not.toMatch(/Private|private-host|dispatch-rule/);
     await restart();
-    expect((await poll(result.structuredContent.operationId)).structuredContent).toEqual(
-      result.structuredContent,
-    );
-    expect((await call(credential)).structuredContent).toEqual(result.structuredContent);
+    const result7 = await poll(result.structuredContent.operationId);
+    expect(result7.structuredContent).toEqual(result.structuredContent);
+    const result8 = await call(credential);
+    expect(result8.structuredContent).toEqual(result.structuredContent);
     expect(send).toHaveBeenCalledTimes(1);
     expect(f.host.harness.inspection.sdk.callsTo("threads.send")).toHaveLength(0);
   },
@@ -161,7 +175,8 @@ it("uses BB auto behavior when active input is sent rather than queued", async (
   get.mockResolvedValue(
     makeThreadResponse({ id: input.threadId, projectId: "proj_a", status: "active" }),
   );
-  expect((await call(credential)).structuredContent).toMatchObject({
+  const result9 = await call(credential);
+  expect(result9.structuredContent).toMatchObject({
     delivery: "sent",
     state: "accepted",
   });
@@ -172,7 +187,8 @@ it("advertises a strict text-only write with costs and leaves pending approvals 
   const { send, credential } = await setup();
   const client = await f.client();
   try {
-    const tools = (await client.listTools()).tools;
+    const tools2 = await client.listTools();
+    const tools = tools2.tools;
     const tool =
       tools.find((t) => t.name === "bb_send_message") ?? missingValue("Expected a non-null value");
     expect(tool.annotations).toEqual({
@@ -227,7 +243,8 @@ it.each([
   { projectId: "proj_a" },
 ])("rejects invalid and privileged input before a BB call: %j", async (changes) => {
   const { send, get, credential } = await setup();
-  expect((await call(credential, changes)).isError).toBe(true);
+  const result10 = await call(credential, changes);
+  expect(result10.isError).toBe(true);
   expect(send).not.toHaveBeenCalled();
   expect(get).not.toHaveBeenCalled();
 });
@@ -236,7 +253,8 @@ it("accepts the 32 KiB UTF-8 boundary and preserves message whitespace", async (
   const { send, credential } = await setup();
   const message = " 😀".repeat(6553) + "abc";
   expect(Buffer.byteLength(message)).toBe(32768);
-  expect((await call(credential, { message })).structuredContent.state).toBe("accepted");
+  const result11 = await call(credential, { message });
+  expect(result11.structuredContent.state).toBe("accepted");
   expect(send.mock.calls[0][0].input).toEqual([{ mentions: [], text: message, type: "text" }]);
 });
 
@@ -252,51 +270,52 @@ it("concurrent duplicates share identity, normalized IDs replay, and changed tex
         r.structuredContent.operationId === operationId && r.structuredContent.state === "pending",
     ),
   ).toBe(true);
-  expect(
-    (await call(credential, { threadId: "  " + input.threadId + " " })).structuredContent
-      .operationId,
-  ).toBe(operationId);
-  expect((await call(credential, { message: input.message + " " })).content[0].text).toBe(
-    "OPERATION_CONFLICT",
+  const result12 = await call(credential, { threadId: "  " + input.threadId + " " });
+  expect(result12.structuredContent.operationId).toBe(operationId);
+  const result13 = await call(credential, { message: input.message + " " });
+  expect(result13.content[0].text).toBe("OPERATION_CONFLICT");
+  get.mockImplementation(({ threadId }) =>
+    Promise.try(() => makeThreadResponse({ id: threadId, projectId: "proj_a" })),
   );
-  get.mockImplementation(async ({ threadId }) =>
-    makeThreadResponse({ id: threadId, projectId: "proj_a" }),
-  );
-  expect((await call(credential, { threadId: "thr_other" })).content[0].text).toBe(
-    "OPERATION_CONFLICT",
-  );
+  const result14 = await call(credential, { threadId: "thr_other" });
+  expect(result14.content[0].text).toBe("OPERATION_CONFLICT");
   work.resolve({ delivery: "sent", messageSequence: null, ok: true });
-  await expect.poll(async () => (await poll(operationId)).structuredContent.state).toBe("accepted");
+  await expect
+    .poll(async () => {
+      const result15 = await poll(operationId);
+      return result15.structuredContent.state;
+    })
+    .toBe("accepted");
   expect(send).toHaveBeenCalledTimes(1);
 });
 
 it("the same key has separate start and send identities", async () => {
   const { get, send, credential } = await setup();
-  f.host.harness.sdk.stub("projects.defaultExecutionOptions", async () => ({
-    model: "fixture",
-    permissionMode: "auto",
-    providerId: "fixture",
-    reasoningLevel: "medium",
-    serviceTier: "default",
-  }));
-  f.host.harness.sdk.stub("threads.spawn", async () =>
-    makeThreadResponse({ id: "thr_started", projectId: "proj_a" }),
+  f.host.harness.sdk.stub("projects.defaultExecutionOptions", () =>
+    Promise.try(() => ({
+      model: "fixture",
+      permissionMode: "auto",
+      providerId: "fixture",
+      reasoningLevel: "medium",
+      serviceTier: "default",
+    })),
   );
-  get.mockImplementation(async ({ threadId }) =>
-    makeThreadResponse({ id: threadId, projectId: "proj_a" }),
+  f.host.harness.sdk.stub("threads.spawn", () =>
+    Promise.try(() => makeThreadResponse({ id: "thr_started", projectId: "proj_a" })),
   );
-  const start = (
-    await (
-      await f.rpc(
-        "tools/call",
-        {
-          arguments: { operationKey: input.operationKey, projectId: "proj_a", prompt: "Fixture" },
-          name: "bb_start_thread",
-        },
-        credential,
-      )
-    ).json()
-  ).result;
+  get.mockImplementation(({ threadId }) =>
+    Promise.try(() => makeThreadResponse({ id: threadId, projectId: "proj_a" })),
+  );
+  const result42 = await f.rpc(
+    "tools/call",
+    {
+      arguments: { operationKey: input.operationKey, projectId: "proj_a", prompt: "Fixture" },
+      name: "bb_start_thread",
+    },
+    credential,
+  );
+  const result16 = await result42.json();
+  const start = result16.result;
   const message = await call(credential);
   expect(message.structuredContent.operationId).not.toBe(start.structuredContent.operationId);
   expect(start.structuredContent).not.toHaveProperty("delivery");
@@ -313,7 +332,8 @@ it.each(["bb.read", "bb.control", ""])(
       await f.token({ scope }),
     );
     if (scope === "bb.read") {
-      unavailable((await response.json()).result);
+      const result43 = await response.json();
+      unavailable(result43.result);
     } else {
       expect(response.status).toBe(403);
     }
@@ -333,7 +353,8 @@ it.each([{ controlEnabled: false }, { remoteEnabled: false }, { owner: "other" }
       credential,
     );
     if (change.controlEnabled === false) {
-      unavailable((await response.json()).result);
+      const result44 = await response.json();
+      unavailable(result44.result);
     } else {
       expect(response.status).toBe(change.remoteEnabled === false ? 503 : 401);
     }
@@ -369,27 +390,29 @@ it.each(["remote", "control", "owner", "expiry", "move"])(
   async (kind) => {
     const { get, send, credential } = await setup();
     let reads = 0;
-    get.mockImplementation(async () => {
-      reads += 1;
-      if (reads === 2) {
-        if (kind === "remote") {
-          f.change({ remoteEnabled: false });
+    get.mockImplementation(() =>
+      Promise.try(() => {
+        reads += 1;
+        if (reads === 2) {
+          if (kind === "remote") {
+            f.change({ remoteEnabled: false });
+          }
+          if (kind === "control") {
+            f.change({ controlEnabled: false });
+          }
+          if (kind === "owner") {
+            f.change({ owner: "other" });
+          }
+          if (kind === "expiry") {
+            vi.spyOn(Date, "now").mockReturnValue(Date.now() + 600000);
+          }
         }
-        if (kind === "control") {
-          f.change({ controlEnabled: false });
-        }
-        if (kind === "owner") {
-          f.change({ owner: "other" });
-        }
-        if (kind === "expiry") {
-          vi.spyOn(Date, "now").mockReturnValue(Date.now() + 600000);
-        }
-      }
-      return makeThreadResponse({
-        id: input.threadId,
-        projectId: reads >= 2 && kind === "move" ? "proj_elsewhere" : "proj_a",
-      });
-    });
+        return makeThreadResponse({
+          id: input.threadId,
+          projectId: reads >= 2 && kind === "move" ? "proj_elsewhere" : "proj_a",
+        });
+      }),
+    );
     try {
       unavailable(await call(credential));
     } finally {
@@ -446,7 +469,8 @@ it.each(["BB rejection", "connection loss", "uncertain dispatch"])(
     });
     expect(result.structuredContent.meaning).toMatch(/Inspect BB/);
     expect(JSON.stringify(result)).not.toMatch(/private message/);
-    expect((await call(credential)).structuredContent).toEqual(result.structuredContent);
+    const result17 = await call(credential);
+    expect(result17.structuredContent).toEqual(result.structuredContent);
     expect(send).toHaveBeenCalledTimes(1);
   },
 );
@@ -458,10 +482,21 @@ it("a pending send hits its deadline, remains inspectable, and can record a late
   const result = await call(credential);
   expect(result.structuredContent.state).toBe("pending");
   const operationId = result.structuredContent.operationId;
-  await expect.poll(async () => (await poll(operationId)).structuredContent.state).toBe("unknown");
-  expect((await call(credential)).structuredContent.state).toBe("unknown");
+  await expect
+    .poll(async () => {
+      const result18 = await poll(operationId);
+      return result18.structuredContent.state;
+    })
+    .toBe("unknown");
+  const result19 = await call(credential);
+  expect(result19.structuredContent.state).toBe("unknown");
   work.resolve({ delivery: "sent", messageSequence: null, ok: true });
-  await expect.poll(async () => (await poll(operationId)).structuredContent.delivery).toBe("sent");
+  await expect
+    .poll(async () => {
+      const result20 = await poll(operationId);
+      return result20.structuredContent.delivery;
+    })
+    .toBe("sent");
   expect(send).toHaveBeenCalledTimes(1);
 });
 
@@ -475,11 +510,22 @@ it.each([false, true])(
     expect(result.structuredContent.state).toBe("pending");
     await restart(crash);
     const operationId = result.structuredContent.operationId;
-    expect((await poll(operationId)).structuredContent.state).toBe("unknown");
-    expect((await call(credential)).structuredContent.state).toBe("unknown");
+    const result21 = await poll(operationId);
+    expect(result21.structuredContent.state).toBe("unknown");
+    const result22 = await call(credential);
+    expect(result22.structuredContent.state).toBe("unknown");
     work.resolve({ delivery: "sent", messageSequence: null, ok: true });
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect((await poll(operationId)).structuredContent.state).toBe("unknown");
+    await (() => {
+      const { promise: pendingPromise2, resolve, reject: fail2 } = Promise.withResolvers();
+      try {
+        setTimeout(resolve, 20);
+      } catch (error) {
+        fail2(error);
+      }
+      return pendingPromise2;
+    })();
+    const result23 = await poll(operationId);
+    expect(result23.structuredContent.state).toBe("unknown");
     expect(send).toHaveBeenCalledTimes(1);
     expect(f.host.harness.inspection.sdk.callsTo("threads.send")).toHaveLength(0);
   },
@@ -495,10 +541,17 @@ it("a reload during pre-dispatch membership cannot submit from the old generatio
   expect(result.structuredContent.state).toBe("pending");
   await restart(true);
   ready.resolve(makeThreadResponse({ id: input.threadId, projectId: "proj_a" }));
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  expect((await poll(result.structuredContent.operationId)).structuredContent.state).toBe(
-    "unknown",
-  );
+  await (() => {
+    const { promise: pendingPromise3, resolve, reject: fail3 } = Promise.withResolvers();
+    try {
+      setTimeout(resolve, 20);
+    } catch (error) {
+      fail3(error);
+    }
+    return pendingPromise3;
+  })();
+  const result24 = await poll(result.structuredContent.operationId);
+  expect(result24.structuredContent.state).toBe("unknown");
   expect(send).not.toHaveBeenCalled();
 });
 
@@ -516,7 +569,8 @@ it("a failed pre-dispatch membership read is confirmed failed, not retried", asy
     state: "failed",
   });
   expect(result.structuredContent.meaning).toMatch(/No message was dispatched/);
-  expect((await call(credential)).structuredContent.state).toBe("failed");
+  const result25 = await call(credential);
+  expect(result25.structuredContent.state).toBe("failed");
   expect(send).not.toHaveBeenCalled();
 });
 
@@ -526,12 +580,13 @@ it("unresolved send keys remain protected at capacity and after one year/restart
   send.mockRejectedValue(new Error("Unknown"));
   const result = await call(credential);
   now += 365 * 24 * 60 * 60 * 1000;
-  expect((await call(credential)).structuredContent.operationId).toBe(
-    result.structuredContent.operationId,
-  );
-  expect((await call(credential, { operationKey: "new-key" })).content[0].text).toBe("LEDGER_FULL");
+  const result26 = await call(credential);
+  expect(result26.structuredContent.operationId).toBe(result.structuredContent.operationId);
+  const result27 = await call(credential, { operationKey: "new-key" });
+  expect(result27.content[0].text).toBe("LEDGER_FULL");
   await restart();
-  expect((await call(credential)).structuredContent.state).toBe("unknown");
+  const result28 = await call(credential);
+  expect(result28.structuredContent.state).toBe("unknown");
   expect(f.host.harness.inspection.sdk.callsTo("threads.send")).toHaveLength(0);
 });
 
@@ -570,20 +625,37 @@ it.each([false, true])(
       .toBe(dispatched ? 1 : 2);
     controller.abort();
     await request;
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await (() => {
+      const { promise: pendingPromise4, resolve, reject: fail4 } = Promise.withResolvers();
+      try {
+        setTimeout(resolve, 20);
+      } catch (error) {
+        fail4(error);
+      }
+      return pendingPromise4;
+    })();
     const replay = await call(credential);
     expect(replay.structuredContent.state).toBe(dispatched ? "unknown" : "failed");
     if (dispatched) {
       work.resolve({ delivery: "sent", messageSequence: null, ok: true });
       await expect
-        .poll(
-          async () => (await poll(replay.structuredContent.operationId)).structuredContent.state,
-        )
+        .poll(async () => {
+          const result29 = await poll(replay.structuredContent.operationId);
+          return result29.structuredContent.state;
+        })
         .toBe("accepted");
       expect(send).toHaveBeenCalledTimes(1);
     } else {
       ready.resolve(makeThreadResponse({ id: input.threadId, projectId: "proj_a" }));
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await (() => {
+        const { promise: pendingPromise5, resolve, reject: fail5 } = Promise.withResolvers();
+        try {
+          setTimeout(resolve, 20);
+        } catch (error) {
+          fail5(error);
+        }
+        return pendingPromise5;
+      })();
       expect(send).not.toHaveBeenCalled();
     }
     expect(f.host.harness.inspection.sdk.callsTo("threads.stop")).toHaveLength(0);
@@ -594,10 +666,10 @@ it("a lost accepted reply stays inspectable after restart with no second send", 
   const { send, credential } = await setup();
   const discarded = await call(credential);
   await restart();
-  expect((await call(credential)).structuredContent).toEqual(discarded.structuredContent);
-  expect((await poll(discarded.structuredContent.operationId)).structuredContent).toEqual(
-    discarded.structuredContent,
-  );
+  const result30 = await call(credential);
+  expect(result30.structuredContent).toEqual(discarded.structuredContent);
+  const result31 = await poll(discarded.structuredContent.operationId);
+  expect(result31.structuredContent).toEqual(discarded.structuredContent);
   expect(send).toHaveBeenCalledTimes(1);
   expect(f.host.harness.inspection.sdk.callsTo("threads.send")).toHaveLength(0);
 });
@@ -607,24 +679,25 @@ it("completed send keys remain protected for the full 24-hour window", async () 
   const { send, credential } = await setup({ limits: { capacity: 1 }, now: () => now });
   const result = await call(credential);
   now += 24 * 60 * 60 * 1000;
-  expect((await call(credential)).structuredContent.operationId).toBe(
-    result.structuredContent.operationId,
-  );
-  expect((await call(credential, { operationKey: "new" })).content[0].text).toBe("LEDGER_FULL");
+  const result32 = await call(credential);
+  expect(result32.structuredContent.operationId).toBe(result.structuredContent.operationId);
+  const result33 = await call(credential, { operationKey: "new" });
+  expect(result33.content[0].text).toBe("LEDGER_FULL");
   now += 1;
-  expect((await call(credential)).structuredContent.operationId).not.toBe(
-    result.structuredContent.operationId,
-  );
+  const result34 = await call(credential);
+  expect(result34.structuredContent.operationId).not.toBe(result.structuredContent.operationId);
   expect(send).toHaveBeenCalledTimes(2);
 });
 
 it("current membership is checked after an awaited cached read and an owner cannot inspect another owner", async () => {
   const { get, send, credential } = await setup();
   const result = await call(credential);
-  get.mockImplementation(async () => {
-    f.change({ remoteEnabled: false });
-    return makeThreadResponse({ id: input.threadId, projectId: "proj_a" });
-  });
+  get.mockImplementation(() =>
+    Promise.try(() => {
+      f.change({ remoteEnabled: false });
+      return makeThreadResponse({ id: input.threadId, projectId: "proj_a" });
+    }),
+  );
   unavailable(await poll(result.structuredContent.operationId));
   f.change({ owner: "other", remoteEnabled: true });
   unavailable(await poll(result.structuredContent.operationId));
@@ -637,7 +710,15 @@ it("returns a pending operation within the production budget after a slow initia
   let reads = 0;
   f.host.harness.sdk.stub("threads.get", async () => {
     if ((reads += 1) === 1) {
-      await new Promise((resolve) => setTimeout(resolve, 2300));
+      await (() => {
+        const { promise: pendingPromise6, resolve, reject: fail6 } = Promise.withResolvers();
+        try {
+          setTimeout(resolve, 2300);
+        } catch (error) {
+          fail6(error);
+        }
+        return pendingPromise6;
+      })();
     }
     return makeThreadResponse({ id: input.threadId, projectId: "proj_a" });
   });
@@ -654,7 +735,8 @@ it("returns a pending operation within the production budget after a slow initia
   const elapsed = Date.now() - started;
   expect(response.status).toBe(200);
   expect(elapsed).toBeLessThan(4000);
-  const result = (await response.json()).result;
+  const result35 = await response.json();
+  const result = result35.result;
   expect(result.structuredContent).toMatchObject({
     code: null,
     state: "pending",
@@ -662,11 +744,18 @@ it("returns a pending operation within the production budget after a slow initia
   });
   const operationId = result.structuredContent.operationId;
   expect(operationId).toEqual(expect.any(String));
-  expect((await poll(operationId)).structuredContent.state).toBe("pending");
+  const result36 = await poll(operationId);
+  expect(result36.structuredContent.state).toBe("pending");
   expect(JSON.stringify(f.logs)).not.toContain("DEADLINE");
   expect(send).toHaveBeenCalledTimes(1);
   work.resolve({ delivery: "sent", messageSequence: null, ok: true });
-  await expect.poll(async () => (await poll(operationId)).structuredContent.state).toBe("accepted");
-  expect((await call(credential)).structuredContent.operationId).toBe(operationId);
+  await expect
+    .poll(async () => {
+      const result37 = await poll(operationId);
+      return result37.structuredContent.state;
+    })
+    .toBe("accepted");
+  const result38 = await call(credential);
+  expect(result38.structuredContent.operationId).toBe(operationId);
   expect(send).toHaveBeenCalledTimes(1);
 }, 10000);

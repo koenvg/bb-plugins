@@ -5,7 +5,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": ["ES2022", "ES2024.Promise", "ESNext.Array", "ESNext.Promise", "DOM", "DOM.Iterable"],
     "types": ["node"],
     "noEmit": true,
     "skipLibCheck": false

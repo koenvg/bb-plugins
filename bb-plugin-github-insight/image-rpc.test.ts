@@ -24,10 +24,7 @@ function head(sha = headSha) {
   };
 }
 function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
+  const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
 }
 async function fixture(status = "renamed", moving = false, path = "new.png") {
@@ -245,7 +242,7 @@ describe("PR image RPC", () => {
       hostId: "host-1",
       mergeBaseSha,
     });
-    for (const side of ["before", "after"]) {
+    await Array.fromAsync(["before", "after"], async (side) => {
       expect(
         await harness.behavior.callRpc("getPrImage", {
           expectedBasisKey: imageBasisKey(requireFixtureValue(review.imageBasis)),
@@ -254,7 +251,7 @@ describe("PR image RPC", () => {
           threadId: "thr_1",
         }),
       ).toEqual({ content: "iVBORw0KGgoAAAAA", kind: "ready", mime: "image/png", sizeBytes: 12 });
-    }
+    });
     expect(
       harness.experimental_hostRpcCalls
         .filter(({ method }) => method === "readPrImage")
@@ -289,19 +286,22 @@ describe("PR image RPC", () => {
   });
   it("rejects unlisted paths and stale basis", async () => {
     const { harness, review } = await fixture();
-    for (const [path, key] of [
-      ["other.png", imageBasisKey(requireFixtureValue(review.imageBasis))],
-      ["new.png", "old-basis"],
-    ]) {
-      expect(
-        await harness.behavior.callRpc("getPrImage", {
-          expectedBasisKey: key,
-          path,
-          side: "after",
-          threadId: "thr_1",
-        }),
-      ).toMatchObject({ code: "stale", kind: "error" });
-    }
+    await Array.fromAsync(
+      [
+        ["other.png", imageBasisKey(requireFixtureValue(review.imageBasis))],
+        ["new.png", "old-basis"],
+      ],
+      async ([path, key]) => {
+        expect(
+          await harness.behavior.callRpc("getPrImage", {
+            expectedBasisKey: key,
+            path,
+            side: "after",
+            threadId: "thr_1",
+          }),
+        ).toMatchObject({ code: "stale", kind: "error" });
+      },
+    );
   });
   it("retries file pagination when the PR head moves", async () => {
     const { harness, review } = await fixture("renamed", true);

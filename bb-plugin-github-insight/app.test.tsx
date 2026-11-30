@@ -263,7 +263,8 @@ describe("PR tab", () => {
   it("shows a pending code owner team with its labels", async () => {
     const slot = renderTab(insight);
 
-    const row = requireFixtureValue((await slot.findByText("ai-governance (team)")).closest("li"));
+    const byText = await slot.findByText("ai-governance (team)");
+    const row = requireFixtureValue(byText.closest("li"));
     expect(within(row).getByText("Pending")).toBeTruthy();
     expect(within(row).getByText("code owner")).toBeTruthy();
   });
@@ -271,7 +272,8 @@ describe("PR tab", () => {
   it("shows an approved user without the code owner label", async () => {
     const slot = renderTab(insight);
 
-    const row = requireFixtureValue((await slot.findByText("alice")).closest("li"));
+    const byText2 = await slot.findByText("alice");
+    const row = requireFixtureValue(byText2.closest("li"));
     expect(within(row).getByText("Approved")).toBeTruthy();
     expect(within(row).queryByText("code owner")).toBeNull();
   });
@@ -299,9 +301,8 @@ describe("PR tab", () => {
       ok({ ...emptyInsight, checks: [check("UI Review", "waiting"), check("lint", "passed")] }),
     );
 
-    const row = requireFixtureValue(
-      (await slot.findByRole("link", { name: "UI Review" })).closest("li"),
-    );
+    const byRole = await slot.findByRole("link", { name: "UI Review" });
+    const row = requireFixtureValue(byRole.closest("li"));
     expect(slot.getAllByTestId("check-group-heading").map((h) => h.textContent)).toEqual([
       "1 waiting",
       "1 passed",
@@ -321,9 +322,8 @@ describe("PR tab", () => {
   it("collapses passed and skipped checks until the user expands them", async () => {
     const slot = renderTab(insight);
 
-    const collapsed = requireFixtureValue(
-      (await slot.findByText("2 passed, 1 skipped")).closest("details"),
-    );
+    const byText3 = await slot.findByText("2 passed, 1 skipped");
+    const collapsed = requireFixtureValue(byText3.closest("details"));
     expect(collapsed.open).toBe(false);
 
     fireEvent.click(within(collapsed).getByText("2 passed, 1 skipped"));
@@ -335,9 +335,8 @@ describe("PR tab", () => {
     const slot = renderTab(insight);
     fireEvent.click(await slot.findByRole("button", { name: /1 check failed/ }));
 
-    const row = requireFixtureValue(
-      (await slot.findByRole("link", { name: "a11y-test" })).closest("li"),
-    );
+    const byRole2 = await slot.findByRole("link", { name: "a11y-test" });
+    const row = requireFixtureValue(byRole2.closest("li"));
     expect(within(row).getByText(".github:4092")).toBeTruthy();
     expect(within(row).queryByTestId("check-reason")).toBeNull();
     expect(within(row).getAllByText(/Process completed with exit code 1\./)).toHaveLength(1);
@@ -346,7 +345,8 @@ describe("PR tab", () => {
   it("keeps the link of a cancelled check without reason text", async () => {
     const slot = renderTab(insight);
 
-    const row = requireFixtureValue((await slot.findByRole("link", { name: "e2e" })).closest("li"));
+    const byRole3 = await slot.findByRole("link", { name: "e2e" });
+    const row = requireFixtureValue(byRole3.closest("li"));
     expect(within(row).queryByTestId("check-reason")).toBeNull();
   });
 
@@ -412,19 +412,26 @@ describe("PR tab", () => {
 
   it("shows progress during a manual refresh and then the new data", async () => {
     let finish: (result: InsightResult) => void = () => {};
-    const slot = renderTab(insight, () => new Promise((resolve) => (finish = resolve)));
+    const slot = renderTab(insight, () => {
+      const { promise: pendingPromise, resolve } =
+        Promise.withResolvers<Parameters<NonNullable<typeof finish>>[0]>();
+      finish = resolve;
+      return pendingPromise;
+    });
 
     fireEvent.click(await slot.findByRole("button", { name: "Refresh" }));
 
     const busy = await slot.findByRole("button", { name: "Refreshing…" });
     expect(busy).toHaveProperty("disabled", true);
-    await act(async () => finish(ok({ ...emptyInsight, pr: { ...pr, state: "merged" } })));
+    await act(() =>
+      Promise.try(() => finish(ok({ ...emptyInsight, pr: { ...pr, state: "merged" } }))),
+    );
     await slot.findByText("Pull request merged");
     expect(slot.getByRole("button", { name: "Refresh" })).toHaveProperty("disabled", false);
   });
 
   it("does not show another thread's refresh as in progress", async () => {
-    const slot = renderTab(insight, () => new Promise<InsightResult>(() => {}));
+    const slot = renderTab(insight, () => Promise.withResolvers<InsightResult>().promise);
     fireEvent.click(await slot.findByRole("button", { name: "Refresh" }));
     await slot.findByRole("button", { name: "Refreshing…" });
 
@@ -576,10 +583,12 @@ describe("PR tab merge", () => {
 
     const dialog = await openMergeDialog(slot);
     const confirm = within(dialog).getByRole("button", { name: "Squash and merge" });
-    await act(async () => {
-      fireEvent.click(confirm);
-      fireEvent.click(confirm);
-    });
+    await act(() =>
+      Promise.try(() => {
+        fireEvent.click(confirm);
+        fireEvent.click(confirm);
+      }),
+    );
 
     expect(mergeCalls(slot)).toEqual([
       expect.objectContaining({
@@ -591,7 +600,12 @@ describe("PR tab merge", () => {
   it("disables the button while the merge runs", async () => {
     let finish: (result: ActionResult) => void = () => {};
     const slot = renderMergeTab({
-      runPrAction: () => new Promise((resolve) => (finish = resolve)),
+      runPrAction: () => {
+        const { promise: pendingPromise2, resolve } =
+          Promise.withResolvers<Parameters<NonNullable<typeof finish>>[0]>();
+        finish = resolve;
+        return pendingPromise2;
+      },
     });
 
     const dialog = await openMergeDialog(slot);
@@ -600,7 +614,7 @@ describe("PR tab merge", () => {
     const busy = await slot.findByRole("button", { name: "Merging…" });
     expect(busy).toHaveProperty("disabled", true);
     fireEvent.click(busy);
-    await act(async () => finish({ kind: "ok" }));
+    await act(() => Promise.try(() => finish({ kind: "ok" })));
     expect(mergeCalls(slot)).toHaveLength(1);
   });
 
@@ -610,7 +624,8 @@ describe("PR tab merge", () => {
     const dialog = await openMergeDialog(slot);
     fireEvent.click(within(dialog).getByRole("button", { name: "Squash and merge" }));
 
-    expect((await slot.findByRole("alert")).textContent).toBe(rejectedMerge.message);
+    const byRole4 = await slot.findByRole("alert");
+    expect(byRole4.textContent).toBe(rejectedMerge.message);
     expect(slot.getByRole("button", { name: "Squash and merge" })).toHaveProperty(
       "disabled",
       false,
@@ -649,10 +664,12 @@ describe("PR tab enqueue", () => {
     const slot = renderMergeTab({ result: () => enqueueInsight });
 
     const enqueue = await slot.findByRole("button", { name: "Enqueue" });
-    await act(async () => {
-      fireEvent.click(enqueue);
-      fireEvent.click(enqueue);
-    });
+    await act(() =>
+      Promise.try(() => {
+        fireEvent.click(enqueue);
+        fireEvent.click(enqueue);
+      }),
+    );
 
     expect(slot.queryByRole("alertdialog")).toBeNull();
     expect(mergeCalls(slot)).toEqual([
@@ -666,7 +683,12 @@ describe("PR tab enqueue", () => {
     let finish: (result: ActionResult) => void = () => {};
     const slot = renderMergeTab({
       result: () => enqueueInsight,
-      runPrAction: () => new Promise((resolve) => (finish = resolve)),
+      runPrAction: () => {
+        const { promise: pendingPromise3, resolve } =
+          Promise.withResolvers<Parameters<NonNullable<typeof finish>>[0]>();
+        finish = resolve;
+        return pendingPromise3;
+      },
     });
 
     fireEvent.click(await slot.findByRole("button", { name: "Enqueue" }));
@@ -675,7 +697,7 @@ describe("PR tab enqueue", () => {
       "disabled",
       true,
     );
-    await act(async () => finish({ kind: "ok" }));
+    await act(() => Promise.try(() => finish({ kind: "ok" })));
   });
 
   it("shows the GitHub error and gives the button back when the enqueue fails", async () => {
@@ -687,7 +709,8 @@ describe("PR tab enqueue", () => {
 
     fireEvent.click(await slot.findByRole("button", { name: "Enqueue" }));
 
-    expect((await slot.findByRole("alert")).textContent).toBe(message);
+    const byRole5 = await slot.findByRole("alert");
+    expect(byRole5.textContent).toBe(message);
     expect(slot.getByRole("button", { name: "Enqueue" })).toHaveProperty("disabled", false);
   });
 
@@ -913,9 +936,8 @@ describe("Composer banner", () => {
   it("keeps showing the last good data when the last refresh failed", async () => {
     const slot = renderBanner(ok(blocked, "rate limited"));
 
-    expect((await slot.findByRole("button", { name: /Open/ })).textContent).toContain(
-      "2 checks failed",
-    );
+    const byRole6 = await slot.findByRole("button", { name: /Open/ });
+    expect(byRole6.textContent).toContain("2 checks failed");
   });
 
   it("updates when the server says this thread's insight changed", async () => {
@@ -957,10 +979,11 @@ describe("Composer banner merge action", () => {
       };
       contexts.nodes = [cancelled];
       const github = {
-        fetchCheckRunDetails: async () => ({ data: { nodes: [] } }),
-        fetchOverviewPage: async () => page,
+        fetchCheckRunDetails: () => Promise.try(() => ({ data: { nodes: [] } })),
+        fetchOverviewPage: () => Promise.try(() => page),
       };
-      let current = ok((await collectInsight(github)).insight);
+      const result2 = await collectInsight(github);
+      let current = ok(result2.insight);
       const slot = renderBanner(() => current);
 
       const blocked = await slot.findByRole("button", { name: /1 check cancelled/ });
@@ -978,14 +1001,12 @@ describe("Composer banner merge action", () => {
           id: "newer-ci",
         },
       ];
-      current = ok((await collectInsight(github)).insight);
+      const result3 = await collectInsight(github);
+      current = ok(result3.insight);
       await slot.behavior.emitRealtime("insight.updated", { threadIds: ["thr_1"] });
 
-      expect(
-        (await slot.findByRole("button", { name: new RegExp(readyText) })).getAttribute(
-          "aria-label",
-        ),
-      ).toBe(`Open: ${readyText}`);
+      const byRole7 = await slot.findByRole("button", { name: new RegExp(readyText) });
+      expect(byRole7.getAttribute("aria-label")).toBe(`Open: ${readyText}`);
       expect(slot.getByRole("button", { name: actionText })).toHaveProperty("disabled", false);
       expect(slot.container.querySelector(".text-success")).not.toBeNull();
       expect(slot.queryByText(/cancelled/)).toBeNull();
@@ -1020,10 +1041,12 @@ describe("Composer banner merge action", () => {
     const dialog = await slot.findByRole("alertdialog");
     expect(bannerMergeCalls(slot)).toEqual([]);
     const confirm = within(dialog).getByRole("button", { name: "Squash and merge" });
-    await act(async () => {
-      fireEvent.click(confirm);
-      fireEvent.click(confirm);
-    });
+    await act(() =>
+      Promise.try(() => {
+        fireEvent.click(confirm);
+        fireEvent.click(confirm);
+      }),
+    );
 
     expect(bannerMergeCalls(slot)).toEqual([
       expect.objectContaining({
@@ -1070,7 +1093,8 @@ describe("Composer banner merge action", () => {
   it("shows the blockers and no merge button for a PR with blockers", async () => {
     const slot = renderBanner(blockedInsight);
 
-    expect((await slot.findByRole("button")).textContent).toContain("2 checks failed");
+    const byRole8 = await slot.findByRole("button");
+    expect(byRole8.textContent).toContain("2 checks failed");
     expect(slot.queryByRole("button", { name: /merge|enqueue/i })).toBeNull();
   });
 
@@ -1100,7 +1124,16 @@ describe("Composer banner merge action", () => {
   });
 });
 
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+const settle = () =>
+  act(() => {
+    const { promise: pendingPromise4, resolve, reject: fail4 } = Promise.withResolvers();
+    try {
+      setTimeout(resolve, 20);
+    } catch (error) {
+      fail4(error);
+    }
+    return pendingPromise4;
+  });
 
 describe("palette command availability", () => {
   const listed = (threadId: string) =>
@@ -1161,13 +1194,17 @@ describe("palette command availability", () => {
     let loads = 0;
     const slot = renderBannerFor("thr_stale", () =>
       (loads += 1) - 1 === 0
-        ? new Promise<InsightResult>((resolve) => (finishFirst = resolve))
+        ? (() => {
+            const { promise: pendingPromise5, resolve } = Promise.withResolvers<InsightResult>();
+            finishFirst = resolve;
+            return pendingPromise5;
+          })()
         : ok(emptyInsight),
     );
     await slot.behavior.emitRealtime("insight.updated", { threadIds: ["thr_stale"] });
     await settle();
 
-    await act(async () => finishFirst(readyBanner));
+    await act(() => Promise.try(() => finishFirst(readyBanner)));
     await settle();
 
     expect(listed("thr_stale")).not.toContain("merge-pr");
@@ -1178,13 +1215,20 @@ describe("palette command availability", () => {
 describe("PR tab palette commands", () => {
   it("refreshes with progress, the same as the refresh button", async () => {
     let finish: (result: InsightResult) => void = () => {};
-    const slot = renderTab(insight, () => new Promise((resolve) => (finish = resolve)));
+    const slot = renderTab(insight, () => {
+      const { promise: pendingPromise6, resolve } =
+        Promise.withResolvers<Parameters<NonNullable<typeof finish>>[0]>();
+      finish = resolve;
+      return pendingPromise6;
+    });
     await slot.findByText("#25337");
 
-    await act(async () => postIntent("thr_1", "overview", "refresh"));
+    await act(() => Promise.try(() => postIntent("thr_1", "overview", "refresh")));
 
     expect(await slot.findByRole("button", { name: "Refreshing…" })).toBeTruthy();
-    await act(async () => finish(ok({ ...emptyInsight, pr: { ...pr, state: "merged" } })));
+    await act(() =>
+      Promise.try(() => finish(ok({ ...emptyInsight, pr: { ...pr, state: "merged" } }))),
+    );
     await slot.findByText("Pull request merged");
   });
 

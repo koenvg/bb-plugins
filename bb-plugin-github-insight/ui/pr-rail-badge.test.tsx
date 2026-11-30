@@ -66,9 +66,8 @@ describe("Pull Requests rail badge", () => {
     await vi.waitFor(() => expect(slot.inspection.rpcCalls).toHaveLength(1));
 
     const item = addRailItem();
-    expect((await within(item).findByTestId("rail-review-count")).textContent).toBe(
-      "1 pull request needs review",
-    );
+    const byTestId = await within(item).findByTestId("rail-review-count");
+    expect(byTestId.textContent).toBe("1 pull request needs review");
   });
 
   it("moves to a replaced rail item", async () => {

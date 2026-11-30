@@ -1,6 +1,7 @@
 // Deterministic scheduling simulation, not a CPU or production-latency benchmark.
 // bun build benchmark.mjs --target node --outfile /tmp/live-output-benchmark.mjs
 // node --expose-gc /tmp/live-output-benchmark.mjs <idle|active>
+import { setImmediate as flush } from "node:timers/promises";
 import { OutputCollector } from "./collector.ts";
 
 const [mode = "active"] = process.argv.slice(2);
@@ -49,50 +50,52 @@ const verified = new Set();
 let measuring = false;
 const api = {
   events: {
-    list: async ({ threadId, afterSeq, beforeSeq, order, limit }) => {
-      counters.events += 1;
-      if (threadId.startsWith("idle_")) {
-        counters.idleEvents += 1;
-        if (measuring) {
-          verified.add(threadId);
+    list: ({ threadId, afterSeq, beforeSeq, order, limit }) =>
+      Promise.try(() => {
+        counters.events += 1;
+        if (threadId.startsWith("idle_")) {
+          counters.idleEvents += 1;
+          if (measuring) {
+            verified.add(threadId);
+          }
         }
-      }
-      const source = events.get(threadId);
-      if (!source) {
+        const source = events.get(threadId);
+        if (!source) {
+          counters.errors += 1;
+          throw new Error("Unknown fixture events");
+        }
+        const page = source.filter(
+          (event) =>
+            (afterSeq === undefined || event.seq > Number(afterSeq)) &&
+            (beforeSeq === undefined || event.seq < Number(beforeSeq)),
+        );
+        if (order === "desc") {
+          page.reverse();
+        }
+        const result = page.slice(0, Number(limit));
+        for (const event of result) {
+          returned.add(`${threadId}:${event.seq}`);
+          progress.set(threadId, Math.max(progress.get(threadId) ?? 0, event.seq));
+        }
+        return result;
+      }),
+  },
+  get: ({ threadId }) =>
+    Promise.try(() => {
+      counters.identity += 1;
+      const row = rows.find((entry) => entry.id === threadId);
+      if (!row) {
         counters.errors += 1;
-        throw new Error("Unknown fixture events");
+        throw new Error("Unknown fixture identity");
       }
-      const page = source.filter(
-        (event) =>
-          (afterSeq === undefined || event.seq > Number(afterSeq)) &&
-          (beforeSeq === undefined || event.seq < Number(beforeSeq)),
-      );
-      if (order === "desc") {
-        page.reverse();
-      }
-      const result = page.slice(0, Number(limit));
-      for (const event of result) {
-        returned.add(`${threadId}:${event.seq}`);
-        progress.set(threadId, Math.max(progress.get(threadId) ?? 0, event.seq));
-      }
-      return result;
-    },
-  },
-  get: async ({ threadId }) => {
-    counters.identity += 1;
-    const row = rows.find((entry) => entry.id === threadId);
-    if (!row) {
-      counters.errors += 1;
-      throw new Error("Unknown fixture identity");
-    }
-    return row;
-  },
-  list: async ({ archived, offset, limit }) => {
-    counters.discovery += 1;
-    return archived ? [] : rows.slice(offset, offset + limit);
-  },
+      return row;
+    }),
+  list: ({ archived, offset, limit }) =>
+    Promise.try(() => {
+      counters.discovery += 1;
+      return archived ? [] : rows.slice(offset, offset + limit);
+    }),
 };
-const flush = () => new Promise(setImmediate);
 const advance = async () => {
   now += 1000;
   tick?.();
@@ -105,16 +108,16 @@ const control = new AbortController();
 try {
   void collector.run(control.signal);
   await flush();
-  for (let i = 0; i < 4; i += 1) {
+  await Array.fromAsync(Array.from({ length: 4 }), async () => {
     await advance();
-  }
+  });
   for (const row of rows) {
     collector.observe(row, 1);
     counters.hints += 1;
   }
-  for (let i = 0; i < 90; i += 1) {
+  await Array.fromAsync(Array.from({ length: 90 }), async () => {
     await advance();
-  }
+  });
   const before = { ...counters };
   measuring = true;
   let maxSequenceLag = 0;
@@ -124,7 +127,8 @@ try {
   let missedHintCountedAt = null;
   const measuredSeconds = 1200;
   const started = now;
-  for (let second = 1; second <= measuredSeconds; second += 1) {
+  const seconds = Array.from({ length: measuredSeconds }, (_, index) => index + 1);
+  await Array.fromAsync(seconds, async (second) => {
     for (const row of streams) {
       // UTF-8 is six bytes; counts and freshness do not use smoothed rates.
       events.get(row.id).push({
@@ -164,7 +168,7 @@ try {
       const accountedAt = events.get(row.id)[latest - 1]?.createdAt ?? started;
       maxTimestampLagMs = Math.max(maxTimestampLagMs, now - accountedAt);
     }
-  }
+  });
   const final = collector.snapshot();
   const uniqueBytes = [...returned].reduce(
     (sum, key) => sum + (key.startsWith("live_") ? 6 : 4),

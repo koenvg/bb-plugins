@@ -98,12 +98,15 @@ for (const requested of [false, true]) {
     if (requested) {
       await page.evaluate(() => window.revealSelectionLines(30_002, 30_003));
       await expect(page.locator('[data-source-line="30002"]')).toBeFocused();
-      await page.evaluate(
-        () =>
-          new Promise<void>((resolve) => {
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-          }),
-      );
+      await page.evaluate(() => {
+        const { promise: pendingPromise, resolve, reject: fail } = Promise.withResolvers<void>();
+        try {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        } catch (error) {
+          fail(error);
+        }
+        return pendingPromise;
+      });
     }
     const raw = page.getByLabel("Raw Markdown");
     await raw.evaluate((root) => {
@@ -164,12 +167,17 @@ for (const activation of ["Enter", "Space"] as const) {
     await page.getByRole("heading", { exact: true, name: "Dense" }).waitFor();
     await page.getByRole("button", { exact: true, name: "Raw" }).click();
     const raw = page.getByLabel("Raw Markdown");
-    for (let stop = 0; stop < 6; stop += 1) {
+    async function tabToRaw(remaining: number): Promise<void> {
+      if (remaining === 0) {
+        return;
+      }
       await page.keyboard.press("Tab");
       if (await raw.evaluate((element) => document.activeElement === element)) {
-        break;
+        return;
       }
+      await tabToRaw(remaining - 1);
     }
+    await tabToRaw(6);
     await expect(raw).toBeFocused();
     await page.getByLabel("Raw Markdown").evaluate((root) => {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -195,9 +203,9 @@ for (const activation of ["Enter", "Space"] as const) {
       selection.addRange(range);
     });
     await page.keyboard.down("Shift");
-    for (let index = 0; index < 8; index += 1) {
+    await Array.fromAsync(Array.from({ length: 8 }), async () => {
       await page.keyboard.press("ArrowRight");
-    }
+    });
     await page.keyboard.up("Shift");
     expect(
       await page.evaluate(() => {
@@ -210,12 +218,17 @@ for (const activation of ["Enter", "Space"] as const) {
     ).toBe("alpha **");
     const button = page.getByRole("button", { name: "Add to chat" });
     await button.waitFor();
-    for (let index = 0; index < 10; index += 1) {
-      if (await button.evaluate((element) => document.activeElement === element)) {
-        break;
+    async function tabToButton(remaining: number): Promise<void> {
+      if (
+        remaining === 0 ||
+        (await button.evaluate((element) => document.activeElement === element))
+      ) {
+        return;
       }
       await page.keyboard.press("Tab");
+      await tabToButton(remaining - 1);
     }
+    await tabToButton(10);
     await expect(button).toBeFocused();
     expect(await button.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
     await page.keyboard.press(activation);

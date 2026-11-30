@@ -31,9 +31,18 @@ function unsafeEncodedPath(encodedPath: string): boolean {
       .some((part) => part.includes("%") && [".", ".."].includes(decodeURIComponent(part)))
   );
 }
+function hasUnsafeUrlCharacter(value: string, allowSpace: boolean): boolean {
+  for (const character of value) {
+    const code = character.charCodeAt(0);
+    if (character === "\\" || code === 0x7f || code < (allowSpace ? 0x20 : 0x21)) {
+      return true;
+    }
+  }
+  return false;
+}
 /** One policy, used only after the source module has selected the actual host/root. */
 function resolve(location: DocumentLocation, { url, image }: DestinationRequest): Resolved {
-  if (!url || url.trim() !== url || /[\x00-\x20\x7f\\]/.test(url)) {
+  if (!url || url.trim() !== url || hasUnsafeUrlCharacter(url, false)) {
     return rejected();
   }
   let decoded: string;
@@ -42,7 +51,7 @@ function resolve(location: DocumentLocation, { url, image }: DestinationRequest)
   } catch {
     return rejected();
   }
-  if (/[\x00-\x1f\x7f\\]/.test(decoded) || /[\ud800-\udfff]/u.test(decoded)) {
+  if (hasUnsafeUrlCharacter(decoded, true) || /[\ud800-\udfff]/u.test(decoded)) {
     return rejected();
   }
   if (/^https?:\/\//i.test(url)) {
@@ -142,51 +151,57 @@ function resolve(location: DocumentLocation, { url, image }: DestinationRequest)
   };
 }
 
-export async function resolveDestinations(
+export function resolveDestinations(
   location: DocumentLocation,
   requests: DestinationRequest[],
   imageUrl?: (target: { hostId: string; rootPath: string; path: string }) => Promise<string>,
 ): Promise<Destination[]> {
-  const images = new Set<string>();
-  const localUrls = new Map<string, Promise<Destination>>();
-  return Promise.all(
-    requests.map(async (request) => {
-      const result = resolve(location, request);
-      if (result.kind === "local-image" || result.kind === "image") {
-        const key = result.kind === "local-image" ? result.relative : result.url;
-        if (!images.has(key) && images.size >= MAX_IMAGES) {
-          return rejected("This document exceeds the 32-image limit.");
-        }
-        images.add(key);
-      }
-      if (result.kind !== "local-image") {
-        return result;
-      }
-      const cached = localUrls.get(result.relative);
-      if (cached) {
-        return cached;
-      }
-      const pending = (async (): Promise<Destination> => {
-        try {
-          if (!imageUrl) {
-            throw new Error("Image transport unavailable");
+  return Promise.try(() => {
+    const images = new Set<string>();
+    const localUrls = new Map<string, Promise<Destination>>();
+    return Promise.all(
+      requests.map((request) =>
+        Promise.try(() => {
+          const result = resolve(location, request);
+          if (result.kind === "local-image" || result.kind === "image") {
+            const key = result.kind === "local-image" ? result.relative : result.url;
+            if (!images.has(key) && images.size >= MAX_IMAGES) {
+              return rejected("This document exceeds the 32-image limit.");
+            }
+            images.add(key);
           }
-          const paths = /^[a-z]:[\\/]|^\\\\/i.test(location.rootPath) ? win32 : posix;
-          const url = await imageUrl({
-            hostId: location.hostId,
-            path: paths.resolve(location.rootPath, ...result.relative.split("/")),
-            rootPath: location.rootPath,
-          });
-          if (!/^\/api\/v1\/plugins\/markdown-reader\/http\/image\?asset=[a-z\d_-]+$/i.test(url)) {
-            throw new Error("Invalid image transport");
+          if (result.kind !== "local-image") {
+            return result;
           }
-          return { kind: "image", remote: false, url };
-        } catch {
-          return rejected("Image preview is unavailable. Refresh to retry.");
-        }
-      })();
-      localUrls.set(result.relative, pending);
-      return pending;
-    }),
-  );
+          const cached = localUrls.get(result.relative);
+          if (cached) {
+            return cached;
+          }
+          const pending = (async (): Promise<Destination> => {
+            try {
+              if (!imageUrl) {
+                throw new Error("Image transport unavailable");
+              }
+              const paths = /^[a-z]:[\\/]|^\\\\/i.test(location.rootPath) ? win32 : posix;
+              const url = await imageUrl({
+                hostId: location.hostId,
+                path: paths.resolve(location.rootPath, ...result.relative.split("/")),
+                rootPath: location.rootPath,
+              });
+              if (
+                !/^\/api\/v1\/plugins\/markdown-reader\/http\/image\?asset=[a-z\d_-]+$/i.test(url)
+              ) {
+                throw new Error("Invalid image transport");
+              }
+              return { kind: "image", remote: false, url };
+            } catch {
+              return rejected("Image preview is unavailable. Refresh to retry.");
+            }
+          })();
+          localUrls.set(result.relative, pending);
+          return pending;
+        }),
+      ),
+    );
+  });
 }

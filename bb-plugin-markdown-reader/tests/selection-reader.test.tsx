@@ -20,9 +20,9 @@ const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
   window.getSelection()?.removeAllRanges();
   cleanup();
-  for (const dispose of disposers.splice(0)) {
+  await Array.fromAsync(disposers.splice(0), async (dispose) => {
     await dispose();
-  }
+  });
 });
 const target: ReaderTarget = {
   path: "note.md",
@@ -34,29 +34,32 @@ async function mount(
   draft = "Keep @owner",
 ) {
   const { bb, harness } = createFakePluginHost({
-    experimental_callHostRpc: async ({ input }) => input,
+    experimental_callHostRpc: ({ input }) => Promise.try(() => input),
     pluginId: "markdown-reader",
     sdk: {
       environments: {
-        get: async () => ({
-          hostId: "remote",
-          id: "env",
-          path: "/work",
-          projectId: "project",
-          status: "ready",
-        }),
+        get: () =>
+          Promise.try(() => ({
+            hostId: "remote",
+            id: "env",
+            path: "/work",
+            projectId: "project",
+            status: "ready",
+          })),
       },
       files: {
-        read: async () => ({
-          content,
-          contentEncoding: "utf8",
-          sha256: "hash",
-          sizeBytes: new TextEncoder().encode(content).length,
-        }),
+        read: () =>
+          Promise.try(() => ({
+            content,
+            contentEncoding: "utf8",
+            sha256: "hash",
+            sizeBytes: new TextEncoder().encode(content).length,
+          })),
       },
       threads: {
-        get: async () => ({ environmentId: "env", id: "owner", projectId: "project" }),
-        storageLocation: async () => ({ hostId: "remote", storageRootPath: "/storage" }),
+        get: () => Promise.try(() => ({ environmentId: "env", id: "owner", projectId: "project" })),
+        storageLocation: () =>
+          Promise.try(() => ({ hostId: "remote", storageRootPath: "/storage" })),
       },
     },
   });
@@ -160,12 +163,14 @@ it("discards a deferred selection when the destination changes away and back", a
   const selection = window.getSelection() ?? missingValue("Expected window.getSelection()");
   selection.addRange(range);
 
-  await act(async () => {
-    startTransition(() => {
-      document.dispatchEvent(new Event("selectionchange"));
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Switch draft" }));
-  });
+  await act(() =>
+    Promise.try(() => {
+      startTransition(() => {
+        document.dispatchEvent(new Event("selectionchange"));
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Switch draft" }));
+    }),
+  );
 
   expect(screen.queryByRole("button", { name: "Add to chat" })).toBeNull();
   expect(append).not.toHaveBeenCalled();

@@ -53,49 +53,71 @@ export function provider(
 export const loopbackFetch: typeof fetch = async (input, init) => {
   const request = new Request(input, init);
   const body = request.body ? Buffer.from(await request.arrayBuffer()) : undefined;
-  return new Promise<Response>((resolve, reject) => {
-    const outgoing = httpRequest(
-      request.url,
-      {
-        headers: Object.fromEntries(request.headers),
-        method: request.method,
-        signal: request.signal,
-      },
-      (response) => {
-        const chunks: Buffer[] = [];
-        response.on("data", (chunk) => chunks.push(chunk));
-        response.on("end", () => {
-          const headers = new Headers();
-          for (const [key, value] of Object.entries(response.headers)) {
-            if (typeof value === "string") {
-              headers.set(key, value);
-            } else if (value) {
-              headers.set(key, value.join(", "));
+  return (() => {
+    const { promise: pendingPromise, resolve, reject } = Promise.withResolvers<Response>();
+    try {
+      const outgoing = httpRequest(
+        request.url,
+        {
+          headers: Object.fromEntries(request.headers),
+          method: request.method,
+          signal: request.signal,
+        },
+        (response) => {
+          const chunks: Buffer[] = [];
+          response.on("data", (chunk) => chunks.push(chunk));
+          response.on("end", () => {
+            const headers = new Headers();
+            for (const [key, value] of Object.entries(response.headers)) {
+              if (typeof value === "string") {
+                headers.set(key, value);
+              } else if (value) {
+                headers.set(key, value.join(", "));
+              }
             }
-          }
-          const status = response.statusCode ?? 500;
-          resolve(
-            new Response(status === 202 || status === 204 ? null : Buffer.concat(chunks), {
-              headers,
-              status,
-            }),
-          );
-        });
-        response.on("error", reject);
-      },
-    );
-    outgoing.on("error", reject);
-    outgoing.end(body);
-  });
+            const status = response.statusCode ?? 500;
+            resolve(
+              new Response(status === 202 || status === 204 ? null : Buffer.concat(chunks), {
+                headers,
+                status,
+              }),
+            );
+          });
+          response.on("error", reject);
+        },
+      );
+      outgoing.on("error", reject);
+      outgoing.end(body);
+    } catch (error) {
+      reject(error);
+    }
+    return pendingPromise;
+  })();
 };
 export async function freePort() {
   const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await (() => {
+    const { promise: pendingPromise2, resolve, reject: fail } = Promise.withResolvers<void>();
+    try {
+      server.listen(0, "127.0.0.1", resolve);
+    } catch (error) {
+      fail(error);
+    }
+    return pendingPromise2;
+  })();
   const address = server.address();
   if (!address || typeof address === "string") {
     throw new Error("Fixture server did not bind to a TCP port");
   }
-  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await (() => {
+    const { promise: pendingPromise3, resolve, reject: fail2 } = Promise.withResolvers<void>();
+    try {
+      server.close(() => resolve());
+    } catch (error) {
+      fail2(error);
+    }
+    return pendingPromise3;
+  })();
   return address.port;
 }
 export function project(id: string, name = id) {
@@ -152,21 +174,32 @@ export async function fixture(
       res.end("{}");
     }
   });
-  await new Promise<void>((resolve) => issuer.listen(0, "127.0.0.1", resolve));
+  await (() => {
+    const { promise: pendingPromise4, resolve, reject: fail3 } = Promise.withResolvers<void>();
+    try {
+      issuer.listen(0, "127.0.0.1", resolve);
+    } catch (error) {
+      fail3(error);
+    }
+    return pendingPromise4;
+  })();
   const address = issuer.address();
   if (!address || typeof address === "string") {
     throw new Error("Fixture issuer did not bind to a TCP port");
   }
-  const fetchIssuer: typeof fetch = async (input, init) => {
-    const url = new URL(String(input));
-    if (url.origin !== "https://issuer.example.org") {
-      throw new Error("Unexpected issuer URL");
-    }
-    return fetch(`http://127.0.0.1:${address.port}${url.pathname}`, init);
-  };
+  const fetchIssuer: typeof fetch = (input, init) =>
+    Promise.try(() => {
+      const url = new URL(String(input));
+      if (url.origin !== "https://issuer.example.org") {
+        throw new Error("Unexpected issuer URL");
+      }
+      return fetch(`http://127.0.0.1:${address.port}${url.pathname}`, init);
+    });
   let host = createFakePluginHost();
   seedStorage?.(host);
-  const list = vi.fn(async () => [project("proj_a", "Allowed"), project("proj_hidden", "Private")]);
+  const list = vi.fn(() =>
+    Promise.try(() => [project("proj_a", "Allowed"), project("proj_hidden", "Private")]),
+  );
   host.harness.sdk.stub("projects.list", list);
   const logs: unknown[] = [];
   function createAccess() {
@@ -217,31 +250,35 @@ export async function fixture(
   // Keep the OS-assigned port bound instead of releasing a probe before startup.
   config.port = access.status().port;
   const local = `http://127.0.0.1:${config.port}`;
-  async function token(
+  function token(
     claims: JWTPayload = {},
     key = pair.privateKey,
     header: Record<string, unknown> = {},
   ) {
-    return new SignJWT({
-      ...(config.authMode === "cloudflare-access" ? { type: "app" } : { scope: "bb.read" }),
-      ...claims,
-    })
-      .setProtectedHeader({ alg: "RS256", kid: "fixture", ...header })
-      .setIssuer(typeof claims.iss === "string" ? claims.iss : config.issuer)
-      .setSubject(typeof claims.sub === "string" ? claims.sub : config.owner)
-      .setAudience(
-        claims.aud ??
-          (config.authMode === "cloudflare-access"
-            ? config.accessAudience
-            : config.publicOrigin + "/mcp"),
-      )
-      .setExpirationTime(claims.exp ?? Math.floor(Date.now() / 1000) + 300)
-      .sign(key);
+    return Promise.try(() => {
+      return new SignJWT({
+        ...(config.authMode === "cloudflare-access" ? { type: "app" } : { scope: "bb.read" }),
+        ...claims,
+      })
+        .setProtectedHeader({ alg: "RS256", kid: "fixture", ...header })
+        .setIssuer(typeof claims.iss === "string" ? claims.iss : config.issuer)
+        .setSubject(typeof claims.sub === "string" ? claims.sub : config.owner)
+        .setAudience(
+          claims.aud ??
+            (config.authMode === "cloudflare-access"
+              ? config.accessAudience
+              : config.publicOrigin + "/mcp"),
+        )
+        .setExpirationTime(claims.exp ?? Math.floor(Date.now() / 1000) + 300)
+        .sign(key);
+    });
   }
-  async function request(path = "/mcp", init: RequestInit = {}) {
-    return loopbackFetch(local + path, {
-      ...init,
-      headers: { host: "mcp.example.org", ...Object.fromEntries(new Headers(init.headers)) },
+  function request(path = "/mcp", init: RequestInit = {}) {
+    return Promise.try(() => {
+      return loopbackFetch(local + path, {
+        ...init,
+        headers: { host: "mcp.example.org", ...Object.fromEntries(new Headers(init.headers)) },
+      });
     });
   }
   async function rpc(
@@ -270,11 +307,12 @@ export async function fixture(
     const instance = new Client({ name: "boundary-test", version: "1" });
     const credential = await token();
     const transport = new StreamableHTTPClientTransport(new URL(local + "/mcp"), {
-      fetch: async (input, init) => {
-        const headers = new Headers(init?.headers);
-        headers.set("host", "mcp.example.org");
-        return loopbackFetch(input, { ...init, headers });
-      },
+      fetch: (input, init) =>
+        Promise.try(() => {
+          const headers = new Headers(init?.headers);
+          headers.set("host", "mcp.example.org");
+          return loopbackFetch(input, { ...init, headers });
+        }),
       requestInit: {
         headers:
           config.authMode === "cloudflare-access"
@@ -298,7 +336,15 @@ export async function fixture(
       operations.close();
       await host.harness.lifecycle.dispose();
       issuer.closeAllConnections();
-      await new Promise<void>((resolve) => issuer.close(() => resolve()));
+      await (() => {
+        const { promise: pendingPromise5, resolve, reject: fail4 } = Promise.withResolvers<void>();
+        try {
+          issuer.close(() => resolve());
+        } catch (error) {
+          fail4(error);
+        }
+        return pendingPromise5;
+      })();
     },
     get host() {
       return host;

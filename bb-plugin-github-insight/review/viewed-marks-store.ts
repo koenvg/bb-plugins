@@ -26,20 +26,28 @@ export function createViewedMarksStore(kv: PluginKvStorage) {
   return {
     get: (pr: PullRequestRef) => read(keyOf(pr)),
 
-    update(pr: PullRequestRef, set: ViewedMarks, remove: readonly string[]): Promise<ActionResult> {
+    async update(
+      pr: PullRequestRef,
+      set: ViewedMarks,
+      remove: readonly string[],
+    ): Promise<ActionResult> {
       const key = keyOf(pr);
-      return inOrder(key, async () => {
-        const removed = new Set(remove);
-        const marks = Object.fromEntries(
-          Object.entries({ ...(await read(key)), ...set }).filter(([path]) => !removed.has(path)),
-        );
-        if (Object.keys(marks).length === 0) {
-          await kv.delete(key);
-        } else {
-          await kv.set(key, { marks, v: 1 });
-        }
-        return { kind: "ok" as const };
-      }).catch((error: unknown) => ({ kind: "error" as const, message: errorText(error) }));
+      try {
+        return await inOrder(key, async () => {
+          const removed = new Set(remove);
+          const marks = Object.fromEntries(
+            Object.entries({ ...(await read(key)), ...set }).filter(([path]) => !removed.has(path)),
+          );
+          if (Object.keys(marks).length === 0) {
+            await kv.delete(key);
+          } else {
+            await kv.set(key, { marks, v: 1 });
+          }
+          return { kind: "ok" as const };
+        });
+      } catch (error) {
+        return { kind: "error", message: errorText(error) };
+      }
     },
   };
 }

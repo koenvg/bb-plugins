@@ -33,8 +33,12 @@ export function authenticator(fetcher: typeof fetch = fetch) {
     const chunks: Uint8Array[] = [];
     let size = 0;
     try {
-      for (;;) {
-        const { done, value } = await reader.read();
+      function* reads() {
+        while (true) {
+          yield reader.read();
+        }
+      }
+      for await (const { done, value } of reads()) {
         if (done) {
           break;
         }

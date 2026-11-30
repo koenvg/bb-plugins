@@ -19,8 +19,8 @@ const refreshedAt = Date.parse("2026-09-24T10:00:00Z");
 
 async function recordedInsight(): Promise<PrInsight> {
   const { insight } = await collectInsight({
-    fetchCheckRunDetails: async () => checkRunDetails,
-    fetchOverviewPage: async (after) => recordedPages[after ?? "start"],
+    fetchCheckRunDetails: () => Promise.try(() => checkRunDetails),
+    fetchOverviewPage: (after) => Promise.try(() => recordedPages[after ?? "start"]),
   });
   return insight;
 }

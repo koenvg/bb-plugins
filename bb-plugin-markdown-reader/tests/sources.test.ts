@@ -19,30 +19,40 @@ const targets: ReaderTarget[] = [
 ];
 function setup() {
   const adapter: SourceAdapter = {
-    environment: vi.fn(async () => ({
-      hostId: "remote",
-      id: "env",
-      path: "/work",
-      projectId: "project",
-      status: "ready",
-    })),
-    findByName: vi.fn(async () => []),
-    project: vi.fn(async () => ({
-      id: "project",
-      sources: [{ hostId: "server", isDefault: true, path: "/wrong" }],
-    })),
-    read: vi.fn(async () => ({
-      content: "# Exact\r\n",
-      contentEncoding: "utf8" as const,
-      sha256: "hash",
-      sizeBytes: 9,
-    })),
-    resolveHostRoot: vi.fn(async ({ rootPath }) => rootPath),
-    storageLocation: vi.fn(async () => ({
-      hostId: "remote",
-      storageRootPath: "/host-data/thread-storage/thread",
-    })),
-    thread: vi.fn(async () => ({ environmentId: "env", id: "thread", projectId: "project" })),
+    environment: vi.fn(() =>
+      Promise.try(() => ({
+        hostId: "remote",
+        id: "env",
+        path: "/work",
+        projectId: "project",
+        status: "ready",
+      })),
+    ),
+    findByName: vi.fn(() => Promise.try(() => [])),
+    project: vi.fn(() =>
+      Promise.try(() => ({
+        id: "project",
+        sources: [{ hostId: "server", isDefault: true, path: "/wrong" }],
+      })),
+    ),
+    read: vi.fn(() =>
+      Promise.try(() => ({
+        content: "# Exact\r\n",
+        contentEncoding: "utf8" as const,
+        sha256: "hash",
+        sizeBytes: 9,
+      })),
+    ),
+    resolveHostRoot: vi.fn(({ rootPath }) => Promise.try(() => rootPath)),
+    storageLocation: vi.fn(() =>
+      Promise.try(() => ({
+        hostId: "remote",
+        storageRootPath: "/host-data/thread-storage/thread",
+      })),
+    ),
+    thread: vi.fn(() =>
+      Promise.try(() => ({ environmentId: "env", id: "thread", projectId: "project" })),
+    ),
   };
   return { adapter, reader: createSourceReader(adapter) };
 }
@@ -84,7 +94,8 @@ describe("all live source identities", () => {
         threadId: null,
       },
     };
-    expect((await reader.read(target)).kind).toBe("ready");
+    const result2 = await reader.read(target);
+    expect(result2.kind).toBe("ready");
     expect(adapter.read).toHaveBeenCalledExactlyOnceWith({
       hostId: "remote",
       path: "/notes/note.md",
@@ -102,14 +113,11 @@ describe("all live source identities", () => {
       projectId: "project",
       status: "archived",
     });
-    expect(
-      (
-        await reader.read({
-          ...targets[1],
-          source: { environmentId: "env", kind: "host", projectId: "project", threadId: null },
-        })
-      ).kind,
-    ).toBe("ready");
+    const result3 = await reader.read({
+      ...targets[1],
+      source: { environmentId: "env", kind: "host", projectId: "project", threadId: null },
+    });
+    expect(result3.kind).toBe("ready");
     expect(adapter.read).toHaveBeenCalledWith({
       hostId: "remote",
       path: "/notes/note.md",
@@ -127,19 +135,16 @@ describe("all live source identities", () => {
       hostId: "storage-remote",
       storageRootPath: "/actual/storage/root",
     });
-    expect(
-      (
-        await reader.read({
-          ...targets[2],
-          source: {
-            environmentId: null,
-            kind: "thread-storage",
-            projectId: null,
-            threadId: "other-thread",
-          },
-        })
-      ).kind,
-    ).toBe("ready");
+    const result4 = await reader.read({
+      ...targets[2],
+      source: {
+        environmentId: null,
+        kind: "thread-storage",
+        projectId: null,
+        threadId: "other-thread",
+      },
+    });
+    expect(result4.kind).toBe("ready");
     expect(adapter.storageLocation).toHaveBeenCalledExactlyOnceWith("other-thread");
     expect(adapter.environment).not.toHaveBeenCalled();
     expect(adapter.read).toHaveBeenCalledWith({
@@ -152,14 +157,11 @@ describe("all live source identities", () => {
     "rejects missing %s identity with no read",
     async (kind) => {
       const { reader, adapter } = setup();
-      expect(
-        (
-          await reader.read({
-            path: kind === "host" ? "/notes/note.md" : "note.md",
-            source: { environmentId: null, kind, projectId: "project", threadId: null },
-          })
-        ).kind,
-      ).toBe("error");
+      const result5 = await reader.read({
+        path: kind === "host" ? "/notes/note.md" : "note.md",
+        source: { environmentId: null, kind, projectId: "project", threadId: null },
+      });
+      expect(result5.kind).toBe("error");
       expect(adapter.read).not.toHaveBeenCalled();
       expect(adapter.project).not.toHaveBeenCalled();
     },
@@ -171,56 +173,54 @@ describe("all live source identities", () => {
       id: "thread",
       projectId: "project",
     });
-    expect((await reader.read(targets[1])).kind).toBe("error");
+    const result6 = await reader.read(targets[1]);
+    expect(result6.kind).toBe("error");
     expect(adapter.read).not.toHaveBeenCalled();
     expect(adapter.project).not.toHaveBeenCalled();
   });
   it.each(targets)(
     "rejects mismatched $source.kind thread/project/environment/host identities",
     async (target) => {
-      for (const patch of [
-        { projectId: "wrong" },
-        { environmentId: "wrong" },
-        { experimental_hostId: "wrong" },
-      ]) {
-        const { reader, adapter } = setup();
-        expect(
-          (await reader.read({ ...target, source: { ...target.source, ...patch } })).kind,
-        ).toBe("error");
-        expect(adapter.read).not.toHaveBeenCalled();
-      }
+      await Array.fromAsync(
+        [{ projectId: "wrong" }, { environmentId: "wrong" }, { experimental_hostId: "wrong" }],
+        async (patch) => {
+          const { reader, adapter } = setup();
+          const result7 = await reader.read({ ...target, source: { ...target.source, ...patch } });
+          expect(result7.kind).toBe("error");
+          expect(adapter.read).not.toHaveBeenCalled();
+        },
+      );
       const { reader, adapter } = setup();
       vi.mocked(adapter.thread).mockResolvedValue({
         environmentId: "env",
         id: "wrong",
         projectId: "project",
       });
-      expect((await reader.read(target)).kind).toBe("error");
+      const result8 = await reader.read(target);
+      expect(result8.kind).toBe("error");
       expect(adapter.read).not.toHaveBeenCalled();
     },
   );
   it.each(targets)(
     "propagates $source.kind missing/access/disconnection and symlink confinement errors without another read",
     async (target) => {
-      for (const message of [
-        "File missing",
-        "Access denied",
-        "Host disconnected",
-        "Resolved path is outside rootPath",
-      ]) {
-        const { reader, adapter } = setup();
-        vi.mocked(adapter.read).mockRejectedValue(new Error(message));
-        expect(await reader.read(target)).toEqual({ kind: "error", message });
-        expect(adapter.read).toHaveBeenCalledTimes(1);
-        expect(
-          (vi.mocked(adapter.read).mock.calls[0] ?? missingValue("Expected a non-null value"))[0]
-            .hostId,
-        ).toBe("remote");
-        expect(
-          (vi.mocked(adapter.read).mock.calls[0] ?? missingValue("Expected a non-null value"))[0]
-            .rootPath,
-        ).toBeTruthy();
-      }
+      await Array.fromAsync(
+        ["File missing", "Access denied", "Host disconnected", "Resolved path is outside rootPath"],
+        async (message) => {
+          const { reader, adapter } = setup();
+          vi.mocked(adapter.read).mockRejectedValue(new Error(message));
+          expect(await reader.read(target)).toEqual({ kind: "error", message });
+          expect(adapter.read).toHaveBeenCalledTimes(1);
+          expect(
+            (vi.mocked(adapter.read).mock.calls[0] ?? missingValue("Expected a non-null value"))[0]
+              .hostId,
+          ).toBe("remote");
+          expect(
+            (vi.mocked(adapter.read).mock.calls[0] ?? missingValue("Expected a non-null value"))[0]
+              .rootPath,
+          ).toBeTruthy();
+        },
+      );
     },
   );
   it.each(["", "relative/root"])(
@@ -228,7 +228,8 @@ describe("all live source identities", () => {
     async (storageRootPath) => {
       const { reader, adapter } = setup();
       vi.mocked(adapter.storageLocation).mockResolvedValue({ hostId: "remote", storageRootPath });
-      expect((await reader.read(targets[2])).kind).toBe("error");
+      const result9 = await reader.read(targets[2]);
+      expect(result9.kind).toBe("error");
       expect(adapter.read).not.toHaveBeenCalled();
     },
   );
@@ -241,7 +242,8 @@ describe("all live source identities", () => {
       projectId: "project",
       status: "ready",
     });
-    expect((await reader.read(targets[0])).kind).toBe("error");
+    const result10 = await reader.read(targets[0]);
+    expect(result10.kind).toBe("error");
     expect(adapter.read).not.toHaveBeenCalled();
   });
   it.each(targets)("rejects missing resolved $source.kind host identity", async (target) => {
@@ -257,7 +259,8 @@ describe("all live source identities", () => {
       hostId: "",
       storageRootPath: "/storage",
     });
-    expect((await reader.read(target)).kind).toBe("error");
+    const result11 = await reader.read(target);
+    expect(result11.kind).toBe("error");
     expect(adapter.read).not.toHaveBeenCalled();
   });
   it.each([
@@ -271,14 +274,16 @@ describe("all live source identities", () => {
     "\\\\?\\C:\\notes\\note.md",
   ])("rejects unsafe or non-absolute host path %s", async (path) => {
     const { reader, adapter } = setup();
-    expect((await reader.read({ ...targets[1], path })).kind).toBe("unsupported");
+    const result12 = await reader.read({ ...targets[1], path });
+    expect(result12.kind).toBe("unsupported");
     expect(adapter.read).not.toHaveBeenCalled();
   });
   it.each(["/note.md", "../note.md", "a/../../note.md", "%2e%2e/note.md", "a\\note.md"])(
     "rejects storage traversal %s",
     async (path) => {
       const { reader, adapter } = setup();
-      expect((await reader.read({ ...targets[2], path })).kind).toBe("unsupported");
+      const result13 = await reader.read({ ...targets[2], path });
+      expect(result13.kind).toBe("unsupported");
       expect(adapter.read).not.toHaveBeenCalled();
     },
   );
@@ -302,7 +307,8 @@ describe("all live source identities", () => {
       hostId: "remote",
       storageRootPath: "C:\\data\\thread-storage\\thread",
     });
-    expect((await reader.read(targets[2])).kind).toBe("ready");
+    const result14 = await reader.read(targets[2]);
+    expect(result14.kind).toBe("ready");
     expect(adapter.read).toHaveBeenCalledWith({
       hostId: "remote",
       path: "C:\\data\\thread-storage\\thread\\reports\\note.md",
@@ -313,21 +319,24 @@ describe("all live source identities", () => {
     "does not return rejected $source.kind source text for parsing",
     async (target) => {
       const { reader, adapter } = setup();
-      for (const file of [
-        { content: "rejected", contentEncoding: "utf8" as const, sizeBytes: 1048577 },
-        { content: "a\0b", contentEncoding: "utf8" as const, sizeBytes: 3 },
-        { content: "/w==", contentEncoding: "base64" as const, sizeBytes: 1 },
-        { content: "\ud800", contentEncoding: "utf8" as const, sizeBytes: 3 },
-      ]) {
-        vi.mocked(adapter.read).mockResolvedValue({ ...file, sha256: "hash" });
-        const result = await reader.read(target);
-        expect(result.kind).toBe("unsupported");
-        expect(result).not.toHaveProperty("snapshot");
-        expect(result).not.toHaveProperty("content");
-        if (result.kind !== "ready") {
-          expect(result.message).toMatch(/1 MiB|non-text|UTF-8/);
-        }
-      }
+      await Array.fromAsync(
+        [
+          { content: "rejected", contentEncoding: "utf8" as const, sizeBytes: 1048577 },
+          { content: "a\0b", contentEncoding: "utf8" as const, sizeBytes: 3 },
+          { content: "/w==", contentEncoding: "base64" as const, sizeBytes: 1 },
+          { content: "\ud800", contentEncoding: "utf8" as const, sizeBytes: 3 },
+        ],
+        async (file) => {
+          vi.mocked(adapter.read).mockResolvedValue({ ...file, sha256: "hash" });
+          const result = await reader.read(target);
+          expect(result.kind).toBe("unsupported");
+          expect(result).not.toHaveProperty("snapshot");
+          expect(result).not.toHaveProperty("content");
+          if (result.kind !== "ready") {
+            expect(result.message).toMatch(/1 MiB|non-text|UTF-8/);
+          }
+        },
+      );
     },
   );
   it("does not override a host thread's missing environment with an asserted host", async () => {
@@ -337,35 +346,29 @@ describe("all live source identities", () => {
       id: "thread",
       projectId: "project",
     });
-    expect(
-      (
-        await reader.read({
-          ...targets[1],
-          source: {
-            ...(targets[1] ?? missingValue("Expected targets[1]")).source,
-            experimental_hostId: "remote",
-          },
-        })
-      ).kind,
-    ).toBe("error");
+    const result15 = await reader.read({
+      ...targets[1],
+      source: {
+        ...(targets[1] ?? missingValue("Expected targets[1]")).source,
+        experimental_hostId: "remote",
+      },
+    });
+    expect(result15.kind).toBe("error");
     expect(adapter.read).not.toHaveBeenCalled();
   });
   it("rejects unverified project identity on a host-only target", async () => {
     const { reader, adapter } = setup();
-    expect(
-      (
-        await reader.read({
-          path: "/notes/note.md",
-          source: {
-            environmentId: null,
-            experimental_hostId: "remote",
-            kind: "host",
-            projectId: "other-project",
-            threadId: null,
-          },
-        })
-      ).kind,
-    ).toBe("error");
+    const result16 = await reader.read({
+      path: "/notes/note.md",
+      source: {
+        environmentId: null,
+        experimental_hostId: "remote",
+        kind: "host",
+        projectId: "other-project",
+        threadId: null,
+      },
+    });
+    expect(result16.kind).toBe("error");
     expect(adapter.read).not.toHaveBeenCalled();
   });
   it.each([
@@ -380,7 +383,8 @@ describe("all live source identities", () => {
       projectId: "project",
       status: "ready",
     });
-    expect((await reader.read(target)).kind).toBe("error");
+    const result17 = await reader.read(target);
+    expect(result17.kind).toBe("error");
     expect(adapter.read).not.toHaveBeenCalled();
   });
   it("preserves valid replacement characters, BOM, Unicode, CRLF and the caller's target unchanged", async () => {
@@ -413,7 +417,7 @@ describe("bare file names missing at the source root", () => {
     vi.mocked(adapter.read).mockRejectedValueOnce(
       new Error("HTTP 404: Path does not exist: /work/project-instructions.md"),
     );
-    const findByName = vi.fn(async (): Promise<string[]> => matches);
+    const findByName = vi.fn((): Promise<string[]> => Promise.try(() => matches));
     const reader = createSourceReader({ ...adapter, findByName });
     return { adapter, findByName, reader };
   }
@@ -478,9 +482,8 @@ describe("bare file names missing at the source root", () => {
 
   it("does not search for a path that names a directory", async () => {
     const { reader, findByName } = setupMissing(["other/note.md"]);
-    expect((await reader.read(targets[0] ?? missingValue("Expected targets[0]"))).kind).toBe(
-      "error",
-    );
+    const result18 = await reader.read(targets[0] ?? missingValue("Expected targets[0]"));
+    expect(result18.kind).toBe("error");
     expect(findByName).not.toHaveBeenCalled();
   });
 });

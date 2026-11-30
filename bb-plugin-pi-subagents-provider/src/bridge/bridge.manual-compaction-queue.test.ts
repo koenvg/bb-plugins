@@ -82,18 +82,21 @@ async function start(delayedSettlement = false) {
 
 it("does not let refresh settle compaction-held input after an older run settles", async () => {
   const t = await start(true);
-  expect((await t.turn("creq_ab23456789", "/compact-on-settle")).error).toBeUndefined();
+  const result2 = await t.turn("creq_ab23456789", "/compact-on-settle");
+  expect(result2.error).toBeUndefined();
   await t.bridge.waitForDelta(
     THREAD_ID,
     (delta) =>
       delta.kind === "item.open" && (delta.item as { type?: string })?.type === "compaction",
   );
-  expect((await t.turn("creq_cd23456789", "B held behind compaction")).error).toBeUndefined();
+  const result3 = await t.turn("creq_cd23456789", "B held behind compaction");
+  expect(result3.error).toBeUndefined();
   expect(t.promptCount()).toBe(1);
   t.releaseSettlement();
   await t.bridge.waitFor(() => t.boundaries().length >= 1, "A's delayed settlement");
   const boundariesBeforeRefresh = t.boundaries().length;
-  expect((await t.turn("creq_ef23456789", "/speed refresh")).error).toBeUndefined();
+  const result4 = await t.turn("creq_ef23456789", "/speed refresh");
+  expect(result4.error).toBeUndefined();
   expect(t.boundaries()).toHaveLength(boundariesBeforeRefresh);
   expect(t.promptCount()).toBe(1);
   expect(t.settledAfterReply("B held behind compaction")).toBe(false);
@@ -109,7 +112,8 @@ it("does not let refresh settle compaction-held input after an older run settles
 
 it("holds a prompt sent while a Pi extension compacts and sends it when compaction ends", async () => {
   const t = await start();
-  expect((await t.turn("creq_ab23456789", "/compact-on-settle")).error).toBeUndefined();
+  const result5 = await t.turn("creq_ab23456789", "/compact-on-settle");
+  expect(result5.error).toBeUndefined();
   await t.bridge.waitFor(() => t.boundaries().length >= 1, "the compacting turn to settle");
 
   const queued = await t.turn("creq_cd23456789", "sent during compaction");
@@ -127,7 +131,8 @@ it("holds a prompt sent while a Pi extension compacts and sends it when compacti
 
 it("retries a prompt Pi rejected before the bridge saw the compaction start", async () => {
   const t = await start();
-  expect((await t.turn("creq_ab23456789", "/compact-on-settle-late")).error).toBeUndefined();
+  const result6 = await t.turn("creq_ab23456789", "/compact-on-settle-late");
+  expect(result6.error).toBeUndefined();
   await t.bridge.waitFor(() => t.boundaries().length >= 1, "the compacting turn to settle");
 
   const queued = await t.turn("creq_cd23456789", "raced with compaction");
@@ -145,9 +150,11 @@ it("retries a prompt Pi rejected before the bridge saw the compaction start", as
 
 it("drops a prompt held behind compaction when the thread is released", async () => {
   const t = await start();
-  expect((await t.turn("creq_ab23456789", "/compact-on-settle")).error).toBeUndefined();
+  const result7 = await t.turn("creq_ab23456789", "/compact-on-settle");
+  expect(result7.error).toBeUndefined();
   await t.bridge.waitFor(() => t.boundaries().length >= 1, "the compacting turn to settle");
-  expect((await t.turn("creq_cd23456789", "never sent")).error).toBeUndefined();
+  const result8 = await t.turn("creq_cd23456789", "never sent");
+  expect(result8.error).toBeUndefined();
 
   const released = await t.bridge.request((nextId += 1), "thread/stop", {
     activeTurnId: null,

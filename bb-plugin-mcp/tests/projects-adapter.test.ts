@@ -52,26 +52,30 @@ async function setup(
   };
   const pair = await generateKeyPair("RS256");
   const jwk = { ...(await exportJWK(pair.publicKey)), alg: "RS256", kid: "fixture", use: "sig" };
-  vi.stubGlobal("fetch", async (input: Parameters<typeof fetch>[0]) => {
-    const url = String(input);
-    if (url === settings.issuer + "/.well-known/openid-configuration") {
-      return Response.json({ issuer: settings.issuer, jwks_uri: settings.issuer + "/keys" });
-    }
-    if (url === settings.issuer + "/keys" || url === settings.issuer + "/cdn-cgi/access/certs") {
-      return Response.json({ keys: [jwk] });
-    }
-    throw new Error("Unexpected external fetch: " + url);
-  });
+  vi.stubGlobal("fetch", (input: Parameters<typeof fetch>[0]) =>
+    Promise.try(() => {
+      const url = String(input);
+      if (url === settings.issuer + "/.well-known/openid-configuration") {
+        return Response.json({ issuer: settings.issuer, jwks_uri: settings.issuer + "/keys" });
+      }
+      if (url === settings.issuer + "/keys" || url === settings.issuer + "/cdn-cgi/access/certs") {
+        return Response.json({ keys: [jwk] });
+      }
+      throw new Error("Unexpected external fetch: " + url);
+    }),
+  );
   host = createFakePluginHost({ settings });
-  const list = vi.fn<typeof host.bb.sdk.projects.list>(async (args) => {
-    const records = [
-      personal,
-      project("proj_hidden", "Hidden"),
-      ordinary,
-      project("proj_z", "Personal"),
-    ];
-    return args?.includePersonal ? records : records.filter((p) => p.kind !== "personal");
-  });
+  const list = vi.fn<typeof host.bb.sdk.projects.list>((args) =>
+    Promise.try(() => {
+      const records = [
+        personal,
+        project("proj_hidden", "Hidden"),
+        ordinary,
+        project("proj_z", "Personal"),
+      ];
+      return args?.includePersonal ? records : records.filter((p) => p.kind !== "personal");
+    }),
+  );
   host.harness.sdk.stub("projects.list", list);
   await plugin(host.bb);
   host.harness.behavior.runService("listener");
@@ -81,9 +85,8 @@ async function setup(
       return JSON.parse(status.stdout ?? "{}").listener;
     })
     .toBe("listening");
-  const status = JSON.parse(
-    (await host.harness.behavior.runCli(["status", "--json"])).stdout ?? "{}",
-  );
+  const result2 = await host.harness.behavior.runCli(["status", "--json"]);
+  const status = JSON.parse(result2.stdout ?? "{}");
   const listenerPort: unknown = status.port;
   if (typeof listenerPort !== "number") {
     throw new TypeError("Missing fixture listener port");
@@ -119,7 +122,15 @@ async function setup(
 
 it("keeps the adapter fixture isolated from an occupied configured port", async () => {
   const occupied = createServer();
-  await new Promise<void>((resolve) => occupied.listen(0, "127.0.0.1", resolve));
+  await (() => {
+    const { promise: pendingPromise, resolve, reject: fail } = Promise.withResolvers<void>();
+    try {
+      occupied.listen(0, "127.0.0.1", resolve);
+    } catch (error) {
+      fail(error);
+    }
+    return pendingPromise;
+  })();
   try {
     const address = occupied.address();
     if (!address || typeof address === "string") {
@@ -128,13 +139,20 @@ it("keeps the adapter fixture isolated from an occupied configured port", async 
     const f = await setup("cloudflare-access", "", false, address.port);
     expect(f.port).not.toBe(address.port);
     expect(occupied.listening).toBe(true);
-    expect((await f.client.callTool(call)).structuredContent).toMatchObject({
+    const result3 = await f.client.callTool(call);
+    expect(result3.structuredContent).toMatchObject({
       projects: expect.arrayContaining([{ id: "proj_a", name: "Ordinary" }]),
     });
   } finally {
-    await new Promise<void>((resolve, reject) =>
-      occupied.close((error) => (error ? reject(error) : resolve())),
-    );
+    await (() => {
+      const { promise: pendingPromise2, resolve, reject } = Promise.withResolvers<void>();
+      try {
+        occupied.close((error) => (error ? reject(error) : resolve()));
+      } catch (error) {
+        reject(error);
+      }
+      return pendingPromise2;
+    })();
   }
 });
 
@@ -149,9 +167,9 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
 
     it("discovers providers through the production primary-host adapter with read-only access", async () => {
       const f = await setup(mode, "");
-      const providers = vi.fn<typeof host.bb.sdk.providers.list>(async () => [
-        provider("pi", ["full"]),
-      ]);
+      const providers = vi.fn<typeof host.bb.sdk.providers.list>(() =>
+        Promise.try(() => [provider("pi", ["full"])]),
+      );
       host.harness.sdk.stub("providers.list", providers);
       const result = await f.client.callTool({
         arguments: { projectId: "proj_a" },
@@ -177,16 +195,18 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
 
     it("sanitizes provider and project failures and denies Personal and nonexistent projects", async () => {
       const f = await setup(mode, "");
-      const providers = vi.fn<typeof host.bb.sdk.providers.list>(async () => {
-        throw new Error("private provider data");
-      });
+      const providers = vi.fn<typeof host.bb.sdk.providers.list>(() =>
+        Promise.try(() => {
+          throw new Error("private provider data");
+        }),
+      );
       host.harness.sdk.stub("providers.list", providers);
       const denied = { content: [{ text: "PROVIDERS_UNAVAILABLE", type: "text" }], isError: true };
-      for (const projectId of ["proj_personal", "proj_missing", "proj_a"]) {
+      await Array.fromAsync(["proj_personal", "proj_missing", "proj_a"], async (projectId) => {
         expect(
           await f.client.callTool({ arguments: { projectId }, name: "bb_list_providers" }),
         ).toEqual(denied);
-      }
+      });
       expect(providers).toHaveBeenCalledTimes(1);
       f.list.mockRejectedValue(new Error("private project data"));
       expect(
@@ -204,23 +224,22 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
         reasoningLevel: "medium" as const,
         serviceTier: "saved-tier",
       };
-      const providers = vi.fn<typeof host.bb.sdk.providers.list>(async () => [
-        provider("saved", ["full"]),
-        provider("pi", ["full"]),
-      ]);
-      const readDefaults = vi.fn<typeof host.bb.sdk.projects.defaultExecutionOptions>(
-        async () => defaults,
+      const providers = vi.fn<typeof host.bb.sdk.providers.list>(() =>
+        Promise.try(() => [provider("saved", ["full"]), provider("pi", ["full"])]),
       );
-      const spawn = vi.fn<typeof host.bb.sdk.threads.spawn>(async () =>
-        makeThreadResponse({ id: "thr_adapter", projectId: "proj_a" }),
+      const readDefaults = vi.fn<typeof host.bb.sdk.projects.defaultExecutionOptions>(() =>
+        Promise.try(() => defaults),
+      );
+      const spawn = vi.fn<typeof host.bb.sdk.threads.spawn>(() =>
+        Promise.try(() => makeThreadResponse({ id: "thr_adapter", projectId: "proj_a" })),
       );
       host.harness.sdk.stub("providers.list", providers);
       host.harness.sdk.stub("projects.defaultExecutionOptions", readDefaults);
       host.harness.sdk.stub("threads.spawn", spawn);
-      host.harness.sdk.stub("threads.get", async () =>
-        makeThreadResponse({ id: "thr_adapter", projectId: "proj_a" }),
+      host.harness.sdk.stub("threads.get", () =>
+        Promise.try(() => makeThreadResponse({ id: "thr_adapter", projectId: "proj_a" })),
       );
-      for (const providerId of [undefined, "saved", "pi"]) {
+      await Array.fromAsync([undefined, "saved", "pi"], async (providerId) => {
         const result = await f.client.callTool({
           arguments: {
             operationKey: `adapter-${providerId ?? "omitted"}`,
@@ -246,7 +265,7 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
           prompt: "Synthetic adapter",
           visibility: "visible",
         });
-      }
+      });
       expect(providers.mock.calls).toEqual([
         [{ signal: expect.any(AbortSignal) }],
         [{ signal: expect.any(AbortSignal) }],
@@ -261,29 +280,31 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
       "forwards the production %s workspace selection and config signal",
       async (workspace) => {
         const f = await setup(mode, "", true);
-        const readConfig = vi.fn<typeof host.bb.sdk.system.config>(
-          async () =>
-            ({ primaryHostId: "host_adapter" }) as Awaited<
-              ReturnType<typeof host.bb.sdk.system.config>
-            >,
+        const readConfig = vi.fn<typeof host.bb.sdk.system.config>(() =>
+          Promise.try(
+            () =>
+              ({ primaryHostId: "host_adapter" }) as Awaited<
+                ReturnType<typeof host.bb.sdk.system.config>
+              >,
+          ),
         );
-        const readDefaults = vi.fn<typeof host.bb.sdk.projects.defaultExecutionOptions>(
-          async () => ({
+        const readDefaults = vi.fn<typeof host.bb.sdk.projects.defaultExecutionOptions>(() =>
+          Promise.try(() => ({
             model: "adapter-model",
             permissionMode: "auto",
             providerId: "adapter-provider",
             reasoningLevel: "high",
             serviceTier: "priority",
-          }),
+          })),
         );
-        const spawn = vi.fn<typeof host.bb.sdk.threads.spawn>(async () =>
-          makeThreadResponse({ id: "thr_adapter", projectId: "proj_a" }),
+        const spawn = vi.fn<typeof host.bb.sdk.threads.spawn>(() =>
+          Promise.try(() => makeThreadResponse({ id: "thr_adapter", projectId: "proj_a" })),
         );
         host.harness.sdk.stub("system.config", readConfig);
         host.harness.sdk.stub("projects.defaultExecutionOptions", readDefaults);
         host.harness.sdk.stub("threads.spawn", spawn);
-        host.harness.sdk.stub("threads.get", async () =>
-          makeThreadResponse({ id: "thr_adapter", projectId: "proj_a" }),
+        host.harness.sdk.stub("threads.get", () =>
+          Promise.try(() => makeThreadResponse({ id: "thr_adapter", projectId: "proj_a" })),
         );
         const result = await f.client.callTool({
           arguments: {
@@ -369,7 +390,8 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
       "",
     ])("discovers standard projects regardless of obsolete grants: %j", async (projects) => {
       const f = await setup(mode, projects);
-      expect((await f.client.callTool(call)).structuredContent).toEqual({
+      const result4 = await f.client.callTool(call);
+      expect(result4.structuredContent).toEqual({
         nextCursor: null,
         projects: discovered,
       });
@@ -379,13 +401,19 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
 
     it("preserves pagination, ID order and project-only fields", async () => {
       const f = await setup(mode, "");
-      expect(
-        (await f.client.callTool({ arguments: { limit: 2 }, name: call.name })).structuredContent,
-      ).toEqual({ nextCursor: "2", projects: discovered.slice(0, 2) });
-      expect(
-        (await f.client.callTool({ arguments: { cursor: "2", limit: 2 }, name: call.name }))
-          .structuredContent,
-      ).toEqual({ nextCursor: null, projects: discovered.slice(2) });
+      const result5 = await f.client.callTool({ arguments: { limit: 2 }, name: call.name });
+      expect(result5.structuredContent).toEqual({
+        nextCursor: "2",
+        projects: discovered.slice(0, 2),
+      });
+      const result6 = await f.client.callTool({
+        arguments: { cursor: "2", limit: 2 },
+        name: call.name,
+      });
+      expect(result6.structuredContent).toEqual({
+        nextCursor: null,
+        projects: discovered.slice(2),
+      });
       expect(f.list.mock.calls).toEqual([
         [{ includePersonal: false }],
         [{ includePersonal: false }],
@@ -394,12 +422,14 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
 
     it("discovers newly created projects on the next request without a settings edit", async () => {
       const f = await setup(mode, "proj_a");
-      expect((await f.client.callTool(call)).structuredContent).toEqual({
+      const result7 = await f.client.callTool(call);
+      expect(result7.structuredContent).toEqual({
         nextCursor: null,
         projects: discovered,
       });
       f.list.mockResolvedValueOnce([personal, ordinary, project("proj_future", "Future")]);
-      expect((await f.client.callTool(call)).structuredContent).toEqual({
+      const result8 = await f.client.callTool(call);
+      expect(result8.structuredContent).toEqual({
         nextCursor: null,
         projects: [
           { id: "proj_a", name: "Ordinary" },
@@ -410,7 +440,7 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
 
     it("ignores obsolete grants while excluding Personal from discovery and controls", async () => {
       const f = await setup(mode, "proj_personal\nproj_a");
-      f.list.mockImplementationOnce(async () => [personal, ordinary]);
+      f.list.mockImplementationOnce(() => Promise.try(() => [personal, ordinary]));
       const projects = await f.client.callTool(call);
       expect(projects.content).toEqual([
         {

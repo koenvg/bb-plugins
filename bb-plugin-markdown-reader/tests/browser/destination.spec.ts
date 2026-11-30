@@ -101,10 +101,10 @@ for (const source of ["workspace", "host", "thread-storage"] as const) {
       expect(requests).toHaveLength(imageRequests);
       await expect(page.getByRole("link", { exact: true, name: "script" })).toHaveCount(0);
       await expect(page.getByRole("link", { exact: true, name: "escape" })).toHaveCount(0);
-      for (const name of ["sibling", "web"]) {
+      await Array.fromAsync(["sibling", "web"], async (name) => {
         await page.getByRole("link", { exact: true, name }).focus();
         await page.keyboard.press("Enter");
-      }
+      });
       const calls = await page.evaluate<{ method: string; options: { target: object } }[]>(
         "window.destinationFixture.inspection.navigateCalls",
       );
@@ -291,9 +291,10 @@ for (const [width, theme] of [
         top: element.scrollTop,
       }));
     const scrollEnd = () =>
-      page.evaluate(
-        () =>
-          new Promise<void>((resolve) => {
+      page.evaluate(() => {
+        const { promise: pendingPromise, resolve, reject: fail } = Promise.withResolvers<void>();
+        try {
+          (() => {
             const element3 = document.querySelector(".mr-image-dialog");
             if (element3 == null) {
               throw new Error(
@@ -303,18 +304,24 @@ for (const [width, theme] of [
             return element3.addEventListener("scrollend", () => resolve(), {
               once: true,
             });
-          }),
-      );
+          })();
+        } catch (error) {
+          fail(error);
+        }
+        return pendingPromise;
+      });
     const initial = await scroll();
     expect(initial.height).toBeGreaterThan(initial.client);
     expect(initial.top).toBe(0);
     const closeBounds = await close.boundingBox();
     await capture(page, info, `tall-image-resize-${width}-${theme}`);
     await Promise.all([scrollEnd(), page.keyboard.press("PageDown")]);
-    expect((await scroll()).top).toBeGreaterThan(100);
+    const result = await scroll();
+    expect(result.top).toBeGreaterThan(100);
     const afterPage = await scroll();
     await Promise.all([scrollEnd(), page.keyboard.press("PageUp")]);
-    expect((await scroll()).top).toBe(0);
+    const result2 = await scroll();
+    expect(result2.top).toBe(0);
     await page.mouse.move(
       requireFixtureValue(bounds).x + requireFixtureValue(bounds).width / 2,
       350,
@@ -326,7 +333,8 @@ for (const [width, theme] of [
         return current.height - current.client - current.top;
       })
       .toBeLessThanOrEqual(1);
-    expect((await scroll()).top).toBeGreaterThan(100);
+    const result3 = await scroll();
+    expect(result3.top).toBeGreaterThan(100);
     const bottom = await image.boundingBox();
     expect(requireFixtureValue(bottom).y + requireFixtureValue(bottom).height).toBeLessThanOrEqual(
       requireFixtureValue(dialogBounds).y + requireFixtureValue(dialogBounds).height,
@@ -350,7 +358,12 @@ for (const [width, theme] of [
     await page.keyboard.press("Enter");
     await expect(tallDialog).toBeVisible();
     await page.keyboard.press("PageDown");
-    await expect.poll(async () => (await scroll()).top).toBeGreaterThan(100);
+    await expect
+      .poll(async () => {
+        const result4 = await scroll();
+        return result4.top;
+      })
+      .toBeGreaterThan(100);
     await page.keyboard.press("Escape");
     await expect(tallDialog).toHaveCount(0);
     await expect(tall).toBeFocused();

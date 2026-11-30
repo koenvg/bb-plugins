@@ -17,10 +17,12 @@ vi.mock("node:child_process", async () => {
   return { execFile };
 });
 
-vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-  github.requests.push({ body: init.body, url });
-  return github.failures.shift() ?? new Response(github.body);
-});
+vi.stubGlobal("fetch", (url: string, init: RequestInit) =>
+  Promise.try(() => {
+    github.requests.push({ body: init.body, url });
+    return github.failures.shift() ?? new Response(github.body);
+  }),
+);
 
 const httpError = (status: number) => new Response("", { status });
 
@@ -30,11 +32,13 @@ function rateLimitResponse(remaining: number) {
   return JSON.stringify({ resources: { graphql: { remaining, reset: 1_790_000_000 } } });
 }
 
-async function readRateLimitReset() {
-  const context = { signal: new AbortController().signal } as Parameters<
-    typeof host.handlers.readRateLimitReset
-  >[1];
-  return host.handlers.readRateLimitReset({}, context);
+function readRateLimitReset() {
+  return Promise.try(() => {
+    const context = { signal: new AbortController().signal } as Parameters<
+      typeof host.handlers.readRateLimitReset
+    >[1];
+    return host.handlers.readRateLimitReset({}, context);
+  });
 }
 
 describe("readRateLimitReset", () => {
@@ -84,11 +88,13 @@ describe("fetchReviewQueue", () => {
     github.body = queueResponse;
   });
 
-  async function fetchReviewQueue(count: number) {
-    const context = { signal: new AbortController().signal } as Parameters<
-      typeof host.handlers.fetchReviewQueue
-    >[1];
-    return host.handlers.fetchReviewQueue({ tracked: tracked(count) }, context);
+  function fetchReviewQueue(count: number) {
+    return Promise.try(() => {
+      const context = { signal: new AbortController().signal } as Parameters<
+        typeof host.handlers.fetchReviewQueue
+      >[1];
+      return host.handlers.fetchReviewQueue({ tracked: tracked(count) }, context);
+    });
   }
 
   it("asks GitHub in one request per 8 tracked PRs", async () => {

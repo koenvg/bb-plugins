@@ -29,7 +29,9 @@ const inputs = {
 };
 async function call(name: string, args: object) {
   const token = await f.token({ scope: "bb.read bb.control" });
-  return (await (await f.rpc("tools/call", { arguments: args, name }, token)).json()).result;
+  const result12 = await f.rpc("tools/call", { arguments: args, name }, token);
+  const result2 = await result12.json();
+  return result2.result;
 }
 function denied(result: unknown, text = "OPERATION_UNAVAILABLE") {
   expect(result).toEqual({ content: [{ text, type: "text" }], isError: true });
@@ -66,11 +68,13 @@ describe.each(modes)("%s project access", (mode) => {
       project("proj_z", "Personal"),
       project("proj_a", "Ordinary"),
     ]);
-    expect((await call("bb_list_projects", { limit: 1 })).structuredContent).toEqual({
+    const result3 = await call("bb_list_projects", { limit: 1 });
+    expect(result3.structuredContent).toEqual({
       nextCursor: "1",
       projects: [{ id: "proj_a", name: "Ordinary" }],
     });
-    expect((await call("bb_list_projects", { cursor: "1", limit: 1 })).structuredContent).toEqual({
+    const result4 = await call("bb_list_projects", { cursor: "1", limit: 1 });
+    expect(result4.structuredContent).toEqual({
       nextCursor: null,
       projects: [{ id: "proj_z", name: "Personal" }],
     });
@@ -81,45 +85,59 @@ describe.each(modes)("%s project access", (mode) => {
     async (projectId) => {
       await setup(mode);
       f.list.mockResolvedValue([project(projectId, "Personal")]);
-      expect((await call("bb_list_projects", {})).structuredContent).toEqual({
+      const result5 = await call("bb_list_projects", {});
+      expect(result5.structuredContent).toEqual({
         nextCursor: null,
         projects: [{ id: projectId, name: "Personal" }],
       });
       const thread = makeThreadResponse({ id: "thr_fixture", projectId });
-      f.host.harness.sdk.stub("threads.list", async () => [
-        {
-          ...thread,
-          activity: {
-            activeBackgroundAgentCount: 0,
-            activeBackgroundCommandCount: 0,
-            activePlanModeCount: 0,
-            activeWorkflowCount: 0,
+      f.host.harness.sdk.stub("threads.list", () =>
+        Promise.try(() => [
+          {
+            ...thread,
+            activity: {
+              activeBackgroundAgentCount: 0,
+              activeBackgroundCommandCount: 0,
+              activePlanModeCount: 0,
+              activeWorkflowCount: 0,
+            },
           },
-        },
-      ]);
-      f.host.harness.sdk.stub("threads.get", async () => thread);
-      f.host.harness.sdk.stub("threads.output", async () => ({ output: "Fixture output" }));
-      f.host.harness.sdk.stub("threads.interactions.list", async () => []);
-      f.host.harness.sdk.stub("threads.queuedMessages.list", async () => []);
-      f.host.harness.sdk.stub("projects.defaultExecutionOptions", async () => defaults);
-      f.host.harness.sdk.stub("threads.spawn", async () => thread);
-      f.host.harness.sdk.stub("threads.send", async () => ({ delivery: "sent", ok: true }));
-      f.host.harness.sdk.stub("threads.stop", async () => ({ ok: true }));
-      expect((await call("bb_list_threads", { projectId })).structuredContent.threads).toHaveLength(
-        1,
+        ]),
       );
-      expect(
-        (await call("bb_get_thread", { projectId, threadId: thread.id })).structuredContent,
-      ).toMatchObject({ assistantOutput: { text: "Fixture output" }, id: thread.id });
-      for (const tool of ["bb_start_thread", "bb_send_message", "bb_stop_thread"] as const) {
-        const args = tool === "bb_start_thread" ? { ...inputs[tool], projectId } : inputs[tool];
-        const result = (await call(tool, args)).structuredContent;
-        expect(result).toMatchObject({ state: "accepted", threadId: thread.id });
-        expect(
-          (await call("bb_get_operation", { operationId: result.operationId })).structuredContent,
-        ).toEqual(result);
-        expect((await call(tool, args)).structuredContent).toEqual(result);
-      }
+      f.host.harness.sdk.stub("threads.get", () => Promise.try(() => thread));
+      f.host.harness.sdk.stub("threads.output", () =>
+        Promise.try(() => ({ output: "Fixture output" })),
+      );
+      f.host.harness.sdk.stub("threads.interactions.list", () => Promise.try(() => []));
+      f.host.harness.sdk.stub("threads.queuedMessages.list", () => Promise.try(() => []));
+      f.host.harness.sdk.stub("projects.defaultExecutionOptions", () =>
+        Promise.try(() => defaults),
+      );
+      f.host.harness.sdk.stub("threads.spawn", () => Promise.try(() => thread));
+      f.host.harness.sdk.stub("threads.send", () =>
+        Promise.try(() => ({ delivery: "sent", ok: true })),
+      );
+      f.host.harness.sdk.stub("threads.stop", () => Promise.try(() => ({ ok: true })));
+      const result6 = await call("bb_list_threads", { projectId });
+      expect(result6.structuredContent.threads).toHaveLength(1);
+      const result7 = await call("bb_get_thread", { projectId, threadId: thread.id });
+      expect(result7.structuredContent).toMatchObject({
+        assistantOutput: { text: "Fixture output" },
+        id: thread.id,
+      });
+      await Array.fromAsync(
+        ["bb_start_thread", "bb_send_message", "bb_stop_thread"] as const,
+        async (tool) => {
+          const args = tool === "bb_start_thread" ? { ...inputs[tool], projectId } : inputs[tool];
+          const result8 = await call(tool, args);
+          const result = result8.structuredContent;
+          expect(result).toMatchObject({ state: "accepted", threadId: thread.id });
+          const result9 = await call("bb_get_operation", { operationId: result.operationId });
+          expect(result9.structuredContent).toEqual(result);
+          const result10 = await call(tool, args);
+          expect(result10.structuredContent).toEqual(result);
+        },
+      );
       for (const path of ["threads.spawn", "threads.send", "threads.stop"] as const) {
         expect(f.host.harness.inspection.sdk.callsTo(path)).toHaveLength(1);
       }
@@ -145,11 +163,13 @@ describe.each(modes)("%s project access", (mode) => {
     "blocks Personal %s after membership lookup without claim or dispatch",
     async (tool) => {
       await setup(mode);
-      f.host.harness.sdk.stub("threads.get", async () =>
-        makeThreadResponse({
-          id: "thr_fixture",
-          projectId: "proj_personal",
-        }),
+      f.host.harness.sdk.stub("threads.get", () =>
+        Promise.try(() =>
+          makeThreadResponse({
+            id: "thr_fixture",
+            projectId: "proj_personal",
+          }),
+        ),
       );
       denied(await call(tool, inputs[tool]));
       expect(f.host.harness.inspection.sdk.calls.map((c) => c.path)).toEqual(["threads.get"]);
@@ -177,7 +197,8 @@ describe.each(modes)("%s project access", (mode) => {
         ),
       ).toEqual([]);
       get.mockResolvedValue(standard);
-      const failed = (await call(tool, inputs[tool])).structuredContent;
+      const result11 = await call(tool, inputs[tool]);
+      const failed = result11.structuredContent;
       expect(failed).toMatchObject({ state: "failed", threadId: "thr_fixture" });
       get.mockResolvedValueOnce(standard).mockResolvedValueOnce(personal);
       denied(await call(tool, inputs[tool]));
@@ -199,21 +220,29 @@ describe.each(modes)("%s project access", (mode) => {
       const personal = makeThreadResponse({ id: "thr_fixture", projectId: "proj_personal" });
       const get = vi.fn<typeof f.host.bb.sdk.threads.get>().mockResolvedValue(standard);
       f.host.harness.sdk.stub("threads.get", get);
-      f.host.harness.sdk.stub("projects.defaultExecutionOptions", async () => defaults);
-      f.host.harness.sdk.stub("threads.interactions.list", async () => []);
-      f.host.harness.sdk.stub("threads.queuedMessages.list", async () => []);
-      f.host.harness.sdk.stub("threads.spawn", async () => {
-        get.mockResolvedValue(personal);
-        return standard;
-      });
-      f.host.harness.sdk.stub("threads.send", async () => {
-        get.mockResolvedValue(personal);
-        return { delivery: "sent", ok: true };
-      });
-      f.host.harness.sdk.stub("threads.stop", async () => {
-        get.mockResolvedValue(personal);
-        return { ok: true };
-      });
+      f.host.harness.sdk.stub("projects.defaultExecutionOptions", () =>
+        Promise.try(() => defaults),
+      );
+      f.host.harness.sdk.stub("threads.interactions.list", () => Promise.try(() => []));
+      f.host.harness.sdk.stub("threads.queuedMessages.list", () => Promise.try(() => []));
+      f.host.harness.sdk.stub("threads.spawn", () =>
+        Promise.try(() => {
+          get.mockResolvedValue(personal);
+          return standard;
+        }),
+      );
+      f.host.harness.sdk.stub("threads.send", () =>
+        Promise.try(() => {
+          get.mockResolvedValue(personal);
+          return { delivery: "sent", ok: true };
+        }),
+      );
+      f.host.harness.sdk.stub("threads.stop", () =>
+        Promise.try(() => {
+          get.mockResolvedValue(personal);
+          return { ok: true };
+        }),
+      );
       denied(await call(tool, inputs[tool]));
       const local = await f.host.harness.behavior.runCli(["operations", "--json"]);
       const row = JSON.parse(local.stdout).operations[0];
@@ -240,8 +269,10 @@ describe.each(modes)("%s project access", (mode) => {
       .mockResolvedValueOnce(makeThreadResponse({ id: "thr_fixture", projectId: "proj_future" }))
       .mockResolvedValue(makeThreadResponse({ id: "thr_fixture", projectId: "proj_personal" }));
     f.host.harness.sdk.stub("threads.get", get);
-    f.host.harness.sdk.stub("threads.output", async () => ({ output: "Must not escape" }));
-    f.host.harness.sdk.stub("threads.interactions.list", async () => []);
+    f.host.harness.sdk.stub("threads.output", () =>
+      Promise.try(() => ({ output: "Must not escape" })),
+    );
+    f.host.harness.sdk.stub("threads.interactions.list", () => Promise.try(() => []));
     denied(
       await call("bb_get_thread", { projectId: "proj_future", threadId: "thr_fixture" }),
       "THREAD_UNAVAILABLE",
@@ -286,16 +317,16 @@ describe.each(modes)("%s project access", (mode) => {
         mode,
       );
       f.change({ accessPermission: "read-control", controlEnabled: true });
-      f.host.harness.sdk.stub("threads.get", async () =>
-        makeThreadResponse({ id: args.threadId, projectId: "proj_future" }),
+      f.host.harness.sdk.stub("threads.get", () =>
+        Promise.try(() => makeThreadResponse({ id: args.threadId, projectId: "proj_future" })),
       );
       denied(await call("bb_get_operation", { operationId: "old-personal" }));
       expect(f.host.harness.inspection.sdk.calls).toEqual([]);
       denied(await call(tool, args));
       expect(f.host.harness.inspection.sdk.calls.map((c) => c.path)).toEqual(["threads.get"]);
       await f.restart();
-      f.host.harness.sdk.stub("threads.get", async () =>
-        makeThreadResponse({ id: args.threadId, projectId: "proj_future" }),
+      f.host.harness.sdk.stub("threads.get", () =>
+        Promise.try(() => makeThreadResponse({ id: args.threadId, projectId: "proj_future" })),
       );
       denied(await call(tool, args));
       const local = await f.host.harness.behavior.runCli([

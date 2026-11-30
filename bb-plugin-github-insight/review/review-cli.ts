@@ -161,7 +161,7 @@ export function createReviewCli(deps: ReviewCliDeps) {
     ctx: PluginCliContext,
   ): Promise<Attachment[]> {
     const attachments: Attachment[] = [];
-    for (const spec of specs) {
+    await Array.fromAsync(specs, async (spec) => {
       const { path, alt } = parseAttachSpec(spec);
       if (path === "") {
         throw new PluginCliError(`--attach needs a file path: ${spec}`);
@@ -176,7 +176,7 @@ export function createReviewCli(deps: ReviewCliDeps) {
         throw new PluginCliError(`Could not attach ${path}: ${result.message}`);
       }
       attachments.push({ alt, url: result.url });
-    }
+    });
     return attachments;
   }
 

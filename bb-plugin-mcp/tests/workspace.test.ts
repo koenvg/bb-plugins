@@ -24,47 +24,45 @@ type Config = Awaited<ReturnType<NonNullable<typeof f>["host"]["bb"]["sdk"]["sys
 const config = (primaryHostId: unknown) =>
   ({ primaryHostId, privateValue: "config-secret" }) as unknown as Config;
 function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((yes) => {
-    resolve = yes;
-  });
+  const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
 }
 async function setup(limits: Parameters<typeof fixture>[1] = {}) {
   f = await fixture({}, { limits: { responseWaitMs: 40, sdkDeadlineMs: 1000 }, ...limits });
   f.change({ controlEnabled: true });
-  const readDefaults = vi.fn<typeof f.host.bb.sdk.projects.defaultExecutionOptions>(
-    async () => defaults,
+  const readDefaults = vi.fn<typeof f.host.bb.sdk.projects.defaultExecutionOptions>(() =>
+    Promise.try(() => defaults),
   );
-  const readConfig = vi.fn<typeof f.host.bb.sdk.system.config>(async () => config("host_primary"));
-  const spawn = vi.fn<typeof f.host.bb.sdk.threads.spawn>(async () =>
-    makeThreadResponse({ id: "thr_workspace", projectId: "proj_a" }),
+  const readConfig = vi.fn<typeof f.host.bb.sdk.system.config>(() =>
+    Promise.try(() => config("host_primary")),
+  );
+  const spawn = vi.fn<typeof f.host.bb.sdk.threads.spawn>(() =>
+    Promise.try(() => makeThreadResponse({ id: "thr_workspace", projectId: "proj_a" })),
   );
   f.host.harness.sdk.stub("projects.defaultExecutionOptions", readDefaults);
   f.host.harness.sdk.stub("system.config", readConfig);
   f.host.harness.sdk.stub("threads.spawn", spawn);
-  f.host.harness.sdk.stub("threads.get", async () =>
-    makeThreadResponse({ id: "thr_workspace", projectId: "proj_a" }),
+  f.host.harness.sdk.stub("threads.get", () =>
+    Promise.try(() => makeThreadResponse({ id: "thr_workspace", projectId: "proj_a" })),
   );
   return { readConfig, readDefaults, spawn, token: await f.token({ scope: "bb.read bb.control" }) };
 }
 async function call(token: string, changes: object = {}) {
-  return (
-    await (
-      await f.rpc(
-        "tools/call",
-        { arguments: { ...input, ...changes }, name: "bb_start_thread" },
-        token,
-      )
-    ).json()
-  ).result;
+  const result24 = await f.rpc(
+    "tools/call",
+    { arguments: { ...input, ...changes }, name: "bb_start_thread" },
+    token,
+  );
+  const result2 = await result24.json();
+  return result2.result;
 }
 async function poll(operationId: string) {
-  return (
-    await (
-      await f.rpc("tools/call", { arguments: { operationId }, name: "bb_get_operation" })
-    ).json()
-  ).result;
+  const result25 = await f.rpc("tools/call", {
+    arguments: { operationId },
+    name: "bb_get_operation",
+  });
+  const result3 = await result25.json();
+  return result3.result;
 }
 const modes = [undefined, "project-folder", "worktree"] as const;
 it.each(modes)("submits the exact %s environment and all execution defaults", async (workspace) => {
@@ -123,17 +121,15 @@ it.each(modes)("submits the exact %s environment and all execution defaults", as
       .get(result.structuredContent.operationId),
   ).toEqual({ hash: hashes[workspace ?? "omitted"] });
   if (workspace === undefined) {
-    for (const explicit of ["project-folder", "worktree"]) {
-      expect((await call(token, { workspace: explicit })).content).toEqual([
-        { text: "OPERATION_CONFLICT", type: "text" },
-      ]);
-    }
+    await Array.fromAsync(["project-folder", "worktree"], async (explicit) => {
+      const result26 = await call(token, { workspace: explicit });
+      expect(result26.content).toEqual([{ text: "OPERATION_CONFLICT", type: "text" }]);
+    });
   }
   readConfig.mockRejectedValue(new Error("changed primary config"));
   readDefaults.mockRejectedValue(new Error("changed execution config"));
-  expect((await call(token, workspace ? { workspace } : {})).structuredContent).toEqual(
-    result.structuredContent,
-  );
+  const result4 = await call(token, workspace ? { workspace } : {});
+  expect(result4.structuredContent).toEqual(result.structuredContent);
   expect(spawn).toHaveBeenCalledTimes(1);
   expect(readConfig).toHaveBeenCalledTimes(workspace ? 1 : 0);
 });
@@ -170,14 +166,16 @@ it.each(["project-folder", "worktree"] as const)(
   "denies Personal and read-only callers before %s config resolution",
   async (workspace) => {
     const { readDefaults, readConfig, spawn, token } = await setup();
-    for (const [credential, changes] of [
-      [token, { projectId: "proj_personal", workspace }],
-      [await f.token(), { workspace }],
-    ] as const) {
-      expect((await call(credential, changes)).content).toEqual([
-        { text: "OPERATION_UNAVAILABLE", type: "text" },
-      ]);
-    }
+    await Array.fromAsync(
+      [
+        [token, { projectId: "proj_personal", workspace }],
+        [await f.token(), { workspace }],
+      ] as const,
+      async ([credential, changes]) => {
+        const result5 = await call(credential, changes);
+        expect(result5.content).toEqual([{ text: "OPERATION_UNAVAILABLE", type: "text" }]);
+      },
+    );
     expect(readDefaults.mock.calls).toEqual([]);
     expect(readConfig.mock.calls).toEqual([]);
     expect(spawn.mock.calls).toEqual([]);
@@ -199,19 +197,19 @@ it.each(["project-folder", "worktree"] as const)(
     ]);
     expect(new Set(results.map((r) => r.structuredContent.operationId)).size).toBe(1);
     expect(readConfig).toHaveBeenCalledTimes(1);
-    for (const changes of [
-      {},
-      { workspace: workspace === "worktree" ? "project-folder" : "worktree" },
-    ]) {
-      expect((await call(token, changes)).content).toEqual([
-        { text: "OPERATION_CONFLICT", type: "text" },
-      ]);
-    }
+    await Array.fromAsync(
+      [{}, { workspace: workspace === "worktree" ? "project-folder" : "worktree" }],
+      async (changes) => {
+        const result27 = await call(token, changes);
+        expect(result27.content).toEqual([{ text: "OPERATION_CONFLICT", type: "text" }]);
+      },
+    );
     ready.resolve(config("host_primary"));
     await expect
-      .poll(
-        async () => (await poll(results[0].structuredContent.operationId)).structuredContent.state,
-      )
+      .poll(async () => {
+        const result6 = await poll(results[0].structuredContent.operationId);
+        return result6.structuredContent.state;
+      })
       .toBe("accepted");
     const reordered = {
       operationKey: "workspace",
@@ -220,16 +218,20 @@ it.each(["project-folder", "worktree"] as const)(
       title: "Fixture",
       workspace,
     };
-    const reply = await (
-      await f.rpc("tools/call", { arguments: reordered, name: "bb_start_thread" }, token)
-    ).json();
+    const result7 = await f.rpc(
+      "tools/call",
+      { arguments: reordered, name: "bb_start_thread" },
+      token,
+    );
+    const reply = await result7.json();
     expect(reply.result.structuredContent.state).toBe("accepted");
     expect(spawn).toHaveBeenCalledTimes(1);
     await f.restart();
-    f.host.harness.sdk.stub("threads.get", async () =>
-      makeThreadResponse({ id: "thr_workspace", projectId: "proj_a" }),
+    f.host.harness.sdk.stub("threads.get", () =>
+      Promise.try(() => makeThreadResponse({ id: "thr_workspace", projectId: "proj_a" })),
     );
-    expect((await call(token, { workspace })).structuredContent.state).toBe("accepted");
+    const result8 = await call(token, { workspace });
+    expect(result8.structuredContent.state).toBe("accepted");
     expect(f.host.harness.inspection.sdk.calls.map((c) => c.path)).toEqual(["threads.get"]);
   },
 );
@@ -238,12 +240,14 @@ it.each([null, undefined, "", "  ", 42, {}, "x".repeat(201), "reject"])(
   "fails invalid primary host %j before dispatch without config leakage",
   async (host) => {
     const { readConfig, spawn, token } = await setup();
-    readConfig.mockImplementation(async () => {
-      if (host === "reject") {
-        throw new Error("config-secret");
-      }
-      return config(host);
-    });
+    readConfig.mockImplementation(() =>
+      Promise.try(() => {
+        if (host === "reject") {
+          throw new Error("config-secret");
+        }
+        return config(host);
+      }),
+    );
     const result = await call(token, { workspace: "worktree" });
     expect(result.structuredContent).toMatchObject({
       code: "START_NOT_DISPATCHED",
@@ -251,9 +255,8 @@ it.each([null, undefined, "", "  ", 42, {}, "x".repeat(201), "reject"])(
       threadId: null,
     });
     expect(JSON.stringify([result, f.logs])).not.toContain("config-secret");
-    expect((await call(token, { workspace: "worktree" })).structuredContent).toEqual(
-      result.structuredContent,
-    );
+    const result9 = await call(token, { workspace: "worktree" });
+    expect(result9.structuredContent).toEqual(result.structuredContent);
     expect(readConfig).toHaveBeenCalledTimes(1);
     expect(spawn.mock.calls).toEqual([]);
   },
@@ -288,9 +291,18 @@ it.each([
   expect(pending.structuredContent.state).toBe("pending");
   f.change(change);
   ready.resolve(config("host_primary"));
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await (() => {
+    const { promise: pendingPromise, resolve, reject: fail2 } = Promise.withResolvers();
+    try {
+      setTimeout(resolve, 20);
+    } catch (error) {
+      fail2(error);
+    }
+    return pendingPromise;
+  })();
   f.change({ authMode: "bearer-jwt", controlEnabled: true, owner: "owner-1", remoteEnabled: true });
-  expect((await call(token, { workspace: "project-folder" })).structuredContent).toMatchObject({
+  const result10 = await call(token, { workspace: "project-folder" });
+  expect(result10.structuredContent).toMatchObject({
     code: "START_NOT_DISPATCHED",
     state: "failed",
   });
@@ -309,10 +321,21 @@ it("rechecks identity expiry after delayed config", async () => {
   });
   const pending = await call(token, { workspace: "worktree" });
   expect(pending.structuredContent.state).toBe("pending");
-  await new Promise((resolve) => setTimeout(resolve, 1100));
+  await (() => {
+    const { promise: pendingPromise2, resolve, reject: fail3 } = Promise.withResolvers();
+    try {
+      setTimeout(resolve, 1100);
+    } catch (error) {
+      fail3(error);
+    }
+    return pendingPromise2;
+  })();
   ready.resolve(config("host_primary"));
   await expect
-    .poll(async () => (await poll(pending.structuredContent.operationId)).structuredContent.state)
+    .poll(async () => {
+      const result11 = await poll(pending.structuredContent.operationId);
+      return result11.structuredContent.state;
+    })
     .toBe("failed");
   expect(spawn.mock.calls).toEqual([]);
 });
@@ -325,8 +348,17 @@ it.each([false, true])("late config cannot dispatch after restart, crash=%s", as
   expect(pending.structuredContent.state).toBe("pending");
   await f.restart(crash);
   ready.resolve(config("host_primary"));
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  expect((await call(token, { workspace: "worktree" })).structuredContent).toMatchObject({
+  await (() => {
+    const { promise: pendingPromise3, resolve, reject: fail4 } = Promise.withResolvers();
+    try {
+      setTimeout(resolve, 20);
+    } catch (error) {
+      fail4(error);
+    }
+    return pendingPromise3;
+  })();
+  const result12 = await call(token, { workspace: "worktree" });
+  expect(result12.structuredContent).toMatchObject({
     code: crash ? "PLUGIN_RESTART" : "PLUGIN_STOPPED",
     state: "unknown",
   });
@@ -358,8 +390,17 @@ it("late config cannot dispatch after local resolution", async () => {
   const resolved = await f.host.harness.behavior.runCli(args);
   expect(resolved.exitCode).toBe(0);
   ready.resolve(config("host_primary"));
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  expect((await call(token, { workspace: "worktree" })).structuredContent).toMatchObject({
+  await (() => {
+    const { promise: pendingPromise4, resolve, reject: fail5 } = Promise.withResolvers();
+    try {
+      setTimeout(resolve, 20);
+    } catch (error) {
+      fail5(error);
+    }
+    return pendingPromise4;
+  })();
+  const result13 = await call(token, { workspace: "worktree" });
+  expect(result13.structuredContent).toMatchObject({
     code: "OWNER_VERIFIED_FAILED",
     state: "failed",
   });
@@ -371,7 +412,15 @@ it("bounds config by the remaining original SDK budget after defaults", async ()
     limits: { responseWaitMs: 30, sdkDeadlineMs: 300 },
   });
   readDefaults.mockImplementation(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 180));
+    await (() => {
+      const { promise: pendingPromise5, resolve, reject: fail6 } = Promise.withResolvers();
+      try {
+        setTimeout(resolve, 180);
+      } catch (error) {
+        fail6(error);
+      }
+      return pendingPromise5;
+    })();
     return defaults;
   });
   const ready = deferred<Config>();
@@ -384,12 +433,24 @@ it("bounds config by the remaining original SDK budget after defaults", async ()
     missingValue("Expected a non-null value");
   expect(signal.aborted).toBe(false);
   await expect
-    .poll(async () => (await poll(result.structuredContent.operationId)).structuredContent.code)
+    .poll(async () => {
+      const result14 = await poll(result.structuredContent.operationId);
+      return result14.structuredContent.code;
+    })
     .toBe("PRE_DISPATCH_DEADLINE");
   expect(signal.aborted).toBe(true);
   ready.resolve(config("host_primary"));
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  expect((await call(token, { workspace: "worktree" })).structuredContent.state).toBe("failed");
+  await (() => {
+    const { promise: pendingPromise6, resolve, reject: fail7 } = Promise.withResolvers();
+    try {
+      setTimeout(resolve, 20);
+    } catch (error) {
+      fail7(error);
+    }
+    return pendingPromise6;
+  })();
+  const result15 = await call(token, { workspace: "worktree" });
+  expect(result15.structuredContent.state).toBe("failed");
   expect(spawn.mock.calls).toEqual([]);
 });
 
@@ -401,13 +462,23 @@ it("never begins config when defaults finish after the deadline", async () => {
   readDefaults.mockImplementation(() => ready.promise);
   const result = await call(token, { workspace: "worktree" });
   await expect
-    .poll(async () => (await poll(result.structuredContent.operationId)).structuredContent.code)
+    .poll(async () => {
+      const result16 = await poll(result.structuredContent.operationId);
+      return result16.structuredContent.code;
+    })
     .toBe("PRE_DISPATCH_DEADLINE");
   ready.resolve(defaults);
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  expect((await call(token, { workspace: "worktree" })).structuredContent.code).toBe(
-    "PRE_DISPATCH_DEADLINE",
-  );
+  await (() => {
+    const { promise: pendingPromise7, resolve, reject: fail8 } = Promise.withResolvers();
+    try {
+      setTimeout(resolve, 20);
+    } catch (error) {
+      fail8(error);
+    }
+    return pendingPromise7;
+  })();
+  const result17 = await call(token, { workspace: "worktree" });
+  expect(result17.structuredContent.code).toBe("PRE_DISPATCH_DEADLINE");
   expect(readConfig.mock.calls).toEqual([]);
   expect(spawn.mock.calls).toEqual([]);
 });
@@ -450,7 +521,10 @@ it.each(["defaults", "config"])(
     controller.abort();
     await request;
     await expect
-      .poll(async () => (await call(token, { workspace: "worktree" })).structuredContent.code)
+      .poll(async () => {
+        const result18 = await call(token, { workspace: "worktree" });
+        return result18.structuredContent.code;
+      })
       .toBe("PRE_DISPATCH_ABORTED");
     if (stage === "config") {
       expect(
@@ -462,7 +536,15 @@ it.each(["defaults", "config"])(
     }
     defaultsReady.resolve(defaults);
     configReady.resolve(config("host_primary"));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await (() => {
+      const { promise: pendingPromise8, resolve, reject: fail9 } = Promise.withResolvers();
+      try {
+        setTimeout(resolve, 20);
+      } catch (error) {
+        fail9(error);
+      }
+      return pendingPromise8;
+    })();
     expect(spawn.mock.calls).toEqual([]);
     expect(readConfig).toHaveBeenCalledTimes(stage === "config" ? 1 : 0);
   },
@@ -472,24 +554,27 @@ it.each(["project-folder", "worktree"] as const)(
   "preserves unknown %s rejection without substitution and across restart",
   async (workspace) => {
     const { readConfig, spawn, token } = await setup();
-    for (const reason of ["missing-source", "invalid-host", "non-Git", "unavailable-provider"]) {
-      spawn.mockRejectedValueOnce(new Error(reason + " private"));
-      const changes = { operationKey: reason, workspace };
-      const result = await call(token, changes);
-      expect(result.structuredContent).toMatchObject({
-        code: "BB_OUTCOME_UNKNOWN",
-        state: "unknown",
-        threadId: null,
-      });
-      expect(JSON.stringify([result, f.logs])).not.toContain("private");
-      expect((await call(token, changes)).structuredContent).toEqual(result.structuredContent);
-    }
+    await Array.fromAsync(
+      ["missing-source", "invalid-host", "non-Git", "unavailable-provider"],
+      async (reason) => {
+        spawn.mockRejectedValueOnce(new Error(reason + " private"));
+        const changes = { operationKey: reason, workspace };
+        const result = await call(token, changes);
+        expect(result.structuredContent).toMatchObject({
+          code: "BB_OUTCOME_UNKNOWN",
+          state: "unknown",
+          threadId: null,
+        });
+        expect(JSON.stringify([result, f.logs])).not.toContain("private");
+        const result19 = await call(token, changes);
+        expect(result19.structuredContent).toEqual(result.structuredContent);
+      },
+    );
     expect(spawn).toHaveBeenCalledTimes(4);
     expect(readConfig).toHaveBeenCalledTimes(4);
     await f.restart();
-    expect(
-      (await call(token, { operationKey: "non-Git", workspace })).structuredContent.state,
-    ).toBe("unknown");
+    const result20 = await call(token, { operationKey: "non-Git", workspace });
+    expect(result20.structuredContent.state).toBe("unknown");
     expect(f.host.harness.inspection.sdk.calls.map((c) => c.path)).toEqual([]);
   },
 );
@@ -505,12 +590,19 @@ it.each(["project-folder", "worktree"] as const)(
     const result = await call(token, { workspace });
     expect(result.structuredContent.state).toBe("pending");
     await expect
-      .poll(async () => (await poll(result.structuredContent.operationId)).structuredContent.state)
+      .poll(async () => {
+        const result21 = await poll(result.structuredContent.operationId);
+        return result21.structuredContent.state;
+      })
       .toBe("unknown");
-    expect((await call(token, { workspace })).structuredContent.state).toBe("unknown");
+    const result22 = await call(token, { workspace });
+    expect(result22.structuredContent.state).toBe("unknown");
     work.resolve(makeThreadResponse({ id: "thr_workspace", projectId: "proj_a" }));
     await expect
-      .poll(async () => (await poll(result.structuredContent.operationId)).structuredContent.state)
+      .poll(async () => {
+        const result23 = await poll(result.structuredContent.operationId);
+        return result23.structuredContent.state;
+      })
       .toBe("accepted");
     expect(spawn).toHaveBeenCalledTimes(1);
     expect(readConfig).toHaveBeenCalledTimes(1);

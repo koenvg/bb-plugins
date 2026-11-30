@@ -1,6 +1,7 @@
 import { fail as missingValue } from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { experimental_closeAllForTests, experimental_scratchDirForTests } from "./bridge.js";
 import { FULL_PERMISSION_OPTIONS, startFakePiBridge } from "./test-support.js";
@@ -44,7 +45,7 @@ function providerThreadIdFor(threadId: string): string {
 
 async function expectEveryChildGone(expectedSpawns: number): Promise<void> {
   const deadline = Date.now() + 30_000;
-  for (;;) {
+  async function checkChildren(): Promise<void> {
     const log = harness.readProcessLog();
     const allExited =
       log.spawned.length >= expectedSpawns &&
@@ -59,8 +60,10 @@ async function expectEveryChildGone(expectedSpawns: number): Promise<void> {
         `pi children still running: spawned ${JSON.stringify(log.spawned)}, exited ${JSON.stringify(log.exited)}, alive ${JSON.stringify(harness.runningChildPids())}`,
       );
     }
-    await new Promise((resolve) => setTimeout(resolve, 25));
+    await delay(25);
+    await checkChildren();
   }
+  await checkChildren();
 }
 
 async function startThread(threadId: string): Promise<string> {
@@ -232,12 +235,17 @@ function scratchFiles(): string[] {
 
 async function expectScratchFilesGone(): Promise<void> {
   const deadline = Date.now() + 10_000;
-  while (scratchFiles().length > 0) {
+  async function checkScratch(): Promise<void> {
+    if (scratchFiles().length === 0) {
+      return;
+    }
     if (Date.now() > deadline) {
       throw new Error(`scratch files left behind: ${scratchFiles().join(", ")}`);
     }
-    await new Promise((resolve) => setTimeout(resolve, 25));
+    await delay(25);
+    await checkScratch();
   }
+  await checkScratch();
 }
 
 it("start_after_release_selects_fresh_pi_session", async () => {
@@ -598,7 +606,8 @@ it("a child that ignores EOF and SIGTERM is SIGKILLed", async () => {
       })
       .toMatchObject({ result: { ok: true } });
     await vi.advanceTimersByTimeAsync(10);
-    expect((await stopping).result).toMatchObject({ ok: true });
+    const result2 = await stopping;
+    expect(result2.result).toMatchObject({ ok: true });
     expect(harness.runningChildPids()).toContain(pid);
     await vi.advanceTimersByTimeAsync(8_000);
     await expect.poll(() => harness.runningChildPids(), { timeout: 15_000 }).not.toContain(pid);

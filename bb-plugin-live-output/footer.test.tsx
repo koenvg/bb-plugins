@@ -130,25 +130,31 @@ it("starts polling only when its footer exists and follows host button replaceme
   fixture = document.createElement("div");
   fixture.innerHTML =
     '<div data-sidebar="footer"><div data-footer-item="plugin:live-output/rate"><button data-sidebar="menu-button">Gauge</button></div></div>';
-  await act(async () => {
-    document.body.append(requireFixtureValue(fixture));
-  });
+  await act(() =>
+    Promise.try(() => {
+      document.body.append(requireFixtureValue(fixture));
+    }),
+  );
   expect(fixture.textContent).toContain("15 tok/s");
   expect(calls).toBe(1);
   const old = requireFixtureValue(fixture.querySelector("button"));
-  await act(async () => {
-    old.replaceWith(
-      Object.assign(document.createElement("button"), { textContent: "Replacement" }),
-    );
-    requireFixtureValue(requireFixtureValue(fixture).querySelector("button")).setAttribute(
-      "data-sidebar",
-      "menu-button",
-    );
-  });
+  await act(() =>
+    Promise.try(() => {
+      old.replaceWith(
+        Object.assign(document.createElement("button"), { textContent: "Replacement" }),
+      );
+      requireFixtureValue(requireFixtureValue(fixture).querySelector("button")).setAttribute(
+        "data-sidebar",
+        "menu-button",
+      );
+    }),
+  );
   expect(old.textContent).toBe("Gauge");
   expect(fixture.textContent).toContain("15 tok/s");
-  await act(async () => {
-    requireFixtureValue(fixture).remove();
-  });
+  await act(() =>
+    Promise.try(() => {
+      requireFixtureValue(fixture).remove();
+    }),
+  );
   expect(vi.getTimerCount()).toBe(0);
 });

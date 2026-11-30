@@ -30,23 +30,25 @@ async function pointer(page: Page, second: number, last = 599) {
   const box = requireFixtureValue(await chart(page).boundingBox());
   await page.mouse.move(box.x + (box.width * second) / last, box.y + 110);
 }
-async function lineFacts(surface: Locator) {
-  return surface.evaluate((svg) => {
-    const path = svg.querySelector('path[stroke-width="2"]');
-    if (path == null) {
-      throw new Error(
-        "Missing browser fixture value: svg.querySelector('path[stroke-width=\"2\"]')",
-      );
-    }
-    const d = path.getAttribute("d");
-    if (d == null) {
-      throw new Error('Missing browser fixture value: path.getAttribute("d")');
-    }
-    const points = Array.from(d.matchAll(/[ML](-?[\d.]+),(-?[\d.]+)/g), (match) => [
-      Number(match[1]),
-      Number(match[2]),
-    ]);
-    return { d, points, viewBox: svg.getAttribute("viewBox") };
+function lineFacts(surface: Locator) {
+  return Promise.try(() => {
+    return surface.evaluate((svg) => {
+      const path = svg.querySelector('path[stroke-width="2"]');
+      if (path == null) {
+        throw new Error(
+          "Missing browser fixture value: svg.querySelector('path[stroke-width=\"2\"]')",
+        );
+      }
+      const d = path.getAttribute("d");
+      if (d == null) {
+        throw new Error('Missing browser fixture value: path.getAttribute("d")');
+      }
+      const points = Array.from(d.matchAll(/[ML](-?[\d.]+),(-?[\d.]+)/g), (match) => [
+        Number(match[1]),
+        Number(match[2]),
+      ]);
+      return { d, points, viewBox: svg.getAttribute("viewBox") };
+    });
   });
 }
 async function withinViewport(page: Page) {
@@ -105,7 +107,8 @@ test("native 600-sample series, literal rates/domains, shared footer and contrib
   await expect(native(page)).toContainText("120 bytes/s");
   await expect(native(page)).toContainText("Raw 1-second bucket");
   await expect(page.locator("[data-output-axes]")).toContainText("144");
-  expect((await lineFacts(chart(page))).points[300]?.[1]).toBe(56.67);
+  const result = await lineFacts(chart(page));
+  expect(result.points[300]?.[1]).toBe(56.67);
   await expect(page.locator("#host-footer")).toContainText("10 tok/s");
   await page.getByRole("button", { exact: true, name: "Child work" }).click();
   expect(await page.evaluate(() => window.outputFixture.facts().navigation)).toEqual([
@@ -138,7 +141,8 @@ test("absolute time survives stationary pointer slides, rate changes, stale reco
   await expect(native(page)).toHaveCount(0);
   await expect(page.getByLabel("Current rate")).toHaveText("—bytes/s");
   await expect(page.getByText(/last graph is stale/)).toBeVisible();
-  expect((await lineFacts(chart(page))).d).toBe(retained.d);
+  const result2 = await lineFacts(chart(page));
+  expect(result2.d).toBe(retained.d);
   await pointer(page, 0);
   await page.keyboard.press("ArrowLeft");
   await page.evaluate(() => window.outputFixture.connection("connected"));
@@ -167,16 +171,16 @@ test("real native keyboard, approved Enter/Space, global Escape and focused leav
   await page.keyboard.press("Home");
   await page.keyboard.press("ArrowLeft");
   await expect(time(page)).toHaveAttribute("datetime", stamp(0));
-  for (let i = 0; i < 300; i += 1) {
+  await Array.fromAsync(Array.from({ length: 300 }), async () => {
     await page.keyboard.press("ArrowRight");
-  }
+  });
   await expect(time(page)).toHaveAttribute("datetime", stamp(300));
   await page.keyboard.press("End");
   await page.keyboard.press("ArrowRight");
   await expect(time(page)).toHaveAttribute("datetime", stamp(599));
-  for (const key of ["Enter", "Space"]) {
+  await Array.fromAsync(["Enter", "Space"], async (key) => {
     await page.keyboard.press(key);
-  }
+  });
   await expect(time(page)).toHaveAttribute("datetime", stamp(599));
   await pointer(page, 150);
   await page.mouse.move(0, 0);
@@ -540,8 +544,8 @@ test("document listener and native observer lifetimes survive same-task leave/Es
     }) as typeof document.removeEventListener;
     const NativeObserver = ResizeObserver;
     window.ResizeObserver = class extends NativeObserver {
-      constructor(callback: ResizeObserverCallback) {
-        super(callback);
+      constructor(onResize: ResizeObserverCallback) {
+        super(onResize);
         observers.add(this);
       }
       disconnect() {

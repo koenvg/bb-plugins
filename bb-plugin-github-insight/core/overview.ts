@@ -179,12 +179,15 @@ async function readOverviewPages(fetchOverviewPage: GitHubReader["fetchOverviewP
   const { pullRequest: reviewState, ...mergeSettings } =
     firstPageSchema.parse(firstResponse).data.repository;
   const pages: [OverviewPage, ...OverviewPage[]] = [first];
-  let after = nextContextsCursor(first);
-  while (after !== null && pages.length < MAX_CONTEXT_PAGES) {
+  async function collectContexts(after: string | null): Promise<void> {
+    if (after === null || pages.length >= MAX_CONTEXT_PAGES) {
+      return;
+    }
     const page = overviewPageSchema.parse(await fetchOverviewPage(after));
     pages.push(page);
-    after = nextContextsCursor(page);
+    await collectContexts(nextContextsCursor(page));
   }
+  await collectContexts(nextContextsCursor(first));
   return { mergeSettings, pages, reviewState };
 }
 

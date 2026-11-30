@@ -100,12 +100,14 @@ describe("parseReviewThreads", () => {
 describe("collectReviewThreads", () => {
   it("follows the cursor and joins all pages", async () => {
     const asked: (string | null)[] = [];
-    const { threads, complete } = await collectReviewThreads(async (after) => {
-      asked.push(after);
-      return after === null
-        ? threadsPage([threadNode("t1")], { endCursor: "c1", hasNextPage: true })
-        : threadsPage([threadNode("t2")]);
-    });
+    const { threads, complete } = await collectReviewThreads((after) =>
+      Promise.try(() => {
+        asked.push(after);
+        return after === null
+          ? threadsPage([threadNode("t1")], { endCursor: "c1", hasNextPage: true })
+          : threadsPage([threadNode("t2")]);
+      }),
+    );
 
     expect(asked).toEqual([null, "c1"]);
     expect(threads.map((thread) => thread.id)).toEqual(["t1", "t2"]);
@@ -114,10 +116,12 @@ describe("collectReviewThreads", () => {
 
   it(`stops after ${MAX_THREAD_PAGES} pages and says the list is not complete`, async () => {
     let calls = 0;
-    const { complete } = await collectReviewThreads(async () => {
-      calls += 1;
-      return threadsPage([threadNode(`t${calls}`)], { endCursor: "next", hasNextPage: true });
-    });
+    const { complete } = await collectReviewThreads(() =>
+      Promise.try(() => {
+        calls += 1;
+        return threadsPage([threadNode(`t${calls}`)], { endCursor: "next", hasNextPage: true });
+      }),
+    );
 
     expect(calls).toBe(MAX_THREAD_PAGES);
     expect(complete).toBe(false);
@@ -143,12 +147,13 @@ describe("collectReviewThreads", () => {
     ] as never[];
     const page = { data: { viewer: { login: "me" }, ...threadsPage([node]).data } };
 
-    const { othersComments } = await collectReviewThreads(async () => page);
+    const { othersComments } = await collectReviewThreads(() => Promise.try(() => page));
 
     expect(othersComments).toEqual([{ id: "c1", postedAt: "2026-10-01T11:00:00Z" }]);
   });
 
   it("lists no comments of other people without a viewer", async () => {
-    expect((await collectReviewThreads(async () => recordedThreads)).othersComments).toEqual([]);
+    const result = await collectReviewThreads(() => Promise.try(() => recordedThreads));
+    expect(result.othersComments).toEqual([]);
   });
 });

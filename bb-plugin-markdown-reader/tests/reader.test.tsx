@@ -198,10 +198,7 @@ describe("rendered reader", () => {
     },
   );
   it("shows loading, then exact immutable read-only Raw without a view-switch read", async () => {
-    let resolve!: (result: ReadResult) => void;
-    const pending = new Promise<ReadResult>((r) => {
-      resolve = r;
-    });
+    const { promise: pending, resolve } = Promise.withResolvers<ReadResult>();
     const { slot } = await mount(() => pending);
     expect(slot.getByRole("status").textContent).toMatch(/Loading/);
     const text =
@@ -219,7 +216,7 @@ describe("rendered reader", () => {
   });
   it("preserves GFM semantics and fenced whitespace without inferred metadata or active destinations", async () => {
     const text =
-      '# Plain **document**\n\n## Section\n\n`fulfilled` and ~~removed~~.\n\n> A quote\n\n1. First\n2. Second\n\n- [x] Done\n- [ ] Pending\n\n| Key | Value |\n| --- | --- |\n| real | inconclusive |\n\n```unknown\n  <script>bad()</script>\n{\"compact\":true}  \n```\n\n[sibling](next.md) [external](https://example.com) [unsafe](javascript:alert(1))\n\n![Local alt](image.png) ![Remote alt](https://example.com/image.png)\n\n<script>window.bad = true</script>\n<iframe src="https://example.com"></iframe>\n<img src="x" onerror="bad()">\n';
+      '# Plain **document**\n\n## Section\n\n`fulfilled` and ~~removed~~.\n\n> A quote\n\n1. First\n2. Second\n\n- [x] Done\n- [ ] Pending\n\n| Key | Value |\n| --- | --- |\n| real | inconclusive |\n\n```unknown\n  <script>bad()</script>\n{"compact":true}  \n```\n\n[sibling](next.md) [external](https://example.com) [unsafe](javascript:alert(1))\n\n![Local alt](image.png) ![Remote alt](https://example.com/image.png)\n\n<script>window.bad = true</script>\n<iframe src="https://example.com"></iframe>\n<img src="x" onerror="bad()">\n';
     const { slot } = await mount(() => ready(text));
     await slot.findByRole("heading", { level: 1, name: "Plain document" });
     expect(slot.getByRole("heading", { level: 2, name: "Section" })).toBeTruthy();
@@ -231,7 +228,7 @@ describe("rendered reader", () => {
     expect(checks.every((c) => c.disabled)).toBe(true);
     expect(checks.map((c) => c.checked)).toEqual([true, false]);
     expect(slot.container.querySelector("pre code")?.textContent).toBe(
-      '  <script>bad()</script>\n{\"compact\":true}  \n',
+      '  <script>bad()</script>\n{"compact":true}  \n',
     );
     expect(
       slot.container.querySelectorAll(
@@ -300,9 +297,11 @@ describe("rendered reader", () => {
   it("discards late reads when the target changes or unmounts", async () => {
     let finish!: (r: ReadResult) => void;
     let reads = 0;
-    const pending = new Promise<ReadResult>((r) => {
+    const pending = (() => {
+      const { promise: pendingPromise, resolve: r } = Promise.withResolvers<ReadResult>();
       finish = r;
-    });
+      return pendingPromise;
+    })();
     const { app, slot } = await mount(() =>
       (reads += 1) === 1 ? pending : ready("# Second", "second.md"),
     );
@@ -333,12 +332,12 @@ describe("rendered reader", () => {
   });
   it("ignores a read that finishes after the reader unmounts", async () => {
     let finish!: (result: ReadResult) => void;
-    const { slot } = await mount(
-      () =>
-        new Promise((resolve) => {
-          finish = resolve;
-        }),
-    );
+    const { slot } = await mount(() => {
+      const { promise: pendingPromise2, resolve } =
+        Promise.withResolvers<Parameters<NonNullable<typeof finish>>[0]>();
+      finish = resolve;
+      return pendingPromise2;
+    });
     slot.lifecycle.unmount();
     finish(ready("# After unmount"));
     await Promise.resolve();
@@ -357,9 +356,12 @@ describe("rendered reader", () => {
     const { slot } = await mount(() =>
       (reads += 1) === 1
         ? ready("# Previous")
-        : new Promise((resolve) => {
+        : (() => {
+            const { promise: pendingPromise3, resolve } =
+              Promise.withResolvers<Parameters<NonNullable<typeof finish>>[0]>();
             finish = resolve;
-          }),
+            return pendingPromise3;
+          })(),
     );
     await slot.findByRole("heading", { name: "Previous" });
     fireEvent.click(slot.getByRole("button", { name: "Refresh" }));
@@ -378,9 +380,15 @@ describe("rendered reader", () => {
         if (phase === "refresh" && (reads += 1) === 1) {
           return ready("# First");
         }
-        return new Promise((resolve, reject) => {
-          pending.push({ reject, resolve });
-        });
+        return (() => {
+          const { promise: pendingPromise4, resolve, reject } = Promise.withResolvers<ReadResult>();
+          try {
+            pending.push({ reject, resolve });
+          } catch (error) {
+            reject(error);
+          }
+          return pendingPromise4;
+        })();
       });
       if (phase === "refresh") {
         await slot.findByRole("heading", { name: "First" });
@@ -401,9 +409,19 @@ describe("rendered reader", () => {
     const { slot } = await mount(() =>
       (reads += 1) === 1
         ? ready("# First")
-        : new Promise((resolve) => {
-            pending.push(resolve);
-          }),
+        : (() => {
+            const {
+              promise: pendingPromise5,
+              resolve,
+              reject: fail5,
+            } = Promise.withResolvers<ReadResult>();
+            try {
+              pending.push(resolve);
+            } catch (error) {
+              fail5(error);
+            }
+            return pendingPromise5;
+          })(),
     );
     await slot.findByRole("heading", { name: "First" });
     fireEvent.click(slot.getByRole("button", { name: "Refresh" }));
@@ -421,9 +439,12 @@ describe("rendered reader", () => {
     const { slot } = await mount(() =>
       (reads += 1) === 1
         ? ready("# First")
-        : new Promise((resolve) => {
+        : (() => {
+            const { promise: pendingPromise6, resolve } =
+              Promise.withResolvers<Parameters<NonNullable<typeof finish>>[0]>();
             finish = resolve;
-          }),
+            return pendingPromise6;
+          })(),
     );
     await slot.findByRole("heading", { name: "First" });
     fireEvent.click(slot.getByRole("button", { name: "Refresh" }));
@@ -437,12 +458,19 @@ describe("rendered reader", () => {
   });
   it("isolates rapid source and host identity changes even when the path stays the same", async () => {
     const finishes: ((r: ReadResult) => void)[] = [];
-    const { app, slot } = await mount(
-      () =>
-        new Promise((resolve) => {
-          finishes.push(resolve);
-        }),
-    );
+    const { app, slot } = await mount(() => {
+      const {
+        promise: pendingPromise7,
+        resolve,
+        reject: fail7,
+      } = Promise.withResolvers<ReadResult>();
+      try {
+        finishes.push(resolve);
+      } catch (error) {
+        fail7(error);
+      }
+      return pendingPromise7;
+    });
     const Reader = (app.fileOpeners[0] ?? missingValue("Expected app.fileOpeners[0]")).component;
     slot.lifecycle.rerender(
       <Reader {...props} source={{ ...source, experimental_hostId: "other-remote" }} />,
@@ -474,9 +502,11 @@ describe("rendered reader", () => {
     const { slot } = await mount(() =>
       (reads += 1) === 1
         ? ready("# First")
-        : new Promise((_, r) => {
-            reject = r;
-          }),
+        : (() => {
+            const { promise, reject: fail } = Promise.withResolvers<never>();
+            reject = fail;
+            return promise;
+          })(),
     );
     await slot.findByRole("heading", { name: "First" });
     fireEvent.click(slot.getByRole("button", { name: "Refresh" }));

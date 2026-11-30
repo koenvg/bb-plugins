@@ -18,35 +18,32 @@ const defaults = {
 };
 type Provider = Awaited<ReturnType<typeof f.host.bb.sdk.providers.list>>[number];
 function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((yes) => {
-    resolve = yes;
-  });
+  const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
 }
 async function call(name: string, args: object, credential?: string) {
-  return (await (await f.rpc("tools/call", { arguments: args, name }, credential)).json()).result;
+  const result15 = await f.rpc("tools/call", { arguments: args, name }, credential);
+  const result2 = await result15.json();
+  return result2.result;
 }
 const discover = (projectId = "proj_a") => call("bb_list_providers", { projectId });
 async function setup(options: Parameters<typeof fixture>[1] = {}) {
   f = await fixture({}, options);
   f.change({ controlEnabled: true });
-  const providers = vi.fn<typeof f.host.bb.sdk.providers.list>(async () => [
-    provider("saved"),
-    provider("other"),
-    provider("pi", ["full"]),
-  ]);
-  const readDefaults = vi.fn<typeof f.host.bb.sdk.projects.defaultExecutionOptions>(
-    async () => defaults,
+  const providers = vi.fn<typeof f.host.bb.sdk.providers.list>(() =>
+    Promise.try(() => [provider("saved"), provider("other"), provider("pi", ["full"])]),
   );
-  const spawn = vi.fn<typeof f.host.bb.sdk.threads.spawn>(async () =>
-    makeThreadResponse({ id: "thr_selected", projectId: "proj_a" }),
+  const readDefaults = vi.fn<typeof f.host.bb.sdk.projects.defaultExecutionOptions>(() =>
+    Promise.try(() => defaults),
+  );
+  const spawn = vi.fn<typeof f.host.bb.sdk.threads.spawn>(() =>
+    Promise.try(() => makeThreadResponse({ id: "thr_selected", projectId: "proj_a" })),
   );
   f.host.harness.sdk.stub("providers.list", providers);
   f.host.harness.sdk.stub("projects.defaultExecutionOptions", readDefaults);
   f.host.harness.sdk.stub("threads.spawn", spawn);
-  f.host.harness.sdk.stub("threads.get", async () =>
-    makeThreadResponse({ id: "thr_selected", projectId: "proj_a" }),
+  f.host.harness.sdk.stub("threads.get", () =>
+    Promise.try(() => makeThreadResponse({ id: "thr_selected", projectId: "proj_a" })),
   );
   const credential = await f.token({ scope: "bb.read bb.control" });
   return {
@@ -69,10 +66,9 @@ describe("provider discovery through MCP", () => {
     "projects only safe fields with read-only %s credentials",
     async (mode) => {
       f = await fixture({}, {}, undefined, mode);
-      const list = vi.fn<typeof f.host.bb.sdk.providers.list>(async () => [
-        { ...provider("z"), available: false },
-        provider("a", ["full"]),
-      ]);
+      const list = vi.fn<typeof f.host.bb.sdk.providers.list>(() =>
+        Promise.try(() => [{ ...provider("z"), available: false }, provider("a", ["full"])]),
+      );
       f.host.harness.sdk.stub("providers.list", list);
       const result = await discover();
       const data = {
@@ -194,7 +190,15 @@ describe("provider discovery through MCP", () => {
         .toBe(1);
       controller.abort();
       await pending;
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await (() => {
+        const { promise: pendingPromise, resolve, reject: fail } = Promise.withResolvers();
+        try {
+          setTimeout(resolve, 20);
+        } catch (error) {
+          fail(error);
+        }
+        return pendingPromise;
+      })();
       ready.resolve(undefined);
       await expect
         .poll(() =>
@@ -248,17 +252,19 @@ describe("provider discovery through MCP", () => {
   });
   it("strictly rejects routing and control overrides before SDK reads", async () => {
     const { providers } = await setup();
-    for (const override of [
-      { host: "private" },
-      { environment: "private" },
-      { permissionMode: "full" },
-      { projectId: "" },
-      { providerId: "x" },
-    ]) {
-      expect((await call("bb_list_providers", { projectId: "proj_a", ...override })).isError).toBe(
-        true,
-      );
-    }
+    await Array.fromAsync(
+      [
+        { host: "private" },
+        { environment: "private" },
+        { permissionMode: "full" },
+        { projectId: "" },
+        { providerId: "x" },
+      ],
+      async (override) => {
+        const result3 = await call("bb_list_providers", { projectId: "proj_a", ...override });
+        expect(result3.isError).toBe(true);
+      },
+    );
     expect(providers).not.toHaveBeenCalled();
     expect(f.list).not.toHaveBeenCalled();
   });
@@ -267,13 +273,13 @@ describe("provider discovery through MCP", () => {
     const ready = deferred<Provider[]>();
     const list = vi.fn<typeof f.host.bb.sdk.providers.list>(() => ready.promise);
     f.host.harness.sdk.stub("providers.list", list);
-    for (let i = 0; i < 2; i += 1) {
+    await Array.fromAsync(Array.from({ length: 2 }), async () => {
       const response = await f.rpc("tools/call", {
         arguments: { projectId: "proj_a" },
         name: "bb_list_providers",
       });
       expect(response.status).toBe(504);
-    }
+    });
     unavailable(await discover());
     expect(list).toHaveBeenCalledTimes(2);
     ready.resolve([]);
@@ -328,7 +334,8 @@ describe("explicit provider start", () => {
   it("validates capability compatibility even for the saved provider", async () => {
     const { start, providers, spawn } = await setup();
     providers.mockResolvedValue([provider("saved", ["full"])]);
-    expect((await start({ providerId: "saved" })).structuredContent).toMatchObject({
+    const result4 = await start({ providerId: "saved" });
+    expect(result4.structuredContent).toMatchObject({
       code: "START_NOT_DISPATCHED",
       state: "failed",
       threadId: null,
@@ -388,7 +395,8 @@ describe("explicit provider start", () => {
     { providerId: "saved", serviceTier: "override" },
   ])("rejects invalid selection or privileged override %j", async (change) => {
     const { start, readDefaults, providers } = await setup();
-    expect((await start(change)).isError).toBe(true);
+    const result5 = await start(change);
+    expect(result5.isError).toBe(true);
     expect(readDefaults).not.toHaveBeenCalled();
     expect(providers).not.toHaveBeenCalled();
   });
@@ -402,12 +410,12 @@ describe("explicit provider start", () => {
       expect(result).toEqual(results[0]);
     }
     expect(await start({ providerId: "saved" })).toEqual(results[0]);
-    for (const change of [{}, { providerId: "other" }]) {
+    await Array.fromAsync([{}, { providerId: "other" }], async (change) => {
       expect(await start(change)).toEqual({
         content: [{ text: "OPERATION_CONFLICT", type: "text" }],
         isError: true,
       });
-    }
+    });
     expect(providers).toHaveBeenCalledTimes(1);
     expect(readDefaults).toHaveBeenCalledTimes(1);
     expect(spawn).toHaveBeenCalledTimes(1);
@@ -437,14 +445,14 @@ describe("explicit provider start", () => {
         stamp,
         "old-generation",
       );
-    expect((await start()).structuredContent).toMatchObject({
+    const result6 = await start();
+    expect(result6.structuredContent).toMatchObject({
       code: "START_NOT_DISPATCHED",
       operationId: "historical",
       state: "failed",
     });
-    expect((await start({ providerId: "saved" })).content).toEqual([
-      { text: "OPERATION_CONFLICT", type: "text" },
-    ]);
+    const result7 = await start({ providerId: "saved" });
+    expect(result7.content).toEqual([{ text: "OPERATION_CONFLICT", type: "text" }]);
     expect(providers).not.toHaveBeenCalled();
     expect(readDefaults).not.toHaveBeenCalled();
     expect(spawn).not.toHaveBeenCalled();
@@ -488,10 +496,8 @@ describe("explicit provider start", () => {
       } else {
         expect(providers.mock.calls[0][0]?.signal).toBeInstanceOf(AbortSignal);
       }
-      expect(
-        (await call("bb_start_thread", { ...input, providerId: "saved" }, credential))
-          .structuredContent.state,
-      ).toBe("failed");
+      const result8 = await call("bb_start_thread", { ...input, providerId: "saved" }, credential);
+      expect(result8.structuredContent.state).toBe("failed");
     },
   );
   it.each(["defaults", "provider"])(
@@ -520,9 +526,11 @@ describe("explicit provider start", () => {
         .toBe(1);
       f.change({ controlEnabled: false });
       ready.resolve(undefined);
-      expect((await pending).content).toEqual([{ text: "OPERATION_UNAVAILABLE", type: "text" }]);
+      const result9 = await pending;
+      expect(result9.content).toEqual([{ text: "OPERATION_UNAVAILABLE", type: "text" }]);
       f.change({ controlEnabled: true });
-      expect((await start({ providerId: "saved" })).structuredContent.state).toBe("failed");
+      const result10 = await start({ providerId: "saved" });
+      expect(result10.structuredContent.state).toBe("failed");
       expect(spawn).not.toHaveBeenCalled();
       if (stage === "defaults") {
         expect(providers).not.toHaveBeenCalled();
@@ -556,7 +564,8 @@ describe("explicit provider start", () => {
     const realNow = Date.now;
     const clock = vi.spyOn(Date, "now").mockImplementation(() => realNow() + 31000);
     ready.resolve(undefined);
-    expect((await pending).content).toEqual([{ text: "OPERATION_UNAVAILABLE", type: "text" }]);
+    const result11 = await pending;
+    expect(result11.content).toEqual([{ text: "OPERATION_UNAVAILABLE", type: "text" }]);
     clock.mockRestore();
     expect(spawn).not.toHaveBeenCalled();
     if (stage === "defaults") {
@@ -611,7 +620,8 @@ describe("explicit provider start", () => {
           : providers.mock.calls[0][0]?.signal;
       await expect.poll(() => readSignal?.aborted).toBe(true);
       ready.resolve(undefined);
-      expect((await start({ providerId: "saved" })).structuredContent.state).toBe("failed");
+      const result12 = await start({ providerId: "saved" });
+      expect(result12.structuredContent.state).toBe("failed");
       expect(spawn).not.toHaveBeenCalled();
       if (stage === "defaults") {
         expect(providers).not.toHaveBeenCalled();
@@ -625,10 +635,12 @@ describe("explicit provider start", () => {
     const ready = deferred<Provider[]>();
     const startedAt = Date.now();
     const clock = vi.spyOn(Date, "now").mockReturnValue(startedAt);
-    readDefaults.mockImplementation(async () => {
-      clock.mockReturnValue(startedAt + 4850);
-      return defaults;
-    });
+    readDefaults.mockImplementation(() =>
+      Promise.try(() => {
+        clock.mockReturnValue(startedAt + 4850);
+        return defaults;
+      }),
+    );
     providers.mockImplementation(() => ready.promise);
     const pending = start({ providerId: "saved" });
     await expect.poll(() => providers.mock.calls.length).toBe(1);
@@ -636,7 +648,8 @@ describe("explicit provider start", () => {
     await expect.poll(() => signal?.aborted, { timeout: 1000 }).toBe(true);
     clock.mockReturnValue(startedAt + 5000);
     ready.resolve([provider("saved")]);
-    expect((await pending).structuredContent).toMatchObject({
+    const result13 = await pending;
+    expect(result13.structuredContent).toMatchObject({
       code: "START_NOT_DISPATCHED",
       state: "failed",
     });
@@ -661,7 +674,10 @@ describe("explicit provider start", () => {
     expect(readDefaults).toHaveBeenCalledTimes(1);
     ready.resolve([provider("saved")]);
     await expect
-      .poll(async () => (await start({ providerId: "saved" })).structuredContent.state)
+      .poll(async () => {
+        const result14 = await start({ providerId: "saved" });
+        return result14.structuredContent.state;
+      })
       .toBe("accepted");
     expect(spawn).toHaveBeenCalledTimes(1);
     const hash = createHash("sha256")

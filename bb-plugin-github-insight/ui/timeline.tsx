@@ -40,15 +40,20 @@ function prOf({ prNodeId, locked, viewerCanUpdate }: LoadedPage): Conversation["
   return { locked, prNodeId, viewerCanUpdate };
 }
 
-function readTimeline(
+async function readTimeline(
   rpc: ReturnType<typeof useRpc<typeof rpcContract>>,
   threadId: string,
   before: string | null,
   fresh = false,
 ): Promise<TimelineResult> {
-  return rpc
-    .call("getTimeline", fresh ? { before, fresh, threadId } : { before, threadId })
-    .catch((error: unknown): TimelineResult => ({ kind: "error", message: messageOf(error) }));
+  try {
+    return await rpc.call(
+      "getTimeline",
+      fresh ? { before, fresh, threadId } : { before, threadId },
+    );
+  } catch (error) {
+    return { kind: "error", message: messageOf(error) };
+  }
 }
 
 function useTimeline(threadId: string, refreshedAt: number) {

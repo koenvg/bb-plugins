@@ -11,15 +11,25 @@ async function findByName(rootPath: string, name: string): Promise<string[]> {
   const matches: string[] = [];
   const pending = [""];
   let visited = 0;
-  while (pending.length && matches.length < MAX_MATCHES && visited < MAX_DIRECTORIES) {
-    visited += 1;
-    const relative = pending.shift();
-    if (relative === undefined) {
-      break;
-    }
+  async function readDirectory(relative: string) {
     const entries = await readdir(join(rootPath, relative), { withFileTypes: true }).catch(
       () => [],
     );
+    return { entries, relative };
+  }
+
+  function* directories() {
+    while (pending.length && matches.length < MAX_MATCHES && visited < MAX_DIRECTORIES) {
+      visited += 1;
+      const relative = pending.shift();
+      if (relative === undefined) {
+        return;
+      }
+      yield readDirectory(relative);
+    }
+  }
+
+  for await (const { relative, entries } of directories()) {
     for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
       const path = relative ? `${relative}/${entry.name}` : entry.name;
       if (entry.isFile() && entry.name === name) {

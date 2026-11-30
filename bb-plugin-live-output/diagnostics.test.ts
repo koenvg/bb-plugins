@@ -20,9 +20,9 @@ function setup() {
   const fake = createFakeSdk({
     overrides: {
       threads: {
-        events: { list: async () => [] },
-        get: async () => row,
-        list: async () => [],
+        events: { list: () => Promise.try(() => []) },
+        get: () => Promise.try(() => row),
+        list: () => Promise.try(() => []),
       },
     },
     pluginId: "live-output",
@@ -46,11 +46,13 @@ describe("safe read failure diagnostics", () => {
     [null, "read-error"],
   ])(
     "classifies a rejected event read without retaining its contents, case %#",
-    async (error, category) => {
+    async (failure, category) => {
       const s = setup();
-      s.fake.harness.stub("threads.events.list", async () => {
-        throw error;
-      });
+      s.fake.harness.stub("threads.events.list", () =>
+        Promise.try(() => {
+          throw failure;
+        }),
+      );
       s.collector.observe(row, 1);
       s.start();
       await step(0);
@@ -67,9 +69,11 @@ describe("safe read failure diagnostics", () => {
 
   it("retains discovery context after recovery without changing the three-second retry", async () => {
     const s = setup();
-    s.fake.harness.stub("threads.list", async () => {
-      throw new Error("private URL token");
-    });
+    s.fake.harness.stub("threads.list", () =>
+      Promise.try(() => {
+        throw new Error("private URL token");
+      }),
+    );
     s.start();
     await step(0);
     expect(s.collector.snapshot()).toMatchObject({
@@ -77,7 +81,7 @@ describe("safe read failure diagnostics", () => {
       failures: 1,
       recentFailures: [{ at: epoch, category: "read-error", operation: "threads.list" }],
     });
-    s.fake.harness.stub("threads.list", async () => []);
+    s.fake.harness.stub("threads.list", () => Promise.try(() => []));
     await step(2000);
     expect(s.fake.harness.callsTo("threads.list")).toHaveLength(1);
     await step(2000);
@@ -90,9 +94,11 @@ describe("safe read failure diagnostics", () => {
 
   it("distinguishes a missing thread identity failure from event reads", async () => {
     const s = setup();
-    s.fake.harness.stub("threads.get", async () => {
-      throw new Error("private identity");
-    });
+    s.fake.harness.stub("threads.get", () =>
+      Promise.try(() => {
+        throw new Error("private identity");
+      }),
+    );
     s.collector.observe(row);
     s.start();
     await step(32_000);
@@ -104,15 +110,17 @@ describe("safe read failure diagnostics", () => {
 
   it("classifies rejected response validation without retaining the invalid delta", async () => {
     const s = setup();
-    s.fake.harness.stub("threads.events.list", async () => [
-      {
-        createdAt: epoch,
-        data: { delta: "private transcript and secret" },
-        seq: -1,
-        threadId: row.id,
-        type: "item/agentMessage/delta",
-      },
-    ]);
+    s.fake.harness.stub("threads.events.list", () =>
+      Promise.try(() => [
+        {
+          createdAt: epoch,
+          data: { delta: "private transcript and secret" },
+          seq: -1,
+          threadId: row.id,
+          type: "item/agentMessage/delta",
+        },
+      ]),
+    );
     s.collector.observe(row, 1);
     s.start();
     await step(0);
@@ -128,7 +136,7 @@ describe("safe read failure diagnostics", () => {
 
   it("classifies oversized discovery and mismatched identity responses", async () => {
     const discovery = setup();
-    discovery.fake.harness.stub("threads.list", async () => Array(501).fill(row));
+    discovery.fake.harness.stub("threads.list", () => Promise.try(() => Array(501).fill(row)));
     discovery.start();
     await step(0);
     expect(discovery.collector.snapshot().recentFailures).toEqual([
@@ -137,10 +145,12 @@ describe("safe read failure diagnostics", () => {
     discovery.collector.dispose();
 
     const identity = setup();
-    identity.fake.harness.stub("threads.get", async () => ({
-      ...row,
-      id: "private unexpected id",
-    }));
+    identity.fake.harness.stub("threads.get", () =>
+      Promise.try(() => ({
+        ...row,
+        id: "private unexpected id",
+      })),
+    );
     identity.collector.observe(row);
     identity.start();
     await step(32_000);
@@ -167,9 +177,11 @@ describe("safe read failure diagnostics", () => {
 
   it("bounds history to twenty records while keeping lifetime counts and isolated snapshots", async () => {
     const s = setup();
-    s.fake.harness.stub("threads.events.list", async () => {
-      throw new Error("private body");
-    });
+    s.fake.harness.stub("threads.events.list", () =>
+      Promise.try(() => {
+        throw new Error("private body");
+      }),
+    );
     s.collector.observe(row, 1);
     s.start();
     await step(60_000);
@@ -189,16 +201,14 @@ describe("safe read failure diagnostics", () => {
   });
 
   it("does not record an in-flight rejection after deletion or disposal", async () => {
-    for (const action of ["delete", "dispose"] as const) {
+    await Array.fromAsync(["delete", "dispose"] as const, async (action) => {
       const s = setup();
       let reject!: (error: Error) => void;
-      s.fake.harness.stub(
-        "threads.events.list",
-        () =>
-          new Promise((_resolve, fail) => {
-            reject = fail;
-          }),
-      );
+      s.fake.harness.stub("threads.events.list", () => {
+        const { promise, reject: fail } = Promise.withResolvers<never>();
+        reject = fail;
+        return promise;
+      });
       s.collector.observe(row, 1);
       const done = s.start();
       await step(0);
@@ -217,6 +227,6 @@ describe("safe read failure diagnostics", () => {
         expect(() => s.collector.snapshot()).toThrow("Collector disposed");
       }
       await done;
-    }
+    });
   });
 });

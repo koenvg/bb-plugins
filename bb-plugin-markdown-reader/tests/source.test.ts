@@ -14,30 +14,40 @@ const target = {
 };
 function setup() {
   const adapter: SourceAdapter = {
-    environment: vi.fn(async () => ({
-      hostId: "remote",
-      id: "env",
-      path: "/work/tree",
-      projectId: "project",
-      status: "ready",
-    })),
-    findByName: vi.fn(async () => []),
-    project: vi.fn(async () => ({
-      id: "project",
-      sources: [{ hostId: "remote", isDefault: true, path: "/project" }],
-    })),
-    read: vi.fn(async () => ({
-      content: "# Exact\r\n",
-      contentEncoding: "utf8" as const,
-      sha256: "hash",
-      sizeBytes: 9,
-    })),
-    resolveHostRoot: vi.fn(async ({ rootPath }) => rootPath),
-    storageLocation: vi.fn(async () => ({
-      hostId: "remote",
-      storageRootPath: "/data/thread-storage/thread",
-    })),
-    thread: vi.fn(async () => ({ environmentId: "env", id: "thread", projectId: "project" })),
+    environment: vi.fn(() =>
+      Promise.try(() => ({
+        hostId: "remote",
+        id: "env",
+        path: "/work/tree",
+        projectId: "project",
+        status: "ready",
+      })),
+    ),
+    findByName: vi.fn(() => Promise.try(() => [])),
+    project: vi.fn(() =>
+      Promise.try(() => ({
+        id: "project",
+        sources: [{ hostId: "remote", isDefault: true, path: "/project" }],
+      })),
+    ),
+    read: vi.fn(() =>
+      Promise.try(() => ({
+        content: "# Exact\r\n",
+        contentEncoding: "utf8" as const,
+        sha256: "hash",
+        sizeBytes: 9,
+      })),
+    ),
+    resolveHostRoot: vi.fn(({ rootPath }) => Promise.try(() => rootPath)),
+    storageLocation: vi.fn(() =>
+      Promise.try(() => ({
+        hostId: "remote",
+        storageRootPath: "/data/thread-storage/thread",
+      })),
+    ),
+    thread: vi.fn(() =>
+      Promise.try(() => ({ environmentId: "env", id: "thread", projectId: "project" })),
+    ),
   };
   return { adapter, reader: createSourceReader(adapter) };
 }
@@ -97,35 +107,32 @@ describe("workspace source interface", () => {
     "rejects invalid target %s before a file read",
     async (path) => {
       const { reader, adapter } = setup();
-      expect((await reader.read({ ...target, path })).kind).toBe("unsupported");
+      const result2 = await reader.read({ ...target, path });
+      expect(result2.kind).toBe("unsupported");
       expect(adapter.read).not.toHaveBeenCalled();
     },
   );
   it("rejects inconsistent host or project identity", async () => {
     const { reader, adapter } = setup();
-    expect(
-      (
-        await reader.read({
-          ...target,
-          source: { ...target.source, experimental_hostId: "server" },
-        })
-      ).kind,
-    ).toBe("error");
-    expect(
-      (await reader.read({ ...target, source: { ...target.source, projectId: "other" } })).kind,
-    ).toBe("error");
+    const result3 = await reader.read({
+      ...target,
+      source: { ...target.source, experimental_hostId: "server" },
+    });
+    expect(result3.kind).toBe("error");
+    const result4 = await reader.read({
+      ...target,
+      source: { ...target.source, projectId: "other" },
+    });
+    expect(result4.kind).toBe("error");
     expect(adapter.read).not.toHaveBeenCalled();
   });
   it("does not guess a root for missing, unready, or ambiguous workspace identity", async () => {
     const { reader, adapter } = setup();
-    expect(
-      (
-        await reader.read({
-          ...target,
-          source: { environmentId: null, kind: "workspace", projectId: null, threadId: null },
-        })
-      ).kind,
-    ).toBe("error");
+    const result5 = await reader.read({
+      ...target,
+      source: { environmentId: null, kind: "workspace", projectId: null, threadId: null },
+    });
+    expect(result5.kind).toBe("error");
     vi.mocked(adapter.environment).mockResolvedValue({
       hostId: "remote",
       id: "env",
@@ -133,7 +140,8 @@ describe("workspace source interface", () => {
       projectId: "project",
       status: "creating",
     });
-    expect((await reader.read(target)).kind).toBe("error");
+    const result6 = await reader.read(target);
+    expect(result6.kind).toBe("error");
     vi.mocked(adapter.project).mockResolvedValue({
       id: "project",
       sources: [
@@ -141,9 +149,11 @@ describe("workspace source interface", () => {
         { hostId: "remote", isDefault: false, path: "/two" },
       ],
     });
-    expect(
-      (await reader.read({ ...target, source: { ...target.source, environmentId: null } })).kind,
-    ).toBe("error");
+    const result7 = await reader.read({
+      ...target,
+      source: { ...target.source, environmentId: null },
+    });
+    expect(result7.kind).toBe("error");
     expect(adapter.read).not.toHaveBeenCalled();
   });
   it("reports a disconnected or missing file without substituting a local read", async () => {
@@ -154,34 +164,38 @@ describe("workspace source interface", () => {
   });
   it("accepts empty and exactly 1 MiB UTF-8 text, rejects larger or non-text data", async () => {
     const { reader, adapter } = setup();
-    for (const text of ["", "x".repeat(MAX_DOCUMENT_BYTES)]) {
+    await Array.fromAsync(["", "x".repeat(MAX_DOCUMENT_BYTES)], async (text) => {
       vi.mocked(adapter.read).mockResolvedValue({
         content: text,
         contentEncoding: "utf8",
         sha256: "hash",
         sizeBytes: text.length,
       });
-      expect((await reader.read(target)).kind).toBe("ready");
-    }
-    for (const file of [
-      { content: "ignored", contentEncoding: "utf8" as const, sizeBytes: MAX_DOCUMENT_BYTES + 1 },
-      {
-        content: "x".repeat(MAX_DOCUMENT_BYTES + 1),
-        contentEncoding: "utf8" as const,
-        sizeBytes: 1,
+      const result8 = await reader.read(target);
+      expect(result8.kind).toBe("ready");
+    });
+    await Array.fromAsync(
+      [
+        { content: "ignored", contentEncoding: "utf8" as const, sizeBytes: MAX_DOCUMENT_BYTES + 1 },
+        {
+          content: "x".repeat(MAX_DOCUMENT_BYTES + 1),
+          contentEncoding: "utf8" as const,
+          sizeBytes: 1,
+        },
+        { content: "AA==", contentEncoding: "base64" as const, sizeBytes: 1 },
+        { content: "a\0b", contentEncoding: "utf8" as const, sizeBytes: 3 },
+      ],
+      async (file) => {
+        vi.mocked(adapter.read).mockResolvedValue({ ...file, sha256: "hash" });
+        const result9 = await reader.read(target);
+        expect(result9.kind).toBe("unsupported");
       },
-      { content: "AA==", contentEncoding: "base64" as const, sizeBytes: 1 },
-      { content: "a\0b", contentEncoding: "utf8" as const, sizeBytes: 3 },
-    ]) {
-      vi.mocked(adapter.read).mockResolvedValue({ ...file, sha256: "hash" });
-      expect((await reader.read(target)).kind).toBe("unsupported");
-    }
+    );
   });
   it("rejects malformed RPC input at the public read boundary", async () => {
     const { reader, adapter } = setup();
-    expect((await reader.read({ path: target.path, source: { kind: "workspace" } })).kind).toBe(
-      "unsupported",
-    );
+    const result10 = await reader.read({ path: target.path, source: { kind: "workspace" } });
+    expect(result10.kind).toBe("unsupported");
     expect(adapter.read).not.toHaveBeenCalled();
   });
   it("retains host confinement when the SDK rejects a symlink escape", async () => {
@@ -202,7 +216,8 @@ describe("workspace source interface", () => {
       projectId: "project",
       status: "ready",
     });
-    expect((await reader.read(target)).kind).toBe("ready");
+    const result11 = await reader.read(target);
+    expect(result11.kind).toBe("ready");
     expect(adapter.read).toHaveBeenCalledWith({
       hostId: "remote",
       path: "C:\\work\\tree\\reports\\note.md",
@@ -217,6 +232,7 @@ describe("workspace source interface", () => {
       sha256: "hash",
       sizeBytes: 1,
     });
-    expect((await reader.read(target)).kind).toBe("unsupported");
+    const result12 = await reader.read(target);
+    expect(result12.kind).toBe("unsupported");
   });
 });

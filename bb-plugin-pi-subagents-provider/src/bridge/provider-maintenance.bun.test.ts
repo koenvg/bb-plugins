@@ -21,13 +21,15 @@ vi.mock("@get-bb/plugin-sdk-runtime/provider-bridge", async (importOriginal) => 
   const original = await importOriginal<typeof ProviderBridgeRuntime>();
   return {
     ...original,
-    experimental_commandOutput: vi.fn(async () => probeState.bunBin),
-    experimental_npmLatestVersion: vi.fn(async () => "0.85.0"),
-    experimental_probeNpmGlobalPackage: vi.fn(async () => ({
-      npmBin: path.join(path.sep, "npm", "bin"),
-      npmGlobalPackageVersion: null,
-    })),
-    experimental_resolveExecutablePath: vi.fn(async () => probeState.executablePath),
+    experimental_commandOutput: vi.fn(() => Promise.try(() => probeState.bunBin)),
+    experimental_npmLatestVersion: vi.fn(() => Promise.resolve("0.85.0")),
+    experimental_probeNpmGlobalPackage: vi.fn(() =>
+      Promise.try(() => ({
+        npmBin: path.join(path.sep, "npm", "bin"),
+        npmGlobalPackageVersion: null,
+      })),
+    ),
+    experimental_resolveExecutablePath: vi.fn(() => Promise.try(() => probeState.executablePath)),
   };
 });
 

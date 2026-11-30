@@ -49,7 +49,7 @@ function ok(insight: PrInsight): InsightResult {
 
 function renderTab({
   insight = behind,
-  runPrAction = async (): Promise<ActionResult> => ({ kind: "ok" }),
+  runPrAction = (): Promise<ActionResult> => Promise.try(() => ({ kind: "ok" })),
   localCommits = { count: 0, kind: "count" } as LocalCommitsAhead,
 }: {
   insight?: PrInsight;
@@ -60,16 +60,16 @@ function renderTab({
   localCommits?: LocalCommitsAhead;
 } = {}) {
   const run = vi.fn(runPrAction);
-  const localCommitsAhead = vi.fn(async () => localCommits);
+  const localCommitsAhead = vi.fn(() => Promise.try(() => localCommits));
   const slot = renderSlot<ExperimentalThreadActionTabProps, Methods>(
     tab,
     { environment: null, params: null, threadId: "thr_update" },
     {
       rpc: {
-        getInsight: async () => ok(insight),
+        getInsight: () => Promise.try(() => ok(insight)),
         getTimeline: () => ({ kind: "no_pr" as const }),
         localCommitsAhead,
-        refresh: async () => ok(insight),
+        refresh: () => Promise.try(() => ok(insight)),
         runPrAction: run,
       },
     },
@@ -162,16 +162,26 @@ describe("Update branch", () => {
   it("shows the newest local commit check when an older one answers late", async () => {
     const answers: ((result: LocalCommitsAhead) => void)[] = [];
     const { view, localCommitsAhead } = renderTab();
-    localCommitsAhead.mockImplementation(
-      () => new Promise<LocalCommitsAhead>((resolve) => answers.push(resolve)),
-    );
+    localCommitsAhead.mockImplementation(() => {
+      const {
+        promise: pendingPromise,
+        resolve,
+        reject: fail,
+      } = Promise.withResolvers<LocalCommitsAhead>();
+      try {
+        answers.push(resolve);
+      } catch (error) {
+        fail(error);
+      }
+      return pendingPromise;
+    });
     const toggle = await view.findByRole("button", { name: "More update options" });
 
     fireEvent.click(toggle);
     fireEvent.click(toggle);
     fireEvent.click(toggle);
-    await act(async () => answers[1]({ count: 0, kind: "count" }));
-    await act(async () => answers[0]({ count: 3, kind: "count" }));
+    await act(() => Promise.try(() => answers[1]({ count: 0, kind: "count" })));
+    await act(() => Promise.try(() => answers[0]({ count: 3, kind: "count" })));
 
     expect(view.queryByText("3 unpushed commits. Push first.")).toBeNull();
     expect(
@@ -192,7 +202,12 @@ describe("Update branch", () => {
   it("shows Updating… and sends one update for a double click", async () => {
     let finish!: (result: ActionResult) => void;
     const { view, run } = renderTab({
-      runPrAction: () => new Promise((resolve) => (finish = resolve)),
+      runPrAction: () => {
+        const { promise: pendingPromise2, resolve } =
+          Promise.withResolvers<Parameters<NonNullable<typeof finish>>[0]>();
+        finish = resolve;
+        return pendingPromise2;
+      },
     });
     const button = await view.findByRole("button", { name: "Update branch" });
 
@@ -202,7 +217,7 @@ describe("Update branch", () => {
     const busy = await view.findByRole("button", { name: "Updating…" });
     expect((busy as HTMLButtonElement).disabled).toBe(true);
     expect(run).toHaveBeenCalledTimes(1);
-    await act(async () => finish({ kind: "ok" }));
+    await act(() => Promise.try(() => finish({ kind: "ok" })));
   });
 
   it("shows the GitHub error and enables the button again", async () => {
@@ -212,7 +227,8 @@ describe("Update branch", () => {
 
     fireEvent.click(await view.findByRole("button", { name: "Update branch" }));
 
-    expect((await view.findByRole("alert")).textContent).toContain("Head branch was modified");
+    const byRole = await view.findByRole("alert");
+    expect(byRole.textContent).toContain("Head branch was modified");
     expect(
       (view.getByRole("button", { name: "Update branch" }) as HTMLButtonElement).disabled,
     ).toBe(false);
@@ -235,11 +251,11 @@ describe("Update branch", () => {
       {
         composer: { scope: { kind: "thread", threadId: "thr_update" } },
         rpc: {
-          getInsight: async () => ok(behind),
+          getInsight: () => Promise.try(() => ok(behind)),
           getTimeline: () => ({ kind: "no_pr" }),
-          localCommitsAhead: async () => ({ kind: "unknown" }),
-          refresh: async () => ok(behind),
-          runPrAction: async () => ({ kind: "ok" }),
+          localCommitsAhead: () => Promise.try(() => ({ kind: "unknown" })),
+          refresh: () => Promise.try(() => ok(behind)),
+          runPrAction: () => Promise.try(() => ({ kind: "ok" })),
         },
       },
     );

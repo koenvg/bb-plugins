@@ -48,7 +48,15 @@ function dial(
     received += chunk;
   });
   socket.on("error", () => undefined);
-  const closed = new Promise<void>((resolve) => socket.once("close", resolve));
+  const closed = (() => {
+    const { promise: pendingPromise, resolve, reject: fail } = Promise.withResolvers<void>();
+    try {
+      socket.once("close", resolve);
+    } catch (error) {
+      fail(error);
+    }
+    return pendingPromise;
+  })();
   socket.write(`${firstLine}\n`);
   return { closed, received: () => received, socket };
 }

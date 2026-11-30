@@ -3,15 +3,18 @@ import { createReviewedMarks } from "./reviewed-marks";
 
 function fakeKv(entries = new Map<string, unknown>()) {
   return {
-    delete: async (key: string) => {
-      entries.delete(key);
-    },
+    delete: (key: string) =>
+      Promise.try(() => {
+        entries.delete(key);
+      }),
     entries,
-    get: async <T>(key: string) => entries.get(key) as T | undefined,
-    list: async (prefix: string) => [...entries.keys()].filter((key) => key.startsWith(prefix)),
-    set: async (key: string, value: unknown) => {
-      entries.set(key, structuredClone(value));
-    },
+    get: <T>(key: string) => Promise.try(() => entries.get(key) as T | undefined),
+    list: (prefix: string) =>
+      Promise.try(() => [...entries.keys()].filter((key) => key.startsWith(prefix))),
+    set: (key: string, value: unknown) =>
+      Promise.try(() => {
+        entries.set(key, structuredClone(value));
+      }),
   };
 }
 

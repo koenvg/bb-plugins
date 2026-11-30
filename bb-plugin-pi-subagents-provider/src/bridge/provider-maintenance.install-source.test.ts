@@ -22,22 +22,26 @@ vi.mock("@get-bb/plugin-sdk/provider-bridge", async (importOriginal) => {
   const original = await importOriginal<typeof ProviderBridgeSdk>();
   return {
     ...original,
-    experimental_commandOutput: vi.fn(async () => null),
-    experimental_npmLatestVersion: vi.fn(async () => "1.5.0"),
-    experimental_probeNpmGlobalPackage: vi.fn(async () => ({
-      npmBin: probeState.npmBin,
-      npmGlobalPackageVersion: null,
-    })),
-    experimental_resolveExecutablePath: vi.fn(async () => probeState.executablePath),
+    experimental_commandOutput: vi.fn(() => Promise.resolve(null)),
+    experimental_npmLatestVersion: vi.fn(() => Promise.resolve("1.5.0")),
+    experimental_probeNpmGlobalPackage: vi.fn(() =>
+      Promise.try(() => ({
+        npmBin: probeState.npmBin,
+        npmGlobalPackageVersion: null,
+      })),
+    ),
+    experimental_resolveExecutablePath: vi.fn(() => Promise.try(() => probeState.executablePath)),
   };
 });
 
 vi.mock("@get-bb/plugin-sdk-runtime/process", async (importOriginal) => ({
   ...(await importOriginal<typeof ProcessRuntime>()),
-  experimental_execHostFile: vi.fn(async () => ({
-    stderr: "",
-    stdout: `${probeState.version}\n`,
-  })),
+  experimental_execHostFile: vi.fn(() =>
+    Promise.try(() => ({
+      stderr: "",
+      stdout: `${probeState.version}\n`,
+    })),
+  ),
 }));
 
 vi.mock("./rpc-child.js", () => ({

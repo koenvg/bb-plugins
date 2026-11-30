@@ -122,10 +122,11 @@ describe("local heading navigation", () => {
       { ...props, experimental_lineRange: initial },
       {
         rpc: {
-          read_document: () =>
-            new Promise<ReadResult>((resolve) => {
-              finish = resolve;
-            }),
+          read_document: () => {
+            const { promise: pendingPromise, resolve } = Promise.withResolvers<ReadResult>();
+            finish = resolve;
+            return pendingPromise;
+          },
         },
       },
     );
@@ -172,8 +173,8 @@ describe("local heading navigation", () => {
     vi.stubGlobal(
       "ResizeObserver",
       class {
-        constructor(callback: ResizeObserverCallback) {
-          resize = callback;
+        constructor(onResize: ResizeObserverCallback) {
+          resize = onResize;
         }
         observe(element: Element) {
           observed = element;
@@ -250,7 +251,21 @@ describe("local heading navigation", () => {
       app.fileOpeners[0] ?? missingValue("Expected app.fileOpeners[0]"),
       { ...props, experimental_lineRange: { endLineNumber: 1, startLineNumber: 1 } },
       {
-        rpc: { read_document: () => new Promise<ReadResult>((resolve) => finishes.push(resolve)) },
+        rpc: {
+          read_document: () => {
+            const {
+              promise: pendingPromise2,
+              resolve,
+              reject: fail3,
+            } = Promise.withResolvers<ReadResult>();
+            try {
+              finishes.push(resolve);
+            } catch (error) {
+              fail3(error);
+            }
+            return pendingPromise2;
+          },
+        },
       },
     );
     slot.lifecycle.rerender(
@@ -291,10 +306,11 @@ describe("local heading navigation", () => {
       { ...props, experimental_lineRange: request },
       {
         rpc: {
-          read_document: () =>
-            new Promise<ReadResult>((resolve) => {
-              finish = resolve;
-            }),
+          read_document: () => {
+            const { promise: pendingPromise3, resolve } = Promise.withResolvers<ReadResult>();
+            finish = resolve;
+            return pendingPromise3;
+          },
         },
       },
     );

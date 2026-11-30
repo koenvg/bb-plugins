@@ -224,10 +224,16 @@ export function operationControl(options: {
         activeReads -= 1;
       });
     let abort: () => void = () => {};
-    const cancelled = new Promise<never>((_, reject) => {
-      abort = () => reject(new Error("OPERATION_UNAVAILABLE"));
-      signal.addEventListener("abort", abort, { once: true });
-    });
+    const cancelled = (() => {
+      const { promise: pendingPromise, resolve: _, reject } = Promise.withResolvers<never>();
+      try {
+        abort = () => reject(new Error("OPERATION_UNAVAILABLE"));
+        signal.addEventListener("abort", abort, { once: true });
+      } catch (error) {
+        reject(error);
+      }
+      return pendingPromise;
+    })();
     try {
       const thread = await Promise.race([lookup, cancelled]);
       requireAccess(identity, project ?? thread.projectId ?? undefined, write);
@@ -308,10 +314,16 @@ export function operationControl(options: {
   async function captureStop(identity: Identity, row: RecordRow, sdkDeadline: number) {
     const signal = AbortSignal.timeout(Math.max(1, sdkDeadline - Date.now()));
     let abort: () => void = () => {};
-    const cancelled = new Promise<never>((_, reject) => {
-      abort = () => reject(new Error("OBSERVATION_UNAVAILABLE"));
-      signal.addEventListener("abort", abort, { once: true });
-    });
+    const cancelled = (() => {
+      const { promise: pendingPromise2, resolve: _, reject } = Promise.withResolvers<never>();
+      try {
+        abort = () => reject(new Error("OBSERVATION_UNAVAILABLE"));
+        signal.addEventListener("abort", abort, { once: true });
+      } catch (error) {
+        reject(error);
+      }
+      return pendingPromise2;
+    })();
     try {
       requireAccess(identity, row.project, true);
       const threadId = row.thread;
@@ -427,7 +439,9 @@ export function operationControl(options: {
       };
       const readSignal = () =>
         AbortSignal.any([signal, AbortSignal.timeout(Math.max(1, sdkDeadline - Date.now()))]);
-      const done = Promise.resolve().then(async () => {
+      const done = (async () => {
+        // Register this operation in running before it can dispatch or finish.
+        await Promise.resolve();
         try {
           checkDispatch();
           const defaults = isStart
@@ -544,7 +558,7 @@ export function operationControl(options: {
           signal.removeEventListener("abort", disconnected);
           running.delete(row.id);
         }
-      });
+      })();
       running.set(row.id, { done, timer });
     }
     const pending = running.get(row.id);
@@ -553,9 +567,19 @@ export function operationControl(options: {
       try {
         await Promise.race([
           pending.done,
-          new Promise<void>((resolve) => {
-            timer = setTimeout(resolve, Math.max(1, responseDeadline - Date.now() - 1000));
-          }),
+          (() => {
+            const {
+              promise: pendingPromise3,
+              resolve,
+              reject: fail,
+            } = Promise.withResolvers<void>();
+            try {
+              timer = setTimeout(resolve, Math.max(1, responseDeadline - Date.now() - 1000));
+            } catch (error) {
+              fail(error);
+            }
+            return pendingPromise3;
+          })(),
         ]);
       } finally {
         clearTimeout(timer);

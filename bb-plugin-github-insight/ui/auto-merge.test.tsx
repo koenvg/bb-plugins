@@ -55,9 +55,9 @@ function renderTab(
     { environment: null, params: null, threadId: "thr_auto" },
     {
       rpc: {
-        getInsight: async () => result,
+        getInsight: () => Promise.try(() => result),
         getTimeline: () => ({ kind: "no_pr" as const }),
-        refresh: async () => result,
+        refresh: () => Promise.try(() => result),
         runPrAction: run,
       },
     },
@@ -105,7 +105,12 @@ describe("Auto-merge", () => {
 
   it("shows Enabling… and sends one request for a double click", async () => {
     let finish!: (result: ActionResult) => void;
-    const { view, run } = renderTab(waiting, () => new Promise((resolve) => (finish = resolve)));
+    const { view, run } = renderTab(waiting, () => {
+      const { promise: pendingPromise, resolve } =
+        Promise.withResolvers<Parameters<NonNullable<typeof finish>>[0]>();
+      finish = resolve;
+      return pendingPromise;
+    });
     const button = await view.findByRole("button", { name: "Enable auto-merge (squash)" });
 
     fireEvent.click(button);
@@ -115,17 +120,22 @@ describe("Auto-merge", () => {
       ((await view.findByRole("button", { name: "Enabling…" })) as HTMLButtonElement).disabled,
     ).toBe(true);
     expect(run).toHaveBeenCalledTimes(1);
-    await act(async () => finish({ kind: "ok" }));
+    await act(() => Promise.try(() => finish({ kind: "ok" })));
   });
 
   it("shows Disabling… while auto-merge turns off", async () => {
     let finish!: (result: ActionResult) => void;
-    const { view } = renderTab(autoMergeOn, () => new Promise((resolve) => (finish = resolve)));
+    const { view } = renderTab(autoMergeOn, () => {
+      const { promise: pendingPromise2, resolve } =
+        Promise.withResolvers<Parameters<NonNullable<typeof finish>>[0]>();
+      finish = resolve;
+      return pendingPromise2;
+    });
 
     fireEvent.click(await view.findByRole("button", { name: "Disable" }));
 
     expect(await view.findByRole("button", { name: "Disabling…" })).toBeTruthy();
-    await act(async () => finish({ kind: "ok" }));
+    await act(() => Promise.try(() => finish({ kind: "ok" })));
   });
 
   it("shows the GitHub error and enables the button again", async () => {
@@ -136,7 +146,8 @@ describe("Auto-merge", () => {
 
     fireEvent.click(await view.findByRole("button", { name: "Enable auto-merge (squash)" }));
 
-    expect((await view.findByRole("alert")).textContent).toContain("Must have admin rights");
+    const byRole = await view.findByRole("alert");
+    expect(byRole.textContent).toContain("Must have admin rights");
     expect(
       (view.getByRole("button", { name: "Enable auto-merge (squash)" }) as HTMLButtonElement)
         .disabled,
@@ -145,16 +156,18 @@ describe("Auto-merge", () => {
 
   it("keeps its own label but waits while another PR write runs", async () => {
     let finish!: (result: ActionResult) => void;
-    const { view } = renderTab(
-      { ...autoMergeOn, canUpdateBranch: true },
-      () => new Promise((resolve) => (finish = resolve)),
-    );
+    const { view } = renderTab({ ...autoMergeOn, canUpdateBranch: true }, () => {
+      const { promise: pendingPromise3, resolve } =
+        Promise.withResolvers<Parameters<NonNullable<typeof finish>>[0]>();
+      finish = resolve;
+      return pendingPromise3;
+    });
 
     fireEvent.click(await view.findByRole("button", { name: "Update branch" }));
 
     const disable = await view.findByRole("button", { name: "Disable" });
     await waitFor(() => expect((disable as HTMLButtonElement).disabled).toBe(true));
     expect(view.getByRole("button", { name: "Updating…" })).toBeTruthy();
-    await act(async () => finish({ kind: "ok" }));
+    await act(() => Promise.try(() => finish({ kind: "ok" })));
   });
 });

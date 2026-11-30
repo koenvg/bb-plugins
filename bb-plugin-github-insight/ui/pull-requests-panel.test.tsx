@@ -323,7 +323,12 @@ describe("Pull Requests lists", () => {
   it("keeps the old lists visible during a manual refresh", async () => {
     let finish: (result: LoadedReviewQueue) => void = () => {};
     const slot = renderPanel("", () => ok(view([queuePr()])), {
-      refreshReviewQueue: () => new Promise((resolve) => (finish = resolve)),
+      refreshReviewQueue: () => {
+        const { promise: pendingPromise, resolve } =
+          Promise.withResolvers<Parameters<NonNullable<typeof finish>>[0]>();
+        finish = resolve;
+        return pendingPromise;
+      },
     });
 
     await findCard(slot, "Needs review", "acme/api#15");
@@ -331,7 +336,9 @@ describe("Pull Requests lists", () => {
 
     await slot.findByRole("button", { name: "Refreshing…" });
     expect(slot.getByText("Add rate limits")).toBeTruthy();
-    await act(async () => finish(ok(view([queuePr({ title: "Add rate limits v2" })]))));
+    await act(() =>
+      Promise.try(() => finish(ok(view([queuePr({ title: "Add rate limits v2" })])))),
+    );
     await slot.findByText("Add rate limits v2");
     expect(rpcMethods(slot)).toEqual(["getReviewQueue", "refreshReviewQueue"]);
   });
@@ -561,7 +568,8 @@ describe("PR overview side panel", () => {
     const panel = await overview(slot);
     fireEvent.click(await within(panel).findByRole("button", { name: "Refresh" }));
 
-    expect((await within(panel).findByRole("alert")).textContent).toContain("gh not logged in");
+    const byRole = await within(panel).findByRole("alert");
+    expect(byRole.textContent).toContain("gh not logged in");
     expect(within(panel).getByRole("heading", { name: "Add rate limits" })).toBeTruthy();
   });
 
@@ -630,7 +638,8 @@ describe("PR overview side panel", () => {
       const { width } = await handleOf(slot);
 
       expect(width()).toBe(440);
-      expect((await overview(slot)).style.getPropertyValue("--overview-width")).toBe("440px");
+      const result2 = await overview(slot);
+      expect(result2.style.getPropertyValue("--overview-width")).toBe("440px");
     });
 
     it("grows 10px per ArrowLeft and shrinks per ArrowRight, and saves the width", async () => {
@@ -683,7 +692,8 @@ describe("PR overview side panel", () => {
 
     it("opens with the saved width after a remount", async () => {
       const first = renderOverview();
-      fireEvent.keyDown((await handleOf(first)).handle, { key: "ArrowLeft" });
+      const result3 = await handleOf(first);
+      fireEvent.keyDown(result3.handle, { key: "ArrowLeft" });
       first.unmount();
 
       const { width } = await handleOf(renderOverview());
@@ -959,9 +969,8 @@ describe("Review composer", () => {
 
   it("keeps the first project when an update changes the project order", async () => {
     const slot = renderPanel("review/acme/api/15", () => ok(view([queuePr()])));
-    expect((await slot.findByTestId("bb-new-thread-composer")).dataset.defaultProjectId).toBe(
-      "prj_api",
-    );
+    const byTestId = await slot.findByTestId("bb-new-thread-composer");
+    expect(byTestId.dataset.defaultProjectId).toBe("prj_api");
 
     await slot.behavior.emitRealtime(
       "review-queue.updated",
@@ -1110,7 +1119,12 @@ describe("Mark actions", () => {
   it("sends the head shown on the card and disables the action until the server answers", async () => {
     let answer: (result: ActionResult) => void = () => {};
     const slot = renderPanel("", () => ok(view([queuePr()])), {
-      markReviewed: () => new Promise((resolve) => (answer = resolve)),
+      markReviewed: () => {
+        const { promise: pendingPromise2, resolve } =
+          Promise.withResolvers<Parameters<NonNullable<typeof answer>>[0]>();
+        answer = resolve;
+        return pendingPromise2;
+      },
     });
 
     const card = await findCard(slot, "Needs review", "acme/api#15");
@@ -1123,7 +1137,7 @@ describe("Mark actions", () => {
     );
     const call = slot.inspection.rpcCalls.find((candidate) => candidate.method === "markReviewed");
     expect(call?.input).toEqual({ headOid: "head-15", number: 15, repo: "acme/api" });
-    await act(async () => answer({ kind: "ok" }));
+    await act(() => Promise.try(() => answer({ kind: "ok" })));
     expect(
       within(card).getByRole("button", { name: "Mark reviewed" }).hasAttribute("disabled"),
     ).toBe(false);
@@ -1232,9 +1246,8 @@ describe("Thread on the PR row", () => {
       pointerType: "mouse",
     });
 
-    expect((await slot.findByRole("tooltip")).textContent).toBe(
-      "Only review threads can be archived",
-    );
+    const byRole2 = await slot.findByRole("tooltip");
+    expect(byRole2.textContent).toBe("Only review threads can be archived");
   });
 
   it("enables Archive thread for a review thread", async () => {
@@ -1484,7 +1497,8 @@ describe("Row control tooltips", () => {
     const card = await findCard(slot, "Needs review", "acme/api#15");
     hover(within(card).getByRole("button", { name: "Mark reviewed" }));
 
-    expect((await slot.findByRole("tooltip")).textContent).toBe("Mark reviewed");
+    const byRole3 = await slot.findByRole("tooltip");
+    expect(byRole3.textContent).toBe("Mark reviewed");
   });
 
   it("shows Mark as needs review on hover over the undo icon", async () => {
@@ -1495,7 +1509,8 @@ describe("Row control tooltips", () => {
     const card = within(reviewed).getByRole("listitem", { name: "acme/api#15" });
     hover(within(card).getByRole("button", { name: "Mark as needs review" }));
 
-    expect((await slot.findByRole("tooltip")).textContent).toBe("Mark as needs review");
+    const byRole4 = await slot.findByRole("tooltip");
+    expect(byRole4.textContent).toBe("Mark as needs review");
   });
 
   it("shows Show overview on keyboard focus", async () => {
@@ -1504,7 +1519,8 @@ describe("Row control tooltips", () => {
     const card = await findCard(slot, "Needs review", "acme/api#15");
     focusWithKeyboard(within(card).getByRole("button", { name: "Show overview" }));
 
-    expect((await slot.findByRole("tooltip")).textContent).toBe("Show overview");
+    const byRole5 = await slot.findByRole("tooltip");
+    expect(byRole5.textContent).toBe("Show overview");
   });
 
   it("shows the CI state on hover over the CI icon", async () => {
@@ -1513,7 +1529,8 @@ describe("Row control tooltips", () => {
     const card = await findCard(slot, "Needs review", "acme/api#15");
     hover(within(card).getByTestId("queue-ci"));
 
-    expect((await slot.findByRole("tooltip")).textContent).toBe("CI failed");
+    const byRole6 = await slot.findByRole("tooltip");
+    expect(byRole6.textContent).toBe("CI failed");
   });
 
   it.each([
@@ -1527,7 +1544,15 @@ describe("Row control tooltips", () => {
     hover(button);
     focusWithKeyboard(button);
 
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await (() => {
+      const { promise: pendingPromise3, resolve, reject: fail3 } = Promise.withResolvers();
+      try {
+        setTimeout(resolve, 400);
+      } catch (error) {
+        fail3(error);
+      }
+      return pendingPromise3;
+    })();
     expect(slot.queryByRole("tooltip")).toBeNull();
   });
 });
