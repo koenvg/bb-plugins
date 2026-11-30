@@ -91,6 +91,17 @@ export function normalizeRichMetadata(metadata: unknown): RichObservation {
   };
 }
 
+function fingerprintQueueEvidence(evidence: unknown): string | undefined {
+  return JSON.stringify(evidence, (_key, value: unknown) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      return value;
+    }
+    const fields = value as Record<string, unknown>;
+    const keys = Object.keys(fields).toSorted();
+    return Object.fromEntries(keys.map((key) => [key, fields[key]]));
+  });
+}
+
 export function richDetails(
   pr: WorkPr,
   observations: readonly RichObservation[],
@@ -118,9 +129,12 @@ export function richDetails(
   const fingerprints = new Set(
     current.map((o) =>
       JSON.stringify({
-        queue: o.queueEvidence,
+        queue: fingerprintQueueEvidence(o.queueEvidence),
         reason: o.reason,
-        rich: o.rich,
+        rich: o.rich && {
+          ...o.rich,
+          queue: o.rich.queue && { ...o.rich.queue, reported: undefined },
+        },
         state: o.identity?.state,
       }),
     ),
