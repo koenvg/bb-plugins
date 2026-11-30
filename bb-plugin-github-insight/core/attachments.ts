@@ -12,6 +12,10 @@ export interface AttachSpec {
   alt: string;
 }
 
+const ascii = function ascii(text: string): number[] {
+  return [...text].map((character) => character.charCodeAt(0));
+};
+
 const IMAGE_TYPES = [
   {
     extension: ".png",
@@ -34,50 +38,79 @@ const ATTACHMENT_URL = new RegExp(`^https://github\\.com/user-attachments/assets
 const IMG_TAG = /<img\b[^>]*>/gi;
 const ATTRIBUTE = /(?<![\w-])(alt|src)="([^"]*)"/gi;
 
-function ascii(text: string): number[] {
-  return [...text].map((character) => character.charCodeAt(0));
-}
+const stem = function stem(name: string): string {
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(0, dot) : name;
+};
 
-export function parseAttachSpec(raw: string): AttachSpec {
+const baseName = function baseName(path: string): string {
+  return path.split(/[\\/]/).at(-1) ?? path;
+};
+
+export const parseAttachSpec = function parseAttachSpec(raw: string): AttachSpec {
   const hash = raw.indexOf("#");
   const path = hash === -1 ? raw : raw.slice(0, hash);
   return { alt: hash === -1 ? stem(baseName(path)) : raw.slice(hash + 1), path };
-}
+};
 
-export function imageContentType(bytes: Uint8Array): ImageContentType | null {
+export const imageContentType = function imageContentType(
+  bytes: Uint8Array,
+): ImageContentType | null {
   const found = IMAGE_TYPES.find(({ magic }) =>
     magic.some((prefix) => prefix.every((byte, index) => bytes[index] === byte)),
   );
   return found?.type ?? null;
-}
+};
 
-export function attachmentFileName(path: string, type: ImageContentType): string {
+export const attachmentFileName = function attachmentFileName(
+  path: string,
+  type: ImageContentType,
+): string {
   const name = baseName(path);
   const format = IMAGE_TYPES.find((entry) => entry.type === type);
   if (!format) {
     throw new Error(`Unsupported attachment type: ${type}`);
   }
   return format.named.test(name) ? name : `${stem(name)}${format.extension}`;
-}
+};
 
-export function attachmentTag({ alt, url }: Attachment): string {
+const escapeHtml = function escapeHtml(text: string): string {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+};
+
+export const attachmentTag = function attachmentTag({ alt, url }: Attachment): string {
   return `<img alt="${escapeHtml(alt)}" src="${url}">`;
-}
+};
 
-export function withAttachments(body: string, images: readonly Attachment[]): string {
+export const withAttachments = function withAttachments(
+  body: string,
+  images: readonly Attachment[],
+): string {
   if (images.length === 0) {
     return body;
   }
   const tags = images.map(attachmentTag).join("\n");
   const text = body.trimEnd();
   return text === "" ? tags : `${text}\n\n${tags}`;
-}
+};
 
-export function isAttachmentUrl(url: string): boolean {
+export const isAttachmentUrl = function isAttachmentUrl(url: string): boolean {
   return ATTACHMENT_URL.test(url);
-}
+};
 
-export function draftAttachments(body: string): Attachment[] {
+const unescapeHtml = function unescapeHtml(text: string): string {
+  return text
+    .replaceAll("&quot;", '"')
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&amp;", "&");
+};
+
+export const draftAttachments = function draftAttachments(body: string): Attachment[] {
   const attachments: Attachment[] = [];
   for (const [tag] of body.matchAll(IMG_TAG)) {
     const attributes = new Map(
@@ -90,29 +123,4 @@ export function draftAttachments(body: string): Attachment[] {
     attachments.push({ alt: unescapeHtml(attributes.get("alt") ?? ""), url });
   }
   return attachments;
-}
-
-function baseName(path: string): string {
-  return path.split(/[\\/]/).at(-1) ?? path;
-}
-
-function stem(name: string): string {
-  const dot = name.lastIndexOf(".");
-  return dot > 0 ? name.slice(0, dot) : name;
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-}
-
-function unescapeHtml(text: string): string {
-  return text
-    .replaceAll("&quot;", '"')
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&amp;", "&");
-}
+};

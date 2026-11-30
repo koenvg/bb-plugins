@@ -28,16 +28,20 @@ afterEach(async () => {
     await rm(root, { recursive: true, force: true });
   }
 });
-async function fixture() {
+const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp19-identity-"));
   const db = requireFixtureValue(await openHistoryDatabase(join(root, "usage.sqlite")));
   fixtures.push({ root, db });
   initializeHistory(db, "2026-10-01T00:00:00.000Z");
   initializeIdentityStorage(db);
   return { root, db };
-}
+};
 const signal = () => new AbortController().signal;
-function capture(db: HistoryDatabase, n: number, extra: Record<string, unknown> = {}) {
+const capture = function capture(
+  db: HistoryDatabase,
+  n: number,
+  extra: Record<string, unknown> = {},
+) {
   const value = {
     version: 1,
     eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
@@ -63,7 +67,7 @@ function capture(db: HistoryDatabase, n: number, extra: Record<string, unknown> 
     db.transaction(() => projectCompactRecord(db, record));
   }
   return value;
-}
+};
 const batch = (
   generation = 1,
   rows: IdentityBatch["rows"] = [
@@ -181,6 +185,10 @@ it("retains different hosts, paths and confirmed filesystem aliases without chan
     true,
   );
 });
+const captureId = function captureId(n: number) {
+  return `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+};
+
 it("keeps replay ownership and conflict exclusions and bounds unchanged reads", async () => {
   const { db } = await fixture();
   const first = capture(db, 9);
@@ -245,9 +253,6 @@ it("keeps replay ownership and conflict exclusions and bounds unchanged reads", 
   );
   expect(plan).toContain("identity_pending");
 });
-function captureId(n: number) {
-  return `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-}
 it("rolls back canceled reconciliation and quarantines overlapping evidence batches", async () => {
   const { db } = await fixture();
   capture(db, 1);

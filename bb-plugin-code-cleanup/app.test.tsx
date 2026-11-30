@@ -39,14 +39,14 @@ const summaries = (enabled = false): ProjectSummary[] =>
     name,
     promptSource: "custom",
   }));
-function deferred<T>() {
+const deferred = function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((r) => {
     resolve = r;
   });
   return { promise, resolve };
-}
-async function mount(
+};
+const mount = async function mount(
   overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {},
   initialConnection: "connected" | "connecting" = "connected",
 ) {
@@ -74,10 +74,10 @@ async function mount(
       },
     },
   );
-}
-async function open(name = "Alpha") {
+};
+const open = async function open(name = "Alpha") {
   await userEvent.click(await screen.findByRole("button", { name: `Edit prompt for ${name}` }));
-}
+};
 const toggle = () => screen.getByRole("switch", { name: "Enable Code Cleanup for Alpha" });
 
 describe("project Settings", () => {

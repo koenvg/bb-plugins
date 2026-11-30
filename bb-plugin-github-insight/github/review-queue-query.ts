@@ -49,7 +49,7 @@ interface IndexedRef {
   index: number;
 }
 
-function variableDefinitions(tracked: readonly IndexedRef[]): string {
+const variableDefinitions = function variableDefinitions(tracked: readonly IndexedRef[]): string {
   if (tracked.length === 0) {
     return "";
   }
@@ -57,18 +57,18 @@ function variableDefinitions(tracked: readonly IndexedRef[]): string {
     ({ index: i }) => `$o${i}: String!, $r${i}: String!, $n${i}: Int!`,
   );
   return `(${definitions.join(", ")})`;
-}
+};
 
-function trackedFields(tracked: readonly IndexedRef[]): string {
+const trackedFields = function trackedFields(tracked: readonly IndexedRef[]): string {
   return tracked
     .map(
       ({ index: i }) =>
         `  ${trackedAlias(i)}: repository(owner: $o${i}, name: $r${i}) { pullRequest(number: $n${i}) { ...QueuePr ...QueueActivity } }\n`,
     )
     .join("");
-}
+};
 
-function variableArgs(tracked: readonly IndexedRef[]): string[] {
+const variableArgs = function variableArgs(tracked: readonly IndexedRef[]): string[] {
   return tracked.flatMap(({ ref: { owner, repo, number }, index: i }) => [
     "-f",
     `o${i}=${owner}`,
@@ -77,22 +77,27 @@ function variableArgs(tracked: readonly IndexedRef[]): string[] {
     "-F",
     `n${i}=${number}`,
   ]);
-}
+};
 
-function queryArgs(tracked: readonly IndexedRef[], extraFields: string): string[] {
+const queryArgs = function queryArgs(
+  tracked: readonly IndexedRef[],
+  extraFields: string,
+): string[] {
   const query = `
 query${variableDefinitions(tracked)} {
   viewer { login }
 ${extraFields}${trackedFields(tracked)}}
 ${PR_FRAGMENT}${tracked.length === 0 ? "" : ACTIVITY_FRAGMENT}`;
   return ["api", "graphql", "-f", `query=${query}`, ...variableArgs(tracked)];
-}
+};
 
-export function reviewQueueBatchArgs(tracked: readonly PullRequestRef[]): string[][] {
+export const reviewQueueBatchArgs = function reviewQueueBatchArgs(
+  tracked: readonly PullRequestRef[],
+): string[][] {
   const refs = tracked.map((ref, index) => ({ index, ref }));
   const batches = [queryArgs(refs.slice(0, BATCH_SIZE), REVIEW_REQUESTS)];
   for (let start = BATCH_SIZE; start < refs.length; start += BATCH_SIZE) {
     batches.push(queryArgs(refs.slice(start, start + BATCH_SIZE), ""));
   }
   return batches;
-}
+};

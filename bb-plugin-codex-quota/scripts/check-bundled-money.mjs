@@ -173,7 +173,7 @@ try {
   const importedContext = {
     ...context,
     experimental_paths: { dataDir: importedDir, tempDir: join(root, "import-temp") },
-    experimental_retainWorker: () => ({ dispose: async () => {} }),
+    experimental_retainWorker: () => ({ dispose: async () => undefined }),
   };
   const command = (command) => ({ command, hostId: "host_synthetic", knownWorkspaces: workspaces });
   assert.equal(

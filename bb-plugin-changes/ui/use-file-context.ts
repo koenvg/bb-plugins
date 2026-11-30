@@ -19,7 +19,7 @@ export type ContextState =
   | { kind: "failed"; snapshot: Snapshot; error: ContextFailure };
 const IDLE: ContextState = { kind: "idle" };
 
-function expandContext(
+const expandContext = function expandContext(
   captured: Snapshot,
   texts: ReturnType<typeof validateContext>,
   cacheKey: string,
@@ -53,7 +53,7 @@ function expandContext(
     throw new ContextError("unsupported", "Context could not be displayed. Refresh changes.");
   }
   return diff;
-}
+};
 
 interface Session {
   key: string;
@@ -61,7 +61,7 @@ interface Session {
   requestId: number;
 }
 
-export function useFileContext(snapshot: Snapshot | null) {
+export const useFileContext = function useFileContext(snapshot: Snapshot | null) {
   const rpc = useRpc<typeof rpcContract>();
   const id = useId();
   const key = snapshot === null ? null : JSON.stringify(snapshot);
@@ -130,9 +130,9 @@ export function useFileContext(snapshot: Snapshot | null) {
     activate,
     state: published?.key === key ? published.state : IDLE,
   };
-}
+};
 
-export function contextEligibility(
+export const contextEligibility = function contextEligibility(
   snapshot: Snapshot | null,
   diff: FileDiffMetadata | null,
 ): string | null {
@@ -146,10 +146,10 @@ export function contextEligibility(
   } catch (error) {
     return contextFailure(error).message;
   }
-}
+};
 
 // BB's diff renderer exposes pointer-only div buttons. Keep its native expansion behavior.
-export function prepareContextControls(node: HTMLElement): void {
+export const prepareContextControls = function prepareContextControls(node: HTMLElement): void {
   const root = node.shadowRoot;
   root?.querySelectorAll<HTMLElement>("[data-expand-button]").forEach((button) => {
     button.tabIndex = 0;
@@ -177,4 +177,4 @@ export function prepareContextControls(node: HTMLElement): void {
       controls[Math.min(index, controls.length - 1)]?.focus();
     };
   });
-}
+};

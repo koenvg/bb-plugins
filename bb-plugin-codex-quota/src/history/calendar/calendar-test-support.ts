@@ -2,7 +2,7 @@ import type { CalendarQuery, CalendarSnapshot } from "./calendar-contract.js";
 import { shiftDate } from "./calendar-time.js";
 import { comparisonReasons } from "./calendar-comparison.js";
 // Synthetic inputs for public RPC/React tests only. No source or account data.
-export function calendarSnapshot(
+export const calendarSnapshot = function calendarSnapshot(
   query: CalendarQuery,
   now = Date.parse("2026-10-01T12:00:00Z"),
 ): CalendarSnapshot {
@@ -91,9 +91,11 @@ export function calendarSnapshot(
     };
   }
   return value;
-}
+};
 
-export function calendarModelCostSnapshot(query: CalendarQuery): CalendarSnapshot {
+export const calendarModelCostSnapshot = function calendarModelCostSnapshot(
+  query: CalendarQuery,
+): CalendarSnapshot {
   const view = calendarSnapshot(query);
   const day = view.days[14];
   day.excludedTokens = view.summary.excludedTokens = 0;
@@ -151,57 +153,10 @@ export function calendarModelCostSnapshot(query: CalendarQuery): CalendarSnapsho
   };
   view.summary.money = { ...day.money };
   return view;
-}
-
-// Tiny recorded totals beside a large day, with and without retained detail.
-export function calendarMixedMagnitudeSnapshot(query: CalendarQuery): CalendarSnapshot {
-  const view = calendarEmptySnapshot(query, "unknown");
-  for (const [index, totalTokens] of [
-    [14, 1_000_000_000],
-    [15, 4],
-    [16, 1],
-  ] as const) {
-    const day = view.days[index];
-    day.totalTokens = totalTokens;
-    day.activeEntities = 1;
-    day.money = { ...day.money, records: 1 };
-    day.coverage = { ...day.coverage, state: "observed", zero: false };
-    if (index !== 16) {
-      day.classes = {
-        state: "available",
-        input: totalTokens / 4,
-        output: totalTokens / 4,
-        cacheRead: totalTokens / 4,
-        cacheWrite: totalTokens / 4,
-        reasoning: 0,
-      };
-      day.models = {
-        named: [
-          { model: "gpt-5.3-codex", totalTokens: totalTokens / 4 },
-          { model: "gpt-5.4", totalTokens: (totalTokens * 3) / 4 },
-        ],
-        otherTokens: 0,
-      };
-    }
-  }
-  view.days[17].coverage = {
-    ...view.days[17].coverage,
-    state: "observed-inactivity",
-    zero: true,
-  };
-  if (query.includeUncertain) {
-    view.days[18].uncertain = { totalTokens: 10_000_000, records: 1 };
-    view.summary.uncertain = { totalTokens: 10_000_000, records: 1 };
-  }
-  view.state = "partial";
-  view.summary.totalTokens = 1_000_000_005;
-  view.summary.activeEntities = 3;
-  view.summary.money = { ...view.summary.money, records: 3 };
-  return view;
-}
+};
 
 // Empty unknown history is not zero. Inactivity fixtures contain no accepted usage.
-export function calendarEmptySnapshot(
+export const calendarEmptySnapshot = function calendarEmptySnapshot(
   query: CalendarQuery,
   state: "unknown" | "observed-inactivity",
 ): CalendarSnapshot {
@@ -249,4 +204,53 @@ export function calendarEmptySnapshot(
     value.comparison.reasons = comparisonReasons(value, value.comparison.prior);
   }
   return value;
-}
+};
+
+// Tiny recorded totals beside a large day, with and without retained detail.
+export const calendarMixedMagnitudeSnapshot = function calendarMixedMagnitudeSnapshot(
+  query: CalendarQuery,
+): CalendarSnapshot {
+  const view = calendarEmptySnapshot(query, "unknown");
+  for (const [index, totalTokens] of [
+    [14, 1_000_000_000],
+    [15, 4],
+    [16, 1],
+  ] as const) {
+    const day = view.days[index];
+    day.totalTokens = totalTokens;
+    day.activeEntities = 1;
+    day.money = { ...day.money, records: 1 };
+    day.coverage = { ...day.coverage, state: "observed", zero: false };
+    if (index !== 16) {
+      day.classes = {
+        state: "available",
+        input: totalTokens / 4,
+        output: totalTokens / 4,
+        cacheRead: totalTokens / 4,
+        cacheWrite: totalTokens / 4,
+        reasoning: 0,
+      };
+      day.models = {
+        named: [
+          { model: "gpt-5.3-codex", totalTokens: totalTokens / 4 },
+          { model: "gpt-5.4", totalTokens: (totalTokens * 3) / 4 },
+        ],
+        otherTokens: 0,
+      };
+    }
+  }
+  view.days[17].coverage = {
+    ...view.days[17].coverage,
+    state: "observed-inactivity",
+    zero: true,
+  };
+  if (query.includeUncertain) {
+    view.days[18].uncertain = { totalTokens: 10_000_000, records: 1 };
+    view.summary.uncertain = { totalTokens: 10_000_000, records: 1 };
+  }
+  view.state = "partial";
+  view.summary.totalTokens = 1_000_000_005;
+  view.summary.activeEntities = 3;
+  view.summary.money = { ...view.summary.money, records: 3 };
+  return view;
+};

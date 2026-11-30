@@ -26,13 +26,13 @@ export const importedHeaderSchema = z.object({
     .regex(/^\/[^\u0000-\u001f\u007f]*$/)
     .optional(),
 });
-export function parseLine(bytes: Buffer): unknown {
+export const parseLine = function parseLine(bytes: Buffer): unknown {
   return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-}
-export function entryIdentity(value: unknown) {
+};
+export const entryIdentity = function entryIdentity(value: unknown) {
   return z.object({ type: scalar, id: scalar, parentId: scalar.nullable() }).safeParse(value);
-}
-export function importedUsage(
+};
+export const importedUsage = function importedUsage(
   value: unknown,
   sessionId: string,
   workspace: string,
@@ -102,4 +102,4 @@ export function importedUsage(
   return result.success
     ? { kind: "usage" as const, record: result.data }
     : { kind: "invalid" as const };
-}
+};

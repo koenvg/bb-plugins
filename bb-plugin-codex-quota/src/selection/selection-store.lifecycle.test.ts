@@ -16,7 +16,7 @@ const fresh = (): QuotaStatus => ({
     bindingRemainingPercent: 42,
   },
 });
-function fixture() {
+const fixture = function fixture() {
   let selection: Selection = { hostId: "host_a", generation: 1 };
   const read = vi.fn<QuotaApi["read"]>(async () => fresh());
   const api: QuotaApi = {
@@ -26,7 +26,7 @@ function fixture() {
     read,
   };
   return { api, read };
-}
+};
 afterEach(() => {
   vi.useRealTimers();
 });

@@ -1,15 +1,40 @@
 // Run only on the labeled local fixture, never a live BB thread.
-export function runChecks() {
+const luminance = function luminance(color) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext("2d");
+  context.fillStyle = color;
+  context.fillRect(0, 0, 1, 1);
+  const rgb = Array.from(context.getImageData(0, 0, 1, 1).data)
+    .slice(0, 3)
+    .map((value) => {
+      const channel = value / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+  return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+};
+
+const nativeChildren = () =>
+  [...document.body.querySelectorAll("*")].filter(
+    (el) => !el.closest("[data-compose-speed-owned]"),
+  );
+
+const contrast = function contrast(foreground, background) {
+  const values = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+  return (values[0] + 0.05) / (values[1] + 0.05);
+};
+
+export const runChecks = function runChecks() {
   if (document.title !== "Compose Chat fixture" || !window.fixture?.ready) {
     throw new Error("Expected the isolated Compose Chat fixture");
   }
   const passed = [];
-  function check(name, value) {
+  const check = function check(name, value) {
     if (!value) {
       throw new Error(name);
     }
     passed.push(name);
-  }
+  };
   const root = document.documentElement;
   const { form, originalInput: field, submit } = window.fixture;
   const styleToggle = document.getElementById("toggle-style");
@@ -26,10 +51,6 @@ export function runChecks() {
   if (new URLSearchParams(location.search).has("long")) {
     check("long native draft is present", draft.length > 400);
   }
-  const nativeChildren = () =>
-    [...document.body.querySelectorAll("*")].filter(
-      (el) => !el.closest("[data-compose-speed-owned]"),
-    );
   const children = nativeChildren();
   const liveLabel = document.querySelector(
     '[data-timeline-row-id="fixture:tools:1"] .animate-shine',
@@ -189,25 +210,6 @@ export function runChecks() {
       getComputedStyle(footer).borderTopWidth === "1px",
     );
   }
-
-  function luminance(color) {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 1;
-    const context = canvas.getContext("2d");
-    context.fillStyle = color;
-    context.fillRect(0, 0, 1, 1);
-    const rgb = Array.from(context.getImageData(0, 0, 1, 1).data)
-      .slice(0, 3)
-      .map((value) => {
-        const channel = value / 255;
-        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-      });
-    return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
-  }
-  function contrast(foreground, background) {
-    const values = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
-    return (values[0] + 0.05) / (values[1] + 0.05);
-  }
   const bodyStyle = getComputedStyle(document.body);
   const bodyContrast = contrast(bodyStyle.color, bodyStyle.backgroundColor);
   const placeholderContrast = contrast(
@@ -217,7 +219,7 @@ export function runChecks() {
   check("body text contrast is at least 4.5:1", bodyContrast >= 4.5);
   check("placeholder contrast is at least 4.5:1", placeholderContrast >= 4.5);
   const split = window.fixture.nativeSplit;
-  function checkSplitGeometry() {
+  const checkSplitGeometry = function checkSplitGeometry() {
     if (!split) {
       return;
     }
@@ -253,7 +255,7 @@ export function runChecks() {
         (options.getBoundingClientRect().width === 0 &&
           getComputedStyle(options).overflow === "hidden"),
     );
-  }
+  };
   checkSplitGeometry();
   const minimum = matchMedia("(pointer: coarse)").matches ? 44 : 32;
   for (const button of form.querySelectorAll("[data-promptbox-action-row] button")) {
@@ -361,4 +363,4 @@ export function runChecks() {
     checks: passed.length,
     passed,
   };
-}
+};

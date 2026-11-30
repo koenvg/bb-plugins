@@ -4,9 +4,9 @@ import { newCommentIds, postedAt } from "./new-comments";
 
 const MARKED_AT = Date.parse("2026-10-01T10:00:00Z");
 
-function comment(id: string, at: string) {
+const comment = function comment(id: string, at: string) {
   return { id, postedAt: at };
-}
+};
 
 describe("newCommentIds", () => {
   it("returns a comment posted after the mark", () => {

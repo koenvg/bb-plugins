@@ -137,7 +137,7 @@ const imports: Layout = {
   ],
   import_entries: ["generation", "path", "entry", "parent_entry", "event_id"],
 };
-function matches(db: HistoryDatabase, layout: Layout) {
+const matches = function matches(db: HistoryDatabase, layout: Layout) {
   return Object.entries(layout).every(([table, columns]) => {
     const actual = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
     return (
@@ -145,20 +145,20 @@ function matches(db: HistoryDatabase, layout: Layout) {
       columns.every((column) => actual.some((row) => row.name === column))
     );
   });
-}
-function present(db: HistoryDatabase, layout: Layout) {
+};
+const present = function present(db: HistoryDatabase, layout: Layout) {
   return Object.keys(layout).some((table) =>
     db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(table),
   );
-}
-function singleton(db: HistoryDatabase, table: string) {
+};
+const singleton = function singleton(db: HistoryDatabase, table: string) {
   return (
     !!db.prepare(`SELECT id FROM ${table} WHERE id=1`).get() &&
     !db.prepare(`SELECT id FROM ${table} WHERE id<>1 LIMIT 1`).get()
   );
-}
+};
 /** Complete version-specific ownership layouts. Optional additive groups must be complete too. */
-function coreHistoryLayout(db: HistoryDatabase, version: number) {
+const coreHistoryLayout = function coreHistoryLayout(db: HistoryDatabase, version: number) {
   if (!matches(db, base) || !singleton(db, "history_counters")) {
     return false;
   }
@@ -207,7 +207,7 @@ function coreHistoryLayout(db: HistoryDatabase, version: number) {
     return false;
   }
   return true;
-}
+};
 
 const native: Layout = {
   usage_metadata: [
@@ -231,17 +231,23 @@ const native: Layout = {
 };
 const uncertainty: Layout = { identity_uncertain: ["thread_id", "provider_identity"] };
 
-export function supportedHistoryLayout(db: HistoryDatabase, version: number) {
+export const supportedHistoryLayout = function supportedHistoryLayout(
+  db: HistoryDatabase,
+  version: number,
+) {
   return (
     coreHistoryLayout(db, version) &&
     (!(version >= 5 || present(db, native)) || matches(db, native)) &&
     (!(version >= 4 || present(db, identity)) || matches(db, uncertainty))
   );
-}
+};
 
 // Legacy compatibility is reserved for the explicit offline upgrader, not normal reads.
 /** Only the known pre-uncertainty schema-4 layout is eligible for an explicit upgrade. */
-export function legacyIdentityUpgradeLayout(db: HistoryDatabase, version: number) {
+export const legacyIdentityUpgradeLayout = function legacyIdentityUpgradeLayout(
+  db: HistoryDatabase,
+  version: number,
+) {
   return (
     version === 4 &&
     coreHistoryLayout(db, version) &&
@@ -249,4 +255,4 @@ export function legacyIdentityUpgradeLayout(db: HistoryDatabase, version: number
       .prepare("SELECT name FROM sqlite_master WHERE name IN (?,?) LIMIT 1")
       .get("identity_uncertain", "identity_uncertain_provider")
   );
-}
+};

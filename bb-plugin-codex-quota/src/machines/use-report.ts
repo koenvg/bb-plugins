@@ -15,7 +15,7 @@ const lastKnown = (value: MachineReports): MachineReports => ({
   machines: value.machines.map((row) => ({ ...row, cached: row.report.state !== "unavailable" })),
 });
 /** Keep responses tied to their query, including during navigation and scope changes. */
-export function useMachineReport(
+export const useMachineReport = function useMachineReport(
   query: CalendarQuery | null,
   revision: number,
   read: ReportReader,
@@ -134,4 +134,4 @@ export function useMachineReport(
     failed,
     retry: () => setAttempt((value) => value + 1),
   };
-}
+};

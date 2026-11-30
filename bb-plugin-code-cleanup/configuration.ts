@@ -6,7 +6,7 @@ import { defaultGuidance } from "./guidance";
 import type { PromptResult } from "./rpc";
 
 /** Delivery is best effort. A persisted write must still report success. */
-export function notifySettings(
+export const notifySettings = function notifySettings(
   bb: BbPluginApi,
   payload: { kind: "default" } | { kind: "project"; projectId: string },
 ) {
@@ -17,28 +17,28 @@ export function notifySettings(
       "Configuration saved, but Settings notification failed. Refresh Settings to read the saved value.",
     );
   }
-}
+};
 /** Shared project validation and field-scoped operations for CLI and Settings. */
-export function projectConfiguration(
+export const projectConfiguration = function projectConfiguration(
   bb: BbPluginApi,
   settings: ProjectSettingsStore,
   getDefault: () => boolean,
 ) {
-  async function listProjects() {
+  const listProjects = async function listProjects() {
     const projects = await bb.sdk.projects.list({ includePersonal: true });
     return projects
       .filter((project) => project.kind === "standard")
       .map(({ id, name }) => ({ id, name }));
-  }
-  async function requireProject(projectId: string) {
+  };
+  const requireProject = async function requireProject(projectId: string) {
     if (!(await listProjects()).some((project) => project.id === projectId)) {
       throw new PluginCliError(`No standard project with ID ${projectId}`, {
         code: "project_not_found",
         hint: "Use a standard project ID from `bb project list`.",
       });
     }
-  }
-  function snapshot(projectId: string, enableByDefault = getDefault()) {
+  };
+  const snapshot = function snapshot(projectId: string, enableByDefault = getDefault()) {
     const state = settings.get(projectId, enableByDefault);
     return {
       projectId,
@@ -46,7 +46,7 @@ export function projectConfiguration(
       effectivePrompt: state.prompt ?? defaultGuidance(projectId),
       enableByDefault,
     };
-  }
+  };
   return {
     async getProject(projectId: string) {
       await requireProject(projectId);
@@ -100,4 +100,4 @@ export function projectConfiguration(
       return { state: snapshot(projectId), status: "saved" };
     },
   };
-}
+};

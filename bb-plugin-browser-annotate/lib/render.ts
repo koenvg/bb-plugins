@@ -20,7 +20,7 @@ export type DrawingContext = Pick<
   textBaseline: CanvasTextBaseline;
 };
 
-export function drawAnnotation(
+export const drawAnnotation = function drawAnnotation(
   ctx: DrawingContext,
   image: CanvasImageSource,
   plan: CropPlan,
@@ -76,9 +76,17 @@ export function drawAnnotation(
   ctx.fillRect(at.x, at.y, label.width, label.height);
   ctx.fillStyle = OUTLINE_LIGHT;
   ctx.fillText(text, at.x + LABEL_PADDING_X * scale, at.y + label.height / 2);
-}
+};
 
-export async function renderAnnotatedJpeg(
+const toBase64 = function toBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  }
+  return btoa(binary);
+};
+
+export const renderAnnotatedJpeg = async function renderAnnotatedJpeg(
   capture: { base64: string },
   plan: CropPlan,
   number: number,
@@ -97,12 +105,4 @@ export async function renderAnnotatedJpeg(
   } finally {
     image.close();
   }
-}
-
-function toBase64(bytes: Uint8Array): string {
-  let binary = "";
-  for (let index = 0; index < bytes.length; index += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
-  }
-  return btoa(binary);
-}
+};

@@ -17,7 +17,10 @@ export const threadPlacementSchema = z.object({
 });
 export type ThreadPlacement = z.infer<typeof threadPlacementSchema>;
 
-export function placeThreads(files: ReviewFile[], threads: ReviewThread[]): ThreadPlacement {
+export const placeThreads = function placeThreads(
+  files: ReviewFile[],
+  threads: ReviewThread[],
+): ThreadPlacement {
   const linesByPath = new Map(
     files.flatMap((file) =>
       file.patch === null ? [] : [[file.path, diffLines(file.patch)] as const],
@@ -34,9 +37,9 @@ export function placeThreads(files: ReviewFile[], threads: ReviewThread[]): Thre
     }
   }
   return placement;
-}
+};
 
-export function visibleThreads(
+export const visibleThreads = function visibleThreads(
   threads: ThreadPlacement,
   showResolved: boolean,
   revealedThreadIds: ReadonlySet<string>,
@@ -49,14 +52,14 @@ export function visibleThreads(
     outdated: threads.outdated.filter(shows),
     placed: threads.placed.filter(({ thread }) => shows(thread)),
   };
-}
+};
 
 export interface CommentHolders {
   threadIds: Set<string>;
   paths: Set<string>;
 }
 
-export function commentHolders(
+export const commentHolders = function commentHolders(
   placement: ThreadPlacement,
   commentIds: ReadonlySet<string>,
 ): CommentHolders {
@@ -67,13 +70,16 @@ export function commentHolders(
     paths: new Set(placed.map(({ thread }) => thread.path)),
     threadIds: new Set([...placed.map(({ thread }) => thread.id), ...outdated.map(({ id }) => id)]),
   };
-}
+};
 
-export function openThreadCounts(placement: ThreadPlacement): { open: number; outdated: number } {
+export const openThreadCounts = function openThreadCounts(placement: ThreadPlacement): {
+  open: number;
+  outdated: number;
+} {
   const outdated = placement.outdated.filter((thread) => !thread.resolved).length;
   const placed = placement.placed.filter(({ thread }) => !thread.resolved).length;
   return { open: placed + outdated, outdated };
-}
+};
 
 export interface OpenThread {
   thread: ReviewThread;
@@ -81,7 +87,7 @@ export interface OpenThread {
   outdated: boolean;
 }
 
-export function openThreads(placement: ThreadPlacement): OpenThread[] {
+export const openThreads = function openThreads(placement: ThreadPlacement): OpenThread[] {
   return [
     ...placement.placed
       .filter(({ thread }) => !thread.resolved)
@@ -90,9 +96,9 @@ export function openThreads(placement: ThreadPlacement): OpenThread[] {
       .filter((thread) => !thread.resolved)
       .map((thread) => ({ line: thread.originalLine, outdated: true, thread })),
   ];
-}
+};
 
-export function threadsWithComments(
+export const threadsWithComments = function threadsWithComments(
   threads: ThreadPlacement,
   commentIds: readonly string[],
 ): ReviewThread[] {
@@ -100,4 +106,4 @@ export function threadsWithComments(
   return [...threads.placed.map(({ thread }) => thread), ...threads.outdated].filter((thread) =>
     thread.comments.some(({ id }) => wanted.has(id)),
   );
-}
+};

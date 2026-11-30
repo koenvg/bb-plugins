@@ -25,19 +25,19 @@ export const reportButton = `${reportControl} inline-flex items-center justify-c
 const exact = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 0 });
 const billingLimit = "Captured estimate, not billed charges.";
 const isMoney = (metric: TokenMetric) => metric === "cost" || metric === "cost-per-entity";
-function usageFacts(day: CalendarDay, metric: TokenMetric) {
+const usageFacts = function usageFacts(day: CalendarDay, metric: TokenMetric) {
   return {
     value: displayValue(day, metric),
     coverage: coverageLabel(day),
     pricing: isMoney(metric) ? pricingLabel(day.money) : null,
     exclusions: `${exact(day.excludedTokens)} excluded tokens`,
   };
-}
+};
 interface SeriesSelection {
   query: string;
   hidden: ReadonlySet<string>;
 }
-function seriesId(series: ModelSeries | CostSeries): string {
+const seriesId = function seriesId(series: ModelSeries | CostSeries): string {
   if ("selectionId" in series) {
     return series.selectionId;
   }
@@ -48,7 +48,7 @@ function seriesId(series: ModelSeries | CostSeries): string {
     return JSON.stringify(["tokens", series.key]);
   }
   throw new Error("Unrecognized model bucket");
-}
+};
 const graphFilterHelp =
   "Graph filters affect bars only. Recorded totals and table include all series. Uncertain estimates are not filtered.";
 const legendButton =

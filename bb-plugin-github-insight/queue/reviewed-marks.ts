@@ -21,20 +21,20 @@ export interface ReviewedMark {
 
 export type ReviewedMarks = ReturnType<typeof createReviewedMarks>;
 
-function markOf(stored: unknown): ReviewedMark | null {
+const markOf = function markOf(stored: unknown): ReviewedMark | null {
   const entry = markEntrySchema.safeParse(stored);
   if (!entry.success) {
     return null;
   }
   const { owner, repo, number, headOid, markedAt } = entry.data;
   return { headOid, markedAt, ref: { number, owner, repo } };
-}
+};
 
-function keyOf({ owner, repo, number }: PullRequestRef): string {
+const keyOf = function keyOf({ owner, repo, number }: PullRequestRef): string {
   return `${PREFIX}${owner.toLowerCase()}/${repo.toLowerCase()}#${number}`;
-}
+};
 
-export function createReviewedMarks(
+export const createReviewedMarks = function createReviewedMarks(
   kv: Pick<PluginKvStorage, "get" | "set" | "delete" | "list">,
   now: () => number,
 ) {
@@ -59,4 +59,4 @@ export function createReviewedMarks(
         v: 1,
       }),
   };
-}
+};

@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAnnotateController } from "../lib/controller";
 import type { AnnotationsRpc } from "../lib/contract";
@@ -12,7 +13,9 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 type TestWindow = Window & { __bbBrowserAnnotate?: AnnotatorApi };
 const win = window as TestWindow;
 
-function rectOf(x: number, y: number, width: number, height: number) {
+const evaluatePageScript = (script: string, postMessage?: (message: unknown) => void): unknown =>
+  runInNewContext(script, { CSSStyleSheet, window, ...(postMessage && { bb: { postMessage } }) });
+const rectOf = function rectOf(x: number, y: number, width: number, height: number) {
   return {
     bottom: y + height,
     height,
@@ -24,9 +27,9 @@ function rectOf(x: number, y: number, width: number, height: number) {
     x,
     y,
   } as DOMRect;
-}
+};
 
-function pointer(type: string, x: number, y: number) {
+const pointer = function pointer(type: string, x: number, y: number) {
   return new MouseEvent(type, {
     bubbles: true,
     button: 0,
@@ -35,41 +38,41 @@ function pointer(type: string, x: number, y: number) {
     clientY: y,
     composed: true,
   });
-}
+};
 
 let posted: unknown[];
 let api: AnnotatorApi;
 let link: HTMLAnchorElement;
 let hitTarget: Element | null;
 
-function host() {
+const host = function host() {
   return document.querySelector("bb-browser-annotate") as HTMLElement;
-}
-function shadow() {
+};
+const shadow = function shadow() {
   return requireFixtureValue(host().shadowRoot);
-}
-function layer() {
+};
+const layer = function layer() {
   return shadow().querySelector(".layer") as HTMLElement;
-}
-function textarea() {
+};
+const textarea = function textarea() {
   return shadow().querySelector(".form textarea") as HTMLTextAreaElement;
-}
-function press(target: Element, key: string, init: KeyboardEventInit = {}) {
+};
+const press = function press(target: Element, key: string, init: KeyboardEventInit = {}) {
   target.dispatchEvent(
     new KeyboardEvent("keydown", { bubbles: true, cancelable: true, composed: true, key, ...init }),
   );
-}
-function click(x: number, y: number) {
+};
+const click = function click(x: number, y: number) {
   layer().dispatchEvent(pointer("pointermove", x, y));
   layer().dispatchEvent(pointer("pointerdown", x, y));
   layer().dispatchEvent(pointer("pointerup", x, y));
   layer().dispatchEvent(pointer("click", x, y));
-}
-function drag(from: [number, number], to: [number, number]) {
+};
+const drag = function drag(from: [number, number], to: [number, number]) {
   layer().dispatchEvent(pointer("pointerdown", ...from));
   layer().dispatchEvent(pointer("pointermove", ...to));
   layer().dispatchEvent(pointer("pointerup", ...to));
-}
+};
 
 beforeEach(() => {
   document.body.innerHTML = '<a href="#next" id="link">Next</a>';
@@ -239,7 +242,7 @@ describe("submission capture lifecycle", () => {
       },
     ];
     const hidden = createHiddenPins();
-    let listener: (data: unknown) => void = () => {};
+    let listener: ((data: unknown) => void) | undefined;
     const captured: { visibility: string; pins: string[] }[] = [];
     const controller = createAnnotateController({
       capture: async () => {
@@ -257,10 +260,10 @@ describe("submission capture lifecycle", () => {
       page: {
         evaluate: async (script) => {
           if (script === annotatorInstallScript()) {
-            installAnnotator(win, (data) => listener(data), "open");
+            installAnnotator(win, (data) => listener?.(data), "open");
             return true;
           }
-          return new Function("window", `return ${script}`)(window);
+          return evaluatePageScript(script);
         },
         onMessage: (next) => {
           listener = next;
@@ -323,9 +326,7 @@ describe("comment entry", () => {
 
   it("preserves the selected area, comment and pins after a failed command and manual reactivation", async () => {
     const evaluate = vi.fn(async (script: string) =>
-      new Function("window", "bb", `return ${script}`)(window, {
-        postMessage: (message: unknown) => posted.push(message),
-      }),
+      evaluatePageScript(script, (message) => posted.push(message)),
     );
     const controller = createAnnotateController({
       capture: vi.fn(),
@@ -464,6 +465,7 @@ describe("comment entry", () => {
   });
 });
 
+const badges = () => [...shadow().querySelectorAll<HTMLElement>(".pin")];
 describe("pins", () => {
   const pins: PagePin[] = [
     {
@@ -481,7 +483,6 @@ describe("pins", () => {
       rect: { height: 60, width: 1440, x: 0, y: 0 },
     },
   ];
-  const badges = () => [...shadow().querySelectorAll<HTMLElement>(".pin")];
 
   beforeEach(() => api.setPins(pins));
 
@@ -523,11 +524,10 @@ describe("pins", () => {
 });
 
 describe("serialized script", () => {
-  it("installs from the evaluated string with only window and bb in scope", async () => {
+  it("installs from the evaluated string without access to module bindings", async () => {
     api.teardown();
     const postMessage = vi.fn();
-    const run = (script: string) =>
-      new Function("window", "bb", `return ${script}`)(window, { postMessage });
+    const run = (script: string) => evaluatePageScript(script, postMessage);
 
     expect(run(annotatorInstallScript())).toBe(true);
     expect(await run(annotatorCallScript("setMode", true))).toBe(true);
@@ -539,6 +539,6 @@ describe("serialized script", () => {
   it("reports when the annotator is not installed", async () => {
     api.teardown();
 
-    expect(await new Function(`return ${annotatorCallScript("show")}`)()).toBe(false);
+    expect(await evaluatePageScript(annotatorCallScript("show"))).toBe(false);
   });
 });

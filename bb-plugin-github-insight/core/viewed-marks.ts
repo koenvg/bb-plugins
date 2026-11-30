@@ -9,17 +9,19 @@ export type ViewedMarks = Readonly<z.infer<typeof viewedMarksSchema>>;
 
 export const storedViewedSchema = z.object({ marks: viewedMarksSchema, v: z.literal(1) });
 
-export function fileIdentity(file: ReviewFile): string | null {
+export const fileIdentity = function fileIdentity(file: ReviewFile): string | null {
   if (isRasterPath(file.path) || isRasterPath(file.previousPath ?? "")) {
     return null;
   }
   const patch = gitPatch(file);
   return patch === null ? null : patchIdentity(patch);
-}
+};
 
-export function fileIdentities(files: readonly ReviewFile[]): ReadonlyMap<string, string | null> {
+export const fileIdentities = function fileIdentities(
+  files: readonly ReviewFile[],
+): ReadonlyMap<string, string | null> {
   return new Map(files.map((file) => [file.path, fileIdentity(file)]));
-}
+};
 
 export interface ViewedSummary {
   viewed: ReadonlySet<string>;
@@ -27,7 +29,7 @@ export interface ViewedSummary {
   stale: readonly string[];
 }
 
-export function viewedSummary(
+export const viewedSummary = function viewedSummary(
   identities: ReadonlyMap<string, string | null>,
   marks: ViewedMarks,
 ): ViewedSummary {
@@ -42,4 +44,4 @@ export function viewedSummary(
   }
   const markable = [...identities.values()].filter((identity) => identity !== null).length;
   return { markable, stale, viewed };
-}
+};

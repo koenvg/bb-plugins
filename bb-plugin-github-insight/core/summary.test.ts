@@ -17,23 +17,23 @@ import type { PrSummary } from "./summary";
 const recordedPages: Record<string, unknown> = { MTAw: pageTwo, start: pageOne };
 const refreshedAt = Date.parse("2026-09-24T10:00:00Z");
 
-async function recordedInsight(): Promise<PrInsight> {
+const recordedInsight = async function recordedInsight(): Promise<PrInsight> {
   const { insight } = await collectInsight({
     fetchCheckRunDetails: () => Promise.try(() => checkRunDetails),
     fetchOverviewPage: (after) => Promise.try(() => recordedPages[after ?? "start"]),
   });
   return insight;
-}
+};
 
-function check(name: string, status: Check["status"]): Check {
+const check = function check(name: string, status: Check["status"]): Check {
   return { failure: null, name, required: false, status, url: null };
-}
+};
 
-function reviewer(name: string, overrides: Partial<Reviewer> = {}): Reviewer {
+const reviewer = function reviewer(name: string, overrides: Partial<Reviewer> = {}): Reviewer {
   return { codeOwner: false, kind: "user", name, state: "pending", ...overrides };
-}
+};
 
-function insight(overrides: Partial<PrInsight> = {}): PrInsight {
+const insight = function insight(overrides: Partial<PrInsight> = {}): PrInsight {
   return {
     autoMergeAction: { kind: "none" },
     blockers: [],
@@ -59,7 +59,7 @@ function insight(overrides: Partial<PrInsight> = {}): PrInsight {
     reviewers: [],
     ...overrides,
   };
-}
+};
 
 describe("buildSummary on PR 25337", () => {
   it("gives the version 1 summary with counts, names, and blocker codes", async () => {

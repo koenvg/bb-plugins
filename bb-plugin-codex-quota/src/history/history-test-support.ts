@@ -1,7 +1,10 @@
 import { fireEvent, waitFor, within } from "@testing-library/react";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
-export async function setHistoryManagementOpen(container: HTMLElement, open = true) {
+export const setHistoryManagementOpen = async function setHistoryManagementOpen(
+  container: HTMLElement,
+  open = true,
+) {
   const summary = within(container).getByText("Machine status and collection settings");
   const details = requireFixtureValue(summary.closest("details"));
   if (details.open !== open) {
@@ -21,4 +24,4 @@ export async function setHistoryManagementOpen(container: HTMLElement, open = tr
       throw new Error("Waiting for native management disclosure toggle");
     }
   });
-}
+};

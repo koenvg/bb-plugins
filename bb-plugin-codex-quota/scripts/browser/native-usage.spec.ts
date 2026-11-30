@@ -6,7 +6,7 @@ import { requireFixtureValue } from "../../src/require-fixture-value.test-suppor
 type NativeUsageWindow = typeof window & {
   nativeUsageFixture: { calls: unknown[]; reports: CalendarSnapshot[] };
 };
-async function recorded(page: Page, expected: string) {
+const recorded = async function recorded(page: Page, expected: string) {
   const table = page.getByRole("table", { exact: true, name: "Daily recorded usage" });
   await expect(table).toHaveCount(1);
   const row = table.locator("tbody tr").filter({
@@ -16,8 +16,8 @@ async function recorded(page: Page, expected: string) {
   await expect(page.getByRole("group", { name: "Recorded tokens by speed" })).toHaveCount(0);
   await expect(page.getByRole("main")).not.toContainText(/Fast|Ultrafast|Missing or unknown speed/);
   await noOverflow(page);
-}
-async function unobserved(page: Page, coverage: string) {
+};
+const unobserved = async function unobserved(page: Page, coverage: string) {
   const days = page
     .getByRole("table", { exact: true, name: "Daily recorded usage" })
     .locator("tbody tr");
@@ -30,7 +30,7 @@ async function unobserved(page: Page, coverage: string) {
   await expect(
     page.getByRole("group", { exact: true, name: "Models" }).getByRole("button"),
   ).toHaveCount(0);
-}
+};
 
 for (const width of sizes) {
   test(`native backend totals and controls ${width}px`, async ({ page }, info) => {

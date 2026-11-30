@@ -1,6 +1,8 @@
 import type { QueuePr } from "./review-queue";
 
-export function buildReviewPrompt(pr: Pick<QueuePr, "number" | "title" | "url">): string {
+export const buildReviewPrompt = function buildReviewPrompt(
+  pr: Pick<QueuePr, "number" | "title" | "url">,
+): string {
   return (
     [
       `Review pull request #${pr.number}: ${pr.title}`,
@@ -18,4 +20,4 @@ export function buildReviewPrompt(pr: Pick<QueuePr, "number" | "title" | "url">)
       "- Do not post comments or reviews to GitHub. The user edits the drafts and submits the review from the Files sub-tab of the PR tab.",
     ].join("\n\n") + "\n"
   );
-}
+};

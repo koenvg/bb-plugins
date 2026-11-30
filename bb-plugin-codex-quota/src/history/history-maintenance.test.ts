@@ -27,17 +27,17 @@ afterEach(async () => {
     await rm(f.root, { recursive: true, force: true });
   }
 });
-async function fixture() {
+const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp23-maintenance-"));
   const db = requireFixtureValue(await openHistoryDatabase(join(root, "usage.sqlite")));
   const f = { root, db };
   fixtures.push(f);
   initializeHistory(db, "2026-08-10T00:00:00.000Z");
   return f;
-}
+};
 const now = Date.parse("2026-10-01T12:00:00.000Z");
 const signal = new AbortController().signal;
-function event(n: number, at = "2026-08-10T00:00:00.000Z") {
+const event = function event(n: number, at = "2026-08-10T00:00:00.000Z") {
   return {
     version: 1,
     eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
@@ -57,7 +57,7 @@ function event(n: number, at = "2026-08-10T00:00:00.000Z") {
     totalTokens: 5,
     capturedCost: 0.123,
   };
-}
+};
 it("backfills supported v1 in durable bounded transactions before pruning; original prices and ranked totals persist", async () => {
   const f = await fixture();
   for (let i = 1; i <= 5; i += 1) {

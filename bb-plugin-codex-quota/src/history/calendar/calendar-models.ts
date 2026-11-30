@@ -12,6 +12,13 @@ export const modelIdSchema = z
     ),
   );
 const modelRow = z.object({ model: modelIdSchema, totalTokens: count.positive() }).strict();
+export const modelTotal = function modelTotal(value: {
+  named: { totalTokens: number }[];
+  otherTokens: number;
+}): number {
+  return value.named.reduce((total, row) => total + row.totalTokens, value.otherTokens);
+};
+
 export const dayModelsSchema = z
   .object({
     named: z.array(modelRow).max(MODEL_LIMIT),
@@ -29,12 +36,6 @@ interface ModelDay {
   coverage?: { zero: boolean };
   models?: DayModels;
 }
-export function modelTotal(value: {
-  named: { totalTokens: number }[];
-  otherTokens: number;
-}): number {
-  return value.named.reduce((total, row) => total + row.totalTokens, value.otherTokens);
-}
 export const compareId = (a: string, b: string) => {
   const encoder = new TextEncoder();
   const left = encoder.encode(a);
@@ -46,13 +47,13 @@ export const compareId = (a: string, b: string) => {
   }
   return left.length - right.length;
 };
-function safeTotal(value: number) {
+const safeTotal = function safeTotal(value: number) {
   if (!Number.isSafeInteger(value) || value < 0) {
     throw new Error("Model total unavailable");
   }
   return value;
-}
-export function mergeDayModels(days: readonly ModelDay[]): DayModels {
+};
+export const mergeDayModels = function mergeDayModels(days: readonly ModelDay[]): DayModels {
   const totals = new Map<string, number>();
   let otherTokens = 0;
   for (const day of days) {
@@ -72,7 +73,7 @@ export function mergeDayModels(days: readonly ModelDay[]): DayModels {
     named: ranked.slice(0, MODEL_LIMIT).map(([model, totalTokens]) => ({ model, totalTokens })),
     otherTokens,
   });
-}
+};
 const palette = [
   "light-dark(#42689c, #92b4e2)",
   "light-dark(#2c8b7d, #6ac3b0)",
@@ -81,20 +82,20 @@ const palette = [
   "light-dark(#a66b5b, #d99b89)",
   "light-dark(#678346, #a4c180)",
 ];
-export function modelColor(model: string): string {
+export const modelColor = function modelColor(model: string): string {
   let hash = 2166136261;
   for (const byte of new TextEncoder().encode(model)) {
     hash = Math.imul(hash ^ byte, 16777619);
   }
   return palette[(hash >>> 0) % palette.length];
-}
+};
 export interface ModelSeries {
   key: string;
   label: string;
   color: string;
   model?: string;
 }
-export function projectTokenModels(days: readonly ModelDay[]) {
+export const projectTokenModels = function projectTokenModels(days: readonly ModelDay[]) {
   const totals = new Map<string, bigint>();
   for (const day of days) {
     for (const row of day.models?.named ?? []) {
@@ -153,4 +154,4 @@ export function projectTokenModels(days: readonly ModelDay[]) {
       Object.fromEntries(Object.entries(values).filter(([name]) => keys.has(name))),
     ),
   };
-}
+};

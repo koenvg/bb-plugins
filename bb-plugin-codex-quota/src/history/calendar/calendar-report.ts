@@ -16,51 +16,7 @@ import { calendarMoney, moneyColumns } from "./calendar-money.js";
 import type { MoneyAggregate } from "./calendar-money.js";
 import { comparisonReasons } from "./calendar-comparison.js";
 
-export function readCalendarReport(
-  db: HistoryDatabase,
-  input: CalendarQuery,
-  now: number,
-): CalendarReport {
-  const query = calendarQuerySchema.parse(input);
-  const retention = effectiveRetentionState(db, now);
-  const current = readRange(db, query, now, retention);
-  if (current.state !== "unavailable" && query.comparison) {
-    const priorQuery = { ...query, startDate: shiftDate(query.startDate, -30) };
-    let prior: NonNullable<CalendarSnapshot["comparison"]>["prior"];
-    try {
-      const range = readRange(db, priorQuery, now, retention);
-      if (range.state === "unavailable") {
-        prior = range;
-      } else {
-        const boundaries = calendarDays(priorQuery.startDate, priorQuery.timezone);
-        const coverage = readCoverage(db, {
-          start: boundaries[0].start,
-          end: boundaries[29].end,
-          ...queryScope(priorQuery),
-        });
-        prior = {
-          state: range.state === "observed-inactivity" && !coverage.zero ? "unknown" : range.state,
-          summary: range.summary,
-          coverage,
-          capture: range.capture,
-          identity: range.identity,
-          identityPending: range.identityPending,
-        };
-      }
-    } catch {
-      prior = { state: "unavailable", reason: "storage-unavailable" };
-    }
-    current.comparison = {
-      query: priorQuery,
-      observedAt: current.observedAt,
-      prior,
-      percentage: null,
-      reasons: comparisonReasons(current, prior),
-    };
-  }
-  return calendarReportSchema.parse(current);
-}
-function readRange(
+const readRange = function readRange(
   db: HistoryDatabase,
   query: CalendarQuery,
   now: number,
@@ -202,4 +158,49 @@ function readRange(
     identityPending,
   };
   return value;
-}
+};
+
+export const readCalendarReport = function readCalendarReport(
+  db: HistoryDatabase,
+  input: CalendarQuery,
+  now: number,
+): CalendarReport {
+  const query = calendarQuerySchema.parse(input);
+  const retention = effectiveRetentionState(db, now);
+  const current = readRange(db, query, now, retention);
+  if (current.state !== "unavailable" && query.comparison) {
+    const priorQuery = { ...query, startDate: shiftDate(query.startDate, -30) };
+    let prior: NonNullable<CalendarSnapshot["comparison"]>["prior"];
+    try {
+      const range = readRange(db, priorQuery, now, retention);
+      if (range.state === "unavailable") {
+        prior = range;
+      } else {
+        const boundaries = calendarDays(priorQuery.startDate, priorQuery.timezone);
+        const coverage = readCoverage(db, {
+          start: boundaries[0].start,
+          end: boundaries[29].end,
+          ...queryScope(priorQuery),
+        });
+        prior = {
+          state: range.state === "observed-inactivity" && !coverage.zero ? "unknown" : range.state,
+          summary: range.summary,
+          coverage,
+          capture: range.capture,
+          identity: range.identity,
+          identityPending: range.identityPending,
+        };
+      }
+    } catch {
+      prior = { state: "unavailable", reason: "storage-unavailable" };
+    }
+    current.comparison = {
+      query: priorQuery,
+      observedAt: current.observedAt,
+      prior,
+      percentage: null,
+      reasons: comparisonReasons(current, prior),
+    };
+  }
+  return calendarReportSchema.parse(current);
+};

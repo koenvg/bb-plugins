@@ -40,7 +40,10 @@ const STALE: Written<never> = { message: "The PR changed. Refresh and try again.
 
 type Cached = Extract<CachedPr, { kind: "cached" }>;
 
-function writeFor(cached: Cached, request: RunPrActionRequest): GitHubWrite | null {
+const writeFor = function writeFor(
+  cached: Cached,
+  request: RunPrActionRequest,
+): GitHubWrite | null {
   const { target, pullRequestId, insight } = cached;
   const { expectedHeadOid } = request;
   const { mergeAction, autoMergeAction } = insight;
@@ -80,9 +83,12 @@ function writeFor(cached: Cached, request: RunPrActionRequest): GitHubWrite | nu
         ? (deps) => deps.disablePullRequestAutoMerge(target, { pullRequestId })
         : null;
   }
-}
+};
 
-function gitHubWriteOf(cached: CachedPr, request: RunPrActionRequest): Written<GitHubWrite> {
+const gitHubWriteOf = function gitHubWriteOf(
+  cached: CachedPr,
+  request: RunPrActionRequest,
+): Written<GitHubWrite> {
   if (cached.kind === "no_pr") {
     return { message: NO_PR_MESSAGE, ok: false };
   }
@@ -98,10 +104,12 @@ function gitHubWriteOf(cached: CachedPr, request: RunPrActionRequest): Written<G
   }
   const send = writeFor(cached, request);
   return send === null ? STALE : { ok: true, value: send };
-}
+};
 
-export function createPrWrites(deps: PrWritesDeps) {
-  async function runPrAction(request: RunPrActionRequest): Promise<ActionResult> {
+export const createPrWrites = function createPrWrites(deps: PrWritesDeps) {
+  const runPrAction = async function runPrAction(
+    request: RunPrActionRequest,
+  ): Promise<ActionResult> {
     const call = gitHubWriteOf(await deps.cachedPr(request.threadId), request);
     if (!call.ok) {
       return { kind: "error", message: call.message };
@@ -114,7 +122,7 @@ export function createPrWrites(deps: PrWritesDeps) {
       deps.warn(`Could not refresh the PR insight of thread ${request.threadId}: ${String(error)}`);
     });
     return { kind: "ok" };
-  }
+  };
 
   return { runPrAction };
-}
+};

@@ -3,7 +3,7 @@ import recordedFiles from "../test/fixtures/pr-1-files.json";
 import { collectPrFiles, gitPatch, parsePrFiles } from "./pr-files";
 import type { ReviewFile } from "./pr-files";
 
-function restFile(fields: Record<string, unknown>) {
+const restFile = function restFile(fields: Record<string, unknown>) {
   return {
     additions: 1,
     blob_url: "https://github.com/o/r/blob/abc/a.ts",
@@ -14,7 +14,7 @@ function restFile(fields: Record<string, unknown>) {
     sha: "abc",
     ...fields,
   };
-}
+};
 
 describe("parsePrFiles", () => {
   it("reads path, status, and patch of a normal file", () => {
@@ -71,13 +71,13 @@ describe("parsePrFiles", () => {
   });
 });
 
-describe("collectPrFiles", () => {
-  function fullPage(prefix: string) {
-    return Array.from({ length: 100 }, (_, index) =>
-      restFile({ filename: `${prefix}-${index}.ts`, status: "added" }),
-    );
-  }
+const fullPage = function fullPage(prefix: string) {
+  return Array.from({ length: 100 }, (_, index) =>
+    restFile({ filename: `${prefix}-${index}.ts`, status: "added" }),
+  );
+};
 
+describe("collectPrFiles", () => {
   it("asks for the next page while GitHub returns full pages", async () => {
     const pages = [fullPage("a"), fullPage("b"), [restFile({ filename: "c.ts", status: "added" })]];
     const requested: number[] = [];
@@ -166,9 +166,9 @@ describe("collectPrFiles", () => {
 describe("gitPatch", () => {
   const hunk = "@@ -1 +1 @@\n-a\n+b";
 
-  function file(fields: Partial<ReviewFile>): ReviewFile {
+  const file = function file(fields: Partial<ReviewFile>): ReviewFile {
     return { patch: hunk, path: "src/a.ts", previousPath: null, status: "modified", ...fields };
-  }
+  };
 
   it("adds the file headers to a modified file", () => {
     expect(gitPatch(file({}))).toBe(

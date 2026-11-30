@@ -5,7 +5,7 @@ import type { CommentDraft, SummaryDraft } from "../core/review-drafts";
 import type { ReviewThread } from "../core/review-threads";
 import { createDraftStore } from "./draft-store";
 
-function fakeKv(rows: Record<string, unknown> = {}) {
+const fakeKv = function fakeKv(rows: Record<string, unknown> = {}) {
   const data = new Map(Object.entries(rows));
   const kv: PluginKvStorage = {
     delete: (key) =>
@@ -21,9 +21,9 @@ function fakeKv(rows: Record<string, unknown> = {}) {
       }),
   };
   return { data, kv };
-}
+};
 
-function thread(id: string, resolved = false): ReviewThread {
+const thread = function thread(id: string, resolved = false): ReviewThread {
   return {
     comments: [],
     hasMoreComments: false,
@@ -35,11 +35,11 @@ function thread(id: string, resolved = false): ReviewThread {
     resolved,
     side: "RIGHT",
   };
-}
+};
 
-function allThreads(...threads: ReviewThread[]) {
+const allThreads = function allThreads(...threads: ReviewThread[]) {
   return { bodyHtml: new Map(), complete: true, othersComments: [], threads };
-}
+};
 
 const pr = { number: 25259, owner: "collibra", repo: "frontend" };
 const otherPr = { number: 1, owner: "collibra", repo: "frontend" };

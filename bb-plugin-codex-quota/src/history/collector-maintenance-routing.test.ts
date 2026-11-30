@@ -18,7 +18,7 @@ const readiness = {
   collector: "missing",
   writer: "unconfirmed",
 } as const;
-async function fixture(
+const fixture = async function fixture(
   call: (args: {
     hostId: string;
     method: string;
@@ -52,7 +52,7 @@ async function fixture(
   });
   await plugin(local);
   return Object.assign(harness, { identityDatabase: database });
-}
+};
 it.each([null, "host_other", "host_target"])(
   "maintains an exact host with selection %s unchanged",
   async (selected) => {
@@ -522,6 +522,10 @@ it("delivers and acknowledges public identity metadata through maintenance readi
   await h.lifecycle.dispose();
 });
 
+const unexpected = async (): Promise<never> => {
+  throw new Error("Unrelated operation");
+};
+
 it.each(["throw", "cancel"])(
   "invalidates the target finally after %s and late host work",
   async (mode) => {
@@ -534,9 +538,6 @@ it.each(["throw", "cancel"])(
       entered = resolve;
     });
     const { bb, harness: h } = createFakePluginHost({ pluginId: "codex-quota" });
-    const unexpected = async (): Promise<never> => {
-      throw new Error("Unrelated operation");
-    };
     const machines = createMachineCoordinator({
       storage: bb.storage.kv,
       get: async () => null,

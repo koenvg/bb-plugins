@@ -7,7 +7,7 @@ const UNITS: readonly [Intl.RelativeTimeFormatUnit, number][] = [
   ["minute", 60],
 ];
 
-export function relativeTime(date: Date, now: Date, locale?: string): string {
+export const relativeTime = function relativeTime(date: Date, now: Date, locale?: string): string {
   const format = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
   const seconds = (date.getTime() - now.getTime()) / 1000;
   for (const [unit, size] of UNITS) {
@@ -16,4 +16,4 @@ export function relativeTime(date: Date, now: Date, locale?: string): string {
     }
   }
   return format.format(0, "second");
-}
+};

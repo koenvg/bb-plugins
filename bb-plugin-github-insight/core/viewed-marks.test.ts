@@ -7,13 +7,13 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const PATCH = "@@ -1,3 +1,3 @@\n keep\n-old\n+new\n keep";
 
-function file(path: string, patch: string | null = PATCH): ReviewFile {
+const file = function file(path: string, patch: string | null = PATCH): ReviewFile {
   return { patch, path, previousPath: null, status: "modified" };
-}
+};
 
-function identityOf(reviewFile: ReviewFile): string {
+const identityOf = function identityOf(reviewFile: ReviewFile): string {
   return patchIdentity(requireFixtureValue(gitPatch(reviewFile)));
-}
+};
 
 describe("fileIdentities", () => {
   it("gives no identity to a file without a patch", () => {

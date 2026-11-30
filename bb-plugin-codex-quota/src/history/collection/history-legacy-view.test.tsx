@@ -6,7 +6,7 @@ import type { HistoryReadiness, CollectorRequest } from "../history-contract.js"
 
 afterEach(cleanup);
 const token = "00000000-0000-4000-8000-000000000001";
-function view(
+const view = function view(
   enabled = false,
   phase: "required" | "awaiting-confirmation" | "ingesting" = "awaiting-confirmation",
   challenge = token,
@@ -43,7 +43,7 @@ function view(
       },
     },
   };
-}
+};
 it("requires paused capture and an explicit unchecked stop acknowledgment", async () => {
   const control = vi.fn(async (_input: CollectorRequest) => view(false, "ingesting"));
   render(

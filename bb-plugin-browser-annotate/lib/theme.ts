@@ -14,16 +14,18 @@ const TOKENS: Record<keyof PageTheme, readonly string[]> = {
   text: ["--popover-foreground", "--foreground"],
 };
 
-export function readHostTheme(root: HTMLElement = document.documentElement): PageTheme {
+export const readHostTheme = function readHostTheme(
+  root: HTMLElement = document.documentElement,
+): PageTheme {
   const style = getComputedStyle(root);
   const theme = {} as PageTheme;
   for (const [key, names] of Object.entries(TOKENS) as [keyof PageTheme, readonly string[]][]) {
     theme[key] = names.map((name) => style.getPropertyValue(name).trim()).find(Boolean) ?? "";
   }
   return theme;
-}
+};
 
-export function useHostTheme(): PageTheme {
+export const useHostTheme = function useHostTheme(): PageTheme {
   const [theme, setTheme] = useState(readHostTheme);
   useEffect(() => {
     const update = () =>
@@ -47,4 +49,4 @@ export function useHostTheme(): PageTheme {
     };
   }, []);
   return theme;
-}
+};

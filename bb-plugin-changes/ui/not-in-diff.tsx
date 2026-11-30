@@ -10,6 +10,15 @@ interface NotInDiffProps {
   forms: readonly OpenForm[];
 }
 
+const Location = ({ anchor }: { anchor: CommentAnchor }) => {
+  return (
+    <span className="min-w-0 truncate font-mono text-muted-foreground" title={anchor.path}>
+      {anchor.path}:{anchor.line}
+      {anchor.side === "deletions" ? " (deleted line)" : ""}
+    </span>
+  );
+};
+
 export const NotInDiff = ({ threadId, comments, forms }: NotInDiffProps) => {
   if (comments.length === 0 && forms.length === 0) {
     return null;
@@ -39,14 +48,5 @@ export const NotInDiff = ({ threadId, comments, forms }: NotInDiffProps) => {
         </div>
       ))}
     </section>
-  );
-};
-
-const Location = ({ anchor }: { anchor: CommentAnchor }) => {
-  return (
-    <span className="min-w-0 truncate font-mono text-muted-foreground" title={anchor.path}>
-      {anchor.path}:{anchor.line}
-      {anchor.side === "deletions" ? " (deleted line)" : ""}
-    </span>
   );
 };

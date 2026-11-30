@@ -81,7 +81,7 @@ export const sendFeedbackResultSchema = z.discriminatedUnion("kind", [
 ]);
 export type SendFeedbackResult = z.infer<typeof sendFeedbackResultSchema>;
 
-export function diffQuery(target: DiffTarget, baseBranch: string): DiffQuery {
+export const diffQuery = function diffQuery(target: DiffTarget, baseBranch: string): DiffQuery {
   switch (target.kind) {
     case "uncommitted":
       return { target: "uncommitted" };
@@ -92,21 +92,21 @@ export function diffQuery(target: DiffTarget, baseBranch: string): DiffQuery {
     case "branch_committed":
       return { mergeBaseBranch: target.mergeBaseBranch ?? baseBranch, target: target.kind };
   }
-}
+};
 
-export function targetKey(target: DiffTarget): string {
+export const targetKey = function targetKey(target: DiffTarget): string {
   if (target.kind === "branch_committed" && target.mergeBaseBranch !== undefined) {
     return `branch_committed:${encodeURIComponent(target.mergeBaseBranch)}`;
   }
   return target.kind === "commit" ? `commit:${target.sha}` : target.kind;
-}
+};
 
 export type PatchTarget =
   | { type: "uncommitted" }
   | { type: "all" | "branch_committed"; mergeBaseBranch: string }
   | { type: "commit"; sha: string };
 
-export function patchTarget(query: DiffQuery): PatchTarget {
+export const patchTarget = function patchTarget(query: DiffQuery): PatchTarget {
   if (query.target === "uncommitted") {
     return { type: "uncommitted" };
   }
@@ -114,8 +114,8 @@ export function patchTarget(query: DiffQuery): PatchTarget {
     return { sha: query.sha, type: "commit" };
   }
   return { mergeBaseBranch: query.mergeBaseBranch, type: query.target };
-}
+};
 
-export function messageOf(error: unknown): string {
+export const messageOf = function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
+};

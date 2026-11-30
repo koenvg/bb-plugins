@@ -10,23 +10,26 @@ for (const width of [320, 375, 430, 1280]) {
     await chart(page);
     await expect(page.getByRole("combobox", { name: "Codex host" })).toHaveCount(0);
     const check = async () => {
-      const boxes = await page.evaluate(() => {
-        const rect = (selector: string) => {
-          const element2 = document.querySelector(selector);
-          if (element2 == null) {
-            throw new Error("Missing browser fixture value: document.querySelector(selector)");
-          }
-          const r = element2.getBoundingClientRect();
-          return { right: r.right, width: r.width, y: r.y };
-        };
-        return {
-          chart: rect(".ts-chart"),
-          latest: rect('[aria-label="Previous 30 days"] + button + button'),
-          next: rect('[aria-label="Next 30 days"]'),
-          plot: rect(".ts-chart__grid"),
-          previous: rect('[aria-label="Previous 30 days"]'),
-        };
-      });
+      const boxes = await page.evaluate(
+        (selectors) =>
+          Object.fromEntries(
+            Object.entries(selectors).map(([name, selector]) => {
+              const element = document.querySelector(selector);
+              if (element == null) {
+                throw new Error("Missing browser fixture value: document.querySelector(selector)");
+              }
+              const { y, right, width } = element.getBoundingClientRect();
+              return [name, { right, width, y }];
+            }),
+          ),
+        {
+          chart: ".ts-chart",
+          latest: '[aria-label="Previous 30 days"] + button + button',
+          next: '[aria-label="Next 30 days"]',
+          plot: ".ts-chart__grid",
+          previous: '[aria-label="Previous 30 days"]',
+        },
+      );
       expect(boxes.next.y).toBeCloseTo(boxes.previous.y, 0);
       expect(boxes.latest.y).toBeCloseTo(boxes.previous.y, 0);
       expect(boxes.plot.width / boxes.chart.width).toBeGreaterThan(0.68);

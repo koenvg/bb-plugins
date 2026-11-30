@@ -14,8 +14,12 @@ interface LocalCommitsLookupDeps {
 
 const UNKNOWN: LocalCommitsAhead = { kind: "unknown" };
 
-export function createLocalCommitsLookup(deps: LocalCommitsLookupDeps) {
-  async function localCommitsAhead(threadId: string): Promise<LocalCommitsAhead> {
+export const createLocalCommitsLookup = function createLocalCommitsLookup(
+  deps: LocalCommitsLookupDeps,
+) {
+  const localCommitsAhead = async function localCommitsAhead(
+    threadId: string,
+  ): Promise<LocalCommitsAhead> {
     try {
       const cached = await deps.cachedPr(threadId);
       if (cached.kind !== "cached" || cached.insight.pr.isCrossRepository) {
@@ -37,7 +41,7 @@ export function createLocalCommitsLookup(deps: LocalCommitsLookupDeps) {
       deps.warn(`Local commit check for thread ${threadId} failed: ${String(error)}`);
       return UNKNOWN;
     }
-  }
+  };
 
   return { localCommitsAhead };
-}
+};

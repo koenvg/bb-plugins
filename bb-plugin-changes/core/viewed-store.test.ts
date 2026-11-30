@@ -53,20 +53,12 @@ describe("viewed store", () => {
   it("does not put back a mark that a later click changed", async () => {
     const store = createViewedStore();
     store.loaded(ALL_A, {});
-    let failFirst: () => void = () => {};
-    const first = store.setViewed(
-      ALL_A,
-      "src/a.ts",
-      "5:aaaa",
-      () =>
-        new Promise(
-          (resolve) => (failFirst = () => resolve({ kind: "error", message: "disk full" })),
-        ),
-    );
+    const { promise, resolve } = Promise.withResolvers<Awaited<ReturnType<typeof failed>>>();
+    const first = store.setViewed(ALL_A, "src/a.ts", "5:aaaa", () => promise);
     await store.setViewed(ALL_A, "src/a.ts", null, saved);
     await store.setViewed(ALL_A, "src/a.ts", "5:aaaa", saved);
 
-    failFirst();
+    resolve(await failed());
     await first;
 
     expect(store.get(ALL_A).marks).toEqual({ "src/a.ts": "5:aaaa" });

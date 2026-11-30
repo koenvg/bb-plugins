@@ -8,7 +8,7 @@ import type { PullRequestResult } from "./test/plugin-harness";
 const MINUTE = 60_000;
 const RATE_LIMIT_MESSAGE = "gh pr view failed: GraphQL: API rate limit already exceeded";
 
-function setup(initial: PullRequestResult = linkedPr(7), rpcResult?: unknown) {
+const setup = function setup(initial: PullRequestResult = linkedPr(7), rpcResult?: unknown) {
   let answer: () => Promise<PullRequestResult> = () => Promise.try(() => initial);
   const pullRequest = vi.fn((_request: { environmentId: string }) => answer());
   const readRateLimitReset = vi.fn((_hostId: string): Promise<number | null> =>
@@ -52,7 +52,7 @@ function setup(initial: PullRequestResult = linkedPr(7), rpcResult?: unknown) {
     pullRequest,
     readRateLimitReset,
   };
-}
+};
 
 const unavailable = (message: string): PullRequestResult => ({ message, outcome: "unavailable" });
 

@@ -27,7 +27,7 @@ const options = {
   rpc: { selection: async () => ({ generation: 0, hostId: null }) },
   sdk: { hosts: { list: async () => [] } },
 };
-function mountRefresh(config: Parameters<typeof renderSlot>[2]) {
+const mountRefresh = function mountRefresh(config: Parameters<typeof renderSlot>[2]) {
   const owner = renderSlot(
     requireFixtureValue(app.appOverlays.find((slot) => slot.id === "quota-refresh")),
     {},
@@ -35,7 +35,7 @@ function mountRefresh(config: Parameters<typeof renderSlot>[2]) {
   );
   disposers.push(() => owner.lifecycle.unmount());
   return owner;
-}
+};
 const footerSlot = requireFixtureValue(app.appOverlays.find((slot) => slot.id === "quota-footer"));
 const host = makeHostResponse({ id: "host_1", name: "My Mac", status: "connected" });
 const fresh = (remainingPercent: number) => ({
@@ -52,13 +52,13 @@ const fresh = (remainingPercent: number) => ({
   state: "fresh" as const,
 });
 
-function accountResult(quota: QuotaStatus) {
+const accountResult = function accountResult(quota: QuotaStatus) {
   const data = accountsFixture(Date.now());
   data.machines = [{ id: host.id, name: host.name, status: "connected" }];
   data.accounts[0].machines = [host.id];
   data.accounts[0].quota = quota;
   return data;
-}
+};
 describe("Codex quota footer integration", () => {
   it("uses the registered battery for branding, footer, and navigation without starting quota work", () => {
     const branding = JSON.parse(readFileSync(`${import.meta.dirname}/../../package.json`, "utf8"))

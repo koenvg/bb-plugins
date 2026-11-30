@@ -6,7 +6,7 @@ export interface ExecutedStatement {
   values: SqlValue[];
 }
 
-export function recordHistoryExecutions(real: HistoryDatabase) {
+export const recordHistoryExecutions = function recordHistoryExecutions(real: HistoryDatabase) {
   const executed: ExecutedStatement[] = [];
   const record = (sql: string, method: ExecutedStatement["method"], values: SqlValue[]) => {
     executed.push({
@@ -38,12 +38,15 @@ export function recordHistoryExecutions(real: HistoryDatabase) {
     },
   };
   return { db, executed };
-}
+};
 
-export function explainHistoryExecution(real: HistoryDatabase, execution: ExecutedStatement) {
+export const explainHistoryExecution = function explainHistoryExecution(
+  real: HistoryDatabase,
+  execution: ExecutedStatement,
+) {
   return (
     real.prepare(`EXPLAIN QUERY PLAN ${execution.sql}`).all(...execution.values) as {
       detail: string;
     }[]
   ).map((row) => row.detail);
-}
+};

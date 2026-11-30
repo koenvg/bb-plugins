@@ -74,7 +74,7 @@ query ($owner: String!, $repo: String!, $number: Int!, $after: String, $firstPag
 `;
 
 // -f sends a raw string and -F coerces the value, so only the number uses -F.
-export function overviewPageArgs(request: PrPageRequest): string[] {
+export const overviewPageArgs = function overviewPageArgs(request: PrPageRequest): string[] {
   const args = [
     "api",
     "graphql",
@@ -93,4 +93,4 @@ export function overviewPageArgs(request: PrPageRequest): string[] {
     args.push("-f", `after=${request.after}`);
   }
   return args;
-}
+};

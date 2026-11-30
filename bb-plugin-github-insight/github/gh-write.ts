@@ -2,7 +2,7 @@ import { GhFailureError, ghFailureText } from "./gh-failure";
 
 export type Written<T> = { ok: true; value: T } | { ok: false; message: string };
 
-export async function write<T>(run: () => Promise<T>): Promise<Written<T>> {
+export const write = async function write<T>(run: () => Promise<T>): Promise<Written<T>> {
   try {
     return { ok: true, value: await run() };
   } catch (error) {
@@ -14,4 +14,4 @@ export async function write<T>(run: () => Promise<T>): Promise<Written<T>> {
     }
     throw error;
   }
-}
+};

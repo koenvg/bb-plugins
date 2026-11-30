@@ -4,6 +4,10 @@ import hostEntry, { createQuotaHostEntry } from "./host.js";
 import type { QuotaSnapshot } from "../quota/quota.js";
 import type { HostHistory } from "../history/history-host.js";
 
+const unexpected = async (): Promise<never> => {
+  throw new Error("Unrelated host operation");
+};
+
 describe("Codex Quota host entry", () => {
   it("answers a validated RPC without exposing host data", async () => {
     const harness = experimental_createHostEntryHarness(hostEntry);
@@ -199,9 +203,6 @@ describe("Codex Quota host entry", () => {
     await second.experimental_dispose();
   });
   it("adapts narrow maintenance to host-owned paths and lifecycle without account access", async () => {
-    const unexpected = async (): Promise<never> => {
-      throw new Error("Unrelated host operation");
-    };
     let captured: { dataDir: string; signal: AbortSignal } | undefined;
     const history: HostHistory = {
       read: unexpected,

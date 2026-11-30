@@ -23,8 +23,41 @@ interface RequestOptions<T> {
   signal?: AbortSignal;
 }
 
+/** Stop waiting without requiring the transport to honor its signal. */
+const cancellable = function cancellable<T>(
+  work: () => Promise<T>,
+  signal: AbortSignal,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const abort = () => {
+      signal.removeEventListener("abort", abort);
+      reject(signal.reason);
+    };
+    if (signal.aborted) {
+      abort();
+      return;
+    }
+    signal.addEventListener("abort", abort, { once: true });
+    Promise.resolve()
+      .then(() => {
+        signal.throwIfAborted();
+        return work();
+      })
+      .then(
+        (value) => {
+          signal.removeEventListener("abort", abort);
+          resolve(value);
+        },
+        (error) => {
+          signal.removeEventListener("abort", abort);
+          reject(error);
+        },
+      );
+  });
+};
+
 /** One owner for selected-host privacy checks and request cancellation. */
-export function createSelectedHost(deps: {
+export const createSelectedHost = function createSelectedHost(deps: {
   enrolled: (hostId: string) => Promise<{ status: string } | null>;
 }) {
   let selected: HostSelection = { hostId: null, generation: 0 };
@@ -126,35 +159,5 @@ export function createSelectedHost(deps: {
       abortReads();
     },
   };
-}
+};
 export type SelectedHost = ReturnType<typeof createSelectedHost>;
-
-/** Stop waiting without requiring the transport to honor its signal. */
-function cancellable<T>(work: () => Promise<T>, signal: AbortSignal): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const abort = () => {
-      signal.removeEventListener("abort", abort);
-      reject(signal.reason);
-    };
-    if (signal.aborted) {
-      abort();
-      return;
-    }
-    signal.addEventListener("abort", abort, { once: true });
-    Promise.resolve()
-      .then(() => {
-        signal.throwIfAborted();
-        return work();
-      })
-      .then(
-        (value) => {
-          signal.removeEventListener("abort", abort);
-          resolve(value);
-        },
-        (error) => {
-          signal.removeEventListener("abort", abort);
-          reject(error);
-        },
-      );
-  });
-}

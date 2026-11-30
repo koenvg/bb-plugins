@@ -13,7 +13,7 @@ interface Progress {
 /** Consume the import ledger committed with discovery/read/cancel progress.
  * No transcript access and no second coverage authority. Unlocated omissions
  * affect every scope; known frozen workspaces constrain other import evidence. */
-export function readImportCoverage(
+export const readImportCoverage = function readImportCoverage(
   db: HistoryDatabase,
   start: string,
   end: string,
@@ -78,4 +78,4 @@ export function readImportCoverage(
     }
   }
   return result;
-}
+};

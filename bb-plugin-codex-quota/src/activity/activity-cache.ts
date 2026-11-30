@@ -3,7 +3,10 @@ import type { ActivityRead, ActivitySnapshot, ActivityView } from "./activity-co
 import { abortable } from "./activity-cancellation.js";
 import { FRESH_MS, MAX_AGE_MS } from "../account/freshness.js";
 
-export function visibleActivity(view: ActivityView, now: number): ActivityView {
+export const visibleActivity = function visibleActivity(
+  view: ActivityView,
+  now: number,
+): ActivityView {
   if (!view.snapshot) {
     return view;
   }
@@ -14,7 +17,7 @@ export function visibleActivity(view: ActivityView, now: number): ActivityView {
   return age >= FRESH_MS && view.state === "fresh"
     ? { ...view, reason: "aged", state: "stale" }
     : view;
-}
+};
 /** One selected host worker. Never persist or publish identities or credentials. */
 export class ActivityCache {
   private identity: string | null = null;

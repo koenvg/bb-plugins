@@ -4,13 +4,13 @@ import type { HistoryDatabase } from "./history-storage.js";
 export const responseId = (raw: unknown): string | null =>
   typeof raw === "string" && /^resp_[A-Za-z0-9_-]{1,250}$/.test(raw) ? raw : null;
 export const hash = (value: string) => createHash("sha256").update(value).digest("hex");
-export function responseKey(db: HistoryDatabase, id: string) {
+export const responseKey = function responseKey(db: HistoryDatabase, id: string) {
   const owner = db.prepare("SELECT host_key FROM history_owner WHERE id=1").get() as {
     host_key: string;
   };
   return hash(`${owner.host_key}:openai-codex:${id}`);
-}
-export function initializeUsageMetadata(db: HistoryDatabase) {
+};
+export const initializeUsageMetadata = function initializeUsageMetadata(db: HistoryDatabase) {
   db.exec(`CREATE TABLE IF NOT EXISTS usage_metadata (
     event_id TEXT PRIMARY KEY, source TEXT NOT NULL, speed TEXT NOT NULL, origin TEXT NOT NULL,
     speed_conflict INTEGER NOT NULL, provider_thread TEXT, classes_available INTEGER NOT NULL);
@@ -21,8 +21,8 @@ export function initializeUsageMetadata(db: HistoryDatabase) {
     context TEXT NOT NULL, incomplete INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS native_discovery (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL, pending INTEGER NOT NULL, incomplete INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS metadata_source ON usage_metadata(source,event_id);`);
-}
-export function recordSourceMetadata(
+};
+export const recordSourceMetadata = function recordSourceMetadata(
   db: HistoryDatabase,
   eventId: string,
   source: "pi" | "codex-native",
@@ -39,9 +39,24 @@ export function recordSourceMetadata(
     providerThread,
     classesAvailable ? 1 : 0,
   );
-}
+};
+export const excludeNative = function excludeNative(db: HistoryDatabase, eventId: string) {
+  const row = db
+    .prepare("SELECT workspace,total,accepted FROM usage_compact WHERE event_id=?")
+    .get(eventId) as { workspace: string; total: number; accepted: number } | undefined;
+  if (!row?.accepted) {
+    return;
+  }
+  db.prepare(
+    "UPDATE workspace_totals SET total_tokens=total_tokens-?,events=events-1 WHERE workspace=?",
+  ).run(row.total, row.workspace);
+  db.prepare("DELETE FROM workspace_totals WHERE workspace=? AND events=0").run(row.workspace);
+  db.prepare("UPDATE usage_events SET accepted=0 WHERE event_id=?").run(eventId);
+  db.prepare("UPDATE usage_compact SET accepted=0 WHERE event_id=?").run(eventId);
+};
+
 /** Pi owns exact cross-source aliases, including its captured price. Native disagreement cannot exclude Pi. */
-export function recordPiMetadata(
+export const recordPiMetadata = function recordPiMetadata(
   db: HistoryDatabase,
   eventId: string,
   metadata?: { responseId: string | null },
@@ -69,22 +84,8 @@ export function recordPiMetadata(
     key,
     eventId,
   );
-}
-export function excludeNative(db: HistoryDatabase, eventId: string) {
-  const row = db
-    .prepare("SELECT workspace,total,accepted FROM usage_compact WHERE event_id=?")
-    .get(eventId) as { workspace: string; total: number; accepted: number } | undefined;
-  if (!row?.accepted) {
-    return;
-  }
-  db.prepare(
-    "UPDATE workspace_totals SET total_tokens=total_tokens-?,events=events-1 WHERE workspace=?",
-  ).run(row.total, row.workspace);
-  db.prepare("DELETE FROM workspace_totals WHERE workspace=? AND events=0").run(row.workspace);
-  db.prepare("UPDATE usage_events SET accepted=0 WHERE event_id=?").run(eventId);
-  db.prepare("UPDATE usage_compact SET accepted=0 WHERE event_id=?").run(eventId);
-}
-export function metadataColumns(db: HistoryDatabase) {
+};
+export const metadataColumns = function metadataColumns(db: HistoryDatabase) {
   const version = (db.prepare("PRAGMA user_version").get() as { user_version: number })
     .user_version;
   return version >= 5
@@ -98,4 +99,4 @@ export function metadataColumns(db: HistoryDatabase) {
         native: "0",
         missing: "e.event_id IS NULL",
       };
-}
+};

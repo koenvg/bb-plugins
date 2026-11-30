@@ -22,18 +22,22 @@ type RepoFileRead =
   | { ok: true; bytes: Buffer }
   | { ok: false; code: "too_large" | "auth" | "missing" | "read" };
 
-async function ghJson<T>(path: string, schema: z.ZodType<T>, options: GhOptions): Promise<T> {
+const ghJson = async function ghJson<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  options: GhOptions,
+): Promise<T> {
   const { stdout } = await run("gh", ["api", path], options);
   return schema.parse(JSON.parse(stdout));
-}
+};
 
-function base64JsonBudget(maxBytes: number): number {
+const base64JsonBudget = function base64JsonBudget(maxBytes: number): number {
   const base64Bytes = Math.ceil(maxBytes / 3) * 4;
   const escapedNewlines = Math.ceil(base64Bytes / 60) * 2;
   return base64Bytes + escapedNewlines + 65_536;
-}
+};
 
-export async function readRepoFile(
+export const readRepoFile = async function readRepoFile(
   file: RepoFile,
   maxBytes: number,
   signal: AbortSignal,
@@ -70,4 +74,4 @@ export async function readRepoFile(
     }
     return { code: "read", ok: false };
   }
-}
+};

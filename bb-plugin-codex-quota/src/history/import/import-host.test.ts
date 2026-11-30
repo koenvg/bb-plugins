@@ -18,7 +18,7 @@ const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((p) => rm(p, { recursive: true, force: true })));
 });
-async function fixture() {
+const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp22-host-"));
   roots.push(root);
   const source = join(root, "source");
@@ -119,7 +119,7 @@ async function fixture() {
     identities,
     reads: () => reads,
   };
-}
+};
 it.each([
   ["gpt-6.1-sol", "gpt-6.1-terra"],
   ["gpt-6.2-astra", "gpt-6.2-sol"],

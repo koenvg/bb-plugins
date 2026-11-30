@@ -3,11 +3,11 @@ import type { Blocker } from "./blockers";
 import { buildMergeAction } from "./merge-action";
 import type { MergeActionInput, MergeMethod } from "./merge-action";
 
-function only(method: MergeMethod): MergeActionInput["allowedMethods"] {
+const only = function only(method: MergeMethod): MergeActionInput["allowedMethods"] {
   return { MERGE: false, REBASE: false, SQUASH: false, [method]: true };
-}
+};
 
-function input(overrides: Partial<MergeActionInput> = {}): MergeActionInput {
+const input = function input(overrides: Partial<MergeActionInput> = {}): MergeActionInput {
   return {
     allowedMethods: { MERGE: true, REBASE: true, SQUASH: true },
     blockers: [],
@@ -17,7 +17,7 @@ function input(overrides: Partial<MergeActionInput> = {}): MergeActionInput {
     prState: "open",
     ...overrides,
   };
-}
+};
 
 describe("buildMergeAction", () => {
   it("merges a ready PR with the default method", () => {

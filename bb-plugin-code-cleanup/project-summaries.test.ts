@@ -20,7 +20,7 @@ const projects = [
   { id: "proj_d", kind: "standard", name: "Default custom" },
   { id: "personal", kind: "personal", name: "Personal" },
 ];
-async function setup() {
+const setup = async function setup() {
   const host = createFakePluginHost({
     pluginId: "code-cleanup",
     sdk: {
@@ -30,7 +30,7 @@ async function setup() {
   hosts.push(host.harness);
   await plugin(host.bb);
   return host;
-}
+};
 
 describe("read-only project summaries", () => {
   it.each([false, true])(

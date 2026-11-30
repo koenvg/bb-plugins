@@ -1,4 +1,4 @@
-export function compareFilePaths(a: string, b: string): number {
+export const compareFilePaths = function compareFilePaths(a: string, b: string): number {
   const left = a.split("/");
   const right = b.split("/");
   for (let index = 0; index < Math.min(left.length, right.length); index += 1) {
@@ -12,4 +12,4 @@ export function compareFilePaths(a: string, b: string): number {
     }
   }
   return 0;
-}
+};

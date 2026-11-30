@@ -6,11 +6,11 @@ import { packagedCollectorAsset, readCollectorCompatibility } from "./collector-
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
 
 const roots: string[] = [];
-async function fixture() {
+const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp17-collector-"));
   roots.push(root);
   return root;
-}
+};
 afterEach(async () => {
   vi.restoreAllMocks();
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));

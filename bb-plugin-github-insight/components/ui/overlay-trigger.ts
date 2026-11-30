@@ -20,7 +20,9 @@ const NON_TEXT_INPUT_TYPES = new Set([
 export const getOverlayTriggerClassName: OverlayTriggerClassNameResolver = (className) =>
   cn(OVERLAY_TRIGGER_CLASS_NAME, className);
 
-function isKeyboardInputElement(element: Element): element is HTMLElement {
+const isKeyboardInputElement = function isKeyboardInputElement(
+  element: Element,
+): element is HTMLElement {
   if (element instanceof HTMLTextAreaElement) {
     return true;
   }
@@ -32,9 +34,11 @@ function isKeyboardInputElement(element: Element): element is HTMLElement {
   }
 
   return element.isContentEditable || element.closest("[contenteditable='true']") !== null;
-}
+};
 
-export function blurActiveKeyboardInputWithin(container: Element | null): void {
+export const blurActiveKeyboardInputWithin = function blurActiveKeyboardInputWithin(
+  container: Element | null,
+): void {
   if (typeof document === "undefined") {
     return;
   }
@@ -48,19 +52,23 @@ export function blurActiveKeyboardInputWithin(container: Element | null): void {
   }
 
   activeElement.blur();
-}
+};
 
-export function blurActiveKeyboardInputBeforeOverlayOpen(): void {
-  blurActiveKeyboardInputWithin(null);
-}
+export const blurActiveKeyboardInputBeforeOverlayOpen =
+  function blurActiveKeyboardInputBeforeOverlayOpen(): void {
+    blurActiveKeyboardInputWithin(null);
+  };
 
-export function blurActiveKeyboardInputBeforeOverlayClose(): void {
-  blurActiveKeyboardInputWithin(null);
-}
+export const blurActiveKeyboardInputBeforeOverlayClose =
+  function blurActiveKeyboardInputBeforeOverlayClose(): void {
+    blurActiveKeyboardInputWithin(null);
+  };
 
-export function preventOverlayTriggerSelection(event: MouseEvent): void {
+export const preventOverlayTriggerSelection = function preventOverlayTriggerSelection(
+  event: MouseEvent,
+): void {
   event.preventDefault();
-}
+};
 
 let lastInputModality: "pointer" | "keyboard" = "pointer";
 
@@ -81,6 +89,6 @@ if (typeof document !== "undefined") {
   );
 }
 
-export function isLastInputKeyboard(): boolean {
+export const isLastInputKeyboard = function isLastInputKeyboard(): boolean {
   return lastInputModality === "keyboard";
-}
+};

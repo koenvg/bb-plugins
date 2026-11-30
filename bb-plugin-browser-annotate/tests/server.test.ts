@@ -15,7 +15,7 @@ afterEach(async () => {
   }
 });
 
-function setup() {
+const setup = function setup() {
   const { bb, harness } = createFakePluginHost({ pluginId: "browser-annotate" });
   disposers.push(() => harness.lifecycle.dispose());
   plugin(bb);
@@ -27,7 +27,7 @@ function setup() {
     ),
   );
   return { call, harness, provider };
-}
+};
 
 const createInput = {
   comment: "Too much padding",

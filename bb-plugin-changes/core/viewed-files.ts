@@ -20,14 +20,14 @@ export const updateViewedResultSchema = z.discriminatedUnion("kind", [
 ]);
 export type UpdateViewedResult = z.infer<typeof updateViewedResultSchema>;
 
-export function canMark(file: ChangedFile): boolean {
+export const canMark = function canMark(file: ChangedFile): boolean {
   return (
     !isRasterPath(file.path) &&
     !isRasterPath(file.previousPath ?? "") &&
     !file.binary &&
     file.loadMode !== "too_large"
   );
-}
+};
 
 export interface ViewedSummary {
   viewed: ReadonlySet<string>;
@@ -35,7 +35,7 @@ export interface ViewedSummary {
   stale: readonly string[];
 }
 
-export function viewedSummary(
+export const viewedSummary = function viewedSummary(
   files: readonly ChangedFile[],
   marks: ViewedMarks,
   currentPatch: (path: string) => string | null,
@@ -60,4 +60,4 @@ export function viewedSummary(
     }
   }
   return { markable: files.filter(canMark).length, stale, viewed };
-}
+};

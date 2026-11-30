@@ -31,6 +31,7 @@ const installed: HistoryReadiness = {
     truncated: false,
   },
 };
+const readMissing = async () => missing;
 const selection = { hostId: "host_a", generation: 1 };
 it("does no installation on mount/disclosure; explicit install, repair, pause and resume show honest state", async () => {
   const control = vi.fn(async ({ action }) => ({
@@ -65,8 +66,9 @@ it("does no installation on mount/disclosure; explicit install, repair, pause an
 });
 it("cancels queued controls at selection transition and at disposal", async () => {
   const control = vi.fn(async () => installed);
-  const read = async () => missing;
-  const f = render(<HistoryReadinessPanel selection={selection} read={read} control={control} />);
+  const f = render(
+    <HistoryReadinessPanel selection={selection} read={readMissing} control={control} />,
+  );
   await screen.findByText("History not configured on this host.");
   act(() => {
     fireEvent.click(screen.getByRole("button", { name: "Install collector" }));
@@ -75,7 +77,7 @@ it("cancels queued controls at selection transition and at disposal", async () =
         selection={selection}
         selectionPending
         selectionRevision={1}
-        read={read}
+        read={readMissing}
         control={control}
       />,
     );
@@ -86,7 +88,7 @@ it("cancels queued controls at selection transition and at disposal", async () =
     <HistoryReadinessPanel
       selection={selection}
       selectionRevision={2}
-      read={read}
+      read={readMissing}
       control={control}
     />,
   );
@@ -104,8 +106,9 @@ it("excludes late control results after switching away/back to same selection re
     finish = resolve;
   });
   const control = vi.fn(() => pending);
-  const read = async () => missing;
-  const f = render(<HistoryReadinessPanel selection={selection} read={read} control={control} />);
+  const f = render(
+    <HistoryReadinessPanel selection={selection} read={readMissing} control={control} />,
+  );
   await screen.findByText("History not configured on this host.");
   fireEvent.click(screen.getByRole("button", { name: "Install collector" }));
   await waitFor(() => expect(control).toHaveBeenCalledOnce());
@@ -114,7 +117,7 @@ it("excludes late control results after switching away/back to same selection re
       selection={selection}
       selectionPending
       selectionRevision={1}
-      read={read}
+      read={readMissing}
       control={control}
     />,
   );
@@ -125,7 +128,7 @@ it("excludes late control results after switching away/back to same selection re
     <HistoryReadinessPanel
       selection={selection}
       selectionRevision={2}
-      read={read}
+      read={readMissing}
       control={control}
     />,
   );

@@ -17,7 +17,7 @@ import { header, slice } from "./import-reader.js";
 
 export type { ImportOptions } from "./import-state.js";
 
-async function cycle(db: HistoryDatabase, g: Generation, o: ImportOptions) {
+const cycle = async function cycle(db: HistoryDatabase, g: Generation, o: ImportOptions) {
   const f = JSON.parse(g.frozen) as Frozen;
   await validateFrozen(f);
   o.signal.throwIfAborted();
@@ -81,8 +81,8 @@ async function cycle(db: HistoryDatabase, g: Generation, o: ImportOptions) {
     await slice(db, g, f, c, o, budget);
     await yieldWork();
   }
-}
-export async function executeImport(
+};
+export const executeImport = async function executeImport(
   db: HistoryDatabase,
   host: string,
   input: ImportCommand,
@@ -184,4 +184,4 @@ export async function executeImport(
     );
   }
   return importStatus(db, host, o.signal.aborted ? "selection-changed" : "ok");
-}
+};

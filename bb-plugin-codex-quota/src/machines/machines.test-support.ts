@@ -4,7 +4,7 @@ import type { CalendarQuery } from "../history/calendar/calendar-contract.js";
 import type { MachineAccounts, Machine, MachineReports } from "./machines-contract.js";
 import type { SummaryStorage } from "./report-cache.js";
 
-export function memorySummaries(): SummaryStorage {
+export const memorySummaries = function memorySummaries(): SummaryStorage {
   const rows = new Map<string, unknown>();
   return {
     get: async <T>(key: string) => structuredClone(rows.get(key)) as T | undefined,
@@ -16,8 +16,8 @@ export function memorySummaries(): SummaryStorage {
     },
     list: async (prefix = "") => [...rows.keys()].filter((key) => key.startsWith(prefix)),
   };
-}
-export function quotaFixture(now: number, percent = 63) {
+};
+export const quotaFixture = function quotaFixture(now: number, percent = 63) {
   return {
     state: "fresh" as const,
     reason: "ok" as const,
@@ -44,12 +44,15 @@ export function quotaFixture(now: number, percent = 63) {
       bindingRemainingPercent: percent,
     },
   };
-}
+};
 export const machineFixture = (
   id = "host_one",
   status: Machine["status"] = "connected",
 ): Machine => ({ id, name: id === "host_one" ? "MacBook" : "Build server", status });
-export function accountsFixture(now = Date.now(), multiple = false): MachineAccounts {
+export const accountsFixture = function accountsFixture(
+  now = Date.now(),
+  multiple = false,
+): MachineAccounts {
   const machines = [machineFixture(), machineFixture("host_two")];
   return {
     machines,
@@ -72,8 +75,8 @@ export function accountsFixture(now = Date.now(), multiple = false): MachineAcco
           },
         ],
   };
-}
-export function recordedFixture(query: CalendarQuery, now: number) {
+};
+export const recordedFixture = function recordedFixture(query: CalendarQuery, now: number) {
   const report = calendarSnapshot(query, now);
   report.summary.activeEntities = 1;
   const priced = {
@@ -89,8 +92,11 @@ export function recordedFixture(query: CalendarQuery, now: number) {
   report.days[14].money = priced;
   report.truncated = false;
   return report;
-}
-export function reportsFixture(query: CalendarQuery, now = Date.now()): MachineReports {
+};
+export const reportsFixture = function reportsFixture(
+  query: CalendarQuery,
+  now = Date.now(),
+): MachineReports {
   return {
     machines: [machineFixture(), machineFixture("host_two")].map((machine) => ({
       machine,
@@ -101,4 +107,4 @@ export function reportsFixture(query: CalendarQuery, now = Date.now()): MachineR
     truncated: false,
     cache: "saved",
   };
-}
+};

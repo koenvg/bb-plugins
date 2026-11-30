@@ -1,21 +1,21 @@
 import type { CalendarMoney } from "./calendar-contract.js";
 
-export function capturedEstimate(value: number): string {
+export const capturedEstimate = function capturedEstimate(value: number): string {
   return value > 0 && value < 0.01
     ? "<$0.01"
     : `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
+};
 export { capturedEstimate as compactEstimate };
-export function pricedAverage(money: CalendarMoney): string {
+export const pricedAverage = function pricedAverage(money: CalendarMoney): string {
   if (money.capturedCost === null || !money.pricedEntities) {
     return "Unavailable, no safe priced subtotal";
   }
   const ratio = money.capturedCost / money.pricedEntities;
   return `${capturedEstimate(money.capturedCost)} / ${money.pricedEntities} = ${ratio > 0 ? capturedEstimate(ratio) : "Unavailable, below numeric range"}`;
-}
-export function pricingLabel(money: CalendarMoney): string {
+};
+export const pricingLabel = function pricingLabel(money: CalendarMoney): string {
   return `${money.pricedRecords} of ${money.records} accepted records priced; ${money.pricedEntities} priced active entities; pricing ${money.state}`;
-}
+};
 export const MoneyValues = ({
   money,
   entities,

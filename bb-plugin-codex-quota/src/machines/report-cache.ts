@@ -30,9 +30,10 @@ const eligible = (report: CalendarSnapshot, query: CalendarQuery, clock: number)
     (day) => day.date >= query.startDate && day.date <= shiftDate(query.startDate, 29),
   );
 
-function decodeLegacyReport(raw: unknown): unknown {
-  const object = (value: unknown): value is Record<string, unknown> =>
-    !!value && typeof value === "object" && !Array.isArray(value);
+const object = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+
+const decodeLegacyReport = function decodeLegacyReport(raw: unknown): unknown {
   const strip = (value: unknown, keys: string[]) => {
     if (!object(value)) {
       return value;
@@ -73,10 +74,13 @@ function decodeLegacyReport(raw: unknown): unknown {
     ...(raw.summary === undefined ? {} : { summary: strip(raw.summary, ["speedTokens"]) }),
     ...(raw.comparison === undefined ? {} : { comparison }),
   };
-}
+};
 
 /** Serialized ownership includes physical expiry, not only filtering expired reads. */
-export function createReportCache(storage: SummaryStorage, now = Date.now) {
+export const createReportCache = function createReportCache(
+  storage: SummaryStorage,
+  now = Date.now,
+) {
   let writes = Promise.resolve();
   const serial = <T>(work: () => Promise<T>): Promise<T> => {
     const run = writes.then(work);
@@ -222,4 +226,4 @@ export function createReportCache(storage: SummaryStorage, now = Date.now) {
       });
     },
   };
-}
+};

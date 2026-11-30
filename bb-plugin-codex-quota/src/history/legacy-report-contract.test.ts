@@ -85,25 +85,28 @@ it.each(["day", "model", "overflow", "prior"])(
   },
 );
 
+const inspectRemovedSpeedFeature = async function inspectRemovedSpeedFeature(
+  folder: string,
+): Promise<void> {
+  for (const entry of await readdir(folder, { withFileTypes: true })) {
+    const path = join(folder, entry.name);
+    if (entry.isDirectory()) {
+      await inspectRemovedSpeedFeature(path);
+    } else if (/\.(?:ts|tsx)$/u.test(path) && !path.includes(".test.")) {
+      const source = await readFile(path, "utf8");
+      expect(source, path).not.toMatch(
+        /\b(?:SpeedMode|SpeedTokens|SpeedEvidence|SpeedTotals|normalizeSpeed|normalTokens|sumSpeed|withSpeed|recordSpeed|jointModels)\b/,
+      );
+    }
+  }
+};
+
 it("keeps the removed feature API absent from runtime modules", async () => {
   const root = resolve(import.meta.dirname, "..");
   for (const path of ["history/usage-speed.ts", "history/calendar/speed-totals.tsx"]) {
     await expect(readFile(join(root, path), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
   }
-  async function inspect(folder: string): Promise<void> {
-    for (const entry of await readdir(folder, { withFileTypes: true })) {
-      const path = join(folder, entry.name);
-      if (entry.isDirectory()) {
-        await inspect(path);
-      } else if (/\.(?:ts|tsx)$/u.test(path) && !path.includes(".test.")) {
-        const source = await readFile(path, "utf8");
-        expect(source, path).not.toMatch(
-          /\b(?:SpeedMode|SpeedTokens|SpeedEvidence|SpeedTotals|normalizeSpeed|normalTokens|sumSpeed|withSpeed|recordSpeed|jointModels)\b/,
-        );
-      }
-    }
-  }
-  await inspect(root);
+  await inspectRemovedSpeedFeature(root);
 });
 it("combines aligned offline dates and does not deduplicate equal reports from separate machines", () => {
   const query = {
@@ -135,7 +138,7 @@ it("combines aligned offline dates and does not deduplicate equal reports from s
 it("keeps native-private imports inside history", async () => {
   const root = resolve(import.meta.dirname, "..");
   const history = resolve(root, "history");
-  async function inspect(folder: string): Promise<void> {
+  const inspect = async function inspect(folder: string): Promise<void> {
     for (const entry of await readdir(folder, { withFileTypes: true })) {
       const path = join(folder, entry.name);
       if (entry.isDirectory()) {
@@ -153,6 +156,6 @@ it("keeps native-private imports inside history", async () => {
         expect(target.startsWith(join(history, "native")), path).toBe(false);
       }
     }
-  }
+  };
   await inspect(root);
 });

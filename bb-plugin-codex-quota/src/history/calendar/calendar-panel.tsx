@@ -21,14 +21,14 @@ interface Props {
   read: (input: HistoryRequest & { query: CalendarQuery }) => Promise<unknown>;
   prepare?: (input: PreparationRequest) => Promise<unknown>;
 }
-function viewerTimezone(): string | null {
+const viewerTimezone = function viewerTimezone(): string | null {
   try {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     return validTimezone(zone) ? zone : null;
   } catch {
     return null;
   }
-}
+};
 const reasons = {
   "no-selection": "Select a host to view recorded tokens.",
   "selection-changed": "Host selection changed. The earlier report is hidden.",

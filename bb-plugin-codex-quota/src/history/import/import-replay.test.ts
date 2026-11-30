@@ -32,7 +32,7 @@ const message = (id: string, parentId: string | null = null) => ({
 });
 const contextEntry = { type: "custom", id: "context", parentId: null };
 
-async function fixture() {
+const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp177-replay-"));
   const sources = join(root, "sources");
   const ordinary = join(root, "ordinary");
@@ -124,9 +124,9 @@ async function fixture() {
       await rm(root, { recursive: true, force: true });
     },
   };
-}
+};
 
-function snapshot(f: Awaited<ReturnType<typeof fixture>>) {
+const snapshot = function snapshot(f: Awaited<ReturnType<typeof fixture>>) {
   return {
     totals: f.db.prepare("SELECT * FROM workspace_totals ORDER BY workspace").all(),
     compact: f.db.prepare("SELECT * FROM usage_compact ORDER BY event_id").all(),
@@ -134,7 +134,7 @@ function snapshot(f: Awaited<ReturnType<typeof fixture>>) {
     owners: f.db.prepare("SELECT * FROM usage_entry_owners ORDER BY session_id,entry_id").all(),
     confirmations: f.db.prepare("SELECT * FROM usage_confirmations ORDER BY event_id").all(),
   };
-}
+};
 
 it.each([false, true])(
   "preserves confirmed chained forks after reopen and normal/estimate reimports, live=%s",

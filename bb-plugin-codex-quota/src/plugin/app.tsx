@@ -29,7 +29,7 @@ import type { Machine } from "../machines/machines-contract.js";
 const shared = new MachineAccountsStore();
 const footer = new QuotaFooterRuntime();
 const QUOTA_ICON = "codex-quota-battery";
-function useAccountsApi() {
+const useAccountsApi = function useAccountsApi() {
   const rpc = useRpc<typeof rpcContract>();
   const reference = useRef(rpc);
   useLayoutEffect(() => {
@@ -39,15 +39,15 @@ function useAccountsApi() {
     (input) => reference.current.call("machineAccountsV2", input),
     [],
   );
-}
-function useAccounts() {
+};
+const useAccounts = function useAccounts() {
   return useSyncExternalStore(shared.subscribe, shared.getSnapshot);
-}
-function useAccountsOwner() {
+};
+const useAccountsOwner = function useAccountsOwner() {
   const api = useAccountsApi();
   useEffect(() => shared.start(api), [api]);
   return useAccounts();
-}
+};
 const QuotaRefreshOwner = () => {
   useAccountsOwner();
   useEffect(() => {
@@ -290,7 +290,7 @@ const SidebarQuotaBadge = ({ descriptionId }: { descriptionId?: string }) => {
     </>
   );
 };
-function useQuotaNavigationBadge() {
+const useQuotaNavigationBadge = function useQuotaNavigationBadge() {
   const state = useAccounts();
   const summary = footerAllowance(state.data, state.now, state.owners > 0);
   const detail = accountDetails(state.data, state.now).join(". ");
@@ -298,7 +298,7 @@ function useQuotaNavigationBadge() {
     text: summary.label,
     label: `${summary.known ? "Lowest known" : "Lowest"} Codex account allowance; ${summary.label}${summary.known ? "; some accounts unavailable or unverified" : ""}. ${detail}`,
   };
-}
+};
 const QuotaBatteryIcon = ({ className }: { className?: string }) => {
   const state = useAccounts();
   const summary = footerAllowance(state.data, state.now, state.owners > 0);
@@ -401,12 +401,12 @@ const FooterQuotaBadge = ({ target }: { target: FooterTarget }) => {
     </>
   );
 };
-function QuotaFooter() {
+const QuotaFooter = function QuotaFooter() {
   const navigate = useBbNavigate();
   const targets = useSyncExternalStore(footer.subscribe, footer.getSnapshot);
   useLayoutEffect(() => footer.bindNavigation(() => navigate.toPluginPanel("quota")), [navigate]);
   return targets.map((target) => <FooterQuotaBadge key={target.container.id} target={target} />);
-}
+};
 export default definePluginApp((app) => {
   app.experimental_icons.register({ name: QUOTA_ICON, component: QuotaBatteryIcon });
   app.contentScripts.register({

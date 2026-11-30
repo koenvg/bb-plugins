@@ -14,7 +14,7 @@ const file: ReviewFile = {
   status: "modified",
 };
 
-function thread(fields: Partial<ReviewThread>): ReviewThread {
+const thread = function thread(fields: Partial<ReviewThread>): ReviewThread {
   return {
     comments: [],
     hasMoreComments: false,
@@ -27,7 +27,7 @@ function thread(fields: Partial<ReviewThread>): ReviewThread {
     side: "RIGHT",
     ...fields,
   };
-}
+};
 
 describe("placeThreads", () => {
   it("puts a RIGHT thread on the additions side of its line", () => {
@@ -134,17 +134,17 @@ describe("openThreadCounts", () => {
   });
 });
 
+const ids = (threads: ReturnType<typeof visibleThreads>) => [
+  ...threads.placed.map(({ thread }) => thread.id),
+  ...threads.outdated.map(({ id }) => id),
+];
+
 describe("visibleThreads", () => {
   const placement = placeThreads(
     parsePrFiles(recordedFiles),
     parseReviewThreads([recordedThreads]),
   );
   const resolved = "PRRT_kwDOHI7l-86jvKxS";
-  const ids = (threads: ReturnType<typeof visibleThreads>) => [
-    ...threads.placed.map(({ thread }) => thread.id),
-    ...threads.outdated.map(({ id }) => id),
-  ];
-
   it("hides a resolved thread when show resolved is off", () => {
     expect(ids(visibleThreads(placement, false, new Set()))).not.toContain(resolved);
   });

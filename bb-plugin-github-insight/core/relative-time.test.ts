@@ -3,9 +3,9 @@ import { relativeTime } from "./relative-time";
 
 const NOW = new Date("2026-10-01T16:00:00Z");
 
-function ago(seconds: number): string {
+const ago = function ago(seconds: number): string {
   return relativeTime(new Date(NOW.getTime() - seconds * 1000), NOW, "en");
-}
+};
 
 describe("relativeTime", () => {
   it("says now for the last minute", () => {

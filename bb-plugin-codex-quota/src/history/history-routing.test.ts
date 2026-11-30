@@ -11,7 +11,7 @@ const readiness = {
   writer: "unconfirmed",
 } as const;
 
-async function setup(
+const setup = async function setup(
   call = async (_args: {
     hostId: string;
     method: string;
@@ -27,7 +27,7 @@ async function setup(
   });
   await plugin(host.bb);
   return host.harness;
-}
+};
 
 describe("bounded selected-host history routing", () => {
   it("rejects malformed inputs and arbitrary public fields", () => {

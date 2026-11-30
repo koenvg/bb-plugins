@@ -23,12 +23,12 @@ afterEach(async () => {
     await rm(root, { recursive: true, force: true });
   }
 });
-async function fixture() {
+const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp19-discovery-"));
   const db = requireFixtureValue(await openHistoryDatabase(join(root, "discovery.sqlite")));
   fixtures.push({ root, db });
   return db;
-}
+};
 
 it("resolves removed worktrees with bounded metadata reads and keeps unknown ownership non-exact", async () => {
   const db = await fixture();
@@ -138,11 +138,13 @@ it("resolves removed worktrees with bounded metadata reads and keeps unknown own
       },
     },
   });
-  let discovery = createIdentityDiscovery(
-    host.bb.sdk,
-    () => db,
-    () => now,
-  );
+  const restart = () =>
+    createIdentityDiscovery(
+      host.bb.sdk,
+      () => db,
+      () => now,
+    );
+  let discovery = restart();
   const complete = async () => {
     for (let n = 0; n < 150; n += 1) {
       const before = host.harness.inspection.sdk.calls.length;
@@ -152,11 +154,7 @@ it("resolves removed worktrees with bounded metadata reads and keeps unknown own
         return batch;
       }
       // Restart while pending environment lookups remain.
-      discovery = createIdentityDiscovery(
-        host.bb.sdk,
-        () => db,
-        () => now,
-      );
+      discovery = restart();
     }
     throw new Error("Discovery did not progress");
   };

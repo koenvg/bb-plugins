@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import recordedHead from "../test/fixtures/pr-43-head.json";
 import { changedFilesOf, parsePrHead } from "./pr-head";
 
+const withLatestReview = function withLatestReview(viewerLatestReview: unknown) {
+  const { pullRequest } = recordedHead.data.repository;
+  return { data: { repository: { pullRequest: { ...pullRequest, viewerLatestReview } } } };
+};
+
 describe("parsePrHead", () => {
   it("reads the recorded response", () => {
     expect(parsePrHead(recordedHead)).toEqual({
@@ -41,11 +46,6 @@ describe("parsePrHead", () => {
     expect(() => parsePrHead({ data: { repository: { pullRequest: null } } })).toThrow();
   });
 });
-
-function withLatestReview(viewerLatestReview: unknown) {
-  const { pullRequest } = recordedHead.data.repository;
-  return { data: { repository: { pullRequest: { ...pullRequest, viewerLatestReview } } } };
-}
 
 describe("changedFilesOf", () => {
   it("reads the number of changed files", () => {

@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { accountClaim } from "./feasibility.js";
 
 /** Private correlation only. A workspace ID alone can be shared by different users. */
-export function accountProof(token: string, challenge: string): string | null {
+export const accountProof = function accountProof(token: string, challenge: string): string | null {
   try {
     const account = accountClaim(token);
     const jwt = JSON.parse(
@@ -24,4 +24,4 @@ export function accountProof(token: string, challenge: string): string | null {
   } catch {
     return null;
   }
-}
+};

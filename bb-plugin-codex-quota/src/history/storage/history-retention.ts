@@ -30,7 +30,10 @@ export interface CompactRow {
 }
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 export { usageEvidence } from "../collection/usage-evidence.js";
-export function createRetentionSchema(db: HistoryDatabase, backfill: boolean) {
+export const createRetentionSchema = function createRetentionSchema(
+  db: HistoryDatabase,
+  backfill: boolean,
+) {
   db.exec(`CREATE TABLE IF NOT EXISTS usage_compact (
     event_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, workspace TEXT NOT NULL, total INTEGER NOT NULL,
     accepted INTEGER NOT NULL, confirmed INTEGER NOT NULL, occurred_at TEXT NOT NULL, captured_cost REAL,
@@ -63,8 +66,8 @@ export function createRetentionSchema(db: HistoryDatabase, backfill: boolean) {
     `);
   db.prepare("INSERT OR IGNORE INTO history_retention VALUES (1,'','','',?)").run(backfill ? 0 : 1);
   db.prepare("INSERT OR IGNORE INTO history_owner VALUES (1,?)").run(randomUUID());
-}
-export function insertCompact(
+};
+export const insertCompact = function insertCompact(
   db: HistoryDatabase,
   payload: string,
   accepted: number,
@@ -93,26 +96,29 @@ export function insertCompact(
   db.prepare(
     "UPDATE usage_entry_owners SET evidence=? WHERE event_id=? AND substr(evidence,1,1)='{' ",
   ).run(usageEvidence(payload), value.eventId);
-}
-export function retentionCutoffs(now: number) {
+};
+export const retentionCutoffs = function retentionCutoffs(now: number) {
   const today = new Date(now);
   const day = today.getUTCDate();
   const month = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 3, 1));
   const last = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0)).getUTCDate();
   month.setUTCDate(Math.min(day, last) - 9);
   return { detail: new Date(now - 45 * 86400000).toISOString(), compact: month.toISOString() };
-}
+};
 interface Retention {
   detail_cutoff: string;
   compact_cutoff: string;
   backfill_cursor: string;
   backfill_done: number;
 }
-export function retentionState(db: HistoryDatabase) {
+export const retentionState = function retentionState(db: HistoryDatabase) {
   return db.prepare("SELECT * FROM history_retention WHERE id=1").get() as Retention;
-}
+};
 /** Logical expiry does not wait for physical maintenance and never precedes saved cutoffs. */
-export function effectiveRetentionState(db: HistoryDatabase, now: number) {
+export const effectiveRetentionState = function effectiveRetentionState(
+  db: HistoryDatabase,
+  now: number,
+) {
   const state = retentionState(db);
   const cutoffs = retentionCutoffs(now);
   return {
@@ -120,8 +126,12 @@ export function effectiveRetentionState(db: HistoryDatabase, now: number) {
     detail_cutoff: state.detail_cutoff > cutoffs.detail ? state.detail_cutoff : cutoffs.detail,
     compact_cutoff: state.compact_cutoff > cutoffs.compact ? state.compact_cutoff : cutoffs.compact,
   };
-}
-export function maintainHistory(db: HistoryDatabase, now: number, budget = 500) {
+};
+export const maintainHistory = function maintainHistory(
+  db: HistoryDatabase,
+  now: number,
+  budget = 500,
+) {
   const limit = Math.max(1, Math.min(500, Math.floor(budget)));
   const cutoffs = retentionCutoffs(now);
   return db.transaction(() => {
@@ -204,7 +214,7 @@ export function maintainHistory(db: HistoryDatabase, now: number, budget = 500) 
       compact: state.compact_cutoff,
     };
   });
-}
+};
 export interface CalendarQuery {
   start: string;
   end: string;

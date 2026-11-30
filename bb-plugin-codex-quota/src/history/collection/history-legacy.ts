@@ -64,7 +64,7 @@ const sameOutput = (a: Manifest | null, b: Manifest | null) =>
   a?.identity === b?.identity &&
   a?.size === b?.size &&
   a?.stamp.split(":")[0] === b?.stamp.split(":")[0];
-function describe(stat: BigIntStats): Manifest {
+const describe = function describe(stat: BigIntStats): Manifest {
   if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1n) {
     throw new Error("Legacy retirement unavailable");
   }
@@ -73,8 +73,8 @@ function describe(stat: BigIntStats): Manifest {
     stamp: `${stat.mtimeNs}:${stat.ctimeNs}`,
     size: Number(stat.size),
   });
-}
-async function manifest(path: string): Promise<Manifest | null> {
+};
+const manifest = async function manifest(path: string): Promise<Manifest | null> {
   try {
     return describe(await lstat(path, { bigint: true }));
   } catch (error) {
@@ -83,8 +83,8 @@ async function manifest(path: string): Promise<Manifest | null> {
     }
     throw error;
   }
-}
-async function json(path: string, maximum = 32768) {
+};
+const json = async function json(path: string, maximum = 32768) {
   let file;
   try {
     file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
@@ -108,21 +108,21 @@ async function json(path: string, maximum = 32768) {
   } finally {
     await file.close();
   }
-}
-async function syncDirectory(directory: string) {
+};
+const syncDirectory = async function syncDirectory(directory: string) {
   const file = await open(directory, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
     await file.sync();
   } finally {
     await file.close();
   }
-}
-async function save(directory: string, receipt: Receipt, signal: AbortSignal) {
+};
+const save = async function save(directory: string, receipt: Receipt, signal: AbortSignal) {
   await atomicWrite(join(directory, RECEIPT), JSON.stringify(receiptSchema.parse(receipt)), signal);
   await syncDirectory(directory);
-}
+};
 /** One host-owned operation at a time. Only an exited recorded maintenance PID permits stale-lock recovery. */
-async function lock(directory: string) {
+const lock = async function lock(directory: string) {
   const path = join(directory, LOCK);
   let shouldRecover = false;
   try {
@@ -168,11 +168,11 @@ async function lock(directory: string) {
       await unlink(path);
     }
   };
-}
-function pending(db: HistoryDatabase, value: boolean) {
+};
+const pending = function pending(db: HistoryDatabase, value: boolean) {
   db.prepare("INSERT OR REPLACE INTO history_legacy_pending VALUES (1,?)").run(value ? 1 : 0);
-}
-function publicStatus(receipt: Receipt): Status {
+};
+const publicStatus = function publicStatus(receipt: Receipt): Status {
   return receipt.phase === "awaiting-confirmation"
     ? {
         phase: receipt.phase,
@@ -181,8 +181,8 @@ function publicStatus(receipt: Receipt): Status {
         reason: "confirmation-required",
       }
     : { phase: receipt.phase, ...(receipt.reason ? { reason: receipt.reason } : {}) };
-}
-async function begin(
+};
+const begin = async function begin(
   db: HistoryDatabase,
   directory: string,
   now: number,
@@ -227,8 +227,8 @@ async function begin(
     phase: mode === "operator" ? "awaiting-confirmation" : "ingesting",
     groups,
   });
-}
-async function validSources(directory: string, receipt: Receipt) {
+};
+const validSources = async function validSources(directory: string, receipt: Receipt) {
   for (const group of receipt.groups) {
     const paths = names(group.kind);
     const retained = await manifest(join(directory, paths.retained));
@@ -258,8 +258,11 @@ async function validSources(directory: string, receipt: Receipt) {
     }
   }
   return true;
-}
-async function needsReconciliation(db: HistoryDatabase, directory: string) {
+};
+const needsReconciliation = async function needsReconciliation(
+  db: HistoryDatabase,
+  directory: string,
+) {
   for (const kind of ["events", "confirmations"] as const) {
     const paths = names(kind);
     for (const name of [paths.retained, paths.legacy]) {
@@ -281,9 +284,9 @@ async function needsReconciliation(db: HistoryDatabase, directory: string) {
     }
   }
   return false;
-}
+};
 
-function keep(db: HistoryDatabase, line: string, kind: Group["kind"], cutoff: string) {
+const keep = function keep(db: HistoryDatabase, line: string, kind: Group["kind"], cutoff: string) {
   const record = parseCompact(line, kind === "confirmations");
   if (!record) {
     // Ingestion already committed scoped uncertainty for invalid records.
@@ -295,8 +298,8 @@ function keep(db: HistoryDatabase, line: string, kind: Group["kind"], cutoff: st
   return !!db
     .prepare("SELECT event_id FROM usage_compact WHERE event_id=? AND occurred_at>=? LIMIT 1")
     .get(record.eventId, cutoff);
-}
-async function copy(
+};
+const copy = async function copy(
   db: HistoryDatabase,
   directory: string,
   receipt: Receipt,
@@ -400,8 +403,8 @@ async function copy(
   } finally {
     await output.close();
   }
-}
-async function validateControl(directory: string, receipt: Receipt) {
+};
+const validateControl = async function validateControl(directory: string, receipt: Receipt) {
   const control = await readControlRecord(directory);
   if (
     !control ||
@@ -410,9 +413,9 @@ async function validateControl(directory: string, receipt: Receipt) {
   ) {
     throw new Error("Legacy retirement control changed");
   }
-}
+};
 
-async function publish(
+const publish = async function publish(
   db: HistoryDatabase,
   directory: string,
   receipt: Receipt,
@@ -475,9 +478,9 @@ async function publish(
     group.phase = "done";
     await save(directory, receipt, options.signal);
   }
-}
+};
 /** Consented legacy retirement and automatic expiry of its fenced, immutable outputs only. */
-export async function maintainLegacy(
+export const maintainLegacy = async function maintainLegacy(
   db: HistoryDatabase,
   directory: string,
   now: number,
@@ -645,11 +648,11 @@ export async function maintainLegacy(
         : error.message.endsWith("incomplete")
           ? "source-incomplete"
           : "source-changed";
-      await save(directory, receipt, options.signal).catch(() => {});
+      await save(directory, receipt, options.signal).catch(() => undefined);
       return { status: publicStatus(receipt), failed: true };
     }
     return { status: { phase: "blocked", reason: "work-incomplete" }, failed: true };
   } finally {
     await release?.();
   }
-}
+};

@@ -5,7 +5,9 @@ const SHARED_ENVIRONMENT_PROVIDERS: ReadonlySet<string> = new Set([
   "personal-workspace",
 ]);
 
-export function isSharedEnvironment(environment: NewThreadRequest["environment"]): boolean {
+export const isSharedEnvironment = function isSharedEnvironment(
+  environment: NewThreadRequest["environment"],
+): boolean {
   switch (environment.type) {
     case "reuse":
     case "project-default":
@@ -15,4 +17,4 @@ export function isSharedEnvironment(environment: NewThreadRequest["environment"]
     case "provider":
       return SHARED_ENVIRONMENT_PROVIDERS.has(environment.environmentProviderId);
   }
-}
+};

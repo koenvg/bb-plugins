@@ -5,7 +5,7 @@ import { createSeenComments } from "./seen-comments";
 const PR = { number: 15, owner: "Acme", repo: "API" };
 const KEY = "comment-seen:v1:acme/api#15";
 
-function fakeKv(rows: Record<string, unknown> = {}) {
+const fakeKv = function fakeKv(rows: Record<string, unknown> = {}) {
   const data = new Map(Object.entries(rows));
   const kv: PluginKvStorage = {
     delete: (key) =>
@@ -21,7 +21,7 @@ function fakeKv(rows: Record<string, unknown> = {}) {
       }),
   };
   return { data, kv };
-}
+};
 
 describe("seen comments", () => {
   it("reads no ids for a PR without an entry", async () => {

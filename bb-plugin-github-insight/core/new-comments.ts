@@ -7,20 +7,23 @@ export interface PostedComment {
   postedAt: string;
 }
 
-export function postedAt(comment: { createdAt: string; publishedAt?: string | null }): string {
+export const postedAt = function postedAt(comment: {
+  createdAt: string;
+  publishedAt?: string | null;
+}): string {
   return comment.publishedAt ?? comment.createdAt;
-}
+};
 
-export function othersPrComments(
+export const othersPrComments = function othersPrComments(
   comments: readonly { id: string; createdAt: string; author: Author }[],
   viewer: string,
 ): PostedComment[] {
   return comments
     .filter((comment) => isOtherPerson(comment.author, viewer))
     .map((comment) => ({ id: comment.id, postedAt: comment.createdAt }));
-}
+};
 
-export function othersReviewTexts(
+export const othersReviewTexts = function othersReviewTexts(
   reviews: readonly { id: string; submittedAt: string | null; body: string; author: Author }[],
   viewer: string,
 ): PostedComment[] {
@@ -29,9 +32,9 @@ export function othersReviewTexts(
       ? [{ id, postedAt: submittedAt }]
       : [],
   );
-}
+};
 
-export function newCommentIds(
+export const newCommentIds = function newCommentIds(
   comments: readonly PostedComment[],
   since: number | null,
   seen: ReadonlySet<string>,
@@ -42,4 +45,4 @@ export function newCommentIds(
   return comments
     .filter((comment) => Date.parse(comment.postedAt) > since && !seen.has(comment.id))
     .map((comment) => comment.id);
-}
+};

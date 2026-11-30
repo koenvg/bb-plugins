@@ -6,7 +6,7 @@ export interface ReviewBadge {
   returned: boolean;
 }
 
-export function reviewBadge(view: ReviewQueueView | null): ReviewBadge | null {
+export const reviewBadge = function reviewBadge(view: ReviewQueueView | null): ReviewBadge | null {
   if (view === null) {
     return null;
   }
@@ -19,4 +19,4 @@ export function reviewBadge(view: ReviewQueueView | null): ReviewBadge | null {
     returned: view.hasReturned,
     unseen: view.hasUnseen,
   };
-}
+};

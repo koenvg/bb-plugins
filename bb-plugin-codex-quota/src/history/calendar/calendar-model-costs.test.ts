@@ -19,7 +19,7 @@ const empty: CapturedSubtotal = {
   records: 0,
   state: "unavailable",
 };
-function day(cost = 4, model = "A") {
+const day = function day(cost = 4, model = "A") {
   const value = calendarSnapshot(query).days[14];
   value.activeEntities = 1;
   value.money = {
@@ -47,7 +47,7 @@ function day(cost = 4, model = "A") {
     unknown: empty,
   };
   return value;
-}
+};
 it("puts old money entirely in Unknown even when retained token models have names", () => {
   const value = day(3);
   delete value.modelCosts;

@@ -57,11 +57,13 @@ export type CreateInput = z.infer<typeof createInputSchema>;
 
 export const threadScopedIdSchema = z.object({ id: idSchema, threadId: idSchema });
 
-export function pillLabel(annotation: Pick<Annotation, "number" | "kind">): string {
+export const pillLabel = function pillLabel(
+  annotation: Pick<Annotation, "number" | "kind">,
+): string {
   return `${annotation.number} · ${annotation.kind}`;
-}
+};
 
-export function urlKey(url: string): string {
+export const urlKey = function urlKey(url: string): string {
   const hash = url.indexOf("#");
   return hash === -1 ? url : url.slice(0, hash);
-}
+};

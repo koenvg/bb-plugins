@@ -5,18 +5,18 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { countLocalCommitsAhead } from "./local-commits";
 
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync("git", args, { cwd, stdio: "pipe" }).toString().trim();
+
 describe("countLocalCommitsAhead", { timeout: 20_000 }, () => {
   let remote: string;
   let worktree: string;
 
-  const git = (cwd: string, ...args: string[]) =>
-    execFileSync("git", args, { cwd, stdio: "pipe" }).toString().trim();
-
-  async function commit(message: string) {
+  const commit = async function commit(message: string) {
     await writeFile(join(worktree, `${message}.txt`), message);
     git(worktree, "add", ".");
     git(worktree, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", message);
-  }
+  };
 
   beforeEach(async () => {
     remote = await mkdtemp(join(tmpdir(), "local-commits-remote-"));

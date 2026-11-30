@@ -11,7 +11,25 @@ afterEach(async () => {
   vi.restoreAllMocks();
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
-async function fixture() {
+const assistantMessage = (cost?: number) => ({
+  role: "assistant",
+  provider: "openai-codex",
+  model: "gpt-5",
+  timestamp: 1234567890000,
+  usage: {
+    input: 3,
+    output: 4,
+    cacheRead: 2,
+    cacheWrite: 1,
+    reasoning: 2,
+    totalTokens: 10,
+    ...(cost === undefined ? {} : { cost: { total: cost } }),
+  },
+  content: "conversation-secret",
+  toolArgs: "tool-credential-secret",
+});
+
+const fixture = async function fixture() {
   vi.spyOn(Date, "now").mockReturnValue(1234567890000);
   const root = await realpath(await mkdtemp(join(tmpdir(), "bbp18-writer-")));
   roots.push(root);
@@ -49,33 +67,16 @@ async function fixture() {
     entries.set(id, { type: "message", id, parentId: leaf, message });
     leaf = id;
   };
-  const message = (cost?: number) => ({
-    role: "assistant",
-    provider: "openai-codex",
-    model: "gpt-5",
-    timestamp: 1234567890000,
-    usage: {
-      input: 3,
-      output: 4,
-      cacheRead: 2,
-      cacheWrite: 1,
-      reasoning: 2,
-      totalTokens: 10,
-      ...(cost === undefined ? {} : { cost: { total: cost } }),
-    },
-    content: "conversation-secret",
-    toolArgs: "tool-credential-secret",
-  });
   return {
     root,
     ctx,
     persist,
-    message,
+    message: assistantMessage,
     handlers,
     reads: () => entryReads,
     log: join(root, "history/events-v1-2009-02-13.jsonl"),
   };
-}
+};
 it.each(["gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol"])(
   "preserves %s usage with captured or missing money",
   async (model) => {

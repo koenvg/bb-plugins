@@ -49,21 +49,29 @@ export interface PrLookupDeps {
   readRateLimitReset: (hostId: string) => Promise<number | null>;
 }
 
-export function createPrLookup({ sdk, pause, readRateLimitReset }: PrLookupDeps) {
+export const createPrLookup = function createPrLookup({
+  sdk,
+  pause,
+  readRateLimitReset,
+}: PrLookupDeps) {
   const stored = new Map<string, StoredLookup>();
   const running = new Map<string, { done: Promise<PrResolution>; released: Promise<void> }>();
 
-  function store(environmentId: string, resolution: PrResolution, ttlMs: number): PrResolution {
+  const store = function store(
+    environmentId: string,
+    resolution: PrResolution,
+    ttlMs: number,
+  ): PrResolution {
     stored.set(environmentId, { expiresAt: Date.now() + ttlMs, resolution });
     return resolution;
-  }
+  };
 
-  async function pauseForRateLimit(hostId: string): Promise<void> {
+  const pauseForRateLimit = async function pauseForRateLimit(hostId: string): Promise<void> {
     const resetAt = await readRateLimitReset(hostId).catch(() => null);
     pause.pauseUntilReset(resetAt);
-  }
+  };
 
-  async function lookUp(environmentId: string): Promise<PrResolution> {
+  const lookUp = async function lookUp(environmentId: string): Promise<PrResolution> {
     let linked: PullRequestResult;
     let environment: Awaited<ReturnType<typeof sdk.environments.get>>;
     try {
@@ -102,20 +110,17 @@ export function createPrLookup({ sdk, pause, readRateLimitReset }: PrLookupDeps)
       ref,
     };
     return store(environmentId, { kind: "pr", target }, PR_TTL_MS[state]);
-  }
+  };
 
   // A lookup through a disconnected host can hang. Later callers stop waiting on it after a while.
-  function lookUpOnce(environmentId: string): Promise<PrResolution> {
+  const lookUpOnce = function lookUpOnce(environmentId: string): Promise<PrResolution> {
     const current = running.get(environmentId);
     if (current !== undefined) {
       return current.done;
     }
-    let release = () => {};
-    const released = (() => {
-      const { promise: pendingPromise, resolve } = Promise.withResolvers<void>();
-      release = resolve;
-      return pendingPromise;
-    })();
+    const { promise: released, resolve: release } = Promise.withResolvers<void>();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let done: Promise<PrResolution>;
     const forget = () => {
       clearTimeout(timer);
       if (running.get(environmentId)?.done === done) {
@@ -123,18 +128,20 @@ export function createPrLookup({ sdk, pause, readRateLimitReset }: PrLookupDeps)
       }
       release();
     };
-    const timer = setTimeout(forget, LOOKUP_SHARE_MS);
-    const done = lookUp(environmentId).finally(forget);
+    timer = setTimeout(forget, LOOKUP_SHARE_MS);
+    done = lookUp(environmentId).finally(forget);
     running.set(environmentId, { done, released });
     return done;
-  }
+  };
 
-  async function lookUpAfterRunning(environmentId: string): Promise<PrResolution> {
+  const lookUpAfterRunning = async function lookUpAfterRunning(
+    environmentId: string,
+  ): Promise<PrResolution> {
     await running.get(environmentId)?.released;
     return lookUpOnce(environmentId);
-  }
+  };
 
-  function resolveEnvironmentPr(
+  const resolveEnvironmentPr = function resolveEnvironmentPr(
     environmentId: string,
     { fresh = false, recheckNoPr = false }: LookupOptions = {},
   ): Promise<PrResolution> {
@@ -155,15 +162,18 @@ export function createPrLookup({ sdk, pause, readRateLimitReset }: PrLookupDeps)
       }
       return lookUpAfterRunning(environmentId);
     });
-  }
+  };
 
-  async function resolvePr(threadId: string, options?: LookupOptions): Promise<PrResolution> {
+  const resolvePr = async function resolvePr(
+    threadId: string,
+    options?: LookupOptions,
+  ): Promise<PrResolution> {
     const { environmentId } = await sdk.threads.get({ threadId });
     if (environmentId === null) {
       return { kind: "no_pr" };
     }
     return resolveEnvironmentPr(environmentId, options);
-  }
+  };
 
   return { resolveEnvironmentPr, resolvePr };
-}
+};

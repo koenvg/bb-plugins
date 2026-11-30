@@ -13,7 +13,7 @@ const PLACED = "PRRT_kwDOHI7l-86jxula";
 const OUTDATED = "PRRT_kwDOHI7l-86jx0SN";
 const RESOLVED = "PRRT_kwDOHI7l-86jvKxS";
 
-function reviewHost({ method }: HostCall) {
+const reviewHost = function reviewHost({ method }: HostCall) {
   if (method === "fetchPrFiles") {
     return ok(prFiles[0]);
   }
@@ -24,22 +24,22 @@ function reviewHost({ method }: HostCall) {
     return ok(prHeadResponse());
   }
   throw new Error(`unexpected host call ${method}`);
-}
+};
 
-function setupWithPr(host: (call: HostCall) => unknown = reviewHost) {
+const setupWithPr = function setupWithPr(host: (call: HostCall) => unknown = reviewHost) {
   return setup({
     host,
     pullRequests: { env_1: linkedPr(25259) },
     threads: [{ environmentId: "env_1", id: "thr_1" }],
   });
-}
+};
 
-function sentText(harness: Awaited<ReturnType<typeof setup>>): string {
+const sentText = function sentText(harness: Awaited<ReturnType<typeof setup>>): string {
   const [[args]] = harness.sdk.callsTo("threads.send") as [
     [{ input: { type: string; text: string }[] }],
   ];
   return args.input.map((item) => item.text).join("");
-}
+};
 
 describe("sendToAgent", () => {
   it("sends one message in auto mode to the thread with the selected review threads", async () => {

@@ -1,4 +1,4 @@
-export function createKeyedQueue() {
+export const createKeyedQueue = function createKeyedQueue() {
   const queues = new Map<string, Promise<unknown>>();
 
   return function inOrder<T>(key: string, task: () => Promise<T>): Promise<T> {
@@ -12,4 +12,4 @@ export function createKeyedQueue() {
     });
     return run;
   };
-}
+};

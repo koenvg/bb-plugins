@@ -9,7 +9,7 @@ const REFRESH = 60_000;
 const MAX_BATCHES = 2048;
 const MAX_FAILURES = 3;
 type State = "pending" | "settled" | "stopped";
-export function useReportPreparation(
+export const useReportPreparation = function useReportPreparation(
   selection: HistoryRequest | { hostId: null; generation: number },
   selectionPending: boolean,
   selectionRevision: number,
@@ -54,43 +54,16 @@ export function useReportPreparation(
         revision: (old?.key === key ? old.revision : 0) + (state === "settled" ? 1 : 0),
       }));
     };
-    const schedule = (delay: number) => {
+    const schedule = (delay: number, task: () => Promise<void>) => {
       clearTimeout(timer);
       if (valid() && phase !== "stopped") {
         timer = setTimeout(() => {
-          void run();
+          void task();
         }, delay);
       }
     };
-    const run = async () => {
-      if (!valid() || inFlight || phase === "stopped") {
-        return;
-      }
-      if (phase === "settled") {
-        const remaining = refreshAt - Date.now();
-        if (remaining > 0) {
-          schedule(remaining);
-          return;
-        }
-        batches = failures = stalls = 0;
-        previous = "";
-        publish("pending");
-      }
-      if (batches >= MAX_BATCHES) {
-        publish("stopped");
-        return;
-      }
-      const epoch = visibilityEpoch;
-      inFlight = true;
-      await batch(epoch).finally(() => {
-        inFlight = false;
-        const requestRetired = epoch !== visibilityEpoch;
-        if (requestRetired) {
-          schedule(0);
-        }
-      });
-    };
-    const batch = async (epoch: number) => {
+
+    const batch = async (epoch: number, scheduleNext: (delay: number) => void) => {
       try {
         const refresh = batches === 0;
         batches += 1;
@@ -107,7 +80,7 @@ export function useReportPreparation(
         if (parsed.data.state === "settled") {
           refreshAt = Date.now() + REFRESH;
           publish("settled");
-          schedule(REFRESH);
+          scheduleNext(REFRESH);
           return;
         }
         stalls = previous === parsed.data.progress ? stalls + 1 : 0;
@@ -116,7 +89,7 @@ export function useReportPreparation(
           publish("stopped");
           return;
         }
-        schedule(DELAY);
+        scheduleNext(DELAY);
       } catch {
         if (!valid() || epoch !== visibilityEpoch) {
           return;
@@ -125,14 +98,44 @@ export function useReportPreparation(
           publish("stopped");
           return;
         }
-        schedule(DELAY * 2 ** failures);
+        scheduleNext(DELAY * 2 ** failures);
       }
+    };
+
+    const run = async function run() {
+      const scheduleNext = (delay: number) => schedule(delay, run);
+      if (!valid() || inFlight || phase === "stopped") {
+        return;
+      }
+      if (phase === "settled") {
+        const remaining = refreshAt - Date.now();
+        if (remaining > 0) {
+          scheduleNext(remaining);
+          return;
+        }
+        batches = failures = stalls = 0;
+        previous = "";
+        publish("pending");
+      }
+      if (batches >= MAX_BATCHES) {
+        publish("stopped");
+        return;
+      }
+      const epoch = visibilityEpoch;
+      inFlight = true;
+      await batch(epoch, scheduleNext).finally(() => {
+        inFlight = false;
+        const requestRetired = epoch !== visibilityEpoch;
+        if (requestRetired) {
+          scheduleNext(0);
+        }
+      });
     };
     const visibility = () => {
       visibilityEpoch += 1;
       clearTimeout(timer);
       if (valid()) {
-        schedule(0);
+        schedule(0, run);
       }
     };
     document.addEventListener("visibilitychange", visibility);
@@ -150,4 +153,4 @@ export function useReportPreparation(
     revision: result?.key === key ? result.revision : 0,
     retry: () => setRetry((n) => n + 1),
   };
-}
+};

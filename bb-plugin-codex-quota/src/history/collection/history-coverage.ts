@@ -13,14 +13,18 @@ const kinds = [
 ] as const;
 const negativeKinds = new Set<string>(["omission", "uncertain", "backlog"]);
 const utcInstant = z.iso.datetime({ offset: true });
-export function canonicalInterval(start: string, end: string, maximumDays?: number) {
+export const canonicalInterval = function canonicalInterval(
+  start: string,
+  end: string,
+  maximumDays?: number,
+) {
   const first = Date.parse(utcInstant.parse(start));
   const last = Date.parse(utcInstant.parse(end));
   if (last <= first || (maximumDays !== undefined && last - first > maximumDays * 86400000)) {
     throw new Error("History range unavailable");
   }
   return { start: new Date(first).toISOString(), end: new Date(last).toISOString() };
-}
+};
 export const coverageEvidenceSchema = z
   .object({
     id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
@@ -37,7 +41,10 @@ export const coverageEvidenceSchema = z
   .refine((value) => Date.parse(value.start) < Date.parse(value.end));
 export type CoverageEvidence = z.infer<typeof coverageEvidenceSchema>;
 /** Verified adapters and typed fixtures only. No discovery or transcript access. */
-export function recordCoverage(db: HistoryDatabase, input: CoverageEvidence) {
+export const recordCoverage = function recordCoverage(
+  db: HistoryDatabase,
+  input: CoverageEvidence,
+) {
   const value = coverageEvidenceSchema.parse(input);
   const interval = canonicalInterval(value.start, value.end);
   db.prepare("INSERT OR IGNORE INTO history_coverage VALUES (?,?,?,?,?,?)").run(
@@ -48,7 +55,7 @@ export function recordCoverage(db: HistoryDatabase, input: CoverageEvidence) {
     interval.end,
     value.kind,
   );
-}
+};
 
 export type HistoryScope =
   | { kind: "host" }
@@ -60,14 +67,14 @@ export interface CoverageQuery {
   workspace?: string;
   verifiedThread?: string;
 }
-export function historyScope(
+export const historyScope = function historyScope(
   query: Pick<CoverageQuery, "workspace" | "verifiedThread">,
 ): HistoryScope {
   if (query.verifiedThread) {
     return { kind: "thread", verifiedThread: query.verifiedThread, workspace: query.workspace };
   }
   return query.workspace ? { kind: "workspace", workspace: query.workspace } : { kind: "host" };
-}
+};
 interface EvidenceRow {
   workspace: string | null;
   thread_id: string | null;
@@ -77,7 +84,10 @@ interface EvidenceRow {
 }
 /** Interrupted or budget-limited ingestion has unknown original scope and instants.
  * It affects every retained interval on this host until a full reconciliation clears it. */
-export function recordReconciliation(db: HistoryDatabase, pending: boolean) {
+export const recordReconciliation = function recordReconciliation(
+  db: HistoryDatabase,
+  pending: boolean,
+) {
   const retention = db.prepare("SELECT compact_cutoff FROM history_retention WHERE id=1").get() as {
     compact_cutoff: string;
   };
@@ -86,9 +96,13 @@ export function recordReconciliation(db: HistoryDatabase, pending: boolean) {
     "9999-12-31T23:59:59.999Z",
     pending ? 1 : 0,
   );
-}
+};
 /** Keep an invalid source's past uncertainty after its log/progress row is retired. */
-export function recordSourceUncertainty(db: HistoryDatabase, id: string, observedAt: number) {
+export const recordSourceUncertainty = function recordSourceUncertainty(
+  db: HistoryDatabase,
+  id: string,
+  observedAt: number,
+) {
   const retention = db.prepare("SELECT compact_cutoff FROM history_retention WHERE id=1").get() as {
     compact_cutoff: string;
   };
@@ -98,9 +112,9 @@ export function recordSourceUncertainty(db: HistoryDatabase, id: string, observe
     return;
   }
   recordCoverage(db, { id, workspace: null, threadId: null, start, end, kind: "uncertain" });
-}
+};
 
-function evidenceScope(scope: HistoryScope) {
+const evidenceScope = function evidenceScope(scope: HistoryScope) {
   if (scope.kind === "host") {
     return { sql: "1=1", values: [] as string[] };
   }
@@ -118,8 +132,8 @@ function evidenceScope(scope: HistoryScope) {
         values: [scope.verifiedThread, scope.workspace],
       }
     : { sql: "thread_id=? OR thread_id IS NULL", values: [scope.verifiedThread] };
-}
-function positiveApplies(row: EvidenceRow, scope: HistoryScope) {
+};
+const positiveApplies = function positiveApplies(row: EvidenceRow, scope: HistoryScope) {
   if (scope.kind === "host") {
     return row.workspace === null && row.thread_id === null;
   }
@@ -127,9 +141,9 @@ function positiveApplies(row: EvidenceRow, scope: HistoryScope) {
     return row.workspace === scope.workspace && row.thread_id === null;
   }
   return row.thread_id === scope.verifiedThread;
-}
+};
 /** Single coverage authority: evidence, source progress, pauses and recovery are read together. */
-export function readCoverage(db: HistoryDatabase, query: CoverageQuery) {
+export const readCoverage = function readCoverage(db: HistoryDatabase, query: CoverageQuery) {
   const { start, end } = canonicalInterval(query.start, query.end, 32);
   const scope = historyScope(query);
   const filter = evidenceScope(scope);
@@ -258,4 +272,4 @@ export function readCoverage(db: HistoryDatabase, query: CoverageQuery) {
     recoveryGap: recovery,
     truncated,
   };
-}
+};

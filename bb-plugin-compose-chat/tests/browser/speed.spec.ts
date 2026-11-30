@@ -137,11 +137,11 @@ test("Electric motion stays bounded, stops on switch, hide and reduced motion", 
     (window as unknown as { speedProbe: typeof state }).speedProbe = state;
     const draw = WebGL2RenderingContext.prototype.drawArrays;
     const del = WebGL2RenderingContext.prototype.deleteProgram;
-    WebGL2RenderingContext.prototype.drawArrays = function (...args) {
+    WebGL2RenderingContext.prototype.drawArrays = function drawArrays(...args) {
       state.draws += 1;
       return draw.apply(this, args);
     };
-    WebGL2RenderingContext.prototype.deleteProgram = function (...args) {
+    WebGL2RenderingContext.prototype.deleteProgram = function deleteProgram(...args) {
       state.deleted += 1;
       return del.apply(this, args);
     };

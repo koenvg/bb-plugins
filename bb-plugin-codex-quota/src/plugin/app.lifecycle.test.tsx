@@ -16,7 +16,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
-function options() {
+const options = function options() {
   const read = vi.fn(async () => ({
     state: "fresh" as const,
     reason: "ok" as const,
@@ -38,7 +38,7 @@ function options() {
       read,
     },
   };
-}
+};
 
 describe("app-wide quota ownership", () => {
   it("releases timers and exact focus/visibility callbacks during effect replay and reload", async () => {

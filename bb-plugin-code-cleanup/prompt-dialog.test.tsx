@@ -15,7 +15,7 @@ afterEach(() => {
 });
 const source = `  # Saved\n\nLiteral \${HOME}\n`;
 const factory = "# Factory\nRecord cleanup through BB Tasks.\n";
-function state(projectId: string, prompt: string | null = source): ProjectState {
+const state = function state(projectId: string, prompt: string | null = source): ProjectState {
   return {
     effectivePrompt: prompt ?? factory,
     enableByDefault: true,
@@ -24,8 +24,8 @@ function state(projectId: string, prompt: string | null = source): ProjectState 
     projectId,
     prompt,
   };
-}
-function deferred<T>() {
+};
+const deferred = function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;
   const promise = new Promise<T>((ok, fail) => {
@@ -33,8 +33,10 @@ function deferred<T>() {
     reject = fail;
   });
   return { promise, reject, resolve };
-}
-async function mount(overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {}) {
+};
+const mount = async function mount(
+  overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {},
+) {
   const states = new Map([
     ["proj_a", state("proj_a")],
     ["proj_b", state("proj_b", null)],
@@ -81,12 +83,12 @@ async function mount(overrides: Partial<PluginRpcTestHandlers<SettingsContract>>
     view,
     writes: () => view.inspection.rpcCalls.filter((c) => c.method.startsWith("set")),
   };
-}
-async function open(trigger: HTMLElement) {
+};
+const open = async function open(trigger: HTMLElement) {
   await userEvent.click(trigger);
   return await screen.findByRole("dialog", { name: /Cleanup guidance for/ });
-}
-async function edit(text: string) {
+};
+const edit = async function edit(text: string) {
   const editor = await screen.findByRole("textbox", { name: "Cleanup guidance" });
   await userEvent.clear(editor);
   await userEvent.click(editor);
@@ -94,10 +96,10 @@ async function edit(text: string) {
     await userEvent.paste(text);
   }
   return editor as HTMLTextAreaElement;
-}
-function escape(dialog: HTMLElement) {
+};
+const escape = function escape(dialog: HTMLElement) {
   fireEvent(dialog, new Event("cancel", { bubbles: false, cancelable: true }));
-}
+};
 
 describe("project-bound native prompt dialog", () => {
   it("opens read-only from either row control without selector/inline editor, including disabled projects", async () => {

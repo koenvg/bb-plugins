@@ -6,7 +6,7 @@ import type { ThreadPlacement } from "./thread-placement";
 
 const files = [{ path: "a.ts" }, { path: "b.ts" }];
 
-function thread(id: string, fields: Partial<ReviewThread> = {}): ReviewThread {
+const thread = function thread(id: string, fields: Partial<ReviewThread> = {}): ReviewThread {
   return {
     comments: [],
     hasMoreComments: false,
@@ -19,9 +19,9 @@ function thread(id: string, fields: Partial<ReviewThread> = {}): ReviewThread {
     side: "RIGHT",
     ...fields,
   };
-}
+};
 
-function placed(
+const placed = function placed(
   id: string,
   path: string,
   lineNumber: number,
@@ -29,9 +29,9 @@ function placed(
   fields: Partial<ReviewThread> = {},
 ): ThreadPlacement["placed"][number] {
   return { lineNumber, side, thread: thread(id, { path, ...fields }) };
-}
+};
 
-function draft(
+const draft = function draft(
   id: string,
   path: string,
   line: number,
@@ -48,7 +48,7 @@ function draft(
     startLine: null,
     updatedAt: 0,
   };
-}
+};
 
 const none = { outdated: [], placed: [] } satisfies ThreadPlacement;
 const noIds: ReadonlySet<string> = new Set();

@@ -1,11 +1,11 @@
 import { ANNOTATOR_GLOBAL, installAnnotator } from "./annotator";
 import type { AnnotatorApi } from "./annotator";
 
-export function annotatorInstallScript(): string {
+export const annotatorInstallScript = function annotatorInstallScript(): string {
   return `((${installAnnotator.toString()})(window, (message) => bb.postMessage(message)), true)`;
-}
+};
 
-export function annotatorCallScript<M extends keyof AnnotatorApi>(
+export const annotatorCallScript = function annotatorCallScript<M extends keyof AnnotatorApi>(
   method: M,
   ...args: Parameters<AnnotatorApi[M]>
 ): string {
@@ -16,4 +16,4 @@ export function annotatorCallScript<M extends keyof AnnotatorApi>(
     await api.${method}(${encoded});
     return true;
   })()`;
-}
+};

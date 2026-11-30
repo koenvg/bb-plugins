@@ -23,13 +23,15 @@ interface ConfirmedUsage {
   record: UsageRecord;
   accepted: boolean;
 }
-export function initializeWriterObservation(db: HistoryDatabase) {
+export const initializeWriterObservation = function initializeWriterObservation(
+  db: HistoryDatabase,
+) {
   db.exec(`CREATE TABLE IF NOT EXISTS history_writer_observation (id INTEGER PRIMARY KEY CHECK(id=1), observed INTEGER NOT NULL);
     CREATE TRIGGER IF NOT EXISTS history_live_writer AFTER INSERT ON usage_events WHEN json_extract(new.payload,'$.provenance')='observed' BEGIN UPDATE history_writer_observation SET observed=1 WHERE id=1; END;`);
   db.prepare(
     "INSERT OR IGNORE INTO history_writer_observation SELECT 1,CASE WHEN observed_events>0 THEN 1 ELSE 0 END FROM history_counters WHERE id=1",
   ).run();
-}
+};
 interface Binding {
   session_id: string;
   entry_id: string;
@@ -40,7 +42,11 @@ interface Owner {
   conflicted: number;
 }
 
-export function initializeHistory(db: HistoryDatabase, firstObservedAt: string, collector = true) {
+export const initializeHistory = function initializeHistory(
+  db: HistoryDatabase,
+  firstObservedAt: string,
+  collector = true,
+) {
   const version = (db.prepare("PRAGMA user_version").get() as { user_version: number })
     .user_version;
   if (
@@ -75,17 +81,21 @@ export function initializeHistory(db: HistoryDatabase, firstObservedAt: string, 
     initializeUsageMetadata(db);
     db.exec(`PRAGMA user_version = ${HISTORY_VERSION}`);
   });
-}
-export function recordPause(db: HistoryDatabase, now: string) {
+};
+export const recordPause = function recordPause(db: HistoryDatabase, now: string) {
   db.transaction(() => {
     db.prepare("INSERT INTO collector_pauses(started) VALUES (?)").run(now);
     db.prepare("UPDATE history_counters SET pause_count=pause_count+1 WHERE id=1").run();
   });
-}
-function eventRow(db: HistoryDatabase, id: string): EventRow | undefined {
+};
+const eventRow = function eventRow(db: HistoryDatabase, id: string): EventRow | undefined {
   return db.prepare("SELECT * FROM usage_compact WHERE event_id=?").get(id) as EventRow | undefined;
-}
-function adjustWorkspace(db: HistoryDatabase, row: EventRow, direction: number) {
+};
+const adjustWorkspace = function adjustWorkspace(
+  db: HistoryDatabase,
+  row: EventRow,
+  direction: number,
+) {
   db.prepare(`INSERT INTO workspace_totals VALUES (?,?,?) ON CONFLICT(workspace) DO UPDATE SET
     total_tokens=total_tokens+excluded.total_tokens, events=events+excluded.events`).run(
     row.workspace,
@@ -101,8 +111,8 @@ function adjustWorkspace(db: HistoryDatabase, row: EventRow, direction: number) 
   if (total.events === 0) {
     db.prepare("DELETE FROM workspace_totals WHERE workspace=?").run(row.workspace);
   }
-}
-function exclude(db: HistoryDatabase, id: string) {
+};
+const exclude = function exclude(db: HistoryDatabase, id: string) {
   const row = eventRow(db, id);
   if (!row?.accepted) {
     return;
@@ -110,16 +120,19 @@ function exclude(db: HistoryDatabase, id: string) {
   adjustWorkspace(db, row, -1);
   db.prepare("UPDATE usage_events SET accepted=0 WHERE event_id=?").run(id);
   db.prepare("UPDATE usage_compact SET accepted=0 WHERE event_id=?").run(id);
-}
-function quarantine(db: HistoryDatabase, id: string) {
+};
+const quarantine = function quarantine(db: HistoryDatabase, id: string) {
   db.prepare("INSERT OR IGNORE INTO usage_conflicts VALUES (?)").run(id);
   exclude(db, id);
-}
+};
 // Import omissions can reserve a stable excluded identity without storing any source payload.
-export function excludeCompactIdentity(db: HistoryDatabase, eventId: string) {
+export const excludeCompactIdentity = function excludeCompactIdentity(
+  db: HistoryDatabase,
+  eventId: string,
+) {
   quarantine(db, eventId);
-}
-function conflictOwner(db: HistoryDatabase, binding: Binding, owner: Owner) {
+};
+const conflictOwner = function conflictOwner(db: HistoryDatabase, binding: Binding, owner: Owner) {
   if (!owner.conflicted) {
     db.prepare("UPDATE usage_entry_owners SET conflicted=1 WHERE session_id=? AND entry_id=?").run(
       binding.session_id,
@@ -130,12 +143,16 @@ function conflictOwner(db: HistoryDatabase, binding: Binding, owner: Owner) {
     ).run();
   }
   quarantine(db, owner.event_id);
-}
+};
 // Claims and optional file-key availability do not establish usage ownership or values.
-function invalid(db: HistoryDatabase) {
+const invalid = function invalid(db: HistoryDatabase) {
   db.prepare("UPDATE history_counters SET invalid_records=invalid_records+1 WHERE id=1").run();
-}
-function resolveBinding(db: HistoryDatabase, row: EventRow, binding: Binding) {
+};
+const resolveBinding = function resolveBinding(
+  db: HistoryDatabase,
+  row: EventRow,
+  binding: Binding,
+) {
   if (binding.session_id !== row.session_id) {
     invalid(db);
     quarantine(db, row.event_id);
@@ -176,9 +193,12 @@ function resolveBinding(db: HistoryDatabase, row: EventRow, binding: Binding) {
   if (!sameUsageEvidence(owner.evidence, row.evidence)) {
     conflictOwner(db, binding, owner);
   }
-}
+};
 /** Called only inside the source/progress transaction. No report-time replay decisions. */
-export function projectCompactRecord(db: HistoryDatabase, record: CompactRecord) {
+export const projectCompactRecord = function projectCompactRecord(
+  db: HistoryDatabase,
+  record: CompactRecord,
+) {
   if ("workspace" in record) {
     if (record.provenance === "observed") {
       db.prepare("UPDATE history_writer_observation SET observed=1 WHERE id=1").run();
@@ -284,9 +304,9 @@ export function projectCompactRecord(db: HistoryDatabase, record: CompactRecord)
       resolveBinding(db, row, binding);
     }
   }
-}
+};
 /** Resolve an attempted confirmed event to its immutable first owner, including exclusion state. */
-function confirmedUsage(
+const confirmedUsage = function confirmedUsage(
   db: HistoryDatabase,
   eventId: string,
   record: UsageRecord,
@@ -319,21 +339,21 @@ function confirmedUsage(
     record: original,
     accepted: !!row.accepted && !!row.confirmed && !row.conflicted,
   };
-}
+};
 /** Caller must first verify the confined parent and shared entry chain. Claims do not prove ancestry. */
-export function confirmedReplay(
+export const confirmedReplay = function confirmedReplay(
   db: HistoryDatabase,
   eventId: string,
   record: UsageRecord,
 ): ConfirmedUsage | null {
   const owner = confirmedUsage(db, eventId, record);
   return owner?.accepted ? owner : null;
-}
+};
 type ImportAdmission =
   | { kind: "unresolved-overlap" }
   | { kind: "usage"; owner: ConfirmedUsage | null };
 /** Retained unconfirmed captures cannot be matched by scalar equality or file identity. */
-export function admitImportedUsage(
+export const admitImportedUsage = function admitImportedUsage(
   db: HistoryDatabase,
   record: UsageRecord,
   entryId: string,
@@ -355,17 +375,17 @@ export function admitImportedUsage(
     entryId,
   });
   return { kind: "usage", owner: confirmedUsage(db, record.eventId, record) };
-}
+};
 /** Import may add confirmation evidence, but never replaces immutable first ownership. */
-export function projectImportedUsage(
+export const projectImportedUsage = function projectImportedUsage(
   db: HistoryDatabase,
   record: UsageRecord,
   entryId: string,
 ): ConfirmedUsage | null {
   const result = admitImportedUsage(db, record, entryId);
   return result.kind === "usage" ? result.owner : null;
-}
-export function historyObserved(db: HistoryDatabase) {
+};
+export const historyObserved = function historyObserved(db: HistoryDatabase) {
   return (
     (
       db.prepare("SELECT observed FROM history_writer_observation WHERE id=1").get() as {
@@ -373,8 +393,8 @@ export function historyObserved(db: HistoryDatabase) {
       }
     ).observed === 1
   );
-}
-export function collectionView(
+};
+export const collectionView = function collectionView(
   db: HistoryDatabase,
   enabled: boolean,
   backlog: boolean,
@@ -407,4 +427,4 @@ export function collectionView(
     workspaces: rows.slice(0, 50).map((row) => ({ ...row })),
     truncated: rows.length > 50,
   };
-}
+};

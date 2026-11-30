@@ -151,25 +151,27 @@ export interface PrReading {
   pullRequestId: string;
 }
 
-function contextsOf(page: OverviewPage) {
+const contextsOf = function contextsOf(page: OverviewPage) {
   const [head] = page.data.repository.pullRequest.commits.nodes;
   return head?.commit.statusCheckRollup?.contexts ?? null;
-}
+};
 
-function nextContextsCursor(page: OverviewPage): string | null {
+const nextContextsCursor = function nextContextsCursor(page: OverviewPage): string | null {
   const contexts = contextsOf(page);
   if (contexts === null || !contexts.pageInfo.hasNextPage) {
     return null;
   }
   return contexts.pageInfo.endCursor;
-}
+};
 
 export interface GitHubReader {
   fetchOverviewPage: (after: string | null) => Promise<unknown>;
   fetchCheckRunDetails: (ids: string[]) => Promise<unknown>;
 }
 
-async function readOverviewPages(fetchOverviewPage: GitHubReader["fetchOverviewPage"]): Promise<{
+const readOverviewPages = async function readOverviewPages(
+  fetchOverviewPage: GitHubReader["fetchOverviewPage"],
+): Promise<{
   pages: [OverviewPage, ...OverviewPage[]];
   reviewState: ReviewState;
   mergeSettings: MergeSettings;
@@ -179,19 +181,19 @@ async function readOverviewPages(fetchOverviewPage: GitHubReader["fetchOverviewP
   const { pullRequest: reviewState, ...mergeSettings } =
     firstPageSchema.parse(firstResponse).data.repository;
   const pages: [OverviewPage, ...OverviewPage[]] = [first];
-  async function collectContexts(after: string | null): Promise<void> {
+  const collectContexts = async function collectContexts(after: string | null): Promise<void> {
     if (after === null || pages.length >= MAX_CONTEXT_PAGES) {
       return;
     }
     const page = overviewPageSchema.parse(await fetchOverviewPage(after));
     pages.push(page);
     await collectContexts(nextContextsCursor(page));
-  }
+  };
   await collectContexts(nextContextsCursor(first));
   return { mergeSettings, pages, reviewState };
-}
+};
 
-async function readFailureAnnotations(
+const readFailureAnnotations = async function readFailureAnnotations(
   fetchCheckRunDetails: GitHubReader["fetchCheckRunDetails"],
   ids: string[],
 ): Promise<Map<string, Annotation[]>> {
@@ -199,9 +201,9 @@ async function readFailureAnnotations(
     return new Map();
   }
   return parseFailureAnnotations(await fetchCheckRunDetails(ids));
-}
+};
 
-function prHeader(page: OverviewPage, reviewState: ReviewState): PrInsight["pr"] {
+const prHeader = function prHeader(page: OverviewPage, reviewState: ReviewState): PrInsight["pr"] {
   const pr = page.data.repository.pullRequest;
   const state = pr.isDraft && pr.state === "OPEN" ? "draft" : PR_STATE[pr.state];
   return {
@@ -221,9 +223,9 @@ function prHeader(page: OverviewPage, reviewState: ReviewState): PrInsight["pr"]
     title: pr.title,
     url: pr.url,
   };
-}
+};
 
-function blockers(
+const blockers = function blockers(
   reviewState: ReviewState,
   prState: PrInsight["pr"]["state"],
   checks: readonly Check[],
@@ -239,9 +241,17 @@ function blockers(
     unresolvedThreads: reviewState.reviewThreads.nodes.filter((thread) => !thread.isResolved)
       .length,
   });
-}
+};
 
-function mergeAction(
+const allowedMethods = function allowedMethods(settings: MergeSettings) {
+  return {
+    MERGE: settings.mergeCommitAllowed,
+    REBASE: settings.rebaseMergeAllowed,
+    SQUASH: settings.squashMergeAllowed,
+  };
+};
+
+const mergeAction = function mergeAction(
   reviewState: ReviewState,
   settings: MergeSettings,
   prState: PrInsight["pr"]["state"],
@@ -256,17 +266,9 @@ function mergeAction(
     isMergeQueueEnabled: reviewState.isMergeQueueEnabled,
     prState,
   });
-}
+};
 
-function allowedMethods(settings: MergeSettings) {
-  return {
-    MERGE: settings.mergeCommitAllowed,
-    REBASE: settings.rebaseMergeAllowed,
-    SQUASH: settings.squashMergeAllowed,
-  };
-}
-
-function autoMergeAction(
+const autoMergeAction = function autoMergeAction(
   reviewState: ReviewState,
   settings: MergeSettings,
   prState: PrInsight["pr"]["state"],
@@ -281,9 +283,9 @@ function autoMergeAction(
     isMergeQueueEnabled: reviewState.isMergeQueueEnabled,
     prState,
   });
-}
+};
 
-export async function collectInsight(
+export const collectInsight = async function collectInsight(
   github: GitHubReader,
   now: number = Date.now(),
 ): Promise<PrReading> {
@@ -321,4 +323,4 @@ export async function collectInsight(
     },
     pullRequestId: reviewState.id,
   };
-}
+};

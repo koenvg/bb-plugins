@@ -19,6 +19,14 @@ const previousCodexHome = process.env.CODEX_HOME;
 const RealDate = globalThis.Date;
 const occurredAt = "2026-10-01T00:00:00.000Z";
 const fixtureNow = RealDate.parse(occurredAt);
+const batch = (generation, rows, offset = 0, total = rows.length) => ({
+  generation,
+  hostId: "host_synthetic",
+  offset,
+  rows,
+  total,
+});
+
 try {
   globalThis.Date = class extends RealDate {
     constructor(...args) {
@@ -94,13 +102,6 @@ try {
     },
     { providerIdentity: null, state: "available", threadId: "thr_b", title: "Shared path thread" },
   ];
-  const batch = (generation, rows, offset = 0, total = rows.length) => ({
-    generation,
-    hostId: "host_synthetic",
-    offset,
-    rows,
-    total,
-  });
   let view = await bundled.default.handlers.historyReadiness(
     { identities: batch(1, rows.slice(0, 1), 0, 3) },
     context,

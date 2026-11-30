@@ -203,7 +203,7 @@ export class QuotaSelectionStore {
     }, delay);
   }
 
-  private resetSchedule(owner: RefreshOwner): void {
+  private static resetSchedule(owner: RefreshOwner): void {
     if (owner.timer !== null) {
       clearTimeout(owner.timer);
     }
@@ -243,7 +243,7 @@ export class QuotaSelectionStore {
           this.revision += 1;
           this.reading = null;
           if (this.owner) {
-            this.resetSchedule(this.owner);
+            QuotaSelectionStore.resetSchedule(this.owner);
           }
           this.publish({
             selection,
@@ -290,7 +290,7 @@ export class QuotaSelectionStore {
     this.selecting = revision;
     this.connecting = null;
     if (this.owner) {
-      this.resetSchedule(this.owner);
+      QuotaSelectionStore.resetSchedule(this.owner);
     }
     this.reading = null;
     // Other selected-host views must invalidate at switch start, not after quota/auth completes.

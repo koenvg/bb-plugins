@@ -2,9 +2,9 @@ const marker = "data-compose-chat";
 const active = "active";
 
 /** Own activation and visibility markers. BB owns stylesheets and chat DOM. */
-export function mountStyles({ signal }: { signal: AbortSignal }): () => void {
+export const mountStyles = function mountStyles({ signal }: { signal: AbortSignal }): () => void {
   if (signal.aborted) {
-    return () => {};
+    return () => undefined;
   }
   const root = document.documentElement;
   const previous = root.getAttribute(marker);
@@ -45,4 +45,4 @@ export function mountStyles({ signal }: { signal: AbortSignal }): () => void {
   };
   signal.addEventListener("abort", dispose, { once: true });
   return dispose;
-}
+};

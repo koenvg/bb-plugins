@@ -4,7 +4,7 @@ import { drawAnnotation, OUTLINE_DARK, OUTLINE_LIGHT } from "../lib/render";
 import type { DrawingContext } from "../lib/render";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
-function fakeContext() {
+const fakeContext = function fakeContext() {
   const calls: { op: string; args: unknown[]; style?: unknown; lineWidth?: number }[] = [];
   const ctx = {
     drawImage: (...args: unknown[]) => calls.push({ args, op: "drawImage" }),
@@ -20,7 +20,7 @@ function fakeContext() {
     textBaseline: "alphabetic" as CanvasTextBaseline,
   };
   return { calls, ctx: ctx as unknown as DrawingContext };
-}
+};
 
 const image = {} as CanvasImageSource;
 const viewport = { height: 900, width: 1440 };

@@ -16,10 +16,10 @@ export const PromptContent = ({
   const [mode, setMode] = useState<"edit" | "preview">("edit");
   const editTab = useRef<HTMLButtonElement>(null);
   const previewTab = useRef<HTMLButtonElement>(null);
-  function changeTab(next: "edit" | "preview") {
+  const changeTab = function changeTab(next: "edit" | "preview") {
     setMode(next);
     (next === "edit" ? editTab : previewTab).current?.focus();
-  }
+  };
   return (
     <div className="cleanup-editor">
       <label htmlFor="cleanup-prompt">Cleanup guidance</label>

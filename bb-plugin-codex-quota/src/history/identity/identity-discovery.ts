@@ -53,11 +53,18 @@ const initial = (generation: number, evidenceAll = true): State => ({
   catalog: emptyCatalogCursor(),
 });
 const PAGE = 50;
-export function createIdentityDiscovery(sdk: Sdk, database: () => HistoryDatabase, now = Date.now) {
+const save = (database: HistoryDatabase, state: State) =>
+  database.prepare("UPDATE discovery_state SET value=? WHERE id=1").run(JSON.stringify(state));
+
+export const createIdentityDiscovery = function createIdentityDiscovery(
+  sdk: Sdk,
+  database: () => HistoryDatabase,
+  now = Date.now,
+) {
   let queue = Promise.resolve<unknown>(null);
   const deliveryIds = new WeakMap<IdentityBatch, number>();
   const progress = new WeakMap<IdentityBatch, string>();
-  function db() {
+  const db = function db() {
     const value = database();
     value.exec(`CREATE TABLE IF NOT EXISTS discovery_state (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS discovery_environments (generation INTEGER NOT NULL, environment_id TEXT NOT NULL, host_id TEXT NOT NULL, PRIMARY KEY(generation,environment_id));
@@ -78,10 +85,12 @@ export function createIdentityDiscovery(sdk: Sdk, database: () => HistoryDatabas
       .prepare("INSERT OR IGNORE INTO discovery_state VALUES (1,?)")
       .run(JSON.stringify(initial(1)));
     return value;
-  }
-  const save = (database: HistoryDatabase, state: State) =>
-    database.prepare("UPDATE discovery_state SET value=? WHERE id=1").run(JSON.stringify(state));
-  async function advance(database: HistoryDatabase, state: State, signal: AbortSignal) {
+  };
+  const advance = async function advance(
+    database: HistoryDatabase,
+    state: State,
+    signal: AbortSignal,
+  ) {
     signal.throwIfAborted();
     if (state.phase === "environments") {
       const page = await sdk.environments.list({ limit: PAGE, offset: state.offset, signal });
@@ -467,8 +476,8 @@ export function createIdentityDiscovery(sdk: Sdk, database: () => HistoryDatabas
         save(database, state);
       });
     }
-  }
-  async function next(
+  };
+  const next = async function next(
     hostId: string,
     signal: AbortSignal,
     refresh: boolean,
@@ -567,7 +576,7 @@ export function createIdentityDiscovery(sdk: Sdk, database: () => HistoryDatabas
         .digest("hex"),
     );
     return batch;
-  }
+  };
   return {
     next(hostId: string, signal: AbortSignal, refresh = true) {
       const result = queue.then(() => next(hostId, signal, refresh));
@@ -599,4 +608,4 @@ export function createIdentityDiscovery(sdk: Sdk, database: () => HistoryDatabas
         .run(batch.generation, batch.hostId);
     },
   };
-}
+};

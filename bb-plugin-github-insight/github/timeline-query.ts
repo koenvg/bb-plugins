@@ -53,7 +53,7 @@ query ($owner: String!, $repo: String!, $number: Int!, $before: String) {
 }
 `;
 
-export function timelinePageArgs(request: TimelinePageRequest): string[] {
+export const timelinePageArgs = function timelinePageArgs(request: TimelinePageRequest): string[] {
   const args = [
     "api",
     "graphql",
@@ -70,4 +70,4 @@ export function timelinePageArgs(request: TimelinePageRequest): string[] {
     args.push("-f", `before=${request.before}`);
   }
   return args;
-}
+};

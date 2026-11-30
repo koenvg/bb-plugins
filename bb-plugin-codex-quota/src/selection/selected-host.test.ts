@@ -54,13 +54,13 @@ const feeds = [
   },
 ] as const;
 
-function deferred<T>() {
+const deferred = function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => {
     resolve = done;
   });
   return { promise, resolve };
-}
+};
 
 type Failure =
   | "no-selection"
@@ -68,7 +68,7 @@ type Failure =
   | "selection-changed"
   | "host-offline"
   | "unsupported";
-function unavailable(method: string, reason: Failure) {
+const unavailable = function unavailable(method: string, reason: Failure) {
   if (method === "read" || method === "activity") {
     return { state: "unavailable", reason, snapshot: null };
   }
@@ -85,9 +85,9 @@ function unavailable(method: string, reason: Failure) {
     return { reason, configuration: null, generation: null };
   }
   return { state: "unavailable", reason };
-}
+};
 
-async function setup(result: unknown) {
+const setup = async function setup(result: unknown) {
   let call = async (): Promise<unknown> => result;
   const { bb, harness } = createFakePluginHost({
     pluginId: "codex-quota",
@@ -109,7 +109,7 @@ async function setup(result: unknown) {
       call = handler;
     },
   };
-}
+};
 
 // Test the public RPC boundary for every feed, not the guard's implementation.
 describe.each(feeds)("selected-host $method guards", ({ method, extra, result }) => {

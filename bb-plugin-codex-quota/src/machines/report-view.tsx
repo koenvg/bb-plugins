@@ -29,11 +29,11 @@ export const MachineReportPanel = ({ now, read, snapshot, prepare }: Props) => {
     return { timezone, start: timezone ? latestStart(now, timezone) : "1970-01-01" };
   });
   const { timezone, start } = range;
-  function selectStart(next: string) {
+  const selectStart = function selectStart(next: string) {
     if (next !== start) {
       setRange({ timezone, start: next });
     }
-  }
+  };
   const preparation = useReportPreparation(
     timezone ? allMachines : { hostId: null, generation: 0 },
     false,

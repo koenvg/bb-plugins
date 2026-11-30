@@ -89,9 +89,9 @@ export const maintenanceResultSchema = z.discriminatedUnion("kind", [
   unavailableSchema,
 ]);
 export type MaintenanceResult = z.infer<typeof maintenanceResultSchema>;
-export function maintenanceUnavailable(
+export const maintenanceUnavailable = function maintenanceUnavailable(
   reason: z.infer<typeof unavailableSchema>["reason"],
   hostWork: z.infer<typeof unavailableSchema>["hostWork"],
 ): z.infer<typeof unavailableSchema> {
   return { kind: "unavailable", reason, hostWork };
-}
+};

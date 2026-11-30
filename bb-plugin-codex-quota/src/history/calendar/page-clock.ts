@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 /** Visible-page wall time for report age and date labels. It does not use quota observations. */
-export function usePageClock() {
+export const usePageClock = function usePageClock() {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | undefined;
@@ -27,4 +27,4 @@ export function usePageClock() {
     };
   }, []);
   return now;
-}
+};

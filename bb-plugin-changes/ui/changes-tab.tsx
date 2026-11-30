@@ -32,11 +32,313 @@ import { usePendingReview } from "./use-pending-review";
 import { useViewed } from "./use-viewed";
 import type { Viewed } from "./use-viewed";
 
-export const ChangesTab = ({ threadId }: { threadId: string }) => {
-  return <ChangesTabContent key={threadId} threadId={threadId} />;
+const LoadError = ({
+  message,
+  retry,
+  busy,
+}: {
+  message: string;
+  retry: () => void;
+  busy: boolean;
+}) => {
+  return (
+    <div
+      role="alert"
+      className="m-3 flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm"
+    >
+      <span className="min-w-0 break-words text-destructive">{message}</span>
+      <button
+        type="button"
+        className={cn(SECONDARY_BUTTON, "ml-auto")}
+        onClick={retry}
+        disabled={busy}
+      >
+        Retry
+      </button>
+    </div>
+  );
+};
+
+const Notice = ({ children }: { children: ReactNode }) => {
+  return (
+    <output className="block m-3 rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+      {children}
+    </output>
+  );
+};
+
+const DiffSummary = ({
+  files,
+  viewed,
+}: {
+  files: readonly ChangedFile[];
+  viewed: { viewed: number; markable: number } | null;
+}) => {
+  const additions = files.reduce((sum, file) => sum + file.additions, 0);
+  const deletions = files.reduce((sum, file) => sum + file.deletions, 0);
+  return (
+    <span
+      data-testid="diff-summary"
+      className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground tabular-nums"
+    >
+      {files.length} {files.length === 1 ? "file" : "files"}
+      <DiffStat additions={additions} deletions={deletions} />
+      {viewed !== null && viewed.markable > 0 && (
+        <span>
+          {viewed.viewed}/{viewed.markable} viewed
+        </span>
+      )}
+    </span>
+  );
+};
+
+const VIEWS = [
+  { icon: "ListView", label: "Unified view", view: "unified" },
+  { icon: "Columns2", label: "Split view", view: "split" },
+] as const;
+
+const ViewToggle = ({ view, onChange }: { view: DiffView; onChange: (view: DiffView) => void }) => {
+  return (
+    <fieldset
+      aria-label="Diff view"
+      className="flex items-center gap-0.5 rounded-md border border-border p-0.5"
+    >
+      {VIEWS.map((option) => (
+        <button
+          key={option.view}
+          type="button"
+          aria-label={option.label}
+          title={option.label}
+          aria-pressed={view === option.view}
+          className={cn(
+            "inline-flex size-6 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+            view === option.view && "bg-muted text-foreground",
+          )}
+          onClick={() => onChange(option.view)}
+        >
+          <Icon name={option.icon} className="size-3.5" />
+        </button>
+      ))}
+    </fieldset>
+  );
 };
 
 const ALL_CHANGES: DiffTarget = { kind: "all" };
+
+const parseTarget = function parseTarget(value: string): DiffTarget {
+  if (value.startsWith("commit:")) {
+    return { kind: "commit", sha: value.slice("commit:".length) };
+  }
+  if (value === "uncommitted") {
+    return { kind: "uncommitted" };
+  }
+  if (value === "branch_committed") {
+    return { kind: "branch_committed" };
+  }
+  return ALL_CHANGES;
+};
+
+const STATIC_TARGETS = [
+  { label: "All changes", value: "all" },
+  { label: "Uncommitted", value: "uncommitted" },
+  { label: "Committed on branch", value: "branch_committed" },
+] as const;
+
+const TargetPicker = ({
+  target,
+  commits,
+  onChange,
+}: {
+  target: DiffTarget;
+  commits: readonly BranchCommit[];
+  onChange: (target: DiffTarget) => void;
+}) => {
+  const selectedCommitMissing =
+    target.kind === "commit" && !commits.some((commit) => commit.sha === target.sha);
+  return (
+    <select
+      aria-label="Diff target"
+      className="h-7 rounded-md border border-border bg-background px-2 text-xs"
+      value={target.kind === "commit" ? targetKey(target) : target.kind}
+      onChange={(event) => onChange(parseTarget(event.target.value))}
+    >
+      {STATIC_TARGETS.map(({ value, label }) => (
+        <option key={value} value={value}>
+          {label}
+        </option>
+      ))}
+      {selectedCommitMissing && <option value={targetKey(target)}>{target.sha.slice(0, 7)}</option>}
+      {commits.map((commit) => (
+        <option key={commit.sha} value={`commit:${commit.sha}`}>
+          {commit.shortSha} {commit.subject}
+        </option>
+      ))}
+    </select>
+  );
+};
+
+const useSendFeedback = function useSendFeedback(threadId: string) {
+  const rpc = useRpc<typeof rpcContract>();
+  const [dialog, setDialog] = useState<FeedbackDialog | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+
+  const open = function open(comments: readonly PendingComment[]) {
+    const snapshot = sortComments(comments);
+    setStatus(null);
+    setDialog({
+      comments: snapshot,
+      error: null,
+      prompt: buildReviewPrompt(snapshot),
+      sending: false,
+    });
+  };
+
+  const send = async function send(text: string) {
+    if (dialog === null) {
+      return;
+    }
+    const { comments } = dialog;
+    setDialog({ ...dialog, error: null, sending: true });
+    const result = await rpc
+      .call("sendFeedback", { text, threadId })
+      .catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }));
+    if (result.kind === "error") {
+      setDialog((current) => current && { ...current, error: result.message, sending: false });
+      return;
+    }
+    pendingReviews.removeComments(
+      threadId,
+      comments.map((comment) => comment.id),
+    );
+    setDialog(null);
+    setStatus(result.delivery === "queued" ? "Queued until the agent is idle" : "Sent to agent");
+  };
+
+  return {
+    close: () => setDialog(null),
+    dialog,
+    open,
+    send: (text: string) => void send(text),
+    status,
+  };
+};
+
+const fileLines = function fileLines(file: ChangedFile, state: PatchState): FileLines {
+  if (!canMark(file)) {
+    return "absent";
+  }
+  if (state.kind === "loaded") {
+    return diffLines(state.patch);
+  }
+  return state.kind === "loading" ? "pending" : "absent";
+};
+
+const byPath = function byPath(a: ChangedFile, b: ChangedFile): number {
+  return compareFilePaths(a.path, b.path);
+};
+
+const countByPath = function countByPath(
+  comments: readonly PendingComment[],
+): ReadonlyMap<string, number> {
+  const counts = new Map<string, number>();
+  for (const { path } of comments) {
+    counts.set(path, (counts.get(path) ?? 0) + 1);
+  }
+  return counts;
+};
+
+const NO_FORMS: readonly OpenForm[] = [];
+
+const NONE: readonly PendingComment[] = [];
+
+const FileList = ({
+  threadId,
+  changes,
+  imagesActive,
+  imageGeneration,
+  patches,
+  viewed,
+  comments,
+  openForms,
+  view,
+}: FileListProps) => {
+  const linesByPath = useMemo(
+    () =>
+      new Map(
+        changes.files.map((file) => [file.path, fileLines(file, patches.stateOf(file.path))]),
+      ),
+    [changes.files, patches],
+  );
+  const linesOf = useCallback(
+    (path: string): FileLines => linesByPath.get(path) ?? "absent",
+    [linesByPath],
+  );
+  const placedComments = useMemo(
+    () => placeByAnchor(comments, (comment) => comment, linesOf),
+    [comments, linesOf],
+  );
+  const placedForms = useMemo(
+    () => placeByAnchor(openForms.values(), (form) => form.anchor, linesOf),
+    [openForms, linesOf],
+  );
+
+  useEffect(() => {
+    for (const comment of comments) {
+      if (linesByPath.has(comment.path)) {
+        patches.load(comment.path);
+      }
+    }
+    for (const { anchor } of openForms.values()) {
+      if (linesByPath.has(anchor.path)) {
+        patches.load(anchor.path);
+      }
+    }
+  }, [comments, openForms, linesByPath, patches]);
+
+  if (
+    changes.files.length === 0 &&
+    placedComments.notInDiff.length === 0 &&
+    placedForms.notInDiff.length === 0
+  ) {
+    return <Notice>No changes</Notice>;
+  }
+  return (
+    <>
+      <NotInDiff
+        threadId={threadId}
+        comments={placedComments.notInDiff}
+        forms={placedForms.notInDiff}
+      />
+      {changes.files.map((file) => {
+        const lines = linesByPath.get(file.path);
+        return (
+          <FileSection
+            key={file.path}
+            threadId={threadId}
+            environmentId={changes.environmentId}
+            imageBasis={changes.imageBasis}
+            imagesActive={imagesActive}
+            imageGeneration={imageGeneration}
+            contextCurrent={patches.currentPatch(file.path) !== null}
+            file={file}
+            patch={patches.stateOf(file.path)}
+            lines={lines === undefined || typeof lines === "string" ? null : lines}
+            loadPatch={patches.load}
+            comments={placedComments.byPath.get(file.path) ?? NONE}
+            openForms={placedForms.byPath.get(file.path) ?? NO_FORMS}
+            view={view}
+            viewed={viewed.of(file.path)}
+          />
+        );
+      })}
+    </>
+  );
+};
+
+const ICON_BUTTON =
+  "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50";
+
+const NO_FILES: readonly ChangedFile[] = [];
 
 const ChangesTabContent = ({ threadId }: { threadId: string }) => {
   const destination = useChangesDestination(threadId);
@@ -193,6 +495,10 @@ const ChangesTabContent = ({ threadId }: { threadId: string }) => {
   );
 };
 
+export const ChangesTab = ({ threadId }: { threadId: string }) => {
+  return <ChangesTabContent key={threadId} threadId={threadId} />;
+};
+
 interface FileListProps {
   threadId: string;
   changes: LoadedChanges;
@@ -205,311 +511,9 @@ interface FileListProps {
   view: DiffView;
 }
 
-const FileList = ({
-  threadId,
-  changes,
-  imagesActive,
-  imageGeneration,
-  patches,
-  viewed,
-  comments,
-  openForms,
-  view,
-}: FileListProps) => {
-  const linesByPath = useMemo(
-    () =>
-      new Map(
-        changes.files.map((file) => [file.path, fileLines(file, patches.stateOf(file.path))]),
-      ),
-    [changes.files, patches],
-  );
-  const linesOf = useCallback(
-    (path: string): FileLines => linesByPath.get(path) ?? "absent",
-    [linesByPath],
-  );
-  const placedComments = useMemo(
-    () => placeByAnchor(comments, (comment) => comment, linesOf),
-    [comments, linesOf],
-  );
-  const placedForms = useMemo(
-    () => placeByAnchor(openForms.values(), (form) => form.anchor, linesOf),
-    [openForms, linesOf],
-  );
-
-  useEffect(() => {
-    for (const comment of comments) {
-      if (linesByPath.has(comment.path)) {
-        patches.load(comment.path);
-      }
-    }
-    for (const { anchor } of openForms.values()) {
-      if (linesByPath.has(anchor.path)) {
-        patches.load(anchor.path);
-      }
-    }
-  }, [comments, openForms, linesByPath, patches]);
-
-  if (
-    changes.files.length === 0 &&
-    placedComments.notInDiff.length === 0 &&
-    placedForms.notInDiff.length === 0
-  ) {
-    return <Notice>No changes</Notice>;
-  }
-  return (
-    <>
-      <NotInDiff
-        threadId={threadId}
-        comments={placedComments.notInDiff}
-        forms={placedForms.notInDiff}
-      />
-      {changes.files.map((file) => {
-        const lines = linesByPath.get(file.path);
-        return (
-          <FileSection
-            key={file.path}
-            threadId={threadId}
-            environmentId={changes.environmentId}
-            imageBasis={changes.imageBasis}
-            imagesActive={imagesActive}
-            imageGeneration={imageGeneration}
-            contextCurrent={patches.currentPatch(file.path) !== null}
-            file={file}
-            patch={patches.stateOf(file.path)}
-            lines={lines === undefined || typeof lines === "string" ? null : lines}
-            loadPatch={patches.load}
-            comments={placedComments.byPath.get(file.path) ?? NONE}
-            openForms={placedForms.byPath.get(file.path) ?? NO_FORMS}
-            view={view}
-            viewed={viewed.of(file.path)}
-          />
-        );
-      })}
-    </>
-  );
-};
-
-const NONE: readonly PendingComment[] = [];
-const NO_FORMS: readonly OpenForm[] = [];
-const NO_FILES: readonly ChangedFile[] = [];
-
-function countByPath(comments: readonly PendingComment[]): ReadonlyMap<string, number> {
-  const counts = new Map<string, number>();
-  for (const { path } of comments) {
-    counts.set(path, (counts.get(path) ?? 0) + 1);
-  }
-  return counts;
-}
-
-function byPath(a: ChangedFile, b: ChangedFile): number {
-  return compareFilePaths(a.path, b.path);
-}
-
-function fileLines(file: ChangedFile, state: PatchState): FileLines {
-  if (!canMark(file)) {
-    return "absent";
-  }
-  if (state.kind === "loaded") {
-    return diffLines(state.patch);
-  }
-  return state.kind === "loading" ? "pending" : "absent";
-}
-
 interface FeedbackDialog {
   comments: readonly PendingComment[];
   prompt: string;
   sending: boolean;
   error: string | null;
 }
-
-function useSendFeedback(threadId: string) {
-  const rpc = useRpc<typeof rpcContract>();
-  const [dialog, setDialog] = useState<FeedbackDialog | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
-
-  function open(comments: readonly PendingComment[]) {
-    const snapshot = sortComments(comments);
-    setStatus(null);
-    setDialog({
-      comments: snapshot,
-      error: null,
-      prompt: buildReviewPrompt(snapshot),
-      sending: false,
-    });
-  }
-
-  async function send(text: string) {
-    if (dialog === null) {
-      return;
-    }
-    const { comments } = dialog;
-    setDialog({ ...dialog, error: null, sending: true });
-    const result = await rpc
-      .call("sendFeedback", { text, threadId })
-      .catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }));
-    if (result.kind === "error") {
-      setDialog((current) => current && { ...current, error: result.message, sending: false });
-      return;
-    }
-    pendingReviews.removeComments(
-      threadId,
-      comments.map((comment) => comment.id),
-    );
-    setDialog(null);
-    setStatus(result.delivery === "queued" ? "Queued until the agent is idle" : "Sent to agent");
-  }
-
-  return {
-    close: () => setDialog(null),
-    dialog,
-    open,
-    send: (text: string) => void send(text),
-    status,
-  };
-}
-
-const STATIC_TARGETS = [
-  { label: "All changes", value: "all" },
-  { label: "Uncommitted", value: "uncommitted" },
-  { label: "Committed on branch", value: "branch_committed" },
-] as const;
-
-function parseTarget(value: string): DiffTarget {
-  if (value.startsWith("commit:")) {
-    return { kind: "commit", sha: value.slice("commit:".length) };
-  }
-  if (value === "uncommitted") {
-    return { kind: "uncommitted" };
-  }
-  if (value === "branch_committed") {
-    return { kind: "branch_committed" };
-  }
-  return ALL_CHANGES;
-}
-
-const TargetPicker = ({
-  target,
-  commits,
-  onChange,
-}: {
-  target: DiffTarget;
-  commits: readonly BranchCommit[];
-  onChange: (target: DiffTarget) => void;
-}) => {
-  const selectedCommitMissing =
-    target.kind === "commit" && !commits.some((commit) => commit.sha === target.sha);
-  return (
-    <select
-      aria-label="Diff target"
-      className="h-7 rounded-md border border-border bg-background px-2 text-xs"
-      value={target.kind === "commit" ? targetKey(target) : target.kind}
-      onChange={(event) => onChange(parseTarget(event.target.value))}
-    >
-      {STATIC_TARGETS.map(({ value, label }) => (
-        <option key={value} value={value}>
-          {label}
-        </option>
-      ))}
-      {selectedCommitMissing && <option value={targetKey(target)}>{target.sha.slice(0, 7)}</option>}
-      {commits.map((commit) => (
-        <option key={commit.sha} value={`commit:${commit.sha}`}>
-          {commit.shortSha} {commit.subject}
-        </option>
-      ))}
-    </select>
-  );
-};
-
-const ICON_BUTTON =
-  "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50";
-
-const VIEWS = [
-  { icon: "ListView", label: "Unified view", view: "unified" },
-  { icon: "Columns2", label: "Split view", view: "split" },
-] as const;
-
-const ViewToggle = ({ view, onChange }: { view: DiffView; onChange: (view: DiffView) => void }) => {
-  return (
-    <fieldset
-      aria-label="Diff view"
-      className="flex items-center gap-0.5 rounded-md border border-border p-0.5"
-    >
-      {VIEWS.map((option) => (
-        <button
-          key={option.view}
-          type="button"
-          aria-label={option.label}
-          title={option.label}
-          aria-pressed={view === option.view}
-          className={cn(
-            "inline-flex size-6 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-            view === option.view && "bg-muted text-foreground",
-          )}
-          onClick={() => onChange(option.view)}
-        >
-          <Icon name={option.icon} className="size-3.5" />
-        </button>
-      ))}
-    </fieldset>
-  );
-};
-
-const DiffSummary = ({
-  files,
-  viewed,
-}: {
-  files: readonly ChangedFile[];
-  viewed: { viewed: number; markable: number } | null;
-}) => {
-  const additions = files.reduce((sum, file) => sum + file.additions, 0);
-  const deletions = files.reduce((sum, file) => sum + file.deletions, 0);
-  return (
-    <span
-      data-testid="diff-summary"
-      className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground tabular-nums"
-    >
-      {files.length} {files.length === 1 ? "file" : "files"}
-      <DiffStat additions={additions} deletions={deletions} />
-      {viewed !== null && viewed.markable > 0 && (
-        <span>
-          {viewed.viewed}/{viewed.markable} viewed
-        </span>
-      )}
-    </span>
-  );
-};
-
-const Notice = ({ children }: { children: ReactNode }) => {
-  return (
-    <output className="block m-3 rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-      {children}
-    </output>
-  );
-};
-
-const LoadError = ({
-  message,
-  retry,
-  busy,
-}: {
-  message: string;
-  retry: () => void;
-  busy: boolean;
-}) => {
-  return (
-    <div
-      role="alert"
-      className="m-3 flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm"
-    >
-      <span className="min-w-0 break-words text-destructive">{message}</span>
-      <button
-        type="button"
-        className={cn(SECONDARY_BUTTON, "ml-auto")}
-        onClick={retry}
-        disabled={busy}
-      >
-        Retry
-      </button>
-    </div>
-  );
-};

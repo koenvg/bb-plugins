@@ -63,16 +63,16 @@ export interface TeamScanSource {
   fetchPage: (page: RepoSince & { after: string | null }) => Promise<unknown>;
 }
 
-export function parseViewerTeams(response: unknown): Set<string> {
+export const parseViewerTeams = function parseViewerTeams(response: unknown): Set<string> {
   return new Set(
     viewerTeamsSchema
       .parse(response)
       .flat()
       .map((team) => `${team.organization.login}/${team.slug}`.toLowerCase()),
   );
-}
+};
 
-function isViewerOrTeam(
+const isViewerOrTeam = function isViewerOrTeam(
   reviewer: RequestedReviewer | undefined,
   viewer: string,
   teams: ReadonlySet<string>,
@@ -84,9 +84,12 @@ function isViewerOrTeam(
     return teams.has(reviewer.combinedSlug?.toLowerCase() ?? "");
   }
   return false;
-}
+};
 
-export function parseTeamPrPage(response: unknown, teams: ReadonlySet<string>): TeamPrPage {
+export const parseTeamPrPage = function parseTeamPrPage(
+  response: unknown,
+  teams: ReadonlySet<string>,
+): TeamPrPage {
   const { viewer, search } = teamPrPageSchema.parse(response).data;
   const login = viewer.login.toLowerCase();
   const nodes = search.nodes.filter((node) => node !== null);
@@ -102,16 +105,16 @@ export function parseTeamPrPage(response: unknown, teams: ReadonlySet<string>): 
     lastUpdatedAt: nodes.at(-1)?.updatedAt ?? null,
     refs,
   };
-}
+};
 
-async function scanRepo(
+const scanRepo = async function scanRepo(
   source: TeamScanSource,
   teams: ReadonlySet<string>,
   { repo, since }: RepoSince,
   startedAt: string,
 ): Promise<{ refs: PullRequestRef[]; through: string }> {
   const refs: PullRequestRef[] = [];
-  async function scanPage(
+  const scanPage = async function scanPage(
     after: string | null,
     remaining: number,
     through: string,
@@ -124,12 +127,12 @@ async function scanRepo(
     const lastUpdate = parsed.lastUpdatedAt ?? through;
     // The search returns the oldest update first, so a capped scan resumes after its last PR.
     return remaining === 1 ? lastUpdate : scanPage(parsed.after, remaining - 1, lastUpdate);
-  }
+  };
   const through = await scanPage(null, TEAM_SCAN_MAX_PAGES, since);
   return { refs, through };
-}
+};
 
-export async function scanTeamPrs(
+export const scanTeamPrs = async function scanTeamPrs(
   source: TeamScanSource,
   { repos, startedAt }: TeamScanRequest,
 ): Promise<TeamScan> {
@@ -144,4 +147,4 @@ export async function scanTeamPrs(
     refs: scans.flatMap((scan) => scan.refs),
     scannedThrough: Object.fromEntries(scans.map((scan) => [scan.repo, scan.through])),
   };
-}
+};

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createReviewedMarks } from "./reviewed-marks";
 
-function fakeKv(entries = new Map<string, unknown>()) {
+const fakeKv = function fakeKv(entries = new Map<string, unknown>()) {
   return {
     delete: (key: string) =>
       Promise.try(() => {
@@ -16,7 +16,7 @@ function fakeKv(entries = new Map<string, unknown>()) {
         entries.set(key, structuredClone(value));
       }),
   };
-}
+};
 
 describe("reviewed marks", () => {
   it("lists a saved mark with its head commit", async () => {

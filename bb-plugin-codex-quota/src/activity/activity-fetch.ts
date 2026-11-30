@@ -6,7 +6,7 @@ import { abortable } from "./activity-cancellation.js";
 const ACTIVITY_URL = "https://chatgpt.com/backend-api/wham/profiles/me";
 const MAX_RESPONSE_BYTES = 64 * 1024;
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
-function accountClaim(token: string): string | null {
+const accountClaim = function accountClaim(token: string): string | null {
   if (token.length > 32 * 1024) {
     return null;
   }
@@ -17,8 +17,11 @@ function accountClaim(token: string): string | null {
   } catch {
     return null;
   }
-}
-async function boundedJson(response: Response, signal: AbortSignal): Promise<unknown> {
+};
+const boundedJson = async function boundedJson(
+  response: Response,
+  signal: AbortSignal,
+): Promise<unknown> {
   const body = response.body;
   if (!body) {
     throw new Error("unsupported");
@@ -57,8 +60,8 @@ async function boundedJson(response: Response, signal: AbortSignal): Promise<unk
     signal.removeEventListener("abort", cancel);
     cancel();
   }
-}
-export async function fetchNormalizedActivity(
+};
+export const fetchNormalizedActivity = async function fetchNormalizedActivity(
   token: string,
   signal: AbortSignal,
   fetchImpl: FetchLike = fetch,
@@ -101,4 +104,4 @@ export async function fetchNormalizedActivity(
   } catch {
     return { snapshot: null, status: "unsupported" };
   }
-}
+};

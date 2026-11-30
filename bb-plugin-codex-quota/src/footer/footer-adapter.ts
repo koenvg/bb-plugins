@@ -15,7 +15,7 @@ const styles = `
 [data-codex-quota-suppressed] { display: none !important; }
 `;
 
-function isAvailable(button: HTMLButtonElement): boolean {
+const isAvailable = function isAvailable(button: HTMLButtonElement): boolean {
   if (!button.isConnected || button.disabled || button.getAttribute("aria-disabled") === "true") {
     return false;
   }
@@ -31,7 +31,12 @@ function isAvailable(button: HTMLButtonElement): boolean {
     }
   }
   return true;
-}
+};
+
+const owns = function owns(node: Node): boolean {
+  const element = node.nodeType === 1 ? (node as Element) : node.parentElement;
+  return !!element?.closest("[data-codex-quota-badge], [data-codex-quota-style]");
+};
 
 /**
  * BB 0.44 DOM compatibility boundary, verified in desktop and compact Arc.
@@ -45,7 +50,10 @@ function isAvailable(button: HTMLButtonElement): boolean {
  * Stylesheet DOM/load and viewport signals recheck visibility without polling.
  * Direct CSSOM changes need a DOM/load/resize signal. Disposal revokes queued work.
  */
-export function mountFooterAdapter(document: Document, pluginId: string) {
+export const mountFooterAdapter = function mountFooterAdapter(
+  document: Document,
+  pluginId: string,
+) {
   let targets: readonly FooterTarget[] = [];
   let disposed = false;
   let queued = false;
@@ -61,7 +69,7 @@ export function mountFooterAdapter(document: Document, pluginId: string) {
   style.textContent = styles;
   document.head.append(style);
 
-  function updateNavigation() {
+  const updateNavigation = function updateNavigation() {
     const next = new Set<Element>();
     if (navigationReady && !disposed) {
       for (const [button, target] of attached) {
@@ -96,9 +104,9 @@ export function mountFooterAdapter(document: Document, pluginId: string) {
     for (const row of next) {
       suppressed.add(row);
     }
-  }
+  };
 
-  function release(button: HTMLButtonElement, target: Attachment) {
+  const release = function release(button: HTMLButtonElement, target: Attachment) {
     target.container.remove();
     button.removeAttribute("data-codex-quota-footer");
     const descriptions = (button.getAttribute("aria-describedby") ?? "")
@@ -110,7 +118,7 @@ export function mountFooterAdapter(document: Document, pluginId: string) {
       button.removeAttribute("aria-describedby");
     }
     attached.delete(button);
-  }
+  };
   const publish = () => {
     const next = [...attached.values()];
     if (next.length === targets.length && next.every((target, i) => target === targets[i])) {
@@ -121,7 +129,44 @@ export function mountFooterAdapter(document: Document, pluginId: string) {
       listener();
     }
   };
-  function reconcile() {
+  let sidebarObserver: MutationObserver;
+  let ancestorObserver: MutationObserver;
+  const observeContext = function observeContext() {
+    sidebarObserver.disconnect();
+    ancestorObserver.disconnect();
+    const ancestors = new Set<Element>();
+    for (const sidebar of sidebars) {
+      sidebarObserver.observe(sidebar, {
+        attributeFilter: [
+          "hidden",
+          "inert",
+          "style",
+          "class",
+          "aria-disabled",
+          "aria-describedby",
+          "disabled",
+          "data-sidebar",
+          "data-testid",
+          "data-footer-item",
+          "data-sidebar-navigation-item",
+        ],
+        attributes: true,
+        childList: true,
+        subtree: true,
+      });
+      for (let node = sidebar.parentElement; node; node = node.parentElement) {
+        ancestors.add(node);
+      }
+    }
+    for (const ancestor of ancestors) {
+      ancestorObserver.observe(ancestor, {
+        attributeFilter: ["hidden", "inert", "style", "class"],
+        attributes: true,
+      });
+    }
+  };
+
+  const reconcile = function reconcile() {
     if (disposed) {
       return;
     }
@@ -189,8 +234,8 @@ export function mountFooterAdapter(document: Document, pluginId: string) {
     }
     publish();
     updateNavigation();
-  }
-  function schedule() {
+  };
+  const schedule = function schedule() {
     if (disposed || queued) {
       return;
     }
@@ -201,12 +246,8 @@ export function mountFooterAdapter(document: Document, pluginId: string) {
         reconcile();
       }
     });
-  }
-  function owns(node: Node): boolean {
-    const element = node.nodeType === 1 ? (node as Element) : node.parentElement;
-    return !!element?.closest("[data-codex-quota-badge], [data-codex-quota-style]");
-  }
-  function relevantSidebarChange(record: MutationRecord): boolean {
+  };
+  const relevantSidebarChange = function relevantSidebarChange(record: MutationRecord): boolean {
     if (owns(record.target)) {
       return false;
     }
@@ -234,47 +275,13 @@ export function mountFooterAdapter(document: Document, pluginId: string) {
       }
     }
     return true;
-  }
-  const sidebarObserver = new MutationObserver((records) => {
+  };
+  sidebarObserver = new MutationObserver((records) => {
     if (records.some(relevantSidebarChange)) {
       schedule();
     }
   });
-  const ancestorObserver = new MutationObserver(schedule);
-  function observeContext() {
-    sidebarObserver.disconnect();
-    ancestorObserver.disconnect();
-    const ancestors = new Set<Element>();
-    for (const sidebar of sidebars) {
-      sidebarObserver.observe(sidebar, {
-        attributeFilter: [
-          "hidden",
-          "inert",
-          "style",
-          "class",
-          "aria-disabled",
-          "aria-describedby",
-          "disabled",
-          "data-sidebar",
-          "data-testid",
-          "data-footer-item",
-          "data-sidebar-navigation-item",
-        ],
-        attributes: true,
-        childList: true,
-        subtree: true,
-      });
-      for (let node = sidebar.parentElement; node; node = node.parentElement) {
-        ancestors.add(node);
-      }
-    }
-    for (const ancestor of ancestors) {
-      ancestorObserver.observe(ancestor, {
-        attributeFilter: ["hidden", "inert", "style", "class"],
-        attributes: true,
-      });
-    }
-  }
+  ancestorObserver = new MutationObserver(schedule);
   // Discovery checks changed subtrees, never rescans the document.
   const lifecycleObserver = new MutationObserver((records) => {
     if (disposed) {
@@ -330,7 +337,7 @@ export function mountFooterAdapter(document: Document, pluginId: string) {
     subtree: true,
   });
   const stylesheetSelector = 'style:not([data-codex-quota-style]), link[rel="stylesheet"]';
-  function affectsStylesheet(node: Node): boolean {
+  const affectsStylesheet = function affectsStylesheet(node: Node): boolean {
     const element = node.nodeType === 1 ? (node as Element) : node.parentElement;
     return (
       !owns(node) &&
@@ -339,7 +346,7 @@ export function mountFooterAdapter(document: Document, pluginId: string) {
         !!element.closest(stylesheetSelector) ||
         !!element.querySelector(stylesheetSelector))
     );
-  }
+  };
   const stylesheetObserver = new MutationObserver((records) => {
     const relevant = records.some((record) => {
       // A link can cease to match after a rel change.
@@ -408,4 +415,4 @@ export function mountFooterAdapter(document: Document, pluginId: string) {
       };
     },
   };
-}
+};

@@ -8,13 +8,13 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 const NOW = Date.parse("2026-10-02T10:00:00Z");
 const DAY = 24 * 3_600_000;
 
-function prs(list: QueueList): QueuePr[] {
+const prs = function prs(list: QueueList): QueuePr[] {
   return list.groups.flatMap((group) => group.prs);
-}
+};
 
-function byNumber(list: QueueList, number: number): QueuePr {
+const byNumber = function byNumber(list: QueueList, number: number): QueuePr {
   return requireFixtureValue(prs(list).find((pr) => pr.number === number));
-}
+};
 
 describe("parseGithubRepo", () => {
   it.each([
@@ -42,6 +42,12 @@ describe("parseGithubRepo", () => {
     expect(parseGithubRepo(null)).toBeNull();
   });
 });
+
+const withIssueCount = function withIssueCount(issueCount: number) {
+  return {
+    data: { ...fixture.data, reviewRequests: { ...fixture.data.reviewRequests, issueCount } },
+  };
+};
 
 describe("parseReviewQueue", () => {
   const queue = parseReviewQueue([fixture], [], NOW).requests;
@@ -132,12 +138,6 @@ describe("parseReviewQueue", () => {
       ["acme/web", [7]],
     ]);
   });
-
-  function withIssueCount(issueCount: number) {
-    return {
-      data: { ...fixture.data, reviewRequests: { ...fixture.data.reviewRequests, issueCount } },
-    };
-  }
 
   it("flags the list as truncated when GitHub reports more than 50", () => {
     expect(queue.truncated).toBe(false);
@@ -247,13 +247,40 @@ describe("parseReviewQueue with tracked PRs", () => {
   });
 });
 
+const inline = function inline(
+  id: string,
+  createdAt: string,
+  publishedAt: string | null = createdAt,
+) {
+  return { createdAt, id, publishedAt };
+};
+
+const prComment = function prComment(id: string, createdAt: string, author: unknown) {
+  return { author, createdAt, id };
+};
+
+const review = function review(
+  author: unknown,
+  body: string,
+  submittedAt: string | null,
+  comments: { id: string; createdAt: string; publishedAt: string | null }[] = [],
+  id = "PRR_1",
+) {
+  return { author, body, comments: { nodes: comments }, id, submittedAt };
+};
+
+const person = (login: string) => ({ __typename: "User", login });
+
 describe("parseReviewQueue activity on tracked PRs", () => {
   const ref = { number: 15, owner: "acme", repo: "api" };
   const trackedNode = trackedFixture.data.t0.pullRequest;
-  const person = (login: string) => ({ __typename: "User", login });
   const bot = { __typename: "Bot", login: "github-actions" };
 
-  function activityOf(nodes: { comments?: unknown[]; reviews?: unknown[]; requests?: unknown[] }) {
+  const activityOf = function activityOf(nodes: {
+    comments?: unknown[];
+    reviews?: unknown[];
+    requests?: unknown[];
+  }) {
     const response = {
       data: {
         reviewRequests: { issueCount: 0, nodes: [] },
@@ -269,25 +296,7 @@ describe("parseReviewQueue activity on tracked PRs", () => {
       },
     };
     return parseReviewQueue([response], [ref], NOW).tracked[0].activity;
-  }
-
-  function review(
-    author: unknown,
-    body: string,
-    submittedAt: string | null,
-    comments: { id: string; createdAt: string; publishedAt: string | null }[] = [],
-    id = "PRR_1",
-  ) {
-    return { author, body, comments: { nodes: comments }, id, submittedAt };
-  }
-
-  function prComment(id: string, createdAt: string, author: unknown) {
-    return { author, createdAt, id };
-  }
-
-  function inline(id: string, createdAt: string, publishedAt: string | null = createdAt) {
-    return { createdAt, id, publishedAt };
-  }
+  };
 
   it("has no activity on review request rows", () => {
     expect(byNumber(parseReviewQueue([fixture], [], NOW).requests, 12).activity).toBeNull();

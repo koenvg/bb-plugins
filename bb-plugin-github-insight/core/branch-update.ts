@@ -9,11 +9,11 @@ export interface BranchUpdateInput {
   mergeQueue: MergeQueue;
 }
 
-export function canUpdateBranch(input: BranchUpdateInput): boolean {
+export const canUpdateBranch = function canUpdateBranch(input: BranchUpdateInput): boolean {
   return (
     (input.prState === "open" || input.prState === "draft") &&
     input.mergeStateStatus === "BEHIND" &&
     input.mergeable !== "CONFLICTING" &&
     input.mergeQueue === null
   );
-}
+};

@@ -15,15 +15,15 @@ export interface CropPlan {
   box: Rect;
 }
 
-export function clipRect(rect: Rect, bounds: Size): Rect {
+export const clipRect = function clipRect(rect: Rect, bounds: Size): Rect {
   const left = Math.max(0, rect.x);
   const top = Math.max(0, rect.y);
   const right = Math.min(bounds.width, rect.x + rect.width);
   const bottom = Math.min(bounds.height, rect.y + rect.height);
   return { height: Math.max(0, bottom - top), width: Math.max(0, right - left), x: left, y: top };
-}
+};
 
-export function planCrop(box: Rect, viewport: Viewport, image: Size): CropPlan {
+export const planCrop = function planCrop(box: Rect, viewport: Viewport, image: Size): CropPlan {
   const target = clipRect(box, viewport);
   const padX = Math.max(viewport.width * CROP_PADDING_RATIO, MIN_CROP_PADDING);
   const padY = Math.max(viewport.height * CROP_PADDING_RATIO, MIN_CROP_PADDING);
@@ -59,9 +59,9 @@ export function planCrop(box: Rect, viewport: Viewport, image: Size): CropPlan {
     scale,
     source,
   };
-}
+};
 
-export function placeLabel(
+export const placeLabel = function placeLabel(
   box: Rect,
   label: Size,
   canvas: Size,
@@ -86,4 +86,4 @@ export function placeLabel(
     return { x: left, y: clampY(box.y) };
   }
   return { x: clampX(box.x + gap), y: clampY(box.y + gap) };
-}
+};

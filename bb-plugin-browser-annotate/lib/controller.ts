@@ -30,7 +30,7 @@ export const NO_COMPOSER_MESSAGE = "Open this thread's chat to add annotations."
 export const OFF_SCREEN_MESSAGE =
   "The marked area is not on screen. Scroll back to it and save again.";
 
-function toPin({ id, number, comment, rect, isFixed }: Annotation): PagePin {
+const toPin = function toPin({ id, number, comment, rect, isFixed }: Annotation): PagePin {
   // Keep the field order in the serialized setPins command.
   return Object.fromEntries([
     ["id", id],
@@ -39,15 +39,21 @@ function toPin({ id, number, comment, rect, isFixed }: Annotation): PagePin {
     ["rect", rect],
     ["isFixed", isFixed],
   ]) as PagePin;
-}
+};
 
-function errorMessage(error: unknown): string {
+const errorMessage = function errorMessage(error: unknown): string {
   return error instanceof Error && error.message
     ? error.message
     : "The annotation could not be saved.";
-}
+};
 
-export function createAnnotateController(deps: ControllerDeps) {
+const confirm = function confirm(result: unknown) {
+  if (result !== true) {
+    throw new Error("Browser Annotate did not confirm the page command completed.");
+  }
+};
+
+export const createAnnotateController = function createAnnotateController(deps: ControllerDeps) {
   const { threadId, tabId, page, rpc } = deps;
   let url = "";
   let modeOn = false;
@@ -57,22 +63,25 @@ export function createAnnotateController(deps: ControllerDeps) {
   let checksPaused = false;
   let queue: Promise<void> = Promise.resolve();
 
-  function confirm(result: unknown) {
-    if (result !== true) {
-      throw new Error("Browser Annotate did not confirm the page command completed.");
-    }
-  }
+  const visible = function visible(): PagePin[] {
+    return loadedPins.filter((pin) => !deps.isHidden(pin.id));
+  };
 
-  async function install() {
+  const pins = async function pins(): Promise<PagePin[]> {
+    loadedPins = url ? (await rpc.call("listForUrl", { threadId, url })).map(toPin) : [];
+    return visible();
+  };
+
+  const install = async function install() {
     confirm(await page.evaluate(annotatorInstallScript()));
     if (theme) {
       confirm(await page.evaluate(annotatorCallScript("setTheme", theme)));
     }
     confirm(await page.evaluate(annotatorCallScript("setMode", modeOn)));
     confirm(await page.evaluate(annotatorCallScript("setPins", await pins())));
-  }
+  };
 
-  async function call<M extends keyof AnnotatorApi>(
+  const call = async function call<M extends keyof AnnotatorApi>(
     method: M,
     ...args: Parameters<AnnotatorApi[M]>
   ) {
@@ -85,27 +94,18 @@ export function createAnnotateController(deps: ControllerDeps) {
     }
     await install();
     confirm(await page.evaluate(annotatorCallScript(method, ...args)));
-  }
+  };
 
-  async function pins(): Promise<PagePin[]> {
-    loadedPins = url ? (await rpc.call("listForUrl", { threadId, url })).map(toPin) : [];
-    return visible();
-  }
-
-  function visible(): PagePin[] {
-    return loadedPins.filter((pin) => !deps.isHidden(pin.id));
-  }
-
-  async function refreshPins() {
+  const refreshPins = async function refreshPins() {
     await call("setPins", await pins());
-  }
+  };
 
-  async function nextNumber(): Promise<number> {
+  const nextNumber = async function nextNumber(): Promise<number> {
     const existing = await rpc.call("listForThread", { threadId });
     return existing.reduce((max, annotation) => Math.max(max, annotation.number), 0) + 1;
-  }
+  };
 
-  async function save(message: SaveMessage) {
+  const save = async function save(message: SaveMessage) {
     const pills = deps.pills();
     if (!pills) {
       await call("saveFailed", NO_COMPOSER_MESSAGE);
@@ -146,9 +146,9 @@ export function createAnnotateController(deps: ControllerDeps) {
     } catch (error) {
       await call("saveFailed", errorMessage(error));
     }
-  }
+  };
 
-  async function handle(data: unknown) {
+  const handle = async function handle(data: unknown) {
     const message = parsePageMessage(data);
     if (!message) {
       if ((data as { type?: unknown } | null)?.type === "save") {
@@ -175,15 +175,15 @@ export function createAnnotateController(deps: ControllerDeps) {
         deps.onModeChange(message.on);
         return;
     }
-  }
+  };
 
-  function enqueue(task: () => Promise<void>): Promise<void> {
+  const enqueue = function enqueue(task: () => Promise<void>): Promise<void> {
     const result = queue.then(() => (disposed ? undefined : task()));
     queue = result.catch(() => {
       checksPaused = true;
     });
     return result;
-  }
+  };
 
   const unsubscribe = page.onMessage((data) => {
     void enqueue(() => handle(data)).catch((error) => {
@@ -239,6 +239,6 @@ export function createAnnotateController(deps: ControllerDeps) {
       return enqueue(() => call("setTheme", next));
     },
   };
-}
+};
 
 export type AnnotateController = ReturnType<typeof createAnnotateController>;

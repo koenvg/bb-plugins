@@ -23,7 +23,10 @@ export interface ReviewListEntry {
   comments: ReviewListComment[];
 }
 
-export function reviewListEntries(placement: ThreadPlacement, drafts: Drafts): ReviewListEntry[] {
+export const reviewListEntries = function reviewListEntries(
+  placement: ThreadPlacement,
+  drafts: Drafts,
+): ReviewListEntry[] {
   return openThreads(placement).map(({ thread, line, outdated }) => ({
     comments: thread.comments.map(({ author, createdAt, body, url }) => ({
       author,
@@ -38,16 +41,9 @@ export function reviewListEntries(placement: ThreadPlacement, drafts: Drafts): R
     outdated,
     path: thread.path,
   }));
-}
+};
 
-export function formatReviewList(entries: readonly ReviewListEntry[]): string {
-  if (entries.length === 0) {
-    return "No unresolved review threads\n";
-  }
-  return entries.map(formatEntry).join("\n");
-}
-
-function formatEntry(entry: ReviewListEntry): string {
+const formatEntry = function formatEntry(entry: ReviewListEntry): string {
   const tags = [entry.outdated && "[outdated]", entry.hasDraft && "[draft]"]
     .filter(Boolean)
     .join(" ");
@@ -61,20 +57,35 @@ function formatEntry(entry: ReviewListEntry): string {
     lines.push("  More comments on GitHub");
   }
   return `${lines.join("\n")}\n`;
-}
+};
+
+export const formatReviewList = function formatReviewList(
+  entries: readonly ReviewListEntry[],
+): string {
+  if (entries.length === 0) {
+    return "No unresolved review threads\n";
+  }
+  return entries.map(formatEntry).join("\n");
+};
 
 export type ReviewCommentEntry = Omit<ListedCommentDraft, "updatedAt" | "source"> & {
   attachments: Attachment[];
 };
 
-export function reviewCommentEntries(drafts: readonly ListedCommentDraft[]): ReviewCommentEntry[] {
+export const reviewCommentEntries = function reviewCommentEntries(
+  drafts: readonly ListedCommentDraft[],
+): ReviewCommentEntry[] {
   return drafts.map(({ updatedAt: _, source: __, ...entry }) => ({
     ...entry,
     attachments: draftAttachments(entry.body),
   }));
-}
+};
 
-export function formatReviewDrafts(
+const indented = function indented(body: string): string[] {
+  return body.split("\n").map((text) => `    ${text}`);
+};
+
+export const formatReviewDrafts = function formatReviewDrafts(
   comments: readonly Pick<
     ListedCommentDraft,
     "id" | "path" | "side" | "line" | "startLine" | "body"
@@ -96,8 +107,4 @@ export function formatReviewDrafts(
     sections.push(`${["Summary draft:", ...indented(summary.body)].join("\n")}\n`);
   }
   return sections.join("\n");
-}
-
-function indented(body: string): string[] {
-  return body.split("\n").map((text) => `    ${text}`);
-}
+};

@@ -1,6 +1,6 @@
 import type { ListedCommentDraft } from "./review-drafts";
 
-export function splitByCommit(
+export const splitByCommit = function splitByCommit(
   drafts: readonly ListedCommentDraft[],
   headOid: string,
 ): { atHead: ListedCommentDraft[]; older: ListedCommentDraft[] } {
@@ -8,11 +8,11 @@ export function splitByCommit(
     atHead: drafts.filter((draft) => draft.commitOid === headOid),
     older: drafts.filter((draft) => draft.commitOid !== headOid),
   };
-}
+};
 
 export type OneCommitCheck = { ok: true } | { ok: false; message: string };
 
-export function checkOneCommit(
+export const checkOneCommit = function checkOneCommit(
   drafts: readonly ListedCommentDraft[],
   headOid: string,
 ): OneCommitCheck {
@@ -23,11 +23,14 @@ export function checkOneCommit(
   const commits = [...new Set(older.map((draft) => draft.commitOid))].join(", ");
   const subject = older.length === 1 ? "1 comment draft is" : `${older.length} comment drafts are`;
   return { message: `${subject} at commit ${commits}, but the PR head is ${headOid}`, ok: false };
-}
+};
 
 export type DraftsCommit = { ok: true; value: string } | { ok: false; message: string };
 
-export function draftsCommit(drafts: readonly ListedCommentDraft[], headOid: string): DraftsCommit {
+export const draftsCommit = function draftsCommit(
+  drafts: readonly ListedCommentDraft[],
+  headOid: string,
+): DraftsCommit {
   const commits = [...new Set(drafts.map(({ commitOid }) => commitOid))];
   if (commits.length > 1) {
     return {
@@ -36,4 +39,4 @@ export function draftsCommit(drafts: readonly ListedCommentDraft[], headOid: str
     };
   }
   return { ok: true, value: commits[0] ?? headOid };
-}
+};

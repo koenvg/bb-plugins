@@ -10,7 +10,7 @@ import type { VideoWireResult } from "./video-content";
 
 const run = promisify(execFile);
 let activeReads = 0;
-export async function readWorkspaceVideo(
+export const readWorkspaceVideo = async function readWorkspaceVideo(
   input: z.infer<typeof workspaceVideoRequestSchema>,
   signal: AbortSignal,
 ): Promise<VideoWireResult> {
@@ -101,4 +101,4 @@ export async function readWorkspaceVideo(
   } finally {
     activeReads -= 1;
   }
-}
+};

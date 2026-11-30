@@ -14,16 +14,16 @@ export const videoResultSchema = z.discriminatedUnion("kind", [
   imageResultSchema.options[2],
 ]);
 export type VideoWireResult = z.infer<typeof videoResultSchema>;
-export function videoError(
+export const videoError = function videoError(
   code: Extract<VideoWireResult, { kind: "error" }>["code"],
   message: string,
 ): VideoWireResult {
   return { code, kind: "error", message };
-}
-export function isVideoPath(path: string): boolean {
+};
+export const isVideoPath = function isVideoPath(path: string): boolean {
   return /\.(mp4|webm)$/i.test(path);
-}
-export function videoBytes(bytes: Buffer): VideoWireResult {
+};
+export const videoBytes = function videoBytes(bytes: Buffer): VideoWireResult {
   if (bytes.length > MAX_VIDEO_BYTES) {
     return videoError(
       "too_large",
@@ -44,4 +44,4 @@ export function videoBytes(bytes: Buffer): VideoWireResult {
         "unsupported",
         "Not a supported MP4 or WebM container. Use a local player for this file.",
       );
-}
+};

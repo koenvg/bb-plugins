@@ -37,7 +37,9 @@ export const checkFailureSchema = z.object({
 });
 export type CheckFailure = z.infer<typeof checkFailureSchema>;
 
-export function parseFailureAnnotations(response: unknown): Map<string, Annotation[]> {
+export const parseFailureAnnotations = function parseFailureAnnotations(
+  response: unknown,
+): Map<string, Annotation[]> {
   const runs = checkRunDetailsSchema.parse(response).data.nodes;
   const byRunId = new Map<string, Annotation[]>();
   for (const run of runs) {
@@ -56,13 +58,13 @@ export function parseFailureAnnotations(response: unknown): Map<string, Annotati
     );
   }
   return byRunId;
-}
+};
 
-function firstNonEmpty(...texts: (string | null | undefined)[]): string {
+const firstNonEmpty = function firstNonEmpty(...texts: (string | null | undefined)[]): string {
   return texts.find((text) => text != null && text.trim() !== "") ?? "";
-}
+};
 
-export function checkFailure(
+export const checkFailure = function checkFailure(
   reasonTexts: readonly (string | null)[],
   annotations: readonly Annotation[],
 ): CheckFailure {
@@ -71,4 +73,4 @@ export function checkFailure(
     annotations: annotations.slice(0, MAX_SHOWN_ANNOTATIONS),
     reason: firstNonEmpty(...reasonTexts, annotations[0]?.message),
   };
-}
+};

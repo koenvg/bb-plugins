@@ -17,7 +17,7 @@ export const CONTEXT_OLD =
 export const CONTEXT_NEW = CONTEXT_OLD.replace("old value", "new value");
 export const CONTEXT_PATCH =
   "diff --git a/context.txt b/context.txt\n--- a/context.txt\n+++ b/context.txt\n@@ -199,3 +199,3 @@\n unchanged line 199\n-old value\n+new value\n unchanged line 201\n";
-export function loopbackOrigin(input: string): string {
+export const loopbackOrigin = function loopbackOrigin(input: string): string {
   const url = new URL(input);
   if (
     url.protocol !== "http:" ||
@@ -29,17 +29,17 @@ export function loopbackOrigin(input: string): string {
     throw new Error("BB_RENDERER_URL must be a bare loopback HTTP origin");
   }
   return url.origin;
-}
+};
 
-export function unsupportedSlotBundle(bundle: string): string {
+export const unsupportedSlotBundle = function unsupportedSlotBundle(bundle: string): string {
   const property = "renderCustomHeader:";
   if (bundle.split(property).length !== 2) {
     throw new Error("Expected exactly one compiled renderCustomHeader property");
   }
   return bundle.replace(property, "renderHeaderFilenameSuffix:");
-}
+};
 
-function file(
+const file = function file(
   path: string,
   status: ChangedFile["status"],
   previousPath: string | null = null,
@@ -53,13 +53,13 @@ function file(
     previousPath,
     status,
   };
-}
+};
 
-function patch(path: string, previousPath = path): string {
+const patch = function patch(path: string, previousPath = path): string {
   return `diff --git a/${previousPath} b/${path}\n--- a/${previousPath}\n+++ b/${path}\n@@ -1 +1 @@\n-before\n+Historical patch content. This is not the live workspace file.\n`;
-}
+};
 
-export function rendererFixture(threadId: string, environmentId: string) {
+export const rendererFixture = function rendererFixture(threadId: string, environmentId: string) {
   const files = [
     file(WORKSPACE_PATH, "modified"),
     file(RENAMED_PATH, "renamed", "bbp-215-previous-name.txt"),
@@ -184,4 +184,4 @@ export function rendererFixture(threadId: string, environmentId: string) {
       return tabs;
     },
   };
-}
+};

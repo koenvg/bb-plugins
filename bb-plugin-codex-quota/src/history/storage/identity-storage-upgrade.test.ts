@@ -26,7 +26,7 @@ afterEach(async () => {
     await rm(p, { recursive: true, force: true });
   }
 });
-async function fixture(collector = true) {
+const fixture = async function fixture(collector = true) {
   const dataDir = await mkdtemp(join(tmpdir(), "identity-upgrade-"));
   roots.push(dataDir);
   const directory = join(dataDir, "history");
@@ -73,15 +73,15 @@ async function fixture(collector = true) {
   }
   await writeFile(join(directory, "events-v1-2026-10-01.jsonl"), "not read during upgrade\n");
   return { dataDir, directory, path };
-}
-function snapshot(db: HistoryDatabase) {
+};
+const snapshot = function snapshot(db: HistoryDatabase) {
   const names = db
     .prepare(
       "SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('identity_receipt','identity_uncertain') ORDER BY name",
     )
     .all() as { name: string }[];
   return names.map(({ name }) => [name, db.prepare(`SELECT * FROM ${name} ORDER BY rowid`).all()]);
-}
+};
 it("inspects legacy storage without mutation, preserves all recorded data on apply, and is idempotent", async () => {
   const f = await fixture();
   const before = await readFile(f.path);

@@ -8,12 +8,12 @@ const insightUpdatedSchema = z.object({
 });
 export type InsightUpdated = z.infer<typeof insightUpdatedSchema>;
 
-export function mentionsThread(payload: unknown, threadId: string): boolean {
+export const mentionsThread = function mentionsThread(payload: unknown, threadId: string): boolean {
   const parsed = insightUpdatedSchema.pick({ threadIds: true }).safeParse(payload);
   return parsed.success && parsed.data.threadIds.includes(threadId);
-}
+};
 
-export function mentionsPr(payload: unknown, prKey: string): boolean {
+export const mentionsPr = function mentionsPr(payload: unknown, prKey: string): boolean {
   const parsed = insightUpdatedSchema.pick({ prKeys: true }).safeParse(payload);
   return parsed.success && parsed.data.prKeys.includes(prKey);
-}
+};

@@ -9,17 +9,17 @@ export interface MoneyAggregate {
 // Matches the original canonical capture/import price contract. Never consult model prices.
 export const eligiblePrice =
   "typeof(c.captured_cost) IN ('integer','real') AND c.captured_cost>0 AND c.captured_cost<=1e9";
-export function moneyColumns(entity: string): string {
+export const moneyColumns = function moneyColumns(entity: string): string {
   return `sum(CASE WHEN ${eligiblePrice} THEN c.captured_cost ELSE 0.0 END) AS capturedCost,
     count(CASE WHEN ${eligiblePrice} THEN 1 END) AS pricedEvents,count(*) AS events,
     count(DISTINCT CASE WHEN ${eligiblePrice} THEN ${entity} END) AS pricedEntities`;
-}
-export function safeCapturedSum(value: number | null): number | null {
+};
+export const safeCapturedSum = function safeCapturedSum(value: number | null): number | null {
   return value !== null && Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER
     ? value
     : null;
-}
-export function calendarMoney(row: MoneyAggregate): CalendarMoney {
+};
+export const calendarMoney = function calendarMoney(row: MoneyAggregate): CalendarMoney {
   const counts = {
     pricedRecords: row.pricedEvents,
     records: row.events,
@@ -38,4 +38,4 @@ export function calendarMoney(row: MoneyAggregate): CalendarMoney {
     capturedCost,
     reason: row.pricedEvents === row.events ? "ok" : "missing-prices",
   };
-}
+};

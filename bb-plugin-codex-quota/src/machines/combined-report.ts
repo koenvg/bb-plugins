@@ -32,7 +32,7 @@ const uncovered: Day["coverage"] = {
   recoveryGap: false,
   truncated: false,
 };
-function money(values: CalendarMoney[]): CalendarMoney {
+const money = function money(values: CalendarMoney[]): CalendarMoney {
   const records = sum(values.map((value) => value.records));
   const pricedRecords = sum(values.map((value) => value.pricedRecords));
   const cost =
@@ -52,8 +52,11 @@ function money(values: CalendarMoney[]): CalendarMoney {
           ? "missing-prices"
           : "ok",
   };
-}
-function coverage(values: Day["coverage"][], incomplete: boolean): Day["coverage"] {
+};
+const coverage = function coverage(
+  values: Day["coverage"][],
+  incomplete: boolean,
+): Day["coverage"] {
   const zero = !incomplete && values.length > 0 && values.every((value) => value.zero);
   return {
     state: zero
@@ -71,7 +74,7 @@ function coverage(values: Day["coverage"][], incomplete: boolean): Day["coverage
     recoveryGap: values.some((value) => value.recoveryGap),
     truncated: values.some((value) => value.truncated),
   };
-}
+};
 export interface CombinedReport {
   query: CalendarQuery;
   days: Day[];
@@ -91,7 +94,10 @@ export interface CombinedReport {
 /** Merge only recorded machine usage. Account feeds never enter these totals.
  * Cached dates are aligned by their actual calendar date, not array position.
  */
-export function combineReports(input: MachineReports, query: CalendarQuery): CombinedReport | null {
+export const combineReports = function combineReports(
+  input: MachineReports,
+  query: CalendarQuery,
+): CombinedReport | null {
   for (const row of input.machines) {
     if (row.report.state === "unavailable") {
       continue;
@@ -214,4 +220,4 @@ export function combineReports(input: MachineReports, query: CalendarQuery): Com
     },
     incomplete,
   };
-}
+};

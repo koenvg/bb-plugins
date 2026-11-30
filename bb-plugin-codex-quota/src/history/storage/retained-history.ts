@@ -16,7 +16,7 @@ class RetainedHistoryError extends Error {
     this.reason = reason;
   }
 }
-export function retainedHistoryReason(
+export const retainedHistoryReason = function retainedHistoryReason(
   error: unknown,
   signal: AbortSignal,
 ): Reason | "selection-changed" {
@@ -27,8 +27,8 @@ export function retainedHistoryReason(
       : error && typeof error === "object" && "code" in error && error.code === "ENOENT"
         ? "not-configured"
         : "storage-unavailable";
-}
-export async function withRetainedHistory<T>(
+};
+export const withRetainedHistory = async function withRetainedHistory<T>(
   context: { signal: AbortSignal; dataDir: string },
   deps: { storage?: () => Promise<HistoryDatabaseFactory | null> },
   readOnly: boolean,
@@ -105,4 +105,4 @@ export async function withRetainedHistory<T>(
   } finally {
     writable.close();
   }
-}
+};

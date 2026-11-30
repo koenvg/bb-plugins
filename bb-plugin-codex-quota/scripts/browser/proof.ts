@@ -8,7 +8,7 @@ export interface AxNode {
   name?: { value?: string };
   childIds?: string[];
 }
-export function accessibleFacts(
+export const accessibleFacts = function accessibleFacts(
   nodes: AxNode[],
   rows: string[][],
   metric: Metric,
@@ -18,13 +18,13 @@ export function accessibleFacts(
   const byId = new Map(nodes.map((node) => [node.nodeId, node]));
   const role = (node: AxNode) => node.role?.value;
   const name = (node: AxNode) => node.name?.value ?? "";
-  function descendants(node: AxNode): AxNode[] {
+  const descendants = function descendants(node: AxNode): AxNode[] {
     return (node.childIds ?? []).flatMap((id) => {
       const child = byId.get(id);
       assert(child, `Incomplete accessibility tree: ${id}`);
       return [...(child.ignored ? [] : [child]), ...descendants(child)];
     });
-  }
+  };
   const tables = nodes.filter(
     (node) => !node.ignored && role(node) === "table" && name(node) === "Daily recorded usage",
   );
@@ -79,16 +79,16 @@ export function accessibleFacts(
     assert.deepEqual(cells.map(name), rows[index], "Inaccessible or misplaced daily facts");
   });
   return { caption, dates: rows.length, metric, table: "Daily recorded usage" };
-}
+};
 const tooltipTokens = new Intl.NumberFormat("en-US", {
   compactDisplay: "long",
   maximumFractionDigits: 2,
   notation: "compact",
 });
-function readableTokens(exact: string) {
+const readableTokens = function readableTokens(exact: string) {
   return exact === "Unavailable" ? exact : tooltipTokens.format(Number(exact.replaceAll(",", "")));
-}
-export function tooltipDefinitions(row: string[], metric: Metric) {
+};
+export const tooltipDefinitions = function tooltipDefinitions(row: string[], metric: Metric) {
   const definitions = [
     [
       metric === "cost" ? "USD estimate" : "Recorded tokens",
@@ -108,8 +108,8 @@ export function tooltipDefinitions(row: string[], metric: Metric) {
     definitions.push(["Excluded tokens", readableTokens(exclusions)]);
   }
   return definitions;
-}
-export function verifyTooltip(
+};
+export const verifyTooltip = function verifyTooltip(
   row: string[],
   metric: Metric,
   date: string | null,
@@ -123,4 +123,4 @@ export function verifyTooltip(
   assert.equal(date, row[0], "Pointer did not restore the target date");
   assert.deepEqual(definitions, tooltipDefinitions(row, metric));
   assert.deepEqual(lines, []);
-}
+};

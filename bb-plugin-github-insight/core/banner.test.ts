@@ -21,11 +21,11 @@ const pr: PrInsight["pr"] = {
   url: "https://github.com/o/r/pull/1",
 };
 
-function pending(name: string): Reviewer {
+const pending = function pending(name: string): Reviewer {
   return { codeOwner: false, kind: "user", name, state: "pending" };
-}
+};
 
-function insight(blockers: Blocker[], reviewers: Reviewer[] = []): PrInsight {
+const insight = function insight(blockers: Blocker[], reviewers: Reviewer[] = []): PrInsight {
   return {
     autoMergeAction: { kind: "none" },
     blockers,
@@ -36,7 +36,7 @@ function insight(blockers: Blocker[], reviewers: Reviewer[] = []): PrInsight {
     pr,
     reviewers,
   };
-}
+};
 
 const failed: Blocker = { code: "checks_failed", text: "2 checks failed" };
 const running: Blocker = { code: "checks_running", text: "3 checks running" };

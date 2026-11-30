@@ -8,7 +8,7 @@ import { openHistoryDatabase } from "../src/history/storage/history-storage.js";
 import type { CalendarQuery } from "../src/history/calendar/calendar-contract.js";
 import { requireFixtureValue } from "../src/require-fixture-value.test-support.js";
 
-export async function prepareNativeUsageFixture(
+export const prepareNativeUsageFixture = async function prepareNativeUsageFixture(
   fixtures = fileURLToPath(new URL("../fixtures/", import.meta.url)),
 ) {
   const root = await realpath(await mkdtemp(join(tmpdir(), "native-browser-history-")));
@@ -103,4 +103,4 @@ export async function prepareNativeUsageFixture(
     history.dispose();
     await rm(root, { force: true, recursive: true });
   }
-}
+};

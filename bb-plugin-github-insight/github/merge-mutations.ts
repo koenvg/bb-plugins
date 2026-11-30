@@ -10,7 +10,7 @@ mutation ($pullRequestId: ID!, $mergeMethod: PullRequestMergeMethod!, $expectedH
 }
 `;
 
-export function mergePullRequestArgs({
+export const mergePullRequestArgs = function mergePullRequestArgs({
   pullRequestId,
   mergeMethod,
   expectedHeadOid,
@@ -27,7 +27,7 @@ export function mergePullRequestArgs({
     "-f",
     `expectedHeadOid=${expectedHeadOid}`,
   ];
-}
+};
 
 const ENQUEUE_MUTATION = `
 mutation ($pullRequestId: ID!, $expectedHeadOid: GitObjectID!) {
@@ -37,7 +37,7 @@ mutation ($pullRequestId: ID!, $expectedHeadOid: GitObjectID!) {
 }
 `;
 
-export function enqueuePullRequestArgs({
+export const enqueuePullRequestArgs = function enqueuePullRequestArgs({
   pullRequestId,
   expectedHeadOid,
 }: EnqueuePullRequestRequest): string[] {
@@ -51,4 +51,4 @@ export function enqueuePullRequestArgs({
     "-f",
     `expectedHeadOid=${expectedHeadOid}`,
   ];
-}
+};

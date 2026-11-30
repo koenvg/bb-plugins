@@ -14,7 +14,7 @@ mutation ($pullRequestId: ID!, $expectedHeadOid: GitObjectID!, $updateMethod: Pu
 }
 `;
 
-export function updatePullRequestBranchArgs({
+export const updatePullRequestBranchArgs = function updatePullRequestBranchArgs({
   pullRequestId,
   expectedHeadOid,
   updateMethod,
@@ -31,7 +31,7 @@ export function updatePullRequestBranchArgs({
     "-f",
     `updateMethod=${updateMethod}`,
   ];
-}
+};
 
 const ENABLE_AUTO_MERGE_MUTATION = `
 mutation ($pullRequestId: ID!, $mergeMethod: PullRequestMergeMethod!, $expectedHeadOid: GitObjectID!) {
@@ -43,7 +43,7 @@ mutation ($pullRequestId: ID!, $mergeMethod: PullRequestMergeMethod!, $expectedH
 }
 `;
 
-export function enableAutoMergeArgs({
+export const enableAutoMergeArgs = function enableAutoMergeArgs({
   pullRequestId,
   mergeMethod,
   expectedHeadOid,
@@ -60,7 +60,7 @@ export function enableAutoMergeArgs({
     "-f",
     `expectedHeadOid=${expectedHeadOid}`,
   ];
-}
+};
 
 const DISABLE_AUTO_MERGE_MUTATION = `
 mutation ($pullRequestId: ID!) {
@@ -70,7 +70,9 @@ mutation ($pullRequestId: ID!) {
 }
 `;
 
-export function disableAutoMergeArgs({ pullRequestId }: DisableAutoMergeRequest): string[] {
+export const disableAutoMergeArgs = function disableAutoMergeArgs({
+  pullRequestId,
+}: DisableAutoMergeRequest): string[] {
   return [
     "api",
     "graphql",
@@ -79,4 +81,4 @@ export function disableAutoMergeArgs({ pullRequestId }: DisableAutoMergeRequest)
     "-f",
     `pullRequestId=${pullRequestId}`,
   ];
-}
+};

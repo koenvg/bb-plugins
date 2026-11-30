@@ -32,16 +32,16 @@ export const imagePathSchema = z
       path.split("/").every((part) => part !== ".." && part !== "." && part !== ""),
   );
 export const imageShaSchema = z.string().regex(/^[a-f0-9]{40}$/i);
-export function imageError(
+export const imageError = function imageError(
   code: Extract<ImageWireResult, { kind: "error" }>["code"],
   message: string,
 ): ImageWireResult {
   return { code, kind: "error", message };
-}
-export function isRasterPath(path: string): boolean {
+};
+export const isRasterPath = function isRasterPath(path: string): boolean {
   return /\.(png|jpe?g|gif|webp)$/i.test(path);
-}
-export function imagePath(
+};
+export const imagePath = function imagePath(
   file: { path: string; previousPath: string | null; status: string },
   side: ImageSide,
 ): string | null {
@@ -56,8 +56,8 @@ export function imagePath(
       ? file.previousPath
       : file.path;
   return imagePathSchema.parse(path);
-}
-export function imageBytes(bytes: Buffer): ImageWireResult {
+};
+export const imageBytes = function imageBytes(bytes: Buffer): ImageWireResult {
   if (bytes.length > MAX_IMAGE_BYTES) {
     return imageError("too_large", "Image exceeds the 4 MiB preview limit");
   }
@@ -74,8 +74,8 @@ export function imageBytes(bytes: Buffer): ImageWireResult {
   return mime
     ? { content: bytes.toString("base64"), kind: "ready", mime, sizeBytes: bytes.length }
     : imageError("unsupported", "Not a supported raster image (PNG, JPEG, GIF or WebP)");
-}
-export function imageWire(value: {
+};
+export const imageWire = function imageWire(value: {
   content: string;
   contentEncoding: string;
   sizeBytes: number;
@@ -97,4 +97,4 @@ export function imageWire(value: {
     return imageError("unsupported", "Invalid image size or encoding");
   }
   return imageBytes(bytes);
-}
+};

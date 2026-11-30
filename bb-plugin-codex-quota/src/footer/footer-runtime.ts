@@ -25,7 +25,7 @@ export class QuotaFooterRuntime {
 
   mount(pluginId: string, signal: AbortSignal): () => void {
     if (signal.aborted) {
-      return () => {};
+      return () => undefined;
     }
     const adapter = mountFooterAdapter(document, pluginId);
     this.adapter = adapter;

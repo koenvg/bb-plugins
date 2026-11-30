@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { PendingComment } from "./pending-review";
 import { buildReviewPrompt } from "./review-prompt";
 
-function comment(
+const comment = function comment(
   path: string,
   side: PendingComment["side"],
   line: number,
   body: string,
 ): PendingComment {
   return { body, id: `${path}:${line}`, line, path, side };
-}
+};
 
 describe("buildReviewPrompt", () => {
   it("lists the comments sorted by path and line, with deleted lines marked", () => {

@@ -37,13 +37,14 @@ const bars = (page: Page) =>
     return [...groups.values()].sort((left, right) => right[0].y - left[0].y);
   });
 const axis = (page: Page) => page.locator("[data-ts-key^='y-tick-label:']").allTextContents();
-async function expectedStack(page: Page, values: number[], maximum: number) {
+const paint = (value: number) => Math.round(value * 100) / 100;
+
+const expectedStack = async function expectedStack(page: Page, values: number[], maximum: number) {
   const bounds = await page.locator(".ts-chart__grid line").evaluateAll((lines) => {
     const positions = lines.map((line) => Number(line.getAttribute("y1")));
     return { bottom: Math.max(...positions), top: Math.min(...positions) };
   });
   let cumulative = 0;
-  const paint = (value: number) => Math.round(value * 100) / 100;
   return values.map((value) => {
     cumulative += value;
     return {
@@ -51,8 +52,8 @@ async function expectedStack(page: Page, values: number[], maximum: number) {
       y: paint(bounds.bottom - ((bounds.bottom - bounds.top) * cumulative) / maximum),
     };
   });
-}
-async function settled(page: Page) {
+};
+const settled = async function settled(page: Page) {
   await chart(page);
   await page.evaluate(
     () =>
@@ -60,7 +61,7 @@ async function settled(page: Page) {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       ),
   );
-}
+};
 for (const width of [375, 1280]) {
   for (const theme of ["light", "dark"] as const) {
     test(`exact-series filtering ${width}px ${theme}`, async ({ page }, info) => {
@@ -70,7 +71,7 @@ for (const width of [375, 1280]) {
       );
       await page.addInitScript(() => {
         const original = Storage.prototype.setItem;
-        Storage.prototype.setItem = function (key, value) {
+        Storage.prototype.setItem = function setItem(key, value) {
           void (
             window as unknown as { recordFilterStorageWrite: (...args: unknown[]) => void }
           ).recordFilterStorageWrite(key, value);

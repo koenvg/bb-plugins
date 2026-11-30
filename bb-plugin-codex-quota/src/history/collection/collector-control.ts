@@ -12,17 +12,19 @@ import type { CollectorAction } from "../history-contract.js";
 import type { HistoryDatabase } from "../storage/history-storage.js";
 import { recordPause } from "../storage/history-projection.js";
 
-export async function safeDirectory(path: string) {
+export const safeDirectory = async function safeDirectory(path: string) {
   await mkdir(path, { recursive: true, mode: 0o700 });
   const stat = await lstat(path);
   if (!stat.isDirectory() || stat.isSymbolicLink()) {
     throw new Error("Collector path unavailable");
   }
-}
+};
 export type CollectorControl =
   | { protocol: 1; enabled: boolean }
   | { protocol: 2; enabled: boolean; revision: string };
-export async function readControlRecord(directory: string): Promise<CollectorControl | null> {
+export const readControlRecord = async function readControlRecord(
+  directory: string,
+): Promise<CollectorControl | null> {
   let file;
   try {
     file = await open(
@@ -58,12 +60,12 @@ export async function readControlRecord(directory: string): Promise<CollectorCon
   } finally {
     await file.close();
   }
-}
-export async function readControl(directory: string): Promise<boolean | null> {
+};
+export const readControl = async function readControl(directory: string): Promise<boolean | null> {
   return (await readControlRecord(directory))?.enabled ?? null;
-}
+};
 /** Canonical read safety for both readiness and asset-independent reports. */
-export async function readHistoryControl(
+export const readHistoryControl = async function readHistoryControl(
   db: HistoryDatabase,
   directory: string,
 ): Promise<boolean | null> {
@@ -73,13 +75,8 @@ export async function readHistoryControl(
     throw new Error("Collector control unavailable");
   }
   return enabled;
-}
-export async function publishControl(directory: string, enabled: boolean, signal: AbortSignal) {
-  const control = { protocol: 2 as const, enabled, revision: randomUUID() };
-  await atomicWrite(join(directory, "collector-control-v1.json"), JSON.stringify(control), signal);
-  return control;
-}
-export async function atomicWrite(
+};
+export const atomicWrite = async function atomicWrite(
   path: string,
   value: string,
   signal: AbortSignal,
@@ -113,10 +110,20 @@ export async function atomicWrite(
     signal.throwIfAborted();
     await rename(temporary, path);
   } finally {
-    await unlink(temporary).catch(() => {});
+    await unlink(temporary).catch(() => undefined);
   }
-}
-export async function controlCollector(
+};
+
+export const publishControl = async function publishControl(
+  directory: string,
+  enabled: boolean,
+  signal: AbortSignal,
+) {
+  const control = { protocol: 2 as const, enabled, revision: randomUUID() };
+  await atomicWrite(join(directory, "collector-control-v1.json"), JSON.stringify(control), signal);
+  return control;
+};
+export const controlCollector = async function controlCollector(
   action: CollectorAction,
   db: HistoryDatabase,
   dataDir: string,
@@ -155,9 +162,9 @@ export async function controlCollector(
   if (enabled && current === false) {
     db.prepare("UPDATE collector_pauses SET ended=? WHERE ended IS NULL").run(now);
   }
-}
+};
 
-export async function replaceExistingCollector(
+export const replaceExistingCollector = async function replaceExistingCollector(
   dataDir: string,
   agentDir: string,
   enabled: boolean,
@@ -198,4 +205,4 @@ export async function replaceExistingCollector(
     () => check("compatible"),
   );
   return control;
-}
+};

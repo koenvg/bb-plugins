@@ -14,7 +14,10 @@ afterEach(async () => {
   }
 });
 
-async function setup() {
+const projectContext = (id: string, kind: "standard" | "personal" = "standard") =>
+  makePluginAgentConfigurationContext({ project: { id, kind } });
+
+const setup = async function setup() {
   const host = createFakePluginHost({
     pluginId: "code-cleanup",
     sdk: {
@@ -29,10 +32,8 @@ async function setup() {
   });
   hosts.push(host.harness);
   await plugin(host.bb);
-  const context = (id: string, kind: "standard" | "personal" = "standard") =>
-    makePluginAgentConfigurationContext({ project: { id, kind } });
-  return { context, host };
-}
+  return { context: projectContext, host };
+};
 
 describe("conditional guidance", () => {
   it("contributes once only to an opted-in standard project", async () => {

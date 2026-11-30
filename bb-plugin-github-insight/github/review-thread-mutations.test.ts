@@ -8,9 +8,9 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const THREAD = "PRRT_kwDOUpGL5s6lyX41";
 
-function queryOf(args: string[]): string {
+const queryOf = function queryOf(args: string[]): string {
   return requireFixtureValue(args.find((arg) => arg.startsWith("query=")));
-}
+};
 
 describe("replyToThreadArgs", () => {
   const body = `=Say "zq-unique" and 'bye'\na=b next line $(rm -rf /) @file`;
@@ -47,11 +47,11 @@ describe("setThreadResolvedArgs", () => {
   });
 });
 
-describe("isPendingReply", () => {
-  const reply = (state: string) => ({
-    data: { addPullRequestReviewThreadReply: { comment: { id: "PRRC_1", state } } },
-  });
+const reply = (state: string) => ({
+  data: { addPullRequestReviewThreadReply: { comment: { id: "PRRC_1", state } } },
+});
 
+describe("isPendingReply", () => {
   it("tells a reply that went into the user's pending review", () => {
     expect(isPendingReply(reply("PENDING"))).toBe(true);
     expect(isPendingReply(reply("SUBMITTED"))).toBe(false);

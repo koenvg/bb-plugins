@@ -4,9 +4,9 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const pr = { number: 25337, owner: "collibra", repo: "frontend" };
 
-function queryOf(args: string[]): string {
+const queryOf = function queryOf(args: string[]): string {
   return requireFixtureValue(args.find((arg) => arg.startsWith("query=")));
-}
+};
 
 describe("overviewPageArgs", () => {
   it("asks the review state only on the first page", () => {

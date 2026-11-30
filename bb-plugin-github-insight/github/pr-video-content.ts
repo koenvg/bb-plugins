@@ -10,7 +10,10 @@ const videoFailures = {
   read: "Could not read video from GitHub. Retry or use a local player.",
   too_large: "Video exceeds the 8 MiB preview limit. Use a local player for larger files.",
 } as const;
-export async function readPrVideo(file: RepoFile, signal: AbortSignal): Promise<VideoWireResult> {
+export const readPrVideo = async function readPrVideo(
+  file: RepoFile,
+  signal: AbortSignal,
+): Promise<VideoWireResult> {
   if (activeReads >= 2) {
     return videoError("read", "Two video reads are already running. Wait and retry.");
   }
@@ -21,4 +24,4 @@ export async function readPrVideo(file: RepoFile, signal: AbortSignal): Promise<
   } finally {
     activeReads -= 1;
   }
-}
+};

@@ -5,15 +5,15 @@ import { urlKey } from "../lib/annotation";
 import { ANNOTATION_MIGRATIONS, createAnnotationStore } from "../lib/store";
 import type { NewAnnotation } from "../lib/store";
 
-function setup() {
+const setup = function setup() {
   const db = new Database(":memory:");
   for (const statement of ANNOTATION_MIGRATIONS) {
     db.exec(statement);
   }
   return createAnnotationStore(db, () => 1000);
-}
+};
 
-function annotation(
+const annotation = function annotation(
   id: string,
   number: number,
   overrides: Partial<NewAnnotation> = {},
@@ -31,7 +31,7 @@ function annotation(
     viewport: { height: 900, width: 1440 },
     ...overrides,
   };
-}
+};
 
 describe("annotation store", () => {
   it("accepts only the next number of the thread", () => {

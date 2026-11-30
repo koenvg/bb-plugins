@@ -27,12 +27,12 @@ export const SendFeedbackDialog = ({
   const [text, setText] = useState(initialPrompt);
   const blank = text.trim() === "";
 
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+  const onKeyDown = function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !blank && !sending) {
       event.preventDefault();
       onSend(text);
     }
-  }
+  };
 
   return (
     <Dialog open onOpenChange={(open) => !open && !sending && onClose()}>

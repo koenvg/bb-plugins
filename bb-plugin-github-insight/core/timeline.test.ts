@@ -9,9 +9,15 @@ const merged = parseTimelinePage(timelines["cli-14578"], keepMedia);
 const reopened = parseTimelinePage(timelines["cli-13390"], keepMedia);
 const commitRun = parseTimelinePage(timelines["cli-14507"], keepMedia);
 
-function kinds(events: readonly { kind: string }[]) {
+const kinds = function kinds(events: readonly { kind: string }[]) {
   return events.map(({ kind }) => kind);
-}
+};
+
+const nodeOf = function nodeOf(page: (typeof timelines)["cli-14578"], id: string) {
+  return page.data.repository.pullRequest.timelineItems.nodes.find(
+    (node) => node.id === id,
+  ) as Record<string, unknown>;
+};
 
 describe("parseTimelinePage", () => {
   it("reads the PR fields that the composer needs", () => {
@@ -146,12 +152,6 @@ describe("parseTimelinePage", () => {
     });
   });
 
-  function nodeOf(page: (typeof timelines)["cli-14578"], id: string) {
-    return page.data.repository.pullRequest.timelineItems.nodes.find(
-      (node) => node.id === id,
-    ) as Record<string, unknown>;
-  }
-
   it.each([
     ["a deleted user", { author: null }],
     ["a pending review", { state: "PENDING", submittedAt: null }],
@@ -222,16 +222,16 @@ describe("groupTimeline", () => {
   });
 });
 
-describe("mergeEvents", () => {
-  const event = (id: string, body = id): TimelineEvent => ({
-    actor: "alice",
-    at: "2026-10-01T10:00:00Z",
-    body,
-    id,
-    kind: "comment",
-    url: "",
-  });
+const event = (id: string, body = id): TimelineEvent => ({
+  actor: "alice",
+  at: "2026-10-01T10:00:00Z",
+  body,
+  id,
+  kind: "comment",
+  url: "",
+});
 
+describe("mergeEvents", () => {
   it("keeps the earlier events first and adds the new ones after", () => {
     expect(
       mergeEvents([event("a"), event("b")], [event("b"), event("c")]).map(({ id }) => id),

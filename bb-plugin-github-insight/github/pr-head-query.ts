@@ -14,7 +14,7 @@ query ($owner: String!, $repo: String!, $number: Int!) {
 }
 `;
 
-export function prHeadArgs({ owner, repo, number }: PrFilesRequest): string[] {
+export const prHeadArgs = function prHeadArgs({ owner, repo, number }: PrFilesRequest): string[] {
   return [
     "api",
     "graphql",
@@ -27,4 +27,4 @@ export function prHeadArgs({ owner, repo, number }: PrFilesRequest): string[] {
     "-F",
     `number=${number}`,
   ];
-}
+};

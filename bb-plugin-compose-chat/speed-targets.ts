@@ -18,7 +18,7 @@ export const speedLayerMargin = margin;
 const owned = "[data-compose-speed-owned]";
 const surfaceColors = new Map<string, boolean>();
 
-function lightSurface(element: HTMLElement): boolean {
+const lightSurface = function lightSurface(element: HTMLElement): boolean {
   const color = getComputedStyle(element).backgroundColor;
   const explicit = document.documentElement.dataset.theme;
   if (explicit === "light" || explicit === "dark") {
@@ -49,30 +49,20 @@ function lightSurface(element: HTMLElement): boolean {
   }
   surfaceColors.set(color, light);
   return light;
-}
+};
 
 /** Read-only native DOM boundary. No polling, native node moves or style writes. */
-export function observeSpeedTargets(publish: (targets: SpeedTarget[]) => void): () => void {
+export const observeSpeedTargets = function observeSpeedTargets(
+  publish: (targets: SpeedTarget[]) => void,
+): () => void {
   let disposed = false;
   let scheduled = 0;
   let signature = "";
   let nextId = 0;
   const ids = new WeakMap<HTMLElement, number>();
   const observed = new Set<Element>();
-  const resize = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(schedule);
-  const observer = new MutationObserver((records) => {
-    if (records.some((r) => !(r.target instanceof Element && r.target.closest(owned)))) {
-      schedule();
-    }
-  });
-
-  function schedule() {
-    if (!disposed && !scheduled) {
-      scheduled = requestAnimationFrame(reconcile);
-    }
-  }
-
-  function reconcile() {
+  let resize: ResizeObserver | undefined;
+  const reconcile = function reconcile() {
     scheduled = 0;
     if (disposed) {
       return;
@@ -205,7 +195,20 @@ export function observeSpeedTargets(publish: (targets: SpeedTarget[]) => void): 
       signature = next;
       publish(targets);
     }
-  }
+  };
+
+  const schedule = function schedule() {
+    if (!disposed && !scheduled) {
+      scheduled = requestAnimationFrame(reconcile);
+    }
+  };
+
+  resize = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(schedule);
+  const observer = new MutationObserver((records) => {
+    if (records.some((r) => !(r.target instanceof Element && r.target.closest(owned)))) {
+      schedule();
+    }
+  });
 
   observer.observe(document.documentElement, {
     childList: true,
@@ -244,4 +247,4 @@ export function observeSpeedTargets(publish: (targets: SpeedTarget[]) => void): 
     document.removeEventListener("transitionend", schedule, true);
     document.removeEventListener("animationend", schedule, true);
   };
-}
+};

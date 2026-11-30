@@ -28,51 +28,76 @@ const githubErrorSchema = z.object({
   message: z.string().optional(),
 });
 
-export async function uploadImage(
-  { owner, repo, path, cwd }: UploadImageRequest,
-  signal: AbortSignal,
-  deps: UploadImageDeps,
-): Promise<UploadImageResult> {
-  const image = await readImage(path, cwd);
-  if (!image.ok) {
-    return image;
-  }
-  const repositoryId = await ghOutput(
-    deps,
-    ["api", `repos/${owner}/${repo}`, "--jq", ".id"],
-    signal,
-  );
-  if (!repositoryId.ok) {
-    return repositoryId;
-  }
-  const token = await ghOutput(deps, ["auth", "token"], signal);
-  if (!token.ok) {
-    return token;
-  }
-  const { bytes, type } = image.value;
-  const url = new URL("https://uploads.github.com/user-attachments/assets");
-  url.searchParams.set("content_type", type);
-  url.searchParams.set("name", attachmentFileName(path, type));
-  url.searchParams.set("repository_id", repositoryId.value);
-  const request: RequestInit = {
-    body: bytes,
-    headers: { Authorization: `token ${token.value}`, "Content-Type": type },
-    method: "POST",
-  };
-  async function upload(tries: number): Promise<UploadImageResult> {
-    const attempt = await post(deps.fetch, url, request, signal);
-    if (attempt.kind === "done") {
-      return attempt.result;
-    }
-    if (tries === UPLOAD_ATTEMPTS) {
-      return { message: attempt.message, ok: false };
-    }
-    return upload(tries + 1);
-  }
-  return upload(1);
-}
+const errorCode = function errorCode(error: unknown): unknown {
+  return typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+};
 
-async function readImage(
+const parseJson = function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+};
+
+const rejectionMessage = function rejectionMessage(status: number, body: string): string {
+  const parsed = githubErrorSchema.safeParse(parseJson(body));
+  const details = parsed.success
+    ? [parsed.data.message, ...(parsed.data.errors ?? []).map(({ message }) => message)].filter(
+        (text) => text !== undefined && text !== "",
+      )
+    : [];
+  return [`GitHub refused the upload (HTTP ${status})`, ...details].join(": ");
+};
+
+const post = async function post(
+  fetchImpl: typeof fetch,
+  url: URL,
+  request: RequestInit,
+  signal: AbortSignal,
+): Promise<Attempt> {
+  let response: Response;
+  try {
+    response = await fetchImpl(url, {
+      ...request,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(UPLOAD_TIMEOUT_MS)]),
+    });
+  } catch (error) {
+    const message = `Upload failed: ${error instanceof Error ? error.message : String(error)}`;
+    return signal.aborted
+      ? { kind: "done", result: { message, ok: false } }
+      : { kind: "retry", message };
+  }
+  const body = await response.text();
+  if (response.status === 201) {
+    const uploaded = uploadedSchema.safeParse(parseJson(body));
+    return {
+      kind: "done",
+      result: uploaded.success
+        ? { ok: true, url: uploaded.data.url }
+        : { message: "GitHub answered the upload without an attachment URL", ok: false },
+    };
+  }
+  const message = rejectionMessage(response.status, body);
+  return response.status >= 500
+    ? { kind: "retry", message }
+    : { kind: "done", result: { message, ok: false } };
+};
+
+const ghOutput = async function ghOutput(
+  deps: UploadImageDeps,
+  args: string[],
+  signal: AbortSignal,
+): Promise<Step<string>> {
+  try {
+    const result2 = await deps.gh(args, signal);
+    return { ok: true, value: result2.trim() };
+  } catch (error) {
+    return { message: ghFailureText(classifyGhFailure(ghProcessError(error))), ok: false };
+  }
+};
+
+const readImage = async function readImage(
   path: string,
   cwd: string | null,
 ): Promise<Step<{ bytes: Uint8Array<ArrayBuffer>; type: ImageContentType }>> {
@@ -111,73 +136,48 @@ async function readImage(
     }
     return { message: error instanceof Error ? error.message : String(error), ok: false };
   }
-}
+};
 
-async function ghOutput(
+export const uploadImage = async function uploadImage(
+  { owner, repo, path, cwd }: UploadImageRequest,
+  signal: AbortSignal,
   deps: UploadImageDeps,
-  args: string[],
-  signal: AbortSignal,
-): Promise<Step<string>> {
-  try {
-    const result2 = await deps.gh(args, signal);
-    return { ok: true, value: result2.trim() };
-  } catch (error) {
-    return { message: ghFailureText(classifyGhFailure(ghProcessError(error))), ok: false };
+): Promise<UploadImageResult> {
+  const image = await readImage(path, cwd);
+  if (!image.ok) {
+    return image;
   }
-}
-
-async function post(
-  fetchImpl: typeof fetch,
-  url: URL,
-  request: RequestInit,
-  signal: AbortSignal,
-): Promise<Attempt> {
-  let response: Response;
-  try {
-    response = await fetchImpl(url, {
-      ...request,
-      signal: AbortSignal.any([signal, AbortSignal.timeout(UPLOAD_TIMEOUT_MS)]),
-    });
-  } catch (error) {
-    const message = `Upload failed: ${error instanceof Error ? error.message : String(error)}`;
-    return signal.aborted
-      ? { kind: "done", result: { message, ok: false } }
-      : { kind: "retry", message };
+  const repositoryId = await ghOutput(
+    deps,
+    ["api", `repos/${owner}/${repo}`, "--jq", ".id"],
+    signal,
+  );
+  if (!repositoryId.ok) {
+    return repositoryId;
   }
-  const body = await response.text();
-  if (response.status === 201) {
-    const uploaded = uploadedSchema.safeParse(parseJson(body));
-    return {
-      kind: "done",
-      result: uploaded.success
-        ? { ok: true, url: uploaded.data.url }
-        : { message: "GitHub answered the upload without an attachment URL", ok: false },
-    };
+  const token = await ghOutput(deps, ["auth", "token"], signal);
+  if (!token.ok) {
+    return token;
   }
-  const message = rejectionMessage(response.status, body);
-  return response.status >= 500
-    ? { kind: "retry", message }
-    : { kind: "done", result: { message, ok: false } };
-}
-
-function rejectionMessage(status: number, body: string): string {
-  const parsed = githubErrorSchema.safeParse(parseJson(body));
-  const details = parsed.success
-    ? [parsed.data.message, ...(parsed.data.errors ?? []).map(({ message }) => message)].filter(
-        (text) => text !== undefined && text !== "",
-      )
-    : [];
-  return [`GitHub refused the upload (HTTP ${status})`, ...details].join(": ");
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return null;
-  }
-}
-
-function errorCode(error: unknown): unknown {
-  return typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
-}
+  const { bytes, type } = image.value;
+  const url = new URL("https://uploads.github.com/user-attachments/assets");
+  url.searchParams.set("content_type", type);
+  url.searchParams.set("name", attachmentFileName(path, type));
+  url.searchParams.set("repository_id", repositoryId.value);
+  const request: RequestInit = {
+    body: bytes,
+    headers: { Authorization: `token ${token.value}`, "Content-Type": type },
+    method: "POST",
+  };
+  const upload = async function upload(tries: number): Promise<UploadImageResult> {
+    const attempt = await post(deps.fetch, url, request, signal);
+    if (attempt.kind === "done") {
+      return attempt.result;
+    }
+    if (tries === UPLOAD_ATTEMPTS) {
+      return { message: attempt.message, ok: false };
+    }
+    return upload(tries + 1);
+  };
+  return upload(1);
+};

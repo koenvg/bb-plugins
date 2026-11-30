@@ -21,17 +21,17 @@ const events: { event: string; query?: CalendarQuery }[] = [];
 const errors: string[] = [];
 window.addEventListener("error", (event) => errors.push(event.message));
 window.addEventListener("unhandledrejection", (event) => errors.push(String(event.reason)));
-function gate() {
+const gate = function gate() {
   let release!: () => void;
   const promise = new Promise<void>((done) => {
     release = done;
   });
   return { promise, release };
-}
+};
 const live = gate();
 const preparation = gate();
 const saved = gate();
-function observation(query: CalendarQuery, tokens: number, cached: boolean) {
+const observation = function observation(query: CalendarQuery, tokens: number, cached: boolean) {
   const value = reportsFixture(query, now);
   for (const row of value.machines) {
     row.cached = cached;
@@ -74,7 +74,7 @@ function observation(query: CalendarQuery, tokens: number, cached: boolean) {
     }
   }
   return value;
-}
+};
 const app = await loadPluginApp(() => import("../src/plugin/app.js"));
 const tooltipCommits: { subtotal: string | null; models: string[] }[] = [];
 const Panel = app.navPanels[0].component;

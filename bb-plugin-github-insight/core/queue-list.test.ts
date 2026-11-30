@@ -3,13 +3,13 @@ import { ok, queuePr, reviewThread, view } from "../test/review-queue-fixtures";
 import { formatQueueList, queueListOf } from "./queue-list";
 import type { QueueList } from "./queue-list";
 
-function listed(result: Parameters<typeof queueListOf>[0]): QueueList {
+const listed = function listed(result: Parameters<typeof queueListOf>[0]): QueueList {
   const load = queueListOf(result);
   if (load.kind !== "ok") {
     throw new Error(`expected ok, got ${load.kind}`);
   }
   return load.list;
-}
+};
 
 describe("queueListOf", () => {
   it("lists needs-review PRs before reviewed PRs, in panel order", () => {

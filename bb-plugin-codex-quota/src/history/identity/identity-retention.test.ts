@@ -17,12 +17,12 @@ afterEach(async () => {
     await rm(root, { recursive: true, force: true });
   }
 });
-async function fixture() {
+const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp147-retention-"));
   const db = requireFixtureValue(await openHistoryDatabase(join(root, "discovery.sqlite")));
   fixtures.push({ root, db });
   return db;
-}
+};
 
 it.each([101, 501])(
   "bounds snapshots with %i identities while retaining receipts and resumed delivery",
@@ -66,22 +66,20 @@ it.each([101, 501])(
         },
       },
     });
-    let discovery = createIdentityDiscovery(
-      host.bb.sdk,
-      () => db,
-      () => now,
-    );
+    const restart = () =>
+      createIdentityDiscovery(
+        host.bb.sdk,
+        () => db,
+        () => now,
+      );
+    let discovery = restart();
     const complete = async (hostId: string) => {
       for (let n = 0; n < 100; n += 1) {
         const batch = await discovery.next(hostId, new AbortController().signal);
         if (batch.total !== null) {
           return batch;
         }
-        discovery = createIdentityDiscovery(
-          host.bb.sdk,
-          () => db,
-          () => now,
-        );
+        discovery = restart();
       }
       throw new Error("Discovery did not complete");
     };
@@ -202,22 +200,20 @@ it("retains canonical evidence and ownership resolution for hosts that miss many
       },
     },
   });
-  let discovery = createIdentityDiscovery(
-    host.bb.sdk,
-    () => db,
-    () => now,
-  );
+  const restart = () =>
+    createIdentityDiscovery(
+      host.bb.sdk,
+      () => db,
+      () => now,
+    );
+  let discovery = restart();
   const complete = async (hostId: string) => {
     for (let n = 0; n < 100; n += 1) {
       const batch = await discovery.next(hostId, new AbortController().signal);
       if (batch.total !== null) {
         return batch;
       }
-      discovery = createIdentityDiscovery(
-        host.bb.sdk,
-        () => db,
-        () => now,
-      );
+      discovery = restart();
     }
     throw new Error("Discovery did not complete");
   };

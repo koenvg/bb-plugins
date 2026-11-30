@@ -21,7 +21,7 @@ const now = Date.parse("2026-10-01T12:00:00Z");
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
-async function calendarFixture(clock = now) {
+const calendarFixture = async function calendarFixture(clock = now) {
   const root = await mkdtemp(join(tmpdir(), "bbp20-calendar-"));
   roots.push(root);
   const dataDir = join(root, "data");
@@ -65,8 +65,8 @@ async function calendarFixture(clock = now) {
     },
     root,
   };
-}
-function put(
+};
+const put = function put(
   db: HistoryDatabase,
   n: number,
   at = "2026-09-15T12:00:00.000Z",
@@ -95,7 +95,7 @@ function put(
     workspace,
   });
   projectCompactRecord(db, value);
-}
+};
 it("aggregates every accepted record beyond the old event cap and fifty visible entities", async () => {
   const f = await calendarFixture();
   f.db.transaction(() => {

@@ -16,7 +16,7 @@ interface SignedMedia {
 
 export type SignMedia = (markdown: string, html: string) => string;
 
-function expiresAt(url: URL): number {
+const expiresAt = function expiresAt(url: URL): number {
   try {
     const payload = url.searchParams.get("jwt")?.split(".")[1] ?? "";
     const { exp } = JSON.parse(Buffer.from(payload, "base64url").toString()) as { exp?: unknown };
@@ -24,9 +24,9 @@ function expiresAt(url: URL): number {
   } catch {
     return 0;
   }
-}
+};
 
-function signedMediaOf(html: string): Map<string, SignedMedia> {
+const signedMediaOf = function signedMediaOf(html: string): Map<string, SignedMedia> {
   const media = new Map<string, SignedMedia>();
   for (const [, tag, src] of html.matchAll(MEDIA_TAG)) {
     const url = src.replaceAll("&amp;", "&");
@@ -40,9 +40,12 @@ function signedMediaOf(html: string): Map<string, SignedMedia> {
     }
   }
   return media;
-}
+};
 
-function withMedia(markdown: string, media: ReadonlyMap<string, SignedMedia>): string {
+const withMedia = function withMedia(
+  markdown: string,
+  media: ReadonlyMap<string, SignedMedia>,
+): string {
   return markdown
     .replace(BARE_ASSET_LINE, (line, assetId: string) => {
       const signed = media.get(assetId);
@@ -51,9 +54,9 @@ function withMedia(markdown: string, media: ReadonlyMap<string, SignedMedia>): s
         : line;
     })
     .replace(ASSET_URL, (url, assetId: string) => media.get(assetId)?.url ?? url);
-}
+};
 
-export function createMediaSigner(now: () => number): SignMedia {
+export const createMediaSigner = function createMediaSigner(now: () => number): SignMedia {
   const known = new Map<string, SignedMedia>();
   const isFresh = (media: SignedMedia) => media.expiresAt - EXPIRY_MARGIN_MS > now();
   return (markdown, html) => {
@@ -76,4 +79,4 @@ export function createMediaSigner(now: () => number): SignMedia {
     }
     return withMedia(markdown, media);
   };
-}
+};

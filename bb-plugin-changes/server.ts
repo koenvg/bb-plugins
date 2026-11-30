@@ -54,15 +54,18 @@ class ChangesUnavailableError extends Error {
   }
 }
 
-async function environmentIdOf(sdk: Sdk, threadId: string): Promise<string> {
+const environmentIdOf = async function environmentIdOf(
+  sdk: Sdk,
+  threadId: string,
+): Promise<string> {
   const thread = await sdk.threads.get({ threadId });
   if (thread.environmentId === null) {
     throw new ChangesUnavailableError("This thread has no environment");
   }
   return thread.environmentId;
-}
+};
 
-async function workspaceBasis(
+const workspaceBasis = async function workspaceBasis(
   sdk: Sdk,
   environmentId: string,
 ): Promise<{ baseBranch: string; headSha: string | null }> {
@@ -94,9 +97,9 @@ async function workspaceBasis(
     baseBranch: remoteBranches.includes(remoteDefault) ? remoteDefault : defaultBranch,
     headSha: "headSha" in checkout ? checkout.headSha : null,
   };
-}
+};
 
-async function branchCommits(
+const branchCommits = async function branchCommits(
   sdk: Sdk,
   environmentId: string,
   baseBranch: string,
@@ -117,16 +120,21 @@ async function branchCommits(
     warn(`Branch commits unavailable: ${messageOf(error)}`);
     return [];
   }
-}
+};
 
-function failure(error: unknown): { kind: "no_git" } | { kind: "error"; message: string } {
+const failure = function failure(
+  error: unknown,
+): { kind: "no_git" } | { kind: "error"; message: string } {
   if (error instanceof ChangesUnavailableError && error.noGit) {
     return { kind: "no_git" };
   }
   return { kind: "error", message: messageOf(error) };
-}
+};
 
-async function checkoutHead(sdk: Sdk, environmentId: string): Promise<string | null> {
+const checkoutHead = async function checkoutHead(
+  sdk: Sdk,
+  environmentId: string,
+): Promise<string | null> {
   try {
     const status = await sdk.plugins.callRpc<GitStatus>({
       input: { environmentId },
@@ -140,9 +148,9 @@ async function checkoutHead(sdk: Sdk, environmentId: string): Promise<string | n
   } catch {
     return null;
   }
-}
+};
 
-async function getTextContext(
+const getTextContext = async function getTextContext(
   sdk: Sdk,
   threadId: string,
   basis: ChangesBasis,
@@ -228,9 +236,9 @@ async function getTextContext(
   } catch (error) {
     return contextFailure(error);
   }
-}
+};
 
-async function getImage(
+const getImage = async function getImage(
   sdk: Sdk,
   threadId: string,
   basis: ChangesBasis,
@@ -284,9 +292,9 @@ async function getImage(
   } catch {
     return imageError("read", "Could not read image at this revision");
   }
-}
+};
 
-async function getChanges(
+const getChanges = async function getChanges(
   sdk: Sdk,
   warn: (message: string) => void,
   threadId: string,
@@ -359,9 +367,9 @@ async function getChanges(
   } catch (error) {
     return failure(error);
   }
-}
+};
 
-async function getPatches(
+const getPatches = async function getPatches(
   sdk: Sdk,
   threadId: string,
   query: DiffQuery,
@@ -416,9 +424,13 @@ async function getPatches(
   } catch (error) {
     return { kind: "error", message: messageOf(error) };
   }
-}
+};
 
-async function sendFeedback(sdk: Sdk, threadId: string, text: string): Promise<SendFeedbackResult> {
+const sendFeedback = async function sendFeedback(
+  sdk: Sdk,
+  threadId: string,
+  text: string,
+): Promise<SendFeedbackResult> {
   try {
     const result = await sdk.threads.send({
       input: [{ mentions: [], text, type: "text" }],
@@ -429,21 +441,21 @@ async function sendFeedback(sdk: Sdk, threadId: string, text: string): Promise<S
   } catch (error) {
     return { kind: "error", message: messageOf(error) };
   }
-}
+};
 
-function createViewedMarksKv(kv: Kv) {
+const keyOf = function keyOf(threadId: string, target: DiffTarget): string {
+  return `viewed:v1:${threadId}:${targetKey(target)}`;
+};
+
+const createViewedMarksKv = function createViewedMarksKv(kv: Kv) {
   const queues = new Map<string, Promise<unknown>>();
 
-  function keyOf(threadId: string, target: DiffTarget): string {
-    return `viewed:v1:${threadId}:${targetKey(target)}`;
-  }
-
-  async function read(key: string): Promise<ViewedMarks> {
+  const read = async function read(key: string): Promise<ViewedMarks> {
     const stored = storedViewedSchema.safeParse(await kv.get(key));
     return stored.success ? stored.data.marks : {};
-  }
+  };
 
-  function inOrder<T>(key: string, task: () => Promise<T>): Promise<T> {
+  const inOrder = function inOrder<T>(key: string, task: () => Promise<T>): Promise<T> {
     const run = (queues.get(key) ?? Promise.resolve()).then(task, task);
     const settled = run.catch(() => undefined);
     queues.set(key, settled);
@@ -453,7 +465,7 @@ function createViewedMarksKv(kv: Kv) {
       }
     });
     return run;
-  }
+  };
 
   return {
     async get(threadId: string, target: DiffTarget): Promise<GetViewedResult> {
@@ -484,7 +496,7 @@ function createViewedMarksKv(kv: Kv) {
       }).catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }));
     },
   };
-}
+};
 
 export default async function plugin(bb: BbPluginApi) {
   const viewed = createViewedMarksKv(bb.storage.kv);

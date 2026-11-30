@@ -67,9 +67,11 @@ const missing = (error: unknown) =>
   !!error && typeof error === "object" && "code" in error && error.code === "ENOENT";
 
 /** The mutable readiness path. Read-only calendar reports never enter it. */
-export function createHistoryMaintenance(deps: HistoryDependencies = {}) {
+export const createHistoryMaintenance = function createHistoryMaintenance(
+  deps: HistoryDependencies = {},
+) {
   const agent = deps.agentDir ?? getAgentDir;
-  async function perform(
+  const perform = async function perform(
     context: HistoryReadContext,
     action?: CollectorAction,
     retried = false,
@@ -333,8 +335,10 @@ export function createHistoryMaintenance(deps: HistoryDependencies = {}) {
         ? historyUnavailable("selection-changed")
         : { ...historyUnavailable("storage-unavailable"), storage: "unavailable" };
     }
-  }
-  async function repairExisting(context: HistoryReadContext): Promise<RepairResult> {
+  };
+  const repairExisting = async function repairExisting(
+    context: HistoryReadContext,
+  ): Promise<RepairResult> {
     const { dataDir, signal } = context;
     const unavailable = () =>
       maintenanceUnavailable(signal.aborted ? "canceled" : "verification-failed", "may-have-run");
@@ -470,10 +474,10 @@ export function createHistoryMaintenance(deps: HistoryDependencies = {}) {
     } catch {
       return unavailable();
     }
-  }
+  };
   return Object.assign(
     (context: HistoryReadContext, action?: CollectorAction, confirmation?: LegacyConfirmation) =>
       perform(context, action, false, confirmation),
     { repairExisting },
   );
-}
+};

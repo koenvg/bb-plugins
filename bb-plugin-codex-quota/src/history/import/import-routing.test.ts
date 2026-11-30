@@ -11,7 +11,7 @@ const readiness = {
   writer: "unconfirmed",
 };
 const request = { hostId: "host-a", generation: 1, command: { action: "start" as const } };
-async function setup(call: (method: string, input: unknown) => Promise<unknown>) {
+const setup = async function setup(call: (method: string, input: unknown) => Promise<unknown>) {
   const { bb, harness } = createFakePluginHost({
     pluginId: "codex-quota",
     sdk: {
@@ -22,7 +22,7 @@ async function setup(call: (method: string, input: unknown) => Promise<unknown>)
   await plugin(bb);
   await harness.behavior.callRpc("selectHost", { hostId: request.hostId });
   return harness;
-}
+};
 it("strict browser contract rejects filenames and untrusted evidence", () => {
   expect(importRequestSchema.safeParse({ ...request, file: "/secret" }).success).toBe(false);
   expect(importRequestSchema.safeParse({ ...request, knownWorkspaces: ["/secret"] }).success).toBe(

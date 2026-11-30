@@ -132,7 +132,7 @@ const LIFECYCLE_KIND = {
   ReopenedEvent: "reopened",
 } as const;
 
-function toEvent(node: Node, signMedia: SignMedia): TimelineEvent | null {
+const toEvent = function toEvent(node: Node, signMedia: SignMedia): TimelineEvent | null {
   switch (node.__typename) {
     case "IssueComment":
       return {
@@ -177,18 +177,21 @@ function toEvent(node: Node, signMedia: SignMedia): TimelineEvent | null {
         kind: LIFECYCLE_KIND[node.__typename],
       };
   }
-}
+};
 
-function isMergeClose(node: Node, nodes: readonly Node[]): boolean {
+const isMergeClose = function isMergeClose(node: Node, nodes: readonly Node[]): boolean {
   return (
     node.__typename === "ClosedEvent" &&
     nodes.some((other) => other.__typename === "MergedEvent" && other.createdAt === node.createdAt)
   );
-}
+};
 
 type NodeOf<T extends Node["__typename"]> = Extract<Node, { __typename: T }>;
 
-function othersCommentsOf(nodes: readonly Node[], viewer: string): PostedComment[] {
+const othersCommentsOf = function othersCommentsOf(
+  nodes: readonly Node[],
+  viewer: string,
+): PostedComment[] {
   const comments = nodes.filter(
     (node): node is NodeOf<"IssueComment"> => node.__typename === "IssueComment",
   );
@@ -196,9 +199,9 @@ function othersCommentsOf(nodes: readonly Node[], viewer: string): PostedComment
     (node): node is NodeOf<"PullRequestReview"> => node.__typename === "PullRequestReview",
   );
   return [...othersPrComments(comments, viewer), ...othersReviewTexts(reviews, viewer)];
-}
+};
 
-function viewerRepliedAt(nodes: readonly Node[], viewer: string): number {
+const viewerRepliedAt = function viewerRepliedAt(nodes: readonly Node[], viewer: string): number {
   const times = nodes.flatMap((node) => {
     if (node.__typename === "IssueComment" && node.author?.login === viewer) {
       return [Date.parse(node.createdAt)];
@@ -213,9 +216,12 @@ function viewerRepliedAt(nodes: readonly Node[], viewer: string): number {
     return [];
   });
   return Math.max(0, ...times);
-}
+};
 
-export function parseTimelinePage(response: unknown, signMedia: SignMedia): TimelinePage {
+export const parseTimelinePage = function parseTimelinePage(
+  response: unknown,
+  signMedia: SignMedia,
+): TimelinePage {
   const { viewer, repository } = timelinePageSchema.parse(response).data;
   const { pullRequest } = repository;
   const { nodes, pageInfo } = pullRequest.timelineItems;
@@ -240,9 +246,11 @@ export function parseTimelinePage(response: unknown, signMedia: SignMedia): Time
     prNodeId: pullRequest.id,
     viewerCanUpdate: pullRequest.viewerCanUpdate,
   };
-}
+};
 
-export function groupTimeline(events: readonly TimelineEvent[]): TimelineEntry[] {
+export const groupTimeline = function groupTimeline(
+  events: readonly TimelineEvent[],
+): TimelineEntry[] {
   const entries: TimelineEntry[] = [];
   for (const event of events) {
     const last = entries.at(-1);
@@ -262,9 +270,9 @@ export function groupTimeline(events: readonly TimelineEvent[]): TimelineEntry[]
     }
   }
   return entries;
-}
+};
 
-export function mergeEvents(
+export const mergeEvents = function mergeEvents(
   earlier: readonly TimelineEvent[],
   later: readonly TimelineEvent[],
 ): TimelineEvent[] {
@@ -274,4 +282,4 @@ export function mergeEvents(
     ...earlier.map((event) => latest.get(event.id) ?? event),
     ...later.filter(({ id }) => !known.has(id)),
   ];
-}
+};

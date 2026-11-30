@@ -16,27 +16,7 @@ export interface IdentityRecord {
 }
 export type AttributionGrade = "exact-thread" | "workspace-only" | "ambiguous" | "unattributed";
 export const validThreadId = (id: string) => /^thr_[A-Za-z0-9_-]{1,124}$/.test(id);
-export function resolveIdentity(
-  record: IdentityRecord,
-  edges: IdentityEdge[],
-  imports: ConfirmedRelationship[],
-  complete: boolean,
-): { grade: AttributionGrade; threadId: string | null } {
-  const keys = new Set(
-    imports
-      .filter((row) => row.sessionId === record.sessionId && row.workspace === record.workspace)
-      .map((row) => row.providerIdentity),
-  );
-  if (record.providerSessionKey) {
-    keys.add(record.providerSessionKey.slice(0, -6));
-  }
-  return resolveCandidates(
-    record,
-    edges.filter((row) => keys.has(row.providerIdentity)).map((row) => row.threadId),
-    complete,
-  );
-}
-export function resolveCandidates(
+export const resolveCandidates = function resolveCandidates(
   record: IdentityRecord,
   threadIds: string[],
   complete: boolean,
@@ -62,4 +42,25 @@ export function resolveCandidates(
   return validThreadId(threadId)
     ? { grade: "exact-thread", threadId }
     : { grade: "ambiguous", threadId: null };
-}
+};
+
+export const resolveIdentity = function resolveIdentity(
+  record: IdentityRecord,
+  edges: IdentityEdge[],
+  imports: ConfirmedRelationship[],
+  complete: boolean,
+): { grade: AttributionGrade; threadId: string | null } {
+  const keys = new Set(
+    imports
+      .filter((row) => row.sessionId === record.sessionId && row.workspace === record.workspace)
+      .map((row) => row.providerIdentity),
+  );
+  if (record.providerSessionKey) {
+    keys.add(record.providerSessionKey.slice(0, -6));
+  }
+  return resolveCandidates(
+    record,
+    edges.filter((row) => keys.has(row.providerIdentity)).map((row) => row.threadId),
+    complete,
+  );
+};

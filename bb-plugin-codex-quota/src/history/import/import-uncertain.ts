@@ -6,7 +6,7 @@ import type { Generation } from "./import-state.js";
 type Usage = Extract<ReturnType<typeof importedUsage>, { kind: "usage" }>["record"];
 export type UncertainReason = "workspace-unverified" | "unresolved-overlap" | "unresolved-ancestry";
 
-export function initializeUncertainHistory(db: HistoryDatabase) {
+export const initializeUncertainHistory = function initializeUncertainHistory(db: HistoryDatabase) {
   db.exec(`CREATE TABLE IF NOT EXISTS import_uncertain_candidates (
     generation TEXT NOT NULL, path TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY(generation,path));
     CREATE TABLE IF NOT EXISTS usage_uncertain (
@@ -27,17 +27,21 @@ export function initializeUncertainHistory(db: HistoryDatabase) {
       "CREATE INDEX IF NOT EXISTS owners_uncertain_entry ON usage_entry_owners(entry_id,event_id)",
     );
   }
-}
+};
 
-export function uncertainCandidate(db: HistoryDatabase, generation: string, path: string) {
+export const uncertainCandidate = function uncertainCandidate(
+  db: HistoryDatabase,
+  generation: string,
+  path: string,
+) {
   return (
     db
       .prepare("SELECT reason FROM import_uncertain_candidates WHERE generation=? AND path=?")
       .get(generation, path) as { reason: UncertainReason } | undefined
   )?.reason;
-}
+};
 
-export function keepUncertainUsage(
+export const keepUncertainUsage = function keepUncertainUsage(
   db: HistoryDatabase,
   g: Generation,
   entry: string,
@@ -73,15 +77,15 @@ export function keepUncertainUsage(
     evidence,
     reason,
   );
-}
+};
 
-function hasUncertainHistory(db: HistoryDatabase) {
+const hasUncertainHistory = function hasUncertainHistory(db: HistoryDatabase) {
   return !!db
     .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='usage_uncertain'")
     .get();
-}
+};
 
-export function uncertainTotals(
+export const uncertainTotals = function uncertainTotals(
   db: HistoryDatabase,
   start: string,
   end: string,
@@ -109,9 +113,13 @@ export function uncertainTotals(
     throw new Error("Uncertain history total unavailable");
   }
   return row;
-}
+};
 
-export function pruneUncertainHistory(db: HistoryDatabase, cutoff: string, budget: number) {
+export const pruneUncertainHistory = function pruneUncertainHistory(
+  db: HistoryDatabase,
+  cutoff: string,
+  budget: number,
+) {
   if (!hasUncertainHistory(db)) {
     return false;
   }
@@ -121,4 +129,4 @@ export function pruneUncertainHistory(db: HistoryDatabase, cutoff: string, budge
     Math.max(0, budget),
   );
   return !!db.prepare("SELECT 1 FROM usage_uncertain WHERE occurred_at<? LIMIT 1").get(cutoff);
-}
+};

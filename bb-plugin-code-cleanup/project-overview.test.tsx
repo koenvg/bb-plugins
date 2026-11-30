@@ -29,7 +29,7 @@ const snapshot = (id: string, enabledOverride: boolean | null = false): ProjectS
   projectId: id,
   prompt: "Exact saved text",
 });
-function deferred<T>() {
+const deferred = function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;
   const promise = new Promise<T>((ok, fail) => {
@@ -37,8 +37,10 @@ function deferred<T>() {
     reject = fail;
   });
   return { promise, reject, resolve };
-}
-async function mount(overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {}) {
+};
+const mount = async function mount(
+  overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {},
+) {
   const app = await loadPluginApp(() => import("./app"));
   return renderSlot<PluginSettingsSectionProps, SettingsContract>(
     app.settingsSections[0],
@@ -57,7 +59,7 @@ async function mount(overrides: Partial<PluginRpcTestHandlers<SettingsContract>>
       },
     },
   );
-}
+};
 const toggle = (name: string) =>
   screen.getByRole("switch", { name: `Enable Code Cleanup for ${name}` });
 const row = (name: string) =>

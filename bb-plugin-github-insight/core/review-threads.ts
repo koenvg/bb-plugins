@@ -76,19 +76,19 @@ export const reviewThreadSchema = z.object({
 });
 export type ReviewThread = z.infer<typeof reviewThreadSchema>;
 
-export function capCommentBody(body: string): string {
+export const capCommentBody = function capCommentBody(body: string): string {
   if (body.length <= MAX_COMMENT_BODY_CHARS) {
     return body;
   }
   return `${body.slice(0, MAX_COMMENT_BODY_CHARS)}\n[cut at ${MAX_COMMENT_BODY_CHARS} characters]`;
-}
+};
 
 const GHOST_AUTHOR = "ghost";
 
 type ThreadNode =
   ThreadsPage["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"][number];
 
-function toReviewThread(node: ThreadNode): ReviewThread {
+const toReviewThread = function toReviewThread(node: ThreadNode): ReviewThread {
   return {
     comments: node.comments.nodes.map(({ id, author, body, createdAt, url, diffHunk }) => ({
       author: author?.login ?? GHOST_AUTHOR,
@@ -108,17 +108,17 @@ function toReviewThread(node: ThreadNode): ReviewThread {
     resolved: node.isResolved,
     side: node.diffSide,
   };
-}
+};
 
-function threadsOf(page: ThreadsPage) {
+const threadsOf = function threadsOf(page: ThreadsPage) {
   return page.data.repository.pullRequest.reviewThreads;
-}
+};
 
-export function parseReviewThreads(pages: unknown[]): ReviewThread[] {
+export const parseReviewThreads = function parseReviewThreads(pages: unknown[]): ReviewThread[] {
   return pages.flatMap((page) =>
     threadsOf(threadsPageSchema.parse(page)).nodes.map(toReviewThread),
   );
-}
+};
 
 export interface CollectedReviewThreads {
   threads: ReviewThread[];
@@ -127,7 +127,7 @@ export interface CollectedReviewThreads {
   complete: boolean;
 }
 
-function othersCommentsOf(page: ThreadsPage): PostedComment[] {
+const othersCommentsOf = function othersCommentsOf(page: ThreadsPage): PostedComment[] {
   const viewer = page.data.viewer?.login;
   if (viewer === undefined) {
     return [];
@@ -137,19 +137,19 @@ function othersCommentsOf(page: ThreadsPage): PostedComment[] {
       .filter((comment) => isOtherPerson(comment.author, viewer))
       .map((comment) => ({ id: comment.id, postedAt: postedAt(comment) })),
   );
-}
+};
 
-export async function collectReviewThreads(
+export const collectReviewThreads = async function collectReviewThreads(
   fetchPage: (after: string | null) => Promise<unknown>,
 ): Promise<CollectedReviewThreads> {
   const pages: ThreadsPage[] = [];
-  async function collect(after: string | null): Promise<boolean> {
+  const collect = async function collect(after: string | null): Promise<boolean> {
     const page = threadsPageSchema.parse(await fetchPage(after));
     pages.push(page);
     const { pageInfo } = threadsOf(page);
     const next = pageInfo.hasNextPage ? pageInfo.endCursor : null;
     return next !== null && pages.length < MAX_THREAD_PAGES ? collect(next) : next === null;
-  }
+  };
   const complete = await collect(null);
   return {
     bodyHtml: new Map(
@@ -163,4 +163,4 @@ export async function collectReviewThreads(
     othersComments: pages.flatMap(othersCommentsOf),
     threads: pages.flatMap((page) => threadsOf(page).nodes.map(toReviewThread)),
   };
-}
+};

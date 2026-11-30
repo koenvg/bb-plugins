@@ -22,7 +22,10 @@ mutation ($threadId: ID!) {
 `;
 
 // `-f` sends the value as a raw string: gh does not read `@file` or convert types.
-export function replyToThreadArgs({ threadId, body }: ReplyToThreadRequest): string[] {
+export const replyToThreadArgs = function replyToThreadArgs({
+  threadId,
+  body,
+}: ReplyToThreadRequest): string[] {
   return [
     "api",
     "graphql",
@@ -33,12 +36,15 @@ export function replyToThreadArgs({ threadId, body }: ReplyToThreadRequest): str
     "-f",
     `body=${body}`,
   ];
-}
+};
 
-export function setThreadResolvedArgs({ threadId, resolved }: SetThreadResolvedRequest): string[] {
+export const setThreadResolvedArgs = function setThreadResolvedArgs({
+  threadId,
+  resolved,
+}: SetThreadResolvedRequest): string[] {
   const mutation = resolved ? RESOLVE_MUTATION : UNRESOLVE_MUTATION;
   return ["api", "graphql", "-f", `query=${mutation}`, "-f", `threadId=${threadId}`];
-}
+};
 
 const replyResponseSchema = z.object({
   data: z.object({
@@ -48,9 +54,9 @@ const replyResponseSchema = z.object({
   }),
 });
 
-export function isPendingReply(response: unknown): boolean {
+export const isPendingReply = function isPendingReply(response: unknown): boolean {
   const parsed = replyResponseSchema.safeParse(response);
   return (
     parsed.success && parsed.data.data.addPullRequestReviewThreadReply.comment.state === "PENDING"
   );
-}
+};

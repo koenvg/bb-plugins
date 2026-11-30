@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { teamPrPageArgs } from "./team-prs-query";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
-function variable(args: string[], name: string): string | undefined {
+const variable = function variable(args: string[], name: string): string | undefined {
   return args.find((arg) => arg.startsWith(`${name}=`))?.slice(name.length + 1);
-}
+};
 
 describe("teamPrPageArgs", () => {
   const request = { after: null, repo: "collibra/frontend", since: "2026-10-14T09:07:45.536Z" };

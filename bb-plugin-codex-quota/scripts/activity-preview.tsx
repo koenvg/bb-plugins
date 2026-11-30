@@ -60,7 +60,7 @@ const Preview = () => {
         selectedHostId={hostId}
         hosts={[{ id: "synthetic-host", name: "Synthetic host", status: "connected" }]}
         onHostChange={setHostId}
-        onRefresh={() => {}}
+        onRefresh={() => undefined}
         history={
           <HistoryReadinessPanel
             selection={{ generation: 1, hostId }}

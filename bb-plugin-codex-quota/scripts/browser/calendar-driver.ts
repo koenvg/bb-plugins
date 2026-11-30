@@ -24,7 +24,7 @@ export const rows = (page: Page): Promise<string[][]> =>
     .evaluateAll((elements) =>
       elements.map((row) => Array.from(row.children, (cell) => cell.textContent ?? "")),
     );
-export async function chart(page: Page) {
+export const chart = async function chart(page: Page) {
   await expect(page.locator('.ts-chart[role="img"]')).toBeVisible();
   await page.waitForFunction(() => {
     const element = document.querySelector(".ts-chart-host");
@@ -39,8 +39,13 @@ export async function chart(page: Page) {
     const surface = element2.getBoundingClientRect();
     return container.width > 250 && Math.abs(container.width - surface.width) < 1;
   });
-}
-async function tooltipFacts(page: Page, metric: Metric, row: string[], fromDate?: string | null) {
+};
+const tooltipFacts = async function tooltipFacts(
+  page: Page,
+  metric: Metric,
+  row: string[],
+  fromDate?: string | null,
+) {
   const definitions = await page.locator(".calendar-tooltip dl > div").evaluateAll((elements) =>
     elements.map((e) => {
       const element3 = e.querySelector("dt");
@@ -68,8 +73,8 @@ async function tooltipFacts(page: Page, metric: Metric, row: string[], fromDate?
     tooltip: await page.locator(".calendar-tooltip").textContent(),
     ...(fromDate === undefined ? {} : { fromDate }),
   };
-}
-export async function pointAtDate(
+};
+export const pointAtDate = async function pointAtDate(
   page: Page,
   index: number,
   position: "top" | "baseline" = "baseline",
@@ -105,16 +110,16 @@ export async function pointAtDate(
   expect(point.y).toBeGreaterThan(0);
   expect(point.y).toBeLessThan(viewport.height);
   await page.mouse.move(point.x, point.y);
-}
-async function renderedInputFrames(page: Page) {
+};
+const renderedInputFrames = async function renderedInputFrames(page: Page) {
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
       }),
   );
-}
-export async function tooltip(page: Page, metric: Metric, dailyRows: string[][]) {
+};
+export const tooltip = async function tooltip(page: Page, metric: Metric, dailyRows: string[][]) {
   const surface = page.locator('.ts-chart[role="img"]');
   await page.mouse.move(0, 0);
   await surface.focus();
@@ -137,8 +142,8 @@ export async function tooltip(page: Page, metric: Metric, dailyRows: string[][])
   await expect(date).toHaveAttribute("datetime", dailyRows[14][0]);
   const pointer = await tooltipFacts(page, metric, dailyRows[14], fromDate);
   return { ...keyboard, pointer };
-}
-export async function axFacts(page: Page, dailyRows: string[][], metric: Metric) {
+};
+export const axFacts = async function axFacts(page: Page, dailyRows: string[][], metric: Metric) {
   const session = await page.context().newCDPSession(page);
   try {
     const result = await session.send("Accessibility.getFullAXTree");
@@ -155,8 +160,8 @@ export async function axFacts(page: Page, dailyRows: string[][], metric: Metric)
   } finally {
     await session.detach();
   }
-}
-export async function interactions(page: Page, state: string, suite: string) {
+};
+export const interactions = async function interactions(page: Page, state: string, suite: string) {
   const click = (name: string) => page.getByRole("button", { exact: true, name }).click();
   const daily = page.locator('table[aria-label="Daily recorded usage"]');
   const chartReads = async () =>
@@ -256,4 +261,4 @@ export async function interactions(page: Page, state: string, suite: string) {
     await click("Show chart");
     await chart(page);
   }
-}
+};

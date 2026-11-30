@@ -23,13 +23,13 @@ const start = "2026-09-30T00:00:00.000Z";
 const end = "2026-10-01T00:00:00.000Z";
 const now = Date.parse("2026-10-01T12:00:00.000Z");
 const report = { start, end, workspace: "/original", timezone: "UTC" };
-async function fixture() {
+const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp23-review-regression-"));
   const db = requireFixtureValue(await openHistoryDatabase(join(root, "usage.sqlite")));
   fixtures.push({ root, db });
   initializeHistory(db, start);
   return { root, db };
-}
+};
 const value = {
   version: 1,
   eventId: "00000000-0000-4000-8000-000000000001",
@@ -49,7 +49,7 @@ const value = {
   totalTokens: 5,
   capturedCost: 0.25,
 };
-function inactivity(
+const inactivity = function inactivity(
   db: HistoryDatabase,
   workspace: string | null = "/original",
   threadId: string | null = null,
@@ -62,7 +62,7 @@ function inactivity(
     threadId,
     kind: "observed-inactivity",
   });
-}
+};
 it("persists unresolved source backlog across reopen and prevents false inactivity", async () => {
   const f = await fixture();
   inactivity(f.db);

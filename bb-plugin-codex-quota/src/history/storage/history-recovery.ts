@@ -26,7 +26,7 @@ const receiptSchema = z
   })
   .strict();
 const absent = (e: unknown) => !!e && typeof e === "object" && "code" in e && e.code === "ENOENT";
-async function readJson(path: string) {
+const readJson = async function readJson(path: string) {
   let file;
   try {
     file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
@@ -50,8 +50,8 @@ async function readJson(path: string) {
   } finally {
     await file.close();
   }
-}
-export function confirmedCorruption(error: unknown) {
+};
+export const confirmedCorruption = function confirmedCorruption(error: unknown) {
   if (!error || typeof error !== "object") {
     return false;
   }
@@ -60,8 +60,8 @@ export function confirmedCorruption(error: unknown) {
     [11, 26].includes(Number(e.errcode ?? e.errCode)) ||
     ["SQLITE_CORRUPT", "SQLITE_NOTADB"].includes(String(e.code))
   );
-}
-export async function saveBoundary(
+};
+export const saveBoundary = async function saveBoundary(
   db: HistoryDatabase,
   directory: string,
   now: number,
@@ -88,7 +88,7 @@ export async function saveBoundary(
     ),
     signal,
   );
-}
+};
 const names = [
   "usage-v1.sqlite",
   "usage-v1.sqlite-wal",
@@ -96,7 +96,7 @@ const names = [
   "usage-v1.sqlite-journal",
 ];
 /** Closed database only. A receipt makes interrupted fixed-name moves resumable. */
-export async function recoverHistory(
+export const recoverHistory = async function recoverHistory(
   factory: HistoryDatabaseFactory,
   directory: string,
   now: number,
@@ -201,4 +201,4 @@ export async function recoverHistory(
   receipt.phase = "complete";
   await atomicWrite(path, JSON.stringify(receipt), signal);
   return true;
-}
+};

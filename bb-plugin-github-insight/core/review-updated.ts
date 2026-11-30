@@ -7,7 +7,10 @@ export const TIMELINE_UPDATED_CHANNEL = "timeline.updated";
 const reviewUpdatedSchema = z.object({ threadId: z.string() });
 export type ReviewUpdated = z.infer<typeof reviewUpdatedSchema>;
 
-export function isReviewUpdateFor(payload: unknown, threadId: string): boolean {
+export const isReviewUpdateFor = function isReviewUpdateFor(
+  payload: unknown,
+  threadId: string,
+): boolean {
   const parsed = reviewUpdatedSchema.safeParse(payload);
   return parsed.success && parsed.data.threadId === threadId;
-}
+};

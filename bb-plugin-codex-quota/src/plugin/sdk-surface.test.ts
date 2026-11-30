@@ -5,7 +5,10 @@ import { describe, expect, it } from "vitest";
 import { experimental_scanPublicSdkOnly } from "@get-bb/plugin-sdk/testing";
 import type { PublicSdkOnlyScanOptions } from "@get-bb/plugin-sdk/testing";
 
-function scanPluginSources(packageRoot: string, options?: PublicSdkOnlyScanOptions) {
+const scanPluginSources = function scanPluginSources(
+  packageRoot: string,
+  options?: PublicSdkOnlyScanOptions,
+) {
   const scanRoot = mkdtempSync(join(tmpdir(), "quota-sdk-scan-"));
   // SDK 0.6.15 has no path exclusions. Keep the package layout and manifest in a
   // temporary copy, leaving Playwright evidence untouched at its configured paths.
@@ -19,7 +22,7 @@ function scanPluginSources(packageRoot: string, options?: PublicSdkOnlyScanOptio
   } finally {
     rmSync(scanRoot, { recursive: true, force: true });
   }
-}
+};
 
 describe("public SDK and quota-only boundary", () => {
   it("excludes generated browser evidence without weakening source or dependency checks", () => {

@@ -3,7 +3,7 @@ import { buildAgentPrompt, SNIPPET_LINES } from "./agent-prompt";
 import type { ReviewComment, ReviewThread } from "./review-threads";
 import type { OpenThread } from "./thread-placement";
 
-function comment(author: string, body: string, diffHunk = ""): ReviewComment {
+const comment = function comment(author: string, body: string, diffHunk = ""): ReviewComment {
   return {
     author,
     avatarUrl: null,
@@ -13,9 +13,9 @@ function comment(author: string, body: string, diffHunk = ""): ReviewComment {
     id: `c_${author}`,
     url: `https://github.com/o/r/pull/1#${author}`,
   };
-}
+};
 
-function thread(overrides: Partial<ReviewThread> = {}): ReviewThread {
+const thread = function thread(overrides: Partial<ReviewThread> = {}): ReviewThread {
   return {
     comments: [],
     hasMoreComments: false,
@@ -28,7 +28,7 @@ function thread(overrides: Partial<ReviewThread> = {}): ReviewThread {
     side: "RIGHT",
     ...overrides,
   };
-}
+};
 
 const HUNK =
   "@@ -10,3 +10,4 @@ export function grid() {\n   const rows = [];\n-  rows.push(1);\n+  rows.push(2);\n+  return rows;";

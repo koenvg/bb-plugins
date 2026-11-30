@@ -57,7 +57,7 @@ const record = (n = 1, provenance: "observed" | "imported" = "observed") => ({
   totalTokens: 5,
   capturedCost: 0.25,
 });
-function seedCollectorV1(db: HistoryDatabase, r: UsageRecord = record()) {
+const seedCollectorV1 = function seedCollectorV1(db: HistoryDatabase, r: UsageRecord = record()) {
   // Seed the same persisted v1 state with one commit, not one disk sync per statement.
   db.transaction(() => {
     db.exec(`CREATE TABLE collector_meta (id INTEGER PRIMARY KEY,first_observed TEXT NOT NULL);
@@ -99,8 +99,8 @@ function seedCollectorV1(db: HistoryDatabase, r: UsageRecord = record()) {
     );
     db.prepare("INSERT INTO workspace_totals VALUES (?,5,1)").run(r.workspace);
   });
-}
-async function fixture() {
+};
+const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp16-storage-"));
   roots.push(root);
   const directory = join(root, "history");
@@ -128,7 +128,7 @@ async function fixture() {
       },
     });
   return { root, directory, path, db, context, make, reads: () => reads };
-}
+};
 it("upgrades collector-only version 1 to schema 5 and resumes bounded ownership backfill before collector replay", async () => {
   const f = await fixture();
   seedCollectorV1(f.db);
@@ -655,7 +655,7 @@ test.each(["foreign-table", "partial-history"] as const)(
         { ...f.context, hostId: "host-one", knownWorkspaces: [] },
       ),
     ).toMatchObject({ reason: "storage-incompatible" });
-    expect(opens.every((readonly) => readonly)).toBe(true);
+    expect(opens.every(Boolean)).toBe(true);
     expect(await readFile(f.path)).toEqual(before);
   },
 );

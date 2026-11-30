@@ -26,11 +26,11 @@ export interface PrSummary {
 
 const encoder = new TextEncoder();
 
-function jsonBytes(value: unknown): number {
+const jsonBytes = function jsonBytes(value: unknown): number {
   return encoder.encode(JSON.stringify(value)).length;
-}
+};
 
-function shorten(text: string): string {
+const shorten = function shorten(text: string): string {
   if (jsonBytes(text) <= MAX_TEXT_BYTES) {
     return text;
   }
@@ -42,17 +42,20 @@ function shorten(text: string): string {
     shortened += character;
   }
   return `${shortened}…`;
-}
+};
 
-function countWhere<T>(items: readonly T[], matches: (item: T) => boolean): number {
+const countWhere = function countWhere<T>(
+  items: readonly T[],
+  matches: (item: T) => boolean,
+): number {
   return items.filter(matches).length;
-}
+};
 
-function reviewerLabel(reviewer: Reviewer): string {
+const reviewerLabel = function reviewerLabel(reviewer: Reviewer): string {
   return shorten(reviewer.kind === "team" ? `${reviewer.name} (team)` : reviewer.name);
-}
+};
 
-export function buildSummary({
+export const buildSummary = function buildSummary({
   insight,
   refreshedAt,
   error,
@@ -100,20 +103,20 @@ export function buildSummary({
     throw new Error(`PR summary is ${bytes} bytes, over the ${MAX_SUMMARY_BYTES} byte limit`);
   }
   return summary;
-}
+};
 
 export interface WrittenSummary {
   summary: PrSummary;
   writtenAt: number;
 }
 
-function withoutTime({ updatedAt: _, ...rest }: PrSummary): string {
+const withoutTime = function withoutTime({ updatedAt: _, ...rest }: PrSummary): string {
   return JSON.stringify(rest);
-}
+};
 
 // Dockside drops summaries older than 1 hour, so a newer refresh time is
 // rewritten now and then even when the data did not change.
-export function shouldWriteSummary(
+export const shouldWriteSummary = function shouldWriteSummary(
   previous: WrittenSummary | undefined,
   next: PrSummary,
   now: number,
@@ -128,4 +131,4 @@ export function shouldWriteSummary(
     previous.summary.updatedAt !== next.updatedAt &&
     now - previous.writtenAt >= SUMMARY_HEARTBEAT_MS
   );
-}
+};

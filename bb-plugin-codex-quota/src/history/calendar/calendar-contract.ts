@@ -8,12 +8,12 @@ import {
 import { dayModelsSchema, modelTotal } from "./calendar-models.js";
 import { dayModelCostsSchema, validModelCosts } from "./calendar-model-costs.js";
 
-export function checkedCount(n: number): number {
+export const checkedCount = function checkedCount(n: number): number {
   if (!Number.isSafeInteger(n) || n < 0) {
     throw new Error("Calendar total unavailable");
   }
   return n;
-}
+};
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const path = z
   .string()
@@ -315,8 +315,8 @@ export const calendarReportSchema = z
   });
 export type CalendarReport = z.infer<typeof calendarReportSchema>;
 export type CalendarSnapshot = Exclude<CalendarReport, { state: "unavailable" }>;
-export function calendarUnavailable(
+export const calendarUnavailable = function calendarUnavailable(
   reason: Extract<CalendarReport, { state: "unavailable" }>["reason"],
 ): CalendarReport {
   return { reason, state: "unavailable" };
-}
+};

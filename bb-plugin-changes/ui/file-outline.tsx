@@ -23,138 +23,105 @@ const INDENT_PX = 16;
 const ROW_START_PX = 8;
 const CHEVRON_GAP_PX = 6;
 
-export const FileOutline = ({ files, commentCounts, current, onSelect }: FileOutlineProps) => {
-  const rows = useMemo(() => buildFileTree(files), [files]);
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-  const shown = useMemo(() => visibleRows(rows, collapsed), [rows, collapsed]);
-  const nav = useRef<HTMLElement>(null);
-  const outline = useOutlineWidth();
-  const navId = useId();
-  useEffect(() => {
-    if (current !== null && nav.current !== null) {
-      revealRow(nav.current, current);
-    }
-  }, [current]);
-
-  function toggle(path: string) {
-    setCollapsed((previous) => {
-      const next = new Set(previous);
-      if (!next.delete(path)) {
-        next.add(path);
-      }
-      return next;
-    });
+const CommentCount = ({ count }: { count: number }) => {
+  if (count === 0) {
+    return null;
   }
-
   return (
-    <div
-      className="relative hidden shrink-0 border-r border-border @3xl:flex"
-      style={{ maxWidth: "calc(100% - 400px)", width: outline.width }}
+    <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground tabular-nums">
+      <span aria-hidden className="inline-flex items-center gap-0.5">
+        <Icon name="MessageSquare" className="size-3" />
+        {count}
+      </span>
+      <span className="sr-only">{`${count} pending ${count === 1 ? "comment" : "comments"}`}</span>
+    </span>
+  );
+};
+
+const rowStart = function rowStart(depth: number): number {
+  return ROW_START_PX + depth * INDENT_PX;
+};
+
+const revealRow = function revealRow(nav: HTMLElement, path: string) {
+  const row = nav.querySelector<HTMLElement>(`button[data-path="${CSS.escape(path)}"]`);
+  if (row === null) {
+    return;
+  }
+  const rowBox = row.getBoundingClientRect();
+  const navBox = nav.getBoundingClientRect();
+  if (rowBox.top < navBox.top || rowBox.bottom > navBox.bottom) {
+    row.scrollIntoView({ block: "nearest" });
+  }
+};
+
+const STATUS: Record<ChangedFile["status"], { letter: string; label: string; className: string }> =
+  {
+    added: { className: "text-success", label: "Added", letter: "A" },
+    copied: { className: "text-muted-foreground", label: "Copied", letter: "C" },
+    deleted: { className: "text-destructive", label: "Deleted", letter: "D" },
+    modified: { className: "text-attention", label: "Modified", letter: "M" },
+    renamed: { className: "text-muted-foreground", label: "Renamed", letter: "R" },
+    type_changed: { className: "text-muted-foreground", label: "Type changed", letter: "T" },
+    untracked: { className: "text-success", label: "Untracked", letter: "U" },
+  };
+
+const StatusBadge = ({ status }: { status: ChangedFile["status"] }) => {
+  const { letter, label, className } = STATUS[status];
+  return (
+    <span
+      title={label}
+      className={cn("w-3 shrink-0 text-center font-mono text-xs font-semibold", className)}
     >
-      <nav ref={nav} id={navId} aria-label="Files" className="min-w-0 flex-1 overflow-y-auto py-1">
-        <ul>
-          {shown.map((row) => (
-            <li
-              key={row.kind === "folder" ? `folder:${row.path}` : row.file.path}
-              className="relative"
-            >
-              <IndentGuides depth={row.depth} />
-              {row.kind === "folder" ? (
-                <FolderRow
-                  row={row}
-                  open={!collapsed.has(row.path)}
-                  onToggle={() => toggle(row.path)}
-                />
-              ) : (
-                <FileRow
-                  row={row}
-                  commentCount={commentCounts.get(row.file.path) ?? 0}
-                  current={row.file.path === current}
-                  onSelect={() => onSelect(row.file.path)}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <ResizeHandle outline={outline} controls={navId} />
-    </div>
+      <span className="sr-only">{label}</span>
+      <span aria-hidden>{letter}</span>
+    </span>
   );
 };
 
-const ResizeHandle = ({ outline, controls }: { outline: OutlineWidth; controls: string }) => {
-  const drag = useRef<{ startX: number; startWidth: number; width: number } | null>(null);
-  const [dragging, setDragging] = useState(false);
-
-  function onPointerDown(event: PointerEvent<HTMLHRElement>) {
-    if (event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const startWidth = renderedWidth(event.currentTarget);
-    drag.current = { startWidth, startX: event.clientX, width: startWidth };
-    setDragging(true);
-  }
-
-  function onPointerMove(event: PointerEvent<HTMLHRElement>) {
-    if (drag.current === null) {
-      return;
-    }
-    drag.current.width = drag.current.startWidth + event.clientX - drag.current.startX;
-    outline.preview(drag.current.width);
-  }
-
-  function endDrag() {
-    if (drag.current === null) {
-      return;
-    }
-    outline.commit(drag.current.width);
-    drag.current = null;
-    setDragging(false);
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLHRElement>) {
-    const step = event.key === "ArrowRight" ? 10 : event.key === "ArrowLeft" ? -10 : 0;
-    if (step === 0) {
-      return;
-    }
-    event.preventDefault();
-    outline.commit(renderedWidth(event.currentTarget) + step);
-  }
-
-  const handleReset = outline.reset;
-  return (
-    <hr
-      aria-orientation="vertical"
-      aria-label="Resize file outline"
-      aria-controls={controls}
-      aria-valuemin={OUTLINE_WIDTH.min}
-      aria-valuemax={OUTLINE_WIDTH.max}
-      aria-valuenow={outline.width}
-      tabIndex={0}
-      data-dragging={dragging}
-      className="absolute inset-y-0 -right-0.5 z-10 m-0 border-0 w-1 cursor-col-resize touch-none transition-colors duration-150 hover:bg-ring/40 focus-visible:bg-ring/60 focus-visible:outline-none data-[dragging=true]:bg-ring/60 motion-reduce:transition-none"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={endDrag}
-      onLostPointerCapture={endDrag}
-      onDoubleClick={handleReset}
-      onKeyDown={onKeyDown}
+const IndentGuides = function IndentGuides({ depth }: { depth: number }) {
+  return Array.from({ length: depth }, (_, level) => (
+    <span
+      key={level}
+      aria-hidden
+      data-indent-guide
+      className="pointer-events-none absolute inset-y-0 w-px bg-border"
+      style={{ left: rowStart(level) + INDENT_PX / 2 }}
     />
-  );
+  ));
 };
-
-function renderedWidth(handle: HTMLElement): number {
-  const parent = handle.parentElement;
-  if (!parent) {
-    throw new Error("Outline resize handle has no parent.");
-  }
-  return parent.getBoundingClientRect().width;
-}
 
 const ROW =
   "flex h-[26px] w-full cursor-pointer items-center gap-1.5 pr-2 text-left text-sm hover:bg-state-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50";
+
+const FileRow = ({
+  row,
+  commentCount,
+  current,
+  onSelect,
+}: {
+  row: Extract<FileTreeRow, { kind: "file" }>;
+  commentCount: number;
+  current: boolean;
+  onSelect: () => void;
+}) => {
+  return (
+    <button
+      type="button"
+      title={row.file.path}
+      data-path={row.file.path}
+      aria-current={current ? "true" : undefined}
+      className={cn(ROW, "aria-[current=true]:bg-state-active")}
+      style={{ paddingLeft: rowStart(row.depth) + INDENT_PX + CHEVRON_GAP_PX }}
+      onClick={onSelect}
+    >
+      <FileTypeIcon name={getFileIconName(row.file.path)} />
+      <span className="min-w-0 flex-1 truncate">{row.label}</span>
+      <CommentCount count={commentCount} />
+      <StatusBadge status={row.file.status} />
+      <DiffStat additions={row.file.additions} deletions={row.file.deletions} />
+    </button>
+  );
+};
 
 const FolderRow = ({
   row,
@@ -193,99 +160,132 @@ const FolderRow = ({
   );
 };
 
-const FileRow = ({
-  row,
-  commentCount,
-  current,
-  onSelect,
-}: {
-  row: Extract<FileTreeRow, { kind: "file" }>;
-  commentCount: number;
-  current: boolean;
-  onSelect: () => void;
-}) => {
-  return (
-    <button
-      type="button"
-      title={row.file.path}
-      data-path={row.file.path}
-      aria-current={current ? "true" : undefined}
-      className={cn(ROW, "aria-[current=true]:bg-state-active")}
-      style={{ paddingLeft: rowStart(row.depth) + INDENT_PX + CHEVRON_GAP_PX }}
-      onClick={onSelect}
-    >
-      <FileTypeIcon name={getFileIconName(row.file.path)} />
-      <span className="min-w-0 flex-1 truncate">{row.label}</span>
-      <CommentCount count={commentCount} />
-      <StatusBadge status={row.file.status} />
-      <DiffStat additions={row.file.additions} deletions={row.file.deletions} />
-    </button>
-  );
+const renderedWidth = function renderedWidth(handle: HTMLElement): number {
+  const parent = handle.parentElement;
+  if (!parent) {
+    throw new Error("Outline resize handle has no parent.");
+  }
+  return parent.getBoundingClientRect().width;
 };
 
-function IndentGuides({ depth }: { depth: number }) {
-  return Array.from({ length: depth }, (_, level) => (
-    <span
-      key={level}
-      aria-hidden
-      data-indent-guide
-      className="pointer-events-none absolute inset-y-0 w-px bg-border"
-      style={{ left: rowStart(level) + INDENT_PX / 2 }}
-    />
-  ));
-}
+const ResizeHandle = ({ outline, controls }: { outline: OutlineWidth; controls: string }) => {
+  const drag = useRef<{ startX: number; startWidth: number; width: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
 
-const STATUS: Record<ChangedFile["status"], { letter: string; label: string; className: string }> =
-  {
-    added: { className: "text-success", label: "Added", letter: "A" },
-    copied: { className: "text-muted-foreground", label: "Copied", letter: "C" },
-    deleted: { className: "text-destructive", label: "Deleted", letter: "D" },
-    modified: { className: "text-attention", label: "Modified", letter: "M" },
-    renamed: { className: "text-muted-foreground", label: "Renamed", letter: "R" },
-    type_changed: { className: "text-muted-foreground", label: "Type changed", letter: "T" },
-    untracked: { className: "text-success", label: "Untracked", letter: "U" },
+  const onPointerDown = function onPointerDown(event: PointerEvent<HTMLHRElement>) {
+    if (event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const startWidth = renderedWidth(event.currentTarget);
+    drag.current = { startWidth, startX: event.clientX, width: startWidth };
+    setDragging(true);
   };
 
-const StatusBadge = ({ status }: { status: ChangedFile["status"] }) => {
-  const { letter, label, className } = STATUS[status];
+  const onPointerMove = function onPointerMove(event: PointerEvent<HTMLHRElement>) {
+    if (drag.current === null) {
+      return;
+    }
+    drag.current.width = drag.current.startWidth + event.clientX - drag.current.startX;
+    outline.preview(drag.current.width);
+  };
+
+  const endDrag = function endDrag() {
+    if (drag.current === null) {
+      return;
+    }
+    outline.commit(drag.current.width);
+    drag.current = null;
+    setDragging(false);
+  };
+
+  const onKeyDown = function onKeyDown(event: KeyboardEvent<HTMLHRElement>) {
+    const step = event.key === "ArrowRight" ? 10 : event.key === "ArrowLeft" ? -10 : 0;
+    if (step === 0) {
+      return;
+    }
+    event.preventDefault();
+    outline.commit(renderedWidth(event.currentTarget) + step);
+  };
+
+  const handleReset = outline.reset;
   return (
-    <span
-      title={label}
-      className={cn("w-3 shrink-0 text-center font-mono text-xs font-semibold", className)}
-    >
-      <span className="sr-only">{label}</span>
-      <span aria-hidden>{letter}</span>
-    </span>
+    <hr
+      aria-orientation="vertical"
+      aria-label="Resize file outline"
+      aria-controls={controls}
+      aria-valuemin={OUTLINE_WIDTH.min}
+      aria-valuemax={OUTLINE_WIDTH.max}
+      aria-valuenow={outline.width}
+      tabIndex={0}
+      data-dragging={dragging}
+      className="absolute inset-y-0 -right-0.5 z-10 m-0 border-0 w-1 cursor-col-resize touch-none transition-colors duration-150 hover:bg-ring/40 focus-visible:bg-ring/60 focus-visible:outline-none data-[dragging=true]:bg-ring/60 motion-reduce:transition-none"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onLostPointerCapture={endDrag}
+      onDoubleClick={handleReset}
+      onKeyDown={onKeyDown}
+    />
   );
 };
 
-function revealRow(nav: HTMLElement, path: string) {
-  const row = nav.querySelector<HTMLElement>(`button[data-path="${CSS.escape(path)}"]`);
-  if (row === null) {
-    return;
-  }
-  const rowBox = row.getBoundingClientRect();
-  const navBox = nav.getBoundingClientRect();
-  if (rowBox.top < navBox.top || rowBox.bottom > navBox.bottom) {
-    row.scrollIntoView({ block: "nearest" });
-  }
-}
+export const FileOutline = ({ files, commentCounts, current, onSelect }: FileOutlineProps) => {
+  const rows = useMemo(() => buildFileTree(files), [files]);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const shown = useMemo(() => visibleRows(rows, collapsed), [rows, collapsed]);
+  const nav = useRef<HTMLElement>(null);
+  const outline = useOutlineWidth();
+  const navId = useId();
+  useEffect(() => {
+    if (current !== null && nav.current !== null) {
+      revealRow(nav.current, current);
+    }
+  }, [current]);
 
-function rowStart(depth: number): number {
-  return ROW_START_PX + depth * INDENT_PX;
-}
+  const toggle = function toggle(path: string) {
+    setCollapsed((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(path)) {
+        next.add(path);
+      }
+      return next;
+    });
+  };
 
-const CommentCount = ({ count }: { count: number }) => {
-  if (count === 0) {
-    return null;
-  }
   return (
-    <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground tabular-nums">
-      <span aria-hidden className="inline-flex items-center gap-0.5">
-        <Icon name="MessageSquare" className="size-3" />
-        {count}
-      </span>
-      <span className="sr-only">{`${count} pending ${count === 1 ? "comment" : "comments"}`}</span>
-    </span>
+    <div
+      className="relative hidden shrink-0 border-r border-border @3xl:flex"
+      style={{ maxWidth: "calc(100% - 400px)", width: outline.width }}
+    >
+      <nav ref={nav} id={navId} aria-label="Files" className="min-w-0 flex-1 overflow-y-auto py-1">
+        <ul>
+          {shown.map((row) => (
+            <li
+              key={row.kind === "folder" ? `folder:${row.path}` : row.file.path}
+              className="relative"
+            >
+              <IndentGuides depth={row.depth} />
+              {row.kind === "folder" ? (
+                <FolderRow
+                  row={row}
+                  open={!collapsed.has(row.path)}
+                  onToggle={() => toggle(row.path)}
+                />
+              ) : (
+                <FileRow
+                  row={row}
+                  commentCount={commentCounts.get(row.file.path) ?? 0}
+                  current={row.file.path === current}
+                  onSelect={() => onSelect(row.file.path)}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <ResizeHandle outline={outline} controls={navId} />
+    </div>
   );
 };

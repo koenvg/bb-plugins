@@ -11,7 +11,7 @@ const now = () => Date.UTC(2026, 9, 1);
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
-async function fixture() {
+const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp18-"));
   roots.push(root);
   const agent = join(root, "agent");
@@ -39,8 +39,8 @@ async function fixture() {
     reads: () => reads,
     log: join(dataDir, "history/events-v1.jsonl"),
   };
-}
-function event(id: string, workspace = "/shared/a/../work") {
+};
+const event = function event(id: string, workspace = "/shared/a/../work") {
   return {
     version: 1,
     eventId: id,
@@ -60,7 +60,7 @@ function event(id: string, workspace = "/shared/a/../work") {
     totalTokens: 6,
     capturedCost: null,
   };
-}
+};
 const line = (id: string) => JSON.stringify(event(id)) + "\n";
 it("installs explicitly, repairs without reset, preserves settings/events, records pause gaps", async () => {
   const f = await fixture();
@@ -213,14 +213,15 @@ it("fails closed on lost control after pause, including repair and reinstall", a
   expect(await readFile(join(f.agent, "extensions/bb-codex-usage/index.js"))).toEqual(asset);
   expect(await f.history.read(f.context)).toMatchObject({ state: "unavailable" });
 });
+const confirmation = (eventId: string) =>
+  JSON.stringify({ version: 1, eventId, sessionId: "session", entryId: "same-entry" }) + "\n";
+
 it("keeps first capture ownership on lower-UUID replay and excludes conflicting entry evidence", async () => {
   const f = await fixture();
   await f.history.control("install", f.context);
   const first = "ffffffff-ffff-4fff-8fff-ffffffffffff";
   const replay = "00000000-0000-4000-8000-000000000012";
   const conflict = "00000000-0000-4000-8000-000000000013";
-  const confirmation = (eventId: string) =>
-    JSON.stringify({ version: 1, eventId, sessionId: "session", entryId: "same-entry" }) + "\n";
   const confirmations = join(f.dataDir, "history/confirmations-v1.jsonl");
   await writeFile(f.log, line(first));
   await writeFile(confirmations, confirmation(first));

@@ -27,13 +27,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 const requested = (input: unknown) => (input as { query: CalendarQuery }).query;
-async function pageFixture() {
+const pageFixture = async function pageFixture() {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-01T12:00:00Z"));
   const f = await dashboardFixture();
   const page = f.page();
   return { ...f, q: within(page.container), view: page };
-}
+};
 it("opens the latest thirty dates through today", async () => {
   const f = await pageFixture();
   await f.q.findByRole("table", { name: "Daily recorded usage" });

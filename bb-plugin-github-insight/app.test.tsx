@@ -23,9 +23,13 @@ afterEach(() => {
   forgetInsights();
 });
 
-function check(name: string, status: Check["status"], failure: Check["failure"] = null): Check {
+const check = function check(
+  name: string,
+  status: Check["status"],
+  failure: Check["failure"] = null,
+): Check {
   return { failure, name, required: false, status, url: `https://github.com/o/r/runs/${name}` };
-}
+};
 
 const pr = {
   additions: 1,
@@ -113,9 +117,9 @@ const unusedReviewRpc = {
 
 const REFRESHED_AT = Date.parse("2026-09-24T10:00:00Z");
 
-function ok(insight: PrInsight, error: string | null = null): InsightResult {
+const ok = function ok(insight: PrInsight, error: string | null = null): InsightResult {
   return { error, insight, kind: "ok", refreshedAt: REFRESHED_AT };
-}
+};
 
 const insight = ok({
   autoMergeAction: { kind: "none" },
@@ -147,13 +151,15 @@ const insight = ok({
   ],
 });
 
-function insightMethods(slot: { inspection: { rpcCalls: { method: string }[] } }) {
+const insightMethods = function insightMethods(slot: {
+  inspection: { rpcCalls: { method: string }[] };
+}) {
   return slot.inspection.rpcCalls
     .map((call) => call.method)
     .filter((method) => method !== "getTimeline");
-}
+};
 
-function renderTab(
+const renderTab = function renderTab(
   result: InsightResult | (() => InsightResult | Promise<InsightResult>),
   refresh: () => InsightResult | Promise<InsightResult> = () => ({ kind: "no_pr" }),
 ) {
@@ -163,7 +169,7 @@ function renderTab(
     { environment: null, params: null, threadId: "thr_1" },
     { rpc: { getInsight, refresh, ...unusedReviewRpc } },
   );
-}
+};
 
 describe("palette commands", () => {
   it("registers the GitHub commands in the command palette", () => {
@@ -181,6 +187,17 @@ describe("palette commands", () => {
     ]);
   });
 });
+
+const settle = () =>
+  act(() => {
+    const { promise, resolve, reject } = Promise.withResolvers<void>();
+    try {
+      setTimeout(resolve, 20);
+    } catch (error) {
+      reject(error);
+    }
+    return promise;
+  });
 
 describe("PR tab", () => {
   it("asks for the insight of its own thread", async () => {
@@ -411,13 +428,8 @@ describe("PR tab", () => {
   });
 
   it("shows progress during a manual refresh and then the new data", async () => {
-    let finish: (result: InsightResult) => void = () => {};
-    const slot = renderTab(insight, () => {
-      const { promise: pendingPromise, resolve } =
-        Promise.withResolvers<Parameters<NonNullable<typeof finish>>[0]>();
-      finish = resolve;
-      return pendingPromise;
-    });
+    const { promise, resolve: finish } = Promise.withResolvers<InsightResult>();
+    const slot = renderTab(insight, () => promise);
 
     fireEvent.click(await slot.findByRole("button", { name: "Refresh" }));
 
@@ -497,7 +509,7 @@ describe("PR tab", () => {
 
 const readyInsight = ok({ ...emptyInsight, mergeAction: { kind: "merge", method: "SQUASH" } });
 
-function renderMergeTab({
+const renderMergeTab = function renderMergeTab({
   runPrAction = () => ({ kind: "ok" }),
   result = () => readyInsight,
 }: {
@@ -516,21 +528,21 @@ function renderMergeTab({
       },
     },
   );
-}
+};
 
 const rejectedMerge = {
   kind: "error",
   message: "Head branch was modified. Review and try the merge again.",
 } as const;
 
-function mergeCalls(slot: ReturnType<typeof renderMergeTab>) {
+const mergeCalls = function mergeCalls(slot: ReturnType<typeof renderMergeTab>) {
   return slot.inspection.rpcCalls.filter((call) => call.method === "runPrAction");
-}
+};
 
-async function openMergeDialog(slot: ReturnType<typeof renderMergeTab>) {
+const openMergeDialog = async function openMergeDialog(slot: ReturnType<typeof renderMergeTab>) {
   fireEvent.click(await slot.findByRole("button", { name: "Squash and merge" }));
   return slot.findByRole("alertdialog");
-}
+};
 
 describe("PR tab merge", () => {
   it("names the default merge method on the button", async () => {
@@ -598,14 +610,9 @@ describe("PR tab merge", () => {
   });
 
   it("disables the button while the merge runs", async () => {
-    let finish: (result: ActionResult) => void = () => {};
+    const { promise, resolve: finish } = Promise.withResolvers<ActionResult>();
     const slot = renderMergeTab({
-      runPrAction: () => {
-        const { promise: pendingPromise2, resolve } =
-          Promise.withResolvers<Parameters<NonNullable<typeof finish>>[0]>();
-        finish = resolve;
-        return pendingPromise2;
-      },
+      runPrAction: () => promise,
     });
 
     const dialog = await openMergeDialog(slot);
@@ -680,15 +687,10 @@ describe("PR tab enqueue", () => {
   });
 
   it("disables the button while the enqueue runs", async () => {
-    let finish: (result: ActionResult) => void = () => {};
+    const { promise, resolve: finish } = Promise.withResolvers<ActionResult>();
     const slot = renderMergeTab({
       result: () => enqueueInsight,
-      runPrAction: () => {
-        const { promise: pendingPromise3, resolve } =
-          Promise.withResolvers<Parameters<NonNullable<typeof finish>>[0]>();
-        finish = resolve;
-        return pendingPromise3;
-      },
+      runPrAction: () => promise,
     });
 
     fireEvent.click(await slot.findByRole("button", { name: "Enqueue" }));
@@ -752,7 +754,7 @@ describe("PR tab enqueue", () => {
 
 const banner = prSummarySlot(app);
 
-function renderBanner(
+const renderBanner = function renderBanner(
   result: InsightResult | (() => InsightResult),
   runPrAction: () => ActionResult | Promise<ActionResult> = () => ({ kind: "ok" }),
 ) {
@@ -766,7 +768,7 @@ function renderBanner(
       rpc: { getInsight, refresh: getInsight, ...unusedReviewRpc, runPrAction },
     },
   );
-}
+};
 
 const blocked: PrInsight = {
   ...emptyInsight,
@@ -779,14 +781,36 @@ const blocked: PrInsight = {
 };
 const blockedInsight = ok(blocked);
 
-function insightCalls(slot: ReturnType<typeof renderBanner>) {
+const insightCalls = function insightCalls(slot: ReturnType<typeof renderBanner>) {
   return slot.inspection.rpcCalls.filter((call) => call.method === "getInsight");
-}
+};
 
-async function settled(slot: ReturnType<typeof renderBanner>) {
+const settled = async function settled(slot: ReturnType<typeof renderBanner>) {
   await act(async () => {});
   expect(insightCalls(slot)).toHaveLength(1);
-}
+};
+
+const queueWithThread = function queueWithThread(
+  status: "idle" | "needs_you",
+  returned: ReturnedReason | null,
+) {
+  const pr = { ...queuePrRow, thread: { id: "thr_1", isReviewThread: true, returned, status } };
+  return {
+    hasReturned: returned !== null,
+    hasUnseen: false,
+    kind: "ok",
+    loadedAt: 1,
+    needsReview: [{ prs: [pr], repo: "acme/api" }],
+    reviewed: [],
+    truncated: false,
+  };
+};
+
+const openedCalls = function openedCalls(slot: ReturnType<typeof renderBanner>) {
+  return slot.inspection.rpcCalls
+    .filter((call) => call.method === "markThreadOpened")
+    .map((call) => call.input);
+};
 
 describe("Composer banner", () => {
   it("shows only on thread composers", () => {
@@ -794,25 +818,6 @@ describe("Composer banner", () => {
       app.composerCustomizations.find((customization) => customization.id === "pr-insight"),
     ).toMatchObject({ scopes: ["thread"] });
   });
-
-  function openedCalls(slot: ReturnType<typeof renderBanner>) {
-    return slot.inspection.rpcCalls
-      .filter((call) => call.method === "markThreadOpened")
-      .map((call) => call.input);
-  }
-
-  function queueWithThread(status: "idle" | "needs_you", returned: ReturnedReason | null) {
-    const pr = { ...queuePrRow, thread: { id: "thr_1", isReviewThread: true, returned, status } };
-    return {
-      hasReturned: returned !== null,
-      hasUnseen: false,
-      kind: "ok",
-      loadedAt: 1,
-      needsReview: [{ prs: [pr], repo: "acme/api" }],
-      reviewed: [],
-      truncated: false,
-    };
-  }
 
   it("reports its thread as opened", async () => {
     const slot = renderBanner(blockedInsight);
@@ -954,9 +959,9 @@ describe("Composer banner", () => {
 
 const readyBanner = ok({ ...emptyInsight, mergeAction: { kind: "merge", method: "SQUASH" } });
 
-function bannerMergeCalls(slot: ReturnType<typeof renderBanner>) {
+const bannerMergeCalls = function bannerMergeCalls(slot: ReturnType<typeof renderBanner>) {
   return slot.inspection.rpcCalls.filter((call) => call.method === "runPrAction");
-}
+};
 
 describe("Composer banner merge action", () => {
   it.each([
@@ -1124,27 +1129,30 @@ describe("Composer banner merge action", () => {
   });
 });
 
-const settle = () =>
-  act(() => {
-    const { promise: pendingPromise4, resolve, reject: fail4 } = Promise.withResolvers();
-    try {
-      setTimeout(resolve, 20);
-    } catch (error) {
-      fail4(error);
-    }
-    return pendingPromise4;
-  });
+const renderBannerFor = function renderBannerFor(
+  threadId: string,
+  getInsight: () => InsightResult | Promise<InsightResult>,
+) {
+  return renderSlot<object, typeof rpcContract>(
+    banner,
+    {},
+    {
+      composer: { scope: { kind: "thread", threadId } },
+      rpc: { getInsight, refresh: getInsight, ...unusedReviewRpc },
+    },
+  );
+};
+
+const listed = (threadId: string) =>
+  GITHUB_COMMANDS.filter((entry) =>
+    entry.isAvailable?.({
+      experimental_panel: experimental_makePanelController({ openTab: () => true }),
+      projectId: null,
+      threadId,
+    }),
+  ).map(({ id }) => id);
 
 describe("palette command availability", () => {
-  const listed = (threadId: string) =>
-    GITHUB_COMMANDS.filter((entry) =>
-      entry.isAvailable?.({
-        experimental_panel: experimental_makePanelController({ openTab: () => true }),
-        projectId: null,
-        threadId,
-      }),
-    ).map(({ id }) => id);
-
   it("lists the commands once the composer banner has loaded a ready PR", async () => {
     const slot = renderSlot<object, typeof rpcContract>(
       banner,
@@ -1162,20 +1170,6 @@ describe("palette command availability", () => {
     expect(listed("thr_banner")).toHaveLength(8);
   });
 
-  function renderBannerFor(
-    threadId: string,
-    getInsight: () => InsightResult | Promise<InsightResult>,
-  ) {
-    return renderSlot<object, typeof rpcContract>(
-      banner,
-      {},
-      {
-        composer: { scope: { kind: "thread", threadId } },
-        rpc: { getInsight, refresh: getInsight, ...unusedReviewRpc },
-      },
-    );
-  }
-
   it("lists the commands once a later load shows a PR", async () => {
     let current: InsightResult = { kind: "no_pr" };
     const slot = renderBannerFor("thr_later_pr", () => current);
@@ -1190,16 +1184,10 @@ describe("palette command availability", () => {
   });
 
   it("ignores a stale load that ends after a newer one", async () => {
-    let finishFirst: (result: InsightResult) => void = () => {};
+    const { promise: firstLoad, resolve: finishFirst } = Promise.withResolvers<InsightResult>();
     let loads = 0;
     const slot = renderBannerFor("thr_stale", () =>
-      (loads += 1) - 1 === 0
-        ? (() => {
-            const { promise: pendingPromise5, resolve } = Promise.withResolvers<InsightResult>();
-            finishFirst = resolve;
-            return pendingPromise5;
-          })()
-        : ok(emptyInsight),
+      (loads += 1) - 1 === 0 ? firstLoad : ok(emptyInsight),
     );
     await slot.behavior.emitRealtime("insight.updated", { threadIds: ["thr_stale"] });
     await settle();
@@ -1214,13 +1202,8 @@ describe("palette command availability", () => {
 
 describe("PR tab palette commands", () => {
   it("refreshes with progress, the same as the refresh button", async () => {
-    let finish: (result: InsightResult) => void = () => {};
-    const slot = renderTab(insight, () => {
-      const { promise: pendingPromise6, resolve } =
-        Promise.withResolvers<Parameters<NonNullable<typeof finish>>[0]>();
-      finish = resolve;
-      return pendingPromise6;
-    });
+    const { promise, resolve: finish } = Promise.withResolvers<InsightResult>();
+    const slot = renderTab(insight, () => promise);
     await slot.findByText("#25337");
 
     await act(() => Promise.try(() => postIntent("thr_1", "overview", "refresh")));

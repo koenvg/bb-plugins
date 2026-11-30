@@ -24,7 +24,20 @@ export interface BrowserTabProps {
   page: PageScripting | null;
 }
 
-export function registerBrowserToolbarAction(
+const usePageScripting = function usePageScripting(
+  page: ExperimentalPluginBrowserPage | null,
+): PageScripting | null {
+  return useMemo(
+    () =>
+      page && {
+        evaluate: (expression) => page.evaluate(expression, { world: "isolated" }),
+        onMessage: (listener) => page.onMessage(listener),
+      },
+    [page],
+  );
+};
+
+export const registerBrowserToolbarAction = function registerBrowserToolbarAction(
   app: PluginAppBuilder,
   registration: { id: string; title: string; component: ComponentType<BrowserTabProps> },
 ) {
@@ -44,25 +57,14 @@ export function registerBrowserToolbarAction(
     id: registration.id,
     title: registration.title,
   });
-}
+};
 
-function usePageScripting(page: ExperimentalPluginBrowserPage | null): PageScripting | null {
-  return useMemo(
-    () =>
-      page && {
-        evaluate: (expression) => page.evaluate(expression, { world: "isolated" }),
-        onMessage: (listener) => page.onMessage(listener),
-      },
-    [page],
-  );
-}
-
-export function registerHeadlessOverlay(
+export const registerHeadlessOverlay = function registerHeadlessOverlay(
   app: PluginAppBuilder,
   registration: { id: string; component: ComponentType },
 ) {
   app.slots.experimental_appOverlay(registration);
-}
+};
 
 export interface TabCapture {
   base64: string;
@@ -78,13 +80,13 @@ export interface TabCapturer {
   capture: (tab: { threadId: string; tabId: string }) => Promise<TabCapture>;
 }
 
-export function createTabCapturer(
+export const createTabCapturer = function createTabCapturer(
   sdk: Pick<PluginBrowserBbSdk, "hosts" | "experimental_desktopBrowsers">,
 ): TabCapturer {
   const locations = new Map<string, TabLocation>();
   const browsers = sdk.experimental_desktopBrowsers;
 
-  async function locate(threadId: string, tabId: string): Promise<TabLocation> {
+  const locate = async function locate(threadId: string, tabId: string): Promise<TabLocation> {
     for (const host of await sdk.hosts.list()) {
       const { instances } = await browsers
         .listInstances({ hostId: host.id })
@@ -98,12 +100,16 @@ export function createTabCapturer(
       }
     }
     throw new Error("The Browser tab could not be found for a screenshot.");
-  }
+  };
 
-  async function captureAt(location: TabLocation, threadId: string, tabId: string) {
+  const captureAt = async function captureAt(
+    location: TabLocation,
+    threadId: string,
+    tabId: string,
+  ) {
     const { base64, width, height } = await browsers.captureTab({ ...location, tabId, threadId });
     return { base64, height, width };
-  }
+  };
 
   return {
     async capture({ threadId, tabId }) {
@@ -121,9 +127,9 @@ export function createTabCapturer(
       return captureAt(location, threadId, tabId);
     },
   };
-}
+};
 
-export function findThreadComposer(
+export const findThreadComposer = function findThreadComposer(
   composers: readonly PluginComposerApi[],
   threadId: string,
 ): PluginComposerApi | null {
@@ -132,9 +138,9 @@ export function findThreadComposer(
       (composer) => composer.scope.kind === "thread" && composer.scope.threadId === threadId,
     ) ?? null
   );
-}
+};
 
-function isAnnotationMention(
+const isAnnotationMention = function isAnnotationMention(
   mention: ComposerMention,
 ): mention is Extract<ComposerMention, { kind: "plugin" }> {
   return (
@@ -142,22 +148,25 @@ function isAnnotationMention(
     mention.pluginId === PLUGIN_ID &&
     mention.provider === MENTION_PROVIDER_ID
   );
-}
+};
 
-export function annotationIdsInDraft(draft: ComposerDraft): string[] {
+export const annotationIdsInDraft = function annotationIdsInDraft(draft: ComposerDraft): string[] {
   return draft.mentions.filter(isAnnotationMention).map((mention) => mention.id);
-}
+};
 
-export function insertAnnotationPill(
+export const insertAnnotationPill = function insertAnnotationPill(
   composer: PluginComposerApi,
   pill: { id: string; label: string },
 ) {
   composer.insert([{ id: pill.id, label: pill.label, provider: MENTION_PROVIDER_ID }, " "], {
     at: "end",
   });
-}
+};
 
-export function withoutAnnotationPill(draft: ComposerDraft, id: string): ComposerDraft {
+export const withoutAnnotationPill = function withoutAnnotationPill(
+  draft: ComposerDraft,
+  id: string,
+): ComposerDraft {
   const removed = draft.mentions.filter(
     (mention) => isAnnotationMention(mention) && mention.id === id,
   );
@@ -177,8 +186,11 @@ export function withoutAnnotationPill(draft: ComposerDraft, id: string): Compose
     );
   }
   return { mentions, text };
-}
+};
 
-export function removeAnnotationPill(composer: PluginComposerApi, id: string) {
+export const removeAnnotationPill = function removeAnnotationPill(
+  composer: PluginComposerApi,
+  id: string,
+) {
   composer.replace((current) => withoutAnnotationPill(current, id));
-}
+};

@@ -22,7 +22,9 @@ const state = (projectId: string, prompt: string | null = source): ProjectState 
   projectId,
   prompt,
 });
-async function mount(overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {}) {
+const mount = async function mount(
+  overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {},
+) {
   const app = await loadPluginApp(() => import("./app"));
   return renderSlot<PluginSettingsSectionProps, SettingsContract>(
     app.settingsSections[0],
@@ -52,17 +54,17 @@ async function mount(overrides: Partial<PluginRpcTestHandlers<SettingsContract>>
       },
     },
   );
-}
-async function select(name = "Alpha") {
+};
+const select = async function select(name = "Alpha") {
   await userEvent.click(await screen.findByRole("button", { name: `Edit prompt for ${name}` }));
-}
-async function edit(text: string) {
+};
+const edit = async function edit(text: string) {
   const editor = await screen.findByRole("textbox", { name: "Cleanup guidance" });
   await userEvent.clear(editor);
   await userEvent.click(editor);
   await userEvent.paste(text);
   return editor as HTMLTextAreaElement;
-}
+};
 
 describe("Markdown prompt editor in its dialog", () => {
   it("keeps named Edit/Preview tooltips and keyboard tabs and the task help disclosure", async () => {

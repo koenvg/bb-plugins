@@ -53,7 +53,7 @@ interface CostDay {
   money: CalendarMoney;
   modelCosts?: DayModelCosts;
 }
-export function capturedSubtotal(
+export const capturedSubtotal = function capturedSubtotal(
   capturedCost: number | null,
   records: number,
   pricedRecords: number,
@@ -65,24 +65,24 @@ export function capturedSubtotal(
     pricedEvents: checkedCount(pricedRecords),
   });
   return money;
-}
+};
 const empty = () => capturedSubtotal(null, 0, 0);
-function partition(day: CostDay): DayModelCosts {
+const partition = function partition(day: CostDay): DayModelCosts {
   if (day.modelCosts) {
     return day.modelCosts;
   }
   const { pricedEntities: _, ...unknown } = day.money;
   return { named: [], other: empty(), unknown };
-}
-function sum(values: readonly CapturedSubtotal[]): CapturedSubtotal {
+};
+const sum = function sum(values: readonly CapturedSubtotal[]): CapturedSubtotal {
   const records = values.reduce((n, value) => checkedCount(n + value.records), 0);
   const priced = values.reduce((n, value) => checkedCount(n + value.pricedRecords), 0);
   const cost = values.some((value) => value.reason === "unsafe-sum")
     ? null
     : safeCapturedSum(values.reduce((n, value) => n + (value.capturedCost ?? 0), 0));
   return capturedSubtotal(cost, records, priced);
-}
-function ranked(rows: DayModelCosts["named"]) {
+};
+const ranked = function ranked(rows: DayModelCosts["named"]) {
   return rows.sort((a, b) => {
     const left = a.money.capturedCost;
     const right = b.money.capturedCost;
@@ -91,8 +91,8 @@ function ranked(rows: DayModelCosts["named"]) {
       compareId(a.model, b.model)
     );
   });
-}
-export function validModelCosts(day: CostDay): boolean {
+};
+export const validModelCosts = function validModelCosts(day: CostDay): boolean {
   if (!day.modelCosts) {
     return true;
   }
@@ -130,8 +130,8 @@ export function validModelCosts(day: CostDay): boolean {
     Math.max(total, day.money.capturedCost) *
     Math.min(1e-8, Number.EPSILON * Math.max(1, day.money.pricedRecords) * 4);
   return Number.isFinite(total) && Math.abs(total - day.money.capturedCost) <= tolerance;
-}
-export function mergeModelCosts(days: readonly CostDay[]): DayModelCosts {
+};
+export const mergeModelCosts = function mergeModelCosts(days: readonly CostDay[]): DayModelCosts {
   const partitions = days.map(partition);
   const names = new Map<string, CapturedSubtotal[]>();
   for (const value of partitions) {
@@ -150,7 +150,7 @@ export function mergeModelCosts(days: readonly CostDay[]): DayModelCosts {
     ]),
     unknown: sum(partitions.map((value) => value.unknown)),
   };
-}
+};
 export interface CostSeries {
   key: string;
   selectionId: string;
@@ -159,7 +159,7 @@ export interface CostSeries {
   model?: string;
   bucket: { kind: "named"; model: string } | { kind: "other" | "unknown" };
 }
-export function projectCostModels(days: readonly CostDay[]) {
+export const projectCostModels = function projectCostModels(days: readonly CostDay[]) {
   const partitions = days.map(partition);
   const selected = mergeModelCosts(days)
     .named.map((row) => row.model)
@@ -196,4 +196,4 @@ export function projectCostModels(days: readonly CostDay[]) {
     }
   }
   return { facts, series };
-}
+};

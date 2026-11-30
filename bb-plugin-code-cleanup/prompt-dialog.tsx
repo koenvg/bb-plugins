@@ -99,15 +99,15 @@ export const PromptDialog = ({
     }
   });
 
-  function close() {
+  const close = function close() {
     if (writeLock.current || closing.current) {
       return;
     }
     closing.current = true;
     dialog.current?.close();
     onClose();
-  }
-  function ask(kind: Confirmation) {
+  };
+  const ask = function ask(kind: Confirmation) {
     if (busy || writeLock.current) {
       return;
     }
@@ -117,8 +117,8 @@ export const PromptDialog = ({
     confirmationOrigin.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setConfirmation(kind);
-  }
-  function dismiss() {
+  };
+  const dismiss = function dismiss() {
     if (busy || writeLock.current) {
       return;
     }
@@ -129,8 +129,8 @@ export const PromptDialog = ({
     } else {
       close();
     }
-  }
-  async function persist(prompt: string | null) {
+  };
+  const persist = async function persist(prompt: string | null) {
     if (busy || writeLock.current || conflict || !state) {
       return;
     }
@@ -146,8 +146,8 @@ export const PromptDialog = ({
     if (prompt !== null) {
       close();
     }
-  }
-  function save() {
+  };
+  const save = function save() {
     if (busy || writeLock.current || !dirty || conflict) {
       return;
     }
@@ -156,8 +156,8 @@ export const PromptDialog = ({
       return;
     }
     void persist(draft);
-  }
-  function confirm() {
+  };
+  const confirm = function confirm() {
     if (!confirmation || busy || writeLock.current) {
       return;
     }
@@ -170,7 +170,7 @@ export const PromptDialog = ({
     } else {
       void persist(null);
     }
-  }
+  };
 
   return (
     <dialog

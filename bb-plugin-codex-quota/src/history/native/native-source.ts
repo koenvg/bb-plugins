@@ -6,7 +6,7 @@ import type { FileHandle } from "node:fs/promises";
 const identity = (s: { dev: number; ino: number }) => `${s.dev}:${s.ino}`;
 export const stamp = (s: { mtimeMs: number; ctimeMs: number }) => `${s.mtimeMs}:${s.ctimeMs}`;
 /** Prove every ancestor, not only the last directory. No header path becomes a read destination. */
-export async function proveDirectory(path: string): Promise<string> {
+export const proveDirectory = async function proveDirectory(path: string): Promise<string> {
   if (!isAbsolute(path) || resolve(path) !== path || path === sep) {
     throw new Error("Native source unavailable");
   }
@@ -19,8 +19,8 @@ export async function proveDirectory(path: string): Promise<string> {
     proofs.push(`${parent}:${identity(stat)}`);
   }
   return proofs.join("\n");
-}
-export async function openSource(path: string): Promise<{
+};
+export const openSource = async function openSource(path: string): Promise<{
   file: FileHandle;
   identity: string;
   size: number;
@@ -58,6 +58,6 @@ export async function openSource(path: string): Promise<{
     await file.close();
     throw error;
   }
-}
+};
 export const missing = (error: unknown) =>
   !!error && typeof error === "object" && "code" in error && error.code === "ENOENT";

@@ -5,7 +5,7 @@ const KEY = "review-seen";
 
 const seenEntrySchema = z.object({ keys: z.array(z.string()), v: z.literal(1) });
 
-export function createSeenPrs(kv: Pick<PluginKvStorage, "get" | "set">) {
+export const createSeenPrs = function createSeenPrs(kv: Pick<PluginKvStorage, "get" | "set">) {
   return {
     async list(): Promise<Set<string>> {
       const entry = seenEntrySchema.safeParse(await kv.get(KEY));
@@ -23,4 +23,4 @@ export function createSeenPrs(kv: Pick<PluginKvStorage, "get" | "set">) {
 
     replace: (keys: string[]) => kv.set(KEY, { keys, v: 1 }),
   };
-}
+};

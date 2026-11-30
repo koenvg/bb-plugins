@@ -5,17 +5,21 @@ import { MoneyValues, capturedEstimate, pricedAverage } from "./calendar-money-v
 import { shiftDate } from "./calendar-time.js";
 
 type Summary = CalendarSnapshot["summary"];
-function tokenSubtotal(summary: Summary, state: string): string {
+const tokenSubtotal = function tokenSubtotal(summary: Summary, state: string): string {
   return summary.activeEntities || state === "observed-inactivity"
     ? summary.totalTokens.toLocaleString("en-US")
     : "Unknown, no accepted records";
-}
-function activeValue(summary: Summary, state: string): string {
+};
+const activeValue = function activeValue(summary: Summary, state: string): string {
   return summary.activeEntities || state === "observed-inactivity"
     ? String(summary.activeEntities)
     : "Unknown, no accepted records";
-}
-function selectedValue(summary: Summary, state: string, metric: ComparisonMetric): string {
+};
+const selectedValue = function selectedValue(
+  summary: Summary,
+  state: string,
+  metric: ComparisonMetric,
+): string {
   if (metric === "cost") {
     return summary.money.capturedCost === null
       ? "Unavailable"
@@ -30,7 +34,7 @@ function selectedValue(summary: Summary, state: string, metric: ComparisonMetric
       : "Unavailable, no active entities";
   }
   return metric === "tokens" ? tokenSubtotal(summary, state) : activeValue(summary, state);
-}
+};
 export const CalendarComparison = ({
   view,
   metric,

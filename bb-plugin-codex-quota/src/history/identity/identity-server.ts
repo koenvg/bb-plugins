@@ -6,7 +6,7 @@ import { hostPreparationSchema, preparationUnavailable } from "../report-prepara
 import type { Preparation } from "../report-preparation-contract.js";
 import type { SqlValue } from "../storage/history-storage.js";
 
-export function createIdentityHistoryCall(
+export const createIdentityHistoryCall = function createIdentityHistoryCall(
   bb: BbPluginApi,
   call: (
     hostId: string,
@@ -27,7 +27,7 @@ export function createIdentityHistoryCall(
       },
       prepare: (sql) => db.prepare<SqlValue[]>(sql),
       transaction: (work) => db.transaction(work)(),
-      close: () => {},
+      close: () => undefined,
     };
   });
   const read = async (
@@ -109,4 +109,4 @@ export function createIdentityHistoryCall(
       };
     },
   });
-}
+};

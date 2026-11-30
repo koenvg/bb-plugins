@@ -9,16 +9,16 @@ export type RepoFile = z.infer<typeof repoFileSchema>;
 
 const RAW_FILE_URL = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/raw\/([a-f0-9]{40})\/([^?#]+)$/i;
 
-function decodedPath(encoded: string): string | null {
+const decodedPath = function decodedPath(encoded: string): string | null {
   try {
     const segments = encoded.split("/").map(decodeURIComponent);
     return segments.some((segment) => segment.includes("/")) ? null : segments.join("/");
   } catch {
     return null;
   }
-}
+};
 
-export function repoFileFromRawUrl(url: string): RepoFile | null {
+export const repoFileFromRawUrl = function repoFileFromRawUrl(url: string): RepoFile | null {
   const [, owner, repo, sha, encodedPath = ""] = RAW_FILE_URL.exec(url) ?? [];
   const parsed = repoFileSchema.safeParse({
     owner,
@@ -27,4 +27,4 @@ export function repoFileFromRawUrl(url: string): RepoFile | null {
     sha,
   });
   return parsed.success ? parsed.data : null;
-}
+};

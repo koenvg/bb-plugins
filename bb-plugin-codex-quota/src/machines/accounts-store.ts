@@ -154,7 +154,11 @@ export class MachineAccountsStore {
     return run;
   };
 }
-export function footerAllowance(data: MachineAccounts | null, now: number, active = true) {
+export const footerAllowance = function footerAllowance(
+  data: MachineAccounts | null,
+  now: number,
+  active = true,
+) {
   const empty: QuotaStatus = { state: "unavailable", reason: "unavailable", snapshot: null };
   if (!active || !data) {
     return { view: empty, known: false, label: "—" };
@@ -177,4 +181,4 @@ export function footerAllowance(data: MachineAccounts | null, now: number, activ
     fresh.length !== views.length ||
     data.accounts.some((account) => account.identity === "unknown");
   return { view: lowest.view, known, label: `${lowest.remaining}%` };
-}
+};

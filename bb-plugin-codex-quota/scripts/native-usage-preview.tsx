@@ -23,7 +23,7 @@ const calls: string[] = [];
 const pending: (() => void)[] = [];
 let first = true;
 let retryBlocked = state === "retry";
-function report(query: CalendarQuery) {
+const report = function report(query: CalendarQuery) {
   const value = reports.find(
     (value) => value.query.startDate === query.startDate && value.query.group === query.group,
   );
@@ -31,8 +31,8 @@ function report(query: CalendarQuery) {
     throw new Error("Fixture query unavailable");
   }
   return structuredClone(value);
-}
-async function read(query: CalendarQuery) {
+};
+const read = async function read(query: CalendarQuery) {
   calls.push(JSON.stringify(query));
   if (first && state === "loading") {
     await new Promise<void>((resolve) => pending.push(resolve));
@@ -43,7 +43,7 @@ async function read(query: CalendarQuery) {
   }
   first = false;
   return report(query);
-}
+};
 const settled = async () => ({ progress: "backend-fixture", state: "settled" as const });
 const Preview = () => {
   const [scope, setScope] = useState(new URLSearchParams(location.search).get("scope") ?? "all");

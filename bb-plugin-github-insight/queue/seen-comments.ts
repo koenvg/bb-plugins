@@ -5,17 +5,19 @@ import type { PullRequestRef } from "../core/pr-ref";
 
 const seenEntrySchema = z.object({ ids: z.array(z.string()), v: z.literal(1) });
 
-function keyOf({ owner, repo, number }: PullRequestRef): string {
+const keyOf = function keyOf({ owner, repo, number }: PullRequestRef): string {
   return `comment-seen:v1:${owner.toLowerCase()}/${repo.toLowerCase()}#${number}`;
-}
+};
 
-export function createSeenComments(kv: Pick<PluginKvStorage, "get" | "set" | "delete">) {
+export const createSeenComments = function createSeenComments(
+  kv: Pick<PluginKvStorage, "get" | "set" | "delete">,
+) {
   const inOrder = createKeyedQueue();
 
-  async function read(key: string): Promise<Set<string>> {
+  const read = async function read(key: string): Promise<Set<string>> {
     const entry = seenEntrySchema.safeParse(await kv.get(key));
     return new Set(entry.success ? entry.data.ids : []);
-  }
+  };
 
   return {
     add(pr: PullRequestRef, ids: readonly string[]): Promise<void> {
@@ -38,4 +40,4 @@ export function createSeenComments(kv: Pick<PluginKvStorage, "get" | "set" | "de
 
     get: (pr: PullRequestRef) => read(keyOf(pr)),
   };
-}
+};

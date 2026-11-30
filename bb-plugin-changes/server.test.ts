@@ -14,15 +14,15 @@ interface DiffPatchResult {
 }
 type SendResult = Awaited<ReturnType<BbPluginApi["sdk"]["threads"]["send"]>>;
 
-function deferred<T>() {
+const deferred = function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => {
     resolve = done;
   });
   return { promise, resolve };
-}
+};
 
-function status(
+const status = function status(
   mergeBase: { sha: string; shortSha: string; subject: string }[] | null,
 ): StatusResult {
   return {
@@ -38,7 +38,7 @@ function status(
             },
     },
   } as unknown as StatusResult;
-}
+};
 
 const COMMIT = { sha: "abc1234def", shortSha: "abc1234", subject: "feat: add a" };
 
@@ -111,7 +111,7 @@ afterEach(async () => {
   dispose = undefined;
 });
 
-async function setup(
+const setup = async function setup(
   options: {
     environmentId?: string | null;
     status?: (args: { mergeBaseBranch?: string }) => StatusResult | Promise<StatusResult>;
@@ -274,7 +274,7 @@ async function setup(
   await plugin(bb);
   dispose = () => harness.dispose();
   return { calls, harness, kv: bb.storage.kv };
-}
+};
 describe("getTextContext", () => {
   const file = {
     additions: 1,

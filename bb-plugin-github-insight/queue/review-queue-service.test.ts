@@ -13,7 +13,11 @@ import {
 import type { QueueProject, QueueThread, ReviewQueueServiceDeps } from "./review-queue-service";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
-function queuePr(repo: string, number: number, overrides: Partial<QueuePr> = {}): QueuePr {
+const queuePr = function queuePr(
+  repo: string,
+  number: number,
+  overrides: Partial<QueuePr> = {},
+): QueuePr {
   return {
     activity: null,
     author: "octocat",
@@ -34,9 +38,9 @@ function queuePr(repo: string, number: number, overrides: Partial<QueuePr> = {})
     yourReview: null,
     ...overrides,
   };
-}
+};
 
-function queueOf(
+const queueOf = function queueOf(
   prs: QueuePr[],
   tracked: QueuePr[] = [],
   gone: PullRequestRef[] = [],
@@ -46,18 +50,18 @@ function queueOf(
     requests: { groups: prs.map((pr) => ({ prs: [pr], repo: pr.repo })), truncated: false },
     tracked,
   };
-}
+};
 
-function project(
+const project = function project(
   id: string,
   gitRemoteUrl: string | null,
   updatedAt: number,
   kind: QueueProject["kind"] = "standard",
 ): QueueProject {
   return { gitRemoteUrl, id, kind, updatedAt };
-}
+};
 
-function thread(
+const thread = function thread(
   id: string,
   environmentId: string | null,
   updatedAt: number,
@@ -74,13 +78,16 @@ function thread(
     updatedAt,
     ...overrides,
   };
-}
+};
 
-function reviewThread(id: string, overrides: Partial<QueueThread> = {}): QueueThread {
+const reviewThread = function reviewThread(
+  id: string,
+  overrides: Partial<QueueThread> = {},
+): QueueThread {
   return thread(id, null, 1, null, overrides);
-}
+};
 
-function reviewPrEntry(repo: string, number: number) {
+const reviewPrEntry = function reviewPrEntry(repo: string, number: number) {
   return {
     "review-pr": {
       number,
@@ -90,17 +97,17 @@ function reviewPrEntry(repo: string, number: number) {
       v: 1,
     },
   };
-}
+};
 
-function metadataOf(byThread: Record<string, unknown>) {
+const metadataOf = function metadataOf(byThread: Record<string, unknown>) {
   return (threadId: string) => Promise.try(() => byThread[threadId] ?? {});
-}
+};
 
-function linkedTo(owner: string, repo: string, number: number): PrResolution {
+const linkedTo = function linkedTo(owner: string, repo: string, number: number): PrResolution {
   return { kind: "pr", target: { hostId: "host-1", openOnBb: true, ref: { number, owner, repo } } };
-}
+};
 
-function fakeKv(entries = new Map<string, unknown>()) {
+const fakeKv = function fakeKv(entries = new Map<string, unknown>()) {
   return {
     delete: (key: string) =>
       Promise.try(() => {
@@ -115,17 +122,17 @@ function fakeKv(entries = new Map<string, unknown>()) {
         entries.set(key, structuredClone(value));
       }),
   };
-}
+};
 
-function mark(repo: string, number: number, headOid: string, markedAt = 1) {
+const mark = function mark(repo: string, number: number, headOid: string, markedAt = 1) {
   const [owner, name] = repo.split("/");
   return [
     `reviewed:${repo}#${number}`,
     { headOid, markedAt, number, owner, repo: name, v: 1 },
   ] as const;
-}
+};
 
-function serviceWith(overrides: Partial<ReviewQueueServiceDeps> = {}) {
+const serviceWith = function serviceWith(overrides: Partial<ReviewQueueServiceDeps> = {}) {
   const hostIds: string[] = [];
   const trackedCalls: PullRequestRef[][] = [];
   const archived: string[] = [];
@@ -157,40 +164,35 @@ function serviceWith(overrides: Partial<ReviewQueueServiceDeps> = {}) {
     ...overrides,
   });
   return { archived, hostIds, kv, published, service, trackedCalls };
-}
+};
 
-function viewOf(result: LoadedReviewQueue): ReviewQueueView {
+const viewOf = function viewOf(result: LoadedReviewQueue): ReviewQueueView {
   if (result.kind !== "ok") {
     throw new Error(`expected ok, got ${result.message}`);
   }
   return result;
-}
+};
 
-function allPrs(result: LoadedReviewQueue): LinkedQueuePr[] {
+const allPrs = function allPrs(result: LoadedReviewQueue): LinkedQueuePr[] {
   const view = viewOf(result);
   return [...view.needsReview, ...view.reviewed].flatMap((group) => group.prs);
-}
+};
 
-function firstReviewRequest(result: LoadedReviewQueue): LinkedQueuePr {
+const firstReviewRequest = function firstReviewRequest(result: LoadedReviewQueue): LinkedQueuePr {
   return allPrs(result)[0];
-}
+};
 
-function sections(result: LoadedReviewQueue) {
+const numbers = (section: ReviewQueueView["needsReview"]) =>
+  section.map((group) => [group.repo, group.prs.map((pr) => pr.number)]);
+
+const sections = function sections(result: LoadedReviewQueue) {
   const view = viewOf(result);
-  const numbers = (section: ReviewQueueView["needsReview"]) =>
-    section.map((group) => [group.repo, group.prs.map((pr) => pr.number)]);
   return { needsReview: numbers(view.needsReview), reviewed: numbers(view.reviewed) };
-}
+};
 
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {};
-  const promise = (() => {
-    const { promise: pendingPromise, resolve: done } = Promise.withResolvers<T>();
-    resolve = done;
-    return pendingPromise;
-  })();
-  return { promise, resolve };
-}
+const deferred = function deferred<T>() {
+  return Promise.withResolvers<T>();
+};
 
 describe("review queue service", () => {
   it("fetches the queue on the primary host and stamps the load time", async () => {
@@ -568,34 +570,37 @@ describe("PR list content", () => {
   });
 });
 
+const scanning = function scanning(found: PullRequestRef[] | Error) {
+  const requests: TeamScanRequest[] = [];
+  return {
+    requests,
+    scanTeamPrs: (_hostId: string, request: TeamScanRequest) =>
+      Promise.try(() => {
+        requests.push(request);
+        if (found instanceof Error) {
+          throw found;
+        }
+        return {
+          refs: found,
+          scannedThrough: Object.fromEntries(
+            request.repos.map(({ repo }) => [repo, request.startedAt]),
+          ),
+        };
+      }),
+  };
+};
+
+const teamStore = function teamStore(
+  refs: PullRequestRef[],
+  scannedThrough: Record<string, string> = {},
+) {
+  return ["team-prs", { refs, scannedThrough, v: 1 }] as const;
+};
+
 describe("team PRs", () => {
   const NOW = Date.parse("2026-10-21T09:00:00Z");
   const WEEK = 7 * 24 * 3_600_000;
   const pr41 = { number: 41, owner: "acme", repo: "api" };
-
-  function teamStore(refs: PullRequestRef[], scannedThrough: Record<string, string> = {}) {
-    return ["team-prs", { refs, scannedThrough, v: 1 }] as const;
-  }
-
-  function scanning(found: PullRequestRef[] | Error) {
-    const requests: TeamScanRequest[] = [];
-    return {
-      requests,
-      scanTeamPrs: (_hostId: string, request: TeamScanRequest) =>
-        Promise.try(() => {
-          requests.push(request);
-          if (found instanceof Error) {
-            throw found;
-          }
-          return {
-            refs: found,
-            scannedThrough: Object.fromEntries(
-              request.repos.map(({ repo }) => [repo, request.startedAt]),
-            ),
-          };
-        }),
-    };
-  }
 
   it("lists a team PR after its review request is gone", async () => {
     const { service, kv } = serviceWith({
@@ -775,16 +780,31 @@ describe("reviewed state", () => {
   });
 });
 
+const serviceWithTracked = function serviceWithTracked(requested: QueuePr[], tracked: QueuePr[]) {
+  return serviceWith({ fetchReviewQueue: () => Promise.try(() => queueOf(requested, tracked)) });
+};
+
+const seenComments = function seenComments(...ids: string[]) {
+  return ["comment-seen:v1:acme/api#15", { ids, v: 1 }] as const;
+};
+
+const tracked15 = function tracked15(
+  activity: QueuePr["activity"],
+  overrides: Partial<QueuePr> = {},
+) {
+  return queuePr("acme/api", 15, { activity, ...overrides });
+};
+
 describe("new activity after the mark", () => {
   const MARKED_AT = Date.parse("2026-10-07T08:30:00Z");
   const BEFORE = "2026-10-07T08:00:00Z";
   const AFTER = "2026-10-07T08:38:57Z";
 
-  function tracked15(activity: QueuePr["activity"], overrides: Partial<QueuePr> = {}) {
-    return queuePr("acme/api", 15, { activity, ...overrides });
-  }
+  const conversation = function conversation(id: string, postedAt = AFTER) {
+    return { id, postedAt };
+  };
 
-  function activityOf(
+  const activityOf = function activityOf(
     conversationAt: string | null,
     lastRequestedAt: string | null = null,
     inlineComments: { id: string; postedAt: string }[] = [],
@@ -792,27 +812,15 @@ describe("new activity after the mark", () => {
     const conversationComments =
       conversationAt === null ? [] : [conversation("IC_1", conversationAt)];
     return { conversationComments, inlineComments, lastRequestedAt };
-  }
+  };
 
-  function conversation(id: string, postedAt = AFTER) {
-    return { id, postedAt };
-  }
-
-  function replies(...ids: string[]) {
+  const replies = function replies(...ids: string[]) {
     return activityOf(
       null,
       null,
       ids.map((id) => ({ id, postedAt: AFTER })),
     );
-  }
-
-  function seenComments(...ids: string[]) {
-    return ["comment-seen:v1:acme/api#15", { ids, v: 1 }] as const;
-  }
-
-  function serviceWithTracked(requested: QueuePr[], tracked: QueuePr[]) {
-    return serviceWith({ fetchReviewQueue: () => Promise.try(() => queueOf(requested, tracked)) });
-  }
+  };
 
   it("puts a marked PR back in Needs review with new comments after a reply", async () => {
     const { service, kv } = serviceWithTracked([], [tracked15(activityOf(AFTER))]);
@@ -1638,11 +1646,11 @@ describe("markNeedsReview", () => {
   });
 });
 
-describe("unseen PRs", () => {
-  function seen(...keys: string[]) {
-    return ["review-seen", { keys, v: 1 }] as const;
-  }
+const seenEntry = function seenEntry(...keys: string[]) {
+  return ["review-seen", { keys, v: 1 }] as const;
+};
 
+describe("unseen PRs", () => {
   it("reads a stored view from before unseen tracking as all seen", async () => {
     const { service, kv } = serviceWith();
     kv.entries.set(REVIEW_QUEUE_STORAGE_KEY, {
@@ -1664,7 +1672,7 @@ describe("unseen PRs", () => {
       fetchReviewQueue: () =>
         Promise.try(() => queueOf([queuePr("Acme/API", 15, { headOid: "new-head" })])),
     });
-    kv.entries.set(...seen("acme/api#15"));
+    kv.entries.set(...seenEntry("acme/api#15"));
 
     expect(viewOf(await service.refreshReviewQueue()).hasUnseen).toBe(false);
   });
@@ -1693,7 +1701,7 @@ describe("unseen PRs", () => {
     const { service, kv } = serviceWith({
       fetchReviewQueue: () => Promise.try(() => queueOf(prs)),
     });
-    kv.entries.set(...seen("acme/api#15", "acme/api#16"));
+    kv.entries.set(...seenEntry("acme/api#15", "acme/api#16"));
 
     expect(viewOf(await service.refreshReviewQueue()).hasUnseen).toBe(false);
     expect(kv.entries.get("review-seen")).toEqual({ keys: ["acme/api#16"], v: 1 });
@@ -1707,7 +1715,7 @@ describe("unseen PRs", () => {
     const { service, kv } = serviceWith({
       fetchReviewQueue: () => Promise.try(() => queueOf(prs)),
     });
-    kv.entries.set(...seen("acme/api#15", "acme/api#16"));
+    kv.entries.set(...seenEntry("acme/api#15", "acme/api#16"));
     await service.refreshReviewQueue();
 
     await service.markQueueSeen({ prs: [{ number: 15, repo: "acme/api" }] });
@@ -1717,19 +1725,19 @@ describe("unseen PRs", () => {
   });
 });
 
+const returnedOf = function returnedOf(result: LoadedReviewQueue) {
+  return { row: firstReviewRequest(result).thread?.returned, view: viewOf(result).hasReturned };
+};
+
+const reviewOn15 = function reviewOn15(overrides: Partial<QueueThread> = {}) {
+  return {
+    listReviewThreads: () =>
+      Promise.try(() => [reviewThread("thr_review", { status: "idle", ...overrides })]),
+    readPluginMetadata: metadataOf({ thr_review: reviewPrEntry("acme/api", 15) }),
+  };
+};
+
 describe("returned review threads", () => {
-  function reviewOn15(overrides: Partial<QueueThread> = {}) {
-    return {
-      listReviewThreads: () =>
-        Promise.try(() => [reviewThread("thr_review", { status: "idle", ...overrides })]),
-      readPluginMetadata: metadataOf({ thr_review: reviewPrEntry("acme/api", 15) }),
-    };
-  }
-
-  function returnedOf(result: LoadedReviewQueue) {
-    return { row: firstReviewRequest(result).thread?.returned, view: viewOf(result).hasReturned };
-  }
-
   it("reads a stored thread from before returned tracking as not returned", async () => {
     const { service, kv } = serviceWith(reviewOn15());
     const loaded = await service.refreshReviewQueue();
@@ -1885,19 +1893,19 @@ describe("returned review threads", () => {
   });
 });
 
+const statusOf = function statusOf(result: LoadedReviewQueue) {
+  return firstReviewRequest(result).thread?.status;
+};
+
+const branchThreadOn15 = function branchThreadOn15(status: () => QueueThread["status"]) {
+  return {
+    listThreads: () =>
+      Promise.try(() => [thread("thr_branch", "env_1", 1, null, { status: status() })]),
+    resolveEnvironmentPr: () => Promise.try(() => linkedTo("acme", "api", 15)),
+  };
+};
+
 describe("linked thread status", () => {
-  function branchThreadOn15(status: () => QueueThread["status"]) {
-    return {
-      listThreads: () =>
-        Promise.try(() => [thread("thr_branch", "env_1", 1, null, { status: status() })]),
-      resolveEnvironmentPr: () => Promise.try(() => linkedTo("acme", "api", 15)),
-    };
-  }
-
-  function statusOf(result: LoadedReviewQueue) {
-    return firstReviewRequest(result).thread?.status;
-  }
-
   it("shows a linked thread as running when the user sends it a new message", async () => {
     let status: QueueThread["status"] = "idle";
     const { service, published } = serviceWith(branchThreadOn15(() => status));

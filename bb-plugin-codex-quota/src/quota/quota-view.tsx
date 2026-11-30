@@ -81,11 +81,14 @@ export const QuotaOtherLimits = ({ view, now }: { view: QuotaStatus; now: number
   ) : null;
 };
 
-function freshRemaining(visible: QuotaStatus, ready: boolean): number | null {
+const freshRemaining = function freshRemaining(
+  visible: QuotaStatus,
+  ready: boolean,
+): number | null {
   return ready && visible.state === "fresh"
     ? (visible.snapshot?.bindingRemainingPercent ?? null)
     : null;
-}
+};
 
 export const QuotaBattery = ({
   view,

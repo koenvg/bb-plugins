@@ -2,7 +2,7 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 // Bounded BB 0.44.0 DOM fixture, checked in Arc at desktop and 375px on 2026-09-30.
 // Native footer registration supplies the quota item; all other identities were observed live.
-export function footerFixture() {
+export const footerFixture = function footerFixture() {
   const sidebar = document.createElement("div");
   sidebar.setAttribute("data-sidebar", "sidebar");
   sidebar.innerHTML = `
@@ -33,4 +33,4 @@ export function footerFixture() {
     ),
     sidebar,
   };
-}
+};

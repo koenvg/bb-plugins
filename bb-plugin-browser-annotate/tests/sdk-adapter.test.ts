@@ -4,7 +4,7 @@ import { annotationIdsInDraft, createTabCapturer, withoutAnnotationPill } from "
 
 type PluginMention = Extract<ComposerMention, { kind: "plugin" }>;
 
-function pill(id: string, from: number, label: string): PluginMention {
+const pill = function pill(id: string, from: number, label: string): PluginMention {
   return {
     from,
     id,
@@ -14,7 +14,7 @@ function pill(id: string, from: number, label: string): PluginMention {
     provider: "annotation",
     to: from + label.length,
   };
-}
+};
 
 describe("withoutAnnotationPill", () => {
   it("removes the pill and its trailing space and shifts later mentions", () => {
@@ -43,33 +43,33 @@ describe("withoutAnnotationPill", () => {
   });
 });
 
-describe("createTabCapturer", () => {
-  function fakeSdk() {
-    const captureTab = vi.fn(async () => ({
-      base64: "AAA",
-      height: 1800,
-      mimeType: "image/jpeg" as const,
-      width: 2880,
-    }));
-    const listTabs = vi.fn(async ({ instanceId }: { instanceId: string }) => ({
-      tabs: instanceId === "win-2" ? [{ tabId: "tab-1" }] : [],
-    }));
-    const sdk = {
-      experimental_desktopBrowsers: {
-        captureTab,
-        listInstances: vi.fn(async () => ({
-          instances: [
-            { generation: "g1", hostId: "host-1", instanceId: "win-1", label: "1" },
-            { generation: "g2", hostId: "host-1", instanceId: "win-2", label: "2" },
-          ],
-        })),
-        listTabs,
-      },
-      hosts: { list: vi.fn(async () => [{ id: "host-1" }]) },
-    };
-    return { captureTab, listTabs, sdk };
-  }
+const fakeSdk = function fakeSdk() {
+  const captureTab = vi.fn(async () => ({
+    base64: "AAA",
+    height: 1800,
+    mimeType: "image/jpeg" as const,
+    width: 2880,
+  }));
+  const listTabs = vi.fn(async ({ instanceId }: { instanceId: string }) => ({
+    tabs: instanceId === "win-2" ? [{ tabId: "tab-1" }] : [],
+  }));
+  const sdk = {
+    experimental_desktopBrowsers: {
+      captureTab,
+      listInstances: vi.fn(async () => ({
+        instances: [
+          { generation: "g1", hostId: "host-1", instanceId: "win-1", label: "1" },
+          { generation: "g2", hostId: "host-1", instanceId: "win-2", label: "2" },
+        ],
+      })),
+      listTabs,
+    },
+    hosts: { list: vi.fn(async () => [{ id: "host-1" }]) },
+  };
+  return { captureTab, listTabs, sdk };
+};
 
+describe("createTabCapturer", () => {
   it("finds the window that owns the tab and reuses it for the next capture", async () => {
     const { sdk, captureTab, listTabs } = fakeSdk();
     const capturer = createTabCapturer(sdk as never);

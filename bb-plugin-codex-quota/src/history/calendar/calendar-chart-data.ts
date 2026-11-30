@@ -29,7 +29,7 @@ export const tokenCategories = [
     label: "Cache write",
   },
 ] as const;
-export function tokenBreakdown(day: CalendarDay) {
+export const tokenBreakdown = function tokenBreakdown(day: CalendarDay) {
   const classes = day.classes;
   const unavailable = { state: "unavailable" as const, unclassified: day.totalTokens };
   if (classes.state !== "available") {
@@ -41,8 +41,8 @@ export function tokenBreakdown(day: CalendarDay) {
     return unavailable;
   }
   return { ...classes, unclassified: day.totalTokens - classified };
-}
-export function coverageLabel(day: { coverage: CalendarDay["coverage"] }) {
+};
+export const coverageLabel = function coverageLabel(day: { coverage: CalendarDay["coverage"] }) {
   const c = day.coverage;
   return c.zero
     ? "Observed inactivity"
@@ -55,8 +55,11 @@ export function coverageLabel(day: { coverage: CalendarDay["coverage"] }) {
           : c.state === "incomplete"
             ? "Partial, coverage gaps"
             : "Partial, recorded usage";
-}
-export function recordedValue(day: CalendarDay, metric: TokenMetric): number | null {
+};
+export const recordedValue = function recordedValue(
+  day: CalendarDay,
+  metric: TokenMetric,
+): number | null {
   if (metric === "cost") {
     return day.money.capturedCost;
   }
@@ -83,8 +86,8 @@ export function recordedValue(day: CalendarDay, metric: TokenMetric): number | n
       : day.activeEntities
         ? day.totalTokens / day.activeEntities
         : null;
-}
-export function chartData(days: CalendarDay[], metric: TokenMetric) {
+};
+export const chartData = function chartData(days: CalendarDay[], metric: TokenMetric) {
   const values = days.map((day) => recordedValue(day, metric));
   const tokens = projectTokenModels(days);
   const costs = projectCostModels(days);
@@ -136,7 +139,7 @@ export function chartData(days: CalendarDay[], metric: TokenMetric) {
       value: values[index],
     })),
   };
-}
+};
 export const dateTick = (date: string) =>
   new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", timeZone: "UTC" }).format(
     new Date(`${date}T12:00:00Z`),
@@ -154,7 +157,7 @@ export const dateLabel = (date: string) =>
     weekday: "short",
     year: "numeric",
   }).format(new Date(`${date}T12:00:00Z`));
-export function axisValue(value: number, metric: TokenMetric) {
+export const axisValue = function axisValue(value: number, metric: TokenMetric) {
   const money = metric === "cost" || metric === "cost-per-entity";
   if (money && value > 0 && value < 1) {
     return "<$1";
@@ -164,7 +167,7 @@ export function axisValue(value: number, metric: TokenMetric) {
     notation: "compact",
     ...(money ? { currency: "USD", style: "currency" } : {}),
   }).format(value);
-}
+};
 export const metricName = (metric: TokenMetric) =>
   metric === "cost" || metric === "cost-per-entity"
     ? "USD estimate"

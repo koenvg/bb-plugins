@@ -13,14 +13,26 @@ const pageFileSchema = z.object({
 });
 type PageFile = z.infer<typeof pageFileSchema>;
 
-export function prFilesPageArgs({ owner, repo, number, page }: PrFilesPageRequest): string[] {
+export const prFilesPageArgs = function prFilesPageArgs({
+  owner,
+  repo,
+  number,
+  page,
+}: PrFilesPageRequest): string[] {
   return [
     "api",
     `repos/${owner}/${repo}/pulls/${number}/files?per_page=${PR_FILES_PER_PAGE}&page=${page}`,
   ];
-}
+};
 
-export function fitPrFilesPage(response: unknown, maxBytes = PR_FILES_PAGE_MAX_BYTES): PageFile[] {
+const jsonBytes = function jsonBytes(value: unknown): number {
+  return Buffer.byteLength(JSON.stringify(value));
+};
+
+export const fitPrFilesPage = function fitPrFilesPage(
+  response: unknown,
+  maxBytes = PR_FILES_PAGE_MAX_BYTES,
+): PageFile[] {
   const files = z.array(pageFileSchema).parse(response);
   let bytes = jsonBytes(files);
   const byPatchSize = files
@@ -34,8 +46,4 @@ export function fitPrFilesPage(response: unknown, maxBytes = PR_FILES_PAGE_MAX_B
     delete file.patch;
   }
   return files;
-}
-
-function jsonBytes(value: unknown): number {
-  return Buffer.byteLength(JSON.stringify(value));
-}
+};

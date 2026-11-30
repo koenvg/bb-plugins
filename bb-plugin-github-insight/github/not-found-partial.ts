@@ -5,7 +5,7 @@ const notFoundPartialSchema = z.object({
   errors: z.array(z.object({ type: z.literal("NOT_FOUND") }).passthrough()).min(1),
 });
 
-export function readNotFoundPartial(stdout: string): unknown | null {
+export const readNotFoundPartial = function readNotFoundPartial(stdout: string): unknown | null {
   let response: unknown;
   try {
     response = JSON.parse(stdout);
@@ -13,4 +13,4 @@ export function readNotFoundPartial(stdout: string): unknown | null {
     return null;
   }
   return notFoundPartialSchema.safeParse(response).success ? response : null;
-}
+};

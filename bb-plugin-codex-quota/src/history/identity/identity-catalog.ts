@@ -17,12 +17,12 @@ export const emptyCatalogCursor = (): CatalogCursor => ({
   digest: "",
   total: 0,
 });
-export function initializeCatalog(db: HistoryDatabase) {
+export const initializeCatalog = function initializeCatalog(db: HistoryDatabase) {
   db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS discovery_canonical ON discovery_rows(generation,host_id,thread_id,coalesce(provider_identity,''));
     CREATE TABLE IF NOT EXISTS discovery_catalogs (generation INTEGER NOT NULL,host_id TEXT NOT NULL,digest TEXT NOT NULL,total INTEGER NOT NULL,PRIMARY KEY(generation,host_id));
     CREATE TABLE IF NOT EXISTS discovery_targets (host_id TEXT PRIMARY KEY,generation INTEGER NOT NULL,digest TEXT NOT NULL,total INTEGER NOT NULL);`);
-}
-export function fingerprintCatalog(
+};
+export const fingerprintCatalog = function fingerprintCatalog(
   db: HistoryDatabase,
   generation: number,
   cursor: CatalogCursor,
@@ -76,8 +76,12 @@ export function fingerprintCatalog(
     return true;
   }
   return false;
-}
-export function deliveryCatalog(db: HistoryDatabase, generation: number, hostId: string) {
+};
+export const deliveryCatalog = function deliveryCatalog(
+  db: HistoryDatabase,
+  generation: number,
+  hostId: string,
+) {
   const currentHost = (db
     .prepare("SELECT digest,total FROM discovery_catalogs WHERE generation=? AND host_id=?")
     .get(generation, hostId) as { digest: string; total: number } | undefined) ?? {
@@ -103,11 +107,11 @@ export function deliveryCatalog(db: HistoryDatabase, generation: number, hostId:
     "INSERT INTO discovery_targets VALUES (?,?,?,?) ON CONFLICT(host_id) DO UPDATE SET generation=excluded.generation,digest=excluded.digest,total=excluded.total",
   ).run(hostId, generation, current.digest, current.total);
   return { generation, ...current };
-}
+};
 
 // Only the active target owns a host receipt. A replacement target restarts
 // delivery, so an old acknowledgement must not advance the new receipt.
-export function pruneCatalogSnapshots(
+export const pruneCatalogSnapshots = function pruneCatalogSnapshots(
   db: HistoryDatabase,
   generation: number,
   signal: AbortSignal,
@@ -135,4 +139,4 @@ export function pruneCatalogSnapshots(
       );
     }
   });
-}
+};
