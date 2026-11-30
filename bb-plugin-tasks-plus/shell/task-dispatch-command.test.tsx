@@ -49,7 +49,7 @@ const worker: Preset = {
 const other = { ...worker, id: "other", name: "Other" };
 let shown: "inline" | "rail" = "inline";
 
-function fixture({
+const fixture = function fixture({
   presets = () => ({ presets: [worker, other] }) as unknown,
   delegate = (_input: Record<string, unknown>) => ({ ok: true }) as unknown,
   blocked = false,
@@ -102,24 +102,24 @@ function fixture({
     },
   );
   return { calls, slot };
-}
-async function ready(slot: ReturnType<typeof fixture>["slot"], title = "Task 1") {
+};
+const ready = async function ready(slot: ReturnType<typeof fixture>["slot"], title = "Task 1") {
   await waitFor(() =>
     expect(slot.getByRole("textbox", { name: "Task title" })).toHaveProperty("value", title),
   );
-}
-function properties(slot: ReturnType<typeof fixture>["slot"], layout = shown) {
+};
+const properties = function properties(slot: ReturnType<typeof fixture>["slot"], layout = shown) {
   return within(
     slot.container.querySelector(`[data-properties-layout="${layout}"]`) as HTMLElement,
   );
-}
-function trigger(slot: ReturnType<typeof fixture>["slot"]) {
+};
+const trigger = function trigger(slot: ReturnType<typeof fixture>["slot"]) {
   return properties(slot).getByRole("button", { name: "Choose dispatch preset" });
-}
-async function choose(slot: ReturnType<typeof fixture>["slot"], name = "Worker") {
+};
+const choose = async function choose(slot: ReturnType<typeof fixture>["slot"], name = "Worker") {
   const item = await slot.findByRole("menuitem", { name: new RegExp(`^${name}`) });
   fireEvent.keyDown(item, { key: "Enter" });
-}
+};
 
 beforeEach(() => {
   shown = "inline";
@@ -127,9 +127,9 @@ beforeEach(() => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
     },
   );
   vi.spyOn(window, "matchMedia").mockImplementation((media) => ({
@@ -142,7 +142,7 @@ beforeEach(() => {
     removeEventListener() {},
     removeListener() {},
   }));
-  vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(function (
+  vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(function getClientRects(
     this: HTMLElement,
   ) {
     const owner = this.closest<HTMLElement>("[data-properties-layout]");

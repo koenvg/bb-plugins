@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 test.use({ locale: "en-GB" });
-async function palette(page: Page, title: string) {
+const palette = async function palette(page: Page, title: string) {
   await page.keyboard.press("ControlOrMeta+Shift+P");
   const input = page.getByRole("textbox", { name: "Find command" });
   await expect(input).toBeFocused();
@@ -11,7 +11,7 @@ async function palette(page: Page, title: string) {
   await expect(page.getByText(`Tasks: ${title}`, { exact: true })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Fixture command palette" })).toBeHidden();
-}
+};
 
 test("editing the task title updates its heading and saves once on Enter", async ({ page }) => {
   await page.goto("/tests/task-commands.html");

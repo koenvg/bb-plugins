@@ -12,15 +12,15 @@ Range.prototype.getBoundingClientRect ??= () => layoutlessElement.getBoundingCli
 
 afterEach(cleanup);
 
-function getEditorSurface(container: HTMLElement): HTMLElement {
+const getEditorSurface = function getEditorSurface(container: HTMLElement): HTMLElement {
   const surface = container.querySelector(".tiptap");
   if (!(surface instanceof HTMLElement)) {
     throw new Error("Expected TipTap surface");
   }
   return surface;
-}
+};
 
-function roundTrip(markdown: string): string {
+const roundTrip = function roundTrip(markdown: string): string {
   const editor = new Editor({
     content: markdown,
     extensions: createEditorExtensions(),
@@ -30,7 +30,14 @@ function roundTrip(markdown: string): string {
   } finally {
     editor.destroy();
   }
-}
+};
+
+const readTable = ({ getAllByRole }: ReturnType<typeof render>) =>
+  [...getAllByRole("columnheader"), ...getAllByRole("cell")].map((cell) => [
+    cell.textContent,
+    cell.getAttribute("align"),
+    cell.style.textAlign,
+  ]);
 
 describe("markdown round-trip", () => {
   const cases: [string, string][] = [
@@ -117,12 +124,6 @@ describe("markdown round-trip", () => {
         onEditorReady={(ready) => (editorRef.current = ready)}
       />,
     );
-    const readTable = ({ getAllByRole }: ReturnType<typeof render>) =>
-      [...getAllByRole("columnheader"), ...getAllByRole("cell")].map((cell) => [
-        cell.textContent,
-        cell.getAttribute("align"),
-        cell.style.textAlign,
-      ]);
     const loadedCells = readTable(initial);
 
     (editorRef.current ?? missingValue("Expected editor"))
@@ -417,25 +418,25 @@ describe("thread mention extension", () => {
   });
 });
 
+const editorWith = function editorWith(markdown: string): Editor {
+  return new Editor({
+    content: markdown,
+    extensions: createEditorExtensions(),
+  });
+};
+
+const selectBlocks = function selectBlocks(editor: Editor, fromBlock: number, toBlock = fromBlock) {
+  const positions: number[] = [];
+  editor.state.doc.forEach((_node, offset) => {
+    positions.push(offset + 2);
+  });
+  editor.commands.setTextSelection({
+    from: positions[fromBlock - 1] ?? missingValue("Expected positions[fromBlock - 1]"),
+    to: positions[toBlock - 1] ?? missingValue("Expected positions[toBlock - 1]"),
+  });
+};
+
 describe("heading toggle", () => {
-  function editorWith(markdown: string): Editor {
-    return new Editor({
-      content: markdown,
-      extensions: createEditorExtensions(),
-    });
-  }
-
-  function selectBlocks(editor: Editor, fromBlock: number, toBlock = fromBlock) {
-    const positions: number[] = [];
-    editor.state.doc.forEach((_node, offset) => {
-      positions.push(offset + 2);
-    });
-    editor.commands.setTextSelection({
-      from: positions[fromBlock - 1] ?? missingValue("Expected positions[fromBlock - 1]"),
-      to: positions[toBlock - 1] ?? missingValue("Expected positions[toBlock - 1]"),
-    });
-  }
-
   it("converts only the block under a within-block selection", () => {
     const editor = editorWith("First\n\nSecond\n\nThird");
     try {

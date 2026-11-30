@@ -42,12 +42,12 @@ interface MenuControl {
   onOpenMenuChange: (menu: DetailMenu | null) => void;
 }
 
-function menuProps(control: MenuControl, menu: DetailMenu) {
+const menuProps = function menuProps(control: MenuControl, menu: DetailMenu) {
   return {
     onOpenChange: (open: boolean) => control.onOpenMenuChange(open ? menu : null),
     open: control.openMenu === menu,
   };
-}
+};
 
 export interface TaskPropertyUpdate {
   status?: TaskStatus;

@@ -13,13 +13,13 @@ import {
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 
-export function isOpenRef(ref: TaskDependencyRef): boolean {
+export const isOpenRef = function isOpenRef(ref: TaskDependencyRef): boolean {
   return ref.status !== "done" && ref.status !== "canceled";
-}
+};
 
-export function openBlockers(task: Task): TaskDependencyRef[] {
+export const openBlockers = function openBlockers(task: Task): TaskDependencyRef[] {
   return (task.blockedBy ?? []).filter(isOpenRef);
-}
+};
 
 export const DependencyBadges = ({ task, className }: { task: Task; className?: string }) => {
   const blockers = openBlockers(task);
@@ -54,7 +54,7 @@ export const DependencyBadges = ({ task, className }: { task: Task; className?: 
   );
 };
 
-export function useBlockedWorkConfirm(): {
+export const useBlockedWorkConfirm = function useBlockedWorkConfirm(): {
   confirmBlockedWork: (task: Task) => Promise<boolean>;
   blockedWorkDialog: ReactNode;
 } {
@@ -124,4 +124,4 @@ export function useBlockedWorkConfirm(): {
   );
 
   return { blockedWorkDialog, confirmBlockedWork };
-}
+};

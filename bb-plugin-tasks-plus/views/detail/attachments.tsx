@@ -12,7 +12,7 @@ import { Icon } from "@/components/ui/icon";
 
 let tokenPromise: Promise<string> | null = null;
 
-function pluginToken(): Promise<string> {
+const pluginToken = function pluginToken(): Promise<string> {
   tokenPromise ??= (async () => {
     const response = await fetch(`${TASKS_PLUS_API_BASE}/token`, {
       body: "{}",
@@ -33,13 +33,13 @@ function pluginToken(): Promise<string> {
     tokenPromise = null;
   });
   return tokenPromise;
-}
+};
 
 export interface AttachmentOwnerRef {
   taskId: string;
 }
 
-export async function uploadAttachment(
+export const uploadAttachment = async function uploadAttachment(
   file: File,
   owner: AttachmentOwnerRef,
 ): Promise<{ attachmentId: string; url: string }> {
@@ -67,7 +67,7 @@ export async function uploadAttachment(
   }
   const result = json as { attachmentId: string; url: string };
   return { attachmentId: result.attachmentId, url: result.url };
-}
+};
 
 export const Lightbox = ({
   attachment,
@@ -132,6 +132,20 @@ const RemovalSpinner = () => {
   );
 };
 
+const fileLabel = (attachment: Attachment) => (
+  <>
+    <span className="flex size-6 shrink-0 items-center justify-center rounded-sm bg-secondary text-muted-foreground">
+      <Icon name="File" className="size-3.5" />
+    </span>
+    <span className="min-w-0">
+      <span className="block max-w-48 truncate">{attachment.fileName}</span>
+      <span className="block text-2xs text-muted-foreground">
+        {formatFileSize(attachment.sizeBytes)}
+      </span>
+    </span>
+  </>
+);
+
 export const AttachmentsGrid = ({
   attachments,
   onRemove,
@@ -195,20 +209,6 @@ export const AttachmentsGrid = ({
       </button>
     );
   };
-
-  const fileLabel = (attachment: Attachment) => (
-    <>
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-sm bg-secondary text-muted-foreground">
-        <Icon name="File" className="size-3.5" />
-      </span>
-      <span className="min-w-0">
-        <span className="block max-w-48 truncate">{attachment.fileName}</span>
-        <span className="block text-2xs text-muted-foreground">
-          {formatFileSize(attachment.sizeBytes)}
-        </span>
-      </span>
-    </>
-  );
   const fileCard = (attachment: Attachment) => (
     <div
       key={attachment.id}

@@ -5,19 +5,23 @@ import type { Webhooks } from "./index";
 import { addInput, byId, renameInput, webhookRpcContract } from "./contract";
 import type { WebhookActionError, WebhookSettings } from "./contract";
 
-function failure(code: WebhookActionError) {
+const failure = function failure(code: WebhookActionError) {
   return { ok: false, code } as const;
-}
+};
 
-async function action<T>(run: () => Promise<T>) {
+const action = async function action<T>(run: () => Promise<T>) {
   try {
     return { ok: true, ...(await run()) } as const;
   } catch (error) {
     return failure(error instanceof WebhookError ? error.code : "storage_error");
   }
-}
+};
 
-export function registerWebhookSettings(bb: BbPluginApi, store: TasksApiStore, webhooks: Webhooks) {
+export const registerWebhookSettings = function registerWebhookSettings(
+  bb: BbPluginApi,
+  store: TasksApiStore,
+  webhooks: Webhooks,
+) {
   bb.rpc.register(webhookRpcContract, {
     async listWebhooks(): Promise<WebhookSettings> {
       try {
@@ -84,4 +88,4 @@ export function registerWebhookSettings(bb: BbPluginApi, store: TasksApiStore, w
       });
     },
   });
-}
+};

@@ -16,13 +16,13 @@ import {
 
 registerWorkspaceTestLifecycle();
 
-function saveLabelFilter(scope: "all" | "active") {
+const saveLabelFilter = function saveLabelFilter(scope: "all" | "active") {
   storeListPreference(scope, {
     collapsedStatuses: [],
     filters: { labelNames: ["frontend"], priorities: [], statuses: [] },
     sort: "manual",
   });
-}
+};
 const label = {
   color: "blue",
   createdAt: project.createdAt,
@@ -33,14 +33,14 @@ const label = {
 const selected = { ...(tasks[0] ?? missingValue("Expected tasks[0]")), labelIds: [label.id] };
 
 // Match the backend: omitted labelIds is unfiltered, [] means no matches.
-function matchedTasks(raw: unknown) {
+const matchedTasks = function matchedTasks(raw: unknown) {
   const input = rpcInput(raw);
   if (input.parentTaskId) {
     return [];
   }
   const ids = input.labelIds as string[] | undefined;
   return ids === undefined || ids.includes(label.id) ? [selected] : [];
-}
+};
 
 describe("initial label-filtered browse selection", () => {
   it.each([

@@ -35,7 +35,7 @@ export interface DocumentModel {
   readonly fragmentTarget: (fragment: string) => string | null;
 }
 
-function headingText(node: RootContent): string {
+const headingText = function headingText(node: RootContent): string {
   if (node.type === "text") {
     return node.value;
   }
@@ -46,14 +46,14 @@ function headingText(node: RootContent): string {
     return String(node.properties.alt || "Image");
   }
   return node.children.map(headingText).join("");
-}
+};
 
-function containsImage(node: RootContent): boolean {
+const containsImage = function containsImage(node: RootContent): boolean {
   return node.type === "element" && (node.tagName === "img" || node.children.some(containsImage));
-}
+};
 /** Namespace parser-generated IDs and their references before source heading IDs
  * are assigned. Passive footnotes retain reader-local accessibility descriptions. */
-function scopeGeneratedIds(tree: Root, namespace: string) {
+const scopeGeneratedIds = function scopeGeneratedIds(tree: Root, namespace: string) {
   const ids = new Map<string, string>();
   visit(tree, "element", (node) => {
     if (node.properties.id) {
@@ -82,10 +82,13 @@ function scopeGeneratedIds(tree: Root, namespace: string) {
     }
   });
   return ids;
-}
+};
 
 let modelSequence = 0;
-export function createDocumentModel(text: string, namespace: string): DocumentModel {
+export const createDocumentModel = function createDocumentModel(
+  text: string,
+  namespace: string,
+): DocumentModel {
   const headings: DocumentHeading[] = [];
   const fragments = new Map<string, string>();
   const used = new Map<string, number>();
@@ -144,7 +147,7 @@ export function createDocumentModel(text: string, namespace: string): DocumentMo
     ),
     pre: ({ children }) => <pre aria-label="Code block">{children}</pre>,
   };
-  function collectHeadings() {
+  const collectHeadings = function collectHeadings() {
     return (tree: Root) => {
       const generated = scopeGeneratedIds(tree, scope);
       for (const [original, id] of generated) {
@@ -213,7 +216,7 @@ export function createDocumentModel(text: string, namespace: string): DocumentMo
         });
       });
     };
-  }
+  };
   const content = /^(?:\uFEFF)?[ \t\r\n]*$/u.test(text)
     ? null
     : Markdown({
@@ -232,4 +235,4 @@ export function createDocumentModel(text: string, namespace: string): DocumentMo
     fragmentTarget,
     sourceLines: createSourceLines(text),
   });
-}
+};

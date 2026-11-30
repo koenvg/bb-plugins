@@ -35,7 +35,9 @@ const THREAD_MENTION_SCHEME = "bbthread://";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-function svgSpecAttributes(attrs: Record<string, string | number>): Record<string, string> {
+const svgSpecAttributes = function svgSpecAttributes(
+  attrs: Record<string, string | number>,
+): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(attrs)) {
     if (key === "key") {
@@ -44,9 +46,9 @@ function svgSpecAttributes(attrs: Record<string, string | number>): Record<strin
     out[key.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`)] = String(value);
   }
   return out;
-}
+};
 
-function mentionIconSpec(icon: IconSvgElement): DOMOutputSpec {
+const mentionIconSpec = function mentionIconSpec(icon: IconSvgElement): DOMOutputSpec {
   return [
     `${SVG_NS} svg`,
     {
@@ -57,7 +59,7 @@ function mentionIconSpec(icon: IconSvgElement): DOMOutputSpec {
     },
     ...icon.map(([tag, attrs]): DOMOutputSpec => [`${SVG_NS} ${tag}`, svgSpecAttributes(attrs)]),
   ];
-}
+};
 
 const TightTaskList = TaskList.extend({
   addAttributes() {
@@ -104,15 +106,15 @@ interface TableMarkdownState {
   renderInline: (node: ProseMirrorNode) => void;
 }
 
-function tableChildren(node: ProseMirrorNode): readonly ProseMirrorNode[] {
+const tableChildren = function tableChildren(node: ProseMirrorNode): readonly ProseMirrorNode[] {
   return node.content.content;
-}
+};
 
-function hasMergedCell(node: ProseMirrorNode): boolean {
+const hasMergedCell = function hasMergedCell(node: ProseMirrorNode): boolean {
   return node.attrs.colspan > 1 || node.attrs.rowspan > 1;
-}
+};
 
-function isMarkdownTable(node: ProseMirrorNode): boolean {
+const isMarkdownTable = function isMarkdownTable(node: ProseMirrorNode): boolean {
   const [header, ...body] = tableChildren(node);
   if (!header) {
     return false;
@@ -129,9 +131,12 @@ function isMarkdownTable(node: ProseMirrorNode): boolean {
       (cell) => cell.type.name === "tableHeader" || hasMergedCell(cell) || cell.childCount > 1,
     ),
   );
-}
+};
 
-function renderTableCell(state: TableMarkdownState, cell: ProseMirrorNode): void {
+const renderTableCell = function renderTableCell(
+  state: TableMarkdownState,
+  cell: ProseMirrorNode,
+): void {
   const content = cell.firstChild;
   if (!content) {
     return;
@@ -143,7 +148,7 @@ function renderTableCell(state: TableMarkdownState, cell: ProseMirrorNode): void
     state.renderInline(content);
   }
   state.out = state.out.slice(0, start) + state.out.slice(start).replaceAll("|", "\\|");
-}
+};
 
 const MarkdownTable = Table.extend({
   addStorage() {
@@ -189,7 +194,7 @@ const omitCellAlignment: Pick<NodeConfig, "addAttributes"> = {
   },
 };
 
-function createMentionNode({
+const createMentionNode = function createMentionNode({
   name,
   idAttribute,
   dataAttribute,
@@ -264,7 +269,7 @@ function createMentionNode({
     },
     selectable: true,
   });
-}
+};
 
 const TaskMention = createMentionNode({
   className: "bb-tasks-mention",
@@ -360,7 +365,7 @@ const MentionSuggestion = Extension.create<{
   name: "taskMentionSuggestion",
 });
 
-export function createEditorExtensions(options?: {
+export const createEditorExtensions = function createEditorExtensions(options?: {
   placeholder?: () => string;
   mentionHandle?: MentionSuggestionHandle;
 }): Extensions {
@@ -392,4 +397,4 @@ export function createEditorExtensions(options?: {
       transformPastedText: true,
     }),
   ];
-}
+};

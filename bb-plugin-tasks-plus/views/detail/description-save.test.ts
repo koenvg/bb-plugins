@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createDescriptionSaver } from "./description-save.js";
 import type { DescriptionSaveOutcome } from "./description-save.js";
 
-function manualTimer() {
+const manualTimer = function manualTimer() {
   let queued: (() => void) | undefined;
   return {
     fire() {
@@ -19,9 +19,11 @@ function manualTimer() {
       };
     },
   };
-}
+};
 
-function setup(save: (taskId: string, markdown: string) => Promise<DescriptionSaveOutcome>) {
+const setup = function setup(
+  save: (taskId: string, markdown: string) => Promise<DescriptionSaveOutcome>,
+) {
   const timer = manualTimer();
   const errors: string[] = [];
   const saver = createDescriptionSaver({
@@ -31,7 +33,7 @@ function setup(save: (taskId: string, markdown: string) => Promise<DescriptionSa
     schedule: timer.schedule,
   });
   return { errors, saver, timer };
-}
+};
 
 const flushMicrotasks = () =>
   (() => {

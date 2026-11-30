@@ -12,7 +12,7 @@ afterEach(cleanup);
 
 const MACHINES = [{ id: "mach_1", name: "Sawyer Air" }];
 
-function presetRow(overrides: Record<string, unknown> = {}) {
+const presetRow = function presetRow(overrides: Record<string, unknown> = {}) {
   return {
     id: "01HZZZZZZZZZZZZZZZZZZZZZE1",
     name: "FB3 BE live worktree",
@@ -29,7 +29,7 @@ function presetRow(overrides: Record<string, unknown> = {}) {
     createdAt: "2026-07-15T00:00:00.000Z",
     ...overrides,
   };
-}
+};
 
 describe("describePresetEnvironment", () => {
   it("summarizes worktree presets and falls back to defaults and raw ids", () => {
@@ -54,6 +54,17 @@ describe("describePresetEnvironment", () => {
   });
 });
 
+const captureRpc = function captureRpc() {
+  const calls: { method: string; input: unknown }[] = [];
+  const rpc = {
+    call: (method: string, input: unknown) => {
+      calls.push({ method, input });
+      return Promise.resolve({});
+    },
+  };
+  return { calls, rpc: rpc as never };
+};
+
 describe("savePresetDraft", () => {
   const draft = {
     name: "FB3",
@@ -67,17 +78,6 @@ describe("savePresetDraft", () => {
     machineId: "mach_1",
     instructions: "",
   } as const;
-
-  function captureRpc() {
-    const calls: { method: string; input: unknown }[] = [];
-    const rpc = {
-      call: (method: string, input: unknown) => {
-        calls.push({ method, input });
-        return Promise.resolve({});
-      },
-    };
-    return { calls, rpc: rpc as never };
-  }
 
   it.each([null, presetRow() as never])(
     "rejects unsupported picker reasoning before create/update RPC, editing=%s",
@@ -132,26 +132,29 @@ describe("savePresetDraft", () => {
   });
 });
 
-describe("PresetDialog environment section", () => {
-  function renderManagePresets(presets: unknown[], rpcOverrides: Record<string, unknown> = {}) {
-    return renderSlot(
-      app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
-      { subPath: "manage" },
-      {
-        rpc: {
-          listProjects: () => ({ projects: [project] }),
-          listFolders: () => ({ folders: [] }),
-          listPresets: () => ({ presets }),
-          sidebarSummary: () => ({ projects: [] }),
-          listTasks: () => ({ tasks: [] }),
-          listLabels: () => ({ labels: [] }),
-          listMachines: () => ({ machines: MACHINES }),
-          ...rpcOverrides,
-        },
+const renderManagePresets = function renderManagePresets(
+  presets: unknown[],
+  rpcOverrides: Record<string, unknown> = {},
+) {
+  return renderSlot(
+    app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
+    { subPath: "manage" },
+    {
+      rpc: {
+        listProjects: () => ({ projects: [project] }),
+        listFolders: () => ({ folders: [] }),
+        listPresets: () => ({ presets }),
+        sidebarSummary: () => ({ projects: [] }),
+        listTasks: () => ({ tasks: [] }),
+        listLabels: () => ({ labels: [] }),
+        listMachines: () => ({ machines: MACHINES }),
+        ...rpcOverrides,
       },
-    );
-  }
+    },
+  );
+};
 
+describe("PresetDialog environment section", () => {
   it("shows the environment column and hydrates a worktree preset", async () => {
     const slot = renderManagePresets([presetRow({ reasoningLevel: "ultra" })]);
     fireEvent.mouseDown(await slot.findByRole("tab", { name: "Presets" }));

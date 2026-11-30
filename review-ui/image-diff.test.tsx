@@ -22,8 +22,8 @@ beforeEach(() => {
           ),
         );
       }
-      observe() {}
-      disconnect() {}
+      observe = vi.fn();
+      disconnect = vi.fn();
     },
   );
   vi.stubGlobal("URL", { createObjectURL: create, revokeObjectURL: revoke });
@@ -37,13 +37,13 @@ const labels = {
   before: { path: "old.png", revision: "base-sha" },
   after: { path: "new.png", revision: "head-sha" },
 };
-function near(value: boolean) {
+const near = function near(value: boolean) {
   act(() => {
     for (const onVisibilityChange of visible) {
       onVisibilityChange(value);
     }
   });
-}
+};
 describe("inline image comparison", () => {
   it("waits for visibility, releases offscreen and on collapse, and never fetches absence", async () => {
     const load = vi.fn<ReviewImageDiffProps["load"]>(() => Promise.try(() => ready));

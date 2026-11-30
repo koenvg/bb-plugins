@@ -5,11 +5,14 @@ import { tasksRpcContract } from "../shared/contract";
 import { registerLifecycle, THREAD_STATUS_RECONCILE_INTERVAL_MS } from ".";
 
 type Thread = ReturnType<typeof makeThreadResponse>;
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve, reject } = Promise.withResolvers<T>();
   return { promise, reject, resolve };
-}
-function fixture(get: () => Promise<Thread>, liveStatus: "idle" | "working" | "failed" = "idle") {
+};
+const fixture = function fixture(
+  get: () => Promise<Thread>,
+  liveStatus: "idle" | "working" | "failed" = "idle",
+) {
   const host = createFakePluginHost({ pluginId: "tasks", sdk: { threads: { get } } });
   const store = createStore(host.bb);
   const project = store.tasks.createProject({ color: "blue", name: "Background", prefix: "BKG" });
@@ -31,7 +34,7 @@ function fixture(get: () => Promise<Thread>, liveStatus: "idle" | "working" | "f
       .parse(await host.harness.behavior.callRpc("listTaskThreads", { taskId: task.id }))
       .taskThreads.map((thread) => thread.liveStatus);
   return { ...host, attached, status, store, task };
-}
+};
 const snapshot = (activeBackgroundAgentCount: number) =>
   makeThreadResponse({ activeBackgroundAgentCount, id: "thr_worker", status: "idle" });
 

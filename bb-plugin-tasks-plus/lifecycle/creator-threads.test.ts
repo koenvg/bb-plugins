@@ -7,7 +7,7 @@ import {
   THREAD_STATUS_RECONCILE_INTERVAL_MS,
 } from ".";
 
-function fixture() {
+const fixture = function fixture() {
   const host = createFakePluginHost({
     pluginId: "creator-lifecycle",
     sdk: {
@@ -28,7 +28,7 @@ function fixture() {
     title: "Follow-up",
   });
   return { ...host, store, task };
-}
+};
 
 describe("creator attribution and attached worker lifecycle", () => {
   it("never reconciles creator-only relations on startup, polling or creator events", async () => {

@@ -4,7 +4,7 @@ import type { ExperimentalBadge } from "@get-bb/plugin-sdk/app";
 import { useTasksRpc } from "./data.js";
 import { useCommandNavigator } from "./command-bridge.js";
 
-export function useTasksBadge(): ExperimentalBadge | null {
+export const useTasksBadge = function useTasksBadge(): ExperimentalBadge | null {
   useCommandNavigator();
   const rpc = useTasksRpc();
   const rpcRef = useRef(rpc);
@@ -67,4 +67,4 @@ export function useTasksBadge(): ExperimentalBadge | null {
   useRealtime("projects:changed", refresh);
 
   return count === null || count === 0 ? null : { count, label: `${count} open tasks` };
-}
+};

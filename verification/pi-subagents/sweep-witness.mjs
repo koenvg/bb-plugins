@@ -1,8 +1,8 @@
+const no = (reason) => ({ proved: false, reason });
 /** Data-only assessment for BB0.44.0's positive-release log. Authenticate and
  * retain the original daemon log and complete public-event coverage separately.
  * Never derive a sweep invocation from elapsed time or predicted cadence. */
-export function assessSweepWitness(w) {
-  const no = (reason) => ({ proved: false, reason });
+export const assessSweepWitness = function assessSweepWitness(w) {
   if (!w || w.log?.msg !== "Reaped idle provider sessions" || !Array.isArray(w.log.sessions)) {
     return no("No actual release receipt");
   }
@@ -55,4 +55,4 @@ export function assessSweepWitness(w) {
     proved: true,
     reason: "Eligible owned control released while unchanged target remained pending",
   };
-}
+};

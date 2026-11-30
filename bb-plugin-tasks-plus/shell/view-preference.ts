@@ -11,9 +11,9 @@ interface StoredDocumentV1 {
   projects: Record<string, TaskViewMode>;
 }
 
-function asViewMode(value: unknown): TaskViewMode | null {
+const asViewMode = function asViewMode(value: unknown): TaskViewMode | null {
   return value === "list" || value === "board" ? value : null;
-}
+};
 
 interface ParsedStorage {
   lastUsed: TaskViewMode | null;
@@ -21,7 +21,7 @@ interface ParsedStorage {
   isFutureVersion: boolean;
 }
 
-function readStorage(): ParsedStorage | null {
+const readStorage = function readStorage(): ParsedStorage | null {
   try {
     const raw = window.localStorage.getItem(VIEW_PREFERENCE_STORAGE_KEY);
     if (raw === null) {
@@ -51,17 +51,17 @@ function readStorage(): ParsedStorage | null {
   } catch {
     return null;
   }
-}
+};
 
-export function loadViewMode(projectId: string): TaskViewMode {
+export const loadViewMode = function loadViewMode(projectId: string): TaskViewMode {
   const document = readStorage();
   if (document === null) {
     return DEFAULT_VIEW_MODE;
   }
   return asViewMode(document.projects[projectId]) ?? document.lastUsed ?? DEFAULT_VIEW_MODE;
-}
+};
 
-export function storeViewMode(projectId: string, view: TaskViewMode): void {
+export const storeViewMode = function storeViewMode(projectId: string, view: TaskViewMode): void {
   try {
     const existing = readStorage();
     if (existing?.isFutureVersion) {
@@ -84,4 +84,4 @@ export function storeViewMode(projectId: string, view: TaskViewMode): void {
   } catch {
     // The current view stays selected even if persistence fails.
   }
-}
+};

@@ -8,6 +8,29 @@ import { app, createdTask, PROJECT_ID, project, TASK_ID } from "./manage.test-su
 
 afterEach(cleanup);
 
+const dialogRpc = () => ({
+  listProjects: () => ({ projects: [project] }),
+  listFolders: () => ({ folders: [] }),
+  listPresets: () => ({ presets: [] }),
+  sidebarSummary: () => ({ projects: [] }),
+  listTasks: () => ({ tasks: [] }),
+  listLabels: () => ({ labels: [] }),
+  createTask: (input: unknown) => ({
+    ok: true,
+    task: createdTask(rpcInput(input)),
+  }),
+});
+
+const openDialogWithTitle = async (slot: ReturnType<typeof renderSlot>, title: string) => {
+  fireEvent.click(await slot.findByRole("button", { name: /New task/ }));
+  const titleInput = await slot.findByLabelText("Task title");
+  fireEvent.change(titleInput, { target: { value: title } });
+  return titleInput;
+};
+
+const pasteFile = (target: Element, file: File) =>
+  fireEvent.paste(target, { clipboardData: { files: [file], types: [] } });
+
 describe("NewTaskDialog attachments", () => {
   const fetchCalls: string[] = [];
   const failFileNames = new Set<string>();
@@ -49,29 +72,6 @@ describe("NewTaskDialog attachments", () => {
   afterEach(() => {
     globalThis.fetch = originalFetch;
   });
-
-  const dialogRpc = () => ({
-    listProjects: () => ({ projects: [project] }),
-    listFolders: () => ({ folders: [] }),
-    listPresets: () => ({ presets: [] }),
-    sidebarSummary: () => ({ projects: [] }),
-    listTasks: () => ({ tasks: [] }),
-    listLabels: () => ({ labels: [] }),
-    createTask: (input: unknown) => ({
-      ok: true,
-      task: createdTask(rpcInput(input)),
-    }),
-  });
-
-  const openDialogWithTitle = async (slot: ReturnType<typeof renderSlot>, title: string) => {
-    fireEvent.click(await slot.findByRole("button", { name: /New task/ }));
-    const titleInput = await slot.findByLabelText("Task title");
-    fireEvent.change(titleInput, { target: { value: title } });
-    return titleInput;
-  };
-
-  const pasteFile = (target: Element, file: File) =>
-    fireEvent.paste(target, { clipboardData: { files: [file], types: [] } });
 
   it("uploads staged files to the created task and navigates on success", async () => {
     const slot = renderSlot(

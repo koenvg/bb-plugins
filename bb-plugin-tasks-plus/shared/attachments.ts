@@ -2,18 +2,18 @@ export const TASKS_PLUS_API_BASE = "/api/v1/plugins/tasks-plus";
 export const MAX_ATTACHMENT_SIZE_BYTES = 25 * 1024 * 1024;
 export const MAX_ATTACHMENT_PREVIEW_BYTES = 1024 * 1024;
 
-export function isMarkdownPreviewEligible(attachment: {
+export const isMarkdownPreviewEligible = function isMarkdownPreviewEligible(attachment: {
   fileName: string;
   isImage: boolean;
 }): boolean {
   return !attachment.isImage && /\.(md|markdown)$/i.test(attachment.fileName);
-}
+};
 
-export function attachmentPreviewUrl(attachmentId: string): string {
+export const attachmentPreviewUrl = function attachmentPreviewUrl(attachmentId: string): string {
   return `${TASKS_PLUS_API_BASE}/http/attachments/preview?attachmentId=${encodeURIComponent(attachmentId)}`;
-}
+};
 
-export function hasBinaryTextControls(text: string): boolean {
+export const hasBinaryTextControls = function hasBinaryTextControls(text: string): boolean {
   for (let index = 0; index < text.length; index += 1) {
     const code = text.charCodeAt(index);
     if (
@@ -27,12 +27,12 @@ export function hasBinaryTextControls(text: string): boolean {
     }
   }
   return false;
-}
+};
 
-export function attachmentDownloadUrl(attachmentId: string): string {
+export const attachmentDownloadUrl = function attachmentDownloadUrl(attachmentId: string): string {
   return `${TASKS_PLUS_API_BASE}/http/attachments/download?attachmentId=${encodeURIComponent(attachmentId)}`;
-}
-export function formatFileSize(sizeBytes: number): string {
+};
+export const formatFileSize = function formatFileSize(sizeBytes: number): string {
   if (sizeBytes < 1024) {
     return `${sizeBytes} B`;
   }
@@ -41,4 +41,4 @@ export function formatFileSize(sizeBytes: number): string {
     return `${Math.round(kb)} KB`;
   }
   return `${(kb / 1024).toFixed(1)} MB`;
-}
+};

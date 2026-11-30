@@ -139,7 +139,7 @@ const TaskFixture = () => {
             setAttachments([]);
           })
         }
-        onError={() => {}}
+        onError={() => undefined}
       />
       {preview.dialog}
       {choices ? (

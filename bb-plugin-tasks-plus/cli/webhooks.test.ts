@@ -16,7 +16,7 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-async function receiver(statuses = [204]) {
+const receiver = async function receiver(statuses = [204]) {
   const requests: { url: string; authorization: string | undefined; body: unknown }[] = [];
   const server = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
@@ -55,9 +55,9 @@ async function receiver(statuses = [204]) {
     requests,
     url: `http://127.0.0.1:${(server.address() as { port: number }).port}/hook?token=url-secret`,
   };
-}
+};
 
-async function fixture(
+const fixture = async function fixture(
   settings?: Record<string, string>,
   onSettingsRead?: (values: Record<string, unknown>) => void | Promise<void>,
 ) {
@@ -138,11 +138,11 @@ async function fixture(
       return current;
     },
   };
-}
+};
 
-async function waitForCount(requests: unknown[], count: number) {
+const waitForCount = async function waitForCount(requests: unknown[], count: number) {
   await expect.poll(() => requests.length).toBe(count);
-}
+};
 
 describe("bb tasks webhook", () => {
   it("posts exact creation data and auth through CLI and RPC to global plus matching tracker endpoints", async () => {

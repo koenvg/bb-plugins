@@ -11,7 +11,7 @@ const flush = async () => {
     },
   );
 };
-function clock() {
+const clock = function clock() {
   let time = 0;
   let next = 0;
   const timers = new Map();
@@ -54,7 +54,7 @@ function clock() {
       await flush();
     },
   };
-}
+};
 const normal = {
   threadId: "thr_owned",
   nativeSettlement: "completed",

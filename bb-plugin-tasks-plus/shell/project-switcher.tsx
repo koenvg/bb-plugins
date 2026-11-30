@@ -19,55 +19,13 @@ interface ProjectSwitcherProps {
   onSelect: (projectId: string) => void;
 }
 
-export const ProjectSwitcher = ({
-  open,
-  onOpenChange,
-  focusReturnRef,
-  ...props
-}: ProjectSwitcherProps) => {
-  const selectedRef = useRef(false);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
-  const wasOpenRef = useRef(false);
-  useEffect(() => {
-    if (open && !wasOpenRef.current) {
-      selectedRef.current = false;
-      const active = document.activeElement;
-      previousFocusRef.current =
-        active instanceof HTMLElement && focusReturnRef.current?.contains(active) ? active : null;
-    }
-    wasOpenRef.current = open;
-  }, [open, focusReturnRef]);
-  const restoreFocus = useCallback(() => {
-    if (selectedRef.current) {
-      return;
-    }
-    const previous = previousFocusRef.current;
-    const target =
-      previous?.isConnected && !previous.closest('[hidden], [inert], [aria-hidden="true"]')
-        ? previous
-        : focusReturnRef.current;
-    target?.focus({ preventScroll: true });
-  }, [focusReturnRef]);
+const SelectionAnnouncement = ({ projects }: { projects: Project[] }) => {
+  const selectedId = useCommandState((state) => state.value);
+  const project = projects.find((item) => item.id === selectedId);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        hideCloseButton
-        className="max-h-[85dvh] gap-0 overflow-hidden p-0"
-        onCloseAutoFocus={(event) => event.preventDefault()}
-        onAfterCloseAutoFocus={restoreFocus}
-      >
-        {open ? (
-          <ProjectChoices
-            {...props}
-            onClose={() => onOpenChange(false)}
-            onSelect={(id) => {
-              selectedRef.current = true;
-              props.onSelect(id);
-            }}
-          />
-        ) : null}
-      </DialogContent>
-    </Dialog>
+    <output aria-live="polite" aria-atomic="true" className="sr-only">
+      {project ? `Selected ${project.name}, ${project.prefix}` : ""}
+    </output>
   );
 };
 
@@ -211,12 +169,54 @@ const ProjectChoices = ({
   );
 };
 
-const SelectionAnnouncement = ({ projects }: { projects: Project[] }) => {
-  const selectedId = useCommandState((state) => state.value);
-  const project = projects.find((item) => item.id === selectedId);
+export const ProjectSwitcher = ({
+  open,
+  onOpenChange,
+  focusReturnRef,
+  ...props
+}: ProjectSwitcherProps) => {
+  const selectedRef = useRef(false);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
+  useEffect(() => {
+    if (open && !wasOpenRef.current) {
+      selectedRef.current = false;
+      const active = document.activeElement;
+      previousFocusRef.current =
+        active instanceof HTMLElement && focusReturnRef.current?.contains(active) ? active : null;
+    }
+    wasOpenRef.current = open;
+  }, [open, focusReturnRef]);
+  const restoreFocus = useCallback(() => {
+    if (selectedRef.current) {
+      return;
+    }
+    const previous = previousFocusRef.current;
+    const target =
+      previous?.isConnected && !previous.closest('[hidden], [inert], [aria-hidden="true"]')
+        ? previous
+        : focusReturnRef.current;
+    target?.focus({ preventScroll: true });
+  }, [focusReturnRef]);
   return (
-    <output aria-live="polite" aria-atomic="true" className="sr-only">
-      {project ? `Selected ${project.name}, ${project.prefix}` : ""}
-    </output>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        hideCloseButton
+        className="max-h-[85dvh] gap-0 overflow-hidden p-0"
+        onCloseAutoFocus={(event) => event.preventDefault()}
+        onAfterCloseAutoFocus={restoreFocus}
+      >
+        {open ? (
+          <ProjectChoices
+            {...props}
+            onClose={() => onOpenChange(false)}
+            onSelect={(id) => {
+              selectedRef.current = true;
+              props.onSelect(id);
+            }}
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
   );
 };

@@ -8,13 +8,15 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function keyEvent(init: KeyboardEventInit & { target?: EventTarget }): KeyboardEvent {
+const keyEvent = function keyEvent(
+  init: KeyboardEventInit & { target?: EventTarget },
+): KeyboardEvent {
   const event = new KeyboardEvent("keydown", { cancelable: true, ...init });
   if (init.target) {
     Object.defineProperty(event, "target", { value: init.target });
   }
   return event;
-}
+};
 
 describe("shortcut table", () => {
   it.each<ShortcutScope>(["list", "board", "detail"])(
@@ -47,16 +49,17 @@ describe("shortcut table", () => {
   });
 });
 
-describe("shortcutMatches", () => {
-  const byId = (id: string) =>
-    SHORTCUTS.find((entry) => entry.id === id) ?? missingValue("Expected a non-null value");
-  const press = (key: string, extra: { shiftKey?: boolean; repeat?: boolean } = {}) => ({
-    key,
-    repeat: false,
-    shiftKey: false,
-    ...extra,
-  });
+const byId = (id: string) =>
+  SHORTCUTS.find((entry) => entry.id === id) ?? missingValue("Expected a non-null value");
 
+const press = (key: string, extra: { shiftKey?: boolean; repeat?: boolean } = {}) => ({
+  key,
+  repeat: false,
+  shiftKey: false,
+  ...extra,
+});
+
+describe("shortcutMatches", () => {
   it("matches any key listed for the shortcut", () => {
     expect(shortcutMatches(byId("list.next"), press("j"))).toBe(true);
     expect(shortcutMatches(byId("list.next"), press("ArrowDown"))).toBe(true);
@@ -77,16 +80,16 @@ describe("shortcutMatches", () => {
   });
 });
 
-describe("shouldIgnoreKey", () => {
-  function setup() {
-    const root = document.createElement("div");
-    const inside = document.createElement("button");
-    root.append(inside);
-    const outside = document.createElement("button");
-    document.body.append(root, outside);
-    return { inside, outside, root };
-  }
+const setup = function setup() {
+  const root = document.createElement("div");
+  const inside = document.createElement("button");
+  root.append(inside);
+  const outside = document.createElement("button");
+  document.body.append(root, outside);
+  return { inside, outside, root };
+};
 
+describe("shouldIgnoreKey", () => {
   it("accepts a bare key inside the panel, on the body, or on window", () => {
     const { root, inside } = setup();
     expect(shouldIgnoreKey(keyEvent({ key: "j", target: inside }), root)).toBe(false);

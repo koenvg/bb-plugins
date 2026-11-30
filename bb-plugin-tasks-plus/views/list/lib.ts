@@ -31,7 +31,9 @@ interface StatusGroup {
   tasks: Task[];
 }
 
-export function groupTasksByStatus(tasks: readonly Task[]): StatusGroup[] {
+export const groupTasksByStatus = function groupTasksByStatus(
+  tasks: readonly Task[],
+): StatusGroup[] {
   const byStatus = new Map<TaskStatus, Task[]>();
   for (const task of tasks) {
     const bucket = byStatus.get(task.status);
@@ -45,7 +47,7 @@ export function groupTasksByStatus(tasks: readonly Task[]): StatusGroup[] {
     const bucket = byStatus.get(status);
     return bucket ? [{ status, tasks: bucket }] : [];
   });
-}
+};
 
 export interface ListTreeEntry {
   task: Task;
@@ -56,7 +58,7 @@ export interface ListTreeEntry {
   autoExpand: boolean;
 }
 
-export function buildListTree(
+export const buildListTree = function buildListTree(
   matches: readonly Task[],
   scope: readonly Task[],
   filtered: boolean,
@@ -121,14 +123,17 @@ export function buildListTree(
     }
   }
   return entries;
-}
+};
 
 interface ListTreeGroup {
   status: TaskStatus;
   entries: ListTreeEntry[];
 }
 
-export function groupListTree(entries: readonly ListTreeEntry[], sort: TaskSort): ListTreeGroup[] {
+export const groupListTree = function groupListTree(
+  entries: readonly ListTreeEntry[],
+  sort: TaskSort,
+): ListTreeGroup[] {
   const byId = new Map(entries.map((entry) => [entry.task.id, entry]));
   return groupTasksByStatus(
     sortTasks(
@@ -142,7 +147,7 @@ export function groupListTree(entries: readonly ListTreeEntry[], sort: TaskSort)
     }),
     status: group.status,
   }));
-}
+};
 
 export interface LabelFilterOption {
   name: string;
@@ -150,7 +155,9 @@ export interface LabelFilterOption {
   labelIds: string[];
 }
 
-export function labelFilterOptions(labels: readonly Label[]): LabelFilterOption[] {
+export const labelFilterOptions = function labelFilterOptions(
+  labels: readonly Label[],
+): LabelFilterOption[] {
   const byName = new Map<string, LabelFilterOption>();
   for (const label of labels) {
     const existing = byName.get(label.name);
@@ -165,15 +172,15 @@ export function labelFilterOptions(labels: readonly Label[]): LabelFilterOption[
     }
   }
   return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
-}
+};
 
-export function selectedLabelIds(
+export const selectedLabelIds = function selectedLabelIds(
   options: readonly LabelFilterOption[],
   selectedNames: readonly string[],
 ): string[] {
   const selected = new Set(selectedNames);
   return options.filter((option) => selected.has(option.name)).flatMap((option) => option.labelIds);
-}
+};
 
 // The formats are fixed, but the reference year is evaluated on every call.
 const monthDayFormat = new Intl.DateTimeFormat("en-US", {
@@ -186,7 +193,7 @@ const monthDayYearFormat = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
-export function formatDueDate(dueDate: string, today = new Date()): string {
+export const formatDueDate = function formatDueDate(dueDate: string, today = new Date()): string {
   const date = new Date(`${dueDate}T00:00:00`);
   if (Number.isNaN(date.getTime())) {
     return "Invalid Date";
@@ -194,22 +201,24 @@ export function formatDueDate(dueDate: string, today = new Date()): string {
   const formatter =
     date.getFullYear() === today.getFullYear() ? monthDayFormat : monthDayYearFormat;
   return formatter.format(date);
-}
+};
 
-export function activeWorkLabel(threads: readonly { liveStatus: string }[]): string {
+export const activeWorkLabel = function activeWorkLabel(
+  threads: readonly { liveStatus: string }[],
+): string {
   if (threads.length === 1) {
     return threads[0]?.liveStatus === "starting" ? "Agent starting" : "Agent working";
   }
   return `${threads.length} agents working`;
-}
+};
 
-export function localIsoDate(daysFromNow: number, today = new Date()): string {
+export const localIsoDate = function localIsoDate(daysFromNow: number, today = new Date()): string {
   const date = new Date(today);
   date.setDate(date.getDate() + daysFromNow);
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${date.getFullYear()}-${month}-${day}`;
-}
+};
 
 export const DUE_DATE_PRESETS: readonly [label: string, days: number][] = [
   ["Today", 0],

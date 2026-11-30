@@ -21,17 +21,11 @@ const tasksRpcContract = defineRpcContract({
   },
 });
 
-function statusPayload() {
+const statusPayload = function statusPayload() {
   return { name: TASKS_PLUGIN_NAME, version: TASKS_PLUGIN_VERSION };
-}
+};
 
-export default function plugin(bb: BbPluginApi) {
-  return Promise.try(() => {
-    return registerTasks(bb);
-  });
-}
-
-export async function registerTasks(bb: BbPluginApi) {
+export const registerTasks = async function registerTasks(bb: BbPluginApi) {
   bb.log.info(`${TASKS_PLUGIN_NAME} ${TASKS_PLUGIN_VERSION} loaded`);
 
   const store = createStore(bb);
@@ -49,5 +43,11 @@ export async function registerTasks(bb: BbPluginApi) {
     ping(): { ok: true; version: string } {
       return { ok: true, version: TASKS_PLUGIN_VERSION };
     },
+  });
+};
+
+export default function plugin(bb: BbPluginApi) {
+  return Promise.try(() => {
+    return registerTasks(bb);
   });
 }

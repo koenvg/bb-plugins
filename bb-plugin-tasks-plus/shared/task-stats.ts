@@ -31,7 +31,7 @@ interface EligibleTask {
   duration: EligibleDuration;
 }
 
-function measures(values: number[]): StatsMeasures {
+const measures = function measures(values: number[]): StatsMeasures {
   if (values.length === 0) {
     return { averageMs: null, count: 0, medianMs: null };
   }
@@ -47,18 +47,21 @@ function measures(values: number[]): StatsMeasures {
     count: values.length,
     medianMs: values.length % 2 ? upper : (lower + upper) / 2,
   };
-}
+};
 
-function durationRow(task: StatsTaskInput, milliseconds: number): StatsDurationRow {
+const durationRow = function durationRow(
+  task: StatsTaskInput,
+  milliseconds: number,
+): StatsDurationRow {
   const { id, key, title, projectId, priority } = task;
   return { id, key, milliseconds, priority, projectId, title };
-}
+};
 
-function rank(a: StatsDurationRow, b: StatsDurationRow): number {
+const rank = function rank(a: StatsDurationRow, b: StatsDurationRow): number {
   return b.milliseconds - a.milliseconds || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-}
+};
 
-export function aggregateTaskStats(
+export const aggregateTaskStats = function aggregateTaskStats(
   tasks: readonly StatsTaskInput[],
   projects: readonly StatsProject[],
   includeInterrupted = false,
@@ -112,4 +115,4 @@ export function aggregateTaskStats(
     summary: measures(eligible.map(({ duration }) => duration.milliseconds)),
     unavailableCompletedCount,
   };
-}
+};

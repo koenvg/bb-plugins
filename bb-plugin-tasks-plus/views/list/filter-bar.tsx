@@ -16,21 +16,21 @@ import { PriorityIcon, StatusIcon } from "./icons.js";
 import { PRIORITY_LABELS, SORT_LABELS, STATUS_LABELS } from "./lib.js";
 import type { LabelFilterOption } from "./lib.js";
 
-function toggled<T>(values: readonly T[], value: T, checked: boolean): T[] {
+const toggled = function toggled<T>(values: readonly T[], value: T, checked: boolean): T[] {
   if (checked) {
     return values.includes(value) ? [...values] : [...values, value];
   }
   return values.filter((existing) => existing !== value);
-}
+};
 
-function chipTriggerClass(active: boolean): string {
+const chipTriggerClass = function chipTriggerClass(active: boolean): string {
   return cn(
     "flex h-6 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-xs max-md:pointer-coarse:h-8",
     active
       ? "border-border bg-secondary text-foreground"
       : "border-dashed border-border text-muted-foreground hover:border-input hover:text-foreground",
   );
-}
+};
 
 const FilterChip = ({
   icon,
@@ -152,14 +152,16 @@ export const EMPTY_FILTERS: ListFilterState = {
   statuses: [],
 };
 
-export function hasActiveFilters(filters: ListFilterState): boolean {
+export const hasActiveFilters = function hasActiveFilters(filters: ListFilterState): boolean {
   return (
     filters.statuses.length > 0 ||
     filters.priorities.length > 0 ||
     filters.labelNames.length > 0 ||
     filters.dependency !== undefined
   );
-}
+};
+
+const keepOpen = (event: Event) => event.preventDefault();
 
 export const ListFilterBar = ({
   filters,
@@ -176,7 +178,6 @@ export const ListFilterBar = ({
   labelOptions: readonly LabelFilterOption[];
   taskCount: number | undefined;
 }) => {
-  const keepOpen = (event: Event) => event.preventDefault();
   const showLabelChip = labelOptions.length > 0 || filters.labelNames.length > 0;
   return (
     <div className="flex shrink-0 items-center gap-1.5 border-b border-border-hairline px-3.5 py-1.5">

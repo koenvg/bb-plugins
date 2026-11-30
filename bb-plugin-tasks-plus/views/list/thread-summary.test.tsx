@@ -23,7 +23,7 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
-function meta(executions: ThreadExecution[]): TaskWorkStatus {
+const meta = function meta(executions: ThreadExecution[]): TaskWorkStatus {
   return {
     availability: "available",
     observedAt: "2026-10-02T00:00:00.000Z",
@@ -40,7 +40,7 @@ function meta(executions: ThreadExecution[]): TaskWorkStatus {
       archive: "unarchived",
     })),
   };
-}
+};
 
 describe("thread summary states and compact interactions", () => {
   it.each([
@@ -259,7 +259,7 @@ describe("agent activity presentation", () => {
         constructor(onIntersection: IntersectionObserverCallback) {
           observe = onIntersection;
         }
-        observe() {}
+        observe = vi.fn();
         disconnect = disconnect;
       },
     );

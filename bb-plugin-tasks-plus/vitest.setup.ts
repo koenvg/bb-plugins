@@ -11,7 +11,7 @@ configure({ asyncUtilTimeout: 8_000 });
 if (typeof Element !== "undefined" && !Element.prototype.scrollIntoView) {
   Object.defineProperty(Element.prototype, "scrollIntoView", {
     configurable: true,
-    value: () => {},
+    value: () => undefined,
   });
 }
 
@@ -24,10 +24,10 @@ if (typeof window !== "undefined" && !window.matchMedia) {
         matches: false,
         media: query,
         onchange: null,
-        addListener: () => {},
-        removeListener: () => {},
-        addEventListener: () => {},
-        removeEventListener: () => {},
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
         dispatchEvent: () => false,
       }) as unknown as MediaQueryList,
   });

@@ -21,7 +21,7 @@ afterEach(async () => {
   }
 });
 
-function setup() {
+const setup = function setup() {
   const { bb, harness } = createFakePluginHost({ pluginId: "task-duration" });
   disposers.push(() => harness.dispose());
   const db = bb.storage.database();
@@ -35,7 +35,7 @@ function setup() {
       transitions: store.listTaskStatusTransitions(taskId),
     });
   return { db, store, task, duration };
-}
+};
 
 describe("task duration through persisted history", () => {
   for (const writer of ["updateTask", "updatePosition"] as const) {

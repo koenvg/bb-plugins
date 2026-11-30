@@ -6,7 +6,7 @@ const graphemeSegmenter = new Intl.Segmenter("en", {
   granularity: "grapheme",
 });
 
-function graphemeWidth(grapheme: string): number {
+const graphemeWidth = function graphemeWidth(grapheme: string): number {
   if (grapheme.length === 0) {
     return 0;
   }
@@ -14,17 +14,17 @@ function graphemeWidth(grapheme: string): number {
     return 2;
   }
   return WIDE_SCRIPT_PATTERN.test(grapheme) ? 2 : 1;
-}
+};
 
-export function displayWidth(text: string): number {
+export const displayWidth = function displayWidth(text: string): number {
   let width = 0;
   for (const segment of graphemeSegmenter.segment(text)) {
     width += graphemeWidth(segment.segment);
   }
   return width;
-}
+};
 
-export function truncateToWidth(text: string, maxWidth: number): string {
+export const truncateToWidth = function truncateToWidth(text: string, maxWidth: number): string {
   let width = 0;
   let end = 0;
   for (const segment of graphemeSegmenter.segment(text)) {
@@ -36,4 +36,4 @@ export function truncateToWidth(text: string, maxWidth: number): string {
     end = segment.index + segment.segment.length;
   }
   return text.slice(0, end);
-}
+};

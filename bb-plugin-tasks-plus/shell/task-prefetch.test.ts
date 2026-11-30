@@ -4,7 +4,7 @@ import { makeTask } from "../test-fixtures.js";
 import { createTaskPreviews } from "./task-previews.js";
 
 const task = (key: string) => makeTask({ id: key, key });
-function transport() {
+const transport = function transport() {
   const pending: { key: string; resolve: (value: ReturnType<typeof task> | null) => void }[] = [];
   const fetch = vi.fn((key: string) =>
     (() => {
@@ -18,7 +18,7 @@ function transport() {
     })(),
   );
   return { fetch, pending };
-}
+};
 const flush = async () => {
   await Array.fromAsync(
     Array.from({ length: 12 }, (_, index) => index),

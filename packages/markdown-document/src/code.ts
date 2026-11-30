@@ -35,9 +35,9 @@ const MAX_TOKEN_NODES = 16_384;
 const MAX_TOKEN_DEPTH = 64;
 type PassiveTokens = Readonly<{ nodes: ElementContent[]; text: string }>;
 
-function passiveTokens(input: unknown): PassiveTokens {
+const passiveTokens = function passiveTokens(input: unknown): PassiveTokens {
   let remaining = MAX_TOKEN_NODES;
-  function parse(nodes: unknown, depth: number): PassiveTokens {
+  const parse = function parse(nodes: unknown, depth: number): PassiveTokens {
     if (!Array.isArray(nodes) || depth > MAX_TOKEN_DEPTH) {
       throw new Error("Invalid token tree");
     }
@@ -70,11 +70,11 @@ function passiveTokens(input: unknown): PassiveTokens {
       }
     }
     return { nodes: safe, text };
-  }
+  };
   return parse(input, 0);
-}
+};
 
-export function boundedCode() {
+export const boundedCode = function boundedCode() {
   return (tree: Root) => {
     visit(tree, "element", (node) => {
       if (node.tagName !== "pre" || node.children.length !== 1) {
@@ -107,4 +107,4 @@ export function boundedCode() {
       }
     });
   };
-}
+};

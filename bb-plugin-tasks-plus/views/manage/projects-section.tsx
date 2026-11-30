@@ -24,16 +24,16 @@ import "./projects-section.css";
 
 type Inventory = ReturnType<typeof useProjects>;
 
-function isReady(inventory: Inventory) {
+const isReady = function isReady(inventory: Inventory) {
   return inventory.data !== undefined && !inventory.isLoading && inventory.error === null;
-}
+};
 
 interface Mutation {
   id: string;
   kind: "save" | "delete";
 }
 
-function createPendingDeletions() {
+const createPendingDeletions = function createPendingDeletions() {
   let snapshot: Readonly<Record<string, number>> = {};
   const listeners = new Set<() => void>();
   const publish = (next: typeof snapshot) => {
@@ -61,196 +61,6 @@ function createPendingDeletions() {
       }
     },
   };
-}
-
-export const ProjectsSection = () => {
-  const inventory = useProjects();
-  const rpc = useTasksRpc();
-  const currentInventory = useRef(inventory);
-  useLayoutEffect(() => {
-    currentInventory.current = inventory;
-  }, [inventory]);
-  const mutationLock = useRef<Mutation | null>(null);
-  const [pending, setPending] = useState<Mutation | null>(null);
-  const [selected, setSelected] = useState<Project | null>(null);
-  const deletions = useMemo(() => createPendingDeletions(), []);
-  const removed = useSyncExternalStore(deletions.subscribe, deletions.read);
-  const [notice, setNotice] = useState("");
-  const trigger = useRef<HTMLButtonElement | null>(null);
-  const heading = useRef<HTMLHeadingElement | null>(null);
-  const ready = isReady(inventory);
-  const rows = (inventory.data ?? []).filter((row) => removed[row.id] === undefined);
-
-  useEffect(() => {
-    if (inventory.data !== undefined && ready) {
-      deletions.confirm(inventory.data, inventory.revision);
-    }
-  }, [deletions, inventory.data, inventory.revision, ready]);
-
-  function beginMutation(id: string, kind: Mutation["kind"]) {
-    const current = currentInventory.current;
-    if (
-      mutationLock.current !== null ||
-      !isReady(current) ||
-      deletions.read()[id] !== undefined ||
-      !current.data?.some((row) => row.id === id)
-    ) {
-      return false;
-    }
-    const mutation = { id, kind };
-    mutationLock.current = mutation;
-    setPending(mutation);
-    return true;
-  }
-
-  function endMutation() {
-    mutationLock.current = null;
-    setPending(null);
-  }
-
-  async function deleteSelected(project: Project) {
-    if (!beginMutation(project.id, "delete")) {
-      return;
-    }
-    let failure: { error: unknown } | undefined;
-    try {
-      const result = await rpc.call("deleteProject", { projectId: project.id, force: true });
-      if (!result.ok) {
-        failure = { error: new Error(result.error.message) };
-      } else {
-        const current = currentInventory.current;
-        deletions.record(project.id, current.readRevision());
-        setNotice(
-          result.deleted
-            ? `Deleted ${project.name} (${project.prefix}) and all its tasks.`
-            : `${project.name} (${project.prefix}) is already absent.`,
-        );
-        setSelected(null);
-        inventory.refresh();
-      }
-    } catch (error) {
-      failure = { error };
-    }
-    endMutation();
-    if (failure) {
-      throw failure.error;
-    }
-  }
-
-  const restoreFocus = useCallback(() => {
-    if (trigger.current?.isConnected && !trigger.current.disabled) {
-      trigger.current.focus();
-    } else {
-      heading.current?.focus();
-    }
-  }, []);
-
-  useEffect(() => {
-    if (selected === null && trigger.current !== null) {
-      queueMicrotask(restoreFocus);
-    }
-  }, [selected, restoreFocus]);
-
-  return (
-    <section className="project-settings-section" aria-label="Project settings">
-      <div className="project-table-heading">
-        <h3 ref={heading} tabIndex={-1}>
-          Projects
-        </h3>
-        <p>
-          Edit a name or colour, then use the check mark to Save. The undo arrow Cancels edits. The
-          trash icon opens Delete confirmation. Prefixes stay unchanged.
-        </p>
-      </div>
-      <TooltipProvider>
-        <table
-          className="project-settings-table"
-          aria-label="Projects"
-          aria-busy={inventory.isLoading}
-        >
-          <thead>
-            <tr>
-              <th scope="col">Prefix</th>
-              <th scope="col">Name</th>
-              <th scope="col">Colour</th>
-              <th scope="col">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((project) => (
-              <ProjectRow
-                key={project.id}
-                project={project}
-                inventory={inventory}
-                isLocked={() => mutationLock.current !== null}
-                pendingId={pending?.id ?? null}
-                savingId={pending?.kind === "save" ? pending.id : null}
-                beginSave={(id) => beginMutation(id, "save")}
-                endSave={endMutation}
-                onDelete={(saved, button) => {
-                  if (mutationLock.current !== null || !isReady(currentInventory.current)) {
-                    return;
-                  }
-                  trigger.current = button;
-                  setNotice("");
-                  setSelected(saved);
-                }}
-              />
-            ))}
-          </tbody>
-        </table>
-      </TooltipProvider>
-      {selected ? (
-        <ProjectDeleteDialog
-          project={selected}
-          canDelete={ready && rows.some((row) => row.id === selected.id) && pending === null}
-          pending={pending?.kind === "delete"}
-          isLocked={() => mutationLock.current !== null}
-          onDelete={() => deleteSelected(selected)}
-          onClose={() => {
-            if (mutationLock.current === null) {
-              setSelected(null);
-            }
-          }}
-        />
-      ) : null}
-      <div className="project-table-footer">
-        <p>
-          Each row has its own draft. Saving here does not change your Tasks view or linked BB
-          workspace.
-        </p>
-        <p aria-live="polite">{notice}</p>
-        <div className="project-inventory-status">
-          <output className="block">
-            {inventory.isLoading
-              ? inventory.data === undefined
-                ? "Loading projects…"
-                : "Refreshing projects…"
-              : ""}
-          </output>
-          {ready && rows.length === 0 ? <p>No projects yet. Create one from New project.</p> : null}
-          {inventory.error !== null ? (
-            <div className="project-inventory-error">
-              <p role="alert">Could not load projects: {inventory.error}</p>
-              <Button
-                variant="outline"
-                disabled={pending !== null || inventory.isLoading}
-                onClick={() => {
-                  if (mutationLock.current === null) {
-                    inventory.refresh();
-                  }
-                }}
-              >
-                Retry
-              </Button>
-            </div>
-          ) : null}
-        </div>
-      </div>
-    </section>
-  );
 };
 
 const ProjectRow = ({
@@ -315,7 +125,7 @@ const ProjectRow = ({
     setSaved(project);
   }, [project, inventory, saved.name, saved.color]);
 
-  async function save() {
+  const save = async function save() {
     if (!canSave || !beginSave(project.id)) {
       return;
     }
@@ -357,7 +167,7 @@ const ProjectRow = ({
     setSaved(updated);
     setDraftName(updated.name);
     setDraftColor(updated.color);
-  }
+  };
 
   return (
     <tr data-project-id={project.id}>
@@ -510,5 +320,195 @@ const ProjectRow = ({
         </div>
       </td>
     </tr>
+  );
+};
+
+export const ProjectsSection = () => {
+  const inventory = useProjects();
+  const rpc = useTasksRpc();
+  const currentInventory = useRef(inventory);
+  useLayoutEffect(() => {
+    currentInventory.current = inventory;
+  }, [inventory]);
+  const mutationLock = useRef<Mutation | null>(null);
+  const [pending, setPending] = useState<Mutation | null>(null);
+  const [selected, setSelected] = useState<Project | null>(null);
+  const deletions = useMemo(() => createPendingDeletions(), []);
+  const removed = useSyncExternalStore(deletions.subscribe, deletions.read);
+  const [notice, setNotice] = useState("");
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const heading = useRef<HTMLHeadingElement | null>(null);
+  const ready = isReady(inventory);
+  const rows = (inventory.data ?? []).filter((row) => removed[row.id] === undefined);
+
+  useEffect(() => {
+    if (inventory.data !== undefined && ready) {
+      deletions.confirm(inventory.data, inventory.revision);
+    }
+  }, [deletions, inventory.data, inventory.revision, ready]);
+
+  const beginMutation = function beginMutation(id: string, kind: Mutation["kind"]) {
+    const current = currentInventory.current;
+    if (
+      mutationLock.current !== null ||
+      !isReady(current) ||
+      deletions.read()[id] !== undefined ||
+      !current.data?.some((row) => row.id === id)
+    ) {
+      return false;
+    }
+    const mutation = { id, kind };
+    mutationLock.current = mutation;
+    setPending(mutation);
+    return true;
+  };
+
+  const endMutation = function endMutation() {
+    mutationLock.current = null;
+    setPending(null);
+  };
+
+  const deleteSelected = async function deleteSelected(project: Project) {
+    if (!beginMutation(project.id, "delete")) {
+      return;
+    }
+    let failure: { error: unknown } | undefined;
+    try {
+      const result = await rpc.call("deleteProject", { projectId: project.id, force: true });
+      if (!result.ok) {
+        failure = { error: new Error(result.error.message) };
+      } else {
+        const current = currentInventory.current;
+        deletions.record(project.id, current.readRevision());
+        setNotice(
+          result.deleted
+            ? `Deleted ${project.name} (${project.prefix}) and all its tasks.`
+            : `${project.name} (${project.prefix}) is already absent.`,
+        );
+        setSelected(null);
+        inventory.refresh();
+      }
+    } catch (error) {
+      failure = { error };
+    }
+    endMutation();
+    if (failure) {
+      throw failure.error;
+    }
+  };
+
+  const restoreFocus = useCallback(() => {
+    if (trigger.current?.isConnected && !trigger.current.disabled) {
+      trigger.current.focus();
+    } else {
+      heading.current?.focus();
+    }
+  }, []);
+
+  useEffect(() => {
+    if (selected === null && trigger.current !== null) {
+      queueMicrotask(restoreFocus);
+    }
+  }, [selected, restoreFocus]);
+
+  return (
+    <section className="project-settings-section" aria-label="Project settings">
+      <div className="project-table-heading">
+        <h3 ref={heading} tabIndex={-1}>
+          Projects
+        </h3>
+        <p>
+          Edit a name or colour, then use the check mark to Save. The undo arrow Cancels edits. The
+          trash icon opens Delete confirmation. Prefixes stay unchanged.
+        </p>
+      </div>
+      <TooltipProvider>
+        <table
+          className="project-settings-table"
+          aria-label="Projects"
+          aria-busy={inventory.isLoading}
+        >
+          <thead>
+            <tr>
+              <th scope="col">Prefix</th>
+              <th scope="col">Name</th>
+              <th scope="col">Colour</th>
+              <th scope="col">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((project) => (
+              <ProjectRow
+                key={project.id}
+                project={project}
+                inventory={inventory}
+                isLocked={() => mutationLock.current !== null}
+                pendingId={pending?.id ?? null}
+                savingId={pending?.kind === "save" ? pending.id : null}
+                beginSave={(id) => beginMutation(id, "save")}
+                endSave={endMutation}
+                onDelete={(saved, button) => {
+                  if (mutationLock.current !== null || !isReady(currentInventory.current)) {
+                    return;
+                  }
+                  trigger.current = button;
+                  setNotice("");
+                  setSelected(saved);
+                }}
+              />
+            ))}
+          </tbody>
+        </table>
+      </TooltipProvider>
+      {selected ? (
+        <ProjectDeleteDialog
+          project={selected}
+          canDelete={ready && rows.some((row) => row.id === selected.id) && pending === null}
+          pending={pending?.kind === "delete"}
+          isLocked={() => mutationLock.current !== null}
+          onDelete={() => deleteSelected(selected)}
+          onClose={() => {
+            if (mutationLock.current === null) {
+              setSelected(null);
+            }
+          }}
+        />
+      ) : null}
+      <div className="project-table-footer">
+        <p>
+          Each row has its own draft. Saving here does not change your Tasks view or linked BB
+          workspace.
+        </p>
+        <p aria-live="polite">{notice}</p>
+        <div className="project-inventory-status">
+          <output className="block">
+            {inventory.isLoading
+              ? inventory.data === undefined
+                ? "Loading projects…"
+                : "Refreshing projects…"
+              : ""}
+          </output>
+          {ready && rows.length === 0 ? <p>No projects yet. Create one from New project.</p> : null}
+          {inventory.error !== null ? (
+            <div className="project-inventory-error">
+              <p role="alert">Could not load projects: {inventory.error}</p>
+              <Button
+                variant="outline"
+                disabled={pending !== null || inventory.isLoading}
+                onClick={() => {
+                  if (mutationLock.current === null) {
+                    inventory.refresh();
+                  }
+                }}
+              >
+                Retry
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </section>
   );
 };

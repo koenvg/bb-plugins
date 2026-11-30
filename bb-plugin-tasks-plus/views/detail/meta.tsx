@@ -172,11 +172,11 @@ export const PR_STATE_META: Record<
   },
 };
 
-export function isActiveThread(thread: TaskThread): boolean {
+export const isActiveThread = function isActiveThread(thread: TaskThread): boolean {
   return thread.liveStatus === "starting" || thread.liveStatus === "working";
-}
+};
 
-export function formatRelativeTime(iso: string): string {
+export const formatRelativeTime = function formatRelativeTime(iso: string): string {
   const then = new Date(iso).valueOf();
   if (Number.isNaN(then)) {
     return "";
@@ -198,9 +198,9 @@ export function formatRelativeTime(iso: string): string {
     return `${days}d ago`;
   }
   return new Date(iso).toLocaleDateString();
-}
+};
 
-export function formatDueDate(dueDate: string): string {
+export const formatDueDate = function formatDueDate(dueDate: string): string {
   const parsed = new Date(`${dueDate}T00:00:00`);
   if (Number.isNaN(parsed.valueOf())) {
     return dueDate;
@@ -211,4 +211,4 @@ export function formatDueDate(dueDate: string): string {
     month: "short",
     ...(sameYear ? {} : { year: "numeric" }),
   });
-}
+};

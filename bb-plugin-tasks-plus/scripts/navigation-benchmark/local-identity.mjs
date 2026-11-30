@@ -1,6 +1,6 @@
 // The generated fixture uses only headings, plain paragraphs, lists and one link.
 export const normalizeText = (text) => text.replace(/\s+/g, " ").trim();
-export function descriptionText(markdown) {
+export const descriptionText = function descriptionText(markdown) {
   return normalizeText(
     markdown
       .split("\n")
@@ -12,8 +12,8 @@ export function descriptionText(markdown) {
       )
       .join(" "),
   );
-}
-export function qualifiesContent(state, task) {
+};
+export const qualifiesContent = function qualifiesContent(state, task) {
   return (
     state.rowKey === task.key &&
     state.detailKey === task.key &&
@@ -26,8 +26,8 @@ export function qualifiesContent(state, task) {
     normalizeText(state.descriptionText ?? "") === descriptionText(task.description) &&
     state.linkHref === "https://example.com/benchmark"
   );
-}
-export function readFullTicket(document, readNativeTicket) {
+};
+export const readFullTicket = function readFullTicket(document, readNativeTicket) {
   const state = readNativeTicket(document);
   const description = document.querySelector(
     `[data-detail-key="${state.detailKey}"] .bb-tasks-editor[data-variant="doc"] .tiptap`,
@@ -56,4 +56,4 @@ export function readFullTicket(document, readNativeTicket) {
     rowTitle: document.querySelector('[data-selected="true"] .task-list-title')?.textContent,
     rowVisible,
   };
-}
+};

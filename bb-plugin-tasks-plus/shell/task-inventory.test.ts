@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTaskInventory } from "./task-inventory.js";
 
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
-}
+};
 describe("current session inventories", () => {
   it("shares one current read and stable snapshots without treating a seed as current", async () => {
     const fetch = vi.fn().mockResolvedValue(["Current"]);

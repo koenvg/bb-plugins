@@ -14,14 +14,14 @@ import {
 import type { TaskEntries } from "./optimistic.js";
 import { makeTask } from "../../test-fixtures.js";
 
-function task(overrides: Partial<Task> & Pick<Task, "id">): Task {
+const task = function task(overrides: Partial<Task> & Pick<Task, "id">): Task {
   return makeTask({
     projectId: "01ARZ3NDEKTSV4RRFFQ69G5FAA",
     createdAt: "2026-07-01T00:00:00.000Z",
     updatedAt: "2026-07-01T00:00:00.000Z",
     ...overrides,
   });
-}
+};
 
 const empty: TaskEntries = new Map();
 

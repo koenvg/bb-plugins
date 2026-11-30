@@ -1,4 +1,7 @@
-export function allocatePrefix(base: string, used: ReadonlySet<string>): string | null {
+export const allocatePrefix = function allocatePrefix(
+  base: string,
+  used: ReadonlySet<string>,
+): string | null {
   if (!used.has(base)) {
     return base;
   }
@@ -10,4 +13,4 @@ export function allocatePrefix(base: string, used: ReadonlySet<string>): string 
     }
   }
   return null;
-}
+};

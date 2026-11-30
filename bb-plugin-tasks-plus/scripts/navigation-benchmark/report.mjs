@@ -1,4 +1,4 @@
-export function summarize(run) {
+export const summarize = function summarize(run) {
   if (run.mode !== "latency") {
     throw new Error("Profile runs are not final latency evidence.");
   }
@@ -57,4 +57,4 @@ export function summarize(run) {
       "Timing summary only. Source, enabled plugins, trace and manual safety checks are separate gates.",
     ],
   ]);
-}
+};

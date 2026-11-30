@@ -19,7 +19,7 @@ export interface RenderedListTree {
 
 export type SelectionUnavailable = (taskKey: string, stillUnavailable: () => boolean) => void;
 
-export function visibleTreeTasks(tree: RenderedListTree) {
+export const visibleTreeTasks = function visibleTreeTasks(tree: RenderedListTree) {
   return tree.groups.flatMap((group) =>
     group.collapsed
       ? []
@@ -27,12 +27,37 @@ export function visibleTreeTasks(tree: RenderedListTree) {
           entry.expanded ? [entry.task, ...entry.children] : [entry.task],
         ),
   );
-}
+};
+
+const hasVisibleTask = function hasVisibleTask(tree: RenderedListTree, taskKey: string): boolean {
+  return visibleTreeTasks(tree).some((task) => task.key === taskKey);
+};
+
+const createRenderedOrigin = function createRenderedOrigin() {
+  let previous: RenderedListTree | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    read: (key: string) => (previous !== null && hasVisibleTask(previous, key) ? previous : null),
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    commit(tree: RenderedListTree) {
+      if (previous === tree) {
+        return;
+      }
+      previous = tree;
+      for (const listener of listeners) {
+        listener();
+      }
+    },
+  };
+};
 
 /** Retain the rendered origin, not a second selection or query cache. A server
  * update may remove a row before the editor can save. Keep that tree accessible
  * until the route accepts clearing, and never advertise it as settled order. */
-export function useSelectionTree(
+export const useSelectionTree = function useSelectionTree(
   candidate: RenderedListTree,
   selectedKey: string | null,
   settled: boolean,
@@ -74,29 +99,4 @@ export function useSelectionTree(
     });
   }, [request, onUnavailable]);
   return { tree, retained };
-}
-
-function hasVisibleTask(tree: RenderedListTree, taskKey: string): boolean {
-  return visibleTreeTasks(tree).some((task) => task.key === taskKey);
-}
-
-function createRenderedOrigin() {
-  let previous: RenderedListTree | null = null;
-  const listeners = new Set<() => void>();
-  return {
-    read: (key: string) => (previous !== null && hasVisibleTask(previous, key) ? previous : null),
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    commit(tree: RenderedListTree) {
-      if (previous === tree) {
-        return;
-      }
-      previous = tree;
-      for (const listener of listeners) {
-        listener();
-      }
-    },
-  };
-}
+};

@@ -27,7 +27,7 @@ export const InlineCommentForm = ({
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+  const onKeyDown = function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Escape") {
       event.preventDefault();
       onCancel();
@@ -35,7 +35,7 @@ export const InlineCommentForm = ({
       event.preventDefault();
       onSubmit();
     }
-  }
+  };
 
   return (
     <form

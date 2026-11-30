@@ -10,7 +10,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function fence(label: string, body: string, closed = true) {
+const fence = function fence(label: string, body: string, closed = true) {
   return (
     render(
       <MarkdownDocument
@@ -19,7 +19,7 @@ function fence(label: string, body: string, closed = true) {
       />,
     ).container.querySelector("pre code") ?? missingValue("Expected a non-null value")
   );
-}
+};
 
 describe("public fence highlighting", () => {
   it.each([

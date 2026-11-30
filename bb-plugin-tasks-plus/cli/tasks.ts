@@ -45,28 +45,31 @@ const ACTIVE_THREAD_STATUSES = new Set(["starting", "working"]);
 
 type ListTasksInput = Parameters<TasksDomain["listTasks"]>[0];
 
-function unwrapTask(result: TaskMutationResult): Task {
+const unwrapTask = function unwrapTask(result: TaskMutationResult): Task {
   if (!result.ok) {
     throw new CliError(result.error.message, { code: result.error.code });
   }
   return result.task;
-}
+};
 
-function dependencyTable(refs: readonly TaskDependencyRef[]): string {
+const dependencyTable = function dependencyTable(refs: readonly TaskDependencyRef[]): string {
   return table(
     ["KEY", "STATUS", "TITLE"],
     refs.map((ref) => [ref.key, ref.status, ref.title]),
     "(none)",
   );
-}
+};
 
-function openBlockerKeys(task: Task): string[] {
+const openBlockerKeys = function openBlockerKeys(task: Task): string[] {
   return (task.blockedBy ?? [])
     .filter((ref) => ref.status !== "done" && ref.status !== "canceled")
     .map((ref) => ref.key);
-}
+};
 
-async function listAllTasks(domain: TasksDomain, input: ListTasksInput): Promise<Task[]> {
+const listAllTasks = async function listAllTasks(
+  domain: TasksDomain,
+  input: ListTasksInput,
+): Promise<Task[]> {
   const tasks: Task[] = [];
   let cursor = input.cursor;
   {
@@ -92,9 +95,9 @@ async function listAllTasks(domain: TasksDomain, input: ListTasksInput): Promise
     }
   }
   return tasks;
-}
+};
 
-async function labelsForTaskList(
+const labelsForTaskList = async function labelsForTaskList(
   domain: TasksDomain,
   projects: readonly Project[],
 ): Promise<Map<string, Label>> {
@@ -105,9 +108,13 @@ async function labelsForTaskList(
     }
   });
   return labels;
-}
+};
 
-export function taskCommands(bb: BbPluginApi, store: TasksApiStore, domain: TasksDomain) {
+export const taskCommands = function taskCommands(
+  bb: BbPluginApi,
+  store: TasksApiStore,
+  domain: TasksDomain,
+) {
   return {
     create: cliCommand({
       summary: "Create a task",
@@ -715,4 +722,4 @@ export function taskCommands(bb: BbPluginApi, store: TasksApiStore, domain: Task
       },
     }),
   };
-}
+};

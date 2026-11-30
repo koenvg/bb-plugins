@@ -1,5 +1,5 @@
 // Browser-only measurement. This file does not change task, route, save or tab state.
-export function readNativeTicket(document) {
+export const readNativeTicket = function readNativeTicket(document) {
   const visible = (element) =>
     Boolean(
       element &&
@@ -33,8 +33,23 @@ export function readNativeTicket(document) {
     rowKey: rows.length === 1 ? rows[0].dataset.taskKey : null,
     visible: visible(heading) && visible(description),
   };
-}
-export function createProbe({
+};
+const match = (state, sample) =>
+  state.rowKey === sample.key &&
+  state.detailKey === sample.key &&
+  state.heading === sample.title &&
+  state.marker === sample.marker &&
+  state.rendered &&
+  state.visible;
+
+const resourceEntry = ({ name, startTime, duration }) =>
+  Object.fromEntries([
+    ["name", name],
+    ["startTime", startTime],
+    ["duration", duration],
+  ]);
+
+export const createProbe = function createProbe({
   window: win,
   read = () => readNativeTicket(win.document),
   mode = "latency",
@@ -57,7 +72,7 @@ export function createProbe({
   const originalDate = Date.prototype.toLocaleDateString;
   const observers = [];
   if (mode === "profile") {
-    Date.prototype.toLocaleDateString = function (...args) {
+    Date.prototype.toLocaleDateString = function toLocaleDateString(...args) {
       const start = win.performance.now();
       try {
         return originalDate.apply(this, args);
@@ -67,13 +82,7 @@ export function createProbe({
       }
     };
   }
-  const resourceEntry = ({ name, startTime, duration }) =>
-    Object.fromEntries([
-      ["name", name],
-      ["startTime", startTime],
-      ["duration", duration],
-    ]);
-  function collect(type, target) {
+  const collect = function collect(type, target) {
     if (!win.PerformanceObserver?.supportedEntryTypes.includes(type)) {
       return false;
     }
@@ -83,17 +92,10 @@ export function createProbe({
     observer.observe({ type });
     observers.push({ observer, target });
     return true;
-  }
+  };
   const longTasksSupported = collect("longtask", longTasks);
   const resourcesSupported = collect("resource", requests);
-  const match = (state, sample) =>
-    state.rowKey === sample.key &&
-    state.detailKey === sample.key &&
-    state.heading === sample.title &&
-    state.marker === sample.marker &&
-    state.rendered &&
-    state.visible;
-  function finish(status, state, reason) {
+  const finish = function finish(status, state, reason) {
     const end = win.performance.now();
     win.performance.mark?.(`bbp60-${samples.length}-end`);
     samples.push({
@@ -109,8 +111,8 @@ export function createProbe({
       ]),
     });
     active = null;
-  }
-  function frame() {
+  };
+  const frame = function frame() {
     if (disposed || !active) {
       return;
     }
@@ -142,8 +144,8 @@ export function createProbe({
     }
     active.lastFrame = now;
     win.requestAnimationFrame(frame);
-  }
-  function keydown(event) {
+  };
+  const keydown = function keydown(event) {
     if (!armed || disposed || !["ArrowUp", "ArrowDown"].includes(event.key)) {
       return;
     }
@@ -178,7 +180,7 @@ export function createProbe({
     win.performance.mark?.(`bbp60-${samples.length}-start`);
     armed = null;
     win.requestAnimationFrame(frame);
-  }
+  };
   win.addEventListener("keydown", keydown, true);
   return {
     arm(sample) {
@@ -226,4 +228,4 @@ export function createProbe({
     },
     samples,
   };
-}
+};

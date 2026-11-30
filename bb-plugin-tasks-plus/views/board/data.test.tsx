@@ -29,10 +29,10 @@ const Probe = () => {
     </>
   );
 };
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
-}
+};
 afterEach(cleanup);
 
 it("keeps unfinished resource reads through a task-status update", async () => {

@@ -3,7 +3,7 @@ import { fixtureDigest } from "./fixture.mjs";
 
 // The caller supplies a page in a dedicated, approved browser. Never connect to,
 // acquire, navigate, close or provision a user's browser or tracker here.
-export async function runNavigation(
+export const runNavigation = async function runNavigation(
   page,
   { fixture, identities, approvalReference, mode = "latency" } = {},
 ) {
@@ -101,7 +101,7 @@ export async function runNavigation(
       );
     }, first);
     let fromKey = first.key;
-    async function move(key, classification) {
+    const move = async function move(key, classification) {
       const task = fixture.tasks.find((t) => t.key === key);
       const arrow = order.indexOf(key) > order.indexOf(fromKey) ? "ArrowDown" : "ArrowUp";
       await page.locator(`[data-task-key="${fromKey}"] [data-nav-item]`).focus();
@@ -125,7 +125,7 @@ export async function runNavigation(
         throw new Error(`Movement failed: ${sample.reason}`);
       }
       fromKey = key;
-    }
+    };
     // Visit all ten keys and return to the first. Retain warm-up evidence separately.
     const warmupOrder = fixture.movements.slice(0, 18);
     await Array.fromAsync(warmupOrder, (key) => move(key, "cold"));
@@ -191,4 +191,4 @@ export async function runNavigation(
       ],
     ]),
   };
-}
+};

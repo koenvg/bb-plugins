@@ -7,7 +7,9 @@ import { readWebhookConfigFile } from "./client-files";
 import { CliError, JSON_OPTION, MACHINE_OPTION, PROJECT_OPTION, groupCommand } from "./common";
 import type { TasksDomain } from "./common";
 
-async function safeCommand(action: () => Promise<unknown>): Promise<PluginCliResult> {
+const safeCommand = async function safeCommand(
+  action: () => Promise<unknown>,
+): Promise<PluginCliResult> {
   try {
     return { exitCode: 0, stdout: JSON.stringify(await action()) };
   } catch (error) {
@@ -19,12 +21,16 @@ async function safeCommand(action: () => Promise<unknown>): Promise<PluginCliRes
     }
     throw new CliError("Webhook command failed", { code: "webhook_command_failed" });
   }
-}
+};
 const endpointPositional = [
   { name: "id", description: "Webhook endpoint id from webhook list", required: true },
 ] as const;
 
-export function webhookCommands(bb: BbPluginApi, domain: TasksDomain, webhooks: Webhooks) {
+export const webhookCommands = function webhookCommands(
+  bb: BbPluginApi,
+  domain: TasksDomain,
+  webhooks: Webhooks,
+) {
   return {
     webhook: groupCommand("webhook", "Manage task-created webhooks", [
       ["create", "Register an endpoint from a private JSON file"],
@@ -108,4 +114,4 @@ export function webhookCommands(bb: BbPluginApi, domain: TasksDomain, webhooks: 
       },
     }),
   };
-}
+};

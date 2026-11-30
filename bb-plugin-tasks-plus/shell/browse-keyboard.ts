@@ -12,7 +12,11 @@ type PaneRef = RefObject<HTMLElement | null>;
 
 /** Focus is an accepted navigation effect, not a second selected identity.
  * Arm only inside request(commit), never from its shared boolean promise. */
-export function useBrowseFocus(selectedKey: string | null, listRef: PaneRef, detailRef: PaneRef) {
+export const useBrowseFocus = function useBrowseFocus(
+  selectedKey: string | null,
+  listRef: PaneRef,
+  detailRef: PaneRef,
+) {
   const pendingFocus = useRef<{
     key: string;
     origin: string | null;
@@ -71,11 +75,11 @@ export function useBrowseFocus(selectedKey: string | null, listRef: PaneRef, det
     }
   });
   return { arm, cancel, onReady: scheduleFocusCheck };
-}
+};
 
 /** The list report is the only paging order. Recompute from committed identity,
  * not DOM focus or an optimistic index, including while a save is pending. */
-export function useBrowseShortcuts({
+export const useBrowseShortcuts = function useBrowseShortcuts({
   selectedKey,
   order,
   listRef,
@@ -130,4 +134,4 @@ export function useBrowseShortcuts({
     "list.previous": () => move(-1),
   });
   return { move, next, previous };
-}
+};

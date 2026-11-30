@@ -12,11 +12,11 @@ import { detail, table } from "./format";
 
 const PRESET_ENVIRONMENTS = ["project-default", "worktree"] as const;
 
-function presetEnvironmentLabel(preset: Preset): string {
+const presetEnvironmentLabel = function presetEnvironmentLabel(preset: Preset): string {
   return preset.environmentKind === "new-worktree" ? "worktree" : "project-default";
-}
+};
 
-function presetEnvironmentKind(
+const presetEnvironmentKind = function presetEnvironmentKind(
   value: (typeof PRESET_ENVIRONMENTS)[number] | undefined,
   fallback: Preset["environmentKind"],
 ): Preset["environmentKind"] {
@@ -24,16 +24,18 @@ function presetEnvironmentKind(
     return fallback;
   }
   return value === "worktree" ? "new-worktree" : "project-default";
-}
+};
 
-function presetServiceTier(value: string | undefined): string | null | undefined {
+const presetServiceTier = function presetServiceTier(
+  value: string | undefined,
+): string | null | undefined {
   if (value === undefined) {
     return undefined;
   }
   return value === "none" ? null : value;
-}
+};
 
-function validatePresetTargetOptions(input: {
+const validatePresetTargetOptions = function validatePresetTargetOptions(input: {
   environmentKind: Preset["environmentKind"];
   baseBranch: string | undefined;
   machine: string | undefined;
@@ -47,9 +49,9 @@ function validatePresetTargetOptions(input: {
   if (input.machine !== undefined) {
     throw new CliError("--machine requires --environment worktree");
   }
-}
+};
 
-export function presetCommands(domain: TasksDomain) {
+export const presetCommands = function presetCommands(domain: TasksDomain) {
   return {
     preset: groupCommand("preset", "List, show, create, update, or delete dispatch presets", [
       ["list", "List dispatch presets"],
@@ -354,4 +356,4 @@ export function presetCommands(domain: TasksDomain) {
       },
     }),
   };
-}
+};

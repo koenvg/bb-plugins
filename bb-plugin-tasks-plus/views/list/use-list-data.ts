@@ -23,9 +23,26 @@ interface ListDataOptions {
   onRequestContextChange: (commit: () => void) => void;
 }
 
+const mergeTasks = function mergeTasks(
+  matches: readonly Task[] | undefined,
+  scope: readonly Task[] | undefined,
+): readonly Task[] | undefined {
+  if (matches === undefined || scope === undefined) {
+    return matches;
+  }
+  if (matches === scope) {
+    return matches;
+  }
+  const byId = new Map(scope.map((task) => [task.id, task]));
+  for (const task of matches) {
+    byId.set(task.id, task);
+  }
+  return [...byId.values()];
+};
+
 /** Assemble the candidate tree and its query/write readiness, not accepted selection.
  * Preserve unchanged row input identities across selection-only renders. */
-export function useListData({
+export const useListData = function useListData({
   projectId,
   activeOnly,
   scopeUnavailable,
@@ -254,23 +271,6 @@ export function useListData({
     scopeKey,
     sectionFocusRequest,
   };
-}
+};
 
 export type ListData = ReturnType<typeof useListData>;
-
-function mergeTasks(
-  matches: readonly Task[] | undefined,
-  scope: readonly Task[] | undefined,
-): readonly Task[] | undefined {
-  if (matches === undefined || scope === undefined) {
-    return matches;
-  }
-  if (matches === scope) {
-    return matches;
-  }
-  const byId = new Map(scope.map((task) => [task.id, task]));
-  for (const task of matches) {
-    byId.set(task.id, task);
-  }
-  return [...byId.values()];
-}

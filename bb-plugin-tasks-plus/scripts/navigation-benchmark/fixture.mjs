@@ -6,7 +6,7 @@ const digest = (data) => createHash("sha256").update(data).digest("hex");
 const serialize = (fixture) => JSON.stringify(fixture, null, 2) + "\n";
 // One digest for the canonical fixture file bytes and the browser-run identity.
 export const fixtureDigest = (fixture) => digest(serialize(fixture));
-export function createFixture(owner, count = 100) {
+export const createFixture = function createFixture(owner, count = 100) {
   if (!/^bbp60-[a-z0-9-]{3,48}$/.test(owner)) {
     throw new Error("Use an owned bbp60- name.");
   }
@@ -59,8 +59,8 @@ export function createFixture(owner, count = 100) {
     ["warmKeys", warmKeys],
     ["movements", [...movements, ...movements]],
   ]);
-}
-export async function writeFixture(dir, owner) {
+};
+export const writeFixture = async function writeFixture(dir, owner) {
   const fixture = serialize(createFixture(owner));
   // Refuse existing paths. Never replace or merge a user's directory.
   await mkdir(dir);
@@ -70,8 +70,8 @@ export async function writeFixture(dir, owner) {
     JSON.stringify({ owner, sha256: digest(fixture) }) + "\n",
     { flag: "wx" },
   );
-}
-export async function cleanupFixture(dir, owner) {
+};
+export const cleanupFixture = async function cleanupFixture(dir, owner) {
   const directory = await lstat(dir);
   if (!directory.isDirectory()) {
     throw new Error("Not an owned directory.");
@@ -102,4 +102,4 @@ export async function cleanupFixture(dir, owner) {
   }
   await Array.fromAsync(names, (name) => unlink(join(dir, name)));
   await rmdir(dir);
-}
+};

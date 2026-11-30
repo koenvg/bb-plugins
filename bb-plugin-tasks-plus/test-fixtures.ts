@@ -2,7 +2,14 @@ import type { SingleTask } from "./shared/contract.js";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 
-export function mockPrStatusRpc(
+export const requireFixture = function requireFixture<T>(
+  value: T | null | undefined,
+  label: string,
+): T {
+  if (value == null) throw new Error(`Missing fixture value: ${label}`);
+  return value;
+};
+export const mockPrStatusRpc = function mockPrStatusRpc(
   lookup: (input: { environmentId: string }) => Promise<unknown>,
 ): BbPluginApi["sdk"]["plugins"]["callRpc"] {
   return async ({ pluginId, method, input, outputSchema }) => {
@@ -15,9 +22,9 @@ export function mockPrStatusRpc(
     );
     return outputSchema.parse(Object.fromEntries(results));
   };
-}
+};
 
-export function makeTask(overrides: Partial<SingleTask> = {}): SingleTask {
+export const makeTask = function makeTask(overrides: Partial<SingleTask> = {}): SingleTask {
   return {
     createdAt: "2026-07-15T00:00:00.000Z",
     createdByThreadId: null,
@@ -42,9 +49,9 @@ export function makeTask(overrides: Partial<SingleTask> = {}): SingleTask {
     updatedAt: "2026-07-15T00:00:00.000Z",
     ...overrides,
   };
-}
+};
 
-export function makeAttachment(taskId: string, fileName = "a.txt") {
+export const makeAttachment = function makeAttachment(taskId: string, fileName = "a.txt") {
   return {
     createdAt: "2026-07-15T00:00:00.000Z",
     fileName,
@@ -54,11 +61,11 @@ export function makeAttachment(taskId: string, fileName = "a.txt") {
     sizeBytes: 1,
     taskId,
   };
-}
+};
 
-export function rpcInput(input: unknown): Record<string, unknown> {
+export const rpcInput = function rpcInput(input: unknown): Record<string, unknown> {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     throw new Error(`expected an RPC input object, got ${JSON.stringify(input)}`);
   }
   return Object.fromEntries(Object.entries(input));
-}
+};

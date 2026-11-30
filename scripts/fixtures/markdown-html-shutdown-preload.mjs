@@ -27,11 +27,12 @@ commands.on("line", (command) => {
   process.stdin.pause();
 });
 let stopping = false;
+const markStopping = () => {
+  stopping = true;
+  report("signal");
+};
 for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.on(signal, () => {
-    stopping = true;
-    report("signal");
-  });
+  process.on(signal, markStopping);
 }
 
 const esbuild = require("esbuild");
@@ -92,13 +93,30 @@ mock.module(vitePath, () => ({
             );
             const load = plugin.load;
             let loading = false;
-            plugin.load = function (...args) {
+            plugin.load = function trackLoading(...args) {
               loading = true;
               try {
                 return load.apply(this, args);
               } finally {
                 loading = false;
               }
+            };
+            const observeProcessing = (info) => {
+              let processing = info.processing;
+              Object.defineProperty(info, "processing", {
+                get() {
+                  if (loading && processing) {
+                    report("optimized-load-pending");
+                  }
+                  if (stopping) {
+                    report("shutdown-processing-read");
+                  }
+                  return processing;
+                },
+                set(value) {
+                  processing = value;
+                },
+              });
             };
             let scan;
             Object.defineProperty(optimizer, "scanProcessing", {
@@ -108,21 +126,7 @@ mock.module(vitePath, () => ({
                 value?.then(() => {
                   report("scan-settled");
                   for (const info of Object.values(optimizer.metadata.discovered)) {
-                    let processing = info.processing;
-                    Object.defineProperty(info, "processing", {
-                      get() {
-                        if (loading && processing) {
-                          report("optimized-load-pending");
-                        }
-                        if (stopping) {
-                          report("shutdown-processing-read");
-                        }
-                        return processing;
-                      },
-                      set(value) {
-                        processing = value;
-                      },
-                    });
+                    observeProcessing(info);
                   }
                   return;
                 });

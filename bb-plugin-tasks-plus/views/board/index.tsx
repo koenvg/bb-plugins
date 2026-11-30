@@ -43,7 +43,7 @@ const EMPTY_META: BoardCardMeta = {
 
 type ColumnMap = Record<TaskStatus, Task[]>;
 
-function groupColumns(tasks: readonly Task[]): ColumnMap {
+const groupColumns = function groupColumns(tasks: readonly Task[]): ColumnMap {
   const columns: ColumnMap = {
     backlog: [],
     canceled: [],
@@ -56,13 +56,13 @@ function groupColumns(tasks: readonly Task[]): ColumnMap {
     columns[task.status].push(task);
   }
   return columns;
-}
+};
 
-function findBoardTask(columns: ColumnMap, taskId: string) {
+const findBoardTask = function findBoardTask(columns: ColumnMap, taskId: string) {
   return Object.values(columns)
     .flat()
     .find((task) => task.id === taskId);
-}
+};
 
 interface DragState {
   taskId: string;

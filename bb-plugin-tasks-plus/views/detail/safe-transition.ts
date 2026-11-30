@@ -5,7 +5,7 @@ import type { TaskEditSession } from "./edit-session.js";
  * Failure keeps that destination for retry; cancel forgets it without saving.
  * request throws on synchronous reentry or during commit, before changing the
  * destination. Requests during an active save still share the latest destination. */
-export function createSafeTaskTransition() {
+export const createSafeTaskTransition = function createSafeTaskTransition() {
   let editor: TaskEditSession<unknown> | undefined;
   let destination: (() => void) | undefined;
   let running: Promise<boolean> | undefined;
@@ -94,4 +94,4 @@ export function createSafeTaskTransition() {
     },
     retry: run,
   };
-}
+};

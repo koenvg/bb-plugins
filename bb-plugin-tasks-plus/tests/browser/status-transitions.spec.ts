@@ -5,7 +5,7 @@ import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { createStore, registerTasksApi } from "../../api";
 import type { TaskStatusTransition } from "../../db";
 
-async function setup(page: Page) {
+const setup = async function setup(page: Page) {
   const { bb, harness } = createFakePluginHost({ pluginId: "tasks" });
   const db = bb.storage.database();
   const store = createStore(bb);
@@ -45,14 +45,14 @@ async function setup(page: Page) {
     }
   });
   return { db, first, harness, project, requests, rows, second, store };
-}
+};
 
-async function status(page: Page, key: string, title: string, label: string) {
+const status = async function status(page: Page, key: string, title: string, label: string) {
   await page.getByRole("button", { name: `Open ${key}: ${title}` }).focus();
   await page.keyboard.press("s");
   await page.getByRole("menuitem", { exact: true, name: label }).click();
   await expect(page.getByRole("menu")).toHaveCount(0);
-}
+};
 
 test("production board property edits, reorder and status retries persist only actual transitions", async ({
   page,

@@ -17,14 +17,21 @@ export interface TasksRefreshState {
   endGenerationWork: () => void;
 }
 
+let sharedSnapshot: SharedRefreshSnapshot = {
+  generation: 0,
+  isRefreshing: false,
+};
+
 /** Session readers use this clock at response publication, not only after a render. */
 export const readTasksRefreshGeneration = () => sharedSnapshot.generation;
-export function subscribeTasksRefresh(listener: () => void) {
+const refreshListeners = new Set<() => void>();
+
+export const subscribeTasksRefresh = function subscribeTasksRefresh(listener: () => void) {
   refreshListeners.add(listener);
   return () => {
     refreshListeners.delete(listener);
   };
-}
+};
 
 const TasksRefreshContext = createContext<TasksRefreshState | null>(null);
 
@@ -32,24 +39,18 @@ interface SharedRefreshSnapshot {
   generation: number;
   isRefreshing: boolean;
 }
-
-let sharedSnapshot: SharedRefreshSnapshot = {
-  generation: 0,
-  isRefreshing: false,
-};
 let pendingGenerationWork = 0;
-const refreshListeners = new Set<() => void>();
 const connectionStates = new Map<symbol, string>();
 let aggregateConnectionState: string | null = null;
 let hasEstablishedConnection = false;
 
-function emitRefreshChange() {
+const emitRefreshChange = function emitRefreshChange() {
   for (const listener of refreshListeners) {
     listener();
   }
-}
+};
 
-function updateSharedSnapshot(next: SharedRefreshSnapshot) {
+const updateSharedSnapshot = function updateSharedSnapshot(next: SharedRefreshSnapshot) {
   if (
     next.generation === sharedSnapshot.generation &&
     next.isRefreshing === sharedSnapshot.isRefreshing
@@ -58,21 +59,21 @@ function updateSharedSnapshot(next: SharedRefreshSnapshot) {
   }
   sharedSnapshot = next;
   emitRefreshChange();
-}
+};
 
-function beginGenerationWork() {
+const beginGenerationWork = function beginGenerationWork() {
   pendingGenerationWork += 1;
   updateSharedSnapshot({ ...sharedSnapshot, isRefreshing: true });
-}
+};
 
-function endGenerationWork() {
+const endGenerationWork = function endGenerationWork() {
   pendingGenerationWork = Math.max(0, pendingGenerationWork - 1);
   if (pendingGenerationWork === 0) {
     updateSharedSnapshot({ ...sharedSnapshot, isRefreshing: false });
   }
-}
+};
 
-function requestRefresh() {
+const requestRefresh = function requestRefresh() {
   if (sharedSnapshot.isRefreshing) {
     return;
   }
@@ -83,9 +84,9 @@ function requestRefresh() {
       updateSharedSnapshot({ ...sharedSnapshot, isRefreshing: false });
     }
   });
-}
+};
 
-function aggregateConnection(): string | null {
+const aggregateConnection = function aggregateConnection(): string | null {
   const states = [...connectionStates.values()];
   if (states.length === 0) {
     return null;
@@ -97,9 +98,12 @@ function aggregateConnection(): string | null {
     return "reconnecting";
   }
   return "connecting";
-}
+};
 
-function updateConnectionState(registrationId: symbol, state: string) {
+const updateConnectionState = function updateConnectionState(
+  registrationId: symbol,
+  state: string,
+) {
   const wasUninitialized = aggregateConnectionState === null;
   connectionStates.set(registrationId, state);
   const next = aggregateConnection();
@@ -118,9 +122,9 @@ function updateConnectionState(registrationId: symbol, state: string) {
     }
     hasEstablishedConnection = true;
   }
-}
+};
 
-function removeConnectionState(registrationId: symbol) {
+const removeConnectionState = function removeConnectionState(registrationId: symbol) {
   connectionStates.delete(registrationId);
   aggregateConnectionState = aggregateConnection();
   if (aggregateConnectionState === null) {
@@ -128,9 +132,9 @@ function removeConnectionState(registrationId: symbol) {
     pendingGenerationWork = 0;
     sharedSnapshot = { generation: 0, isRefreshing: false };
   }
-}
+};
 
-export function useTasksRefreshSource(): TasksRefreshState {
+export const useTasksRefreshSource = function useTasksRefreshSource(): TasksRefreshState {
   const connectionState = useRealtimeConnectionState();
   const registrationId = useMemo(() => Symbol("tasks-refresh-provider"), []);
   const snapshot = useSyncExternalStore(
@@ -157,17 +161,17 @@ export function useTasksRefreshSource(): TasksRefreshState {
     }),
     [snapshot],
   );
-}
+};
 
 export const TasksRefreshProvider = ({ children }: { children: ReactNode }) => {
   const value = useTasksRefreshSource();
   return <TasksRefreshContext.Provider value={value}>{children}</TasksRefreshContext.Provider>;
 };
 
-export function useTasksRefresh(): TasksRefreshState {
+export const useTasksRefresh = function useTasksRefresh(): TasksRefreshState {
   const state = useContext(TasksRefreshContext);
   if (state === null) {
     throw new Error("useTasksRefresh must be used within TasksRefreshProvider");
   }
   return state;
-}
+};

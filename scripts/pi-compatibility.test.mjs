@@ -28,7 +28,7 @@ const checkTrace = [
 const passingExits =
   "admission\t0\ncli-version\t0\nofficial-types\t0\ntypecheck\t0\ntests\t0\nbuild\t0\n";
 
-function fixture(t, options = {}) {
+const fixture = function fixture(t, options = {}) {
   const root = mkdtempSync(join(tmpdir(), "pi-compatibility-test-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const provider = join(root, "bb-plugin-pi-subagents-provider");
@@ -159,7 +159,7 @@ if (command === "bun" && args[0] === "add") {
     },
     env,
   };
-}
+};
 
 for (const [name, options, expected] of [
   [

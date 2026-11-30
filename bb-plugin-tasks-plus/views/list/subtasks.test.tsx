@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fail as missingValue } from "node:assert/strict";
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { Task } from "../../shared/contract.js";
 import { makeTask, rpcInput } from "../../test-fixtures.js";
@@ -20,9 +20,9 @@ window.matchMedia = (query: string) => ({
   dispatchEvent: () => false,
 });
 window.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 };
 Element.prototype.scrollIntoView ??= () => {};
 
@@ -44,11 +44,11 @@ const project = {
   createdAt: "2026-07-15T00:00:00.000Z",
 };
 
-function id(number: number) {
+const id = function id(number: number) {
   return `01HZZZZZZZZZZZZZZZZZZZZZT${number}`;
-}
+};
 
-function task(number: number, overrides: Partial<Task> = {}): Task {
+const task = function task(number: number, overrides: Partial<Task> = {}): Task {
   return makeTask({
     id: id(number),
     projectId: PROJECT_ID,
@@ -58,7 +58,7 @@ function task(number: number, overrides: Partial<Task> = {}): Task {
     position: number,
     ...overrides,
   });
-}
+};
 
 const parent = task(1, { status: "in_progress" });
 const doneChild = task(2, {
@@ -73,16 +73,16 @@ const urgentChild = task(3, {
 });
 const plain = task(4, { status: "todo" });
 
-function serverFilter(tasks: Task[], input: Record<string, unknown>) {
+const serverFilter = function serverFilter(tasks: Task[], input: Record<string, unknown>) {
   const statuses = input.statuses as string[] | undefined;
   return tasks.filter(
     (t) =>
       (statuses === undefined || statuses.includes(t.status)) &&
       (input.dependency === undefined || (input.dependency === "blocked") === (t.blocked ?? false)),
   );
-}
+};
 
-function render(tasks: Task[], subPath = PROJECT_ID, rich = false) {
+const render = function render(tasks: Task[], subPath = PROJECT_ID, rich = false) {
   return renderSlot(
     app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
     { subPath },
@@ -188,9 +188,9 @@ function render(tasks: Task[], subPath = PROJECT_ID, rich = false) {
       },
     },
   );
-}
+};
 
-function preset(preference: Partial<ListPreference["filters"]>, sort = "manual") {
+const preset = function preset(preference: Partial<ListPreference["filters"]>, sort = "manual") {
   window.localStorage.setItem(
     LIST_PREFERENCE_STORAGE_KEY,
     JSON.stringify({
@@ -208,31 +208,31 @@ function preset(preference: Partial<ListPreference["filters"]>, sort = "manual")
       },
     }),
   );
-}
+};
 
-function presetExpanded(ids: string[]) {
+const presetExpanded = function presetExpanded(ids: string[]) {
   window.localStorage.setItem(
     EXPANDED_TASKS_STORAGE_KEY,
     JSON.stringify({ version: 1, scopes: { [`project:${PROJECT_ID}`]: ids } }),
   );
-}
+};
 
-async function rowFor(slot: ReturnType<typeof render>, key: string) {
+const rowFor = async function rowFor(slot: ReturnType<typeof render>, key: string) {
   await slot.findByText(key);
   const row = slot.container.querySelector(`[data-task-key="${key}"]`);
   if (row === null) {
     throw new Error(`row ${key} not found`);
   }
   return row as HTMLElement;
-}
+};
 
-function rowKeys(slot: ReturnType<typeof render>) {
+const rowKeys = function rowKeys(slot: ReturnType<typeof render>) {
   return Array.from(slot.container.querySelectorAll("[data-task-key]")).map((row) =>
     row.getAttribute("data-task-key"),
   );
-}
+};
 
-function groupKeys(slot: ReturnType<typeof render>, status: string) {
+const groupKeys = function groupKeys(slot: ReturnType<typeof render>, status: string) {
   const header = slot.container.querySelector(`[data-status-group-header="${status}"]`);
   const section = header?.closest("section");
   if (!section) {
@@ -241,7 +241,7 @@ function groupKeys(slot: ReturnType<typeof render>, status: string) {
   return Array.from(section.querySelectorAll("[data-task-key]")).map((row) =>
     row.getAttribute("data-task-key"),
   );
-}
+};
 
 const all = [parent, doneChild, urgentChild, plain];
 

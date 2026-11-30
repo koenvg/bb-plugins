@@ -1,7 +1,7 @@
 // Qualified navigation only. The lifecycle owner captures partial state before disposal.
 import { stopLocalTrace } from "./local-lifecycle.mjs";
 
-export async function measureLocalNavigation({
+export const measureLocalNavigation = async function measureLocalNavigation({
   page,
   cdp,
   fixture,
@@ -15,7 +15,7 @@ export async function measureLocalNavigation({
   await page.evaluate((mode) => window.lab.startProbe(mode), mode);
   evidence.stage = "warmup";
   let fromKey = "BENCH-1";
-  async function move(key, classification) {
+  const move = async function move(key, classification) {
     const attempt = (evidence.activeMovement = { classification, fromKey, key });
     try {
       await page.evaluate(() => window.lab.qualification.settle());
@@ -79,7 +79,7 @@ export async function measureLocalNavigation({
       attempt.error = error.stack ?? String(error);
       throw error;
     }
-  }
+  };
   await Array.fromAsync(fixture.movements.slice(0, 18), async (key) => {
     warmup.push(await move(key, "observed"));
   });
@@ -125,4 +125,4 @@ export async function measureLocalNavigation({
   evidence.raw = raw;
   evidence.stage = "cases";
   return move;
-}
+};

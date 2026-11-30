@@ -25,13 +25,13 @@ export const TasksSessionProvider = ({ children }: { children: ReactNode }) => {
   );
 };
 
-export function useTasksSession() {
+export const useTasksSession = function useTasksSession() {
   return useContext(TasksSessionContext);
-}
+};
 
 /** Host/palette/history route changes also pass the active editor's barrier.
  * Internal navigation should request its commit before changing the host URL. */
-export function useSafeTaskTarget(requested: string): string {
+export const useSafeTaskTarget = function useSafeTaskTarget(requested: string): string {
   const transition = useTasksSession();
   const [committed, setCommitted] = useState(requested);
   const previous = useRef(requested);
@@ -48,4 +48,4 @@ export function useSafeTaskTarget(requested: string): string {
     }
   }, [requested, transition]);
   return committed;
-}
+};

@@ -16,7 +16,7 @@ import {
   wordCount,
 } from "../agent-context-test-support";
 
-function createTestPreset(
+const createTestPreset = function createTestPreset(
   store: ReturnType<typeof createStore>,
   overrides: Partial<{
     environmentKind: "project-default" | "new-worktree";
@@ -38,7 +38,7 @@ function createTestPreset(
     reasoningLevel: "high",
     serviceTier: overrides.serviceTier ?? "fast",
   });
-}
+};
 
 describe("task delegation", () => {
   it.each(["working", "completed", "replacement"] as const)(

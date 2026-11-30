@@ -26,7 +26,7 @@ const scope = {
   environmentId: "env_owned",
 };
 
-function fixture(t) {
+const fixture = function fixture(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "bbp135-log-"));
   const file = path.join(directory, "host-daemon.13.log");
   fs.writeFileSync(file, "");
@@ -39,7 +39,7 @@ function fixture(t) {
   };
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   return { directory, file, watch, notify: (name) => callbacks.get(directory)?.("change", name) };
-}
+};
 
 test("an append is read when the directory notification names the directory, not the file", async (t) => {
   const f = fixture(t);

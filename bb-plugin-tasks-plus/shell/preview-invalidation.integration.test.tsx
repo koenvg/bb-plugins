@@ -30,7 +30,7 @@ const Preview = ({ taskKey }: { taskKey: string }) => {
   return <output aria-label={taskKey}>{JSON.stringify(preview)}</output>;
 };
 
-function setup() {
+const setup = function setup() {
   const { bb, harness } = createFakePluginHost({ pluginId: "tasks-plus" });
   disposers.push(() => harness.lifecycle.dispose());
   const store = createStore(bb);
@@ -81,7 +81,7 @@ function setup() {
         call.method === "getTaskByKey" && (call.input as { taskKey: string }).taskKey === key,
     ).length;
   let signalIndex = 0;
-  async function change(method: string, input: unknown) {
+  const change = async function change(method: string, input: unknown) {
     const result = await harness.behavior.callRpc(method, input);
     if (method !== "deleteTask") {
       expect(result).toMatchObject({ ok: true });
@@ -94,9 +94,9 @@ function setup() {
     await Array.fromAsync(signals, (signal) =>
       slot.behavior.emitRealtime(signal.channel, signal.payload),
     );
-  }
+  };
   return { blocked, blocker, calls, change, read, unrelated };
-}
+};
 
 describe("API changes invalidate linked session previews", () => {
   it("refreshes blocker titles, completion, reopening, board moves and deletion without rereading unrelated tasks", async () => {

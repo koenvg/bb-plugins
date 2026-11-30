@@ -96,11 +96,13 @@ export const ShortcutProvider = ({
 };
 
 /** Include plugin-owned portal content without claiming the host's other tabs. */
-export function useShortcutScope(root: RefObject<HTMLElement | null>): void {
+export const useShortcutScope = function useShortcutScope(
+  root: RefObject<HTMLElement | null>,
+): void {
   const registry = useContext(ShortcutRegistryContext);
   useLayoutEffect(() => registry?.registerScope(root), [registry, root]);
-}
-export function useShortcuts(handlers: ShortcutHandlers): void {
+};
+export const useShortcuts = function useShortcuts(handlers: ShortcutHandlers): void {
   const registry = useContext(ShortcutRegistryContext);
   const owner = useContext(ShortcutOwnerContext);
   const handlersRef = useRef({ handlers, owner });
@@ -108,4 +110,4 @@ export function useShortcuts(handlers: ShortcutHandlers): void {
     handlersRef.current = { handlers, owner };
   });
   useEffect(() => registry?.register(handlersRef), [registry]);
-}
+};

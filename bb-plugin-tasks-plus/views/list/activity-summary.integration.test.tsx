@@ -34,7 +34,7 @@ const List = () => {
   );
 };
 
-function renderList() {
+const renderList = function renderList() {
   const tasks = [
     makeTask({ id: "parent", key: "ALP-1", projectId: "project-a", title: "Parent" }),
     makeTask({
@@ -94,7 +94,7 @@ function renderList() {
     },
   );
   return { observe, slot };
-}
+};
 
 it("summarizes only observed rows as subtasks and status groups collapse and expand", async () => {
   const { slot, observe } = renderList();

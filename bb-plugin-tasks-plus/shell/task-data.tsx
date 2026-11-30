@@ -21,7 +21,7 @@ import {
 import { readTasksRefreshGeneration, subscribeTasksRefresh, useTasksRefresh } from "./refresh.js";
 
 type Rpc = ReturnType<typeof useRpc<TasksRpcContract>>;
-function createSessionData(rpc: Rpc) {
+const createSessionData = function createSessionData(rpc: Rpc) {
   const previews = createTaskPreviews(async (taskKey) => {
     const result = await rpc.call("getTaskByKey", { taskKey });
     return result.task;
@@ -70,10 +70,13 @@ function createSessionData(rpc: Rpc) {
     previews,
     projects,
   };
-}
+};
 const TaskDataContext = createContext<ReturnType<typeof createSessionData> | null>(null);
 
-function useSessionDataLifetime(data: ReturnType<typeof createSessionData>, owned: boolean) {
+const useSessionDataLifetime = function useSessionDataLifetime(
+  data: ReturnType<typeof createSessionData>,
+  owned: boolean,
+) {
   const mounted = useRef(new Set<typeof data>());
   useEffect(() => {
     if (!owned) {
@@ -92,7 +95,7 @@ function useSessionDataLifetime(data: ReturnType<typeof createSessionData>, owne
       });
     };
   }, [data, owned]);
-}
+};
 
 export const TaskDataProvider = ({ children }: { children: ReactNode }) => {
   const rpc = useRpc<TasksRpcContract>();
@@ -129,7 +132,7 @@ export const TaskDataProvider = ({ children }: { children: ReactNode }) => {
 };
 
 /** Inventories also work outside the task session, without crossing RPC bindings. */
-function useSessionData() {
+const useSessionData = function useSessionData() {
   const shared = useContext(TaskDataContext);
   const rpc = useRpc<TasksRpcContract>();
   const local = useMemo(() => shared ?? createSessionData(rpc), [shared, rpc]);
@@ -140,8 +143,11 @@ function useSessionData() {
   });
   useSessionDataLifetime(local, shared === null);
   return local;
-}
-function useRefreshRead(load: () => Promise<void>, state: { isLoading: boolean }) {
+};
+const useRefreshRead = function useRefreshRead(
+  load: () => Promise<void>,
+  state: { isLoading: boolean },
+) {
   const { generation, beginGenerationWork, endGenerationWork } = useTasksRefresh();
   const previous = useRef(generation);
   useEffect(() => {
@@ -167,8 +173,8 @@ function useRefreshRead(load: () => Promise<void>, state: { isLoading: boolean }
       void load();
     }
   }, [load, state]);
-}
-function useInventory<T>(
+};
+const useInventory = function useInventory<T>(
   resource: Pick<
     ReturnType<typeof createTaskInventory<T>>,
     "read" | "subscribe" | "load" | "invalidate"
@@ -181,16 +187,16 @@ function useInventory<T>(
     void resource.load();
   }, [resource]);
   return { data: state.data, error: state.error, isLoading: state.isLoading, refresh };
-}
-export function useSessionProjects() {
+};
+export const useSessionProjects = function useSessionProjects() {
   const resource = useSessionData().projects;
   return {
     ...useInventory(resource),
     readRevision: resource.readRevision,
     revision: resource.readRevision(),
   };
-}
-function createLabelGroup(
+};
+const createLabelGroup = function createLabelGroup(
   data: ReturnType<typeof createSessionData>,
   projectIds: readonly string[],
 ) {
@@ -223,29 +229,31 @@ function createLabelGroup(
       return () => releases.forEach((release) => release());
     },
   };
-}
+};
 
-export function useSessionLabelsForProjects(projectIds: readonly string[]) {
+export const useSessionLabelsForProjects = function useSessionLabelsForProjects(
+  projectIds: readonly string[],
+) {
   const data = useSessionData();
   const ids = JSON.stringify(projectIds);
   const group = useMemo(() => createLabelGroup(data, JSON.parse(ids) as string[]), [data, ids]);
   return useInventory(group);
-}
-export function useSessionPresets() {
+};
+export const useSessionPresets = function useSessionPresets() {
   return useInventory(useSessionData().presets);
-}
-export function useSessionLabels(projectId: string) {
+};
+export const useSessionLabels = function useSessionLabels(projectId: string) {
   return useInventory(useSessionData().labels(projectId));
-}
-export function useTaskPreviews() {
+};
+export const useTaskPreviews = function useTaskPreviews() {
   const data = useContext(TaskDataContext);
   if (!data) {
     throw new Error("Task previews require a Tasks session");
   }
   return data.previews;
-}
+};
 /** Speculation follows accepted selection and the list's rendered order only. */
-export function useAdjacentTaskPreviews(
+export const useAdjacentTaskPreviews = function useAdjacentTaskPreviews(
   selectedKey: string | null,
   { keys, settled }: { keys: readonly string[]; settled: boolean },
 ) {
@@ -266,9 +274,9 @@ export function useAdjacentTaskPreviews(
     previews.warm(adjacent);
     return () => previews.warm([]);
   }, [previews, selectedKey, keys, settled, selected]);
-}
+};
 
-export function useTaskPreview(rawKey: string) {
+export const useTaskPreview = function useTaskPreview(rawKey: string) {
   const previews = useTaskPreviews();
   const key = normalizeTaskKey(rawKey);
   const load = useCallback(() => previews.load(key), [previews, key]);
@@ -284,4 +292,4 @@ export function useTaskPreview(rawKey: string) {
     void previews.load(key);
   }, [previews, key]);
   return { ...state, refresh };
-}
+};

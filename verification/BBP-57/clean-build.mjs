@@ -46,7 +46,7 @@ const files = execFileSync(
   .filter(Boolean);
 const checks = [];
 const inputs = [];
-function run(name, command, args, cwd, env) {
+const run = function run(name, command, args, cwd, env) {
   const log = join(evidence, `${name}.log`);
   const fd = openSync(log, "wx");
   let result;
@@ -61,7 +61,7 @@ function run(name, command, args, cwd, env) {
     throw new Error(`${name} failed; inspect ${log}`);
   }
   console.log(`PASS ${name}`);
-}
+};
 for (const leaf of ["bb-plugin-markdown-reader", "bb-plugin-tasks-plus"]) {
   const checkout = join(evidence, leaf);
   mkdirSync(checkout);

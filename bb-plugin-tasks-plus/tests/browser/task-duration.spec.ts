@@ -6,7 +6,7 @@ import { createStore, registerTasksApi } from "../../api";
 import { tasksRpcContract } from "../../shared/contract";
 import type { TaskStatus } from "../../shared/contract";
 
-async function setup(page: Page) {
+const setup = async function setup(page: Page) {
   const { bb, harness } = createFakePluginHost({ pluginId: "tasks" });
   const store = createStore(bb);
   registerTasksApi(bb, store);
@@ -26,11 +26,11 @@ async function setup(page: Page) {
     status: "todo",
     title: "Interrupted task",
   });
-  async function transition(taskId: string, status: TaskStatus, at: string) {
+  const transition = async function transition(taskId: string, status: TaskStatus, at: string) {
     await harness.behavior.callRpc("updateTask", { status, taskId });
     db.prepare(`UPDATE task_status_transitions SET changed_at = ?
       WHERE id = (SELECT MAX(id) FROM task_status_transitions WHERE task_id = ?)`).run(at, taskId);
-  }
+  };
   await Array.fromAsync(
     [
       ["in_progress", "2026-10-19T09:00:00.000Z"],
@@ -96,9 +96,9 @@ async function setup(page: Page) {
     store,
     transition,
   };
-}
+};
 
-async function changed(page: Page, taskId: string) {
+const changed = async function changed(page: Page, taskId: string) {
   await page.evaluate(async (taskId) => {
     const fixture = (
       window as unknown as {
@@ -109,11 +109,11 @@ async function changed(page: Page, taskId: string) {
     ).taskDurationFixture;
     await fixture.emitRealtime("tasks:changed", { taskId });
   }, taskId);
-}
+};
 
-async function acceptNavigation(page: Page) {
+const acceptNavigation = async function acceptNavigation(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event("fixture-accept-navigation")));
-}
+};
 
 for (const width of [1200, 650, 390]) {
   test(`production detail duration follows persisted history, navigation and refresh at ${width}px`, async ({

@@ -96,7 +96,7 @@ export const ticketTab = {
   title: "Ticket",
 } satisfies ExperimentalTabRegistration;
 
-function outletIsVisible(element: HTMLElement) {
+const outletIsVisible = function outletIsVisible(element: HTMLElement) {
   if (!element.isConnected) {
     return false;
   }
@@ -114,9 +114,9 @@ function outletIsVisible(element: HTMLElement) {
     }
   }
   return true;
-}
+};
 
-export function useOpenTicketPanel() {
+export const useOpenTicketPanel = function useOpenTicketPanel() {
   const panel = experimental_useAppPanel();
   const latest = useRef(panel);
   useLayoutEffect(() => {
@@ -130,7 +130,7 @@ export function useOpenTicketPanel() {
       tab: ticketTab,
     });
   }, []);
-}
+};
 
 export type TicketAttachment = {
   element: HTMLElement;

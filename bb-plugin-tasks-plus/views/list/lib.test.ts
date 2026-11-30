@@ -15,14 +15,14 @@ const ULID_A = "01ARZ3NDEKTSV4RRFFQ69G5FAA";
 const ULID_B = "01ARZ3NDEKTSV4RRFFQ69G5FAB";
 const ULID_C = "01ARZ3NDEKTSV4RRFFQ69G5FAC";
 
-function task(overrides: Partial<Task> & Pick<Task, "id" | "status">): Task {
+const task = function task(overrides: Partial<Task> & Pick<Task, "id" | "status">): Task {
   return makeTask({
     createdAt: "2026-07-01T00:00:00.000Z",
     projectId: ULID_A,
     updatedAt: "2026-07-01T00:00:00.000Z",
     ...overrides,
   });
-}
+};
 
 describe("groupTasksByStatus", () => {
   it("orders groups canonically and hides empty ones", () => {
@@ -118,14 +118,14 @@ describe("groupListTree", () => {
   });
 });
 
-describe("label filter options", () => {
-  const label = (id: string, projectId: string, name: string): Label => ({
-    color: "#5e6ad2",
-    id,
-    name,
-    projectId,
-  });
+const label = (id: string, projectId: string, name: string): Label => ({
+  color: "#5e6ad2",
+  id,
+  name,
+  projectId,
+});
 
+describe("label filter options", () => {
   it("merges same-named labels across projects and resolves ids", () => {
     const options = labelFilterOptions([
       label(ULID_A, ULID_A, "Bug"),

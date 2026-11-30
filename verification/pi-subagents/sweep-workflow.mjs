@@ -9,7 +9,7 @@ const clockDefault = {
 };
 /** Planning only. Worst-case cadence is a budget, never a sweep witness. This
  * function neither authenticates approval nor dispatches fixture work. */
-export function validateSweepTiming(p) {
+export const validateSweepTiming = function validateSweepTiming(p) {
   const fields = [
     "phaseDeadlineMs",
     "targetStartMs",
@@ -63,11 +63,11 @@ export function validateSweepTiming(p) {
     throw new Error("INFEASIBLE_SWEEP_WINDOW");
   }
   return { latestSweepMs, signalWriteByMs, completionByMs, targetCutoffMs, controlCutoffMs };
-}
+};
+const id = (v, prefix) => new RegExp(`^${prefix}_[a-z0-9]{1,64}$`).test(v ?? "");
+const text = (v) => typeof v === "string" && v.length > 0 && v.length <= 128;
 
-function validateScope(s) {
-  const id = (v, prefix) => new RegExp(`^${prefix}_[a-z0-9]{1,64}$`).test(v ?? "");
-  const text = (v) => typeof v === "string" && v.length > 0 && v.length <= 128;
+const validateScope = function validateScope(s) {
   const pid = (p) => Number.isSafeInteger(p?.pid) && p.pid > 1 && text(p.start);
   if (
     !id(s?.ownerThreadId, "thr") ||
@@ -100,9 +100,9 @@ function validateScope(s) {
   ) {
     throw new Error("INVALID_OWNED_SWEEP_SCOPE");
   }
-}
+};
 
-function isClosed(s, observation, guard) {
+const isClosed = function isClosed(s, observation, guard) {
   return (
     observation?.thread?.id === s.targetThreadId &&
     observation.thread.parentThreadId === s.ownerThreadId &&
@@ -116,9 +116,9 @@ function isClosed(s, observation, guard) {
       (guard.state === "bound" &&
         processesAbsent(new Map([[guard.pid, guard.start]]), observation.guardPidRows)))
   );
-}
+};
 
-async function within(ms, code, work, parent, clock) {
+const within = async function within(ms, code, work, parent, clock) {
   const started = clock.now();
   const abort = new AbortController();
   let reject;
@@ -160,12 +160,12 @@ async function within(ms, code, work, parent, clock) {
     parent.removeEventListener("abort", cancelled);
     abort.abort();
   }
-}
+};
 
 /** One coordinator per owned signal action, in an independent Node process.
  * Ports are trusted public-command adapters, never child/model input. cleanup
  * has ONE owner: reuse the target guard, do not add another direct thread stop. */
-export function createSweepCoordinator({
+export const createSweepCoordinator = function createSweepCoordinator({
   timing,
   scope,
   ports,
@@ -402,4 +402,4 @@ export function createSweepCoordinator({
     return archivePromise;
   };
   return { run, archive };
-}
+};

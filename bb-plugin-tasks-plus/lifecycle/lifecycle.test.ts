@@ -16,7 +16,7 @@ interface TrackedThreadFixture {
   taskThreadId: string;
 }
 
-function trackedThreadFixture(
+const trackedThreadFixture = function trackedThreadFixture(
   liveStatus: TaskThreadLiveStatus,
   sdkStatus: "idle" | "starting" | "active" | "stopping" | "error",
 ): TrackedThreadFixture {
@@ -59,7 +59,7 @@ function trackedThreadFixture(
     taskId: task.id,
     taskThreadId: taskThread.id,
   };
-}
+};
 
 describe("task thread lifecycle", () => {
   it("reconciles each non-terminal task thread once during startup", async () => {

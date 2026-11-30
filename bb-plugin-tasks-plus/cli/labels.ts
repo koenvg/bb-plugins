@@ -7,7 +7,7 @@ import { table } from "./format";
 
 const DEFAULT_LABEL_COLOR = "gray";
 
-export function labelCommands(domain: TasksDomain) {
+export const labelCommands = function labelCommands(domain: TasksDomain) {
   return {
     label: groupCommand("label", "Create, list, or delete project labels", [
       ["create", "Create a label in a project"],
@@ -93,4 +93,4 @@ export function labelCommands(domain: TasksDomain) {
       },
     }),
   };
-}
+};

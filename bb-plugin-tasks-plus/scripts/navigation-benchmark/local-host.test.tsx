@@ -40,7 +40,7 @@ afterEach(() => {
     (containers.pop() ?? missingValue("Expected containers.pop()")).remove();
   }
 });
-function setup(
+const setup = function setup(
   rpc: LocalHostOptions["rpc"] = (_method: string, input: unknown) =>
     Promise.try(() => ({ input })),
   tabs: LocalHostOptions["tabs"] = app.tabs,
@@ -51,7 +51,7 @@ function setup(
   document.body.append(container);
   containers.push(container);
   return { container, host };
-}
+};
 describe("production-mounting host boundary without test renderer", () => {
   it("collects actual registrations and preserves component/context/controller identity across route and fixed-tab changes", async () => {
     expect(panel.path).toBe("tasks");

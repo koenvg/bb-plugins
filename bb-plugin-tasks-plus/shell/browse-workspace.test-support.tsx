@@ -51,10 +51,10 @@ export const tasks = [1, 2, 3].map((n) =>
   }),
 );
 export const panelSize = { width: 1000 };
-export function registerWorkspaceTestLifecycle() {
+export const registerWorkspaceTestLifecycle = function registerWorkspaceTestLifecycle() {
   beforeEach(() => {
     panelSize.width = 1000;
-    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function clientWidth(
       this: HTMLElement,
     ) {
       return this.tagName === "MAIN" ? panelSize.width : 0;
@@ -62,9 +62,9 @@ export function registerWorkspaceTestLifecycle() {
     vi.stubGlobal(
       "ResizeObserver",
       class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
+        observe = vi.fn();
+        unobserve = vi.fn();
+        disconnect = vi.fn();
       },
     );
   });
@@ -73,8 +73,8 @@ export function registerWorkspaceTestLifecycle() {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
-}
-export function setup(
+};
+export const setup = function setup(
   subPath = "all",
   overrides: Record<string, (raw: unknown) => unknown> = {},
   { nativeTab = true, openTab = () => true }: { nativeTab?: boolean; openTab?: () => boolean } = {},
@@ -109,9 +109,9 @@ export function setup(
     },
   );
   return Object.assign(slot, { nativeTab });
-}
+};
 // The SDK records navigation; only the host delivers accepted subpath props.
-export async function acceptNavigation(slot: ReturnType<typeof setup>) {
+export const acceptNavigation = async function acceptNavigation(slot: ReturnType<typeof setup>) {
   const call = slot.inspection.navigateCalls.at(-1);
   expect(call?.method).toBe("toPluginPanel");
   if (call?.method !== "toPluginPanel") {
@@ -119,27 +119,27 @@ export async function acceptNavigation(slot: ReturnType<typeof setup>) {
   }
   const Component = slot.nativeTab ? Panel : TasksPage;
   slot.lifecycle.rerender(<Component subPath={call.options?.subPath ?? ""} />);
-  await act(async () => {});
-}
+  await act(() => Promise.resolve());
+};
 export const row = (slot: ReturnType<typeof setup>, n: number) =>
   slot.getByRole("button", { name: `Open TSK-${n}: Title ${n}` });
-export async function select(slot: ReturnType<typeof setup>, n: number) {
+export const select = async function select(slot: ReturnType<typeof setup>, n: number) {
   const before = slot.inspection.navigateCalls.length;
   fireEvent.click(row(slot, n));
   await waitFor(() => expect(slot.inspection.navigateCalls.length).toBeGreaterThan(before));
   await acceptNavigation(slot);
   await slot.findByRole("textbox", { name: "Task title" });
-}
-export function deferred<T>() {
+};
+export const deferred = function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
-}
-export async function readyDescription(slot: ReturnType<typeof setup>) {
+};
+export const readyDescription = async function readyDescription(slot: ReturnType<typeof setup>) {
   await waitFor(() =>
     expect(slot.container.querySelectorAll('.tiptap[contenteditable="true"]')).toHaveLength(1),
   );
-}
-export async function edit(slot: ReturnType<typeof setup>, text: string, index = 0) {
+};
+export const edit = async function edit(slot: ReturnType<typeof setup>, text: string, index = 0) {
   await readyDescription(slot);
   await act(() =>
     Promise.try(() => {
@@ -150,4 +150,4 @@ export async function edit(slot: ReturnType<typeof setup>, text: string, index =
       fireEvent.input(editor);
     }),
   );
-}
+};

@@ -38,7 +38,7 @@ const entryScripts = {
   "test:sdk": "bun --no-install test --timeout 120000 scripts/sdk.test.mjs",
 };
 
-function fixture(t, exits = {}, missing = []) {
+const fixture = function fixture(t, exits = {}, missing = []) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "bb checks ")));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const root = join(home, "checkout with spaces");
@@ -105,19 +105,19 @@ process.exit(JSON.parse(process.env.CHECK_EXITS)[id] ?? 0);
       return JSON.parse(readFileSync(join(evidence, name), "utf8"));
     },
   };
-}
+};
 
-function review(f, selected = [], extraEnv = {}) {
+const review = function review(f, selected = [], extraEnv = {}) {
   return f.run(
     ["check:review", "--evidence", f.evidence, ...selected.flatMap((name) => ["--package", name])],
     extraEnv,
   );
-}
+};
 
-function success(result) {
+const success = function success(result) {
   assert.equal(result.error, undefined);
   assert.equal(result.status, 0, result.stderr);
-}
+};
 
 test("root manifest exposes the public check commands without changing leaf scripts", () => {
   const manifest = JSON.parse(readFileSync(join(repository, "package.json"), "utf8"));

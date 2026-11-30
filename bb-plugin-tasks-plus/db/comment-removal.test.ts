@@ -10,7 +10,7 @@ const legacySchema = readFileSync(
   "utf8",
 );
 
-function legacyDatabase() {
+const legacyDatabase = function legacyDatabase() {
   const db = new Database(":memory:");
   db.exec(legacySchema);
   db.exec(`
@@ -58,7 +58,7 @@ function legacyDatabase() {
       ('token-hash', 'task', 'thr_worker', 9999999999999, '{"commentId":"agent-comment"}');
   `);
   return db;
-}
+};
 
 const retainedTables = [
   "projects",
@@ -78,16 +78,16 @@ const retainedTables = [
   "orchestration_report_contexts",
 ];
 
-function snapshot(db: Database.Database) {
+const snapshot = function snapshot(db: Database.Database) {
   return Object.fromEntries(
     retainedTables.map((table) => [
       table,
       db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all(),
     ]),
   );
-}
+};
 
-function expectCommentFree(db: Database.Database) {
+const expectCommentFree = function expectCommentFree(db: Database.Database) {
   expect(db.prepare("SELECT name FROM sqlite_master WHERE name LIKE '%comment%'").all()).toEqual(
     [],
   );
@@ -99,7 +99,7 @@ function expectCommentFree(db: Database.Database) {
   ).not.toContain("comment_id");
   expect(db.pragma("foreign_key_check")).toEqual([]);
   expect(db.pragma("integrity_check")).toEqual([{ integrity_check: "ok" }]);
-}
+};
 
 describe("comment-removal forward migration", () => {
   it("converts legacy files without changing retained data or previous versions", () => {

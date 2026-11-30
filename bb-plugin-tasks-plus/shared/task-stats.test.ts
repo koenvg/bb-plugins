@@ -7,7 +7,7 @@ const projects = [
   { color: "green", id: "b", name: "Beta" },
 ];
 
-function task(
+const task = function task(
   id: string,
   milliseconds: number,
   extra: Partial<StatsTaskInput> = {},
@@ -30,7 +30,7 @@ function task(
     ],
     ...extra,
   };
-}
+};
 
 describe("task statistics", () => {
   it.each([

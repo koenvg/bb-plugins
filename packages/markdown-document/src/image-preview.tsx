@@ -36,7 +36,7 @@ export const ImagePreviewBoundary = ({
   );
 };
 
-function requestAttributes(source: DisplayImage) {
+const requestAttributes = function requestAttributes(source: DisplayImage) {
   return {
     src: source.src,
     referrerPolicy: "no-referrer" as const,
@@ -45,95 +45,6 @@ function requestAttributes(source: DisplayImage) {
         ? ("anonymous" as const)
         : undefined,
   };
-}
-
-export const ImagePresentation = ({
-  source,
-  alt,
-  title,
-  onInlineError,
-}: {
-  source: DisplayImage;
-  alt: string;
-  title?: string;
-  onInlineError: () => void;
-}) => {
-  const host = useContext(PreviewContext);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const image = useRef<HTMLImageElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [ready, setReady] = useState(false);
-  const [openedIn, setOpenedIn] = useState<PresentationSession | null>(null);
-  useLayoutEffect(() => {
-    let current = true;
-    const element = image.current;
-    if (!element) {
-      throw new Error("Image is not mounted");
-    }
-    const decoded = () => {
-      if (current) {
-        setReady(true);
-      }
-    };
-    const loaded = () => {
-      if (element.decode) {
-        void element.decode().then(decoded, () => {});
-      } else {
-        decoded();
-      }
-    };
-    element.addEventListener("load", loaded);
-    if (element.complete && element.naturalWidth > 0) {
-      loaded();
-    }
-    return () => {
-      current = false;
-      element.removeEventListener("load", loaded);
-    };
-  }, []);
-  const close = () => {
-    dialog.current?.close();
-    setOpenedIn(null);
-  };
-  const label = alt || "Image";
-  return (
-    <>
-      <button
-        ref={trigger}
-        type="button"
-        className="mr-image-trigger"
-        aria-label={`Enlarge image: ${label}`}
-        aria-haspopup="dialog"
-        disabled={!ready}
-        onClick={() => host && setOpenedIn(host.session)}
-      >
-        <img
-          ref={image}
-          {...requestAttributes(source)}
-          alt={alt}
-          title={title}
-          loading={source.kind === "delegated" ? "lazy" : undefined}
-          onError={() => {
-            close();
-            setReady(false);
-            onInlineError();
-          }}
-        />
-      </button>
-      {host?.container && ready && openedIn === host.session
-        ? createPortal(
-            <ImageDialog
-              source={source}
-              label={label}
-              dialog={dialog}
-              trigger={trigger}
-              close={close}
-            />,
-            host.container,
-          )
-        : null}
-    </>
-  );
 };
 
 const ImageDialog = ({
@@ -260,5 +171,94 @@ const ImageDialog = ({
         <img {...requestAttributes(source)} alt={label} onError={() => setFailed(true)} />
       )}
     </dialog>
+  );
+};
+
+export const ImagePresentation = ({
+  source,
+  alt,
+  title,
+  onInlineError,
+}: {
+  source: DisplayImage;
+  alt: string;
+  title?: string;
+  onInlineError: () => void;
+}) => {
+  const host = useContext(PreviewContext);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const image = useRef<HTMLImageElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [ready, setReady] = useState(false);
+  const [openedIn, setOpenedIn] = useState<PresentationSession | null>(null);
+  useLayoutEffect(() => {
+    let current = true;
+    const element = image.current;
+    if (!element) {
+      throw new Error("Image is not mounted");
+    }
+    const decoded = () => {
+      if (current) {
+        setReady(true);
+      }
+    };
+    const loaded = () => {
+      if (element.decode) {
+        void element.decode().then(decoded, () => undefined);
+      } else {
+        decoded();
+      }
+    };
+    element.addEventListener("load", loaded);
+    if (element.complete && element.naturalWidth > 0) {
+      loaded();
+    }
+    return () => {
+      current = false;
+      element.removeEventListener("load", loaded);
+    };
+  }, []);
+  const close = () => {
+    dialog.current?.close();
+    setOpenedIn(null);
+  };
+  const label = alt || "Image";
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        className="mr-image-trigger"
+        aria-label={`Enlarge image: ${label}`}
+        aria-haspopup="dialog"
+        disabled={!ready}
+        onClick={() => host && setOpenedIn(host.session)}
+      >
+        <img
+          ref={image}
+          {...requestAttributes(source)}
+          alt={alt}
+          title={title}
+          loading={source.kind === "delegated" ? "lazy" : undefined}
+          onError={() => {
+            close();
+            setReady(false);
+            onInlineError();
+          }}
+        />
+      </button>
+      {host?.container && ready && openedIn === host.session
+        ? createPortal(
+            <ImageDialog
+              source={source}
+              label={label}
+              dialog={dialog}
+              trigger={trigger}
+              close={close}
+            />,
+            host.container,
+          )
+        : null}
+    </>
   );
 };

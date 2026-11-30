@@ -14,7 +14,7 @@ import { workspaceCommands } from "./workspace";
 import type { Webhooks } from "../webhooks";
 import { webhookCommands } from "./webhooks";
 
-export function registerTasksCli(
+export const registerTasksCli = function registerTasksCli(
   bb: BbPluginApi,
   store: TasksApiStore,
   status: PluginStatus,
@@ -41,4 +41,4 @@ export function registerTasksCli(
       },
     }),
   );
-}
+};

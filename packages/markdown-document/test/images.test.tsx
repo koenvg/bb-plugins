@@ -11,7 +11,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-function blobs() {
+const blobs = function blobs() {
   let next = 0;
   const create = vi.fn(() => `blob:owned-${(next += 1)}`);
   const revoke = vi.fn();
@@ -23,10 +23,10 @@ function blobs() {
     },
   );
   return { create, revoke };
-}
-function image(bytes = new Uint8Array([1, 2, 3])) {
+};
+const image = function image(bytes = new Uint8Array([1, 2, 3])) {
   return new Response(bytes, { headers: { "content-type": "image/png" } });
-}
+};
 it("fetches explicit remote permission without credentials, referrer or redirects and owns blob cleanup", async () => {
   const { create, revoke } = blobs();
   const fetch = vi.fn((_url: string, _options: RequestInit) => Promise.try(() => image()));

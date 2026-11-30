@@ -78,7 +78,7 @@ export class WebhookError extends Error {
   }
 }
 
-function validUrl(value: string): boolean {
+const validUrl = function validUrl(value: string): boolean {
   try {
     const url = new URL(value);
     return (
@@ -96,7 +96,7 @@ function validUrl(value: string): boolean {
   } catch {
     return false;
   }
-}
+};
 const inputSchema = z
   .object({
     url: z.string().refine(validUrl),
@@ -112,13 +112,13 @@ const inputSchema = z
 const createInput = inputSchema.extend({ name: z.unknown().optional() });
 const inputName = z.string().trim().max(WEBHOOK_NAME_MAX_LENGTH);
 
-function displayName(value: unknown): string | undefined {
+const displayName = function displayName(value: unknown): string | undefined {
   const parsed = inputName.safeParse(value);
   if (!parsed.success) {
     throw new WebhookError("invalid_name");
   }
   return parsed.data || undefined;
-}
+};
 
 const endpointSchema = inputSchema.extend({
   id: endpointId,
@@ -138,7 +138,7 @@ const documentSchema = z
   .strict()
   .refine((doc) => new Set(doc.endpoints.map((e) => e.id)).size === doc.endpoints.length);
 
-function readDocument(value: string | undefined): EndpointDocument {
+const readDocument = function readDocument(value: string | undefined): EndpointDocument {
   try {
     if (value === undefined) {
       return { version: 1, endpoints: [] };
@@ -150,23 +150,23 @@ function readDocument(value: string | undefined): EndpointDocument {
   } catch {
     throw new WebhookError("invalid_stored");
   }
-}
-function summary(endpoint: Endpoint): EndpointSummary {
+};
+const summary = function summary(endpoint: Endpoint): EndpointSummary {
   return {
     id: endpoint.id,
     ...(endpoint.name ? { name: endpoint.name } : {}),
     scope: { ...endpoint.scope },
     hasAuthorization: endpoint.authorization !== undefined,
   };
-}
-function encode(event: TaskCreatedEvent): string {
+};
+const encode = function encode(event: TaskCreatedEvent): string {
   switch (event.event) {
     case "task.created":
       return JSON.stringify(event);
   }
-}
+};
 
-export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
+export const createWebhooks = async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
   const managedWrite = new AsyncLocalStorage<string>();
   const settings = bb.settings.define({
     taskWebhooks: {
@@ -189,14 +189,14 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
   let pendingBytes = 0;
   let active = 0;
 
-  function warn(message: string): void {
+  const warn = function warn(message: string): void {
     try {
       bb.log.warn(message);
     } catch {
       /* Logging must not affect task creation or shutdown. */
     }
-  }
-  function update(value: string | undefined): void {
+  };
+  const update = function update(value: string | undefined): void {
     if (disposed) {
       return;
     }
@@ -208,8 +208,8 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
       }
       snapshot = "invalid_stored";
     }
-  }
-  async function readSettings(): Promise<void> {
+  };
+  const readSettings = async function readSettings(): Promise<void> {
     const revision = settingsRevision;
     let value: string | undefined;
     try {
@@ -221,7 +221,7 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
     if (revision === settingsRevision) {
       update(value);
     }
-  }
+  };
   settings.onChange((next) => {
     if (disposed) {
       return;
@@ -236,25 +236,27 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
     warn(messages.storage_error);
   }
 
-  function configured(): EndpointDocument {
+  const configured = function configured(): EndpointDocument {
     if (typeof snapshot === "string") {
       throw new WebhookError(snapshot);
     }
     return snapshot;
-  }
-  function live(): void {
+  };
+  const live = function live(): void {
     if (disposed) {
       throw new WebhookError("disposed");
     }
-  }
-  function endpointById(id: string): Endpoint {
+  };
+  const endpointById = function endpointById(id: string): Endpoint {
     const endpoint = configured().endpoints.find((e) => e.id === id);
     if (!endpoint) {
       throw new WebhookError("not_found");
     }
     return endpoint;
-  }
-  function withSettings<T>(run: (document: EndpointDocument) => T | Promise<T>): Promise<T> {
+  };
+  const withSettings = function withSettings<T>(
+    run: (document: EndpointDocument) => T | Promise<T>,
+  ): Promise<T> {
     const next = settingsOperations.then(async () => {
       live();
       await readSettings();
@@ -263,11 +265,11 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
     });
     settingsOperations = next.then(
       () => undefined,
-      () => {},
+      () => undefined,
     );
     return next;
-  }
-  function mutate<T>(
+  };
+  const mutate = function mutate<T>(
     change: (document: EndpointDocument) => { document: EndpointDocument; result: T },
   ): Promise<T> {
     return withSettings(async (document) => {
@@ -285,16 +287,16 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
       snapshot = changed.document;
       return changed.result;
     });
-  }
+  };
 
-  function report(endpoint: Endpoint, outcome: DeliveryOutcome): void {
+  const report = function report(endpoint: Endpoint, outcome: DeliveryOutcome): void {
     if (outcome.code !== "delivered" && outcome.code !== "disposed") {
       warn(
         `Webhook ${endpoint.id} attempts=${outcome.attempts} code=${outcome.code}${"status" in outcome ? ` status=${outcome.status}` : ""}`,
       );
     }
-  }
-  function finish(job: DeliveryJob, outcome: DeliveryOutcome): void {
+  };
+  const finish = function finish(job: DeliveryJob, outcome: DeliveryOutcome): void {
     if (!jobs.delete(job)) {
       return;
     }
@@ -306,8 +308,8 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
     ready = ready.filter((queued) => queued !== job);
     report(job.endpoint, outcome);
     job.resolve(outcome);
-  }
-  async function request(job: DeliveryJob): Promise<DeliveryOutcome> {
+  };
+  const request = async function request(job: DeliveryJob): Promise<DeliveryOutcome> {
     const controller = new AbortController();
     job.controller = controller;
     let timedOut = false;
@@ -329,7 +331,7 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
         },
         body: job.body,
       });
-      void response.body?.cancel().catch(() => {});
+      void response.body?.cancel().catch(() => undefined);
       return {
         code: response.ok ? "delivered" : "http_error",
         attempts: job.attempts,
@@ -341,53 +343,55 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
       clearTimeout(job.requestTimer);
       job.controller = undefined;
     }
-  }
-  async function deliver(job: DeliveryJob): Promise<void> {
-    try {
-      const outcome = await request(job);
-      if (!jobs.has(job)) {
-        return;
+  };
+  const scheduler = {
+    async deliver(job: DeliveryJob): Promise<void> {
+      try {
+        const outcome = await request(job);
+        if (!jobs.has(job)) {
+          return;
+        }
+        const retryable =
+          outcome.code === "network_error" ||
+          outcome.code === "timeout" ||
+          (outcome.code === "http_error" &&
+            (outcome.status === 408 ||
+              outcome.status === 429 ||
+              (outcome.status >= 500 && outcome.status <= 599)));
+        if (retryable && job.attempts <= BACKOFF_MS.length) {
+          job.retry = setTimeout(
+            () => {
+              if (!jobs.has(job)) {
+                return;
+              }
+              ready.push(job);
+              scheduler.pump();
+            },
+            BACKOFF_MS[job.attempts - 1],
+          );
+        } else {
+          finish(job, outcome);
+        }
+      } finally {
+        active -= 1;
+        scheduler.pump();
       }
-      const retryable =
-        outcome.code === "network_error" ||
-        outcome.code === "timeout" ||
-        (outcome.code === "http_error" &&
-          (outcome.status === 408 ||
-            outcome.status === 429 ||
-            (outcome.status >= 500 && outcome.status <= 599)));
-      if (retryable && job.attempts <= BACKOFF_MS.length) {
-        job.retry = setTimeout(
-          () => {
-            if (!jobs.has(job)) {
-              return;
-            }
-            ready.push(job);
-            pump();
-          },
-          BACKOFF_MS[job.attempts - 1],
-        );
-      } else {
-        finish(job, outcome);
+    },
+    pump(): void {
+      while (!disposed && active < CONCURRENCY && ready.length) {
+        const job = ready.shift();
+        if (!job) {
+          throw new Error("Delivery queue is empty");
+        }
+        if (!jobs.has(job)) {
+          continue;
+        }
+        active += 1;
+        void scheduler.deliver(job);
       }
-    } finally {
-      active -= 1;
-      pump();
-    }
-  }
-  function pump(): void {
-    while (!disposed && active < CONCURRENCY && ready.length) {
-      const job = ready.shift();
-      if (!job) {
-        throw new Error("Delivery queue is empty");
-      }
-      if (!jobs.has(job)) {
-        continue;
-      }
-      active += 1;
-      void deliver(job);
-    }
-  }
-  function enqueue(endpoint: Endpoint, body: string): Promise<DeliveryOutcome> {
+    },
+  };
+  const enqueue = function enqueue(endpoint: Endpoint, body: string): Promise<DeliveryOutcome> {
     const bytes =
       Buffer.byteLength(body) +
       Buffer.byteLength(endpoint.url) +
@@ -425,13 +429,13 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
         jobs.add(job);
         pendingBytes += bytes;
         ready.push(job);
-        pump();
+        scheduler.pump();
       } catch (setupError) {
         reject(setupError);
       }
       return promise;
     }
-  }
+  };
   return {
     create(scope, json) {
       return mutate((document) => {
@@ -543,4 +547,4 @@ export async function createWebhooks(bb: BbPluginApi): Promise<Webhooks> {
       ready = [];
     },
   };
-}
+};

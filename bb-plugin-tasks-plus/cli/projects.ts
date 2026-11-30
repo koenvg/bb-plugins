@@ -12,7 +12,7 @@ import { allocatePrefix } from "./prefix";
 
 const DEFAULT_PROJECT_COLOR = "blue";
 
-function derivePrefix(name: string, projects: readonly Project[]): string {
+const derivePrefix = function derivePrefix(name: string, projects: readonly Project[]): string {
   let base = name.toUpperCase().replace(/[^A-Z0-9]/gu, "");
   if (!base || !/^[A-Z]/u.test(base)) {
     base = `P${base}`;
@@ -23,9 +23,12 @@ function derivePrefix(name: string, projects: readonly Project[]): string {
     throw new CliError(`could not derive a unique prefix from ${name}`);
   }
   return prefix;
-}
+};
 
-function projectTable(projects: readonly Project[], folders: readonly Folder[]) {
+const projectTable = function projectTable(
+  projects: readonly Project[],
+  folders: readonly Folder[],
+) {
   const folderNames = new Map(folders.map((folder) => [folder.id, folder.name]));
   return table(
     ["PREFIX", "NAME", "FOLDER", "BB PROJECT", "ID"],
@@ -38,9 +41,13 @@ function projectTable(projects: readonly Project[], folders: readonly Folder[]) 
     ]),
     "No projects.",
   );
-}
+};
 
-export function projectCommands(bb: BbPluginApi, store: TasksApiStore, domain: TasksDomain) {
+export const projectCommands = function projectCommands(
+  bb: BbPluginApi,
+  store: TasksApiStore,
+  domain: TasksDomain,
+) {
   return {
     project: groupCommand("project", "Create, list, show, or update tracker projects", [
       ["create", "Create a tracker project"],
@@ -429,4 +436,4 @@ export function projectCommands(bb: BbPluginApi, store: TasksApiStore, domain: T
       },
     }),
   };
-}
+};

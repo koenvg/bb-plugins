@@ -41,7 +41,7 @@ const task = makeTask({
   title: "Ship task embeds",
 });
 
-function directiveProps(attributes: Record<string, string>) {
+const directiveProps = function directiveProps(attributes: Record<string, string>) {
   return {
     attributes,
     message: {
@@ -53,9 +53,9 @@ function directiveProps(attributes: Record<string, string>) {
     openWorkspaceFile: null,
     source: `::task{key="${attributes.key ?? ""}"}`,
   };
-}
+};
 
-function taskDetailRpc(getTaskByKey: () => { task: typeof task }) {
+const taskDetailRpc = function taskDetailRpc(getTaskByKey: () => { task: typeof task }) {
   return {
     getTask: () => ({ task: null }),
     getTaskByKey,
@@ -67,7 +67,7 @@ function taskDetailRpc(getTaskByKey: () => { task: typeof task }) {
     listTasks: () => ({ tasks: [] }),
     searchThreads: () => ({ threads: [] }),
   };
-}
+};
 
 describe("Tasks app slots", () => {
   it("registers the task directive card and thread panel action", () => {

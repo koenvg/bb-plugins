@@ -56,16 +56,16 @@ const rpc = {
   listTaskThreads: () => ({ taskThreads: [] }),
   listTasks: () => ({ nextCursor: null, tasks: [] }),
 };
-function open(subPath = "stats", overrides = {}) {
+const open = function open(subPath = "stats", overrides = {}) {
   return renderSlot(panel, { subPath }, { rpc: { ...rpc, ...overrides } });
-}
-function destination(subPath: string) {
+};
+const destination = function destination(subPath: string) {
   return { method: "toPluginPanel", options: { subPath }, path: "tasks" };
-}
+};
 
-function measures(container: HTMLElement) {
+const measures = function measures(container: HTMLElement) {
   return Array.from(container.querySelectorAll(".stats-summary dd"), (node) => node.textContent);
-}
+};
 
 describe("Stats in the production shell", () => {
   it("round-trips the explicit Stats route and project scope", () => {

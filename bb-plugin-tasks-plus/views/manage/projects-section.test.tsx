@@ -13,12 +13,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve, reject } = Promise.withResolvers<T>();
   return { promise, resolve, reject };
-}
+};
 
-function fixtures(): Project[] {
+const fixtures = function fixtures(): Project[] {
   return [
     {
       ...project,
@@ -36,9 +36,9 @@ function fixtures(): Project[] {
       color: "steelblue",
     },
   ];
-}
+};
 
-function setup(initial = fixtures()) {
+const setup = function setup(initial = fixtures()) {
   let rows = initial;
   const calls: Record<string, unknown>[] = [];
   const deleteCalls: Record<string, unknown>[] = [];
@@ -97,39 +97,46 @@ function setup(initial = fixtures()) {
     },
     getRows: () => rows,
   };
-}
+};
 
-function openProjects(slot: ReturnType<typeof setup>["slot"]) {
+const openProjects = function openProjects(slot: ReturnType<typeof setup>["slot"]) {
   fireEvent.mouseDown(slot.getByRole("tab", { name: "Projects" }));
-}
+};
 
-function loaded(env: ReturnType<typeof setup>) {
+const loaded = function loaded(env: ReturnType<typeof setup>) {
   return Promise.try(() => {
     openProjects(env.slot);
     return env.slot.findByRole("textbox", { name: "Project name for HOME" });
   });
-}
+};
 
-async function ready(env: ReturnType<typeof setup>) {
+const ready = async function ready(env: ReturnType<typeof setup>) {
   await waitFor(() =>
     expect(env.slot.getByRole("table", { name: "Projects" }).getAttribute("aria-busy")).toBe(
       "false",
     ),
   );
-}
+};
 
-async function changeInventory(env: ReturnType<typeof setup>, rows: Project[]) {
+const changeInventory = async function changeInventory(
+  env: ReturnType<typeof setup>,
+  rows: Project[],
+) {
   env.setRows(rows);
   await env.slot.emitRealtime("projects:changed", {});
   await ready(env);
-}
+};
 
-async function chooseColor(env: ReturnType<typeof setup>, prefix: string, label: string) {
+const chooseColor = async function chooseColor(
+  env: ReturnType<typeof setup>,
+  prefix: string,
+  label: string,
+) {
   fireEvent.click(env.slot.getByRole("button", { name: new RegExp(`^Colour for ${prefix}:`) }));
   const palette = await within(document.body).findByRole("radiogroup", { name: "Color" });
   fireEvent.click(within(palette).getByRole("radio", { name: label }));
   await waitFor(() => expect(palette.isConnected).toBe(false));
-}
+};
 describe("Manage production project table", () => {
   it.each([false, true])(
     "keeps arrow choices local and restores row actions from the picker, compact=%s",

@@ -42,7 +42,7 @@ const pr = (
   threadIds,
   details: "unavailable" as const,
 });
-function meta(
+const meta = function meta(
   items: TaskWorkStatus["pullRequests"]["items"],
   unavailableThreadIds: string[] = [],
 ): TaskWorkStatus {
@@ -56,8 +56,8 @@ function meta(
       unavailableThreadIds,
     },
   };
-}
-function row(status: TaskWorkStatus | undefined) {
+};
+const row = function row(status: TaskWorkStatus | undefined) {
   const onOpen = vi.fn();
   const slot = renderSlot(
     { component: TaskRow },
@@ -75,7 +75,7 @@ function row(status: TaskWorkStatus | undefined) {
     },
   );
   return { slot, onOpen };
-}
+};
 
 it("shows a direct accessible GitHub link for one shared PR and all associated threads in details without opening the task", async () => {
   const { slot, onOpen } = row(meta([pr("open", "bb", ["thr_a", "thr_b"])]));
@@ -201,7 +201,7 @@ it("distinguishes initial PR loading, authoritative absence, lookup unavailable,
     );
   }));
 
-function richPr(
+const richPr = function richPr(
   state: "open" | "draft" | "merged" | "closed" = "open",
   repo = "bb",
   details: "available" | "incomplete" | "stale" | "unavailable" = "available",
@@ -235,7 +235,7 @@ function richPr(
       ],
     },
   };
-}
+};
 
 it.each([false, true])(
   "shows fresh simultaneous checks/review conditions, counts, observation time and associations in compact=%s without task navigation",

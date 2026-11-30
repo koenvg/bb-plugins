@@ -9,34 +9,6 @@ const PLAYBACK_ERROR =
 const BUTTON =
   "min-h-9 cursor-pointer rounded border border-input px-3 text-foreground hover:bg-state-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
 
-export const ReviewVideoDiff = ({ before, after, active, load }: ReviewImageDiffProps) => {
-  return (
-    <div
-      className="px-3 pb-3"
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
-        gap: 12,
-      }}
-    >
-      <VideoFigure
-        key={JSON.stringify(["before", before?.path, before?.revision, active])}
-        side="before"
-        label={before}
-        active={active}
-        load={load}
-      />
-      <VideoFigure
-        key={JSON.stringify(["after", after?.path, after?.revision, active])}
-        side="after"
-        label={after}
-        active={active}
-        load={load}
-      />
-    </div>
-  );
-};
-
 const VideoFigure = ({
   side,
   label,
@@ -181,5 +153,33 @@ const VideoFigure = ({
         )}
       </div>
     </figure>
+  );
+};
+
+export const ReviewVideoDiff = ({ before, after, active, load }: ReviewImageDiffProps) => {
+  return (
+    <div
+      className="px-3 pb-3"
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
+        gap: 12,
+      }}
+    >
+      <VideoFigure
+        key={JSON.stringify(["before", before?.path, before?.revision, active])}
+        side="before"
+        label={before}
+        active={active}
+        load={load}
+      />
+      <VideoFigure
+        key={JSON.stringify(["after", after?.path, after?.revision, active])}
+        side="after"
+        label={after}
+        active={active}
+        load={load}
+      />
+    </div>
   );
 };

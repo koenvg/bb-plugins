@@ -23,18 +23,29 @@ const Preview = () => {
   return <p>{query.isLoading ? "Loading preview" : (query.data?.title ?? query.error)}</p>;
 };
 
+const InventoryFixture = () => (
+  <TasksRefreshProvider>
+    <StrictMode>
+      <Projects />
+    </StrictMode>
+  </TasksRefreshProvider>
+);
+const PreviewFixture = () => (
+  <TasksRefreshProvider>
+    <TaskDataProvider>
+      <Preview />
+    </TaskDataProvider>
+  </TasksRefreshProvider>
+);
+
 describe("session data bindings", () => {
   it("keeps a fallback inventory live through React effect replay", async () => {
     configure({ reactStrictMode: true });
-    const component = () => (
-      <TasksRefreshProvider>
-        <StrictMode>
-          <Projects />
-        </StrictMode>
-      </TasksRefreshProvider>
-    );
     const slot = renderSlot(
-      { ...(app.navPanels[0] ?? missingValue("Expected app.navPanels[0]")), component },
+      {
+        ...(app.navPanels[0] ?? missingValue("Expected app.navPanels[0]")),
+        component: InventoryFixture,
+      },
       { subPath: "" },
       {
         rpc: {
@@ -51,15 +62,11 @@ describe("session data bindings", () => {
 
   it("keeps the provider preview live through React effect replay", async () => {
     configure({ reactStrictMode: true });
-    const component = () => (
-      <TasksRefreshProvider>
-        <TaskDataProvider>
-          <Preview />
-        </TaskDataProvider>
-      </TasksRefreshProvider>
-    );
     const slot = renderSlot(
-      { ...(app.navPanels[0] ?? missingValue("Expected app.navPanels[0]")), component },
+      {
+        ...(app.navPanels[0] ?? missingValue("Expected app.navPanels[0]")),
+        component: PreviewFixture,
+      },
       { subPath: "" },
       {
         rpc: {
@@ -76,16 +83,9 @@ describe("session data bindings", () => {
   });
 
   it("does not share matching keys across separate RPC binding sessions", async () => {
-    const component = () => (
-      <TasksRefreshProvider>
-        <TaskDataProvider>
-          <Preview />
-        </TaskDataProvider>
-      </TasksRefreshProvider>
-    );
     const registration = {
       ...(app.navPanels[0] ?? missingValue("Expected app.navPanels[0]")),
-      component,
+      component: PreviewFixture,
     };
     const first = renderSlot(
       registration,

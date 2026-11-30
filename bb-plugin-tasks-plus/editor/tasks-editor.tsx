@@ -96,7 +96,7 @@ const EDITOR_CSS = `
 }
 `;
 
-function ensureEditorStyles(): void {
+const ensureEditorStyles = function ensureEditorStyles(): void {
   const existing = document.head.querySelector<HTMLStyleElement>(`[${STYLE_MARKER}]`);
   if (existing) {
     existing.textContent = EDITOR_CSS;
@@ -106,7 +106,7 @@ function ensureEditorStyles(): void {
   style.setAttribute(STYLE_MARKER, "");
   style.textContent = EDITOR_CSS;
   document.head.append(style);
-}
+};
 
 interface MentionPopoverState {
   items: MentionItem[];
@@ -118,10 +118,12 @@ interface MentionPopoverState {
 type MentionPosition = { top: number; left: number };
 type PositionedMention = MentionPopoverState & { position: MentionPosition | null };
 
-function readMentionPosition(mention: MentionPopoverState): MentionPosition | null {
+const readMentionPosition = function readMentionPosition(
+  mention: MentionPopoverState,
+): MentionPosition | null {
   const rect = mention.clientRect?.();
   return rect ? { left: rect.left, top: rect.bottom + 4 } : null;
-}
+};
 
 interface BubbleAction {
   id: string;

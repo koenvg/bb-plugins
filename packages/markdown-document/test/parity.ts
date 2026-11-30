@@ -1,9 +1,9 @@
-export function measureDocument() {
-  function query<T extends Element>(parent: ParentNode, selector: string): T {
+export const measureDocument = function measureDocument() {
+  const query = function query<T extends Element>(parent: ParentNode, selector: string): T {
     const node = parent.querySelector<T>(selector);
     if (!node) throw new Error(`Missing parity element: ${selector}`);
     return node;
-  }
+  };
   const root = query<HTMLElement>(document, ".md-document");
   const prose = query<HTMLElement>(root, ".mr-prose");
   const selectors = [
@@ -73,4 +73,4 @@ export function measureDocument() {
       table: getComputedStyle(query(root, ".mr-table-scroll")).overflowX,
     },
   };
-}
+};

@@ -13,8 +13,8 @@ interface MenuHoverContextValue {
 
 const MenuHoverContext = React.createContext<MenuHoverContextValue>({
   lastHoveredId: null,
-  setLastHovered: () => {},
-  clearLastHovered: () => {},
+  setLastHovered: () => undefined,
+  clearLastHovered: () => undefined,
 });
 
 export const MenuHoverProvider = ({ children }: { children: React.ReactNode }) => {
@@ -41,7 +41,7 @@ interface MenuItemHoverHandlers {
   onKeyDown?: React.KeyboardEventHandler;
 }
 
-export function useMenuItemHover(handlers?: MenuItemHoverHandlers): {
+export const useMenuItemHover = function useMenuItemHover(handlers?: MenuItemHoverHandlers): {
   isLastHovered: boolean;
   hoverProps: MenuItemHoverProps;
 } {
@@ -80,4 +80,4 @@ export function useMenuItemHover(handlers?: MenuItemHoverHandlers): {
       onKeyDown,
     },
   };
-}
+};

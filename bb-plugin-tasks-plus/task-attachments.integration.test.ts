@@ -8,7 +8,7 @@ import { registerAttachments, saveAttachmentFromBytes } from "./attachments";
 import { registerTasksCli } from "./cli";
 import { registerDelegation } from "./delegate";
 
-async function setup(fileCount = 100) {
+const setup = async function setup(fileCount = 100) {
   const { bb, harness } = createFakePluginHost({
     pluginId: "tasks",
     sdk: {
@@ -75,13 +75,13 @@ async function setup(fileCount = 100) {
   const expected = store.tasks.listAttachmentsForTask(task.id);
   const metadata = expected.map(({ blobPath: _blobPath, ...attachment }) => attachment);
   return { bb, excluded, expected, harness, metadata, other, preset, project, store, task };
-}
+};
 
-function attachmentQueries(prepare: { mock: { calls: unknown[][] } }) {
+const attachmentQueries = function attachmentQueries(prepare: { mock: { calls: unknown[][] } }) {
   return prepare.mock.calls
     .map(([sql]) => String(sql))
     .filter((sql) => /FROM attachments/i.test(sql));
-}
+};
 
 describe("complete task attachment enumeration", () => {
   it.each([0, 1, 100])("reads %i task files in one query with opt-in blob paths", async (count) => {

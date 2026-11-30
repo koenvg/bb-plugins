@@ -6,14 +6,14 @@ import { calculateTaskDuration } from "./task-duration.js";
 const start = "2026-01-01T00:00:00.000Z";
 const end = "2026-01-01T02:00:00.000Z";
 
-function transition(
+const transition = function transition(
   id: number,
   fromStatus: TaskStatus,
   toStatus: TaskStatus,
   changedAt = start,
 ): TaskStatusTransition {
   return { changedAt, fromStatus, id, taskId: "task", toStatus };
-}
+};
 
 const started = transition(1, "todo", "in_progress");
 const completed = transition(2, "in_progress", "done", end);

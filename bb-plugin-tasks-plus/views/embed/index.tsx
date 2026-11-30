@@ -30,7 +30,11 @@ type TaskEmbedState =
 
 const LOADING_EMBED = { kind: "loading" } as const;
 
-function useTaskEmbed(taskKey: string): {
+const isRecord = function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+};
+
+const useTaskEmbed = function useTaskEmbed(taskKey: string): {
   state: TaskEmbedState;
   retry: () => void;
 } {
@@ -99,19 +103,17 @@ function useTaskEmbed(taskKey: string): {
   });
 
   return { retry: refresh, state };
-}
+};
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function taskDetailSubPath(taskKey: string): string {
+const taskDetailSubPath = function taskDetailSubPath(taskKey: string): string {
   return tasksRouteToSubPath({ kind: "task", taskKey });
-}
+};
 
 const OpenInTasksButton = ({ label, subPath }: { label: string; subPath?: string }) => {
   const navigate = useBbNavigate();
   const transition = useTasksSession();
+  const commit = () => navigate.toPluginPanel(PANEL_PATH, subPath === undefined ? {} : { subPath });
+
   return (
     <Button
       className="size-8 shrink-0"
@@ -119,8 +121,6 @@ const OpenInTasksButton = ({ label, subPath }: { label: string; subPath?: string
       variant="ghost"
       aria-label={label}
       onClick={() => {
-        const commit = () =>
-          navigate.toPluginPanel(PANEL_PATH, subPath === undefined ? {} : { subPath });
         if (transition) {
           void transition.request(commit);
         } else {
@@ -153,13 +153,13 @@ const CardShell = ({
   );
 };
 
-function embedAriaLabel(task: Task): string {
+const embedAriaLabel = function embedAriaLabel(task: Task): string {
   const parts = [`${task.key} — ${task.title}`, STATUS_LABELS[task.status].toLowerCase()];
   if (task.priority !== "none") {
     parts.push(`${PRIORITY_LABELS[task.priority].toLowerCase()} priority`);
   }
   return `${parts.join(", ")} — open in side panel`;
-}
+};
 
 export const TaskDirectiveCard = ({ attributes }: PluginMessageDirectiveProps) => {
   const navigate = useBbNavigate();

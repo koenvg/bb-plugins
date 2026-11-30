@@ -6,7 +6,7 @@ interface DetailToast {
   message: string;
 }
 
-export function useDetailToasts() {
+export const useDetailToasts = function useDetailToasts() {
   const [toasts, setToasts] = useState<DetailToast[]>([]);
   const nextIdRef = useRef(1);
   const timersRef = useRef<number[]>([]);
@@ -25,7 +25,7 @@ export function useDetailToasts() {
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
   return { dismiss, push, toasts };
-}
+};
 
 export const DetailToasts = ({
   toasts,

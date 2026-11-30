@@ -29,16 +29,16 @@ interface ResponsiveDialogContextValue extends ResponsiveOverlayContextValue {
 const ResponsiveDialogContext = React.createContext<ResponsiveDialogContextValue>({
   isCompactViewport: false,
   open: false,
-  onOpenChange: () => {},
+  onOpenChange: () => undefined,
   titleId: "",
   descriptionId: "",
-  registerTitleId: () => () => {},
-  registerDescriptionId: () => () => {},
+  registerTitleId: () => () => undefined,
+  registerDescriptionId: () => () => undefined,
 });
 
-function useResponsiveDialog() {
+const useResponsiveDialog = function useResponsiveDialog() {
   return React.useContext(ResponsiveDialogContext);
-}
+};
 
 const Dialog = ({
   children,

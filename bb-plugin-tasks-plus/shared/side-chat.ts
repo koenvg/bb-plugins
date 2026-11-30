@@ -6,10 +6,12 @@ interface SideChatShapeThread {
   visibility: string;
 }
 
-export function isSideChatShapedThread(thread: SideChatShapeThread): boolean {
+export const isSideChatShapedThread = function isSideChatShapedThread(
+  thread: SideChatShapeThread,
+): boolean {
   return (
     thread.originKind === "fork" &&
     thread.originPluginId === SIDE_CHAT_PLUGIN_ID &&
     thread.visibility === "hidden"
   );
-}
+};

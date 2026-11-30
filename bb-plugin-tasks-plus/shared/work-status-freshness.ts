@@ -3,8 +3,18 @@ import type { TaskWorkStatus } from "./contract.js";
 type WorkPr = TaskWorkStatus["pullRequests"]["items"][number];
 export const RICH_DETAILS_MAX_AGE = 60 * 60_000;
 
+const richDetailsTime = function richDetailsTime(pr: WorkPr): number | undefined {
+  if (pr.rich && (pr.details === "available" || pr.details === "incomplete")) {
+    return Date.parse(pr.rich.refreshedAt);
+  }
+};
+
+const expires = function expires(pr: WorkPr): boolean {
+  return pr.state === "open" || pr.state === "draft";
+};
+
 /** The producer observation time, never host updatedAt, dates check/review claims. */
-export function ageRichDetails(pr: WorkPr, now: number): WorkPr {
+export const ageRichDetails = function ageRichDetails(pr: WorkPr, now: number): WorkPr {
   const time = richDetailsTime(pr);
   if (time === undefined) {
     return pr;
@@ -16,9 +26,12 @@ export function ageRichDetails(pr: WorkPr, now: number): WorkPr {
     return { ...pr, details: "stale", detailsReason: "expired" };
   }
   return pr;
-}
+};
 
-export function nextRichDetailsChange(pr: WorkPr, now: number): number {
+export const nextRichDetailsChange = function nextRichDetailsChange(
+  pr: WorkPr,
+  now: number,
+): number {
   const time = richDetailsTime(pr);
   if (time === undefined || !Number.isFinite(time)) {
     return Infinity;
@@ -28,14 +41,4 @@ export function nextRichDetailsChange(pr: WorkPr, now: number): number {
   }
   const firstExpiredTime = time + RICH_DETAILS_MAX_AGE + 1;
   return expires(pr) && firstExpiredTime > now ? firstExpiredTime : Infinity;
-}
-
-function richDetailsTime(pr: WorkPr): number | undefined {
-  if (pr.rich && (pr.details === "available" || pr.details === "incomplete")) {
-    return Date.parse(pr.rich.refreshedAt);
-  }
-}
-
-function expires(pr: WorkPr): boolean {
-  return pr.state === "open" || pr.state === "draft";
-}
+};

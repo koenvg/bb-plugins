@@ -18,7 +18,7 @@ declare global {
   }
 }
 
-async function setup(page: Page) {
+const setup = async function setup(page: Page) {
   const requests: RequestRecord[] = [];
   const state = { failMove: false, moveGate: null as Promise<void> | null };
   const tasks = [
@@ -152,15 +152,15 @@ async function setup(page: Page) {
     threads: count("listTaskThreads"),
   });
   return { attachments, counts, labels, requests, state, tasks, threads };
-}
+};
 
-async function emit(page: Page, channel: string, payload: unknown) {
+const emit = async function emit(page: Page, channel: string, payload: unknown) {
   await page.evaluate(
     ({ channel, payload }) => window.boardFixture.emitRealtime(channel, payload),
     { channel, payload },
   );
   await page.waitForTimeout(600);
-}
+};
 
 test("status edit moves the card without reloading unrelated board resources", async ({
   page,

@@ -61,16 +61,16 @@ const Root = (props: ProbeProps) => {
     </TasksRefreshProvider>
   );
 };
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve, reject } = Promise.withResolvers<T>();
   return { promise, reject, resolve };
-}
+};
 const first = makeTask();
 const second = makeTask({ key: "TSK-2", number: 2 });
 interface Response {
   task: Task | null;
 }
-function setup(load: (key: string) => Response | Promise<Response>) {
+const setup = function setup(load: (key: string) => Response | Promise<Response>) {
   const frames: Frame[] = [];
   const onFrame = (frame: Frame) => frames.push(frame);
   const slot = renderSlot(
@@ -89,7 +89,7 @@ function setup(load: (key: string) => Response | Promise<Response>) {
     frames,
     slot,
   };
-}
+};
 afterEach(cleanup);
 
 describe("Tasks query identity", () => {
@@ -256,6 +256,11 @@ const StandaloneProbe = () => {
   );
 };
 
+const MissingProvider = () => {
+  useTasksRefresh();
+  return null;
+};
+
 describe("Tasks query without a context provider", () => {
   it("shares generation accounting and retains accepted data on read failure", async () => {
     let response: Response | Promise<Response> = { task: first };
@@ -286,10 +291,6 @@ describe("Tasks query without a context provider", () => {
   });
 
   it("keeps the strict provider guard on the context adapter", () => {
-    const MissingProvider = () => {
-      useTasksRefresh();
-      return null;
-    };
     expect(() => renderSlot({ component: MissingProvider }, {})).toThrow(
       "useTasksRefresh must be used within TasksRefreshProvider",
     );

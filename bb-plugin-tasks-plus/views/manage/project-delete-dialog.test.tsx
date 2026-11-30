@@ -20,12 +20,12 @@ interface TaskPage {
   nextCursor?: string | null;
 }
 
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve, reject } = Promise.withResolvers<T>();
   return { promise, resolve, reject };
-}
+};
 
-function setup() {
+const setup = function setup() {
   const state = {
     projects: [
       { ...project, name: "Home Lab", prefix: "HOME" },
@@ -74,9 +74,9 @@ function setup() {
     handlers,
     calls: (method: string) => slot.inspection.rpcCalls.filter((call) => call.method === method),
   };
-}
+};
 
-async function load(env: ReturnType<typeof setup>) {
+const load = async function load(env: ReturnType<typeof setup>) {
   fireEvent.mouseDown(env.slot.getByRole("tab", { name: "Projects" }));
   const input = await env.slot.findByRole("textbox", { name: "Project name for HOME" });
   await waitFor(() =>
@@ -85,22 +85,22 @@ async function load(env: ReturnType<typeof setup>) {
     ),
   );
   return input;
-}
+};
 
-function open(env: ReturnType<typeof setup>, prefix = "HOME") {
+const open = function open(env: ReturnType<typeof setup>, prefix = "HOME") {
   return Promise.try(() => {
     fireEvent.click(env.slot.getByRole("button", { name: `Delete ${prefix}` }));
     return within(document.body).findByRole("dialog");
   });
-}
+};
 
-async function confirm(dialog: HTMLElement, prefix = "HOME") {
+const confirm = async function confirm(dialog: HTMLElement, prefix = "HOME") {
   const input = within(dialog).getByRole("textbox", { name: `Type ${prefix} to confirm` });
   fireEvent.change(input, { target: { value: prefix } });
   const button = within(dialog).getByRole("button", { name: "Delete project and tasks" });
   await waitFor(() => expect(button).toHaveProperty("disabled", false));
   return { input, button };
-}
+};
 
 describe("production project deletion safeguards", () => {
   it("counts every page without status, nesting or active filters, and waits for the final page", async () => {

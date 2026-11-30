@@ -24,7 +24,7 @@ interface ListTaskEditController {
   edit: (task: Task, patch: TaskEdit) => void;
 }
 
-function createListEditStore() {
+const createListEditStore = function createListEditStore() {
   let entries: TaskEntries = new Map();
   const listeners = new Set<() => void>();
   return {
@@ -44,9 +44,9 @@ function createListEditStore() {
       listeners.forEach((listener) => listener());
     },
   };
-}
+};
 
-export function useListTaskEdits(
+export const useListTaskEdits = function useListTaskEdits(
   serverTasks: readonly Task[] | undefined,
   onError: (message: string) => void,
 ): ListTaskEditController {
@@ -92,4 +92,4 @@ export function useListTaskEdits(
   const pending = useMemo(() => pendingIds(entries), [entries]);
 
   return { entries, pending, edit };
-}
+};

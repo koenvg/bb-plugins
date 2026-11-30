@@ -1,6 +1,6 @@
 import type { Project } from "../shared/contract.js";
 import type { StatsTaskInput } from "../shared/task-stats.js";
-import { makeTask } from "../test-fixtures.js";
+import { makeTask, requireFixture } from "../test-fixtures.js";
 
 export const statsProjects: Project[] = [
   {
@@ -96,7 +96,7 @@ export const canceledInput: StatsTaskInput = {
   title: "Canceled task",
 };
 
-export function statsDetailTasks(inputs = statsInputs) {
+export const statsDetailTasks = function statsDetailTasks(inputs = statsInputs) {
   return inputs.map((input, index) =>
     makeTask({
       description: "Synthetic Stats fixture task.",
@@ -109,9 +109,4 @@ export function statsDetailTasks(inputs = statsInputs) {
       title: input.title,
     }),
   );
-}
-
-function requireFixture<T>(value: T | null | undefined, label: string): T {
-  if (value == null) throw new Error(`Missing fixture value: ${label}`);
-  return value;
-}
+};

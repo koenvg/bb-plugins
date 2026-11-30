@@ -27,9 +27,9 @@ beforeEach(() => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
     },
   );
 });
@@ -39,7 +39,7 @@ afterEach(() => {
 });
 const tasksPanel = app.navPanels[0] ?? missingValue("Expected app.navPanels[0]");
 const sidebarBadge = {
-  component: function Badge() {
+  component: function component() {
     const badge = (tasksPanel.experimental_useBadge ?? missingValue("Expected a non-null value"))();
     return badge ? <output aria-label={badge.label}>{badge.count}</output> : null;
   },
@@ -60,17 +60,17 @@ const context: PluginCommandContext = {
   threadId: null,
 };
 
-function command(id: string) {
+const command = function command(id: string) {
   const found = TASKS_COMMANDS.find((entry) => entry.id === id);
   if (!found) {
     throw new Error(`no command ${id}`);
   }
   return found;
-}
+};
 
-function run(id: string) {
+const run = function run(id: string) {
   act(() => void command(id).run(context));
-}
+};
 
 describe("tasks palette commands", () => {
   it("registers the six commands without default keys", () => {

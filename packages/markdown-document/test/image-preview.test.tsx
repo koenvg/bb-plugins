@@ -8,13 +8,13 @@ import type { DestinationPolicy } from "@bb-plugins/markdown-document";
 beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
     configurable: true,
-    value(this: HTMLDialogElement) {
+    value: function value(this: HTMLDialogElement) {
       this.open = true;
     },
   });
   Object.defineProperty(HTMLDialogElement.prototype, "close", {
     configurable: true,
-    value(this: HTMLDialogElement) {
+    value: function value(this: HTMLDialogElement) {
       this.open = false;
     },
   });
@@ -29,12 +29,12 @@ const policy: DestinationPolicy = {
   kind: "delegated",
   resolve: () => ({ kind: "image", url: "/approved/chart.png", source: "source" }),
 };
-function open() {
+const open = function open() {
   const trigger = screen.getByRole("button", { name: "Enlarge image: Chart" });
   fireEvent.load(within(trigger).getByRole("img"));
   fireEvent.click(trigger);
   return screen.getByRole("dialog", { name: "Image preview: Chart" });
-}
+};
 it("enlarges only a ready authorized image using its exact borrowed source and attributes", () => {
   const { unmount } = render(
     <MarkdownDocument model={model} view="preview" destinations={policy} />,

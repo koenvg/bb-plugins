@@ -17,7 +17,7 @@ beforeEach(() => {
   window.localStorage.clear();
 });
 
-function entry(id: string, autoExpand = false): ListTreeEntry {
+const entry = function entry(id: string, autoExpand = false): ListTreeEntry {
   return {
     autoExpand,
     children: [],
@@ -26,7 +26,7 @@ function entry(id: string, autoExpand = false): ListTreeEntry {
     subTotal: 1,
     task: makeTask({ id }),
   };
-}
+};
 
 describe("expanded task storage", () => {
   it("round-trips expanded ids per scope", () => {

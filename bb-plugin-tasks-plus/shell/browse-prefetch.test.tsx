@@ -32,13 +32,16 @@ const records = [1, 2, 3, 4, 5, 6].map((n) =>
     title: `Title ${n}`,
   }),
 );
-function fixture(subPath: string, overrides: Record<string, (raw: unknown) => unknown> = {}) {
+const fixture = function fixture(
+  subPath: string,
+  overrides: Record<string, (raw: unknown) => unknown> = {},
+) {
   return setup(subPath, {
     getTaskByKey: (raw) => ({ task: records.find((t) => t.key === rpcInput(raw).taskKey) ?? null }),
     listTasks: (raw) => ({ nextCursor: null, tasks: rpcInput(raw).parentTaskId ? [] : records }),
     ...overrides,
   });
-}
+};
 const keysRead = (slot: ReturnType<typeof setup>) =>
   slot.inspection.rpcCalls
     .filter((call) => call.method === "getTaskByKey")

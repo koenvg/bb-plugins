@@ -21,8 +21,11 @@ import { browsePreference } from "./browse-preference.js";
 
 registerWorkspaceTestLifecycle();
 
-function observePanel() {
+const observePanel = function observePanel() {
   const callbacks = new Map<Element, ResizeObserverCallback>();
+  const unobserve = (element: Element) => {
+    callbacks.delete(element);
+  };
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -33,10 +36,8 @@ function observePanel() {
       observe(element: Element) {
         callbacks.set(element, this.onResize);
       }
-      unobserve(element: Element) {
-        callbacks.delete(element);
-      }
-      disconnect() {}
+      unobserve = unobserve;
+      disconnect = vi.fn();
     },
   );
   return async (width: number) => {
@@ -51,12 +52,16 @@ function observePanel() {
       }),
     );
   };
-}
+};
 
-async function hostTab(slot: ReturnType<typeof setup>, subPath: string, visible: boolean) {
+const hostTab = async function hostTab(
+  slot: ReturnType<typeof setup>,
+  subPath: string,
+  visible: boolean,
+) {
   slot.lifecycle.rerender(<Panel subPath={subPath} ticketVisible={visible} />);
   await act(async () => {});
-}
+};
 
 describe("host-controlled Ticket presentation", () => {
   it("retains project filters, sort, expansion and list scroll across host tab closure and resize", async () => {

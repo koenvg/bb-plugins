@@ -120,7 +120,7 @@ describe("scroll store", () => {
   });
 });
 
-function scriptContainer(el: HTMLDivElement, scrollHeight: number): void {
+const scriptContainer = function scriptContainer(el: HTMLDivElement, scrollHeight: number): void {
   (el as unknown as { __sh: number }).__sh = scrollHeight;
   Object.defineProperty(el, "scrollHeight", {
     configurable: true,
@@ -135,7 +135,7 @@ function scriptContainer(el: HTMLDivElement, scrollHeight: number): void {
       top = v;
     },
   });
-}
+};
 
 const Harness = ({
   scopeKey,

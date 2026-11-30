@@ -24,7 +24,7 @@ const CONDITIONS = [
   { key: "queue_awaiting_checks", label: "Queued, awaiting checks", rank: 7.5 },
   { key: "queue_merging", label: "Queued, merging", rank: 7.5 },
 ] as const;
-export function currentConditions(pr: WorkPr): string[] {
+export const currentConditions = function currentConditions(pr: WorkPr): string[] {
   const { rich } = pr;
   if (
     !rich ||
@@ -51,16 +51,16 @@ export function currentConditions(pr: WorkPr): string[] {
     return ["Ready to merge"];
   }
   return CONDITIONS.filter(({ key }) => rich.conditions.includes(key)).map(({ label }) => label);
-}
-export function qualityLabel(pr: WorkPr): string {
+};
+export const qualityLabel = function qualityLabel(pr: WorkPr): string {
   return {
     available: "Details",
     incomplete: "Details incomplete",
     stale: "Details stale",
     unavailable: "Details unavailable",
   }[pr.details];
-}
-export function primaryBucket(pr: WorkPr) {
+};
+export const primaryBucket = function primaryBucket(pr: WorkPr) {
   const condition = currentConditions(pr)[0];
   const rank = condition
     ? condition === "Ready to merge"
@@ -93,8 +93,8 @@ export function primaryBucket(pr: WorkPr) {
       "Queue failed",
     ].includes(condition ?? ""),
   };
-}
-export function aggregatePrs(items: readonly WorkPr[]) {
+};
+export const aggregatePrs = function aggregatePrs(items: readonly WorkPr[]) {
   const buckets = new Map<string, ReturnType<typeof primaryBucket> & { count: number }>();
   for (const pr of items) {
     const bucket = primaryBucket(pr);
@@ -102,7 +102,7 @@ export function aggregatePrs(items: readonly WorkPr[]) {
     buckets.set(bucket.key, { ...bucket, count: (previous?.count ?? 0) + 1 });
   }
   return [...buckets.values()].sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label));
-}
+};
 const REASONS: Record<NonNullable<WorkPr["detailsReason"]>, string> = {
   integration_absent: "GitHub Insight is not installed.",
   integration_disabled: "GitHub Insight is disabled.",
@@ -124,10 +124,10 @@ const REASONS: Record<NonNullable<WorkPr["detailsReason"]>, string> = {
   refresh_failed: "The latest overview refresh failed.",
   budget_exceeded: "The bounded refresh could not read every summary.",
 };
-export function qualityExplanation(pr: WorkPr): string {
+export const qualityExplanation = function qualityExplanation(pr: WorkPr): string {
   return pr.detailsReason
     ? REASONS[pr.detailsReason]
     : pr.details === "unavailable"
       ? "Only basic PR lifecycle is shown."
       : "Merge readiness requires fresh validated blocker and queue evidence.";
-}
+};

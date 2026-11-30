@@ -1,5 +1,7 @@
-export function useBrowserDimmingModal(_active: boolean): void {}
+export const useBrowserDimmingModal = function useBrowserDimmingModal(_active: boolean): void {
+  return undefined;
+};
 
-export function useIsBrowserDimmingModalOpen(): boolean {
+export const useIsBrowserDimmingModalOpen = function useIsBrowserDimmingModalOpen(): boolean {
   return false;
-}
+};

@@ -36,12 +36,12 @@ const MENU_ITEM_DESTRUCTIVE_TOUCH_CLASS =
 const ResponsiveMenuContext = React.createContext<ResponsiveOverlayContextValue>({
   isCompactViewport: false,
   open: false,
-  onOpenChange: () => {},
+  onOpenChange: () => undefined,
 });
 
-function useResponsiveMenu() {
+const useResponsiveMenu = function useResponsiveMenu() {
   return React.useContext(ResponsiveMenuContext);
-}
+};
 
 const DropdownMenu = ({
   children,
@@ -163,9 +163,9 @@ const DropdownMenuContent = React.forwardRef<
 });
 DropdownMenuContent.displayName = "DropdownMenuContent";
 
-function createSelectEvent(): Event {
+const createSelectEvent = function createSelectEvent(): Event {
   return new Event("select", { cancelable: true });
-}
+};
 
 type DropdownMenuItemProps = Omit<
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item>,

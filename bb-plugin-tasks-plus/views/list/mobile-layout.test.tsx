@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fail as missingValue } from "node:assert/strict";
 import { cleanup, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { Label, Task, TaskThread } from "../../shared/contract.js";
 import { makeTask } from "../../test-fixtures.js";
@@ -18,9 +18,9 @@ window.matchMedia ??= (query: string) => ({
   dispatchEvent: () => false,
 });
 window.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 };
 Element.prototype.scrollIntoView ??= () => {};
 
@@ -71,7 +71,7 @@ const workerThread: TaskThread = {
   updatedAt: "2026-07-15T00:00:00.000Z",
 };
 
-function renderList(rich = false) {
+const renderList = function renderList(rich = false) {
   return renderSlot(
     app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
     { subPath: PROJECT_ID },
@@ -150,7 +150,7 @@ function renderList(rich = false) {
       },
     },
   );
-}
+};
 
 describe("responsive list structure", () => {
   it.each([

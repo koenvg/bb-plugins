@@ -12,7 +12,7 @@ it("reuses two formatters, parses at local midnight, and follows reference dates
   const Native = Intl.DateTimeFormat;
   const construction = vi
     .spyOn(Intl, "DateTimeFormat")
-    .mockImplementation(function (locales, options) {
+    .mockImplementation(function createDateTimeFormat(locales, options) {
       return new Native(locales, options);
     });
   const descriptor =
@@ -20,7 +20,7 @@ it("reuses two formatters, parses at local midnight, and follows reference dates
     missingValue("Expected a non-null value");
   const used: Date[] = [];
   vi.spyOn(Native.prototype as { readonly format: unknown }, "format", "get").mockImplementation(
-    function (this: Intl.DateTimeFormat) {
+    function getFormat(this: Intl.DateTimeFormat) {
       const format = (descriptor.get ?? missingValue("Expected descriptor.get")).call(this) as (
         date: Date,
       ) => string;

@@ -4,10 +4,10 @@ import { createTaskPreviews, TASK_PREVIEW_BYTES, TASK_PREVIEW_ENTRIES } from "./
 
 const task = (n: number, description = `Description ${n}`) =>
   makeTask({ description, id: `task-${n}`, key: `TSK-${n}`, number: n, title: `Title ${n}` });
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
-}
+};
 
 describe("session task previews", () => {
   it.each(["pending", "settled"])(

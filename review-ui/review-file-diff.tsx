@@ -120,9 +120,9 @@ export const ReviewFileDiff = <T,>({
   );
 };
 
-export function stickyHeaderHeight(element: Element): number {
+export const stickyHeaderHeight = function stickyHeaderHeight(element: Element): number {
   const header = element
     .closest(DIFFS_TAG_NAME)
     ?.shadowRoot?.querySelector("[data-diffs-header][data-sticky]");
   return header?.getBoundingClientRect().height ?? 0;
-}
+};

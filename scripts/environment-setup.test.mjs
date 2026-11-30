@@ -23,8 +23,18 @@ const successfulCalls = [
   ".|install --frozen-lockfile|unset",
   "packages/markdown-document|run build|unset",
 ];
+const readOptional = function readOptional(path) {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      return "";
+    }
+    throw error;
+  }
+};
 
-function runSetup(t, options = {}) {
+const runSetup = function runSetup(t, options = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "bb-environment-setup-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const bin = join(root, "bin");
@@ -88,23 +98,13 @@ esac
     const repeated = spawnSync(bash, [join(root, ".bb-env-setup.sh")], invocation);
     assert.equal(repeated.status, 0, repeated.stderr);
   }
-  function readOptional(path) {
-    try {
-      return readFileSync(path, "utf8");
-    } catch (error) {
-      if (error.code === "ENOENT") {
-        return "";
-      }
-      throw error;
-    }
-  }
   return {
     ...result,
     root,
     bunLog: readOptional(bunLog),
     trace: readOptional(trace).trim().split("\n").filter(Boolean),
   };
-}
+};
 
 test("pinned Bun installs all workspace development dependencies once before building Markdown", (t) => {
   const result = runSetup(t);

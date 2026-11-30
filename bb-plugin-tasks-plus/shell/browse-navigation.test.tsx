@@ -46,9 +46,9 @@ const rpc = {
 };
 afterEach(cleanup);
 
-function openMenu(trigger: HTMLElement) {
+const openMenu = function openMenu(trigger: HTMLElement) {
   fireEvent.keyDown(trigger, { key: "ArrowDown" });
-}
+};
 
 const CompactPanel = ({ subPath }: { subPath: string }) => {
   const Panel = panel.component;

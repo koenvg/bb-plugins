@@ -8,17 +8,18 @@ import { createProbe } from "./probe.mjs";
 import { EventEmitter } from "node:events";
 import { measureLocalNavigation } from "./local-measurement.mjs";
 
-async function withOutput(run) {
+const noop = () => undefined;
+const withOutput = async function withOutput(run) {
   const root = await mkdtemp(join(tmpdir(), "bbp198-test-"));
   try {
     await run(join(root, "run"));
   } finally {
     await rm(root, { force: true, recursive: true });
   }
-}
+};
 const json = async (output, name) => JSON.parse(await readFile(join(output, name), "utf8"));
 
-function owned(state, failures = []) {
+const owned = function owned(state, failures = []) {
   const calls = [];
   const close = (name) => () =>
     Promise.try(() => {
@@ -44,7 +45,7 @@ function owned(state, failures = []) {
   state.ledger.server = { endpoint: "owned-loopback" };
   state.ledger.database = "owned.sqlite";
   return calls;
-}
+};
 
 test("rejected detach and context close do not skip owned closures or the durable ledger", async () => {
   await withOutput(async (output) => {
@@ -116,7 +117,11 @@ test("capture/write failures retain the original error and still close every han
   });
 });
 
-function navigationPage({ failAt = 4, failure = "identity", closed = false } = {}) {
+const navigationPage = function navigationPage({
+  failAt = 4,
+  failure = "identity",
+  closed = false,
+} = {}) {
   let time = 0;
   let listener;
   let armed;
@@ -138,7 +143,7 @@ function navigationPage({ failAt = 4, failure = "identity", closed = false } = {
       takeRecords() {
         return [{ duration: 2, name: this.type, startTime: time }];
       }
-      disconnect() {}
+      disconnect = noop;
     },
     addEventListener: (_, onEvent) => {
       listener = onEvent;
@@ -221,7 +226,7 @@ function navigationPage({ failAt = 4, failure = "identity", closed = false } = {
     },
   };
   return { fixture, page };
-}
+};
 
 for (const failure of ["identity", "timeout"]) {
   test(`failed ${failure} movement retains excluded warmups, prior/failed samples and partial observations`, async () => {
@@ -432,7 +437,7 @@ test("ledger write failure is reported only after all owned closures and prevent
     assert.match(result3.ledger.persistence.error, /EISDIR/);
   });
 });
-function latencyEvidence(state) {
+const latencyEvidence = function latencyEvidence(state) {
   state.evidence.raw = {
     mode: "latency",
     samples: Array.from({ length: 30 }, () => ({
@@ -445,7 +450,7 @@ function latencyEvidence(state) {
       status: "presented",
     })),
   };
-}
+};
 
 for (const obstruction of ["result", "ledger"]) {
   test(`late ${obstruction} publication failure retains failure evidence without a committed warm summary`, async () => {

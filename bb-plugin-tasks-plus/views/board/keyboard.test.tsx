@@ -37,7 +37,7 @@ const project = {
   prefix: "TSK",
 };
 
-function task(number: number, status: Task["status"]): Task {
+const task = function task(number: number, status: Task["status"]): Task {
   return makeTask({
     id: `01HZZZZZZZZZZZZZZZZZZZZZT${number}`,
     key: `TSK-${number}`,
@@ -47,11 +47,11 @@ function task(number: number, status: Task["status"]): Task {
     status,
     title: `Title ${number}`,
   });
-}
+};
 
 const TASKS = [task(1, "todo"), task(2, "todo"), task(3, "in_progress"), task(5, "done")];
 
-function render(
+const render = function render(
   calls: { method: string; input: unknown }[] = [],
   overrides: Record<string, (input: unknown) => unknown> = {},
 ) {
@@ -83,15 +83,15 @@ function render(
       },
     },
   );
-}
+};
 
-function focusedCard() {
+const focusedCard = function focusedCard() {
   return document.activeElement?.getAttribute("aria-label");
-}
+};
 
-function press(key: string) {
+const press = function press(key: string) {
   fireEvent.keyDown(document.activeElement ?? window, { key });
-}
+};
 
 describe("board cards", () => {
   it("are focusable buttons that open their task on Enter and Space", async () => {

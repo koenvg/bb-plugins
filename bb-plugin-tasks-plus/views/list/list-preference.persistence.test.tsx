@@ -19,9 +19,9 @@ window.matchMedia = (query: string) => ({
   removeListener: () => {},
 });
 window.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 };
 Element.prototype.scrollIntoView ??= () => {};
 
@@ -61,7 +61,7 @@ const projectB = {
   prefix: "BET",
 };
 
-function task(
+const task = function task(
   projectId: string,
   number: number,
   status: Task["status"],
@@ -78,7 +78,7 @@ function task(
     status,
     title: `Task ${number}`,
   });
-}
+};
 
 const tasksA = [
   task(PROJECT_A, 1, "todo", "none"),
@@ -88,7 +88,10 @@ const tasksA = [
 
 const tasksB = [task(PROJECT_B, 1, "todo"), task(PROJECT_B, 2, "in_progress")];
 
-function applyListFilters(tasks: Task[], input: Record<string, unknown>): Task[] {
+const applyListFilters = function applyListFilters(
+  tasks: Task[],
+  input: Record<string, unknown>,
+): Task[] {
   let next = tasks;
   if (Array.isArray(input.statuses) && input.statuses.length > 0) {
     const allowed = new Set(input.statuses);
@@ -99,7 +102,7 @@ function applyListFilters(tasks: Task[], input: Record<string, unknown>): Task[]
     next = next.filter((item) => allowed.has(item.priority));
   }
   return next;
-}
+};
 
 const LABEL_BUG = "01HZZZZZZZZZZZZZZZZZZZZLB1";
 const LABEL_UX = "01HZZZZZZZZZZZZZZZZZZZZLB2";
@@ -119,7 +122,7 @@ const labelsA = [
   },
 ];
 
-function baseRpc(
+const baseRpc = function baseRpc(
   overrides: Record<string, unknown> = {},
   listTasksCalls: Record<string, unknown>[] = [],
 ) {
@@ -169,21 +172,30 @@ function baseRpc(
     sidebarSummary: () => ({ projects: [] }),
     ...overrides,
   };
-}
+};
 
-function renderProject(projectId: string) {
+const renderProject = function renderProject(projectId: string) {
   return renderSlot(
     app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
     { subPath: projectId },
     { rpc: baseRpc() },
   );
-}
+};
 
-async function selectSort(slot: ReturnType<typeof renderProject>, label: string) {
+const selectSort = async function selectSort(
+  slot: ReturnType<typeof renderProject>,
+  label: string,
+) {
   fireEvent.click(slot.getByRole("button", { name: /Sort/ }));
   const drawer = await slot.findByRole("dialog", { name: "Sort tasks" });
   fireEvent.click(await within(drawer).findByRole("menuitemcheckbox", { name: label }));
-}
+};
+
+const pageKeyboardEscape = function pageKeyboardEscape(
+  slot: ReturnType<typeof renderProject>,
+): void {
+  fireEvent.keyDown(slot.container.ownerDocument, { key: "Escape" });
+};
 
 it("preserves All tasks section choices through sort, filter, clear and navigation return", async () => {
   const slot = renderSlot(
@@ -432,10 +444,6 @@ describe("list filter/sort preference persistence", () => {
     });
   });
 });
-
-function pageKeyboardEscape(slot: ReturnType<typeof renderProject>): void {
-  fireEvent.keyDown(slot.container.ownerDocument, { key: "Escape" });
-}
 
 describe("mounted section storage recovery", () => {
   it.each(["getItem", "setItem"] as const)(

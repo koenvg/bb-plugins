@@ -26,7 +26,9 @@ export interface LocalHostOptions {
   rpc: (method: string, input: unknown) => Promise<unknown>;
   context?: BbContext;
 }
-export function createLocalHost(options: LocalHostOptions) {
+const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+export const createLocalHost = function createLocalHost(options: LocalHostOptions) {
   const global = globalThis as RuntimeGlobal;
   const previous = global.__bbPluginRuntime;
   let disposed = false;
@@ -50,8 +52,7 @@ export function createLocalHost(options: LocalHostOptions) {
       throw new Error("Owned host disposed");
     }
   };
-  const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-  function store<T>(initial: T) {
+  const store = function store<T>(initial: T) {
     let snapshot = initial;
     const listeners = new Set<() => void>();
     return {
@@ -79,7 +80,7 @@ export function createLocalHost(options: LocalHostOptions) {
         };
       },
     };
-  }
+  };
   const route = store("all");
   const ticket = store(true);
   const routePublications: string[] = [];
@@ -152,7 +153,7 @@ export function createLocalHost(options: LocalHostOptions) {
       },
     },
   ) as BbNavigate;
-  function supportsTab(input: ExperimentalOpenTabOptions) {
+  const supportsTab = function supportsTab(input: ExperimentalOpenTabOptions) {
     const requested = input.tab;
     return (
       input.target === undefined &&
@@ -167,7 +168,7 @@ export function createLocalHost(options: LocalHostOptions) {
           tab.context.panelId === options.panel.id,
       )
     );
-  }
+  };
   const panel: ExperimentalPanelController = {
     close() {
       live();
@@ -197,13 +198,13 @@ export function createLocalHost(options: LocalHostOptions) {
       return true;
     },
   };
-  function useOwner() {
+  const useOwner = function useOwner() {
     const owner = React.useContext(Scope);
     live();
     if (owner !== identity) {
       throw new Error("SDK hook outside owned host context");
     }
-  }
+  };
   const absentCreatorSdk = new Proxy({} as ReturnType<PluginSdkApp["useSdk"]>, {
     get(_target, name) {
       throw new Error(`Owned host blocks SDK access ${String(name)}`);
@@ -280,7 +281,7 @@ export function createLocalHost(options: LocalHostOptions) {
   });
   const installed = { pluginSdkApp: runtime, react: React };
   global.__bbPluginRuntime = installed;
-  function dispose() {
+  const dispose = function dispose() {
     if (disposed) {
       return;
     }
@@ -299,7 +300,7 @@ export function createLocalHost(options: LocalHostOptions) {
     if (global.__bbPluginRuntime === installed) {
       global.__bbPluginRuntime = previous;
     }
-  }
+  };
   return {
     behavior: {
       emitRealtime(channel: string, payload: unknown) {
@@ -353,4 +354,4 @@ export function createLocalHost(options: LocalHostOptions) {
       unmount: dispose,
     },
   };
-}
+};

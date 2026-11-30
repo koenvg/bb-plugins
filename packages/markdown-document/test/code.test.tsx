@@ -9,7 +9,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
-function documentCode(code: string, language = "json") {
+const documentCode = function documentCode(code: string, language = "json") {
   const source = `\`\`\`${language}\n${code}\`\`\`\n`;
   const model = createDocumentModel(source, "code-reader");
   const ui = render(<MarkdownDocument model={model} view="preview" />);
@@ -18,7 +18,7 @@ function documentCode(code: string, language = "json") {
     model,
     source,
   };
-}
+};
 describe("rendered fenced code", () => {
   it("highlights explicitly selected JSON without reformatting compact source", () => {
     const code = '{"compact":true,"value":"<script>bad()</script>"}  \n';

@@ -7,7 +7,7 @@ import type { DestinationPolicy } from "@bb-plugins/markdown-document";
 afterEach(cleanup);
 
 type DispatchPolicy = "attachment" | "bound-source" | "delegated";
-function policyFixture(kind: DispatchPolicy) {
+const policyFixture = function policyFixture(kind: DispatchPolicy) {
   const open = vi.fn(() => true);
   const activate = vi.fn(() => true);
   const resolve = vi.fn((request: { url: string }) => ({
@@ -35,7 +35,7 @@ function policyFixture(kind: DispatchPolicy) {
             activateSource: activate,
           };
   return { policy, open, activate, resolve };
-}
+};
 
 describe.each(["attachment", "bound-source", "delegated"] as const)("%s safety gate", (kind) => {
   it("keeps rejected encodings readable without active links or dispatch", () => {

@@ -11,24 +11,28 @@ class FakeResizeObserver {
   constructor(onResize: ResizeObserverCallback) {
     resizeCallbacks.push(onResize);
   }
-  observe() {}
-  disconnect() {
+  observe = vi.fn();
+  disconnect = vi.fn(() => {
     resizeCallbacks = [];
-  }
+  });
 }
 
-function resize() {
+const resize = function resize() {
   for (const onResize of resizeCallbacks) {
     onResize([], {} as ResizeObserver);
   }
-}
+};
 
-function placeAt(element: HTMLElement, contentTop: () => number, area: HTMLElement) {
+const placeAt = function placeAt(
+  element: HTMLElement,
+  contentTop: () => number,
+  area: HTMLElement,
+) {
   element.getBoundingClientRect = () =>
     ({ top: AREA_TOP + contentTop() - area.scrollTop, bottom: 0 }) as DOMRect;
-}
+};
 
-function setUp() {
+const setUp = function setUp() {
   const area = document.createElement("div");
   const content = document.createElement("div");
   const first = document.createElement("section");
@@ -49,7 +53,7 @@ function setUp() {
       secondTop = top;
     },
   };
-}
+};
 
 beforeEach(() => {
   resizeCallbacks = [];

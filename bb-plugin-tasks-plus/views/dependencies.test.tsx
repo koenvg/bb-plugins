@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fail as missingValue } from "node:assert/strict";
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { Task, TaskDependencyRef } from "../shared/contract.js";
 import { makeTask, rpcInput } from "../test-fixtures.js";
@@ -17,9 +17,9 @@ window.matchMedia = (query: string) => ({
   removeListener: () => {},
 });
 window.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 };
 Element.prototype.scrollIntoView ??= () => {};
 
@@ -41,23 +41,24 @@ const project = {
   prefix: "ABC",
 };
 
-function ref(number: number, status: Task["status"] = "todo") {
+const ref = function ref(number: number, status: Task["status"] = "todo") {
   return {
     id: `01HZZZZZZZZZZZZZZZZZZZZZT${number}`,
     key: `ABC-${number}`,
     status,
     title: `Task ${number}`,
   } satisfies TaskDependencyRef;
-}
+};
 
-function task(
+const open = (refs: TaskDependencyRef[]) =>
+  refs.filter((r) => r.status !== "done" && r.status !== "canceled").length;
+
+const task = function task(
   number: number,
   links: { blockedBy?: TaskDependencyRef[]; blocks?: TaskDependencyRef[] } = {},
 ): Task {
   const blockedBy = links.blockedBy ?? [];
   const blocks = links.blocks ?? [];
-  const open = (refs: TaskDependencyRef[]) =>
-    refs.filter((r) => r.status !== "done" && r.status !== "canceled").length;
   return makeTask({
     ...ref(number),
     blocked: open(blockedBy) > 0,
@@ -69,9 +70,9 @@ function task(
     position: number,
     projectId: PROJECT_ID,
   });
-}
+};
 
-function render(tasks: Task[], subPath: string) {
+const render = function render(tasks: Task[], subPath: string) {
   return renderSlot(
     app.navPanels[0] ?? missingValue("Expected app.navPanels[0]"),
     { subPath },
@@ -101,16 +102,16 @@ function render(tasks: Task[], subPath: string) {
       },
     },
   );
-}
+};
 
-async function itemFor(slot: ReturnType<typeof render>, key: string) {
+const itemFor = async function itemFor(slot: ReturnType<typeof render>, key: string) {
   await slot.findByText(key);
   const item = slot.container.querySelector(`[data-task-key="${key}"]`);
   if (item === null) {
     throw new Error(`${key} not found`);
   }
   return item as HTMLElement;
-}
+};
 
 const tasks = [
   task(3, { blocks: [ref(5), ref(6), ref(7)] }),
@@ -165,15 +166,15 @@ describe.each([
   });
 });
 
-describe("dependency filter", () => {
-  async function pick(slot: ReturnType<typeof render>, option: string) {
-    fireEvent.pointerDown(await slot.findByRole("button", { name: /Dependencies/ }), {
-      button: 0,
-      ctrlKey: false,
-    });
-    fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: option }));
-  }
+const pick = async function pick(slot: ReturnType<typeof render>, option: string) {
+  fireEvent.pointerDown(await slot.findByRole("button", { name: /Dependencies/ }), {
+    button: 0,
+    ctrlKey: false,
+  });
+  fireEvent.click(await slot.findByRole("menuitemcheckbox", { name: option }));
+};
 
+describe("dependency filter", () => {
   it("shows every task for All", async () => {
     const slot = render(tasks, PROJECT_ID);
 

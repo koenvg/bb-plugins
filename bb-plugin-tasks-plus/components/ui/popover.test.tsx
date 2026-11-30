@@ -60,7 +60,7 @@ const Fixture = ({
   );
 };
 
-for (const isCompact of [false, true]) {
+const registerFocusTests = (isCompact: boolean) => {
   describe(`popover close focus, compact=${isCompact}`, () => {
     beforeEach(() => {
       compact = isCompact;
@@ -175,6 +175,9 @@ for (const isCompact of [false, true]) {
       next.remove();
     });
   });
+};
+for (const isCompact of [false, true]) {
+  registerFocusTests(isCompact);
 }
 
 describe("compact close before content realization", () => {

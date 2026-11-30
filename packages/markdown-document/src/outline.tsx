@@ -3,7 +3,10 @@ import type { RefObject } from "react";
 import { HeadingLink } from "./destinations.js";
 import type { DocumentModel } from "./model.js";
 
-export function useWidePanel(root: RefObject<HTMLElement | null>, enabled = true) {
+export const useWidePanel = function useWidePanel(
+  root: RefObject<HTMLElement | null>,
+  enabled = true,
+) {
   const [wide, setWide] = useState(false);
   useEffect(() => {
     const panel = root.current;
@@ -20,7 +23,7 @@ export function useWidePanel(root: RefObject<HTMLElement | null>, enabled = true
     return () => observer.disconnect();
   }, [root, enabled]);
   return wide;
-}
+};
 
 export const Outline = ({ model, wide }: { model: DocumentModel; wide: boolean }) => {
   const entries = model.headings.map((heading) => (

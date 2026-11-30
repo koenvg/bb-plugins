@@ -36,7 +36,7 @@ const actionErrors: Record<WebhookActionError, string> = {
   disposed: "Webhook service is unavailable. Try again.",
 };
 
-function scopeLabel(scope: WebhookScope, trackers: Tracker[]) {
+const scopeLabel = function scopeLabel(scope: WebhookScope, trackers: Tracker[]) {
   if (scope.kind === "global") {
     return "All trackers";
   }
@@ -44,9 +44,9 @@ function scopeLabel(scope: WebhookScope, trackers: Tracker[]) {
   return tracker
     ? `${tracker.prefix} · ${tracker.name}`
     : `Unavailable tracker · ${scope.projectId}`;
-}
+};
 
-function testMessage(outcome: DeliveryOutcome) {
+const testMessage = function testMessage(outcome: DeliveryOutcome) {
   switch (outcome.code) {
     case "delivered":
       return `Test delivered · HTTP ${outcome.status}`;
@@ -61,7 +61,7 @@ function testMessage(outcome: DeliveryOutcome) {
     case "disposed":
       return "Test unavailable. Try again.";
   }
-}
+};
 
 interface Feedback {
   message: string;
@@ -170,21 +170,21 @@ export const WebhookSettingsSection = () => {
   const locked = pending !== null;
   const savedId = addFeedback?.savedId;
 
-  function start(next: Pending) {
+  const start = function start(next: Pending) {
     if (operation.current || !healthy) {
       return false;
     }
     operation.current = true;
     setPending(next);
     return true;
-  }
+  };
 
-  function done() {
+  const done = function done() {
     operation.current = false;
     setPending(null);
-  }
+  };
 
-  function failed(code: WebhookActionError): Feedback {
+  const failed = function failed(code: WebhookActionError): Feedback {
     if (code === "invalid_stored") {
       invalidateReads();
       setSettings({ state: "blocked" });
@@ -192,9 +192,9 @@ export const WebhookSettingsSection = () => {
       void refresh();
     }
     return { message: actionErrors[code], error: true };
-  }
+  };
 
-  async function add(event: FormEvent<HTMLFormElement>) {
+  const add = async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const fields = new FormData(form);
@@ -227,9 +227,9 @@ export const WebhookSettingsSection = () => {
       setAddFeedback(failed("storage_error"));
     }
     done();
-  }
+  };
 
-  async function test(id: string) {
+  const test = async function test(id: string) {
     if (!start({ kind: "test", id })) {
       return;
     }
@@ -244,9 +244,9 @@ export const WebhookSettingsSection = () => {
     }
     setTests((current) => ({ ...current, [id]: feedback }));
     done();
-  }
+  };
 
-  async function rename(event: FormEvent<HTMLFormElement>) {
+  const rename = async function rename(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!renameSelection) {
       return;
@@ -268,9 +268,9 @@ export const WebhookSettingsSection = () => {
       setRenameFeedback(failed("storage_error"));
     }
     done();
-  }
+  };
 
-  async function remove() {
+  const remove = async function remove() {
     if (!selected || !healthy || !start({ kind: "delete", id: selected.id })) {
       return;
     }
@@ -289,9 +289,9 @@ export const WebhookSettingsSection = () => {
       setDeleteFeedback(failed("storage_error"));
     }
     done();
-  }
+  };
 
-  function restoreFocus() {
+  const restoreFocus = function restoreFocus() {
     const index = afterDelete.current;
     afterDelete.current = null;
     if (index !== null) {
@@ -303,7 +303,7 @@ export const WebhookSettingsSection = () => {
     } else {
       heading.current?.focus();
     }
-  }
+  };
 
   return (
     <section className="task-webhook-settings" aria-labelledby={`${sectionId}-title`}>

@@ -16,9 +16,9 @@ import { useTasksRefresh } from "./refresh.js";
 import type { TasksRefreshState } from "./refresh.js";
 import { useSessionProjects, useSessionPresets } from "./task-data.js";
 
-export function useTasksRpc() {
+export const useTasksRpc = function useTasksRpc() {
   return useRpc<TasksRpcContract>();
-}
+};
 
 export type TasksRpc = ReturnType<typeof useTasksRpc>;
 
@@ -33,7 +33,10 @@ interface TaskListQuery {
   sort?: TaskSort;
 }
 
-export async function listAllTasks(rpc: TasksRpc, input: TaskListQuery = {}): Promise<Task[]> {
+export const listAllTasks = async function listAllTasks(
+  rpc: TasksRpc,
+  input: TaskListQuery = {},
+): Promise<Task[]> {
   const tasks: Task[] = [];
   let cursor: string | null | undefined;
   const pages = {
@@ -58,13 +61,13 @@ export async function listAllTasks(rpc: TasksRpc, input: TaskListQuery = {}): Pr
     tasks.push(...page);
   }
   return tasks;
-}
+};
 
 const INVALIDATION_CHANNELS = ["tasks:changed", "projects:changed", "threads:changed"] as const;
 
 type InvalidationChannel = (typeof INVALIDATION_CHANNELS)[number];
 
-export function useInvalidation(
+export const useInvalidation = function useInvalidation(
   channels: readonly InvalidationChannel[],
   onInvalidate: () => void,
 ): void {
@@ -80,7 +83,7 @@ export function useInvalidation(
   useRealtime("tasks:changed", () => fire("tasks:changed"));
   useRealtime("projects:changed", () => fire("projects:changed"));
   useRealtime("threads:changed", () => fire("threads:changed"));
-}
+};
 
 interface TasksQuery<T> {
   data: T | undefined;
@@ -99,7 +102,7 @@ interface TasksQueryOptions<T> {
   reconcile?: (previous: T | undefined, next: T) => T;
 }
 
-export function useTasksQueryWithRefresh<T>(
+export const useTasksQueryWithRefresh = function useTasksQueryWithRefresh<T>(
   refreshState: Pick<TasksRefreshState, "generation" | "beginGenerationWork" | "endGenerationWork">,
   fetcher: (rpc: TasksRpc) => Promise<T>,
   channels: readonly InvalidationChannel[],
@@ -206,23 +209,23 @@ export function useTasksQueryWithRefresh<T>(
     isLoading: state.isLoading || state.scope !== scope,
     refresh,
   };
-}
+};
 
-export function useTasksQuery<T>(
+export const useTasksQuery = function useTasksQuery<T>(
   fetcher: (rpc: TasksRpc) => Promise<T>,
   channels: readonly InvalidationChannel[],
   deps: readonly unknown[] = [],
   options: TasksQueryOptions<T> = {},
 ): TasksQuery<T> {
   return useTasksQueryWithRefresh(useTasksRefresh(), fetcher, channels, deps, options);
-}
+};
 
 const foldersSnapshot = {
   name: "folders",
   schema: tasksRpcContract.listFolders.output.shape.folders,
 };
 
-export function useFolders() {
+export const useFolders = function useFolders() {
   return useTasksQuery(
     async (rpc) => {
       const result = await rpc.call("listFolders");
@@ -232,7 +235,7 @@ export function useFolders() {
     [],
     { snapshot: foldersSnapshot },
   );
-}
+};
 
 export const useProjects = useSessionProjects;
 
@@ -243,7 +246,7 @@ const sidebarSummarySnapshot = {
   schema: tasksRpcContract.sidebarSummary.output.shape.projects,
 };
 
-export function useSidebarSummary() {
+export const useSidebarSummary = function useSidebarSummary() {
   return useTasksQuery(
     async (rpc) => {
       const result = await rpc.call("sidebarSummary");
@@ -253,9 +256,9 @@ export function useSidebarSummary() {
     [],
     { snapshot: sidebarSummarySnapshot },
   );
-}
+};
 
-export function useMentionItems() {
+export const useMentionItems = function useMentionItems() {
   const rpc = useTasksRpc();
   return useCallback(
     async (query: string): Promise<MentionItem[]> => {
@@ -283,11 +286,11 @@ export function useMentionItems() {
     },
     [rpc],
   );
-}
+};
 
-export function useActiveTasks() {
+export const useActiveTasks = function useActiveTasks() {
   return useTasksQuery(
     (rpc) => Promise.try(() => listAllTasks(rpc, { activeOnly: true })),
     ["tasks:changed", "threads:changed"],
   );
-}
+};
