@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import { parsePatchFiles, processFile } from "@pierre/diffs";
 import type { FileDiffMetadata } from "@pierre/diffs";
@@ -82,7 +82,7 @@ export function useFileContext(snapshot: Snapshot | null) {
     [],
   );
 
-  async function activate() {
+  const activate = useCallback(async () => {
     const source = session.current;
     const captured = snapshot;
     if (
@@ -125,9 +125,9 @@ export function useFileContext(snapshot: Snapshot | null) {
     } catch (error) {
       publish({ error: contextFailure(error), kind: "failed", snapshot: captured });
     }
-  }
+  }, [id, key, rpc, snapshot]);
   return {
-    activate: () => void activate(),
+    activate,
     state: published?.key === key ? published.state : IDLE,
   };
 }
