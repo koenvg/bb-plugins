@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { chromium, expect } from "@playwright/test";
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, Page, Response } from "@playwright/test";
 import {
   CONTEXT_PATCH,
   DELETED_PATH,
@@ -26,11 +26,25 @@ interface Plugin {
   source: string;
   app: {
     hasApp: boolean;
-    bundle: { jsUrl: string; cssUrl: string | null; compatible: boolean } | null;
+    bundle: {
+      compatible: boolean;
+      cssUrl: string | null;
+      hash: string;
+      jsBytes: number;
+      jsUrl: string;
+    } | null;
   };
 }
 interface PluginList {
   plugins: Plugin[];
+}
+
+interface CandidateTarget {
+  bundleSha256: string;
+  receivedSha256?: string;
+  targetId: string;
+  unexpected: string[];
+  variant: "positive" | "unsupported-slot";
 }
 
 const origin = loopbackOrigin(process.env.BB_RENDERER_URL ?? process.env.BB_SERVER_URL ?? "");
@@ -46,12 +60,12 @@ await mkdir(resolve(evidence), { mode: 0o700 });
 const evidenceDir = resolve(evidence);
 const bundle = await readFile(new URL("../../dist/app.js", import.meta.url), "utf8");
 const css = await readFile(new URL("../../dist/app.css", import.meta.url), "utf8");
-const hash = (text: string) => createHash("sha256").update(text).digest("hex");
+const hash = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
 const checks: string[] = [];
-const candidateTargets: { targetId: string; bundleSha256: string }[] = [];
+const candidateTargets: CandidateTarget[] = [];
 const report: Record<string, unknown> = {
   boundaries:
-    "Only the candidate frontend, other plugin frontend enablement, Changes RPC responses, and panel-tab persistence are page-local fixtures. BB supplies React, Pierre, native navigation, and actual workspace reads.",
+    "Candidate selection, Changes RPC responses, panel-tab persistence, Git status, and path-existence queries use page-local fixtures. BB supplies React, Pierre, native navigation, and actual workspace reads.",
   browserExecutable: chromium.executablePath(),
   bundleSha256: hash(bundle),
   candidateTargets,
@@ -90,13 +104,42 @@ assert.equal(
   expectedEnvironment,
   "The thread must use this run's owned environment",
 );
-const threadUrl = `${origin}/projects/${thread.projectId}/threads/${threadId}`;
+const { hostId } = await json<{ hostId: string }>(
+  `/api/v1/environments/${encodeURIComponent(expectedEnvironment)}`,
+);
+const hostPathsExist = `/api/v1/hosts/${encodeURIComponent(hostId)}/paths/exist`;
+const threadPath = `/projects/${thread.projectId}/threads/${threadId}`;
 report.installedBefore = before;
 const tabsPath = `/api/v1/threads/${threadId}/tabs`;
 const savedTabsBefore = await json<unknown>(tabsPath);
 report.savedTabsBefore = savedTabsBefore;
 
-const candidate = async function candidate(browser: Browser, code: string) {
+const candidate = async function candidate(
+  browser: Browser,
+  variant: CandidateTarget["variant"],
+  code: string,
+) {
+  const bundleSha256 = hash(code);
+  const assetPath = `/__bb-renderer/${bundleSha256}`;
+  const jsUrl = `${assetPath}/app.js`;
+  const cssUrl = `${assetPath}/app.css`;
+  const selectCandidate = function selectCandidate(list: PluginList) {
+    const changes = list.plugins.find((item) => item.id === "changes");
+    assert(changes?.app.bundle, "BB's frontend list must include the Changes bundle");
+    changes.app.bundle = {
+      ...changes.app.bundle,
+      cssUrl,
+      hash: bundleSha256.slice(0, 16),
+      jsBytes: Buffer.byteLength(code),
+      jsUrl,
+    };
+    for (const item of list.plugins) {
+      if (item !== changes && item.app) {
+        item.app = { ...item.app, bundle: null, hasApp: false };
+      }
+    }
+    return list;
+  };
   const context = await browser.newContext({
     serviceWorkers: "block",
     viewport: { height: 1100, width: 1800 },
@@ -104,16 +147,27 @@ const candidate = async function candidate(browser: Browser, code: string) {
   const page = await context.newPage();
   const session = await context.newCDPSession(page);
   const { targetInfo } = await session.send("Target.getTargetInfo");
-  candidateTargets.push({ bundleSha256: hash(code), targetId: targetInfo.targetId });
+  const unexpected: string[] = [];
+  const target: CandidateTarget = {
+    bundleSha256,
+    targetId: targetInfo.targetId,
+    unexpected,
+    variant,
+  };
+  candidateTargets.push(target);
   await session.detach();
   const fixture = rendererFixture(
     requireFixtureValue(threadId),
     requireFixtureValue(expectedEnvironment),
   );
-  const unexpected: string[] = [];
   const fileReads: string[] = [];
   page.on("pageerror", (error) => unexpected.push(`Runtime error: ${error.message}`));
-  let loads = 0;
+  const responses: Response[] = [];
+  page.on("response", (response) => {
+    if (response.url() === origin + jsUrl) {
+      responses.push(response);
+    }
+  });
   await page.route("**/*", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -126,23 +180,34 @@ const candidate = async function candidate(browser: Browser, code: string) {
     } else if (url.origin !== origin) {
       unexpected.push(`Cross-origin request: ${request.method()} ${url.origin}${url.pathname}`);
       await route.abort();
-    } else if (url.pathname === "/api/v1/plugins") {
+    } else if (
+      url.pathname === threadPath &&
+      request.isNavigationRequest() &&
+      request.method() === "GET"
+    ) {
+      const response = await route.fetch({ maxRedirects: 0 });
+      const html = await response.text();
+      const body = html.replace(
+        /(<script\b[^>]*\sid="bb-plugin-list"[^>]*>)([\s\S]*?)<\/script>/u,
+        (_, tag: string, data: string) => {
+          const list = selectCandidate(JSON.parse(data) as PluginList);
+          return `${tag}${JSON.stringify(list).replaceAll("<", "\\u003c")}</script>`;
+        },
+      );
+      await route.fulfill({ body, response });
+    } else if (url.pathname === "/api/v1/plugins" && request.method() === "GET") {
       const list = await json<PluginList>("/api/v1/plugins");
-      for (const item of list.plugins) {
-        if (item.id === "changes") {
-          assert(item.app.bundle);
-          item.app.bundle.jsUrl = "/__bbp215/candidate.js";
-          item.app.bundle.cssUrl = "/__bbp215/candidate.css";
-        } else if (item.app) {
-          item.app = { ...item.app, bundle: null, hasApp: false };
-        }
-      }
-      await route.fulfill({ json: list });
-    } else if (url.pathname === "/__bbp215/candidate.js") {
-      loads += 1;
+      await route.fulfill({ json: selectCandidate(list) });
+    } else if (url.pathname === jsUrl && url.search === "" && request.method() === "GET") {
       await route.fulfill({ body: code, contentType: "text/javascript" });
-    } else if (url.pathname === "/__bbp215/candidate.css") {
+    } else if (url.pathname === cssUrl && request.method() === "GET") {
       await route.fulfill({ body: css, contentType: "text/css" });
+    } else if (
+      url.pathname.startsWith("/api/v1/plugin-app-assets/") ||
+      url.pathname.startsWith("/__bb-renderer/")
+    ) {
+      unexpected.push(`Unexpected plugin asset: ${request.method()} ${url.pathname}`);
+      await route.abort();
     } else if (url.pathname.startsWith("/api/v1/plugins/changes/rpc/")) {
       try {
         const result = await fixture.rpc(
@@ -161,6 +226,13 @@ const candidate = async function candidate(browser: Browser, code: string) {
           request.method() === "PUT" ? request.postDataJSON() : undefined,
         ),
       });
+    } else if (request.method() === "POST" && url.pathname === hostPathsExist) {
+      await route.fulfill({ json: { existence: {} } });
+    } else if (
+      request.method() === "POST" &&
+      url.pathname === "/api/v1/plugins/bb--git/rpc/status"
+    ) {
+      await route.fulfill({ json: { ok: true, result: {} } });
     } else if (!["GET", "HEAD"].includes(request.method())) {
       unexpected.push(`${request.method()} ${url.pathname}`);
       await route.abort();
@@ -172,13 +244,23 @@ const candidate = async function candidate(browser: Browser, code: string) {
       await route.continue();
     }
   });
-  await page.goto(threadUrl);
+  await page.goto(origin + threadPath);
   await page.getByRole("button", { name: /^Show right panel/ }).click();
   await page.getByRole("button", { name: /^Open new tab/ }).click();
   await page.getByRole("button", { exact: true, name: "Changes" }).click();
   const section = page.getByRole("region", { exact: true, name: WORKSPACE_PATH });
   await expect(section.locator("diffs-container")).toBeVisible();
-  assert.equal(loads, 1, "This page must load exactly the current checkout's candidate bundle");
+  assert.equal(responses.length, 1, `${variant} page must receive exactly one candidate bundle`);
+  const response = requireFixtureValue(responses[0]);
+  assert.equal(response.status(), 200);
+  assert.equal(response.frame(), page.mainFrame());
+  target.receivedSha256 = hash(await response.body());
+  assert.equal(
+    target.receivedSha256,
+    bundleSha256,
+    `${variant} page received the wrong bundle bytes`,
+  );
+  checks.push(`${variant} page received one candidate bundle with the expected SHA-256.`);
   return { context, fileReads, fixture, page, section, unexpected };
 };
 
@@ -197,8 +279,8 @@ try {
   const { processInfo } = await session.send("SystemInfo.getProcessInfo");
   report.browserPid = processInfo.find((process) => process.type === "browser")?.id;
   await session.detach();
-  const good = await candidate(browser, bundle);
-  const bad = await candidate(browser, unsupportedSlotBundle(bundle));
+  const good = await candidate(browser, "positive", bundle);
+  const bad = await candidate(browser, "unsupported-slot", unsupportedSlotBundle(bundle));
   try {
     const open = await filenameControl(good.page, WORKSPACE_PATH);
     await expect(
@@ -324,7 +406,9 @@ try {
     );
     await good.page.getByRole("button", { exact: true, name: "Changes" }).click();
     const contextSection = good.page.getByRole("region", { exact: true, name: CONTEXT_PATH });
-    await contextSection.getByText("new value", { exact: true }).first().scrollIntoViewIfNeeded();
+    const changedLine = contextSection.getByText("new value", { exact: true }).first();
+    await contextSection.scrollIntoViewIfNeeded();
+    await expect(changedLine).toBeVisible();
     await expect(
       contextSection
         .getByRole("button", { exact: true, name: "Expand unchanged lines above" })
@@ -344,7 +428,8 @@ try {
     for (const view of ["Unified view", "Split view"] as const) {
       await good.page.getByRole("button", { exact: true, name: view }).click();
       await good.page.getByRole("button", { exact: true, name: "Refresh" }).click();
-      await contextSection.getByText("new value", { exact: true }).first().scrollIntoViewIfNeeded();
+      await contextSection.scrollIntoViewIfNeeded();
+      await expect(changedLine).toBeVisible();
       await expect(contextSection.getByText("unchanged line 1", { exact: true })).toHaveCount(0);
       const above = contextSection
         .getByRole("button", { exact: true, name: "Expand unchanged lines above" })
@@ -380,7 +465,7 @@ try {
         "Revealed context is read-only. Comment on a line in the original diff.",
       );
       await expect(contextSection.getByRole("textbox", { name: "Comment" })).toHaveCount(0);
-      await contextSection.getByText("new value", { exact: true }).first().scrollIntoViewIfNeeded();
+      await changedLine.scrollIntoViewIfNeeded();
       await good.page.screenshot({
         path: resolve(evidenceDir, `${view === "Unified view" ? "unified" : "split"}-context.png`),
       });
@@ -396,7 +481,8 @@ try {
       });
       await expect(expandLoaded).toBeFocused();
       await good.page.keyboard.press("Enter");
-      await contextSection.getByText("new value", { exact: true }).first().scrollIntoViewIfNeeded();
+      await contextSection.scrollIntoViewIfNeeded();
+      await expect(changedLine).toBeVisible();
       await expect(above).toBeVisible();
       const viewedLoaded = contextSection.getByRole("checkbox", {
         exact: true,
@@ -408,17 +494,17 @@ try {
       await expect(viewedLoaded).toBeFocused();
       await good.page.keyboard.press("Space");
       await expect(viewedLoaded).not.toBeChecked();
+      await expect(above).toBeVisible();
       await expect(existingComment).toBeVisible();
       checks.push(
         `${view} loads context after refresh without a setup click. Native above/below controls expand hidden lines using keyboard and pointer. Revealed lines refuse comments with visible feedback. Loaded-context Collapse and Viewed controls retain keyboard focus.`,
       );
     }
     const refresh = good.page.getByRole("button", { exact: true, name: "Refresh" });
-    const changedLine = contextSection.getByText("new value", { exact: true }).first();
     const retry = contextSection.getByRole("button", { exact: true, name: "Retry context" });
     good.fixture.failNextContext("read");
     await refresh.click();
-    await changedLine.scrollIntoViewIfNeeded();
+    await contextSection.scrollIntoViewIfNeeded();
     await expect(retry).toBeEnabled();
     await expect(contextSection.getByRole("status")).toHaveText("Could not load context. Retry.");
     await expect(changedLine).toBeVisible();
@@ -443,12 +529,12 @@ try {
       ).length;
     const previousCalls = contextCalls();
     await refresh.click();
-    await changedLine.scrollIntoViewIfNeeded();
+    await contextSection.scrollIntoViewIfNeeded();
     await expect.poll(contextCalls).toBe(previousCalls + 1);
     await expect(contextSection.getByRole("status")).toHaveText("Loading context…");
     good.fixture.failNextContext("stale");
     await refresh.click();
-    await changedLine.scrollIntoViewIfNeeded();
+    await contextSection.scrollIntoViewIfNeeded();
     await expect(contextSection.getByRole("status")).toHaveText(
       "Context does not match this diff. Refresh changes.",
     );
