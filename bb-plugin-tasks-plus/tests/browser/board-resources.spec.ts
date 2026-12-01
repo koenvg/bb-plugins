@@ -20,7 +20,7 @@ declare global {
 
 const setup = async function setup(page: Page) {
   const requests: RequestRecord[] = [];
-  const state = { failMove: false, moveGate: null as Promise<void> | null };
+  const state = { completedMoves: 0, failMove: false, moveGate: null as Promise<void> | null };
   const tasks = [
     makeTask({ id: "task-1", labelIds: ["label-1"], projectId: "project-1", title: "First card" }),
     makeTask({
@@ -148,6 +148,7 @@ const setup = async function setup(page: Page) {
           }),
         input.taskId,
       );
+      state.completedMoves += 1;
     }
   });
   await page.goto("/tests/board-resources.html");
@@ -415,12 +416,16 @@ for (const scenario of ["tracker switch", "reparent"] as const) {
       done.getByRole("button", { name: `Open ${replacementKey}: ${replacementName}` }),
     ).toBeVisible();
     await expect
-      .poll(() =>
-        fixture.requests
+      .poll(() => ({
+        completedMoves: fixture.state.completedMoves,
+        requestedTaskIds: fixture.requests
           .filter(({ method }) => method === "boardMove")
           .map(({ input }) => input.taskId),
-      )
-      .toEqual([scenario === "tracker switch" ? "task-b" : "task-2"]);
+      }))
+      .toEqual({
+        completedMoves: 1,
+        requestedTaskIds: [scenario === "tracker switch" ? "task-b" : "task-2"],
+      });
   });
 }
 
