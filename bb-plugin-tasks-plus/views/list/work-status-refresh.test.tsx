@@ -14,6 +14,7 @@ import { ListView } from "./index.js";
 import { registerLifecycle } from "../../lifecycle/index.js";
 
 import { ThreadSummary } from "./thread-summary.js";
+import { NoopResizeObserver } from "../../test-fixtures/resize-observer.js";
 
 const disposers: (() => Promise<void>)[] = [];
 window.matchMedia ??= (query: string) => ({
@@ -26,11 +27,7 @@ window.matchMedia ??= (query: string) => ({
   removeEventListener() {},
   removeListener() {},
 });
-window.ResizeObserver ??= class {
-  observe = vi.fn();
-  unobserve = vi.fn();
-  disconnect = vi.fn();
-};
+window.ResizeObserver ??= NoopResizeObserver;
 const List = (props: ComponentProps<typeof ListView>) => {
   return (
     <TasksRefreshProvider>

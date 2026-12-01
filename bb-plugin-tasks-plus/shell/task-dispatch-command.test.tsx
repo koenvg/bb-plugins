@@ -8,6 +8,7 @@ import type { PluginCommandContext } from "@get-bb/plugin-sdk/app";
 import type { Preset } from "../shared/contract.js";
 import { makeTask, rpcInput } from "../test-fixtures.js";
 import { TASKS_COMMANDS } from "./commands.js";
+import { NoopResizeObserver } from "../test-fixtures/resize-observer.js";
 
 const app = await loadPluginApp(() => import("../app"));
 const Panel = (app.navPanels[0] ?? missingValue("Expected app.navPanels[0]")).component;
@@ -124,14 +125,7 @@ const choose = async function choose(slot: ReturnType<typeof fixture>["slot"], n
 beforeEach(() => {
   shown = "inline";
   window.localStorage.clear();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe = vi.fn();
-      unobserve = vi.fn();
-      disconnect = vi.fn();
-    },
-  );
+  vi.stubGlobal("ResizeObserver", NoopResizeObserver);
   vi.spyOn(window, "matchMedia").mockImplementation((media) => ({
     addEventListener() {},
     addListener() {},

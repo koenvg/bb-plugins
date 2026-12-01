@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { makeTask, rpcInput } from "../test-fixtures.js";
+import { NoopResizeObserver } from "../test-fixtures/resize-observer.js";
 
 const app = await loadPluginApp(() => import("../app"));
 export const panel = app.navPanels[0] ?? missingValue("Missing fixture value");
@@ -59,14 +60,7 @@ export const registerWorkspaceTestLifecycle = function registerWorkspaceTestLife
     ) {
       return this.tagName === "MAIN" ? panelSize.width : 0;
     });
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        observe = vi.fn();
-        unobserve = vi.fn();
-        disconnect = vi.fn();
-      },
-    );
+    vi.stubGlobal("ResizeObserver", NoopResizeObserver);
   });
   afterEach(() => {
     cleanup();

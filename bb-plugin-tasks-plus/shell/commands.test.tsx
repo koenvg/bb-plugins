@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { experimental_makePanelController } from "@get-bb/plugin-sdk/testing";
 import type { PluginCommandContext } from "@get-bb/plugin-sdk/app";
+import { NoopResizeObserver } from "../test-fixtures/resize-observer.js";
 
 if (!window.matchMedia) {
   window.matchMedia = (query: string) => ({
@@ -24,14 +25,7 @@ const { TASKS_COMMANDS } = await import("./commands.js");
 
 beforeEach(() => {
   window.localStorage.clear();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe = vi.fn();
-      unobserve = vi.fn();
-      disconnect = vi.fn();
-    },
-  );
+  vi.stubGlobal("ResizeObserver", NoopResizeObserver);
 });
 afterEach(() => {
   cleanup();
