@@ -7,6 +7,7 @@ import {
   calendarReportSchema,
   calendarQuerySchema,
   calendarUnavailable,
+  sameCalendarQuery,
 } from "../history/calendar/calendar-contract.js";
 import type { CalendarQuery, CalendarReport } from "../history/calendar/calendar-contract.js";
 import {
@@ -423,9 +424,7 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
         if (!admit()) {
           report = calendarUnavailable("selection-changed");
         } else if (report.state !== "unavailable") {
-          if (
-            JSON.stringify(report.query) !== JSON.stringify(calendarQuerySchema.parse(input.query))
-          ) {
+          if (!sameCalendarQuery(report.query, calendarQuerySchema.parse(input.query))) {
             report = calendarUnavailable("unsupported");
           } else {
             await cache.save(machine.id, report, admit).catch(() => {

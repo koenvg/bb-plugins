@@ -2,7 +2,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "../../plugin/server.js";
 import type { HistoryRequest } from "../history-contract.js";
-import { calendarReportSchema, calendarUnavailable } from "./calendar-contract.js";
+import {
+  calendarReportSchema,
+  calendarUnavailable,
+  sameCalendarQuery,
+} from "./calendar-contract.js";
 import type { CalendarQuery, CalendarReport } from "./calendar-contract.js";
 import { latestStart, shiftDate, validTimezone } from "./calendar-time.js";
 import { dateTick } from "./calendar-chart-data.js";
@@ -65,11 +69,11 @@ export const CalendarReportPanel = ({
     () =>
       timezone && start
         ? {
+            group: "workspace",
+            includeUncertain: true,
+            scope: { kind: "host" },
             startDate: start,
             timezone,
-            group: "workspace",
-            scope: { kind: "host" },
-            includeUncertain: true,
           }
         : null,
     [timezone, start],
@@ -107,7 +111,7 @@ export const CalendarReportPanel = ({
       const parsed = calendarReportSchema.safeParse(value);
       const view =
         parsed.success &&
-        (parsed.data.state === "unavailable" || JSON.stringify(parsed.data.query) === queryKey)
+        (parsed.data.state === "unavailable" || sameCalendarQuery(parsed.data.query, query))
           ? parsed.data
           : calendarUnavailable("unsupported");
       setObservation((old) =>
@@ -122,7 +126,7 @@ export const CalendarReportPanel = ({
       .then(accept)
       .catch(() => accept(calendarUnavailable("unsupported")));
     return () => controller.abort();
-  }, [selectionPending, hostId, generation, query, queryKey, requestKey, key, attempt]);
+  }, [selectionPending, hostId, generation, query, requestKey, key, attempt]);
   const current = !selectionPending && observation?.key === key ? observation : null;
   const view = current?.view.state !== "unavailable" ? current?.view : null;
   const loading =
