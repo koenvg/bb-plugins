@@ -23,6 +23,7 @@ import {
   calendarQuerySchema,
   calendarReportSchema,
   calendarUnavailable,
+  sameCalendarQuery,
 } from "../history/calendar/calendar-contract.js";
 import {
   preparationRequestSchema,
@@ -249,7 +250,6 @@ export default function plugin(bb: BbPluginApi) {
       }),
     calendarReport: (input) => {
       const query = structuredClone(input.query);
-      const key = JSON.stringify(query);
       return session.request(input, {
         schema: calendarReportSchema,
         unavailable: calendarUnavailable,
@@ -258,7 +258,7 @@ export default function plugin(bb: BbPluginApi) {
             hostId: input.hostId,
             signal,
           });
-          return result.state === "unavailable" || JSON.stringify(result.query) === key
+          return result.state === "unavailable" || sameCalendarQuery(result.query, query)
             ? result
             : calendarUnavailable("unsupported");
         },

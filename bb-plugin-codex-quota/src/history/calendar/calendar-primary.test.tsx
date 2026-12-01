@@ -41,6 +41,31 @@ it("puts the remaining allowance before the chart", () => {
   ).toBeTruthy();
   expect(screen.getByRole("heading", { name: "31% remaining" }).className).toContain("text-3xl");
 });
+it.each([true, false])(
+  "accepts a reordered report only when the options match (includeUncertain=%s)",
+  async (includeUncertain) => {
+    render(
+      <CalendarReportPanel
+        selection={{ hostId: "host_a", generation: 1 }}
+        now={now}
+        read={async ({ query }) =>
+          calendarSnapshot({
+            startDate: query.startDate,
+            timezone: query.timezone,
+            group: query.group,
+            scope: query.scope,
+            includeUncertain,
+          })
+        }
+      />,
+    );
+    if (includeUncertain) {
+      await screen.findByRole("group", { name: "Daily recorded values" });
+    } else {
+      await screen.findByText("The calendar report is unavailable in this host/plugin version.");
+    }
+  },
+);
 it("removes secondary reports and instruction text from the primary view", async () => {
   render(
     <CalendarReportPanel

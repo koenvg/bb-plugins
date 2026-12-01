@@ -22,7 +22,7 @@ const path = z
   // oxlint-disable-next-line no-control-regex -- Reject control characters in untrusted input.
   .regex(/^\/[^\u0000-\u001f\u007f]*$/u);
 const thread = z.string().regex(/^thr_[A-Za-z0-9_-]{1,124}$/);
-// Query identity is serialized by the panel and host. Keep its existing field order.
+// Keep parsed field order for existing machine-summary-v1 cache digests.
 export const calendarQuerySchema = z
   .object({
     startDate: z.string().refine(validDate),
@@ -44,6 +44,30 @@ export const calendarQuerySchema = z
   .refine((q) => q.scope.kind === "host" || q.scope.kind === q.group)
   .refine((q) => !q.includeUncertain || (q.group === "workspace" && !q.comparison));
 export type CalendarQuery = z.infer<typeof calendarQuerySchema>;
+
+export const sameCalendarQuery = function sameCalendarQuery(
+  a: CalendarQuery,
+  b: CalendarQuery,
+): boolean {
+  if (
+    a.startDate !== b.startDate ||
+    a.timezone !== b.timezone ||
+    a.group !== b.group ||
+    a.comparison !== b.comparison ||
+    a.includeUncertain !== b.includeUncertain
+  ) {
+    return false;
+  }
+  switch (a.scope.kind) {
+    case "host":
+      return b.scope.kind === "host";
+    case "workspace":
+      return b.scope.kind === "workspace" && a.scope.workspace === b.scope.workspace;
+    case "thread":
+      return b.scope.kind === "thread" && a.scope.threadId === b.scope.threadId;
+  }
+};
+
 export const calendarCoverageSchema = z
   .object({
     backlog: z.boolean(),
@@ -277,7 +301,7 @@ export const calendarReportSchema = z
       if (comparison) {
         const expected = { ...value.query, startDate: shiftDate(value.query.startDate, -30) };
         if (
-          JSON.stringify(comparison.query) !== JSON.stringify(expected) ||
+          !sameCalendarQuery(comparison.query, expected) ||
           comparison.observedAt !== value.observedAt
         ) {
           ctx.addIssue({ code: "custom", message: "Calendar prior identity mismatch" });
