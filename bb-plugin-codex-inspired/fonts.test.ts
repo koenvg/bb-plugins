@@ -4,12 +4,12 @@ import { assert, describe, expect, it } from "vitest";
 
 const css = readFileSync(new URL("./themes/codex-inspired.css", import.meta.url), "utf8");
 
-function declaration(selector: string): string {
+const declaration = function declaration(selector: string): string {
   const normalized = css.replace(/\s+/g, " ").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")");
   const start = normalized.indexOf(selector.replace(/\s+/g, " "));
   expect(start, selector).toBeGreaterThanOrEqual(0);
   return normalized.slice(start, normalized.indexOf("}", start) + 1);
-}
+};
 
 describe("Libron reading typography", () => {
   it("embeds the original regular and bold web faces without runtime downloads", () => {

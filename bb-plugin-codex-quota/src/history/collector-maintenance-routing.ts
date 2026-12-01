@@ -18,9 +18,9 @@ interface Dependencies {
   repair: (hostId: string, signal: AbortSignal) => Promise<unknown>;
   mutate: <T>(hostId: string, work: () => Promise<T>) => Promise<T>;
 }
-export function createCollectorMaintenance(deps: Dependencies) {
+export const createCollectorMaintenance = function createCollectorMaintenance(deps: Dependencies) {
   const lifetime = new AbortController();
-  async function eligibility(hostId: string) {
+  const eligibility = async function eligibility(hostId: string) {
     try {
       const host = await deps.get(hostId);
       if (
@@ -35,7 +35,7 @@ export function createCollectorMaintenance(deps: Dependencies) {
     } catch {
       return "host-unapproved" as const;
     }
-  }
+  };
   return {
     dispose: () => lifetime.abort(),
     async run(request: MaintenanceRequest, cancellation?: AbortSignal): Promise<MaintenanceResult> {
@@ -120,4 +120,4 @@ export function createCollectorMaintenance(deps: Dependencies) {
       });
     },
   };
-}
+};

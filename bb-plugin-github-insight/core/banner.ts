@@ -8,7 +8,7 @@ const CHECK_COUNT_CODES: ReadonlySet<Blocker["code"]> = new Set([
   "checks_running",
 ]);
 
-export function bannerParts(insight: PrInsight): string[] {
+export const bannerParts = function bannerParts(insight: PrInsight): string[] {
   const { pr, blockers, reviewers } = insight;
   if (pr.state === "merged" || pr.state === "closed" || blockers.length === 0) {
     return [];
@@ -29,4 +29,4 @@ export function bannerParts(insight: PrInsight): string[] {
     pendingReviews > 0 ? `${countOf(pendingReviews, "review")} pending` : undefined,
     topOther?.text,
   ].filter((part): part is string => part !== undefined);
-}
+};

@@ -18,13 +18,13 @@ const fields = [
   "totalTokens",
   "capturedCost",
 ] as const;
-function scalarValues(payload: string) {
+const scalarValues = function scalarValues(payload: string) {
   const input = JSON.parse(payload) as Record<string, unknown>;
   const values = Object.fromEntries(fields.map((key) => [key, input[key]]));
   values.occurredAt = new Date(values.occurredAt as string).toISOString();
   return values;
-}
-function proofs(payload: string) {
+};
+const proofs = function proofs(payload: string) {
   const values = scalarValues(payload);
   const { version, ...rest } = values;
   return {
@@ -35,11 +35,11 @@ function proofs(payload: string) {
     o: hash(JSON.stringify({ version, provenance: "observed", ...rest })),
     i: hash(JSON.stringify({ version, provenance: "imported", ...rest })),
   };
-}
-export function usageEvidence(payload: string) {
+};
+export const usageEvidence = function usageEvidence(payload: string) {
   return JSON.stringify(proofs(payload));
-}
-function evidenceHashes(value: string): string[] {
+};
+const evidenceHashes = function evidenceHashes(value: string): string[] {
   if (!value.startsWith("{")) {
     return [value];
   }
@@ -53,15 +53,15 @@ function evidenceHashes(value: string): string[] {
     throw new Error("History evidence unavailable");
   }
   return hashes;
-}
-export function sameUsageEvidence(left: string, right: string) {
+};
+export const sameUsageEvidence = function sameUsageEvidence(left: string, right: string) {
   const known = new Set(evidenceHashes(left));
   return evidenceHashes(right).some((value) => known.has(value));
-}
-export function usageDigest(payload: string) {
+};
+export const usageDigest = function usageDigest(payload: string) {
   return hash(JSON.stringify({ eventId: JSON.parse(payload).eventId, d: proofs(payload).d }));
-}
-export function sameCompactUsage(row: CompactRow, payload: string) {
+};
+export const sameCompactUsage = function sameCompactUsage(row: CompactRow, payload: string) {
   if (row.digest === usageDigest(payload)) {
     return true;
   }
@@ -74,4 +74,4 @@ export function sameCompactUsage(row: CompactRow, payload: string) {
     provenance: row.provenance,
   });
   return row.digest === hash(JSON.stringify(legacy));
-}
+};

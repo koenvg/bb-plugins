@@ -30,7 +30,7 @@ const query: CalendarQuery = {
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
-async function fixture(clock = now) {
+const fixture = async function fixture(clock = now) {
   const root = await mkdtemp(join(tmpdir(), "bbp21-money-"));
   roots.push(root);
   const dataDir = join(root, "data");
@@ -58,8 +58,8 @@ async function fixture(clock = now) {
     harness,
     read: (input = query) => harness.experimental_call("calendarReport", input),
   };
-}
-function put(
+};
+const put = function put(
   db: HistoryDatabase,
   n: number,
   workspace: string,
@@ -88,7 +88,7 @@ function put(
     ...details,
   });
   projectCompactRecord(db, record);
-}
+};
 it("reports captured dollars by model independently of token ranking and missing prices", async () => {
   const f = await fixture();
   put(f.db, 1, "/a", 4, undefined, { model: "A" });

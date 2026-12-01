@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const scriptDir = fileURLToPath(new URL(".", import.meta.url));
 
-async function runCheck(body) {
+const runCheck = async function runCheck(body) {
   const temp = mkdtempSync(join(tmpdir(), "bundle-fixture-test-"));
   try {
     const sentinel = join(temp, "keep.txt");
@@ -31,7 +31,7 @@ async function runCheck(body) {
   } finally {
     rmSync(temp, { force: true, recursive: true });
   }
-}
+};
 
 test("natural exit drains late owned writes before exact fixture deletion", async () => {
   const result = await runCheck(`

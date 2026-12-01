@@ -32,7 +32,9 @@ export interface AutoMergeActionInput {
   allowedMethods: Readonly<Record<MergeMethod, boolean>>;
 }
 
-export function buildAutoMergeAction(input: AutoMergeActionInput): AutoMergeAction {
+export const buildAutoMergeAction = function buildAutoMergeAction(
+  input: AutoMergeActionInput,
+): AutoMergeAction {
   const live = input.prState === "open" || input.prState === "draft";
   if (live && input.autoMergeMethod !== null) {
     return { kind: "disable", method: input.autoMergeMethod };
@@ -53,4 +55,4 @@ export function buildAutoMergeAction(input: AutoMergeActionInput): AutoMergeActi
     return { kind: "none" };
   }
   return { kind: "enable", method: input.defaultMethod };
-}
+};

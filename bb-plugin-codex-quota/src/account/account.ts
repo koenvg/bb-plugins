@@ -19,8 +19,14 @@ const unavailable = (reason: QuotaReason): QuotaView => ({
   state: "unavailable",
 });
 
+const empty = (reason: QuotaReason) => ({
+  activity: emptyActivity(reason),
+  proof: null,
+  quota: unavailable(reason),
+});
+
 /** Own account checks, independent feed caches, and their complete lifetime. */
-export function createAccount(deps: AccountDependencies) {
+export const createAccount = function createAccount(deps: AccountDependencies) {
   const quota = new QuotaCache(deps.now);
   const activity = new ActivityCache(deps.now);
   const lifecycle = new AbortController();
@@ -74,11 +80,6 @@ export function createAccount(deps: AccountDependencies) {
     ) {
       const signal = readSignal(request);
       const auth = await authenticate(signal);
-      const empty = (reason: QuotaReason) => ({
-        activity: emptyActivity(reason),
-        proof: null,
-        quota: unavailable(reason),
-      });
       if (!auth || auth.status !== "ok") {
         quota.invalidate();
         activity.invalidate();
@@ -136,4 +137,4 @@ export function createAccount(deps: AccountDependencies) {
       );
     },
   };
-}
+};

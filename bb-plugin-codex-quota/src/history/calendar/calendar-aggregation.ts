@@ -10,7 +10,7 @@ import { safeCapturedSum, eligiblePrice } from "./calendar-money.js";
 import { capturedSubtotal, dayModelCostsSchema } from "./calendar-model-costs.js";
 import type { DayModelCosts } from "./calendar-model-costs.js";
 
-export function scopeFilter(query: {
+export const scopeFilter = function scopeFilter(query: {
   workspace?: string;
   verifiedThread?: string;
   group?: "workspace" | "thread";
@@ -29,14 +29,14 @@ export function scopeFilter(query: {
     clauses.push("c.verified_thread IS NOT NULL");
   }
   return { sql: clauses.length ? clauses.join(" AND ") : "1=1", values };
-}
-export function queryScope(query: CalendarQuery) {
+};
+export const queryScope = function queryScope(query: CalendarQuery) {
   return query.scope.kind === "workspace"
     ? { workspace: query.scope.workspace }
     : query.scope.kind === "thread"
       ? { verifiedThread: query.scope.threadId }
       : {};
-}
+};
 export interface CalendarAggregate {
   date: string;
   models: DayModels;
@@ -55,7 +55,7 @@ export interface CalendarAggregate {
   cacheWrite: number;
 }
 /** Fixed number of indexed SQL aggregate queries. No event array or accepted-record cap. */
-export function aggregateDays(
+export const aggregateDays = function aggregateDays(
   db: HistoryDatabase,
   query: {
     start: string;
@@ -182,4 +182,4 @@ export function aggregateDays(
       totalTokens: row.totalTokens,
     };
   });
-}
+};

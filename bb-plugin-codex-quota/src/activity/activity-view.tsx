@@ -14,7 +14,7 @@ const metrics = [
   ["currentStreakDays", "Current streak, days"],
   ["longestStreakDays", "Longest streak, days"],
 ] as const;
-function diagnostic(view: ActivityView): string {
+const diagnostic = function diagnostic(view: ActivityView): string {
   if (view.reason === "no-selection") {
     return "Select a host to view account activity.";
   }
@@ -29,7 +29,7 @@ function diagnostic(view: ActivityView): string {
     return "Pi Codex sign-in required or unavailable on this host.";
   }
   return `Account activity ${view.state}. Status: ${view.reason}.`;
-}
+};
 export const ActivityPanel = ({
   view,
   now,
@@ -230,7 +230,7 @@ export const AccountActivity = ({
             view={emptyActivity("selection-changed")}
             now={0}
             selectionPending
-            onRefresh={() => {}}
+            onRefresh={() => undefined}
           />
         ) : (
           <ActivityBody

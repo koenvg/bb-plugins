@@ -3,14 +3,14 @@ import { accessibleFacts, tooltipDefinitions, verifyTooltip } from "./proof.js";
 import type { AxNode, Metric } from "./proof.js";
 import { requireFixtureValue } from "../../src/require-fixture-value.test-support.js";
 
-function table(metric: Metric = "cost") {
-  const node = (nodeId: string, role: string, name = "", childIds: string[] = []): AxNode => ({
-    childIds,
-    ignored: false,
-    name: { value: name },
-    nodeId,
-    role: { value: role },
-  });
+const node = (nodeId: string, role: string, name = "", childIds: string[] = []): AxNode => ({
+  childIds,
+  ignored: false,
+  name: { value: name },
+  nodeId,
+  role: { value: role },
+});
+const table = function table(metric: Metric = "cost") {
   const rows = Array.from({ length: 30 }, (_, index) => {
     const date = `2026-09-${String(index + 1).padStart(2, "0")}`;
     return metric === "cost"
@@ -93,7 +93,7 @@ function table(metric: Metric = "cost") {
     );
   });
   return { nodes, rows };
-}
+};
 for (const metric of ["tokens", "cost"] as const) {
   test(`${metric} AX own descendants exact facts`, () => {
     const { rows, nodes } = table(metric);

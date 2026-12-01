@@ -15,100 +15,112 @@ afterEach(() => {
 const asset = (n: number) =>
   `https://github.com/user-attachments/assets/${String(n).padStart(8, "0")}-0000-4000-8000-000000000000`;
 
+const commentDraftsOf = async function commentDraftsOf(harness: Awaited<ReturnType<typeof setup>>) {
+  const result = (await harness.behavior.callRpc("getReview", {
+    fresh: true,
+    threadId: "thr_1",
+  })) as ReviewResult;
+  if (result.kind !== "ok") {
+    throw new Error(`expected ok, got ${result.kind}`);
+  }
+  return result.commentDrafts;
+};
+
+const draftsOf = async function draftsOf(
+  harness: Pick<Awaited<ReturnType<typeof setup>>, "behavior">,
+) {
+  const result = (await harness.behavior.callRpc("getReview", {
+    fresh: true,
+    threadId: "thr_1",
+  })) as ReviewResult;
+  if (result.kind !== "ok") {
+    throw new Error(`expected ok, got ${result.kind}`);
+  }
+  return result.drafts;
+};
+
+const reviewHost = function reviewHost(
+  options: {
+    threads?: () => unknown;
+    file?: unknown;
+    headOid?: () => string;
+    state?: "OPEN" | "CLOSED" | "MERGED";
+    upload?: (request: UploadImageRequest) => UploadImageResult;
+  } = {},
+) {
+  let uploads = 0;
+  return ({ method, input }: HostCall) => {
+    if (method === "uploadImage") {
+      return (
+        options.upload?.(input as UploadImageRequest) ?? { ok: true, url: asset((uploads += 1)) }
+      );
+    }
+    if (method === "renderMarkdown") {
+      return { html: "", ok: true };
+    }
+    if (method === "fetchPrFiles") {
+      return ok(prFiles[0]);
+    }
+    if (method === "fetchReviewThreads") {
+      return ok(options.threads?.() ?? reviewThreads);
+    }
+    if (method === "fetchPrHead") {
+      return ok(prHeadResponse({ oid: options.headOid?.(), state: options.state }));
+    }
+    if (method === "readTextFile") {
+      return options.file ?? { ok: true, text: "From file" };
+    }
+    throw new Error(`unexpected host call ${method}`);
+  };
+};
+
+const threadsWithResolved = function threadsWithResolved(threadId: string) {
+  const pullRequest = reviewThreads.data.repository.pullRequest;
+  return {
+    data: {
+      repository: {
+        pullRequest: {
+          ...pullRequest,
+          reviewThreads: {
+            ...pullRequest.reviewThreads,
+            nodes: pullRequest.reviewThreads.nodes.map((node) =>
+              node.id === threadId ? { ...node, isResolved: true } : node,
+            ),
+          },
+        },
+      },
+    },
+  };
+};
+
+const callsTo = function callsTo(harness: Awaited<ReturnType<typeof setup>>, method: string) {
+  return harness.experimental_hostRpcCalls
+    .filter((call) => call.method === method)
+    .map(({ input }) => input);
+};
+
+const summaryOf = async function summaryOf(harness: Awaited<ReturnType<typeof setup>>) {
+  const result = (await harness.behavior.callRpc("getReview", {
+    threadId: "thr_1",
+  })) as ReviewResult;
+  if (result.kind !== "ok") {
+    throw new Error(`expected ok, got ${result.kind}`);
+  }
+  return result.summaryDraft;
+};
+
+const setupWithPr = function setupWithPr(host = reviewHost()) {
+  return setup({
+    host,
+    pullRequests: { env_1: linkedPr(25259) },
+    threads: [{ environmentId: "env_1", id: "thr_1" }],
+  });
+};
+
 describe("review CLI", () => {
   const OPEN = "PRRT_kwDOHI7l-86jxula";
   const RESOLVED = "PRRT_kwDOHI7l-86jvKxS";
   const READ_METHODS = ["fetchPrFiles", "fetchPrHead", "fetchReviewThreads", "readTextFile"];
-
-  function callsTo(harness: Awaited<ReturnType<typeof setup>>, method: string) {
-    return harness.experimental_hostRpcCalls
-      .filter((call) => call.method === method)
-      .map(({ input }) => input);
-  }
-
-  function threadsWithResolved(threadId: string) {
-    const pullRequest = reviewThreads.data.repository.pullRequest;
-    return {
-      data: {
-        repository: {
-          pullRequest: {
-            ...pullRequest,
-            reviewThreads: {
-              ...pullRequest.reviewThreads,
-              nodes: pullRequest.reviewThreads.nodes.map((node) =>
-                node.id === threadId ? { ...node, isResolved: true } : node,
-              ),
-            },
-          },
-        },
-      },
-    };
-  }
-
-  function reviewHost(
-    options: {
-      threads?: () => unknown;
-      file?: unknown;
-      headOid?: () => string;
-      state?: "OPEN" | "CLOSED" | "MERGED";
-      upload?: (request: UploadImageRequest) => UploadImageResult;
-    } = {},
-  ) {
-    let uploads = 0;
-    return ({ method, input }: HostCall) => {
-      if (method === "uploadImage") {
-        return (
-          options.upload?.(input as UploadImageRequest) ?? { ok: true, url: asset((uploads += 1)) }
-        );
-      }
-      if (method === "renderMarkdown") {
-        return { html: "", ok: true };
-      }
-      if (method === "fetchPrFiles") {
-        return ok(prFiles[0]);
-      }
-      if (method === "fetchReviewThreads") {
-        return ok(options.threads?.() ?? reviewThreads);
-      }
-      if (method === "fetchPrHead") {
-        return ok(prHeadResponse({ oid: options.headOid?.(), state: options.state }));
-      }
-      if (method === "readTextFile") {
-        return options.file ?? { ok: true, text: "From file" };
-      }
-      throw new Error(`unexpected host call ${method}`);
-    };
-  }
-
-  function setupWithPr(host = reviewHost()) {
-    return setup({
-      host,
-      pullRequests: { env_1: linkedPr(25259) },
-      threads: [{ environmentId: "env_1", id: "thr_1" }],
-    });
-  }
-
-  async function draftsOf(harness: Pick<Awaited<ReturnType<typeof setup>>, "behavior">) {
-    const result = (await harness.behavior.callRpc("getReview", {
-      fresh: true,
-      threadId: "thr_1",
-    })) as ReviewResult;
-    if (result.kind !== "ok") {
-      throw new Error(`expected ok, got ${result.kind}`);
-    }
-    return result.drafts;
-  }
-
-  async function commentDraftsOf(harness: Awaited<ReturnType<typeof setup>>) {
-    const result = (await harness.behavior.callRpc("getReview", {
-      fresh: true,
-      threadId: "thr_1",
-    })) as ReviewResult;
-    if (result.kind !== "ok") {
-      throw new Error(`expected ok, got ${result.kind}`);
-    }
-    return result.commentDrafts;
-  }
 
   it("lists the review commands in help", async () => {
     const harness = await setupWithPr();
@@ -482,9 +494,9 @@ describe("review CLI", () => {
   describe("review comment", () => {
     const FILE = "apps/shell/e2e/utils/elements/createTreeGrid.ts";
 
-    function comment(...args: string[]) {
+    const comment = function comment(...args: string[]) {
       return ["review", "comment", FILE, ...args];
-    }
+    };
 
     it("saves a comment draft at the head commit, prints its id, and tells the open tab", async () => {
       vi.useFakeTimers({ now: new Date("2026-09-24T10:00:00Z"), toFake: ["Date"] });
@@ -797,13 +809,16 @@ describe("review CLI", () => {
   describe("review comment edit and delete", () => {
     const FILE = "apps/shell/e2e/utils/elements/createTreeGrid.ts";
 
-    async function saveComment(harness: Awaited<ReturnType<typeof setup>>, body: string) {
+    const saveComment = async function saveComment(
+      harness: Awaited<ReturnType<typeof setup>>,
+      body: string,
+    ) {
       const saved = await harness.behavior.runCli(
         ["review", "comment", FILE, "--start-line", "2", "--line", "3", "--body", body],
         { threadId: "thr_1" },
       );
       return requireFixtureValue(saved.stdout.trim().split(" ").at(-1));
-    }
+    };
 
     it("lists edit and delete in the review help", async () => {
       const harness = await setupWithPr();
@@ -1047,16 +1062,6 @@ describe("review CLI", () => {
   });
 
   describe("review summary", () => {
-    async function summaryOf(harness: Awaited<ReturnType<typeof setup>>) {
-      const result = (await harness.behavior.callRpc("getReview", {
-        threadId: "thr_1",
-      })) as ReviewResult;
-      if (result.kind !== "ok") {
-        throw new Error(`expected ok, got ${result.kind}`);
-      }
-      return result.summaryDraft;
-    }
-
     it("saves the summary draft and tells the open tab", async () => {
       vi.useFakeTimers({ now: new Date("2026-09-24T10:00:00Z"), toFake: ["Date"] });
       const harness = await setupWithPr();
@@ -1138,7 +1143,7 @@ describe("review CLI", () => {
   describe("review list with review drafts", () => {
     const FILE = "apps/shell/e2e/utils/elements/createTreeGrid.ts";
 
-    async function setupWithDrafts() {
+    const setupWithDrafts = async function setupWithDrafts() {
       const harness = await setupWithPr();
       await Array.fromAsync(
         [
@@ -1155,7 +1160,7 @@ describe("review CLI", () => {
         threadId: "thr_1",
       });
       return harness;
-    }
+    };
 
     it("adds the comment drafts and the summary to --json", async () => {
       const harness = await setupWithDrafts();

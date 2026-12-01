@@ -11,7 +11,7 @@ interface Row {
 }
 
 /** One host-managed database per generation. Resolve only the override, not the legacy column. */
-export function openProjectSettings(bb: BbPluginApi) {
+export const openProjectSettings = function openProjectSettings(bb: BbPluginApi) {
   const db = bb.storage.database();
   bb.storage.migrate(db, [
     `CREATE TABLE IF NOT EXISTS project_settings (
@@ -76,6 +76,6 @@ export function openProjectSettings(bb: BbPluginApi) {
       setPrompt.run(projectId, prompt);
     },
   };
-}
+};
 
 export type ProjectSettingsStore = ReturnType<typeof openProjectSettings>;

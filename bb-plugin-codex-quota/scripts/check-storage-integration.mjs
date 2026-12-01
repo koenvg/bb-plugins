@@ -18,6 +18,8 @@ const oldAgent = process.env.PI_CODING_AGENT_DIR;
 const oldFetch = globalThis.fetch;
 let leases = 0;
 const previousCodexHome = process.env.CODEX_HOME;
+const pathFor = (ctx) => join(ctx.experimental_paths.dataDir, "history/usage-v1.sqlite");
+
 try {
   // Native input is absent unless this check creates its own fixture.
   process.env.CODEX_HOME = join(root, "absent-codex");
@@ -60,7 +62,6 @@ try {
     await bundle.default.handlers.collectorControl({ action: "pause" }, ctx);
     return ctx;
   };
-  const pathFor = (ctx) => join(ctx.experimental_paths.dataDir, "history/usage-v1.sqlite");
   if (!process.argv[3] || process.argv[3] === "partial") {
     for (const version of [2, 3, 4]) {
       for (const damage of ["compact", "owner", "retention"]) {

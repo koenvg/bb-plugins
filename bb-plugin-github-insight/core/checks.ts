@@ -81,7 +81,7 @@ const CONTEXT_STATE_STATUS: Record<StatusContextNode["state"], CheckStatus> = {
   SUCCESS: "passed",
 };
 
-export function mapCheckRunStatus(
+export const mapCheckRunStatus = function mapCheckRunStatus(
   status: CheckRunNode["status"],
   conclusion: CheckRunNode["conclusion"],
 ): CheckStatus {
@@ -89,11 +89,13 @@ export function mapCheckRunStatus(
     return "running";
   }
   return CONCLUSION_STATUS[conclusion];
-}
+};
 
-export function mapStatusContextState(state: StatusContextNode["state"]): CheckStatus {
+export const mapStatusContextState = function mapStatusContextState(
+  state: StatusContextNode["state"],
+): CheckStatus {
   return CONTEXT_STATE_STATUS[state];
-}
+};
 
 const FAILING_STATUSES: ReadonlySet<CheckStatus> = new Set(["failed", "cancelled"]);
 
@@ -110,7 +112,7 @@ export interface CheckCandidate {
   recency: readonly [time: number, tieBreak: number];
 }
 
-function toCandidate(node: CheckNode): CheckCandidate {
+const toCandidate = function toCandidate(node: CheckNode): CheckCandidate {
   if (node.__typename === "CheckRun") {
     return {
       name: node.name,
@@ -137,18 +139,20 @@ function toCandidate(node: CheckNode): CheckCandidate {
     status: mapStatusContextState(node.state),
     url: node.targetUrl,
   };
-}
+};
 
-function isNewer(candidate: CheckCandidate, current: CheckCandidate): boolean {
+const isNewer = function isNewer(candidate: CheckCandidate, current: CheckCandidate): boolean {
   const [candidateTime, candidateTieBreak] = candidate.recency;
   const [currentTime, currentTieBreak] = current.recency;
   if (candidateTime !== currentTime) {
     return candidateTime > currentTime;
   }
   return candidateTieBreak > currentTieBreak;
-}
+};
 
-export function latestCheckCandidates(nodes: readonly CheckNode[]): CheckCandidate[] {
+export const latestCheckCandidates = function latestCheckCandidates(
+  nodes: readonly CheckNode[],
+): CheckCandidate[] {
   const newestByName = new Map<string, Map<CheckCandidate["source"], CheckCandidate>>();
   for (const candidate of nodes.map(toCandidate)) {
     const newestBySource =
@@ -170,13 +174,13 @@ export function latestCheckCandidates(nodes: readonly CheckNode[]): CheckCandida
       isNewer(candidate, current) ? candidate : current,
     ),
   );
-}
+};
 
 export const QUIET_STATUS_MS = 3 * 60_000;
 
 // GitHub has no state for "waits for a person", so a pending commit status that
 // stops updating after every check run is done is taken as waiting for the user.
-export function markWaitingStatuses(
+export const markWaitingStatuses = function markWaitingStatuses(
   candidates: readonly CheckCandidate[],
   now: number,
 ): CheckCandidate[] {
@@ -191,15 +195,17 @@ export function markWaitingStatuses(
       ? { ...candidate, status: "waiting" }
       : candidate,
   );
-}
+};
 
-export function failingCheckRunIds(candidates: readonly CheckCandidate[]): string[] {
+export const failingCheckRunIds = function failingCheckRunIds(
+  candidates: readonly CheckCandidate[],
+): string[] {
   return candidates.flatMap((candidate) =>
     candidate.runId !== null && FAILING_STATUSES.has(candidate.status) ? [candidate.runId] : [],
   );
-}
+};
 
-export function toCheck(
+export const toCheck = function toCheck(
   candidate: CheckCandidate,
   annotationsByRunId: ReadonlyMap<string, readonly Annotation[]>,
 ): Check {
@@ -212,4 +218,4 @@ export function toCheck(
     status,
     url,
   };
-}
+};

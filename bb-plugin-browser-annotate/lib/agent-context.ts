@@ -1,6 +1,9 @@
 import type { Annotation } from "./annotation";
 
-export function annotationContext(annotation: Annotation, hasImage: boolean): string {
+export const annotationContext = function annotationContext(
+  annotation: Annotation,
+  hasImage: boolean,
+): string {
   return [
     `Browser annotation ${annotation.number}`,
     `URL: ${annotation.url}`,
@@ -12,7 +15,7 @@ export function annotationContext(annotation: Annotation, hasImage: boolean): st
       ? `The attached screenshot shows the marked area. The black and white box and the number ${annotation.number} are an annotation overlay drawn by BB. They are not part of the page.`
       : "The screenshot for this annotation is not available.",
   ].join("\n");
-}
+};
 
 export const MISSING_ANNOTATION_CONTEXT =
   "This browser annotation was deleted before the message was sent.";

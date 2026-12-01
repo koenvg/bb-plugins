@@ -19,7 +19,7 @@ mutation (
 // A large review does not fit in `-f` arguments, so the request goes on stdin.
 export const ADD_REVIEW_ARGS = ["api", "graphql", "--input", "-"];
 
-export function addPullRequestReviewInput({
+export const addPullRequestReviewInput = function addPullRequestReviewInput({
   pullRequestId,
   commitOid,
   event,
@@ -40,7 +40,7 @@ export function addPullRequestReviewInput({
     })),
   };
   return JSON.stringify({ query: ADD_REVIEW_MUTATION, variables });
-}
+};
 
 const ONE_PENDING_REVIEW = /one pending review per pull request/i;
 
@@ -49,7 +49,10 @@ export interface SubmitReviewError {
   url: string | null;
 }
 
-export function submitReviewError(message: string, prUrl: string): SubmitReviewError {
+export const submitReviewError = function submitReviewError(
+  message: string,
+  prUrl: string,
+): SubmitReviewError {
   if (!ONE_PENDING_REVIEW.test(message)) {
     return { message, url: null };
   }
@@ -57,4 +60,4 @@ export function submitReviewError(message: string, prUrl: string): SubmitReviewE
     message: "You have a pending review on GitHub. Submit or delete it there, then submit again.",
     url: prUrl,
   };
-}
+};

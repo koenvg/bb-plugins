@@ -3,13 +3,13 @@ import type { PullRequestRef } from "../core/pr-ref";
 import { reviewQueueBatchArgs } from "./review-queue-query";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
-function firstRequest(tracked: PullRequestRef[]): string[] {
+const firstRequest = function firstRequest(tracked: PullRequestRef[]): string[] {
   return reviewQueueBatchArgs(tracked)[0];
-}
+};
 
-function queryOf(args: string[]): string {
+const queryOf = function queryOf(args: string[]): string {
   return requireFixtureValue(args.find((arg) => arg.startsWith("query=")));
-}
+};
 
 describe("reviewQueueBatchArgs first request", () => {
   it("asks for the review requests in one GraphQL search when nothing is tracked", () => {
@@ -55,9 +55,9 @@ describe("reviewQueueBatchArgs first request", () => {
   });
 });
 
-function trackedRefs(count: number) {
+const trackedRefs = function trackedRefs(count: number) {
   return Array.from({ length: count }, (_, number) => ({ number, owner: "acme", repo: "api" }));
-}
+};
 
 describe("reviewQueueBatchArgs", () => {
   it("sends one request when nothing is tracked", () => {

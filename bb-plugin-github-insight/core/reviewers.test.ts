@@ -2,21 +2,21 @@ import { describe, expect, it } from "vitest";
 import { buildReviewers } from "./reviewers";
 import type { ReviewNode, ReviewRequestNode } from "./reviewers";
 
-function teamRequest(slug: string, asCodeOwner = true): ReviewRequestNode {
+const teamRequest = function teamRequest(slug: string, asCodeOwner = true): ReviewRequestNode {
   return { asCodeOwner, requestedReviewer: { __typename: "Team", slug } };
-}
+};
 
-function userRequest(login: string, asCodeOwner = false): ReviewRequestNode {
+const userRequest = function userRequest(login: string, asCodeOwner = false): ReviewRequestNode {
   return { asCodeOwner, requestedReviewer: { __typename: "User", login } };
-}
+};
 
-function review(
+const review = function review(
   login: string,
   state: ReviewNode["state"],
   typename: "User" | "Bot" = "User",
 ): ReviewNode {
   return { author: { __typename: typename, login }, state };
-}
+};
 
 describe("buildReviewers", () => {
   it("lists a code owner team with an open request as pending", () => {

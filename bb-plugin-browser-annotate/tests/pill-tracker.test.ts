@@ -4,7 +4,7 @@ import { createPillTracker } from "../lib/pill-tracker";
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-function setup() {
+const setup = function setup() {
   const remove = vi.fn(async () => ({}));
   const clearResolved = vi.fn(async (): Promise<{ removed: string[] }> => ({
     removed: ["a", "b"],
@@ -18,7 +18,7 @@ function setup() {
     show: (id) => hidden.delete(id),
   });
   return { clearResolved, hidden, remove, tracker };
-}
+};
 
 describe("pill tracker", () => {
   it("removes an annotation whose pill was seen and then deleted", () => {

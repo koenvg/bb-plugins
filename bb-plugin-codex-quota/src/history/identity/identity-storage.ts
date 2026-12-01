@@ -7,7 +7,7 @@ import { resolveCandidates } from "./identity-resolution.js";
 import type { ConfirmedRelationship, AttributionGrade } from "./identity-resolution.js";
 
 // Scalar attribution data is independent of immutable payloads and replay owners.
-export function initializeIdentityStorage(db: HistoryDatabase) {
+export const initializeIdentityStorage = function initializeIdentityStorage(db: HistoryDatabase) {
   db.exec(`CREATE TABLE IF NOT EXISTS identity_receipt (id INTEGER PRIMARY KEY CHECK(id=1), host_id TEXT, generation INTEGER NOT NULL, received INTEGER NOT NULL, complete INTEGER NOT NULL, revision INTEGER NOT NULL, backfill INTEGER NOT NULL, backfilled INTEGER NOT NULL, expected_total INTEGER, evidence_changed INTEGER NOT NULL);
     INSERT OR IGNORE INTO identity_receipt VALUES (1,NULL,0,0,0,0,0,0,NULL,0);
     CREATE TABLE IF NOT EXISTS identity_generations (generation INTEGER PRIMARY KEY, complete INTEGER NOT NULL);
@@ -43,7 +43,7 @@ export function initializeIdentityStorage(db: HistoryDatabase) {
       UPDATE identity_usage SET accepted=new.accepted,revision=-1 WHERE event_id=new.event_id;
       END;`);
   }
-}
+};
 interface Receipt {
   host_id: string | null;
   generation: number;
@@ -57,7 +57,10 @@ interface Receipt {
 }
 const receipt = (db: HistoryDatabase) =>
   db.prepare("SELECT * FROM identity_receipt WHERE id=1").get() as Receipt;
-export function acceptIdentityBatch(db: HistoryDatabase, input: IdentityBatch) {
+export const acceptIdentityBatch = function acceptIdentityBatch(
+  db: HistoryDatabase,
+  input: IdentityBatch,
+) {
   const batch = identityBatchSchema.parse(input);
   db.transaction(() => {
     const prior = receipt(db);
@@ -181,10 +184,13 @@ export function acceptIdentityBatch(db: HistoryDatabase, input: IdentityBatch) {
       ).run();
     }
   });
-}
+};
 
 // BBP-22 must call this only after its explicit confined file/header verification.
-export function recordConfirmedRelationship(db: HistoryDatabase, input: ConfirmedRelationship) {
+export const recordConfirmedRelationship = function recordConfirmedRelationship(
+  db: HistoryDatabase,
+  input: ConfirmedRelationship,
+) {
   const row = confirmedRelationshipSchema.parse(input);
   db.transaction(() => {
     const result = db
@@ -201,9 +207,9 @@ export function recordConfirmedRelationship(db: HistoryDatabase, input: Confirme
       db.prepare("UPDATE identity_receipt SET revision=revision+1 WHERE id=1").run();
     }
   });
-}
+};
 // Only the owning host can prove these aliases; failure to resolve is not equality.
-export async function verifyWorkspaceAlias(
+export const verifyWorkspaceAlias = async function verifyWorkspaceAlias(
   db: HistoryDatabase,
   recorded: string,
   candidate: string,
@@ -231,7 +237,7 @@ export async function verifyWorkspaceAlias(
   } catch {
     return false;
   }
-}
+};
 interface Usage {
   workspace: string;
   event_id: string;
@@ -245,7 +251,7 @@ interface Usage {
   thread_id: string | null;
   projected: number;
 }
-function adjust(
+const adjust = function adjust(
   db: HistoryDatabase,
   grade: AttributionGrade,
   threadId: string | null,
@@ -272,9 +278,12 @@ function adjust(
       db.prepare(`DELETE FROM ${table} WHERE ${where}`).run(...keys);
     }
   }
-}
+};
 /** Retention removes numeric attribution, not durable relationship or entry-owner evidence. */
-export function retireIdentityUsage(db: HistoryDatabase, eventId: string) {
+export const retireIdentityUsage = function retireIdentityUsage(
+  db: HistoryDatabase,
+  eventId: string,
+) {
   const row = db.prepare("SELECT * FROM identity_usage WHERE event_id=?").get(eventId) as
     | Usage
     | undefined;
@@ -282,8 +291,12 @@ export function retireIdentityUsage(db: HistoryDatabase, eventId: string) {
     adjust(db, row.grade, row.thread_id, -row.total, -1);
   }
   db.prepare("DELETE FROM identity_usage WHERE event_id=?").run(eventId);
-}
-export function reconcileIdentity(db: HistoryDatabase, signal: AbortSignal, limit = 200) {
+};
+export const reconcileIdentity = function reconcileIdentity(
+  db: HistoryDatabase,
+  signal: AbortSignal,
+  limit = 200,
+) {
   signal.throwIfAborted();
   if (
     !(
@@ -394,8 +407,8 @@ export function reconcileIdentity(db: HistoryDatabase, signal: AbortSignal, limi
       );
     }
   });
-}
-export function identityView(db: HistoryDatabase): AttributionView {
+};
+export const identityView = function identityView(db: HistoryDatabase): AttributionView {
   const state = receipt(db);
   const backlog =
     !(
@@ -451,4 +464,4 @@ export function identityView(db: HistoryDatabase): AttributionView {
     };
   });
   return { discovery, backlog, grades, threads, truncated: ranked.length > 50 };
-}
+};

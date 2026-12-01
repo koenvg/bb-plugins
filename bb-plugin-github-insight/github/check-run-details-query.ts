@@ -13,7 +13,9 @@ query ($ids: [ID!]!) {
 }
 `;
 
-export function checkRunDetailsArgs(request: CheckRunDetailsRequest): string[] {
+export const checkRunDetailsArgs = function checkRunDetailsArgs(
+  request: CheckRunDetailsRequest,
+): string[] {
   return [
     "api",
     "graphql",
@@ -21,4 +23,4 @@ export function checkRunDetailsArgs(request: CheckRunDetailsRequest): string[] {
     `query=${CHECK_RUN_DETAILS_QUERY}`,
     ...request.ids.flatMap((id) => ["-f", `ids[]=${id}`]),
   ];
-}
+};

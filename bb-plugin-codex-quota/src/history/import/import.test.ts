@@ -43,7 +43,7 @@ export const message = (id = "entry-a", parentId: string | null = null) => ({
     },
   },
 });
-async function fixture() {
+const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp22-test-"));
   owned.push(root);
   const sources = join(root, "custom-root");
@@ -97,7 +97,7 @@ async function fixture() {
     run,
     reads: () => reads,
   };
-}
+};
 
 it("does not admit unresolved live overlap after detail expiry and reopen", async () => {
   const f = await fixture();
@@ -276,17 +276,20 @@ it("persists frozen progress and runs only on explicit resume, with no partial t
     f.db.close();
   }
 });
-async function finish(f: Awaited<ReturnType<typeof fixture>>, options = {}) {
+const finish = async function finish(f: Awaited<ReturnType<typeof fixture>>, options = {}) {
   let v = await f.run({ action: "resume" }, options);
   for (let i = 0; i < 30 && v.generation?.state === "stopped"; i += 1) {
     v = await f.run({ action: "resume" }, options);
   }
   return v;
-}
-async function start(f: Awaited<ReturnType<typeof fixture>>, configuration = f.config) {
+};
+const start = async function start(
+  f: Awaited<ReturnType<typeof fixture>>,
+  configuration = f.config,
+) {
   expect((await f.run({ action: "configure", configuration })).reason).toBe("ok");
   return f.run({ action: "start" });
-}
+};
 it("rejects missing roots, unknown workspaces and host/path collisions without bytes", async () => {
   const f = await fixture();
   try {

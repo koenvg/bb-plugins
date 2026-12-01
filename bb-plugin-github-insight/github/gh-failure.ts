@@ -19,15 +19,15 @@ const LOGGED_OUT = /gh auth login|Bad credentials|HTTP 401/;
 const RATE_LIMITED = /rate limit/i;
 const GITHUB_TIMEOUT = /HTTP 504|unexpected end of JSON input/i;
 
-export function isRateLimitMessage(message: string): boolean {
+export const isRateLimitMessage = function isRateLimitMessage(message: string): boolean {
   return RATE_LIMITED.test(message);
-}
+};
 
-export function isGithubTimeout(failure: GhFailure): boolean {
+export const isGithubTimeout = function isGithubTimeout(failure: GhFailure): boolean {
   return failure.kind === "failed" && GITHUB_TIMEOUT.test(failure.message);
-}
+};
 
-export function ghProcessError(error: unknown): GhProcessError {
+export const ghProcessError = function ghProcessError(error: unknown): GhProcessError {
   const fields = typeof error === "object" && error !== null ? error : {};
   const code = "code" in fields ? fields.code : undefined;
   return {
@@ -35,9 +35,9 @@ export function ghProcessError(error: unknown): GhProcessError {
     message: error instanceof Error ? error.message : String(error),
     stderr: "stderr" in fields ? String(fields.stderr) : "",
   };
-}
+};
 
-export function classifyGhFailure(error: GhProcessError): GhFailure {
+export const classifyGhFailure = function classifyGhFailure(error: GhProcessError): GhFailure {
   if (error.code === "ENOENT") {
     return { kind: "gh_missing" };
   }
@@ -49,9 +49,9 @@ export function classifyGhFailure(error: GhProcessError): GhFailure {
     return { kind: "gh_logged_out" };
   }
   return { kind: "failed", message: stderr === "" ? error.message : stderr };
-}
+};
 
-export function ghFailureText(failure: GhFailure): string {
+export const ghFailureText = function ghFailureText(failure: GhFailure): string {
   switch (failure.kind) {
     case "gh_missing":
       return "gh not installed";
@@ -62,7 +62,7 @@ export function ghFailureText(failure: GhFailure): string {
     case "failed":
       return failure.message;
   }
-}
+};
 
 export const RATE_LIMITED_TEXT = ghFailureText({ kind: "rate_limited", resetAt: null });
 
@@ -84,11 +84,13 @@ const rateLimitSchema = z.object({
   }),
 });
 
-export function parseGraphqlRateLimitReset(response: unknown): number | null {
+export const parseGraphqlRateLimitReset = function parseGraphqlRateLimitReset(
+  response: unknown,
+): number | null {
   const parsed = rateLimitSchema.safeParse(response);
   if (!parsed.success) {
     return null;
   }
   const { remaining, reset } = parsed.data.resources.graphql;
   return remaining === 0 ? reset * 1000 : null;
-}
+};

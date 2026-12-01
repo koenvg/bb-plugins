@@ -20,7 +20,7 @@ interface Range {
   state: string;
   summary: { excludedTokens: number };
 }
-export function comparisonReasons(
+export const comparisonReasons = function comparisonReasons(
   current: Range,
   prior: Range | { state: "unavailable" },
 ): Record<ComparisonMetric, ComparisonReason> {
@@ -44,7 +44,7 @@ export function comparisonReasons(
     ComparisonMetric,
     ComparisonReason
   >;
-}
+};
 export const comparisonExplanation: Record<ComparisonReason, string> = {
   "attribution-excluded":
     "Attribution exclusions prevent a complete same-scope comparison. Known accepted subtotals remain separate.",

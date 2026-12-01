@@ -3,23 +3,23 @@ import { dirname, join, resolve, sep } from "node:path";
 
 const SEGMENT = /^[A-Za-z0-9_-]{1,128}$/;
 
-export function createImageStore(root: string) {
+export const createImageStore = function createImageStore(root: string) {
   const absoluteRoot = resolve(root);
 
-  function pathFor(threadId: string, id: string): string {
+  const pathFor = function pathFor(threadId: string, id: string): string {
     if (!SEGMENT.test(threadId) || !SEGMENT.test(id)) {
       throw new Error("Invalid annotation image path.");
     }
     return join(absoluteRoot, threadId, `${id}.jpg`);
-  }
+  };
 
-  function inside(path: string): string {
+  const inside = function inside(path: string): string {
     const absolute = resolve(path);
     if (!absolute.startsWith(`${absoluteRoot}${sep}`)) {
       throw new Error("Annotation image path escapes the image directory.");
     }
     return absolute;
-  }
+  };
 
   return {
     async exists(path: string): Promise<boolean> {
@@ -58,6 +58,6 @@ export function createImageStore(root: string) {
       return path;
     },
   };
-}
+};
 
 export type ImageStore = ReturnType<typeof createImageStore>;

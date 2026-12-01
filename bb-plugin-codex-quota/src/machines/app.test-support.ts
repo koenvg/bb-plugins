@@ -7,7 +7,10 @@ import type { QuotaStatus } from "../quota/contract.js";
 import { emptyActivity } from "../activity/activity-contract.js";
 import { importUnavailable } from "../history/import/import-contract.js";
 
-export function metadataFixture(ids = ["host_a", "host_b"], quota?: QuotaStatus): MachineAccounts {
+export const metadataFixture = function metadataFixture(
+  ids = ["host_a", "host_b"],
+  quota?: QuotaStatus,
+): MachineAccounts {
   const machines = ids.map((id, index) => ({
     ...machineFixture(id),
     name: `Host ${String.fromCharCode(65 + index)}`,
@@ -37,8 +40,11 @@ export function metadataFixture(ids = ["host_a", "host_b"], quota?: QuotaStatus)
           activity: emptyActivity("auth-required"),
         })),
       };
-}
-export function reportFixture(report: CalendarReport, id = "host_a"): MachineReports {
+};
+export const reportFixture = function reportFixture(
+  report: CalendarReport,
+  id = "host_a",
+): MachineReports {
   return {
     machines: [
       {
@@ -51,7 +57,7 @@ export function reportFixture(report: CalendarReport, id = "host_a"): MachineRep
     truncated: false,
     cache: "saved",
   };
-}
+};
 export const missingHistory = {
   state: "not-configured",
   reason: "not-configured",
@@ -59,7 +65,7 @@ export const missingHistory = {
   collector: "missing",
   writer: "unconfirmed",
 } as const;
-export async function dashboardFixture() {
+export const dashboardFixture = async function dashboardFixture() {
   const app = await loadPluginApp(() => import("../plugin/app.js"));
   const data = accountsFixture();
   const machineAccounts = vi.fn(async (_input: unknown): Promise<unknown> => data);
@@ -100,4 +106,4 @@ export async function dashboardFixture() {
   const page = () => renderSlot(app.navPanels[0], { subPath: "" }, options);
   const settings = () => renderSlot(app.settingsSections[0], {}, options);
   return { app, data, options, page, settings, machineAccounts, ...options.rpc };
-}
+};

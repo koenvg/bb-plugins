@@ -24,7 +24,7 @@ const choices = [
   { id: "proj_a", name: "Alpha" },
 ];
 const exact = "  Exact\n\npolicy ";
-function deferred<T>() {
+const deferred = function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;
   const promise = new Promise<T>((ok, fail) => {
@@ -32,8 +32,8 @@ function deferred<T>() {
     reject = fail;
   });
   return { promise, reject, resolve };
-}
-async function setup() {
+};
+const setup = async function setup() {
   let unavailable = false;
   const host = createFakePluginHost({
     pluginId: "code-cleanup",
@@ -74,8 +74,8 @@ async function setup() {
     },
     stored: () => db.prepare("SELECT * FROM project_settings ORDER BY project_id").all(),
   };
-}
-async function mount(handlers: PluginRpcTestHandlers<SettingsContract>) {
+};
+const mount = async function mount(handlers: PluginRpcTestHandlers<SettingsContract>) {
   const app = await loadPluginApp(() => import("./app"));
   const view = renderSlot<PluginSettingsSectionProps, SettingsContract>(
     app.settingsSections[0],
@@ -96,8 +96,12 @@ async function mount(handlers: PluginRpcTestHandlers<SettingsContract>) {
     ui,
     view,
   };
-}
-async function edit(client: Awaited<ReturnType<typeof mount>>, name: string, text: string) {
+};
+const edit = async function edit(
+  client: Awaited<ReturnType<typeof mount>>,
+  name: string,
+  text: string,
+) {
   await userEvent.click(client.ui.getByRole("button", { name: `Edit prompt for ${name}` }));
   const editor = (await client.ui.findByRole("textbox", {
     name: "Cleanup guidance",
@@ -106,17 +110,17 @@ async function edit(client: Awaited<ReturnType<typeof mount>>, name: string, tex
   await userEvent.click(editor);
   await userEvent.paste(text);
   return editor;
-}
-async function notify(
+};
+const notify = async function notify(
   client: Awaited<ReturnType<typeof mount>>,
   server: Awaited<ReturnType<typeof setup>>,
 ) {
   const signal = requireFixtureValue(server.host.harness.inspection.realtimeSignals.at(-1));
   await client.view.behavior.emitRealtime(signal.channel, signal.payload);
-}
-async function cli(server: Awaited<ReturnType<typeof setup>>, args: string[]) {
+};
+const cli = async function cli(server: Awaited<ReturnType<typeof setup>>, args: string[]) {
   expect(await server.host.harness.behavior.runCli(args)).toMatchObject({ exitCode: 0 });
-}
+};
 
 describe("registered-host overview integration", () => {
   it("keeps reads read-only and refreshes default, CLI sources and missed changes without losing a draft", async () => {

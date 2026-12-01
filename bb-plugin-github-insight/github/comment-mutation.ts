@@ -7,7 +7,10 @@ mutation ($subjectId: ID!, $body: String!) {
 `;
 
 // `-f` sends the value as a raw string: gh does not read `@file` or convert types.
-export function addCommentArgs({ subjectId, body }: AddCommentRequest): string[] {
+export const addCommentArgs = function addCommentArgs({
+  subjectId,
+  body,
+}: AddCommentRequest): string[] {
   return [
     "api",
     "graphql",
@@ -18,4 +21,4 @@ export function addCommentArgs({ subjectId, body }: AddCommentRequest): string[]
     "-f",
     `body=${body}`,
   ];
-}
+};

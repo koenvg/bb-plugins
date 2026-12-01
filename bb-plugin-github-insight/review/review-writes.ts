@@ -54,7 +54,7 @@ interface ReviewWritesDeps {
 const NO_PR_MESSAGE = "No pull request for this thread";
 const OWN_PR_MESSAGE = "On your own pull request you can only comment";
 
-function reviewInput(
+const reviewInput = function reviewInput(
   { head, commentDrafts }: PrReview,
   event: ReviewEvent,
   body: string,
@@ -93,24 +93,24 @@ function reviewInput(
       })),
     },
   };
-}
+};
 
-export function createReviewWrites(deps: ReviewWritesDeps) {
-  async function targetOf(threadId: string): Promise<Written<PrTarget>> {
+export const createReviewWrites = function createReviewWrites(deps: ReviewWritesDeps) {
+  const targetOf = async function targetOf(threadId: string): Promise<Written<PrTarget>> {
     const resolution = await deps.resolvePr(threadId, RECHECK_NO_PR);
     if (resolution.kind === "pr") {
       return { ok: true, value: resolution.target };
     }
     return { message: resolution.kind === "error" ? resolution.message : NO_PR_MESSAGE, ok: false };
-  }
+  };
 
-  async function refreshAfterWrite(threadId: string) {
+  const refreshAfterWrite = async function refreshAfterWrite(threadId: string) {
     await deps.refreshAfterWrite(threadId).catch((error: unknown) => {
       deps.warn(`Could not refresh the PR insight of thread ${threadId}: ${String(error)}`);
     });
-  }
+  };
 
-  async function reply({
+  const reply = async function reply({
     threadId,
     reviewThreadId,
     body,
@@ -142,9 +142,9 @@ export function createReviewWrites(deps: ReviewWritesDeps) {
       pendingReviewUrl,
       resolveError: resolved.ok ? null : resolved.message,
     };
-  }
+  };
 
-  async function setResolved({
+  const setResolved = async function setResolved({
     threadId,
     reviewThreadId,
     resolved,
@@ -160,9 +160,9 @@ export function createReviewWrites(deps: ReviewWritesDeps) {
       await refreshAfterWrite(threadId);
     }
     return written.ok ? { kind: "ok" } : { kind: "error", message: written.message };
-  }
+  };
 
-  async function saveDraft({
+  const saveDraft = async function saveDraft({
     threadId,
     reviewThreadId,
     body,
@@ -177,9 +177,9 @@ export function createReviewWrites(deps: ReviewWritesDeps) {
       updatedAt: deps.now(),
     });
     return { kind: "ok" };
-  }
+  };
 
-  async function discardDraft({
+  const discardDraft = async function discardDraft({
     threadId,
     reviewThreadId,
   }: DiscardDraftRequest): Promise<ActionResult> {
@@ -190,9 +190,9 @@ export function createReviewWrites(deps: ReviewWritesDeps) {
     await deps.drafts.delete(target.value.ref, reviewThreadId);
     deps.publishDrafts({ threadId });
     return { kind: "ok" };
-  }
+  };
 
-  async function createCommentDraft({
+  const createCommentDraft = async function createCommentDraft({
     threadId,
     path,
     side,
@@ -212,9 +212,9 @@ export function createReviewWrites(deps: ReviewWritesDeps) {
       source: "user",
     });
     return created.kind === "error" ? { kind: "error", message: created.message } : created;
-  }
+  };
 
-  async function saveCommentDraft({
+  const saveCommentDraft = async function saveCommentDraft({
     threadId,
     draftId,
     body,
@@ -229,9 +229,9 @@ export function createReviewWrites(deps: ReviewWritesDeps) {
       updatedAt: deps.now(),
     });
     return edited ? { kind: "ok" } : { kind: "error", message: `Comment draft ${draftId} is gone` };
-  }
+  };
 
-  async function deleteCommentDraft({
+  const deleteCommentDraft = async function deleteCommentDraft({
     threadId,
     draftId,
   }: DeleteCommentDraftRequest): Promise<ActionResult> {
@@ -242,9 +242,9 @@ export function createReviewWrites(deps: ReviewWritesDeps) {
     await deps.drafts.deleteComment(target.value.ref, draftId);
     deps.publishDrafts({ threadId });
     return { kind: "ok" };
-  }
+  };
 
-  async function saveSummaryDraft({
+  const saveSummaryDraft = async function saveSummaryDraft({
     threadId,
     body,
   }: SaveSummaryDraftRequest): Promise<ActionResult> {
@@ -258,9 +258,9 @@ export function createReviewWrites(deps: ReviewWritesDeps) {
       updatedAt: deps.now(),
     });
     return { kind: "ok" };
-  }
+  };
 
-  async function submitReview({
+  const submitReview = async function submitReview({
     threadId,
     event,
     body,
@@ -296,7 +296,7 @@ export function createReviewWrites(deps: ReviewWritesDeps) {
     return marked.kind === "error"
       ? { kind: "submitted", markError: marked.message }
       : { kind: "submitted" };
-  }
+  };
 
   return {
     createCommentDraft,
@@ -309,4 +309,4 @@ export function createReviewWrites(deps: ReviewWritesDeps) {
     setResolved,
     submitReview,
   };
-}
+};

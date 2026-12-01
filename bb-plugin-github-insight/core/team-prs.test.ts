@@ -4,31 +4,35 @@ import type { RepoSince } from "./team-prs";
 
 const TEAMS = new Set(["collibra/ai-governance"]);
 
-function user(login: string) {
+const user = function user(login: string) {
   return { requestedReviewer: { __typename: "User", login } };
-}
+};
 
-function team(combinedSlug: string) {
+const team = function team(combinedSlug: string) {
   return { requestedReviewer: { __typename: "Team", combinedSlug } };
-}
+};
 
-function pr(number: number, requests: unknown[], updatedAt = "2026-10-20T10:00:00Z") {
+const pr = function pr(number: number, requests: unknown[], updatedAt = "2026-10-20T10:00:00Z") {
   return {
     number,
     repository: { nameWithOwner: "Collibra/Frontend" },
     timelineItems: { nodes: requests },
     updatedAt,
   };
-}
+};
 
-function page(nodes: unknown[], endCursor: string | null = null, login = "KoenVanGeert") {
+const page = function page(
+  nodes: unknown[],
+  endCursor: string | null = null,
+  login = "KoenVanGeert",
+) {
   return {
     data: {
       search: { nodes, pageInfo: { endCursor, hasNextPage: endCursor !== null } },
       viewer: { login },
     },
   };
-}
+};
 
 describe("parseViewerTeams", () => {
   it("reads each team of every page as its lowercase org/slug", () => {
@@ -87,7 +91,9 @@ describe("scanTeamPrs", () => {
   const STARTED_AT = "2026-10-21T09:00:00.000Z";
   const teams = [[{ organization: { login: "collibra" }, slug: "ai-governance" }]];
 
-  function sourceOf(pages: (request: RepoSince & { after: string | null }) => unknown) {
+  const sourceOf = function sourceOf(
+    pages: (request: RepoSince & { after: string | null }) => unknown,
+  ) {
     const requests: (RepoSince & { after: string | null })[] = [];
     return {
       requests,
@@ -100,7 +106,7 @@ describe("scanTeamPrs", () => {
         fetchViewerTeams: () => Promise.try(() => teams),
       },
     };
-  }
+  };
 
   it("follows the cursor through every page and marks the repository scanned through the start", async () => {
     const { source, requests } = sourceOf(({ after }) =>

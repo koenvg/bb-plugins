@@ -17,7 +17,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
-function fixture(multiple = false) {
+const fixture = function fixture(multiple = false) {
   const now = Date.now();
   const data = accountsFixture(now, multiple);
   const machineAccounts = vi.fn(async () => data);
@@ -53,7 +53,7 @@ function fixture(multiple = false) {
     dashboard,
     accessory,
   };
-}
+};
 describe("all-machine Codex slots", () => {
   it("shares one refresh owner across panes and passive accessories, without a machine picker", async () => {
     const f = fixture();

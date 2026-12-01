@@ -16,14 +16,18 @@ afterEach(async () => {
     await rm(f.root, { recursive: true, force: true });
   }
 });
-async function fixture() {
+const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp23-retention-"));
   const db = requireFixtureValue(await openHistoryDatabase(join(root, "usage.sqlite")));
   fixtures.push({ root, db });
   initializeHistory(db, "2026-01-01T00:00:00.000Z");
   return db;
-}
-function event(n: number, at = "2026-08-01T00:30:00.000Z", cost: number | null = 0.123) {
+};
+const event = function event(
+  n: number,
+  at = "2026-08-01T00:30:00.000Z",
+  cost: number | null = 0.123,
+) {
   return {
     version: 1,
     eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
@@ -43,8 +47,8 @@ function event(n: number, at = "2026-08-01T00:30:00.000Z", cost: number | null =
     totalTokens: 5,
     capturedCost: cost,
   };
-}
-function put(
+};
+const put = function put(
   db: HistoryDatabase,
   value: ReturnType<typeof event>,
   entry = `entry-${value.eventId}`,
@@ -66,7 +70,7 @@ function put(
       ),
     );
   });
-}
+};
 const now = Date.parse("2026-10-01T12:00:00.000Z");
 it("uses calendar months with month-end clamping and nine support/margin dates", () => {
   expect(retentionCutoffs(now)).toEqual({

@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { reviewBadge } from "./review-badge";
 import type { LinkedQueuePr, QueueSection, ReviewQueueView } from "./review-queue-view";
 
-function prs(count: number): LinkedQueuePr[] {
+const prs = function prs(count: number): LinkedQueuePr[] {
   return Array.from({ length: count }, (_, index) => ({ number: index + 1 }) as LinkedQueuePr);
-}
+};
 
-function view(
+const view = function view(
   needsReview: QueueSection,
   overrides: Partial<ReviewQueueView> = {},
 ): ReviewQueueView {
@@ -19,7 +19,7 @@ function view(
     truncated: false,
     ...overrides,
   };
-}
+};
 
 describe("reviewBadge", () => {
   it("shows nothing before a list loaded", () => {

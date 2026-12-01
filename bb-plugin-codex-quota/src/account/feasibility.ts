@@ -5,7 +5,7 @@ const QUOTA_URL = "https://chatgpt.com/backend-api/wham/usage";
 const MAX_RESPONSE_BYTES = 64 * 1024;
 
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
-export function accountClaim(token: string): string | null {
+export const accountClaim = function accountClaim(token: string): string | null {
   try {
     const jwt = JSON.parse(
       Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8"),
@@ -19,9 +19,9 @@ export function accountClaim(token: string): string | null {
   } catch {
     return null;
   }
-}
+};
 
-async function boundedJson(response: Response): Promise<unknown> {
+const boundedJson = async function boundedJson(response: Response): Promise<unknown> {
   const size = Number(response.headers.get("content-length"));
   if (Number.isFinite(size) && size > MAX_RESPONSE_BYTES) {
     throw new Error("oversize");
@@ -48,10 +48,10 @@ async function boundedJson(response: Response): Promise<unknown> {
     await reader.cancel().catch(() => undefined);
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
-}
+};
 
 /** Only the host process can observe raw upstream payloads and credentials. */
-async function quotaPayload(
+const quotaPayload = async function quotaPayload(
   token: string,
   signal: AbortSignal,
   fetchImpl: FetchLike,
@@ -84,9 +84,9 @@ async function quotaPayload(
   } catch {
     return { status: "unsupported" };
   }
-}
+};
 
-export async function fetchNormalizedQuota(
+export const fetchNormalizedQuota = async function fetchNormalizedQuota(
   token: string,
   signal: AbortSignal,
   fetchImpl: FetchLike = fetch,
@@ -101,4 +101,4 @@ export async function fetchNormalizedQuota(
   }
   const snapshot = normalizeQuota(read.payload, observedAtMs);
   return snapshot ? { snapshot, status: "ok" } : { snapshot: null, status: "unsupported" };
-}
+};

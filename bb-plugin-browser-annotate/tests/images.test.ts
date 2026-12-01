@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createImageStore } from "../lib/images";
 
-async function setup() {
+const setup = async function setup() {
   const root = await mkdtemp(join(tmpdir(), "annotate-images-"));
   return { images: createImageStore(root), root };
-}
+};
 
 describe("image store", () => {
   it("writes a private file per thread and annotation and deletes it", async () => {

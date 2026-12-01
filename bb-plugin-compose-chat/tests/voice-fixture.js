@@ -1,6 +1,11 @@
 // Synthetic native controls for the built-plugin check. No microphone, audio,
 // network request, or real conversation is used here.
-export function installVoiceFixture({ form, input, commands, version = "0.44" }) {
+export const installVoiceFixture = function installVoiceFixture({
+  form,
+  input,
+  commands,
+  version = "0.44",
+}) {
   const mic = form.querySelector('[aria-label="Start voice input"]');
   const command = commands.find((command) => command.id === "start-voice-input");
   const context = { openPanel: () => false, projectId: "fixture", threadId: "fixture" };
@@ -16,7 +21,7 @@ export function installVoiceFixture({ form, input, commands, version = "0.44" })
         ? "transcribing"
         : "recording"
       : "idle";
-  function finish(text = "") {
+  const finish = function finish(text = "") {
     form.removeAttribute("data-promptbox-voice-active");
     controls?.remove();
     controls = null;
@@ -26,8 +31,8 @@ export function installVoiceFixture({ form, input, commands, version = "0.44" })
     if (text) {
       input.value += ` ${text}`;
     }
-  }
-  function recording(transcribing = false, sending = false) {
+  };
+  const recording = function recording(transcribing = false, sending = false) {
     form.setAttribute("data-promptbox-voice-active", "");
     input.readOnly = true;
     input.setAttribute("aria-readonly", "true");
@@ -57,7 +62,7 @@ export function installVoiceFixture({ form, input, commands, version = "0.44" })
         recording(true, true);
       };
     }
-  }
+  };
   mic.onclick = () => {
     starts += 1;
     recording();
@@ -133,4 +138,4 @@ export function installVoiceFixture({ form, input, commands, version = "0.44" })
       return voiceSends;
     },
   };
-}
+};

@@ -30,7 +30,7 @@ afterEach(async () => {
   publicationFailure.control = "";
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
-async function fixture() {
+const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp235-"));
   roots.push(root);
   const agent = join(root, "agent");
@@ -43,7 +43,7 @@ async function fixture() {
   const asset = join(agent, "extensions/bb-codex-usage/index.js");
   const control = join(dataDir, "history/collector-control-v1.json");
   return { root, agent, dataDir, history, context, asset, control };
-}
+};
 
 it.each([true, false])(
   "repairs existing bytes preserving capture enabled=%s and retained SQLite totals",

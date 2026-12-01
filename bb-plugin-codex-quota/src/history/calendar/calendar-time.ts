@@ -1,5 +1,5 @@
 // Calendar arithmetic uses date labels. UTC instants are only used at timezone boundaries.
-export function validTimezone(value: string): boolean {
+export const validTimezone = function validTimezone(value: string): boolean {
   if (!value || value.length > 100 || /^[+-]/.test(value)) {
     return false;
   }
@@ -9,15 +9,15 @@ export function validTimezone(value: string): boolean {
   } catch {
     return false;
   }
-}
-export function validDate(value: string): boolean {
+};
+export const validDate = function validDate(value: string): boolean {
   return (
     /^\d{4}-\d{2}-\d{2}$/.test(value) &&
     Number.isFinite(Date.parse(`${value}T00:00:00Z`)) &&
     new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value
   );
-}
-export function shiftDate(date: string, days: number): string {
+};
+export const shiftDate = function shiftDate(date: string, days: number): string {
   if (!validDate(date) || !Number.isSafeInteger(days) || Math.abs(days) > 366) {
     throw new Error("Calendar date unavailable");
   }
@@ -28,8 +28,8 @@ export function shiftDate(date: string, days: number): string {
     throw new Error("Calendar date unavailable");
   }
   return result;
-}
-function dateFromParts(parts: Intl.DateTimeFormatPart[]): string {
+};
+const dateFromParts = function dateFromParts(parts: Intl.DateTimeFormatPart[]): string {
   const part = (type: "year" | "month" | "day") => {
     const value = parts.find((entry) => entry.type === type)?.value;
     if (value === undefined) {
@@ -38,9 +38,9 @@ function dateFromParts(parts: Intl.DateTimeFormatPart[]): string {
     return value;
   };
   return `${part("year").padStart(4, "0")}-${part("month")}-${part("day")}`;
-}
+};
 
-export function localDate(instant: number, timezone: string): string {
+export const localDate = function localDate(instant: number, timezone: string): string {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: timezone,
     calendar: "iso8601",
@@ -50,8 +50,8 @@ export function localDate(instant: number, timezone: string): string {
     day: "2-digit",
   }).formatToParts(instant);
   return dateFromParts(parts);
-}
-export function dayBoundary(date: string, timezone: string): string {
+};
+export const dayBoundary = function dayBoundary(date: string, timezone: string): string {
   if (!validDate(date) || !validTimezone(timezone)) {
     throw new Error("Calendar boundary unavailable");
   }
@@ -80,11 +80,11 @@ export function dayBoundary(date: string, timezone: string): string {
     throw new Error("Calendar date unavailable");
   }
   return new Date(low).toISOString();
-}
-export function latestStart(now: number, timezone: string): string {
+};
+export const latestStart = function latestStart(now: number, timezone: string): string {
   return shiftDate(localDate(now, timezone), -29);
-}
-export function calendarDays(startDate: string, timezone: string, count = 30) {
+};
+export const calendarDays = function calendarDays(startDate: string, timezone: string, count = 30) {
   if (!Number.isInteger(count) || count < 1 || count > 34) {
     throw new Error("Calendar range unavailable");
   }
@@ -94,4 +94,4 @@ export function calendarDays(startDate: string, timezone: string, count = 30) {
   return boundaries
     .slice(0, -1)
     .map((start, n) => ({ date: shiftDate(startDate, n), start, end: boundaries[n + 1] }));
-}
+};

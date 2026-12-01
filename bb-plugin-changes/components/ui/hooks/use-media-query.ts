@@ -10,7 +10,7 @@ interface MediaQueryRef {
 
 const mediaQueryCache = new Map<string, MediaQueryRef>();
 
-function createMediaQueryRef(query: string): MediaQueryRef | null {
+const createMediaQueryRef = function createMediaQueryRef(query: string): MediaQueryRef | null {
   if (typeof window === "undefined" || !window.matchMedia) {
     return null;
   }
@@ -47,27 +47,30 @@ function createMediaQueryRef(query: string): MediaQueryRef | null {
   };
   mediaQueryCache.set(query, ref);
   return ref;
-}
+};
 
-export function subscribeMediaQuery(query: string, notify: () => void): () => void {
-  return createMediaQueryRef(query)?.subscribe(notify) ?? (() => {});
-}
+export const subscribeMediaQuery = function subscribeMediaQuery(
+  query: string,
+  notify: () => void,
+): () => void {
+  return createMediaQueryRef(query)?.subscribe(notify) ?? (() => undefined);
+};
 
-export function getMediaQuerySnapshot(query: string): boolean {
+export const getMediaQuerySnapshot = function getMediaQuerySnapshot(query: string): boolean {
   if (typeof window === "undefined" || !window.matchMedia) {
     return false;
   }
   return mediaQueryCache.get(query)?.mql.matches ?? window.matchMedia(query).matches;
-}
+};
 
-export function useMediaQuery(query: string): boolean {
+export const useMediaQuery = function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(
     (notify) => subscribeMediaQuery(query, notify),
     () => getMediaQuerySnapshot(query),
     () => false,
   );
-}
+};
 
-export function usePrefersReducedMotion(): boolean {
+export const usePrefersReducedMotion = function usePrefersReducedMotion(): boolean {
   return useMediaQuery(REDUCED_MOTION_QUERY);
-}
+};

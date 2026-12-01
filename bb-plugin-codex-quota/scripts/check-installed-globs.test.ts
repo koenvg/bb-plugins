@@ -31,19 +31,19 @@ const balancedSource = dirname(
 let fixture: string;
 let braceDir: string;
 
-function json(path: string, value: unknown) {
+const json = function json(path: string, value: unknown) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, JSON.stringify(value));
-}
+};
 
-function run(cwd: string) {
+const run = function run(cwd: string) {
   return spawnSync("bun", [script], {
     cwd,
     encoding: "utf8",
     maxBuffer: 64 * 1024,
     timeout: 10_000,
   });
-}
+};
 
 beforeEach(() => {
   fixture = realpathSync(mkdtempSync(join(tmpdir(), "quota-installed-globs-")));

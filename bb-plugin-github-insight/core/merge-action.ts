@@ -28,7 +28,7 @@ export interface MergeActionInput {
   allowedMethods: Readonly<Record<MergeMethod, boolean>>;
 }
 
-export function buildMergeAction(input: MergeActionInput): MergeAction {
+export const buildMergeAction = function buildMergeAction(input: MergeActionInput): MergeAction {
   if (input.prState !== "open") {
     return { kind: "none" };
   }
@@ -45,4 +45,4 @@ export function buildMergeAction(input: MergeActionInput): MergeAction {
     return { kind: "none" };
   }
   return { kind: "merge", method: input.defaultMethod };
-}
+};

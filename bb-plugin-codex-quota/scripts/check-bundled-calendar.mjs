@@ -18,7 +18,12 @@ class FixtureDate extends NativeDate {
     return clock;
   }
 }
-function event(n, at = "2026-09-15T12:00:00.000Z", workspace = `/workspace-${n % 60}`, total = 10) {
+const event = function event(
+  n,
+  at = "2026-09-15T12:00:00.000Z",
+  workspace = `/workspace-${n % 60}`,
+  total = 10,
+) {
   return {
     cacheReadTokens: 2,
     cacheWriteTokens: 0,
@@ -38,7 +43,7 @@ function event(n, at = "2026-09-15T12:00:00.000Z", workspace = `/workspace-${n %
     version: 1,
     workspace,
   };
-}
+};
 const previousCodexHome = process.env.CODEX_HOME;
 try {
   // Native input is absent unless this check creates its own fixture.
@@ -203,7 +208,7 @@ try {
   const importedContext = {
     ...context,
     experimental_paths: { dataDir: importedDir, tempDir: join(root, "import-temp") },
-    experimental_retainWorker: () => ({ dispose: async () => {} }),
+    experimental_retainWorker: () => ({ dispose: async () => undefined }),
   };
   const command = (command) => ({
     command,

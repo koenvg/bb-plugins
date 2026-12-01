@@ -5,7 +5,10 @@ import type { ProjectState, ProjectSummary, SettingsContract } from "./rpc";
 import { message } from "./use-project-settings";
 
 /** Saved summaries are independent of the dialog's prompt baseline and draft. */
-export function useProjectOverview(editorLock: RefObject<boolean>, editorPending: boolean) {
+export const useProjectOverview = function useProjectOverview(
+  editorLock: RefObject<boolean>,
+  editorPending: boolean,
+) {
   const rpc = useRpc<SettingsContract>();
   const [rows, setRows] = useState<ProjectSummary[] | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -90,7 +93,7 @@ export function useProjectOverview(editorLock: RefObject<boolean>, editorPending
     };
   }, [rpc, attempt, pending, editorPending]);
 
-  async function persist(row: ProjectSummary, enabledOverride: boolean | null) {
+  const persist = async function persist(row: ProjectSummary, enabledOverride: boolean | null) {
     if (writeLock.current || editorLock.current || readError || !rows) {
       return;
     }
@@ -140,8 +143,8 @@ export function useProjectOverview(editorLock: RefObject<boolean>, editorPending
           }
         }
       });
-  }
-  function confirmPrompt(state: ProjectState) {
+  };
+  const confirmPrompt = function confirmPrompt(state: ProjectState) {
     generation.current += 1;
     setRows(
       (old) =>
@@ -152,7 +155,7 @@ export function useProjectOverview(editorLock: RefObject<boolean>, editorPending
         ) ?? null,
     );
     refresh();
-  }
+  };
   return {
     confirmPrompt,
     pending,
@@ -165,4 +168,4 @@ export function useProjectOverview(editorLock: RefObject<boolean>, editorPending
     writeError,
     writeLock,
   };
-}
+};

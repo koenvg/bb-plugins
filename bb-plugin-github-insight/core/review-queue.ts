@@ -12,7 +12,7 @@ export const TEAM_PR_WINDOW_MS = 7 * 24 * 3_600_000;
 const GITHUB_REMOTE =
   /^(?:https:\/\/(?:[^@/]+@)?github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)([^/]+)\/([^/]+?)(?:\.git)?\/?$/i;
 
-export function parseGithubRepo(remoteUrl: string | null): string | null {
+export const parseGithubRepo = function parseGithubRepo(remoteUrl: string | null): string | null {
   if (remoteUrl === null) {
     return null;
   }
@@ -21,7 +21,7 @@ export function parseGithubRepo(remoteUrl: string | null): string | null {
     return null;
   }
   return `${match[1]}/${match[2]}`.toLowerCase();
-}
+};
 
 export const prLabelSchema = z.object({ color: z.string(), name: z.string() });
 export type PrLabel = z.infer<typeof prLabelSchema>;
@@ -161,9 +161,9 @@ export const queueListSchema = z.object({
 });
 export type QueueList = z.infer<typeof queueListSchema>;
 
-export function trackedAlias(index: number): string {
+export const trackedAlias = function trackedAlias(index: number): string {
   return `t${index}`;
-}
+};
 
 export interface FetchedQueue {
   requests: QueueList;
@@ -171,38 +171,11 @@ export interface FetchedQueue {
   gone: PullRequestRef[];
 }
 
-export function parseReviewQueue(
-  batchResponses: unknown,
-  trackedRefs: readonly PullRequestRef[],
-  now: number,
-): FetchedQueue {
-  const batches = batchResponsesSchema.parse(batchResponses);
-  const data = reviewQueueDataSchema.parse(
-    Object.assign({}, ...batches.map((batch) => batch.data)),
-  );
-  const viewer = data.viewer.login;
-  const tracked: QueuePr[] = [];
-  const gone: PullRequestRef[] = [];
-  trackedRefs.forEach((ref, index) => {
-    const node = trackedNodeSchema.parse(data[trackedAlias(index)])?.pullRequest ?? null;
-    if (node === null || closedBefore(node, now - TEAM_PR_WINDOW_MS) || isAuthor(node, viewer)) {
-      gone.push(ref);
-    } else {
-      tracked.push({ ...toQueuePr(node, viewer), activity: activityOf(node, viewer) });
-    }
-  });
-  return { gone, requests: toQueueList(data.reviewRequests, viewer), tracked };
-}
-
-function isViewer(login: string | undefined, viewer: string): boolean {
+const isViewer = function isViewer(login: string | undefined, viewer: string): boolean {
   return login?.toLowerCase() === viewer.toLowerCase();
-}
+};
 
-function isAuthor(node: PrNode, viewer: string): boolean {
-  return isViewer(node.author?.login, viewer);
-}
-
-function yourReviewOf(node: PrNode, viewer: string): ReviewVerdict | null {
+const yourReviewOf = function yourReviewOf(node: PrNode, viewer: string): ReviewVerdict | null {
   // A later comment does not cancel an approval, so the opinionated review wins over the latest one.
   const opinion = node.latestOpinionatedReviews.nodes.find((review) =>
     isViewer(review.author?.login, viewer),
@@ -212,21 +185,53 @@ function yourReviewOf(node: PrNode, viewer: string): ReviewVerdict | null {
   }
   const latestState = node.viewerLatestReview?.state;
   return latestState === "DISMISSED" || latestState === "COMMENTED" ? latestState : null;
-}
+};
 
-function closedBefore(node: PrNode, at: number): boolean {
-  const closedAt = node.mergedAt ?? node.closedAt;
-  return node.state !== "OPEN" && (closedAt === null || Date.parse(closedAt) < at);
-}
+const toQueuePr = function toQueuePr(node: PrNode, viewer: string): QueuePr {
+  const rollup = node.commits.nodes[0]?.commit.statusCheckRollup ?? null;
+  return {
+    activity: null,
+    author: node.author?.login ?? null,
+    ci: rollup === null ? "none" : CI_STATE[rollup.state],
+    closedAt: node.mergedAt ?? node.closedAt,
+    createdAt: node.createdAt,
+    draft: node.isDraft,
+    headOid: node.headRefOid,
+    headRefName: node.headRefName,
+    labels: node.labels?.nodes ?? [],
+    number: node.number,
+    repo: node.repository.nameWithOwner,
+    reviewDecision: node.reviewDecision,
+    state: PR_STATE[node.state],
+    title: node.title,
+    updatedAt: node.updatedAt,
+    url: node.url,
+    yourReview: yourReviewOf(node, viewer),
+  };
+};
 
-function latest(times: string[]): string | null {
+const toQueueList = function toQueueList(search: Search, viewer: string): QueueList {
+  const byRepo = new Map<string, QueuePr[]>();
+  for (const pr of search.nodes.map((node) => toQueuePr(node, viewer))) {
+    byRepo.set(pr.repo, [...(byRepo.get(pr.repo) ?? []), pr]);
+  }
+  const groups = [...byRepo]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([repo, prs]) => ({
+      prs: prs.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)),
+      repo,
+    }));
+  return { groups, truncated: search.issueCount > REVIEW_QUEUE_PAGE_SIZE };
+};
+
+const latest = function latest(times: string[]): string | null {
   return times.reduce<string | null>(
     (newest, at) => (newest === null || Date.parse(at) > Date.parse(newest) ? at : newest),
     null,
   );
-}
+};
 
-function activityOf(node: ActivityNode, viewer: string): PrActivity {
+const activityOf = function activityOf(node: ActivityNode, viewer: string): PrActivity {
   const reviews = node.reviews.nodes.filter(
     (review) => review.submittedAt !== null && isOtherPerson(review.author, viewer),
   );
@@ -248,41 +253,36 @@ function activityOf(node: ActivityNode, viewer: string): PrActivity {
     inlineComments,
     lastRequestedAt: latest(requestTimes),
   };
-}
+};
 
-function toQueuePr(node: PrNode, viewer: string): QueuePr {
-  const rollup = node.commits.nodes[0]?.commit.statusCheckRollup ?? null;
-  return {
-    activity: null,
-    author: node.author?.login ?? null,
-    ci: rollup === null ? "none" : CI_STATE[rollup.state],
-    closedAt: node.mergedAt ?? node.closedAt,
-    createdAt: node.createdAt,
-    draft: node.isDraft,
-    headOid: node.headRefOid,
-    headRefName: node.headRefName,
-    labels: node.labels?.nodes ?? [],
-    number: node.number,
-    repo: node.repository.nameWithOwner,
-    reviewDecision: node.reviewDecision,
-    state: PR_STATE[node.state],
-    title: node.title,
-    updatedAt: node.updatedAt,
-    url: node.url,
-    yourReview: yourReviewOf(node, viewer),
-  };
-}
+const closedBefore = function closedBefore(node: PrNode, at: number): boolean {
+  const closedAt = node.mergedAt ?? node.closedAt;
+  return node.state !== "OPEN" && (closedAt === null || Date.parse(closedAt) < at);
+};
 
-function toQueueList(search: Search, viewer: string): QueueList {
-  const byRepo = new Map<string, QueuePr[]>();
-  for (const pr of search.nodes.map((node) => toQueuePr(node, viewer))) {
-    byRepo.set(pr.repo, [...(byRepo.get(pr.repo) ?? []), pr]);
-  }
-  const groups = [...byRepo]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([repo, prs]) => ({
-      prs: prs.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)),
-      repo,
-    }));
-  return { groups, truncated: search.issueCount > REVIEW_QUEUE_PAGE_SIZE };
-}
+const isAuthor = function isAuthor(node: PrNode, viewer: string): boolean {
+  return isViewer(node.author?.login, viewer);
+};
+
+export const parseReviewQueue = function parseReviewQueue(
+  batchResponses: unknown,
+  trackedRefs: readonly PullRequestRef[],
+  now: number,
+): FetchedQueue {
+  const batches = batchResponsesSchema.parse(batchResponses);
+  const data = reviewQueueDataSchema.parse(
+    Object.assign({}, ...batches.map((batch) => batch.data)),
+  );
+  const viewer = data.viewer.login;
+  const tracked: QueuePr[] = [];
+  const gone: PullRequestRef[] = [];
+  trackedRefs.forEach((ref, index) => {
+    const node = trackedNodeSchema.parse(data[trackedAlias(index)])?.pullRequest ?? null;
+    if (node === null || closedBefore(node, now - TEAM_PR_WINDOW_MS) || isAuthor(node, viewer)) {
+      gone.push(ref);
+    } else {
+      tracked.push({ ...toQueuePr(node, viewer), activity: activityOf(node, viewer) });
+    }
+  });
+  return { gone, requests: toQueueList(data.reviewRequests, viewer), tracked };
+};

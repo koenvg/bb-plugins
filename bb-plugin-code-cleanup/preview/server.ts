@@ -5,7 +5,7 @@ import { createServer as createViteServer } from "vite";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import plugin from "../server";
 
-async function readBody(req: IncomingMessage, maxBytes: number): Promise<string> {
+const readBody = async function readBody(req: IncomingMessage, maxBytes: number): Promise<string> {
   const chunks: Buffer[] = [];
   let bytes = 0;
   for await (const chunk of req) {
@@ -16,7 +16,7 @@ async function readBody(req: IncomingMessage, maxBytes: number): Promise<string>
     chunks.push(chunk);
   }
   return Buffer.concat(chunks, bytes).toString("utf8");
-}
+};
 
 // This host owns temporary SQLite storage. It has no connection to the live BB host.
 const host = createFakePluginHost({
@@ -186,11 +186,11 @@ server.listen(port, "127.0.0.1", () => {
     console.log(`Isolated Code Cleanup Settings fixture ready at http://127.0.0.1:${address.port}`);
   }
 });
-async function stop() {
+const stop = async function stop() {
   server.close();
   await vite.close();
   await host.harness.lifecycle.dispose();
   process.exit(0);
-}
+};
 process.once("SIGTERM", stop);
 process.once("SIGINT", stop);

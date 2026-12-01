@@ -18,7 +18,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function mountDestination(threadId: string) {
+const mountDestination = function mountDestination(threadId: string) {
   return renderSlot(
     banner,
     {},
@@ -30,9 +30,9 @@ function mountDestination(threadId: string) {
       rpc: { getInsight: () => ({ kind: "no_pr" }) },
     },
   );
-}
+};
 
-function mountSidebar(activeThreadId: string) {
+const mountSidebar = function mountSidebar(activeThreadId: string) {
   const onNavigate = vi.fn();
   const summary = {
     blockers: ["checks_failed"],
@@ -68,7 +68,7 @@ function mountSidebar(activeThreadId: string) {
     },
   );
   return { onNavigate, slot };
-}
+};
 
 it("navigates from the sidebar to the correct destination and opens its owner-plugin PR action", async () => {
   const previous = mountDestination("thread-a");

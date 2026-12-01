@@ -11,13 +11,14 @@ type Result =
   | { state: "ready" | "current" | "upgraded" }
   | { state: "unavailable"; reason: string };
 
+const unavailable = (reason: string): Result => ({ state: "unavailable", reason });
+
 /** Offline, explicit schema-only operation. The caller must back up before applying. */
-export async function upgradeRetainedIdentityStorage(
+export const upgradeRetainedIdentityStorage = async function upgradeRetainedIdentityStorage(
   context: { dataDir: string; signal: AbortSignal; apply?: boolean },
   deps: { storage?: () => Promise<HistoryDatabaseFactory | null> } = {},
 ): Promise<Result> {
   const { dataDir, signal } = context;
-  const unavailable = (reason: string): Result => ({ state: "unavailable", reason });
   try {
     signal.throwIfAborted();
     if (!validHostDataDir(dataDir)) {
@@ -128,4 +129,4 @@ export async function upgradeRetainedIdentityStorage(
   } catch (error) {
     return unavailable(retainedHistoryReason(error, signal));
   }
-}
+};

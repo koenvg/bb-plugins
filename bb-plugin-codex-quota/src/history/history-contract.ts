@@ -125,7 +125,9 @@ export const historyReadinessSchema = z
   );
 export type HistoryReadiness = z.infer<typeof historyReadinessSchema>;
 export type HistoryRequest = z.infer<typeof historyRequestSchema>;
-export function historyUnavailable(reason: HistoryReadiness["reason"]): HistoryReadiness {
+export const historyUnavailable = function historyUnavailable(
+  reason: HistoryReadiness["reason"],
+): HistoryReadiness {
   return {
     state: "unavailable",
     reason,
@@ -133,4 +135,4 @@ export function historyUnavailable(reason: HistoryReadiness["reason"]): HistoryR
     collector: "unchecked",
     writer: "unconfirmed",
   };
-}
+};

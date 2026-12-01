@@ -15,23 +15,23 @@ import type { CollectedReviewThreads } from "../core/review-threads";
 export type DraftStore = ReturnType<typeof createDraftStore>;
 export type CommentEdit = Pick<CommentDraft, "body" | "updatedAt" | "source">;
 
-function prefixOf(pr: PullRequestRef): string {
+const prefixOf = function prefixOf(pr: PullRequestRef): string {
   return `draft:${prKey(pr)}:`;
-}
+};
 
-function commentPrefixOf(pr: PullRequestRef): string {
+const commentPrefixOf = function commentPrefixOf(pr: PullRequestRef): string {
   return `comment:${prKey(pr)}:`;
-}
+};
 
-function summaryKeyOf(pr: PullRequestRef): string {
+const summaryKeyOf = function summaryKeyOf(pr: PullRequestRef): string {
   return `summary:${prKey(pr)}`;
-}
+};
 
-function byPosition(a: ListedCommentDraft, b: ListedCommentDraft): number {
+const byPosition = function byPosition(a: ListedCommentDraft, b: ListedCommentDraft): number {
   return a.path.localeCompare(b.path) || a.line - b.line || a.id.localeCompare(b.id);
-}
+};
 
-async function draftRows(kv: PluginKvStorage, pr: PullRequestRef) {
+const draftRows = async function draftRows(kv: PluginKvStorage, pr: PullRequestRef) {
   const prefix = prefixOf(pr);
   const result = await kv.list(prefix);
   return Promise.all(
@@ -41,9 +41,9 @@ async function draftRows(kv: PluginKvStorage, pr: PullRequestRef) {
       reviewThreadId: key.slice(prefix.length),
     })),
   );
-}
+};
 
-function splitDrafts(
+const splitDrafts = function splitDrafts(
   rows: Awaited<ReturnType<typeof draftRows>>,
   { threads, complete }: CollectedReviewThreads,
 ) {
@@ -59,9 +59,9 @@ function splitDrafts(
     }
   }
   return { drafts, staleKeys };
-}
+};
 
-export function createDraftStore(kv: PluginKvStorage) {
+export const createDraftStore = function createDraftStore(kv: PluginKvStorage) {
   return {
     comment: async (pr: PullRequestRef, draftId: string) =>
       readCommentDraft(await kv.get(commentPrefixOf(pr) + draftId)),
@@ -119,4 +119,4 @@ export function createDraftStore(kv: PluginKvStorage) {
 
     summary: async (pr: PullRequestRef) => readSummaryDraft(await kv.get(summaryKeyOf(pr))),
   };
-}
+};

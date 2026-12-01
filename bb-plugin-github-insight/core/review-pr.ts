@@ -12,12 +12,12 @@ export type ReviewPr = z.infer<typeof reviewPrSchema>;
 
 const reviewPrEntrySchema = reviewPrSchema.extend({ v: z.literal(1) });
 
-export function reviewPrMetadata(pr: ReviewPr) {
+export const reviewPrMetadata = function reviewPrMetadata(pr: ReviewPr) {
   const { repo, number, title, url } = pr;
   return { [REVIEW_PR_METADATA_KEY]: { number, repo, title, url, v: 1 } };
-}
+};
 
-export function readReviewPr(metadata: unknown): ReviewPr | null {
+export const readReviewPr = function readReviewPr(metadata: unknown): ReviewPr | null {
   if (typeof metadata !== "object" || metadata === null) {
     return null;
   }
@@ -29,4 +29,4 @@ export function readReviewPr(metadata: unknown): ReviewPr | null {
   }
   const { v: _, ...pr } = parsed.data;
   return pr;
-}
+};

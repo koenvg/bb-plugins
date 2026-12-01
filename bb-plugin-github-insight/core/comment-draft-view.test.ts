@@ -3,7 +3,10 @@ import type { ListedCommentDraft } from "./review-drafts";
 import { draftLineText, newCommitsText } from "./comment-draft-view";
 import { splitByCommit } from "./draft-commits";
 
-function draft(id: string, overrides: Partial<ListedCommentDraft> = {}): ListedCommentDraft {
+const draft = function draft(
+  id: string,
+  overrides: Partial<ListedCommentDraft> = {},
+): ListedCommentDraft {
   return {
     body: "Null check missing",
     commitOid: "def456",
@@ -16,7 +19,7 @@ function draft(id: string, overrides: Partial<ListedCommentDraft> = {}): ListedC
     updatedAt: 1,
     ...overrides,
   };
-}
+};
 
 describe("splitByCommit", () => {
   it("puts drafts at the head commit on their lines and the others in the older list", () => {

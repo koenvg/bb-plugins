@@ -54,7 +54,7 @@ const envelopeSchema = z
       .strict(),
   })
   .strict();
-export function parseCompact(line: string, confirmation: boolean) {
+export const parseCompact = function parseCompact(line: string, confirmation: boolean) {
   try {
     const input = JSON.parse(line);
     if (
@@ -85,4 +85,4 @@ export function parseCompact(line: string, confirmation: boolean) {
   } catch {
     return null;
   }
-}
+};

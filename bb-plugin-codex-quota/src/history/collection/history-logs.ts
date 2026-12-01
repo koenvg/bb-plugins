@@ -9,7 +9,7 @@ const absent = (e: unknown) => !!e && typeof e === "object" && "code" in e && e.
 // This reserved metadata key is not a filename. Neutral numeric fields keep it out of
 // source backlog and invalid-record queries. Its stamp stores the next unchecked date.
 const DISCOVERY = "@collector-discovery-v1";
-export function collectorDiscoveryProgress(db: HistoryDatabase) {
+export const collectorDiscoveryProgress = function collectorDiscoveryProgress(db: HistoryDatabase) {
   const saved = db.prepare("SELECT stamp FROM collector_sources WHERE name=?").get(DISCOVERY) as
     | { stamp: string }
     | undefined;
@@ -21,15 +21,19 @@ export function collectorDiscoveryProgress(db: HistoryDatabase) {
       first_observed: string;
     }
   ).first_observed.slice(0, 10);
-}
-function olderDates(db: HistoryDatabase, now: number) {
+};
+const olderDates = function olderDates(db: HistoryDatabase, now: number) {
   const start = Date.parse(collectorDiscoveryProgress(db) + "T00:00:00Z");
   const cutoff = day(now - 45 * DAY);
   return Array.from({ length: 14 }, (_, n) => day(start + n * DAY)).filter((date) => date < cutoff);
-}
+};
 /** Advance only after both owned sources on every date in this slice are drained or absent.
  * An interrupted request can replay the slice from its committed per-source offsets. */
-export function completeCollectorDiscovery(db: HistoryDatabase, now: number, pending: Set<string>) {
+export const completeCollectorDiscovery = function completeCollectorDiscovery(
+  db: HistoryDatabase,
+  now: number,
+  pending: Set<string>,
+) {
   const dates = olderDates(db, now);
   if (dates.length && !dates.flatMap(names).some((name) => pending.has(name))) {
     const next = day(Date.parse(dates.at(-1) + "T00:00:00Z") + DAY);
@@ -39,8 +43,8 @@ export function completeCollectorDiscovery(db: HistoryDatabase, now: number, pen
     );
   }
   return collectorDiscoveryProgress(db) < day(now - 45 * DAY);
-}
-function retentionCursor(db: HistoryDatabase) {
+};
+const retentionCursor = function retentionCursor(db: HistoryDatabase) {
   const meta = db.prepare("SELECT first_observed FROM collector_meta WHERE id=1").get() as {
     first_observed: string;
   };
@@ -50,9 +54,9 @@ function retentionCursor(db: HistoryDatabase) {
   return (
     db.prepare("SELECT date FROM collector_log_retention WHERE id=1").get() as { date: string }
   ).date;
-}
+};
 /** Deterministic daily names bound discovery without a directory or transcript scan. */
-export function collectorLogNames(db: HistoryDatabase, now: number) {
+export const collectorLogNames = function collectorLogNames(db: HistoryDatabase, now: number) {
   const recent = Array.from({ length: 47 }, (_, n) => names(day(now - n * DAY))).flat();
   const aging = olderDates(db, now).flatMap(names);
   const events = [
@@ -66,8 +70,8 @@ export function collectorLogNames(db: HistoryDatabase, now: number) {
   events.unshift("events-legacy-retained-v1.jsonl");
   confirmations.unshift("confirmations-legacy-retained-v1.jsonl");
   return [...events, ...confirmations];
-}
-export async function pruneCollectorLogs(
+};
+export const pruneCollectorLogs = async function pruneCollectorLogs(
   db: HistoryDatabase,
   directory: string,
   now: number,
@@ -139,4 +143,4 @@ export async function pruneCollectorLogs(
     }
   }
   return { pending, legacyLogsPending };
-}
+};

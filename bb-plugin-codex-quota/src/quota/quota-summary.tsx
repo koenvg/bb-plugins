@@ -22,7 +22,7 @@ const observedText = (value: string) =>
     minute: "2-digit",
     timeZoneName: "short",
   }).format(new Date(value));
-function statusText(view: QuotaStatus, selectedHostId: string | null) {
+const statusText = function statusText(view: QuotaStatus, selectedHostId: string | null) {
   if (!selectedHostId) {
     return "Select a host to view Codex quota.";
   }
@@ -45,7 +45,7 @@ function statusText(view: QuotaStatus, selectedHostId: string | null) {
     return "Observation expired. Quota unavailable.";
   }
   return "Quota unavailable. Try refreshing or check Codex Usage.";
-}
+};
 export const QuotaSummary = ({
   view,
   selectedHostId,

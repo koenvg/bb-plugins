@@ -3,7 +3,7 @@ import { buildBlockers } from "./blockers";
 import type { BlockerInput } from "./blockers";
 import type { Check } from "./checks";
 
-function input(overrides: Partial<BlockerInput> = {}): BlockerInput {
+const input = function input(overrides: Partial<BlockerInput> = {}): BlockerInput {
   return {
     checks: [],
     mergeQueue: null,
@@ -14,11 +14,11 @@ function input(overrides: Partial<BlockerInput> = {}): BlockerInput {
     unresolvedThreads: 0,
     ...overrides,
   };
-}
+};
 
-function codes(overrides: Partial<BlockerInput>) {
+const codes = function codes(overrides: Partial<BlockerInput>) {
   return buildBlockers(input(overrides)).map((blocker) => blocker.code);
-}
+};
 
 const check = (name: string, status: Check["status"]) => ({ name, status });
 const checks = [

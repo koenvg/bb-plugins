@@ -49,9 +49,9 @@ export const speedSettings = {
 } satisfies PluginSettingDescriptors;
 
 export type SpeedEffect = "Glow" | "Electric" | "Off";
-export function readSpeedEffect(value: unknown): SpeedEffect {
+export const readSpeedEffect = function readSpeedEffect(value: unknown): SpeedEffect {
   if (value === undefined) {
     return "Glow";
   }
   return value === "Glow" || value === "Electric" ? value : "Off";
-}
+};

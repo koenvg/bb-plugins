@@ -45,7 +45,7 @@ interface Status {
 }
 const status = (view: HistoryReadiness) =>
   (view.health as unknown as { legacyRetirement: Status })?.legacyRetirement;
-async function fixture(hook?: (step: string) => void) {
+const fixture = async function fixture(hook?: (step: string) => void) {
   const root = await mkdtemp(join(tmpdir(), "bbp23-legacy-"));
   roots.push(root);
   const dataDir = join(root, "data");
@@ -121,7 +121,7 @@ async function fixture(hook?: (step: string) => void) {
       history = make();
     },
   };
-}
+};
 it("requires paused capture and a fresh explicit stopped-writer confirmation, never quiet-file guesses", async () => {
   const f = await fixture();
   const path = join(f.directory, "collector-control-v1.json");
@@ -295,13 +295,28 @@ it("fails closed on symlinks and partial final records, without retiring unrelat
   expect(view.reason).toBe("retirement-incomplete");
   expect(await readFile(join(f.directory, "events-v1.jsonl"), "utf8")).toBe("partial");
 });
+const message = () => ({
+  role: "assistant",
+  provider: "openai-codex",
+  model: "gpt-5",
+  timestamp: initial,
+  usage: {
+    input: 2,
+    output: 3,
+    cacheRead: 0,
+    cacheWrite: 0,
+    totalTokens: 5,
+    cost: { total: 0.5 },
+  },
+});
+
 it("fences actual obsolete writer handlers before retirement and after explicit resume/reinstall", async () => {
   const f = await fixture();
   await writeFile(
     join(f.directory, "collector-control-v1.json"),
     JSON.stringify({ protocol: 1, enabled: true }),
   );
-  async function oldWriter() {
+  const oldWriter = async function oldWriter() {
     const handlers = new Map<string, (...args: unknown[]) => unknown>();
     const module = await import(
       /* @vite-ignore */
@@ -314,25 +329,11 @@ it("fences actual obsolete writer handlers before retirement and after explicit 
       { protocol: 1, dataDir: f.dataDir },
     );
     return handlers;
-  }
+  };
   const context = {
     cwd: "/original",
     sessionManager: { getSessionId: () => "legacy-session", getLeafId: () => null },
   };
-  const message = () => ({
-    role: "assistant",
-    provider: "openai-codex",
-    model: "gpt-5",
-    timestamp: initial,
-    usage: {
-      input: 2,
-      output: 3,
-      cacheRead: 0,
-      cacheWrite: 0,
-      totalTokens: 5,
-      cost: { total: 0.5 },
-    },
-  });
   const old = await oldWriter();
   await requireFixtureValue(old.get("message_end"))({ message: message() }, context);
   await requireFixtureValue(old.get("session_shutdown"))({}, context);

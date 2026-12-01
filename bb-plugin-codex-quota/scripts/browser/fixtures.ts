@@ -26,7 +26,7 @@ export const test = base.extend<{ localOnly: undefined }>({
 });
 export { expect };
 
-export async function reportTheme(page: Page, theme: "light" | "dark") {
+export const reportTheme = async function reportTheme(page: Page, theme: "light" | "dark") {
   await page.evaluate((theme) => {
     const root = document.documentElement.style;
     root.colorScheme = theme;
@@ -51,26 +51,30 @@ export async function reportTheme(page: Page, theme: "light" | "dark") {
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe(
     theme,
   );
-}
+};
 export const sizes = [1280, 375];
-export async function viewport(page: Page, width: number) {
+export const viewport = async function viewport(page: Page, width: number) {
   await page.setViewportSize({ height: width === 375 ? 812 : 1100, width });
-}
-export async function noOverflow(page: Page) {
+};
+export const noOverflow = async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-}
-export async function officialLink(page: Page) {
+};
+export const officialLink = async function officialLink(page: Page) {
   const link = page.getByRole("link", { name: /Open Codex Usage/ });
   await link.focus();
   expect(await link.evaluate((e) => e === document.activeElement)).toBe(true);
   await expect(link).toHaveAttribute("href", "https://chatgpt.com/settings/usage?tab=overview");
-}
-export async function jsonEvidence(info: TestInfo, name: string, value: unknown) {
+};
+export const jsonEvidence = async function jsonEvidence(
+  info: TestInfo,
+  name: string,
+  value: unknown,
+) {
   const path = info.outputPath(name);
   await writeFile(path, JSON.stringify(value, null, 2) + "\n");
   await info.attach(name, { contentType: "application/json", path });
-}
-export async function decodedPng(page: Page, data: Buffer) {
+};
+export const decodedPng = async function decodedPng(page: Page, data: Buffer) {
   const facts = await page.evaluate(async (base64) => {
     const image = new Image();
     image.src = `data:image/png;base64,${base64}`;
@@ -102,14 +106,19 @@ export async function decodedPng(page: Page, data: Buffer) {
   expect(facts.height).toBeGreaterThanOrEqual(200);
   expect(facts.nonSolid, "Decoded screenshot must contain visible content").toBe(true);
   return { ...facts, sha256: createHash("sha256").update(data).digest("hex") };
-}
+};
 interface CaptureTile {
   x: number;
   y: number;
   data: string;
 }
 
-export async function capture(page: Page, info: TestInfo, name: string, fullPage = true) {
+export const capture = async function capture(
+  page: Page,
+  info: TestInfo,
+  name: string,
+  fullPage = true,
+) {
   await page.evaluate(() => window.scrollTo({ behavior: "instant", left: 0, top: 0 }));
   const path = info.outputPath(`${name}.png`);
   const viewport = requireFixtureValue(page.viewportSize());
@@ -189,4 +198,4 @@ export async function capture(page: Page, info: TestInfo, name: string, fullPage
   await info.attach(name, { contentType: "image/png", path });
   await jsonEvidence(info, `${name}.json`, facts);
   return facts;
-}
+};

@@ -36,7 +36,7 @@ const snapshot: Snapshot = {
   patch,
   threadId: "thread",
 };
-function pair(old = oldText, after = newText) {
+const pair = function pair(old = oldText, after = newText) {
   const refs = textRevisions(snapshot.basis, file);
   return {
     kind: "ready",
@@ -53,15 +53,15 @@ function pair(old = oldText, after = newText) {
       sizeBytes: new TextEncoder().encode(old).length,
     },
   };
-}
-function rejected(run: () => unknown) {
+};
+const rejected = function rejected(run: () => unknown) {
   try {
     run();
     return "accepted";
   } catch (error) {
     return contextFailure(error).message;
   }
-}
+};
 const STALE = "Context does not match this diff. Refresh changes.";
 
 describe("complete text context", () => {

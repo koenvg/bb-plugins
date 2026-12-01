@@ -34,7 +34,9 @@ export interface HostHistory {
 }
 
 /** Own the history queue, cancellation and import epochs, not the caller. */
-export function createHostHistory(deps: HistoryDependencies = {}): HostHistory {
+export const createHostHistory = function createHostHistory(
+  deps: HistoryDependencies = {},
+): HostHistory {
   let queue = Promise.resolve<unknown>(null);
   const lifecycle = new AbortController();
   const native = createNativeUsage({
@@ -124,7 +126,7 @@ export function createHostHistory(deps: HistoryDependencies = {}): HostHistory {
     },
     dispose() {
       lifecycle.abort();
-      void queue.finally(() => native.dispose()).catch(() => {});
+      void queue.finally(() => native.dispose()).catch(() => undefined);
     },
   };
-}
+};

@@ -27,18 +27,25 @@ import type { VideoWireResult } from "../core/video-content";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 import type * as PierreDiffs from "@pierre/diffs";
 
-vi.mock("@pierre/diffs", async (importOriginal) => ({
-  ...(await importOriginal<typeof PierreDiffs>()),
-  Virtualizer: class {
-    static roots: (Element | Document)[] = [];
-    setup(root: Element | Document) {
-      (this.constructor as unknown as { roots: (Element | Document)[] }).roots.push(root);
-    }
-    cleanUp() {
-      (this.constructor as unknown as { roots: (Element | Document)[] }).roots.pop();
-    }
-  },
-}));
+vi.mock("@pierre/diffs", async (importOriginal) => {
+  const roots: (Element | Document)[] = [];
+  return {
+    ...(await importOriginal<typeof PierreDiffs>()),
+    Virtualizer: Object.assign(
+      function Virtualizer() {
+        return {
+          cleanUp() {
+            roots.pop();
+          },
+          setup(root: Element | Document) {
+            roots.push(root);
+          },
+        };
+      },
+      { roots },
+    ),
+  };
+});
 
 vi.mock("@pierre/diffs/react", async () => ({
   FileDiff: ({
@@ -126,20 +133,17 @@ vi.mock("@pierre/diffs/react", async () => ({
   VirtualizerContext: (await import("react")).createContext(undefined),
 }));
 
-class VisibleAtOnce {
-  private readonly callback: IntersectionObserverCallback;
-
-  constructor(callback: IntersectionObserverCallback) {
-    this.callback = callback;
-  }
-  observe(target: Element) {
-    this.callback(
-      [{ isIntersecting: true, target } as IntersectionObserverEntry],
-      this as unknown as IntersectionObserver,
-    );
-  }
-  disconnect() {}
-}
+const VisibleAtOnce = function VisibleAtOnce(callback: IntersectionObserverCallback) {
+  return {
+    disconnect: () => undefined,
+    observe(target: Element) {
+      callback(
+        [{ isIntersecting: true, target } as IntersectionObserverEntry],
+        this as unknown as IntersectionObserver,
+      );
+    },
+  };
+};
 
 class ControlledObserver {
   static all: ControlledObserver[] = [];
@@ -219,7 +223,7 @@ const PATCH_RENAME =
 
 const ALL_QUERY = { mergeBaseBranch: "origin/main", target: "all" } as const;
 
-function file(path: string, overrides: Partial<ChangedFile> = {}): ChangedFile {
+const file = function file(path: string, overrides: Partial<ChangedFile> = {}): ChangedFile {
   return {
     additions: 1,
     binary: false,
@@ -230,9 +234,9 @@ function file(path: string, overrides: Partial<ChangedFile> = {}): ChangedFile {
     status: "modified",
     ...overrides,
   };
-}
+};
 
-function changes(
+const changes = function changes(
   files: ChangedFile[],
   extra: Partial<Extract<ChangesResult, { kind: "ok" }>> = {},
 ): ChangesResult {
@@ -246,7 +250,7 @@ function changes(
     query: ALL_QUERY,
     ...extra,
   };
-}
+};
 
 const A_ONLY = changes([file("src/a.ts", { additions: 34, deletions: 5 })]);
 
@@ -266,7 +270,10 @@ interface Handlers {
   openFilePreview?: () => boolean;
 }
 
-function renderTab(handlers: Handlers = {}, threadId = `thr_${(nextThread += 1)}`) {
+const renderTab = function renderTab(
+  handlers: Handlers = {},
+  threadId = `thr_${(nextThread += 1)}`,
+) {
   const slot = renderSlot<ExperimentalThreadActionTabProps, typeof rpcContract>(
     changesTab,
     { environment: null, params: null, threadId },
@@ -296,7 +303,13 @@ function renderTab(handlers: Handlers = {}, threadId = `thr_${(nextThread += 1)}
     },
   );
   return Object.assign(slot, { threadId });
-}
+};
+
+const callsTo = function callsTo(slot: Slot, method: string) {
+  return slot.inspection.rpcCalls
+    .filter((call) => call.method === method)
+    .map((call) => call.input);
+};
 
 describe("Changes raster review", () => {
   const imageBasis = {
@@ -427,17 +440,11 @@ describe("Changes raster review", () => {
 
 type Slot = ReturnType<typeof renderTab>;
 
-function callsTo(slot: Slot, method: string) {
-  return slot.inspection.rpcCalls
-    .filter((call) => call.method === method)
-    .map((call) => call.input);
-}
-
-async function addComment(slot: Slot, button: string, text: string) {
+const addComment = async function addComment(slot: Slot, button: string, text: string) {
   fireEvent.click(await slot.findByRole("button", { name: button }));
   fireEvent.change(slot.getByRole("textbox", { name: "Comment" }), { target: { value: text } });
   fireEvent.click(slot.getByRole("button", { name: "Add to review" }));
-}
+};
 
 it("renders only the diff lines near the scroll area through one virtualizer", async () => {
   const { Virtualizer } = (await import("@pierre/diffs")) as unknown as {
@@ -457,13 +464,9 @@ describe("far-away diffs", () => {
   beforeEach(() => {
     ControlledObserver.reset();
     vi.stubGlobal("IntersectionObserver", ControlledObserver);
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        observe() {}
-        disconnect() {}
-      },
-    );
+    vi.stubGlobal("ResizeObserver", function ResizeObserver() {
+      return { disconnect: () => undefined, observe: () => undefined };
+    });
   });
   afterEach(() => {
     vi.stubGlobal("IntersectionObserver", VisibleAtOnce);
@@ -696,12 +699,12 @@ describe("Changes tab", () => {
   });
 
   it("keeps the last diff visible while a refresh runs", async () => {
-    let release: (result: ChangesResult) => void = () => {};
+    const { promise, resolve: release } = Promise.withResolvers<ChangesResult>();
     let call = 0;
     const slot = renderTab({
       getChanges: () => {
         call += 1;
-        return call === 1 ? A_ONLY : new Promise<ChangesResult>((resolve) => (release = resolve));
+        return call === 1 ? A_ONLY : promise;
       },
     });
     await slot.findByTestId("file-diff");
@@ -1382,29 +1385,29 @@ describe("send feedback", () => {
   });
 });
 
+const checkbox = function checkbox(slot: Slot, path = "src/a.ts") {
+  return slot.getByRole("checkbox", { name: `Viewed ${path}` }) as HTMLInputElement;
+};
+
+const diffOf = function diffOf(slot: Slot, path = "src/a.ts") {
+  return requireFixtureValue(
+    slot.getAllByTestId("file-diff").find((diff) => diff.dataset.path === path),
+  );
+};
+
 describe("Viewed files", () => {
   const PATCH_B = PATCH_A.replace("+new", "+newer");
   const A_LOADED = changes([file("src/a.ts")], { patches: { "src/a.ts": PATCH_A } });
   const VIEWED_A: GetViewedResult = { kind: "ok", marks: { "src/a.ts": patchIdentity(PATCH_A) } };
 
-  function diffOf(slot: Slot, path = "src/a.ts") {
-    return requireFixtureValue(
-      slot.getAllByTestId("file-diff").find((diff) => diff.dataset.path === path),
-    );
-  }
-
-  function checkbox(slot: Slot, path = "src/a.ts") {
-    return slot.getByRole("checkbox", { name: `Viewed ${path}` }) as HTMLInputElement;
-  }
-
-  async function viewedTab(handlers: Handlers = {}, threadId?: string) {
+  const viewedTab = async function viewedTab(handlers: Handlers = {}, threadId?: string) {
     const slot = renderTab(
       { getChanges: () => A_LOADED, getViewed: () => VIEWED_A, ...handlers },
       threadId,
     );
     await waitFor(() => expect(checkbox(slot).checked).toBe(true));
     return slot;
-  }
+  };
 
   it("collapses a file and saves its patch identity when the user checks Viewed", async () => {
     const slot = renderTab({ getChanges: () => A_LOADED });
@@ -1617,18 +1620,56 @@ describe("Viewed files", () => {
   });
 });
 
+const addCommentIn = async function addCommentIn(
+  slot: Slot,
+  path: string,
+  button: string,
+  text: string,
+) {
+  const section = await slot.findByRole("region", { name: path });
+  fireEvent.click(await within(section).findByRole("button", { name: button }));
+  fireEvent.change(slot.getByRole("textbox", { name: "Comment" }), { target: { value: text } });
+  fireEvent.click(slot.getByRole("button", { name: "Add to review" }));
+};
+
+const outline = function outline(slot: Slot) {
+  return within(slot.getByRole("navigation", { name: "Files" }));
+};
+
+const rect = function rect(top: number, height: number): DOMRect {
+  return {
+    bottom: top + height,
+    height,
+    left: 0,
+    right: 0,
+    toJSON: () => ({}),
+    top,
+    width: 0,
+    x: 0,
+    y: top,
+  };
+};
+
+const row = function row(slot: Slot, name: string) {
+  return outline(slot).getByRole("button", {
+    name: new RegExp(`^${name.replace(".", "\\.")}`),
+  });
+};
+
+const renderHandle = async function renderHandle() {
+  const slot = renderTab({ getChanges: () => changes([file("a.ts")]) });
+  await slot.findAllByTestId("file-diff");
+  const handle = slot.getByRole("separator", { name: "Resize file outline" });
+  return { handle, slot, width: () => Number(handle.getAttribute("aria-valuenow")) };
+};
+
+const drag = function drag(handle: HTMLElement, from: number, to: number) {
+  fireEvent.pointerDown(handle, { button: 0, clientX: from, pointerId: 1 });
+  fireEvent.pointerMove(handle, { clientX: to, pointerId: 1 });
+  fireEvent.pointerUp(handle, { clientX: to, pointerId: 1 });
+};
+
 describe("file outline", () => {
-  function outline(slot: Slot) {
-    return within(slot.getByRole("navigation", { name: "Files" }));
-  }
-
-  async function addCommentIn(slot: Slot, path: string, button: string, text: string) {
-    const section = await slot.findByRole("region", { name: path });
-    fireEvent.click(await within(section).findByRole("button", { name: button }));
-    fireEvent.change(slot.getByRole("textbox", { name: "Comment" }), { target: { value: text } });
-    fireEvent.click(slot.getByRole("button", { name: "Add to review" }));
-  }
-
   it("shows folder rows and file rows with counts, pending comments, and the full path as tooltip", async () => {
     const slot = renderTab({
       getChanges: () =>
@@ -1796,41 +1837,28 @@ describe("file outline", () => {
     beforeEach(() => {
       localStorage.clear();
       Element.prototype.setPointerCapture = vi.fn();
-      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
-        this: HTMLElement,
-      ) {
-        const width = parseFloat(this.style.width) || 0;
-        return {
-          bottom: 0,
-          height: 0,
-          left: 0,
-          right: width,
-          toJSON: () => ({}),
-          top: 0,
-          width,
-          x: 0,
-          y: 0,
-        };
-      });
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+        function getBoundingClientRect(this: HTMLElement) {
+          const width = parseFloat(this.style.width) || 0;
+          return {
+            bottom: 0,
+            height: 0,
+            left: 0,
+            right: width,
+            toJSON: () => ({}),
+            top: 0,
+            width,
+            x: 0,
+            y: 0,
+          };
+        },
+      );
     });
 
     afterEach(() => {
       vi.restoreAllMocks();
       delete (Element.prototype as Partial<Element>).setPointerCapture;
     });
-
-    async function renderHandle() {
-      const slot = renderTab({ getChanges: () => changes([file("a.ts")]) });
-      await slot.findAllByTestId("file-diff");
-      const handle = slot.getByRole("separator", { name: "Resize file outline" });
-      return { handle, slot, width: () => Number(handle.getAttribute("aria-valuenow")) };
-    }
-
-    function drag(handle: HTMLElement, from: number, to: number) {
-      fireEvent.pointerDown(handle, { button: 0, clientX: from, pointerId: 1 });
-      fireEvent.pointerMove(handle, { clientX: to, pointerId: 1 });
-      fireEvent.pointerUp(handle, { clientX: to, pointerId: 1 });
-    }
 
     it("starts at 320px", async () => {
       const { slot, width } = await renderHandle();
@@ -1942,84 +1970,67 @@ describe("file outline", () => {
     const NAV_HEIGHT = 60;
     let resizeCallbacks: ResizeObserverCallback[] = [];
 
-    class FakeResizeObserver {
-      private readonly callback: ResizeObserverCallback;
-
-      constructor(callback: ResizeObserverCallback) {
-        this.callback = callback;
-      }
-      observe() {
-        resizeCallbacks.push(this.callback);
-      }
-      disconnect() {
-        resizeCallbacks = resizeCallbacks.filter((callback) => callback !== this.callback);
-      }
-    }
-
-    function rect(top: number, height: number): DOMRect {
+    const FakeResizeObserver = function FakeResizeObserver(callback: ResizeObserverCallback) {
       return {
-        bottom: top + height,
-        height,
-        left: 0,
-        right: 0,
-        toJSON: () => ({}),
-        top,
-        width: 0,
-        x: 0,
-        y: top,
+        disconnect() {
+          resizeCallbacks = resizeCallbacks.filter((registered) => registered !== callback);
+        },
+        observe() {
+          resizeCallbacks.push(callback);
+        },
       };
-    }
+    };
 
-    function layOut(sizes: Record<string, number>) {
+    const layOut = function layOut(sizes: Record<string, number>) {
       for (const [path, height] of Object.entries(sizes)) {
         heights.set(path, height);
       }
-    }
+    };
 
-    function resize() {
+    const resize = function resize() {
       act(() => {
         for (const callback of resizeCallbacks) {
           callback([], {} as ResizeObserver);
         }
       });
-    }
+    };
 
     beforeEach(() => {
       heights.clear();
       resizeCallbacks = [];
       vi.stubGlobal("ResizeObserver", FakeResizeObserver);
       Element.prototype.scrollIntoView = vi.fn();
-      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
-        this: HTMLElement,
-      ) {
-        const area = this.closest<HTMLElement>("[data-diff-scroll-area]");
-        if (this.matches("[data-diff-scroll-area]")) {
-          return rect(AREA_TOP, AREA_HEIGHT);
-        }
-        if (area !== null && this.matches("section[data-path]")) {
-          let top = AREA_TOP - area.scrollTop;
-          for (const section of Array.from(
-            area.querySelectorAll<HTMLElement>("section[data-path]"),
-          )) {
-            if (section === this) {
-              break;
-            }
-            top += heights.get(requireFixtureValue(section.dataset.path)) ?? 0;
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+        function getBoundingClientRect(this: HTMLElement) {
+          const area = this.closest<HTMLElement>("[data-diff-scroll-area]");
+          if (this.matches("[data-diff-scroll-area]")) {
+            return rect(AREA_TOP, AREA_HEIGHT);
           }
-          return rect(top, heights.get(requireFixtureValue(this.dataset.path)) ?? 0);
-        }
-        const nav = this.closest<HTMLElement>("nav");
-        if (this.tagName === "NAV") {
-          return rect(0, NAV_HEIGHT);
-        }
-        if (nav !== null && this.tagName === "BUTTON") {
-          const index = Array.from(nav.querySelectorAll("li")).indexOf(
-            requireFixtureValue(this.closest("li")),
-          );
-          return rect(index * ROW_HEIGHT - nav.scrollTop, ROW_HEIGHT);
-        }
-        return rect(0, 0);
-      });
+          if (area !== null && this.matches("section[data-path]")) {
+            let top = AREA_TOP - area.scrollTop;
+            for (const section of Array.from(
+              area.querySelectorAll<HTMLElement>("section[data-path]"),
+            )) {
+              if (section === this) {
+                break;
+              }
+              top += heights.get(requireFixtureValue(section.dataset.path)) ?? 0;
+            }
+            return rect(top, heights.get(requireFixtureValue(this.dataset.path)) ?? 0);
+          }
+          const nav = this.closest<HTMLElement>("nav");
+          if (this.tagName === "NAV") {
+            return rect(0, NAV_HEIGHT);
+          }
+          if (nav !== null && this.tagName === "BUTTON") {
+            const index = Array.from(nav.querySelectorAll("li")).indexOf(
+              requireFixtureValue(this.closest("li")),
+            );
+            return rect(index * ROW_HEIGHT - nav.scrollTop, ROW_HEIGHT);
+          }
+          return rect(0, 0);
+        },
+      );
     });
 
     afterEach(() => {
@@ -2028,7 +2039,7 @@ describe("file outline", () => {
       delete (Element.prototype as Partial<Element>).scrollIntoView;
     });
 
-    async function renderFiles(paths: string[]) {
+    const renderFiles = async function renderFiles(paths: string[]) {
       const slot = renderTab({ getChanges: () => changes(paths.map((path) => file(path))) });
       await slot.findAllByTestId("file-diff");
       layOut(Object.fromEntries(paths.map((path) => [path, 500])));
@@ -2036,13 +2047,7 @@ describe("file outline", () => {
         slot.container.querySelector<HTMLElement>("[data-diff-scroll-area]"),
       );
       return Object.assign(slot, { area });
-    }
-
-    function row(slot: Slot, name: string) {
-      return outline(slot).getByRole("button", {
-        name: new RegExp(`^${name.replace(".", "\\.")}`),
-      });
-    }
+    };
 
     it("opens the requested comparison and selects the file when its target finishes loading", async () => {
       const threadId = "thr_composer_navigation";
@@ -2050,16 +2055,11 @@ describe("file outline", () => {
       openChanges(panel, threadId, { kind: "branch_committed", mergeBaseBranch: "origin/release" });
 
       layOut({ "src/a.ts": 500, "src/z.ts": 500 });
-      let finish: (result: ChangesResult) => void = () => {};
+      const { promise, resolve: finish } = Promise.withResolvers<ChangesResult>();
       const getChanges = vi
         .fn<NonNullable<Handlers["getChanges"]>>()
         .mockReturnValueOnce(A_ONLY)
-        .mockImplementationOnce(
-          () =>
-            new Promise<ChangesResult>((resolve) => {
-              finish = resolve;
-            }),
-        );
+        .mockReturnValueOnce(promise);
       const slot = renderTab({ getChanges }, threadId);
       await slot.findByRole("navigation", { name: "Files" });
       expect(getChanges.mock.calls).toEqual([
@@ -2269,6 +2269,25 @@ describe("file outline", () => {
   });
 });
 
+const ready = function ready(input: Omit<Snapshot, "generation">) {
+  const revisions = textRevisions(input.basis, input.file);
+  return textContextResultSchema.parse({
+    kind: "ready",
+    new: {
+      contents: "prefix\nnew\nsuffix\n",
+      kind: "text",
+      revision: revisions.new,
+      sizeBytes: 18,
+    },
+    old: {
+      contents: "prefix\nold\nsuffix\n",
+      kind: "text",
+      revision: revisions.old,
+      sizeBytes: 18,
+    },
+  });
+};
+
 describe("Changes text context", () => {
   const imageBasis = {
     environmentId: "env-1",
@@ -2279,24 +2298,6 @@ describe("Changes text context", () => {
   const patch =
     "diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -2 +2 @@\n-old\n+new\n";
   const value = changes([file("src/a.ts")], { imageBasis, patches: { "src/a.ts": patch } });
-  function ready(input: Omit<Snapshot, "generation">) {
-    const revisions = textRevisions(input.basis, input.file);
-    return textContextResultSchema.parse({
-      kind: "ready",
-      new: {
-        contents: "prefix\nnew\nsuffix\n",
-        kind: "text",
-        revision: revisions.new,
-        sizeBytes: 18,
-      },
-      old: {
-        contents: "prefix\nold\nsuffix\n",
-        kind: "text",
-        revision: revisions.old,
-        sizeBytes: 18,
-      },
-    });
-  }
   it("keeps loaded context while the file is far away", async () => {
     ControlledObserver.reset();
     vi.stubGlobal("IntersectionObserver", ControlledObserver);

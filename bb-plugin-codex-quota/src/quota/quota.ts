@@ -26,7 +26,7 @@ const percent = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
 const round = (value: number): number => Math.round(value * 100) / 100;
 
-function accountCredits(value: unknown): AccountCredits | undefined {
+const accountCredits = function accountCredits(value: unknown): AccountCredits | undefined {
   const credits = asRecord(value);
   if (typeof credits?.has_credits !== "boolean" || typeof credits.unlimited !== "boolean") {
     return undefined;
@@ -38,9 +38,9 @@ function accountCredits(value: unknown): AccountCredits | undefined {
   return typeof balance === "string" && creditBalancePattern.test(balance)
     ? { kind: "balance", balance }
     : undefined;
-}
+};
 
-function resetTime(window: RecordValue, observedAtMs: number): string | null {
+const resetTime = function resetTime(window: RecordValue, observedAtMs: number): string | null {
   const absolute = window.reset_at;
   const relative = window.reset_after_seconds;
   const max = observedAtMs + 366 * 86_400_000;
@@ -59,9 +59,9 @@ function resetTime(window: RecordValue, observedAtMs: number): string | null {
     return new Date(observedAtMs + relative * 1000).toISOString();
   }
   return null;
-}
+};
 
-function windowName(key: string, window: RecordValue): string {
+const windowName = function windowName(key: string, window: RecordValue): string {
   const seconds = window.limit_window_seconds;
   if (
     typeof seconds === "number" &&
@@ -89,9 +89,9 @@ function windowName(key: string, window: RecordValue): string {
     .slice(0, -7)
     .replace(/_/g, " ")
     .replace(/^./, (first) => first.toUpperCase());
-}
+};
 
-function windows(value: unknown, observedAtMs: number): QuotaWindow[] | null {
+const windows = function windows(value: unknown, observedAtMs: number): QuotaWindow[] | null {
   const record = asRecord(value);
   if (!record) {
     return [];
@@ -117,9 +117,9 @@ function windows(value: unknown, observedAtMs: number): QuotaWindow[] | null {
     });
   }
   return result;
-}
+};
 
-function limitName(value: unknown, fallback: string): string {
+const limitName = function limitName(value: unknown, fallback: string): string {
   if (typeof value !== "string") {
     return fallback;
   }
@@ -127,10 +127,13 @@ function limitName(value: unknown, fallback: string): string {
   return name.length > 0 && name.length <= 48 && /^[A-Za-z0-9][A-Za-z0-9 ._/-]*$/.test(name)
     ? name
     : fallback;
-}
+};
 
 /** Strict, bounded host-only projection; never forwards identity, email, raw fields, or upstream errors. */
-export function normalizeQuota(payload: unknown, observedAtMs: number): QuotaSnapshot | null {
+export const normalizeQuota = function normalizeQuota(
+  payload: unknown,
+  observedAtMs: number,
+): QuotaSnapshot | null {
   const root = asRecord(payload);
   if (
     !root ||
@@ -208,4 +211,4 @@ export function normalizeQuota(payload: unknown, observedAtMs: number): QuotaSna
     bindingRemainingPercent: binding?.remainingPercent ?? null,
     bankedResets,
   };
-}
+};

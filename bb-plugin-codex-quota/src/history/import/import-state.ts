@@ -45,7 +45,7 @@ export interface ImportOptions {
   rows?: number;
   bodyRead?: () => void;
 }
-export function initializeImport(db: HistoryDatabase) {
+export const initializeImport = function initializeImport(db: HistoryDatabase) {
   db.exec(`
  CREATE TABLE IF NOT EXISTS import_config (host TEXT PRIMARY KEY,configuration TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS import_host (id INTEGER PRIMARY KEY CHECK(id=1),host TEXT NOT NULL);
@@ -58,7 +58,7 @@ export function initializeImport(db: HistoryDatabase) {
  CREATE INDEX IF NOT EXISTS import_entry_lookup ON import_entries(entry,generation,path);
  `);
   initializeUncertainHistory(db);
-}
+};
 export const unfinished = (db: HistoryDatabase, host: string) =>
   db.prepare("SELECT * FROM import_generations WHERE host=? AND state='stopped'").get(host) as
     | Generation
@@ -69,7 +69,7 @@ export const config = (db: HistoryDatabase, host: string) => {
     | undefined;
   return row ? (JSON.parse(row.configuration) as ImportConfiguration) : null;
 };
-export function importStatus(
+export const importStatus = function importStatus(
   db: HistoryDatabase,
   host: string,
   reason: ImportView["reason"] = "ok",
@@ -120,8 +120,13 @@ export function importStatus(
           }
         : null,
   };
-}
-export function diagnostic(db: HistoryDatabase, g: Generation, code: ImportDiagnostic, n = 1) {
+};
+export const diagnostic = function diagnostic(
+  db: HistoryDatabase,
+  g: Generation,
+  code: ImportDiagnostic,
+  n = 1,
+) {
   const codes = JSON.parse(g.diagnostics) as ImportDiagnostic[];
   if (!codes.includes(code) && codes.length < 20) {
     codes.push(code);
@@ -133,8 +138,13 @@ export function diagnostic(db: HistoryDatabase, g: Generation, code: ImportDiagn
     g.omissions,
     g.id,
   );
-}
-export function omit(db: HistoryDatabase, g: Generation, c: Candidate, code: ImportDiagnostic) {
+};
+export const omit = function omit(
+  db: HistoryDatabase,
+  g: Generation,
+  c: Candidate,
+  code: ImportDiagnostic,
+) {
   // Keep omission evidence and candidate progress in one durable commit. Do not
   // hold this transaction across source I/O or the cycle's cancellation yield.
   db.transaction(() => {
@@ -144,4 +154,4 @@ export function omit(db: HistoryDatabase, g: Generation, c: Candidate, code: Imp
       c.path,
     );
   });
-}
+};

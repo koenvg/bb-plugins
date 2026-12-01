@@ -26,7 +26,7 @@ const query: CalendarQuery = {
   scope: { kind: "host" },
   includeUncertain: true,
 };
-function fixture(storage = memorySummaries()) {
+const fixture = function fixture(storage = memorySummaries()) {
   let machines = [machineFixture(), machineFixture("host_two")];
   const observe = vi.fn(
     async (_id: string, _input: unknown, _signal: AbortSignal): Promise<unknown> => ({
@@ -65,7 +65,7 @@ function fixture(storage = memorySummaries()) {
     },
     create: () => createMachineCoordinator(deps),
   };
-}
+};
 describe("footer allowance selection", () => {
   it.each([
     { stalePercent: 0, label: "0%", state: "stale", reason: "network" },

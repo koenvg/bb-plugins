@@ -10,15 +10,17 @@ import type { GitHubReader } from "./overview";
 
 const recordedPages: Record<string, unknown> = { MTAw: pageTwo, start: pageOne };
 
-function recordedGitHub(overrides: Partial<GitHubReader> = {}): GitHubReader {
+const recordedGitHub = function recordedGitHub(
+  overrides: Partial<GitHubReader> = {},
+): GitHubReader {
   return {
     fetchCheckRunDetails: () => Promise.try(() => checkRunDetails),
     fetchOverviewPage: (after) => Promise.try(() => recordedPages[after ?? "start"]),
     ...overrides,
   };
-}
+};
 
-function onlyPassingChecksPage(extraNodes: readonly unknown[] = []) {
+const onlyPassingChecksPage = function onlyPassingChecksPage(extraNodes: readonly unknown[] = []) {
   return {
     data: {
       repository: {
@@ -48,9 +50,9 @@ function onlyPassingChecksPage(extraNodes: readonly unknown[] = []) {
       },
     },
   };
-}
+};
 
-function queuedPage(mergeQueueEntry: { position: number; state: string }) {
+const queuedPage = function queuedPage(mergeQueueEntry: { position: number; state: string }) {
   return {
     data: {
       repository: {
@@ -63,14 +65,14 @@ function queuedPage(mergeQueueEntry: { position: number; state: string }) {
       },
     },
   };
-}
+};
 
-function queuedGitHub(state: string, position = 3): GitHubReader {
+const queuedGitHub = function queuedGitHub(state: string, position = 3): GitHubReader {
   return recordedGitHub({
     fetchOverviewPage: (after) =>
       Promise.try(() => (after === null ? queuedPage({ position, state }) : recordedPages[after])),
   });
-}
+};
 
 describe("collectInsight on PR 25337", () => {
   it("gives the PR header", async () => {
@@ -236,6 +238,9 @@ describe("collectInsight on PR 25337", () => {
   });
 });
 
+const statusOf = (checks: readonly { name: string; status: string }[]) =>
+  checks.find((check) => check.name === "UI Review")?.status;
+
 describe("collectInsight waiting checks", () => {
   const uiReview = {
     __typename: "StatusContext",
@@ -249,9 +254,6 @@ describe("collectInsight waiting checks", () => {
   const github = recordedGitHub({
     fetchOverviewPage: () => Promise.try(() => onlyPassingChecksPage([uiReview])),
   });
-  const statusOf = (checks: readonly { name: string; status: string }[]) =>
-    checks.find((check) => check.name === "UI Review")?.status;
-
   it("reports a quiet pending status as waiting after every check run is done", async () => {
     const { insight } = await collectInsight(github, Date.parse("2026-10-08T13:50:00Z"));
 
@@ -264,6 +266,21 @@ describe("collectInsight waiting checks", () => {
     expect(statusOf(insight.checks)).toBe("running");
   });
 });
+
+const requests = async (github: GitHubReader) => {
+  const sent: string[] = [];
+  await collectInsight({
+    fetchCheckRunDetails: (ids) => {
+      sent.push(`details:${ids.join(",")}`);
+      return github.fetchCheckRunDetails(ids);
+    },
+    fetchOverviewPage: (after) => {
+      sent.push(`overview:${after}`);
+      return github.fetchOverviewPage(after);
+    },
+  });
+  return sent;
+};
 
 describe("collectInsight merge queue", () => {
   it("gives no queue state for a PR without a queue entry", async () => {
@@ -291,29 +308,14 @@ describe("collectInsight merge queue", () => {
   });
 
   it("sends the same requests for a queued PR as for one without a queue entry", async () => {
-    const requests = async (github: GitHubReader) => {
-      const sent: string[] = [];
-      await collectInsight({
-        fetchCheckRunDetails: (ids) => {
-          sent.push(`details:${ids.join(",")}`);
-          return github.fetchCheckRunDetails(ids);
-        },
-        fetchOverviewPage: (after) => {
-          sent.push(`overview:${after}`);
-          return github.fetchOverviewPage(after);
-        },
-      });
-      return sent;
-    };
-
     expect(await requests(queuedGitHub("QUEUED"))).toEqual(await requests(recordedGitHub()));
   });
 });
 
-describe("collectInsight on a merge queue repo", () => {
-  const recordedPage = (page: unknown) =>
-    recordedGitHub({ fetchOverviewPage: () => Promise.try(() => page) });
+const recordedPage = (page: unknown) =>
+  recordedGitHub({ fetchOverviewPage: () => Promise.try(() => page) });
 
+describe("collectInsight on a merge queue repo", () => {
   it("offers enqueue with no merge blockers for a PR that is ready to enqueue", async () => {
     const { insight } = await collectInsight(recordedPage(readyToEnqueuePage));
 
@@ -331,27 +333,30 @@ describe("collectInsight on a merge queue repo", () => {
   });
 });
 
-describe("collectInsight merge action", () => {
-  function readyPage(overrides: Record<string, unknown> = {}, extraNodes: readonly unknown[] = []) {
-    const { repository } = onlyPassingChecksPage(extraNodes).data;
-    return {
-      data: {
-        repository: {
-          ...repository,
-          autoMergeAllowed: true,
-          pullRequest: {
-            ...repository.pullRequest,
-            isMergeQueueEnabled: false,
-            mergeStateStatus: "CLEAN",
-            ...overrides,
-          },
-          squashMergeAllowed: true,
-          viewerDefaultMergeMethod: "SQUASH",
+const readyPage = function readyPage(
+  overrides: Record<string, unknown> = {},
+  extraNodes: readonly unknown[] = [],
+) {
+  const { repository } = onlyPassingChecksPage(extraNodes).data;
+  return {
+    data: {
+      repository: {
+        ...repository,
+        autoMergeAllowed: true,
+        pullRequest: {
+          ...repository.pullRequest,
+          isMergeQueueEnabled: false,
+          mergeStateStatus: "CLEAN",
+          ...overrides,
         },
+        squashMergeAllowed: true,
+        viewerDefaultMergeMethod: "SQUASH",
       },
-    };
-  }
+    },
+  };
+};
 
+describe("collectInsight merge action", () => {
   const cancelledRun = {
     ...requiredChecksPage.data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup
       .contexts.nodes[0],
@@ -551,20 +556,20 @@ describe("collectInsight paging", () => {
   });
 });
 
+const withPullRequest = function withPullRequest(overrides: Record<string, unknown>) {
+  const { repository } = requiredChecksPage.data;
+  return {
+    data: {
+      repository: { ...repository, pullRequest: { ...repository.pullRequest, ...overrides } },
+    },
+  };
+};
+
+const cliGitHub = function cliGitHub(page: unknown = requiredChecksPage): GitHubReader {
+  return recordedGitHub({ fetchOverviewPage: () => Promise.try(() => page) });
+};
+
 describe("collectInsight on cli/cli PR 14583", () => {
-  function cliGitHub(page: unknown = requiredChecksPage): GitHubReader {
-    return recordedGitHub({ fetchOverviewPage: () => Promise.try(() => page) });
-  }
-
-  function withPullRequest(overrides: Record<string, unknown>) {
-    const { repository } = requiredChecksPage.data;
-    return {
-      data: {
-        repository: { ...repository, pullRequest: { ...repository.pullRequest, ...overrides } },
-      },
-    };
-  }
-
   it("gives the branches, author, and diff size", async () => {
     const { insight } = await collectInsight(cliGitHub());
 

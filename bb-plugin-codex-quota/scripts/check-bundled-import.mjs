@@ -10,6 +10,14 @@ const root = createBundleFixture("bbp22-bundle-");
 const fetch = globalThis.fetch;
 const agent = process.env.PI_CODING_AGENT_DIR;
 const previousCodexHome = process.env.CODEX_HOME;
+const snapshot = (db) => ({
+  compact: db.prepare("SELECT * FROM usage_compact ORDER BY event_id").all(),
+  confirmations: db.prepare("SELECT * FROM usage_confirmations ORDER BY event_id").all(),
+  events: db.prepare("SELECT * FROM usage_events ORDER BY event_id").all(),
+  owners: db.prepare("SELECT * FROM usage_entry_owners ORDER BY session_id,entry_id").all(),
+  totals: db.prepare("SELECT * FROM workspace_totals ORDER BY workspace").all(),
+});
+
 try {
   // Native input is absent unless this check creates its own fixture.
   process.env.CODEX_HOME = join(root, "absent-codex");
@@ -245,13 +253,6 @@ try {
   }
   assert.ok(!JSON.stringify(records).includes("PRIVATE_"));
   assert.equal(db.prepare("SELECT count(*) AS n FROM collector_meta").get().n, 0);
-  const snapshot = (db) => ({
-    compact: db.prepare("SELECT * FROM usage_compact ORDER BY event_id").all(),
-    confirmations: db.prepare("SELECT * FROM usage_confirmations ORDER BY event_id").all(),
-    events: db.prepare("SELECT * FROM usage_events ORDER BY event_id").all(),
-    owners: db.prepare("SELECT * FROM usage_entry_owners ORDER BY session_id,entry_id").all(),
-    totals: db.prepare("SELECT * FROM workspace_totals ORDER BY workspace").all(),
-  });
   const original = snapshot(db);
   const inherited = db
     .prepare("SELECT path,entry,parent_entry,event_id FROM import_entries ORDER BY path,entry")

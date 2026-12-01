@@ -24,7 +24,7 @@ const deferred = <T,>() => {
   });
   return { promise, resolve, reject };
 };
-function observation(q: CalendarQuery, tokens = 1200, cached = false) {
+const observation = function observation(q: CalendarQuery, tokens = 1200, cached = false) {
   const value = reportsFixture(q, now);
   for (const row of value.machines) {
     row.cached = cached;
@@ -36,7 +36,7 @@ function observation(q: CalendarQuery, tokens = 1200, cached = false) {
     report.days[14].classes = { state: "unavailable" };
   }
   return value;
-}
+};
 afterEach(() => {
   cleanup();
   vi.useRealTimers();

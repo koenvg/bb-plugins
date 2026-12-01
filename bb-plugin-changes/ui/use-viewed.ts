@@ -22,7 +22,7 @@ export interface Viewed {
   of: (path: string) => FileViewedState;
 }
 
-export function useViewed(
+export const useViewed = function useViewed(
   threadId: string,
   loadedTarget: DiffTarget | null,
   changes: LoadedChanges | null,
@@ -80,7 +80,7 @@ export function useViewed(
     );
   }, [rpc, threadId, target, key, summary]);
 
-  function setViewed(path: string, viewed: boolean) {
+  const setViewed = function setViewed(path: string, viewed: boolean) {
     const patch = patches.currentPatch(path);
     if (key === null || target === null || marks === null || patch === null) {
       return;
@@ -94,7 +94,7 @@ export function useViewed(
         threadId,
       }),
     );
-  }
+  };
 
   return {
     counts: summary === null ? null : { markable: summary.markable, viewed: summary.viewed.size },
@@ -115,4 +115,4 @@ export function useViewed(
       };
     },
   };
-}
+};

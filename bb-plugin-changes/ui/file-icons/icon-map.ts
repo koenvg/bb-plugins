@@ -92,7 +92,7 @@ const FILENAME_ICONS: Readonly<Record<string, FileIconName>> = {
   "yarn.lock": "lock",
 };
 
-export function getFileIconName(filename: string): FileIconName {
+export const getFileIconName = function getFileIconName(filename: string): FileIconName {
   const base = (filename.split("/").pop() ?? filename).toLowerCase();
 
   const byName = FILENAME_ICONS[base];
@@ -111,4 +111,4 @@ export function getFileIconName(filename: string): FileIconName {
 
   const extension = base.includes(".") ? (base.split(".").pop() ?? "") : "";
   return EXTENSION_ICONS[extension] ?? "file";
-}
+};

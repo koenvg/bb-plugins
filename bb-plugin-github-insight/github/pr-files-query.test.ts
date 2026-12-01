@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { fitPrFilesPage, prFilesPageArgs } from "./pr-files-query";
 
-function file(filename: string, patchBytes: number) {
+const file = function file(filename: string, patchBytes: number) {
   return { filename, patch: "+".repeat(patchBytes), sha: "abc", status: "modified" };
-}
+};
 
 describe("prFilesPageArgs", () => {
   it("asks for one page of 100 files", () => {

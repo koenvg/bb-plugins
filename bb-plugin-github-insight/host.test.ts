@@ -28,18 +28,18 @@ const httpError = (status: number) => new Response("", { status });
 
 const { default: host } = await import("./host");
 
-function rateLimitResponse(remaining: number) {
+const rateLimitResponse = function rateLimitResponse(remaining: number) {
   return JSON.stringify({ resources: { graphql: { remaining, reset: 1_790_000_000 } } });
-}
+};
 
-function readRateLimitReset() {
+const readRateLimitReset = function readRateLimitReset() {
   return Promise.try(() => {
     const context = { signal: new AbortController().signal } as Parameters<
       typeof host.handlers.readRateLimitReset
     >[1];
     return host.handlers.readRateLimitReset({}, context);
   });
-}
+};
 
 describe("readRateLimitReset", () => {
   it("returns the GraphQL reset time when the quota is used up", async () => {
@@ -75,27 +75,27 @@ describe("fetchPrFiles", () => {
   });
 });
 
+const tracked = (count: number) =>
+  Array.from({ length: count }, (_, number) => ({ number, owner: "acme", repo: "api" }));
+
+const fetchReviewQueue = function fetchReviewQueue(count: number) {
+  return Promise.try(() => {
+    const context = { signal: new AbortController().signal } as Parameters<
+      typeof host.handlers.fetchReviewQueue
+    >[1];
+    return host.handlers.fetchReviewQueue({ tracked: tracked(count) }, context);
+  });
+};
+
 describe("fetchReviewQueue", () => {
   const queueResponse = JSON.stringify({
     data: { reviewRequests: { issueCount: 0, nodes: [] }, viewer: { login: "me" } },
   });
-  const tracked = (count: number) =>
-    Array.from({ length: count }, (_, number) => ({ number, owner: "acme", repo: "api" }));
-
   beforeEach(() => {
     github.requests.length = 0;
     github.failures.length = 0;
     github.body = queueResponse;
   });
-
-  function fetchReviewQueue(count: number) {
-    return Promise.try(() => {
-      const context = { signal: new AbortController().signal } as Parameters<
-        typeof host.handlers.fetchReviewQueue
-      >[1];
-      return host.handlers.fetchReviewQueue({ tracked: tracked(count) }, context);
-    });
-  }
 
   it("asks GitHub in one request per 8 tracked PRs", async () => {
     expect(await fetchReviewQueue(17)).toMatchObject({ ok: true });

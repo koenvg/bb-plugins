@@ -8,13 +8,13 @@ const time = Date.UTC(2026, 3, 23, 12);
 const snapshot = requireFixtureValue(normalizeActivity({ stats: { lifetime_tokens: 12 } }, time));
 const ok = async (): Promise<ActivityRead> => ({ snapshot, status: "ok" });
 const same = async () => "a";
-function deferred<T>() {
+const deferred = function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => {
     resolve = done;
   });
   return { promise, resolve };
-}
+};
 describe("independent host-private activity cache", () => {
   it("ages and expires on clock alone, retaining the original observation", async () => {
     let now = time;

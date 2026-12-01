@@ -9,7 +9,7 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 const start = Date.UTC(2026, 3, 23, 12);
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-function pollingAccount(rpcMs = 12_000, cachedRpcMs = rpcMs) {
+const pollingAccount = function pollingAccount(rpcMs = 12_000, cachedRpcMs = rpcMs) {
   const cache = new QuotaCache();
   const store = new MachineAccountsStore();
   const controller = new AbortController();
@@ -72,7 +72,7 @@ function pollingAccount(rpcMs = 12_000, cachedRpcMs = rpcMs) {
       stop();
     },
   };
-}
+};
 
 let account: ReturnType<typeof pollingAccount> | undefined;
 beforeEach(() => {
@@ -85,13 +85,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function displayed() {
+const displayed = function displayed() {
   const { data, now } = requireFixtureValue(account).store.getSnapshot();
   return {
     quota: visibleView(requireFixtureValue(data).accounts[0].quota, now),
     footer: footerAllowance(data, now),
   };
-}
+};
 
 describe("account polling through the host quota cache", () => {
   it.each([

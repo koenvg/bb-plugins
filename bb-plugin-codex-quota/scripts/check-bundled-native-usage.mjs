@@ -39,7 +39,7 @@ try {
   };
   await mkdir(context.experimental_paths.dataDir);
   const identities = { generation: 1, hostId: "host_fixture", offset: 0, rows: [], total: 0 };
-  async function prepare(ctx = context) {
+  const prepare = async function prepare(ctx = context) {
     for (let i = 0; i < 100; i += 1) {
       const value = await bundled.default.handlers.reportPreparation({ identities }, ctx);
       assert.equal(value.state, "available");
@@ -48,7 +48,7 @@ try {
       }
     }
     throw new Error("Preparation did not settle");
-  }
+  };
   const query = {
     group: "workspace",
     scope: { kind: "host" },

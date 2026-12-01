@@ -9,7 +9,7 @@ interface Request {
 type Client = Window & { [PENDING]?: Request };
 
 /** Remember the destination before navigating so a late receiver can handle it. */
-export function requestPrPanel(
+export const requestPrPanel = function requestPrPanel(
   threadId: string,
   navigate: () => void,
   target: Window = window,
@@ -20,15 +20,15 @@ export function requestPrPanel(
   const event = target.document.createEvent("Event");
   event.initEvent(EVENT, false, false);
   target.dispatchEvent(event);
-}
+};
 
 /** Cancel badge intent when the user chooses ordinary navigation instead. */
-export function cancelPrPanelRequest(target: Window = window): void {
+export const cancelPrPanelRequest = function cancelPrPanelRequest(target: Window = window): void {
   Reflect.deleteProperty(target, PENDING);
-}
+};
 
 /** Register in the destination plugin; only an accepted open consumes the request. */
-export function receivePrPanel(
+export const receivePrPanel = function receivePrPanel(
   threadId: string,
   open: () => boolean,
   target: Window = window,
@@ -57,4 +57,4 @@ export function receivePrPanel(
   target.addEventListener(EVENT, receive);
   receive();
   return () => target.removeEventListener(EVENT, receive);
-}
+};

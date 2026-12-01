@@ -13,17 +13,17 @@ import {
 import type { CalendarDay, TokenMetric } from "./calendar-chart-data.js";
 
 const exact = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 0 });
-export function displayValue(day: CalendarDay, metric: TokenMetric) {
+export const displayValue = function displayValue(day: CalendarDay, metric: TokenMetric) {
   const value = recordedValue(day, metric);
   return value === null
     ? "Unavailable"
     : metric === "cost" || metric === "cost-per-entity"
       ? capturedEstimate(value)
       : exact(value);
-}
-export function subtotalText(money: CapturedSubtotal): string {
+};
+export const subtotalText = function subtotalText(money: CapturedSubtotal): string {
   return `${money.capturedCost === null ? "Unavailable" : capturedEstimate(money.capturedCost)} · ${money.pricedRecords} of ${money.records} records priced · pricing ${money.state}${money.reason === "unsafe-sum" ? ", unsafe monetary sum" : ""}`;
-}
+};
 export const UsageTooltip = ({
   day,
   metric,

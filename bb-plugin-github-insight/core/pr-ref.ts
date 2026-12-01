@@ -6,7 +6,9 @@ export interface PullRequestRef {
 
 const PR_PATH = /^\/([^/]+)\/([^/]+)\/pull\/(\d+)\/?$/;
 
-export function parsePullRequestUrl(url: string): PullRequestRef | null {
+export const parsePullRequestUrl = function parsePullRequestUrl(
+  url: string,
+): PullRequestRef | null {
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -22,12 +24,16 @@ export function parsePullRequestUrl(url: string): PullRequestRef | null {
   }
   const [, owner, repo, number] = match;
   return { number: Number(number), owner: owner, repo: repo };
-}
+};
 
-export function prKey({ owner, repo, number }: PullRequestRef): string {
+export const prKey = function prKey({ owner, repo, number }: PullRequestRef): string {
   return `${owner}/${repo}#${number}`;
-}
+};
 
-export function pullRequestUrl({ owner, repo, number }: PullRequestRef): string {
+export const pullRequestUrl = function pullRequestUrl({
+  owner,
+  repo,
+  number,
+}: PullRequestRef): string {
   return `https://github.com/${owner}/${repo}/pull/${number}`;
-}
+};

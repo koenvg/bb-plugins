@@ -1,7 +1,7 @@
 import { test, expect, capture, jsonEvidence, noOverflow, reportTheme } from "./fixtures.js";
 import type { Locator, Page } from "@playwright/test";
 
-async function controlsFit(page: Page, panel: Locator, coarse: boolean) {
+const controlsFit = async function controlsFit(page: Page, panel: Locator, coarse: boolean) {
   await noOverflow(page);
   expect(
     await page.getByRole("main").evaluate((element) => element.scrollWidth - element.clientWidth),
@@ -70,7 +70,7 @@ async function controlsFit(page: Page, panel: Locator, coarse: boolean) {
     ).toBe(true);
   }
   return measurements;
-}
+};
 
 for (const coarse of [true, false]) {
   test.describe(coarse ? "coarse pointer" : "fine pointer", () => {

@@ -80,7 +80,7 @@ const Preview = ({ now }: { now: number }) => {
           { id: "partial-host", name: "Partial host", status: "connected" },
         ]}
         onHostChange={setHostId}
-        onRefresh={() => {}}
+        onRefresh={() => undefined}
         view={{ reason: "auth-required", snapshot: null, state: "unavailable" }}
         history={
           <HistoryReadinessPanel

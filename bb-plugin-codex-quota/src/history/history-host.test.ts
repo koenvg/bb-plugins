@@ -8,7 +8,7 @@ import { createHostHistory } from "./history-host.js";
 import { openHistoryDatabase } from "./storage/history-storage.js";
 
 const roots: string[] = [];
-async function fixture() {
+const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp17-history-"));
   roots.push(root);
   const paths = { dataDir: join(root, "data"), tempDir: join(root, "temp") };
@@ -19,7 +19,7 @@ async function fixture() {
     history,
     context: { signal: new AbortController().signal, dataDir: paths.dataDir },
   };
-}
+};
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });

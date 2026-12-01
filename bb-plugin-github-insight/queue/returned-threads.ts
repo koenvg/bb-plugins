@@ -2,7 +2,7 @@ import type { PluginKvStorage } from "@get-bb/plugin-sdk";
 
 const PREFIX = "review-returned:";
 
-export function createReturnedThreads(
+export const createReturnedThreads = function createReturnedThreads(
   kv: Pick<PluginKvStorage, "get" | "set" | "delete" | "list">,
 ) {
   return {
@@ -17,4 +17,4 @@ export function createReturnedThreads(
       return new Set(result.map((key) => key.slice(PREFIX.length)));
     },
   };
-}
+};

@@ -2,20 +2,24 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useRealtime, useRealtimeConnectionState, useRpc } from "@get-bb/plugin-sdk/app";
 import type { ProjectState, SettingsContract } from "./rpc";
 
-export function message(error: unknown) {
+export const message = function message(error: unknown) {
   return error instanceof Error ? error.message : "Request failed";
-}
+};
 interface View {
   snapshot: ProjectState;
   draft: string;
   changed: boolean;
   conflict: boolean;
 }
-function loaded(snapshot: ProjectState): View {
+const loaded = function loaded(snapshot: ProjectState): View {
   return { changed: false, conflict: false, draft: snapshot.effectivePrompt, snapshot };
-}
+};
 /** Keep the prompt baseline until the user saves or explicitly reloads it. */
-function reconcile(view: View | null, next: ProjectState, holdBaseline = false): View {
+const reconcile = function reconcile(
+  view: View | null,
+  next: ProjectState,
+  holdBaseline = false,
+): View {
   if (!view) {
     return loaded(next);
   }
@@ -44,9 +48,9 @@ function reconcile(view: View | null, next: ProjectState, holdBaseline = false):
       enabledOverride: next.enabledOverride,
     },
   };
-}
+};
 
-export function useProjectSettings(
+export const useProjectSettings = function useProjectSettings(
   projectId: string,
   sharedWriteLock?: { current: boolean },
   holdBaseline = false,
@@ -164,7 +168,7 @@ export function useProjectSettings(
   const state = activeView?.snapshot ?? null;
   const draft = activeView?.draft ?? "";
   const dirty = !!state && draft !== state.effectivePrompt;
-  async function persist(
+  const persist = async function persist(
     projectName: string,
     prompt: string | null,
     expected?: { prompt: string | null },
@@ -231,19 +235,19 @@ export function useProjectSettings(
           }
         }
       });
-  }
-  function edit(text: string) {
+  };
+  const edit = function edit(text: string) {
     if (writeLock.current || discardOnRead.current) {
       return;
     }
     setView((old) => (old ? { ...old, draft: text } : old));
     setSaved(null);
     setWriteError(null);
-  }
-  function invalidPrompt() {
+  };
+  const invalidPrompt = function invalidPrompt() {
     setSaved(null);
     setWriteError("Prompt must be nonblank and at most 4096 characters.");
-  }
+  };
   return {
     changed: activeView?.changed ?? false,
     conflict: activeView?.conflict ?? false,
@@ -262,4 +266,4 @@ export function useProjectSettings(
     state,
     writeError,
   };
-}
+};

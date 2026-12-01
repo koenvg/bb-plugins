@@ -32,7 +32,7 @@ const loaded: ReviewLoad = {
 
 type Deps = Parameters<typeof createReviewWrites>[0];
 
-function writesWith(overrides: Partial<Deps> = {}) {
+const writesWith = function writesWith(overrides: Partial<Deps> = {}) {
   const refreshed: string[] = [];
   const marked: unknown[] = [];
   const writes = createReviewWrites({
@@ -60,7 +60,7 @@ function writesWith(overrides: Partial<Deps> = {}) {
     ...overrides,
   });
   return { marked, refreshed, writes };
-}
+};
 
 const failing = () =>
   Promise.try(() => {

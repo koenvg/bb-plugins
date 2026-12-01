@@ -15,7 +15,7 @@ import {
 } from "../storage/usage-metadata.js";
 import { missing, openSource, proveDirectory, stamp } from "./native-source.js";
 
-function sourcePath(home: string, relative: string) {
+const sourcePath = function sourcePath(home: string, relative: string) {
   const parts = relative.split("/");
   if (
     !["sessions", "archived_sessions"].includes(parts[0]) ||
@@ -28,9 +28,9 @@ function sourcePath(home: string, relative: string) {
     throw new Error("Native confinement unavailable");
   }
   return join(home, relative);
-}
+};
 const MAX_LINE = 1024 * 1024;
-function scalar(raw: unknown, max = 256): string | null {
+const scalar = function scalar(raw: unknown, max = 256): string | null {
   if (typeof raw !== "string" || raw.length === 0 || raw.length > max) {
     return null;
   }
@@ -41,7 +41,7 @@ function scalar(raw: unknown, max = 256): string | null {
     }
   }
   return raw;
-}
+};
 const object = (raw: unknown): Record<string, unknown> =>
   raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
 const count = (raw: unknown): raw is number =>
@@ -85,26 +85,204 @@ interface Options {
   read?: () => void;
   lines?: number;
 }
-function uuid(key: string) {
+const uuid = function uuid(key: string) {
   return `${key.slice(0, 8)}-${key.slice(8, 12)}-5${key.slice(13, 16)}-8${key.slice(17, 20)}-${key.slice(20, 32)}`;
-}
+};
+
+const admitNative = function admitNative(
+  db: HistoryDatabase,
+  fact: RecordedUsageFact,
+  now: number,
+) {
+  if (fact.source.kind !== "codex-native") {
+    throw new Error("Native admission unavailable");
+  }
+  const key = responseKey(db, fact.source.responseId);
+  const retention = effectiveRetentionState(db, now);
+  const proof = hash(
+    JSON.stringify({
+      ...fact,
+      source: {
+        kind: "codex-native",
+        responseId: fact.source.responseId,
+        providerThreadId: fact.source.providerThreadId,
+      },
+    }),
+  );
+  const owner = db.prepare("SELECT * FROM usage_response_owners WHERE response_key=?").get(key) as
+    | {
+        pi_event: string | null;
+        native_event: string | null;
+        native_evidence: string | null;
+        native_conflicted: number;
+      }
+    | undefined;
+  if (owner?.native_evidence && owner.native_evidence !== proof) {
+    if (owner.native_event) {
+      excludeNative(db, owner.native_event);
+    }
+    db.prepare("UPDATE usage_response_owners SET native_conflicted=1 WHERE response_key=?").run(
+      key,
+    );
+    return;
+  }
+  if (owner?.native_event || owner?.pi_event) {
+    return;
+  }
+  if (
+    fact.occurredAt < retention.compact_cutoff ||
+    db.prepare("SELECT event_id FROM usage_expired WHERE event_id=?").get(fact.eventId)
+  ) {
+    return;
+  }
+  const classes = fact.classes ?? {
+    input: 0,
+    output: 0,
+    cacheRead: 0,
+    cacheWrite: 0,
+    reasoning: 0,
+  };
+  const payload = JSON.stringify({
+    version: 1,
+    eventId: fact.eventId,
+    provenance: "imported",
+    occurredAt: fact.occurredAt,
+    sessionId: `codex-native:${fact.source.providerThreadId}`,
+    workspace: fact.workspace,
+    providerSessionKey: null,
+    claimedThreadId: null,
+    provider: "openai-codex",
+    model: fact.model ?? "unavailable",
+    inputTokens: classes.input,
+    outputTokens: classes.output,
+    reasoningTokens: classes.reasoning,
+    cacheReadTokens: classes.cacheRead,
+    cacheWriteTokens: classes.cacheWrite,
+    totalTokens: fact.totalTokens,
+    capturedCost: null,
+  });
+  insertCompact(db, payload, 1, 1);
+  if (fact.classes && fact.occurredAt >= retention.detail_cutoff) {
+    db.prepare("INSERT INTO usage_events VALUES (?,?,?,?,?,1,1)").run(
+      fact.eventId,
+      `codex-native:${fact.source.providerThreadId}`,
+      fact.workspace,
+      fact.totalTokens,
+      payload,
+    );
+  } else {
+    db.prepare("UPDATE usage_compact SET detail_available=0 WHERE event_id=?").run(fact.eventId);
+  }
+  db.prepare(
+    "INSERT INTO workspace_totals VALUES (?,?,1) ON CONFLICT(workspace) DO UPDATE SET total_tokens=total_tokens+excluded.total_tokens,events=events+1",
+  ).run(fact.workspace, fact.totalTokens);
+  const totals = db
+    .prepare("SELECT total_tokens,events FROM workspace_totals WHERE workspace=?")
+    .get(fact.workspace) as { total_tokens: number; events: number };
+  if (![totals.total_tokens, totals.events].every(count)) {
+    throw new Error("Native total unavailable");
+  }
+  recordSourceMetadata(
+    db,
+    fact.eventId,
+    "codex-native",
+    fact.source.providerThreadId,
+    !!fact.classes,
+  );
+  db.prepare("INSERT INTO usage_response_owners VALUES (?,NULL,?,?,0)").run(
+    key,
+    fact.eventId,
+    proof,
+  );
+  // Provider-qualified identity cannot collide with legacy Pi identities or claims.
+  db.prepare("INSERT OR IGNORE INTO identity_imports VALUES (?,?,?)").run(
+    `codex-native:${fact.source.providerThreadId}`,
+    `codex-native:${fact.source.providerThreadId}`,
+    fact.workspace,
+  );
+  db.prepare("UPDATE identity_receipt SET revision=revision+1 WHERE id=1").run();
+};
+
+const decodeFact = function decodeFact(
+  db: HistoryDatabase,
+  row: Record<string, unknown>,
+  context: Context,
+  now: number,
+): RecordedUsageFact | null {
+  const payload = object(row.payload);
+  const usage = object(payload.usage);
+  const id = responseId(payload.response_id);
+  const timestamp = z.iso.datetime({ offset: true }).safeParse(row.timestamp);
+  if (
+    context.blocked ||
+    !context.thread ||
+    !context.workspace ||
+    !id ||
+    payload.thread_id !== context.thread ||
+    !timestamp.success ||
+    Date.parse(timestamp.data) > now
+  ) {
+    return null;
+  }
+  const input = usage.input_tokens;
+  const cached = usage.cached_input_tokens;
+  const output = usage.output_tokens;
+  const reasoning = usage.reasoning_output_tokens;
+  const total = usage.total_tokens;
+  const write = usage.cache_write_input_tokens ?? 0;
+  if (
+    ![input, cached, output, reasoning, total, write].every(count) ||
+    !count(input) ||
+    !count(cached) ||
+    !count(output) ||
+    !count(reasoning) ||
+    !count(total) ||
+    !count(write) ||
+    cached > input ||
+    reasoning > output ||
+    !Number.isSafeInteger(input + output) ||
+    total !== input + output
+  ) {
+    return null;
+  }
+  const turnMatches = !!context.turn && payload.turn_id === context.turn;
+  const key = responseKey(db, id);
+  return {
+    eventId: uuid(key),
+    occurredAt: new Date(timestamp.data).toISOString(),
+    workspace: context.workspace,
+    model: turnMatches ? context.model : null,
+    totalTokens: total,
+    capturedCost: null,
+    classes:
+      write === 0
+        ? { input: input - cached, cacheRead: cached, cacheWrite: 0, output, reasoning }
+        : null,
+    source: {
+      kind: "codex-native",
+      responseId: id,
+      providerThreadId: context.thread,
+      rootSessionId: scalar(payload.session_id) ?? context.root,
+    },
+  };
+};
 
 /** Private source reader. The host queue owns admission and cursor acknowledgement. No report scans. */
-export function createNativeUsage(options: Options = {}) {
+export const createNativeUsage = function createNativeUsage(options: Options = {}) {
   let directory: Dir | null = null;
   let directoryPath = "";
   let directoryProof = "";
   let entry = 0;
   const home = () =>
     resolve((options.home ?? (() => process.env.CODEX_HOME || join(homedir(), ".codex")))());
-  async function close() {
+  const close = async function close() {
     const held = directory;
     directory = null;
     if (held) {
       await held.close();
     }
-  }
-  async function available() {
+  };
+  const available = async function available() {
     for (const root of ["sessions", "archived_sessions"]) {
       try {
         await lstat(join(home(), root));
@@ -116,8 +294,11 @@ export function createNativeUsage(options: Options = {}) {
       }
     }
     return false;
-  }
-  async function prepareNativeUsage(db: HistoryDatabase, signal: AbortSignal) {
+  };
+  const prepareNativeUsage = async function prepareNativeUsage(
+    db: HistoryDatabase,
+    signal: AbortSignal,
+  ) {
     signal.throwIfAborted();
     const deadline = performance.now() + 250;
     const saved = db
@@ -387,179 +568,6 @@ export function createNativeUsage(options: Options = {}) {
       await close();
       throw error;
     }
-  }
+  };
   return { available, prepare: prepareNativeUsage, dispose: close };
-}
-
-function decodeFact(
-  db: HistoryDatabase,
-  row: Record<string, unknown>,
-  context: Context,
-  now: number,
-): RecordedUsageFact | null {
-  const payload = object(row.payload);
-  const usage = object(payload.usage);
-  const id = responseId(payload.response_id);
-  const timestamp = z.iso.datetime({ offset: true }).safeParse(row.timestamp);
-  if (
-    context.blocked ||
-    !context.thread ||
-    !context.workspace ||
-    !id ||
-    payload.thread_id !== context.thread ||
-    !timestamp.success ||
-    Date.parse(timestamp.data) > now
-  ) {
-    return null;
-  }
-  const input = usage.input_tokens;
-  const cached = usage.cached_input_tokens;
-  const output = usage.output_tokens;
-  const reasoning = usage.reasoning_output_tokens;
-  const total = usage.total_tokens;
-  const write = usage.cache_write_input_tokens ?? 0;
-  if (
-    ![input, cached, output, reasoning, total, write].every(count) ||
-    !count(input) ||
-    !count(cached) ||
-    !count(output) ||
-    !count(reasoning) ||
-    !count(total) ||
-    !count(write) ||
-    cached > input ||
-    reasoning > output ||
-    !Number.isSafeInteger(input + output) ||
-    total !== input + output
-  ) {
-    return null;
-  }
-  const turnMatches = !!context.turn && payload.turn_id === context.turn;
-  const key = responseKey(db, id);
-  return {
-    eventId: uuid(key),
-    occurredAt: new Date(timestamp.data).toISOString(),
-    workspace: context.workspace,
-    model: turnMatches ? context.model : null,
-    totalTokens: total,
-    capturedCost: null,
-    classes:
-      write === 0
-        ? { input: input - cached, cacheRead: cached, cacheWrite: 0, output, reasoning }
-        : null,
-    source: {
-      kind: "codex-native",
-      responseId: id,
-      providerThreadId: context.thread,
-      rootSessionId: scalar(payload.session_id) ?? context.root,
-    },
-  };
-}
-function admitNative(db: HistoryDatabase, fact: RecordedUsageFact, now: number) {
-  if (fact.source.kind !== "codex-native") {
-    throw new Error("Native admission unavailable");
-  }
-  const key = responseKey(db, fact.source.responseId);
-  const retention = effectiveRetentionState(db, now);
-  const proof = hash(
-    JSON.stringify({
-      ...fact,
-      source: {
-        kind: "codex-native",
-        responseId: fact.source.responseId,
-        providerThreadId: fact.source.providerThreadId,
-      },
-    }),
-  );
-  const owner = db.prepare("SELECT * FROM usage_response_owners WHERE response_key=?").get(key) as
-    | {
-        pi_event: string | null;
-        native_event: string | null;
-        native_evidence: string | null;
-        native_conflicted: number;
-      }
-    | undefined;
-  if (owner?.native_evidence && owner.native_evidence !== proof) {
-    if (owner.native_event) {
-      excludeNative(db, owner.native_event);
-    }
-    db.prepare("UPDATE usage_response_owners SET native_conflicted=1 WHERE response_key=?").run(
-      key,
-    );
-    return;
-  }
-  if (owner?.native_event || owner?.pi_event) {
-    return;
-  }
-  if (
-    fact.occurredAt < retention.compact_cutoff ||
-    db.prepare("SELECT event_id FROM usage_expired WHERE event_id=?").get(fact.eventId)
-  ) {
-    return;
-  }
-  const classes = fact.classes ?? {
-    input: 0,
-    output: 0,
-    cacheRead: 0,
-    cacheWrite: 0,
-    reasoning: 0,
-  };
-  const payload = JSON.stringify({
-    version: 1,
-    eventId: fact.eventId,
-    provenance: "imported",
-    occurredAt: fact.occurredAt,
-    sessionId: `codex-native:${fact.source.providerThreadId}`,
-    workspace: fact.workspace,
-    providerSessionKey: null,
-    claimedThreadId: null,
-    provider: "openai-codex",
-    model: fact.model ?? "unavailable",
-    inputTokens: classes.input,
-    outputTokens: classes.output,
-    reasoningTokens: classes.reasoning,
-    cacheReadTokens: classes.cacheRead,
-    cacheWriteTokens: classes.cacheWrite,
-    totalTokens: fact.totalTokens,
-    capturedCost: null,
-  });
-  insertCompact(db, payload, 1, 1);
-  if (fact.classes && fact.occurredAt >= retention.detail_cutoff) {
-    db.prepare("INSERT INTO usage_events VALUES (?,?,?,?,?,1,1)").run(
-      fact.eventId,
-      `codex-native:${fact.source.providerThreadId}`,
-      fact.workspace,
-      fact.totalTokens,
-      payload,
-    );
-  } else {
-    db.prepare("UPDATE usage_compact SET detail_available=0 WHERE event_id=?").run(fact.eventId);
-  }
-  db.prepare(
-    "INSERT INTO workspace_totals VALUES (?,?,1) ON CONFLICT(workspace) DO UPDATE SET total_tokens=total_tokens+excluded.total_tokens,events=events+1",
-  ).run(fact.workspace, fact.totalTokens);
-  const totals = db
-    .prepare("SELECT total_tokens,events FROM workspace_totals WHERE workspace=?")
-    .get(fact.workspace) as { total_tokens: number; events: number };
-  if (![totals.total_tokens, totals.events].every(count)) {
-    throw new Error("Native total unavailable");
-  }
-  recordSourceMetadata(
-    db,
-    fact.eventId,
-    "codex-native",
-    fact.source.providerThreadId,
-    !!fact.classes,
-  );
-  db.prepare("INSERT INTO usage_response_owners VALUES (?,NULL,?,?,0)").run(
-    key,
-    fact.eventId,
-    proof,
-  );
-  // Provider-qualified identity cannot collide with legacy Pi identities or claims.
-  db.prepare("INSERT OR IGNORE INTO identity_imports VALUES (?,?,?)").run(
-    `codex-native:${fact.source.providerThreadId}`,
-    `codex-native:${fact.source.providerThreadId}`,
-    fact.workspace,
-  );
-  db.prepare("UPDATE identity_receipt SET revision=revision+1 WHERE id=1").run();
-}
+};

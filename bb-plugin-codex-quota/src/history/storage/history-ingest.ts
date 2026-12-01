@@ -29,7 +29,7 @@ interface Progress {
 }
 const hash = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 const MAX_LINE = 64 * 1024;
-export async function reconcileCollector(
+export const reconcileCollector = async function reconcileCollector(
   db: HistoryDatabase,
   directory: string,
   options: IngestOptions,
@@ -223,4 +223,4 @@ export async function reconcileCollector(
     recordReconciliation(db, backlog);
   }
   return backlog;
-}
+};

@@ -24,7 +24,7 @@ afterEach(async () => {
   }
 });
 const at = Date.parse("2026-10-01T12:00:00.000Z");
-async function fixture() {
+const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp23-recovery-"));
   roots.push(root);
   const dataDir = join(root, "data");
@@ -41,7 +41,7 @@ async function fixture() {
     directory: join(dataDir, "history"),
     path: join(dataDir, "history/usage-v1.sqlite"),
   };
-}
+};
 const value = {
   version: 1,
   eventId: "00000000-0000-4000-8000-000000000001",

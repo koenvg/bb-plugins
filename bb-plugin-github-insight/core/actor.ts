@@ -7,11 +7,11 @@ export const actorSchema = z
 // GitHub types some CI accounts as User, so their login is the only sign.
 const MACHINE_LOGIN = /\[bot\]$|-bot$|cicd/i;
 
-export function isOtherPerson(
+export const isOtherPerson = function isOtherPerson(
   actor: { __typename?: string; login?: string } | null | undefined,
   viewer: string,
 ): boolean {
   return (
     actor?.__typename === "User" && actor.login !== viewer && !MACHINE_LOGIN.test(actor.login ?? "")
   );
-}
+};

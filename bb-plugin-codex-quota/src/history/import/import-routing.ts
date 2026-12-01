@@ -19,7 +19,7 @@ interface Dependencies {
     },
   ) => Promise<unknown>;
 }
-export function createImportHandler(deps: Dependencies) {
+export const createImportHandler = function createImportHandler(deps: Dependencies) {
   const work = new Map<AbortController, HistoryRequest>();
   return async (input: HistoryRequest & { command: ImportCommand }) => {
     const { hostId, generation, command } = input;
@@ -75,4 +75,4 @@ export function createImportHandler(deps: Dependencies) {
       work.delete(controller);
     }
   };
-}
+};

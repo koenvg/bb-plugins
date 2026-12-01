@@ -34,7 +34,7 @@ export const quotaReasonText: Record<QuotaStatus["reason"], string | null> = {
   "foreign-host": "Machine unavailable",
 };
 
-export function accountDetails(data: MachineAccounts | null, now: number) {
+export const accountDetails = function accountDetails(data: MachineAccounts | null, now: number) {
   if (!data) {
     return ["Account allowance unavailable"];
   }
@@ -48,7 +48,7 @@ export function accountDetails(data: MachineAccounts | null, now: number) {
       .join(", ");
     return `${data.accounts.length === 1 && account.identity === "verified" ? "Shared account" : `Account ${index + 1}`}; ${machines}; ${view.state}${quotaReasonText[view.reason] ? `; ${quotaReasonText[view.reason]}` : ""}; ${view.snapshot?.bindingRemainingPercent ?? "unknown"}% remaining; ${binding?.name ?? "window unknown"}; ${resetCountdown(binding?.resetAt ?? null, now)}; ${view.snapshot ? `observed ${new Date(view.snapshot.observedAt).toLocaleString()}` : "no observation"}${account.identity === "unknown" ? "; account identity unverified" : ""}`;
   });
-}
+};
 export const AccountsTooltip = ({ data, now }: { data: MachineAccounts | null; now: number }) => {
   const summary = footerAllowance(data, now);
   return (

@@ -10,7 +10,7 @@ import {
 } from "./checks";
 import type { CheckNode, CheckRunNode, StatusContextNode } from "./checks";
 
-function checkRun(overrides: Partial<CheckRunNode> = {}): CheckRunNode {
+const checkRun = function checkRun(overrides: Partial<CheckRunNode> = {}): CheckRunNode {
   return {
     __typename: "CheckRun",
     conclusion: "SUCCESS",
@@ -25,9 +25,11 @@ function checkRun(overrides: Partial<CheckRunNode> = {}): CheckRunNode {
     title: null,
     ...overrides,
   };
-}
+};
 
-function statusContext(overrides: Partial<StatusContextNode> = {}): StatusContextNode {
+const statusContext = function statusContext(
+  overrides: Partial<StatusContextNode> = {},
+): StatusContextNode {
   return {
     __typename: "StatusContext",
     context: "Storybook Publish",
@@ -38,7 +40,7 @@ function statusContext(overrides: Partial<StatusContextNode> = {}): StatusContex
     targetUrl: "https://example.com/storybook",
     ...overrides,
   };
-}
+};
 
 describe("mapCheckRunStatus", () => {
   it.each([
@@ -75,9 +77,9 @@ describe("mapStatusContextState", () => {
   });
 });
 
-function buildChecks(nodes: readonly CheckNode[]) {
+const buildChecks = function buildChecks(nodes: readonly CheckNode[]) {
   return latestCheckCandidates(nodes).map((candidate) => toCheck(candidate, new Map()));
-}
+};
 
 const threeNodeOrders = [
   [0, 1, 2],
@@ -359,6 +361,9 @@ describe("failingCheckRunIds", () => {
   });
 });
 
+const statusOf = (nodes: readonly CheckNode[], now: number, name: string) =>
+  markWaitingStatuses(latestCheckCandidates(nodes), now).find((c) => c.name === name)?.status;
+
 describe("markWaitingStatuses", () => {
   const pendingSince = "2026-09-24T10:00:00Z";
   const quietFor = (ms: number) => Date.parse(pendingSince) + ms;
@@ -367,9 +372,6 @@ describe("markWaitingStatuses", () => {
     createdAt: pendingSince,
     state: "PENDING",
   });
-  const statusOf = (nodes: readonly CheckNode[], now: number, name: string) =>
-    markWaitingStatuses(latestCheckCandidates(nodes), now).find((c) => c.name === name)?.status;
-
   it("marks a pending status as waiting once it is quiet and every check run is done", () => {
     expect(statusOf([checkRun(), uiReview], quietFor(5 * 60_000), "UI Review")).toBe("waiting");
   });

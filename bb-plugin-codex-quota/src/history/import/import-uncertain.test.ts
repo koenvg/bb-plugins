@@ -45,7 +45,7 @@ const message = (id = "entry-a", tokens = 5, time = at) => ({
     },
   },
 });
-async function fixture() {
+const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "codex-uncertain-"));
   roots.push(root);
   const dataDir = join(root, "data");
@@ -135,7 +135,7 @@ async function fixture() {
     return view;
   };
   return { root, db, sources, workspace, other, write, complete, report, call, reads: () => reads };
-}
+};
 
 it("keeps uncertain import and stats opt-in, with recorded tokens and prices unchanged", async () => {
   const f = await fixture();

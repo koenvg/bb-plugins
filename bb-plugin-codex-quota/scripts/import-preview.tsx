@@ -36,8 +36,8 @@ createRoot(requireFixtureValue(document.getElementById("root"))).render(
     now={Date.now()}
     selectedHostId="synthetic-host"
     hosts={[{ id: "synthetic-host", name: "Synthetic host", status: "connected" }]}
-    onHostChange={() => {}}
-    onRefresh={() => {}}
+    onHostChange={() => undefined}
+    onRefresh={() => undefined}
     view={{ reason: "auth-required", snapshot: null, state: "unavailable" }}
     history={
       <HistoryReadinessPanel

@@ -23,7 +23,7 @@ const pageMessageSchema = z.discriminatedUnion("type", [
 export type PageMessage = z.infer<typeof pageMessageSchema>;
 export type SaveMessage = Extract<PageMessage, { type: "save" }>;
 
-export function parsePageMessage(data: unknown): PageMessage | null {
+export const parsePageMessage = function parsePageMessage(data: unknown): PageMessage | null {
   const parsed = pageMessageSchema.safeParse(data);
   if (!parsed.success) {
     return null;
@@ -37,4 +37,4 @@ export function parsePageMessage(data: unknown): PageMessage | null {
     return null;
   }
   return { ...message, rect };
-}
+};

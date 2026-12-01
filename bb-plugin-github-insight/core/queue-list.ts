@@ -36,33 +36,7 @@ export type QueueListLoad =
   | { kind: "loading" }
   | { kind: "error"; message: string };
 
-export function queueListOf(result: ReviewQueueResult): QueueListLoad {
-  if (result.kind === "loading") {
-    return result;
-  }
-  if (result.kind === "ok") {
-    return { kind: "ok", list: listOf(result, null) };
-  }
-  if (result.lastGood === null) {
-    return { kind: "error", message: result.message };
-  }
-  return { kind: "ok", list: listOf(result.lastGood, result.message) };
-}
-
-function listOf(view: ReviewQueueView, error: string | null): QueueList {
-  return {
-    error,
-    loadedAt: new Date(view.loadedAt).toISOString(),
-    prs: [...entriesOf(view.needsReview, "needs_review"), ...entriesOf(view.reviewed, "reviewed")],
-    truncated: view.truncated,
-  };
-}
-
-function entriesOf(groups: QueueSection, section: Section): QueueListEntry[] {
-  return groups.flatMap((group) => group.prs.map((pr) => entryOf(pr, section)));
-}
-
-function entryOf(pr: LinkedQueuePr, section: Section): QueueListEntry {
+const entryOf = function entryOf(pr: LinkedQueuePr, section: Section): QueueListEntry {
   return {
     author: pr.author,
     key: `${pr.repo}#${pr.number}`,
@@ -73,14 +47,57 @@ function entryOf(pr: LinkedQueuePr, section: Section): QueueListEntry {
     title: pr.title,
     url: pr.url,
   };
-}
+};
+
+const entriesOf = function entriesOf(groups: QueueSection, section: Section): QueueListEntry[] {
+  return groups.flatMap((group) => group.prs.map((pr) => entryOf(pr, section)));
+};
+
+const listOf = function listOf(view: ReviewQueueView, error: string | null): QueueList {
+  return {
+    error,
+    loadedAt: new Date(view.loadedAt).toISOString(),
+    prs: [...entriesOf(view.needsReview, "needs_review"), ...entriesOf(view.reviewed, "reviewed")],
+    truncated: view.truncated,
+  };
+};
+
+export const queueListOf = function queueListOf(result: ReviewQueueResult): QueueListLoad {
+  if (result.kind === "loading") {
+    return result;
+  }
+  if (result.kind === "ok") {
+    return { kind: "ok", list: listOf(result, null) };
+  }
+  if (result.lastGood === null) {
+    return { kind: "error", message: result.message };
+  }
+  return { kind: "ok", list: listOf(result.lastGood, result.message) };
+};
 
 const SECTION_HEADING: Record<Section, string> = {
   needs_review: "Needs review",
   reviewed: "Reviewed",
 };
 
-export function formatQueueList(list: QueueList): string {
+const formatEntry = function formatEntry(entry: QueueListEntry): string {
+  const parts = [`  ${entry.key}  ${entry.title}`];
+  if (entry.author !== null) {
+    parts.push(`by ${entry.author}`);
+  }
+  if (entry.marks.length > 0) {
+    parts.push(`[${entry.marks.join(", ")}]`);
+  }
+  if (entry.labels.length > 0) {
+    parts.push(`labels: ${entry.labels.join(", ")}`);
+  }
+  if (entry.thread !== null) {
+    parts.push(`thread ${entry.thread.id} ${entry.thread.status}`);
+  }
+  return parts.join("  ");
+};
+
+export const formatQueueList = function formatQueueList(list: QueueList): string {
   const lines: string[] = [];
   if (list.error !== null) {
     lines.push(`Error: ${list.error}`, `Showing the queue loaded at ${list.loadedAt}`);
@@ -99,21 +116,4 @@ export function formatQueueList(list: QueueList): string {
     lines.push(`Showing the first ${REVIEW_QUEUE_PAGE_SIZE} pull requests`);
   }
   return `${lines.join("\n")}\n`;
-}
-
-function formatEntry(entry: QueueListEntry): string {
-  const parts = [`  ${entry.key}  ${entry.title}`];
-  if (entry.author !== null) {
-    parts.push(`by ${entry.author}`);
-  }
-  if (entry.marks.length > 0) {
-    parts.push(`[${entry.marks.join(", ")}]`);
-  }
-  if (entry.labels.length > 0) {
-    parts.push(`labels: ${entry.labels.join(", ")}`);
-  }
-  if (entry.thread !== null) {
-    parts.push(`thread ${entry.thread.id} ${entry.thread.status}`);
-  }
-  return parts.join("  ");
-}
+};

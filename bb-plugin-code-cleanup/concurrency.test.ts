@@ -14,7 +14,7 @@ afterEach(async () => {
     await requireFixtureValue(hosts.pop()).lifecycle.dispose();
   }
 });
-async function setup() {
+const setup = async function setup() {
   const host = createFakePluginHost({
     pluginId: "code-cleanup",
     sdk: {
@@ -30,7 +30,7 @@ async function setup() {
   hosts.push(host.harness);
   await plugin(host.bb);
   return host;
-}
+};
 
 describe("concurrent public configuration writes", () => {
   it("compares two UI saves atomically and rejects stale Save and Reset after a CLI write", async () => {

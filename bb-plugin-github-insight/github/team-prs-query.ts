@@ -27,15 +27,19 @@ query ($q: String!, $after: String) {
 }
 `;
 
-function searchTime(iso: string): string {
+const searchTime = function searchTime(iso: string): string {
   return new Date(iso).toISOString().replace(/\.\d{3}Z$/, "Z");
-}
+};
 
-export function teamPrPageArgs({ repo, since, after }: TeamPrPageRequest): string[] {
+export const teamPrPageArgs = function teamPrPageArgs({
+  repo,
+  since,
+  after,
+}: TeamPrPageRequest): string[] {
   const q = `is:pr repo:${repo} -author:@me updated:>=${searchTime(since)} sort:updated-asc`;
   const args = ["api", "graphql", "-f", `query=${TEAM_PR_QUERY}`, "-f", `q=${q}`];
   if (after !== null) {
     args.push("-f", `after=${after}`);
   }
   return args;
-}
+};

@@ -17,15 +17,15 @@ import type { StoredAnnotation } from "./lib/store";
 // so the files of sent annotations outlive their rows.
 export const SENT_IMAGE_GRACE_MS = 60 * 60 * 1000;
 
-function toAnnotation({
+const toAnnotation = function toAnnotation({
   imagePath: _imagePath,
   resolvedAt: _resolvedAt,
   ...annotation
 }: StoredAnnotation): Annotation {
   return annotation;
-}
+};
 
-function decodeJpeg(base64: string): Uint8Array {
+const decodeJpeg = function decodeJpeg(base64: string): Uint8Array {
   const bytes = Buffer.from(base64, "base64");
   if (bytes.length > MAX_IMAGE_BYTES) {
     throw new Error("The annotation image is too large.");
@@ -34,14 +34,14 @@ function decodeJpeg(base64: string): Uint8Array {
     throw new Error("The annotation image must be a JPEG.");
   }
   return bytes;
-}
+};
 
 interface DatabaseListRow {
   name: string;
   file: string;
 }
 
-function imageRoot(bb: BbPluginApi): string {
+const imageRoot = function imageRoot(bb: BbPluginApi): string {
   const main = bb.storage
     .database()
     .prepare<[], DatabaseListRow>("PRAGMA database_list")
@@ -51,7 +51,7 @@ function imageRoot(bb: BbPluginApi): string {
     throw new Error("Browser annotation images need a file-backed plugin database.");
   }
   return join(dirname(main.file), "annotations");
-}
+};
 
 export default function plugin(bb: BbPluginApi) {
   const db = bb.storage.database();
@@ -62,10 +62,10 @@ export default function plugin(bb: BbPluginApi) {
   const sweep = () =>
     images.sweep(store.imagePaths(), Date.now() - SENT_IMAGE_GRACE_MS).catch(() => undefined);
 
-  function owned(threadId: string, id: string): StoredAnnotation | null {
+  const owned = function owned(threadId: string, id: string): StoredAnnotation | null {
     const annotation = store.get(id);
     return annotation?.threadId === threadId ? annotation : null;
-  }
+  };
 
   void sweep();
 

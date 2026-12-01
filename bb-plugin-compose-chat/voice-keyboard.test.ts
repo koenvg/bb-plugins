@@ -17,7 +17,7 @@ const settle = async () => {
   await Promise.resolve();
 };
 
-function fixture(version: "0.44" | "0.45" = "0.44") {
+const fixture = function fixture(version: "0.44" | "0.45" = "0.44") {
   const form = document.createElement("form");
   form.dataset.promptbox = "";
   form.innerHTML = `<div data-promptbox-input-region><div contenteditable="true" role="textbox" tabindex="0">Keep my draft</div></div>
@@ -45,7 +45,21 @@ function fixture(version: "0.44" | "0.45" = "0.44") {
     }
   });
   let controls: HTMLDivElement | undefined;
-  function active(state: "recording" | "transcribing" = "recording", sending = false) {
+  const finish = function finish(text?: string) {
+    form.removeAttribute("data-promptbox-voice-active");
+    controls?.remove();
+    controls = undefined;
+    editor.contentEditable = "true";
+    editor.removeAttribute("aria-readonly");
+    if (text) {
+      editor.append(` ${text}`);
+    }
+  };
+
+  const active = function active(
+    state: "recording" | "transcribing" = "recording",
+    sending = false,
+  ) {
     form.dataset.promptboxVoiceActive = "";
     editor.contentEditable = "false";
     editor.setAttribute("aria-readonly", "true");
@@ -73,25 +87,15 @@ function fixture(version: "0.44" | "0.45" = "0.44") {
         active("transcribing", true);
       };
     }
-  }
-  function finish(text?: string) {
-    form.removeAttribute("data-promptbox-voice-active");
-    controls?.remove();
-    controls = undefined;
-    editor.contentEditable = "true";
-    editor.removeAttribute("aria-readonly");
-    if (text) {
-      editor.append(` ${text}`);
-    }
-  }
+  };
   return { active, cancels, confirms, editor, finish, form, mic, starts, submits, voiceSends };
-}
-function key(target: EventTarget, key: string, options: KeyboardEventInit = {}) {
+};
+const key = function key(target: EventTarget, key: string, options: KeyboardEventInit = {}) {
   const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key, ...options });
   target.dispatchEvent(event);
   return event;
-}
-async function mount() {
+};
+const mount = async function mount() {
   const app = await loadPluginApp(appDefinition);
   const mounted = await mountPluginContentScripts(app, { pluginId: "compose-chat" });
   mounts.push(() => mounted.lifecycle.dispose());
@@ -102,7 +106,7 @@ async function mount() {
     commands.find((command) => command.id === "start-voice-input"),
   );
   return { app, command, mounted };
-}
+};
 beforeEach(() => {
   // jsdom has no layout. Hidden/inert checks still run in the adapter.
   vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue({ length: 1 } as DOMRectList);

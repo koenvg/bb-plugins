@@ -19,7 +19,7 @@ export interface ImportContext {
   signal: AbortSignal;
   knownWorkspaces: string[];
 }
-export function createImportOperation(
+export const createImportOperation = function createImportOperation(
   deps: {
     storage?: () => Promise<HistoryDatabaseFactory | null>;
     now?: () => number;
@@ -106,4 +106,4 @@ export function createImportOperation(
       );
     }
   };
-}
+};

@@ -37,20 +37,20 @@ const png = Buffer.from("89504e470d0a1a0a00000000", "hex");
 const blobSha = "2222222222222222222222222222222222222222";
 const contentsUrl =
   "repos/private-owner/private-repo/contents/images/a%20b%23%3F.png?ref=1111111111111111111111111111111111111111";
-function serve(contents: object, blob: object = {}) {
+const serve = function serve(contents: object, blob: object = {}) {
   state.stdout = (args) =>
     JSON.stringify(args[1].includes("/git/blobs/") ? blob : { sha: blobSha, ...contents });
-}
+};
 const readyPng = {
   content: "iVBORw0KGgoAAAAA",
   kind: "ready",
   mime: "image/png",
   sizeBytes: 12,
 };
-function resetGh() {
+const resetGh = function resetGh() {
   state.calls = [];
   state.error = null;
-}
+};
 describe("authenticated bounded image host", () => {
   it("reads base64 content from the JSON contents response at a literal immutable ref", async () => {
     resetGh();

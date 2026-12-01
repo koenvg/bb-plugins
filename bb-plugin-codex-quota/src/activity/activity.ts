@@ -18,7 +18,7 @@ const number = (value: unknown, integer = true): number | null =>
   (!integer || Number.isSafeInteger(value))
     ? value
     : null;
-function dailyBuckets(value: unknown): Bucket[] | null {
+const dailyBuckets = function dailyBuckets(value: unknown): Bucket[] | null {
   if (!Array.isArray(value) || value.length > MAX_ACTIVITY_BUCKETS) {
     return null;
   }
@@ -43,8 +43,8 @@ function dailyBuckets(value: unknown): Bucket[] | null {
     rows.push({ date, tokens });
   }
   return rows.sort((a, b) => a.date.localeCompare(b.date));
-}
-function weeklyBuckets(daily: Bucket[]): Bucket[] | null {
+};
+const weeklyBuckets = function weeklyBuckets(daily: Bucket[]): Bucket[] | null {
   const weeks = new Map<string, number>();
   for (const row of daily) {
     const date = new Date(`${row.date}T00:00:00.000Z`);
@@ -57,8 +57,8 @@ function weeklyBuckets(daily: Bucket[]): Bucket[] | null {
     weeks.set(week, tokens);
   }
   return [...weeks].map(([date, tokens]) => ({ date, tokens }));
-}
-function cumulativeBuckets(daily: Bucket[]): Bucket[] | null {
+};
+const cumulativeBuckets = function cumulativeBuckets(daily: Bucket[]): Bucket[] | null {
   let total = 0;
   const rows: Bucket[] = [];
   for (const row of daily) {
@@ -69,8 +69,8 @@ function cumulativeBuckets(daily: Bucket[]): Bucket[] | null {
     rows.push({ date: row.date, tokens: total });
   }
   return rows;
-}
-export function normalizeActivity(
+};
+export const normalizeActivity = function normalizeActivity(
   payload: unknown,
   observedAtMs = Date.now(),
 ): ActivitySnapshot | null {
@@ -97,4 +97,4 @@ export function normalizeActivity(
     summary,
     weekly: daily === null ? null : weeklyBuckets(daily),
   };
-}
+};

@@ -7,7 +7,17 @@ export interface FileNavigation {
   jumpTo: (path: string) => void;
 }
 
-export function useFileNavigation(
+const topSectionPath = function topSectionPath(area: HTMLElement): string | null {
+  const areaTop = area.getBoundingClientRect().top;
+  for (const section of Array.from(area.querySelectorAll<HTMLElement>("section[data-path]"))) {
+    if (section.getBoundingClientRect().bottom > areaTop + 1) {
+      return section.dataset.path ?? null;
+    }
+  }
+  return null;
+};
+
+export const useFileNavigation = function useFileNavigation(
   scrollArea: RefObject<HTMLElement | null>,
   content: RefObject<HTMLElement | null>,
   paths: readonly string[],
@@ -48,7 +58,7 @@ export function useFileNavigation(
 
   useEffect(() => () => stopPin.current?.(), []);
 
-  function jumpTo(path: string) {
+  const jumpTo = function jumpTo(path: string) {
     stopPin.current?.();
     const area = scrollArea.current;
     const section = area?.querySelector<HTMLElement>(`section[data-path="${CSS.escape(path)}"]`);
@@ -68,20 +78,10 @@ export function useFileNavigation(
         stopPin.current = null;
       },
     );
-  }
+  };
 
   return {
     current: current !== null && paths.includes(current) ? current : (paths[0] ?? null),
     jumpTo,
   };
-}
-
-function topSectionPath(area: HTMLElement): string | null {
-  const areaTop = area.getBoundingClientRect().top;
-  for (const section of Array.from(area.querySelectorAll<HTMLElement>("section[data-path]"))) {
-    if (section.getBoundingClientRect().bottom > areaTop + 1) {
-      return section.dataset.path ?? null;
-    }
-  }
-  return null;
-}
+};

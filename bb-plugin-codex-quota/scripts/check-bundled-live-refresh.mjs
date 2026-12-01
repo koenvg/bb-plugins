@@ -22,6 +22,13 @@ const NativeDate = Date;
 const now = NativeDate.parse("2026-10-01T12:00:00Z");
 let bundled;
 const previousCodexHome = process.env.CODEX_HOME;
+const confirmation = (r, n) => ({
+  entryId: `entry-${n + 1}`,
+  eventId: r.eventId,
+  sessionId: r.sessionId,
+  version: 1,
+});
+
 try {
   // Native input is absent unless this check creates its own fixture.
   process.env.CODEX_HOME = join(root, "absent-codex");
@@ -93,12 +100,6 @@ try {
   }));
   const source = join(directory, "events-v1-2026-10-01.jsonl");
   const confirmations = join(directory, "confirmations-v1-2026-10-01.jsonl");
-  const confirmation = (r, n) => ({
-    entryId: `entry-${n + 1}`,
-    eventId: r.eventId,
-    sessionId: r.sessionId,
-    version: 1,
-  });
   writeFileSync(source, records.map((r) => JSON.stringify(r)).join("\n") + "\n");
   writeFileSync(
     confirmations,

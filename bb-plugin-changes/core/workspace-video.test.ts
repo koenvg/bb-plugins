@@ -9,11 +9,11 @@ import { MAX_VIDEO_BYTES } from "./video-content";
 const roots: string[] = [];
 const bytes = Buffer.from("000000186674797069736f6d0000000069736f6d6d703432", "hex");
 const signal = () => new AbortController().signal;
-async function root() {
+const root = async function root() {
   const path = await mkdtemp(join(tmpdir(), "bb-video-"));
   roots.push(path);
   return path;
-}
+};
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((path) => rm(path, { force: true, recursive: true })));
 });

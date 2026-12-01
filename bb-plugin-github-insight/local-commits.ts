@@ -4,12 +4,12 @@ import type { LocalCommitsAhead, LocalCommitsRequest } from "./contract";
 
 const execFileAsync = promisify(execFile);
 
-async function git(path: string, args: string[]): Promise<string> {
+const git = async function git(path: string, args: string[]): Promise<string> {
   const { stdout } = await execFileAsync("git", ["-C", path, ...args]);
   return stdout.trim();
-}
+};
 
-export async function countLocalCommitsAhead({
+export const countLocalCommitsAhead = async function countLocalCommitsAhead({
   path,
   branch,
 }: LocalCommitsRequest): Promise<LocalCommitsAhead> {
@@ -24,4 +24,4 @@ export async function countLocalCommitsAhead({
   } catch {
     return { kind: "unknown" };
   }
-}
+};

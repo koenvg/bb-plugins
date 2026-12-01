@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 import { upgradeRetainedIdentityStorage } from "../dist/host.js";
 
 // Resolve the nearest existing ancestor before creating any backup directories.
-async function backupDirectory(path) {
+const backupDirectory = async function backupDirectory(path) {
   let ancestor = path;
   const missing = [];
   for (;;) {
@@ -34,7 +34,7 @@ async function backupDirectory(path) {
     missing.unshift(basename(ancestor));
     ancestor = parent;
   }
-}
+};
 
 const { values } = parseArgs({
   allowPositionals: false,

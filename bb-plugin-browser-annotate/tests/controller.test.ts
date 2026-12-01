@@ -8,7 +8,7 @@ import {
 } from "../lib/controller";
 import type { PillWriter } from "../lib/controller";
 
-function fakePage() {
+const fakePage = function fakePage() {
   const scripts: string[] = [];
   let listener: ((data: unknown) => void) | null = null;
   let installed = false;
@@ -44,9 +44,9 @@ function fakePage() {
     },
     page,
   };
-}
+};
 
-function stored(overrides: Partial<Annotation> = {}): Annotation {
+const stored = function stored(overrides: Partial<Annotation> = {}): Annotation {
   return {
     comment: "Too much padding",
     id: "a",
@@ -60,9 +60,11 @@ function stored(overrides: Partial<Annotation> = {}): Annotation {
     viewport: { height: 900, width: 1440 },
     ...overrides,
   };
-}
+};
 
-function setup(options: { pills?: PillWriter | null; capture?: () => Promise<never> } = {}) {
+const setup = function setup(
+  options: { pills?: PillWriter | null; capture?: () => Promise<never> } = {},
+) {
   const fake = fakePage();
   const annotations: Annotation[] = [];
   const api = {
@@ -107,7 +109,7 @@ function setup(options: { pills?: PillWriter | null; capture?: () => Promise<nev
     threadId: "thr",
   });
   return { ...fake, annotations, api, controller, hidden, onError, onModeChange, order, pills };
-}
+};
 
 const saveMessage = {
   comment: "Too much padding",
@@ -120,9 +122,9 @@ const saveMessage = {
   viewport: { height: 900, width: 1440 },
 };
 
-async function flush(controller: { refreshPins: () => Promise<void> }) {
+const flush = async function flush(controller: { refreshPins: () => Promise<void> }) {
   await controller.refreshPins();
-}
+};
 
 describe("annotate controller", () => {
   it("rejects failed operations while keeping the queue usable", async () => {

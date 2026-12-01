@@ -7,7 +7,7 @@ export interface DiffLines {
 
 const HUNK_HEADER = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 
-export function diffLines(patch: string): DiffLines {
+export const diffLines = function diffLines(patch: string): DiffLines {
   const lines: DiffLines = { additions: new Set(), deletions: new Set() };
   let oldLine = 0;
   let newLine = 0;
@@ -26,7 +26,7 @@ export function diffLines(patch: string): DiffLines {
     }
   }
   return lines;
-}
+};
 
 export type DiffSide = "LEFT" | "RIGHT";
 
@@ -39,7 +39,22 @@ export interface Anchor {
 
 export type AnchorCheck = { ok: true } | { ok: false; reason: string };
 
-export function checkAnchor(
+const rangesText = function rangesText(lines: Set<number>): string {
+  const sorted = [...lines].sort((a, b) => a - b);
+  const ranges: string[] = [];
+  let start = sorted[0];
+  for (let index = 0; index < sorted.length; index += 1) {
+    const current = sorted[index];
+    if (sorted[index + 1] === current + 1) {
+      continue;
+    }
+    ranges.push(start === current ? `${current}` : `${start}-${current}`);
+    start = sorted[index + 1];
+  }
+  return ranges.length === 0 ? "none" : ranges.join(", ");
+};
+
+export const checkAnchor = function checkAnchor(
   files: ReviewFile[],
   { path, side, line, startLine }: Anchor,
 ): AnchorCheck {
@@ -67,19 +82,4 @@ export function checkAnchor(
     };
   }
   return { ok: true };
-}
-
-function rangesText(lines: Set<number>): string {
-  const sorted = [...lines].sort((a, b) => a - b);
-  const ranges: string[] = [];
-  let start = sorted[0];
-  for (let index = 0; index < sorted.length; index += 1) {
-    const current = sorted[index];
-    if (sorted[index + 1] === current + 1) {
-      continue;
-    }
-    ranges.push(start === current ? `${current}` : `${start}-${current}`);
-    start = sorted[index + 1];
-  }
-  return ranges.length === 0 ? "none" : ranges.join(", ");
-}
+};

@@ -6,7 +6,7 @@ import { proveRoot, revalidateRoot } from "./import-source.js";
 import { diagnostic } from "./import-state.js";
 import type { Frozen, Generation } from "./import-state.js";
 
-export async function freeze(
+export const freeze = async function freeze(
   configuration: ImportConfiguration,
   known: string[],
   catalog: number,
@@ -41,8 +41,8 @@ export async function freeze(
     throw new Error("Import roots overlap");
   }
   return { roots, workspaces, catalog };
-}
-export async function validateFrozen(frozen: Frozen) {
+};
+export const validateFrozen = async function validateFrozen(frozen: Frozen) {
   for (const root of frozen.roots) {
     await revalidateRoot(root);
   }
@@ -53,8 +53,8 @@ export async function validateFrozen(frozen: Frozen) {
       identity: w.identity,
     });
   }
-}
-function addCandidate(
+};
+const addCandidate = function addCandidate(
   db: HistoryDatabase,
   g: Generation,
   f: Frozen,
@@ -65,8 +65,13 @@ function addCandidate(
   db.prepare(
     "INSERT OR IGNORE INTO import_candidates VALUES (?,?,?,?,?,'pending',0,0,NULL,NULL,NULL,NULL)",
   ).run(g.id, join(f.roots[root].resolved, name), root, name, provider);
-}
-export async function discover(db: HistoryDatabase, g: Generation, f: Frozen, signal: AbortSignal) {
+};
+export const discover = async function discover(
+  db: HistoryDatabase,
+  g: Generation,
+  f: Frozen,
+  signal: AbortSignal,
+) {
   const providers = db
     .prepare(
       `SELECT DISTINCT provider_identity AS provider FROM identity_edges e JOIN identity_generations g USING(generation) WHERE g.complete=1 AND e.generation<=? AND provider_identity>? ORDER BY provider_identity LIMIT 100`,
@@ -124,4 +129,4 @@ export async function discover(db: HistoryDatabase, g: Generation, f: Frozen, si
   }
   g.phase = "headers";
   db.prepare("UPDATE import_generations SET phase='headers' WHERE id=?").run(g.id);
-}
+};

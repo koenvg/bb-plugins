@@ -11,13 +11,13 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 const time = Date.UTC(2026, 3, 23, 12);
 const snapshot = requireFixtureValue(normalizeActivity({ stats: { lifetime_tokens: 12 } }, time));
 const fresh = { reason: "ok", snapshot, state: "fresh" };
-function deferred<T>() {
+const deferred = function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => {
     resolve = done;
   });
   return { promise, resolve };
-}
+};
 describe("activity host and server boundaries", () => {
   it("keeps failed activity separate from quota, and cached auth checks remain host-private", async () => {
     const harness = experimental_createHostEntryHarness(

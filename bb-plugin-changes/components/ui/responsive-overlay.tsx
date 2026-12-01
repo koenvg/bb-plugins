@@ -31,7 +31,9 @@ export const COMPACT_SHEET_CONTENT_STYLE: React.CSSProperties = {
 const DRAWER_KEYBOARD_INSET_PROPERTY = "--bb-drawer-keyboard-inset";
 const DRAWER_KEYBOARD_MIN_OVERLAP_PX = 80;
 
-function resetDrawerKeyboardStyles(drawerElement: HTMLElement | null): void {
+const resetDrawerKeyboardStyles = function resetDrawerKeyboardStyles(
+  drawerElement: HTMLElement | null,
+): void {
   if (drawerElement === null) {
     return;
   }
@@ -39,9 +41,9 @@ function resetDrawerKeyboardStyles(drawerElement: HTMLElement | null): void {
   drawerElement.style.height = "";
   drawerElement.style.bottom = "";
   drawerElement.style.removeProperty(DRAWER_KEYBOARD_INSET_PROPERTY);
-}
+};
 
-export function measureDrawerKeyboardOverlap({
+export const measureDrawerKeyboardOverlap = function measureDrawerKeyboardOverlap({
   layoutViewportHeight,
   visualViewportHeight,
   visualViewportOffsetTop,
@@ -54,9 +56,9 @@ export function measureDrawerKeyboardOverlap({
     layoutViewportHeight - (visualViewportHeight + visualViewportOffsetTop),
   );
   return overlap >= DRAWER_KEYBOARD_MIN_OVERLAP_PX ? overlap : 0;
-}
+};
 
-function useDrawerKeyboardInset(
+const useDrawerKeyboardInset = function useDrawerKeyboardInset(
   panelRef: React.RefObject<HTMLElement | null>,
   open: boolean,
 ): void {
@@ -107,9 +109,9 @@ function useDrawerKeyboardInset(
       resetDrawerKeyboardStyles(panel);
     };
   }, [open, panelRef]);
-}
+};
 
-export function useResponsiveOverlayBehavior() {
+export const useResponsiveOverlayBehavior = function useResponsiveOverlayBehavior() {
   const presentation = useIsCompactViewport() ? "drawer" : "floating";
   const isPointerCoarse = usePointerCoarse();
 
@@ -117,9 +119,9 @@ export function useResponsiveOverlayBehavior() {
     presentation,
     supportsHover: presentation === "floating" && !isPointerCoarse,
   };
-}
+};
 
-export function useResponsiveRoot(
+export const useResponsiveRoot = function useResponsiveRoot(
   controlledOpen: boolean | undefined,
   controlledOnChange: ((open: boolean) => void) | undefined,
   defaultOpen = false,
@@ -147,7 +149,7 @@ export function useResponsiveRoot(
     () => ({ isCompactViewport, onOpenChange, open }),
     [isCompactViewport, open, onOpenChange],
   );
-}
+};
 
 interface MobileTriggerProps {
   asChild?: boolean;
@@ -236,9 +238,9 @@ type RadixContentPropName = (typeof RADIX_CONTENT_PROP_NAMES)[number];
 
 const RADIX_CONTENT_KEYS: ReadonlySet<string> = new Set(RADIX_CONTENT_PROP_NAMES);
 
-export function stripRadixContentProps<T extends Record<string, unknown>>(
-  props: T,
-): Omit<T, RadixContentPropName> {
+export const stripRadixContentProps = function stripRadixContentProps<
+  T extends Record<string, unknown>,
+>(props: T): Omit<T, RadixContentPropName> {
   const result = {} as Record<string, unknown>;
   for (const key of Object.keys(props)) {
     if (!RADIX_CONTENT_KEYS.has(key)) {
@@ -246,7 +248,7 @@ export function stripRadixContentProps<T extends Record<string, unknown>>(
     }
   }
   return result as Omit<T, RadixContentPropName>;
-}
+};
 
 interface ResponsiveDrawerShellProps {
   open: boolean;
@@ -261,7 +263,7 @@ interface ResponsiveDrawerShellProps {
   children: React.ReactNode;
 }
 
-export function useResponsiveDrawerRealization({
+export const useResponsiveDrawerRealization = function useResponsiveDrawerRealization({
   open,
   enabled = true,
 }: {
@@ -302,64 +304,18 @@ export function useResponsiveDrawerRealization({
     isContentRealized: enabled && isContentRealized,
     realizeContent,
   };
-}
-
-export const ResponsiveDrawerShell = ({
-  open,
-  onOpenChange,
-  onAfterCloseAutoFocus,
-  closeOnBackdropClick = true,
-  srLabel,
-  labelledBy,
-  describedBy,
-  contentClassName,
-  onContentAnimationEnd,
-  children,
-}: ResponsiveDrawerShellProps) => {
-  const { isContentRealized } = useResponsiveDrawerRealization({ open });
-
-  if (!open && !isContentRealized) {
-    return null;
-  }
-
-  return (
-    <PersistentResponsiveDrawerShell
-      open={open}
-      onOpenChange={onOpenChange}
-      onAfterCloseAutoFocus={onAfterCloseAutoFocus}
-      closeOnBackdropClick={closeOnBackdropClick}
-      srLabel={srLabel}
-      labelledBy={labelledBy}
-      describedBy={describedBy}
-      contentClassName={contentClassName}
-      onContentAnimationEnd={onContentAnimationEnd}
-    >
-      {isContentRealized ? (
-        children
-      ) : (
-        <div aria-hidden="true" className="min-h-32" data-responsive-drawer-placeholder="" />
-      )}
-    </PersistentResponsiveDrawerShell>
-  );
 };
 
-interface PersistentResponsiveDrawerShellProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  closeOnBackdropClick?: boolean;
-  onAfterCloseAutoFocus?: () => void;
-  srLabel?: string;
-  labelledBy?: string;
-  describedBy?: string;
-  contentClassName?: string;
-  motionDurationMs?: number;
-  onContentAnimationEnd?: (open: boolean) => void;
-  children: React.ReactNode;
-}
+const persistentDrawerStacks = new WeakMap<Document, PersistentDrawerStack>();
 
-const PERSISTENT_DRAWER_EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
-const PERSISTENT_DRAWER_CLOSE_RATIO = 0.25;
-const PERSISTENT_DRAWER_CLOSE_VELOCITY_PX_PER_SEC = 450;
+const activeElementIsInAnotherOverlay = function activeElementIsInAnotherOverlay(
+  activeElement: Element | null,
+  panel: HTMLElement,
+): boolean {
+  const overlay = activeElement?.closest<HTMLElement>("[data-bb-portaled-overlay]");
+  return overlay !== null && overlay !== undefined && overlay !== panel;
+};
+
 const PERSISTENT_DRAWER_FOCUSABLE_SELECTOR = [
   "a[href]",
   "button:not([disabled])",
@@ -369,33 +325,15 @@ const PERSISTENT_DRAWER_FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(",");
 
-interface PersistentDrawerStackEntry {
-  panel: () => HTMLElement | null;
-  requestClose: () => void;
-}
-
-interface PersistentDrawerStack {
-  entries: PersistentDrawerStackEntry[];
-  handleKeyDown: (event: KeyboardEvent) => void;
-}
-
-const persistentDrawerStacks = new WeakMap<Document, PersistentDrawerStack>();
-
-function getDrawerFocusableElements(panel: HTMLElement): HTMLElement[] {
+const getDrawerFocusableElements = function getDrawerFocusableElements(
+  panel: HTMLElement,
+): HTMLElement[] {
   return Array.from(
     panel.querySelectorAll<HTMLElement>(PERSISTENT_DRAWER_FOCUSABLE_SELECTOR),
   ).filter((element) => element.closest('[aria-hidden="true"], [inert]') === null);
-}
+};
 
-function activeElementIsInAnotherOverlay(
-  activeElement: Element | null,
-  panel: HTMLElement,
-): boolean {
-  const overlay = activeElement?.closest<HTMLElement>("[data-bb-portaled-overlay]");
-  return overlay !== null && overlay !== undefined && overlay !== panel;
-}
-
-function handleDrawerTab(event: KeyboardEvent, panel: HTMLElement): void {
+const handleDrawerTab = function handleDrawerTab(event: KeyboardEvent, panel: HTMLElement): void {
   const activeElement = panel.ownerDocument.activeElement;
   if (!panel.contains(activeElement) && activeElementIsInAnotherOverlay(activeElement, panel)) {
     return;
@@ -428,9 +366,9 @@ function handleDrawerTab(event: KeyboardEvent, panel: HTMLElement): void {
   focusable[Math.min(focusable.length - 1, index + 1)]?.focus({
     preventScroll: true,
   });
-}
+};
 
-function registerOpenDrawer(
+const registerOpenDrawer = function registerOpenDrawer(
   ownerDocument: Document,
   entry: PersistentDrawerStackEntry,
 ): () => void {
@@ -473,17 +411,9 @@ function registerOpenDrawer(
       persistentDrawerStacks.delete(ownerDocument);
     }
   };
-}
+};
 
-interface UsePersistentOverlayFocusArgs {
-  onAfterCloseAutoFocus?: () => void;
-  onBeforeCloseAutoFocus?: () => void;
-  open: boolean;
-  panelRef: React.RefObject<HTMLElement | null>;
-  requestClose: () => void;
-}
-
-export function usePersistentOverlayFocus({
+export const usePersistentOverlayFocus = function usePersistentOverlayFocus({
   onAfterCloseAutoFocus,
   onBeforeCloseAutoFocus,
   open,
@@ -549,16 +479,13 @@ export function usePersistentOverlayFocus({
     previousOpenRef.current = open;
     return cancelDeferredFocus;
   }, [onAfterCloseAutoFocus, onBeforeCloseAutoFocus, open]);
-}
+};
 
-interface PersistentDrawerDrag {
-  pointerId: number;
-  startY: number;
-  lastY: number;
-  lastTimeMs: number;
-  velocityY: number;
-  height: number;
-}
+const PERSISTENT_DRAWER_CLOSE_VELOCITY_PX_PER_SEC = 450;
+
+const PERSISTENT_DRAWER_CLOSE_RATIO = 0.25;
+
+const PERSISTENT_DRAWER_EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
 
 export const PersistentResponsiveDrawerShell = ({
   open,
@@ -772,3 +699,83 @@ export const PersistentResponsiveDrawerShell = ({
     portalTarget,
   );
 };
+
+export const ResponsiveDrawerShell = ({
+  open,
+  onOpenChange,
+  onAfterCloseAutoFocus,
+  closeOnBackdropClick = true,
+  srLabel,
+  labelledBy,
+  describedBy,
+  contentClassName,
+  onContentAnimationEnd,
+  children,
+}: ResponsiveDrawerShellProps) => {
+  const { isContentRealized } = useResponsiveDrawerRealization({ open });
+
+  if (!open && !isContentRealized) {
+    return null;
+  }
+
+  return (
+    <PersistentResponsiveDrawerShell
+      open={open}
+      onOpenChange={onOpenChange}
+      onAfterCloseAutoFocus={onAfterCloseAutoFocus}
+      closeOnBackdropClick={closeOnBackdropClick}
+      srLabel={srLabel}
+      labelledBy={labelledBy}
+      describedBy={describedBy}
+      contentClassName={contentClassName}
+      onContentAnimationEnd={onContentAnimationEnd}
+    >
+      {isContentRealized ? (
+        children
+      ) : (
+        <div aria-hidden="true" className="min-h-32" data-responsive-drawer-placeholder="" />
+      )}
+    </PersistentResponsiveDrawerShell>
+  );
+};
+
+interface PersistentResponsiveDrawerShellProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  closeOnBackdropClick?: boolean;
+  onAfterCloseAutoFocus?: () => void;
+  srLabel?: string;
+  labelledBy?: string;
+  describedBy?: string;
+  contentClassName?: string;
+  motionDurationMs?: number;
+  onContentAnimationEnd?: (open: boolean) => void;
+  children: React.ReactNode;
+}
+
+interface PersistentDrawerStackEntry {
+  panel: () => HTMLElement | null;
+  requestClose: () => void;
+}
+
+interface PersistentDrawerStack {
+  entries: PersistentDrawerStackEntry[];
+  handleKeyDown: (event: KeyboardEvent) => void;
+}
+
+interface UsePersistentOverlayFocusArgs {
+  onAfterCloseAutoFocus?: () => void;
+  onBeforeCloseAutoFocus?: () => void;
+  open: boolean;
+  panelRef: React.RefObject<HTMLElement | null>;
+  requestClose: () => void;
+}
+
+interface PersistentDrawerDrag {
+  pointerId: number;
+  startY: number;
+  lastY: number;
+  lastTimeMs: number;
+  velocityY: number;
+  height: number;
+}

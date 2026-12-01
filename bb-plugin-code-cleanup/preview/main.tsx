@@ -28,7 +28,8 @@ const FixtureNotifications = () => {
   useEffect(() => {
     let current = true;
     let cursor = 0;
-    async function poll() {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const poll = async function poll() {
       try {
         const response = await fetch(`/fixture-events?since=${cursor}`);
         if (response.ok) {
@@ -47,8 +48,8 @@ const FixtureNotifications = () => {
       if (current) {
         timer = setTimeout(poll, 500);
       }
-    }
-    let timer = setTimeout(poll, 0);
+    };
+    timer = setTimeout(poll, 0);
     return () => {
       current = false;
       clearTimeout(timer);
@@ -57,7 +58,7 @@ const FixtureNotifications = () => {
   return null;
 };
 
-async function requestDefault(value?: boolean) {
+const requestDefault = async function requestDefault(value?: boolean) {
   const scenario = new URLSearchParams(location.search).get("scenario") ?? "normal";
   const response = await fetch(
     `/fixture-default?scenario=${encodeURIComponent(scenario)}`,
@@ -74,7 +75,7 @@ async function requestDefault(value?: boolean) {
     throw new Error(body.error);
   }
   return body;
-}
+};
 
 const FixtureDefault = () => {
   const [field, setField] = useState<{
@@ -101,11 +102,11 @@ const FixtureDefault = () => {
     void load();
   }, [load]);
 
-  function changeDefault(value: boolean) {
+  const changeDefault = function changeDefault(value: boolean) {
     setPending(true);
     setError(null);
     void load(value).finally(() => setPending(false));
-  }
+  };
   return (
     <section
       className="code-cleanup-settings"

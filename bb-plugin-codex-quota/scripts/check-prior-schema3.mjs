@@ -28,13 +28,13 @@ const previousFetch = globalThis.fetch;
 const sqlite = createRequire(import.meta.url)("node:sqlite");
 const Original = sqlite.DatabaseSync;
 const load = (path) => import(pathToFileURL(path).href);
-function snapshot(path) {
+const snapshot = function snapshot(path) {
   return readdirSync(path, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory()
       ? snapshot(join(path, entry.name))
       : [[join(path, entry.name), readFileSync(join(path, entry.name))]],
   );
-}
+};
 try {
   const dataDir = join(root, "data");
   const agent = join(root, "agent");

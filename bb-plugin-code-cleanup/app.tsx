@@ -17,7 +17,7 @@ const ProjectSettings = () => {
   } | null>(null);
   const [showHelp, setShowHelp] = useState(false);
 
-  function openEditor(id: string, trigger: HTMLButtonElement) {
+  const openEditor = function openEditor(id: string, trigger: HTMLButtonElement) {
     if (editor || editorLock.current || overview.writeLock.current) {
       return;
     }
@@ -25,7 +25,7 @@ const ProjectSettings = () => {
     if (project) {
       setEditor({ project: { id: project.id, name: project.name }, trigger });
     }
-  }
+  };
 
   const handleConfirmPrompt = overview.confirmPrompt;
   return (

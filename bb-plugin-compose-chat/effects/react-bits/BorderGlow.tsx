@@ -47,15 +47,18 @@ interface BorderGlowProps {
   fillOpacity?: number;
 }
 
-function parseHSL(hslStr: string): { h: number; s: number; l: number } {
+const parseHSL = function parseHSL(hslStr: string): { h: number; s: number; l: number } {
   const match = hslStr.match(/([\d.]+)\s*([\d.]+)%?\s*([\d.]+)%?/);
   if (!match) {
     return { h: 40, s: 80, l: 80 };
   }
   return { h: parseFloat(match[1]), s: parseFloat(match[2]), l: parseFloat(match[3]) };
-}
+};
 
-function buildGlowVars(glowColor: string, intensity: number): Record<string, string> {
+const buildGlowVars = function buildGlowVars(
+  glowColor: string,
+  intensity: number,
+): Record<string, string> {
   const { h, s, l } = parseHSL(glowColor);
   const base = `${h}deg ${s}% ${l}%`;
   const opacities = [100, 60, 50, 40, 30, 20, 10];
@@ -65,7 +68,7 @@ function buildGlowVars(glowColor: string, intensity: number): Record<string, str
     vars[`--glow-color${keys[i]}`] = `hsl(${base} / ${Math.min(opacities[i] * intensity, 100)}%)`;
   }
   return vars;
-}
+};
 
 const GRADIENT_POSITIONS = [
   "80% 55%",
@@ -87,7 +90,7 @@ const GRADIENT_KEYS = [
 ];
 const COLOR_MAP = [0, 1, 2, 0, 1, 2, 1];
 
-function buildGradientVars(colors: string[]): Record<string, string> {
+const buildGradientVars = function buildGradientVars(colors: string[]): Record<string, string> {
   const vars: Record<string, string> = {};
   for (let i = 0; i < 7; i += 1) {
     const c = colors[Math.min(COLOR_MAP[i], colors.length - 1)];
@@ -96,9 +99,9 @@ function buildGradientVars(colors: string[]): Record<string, string> {
   }
   vars["--gradient-base"] = `linear-gradient(${colors[0]} 0 100%)`;
   return vars;
-}
+};
 
-function isLightColor(color: string): boolean {
+const isLightColor = function isLightColor(color: string): boolean {
   const value = color.trim().replace("#", "");
   if (!/^[\da-f]{3}([\da-f]{3})?$/i.test(value)) {
     return false;
@@ -114,14 +117,14 @@ function isLightColor(color: string): boolean {
   const green = parseInt(hex.slice(2, 4), 16);
   const blue = parseInt(hex.slice(4, 6), 16);
   return red * 0.2126 + green * 0.7152 + blue * 0.0722 > 180;
-}
+};
 
-function easeOutCubic(x: number) {
+const easeOutCubic = function easeOutCubic(x: number) {
   return 1 - Math.pow(1 - x, 3);
-}
-function easeInCubic(x: number) {
+};
+const easeInCubic = function easeInCubic(x: number) {
   return x * x * x;
-}
+};
 
 interface AnimateOpts {
   start?: number;
@@ -133,7 +136,7 @@ interface AnimateOpts {
   onEnd?: () => void;
 }
 
-function animateValue({
+const animateValue = function animateValue({
   start = 0,
   end = 100,
   duration = 1000,
@@ -143,7 +146,7 @@ function animateValue({
   onEnd,
 }: AnimateOpts) {
   const t0 = performance.now() + delay;
-  function tick() {
+  const tick = function tick() {
     const elapsed = performance.now() - t0;
     const t = Math.min(elapsed / duration, 1);
     onUpdate(start + (end - start) * ease(t));
@@ -152,9 +155,9 @@ function animateValue({
     } else if (onEnd) {
       onEnd();
     }
-  }
+  };
   setTimeout(() => requestAnimationFrame(tick), delay);
-}
+};
 
 const DEFAULT_COLORS = ["#c084fc", "#f472b6", "#38bdf8"];
 

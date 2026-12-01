@@ -9,13 +9,13 @@ import { COLLECTOR_ENTRY } from "./collector-entry.js";
 export const COLLECTOR_NAME = "bb-codex-usage";
 export const COLLECTOR_PROTOCOL = 2;
 const MAX_ASSET_BYTES = 64 * 1024;
-export function validHostDataDir(path: string): boolean {
+export const validHostDataDir = function validHostDataDir(path: string): boolean {
   // oxlint-disable-next-line no-control-regex -- Reject control characters in untrusted input.
   return isAbsolute(path) && path.length <= 16_384 && !/[\u0000-\u001f]/.test(path);
-}
+};
 
 /** Self-contained Pi asset. It fails closed until explicit compatible control metadata exists. */
-export function packagedCollectorAsset(dataDir: string): string {
+export const packagedCollectorAsset = function packagedCollectorAsset(dataDir: string): string {
   if (!validHostDataDir(dataDir)) {
     throw new Error("Invalid collector configuration");
   }
@@ -24,9 +24,11 @@ export function packagedCollectorAsset(dataDir: string): string {
     `export const configuration = Object.freeze(${JSON.stringify({ protocol: COLLECTOR_PROTOCOL, dataDir })});\n` +
     `export default function bbCodexUsage(pi) { return (${COLLECTOR_ENTRY})(pi, configuration); }\n`
   );
-}
+};
 
-export async function inspectCollectorAsset(
+const hash = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
+
+export const inspectCollectorAsset = async function inspectCollectorAsset(
   agentDir: string,
   dataDir: string,
   runtimeSupported: boolean,
@@ -69,7 +71,6 @@ export async function inspectCollectorAsset(
       if (bytesRead > MAX_ASSET_BYTES) {
         return "unsafe";
       }
-      const hash = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
       return hash(bytes.subarray(0, bytesRead)) === hash(packagedCollectorAsset(dataDir))
         ? "compatible"
         : "repairable-existing";
@@ -81,9 +82,9 @@ export async function inspectCollectorAsset(
       ? "missing"
       : "unsafe";
   }
-}
+};
 
-export async function readCollectorCompatibility(
+export const readCollectorCompatibility = async function readCollectorCompatibility(
   agentDir: string,
   dataDir: string,
   runtimeSupported: boolean,
@@ -94,4 +95,4 @@ export async function readCollectorCompatibility(
     : asset === "missing"
       ? "missing"
       : "incompatible";
-}
+};

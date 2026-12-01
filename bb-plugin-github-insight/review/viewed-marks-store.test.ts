@@ -5,7 +5,7 @@ import { createViewedMarksStore } from "./viewed-marks-store";
 const PR = { number: 42, owner: "collibra", repo: "frontend" };
 const KEY = "viewed:v1:collibra/frontend#42";
 
-function fakeKv(rows: Record<string, unknown> = {}) {
+const fakeKv = function fakeKv(rows: Record<string, unknown> = {}) {
   const data = new Map(Object.entries(rows));
   const kv: PluginKvStorage = {
     delete: (key) =>
@@ -21,7 +21,7 @@ function fakeKv(rows: Record<string, unknown> = {}) {
       }),
   };
   return { data, kv };
-}
+};
 
 describe("createViewedMarksStore", () => {
   it("reads no marks for a PR without an entry", async () => {

@@ -5,14 +5,14 @@ const IMAGE_ID = "1bc7aa19-b5b1-40ea-95c8-ab8be878d7ba";
 const VIDEO_ID = "5676ccda-f9b1-4eb5-b1b2-b5370588b2b5";
 const asset = (id: string) => `https://github.com/user-attachments/assets/${id}`;
 
-function jwtExpiringAt(seconds: number): string {
+const jwtExpiringAt = function jwtExpiringAt(seconds: number): string {
   const payload = Buffer.from(JSON.stringify({ exp: seconds })).toString("base64url");
   return `eyJhbGciOiJIUzI1NiJ9.${payload}.c2lnbmF0dXJl`;
-}
+};
 
-function signed(id: string, ext: string, expSeconds = 2_000_000_000): string {
+const signed = function signed(id: string, ext: string, expSeconds = 2_000_000_000): string {
   return `https://private-user-images.githubusercontent.com/1/2-${id}.${ext}?jwt=${jwtExpiringAt(expSeconds)}`;
-}
+};
 
 const html = [
   `<p><a href="${signed(IMAGE_ID, "png")}"><img src="${signed(IMAGE_ID, "png")}" alt="x"></a></p>`,

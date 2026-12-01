@@ -30,7 +30,7 @@ const snapshot: Snapshot = {
   patch: "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -2 +2 @@\n-old\n+new\n",
   threadId: "thread",
 };
-function response(source = snapshot) {
+const response = function response(source = snapshot) {
   const revisions = textRevisions(source.basis, source.file);
   return {
     kind: "ready",
@@ -47,14 +47,14 @@ function response(source = snapshot) {
       sizeBytes: 18,
     },
   };
-}
-function deferred() {
+};
+const deferred = function deferred() {
   let resolve!: (result: unknown) => void;
   const promise = new Promise((done) => {
     resolve = done;
   });
   return { promise, resolve };
-}
+};
 const Harness = ({ source, wait }: { source: Snapshot | null; wait?: () => never }) => {
   const context = useFileContext(source);
   wait?.();

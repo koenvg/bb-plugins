@@ -22,9 +22,9 @@ const file: ReviewFile = {
   status: "modified",
 };
 
-function anchor(fields: Partial<Anchor>): Anchor {
+const anchor = function anchor(fields: Partial<Anchor>): Anchor {
   return { line: 11, path: "src/a.ts", side: "RIGHT", startLine: null, ...fields };
-}
+};
 
 describe("diffLines", () => {
   it("reads the new and old lines of each hunk", () => {

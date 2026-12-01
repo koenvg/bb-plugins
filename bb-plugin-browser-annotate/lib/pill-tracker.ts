@@ -10,7 +10,7 @@ export interface PillTrackerDeps {
 
 // Missing pills during submission are not user removals. Only onSubmitted
 // retires sent pins; failed sends can restore the draft after any duration.
-export function createPillTracker(deps: PillTrackerDeps) {
+export const createPillTracker = function createPillTracker(deps: PillTrackerDeps) {
   const delayMs = deps.delayMs ?? PILL_REMOVAL_DELAY_MS;
   const seen = new Map<string, Set<string>>();
   const submitting = new Map<string, Set<string>>();
@@ -96,4 +96,4 @@ export function createPillTracker(deps: PillTrackerDeps) {
       void deps.clearResolved(threadId).catch(() => undefined);
     },
   };
-}
+};

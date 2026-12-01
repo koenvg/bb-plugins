@@ -62,12 +62,12 @@ const report: Record<string, unknown> = {
   threadId,
 };
 
-async function json<T>(path: string): Promise<T> {
+const json = async function json<T>(path: string): Promise<T> {
   const response = await fetch(origin + path, { signal: AbortSignal.timeout(10_000) });
   assert.equal(response.status, 200, `BB prerequisite failed: ${path}`);
   return response.json() as Promise<T>;
-}
-function installed(list: PluginList) {
+};
+const installed = function installed(list: PluginList) {
   const plugin = list.plugins.find((item) => item.id === "changes");
   assert(
     plugin?.enabled && plugin.status === "running" && plugin.app.bundle?.compatible,
@@ -80,7 +80,7 @@ function installed(list: PluginList) {
     source: plugin.source,
     status: plugin.status,
   };
-}
+};
 const before = installed(await json<PluginList>("/api/v1/plugins"));
 const thread = await json<{ projectId: string; environmentId: string }>(
   `/api/v1/threads/${encodeURIComponent(threadId)}`,
@@ -96,7 +96,7 @@ const tabsPath = `/api/v1/threads/${threadId}/tabs`;
 const savedTabsBefore = await json<unknown>(tabsPath);
 report.savedTabsBefore = savedTabsBefore;
 
-async function candidate(browser: Browser, code: string) {
+const candidate = async function candidate(browser: Browser, code: string) {
   const context = await browser.newContext({
     serviceWorkers: "block",
     viewport: { height: 1100, width: 1800 },
@@ -180,14 +180,14 @@ async function candidate(browser: Browser, code: string) {
   await expect(section.locator("diffs-container")).toBeVisible();
   assert.equal(loads, 1, "This page must load exactly the current checkout's candidate bundle");
   return { context, fileReads, fixture, page, section, unexpected };
-}
+};
 
-async function filenameControl(page: Page, path: string, timeout = 10_000) {
+const filenameControl = async function filenameControl(page: Page, path: string, timeout = 10_000) {
   const section = page.getByRole("region", { exact: true, name: path });
   const button = section.getByRole("button", { exact: true, name: `Open ${path} in file viewer` });
   await expect(button).toBeVisible({ timeout });
   return button;
-}
+};
 
 let failure: Error | null = null;
 const browser = await chromium.launch();

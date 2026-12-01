@@ -8,7 +8,7 @@ export interface Placement<T> {
   notInDiff: T[];
 }
 
-export function placeByAnchor<T>(
+export const placeByAnchor = function placeByAnchor<T>(
   items: Iterable<T>,
   anchorOf: (item: T) => CommentAnchor,
   linesOf: (path: string) => FileLines,
@@ -31,4 +31,4 @@ export function placeByAnchor<T>(
     }
   }
   return { byPath, notInDiff };
-}
+};

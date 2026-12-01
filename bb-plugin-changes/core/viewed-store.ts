@@ -12,50 +12,57 @@ type Save = () => Promise<UpdateViewedResult>;
 
 export const EMPTY_ENTRY: ViewedEntry = { collapsed: new Map(), error: null, marks: null };
 
-export function viewedKey(threadId: string, target: DiffTarget): string {
+export const viewedKey = function viewedKey(threadId: string, target: DiffTarget): string {
   return `${threadId}\n${targetKey(target)}`;
-}
+};
 
-function withMark(marks: ViewedMarks | null, path: string, identity: string | null): ViewedMarks {
+const withMark = function withMark(
+  marks: ViewedMarks | null,
+  path: string,
+  identity: string | null,
+): ViewedMarks {
   const next = { ...marks };
   if (identity === null) {
     return Object.fromEntries(Object.entries(next).filter(([key]) => key !== path));
   }
   next[path] = identity;
   return next;
-}
+};
 
-function withoutCollapsed(collapsed: ReadonlyMap<string, boolean>, paths: readonly string[]) {
+const withoutCollapsed = function withoutCollapsed(
+  collapsed: ReadonlyMap<string, boolean>,
+  paths: readonly string[],
+) {
   const next = new Map(collapsed);
   for (const path of paths) {
     next.delete(path);
   }
   return next;
-}
+};
 
-async function saveError(save: Save): Promise<string | null> {
+const saveError = async function saveError(save: Save): Promise<string | null> {
   const result = await save().catch((error: unknown) => ({
     kind: "error" as const,
     message: messageOf(error),
   }));
   return result.kind === "error" ? `Could not save viewed state: ${result.message}` : null;
-}
+};
 
-export function createViewedStore() {
+export const createViewedStore = function createViewedStore() {
   const entries = new Map<string, ViewedEntry>();
   const listeners = new Set<() => void>();
   const writes = new Map<string, number>();
 
-  function get(key: string): ViewedEntry {
+  const get = function get(key: string): ViewedEntry {
     return entries.get(key) ?? EMPTY_ENTRY;
-  }
+  };
 
-  function update(key: string, change: (entry: ViewedEntry) => ViewedEntry) {
+  const update = function update(key: string, change: (entry: ViewedEntry) => ViewedEntry) {
     entries.set(key, change(get(key)));
     for (const listener of listeners) {
       listener();
     }
-  }
+  };
 
   return {
     failed(key: string, error: string) {
@@ -112,6 +119,6 @@ export function createViewedStore() {
       return () => listeners.delete(listener);
     },
   };
-}
+};
 
 export const viewedFiles = createViewedStore();

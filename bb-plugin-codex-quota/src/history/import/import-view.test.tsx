@@ -10,11 +10,11 @@ afterEach(cleanup);
 type Input = HistoryRequest & {
   command: ImportCommand;
 };
-function show(element: Parameters<typeof render>[0]) {
+const show = function show(element: Parameters<typeof render>[0]) {
   const result = render(element);
   (result.container.querySelector("details") as HTMLDetailsElement).open = true;
   return result;
-}
+};
 const configured: ImportView = {
   reason: "ok",
   configuration: {

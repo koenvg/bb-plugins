@@ -90,7 +90,7 @@ const emptySnapshot = (query: CalendarQuery) => {
   }
   return view;
 };
-function snapshot(query: CalendarQuery) {
+const snapshot = function snapshot(query: CalendarQuery) {
   if (state === "mixed-magnitude") {
     return calendarMixedMagnitudeSnapshot(query);
   }
@@ -329,7 +329,7 @@ function snapshot(query: CalendarQuery) {
     view.summary.money = { ...day.money };
   }
   return view;
-}
+};
 const missing = {
   collector: "missing",
   reason: "not-configured",
@@ -378,7 +378,7 @@ const options = {
       const { query } = input as { query: CalendarQuery };
       reportCalls += 1;
       if (state === "loading") {
-        return new Promise(() => {});
+        return new Promise(() => undefined);
       }
       if (state === "stale" && reportCalls > 1) {
         throw new Error("Synthetic failed refresh");
@@ -457,7 +457,7 @@ const owner = renderSlot(
   options,
 );
 let page: ReturnType<typeof renderSlot>;
-function show(settings: boolean) {
+const show = function show(settings: boolean) {
   page?.lifecycle.unmount();
   page?.container.remove();
   page = settings
@@ -465,7 +465,7 @@ function show(settings: boolean) {
     : renderSlot(app.navPanels[0], { subPath: "" }, options);
   page.container.setAttribute("data-bb-plugin", "codex-quota");
   requireFixtureValue(document.getElementById("root")).append(page.container);
-}
+};
 const controls = document.createElement("nav");
 controls.setAttribute("aria-label", "Synthetic fixture controls");
 for (const [label, action] of [

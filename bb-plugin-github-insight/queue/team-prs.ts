@@ -15,23 +15,23 @@ const teamPrsEntrySchema = z.object({
 
 export type TeamPrs = Omit<z.infer<typeof teamPrsEntrySchema>, "v">;
 
-function teamPrKey({ owner, repo, number }: PullRequestRef): string {
+const teamPrKey = function teamPrKey({ owner, repo, number }: PullRequestRef): string {
   return `${owner.toLowerCase()}/${repo.toLowerCase()}#${number}`;
-}
+};
 
-function lowercased({ owner, repo, number }: PullRequestRef): PullRequestRef {
+const lowercased = function lowercased({ owner, repo, number }: PullRequestRef): PullRequestRef {
   return { number, owner: owner.toLowerCase(), repo: repo.toLowerCase() };
-}
+};
 
-export function createTeamPrs(kv: Pick<PluginKvStorage, "get" | "set">) {
-  async function read(): Promise<TeamPrs> {
+export const createTeamPrs = function createTeamPrs(kv: Pick<PluginKvStorage, "get" | "set">) {
+  const read = async function read(): Promise<TeamPrs> {
     const entry = teamPrsEntrySchema.safeParse(await kv.get(KEY));
     return entry.success ? entry.data : { refs: [], scannedThrough: {} };
-  }
+  };
 
-  function write({ refs, scannedThrough }: TeamPrs): Promise<void> {
+  const write = function write({ refs, scannedThrough }: TeamPrs): Promise<void> {
     return kv.set(KEY, { refs, scannedThrough, v: 1 });
-  }
+  };
 
   return {
     read,
@@ -56,4 +56,4 @@ export function createTeamPrs(kv: Pick<PluginKvStorage, "get" | "set">) {
       await write({ ...stored, refs: stored.refs.filter((ref) => !removed.has(teamPrKey(ref))) });
     },
   };
-}
+};

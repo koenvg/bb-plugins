@@ -17,7 +17,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
-function snapshot(nextQuery = query) {
+const snapshot = function snapshot(nextQuery = query) {
   const view = calendarSnapshot(nextQuery);
   view.days[14].models = {
     named: [
@@ -30,7 +30,7 @@ function snapshot(nextQuery = query) {
     otherTokens: 0,
   };
   return view;
-}
+};
 const button = (name: string) => screen.getByRole("button", { name });
 const table = () => screen.getByRole("table", { name: "Daily recorded usage" });
 it("toggles one exact model locally and restores complete recorded facts", () => {

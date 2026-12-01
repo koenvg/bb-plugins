@@ -23,29 +23,34 @@ export interface PendingReview {
 
 export const EMPTY_REVIEW: PendingReview = { comments: [], openForms: new Map() };
 
-export function anchorKey({ path, side, line }: CommentAnchor): string {
+export const anchorKey = function anchorKey({ path, side, line }: CommentAnchor): string {
   return `${side}:${line}:${path}`;
-}
+};
 
-export function createPendingReviewStore(newId: () => string = () => crypto.randomUUID()) {
+export const createPendingReviewStore = function createPendingReviewStore(
+  newId: () => string = () => crypto.randomUUID(),
+) {
   const reviews = new Map<string, PendingReview>();
   const listeners = new Set<() => void>();
 
-  function update(threadId: string, change: (review: PendingReview) => PendingReview) {
+  const update = function update(
+    threadId: string,
+    change: (review: PendingReview) => PendingReview,
+  ) {
     reviews.set(threadId, change(reviews.get(threadId) ?? EMPTY_REVIEW));
     for (const listener of listeners) {
       listener();
     }
-  }
+  };
 
-  function withForms(
+  const withForms = function withForms(
     review: PendingReview,
     change: (forms: Map<string, OpenForm>) => void,
   ): PendingReview {
     const openForms = new Map(review.openForms);
     change(openForms);
     return { ...review, openForms };
-  }
+  };
 
   return {
     addComment(threadId: string, anchor: CommentAnchor, body: string) {
@@ -84,7 +89,7 @@ export function createPendingReviewStore(newId: () => string = () => crypto.rand
       return () => listeners.delete(listener);
     },
   };
-}
+};
 
 export type PendingReviewStore = ReturnType<typeof createPendingReviewStore>;
 

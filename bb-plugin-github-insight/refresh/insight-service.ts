@@ -65,88 +65,93 @@ interface ThreadsByPr {
   everyPrResolved: boolean;
 }
 
-function storedReadingKey(key: string): string {
+const storedReadingKey = function storedReadingKey(key: string): string {
   return `${STORED_READING_PREFIX}${key}`;
-}
+};
 
-function toResult(entry: CacheEntry): InsightResult {
+const toResult = function toResult(entry: CacheEntry): InsightResult {
   if (entry.good === null) {
     return { kind: "error", message: entry.error };
   }
   const { insight, refreshedAt } = entry.good;
   return { error: entry.error, insight, kind: "ok", refreshedAt };
-}
+};
 
-function sameData(previous: CacheEntry | undefined, next: CacheEntry): boolean {
+const sameData = function sameData(previous: CacheEntry | undefined, next: CacheEntry): boolean {
   if (previous === undefined) {
     return false;
   }
   const data = (entry: CacheEntry) =>
     JSON.stringify({ error: entry.error, insight: entry.good?.insight ?? null });
   return data(previous) === data(next);
-}
+};
 
-function errorText(error: unknown): string {
+const errorText = function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
+};
 
 // Other plugins and agents can read the summary, so it gets a fixed text
 // instead of raw gh stderr.
-function summaryErrorText(error: unknown): string {
+const summaryErrorText = function summaryErrorText(error: unknown): string {
   return error instanceof GhFailureError && error.failure.kind !== "failed"
     ? error.message
     : "refresh failed";
-}
+};
 
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
+const sleep = function sleep(ms: number, signal: AbortSignal): Promise<void> {
   const { promise, resolve, reject } = Promise.withResolvers<void>();
   try {
-    const timer = setTimeout(done, ms);
-    signal.addEventListener("abort", done, { once: true });
-    function done() {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const done = function done() {
       clearTimeout(timer);
       signal.removeEventListener("abort", done);
       resolve();
-    }
+    };
+
+    timer = setTimeout(done, ms);
+    signal.addEventListener("abort", done, { once: true });
   } catch (error) {
     reject(error);
   }
   return promise;
-}
+};
 
-async function forEachLimited<T>(
+const forEachLimited = async function forEachLimited<T>(
   items: readonly T[],
   limit: number,
   run: (item: T) => Promise<void>,
 ): Promise<void> {
   const queue = [...items];
-  function* dequeue() {
+  const dequeue = function* dequeue() {
     for (let item = queue.shift(); item !== undefined; item = queue.shift()) {
       yield item;
     }
-  }
+  };
   const worker = async () => {
     for await (const item of dequeue()) {
       await run(item);
     }
   };
   await Promise.all(Array.from({ length: Math.min(limit, queue.length) }, worker));
-}
+};
 
-export function createInsightService(deps: InsightServiceDeps) {
+export const createInsightService = function createInsightService(deps: InsightServiceDeps) {
   const entries = new Map<string, CacheEntry>();
   const running = new Map<string, { group: PrGroup; done: Promise<CacheEntry> }>();
   const writtenSummaries = new Map<string, WrittenSummary>();
   const removedSummaries = new Set<string>();
   const { isPaused } = deps.pause;
 
-  function pauseAfter(error: unknown) {
+  const pauseAfter = function pauseAfter(error: unknown) {
     if (error instanceof GhFailureError && error.failure.kind === "rate_limited") {
       deps.pause.pauseUntilReset(error.failure.resetAt);
     }
-  }
+  };
 
-  async function writeSummaries(summary: PrSummary, threadIds: Iterable<string>) {
+  const writeSummaries = async function writeSummaries(
+    summary: PrSummary,
+    threadIds: Iterable<string>,
+  ) {
     const now = Date.now();
     await Promise.all(
       [...threadIds].map(async (threadId) => {
@@ -162,9 +167,9 @@ export function createInsightService(deps: InsightServiceDeps) {
         }
       }),
     );
-  }
+  };
 
-  async function removeSummaries(threadIds: Iterable<string>) {
+  const removeSummaries = async function removeSummaries(threadIds: Iterable<string>) {
     await Promise.all(
       [...threadIds].map(async (threadId) => {
         if (removedSummaries.has(threadId)) {
@@ -179,9 +184,9 @@ export function createInsightService(deps: InsightServiceDeps) {
         }
       }),
     );
-  }
+  };
 
-  async function storeReading(key: string, entry: CacheEntry) {
+  const storeReading = async function storeReading(key: string, entry: CacheEntry) {
     if (entry.good === null || entry.error !== null) {
       return;
     }
@@ -195,9 +200,9 @@ export function createInsightService(deps: InsightServiceDeps) {
     } catch (error) {
       deps.warn(`Storing PR insight for ${key} failed: ${errorText(error)}`);
     }
-  }
+  };
 
-  async function readStoredReading(
+  const readStoredReading = async function readStoredReading(
     key: string,
     threadIds: Set<string>,
   ): Promise<CacheEntry | null> {
@@ -218,9 +223,9 @@ export function createInsightService(deps: InsightServiceDeps) {
       deps.warn(`Reading stored PR insight for ${key} failed: ${errorText(error)}`);
       return null;
     }
-  }
+  };
 
-  async function pruneStoredReadings(groups: readonly PrGroup[]) {
+  const pruneStoredReadings = async function pruneStoredReadings(groups: readonly PrGroup[]) {
     const linked = new Set(groups.map((group) => storedReadingKey(prKey(group.target.ref))));
     try {
       const result2 = await deps.kv.list(STORED_READING_PREFIX);
@@ -229,17 +234,17 @@ export function createInsightService(deps: InsightServiceDeps) {
     } catch (error) {
       deps.warn(`Pruning stored PR insight failed: ${errorText(error)}`);
     }
-  }
+  };
 
-  function syncSummaries(entry: CacheEntry): Promise<void> {
+  const syncSummaries = function syncSummaries(entry: CacheEntry): Promise<void> {
     if (entry.good === null) {
       return removeSummaries(entry.threadIds);
     }
     const summary = buildSummary({ ...entry.good, error: entry.summaryError });
     return writeSummaries(summary, entry.threadIds);
-  }
+  };
 
-  async function runRefresh(key: string, group: PrGroup): Promise<CacheEntry> {
+  const runRefresh = async function runRefresh(key: string, group: PrGroup): Promise<CacheEntry> {
     const previous = entries.get(key);
     let next: CacheEntry;
     try {
@@ -266,9 +271,9 @@ export function createInsightService(deps: InsightServiceDeps) {
     }
     await syncSummaries(next);
     return next;
-  }
+  };
 
-  function refreshPr(group: PrGroup): Promise<CacheEntry> {
+  const refreshPr = function refreshPr(group: PrGroup): Promise<CacheEntry> {
     const key = prKey(group.target.ref);
     const current = running.get(key);
     if (current !== undefined) {
@@ -280,14 +285,14 @@ export function createInsightService(deps: InsightServiceDeps) {
     const done = runRefresh(key, group).finally(() => running.delete(key));
     running.set(key, { done, group });
     return done;
-  }
+  };
 
-  function isSettled(target: PrTarget): boolean {
+  const isSettled = function isSettled(target: PrTarget): boolean {
     const state = entries.get(prKey(target.ref))?.good?.insight.pr.state;
     return !target.openOnBb && (state === "merged" || state === "closed");
-  }
+  };
 
-  async function groupThreadsByPr(): Promise<ThreadsByPr> {
+  const groupThreadsByPr = async function groupThreadsByPr(): Promise<ThreadsByPr> {
     const threadsByEnvironment = new Map<string, string[]>();
     const threadIdsWithoutPr: string[] = [];
     for (const thread of await deps.listThreads()) {
@@ -323,9 +328,9 @@ export function createInsightService(deps: InsightServiceDeps) {
       }),
     );
     return { everyPrResolved, groups: [...groups.values()], threadIdsWithoutPr };
-  }
+  };
 
-  async function poll(): Promise<void> {
+  const poll = async function poll(): Promise<void> {
     if (isPaused()) {
       return;
     }
@@ -340,40 +345,47 @@ export function createInsightService(deps: InsightServiceDeps) {
         }
       }),
     ]);
-  }
+  };
 
-  function refreshThread(threadId: string, target: PrTarget): Promise<CacheEntry> {
+  const refreshThread = function refreshThread(
+    threadId: string,
+    target: PrTarget,
+  ): Promise<CacheEntry> {
     return Promise.try(() => {
       const threadIds = new Set(entries.get(prKey(target.ref))?.threadIds);
       threadIds.add(threadId);
       return refreshPr({ target, threadIds });
     });
-  }
+  };
 
-  function refreshLinkedThreads(target: PrTarget): Promise<CacheEntry> {
+  const refreshLinkedThreads = function refreshLinkedThreads(
+    target: PrTarget,
+  ): Promise<CacheEntry> {
     return refreshPr({ target, threadIds: new Set(entries.get(prKey(target.ref))?.threadIds) });
-  }
+  };
 
-  async function primaryTarget(ref: PullRequestRef): Promise<PrTarget | null> {
+  const primaryTarget = async function primaryTarget(
+    ref: PullRequestRef,
+  ): Promise<PrTarget | null> {
     const hostId = await deps.primaryHostId();
     return hostId === null ? null : { hostId, openOnBb: false, ref };
-  }
+  };
 
-  function isStale(entry: CacheEntry): boolean {
+  const isStale = function isStale(entry: CacheEntry): boolean {
     return (
       entry.good === null ||
       entry.fromStorage === true ||
       Date.now() - entry.good.refreshedAt >= POLL_INTERVAL_MS
     );
-  }
+  };
 
-  function resultWhilePaused(entry: CacheEntry): InsightResult {
+  const resultWhilePaused = function resultWhilePaused(entry: CacheEntry): InsightResult {
     const result = toResult(entry);
     if (result.kind !== "ok" || result.error !== null || !isPaused()) {
       return result;
     }
     return { ...result, error: RATE_LIMITED_TEXT };
-  }
+  };
 
   return {
     async cachedPr(threadId: string): Promise<CachedPr> {
@@ -511,11 +523,11 @@ export function createInsightService(deps: InsightServiceDeps) {
         ]);
       await pollUntilAbort();
 
-      function* delays() {
+      const delays = function* delays() {
         while (!signal.aborted) {
           yield sleep(Math.max(POLL_INTERVAL_MS, deps.pause.pausedUntil() - Date.now()), signal);
         }
-      }
+      };
       for await (const _ of delays()) {
         if (signal.aborted) {
           return;
@@ -524,4 +536,4 @@ export function createInsightService(deps: InsightServiceDeps) {
       }
     },
   };
-}
+};

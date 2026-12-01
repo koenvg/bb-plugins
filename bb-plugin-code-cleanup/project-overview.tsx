@@ -17,12 +17,12 @@ export const ProjectOverview = ({
 }) => {
   const { rows, reading, readError, pending, writeError, saved } = overview;
   const disabled = blocked || !!pending || !!readError;
-  function persist(row: ProjectSummary, value: boolean | null) {
+  const persist = function persist(row: ProjectSummary, value: boolean | null) {
     if (disabled) {
       return;
     }
     void overview.persist(row, value);
-  }
+  };
   const handleRefresh = overview.refresh;
   return (
     <section className="cleanup-overview" aria-labelledby="cleanup-overview-title">

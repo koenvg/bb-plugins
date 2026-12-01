@@ -11,7 +11,7 @@ const toolbar = app.browserToolbarActions[0];
 
 afterEach(cleanup);
 
-function fakePage() {
+const fakePage = function fakePage() {
   let installed = false;
   let listener: ((data: unknown) => void) | null = null;
   return {
@@ -29,11 +29,11 @@ function fakePage() {
       };
     }),
   };
-}
+};
 
 type Rpc = NonNullable<RenderSlotOptions<typeof rpcContract>["rpc"]>;
 
-function rpc(): Rpc {
+const rpc = function rpc(): Rpc {
   return {
     clearResolved: vi.fn(async () => ({ removed: [] })),
     create: vi.fn(),
@@ -42,9 +42,9 @@ function rpc(): Rpc {
     remove: vi.fn(async () => ({ removed: [] })),
     update: vi.fn(),
   } as unknown as Rpc;
-}
+};
 
-function props(overrides: Partial<ExperimentalPluginBrowserToolbarActionProps> = {}) {
+const props = function props(overrides: Partial<ExperimentalPluginBrowserToolbarActionProps> = {}) {
   return {
     experimental_page: fakePage(),
     isCompactViewport: false,
@@ -53,7 +53,7 @@ function props(overrides: Partial<ExperimentalPluginBrowserToolbarActionProps> =
     url: "https://example.com/a",
     ...overrides,
   } as ExperimentalPluginBrowserToolbarActionProps;
-}
+};
 
 describe("plugin registration", () => {
   it("adds one Browser toolbar control and one headless overlay", () => {

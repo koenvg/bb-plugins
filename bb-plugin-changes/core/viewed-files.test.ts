@@ -6,7 +6,7 @@ import { viewedSummary } from "./viewed-files";
 const PATCH = "@@ -1,3 +1,3 @@\n keep\n-old\n+new\n keep\n";
 const SAME_COUNTS_EDIT = "@@ -1,3 +1,3 @@\n keep\n-old\n+newer\n keep\n";
 
-function file(path: string, overrides: Partial<ChangedFile> = {}): ChangedFile {
+const file = function file(path: string, overrides: Partial<ChangedFile> = {}): ChangedFile {
   return {
     additions: 1,
     binary: false,
@@ -17,7 +17,7 @@ function file(path: string, overrides: Partial<ChangedFile> = {}): ChangedFile {
     status: "modified",
     ...overrides,
   };
-}
+};
 
 describe("viewedSummary", () => {
   const patches: Record<string, string> = { "src/a.ts": PATCH, "src/b.ts": PATCH };

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { checkFailure, parseFailureAnnotations } from "./failure";
 import type { AnnotationNode } from "./failure";
 
-function annotation(
+const annotation = function annotation(
   level: AnnotationNode["annotationLevel"],
   message: string,
   line = 1,
@@ -13,9 +13,9 @@ function annotation(
     message,
     path: "src/app.ts",
   };
-}
+};
 
-function detailsResponse(runs: Record<string, AnnotationNode[]>): unknown {
+const detailsResponse = function detailsResponse(runs: Record<string, AnnotationNode[]>): unknown {
   return {
     data: {
       nodes: Object.entries(runs).map(([id, nodes]) => ({
@@ -24,7 +24,7 @@ function detailsResponse(runs: Record<string, AnnotationNode[]>): unknown {
       })),
     },
   };
-}
+};
 
 describe("parseFailureAnnotations", () => {
   it("drops warning and notice annotations", () => {

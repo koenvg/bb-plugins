@@ -10,7 +10,7 @@ afterEach(async () => {
   }
 });
 
-async function setup() {
+const setup = async function setup() {
   const host = createFakePluginHost({
     pluginId: "code-cleanup",
     sdk: {
@@ -27,7 +27,7 @@ async function setup() {
   hosts.push(host.harness);
   await plugin(host.bb);
   return host;
-}
+};
 
 describe("project management CLI", () => {
   it("opts in only one standard project, preserves its override across disable and reload", async () => {

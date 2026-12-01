@@ -8,7 +8,7 @@ import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 const headSha = "1111111111111111111111111111111111111111";
 const baseSha = "2222222222222222222222222222222222222222";
 const mergeBaseSha = "3333333333333333333333333333333333333333";
-function head(sha = headSha) {
+const head = function head(sha = headSha) {
   const response = prHeadResponse({ oid: sha });
   return {
     data: {
@@ -22,12 +22,12 @@ function head(sha = headSha) {
       },
     },
   };
-}
-function deferred<T>() {
+};
+const deferred = function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
-}
-async function fixture(status = "renamed", moving = false, path = "new.png") {
+};
+const fixture = async function fixture(status = "renamed", moving = false, path = "new.png") {
   let reads = 0;
   const harness = await setup({
     host: ({ method }) => {
@@ -59,7 +59,7 @@ async function fixture(status = "renamed", moving = false, path = "new.png") {
   >;
   expect(review.kind).toBe("ok");
   return { harness, review };
-}
+};
 describe("PR image RPC", () => {
   it.each(["head", "files"])(
     "starts review threads while %s is pending inside the revision bracket",

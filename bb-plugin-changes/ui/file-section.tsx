@@ -51,170 +51,185 @@ interface FileSectionProps {
   viewed: FileViewedState;
 }
 
-export const FileSection = ({
-  threadId,
-  environmentId,
-  imageBasis,
-  imagesActive = true,
-  imageGeneration = 0,
-  contextCurrent = false,
-  file,
-  patch,
-  lines,
-  loadPatch,
-  comments,
-  openForms,
-  view,
-  viewed,
-}: FileSectionProps) => {
-  const { nearness, ref } = useNearness<HTMLElement>();
-  const visible = nearness.kind !== "unseen";
-  const showsDiff = canMark(file);
-  const openFileButton = <OpenFileButton environmentId={environmentId} file={file} />;
-  useEffect(() => {
-    if (visible && showsDiff) {
-      loadPatch(file.path);
-    }
-  }, [visible, showsDiff, loadPatch, file.path]);
+type Nearness = { kind: "unseen" } | { kind: "near" } | { kind: "parked"; height: number };
 
+const UNSEEN: Nearness = { kind: "unseen" };
+const NEAR: Nearness = { kind: "near" };
+const useNearness = function useNearness<T extends Element>() {
+  const ref = useRef<T>(null);
+  const [nearness, setNearness] = useState<Nearness>(UNSEEN);
+  useEffect(() => {
+    const element = ref.current;
+    if (element === null) {
+      return;
+    }
+    const root = element.closest("[data-diff-scroll-area]");
+    const enter = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setNearness(NEAR);
+        }
+      },
+      { root, rootMargin: "800px 0px" },
+    );
+    const leave = new IntersectionObserver(
+      (entries) => {
+        const entry = entries.at(-1);
+        if (entry !== undefined && !entry.isIntersecting) {
+          const height = entry.boundingClientRect.height;
+          setNearness((current) =>
+            current.kind === "near" ? { height, kind: "parked" } : current,
+          );
+        }
+      },
+      { root, rootMargin: "4000px 0px" },
+    );
+    enter.observe(element);
+    leave.observe(element);
+    return () => {
+      enter.disconnect();
+      leave.disconnect();
+    };
+  }, []);
+  return { nearness, ref };
+};
+
+const parseFileDiff = function parseFileDiff(patch: string): FileDiffMetadata | null {
+  try {
+    const files = parsePatchFiles(patch, undefined, true).flatMap((parsed) => parsed.files);
+    return files.length === 1 ? files[0] : null;
+  } catch {
+    return null;
+  }
+};
+
+const CHEVRONS = {
+  collapsed: <Icon name="ChevronRight" className="size-3.5" />,
+  expanded: <Icon name="ChevronDown" className="size-3.5" />,
+};
+
+const FileHeaderRow = ({
+  file,
+  openFileButton,
+  viewed,
+  contextAction,
+}: {
+  file: ChangedFile;
+  openFileButton: ReactNode;
+  viewed?: FileViewedState;
+  contextAction?: ReactNode;
+}) => {
+  const fullPath = file.previousPath === null ? file.path : `${file.previousPath} → ${file.path}`;
+  const statusLabel = `${file.status.replace("_", " ")} file`;
+  const Filename = viewed === undefined ? "span" : "button";
   return (
-    <section
-      ref={ref}
-      aria-label={file.path}
-      data-path={file.path}
-      className="min-h-10 border-b border-border"
-      style={
-        nearness.kind === "parked" && !viewed.collapsed ? { height: nearness.height } : undefined
-      }
-    >
-      {isRasterPath(file.path) ||
-      isRasterPath(file.previousPath ?? "") ||
-      (file.binary && (isVideoPath(file.path) || isVideoPath(file.previousPath ?? ""))) ? (
-        <ChangesPreview
-          generation={imageGeneration}
-          threadId={threadId}
-          file={file}
-          basis={imageBasis ?? null}
-          active={imagesActive}
-          openFileButton={openFileButton}
-        />
-      ) : !showsDiff ? (
-        <FileNotice file={file} openFileButton={openFileButton}>
-          {file.binary ? "Binary file" : "Diff too large"}
-        </FileNotice>
-      ) : (!visible && !viewed.collapsed) || patch.kind === "loading" ? (
-        <FileNotice file={file} openFileButton={openFileButton}>
-          Loading diff…
-        </FileNotice>
-      ) : patch.kind === "error" ? (
-        <FileNotice file={file} openFileButton={openFileButton}>
-          {patch.message}
-        </FileNotice>
-      ) : (
-        <FileDiffWithComments
-          threadId={threadId}
-          imageBasis={imageBasis}
-          imagesActive={imagesActive}
-          imageGeneration={imageGeneration}
-          contextCurrent={contextCurrent}
-          openFileButton={openFileButton}
-          file={file}
-          patch={patch.patch}
-          lines={lines}
-          comments={comments}
-          openForms={openForms}
-          view={view}
-          viewed={viewed}
-          parked={nearness.kind === "parked"}
-          sectionRef={ref}
+    <div className="flex min-h-11 w-full min-w-0 items-center gap-2 px-4 text-[13px]">
+      {viewed !== undefined && (
+        <CollapseButton
+          path={file.path}
+          collapsed={viewed.collapsed}
+          onToggle={() => viewed.toggleCollapsed()}
+          icons={CHEVRONS}
         />
       )}
-    </section>
+      <span title={statusLabel} className="shrink-0 text-muted-foreground">
+        <span className="sr-only">{statusLabel}</span>
+        <Icon name="File" aria-hidden="true" className="size-3.5" />
+      </span>
+      <Filename
+        type={viewed === undefined ? undefined : "button"}
+        aria-label={viewed === undefined ? undefined : `Toggle diff for ${file.path}`}
+        aria-expanded={viewed === undefined ? undefined : !viewed.collapsed}
+        onClick={viewed?.toggleCollapsed}
+        className="flex min-w-0 items-center gap-2 rounded text-left enabled:cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        title={fullPath}
+      >
+        {file.previousPath !== null && (
+          <>
+            <span dir="rtl" className="min-w-0 truncate text-muted-foreground">
+              <bdi>{file.previousPath}</bdi>
+            </span>
+            <span aria-hidden="true" className="shrink-0">
+              {" → "}
+            </span>
+          </>
+        )}
+        <span dir="rtl" className="min-w-0 truncate">
+          <bdi>{file.path}</bdi>
+        </span>
+      </Filename>
+      {openFileButton}
+      {contextAction}
+      <span className="ml-auto flex shrink-0 items-center whitespace-nowrap">
+        <DiffStat additions={file.additions} deletions={file.deletions} />
+        {viewed !== undefined && (
+          <ViewedCheckbox
+            path={file.path}
+            checked={viewed.viewed}
+            disabled={!viewed.canToggleViewed}
+            onToggle={() => viewed.toggleViewed()}
+          />
+        )}
+      </span>
+    </div>
   );
 };
 
-const ChangesPreview = ({
-  threadId,
+const FileNotice = ({
   file,
-  basis,
-  active,
-  generation,
   openFileButton,
+  children,
 }: {
-  threadId: string;
   file: ChangedFile;
-  basis: ChangesBasis | null;
-  active: boolean;
-  generation: number;
   openFileButton: ReactNode;
+  children: ReactNode;
 }) => {
-  const rpc = useRpc<typeof rpcContract>();
-  const [collapsed, setCollapsed] = useState(false);
-  const video = isVideoPath(file.path) || isVideoPath(file.previousPath ?? "");
-  const Preview = video ? ReviewVideoDiff : ReviewImageDiff;
-  const load = useCallback(
-    async (side: ImageSide, signal: AbortSignal) => {
-      if (!basis) {
-        return {
-          code: "stale" as const,
-          kind: "error" as const,
-          message: "Preview revision unavailable. Refresh changes.",
-        };
-      }
-      const result = await rpc.call(video ? "getVideo" : "getImage", {
-        basis,
-        file,
-        side,
-        threadId,
-      });
-      signal.throwIfAborted();
-      return imageBlobResult(result);
-    },
-    [rpc, threadId, basis, file, video],
+  return (
+    <div className="flex flex-col text-sm">
+      <FileHeaderRow file={file} openFileButton={openFileButton} />
+      <span className="px-4 pb-2 text-xs text-muted-foreground">{children}</span>
+    </div>
   );
-  const target = basis?.target;
-  const beforeRevision =
-    target?.kind === "commit"
-      ? `${target.sha} first parent`
-      : target?.kind === "uncommitted"
-        ? basis?.headSha
-        : basis?.mergeBaseRef;
-  const afterRevision =
-    target?.kind === "all" || target?.kind === "uncommitted"
-      ? "Live working tree (at read time)"
-      : target?.kind === "commit"
-        ? target.sha
-        : basis?.headSha;
+};
+
+const OpenFileButton = ({ environmentId, file }: { environmentId: string; file: ChangedFile }) => {
+  const navigate = useBbNavigate();
+  const [error, setError] = useState<string | null>(null);
+  const deleted = file.status === "deleted";
+  const label = `Open ${file.path} in file viewer`;
+
+  const open = function open() {
+    try {
+      const accepted = navigate.experimental_openFilePreview({
+        location: null,
+        target: { environmentId, kind: "workspace", path: file.path },
+      });
+      setError(accepted ? null : `Could not open ${file.path} in file viewer`);
+    } catch {
+      setError(`Could not open ${file.path} in file viewer`);
+    }
+  };
+
   return (
     <>
-      <div className="flex items-center pl-3">
-        <CollapseButton
-          path={file.path}
-          collapsed={collapsed}
-          onToggle={() => setCollapsed(!collapsed)}
-          icons={CHEVRONS}
-        />
-        <FileHeaderRow file={file} openFileButton={openFileButton} />
-      </div>
-      {!collapsed && (
-        <Preview
-          key={JSON.stringify([threadId, basis, generation, file.path, file.previousPath])}
-          active={active}
-          before={
-            ["added", "untracked"].includes(file.status)
-              ? null
-              : {
-                  path: file.previousPath ?? file.path,
-                  revision: beforeRevision ?? "Revision unavailable",
-                }
-          }
-          after={
-            file.status === "deleted"
-              ? null
-              : { path: file.path, revision: afterRevision ?? "Revision unavailable" }
-          }
-          load={load}
-        />
+      <button
+        type="button"
+        aria-label={label}
+        title={deleted ? "Deleted files cannot be opened in the live workspace" : label}
+        disabled={deleted}
+        className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
+        onKeyDown={(event) => event.stopPropagation()}
+        onClick={(event) => {
+          event.stopPropagation();
+          open();
+        }}
+      >
+        <Icon name="ArrowUpRight" aria-hidden="true" className="size-3.5" />
+      </button>
+      {error !== null && (
+        <span role="alert" className="text-xs text-destructive">
+          {error}
+        </span>
       )}
     </>
   );
@@ -288,7 +303,10 @@ const FileDiffWithComments = ({
     selection?: [number, number, HTMLTextAreaElement["selectionDirection"]];
     buttonType?: string;
   } | null>(null);
-  function restoreCommentFocus(anchor: CommentAnchor, textarea: HTMLTextAreaElement) {
+  const restoreCommentFocus = function restoreCommentFocus(
+    anchor: CommentAnchor,
+    textarea: HTMLTextAreaElement,
+  ) {
     const request = commentFocusRequest.current;
     if (request?.anchor !== anchorKey(anchor) || !textarea.isConnected) {
       return;
@@ -308,7 +326,7 @@ const FileDiffWithComments = ({
     if (request.selection) {
       textarea.setSelectionRange(...request.selection);
     }
-  }
+  };
   const headerLabels = useMemo<Record<HeaderControl, string>>(
     () => ({
       collapse: `${viewed.collapsed ? "Expand" : "Collapse"} ${file.path}`,
@@ -490,187 +508,171 @@ const FileDiffWithComments = ({
   );
 };
 
-const CHEVRONS = {
-  collapsed: <Icon name="ChevronRight" className="size-3.5" />,
-  expanded: <Icon name="ChevronDown" className="size-3.5" />,
-};
-
-const OpenFileButton = ({ environmentId, file }: { environmentId: string; file: ChangedFile }) => {
-  const navigate = useBbNavigate();
-  const [error, setError] = useState<string | null>(null);
-  const deleted = file.status === "deleted";
-  const label = `Open ${file.path} in file viewer`;
-
-  function open() {
-    try {
-      const accepted = navigate.experimental_openFilePreview({
-        location: null,
-        target: { environmentId, kind: "workspace", path: file.path },
+const ChangesPreview = ({
+  threadId,
+  file,
+  basis,
+  active,
+  generation,
+  openFileButton,
+}: {
+  threadId: string;
+  file: ChangedFile;
+  basis: ChangesBasis | null;
+  active: boolean;
+  generation: number;
+  openFileButton: ReactNode;
+}) => {
+  const rpc = useRpc<typeof rpcContract>();
+  const [collapsed, setCollapsed] = useState(false);
+  const video = isVideoPath(file.path) || isVideoPath(file.previousPath ?? "");
+  const Preview = video ? ReviewVideoDiff : ReviewImageDiff;
+  const load = useCallback(
+    async (side: ImageSide, signal: AbortSignal) => {
+      if (!basis) {
+        return {
+          code: "stale" as const,
+          kind: "error" as const,
+          message: "Preview revision unavailable. Refresh changes.",
+        };
+      }
+      const result = await rpc.call(video ? "getVideo" : "getImage", {
+        basis,
+        file,
+        side,
+        threadId,
       });
-      setError(accepted ? null : `Could not open ${file.path} in file viewer`);
-    } catch {
-      setError(`Could not open ${file.path} in file viewer`);
-    }
-  }
-
+      signal.throwIfAborted();
+      return imageBlobResult(result);
+    },
+    [rpc, threadId, basis, file, video],
+  );
+  const target = basis?.target;
+  const beforeRevision =
+    target?.kind === "commit"
+      ? `${target.sha} first parent`
+      : target?.kind === "uncommitted"
+        ? basis?.headSha
+        : basis?.mergeBaseRef;
+  const afterRevision =
+    target?.kind === "all" || target?.kind === "uncommitted"
+      ? "Live working tree (at read time)"
+      : target?.kind === "commit"
+        ? target.sha
+        : basis?.headSha;
   return (
     <>
-      <button
-        type="button"
-        aria-label={label}
-        title={deleted ? "Deleted files cannot be opened in the live workspace" : label}
-        disabled={deleted}
-        className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
-        onKeyDown={(event) => event.stopPropagation()}
-        onClick={(event) => {
-          event.stopPropagation();
-          open();
-        }}
-      >
-        <Icon name="ArrowUpRight" aria-hidden="true" className="size-3.5" />
-      </button>
-      {error !== null && (
-        <span role="alert" className="text-xs text-destructive">
-          {error}
-        </span>
+      <div className="flex items-center pl-3">
+        <CollapseButton
+          path={file.path}
+          collapsed={collapsed}
+          onToggle={() => setCollapsed(!collapsed)}
+          icons={CHEVRONS}
+        />
+        <FileHeaderRow file={file} openFileButton={openFileButton} />
+      </div>
+      {!collapsed && (
+        <Preview
+          key={JSON.stringify([threadId, basis, generation, file.path, file.previousPath])}
+          active={active}
+          before={
+            ["added", "untracked"].includes(file.status)
+              ? null
+              : {
+                  path: file.previousPath ?? file.path,
+                  revision: beforeRevision ?? "Revision unavailable",
+                }
+          }
+          after={
+            file.status === "deleted"
+              ? null
+              : { path: file.path, revision: afterRevision ?? "Revision unavailable" }
+          }
+          load={load}
+        />
       )}
     </>
   );
 };
 
-const FileNotice = ({
+export const FileSection = ({
+  threadId,
+  environmentId,
+  imageBasis,
+  imagesActive = true,
+  imageGeneration = 0,
+  contextCurrent = false,
   file,
-  openFileButton,
-  children,
-}: {
-  file: ChangedFile;
-  openFileButton: ReactNode;
-  children: ReactNode;
-}) => {
-  return (
-    <div className="flex flex-col text-sm">
-      <FileHeaderRow file={file} openFileButton={openFileButton} />
-      <span className="px-4 pb-2 text-xs text-muted-foreground">{children}</span>
-    </div>
-  );
-};
-
-const FileHeaderRow = ({
-  file,
-  openFileButton,
+  patch,
+  lines,
+  loadPatch,
+  comments,
+  openForms,
+  view,
   viewed,
-  contextAction,
-}: {
-  file: ChangedFile;
-  openFileButton: ReactNode;
-  viewed?: FileViewedState;
-  contextAction?: ReactNode;
-}) => {
-  const fullPath = file.previousPath === null ? file.path : `${file.previousPath} → ${file.path}`;
-  const statusLabel = `${file.status.replace("_", " ")} file`;
-  const Filename = viewed === undefined ? "span" : "button";
+}: FileSectionProps) => {
+  const { nearness, ref } = useNearness<HTMLElement>();
+  const visible = nearness.kind !== "unseen";
+  const showsDiff = canMark(file);
+  const openFileButton = <OpenFileButton environmentId={environmentId} file={file} />;
+  useEffect(() => {
+    if (visible && showsDiff) {
+      loadPatch(file.path);
+    }
+  }, [visible, showsDiff, loadPatch, file.path]);
+
   return (
-    <div className="flex min-h-11 w-full min-w-0 items-center gap-2 px-4 text-[13px]">
-      {viewed !== undefined && (
-        <CollapseButton
-          path={file.path}
-          collapsed={viewed.collapsed}
-          onToggle={() => viewed.toggleCollapsed()}
-          icons={CHEVRONS}
+    <section
+      ref={ref}
+      aria-label={file.path}
+      data-path={file.path}
+      className="min-h-10 border-b border-border"
+      style={
+        nearness.kind === "parked" && !viewed.collapsed ? { height: nearness.height } : undefined
+      }
+    >
+      {isRasterPath(file.path) ||
+      isRasterPath(file.previousPath ?? "") ||
+      (file.binary && (isVideoPath(file.path) || isVideoPath(file.previousPath ?? ""))) ? (
+        <ChangesPreview
+          generation={imageGeneration}
+          threadId={threadId}
+          file={file}
+          basis={imageBasis ?? null}
+          active={imagesActive}
+          openFileButton={openFileButton}
+        />
+      ) : !showsDiff ? (
+        <FileNotice file={file} openFileButton={openFileButton}>
+          {file.binary ? "Binary file" : "Diff too large"}
+        </FileNotice>
+      ) : (!visible && !viewed.collapsed) || patch.kind === "loading" ? (
+        <FileNotice file={file} openFileButton={openFileButton}>
+          Loading diff…
+        </FileNotice>
+      ) : patch.kind === "error" ? (
+        <FileNotice file={file} openFileButton={openFileButton}>
+          {patch.message}
+        </FileNotice>
+      ) : (
+        <FileDiffWithComments
+          threadId={threadId}
+          imageBasis={imageBasis}
+          imagesActive={imagesActive}
+          imageGeneration={imageGeneration}
+          contextCurrent={contextCurrent}
+          openFileButton={openFileButton}
+          file={file}
+          patch={patch.patch}
+          lines={lines}
+          comments={comments}
+          openForms={openForms}
+          view={view}
+          viewed={viewed}
+          parked={nearness.kind === "parked"}
+          sectionRef={ref}
         />
       )}
-      <span title={statusLabel} className="shrink-0 text-muted-foreground">
-        <span className="sr-only">{statusLabel}</span>
-        <Icon name="File" aria-hidden="true" className="size-3.5" />
-      </span>
-      <Filename
-        type={viewed === undefined ? undefined : "button"}
-        aria-label={viewed === undefined ? undefined : `Toggle diff for ${file.path}`}
-        aria-expanded={viewed === undefined ? undefined : !viewed.collapsed}
-        onClick={viewed?.toggleCollapsed}
-        className="flex min-w-0 items-center gap-2 rounded text-left enabled:cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-        title={fullPath}
-      >
-        {file.previousPath !== null && (
-          <>
-            <span dir="rtl" className="min-w-0 truncate text-muted-foreground">
-              <bdi>{file.previousPath}</bdi>
-            </span>
-            <span aria-hidden="true" className="shrink-0">
-              {" → "}
-            </span>
-          </>
-        )}
-        <span dir="rtl" className="min-w-0 truncate">
-          <bdi>{file.path}</bdi>
-        </span>
-      </Filename>
-      {openFileButton}
-      {contextAction}
-      <span className="ml-auto flex shrink-0 items-center whitespace-nowrap">
-        <DiffStat additions={file.additions} deletions={file.deletions} />
-        {viewed !== undefined && (
-          <ViewedCheckbox
-            path={file.path}
-            checked={viewed.viewed}
-            disabled={!viewed.canToggleViewed}
-            onToggle={() => viewed.toggleViewed()}
-          />
-        )}
-      </span>
-    </div>
+    </section>
   );
 };
-
-function parseFileDiff(patch: string): FileDiffMetadata | null {
-  try {
-    const files = parsePatchFiles(patch, undefined, true).flatMap((parsed) => parsed.files);
-    return files.length === 1 ? files[0] : null;
-  } catch {
-    return null;
-  }
-}
-
-type Nearness = { kind: "unseen" } | { kind: "near" } | { kind: "parked"; height: number };
-
-const UNSEEN: Nearness = { kind: "unseen" };
-const NEAR: Nearness = { kind: "near" };
-
-function useNearness<T extends Element>() {
-  const ref = useRef<T>(null);
-  const [nearness, setNearness] = useState<Nearness>(UNSEEN);
-  useEffect(() => {
-    const element = ref.current;
-    if (element === null) {
-      return;
-    }
-    const root = element.closest("[data-diff-scroll-area]");
-    const enter = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setNearness(NEAR);
-        }
-      },
-      { root, rootMargin: "800px 0px" },
-    );
-    const leave = new IntersectionObserver(
-      (entries) => {
-        const entry = entries.at(-1);
-        if (entry !== undefined && !entry.isIntersecting) {
-          const height = entry.boundingClientRect.height;
-          setNearness((current) =>
-            current.kind === "near" ? { height, kind: "parked" } : current,
-          );
-        }
-      },
-      { root, rootMargin: "4000px 0px" },
-    );
-    enter.observe(element);
-    leave.observe(element);
-    return () => {
-      enter.disconnect();
-      leave.disconnect();
-    };
-  }, []);
-  return { nearness, ref };
-}

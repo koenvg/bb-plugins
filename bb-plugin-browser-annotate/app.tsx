@@ -25,19 +25,21 @@ const INSTALL_CHECK_MS = 1000;
 
 type ThreadComposer = PluginComposerApi & { scope: { kind: "thread"; threadId: string } };
 
-function isThreadComposer(composer: PluginComposerApi): composer is ThreadComposer {
+const isThreadComposer = function isThreadComposer(
+  composer: PluginComposerApi,
+): composer is ThreadComposer {
   return composer.scope.kind === "thread";
-}
+};
 
-function useLatest<T>(value: T) {
+const useLatest = function useLatest<T>(value: T) {
   const ref = useRef(value);
   useEffect(() => {
     ref.current = value;
   });
   return ref;
-}
+};
 
-function createControllerSlot() {
+const createControllerSlot = function createControllerSlot() {
   let controller: AnnotateController | null = null;
   const listeners = new Set<() => void>();
   return {
@@ -56,7 +58,7 @@ function createControllerSlot() {
       };
     },
   };
-}
+};
 
 export const AnnotateControl = ({
   threadId,

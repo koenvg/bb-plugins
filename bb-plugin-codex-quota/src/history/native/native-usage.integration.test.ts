@@ -82,7 +82,7 @@ const snapshot = {
   },
 };
 const text = (rows: unknown[]) => rows.map((row) => JSON.stringify(row)).join("\n") + "\n";
-function pi(n = 1, total = 20) {
+const pi = function pi(n = 1, total = 20) {
   return {
     version: 1,
     eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
@@ -102,8 +102,11 @@ function pi(n = 1, total = 20) {
     totalTokens: total,
     capturedCost: n === 2 ? 0.03 : null,
   };
-}
-async function fixture(rows: unknown[], options: { lines?: number; read?: () => void } = {}) {
+};
+const fixture = async function fixture(
+  rows: unknown[],
+  options: { lines?: number; read?: () => void } = {},
+) {
   const root = await realpath(await mkdtemp(join(tmpdir(), "native-usage-")));
   roots.push(root);
   const home = join(root, "codex");
@@ -131,7 +134,7 @@ async function fixture(rows: unknown[], options: { lines?: number; read?: () => 
   };
   const history = make();
   const path = join(dataDir, "history", "usage-v1.sqlite");
-  async function prepare(h = history) {
+  const prepare = async function prepare(h = history) {
     let result;
     for (let i = 0; i < 500; i += 1) {
       result = await requireFixtureValue(h.prepare)(context);
@@ -143,16 +146,16 @@ async function fixture(rows: unknown[], options: { lines?: number; read?: () => 
       }
     }
     throw new Error("Fixture did not settle");
-  }
-  async function report(q = query, h = history) {
+  };
+  const report = async function report(q = query, h = history) {
     const result = await h.report(q, context);
     if (result.state === "unavailable") {
       throw new Error(result.reason);
     }
     return result;
-  }
+  };
   return { root, home, sessions, file, dataDir, path, context, make, history, prepare, report };
-}
+};
 
 it("feeds public prepare/report with mixed legacy Pi and native usage, preserving prices and subset classes", async () => {
   const small = usage("unknown", 10);

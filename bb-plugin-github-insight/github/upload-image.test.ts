@@ -14,11 +14,11 @@ interface Sent {
   init: RequestInit;
 }
 
-function respond(status: number, body: unknown): Response {
+const respond = function respond(status: number, body: unknown): Response {
   return new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
-}
+};
 
-function github(answers: (Response | Error)[]) {
+const github = function github(answers: (Response | Error)[]) {
   const sent: Sent[] = [];
   const deps: UploadImageDeps = {
     fetch: (url, init) =>
@@ -42,7 +42,7 @@ function github(answers: (Response | Error)[]) {
       }),
   };
   return { deps, sent };
-}
+};
 
 describe("uploadImage", () => {
   let dir: string;
@@ -56,9 +56,9 @@ describe("uploadImage", () => {
     await rm(dir, { force: true, recursive: true });
   });
 
-  function upload(path: string, deps: UploadImageDeps) {
+  const upload = function upload(path: string, deps: UploadImageDeps) {
     return uploadImage({ cwd: dir, owner: "octo", path, repo: "app" }, signal, deps);
-  }
+  };
 
   it("posts the image to the repository's attachments and returns the asset URL", async () => {
     await writeFile(join(dir, "shot.png"), PNG);

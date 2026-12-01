@@ -17,7 +17,7 @@ import { diagnostic, omit } from "./import-state.js";
 import type { Frozen, Generation, Candidate, ImportOptions } from "./import-state.js";
 import { validateFrozen } from "./import-catalog.js";
 
-export async function header(
+export const header = async function header(
   db: HistoryDatabase,
   g: Generation,
   f: Frozen,
@@ -132,12 +132,18 @@ export async function header(
       db.prepare("UPDATE import_generations SET bytes=? WHERE id=?").run(g.bytes, g.id);
     }
   }
-}
+};
 interface Entry {
   parent_entry: string | null;
   event_id: string | null;
 }
-function projectEntry(db: HistoryDatabase, g: Generation, f: Frozen, c: Candidate, value: unknown) {
+const projectEntry = function projectEntry(
+  db: HistoryDatabase,
+  g: Generation,
+  f: Frozen,
+  c: Candidate,
+  value: unknown,
+) {
   const parsed = entryIdentity(value);
   if (!parsed.success) {
     diagnostic(db, g, "invalid-record");
@@ -257,8 +263,8 @@ function projectEntry(db: HistoryDatabase, g: Generation, f: Frozen, c: Candidat
     e.parentId,
     eventId,
   );
-}
-export async function slice(
+};
+export const slice = async function slice(
   db: HistoryDatabase,
   g: Generation,
   f: Frozen,
@@ -370,4 +376,4 @@ export async function slice(
       await source.file.close();
     }
   }
-}
+};

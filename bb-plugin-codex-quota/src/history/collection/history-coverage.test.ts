@@ -15,13 +15,13 @@ afterEach(async () => {
     await rm(f.root, { recursive: true, force: true });
   }
 });
-async function fixture() {
+const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp23-coverage-"));
   const db = requireFixtureValue(await openHistoryDatabase(join(root, "usage.sqlite")));
   fixtures.push({ root, db });
   initializeHistory(db, "2026-09-01T00:00:00.000Z");
   return db;
-}
+};
 const start = "2026-09-01T00:00:00.000Z";
 const mid = "2026-09-01T12:00:00.000Z";
 const end = "2026-09-02T00:00:00.000Z";

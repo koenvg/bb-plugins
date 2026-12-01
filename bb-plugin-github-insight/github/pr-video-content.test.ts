@@ -26,14 +26,14 @@ const request = {
   repo: "private-fork",
   sha: "1111111111111111111111111111111111111111",
 };
-function serve(size: number) {
+const serve = function serve(size: number) {
   state.contents = {
     content: mp4.toString("base64"),
     encoding: "base64",
     sha: "2222222222222222222222222222222222222222",
     size,
   };
-}
+};
 beforeEach(() => {
   state.calls = [];
   state.error = null;

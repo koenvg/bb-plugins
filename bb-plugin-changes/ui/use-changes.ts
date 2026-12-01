@@ -12,7 +12,7 @@ export interface ChangesState {
   refresh: () => void;
 }
 
-export function useChanges(threadId: string, target: DiffTarget): ChangesState {
+export const useChanges = function useChanges(threadId: string, target: DiffTarget): ChangesState {
   const rpc = useRpc<typeof rpcContract>();
   const [loaded, setLoaded] = useState<{ result: ChangesResult; target: DiffTarget } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -47,4 +47,4 @@ export function useChanges(threadId: string, target: DiffTarget): ChangesState {
     refresh: () => void load(),
     result: loaded?.result ?? null,
   };
-}
+};

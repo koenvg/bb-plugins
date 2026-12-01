@@ -221,7 +221,7 @@ const CORE_ICON_LOOKUP: Readonly<Record<string, IconSvgElement | undefined>> =
 
 let extendedIconsLoad: Promise<void> | null = null;
 
-export function preloadExtendedIcons(): Promise<void> {
+export const preloadExtendedIcons = function preloadExtendedIcons(): Promise<void> {
   if (getExtendedIcons() !== null) {
     return Promise.resolve();
   }
@@ -234,7 +234,7 @@ export function preloadExtendedIcons(): Promise<void> {
     }
   })();
   return extendedIconsLoad;
-}
+};
 
 const EMPTY_ICON: IconSvgElement = [];
 
@@ -250,9 +250,9 @@ export interface IconProps {
 const ICON_NAME_SET: ReadonlySet<string> = new Set(ICON_NAMES);
 const IconAncestors = createContext<readonly string[]>([]);
 
-export function isBuiltinIconName(name: string): name is BuiltinIconName {
+export const isBuiltinIconName = function isBuiltinIconName(name: string): name is BuiltinIconName {
   return ICON_NAME_SET.has(name);
-}
+};
 
 type IconErrorBoundaryProps = { children: ReactNode; fallback: ReactNode };
 
@@ -270,6 +270,102 @@ class IconErrorBoundary extends Component<IconErrorBoundaryProps, { failed: bool
     return this.state.failed ? this.props.fallback : this.props.children;
   }
 }
+
+const ExtendedIcon = ({
+  name,
+  className,
+  style,
+  "aria-hidden": ariaHidden,
+  "aria-label": ariaLabel,
+}: IconProps) => {
+  const extendedIcons: Readonly<Record<string, IconSvgElement | undefined>> | null =
+    useSyncExternalStore(subscribeExtendedIcons, getExtendedIcons, getExtendedIcons);
+  const icon = extendedIcons?.[name];
+  if (icon === undefined) {
+    void preloadExtendedIcons().catch(() => undefined);
+  }
+  return (
+    <HugeiconsIcon
+      icon={icon ?? EMPTY_ICON}
+      className={cn(className)}
+      style={style}
+      aria-hidden={ariaHidden}
+      aria-label={ariaLabel}
+      data-icon={name}
+      data-icon-root=""
+      data-icon-pending={icon === undefined ? "" : undefined}
+    />
+  );
+};
+
+const BuiltinIcon = ({
+  name,
+  className,
+  style,
+  "aria-hidden": ariaHidden,
+  "aria-label": ariaLabel,
+}: IconProps) => {
+  const coreIcon = CORE_ICON_LOOKUP[name];
+  if (coreIcon !== undefined) {
+    return (
+      <HugeiconsIcon
+        icon={coreIcon}
+        className={cn(className)}
+        style={style}
+        aria-hidden={ariaHidden}
+        aria-label={ariaLabel}
+        data-icon={name}
+        data-icon-root=""
+      />
+    );
+  }
+  return (
+    <ExtendedIcon
+      name={name}
+      className={className}
+      style={style}
+      aria-hidden={ariaHidden}
+      aria-label={ariaLabel}
+    />
+  );
+};
+
+const PluginAssetIcon = ({
+  url,
+  resolved,
+  className,
+  style,
+  "aria-hidden": ariaHidden,
+  "aria-label": ariaLabel,
+}: Omit<IconProps, "name" | "fallback"> & {
+  url: string;
+  resolved: string;
+}) => {
+  const image = `url("${url.replace(/["\\]/gu, "\\$&")}")`;
+  return (
+    <span
+      className={cn("inline-block size-6 shrink-0", className)}
+      style={{
+        ...style,
+        WebkitMaskImage: image,
+        WebkitMaskPosition: "center",
+        WebkitMaskRepeat: "no-repeat",
+        WebkitMaskSize: "contain",
+        backgroundColor: "currentColor",
+        maskImage: image,
+        maskPosition: "center",
+        maskRepeat: "no-repeat",
+        maskSize: "contain",
+      }}
+      aria-hidden={ariaHidden}
+      aria-label={ariaLabel}
+      role={ariaLabel ? "img" : undefined}
+      data-icon={resolved}
+      data-icon-root=""
+      data-plugin-icon-asset={url}
+    />
+  );
+};
 
 export const Icon = ({ name, fallback = "Zap", ...props }: IconProps) => {
   const ancestors = useContext(IconAncestors);
@@ -325,100 +421,4 @@ export const Icon = ({ name, fallback = "Zap", ...props }: IconProps) => {
     return <PluginAssetIcon url={resolvedAsset} resolved={resolved} {...props} />;
   }
   return <BuiltinIcon name={isBuiltinIconName(resolved) ? resolved : "Zap"} {...props} />;
-};
-
-const PluginAssetIcon = ({
-  url,
-  resolved,
-  className,
-  style,
-  "aria-hidden": ariaHidden,
-  "aria-label": ariaLabel,
-}: Omit<IconProps, "name" | "fallback"> & {
-  url: string;
-  resolved: string;
-}) => {
-  const image = `url("${url.replace(/["\\]/gu, "\\$&")}")`;
-  return (
-    <span
-      className={cn("inline-block size-6 shrink-0", className)}
-      style={{
-        ...style,
-        WebkitMaskImage: image,
-        WebkitMaskPosition: "center",
-        WebkitMaskRepeat: "no-repeat",
-        WebkitMaskSize: "contain",
-        backgroundColor: "currentColor",
-        maskImage: image,
-        maskPosition: "center",
-        maskRepeat: "no-repeat",
-        maskSize: "contain",
-      }}
-      aria-hidden={ariaHidden}
-      aria-label={ariaLabel}
-      role={ariaLabel ? "img" : undefined}
-      data-icon={resolved}
-      data-icon-root=""
-      data-plugin-icon-asset={url}
-    />
-  );
-};
-
-const BuiltinIcon = ({
-  name,
-  className,
-  style,
-  "aria-hidden": ariaHidden,
-  "aria-label": ariaLabel,
-}: IconProps) => {
-  const coreIcon = CORE_ICON_LOOKUP[name];
-  if (coreIcon !== undefined) {
-    return (
-      <HugeiconsIcon
-        icon={coreIcon}
-        className={cn(className)}
-        style={style}
-        aria-hidden={ariaHidden}
-        aria-label={ariaLabel}
-        data-icon={name}
-        data-icon-root=""
-      />
-    );
-  }
-  return (
-    <ExtendedIcon
-      name={name}
-      className={className}
-      style={style}
-      aria-hidden={ariaHidden}
-      aria-label={ariaLabel}
-    />
-  );
-};
-
-const ExtendedIcon = ({
-  name,
-  className,
-  style,
-  "aria-hidden": ariaHidden,
-  "aria-label": ariaLabel,
-}: IconProps) => {
-  const extendedIcons: Readonly<Record<string, IconSvgElement | undefined>> | null =
-    useSyncExternalStore(subscribeExtendedIcons, getExtendedIcons, getExtendedIcons);
-  const icon = extendedIcons?.[name];
-  if (icon === undefined) {
-    void preloadExtendedIcons().catch(() => undefined);
-  }
-  return (
-    <HugeiconsIcon
-      icon={icon ?? EMPTY_ICON}
-      className={cn(className)}
-      style={style}
-      aria-hidden={ariaHidden}
-      aria-label={ariaLabel}
-      data-icon={name}
-      data-icon-root=""
-      data-icon-pending={icon === undefined ? "" : undefined}
-    />
-  );
 };

@@ -4,7 +4,7 @@ import { compareFilePaths } from "./file-order";
 import { buildFileTree, visibleRows } from "./file-tree";
 import type { FileTreeRow } from "./file-tree";
 
-function file(path: string, previousPath: string | null = null): ChangedFile {
+const file = function file(path: string, previousPath: string | null = null): ChangedFile {
   return {
     additions: 1,
     binary: false,
@@ -14,11 +14,11 @@ function file(path: string, previousPath: string | null = null): ChangedFile {
     previousPath,
     status: "modified",
   };
-}
+};
 
-function labels(rows: readonly FileTreeRow[]): string[] {
+const labels = function labels(rows: readonly FileTreeRow[]): string[] {
   return rows.map((row) => `${row.depth}:${row.kind === "folder" ? `${row.label}/` : row.label}`);
-}
+};
 
 describe("buildFileTree", () => {
   it("joins a chain of single folders into one row", () => {

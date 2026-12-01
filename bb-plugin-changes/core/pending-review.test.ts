@@ -4,10 +4,10 @@ import { createPendingReviewStore } from "./pending-review";
 const LINE_42 = { line: 42, path: "src/a.ts", side: "additions" } as const;
 const OLD_10 = { line: 10, path: "src/a.ts", side: "deletions" } as const;
 
-function store() {
+const store = function store() {
   let next = 0;
   return createPendingReviewStore(() => `c${(next += 1)}`);
-}
+};
 
 describe("pending review store", () => {
   it("keeps the reviews of two threads apart", () => {

@@ -30,9 +30,9 @@ const linkedQueuePrSchema = queueRowSchema.extend({
 });
 export type LinkedQueuePr = z.infer<typeof linkedQueuePrSchema>;
 
-export function isReviewed(pr: LinkedQueuePr): boolean {
+export const isReviewed = function isReviewed(pr: LinkedQueuePr): boolean {
   return pr.review === "reviewed" && pr.newActivity.length === 0;
-}
+};
 
 const queueSectionSchema = z.array(
   z.object({ prs: z.array(linkedQueuePrSchema), repo: z.string() }),
@@ -73,10 +73,10 @@ export const ATTENTION_TEXT = {
   updated_since_review: "New commits",
 } as const satisfies Record<AttentionReason, string>;
 
-export function attentionReasons(pr: LinkedQueuePr): AttentionReason[] {
+export const attentionReasons = function attentionReasons(pr: LinkedQueuePr): AttentionReason[] {
   const reasons = pr.review === "updated_since_review" ? ["updated_since_review" as const] : [];
   return [...reasons, ...pr.newActivity];
-}
+};
 
 export type AgentState = "running" | "needs_you" | "finished" | "failed" | "idle";
 
@@ -93,8 +93,8 @@ const RETURNED_STATE: Record<ReturnedReason, AgentState> = {
   needs_you: "needs_you",
 };
 
-export function agentStateOf(thread: LinkedThread): AgentState {
+export const agentStateOf = function agentStateOf(thread: LinkedThread): AgentState {
   return thread.returned !== null
     ? RETURNED_STATE[thread.returned]
     : THREAD_STATUS_STATE[thread.status];
-}
+};

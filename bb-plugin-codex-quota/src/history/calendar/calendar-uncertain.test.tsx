@@ -10,14 +10,14 @@ import type { ImportCommand, ImportView } from "../import/import-contract.js";
 
 afterEach(cleanup);
 const now = Date.parse("2026-10-01T12:00:00Z");
-function snapshot(query: CalendarQuery) {
+const snapshot = function snapshot(query: CalendarQuery) {
   const view = calendarSnapshot(query, now);
   if (query.includeUncertain) {
     view.days[14].uncertain = { totalTokens: 300, records: 3 };
     view.summary.uncertain = { totalTokens: 300, records: 3 };
   }
   return view;
-}
+};
 it("includes uncertain tokens by default without toggles, status clutter or extra cost", async () => {
   const read = vi.fn(async ({ query }: { query: CalendarQuery }) => snapshot(query));
   render(

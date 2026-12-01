@@ -26,7 +26,9 @@ query ($owner: String!, $repo: String!, $number: Int!, $after: String) {
 }
 `;
 
-export function reviewThreadsPageArgs(request: PrPageRequest): string[] {
+export const reviewThreadsPageArgs = function reviewThreadsPageArgs(
+  request: PrPageRequest,
+): string[] {
   const args = [
     "api",
     "graphql",
@@ -43,4 +45,4 @@ export function reviewThreadsPageArgs(request: PrPageRequest): string[] {
     args.push("-f", `after=${request.after}`);
   }
   return args;
-}
+};

@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { reconcileCollector } from "./storage/history-ingest.js";
 import { collectorLogNames, collectorDiscoveryProgress } from "./collection/history-logs.js";
 
-export async function prepareHostReport(
+export const prepareHostReport = async function prepareHostReport(
   context: HistoryReadContext,
   deps: HistoryDependencies,
   native?: ReturnType<typeof createNativeUsage>,
@@ -128,4 +128,4 @@ export async function prepareHostReport(
   } catch (error) {
     return { state: "unavailable", reason: retainedHistoryReason(error, context.signal) };
   }
-}
+};

@@ -18,7 +18,15 @@ interface FileComment {
 const SIDE_ORDER: Record<DiffSide, number> = { LEFT: 0, RIGHT: 1 };
 const KIND_ORDER: Record<CommentStop["kind"], number> = { draft: 1, thread: 0 };
 
-export function commentStops({
+const byPlaceInFile = function byPlaceInFile(a: FileComment, b: FileComment): number {
+  return (
+    a.line - b.line ||
+    SIDE_ORDER[a.side] - SIDE_ORDER[b.side] ||
+    KIND_ORDER[a.stop.kind] - KIND_ORDER[b.stop.kind]
+  );
+};
+
+export const commentStops = function commentStops({
   files,
   threads,
   olderDrafts,
@@ -60,12 +68,4 @@ export function commentStops({
       comments.sort(byPlaceInFile).map(({ stop }) => stop),
     ),
   ];
-}
-
-function byPlaceInFile(a: FileComment, b: FileComment): number {
-  return (
-    a.line - b.line ||
-    SIDE_ORDER[a.side] - SIDE_ORDER[b.side] ||
-    KIND_ORDER[a.stop.kind] - KIND_ORDER[b.stop.kind]
-  );
-}
+};

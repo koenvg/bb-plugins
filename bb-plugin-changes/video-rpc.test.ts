@@ -18,7 +18,7 @@ const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
   await Promise.all(disposers.splice(0).map((dispose) => dispose()));
 });
-async function setup() {
+const setup = async function setup() {
   const read = vi.fn(async () => ready);
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: read,
@@ -35,7 +35,7 @@ async function setup() {
   await plugin(bb);
   disposers.push(() => harness.dispose());
   return { harness, read };
-}
+};
 describe("Changes video public RPC", () => {
   it.each([
     ["all", "before", { firstParent: false, kind: "commit", sha: base }, "old.mp4"],

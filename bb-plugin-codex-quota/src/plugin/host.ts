@@ -17,7 +17,7 @@ export { upgradeRetainedIdentityStorage } from "../history/storage/identity-stor
 
 type Dependencies = AccountDependencies & { history?: HostHistory };
 
-export function createQuotaHostEntry(deps: Dependencies) {
+export const createQuotaHostEntry = function createQuotaHostEntry(deps: Dependencies) {
   const account = createAccount(deps);
   const history = deps.history ?? createHostHistory();
   const observe: ExperimentalHostRpcHandlers<typeof hostContract>["accountObservationV2"] = (
@@ -111,7 +111,7 @@ export function createQuotaHostEntry(deps: Dependencies) {
         ),
     },
   });
-}
+};
 
 export default createQuotaHostEntry({
   auth: resolvePiAuth,

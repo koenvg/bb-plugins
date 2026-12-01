@@ -113,6 +113,7 @@ export const HistoryReadinessPanel = ({
       active = false;
     };
   }, [scope, key, attempt, selection.hostId, selection.generation, selectionPending]);
+  const mounted = useRef(true);
   const activate = (action: CollectorAction, confirmation?: LegacyConfirmation) => {
     if (selectionPending || !selection.hostId || controlling === key || !controlRef.current) {
       return;
@@ -152,7 +153,6 @@ export const HistoryReadinessPanel = ({
         }
       });
   };
-  const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
     return () => {

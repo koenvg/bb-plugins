@@ -30,7 +30,7 @@ const state = (projectId: string, prompt: string | null = "Loaded\n"): ProjectSt
   projectId,
   prompt,
 });
-function deferred<T>() {
+const deferred = function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;
   const promise = new Promise<T>((r, j) => {
@@ -38,8 +38,10 @@ function deferred<T>() {
     reject = j;
   });
   return { promise, reject, resolve };
-}
-async function mount(overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {}) {
+};
+const mount = async function mount(
+  overrides: Partial<PluginRpcTestHandlers<SettingsContract>> = {},
+) {
   const app = await loadPluginApp(() => import("./app"));
   return renderSlot<PluginSettingsSectionProps, SettingsContract>(
     app.settingsSections[0],
@@ -69,8 +71,8 @@ async function mount(overrides: Partial<PluginRpcTestHandlers<SettingsContract>>
       },
     },
   );
-}
-async function select(view: Awaited<ReturnType<typeof mount>>, name = "Alpha") {
+};
+const select = async function select(view: Awaited<ReturnType<typeof mount>>, name = "Alpha") {
   const ui = within(view.container);
   if (ui.queryByRole("dialog")) {
     await userEvent.click(ui.getByRole("button", { name: "Cancel" }));
@@ -78,15 +80,15 @@ async function select(view: Awaited<ReturnType<typeof mount>>, name = "Alpha") {
   await userEvent.click(await ui.findByRole("button", { name: `Edit prompt for ${name}` }));
   await ui.findByRole("textbox");
   return ui;
-}
-async function edit(ui: ReturnType<typeof within>, text: string) {
+};
+const edit = async function edit(ui: ReturnType<typeof within>, text: string) {
   const editor = ui.getByRole("textbox") as HTMLTextAreaElement;
   await userEvent.clear(editor);
   await userEvent.click(editor);
   await userEvent.paste(text);
   return editor;
-}
-async function setupHost() {
+};
+const setupHost = async function setupHost() {
   const host = createFakePluginHost({
     pluginId: "code-cleanup",
     sdk: {
@@ -107,7 +109,7 @@ async function setupHost() {
     setPrompt: async (input) => (await call("setPrompt", input)) as PromptResult,
   };
   return { handlers, host };
-}
+};
 
 describe("Settings invalidation and conflict recovery", () => {
   it("keeps two clients current after UI and CLI writes, without replacing a dirty baseline", async () => {
@@ -485,12 +487,12 @@ describe("Settings invalidation and conflict recovery", () => {
       const feedback =
         outcome === "failed" ? /Could not save: Save offline/ : /Reset prompt for Alpha/;
       await ui.findByText(feedback);
-      async function reload() {
+      const reload = async function reload() {
         await userEvent.click(ui.getByRole("button", { name: "Reload saved settings" }));
         if (outcome === "failed") {
           await userEvent.click(ui.getByRole("button", { name: "Discard and reload" }));
         }
-      }
+      };
       failRead = true;
       await reload();
       await ui.findByText(/Could not refresh project settings: Reload offline/);

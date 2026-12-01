@@ -22,7 +22,10 @@ interface Entry {
   changes: LoadedChanges;
 }
 
-export function usePatches(threadId: string, changes: LoadedChanges | null): Patches {
+export const usePatches = function usePatches(
+  threadId: string,
+  changes: LoadedChanges | null,
+): Patches {
   const rpc = useRpc<typeof rpcContract>();
   const [entries, setEntries] = useState<ReadonlyMap<string, Entry>>(new Map());
   const requested = useRef(new WeakMap<LoadedChanges, Set<string>>());
@@ -121,4 +124,4 @@ export function usePatches(threadId: string, changes: LoadedChanges | null): Pat
   );
 
   return useMemo(() => ({ currentPatch, load, stateOf }), [stateOf, currentPatch, load]);
-}
+};

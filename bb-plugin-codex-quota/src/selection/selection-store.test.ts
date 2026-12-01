@@ -18,10 +18,10 @@ const view: QuotaStatus = {
     bindingRemainingPercent: 30,
   },
 };
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
-}
+};
 
 describe("shared badge/dashboard selection", () => {
   it("coalesces simultaneous refresh and never publishes a late result after a host change", async () => {

@@ -24,18 +24,11 @@ const STATE_REASONS: Record<Exclude<PrState, "OPEN">, string> = {
   MERGED: "Pull request is merged",
 };
 
-export function closedReason(state: PrState): string | null {
+export const closedReason = function closedReason(state: PrState): string | null {
   return state === "OPEN" ? null : STATE_REASONS[state];
-}
+};
 
-export function submitRules(input: SubmitRulesInput): VerdictRule[] {
-  const events: ReviewEvent[] = input.viewerIsAuthor
-    ? ["COMMENT"]
-    : ["COMMENT", "APPROVE", "REQUEST_CHANGES"];
-  return events.map((event) => ({ disabledReason: disabledReason(event, input), event }));
-}
-
-function disabledReason(
+const disabledReason = function disabledReason(
   event: ReviewEvent,
   { state, body, commentCount }: SubmitRulesInput,
 ): string | null {
@@ -50,4 +43,11 @@ function disabledReason(
     return "Add a summary or a comment";
   }
   return null;
-}
+};
+
+export const submitRules = function submitRules(input: SubmitRulesInput): VerdictRule[] {
+  const events: ReviewEvent[] = input.viewerIsAuthor
+    ? ["COMMENT"]
+    : ["COMMENT", "APPROVE", "REQUEST_CHANGES"];
+  return events.map((event) => ({ disabledReason: disabledReason(event, input), event }));
+};

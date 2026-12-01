@@ -7,21 +7,21 @@ import { createKeyedQueue } from "../core/keyed-queue";
 
 export type ViewedMarksStore = ReturnType<typeof createViewedMarksStore>;
 
-function keyOf({ owner, repo, number }: PullRequestRef): string {
+const keyOf = function keyOf({ owner, repo, number }: PullRequestRef): string {
   return `viewed:v1:${owner}/${repo}#${number}`;
-}
+};
 
-function errorText(error: unknown): string {
+const errorText = function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
+};
 
-export function createViewedMarksStore(kv: PluginKvStorage) {
+export const createViewedMarksStore = function createViewedMarksStore(kv: PluginKvStorage) {
   const inOrder = createKeyedQueue();
 
-  async function read(key: string): Promise<ViewedMarks> {
+  const read = async function read(key: string): Promise<ViewedMarks> {
     const stored = storedViewedSchema.safeParse(await kv.get(key));
     return stored.success ? stored.data.marks : {};
-  }
+  };
 
   return {
     get: (pr: PullRequestRef) => read(keyOf(pr)),
@@ -50,4 +50,4 @@ export function createViewedMarksStore(kv: PluginKvStorage) {
       }
     },
   };
-}
+};

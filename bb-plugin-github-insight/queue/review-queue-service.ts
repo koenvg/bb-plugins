@@ -89,23 +89,23 @@ interface LinkedView {
   stale: { returnedThreadIds: string[]; seenKeys: string[] };
 }
 
-function prKey(repo: string, number: number): string {
+const prKey = function prKey(repo: string, number: number): string {
   return `${repo.toLowerCase()}#${number}`;
-}
+};
 
-function refKey({ owner, repo, number }: PullRequestRef): string {
+const refKey = function refKey({ owner, repo, number }: PullRequestRef): string {
   return prKey(`${owner}/${repo}`, number);
-}
+};
 
-function refOf(repo: string, number: number): PullRequestRef | null {
+const refOf = function refOf(repo: string, number: number): PullRequestRef | null {
   const [owner, name, ...rest] = repo.split("/");
   if (!owner || !name || rest.length > 0) {
     return null;
   }
   return { number, owner, repo: name };
-}
+};
 
-function uniqueRefs(refs: readonly (PullRequestRef | null)[]): PullRequestRef[] {
+const uniqueRefs = function uniqueRefs(refs: readonly (PullRequestRef | null)[]): PullRequestRef[] {
   const byKey = new Map<string, PullRequestRef>();
   for (const ref of refs) {
     if (ref !== null && !byKey.has(refKey(ref))) {
@@ -113,9 +113,9 @@ function uniqueRefs(refs: readonly (PullRequestRef | null)[]): PullRequestRef[] 
     }
   }
   return [...byKey.values()];
-}
+};
 
-function trackedRefsOf(
+const trackedRefsOf = function trackedRefsOf(
   marked: readonly ReviewedMark[],
   reviews: readonly StartedReview[],
   team: TeamPrs,
@@ -125,21 +125,24 @@ function trackedRefsOf(
     ...reviews.map(({ pr }) => refOf(pr.repo, pr.number)),
     ...team.refs,
   ]);
-}
+};
 
-function withMoreTracked(fetched: FetchedQueue, more: FetchedQueue): FetchedQueue {
+const withMoreTracked = function withMoreTracked(
+  fetched: FetchedQueue,
+  more: FetchedQueue,
+): FetchedQueue {
   return {
     gone: [...fetched.gone, ...more.gone],
     requests: fetched.requests,
     tracked: [...fetched.tracked, ...more.tracked],
   };
-}
+};
 
-function errorText(error: unknown): string {
+const errorText = function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
+};
 
-function threadStatus(thread: QueueThread): ReviewThreadStatus {
+const threadStatus = function threadStatus(thread: QueueThread): ReviewThreadStatus {
   if (thread.hasPendingInteraction) {
     return "needs_you";
   }
@@ -150,19 +153,19 @@ function threadStatus(thread: QueueThread): ReviewThreadStatus {
     return "error";
   }
   return "running";
-}
+};
 
 const storedReviewQueueSchema = z.object({ result: loadedReviewQueueSchema, v: z.literal(6) });
 
-function viewOf(result: LoadedReviewQueue): ReviewQueueView | null {
+const viewOf = function viewOf(result: LoadedReviewQueue): ReviewQueueView | null {
   if (result.kind === "error") {
     return result.lastGood;
   }
   const { kind: _, ...view } = result;
   return view;
-}
+};
 
-function rowsOf(view: ReviewQueueView): QueueRow[] {
+const rowsOf = function rowsOf(view: ReviewQueueView): QueueRow[] {
   return [...view.needsReview, ...view.reviewed].flatMap((group) =>
     group.prs.map(
       ({
@@ -174,9 +177,9 @@ function rowsOf(view: ReviewQueueView): QueueRow[] {
       }) => row,
     ),
   );
-}
+};
 
-function mergeRows({ requests, tracked }: FetchedQueue): QueueRow[] {
+const mergeRows = function mergeRows({ requests, tracked }: FetchedQueue): QueueRow[] {
   const trackedByKey = new Map(tracked.map((pr) => [prKey(pr.repo, pr.number), pr]));
   const rows = requests.groups.flatMap((group) =>
     group.prs.map((pr) => ({
@@ -195,9 +198,9 @@ function mergeRows({ requests, tracked }: FetchedQueue): QueueRow[] {
     rows.push({ ...pr, requested: false });
   }
   return rows;
-}
+};
 
-function newActivitySince(
+const newActivitySince = function newActivitySince(
   activity: PrActivity | null,
   markedAt: number,
   seenComments: ReadonlySet<string>,
@@ -212,9 +215,12 @@ function newActivitySince(
     ...(hasNewComments ? (["new_comments"] as const) : []),
     ...(isAfterMark(activity.lastRequestedAt) ? (["requested_again"] as const) : []),
   ];
-}
+};
 
-function returnedReason(status: ReviewThreadStatus, stopped: boolean): ReturnedReason | null {
+const returnedReason = function returnedReason(
+  status: ReviewThreadStatus,
+  stopped: boolean,
+): ReturnedReason | null {
   if (status === "needs_you") {
     return "needs_you";
   }
@@ -228,19 +234,22 @@ function returnedReason(status: ReviewThreadStatus, stopped: boolean): ReturnedR
     return "failed";
   }
   return null;
-}
+};
 
-function needsYou(pr: LinkedQueuePr): boolean {
+const needsYou = function needsYou(pr: LinkedQueuePr): boolean {
   return pr.thread?.status === "needs_you" || pr.thread?.returned != null;
-}
+};
 
-function byAttentionThenUpdate(a: LinkedQueuePr, b: LinkedQueuePr): number {
+const byAttentionThenUpdate = function byAttentionThenUpdate(
+  a: LinkedQueuePr,
+  b: LinkedQueuePr,
+): number {
   return (
     Number(needsYou(b)) - Number(needsYou(a)) || Date.parse(b.updatedAt) - Date.parse(a.updatedAt)
   );
-}
+};
 
-function sectionOf(prs: LinkedQueuePr[]): QueueSection {
+const sectionOf = function sectionOf(prs: LinkedQueuePr[]): QueueSection {
   const byRepo = new Map<string, LinkedQueuePr[]>();
   for (const pr of prs) {
     byRepo.set(pr.repo, [...(byRepo.get(pr.repo) ?? []), pr]);
@@ -253,25 +262,29 @@ function sectionOf(prs: LinkedQueuePr[]): QueueSection {
     }))
     .sort((a, b) => Number(b.attention) - Number(a.attention) || a.repo.localeCompare(b.repo))
     .map(({ repo, prs: group }) => ({ prs: group, repo }));
-}
+};
 
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
+const sleep = function sleep(ms: number, signal: AbortSignal): Promise<void> {
   const { promise, resolve, reject } = Promise.withResolvers<void>();
   try {
-    const timer = setTimeout(done, ms);
-    signal.addEventListener("abort", done, { once: true });
-    function done() {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const done = function done() {
       clearTimeout(timer);
       signal.removeEventListener("abort", done);
       resolve();
-    }
+    };
+
+    timer = setTimeout(done, ms);
+    signal.addEventListener("abort", done, { once: true });
   } catch (error) {
     reject(error);
   }
   return promise;
-}
+};
 
-export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
+export const createReviewQueueService = function createReviewQueueService(
+  deps: ReviewQueueServiceDeps,
+) {
   const marks = createReviewedMarks(deps.kv, deps.now);
   const seenPrs = createSeenPrs(deps.kv);
   const returnedThreads = createReturnedThreads(deps.kv);
@@ -280,17 +293,17 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
   let running: Promise<LoadedReviewQueue> | null = null;
   let queued: Promise<LoadedReviewQueue> | null = null;
 
-  async function readStored(): Promise<LoadedReviewQueue | null> {
+  const readStored = async function readStored(): Promise<LoadedReviewQueue | null> {
     const parsed = storedReviewQueueSchema.safeParse(await deps.kv.get(REVIEW_QUEUE_STORAGE_KEY));
     return parsed.success ? parsed.data.result : null;
-  }
+  };
 
-  async function store(result: LoadedReviewQueue): Promise<void> {
+  const store = async function store(result: LoadedReviewQueue): Promise<void> {
     await deps.kv.set(REVIEW_QUEUE_STORAGE_KEY, { result, v: 6 });
     deps.publish(result);
-  }
+  };
 
-  async function projectIdsByRepo(): Promise<Map<string, string[]>> {
+  const projectIdsByRepo = async function projectIdsByRepo(): Promise<Map<string, string[]>> {
     const projects2 = await deps.listProjects();
     const projects = projects2
       .filter((project) => project.kind === "standard")
@@ -303,28 +316,34 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
       }
     }
     return byRepo;
-  }
+  };
 
-  async function readStartedReview(thread: QueueThread): Promise<StartedReview | null> {
+  const readStartedReview = async function readStartedReview(
+    thread: QueueThread,
+  ): Promise<StartedReview | null> {
     const pr = readReviewPr(await deps.readPluginMetadata(thread.id).catch(() => null));
     return pr === null ? null : { pr, thread };
-  }
+  };
 
-  async function liveReviewThreads(): Promise<QueueThread[]> {
+  const liveReviewThreads = async function liveReviewThreads(): Promise<QueueThread[]> {
     const reviewThreads = await deps.listReviewThreads();
     return reviewThreads.filter((thread) => thread.archivedAt === null);
-  }
+  };
 
-  async function startedReviews(threads: QueueThread[]): Promise<StartedReview[]> {
+  const startedReviews = async function startedReviews(
+    threads: QueueThread[],
+  ): Promise<StartedReview[]> {
     const reviews = await Promise.all(threads.map(readStartedReview));
     return reviews.filter((review) => review !== null);
-  }
+  };
 
-  async function isStartedReview(threadId: string): Promise<boolean> {
+  const isStartedReview = async function isStartedReview(threadId: string): Promise<boolean> {
     return readReviewPr(await deps.readPluginMetadata(threadId)) !== null;
-  }
+  };
 
-  async function threadsByPr(reviews: StartedReview[]): Promise<Map<string, QueueThread>> {
+  const threadsByPr = async function threadsByPr(
+    reviews: StartedReview[],
+  ): Promise<Map<string, QueueThread>> {
     const threads2 = await deps.listThreads();
     const threads = threads2
       .flatMap((thread) =>
@@ -364,9 +383,19 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
       }
     }
     return byPr;
-  }
+  };
 
-  async function linkView(
+  const seenCommentsByPr = async function seenCommentsByPr(
+    marked: ReviewedMark[],
+  ): Promise<Map<string, Set<string>>> {
+    return new Map(
+      await Promise.all(
+        marked.map(async (mark) => [refKey(mark.ref), await seenComments.get(mark.ref)] as const),
+      ),
+    );
+  };
+
+  const linkView = async function linkView(
     rows: QueueRow[],
     truncated: boolean,
     loadedAt: number,
@@ -438,25 +467,17 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
         truncated,
       },
     };
-  }
+  };
 
-  async function seenCommentsByPr(marked: ReviewedMark[]): Promise<Map<string, Set<string>>> {
-    return new Map(
-      await Promise.all(
-        marked.map(async (mark) => [refKey(mark.ref), await seenComments.get(mark.ref)] as const),
-      ),
-    );
-  }
-
-  async function trackedRefs(team: TeamPrs): Promise<PullRequestRef[]> {
+  const trackedRefs = async function trackedRefs(team: TeamPrs): Promise<PullRequestRef[]> {
     const [marked, reviews] = await Promise.all([
       marks.list(),
       liveReviewThreads().then(startedReviews),
     ]);
     return trackedRefsOf(marked, reviews, team);
-  }
+  };
 
-  async function discoverTeamPrs(
+  const discoverTeamPrs = async function discoverTeamPrs(
     hostId: string,
     requests: QueueList,
     team: TeamPrs,
@@ -488,9 +509,9 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
       deps.warn(`Team pull request scan failed: ${errorText(error)}`);
       return [];
     }
-  }
+  };
 
-  async function deleteEach<T>(
+  const deleteEach = async function deleteEach<T>(
     items: T[],
     remove: (item: T) => Promise<void>,
     describe: (item: T) => string,
@@ -502,9 +523,12 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
         ),
       ),
     );
-  }
+  };
 
-  async function forgetStale({ returnedThreadIds, seenKeys }: LinkedView["stale"]): Promise<void> {
+  const forgetStale = async function forgetStale({
+    returnedThreadIds,
+    seenKeys,
+  }: LinkedView["stale"]): Promise<void> {
     await Promise.all([
       deleteEach(returnedThreadIds, returnedThreads.delete, (id) => `returned thread ${id}`),
       seenKeys.length === 0
@@ -513,9 +537,9 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
             .remove(seenKeys)
             .catch((error) => deps.warn(`Could not prune seen PRs: ${errorText(error)}`)),
     ]);
-  }
+  };
 
-  async function linkAndForget(
+  const linkAndForget = async function linkAndForget(
     rows: QueueRow[],
     truncated: boolean,
     loadedAt: number,
@@ -523,9 +547,9 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
     const { view, stale } = await linkView(rows, truncated, loadedAt);
     await forgetStale(stale);
     return view;
-  }
+  };
 
-  async function load(): Promise<ReviewQueueView> {
+  const load = async function load(): Promise<ReviewQueueView> {
     const hostId = await deps.primaryHostId();
     if (hostId === null) {
       throw new Error(NO_HOST_MESSAGE);
@@ -545,9 +569,9 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
         .catch((error) => deps.warn(`Could not prune team PRs: ${errorText(error)}`)),
     ]);
     return linkAndForget(mergeRows(all), all.requests.truncated, deps.now());
-  }
+  };
 
-  async function runLoad(): Promise<LoadedReviewQueue> {
+  const runLoad = async function runLoad(): Promise<LoadedReviewQueue> {
     let result: LoadedReviewQueue;
     try {
       result = { kind: "ok", ...(await load()) };
@@ -559,9 +583,9 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
       deps.warn(`Review queue store failed: ${errorText(error)}`),
     );
     return result;
-  }
+  };
 
-  function refreshReviewQueue(): Promise<LoadedReviewQueue> {
+  const refreshReviewQueue = function refreshReviewQueue(): Promise<LoadedReviewQueue> {
     if (running === null) {
       running = runLoad().finally(() => {
         running = null;
@@ -573,20 +597,15 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
       return refreshReviewQueue();
     });
     return queued;
-  }
+  };
 
-  async function getReviewQueue(): Promise<ReviewQueueResult> {
+  const getReviewQueue = async function getReviewQueue(): Promise<ReviewQueueResult> {
     return (await readStored()) ?? { kind: "loading" };
-  }
+  };
 
   let relinking: Promise<void> = Promise.resolve();
 
-  function relink(): Promise<void> {
-    relinking = relinking.then(relinkOnce);
-    return relinking;
-  }
-
-  async function relinkOnce(): Promise<void> {
+  const relinkOnce = async function relinkOnce(): Promise<void> {
     try {
       await running;
       const stored = await readStored();
@@ -604,18 +623,26 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
     } catch (error) {
       deps.warn(`Review queue update failed: ${errorText(error)}`);
     }
-  }
+  };
 
-  async function startReview(pr: ReviewPr, request: NewThreadRequest): Promise<string> {
+  const relink = function relink(): Promise<void> {
+    relinking = relinking.then(relinkOnce);
+    return relinking;
+  };
+
+  const startReview = async function startReview(
+    pr: ReviewPr,
+    request: NewThreadRequest,
+  ): Promise<string> {
     if (isSharedEnvironment(request.environment)) {
       throw new Error(SHARED_ENVIRONMENT_MESSAGE);
     }
     const threadId = await deps.spawnReviewThread(pr, request);
     void relink();
     return threadId;
-  }
+  };
 
-  async function archiveReview(threadId: string): Promise<ActionResult> {
+  const archiveReview = async function archiveReview(threadId: string): Promise<ActionResult> {
     try {
       if (!(await isStartedReview(threadId))) {
         return { kind: "error", message: NOT_A_REVIEW_THREAD_MESSAGE };
@@ -626,23 +653,23 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
     }
     void relink();
     return { kind: "ok" };
-  }
+  };
 
-  async function isListed(ref: PullRequestRef): Promise<boolean> {
+  const isListed = async function isListed(ref: PullRequestRef): Promise<boolean> {
     const stored = await readStored();
     const view = stored && viewOf(stored);
     return view !== null && rowsOf(view).some((row) => prKey(row.repo, row.number) === refKey(ref));
-  }
+  };
 
-  async function forgetSeenComments(ref: PullRequestRef): Promise<void> {
+  const forgetSeenComments = async function forgetSeenComments(ref: PullRequestRef): Promise<void> {
     try {
       await seenComments.delete(ref);
     } catch (error) {
       deps.warn(`Could not delete seen comments of ${refKey(ref)}: ${errorText(error)}`);
     }
-  }
+  };
 
-  async function markReviewed({
+  const markReviewed = async function markReviewed({
     repo,
     number,
     headOid,
@@ -663,9 +690,12 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
       void refreshReviewQueue();
     }
     return { kind: "ok" };
-  }
+  };
 
-  async function markNeedsReview({ repo, number }: MarkNeedsReviewRequest): Promise<ActionResult> {
+  const markNeedsReview = async function markNeedsReview({
+    repo,
+    number,
+  }: MarkNeedsReviewRequest): Promise<ActionResult> {
     const ref = refOf(repo, number);
     if (ref === null) {
       return { kind: "error", message: INVALID_REPOSITORY_MESSAGE };
@@ -678,9 +708,11 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
     await forgetSeenComments(ref);
     await relink();
     return { kind: "ok" };
-  }
+  };
 
-  async function markQueueSeen({ prs }: MarkQueueSeenRequest): Promise<ActionResult> {
+  const markQueueSeen = async function markQueueSeen({
+    prs,
+  }: MarkQueueSeenRequest): Promise<ActionResult> {
     try {
       await seenPrs.replace(prs.map((pr) => prKey(pr.repo, pr.number)));
     } catch (error) {
@@ -688,16 +720,16 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
     }
     await relink();
     return { kind: "ok" };
-  }
+  };
 
-  async function newCommentBasis(
+  const newCommentBasis = async function newCommentBasis(
     ref: PullRequestRef,
   ): Promise<{ markedAt: number | null; seen: Set<string> }> {
     const [mark, seen] = await Promise.all([marks.get(ref), seenComments.get(ref)]);
     return { markedAt: mark?.markedAt ?? null, seen };
-  }
+  };
 
-  async function markCommentsSeen(
+  const markCommentsSeen = async function markCommentsSeen(
     ref: PullRequestRef,
     ids: readonly string[],
   ): Promise<ActionResult> {
@@ -708,9 +740,9 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
     }
     await relink();
     return { kind: "ok" };
-  }
+  };
 
-  async function isLinked(threadId: string): Promise<boolean> {
+  const isLinked = async function isLinked(threadId: string): Promise<boolean> {
     const stored = await readStored();
     const view = stored && viewOf(stored);
     if (!view) {
@@ -719,9 +751,9 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
     return [...view.needsReview, ...view.reviewed].some((group) =>
       group.prs.some((pr) => pr.thread?.id === threadId),
     );
-  }
+  };
 
-  async function threadActive(threadId: string): Promise<void> {
+  const threadActive = async function threadActive(threadId: string): Promise<void> {
     try {
       if (!(await isLinked(threadId))) {
         return;
@@ -731,9 +763,9 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
       return;
     }
     await relink();
-  }
+  };
 
-  async function threadStopped(threadId: string): Promise<void> {
+  const threadStopped = async function threadStopped(threadId: string): Promise<void> {
     try {
       if (await isStartedReview(threadId)) {
         await returnedThreads.add(threadId);
@@ -745,9 +777,13 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
       return;
     }
     await relink();
-  }
+  };
 
-  async function markThreadOpened({ threadId }: { threadId: string }): Promise<ActionResult> {
+  const markThreadOpened = async function markThreadOpened({
+    threadId,
+  }: {
+    threadId: string;
+  }): Promise<ActionResult> {
     try {
       if (!(await returnedThreads.has(threadId))) {
         return { kind: "ok" };
@@ -758,9 +794,9 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
     }
     await relink();
     return { kind: "ok" };
-  }
+  };
 
-  async function run(signal: AbortSignal): Promise<void> {
+  const run = async function run(signal: AbortSignal): Promise<void> {
     if (signal.aborted) {
       return;
     }
@@ -769,18 +805,18 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
     const refresh = () => Promise.race([refreshReviewQueue(), aborted]);
     await refresh();
 
-    function* delays() {
+    const delays = function* delays() {
       while (!signal.aborted) {
         yield sleep(REVIEW_QUEUE_INTERVAL_MS, signal);
       }
-    }
+    };
     for await (const _ of delays()) {
       if (signal.aborted) {
         return;
       }
       await refresh();
     }
-  }
+  };
 
   return {
     archiveReview,
@@ -797,4 +833,4 @@ export function createReviewQueueService(deps: ReviewQueueServiceDeps) {
     threadActive,
     threadStopped,
   };
-}
+};

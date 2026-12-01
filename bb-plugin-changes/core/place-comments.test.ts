@@ -6,17 +6,21 @@ import type { FileLines } from "./place-comments";
 
 const LINES = diffLines("@@ -10,3 +40,3 @@\n keep\n-old\n+new\n keep\n");
 
-function place(anchors: CommentAnchor[], files: Record<string, FileLines>) {
+const place = function place(anchors: CommentAnchor[], files: Record<string, FileLines>) {
   return placeByAnchor(
     anchors,
     (anchor) => anchor,
     (path) => files[path] ?? "absent",
   );
-}
+};
 
-function anchor(path: string, side: CommentAnchor["side"], line: number): CommentAnchor {
+const anchor = function anchor(
+  path: string,
+  side: CommentAnchor["side"],
+  line: number,
+): CommentAnchor {
   return { line, path, side };
-}
+};
 
 describe("placeByAnchor", () => {
   it("places new-side, old-side, and context-line anchors under their file", () => {

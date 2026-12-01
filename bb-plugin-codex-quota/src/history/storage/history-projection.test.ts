@@ -16,14 +16,14 @@ afterEach(async () => {
     await rm(root, { recursive: true, force: true });
   }
 });
-async function fixture() {
+const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp18-projection-"));
   const db = requireFixtureValue(await openHistoryDatabase(join(root, "usage.sqlite")));
   fixtures.push({ root, db });
   initializeHistory(db, "2026-10-01T00:00:00.000Z");
   return db;
-}
-function record(n: number, workspace = "/workspace") {
+};
+const record = function record(n: number, workspace = "/workspace") {
   return {
     version: 1,
     eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
@@ -43,7 +43,7 @@ function record(n: number, workspace = "/workspace") {
     totalTokens: 3,
     capturedCost: null,
   };
-}
+};
 const compact = (value: unknown) =>
   requireFixtureValue(parseCompact(JSON.stringify(value), !("workspace" in (value as object))));
 const bind = (n: number, entryId = "entry") => ({

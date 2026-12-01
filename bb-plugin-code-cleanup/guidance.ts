@@ -1,5 +1,5 @@
 /** The only default cleanup policy contributed to BB agent sessions. */
-export function defaultGuidance(projectId: string): string {
+export const defaultGuidance = function defaultGuidance(projectId: string): string {
   return `Code Cleanup for BB project ${projectId}:
 Record substantial, actionable cleanup in files you edit or adjacent code you read as BB Tasks only for observed defects or concrete maintenance costs. State current evidence and expected benefit. No cleanup findings is a valid result. Prefer removing unnecessary code over adding abstractions. A possible edge case alone does not justify a task. Ignore minor style nits and formatting. Continue assigned work.
 
@@ -52,4 +52,4 @@ Done when:
 ## Agent context
 Current and baseline runs fail; the current change is not a proven cause. Start at [helper/tests]. Keep keyboard assertions intact. Evidence: [report/traces]. Source: [task/thread].
 \`\`\``;
-}
+};

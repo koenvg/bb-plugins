@@ -54,7 +54,7 @@ export interface NewAnnotation {
   imagePath: string;
 }
 
-function fromRow(row: Row): StoredAnnotation {
+const fromRow = function fromRow(row: Row): StoredAnnotation {
   return {
     comment: row.comment,
     id: row.id,
@@ -69,9 +69,12 @@ function fromRow(row: Row): StoredAnnotation {
     urlKey: row.url_key,
     viewport: JSON.parse(row.viewport) as Viewport,
   };
-}
+};
 
-export function createAnnotationStore(db: Database.Database, now: () => number = Date.now) {
+export const createAnnotationStore = function createAnnotationStore(
+  db: Database.Database,
+  now: () => number = Date.now,
+) {
   const selectColumns =
     "id, thread_id, url, url_key, number, kind, comment, rect, is_fixed, viewport, image_path, resolved_at";
   const byId = db.prepare<[string], Row>(`SELECT ${selectColumns} FROM annotations WHERE id = ?`);
@@ -160,6 +163,6 @@ export function createAnnotationStore(db: Database.Database, now: () => number =
       return updateComment.run(comment, id).changes > 0;
     },
   };
-}
+};
 
 export type AnnotationStore = ReturnType<typeof createAnnotationStore>;

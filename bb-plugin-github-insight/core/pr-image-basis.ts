@@ -20,7 +20,7 @@ export const prImageBasisSchema = prImageRefsSchema.extend({
 });
 export type PrImageRefs = z.infer<typeof prImageRefsSchema>;
 export type PrImageBasis = z.infer<typeof prImageBasisSchema>;
-export function imageBasisKey(basis: PrImageBasis): string {
+export const imageBasisKey = function imageBasisKey(basis: PrImageBasis): string {
   return JSON.stringify([
     basis.hostId,
     basis.baseRepo.owner,
@@ -31,8 +31,8 @@ export function imageBasisKey(basis: PrImageBasis): string {
     basis.headSha,
     basis.mergeBaseSha,
   ]);
-}
-export function parseImageRefs(value: unknown): PrImageRefs | null {
+};
+export const parseImageRefs = function parseImageRefs(value: unknown): PrImageRefs | null {
   const repo = z.object({ name: z.string(), owner: z.object({ login: z.string() }) });
   const result = z
     .object({
@@ -59,4 +59,4 @@ export function parseImageRefs(value: unknown): PrImageRefs | null {
     headSha: pr.headRefOid,
   });
   return refs.success ? refs.data : null;
-}
+};

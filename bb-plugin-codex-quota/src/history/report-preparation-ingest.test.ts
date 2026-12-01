@@ -64,7 +64,7 @@ afterEach(async () => {
     await rm(root, { recursive: true, force: true });
   }
 });
-function record(n: number, capturedCost: number | null = 0.125) {
+const record = function record(n: number, capturedCost: number | null = 0.125) {
   return usageRecordSchema.parse({
     version: 1,
     eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
@@ -84,22 +84,8 @@ function record(n: number, capturedCost: number | null = 0.125) {
     totalTokens: 3,
     capturedCost,
   });
-}
-it("rejects a legacy identity layout before accepting metadata or ingesting recorded events", async () => {
-  const f = await fixture();
-  await f.append(1);
-  const db = requireFixtureValue(await openHistoryDatabase(f.path));
-  db.exec("DROP TABLE identity_uncertain");
-  db.close();
-  const before = await readFile(f.path);
-  expect(await f.prepare()).toEqual({ state: "unavailable", reason: "storage-incompatible" });
-  expect(await readFile(f.path)).toEqual(before);
-  expect(f.bodyRead).not.toHaveBeenCalled();
-  expect(f.forbidden).not.toHaveBeenCalled();
-  f.history.dispose();
-});
-
-async function fixture(collector = true, ingestRows?: number) {
+};
+const fixture = async function fixture(collector = true, ingestRows?: number) {
   const dataDir = await mkdtemp(join(tmpdir(), "graph-ingest-"));
   roots.push(dataDir);
   const directory = join(dataDir, "history");
@@ -163,7 +149,21 @@ async function fixture(collector = true, ingestRows?: number) {
       );
     },
   };
-}
+};
+
+it("rejects a legacy identity layout before accepting metadata or ingesting recorded events", async () => {
+  const f = await fixture();
+  await f.append(1);
+  const db = requireFixtureValue(await openHistoryDatabase(f.path));
+  db.exec("DROP TABLE identity_uncertain");
+  db.close();
+  const before = await readFile(f.path);
+  expect(await f.prepare()).toEqual({ state: "unavailable", reason: "storage-incompatible" });
+  expect(await readFile(f.path)).toEqual(before);
+  expect(f.bodyRead).not.toHaveBeenCalled();
+  expect(f.forbidden).not.toHaveBeenCalled();
+  f.history.dispose();
+});
 
 it("walks an old owned-log gap through bounded public preparation without pruning", async () => {
   const f = await fixture();
@@ -452,7 +452,7 @@ it("resumes report preparation after an archived thread disappears without losin
     const { generation } = (await harness.behavior.callRpc("selectHost", { hostId: "host_a" })) as {
       generation: number;
     };
-    async function prepare(refresh = false) {
+    const prepare = async function prepare(refresh = false) {
       for (let batch = 0; batch < 16; batch += 1) {
         const result = (await harness.behavior.callRpc("reportPreparation", {
           hostId: "host_a",
@@ -464,7 +464,7 @@ it("resumes report preparation after an archived thread disappears without losin
         }
       }
       throw new Error("Report preparation did not finish");
-    }
+    };
     const append = (n: number, claimedThreadId: string) =>
       f.append(n, 0.125, {
         claimedThreadId,

@@ -50,7 +50,20 @@ export const prHeadSchema = z.object({
 });
 export type PrHead = z.infer<typeof prHeadSchema>;
 
-export function parsePrHead(response: unknown): PrHead {
+const submittedReview = function submittedReview(
+  review: z.infer<typeof latestReviewSchema>,
+): ViewerReview | null {
+  if (!review || review.state === "PENDING" || review.submittedAt === null) {
+    return null;
+  }
+  return {
+    commitOid: review.commit?.oid ?? null,
+    state: review.state,
+    submittedAt: review.submittedAt,
+  };
+};
+
+export const parsePrHead = function parsePrHead(response: unknown): PrHead {
   const { id, headRefOid, state, viewerDidAuthor, viewerLatestReview } =
     prHeadResponseSchema.parse(response).data.repository.pullRequest;
   return {
@@ -60,18 +73,7 @@ export function parsePrHead(response: unknown): PrHead {
     viewerIsAuthor: viewerDidAuthor,
     viewerReview: submittedReview(viewerLatestReview),
   };
-}
-
-function submittedReview(review: z.infer<typeof latestReviewSchema>): ViewerReview | null {
-  if (!review || review.state === "PENDING" || review.submittedAt === null) {
-    return null;
-  }
-  return {
-    commitOid: review.commit?.oid ?? null,
-    state: review.state,
-    submittedAt: review.submittedAt,
-  };
-}
+};
 
 const changedFilesSchema = z.object({
   data: z.object({
@@ -79,7 +81,7 @@ const changedFilesSchema = z.object({
   }),
 });
 
-export function changedFilesOf(response: unknown): number | null {
+export const changedFilesOf = function changedFilesOf(response: unknown): number | null {
   const parsed = changedFilesSchema.safeParse(response);
   return parsed.success ? parsed.data.data.repository.pullRequest.changedFiles : null;
-}
+};

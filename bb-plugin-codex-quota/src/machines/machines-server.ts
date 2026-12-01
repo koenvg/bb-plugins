@@ -40,8 +40,21 @@ interface Dependencies {
   now?: () => number;
 }
 
+const better = function better(
+  next: { state: string; snapshot: { observedAt: string } | null },
+  old: { state: string; snapshot: { observedAt: string } | null },
+) {
+  const rank = (value: typeof next) =>
+    value.state === "fresh" ? 2 : value.state === "stale" ? 1 : 0;
+  return (
+    rank(next) > rank(old) ||
+    (rank(next) === rank(old) &&
+      Date.parse(next.snapshot?.observedAt ?? "") > Date.parse(old.snapshot?.observedAt ?? ""))
+  );
+};
+
 /** Owns enrollment, account correlation and persistent last-known summaries, never source history. */
-export function createMachineCoordinator(deps: Dependencies) {
+export const createMachineCoordinator = function createMachineCoordinator(deps: Dependencies) {
   const lifetime = new AbortController();
   const cache = createReportCache(deps.storage, deps.now);
   const aliases = new Map<string, string>();
@@ -135,7 +148,7 @@ export function createMachineCoordinator(deps: Dependencies) {
     }
     return { machines, truncated: all.length > MAX_MACHINES, persistence };
   };
-  async function onMachine<T>(
+  const onMachine = async function onMachine<T>(
     machine: Machine,
     schema: z.ZodType<T>,
     work: (signal: AbortSignal) => Promise<unknown>,
@@ -170,8 +183,8 @@ export function createMachineCoordinator(deps: Dependencies) {
       signal,
       null,
     );
-  }
-  async function batch<T>(
+  };
+  const batch = async function batch<T>(
     machines: Machine[],
     work: (machine: Machine) => Promise<T>,
   ): Promise<T[]> {
@@ -187,7 +200,7 @@ export function createMachineCoordinator(deps: Dependencies) {
     );
     lifetime.signal.throwIfAborted();
     return results;
-  }
+  };
   const invalidate = async (hostId: string) => {
     revisions.set(hostId, revisionOf(hostId) + 1);
     blocked.add(hostId);
@@ -482,16 +495,4 @@ export function createMachineCoordinator(deps: Dependencies) {
       };
     },
   };
-}
-function better(
-  next: { state: string; snapshot: { observedAt: string } | null },
-  old: { state: string; snapshot: { observedAt: string } | null },
-) {
-  const rank = (value: typeof next) =>
-    value.state === "fresh" ? 2 : value.state === "stale" ? 1 : 0;
-  return (
-    rank(next) > rank(old) ||
-    (rank(next) === rank(old) &&
-      Date.parse(next.snapshot?.observedAt ?? "") > Date.parse(old.snapshot?.observedAt ?? ""))
-  );
-}
+};

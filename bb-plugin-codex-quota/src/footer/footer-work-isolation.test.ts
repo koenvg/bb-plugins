@@ -22,12 +22,12 @@ const mount = () => {
 
 // A task-turn boundary drains MutationObserver delivery and queued reconciliation.
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
-function workCounters(sidebar: HTMLElement) {
+const workCounters = function workCounters(sidebar: HTMLElement) {
   const discovery = vi.spyOn(document, "querySelectorAll");
   const reconciliation = vi.spyOn(sidebar, "querySelectorAll");
   const visibility = vi.spyOn(window, "getComputedStyle");
   return { discovery, reconciliation, visibility };
-}
+};
 
 describe("quota footer work isolation", () => {
   it("does no discovery, reconciliation or visibility reads for task headings, descriptions and activity", async () => {

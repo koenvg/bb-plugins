@@ -22,7 +22,7 @@ export const reviewFileSchema = z.object({
 });
 export type ReviewFile = z.infer<typeof reviewFileSchema>;
 
-export function parsePrFiles(pages: unknown): ReviewFile[] {
+export const parsePrFiles = function parsePrFiles(pages: unknown): ReviewFile[] {
   return restFilePagesSchema.parse(pages).flatMap((page) =>
     page.map((file) => ({
       patch: file.patch ?? null,
@@ -31,20 +31,23 @@ export function parsePrFiles(pages: unknown): ReviewFile[] {
       status: file.status,
     })),
   );
-}
+};
 
 const PARALLEL_PAGE_READS = 6;
 
-async function readPages<T>(numbers: number[], read: (page: number) => Promise<T>): Promise<T[]> {
+const readPages = async function readPages<T>(
+  numbers: number[],
+  read: (page: number) => Promise<T>,
+): Promise<T[]> {
   const batches = Array.from(
     { length: Math.ceil(numbers.length / PARALLEL_PAGE_READS) },
     (_, index) => numbers.slice(index * PARALLEL_PAGE_READS, (index + 1) * PARALLEL_PAGE_READS),
   );
   const pages = await Array.fromAsync(batches, (batch) => Promise.all(batch.map(read)));
   return pages.flat();
-}
+};
 
-export async function collectPrFiles(
+export const collectPrFiles = async function collectPrFiles(
   fetchPage: (page: number) => Promise<unknown>,
   fileCount: Promise<number | null> = Promise.resolve(null),
 ): Promise<ReviewFile[]> {
@@ -57,18 +60,18 @@ export async function collectPrFiles(
     const rest = Array.from({ length: Math.max(pageCount - 1, 0) }, (_, index) => index + 2);
     pages.push(...(await readPages(rest, readPage)));
   }
-  async function readRemainingPages(): Promise<void> {
+  const readRemainingPages = async function readRemainingPages(): Promise<void> {
     if (!isFull(pages.at(-1)!) || pages.length >= MAX_PR_FILE_PAGES) {
       return;
     }
     pages.push(await readPage(pages.length + 1));
     await readRemainingPages();
-  }
+  };
   await readRemainingPages();
   return parsePrFiles(pages);
-}
+};
 
-export function gitPatch(file: ReviewFile): string | null {
+export const gitPatch = function gitPatch(file: ReviewFile): string | null {
   if (file.patch === null) {
     return null;
   }
@@ -91,4 +94,4 @@ export function gitPatch(file: ReviewFile): string | null {
     file.status === "removed" ? "+++ /dev/null" : `+++ b/${file.path}`,
   );
   return `${headers.join("\n")}\n${file.patch}\n`;
-}
+};

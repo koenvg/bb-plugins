@@ -28,7 +28,7 @@ it("keeps management idle during chart navigation and opens only the explicitly 
   expect(f.historyReadiness.mock.lastCall?.[0]).toMatchObject({ hostId: "host_one" });
 });
 
-function fixture() {
+const fixture = function fixture() {
   const missing = {
     state: "not-configured",
     reason: "not-configured",
@@ -86,7 +86,7 @@ function fixture() {
       owner.lifecycle.unmount();
     },
   };
-}
+};
 
 it.each(["close", "unmount"])(
   "does not dispatch management reads if %s occurs before the queued request",

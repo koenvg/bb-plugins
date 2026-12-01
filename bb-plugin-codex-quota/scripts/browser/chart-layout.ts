@@ -16,7 +16,7 @@ export interface Layout {
     textContrast: { color: string; ratio: number }[];
   };
 }
-export function layout(page: Page): Promise<Layout> {
+export const layout = function layout(page: Page): Promise<Layout> {
   return page.evaluate(`(() => {
     const s = document.querySelector('.ts-chart');
     const y = [...document.querySelectorAll('[data-ts-key^="y-tick-label:"]')].map(e => e.textContent);
@@ -64,4 +64,4 @@ export function layout(page: Page): Promise<Layout> {
       axisSpacing, tooltipContained, tooltipTheme, chartWidth: s?.getBoundingClientRect().width, x, y,
       body: document.body.innerText};
   })()`);
-}
+};

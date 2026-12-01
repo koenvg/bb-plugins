@@ -66,16 +66,16 @@ export class ContextError extends Error {
     this.code = code;
   }
 }
-export function contextFailure(error: unknown): ContextFailure {
+export const contextFailure = function contextFailure(error: unknown): ContextFailure {
   return error instanceof ContextError
     ? { code: error.code, kind: "error", message: error.message }
     : { code: "read", kind: "error", message: "Could not load context. Retry." };
-}
-function mismatch(): never {
+};
+const mismatch: () => never = function mismatch(): never {
   throw new ContextError("stale", "Context does not match this diff. Refresh changes.");
-}
+};
 
-function validateContextFile(file: ChangedFile): void {
+const validateContextFile = function validateContextFile(file: ChangedFile): void {
   if (file.binary || file.loadMode === "too_large" || file.status === "type_changed") {
     throw new ContextError("unsupported", "Context is unavailable for this file.");
   }
@@ -90,9 +90,12 @@ function validateContextFile(file: ChangedFile): void {
   if (["renamed", "copied"].includes(file.status) !== (file.previousPath !== null)) {
     mismatch();
   }
-}
+};
 
-export function textRevisions(basis: ChangesBasis, file: ChangedFile): TextRevisionPair {
+export const textRevisions = function textRevisions(
+  basis: ChangesBasis,
+  file: ChangedFile,
+): TextRevisionPair {
   validateContextFile(file);
   const revision = (side: "before" | "after"): TextRevision => {
     const path = imagePath(file, side);
@@ -122,9 +125,13 @@ export function textRevisions(basis: ChangesBasis, file: ChangedFile): TextRevis
   };
   const old = revision("before");
   return { new: revision("after"), old };
-}
+};
 
-export function validateText(contents: string, sizeBytes: number): void {
+const splitLines = function splitLines(text: string): string[] {
+  return text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+};
+
+export const validateText = function validateText(contents: string, sizeBytes: number): void {
   const bytes = new TextEncoder().encode(contents);
   if (
     bytes.length > MAX_CONTEXT_BYTES ||
@@ -141,43 +148,9 @@ export function validateText(contents: string, sizeBytes: number): void {
   ) {
     throw new ContextError("unsupported", "Context is not valid UTF-8 text.");
   }
-}
-function splitLines(text: string): string[] {
-  return text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
-}
-
-export function validateContext(snapshot: Snapshot, input: unknown): { old: string; new: string } {
-  const parsed = textContextResultSchema.safeParse(input);
-  if (!parsed.success) {
-    throw new ContextError("unsupported", "Invalid context response. Refresh changes.");
-  }
-  if (parsed.data.kind === "error") {
-    throw new ContextError(parsed.data.code, parsed.data.message);
-  }
-  const revisions = textRevisions(snapshot.basis, snapshot.file);
-  const contents = (side: "old" | "new") => {
-    const value = parsed.data.kind === "ready" ? parsed.data[side] : mismatch();
-    const expected = revisions[side];
-    if (value.kind === "absent") {
-      if (expected.kind !== "absent") {
-        mismatch();
-      }
-      return "";
-    }
-    if (JSON.stringify(value.revision) !== JSON.stringify(expected)) {
-      mismatch();
-    }
-    validateText(value.contents, value.sizeBytes);
-    return value.contents;
-  };
-  const old = contents("old");
-  const pair = { new: contents("new"), old };
-  validatePatch(snapshot.file, snapshot.patch, pair.old, pair.new);
-  return pair;
-}
-
+};
 // Pierre accepts changes outside hunks. Exact application is the revision boundary.
-export function validatePatch(
+export const validatePatch = function validatePatch(
   file: ChangedFile,
   patch: string,
   oldText: string,
@@ -318,4 +291,37 @@ export function validatePatch(
   if (output.join("") !== newText) {
     mismatch();
   }
-}
+};
+
+export const validateContext = function validateContext(
+  snapshot: Snapshot,
+  input: unknown,
+): { old: string; new: string } {
+  const parsed = textContextResultSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new ContextError("unsupported", "Invalid context response. Refresh changes.");
+  }
+  if (parsed.data.kind === "error") {
+    throw new ContextError(parsed.data.code, parsed.data.message);
+  }
+  const revisions = textRevisions(snapshot.basis, snapshot.file);
+  const contents = (side: "old" | "new") => {
+    const value = parsed.data.kind === "ready" ? parsed.data[side] : mismatch();
+    const expected = revisions[side];
+    if (value.kind === "absent") {
+      if (expected.kind !== "absent") {
+        mismatch();
+      }
+      return "";
+    }
+    if (JSON.stringify(value.revision) !== JSON.stringify(expected)) {
+      mismatch();
+    }
+    validateText(value.contents, value.sizeBytes);
+    return value.contents;
+  };
+  const old = contents("old");
+  const pair = { new: contents("new"), old };
+  validatePatch(snapshot.file, snapshot.patch, pair.old, pair.new);
+  return pair;
+};

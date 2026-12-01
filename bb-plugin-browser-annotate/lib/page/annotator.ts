@@ -35,7 +35,7 @@ export const ANNOTATOR_GLOBAL = "__bbBrowserAnnotate";
 
 // Serialized with Function.prototype.toString and evaluated in the page, so it
 // must not reference anything outside its own body.
-export function installAnnotator(
+export const installAnnotator = function installAnnotator(
   win: Window & { __bbBrowserAnnotate?: AnnotatorApi },
   post: (message: unknown) => void,
   shadowMode: ShadowRootMode = "closed",
@@ -157,22 +157,22 @@ export function installAnnotator(
     return false;
   };
 
-  function elementAt(x: number, y: number): Element | null {
+  const elementAt = function elementAt(x: number, y: number): Element | null {
     host.style.display = "none";
     const found = doc.elementFromPoint(x, y);
     host.style.display = "block";
     return found && found !== host ? found : null;
-  }
+  };
 
-  function clearHover() {
+  const clearHover = function clearHover() {
     hovered = null;
     highlight?.remove();
     tag?.remove();
     highlight = null;
     tag = null;
-  }
+  };
 
-  function showHover(target: Element) {
+  const showHover = function showHover(target: Element) {
     hovered = target;
     const rect = target.getBoundingClientRect();
     highlight ??= root.appendChild(element("div", "highlight"));
@@ -181,9 +181,9 @@ export function installAnnotator(
     tag.textContent = `${target.tagName.toLowerCase()} ${Math.round(rect.width)}×${Math.round(rect.height)}`;
     tag.style.left = `${Math.max(0, rect.left)}px`;
     tag.style.top = `${rect.top >= 22 ? rect.top - 22 : rect.bottom + 4}px`;
-  }
+  };
 
-  function onPointerMove(event: PointerEvent) {
+  const onPointerMove = function onPointerMove(event: PointerEvent) {
     if (form) {
       return;
     }
@@ -208,17 +208,91 @@ export function installAnnotator(
     } else {
       clearHover();
     }
-  }
+  };
 
-  function onPointerDown(event: PointerEvent) {
+  const onPointerDown = function onPointerDown(event: PointerEvent) {
     event.preventDefault();
     if (form || event.button !== 0) {
       return;
     }
     pointerStart = { x: event.clientX, y: event.clientY };
-  }
+  };
 
-  function onPointerUp(event: PointerEvent) {
+  const openForm = function openForm(options: {
+    anchor: Box;
+    comment: string;
+    onSave: (comment: string) => "pending" | "done";
+    onDelete?: () => void;
+  }): Form {
+    form?.close();
+    const node = root.appendChild(element("div", "form"));
+    const textarea = node.appendChild(element("textarea", ""));
+    textarea.maxLength = MAX_COMMENT;
+    textarea.placeholder = "What should change here?";
+    textarea.value = options.comment;
+    const error = element("div", "error");
+    const row = node.appendChild(element("div", "row"));
+    const hint = row.appendChild(element("span", "hint"));
+    hint.textContent = "Enter to save";
+    const { onDelete } = options;
+    const remove = onDelete ? row.appendChild(element("button", "danger")) : null;
+    const cancel = row.appendChild(element("button", ""));
+    cancel.textContent = "Cancel";
+    const save = row.appendChild(element("button", "primary"));
+    save.textContent = "Save";
+
+    const handle: Form = {
+      close() {
+        node.remove();
+        if (form === handle) {
+          form = null;
+        }
+        if (pendingSave === handle) {
+          pendingSave = null;
+        }
+      },
+      dismiss: () => handle.close(),
+      showError(message) {
+        textarea.disabled = false;
+        save.disabled = false;
+        error.textContent = message;
+        node.appendChild(error);
+        textarea.focus();
+      },
+      submit() {
+        if (textarea.disabled || textarea.value.trim().length === 0) {
+          return;
+        }
+        error.remove();
+        if (options.onSave(textarea.value) === "pending") {
+          textarea.disabled = true;
+          save.disabled = true;
+        } else {
+          handle.close();
+        }
+      },
+    };
+    if (remove && onDelete) {
+      remove.textContent = "Delete";
+      remove.addEventListener("click", () => {
+        onDelete();
+        handle.close();
+      });
+    }
+    save.addEventListener("click", () => handle.submit());
+    cancel.addEventListener("click", () => handle.dismiss());
+
+    const { width, height } = viewport();
+    const below = options.anchor.y + options.anchor.height + 8;
+    const top = below + 150 <= height ? below : Math.max(8, options.anchor.y - 158);
+    node.style.left = `${Math.min(Math.max(8, options.anchor.x), Math.max(8, width - 308))}px`;
+    node.style.top = `${Math.min(top, Math.max(8, height - 158))}px`;
+    form = handle;
+    textarea.focus();
+    return handle;
+  };
+
+  const onPointerUp = function onPointerUp(event: PointerEvent) {
     event.preventDefault();
     if (!pointerStart || form) {
       return;
@@ -274,87 +348,9 @@ export function installAnnotator(
         return "pending";
       },
     });
-  }
+  };
 
-  function stop(event: Event) {
-    event.stopPropagation();
-  }
-
-  function openForm(options: {
-    anchor: Box;
-    comment: string;
-    onSave: (comment: string) => "pending" | "done";
-    onDelete?: () => void;
-  }): Form {
-    form?.close();
-    const node = root.appendChild(element("div", "form"));
-    const textarea = node.appendChild(element("textarea", ""));
-    textarea.maxLength = MAX_COMMENT;
-    textarea.placeholder = "What should change here?";
-    textarea.value = options.comment;
-    const error = element("div", "error");
-    const row = node.appendChild(element("div", "row"));
-    const hint = row.appendChild(element("span", "hint"));
-    hint.textContent = "Enter to save";
-    if (options.onDelete) {
-      const remove = row.appendChild(element("button", "danger"));
-      remove.textContent = "Delete";
-      const onDelete = options.onDelete;
-      remove.addEventListener("click", () => {
-        onDelete();
-        handle.close();
-      });
-    }
-    const cancel = row.appendChild(element("button", ""));
-    cancel.textContent = "Cancel";
-    const save = row.appendChild(element("button", "primary"));
-    save.textContent = "Save";
-
-    const handle: Form = {
-      close() {
-        node.remove();
-        if (form === handle) {
-          form = null;
-        }
-        if (pendingSave === handle) {
-          pendingSave = null;
-        }
-      },
-      dismiss: () => handle.close(),
-      showError(message) {
-        textarea.disabled = false;
-        save.disabled = false;
-        error.textContent = message;
-        node.appendChild(error);
-        textarea.focus();
-      },
-      submit() {
-        if (textarea.disabled || textarea.value.trim().length === 0) {
-          return;
-        }
-        error.remove();
-        if (options.onSave(textarea.value) === "pending") {
-          textarea.disabled = true;
-          save.disabled = true;
-        } else {
-          handle.close();
-        }
-      },
-    };
-    save.addEventListener("click", () => handle.submit());
-    cancel.addEventListener("click", () => handle.dismiss());
-
-    const { width, height } = viewport();
-    const below = options.anchor.y + options.anchor.height + 8;
-    const top = below + 150 <= height ? below : Math.max(8, options.anchor.y - 158);
-    node.style.left = `${Math.min(Math.max(8, options.anchor.x), Math.max(8, width - 308))}px`;
-    node.style.top = `${Math.min(top, Math.max(8, height - 158))}px`;
-    form = handle;
-    textarea.focus();
-    return handle;
-  }
-
-  function renderPins() {
+  const renderPins = function renderPins() {
     pinsLayer.replaceChildren();
     for (const pin of pins) {
       const box = toViewport(pin.rect, pin.isFixed);
@@ -379,9 +375,9 @@ export function installAnnotator(
         });
       });
     }
-  }
+  };
 
-  function onScroll() {
+  const onScroll = function onScroll() {
     if (frame) {
       return;
     }
@@ -389,12 +385,38 @@ export function installAnnotator(
       frame = 0;
       renderPins();
     });
-  }
+  };
 
   // Page key handlers would otherwise see typing in the form, retargeted to
   // the host, as page hotkeys. Stopping propagation here also skips listeners
   // inside the shadow root, so the form's own keys are handled here too.
-  function onKey(event: KeyboardEvent) {
+  const setMode = (on: boolean) => {
+    modeOn = on;
+    if (on && !layer) {
+      layer = root.insertBefore(element("div", "layer"), pinsLayer);
+      layer.addEventListener("pointermove", onPointerMove);
+      layer.addEventListener("pointerdown", onPointerDown);
+      layer.addEventListener("pointerup", onPointerUp);
+      layer.addEventListener("pointerleave", () => {
+        if (!pointerStart) {
+          clearHover();
+        }
+      });
+      layer.addEventListener("click", (event) => event.preventDefault());
+      layer.addEventListener("contextmenu", (event) => event.preventDefault());
+    } else if (!on && layer) {
+      layer.remove();
+      layer = null;
+      clearHover();
+      dragBox?.remove();
+      dragBox = null;
+      pointerStart = null;
+      if (form && form === pendingSave) {
+        form.close();
+      }
+    }
+  };
+  const onKey = function onKey(event: KeyboardEvent) {
     if (form && doc.activeElement === host) {
       event.stopImmediatePropagation();
       if (event.type !== "keydown" || event.isComposing) {
@@ -414,9 +436,9 @@ export function installAnnotator(
     }
     event.preventDefault();
     event.stopImmediatePropagation();
-    api.setMode(false);
+    setMode(false);
     post({ on: false, type: "mode" });
-  }
+  };
   const keyEvents = ["keydown", "keyup", "keypress"] as const;
 
   for (const type of [
@@ -432,7 +454,7 @@ export function installAnnotator(
     "focusin",
     "wheel",
   ]) {
-    host.addEventListener(type, stop);
+    host.addEventListener(type, (event) => event.stopPropagation());
   }
   win.addEventListener("scroll", onScroll, { capture: true, passive: true });
   win.addEventListener("resize", onScroll, { passive: true });
@@ -447,7 +469,9 @@ export function installAnnotator(
         win.requestAnimationFrame(() => win.requestAnimationFrame(() => resolve())),
       );
     },
-    ping() {},
+    ping() {
+      return undefined;
+    },
     saveFailed(message) {
       pendingSave?.showError(message);
       pendingSave = null;
@@ -455,32 +479,7 @@ export function installAnnotator(
     saved() {
       pendingSave?.close();
     },
-    setMode(on) {
-      modeOn = on;
-      if (on && !layer) {
-        layer = root.insertBefore(element("div", "layer"), pinsLayer);
-        layer.addEventListener("pointermove", onPointerMove);
-        layer.addEventListener("pointerdown", onPointerDown);
-        layer.addEventListener("pointerup", onPointerUp);
-        layer.addEventListener("pointerleave", () => {
-          if (!pointerStart) {
-            clearHover();
-          }
-        });
-        layer.addEventListener("click", (event) => event.preventDefault());
-        layer.addEventListener("contextmenu", (event) => event.preventDefault());
-      } else if (!on && layer) {
-        layer.remove();
-        layer = null;
-        clearHover();
-        dragBox?.remove();
-        dragBox = null;
-        pointerStart = null;
-        if (form && form === pendingSave) {
-          form.close();
-        }
-      }
-    },
+    setMode,
     setPins(next) {
       pins = next;
       renderPins();
@@ -514,4 +513,4 @@ export function installAnnotator(
   };
   win.__bbBrowserAnnotate = api;
   return api;
-}
+};

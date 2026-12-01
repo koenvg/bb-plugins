@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 // Matches BB's native SidebarMenuButton tooltip composition, not a mocked trigger.
-function nativeFooter(open: boolean) {
+const nativeFooter = function nativeFooter(open: boolean) {
   return (
     <Tooltip.Provider>
       <Tooltip.Root open={open}>
@@ -29,7 +29,7 @@ function nativeFooter(open: boolean) {
       </Tooltip.Root>
     </Tooltip.Provider>
   );
-}
+};
 
 it("keeps quota details described through native tooltip open/close and removes only its own reference on disposal", async () => {
   const { sidebar, item } = footerFixture();

@@ -4,7 +4,7 @@ import { calendarQuerySchema, calendarUnavailable } from "./calendar-contract.js
 import type { CalendarQuery, CalendarReport } from "./calendar-contract.js";
 import { readCalendarReport } from "./calendar-report.js";
 /** Read-only report path. Validates control but changes no collector assets/control, metadata discovery, imports or account calls. */
-export async function readHostCalendar(
+export const readHostCalendar = async function readHostCalendar(
   context: { signal: AbortSignal; dataDir: string; calendar: CalendarQuery },
   deps: { storage?: () => Promise<HistoryDatabaseFactory | null>; now?: () => number },
 ): Promise<CalendarReport> {
@@ -29,4 +29,4 @@ export async function readHostCalendar(
   } catch (error) {
     return calendarUnavailable(retainedHistoryReason(error, signal));
   }
-}
+};

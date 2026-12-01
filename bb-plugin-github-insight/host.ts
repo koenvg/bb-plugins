@@ -37,6 +37,110 @@ import { uploadImage } from "./github/upload-image";
 
 const execFileAsync = promisify(execFile);
 
+const spawnGh = async function spawnGh(
+  args: string[],
+  signal?: AbortSignal,
+  stdin?: string,
+): Promise<string> {
+  const run = execFileAsync("gh", args, {
+    maxBuffer: 64 * 1024 * 1024,
+    signal,
+  });
+  run.child.stdin?.end(stdin);
+  const { stdout } = await run;
+  return stdout;
+};
+
+const ghText = createGhApi({ fetch: globalThis.fetch, runGh: spawnGh });
+const stdoutOf = function stdoutOf(error: unknown): string {
+  return typeof error === "object" && error !== null && "stdout" in error
+    ? String(error.stdout)
+    : "";
+};
+
+const gh = async function gh(
+  args: string[],
+  signal: AbortSignal,
+  stdin?: string,
+): Promise<unknown> {
+  return JSON.parse(await ghText(args, signal, stdin)) as unknown;
+};
+
+// GitHub does not count `gh api rate_limit` against the rate limit.
+const readRateLimitReset = async function readRateLimitReset(
+  signal: AbortSignal,
+): Promise<number | null> {
+  try {
+    return parseGraphqlRateLimitReset(await gh(RATE_LIMIT_ARGS, signal));
+  } catch {
+    return null;
+  }
+};
+
+const ghFailureResult = async function ghFailureResult(
+  error: unknown,
+  signal: AbortSignal,
+): Promise<Extract<GhResult, { ok: false }>> {
+  const failure = classifyGhFailure(ghProcessError(error));
+  if (failure.kind !== "rate_limited") {
+    return { failure, ok: false };
+  }
+  return {
+    failure: { ...failure, resetAt: rateLimitResetOf(error) ?? (await readRateLimitReset(signal)) },
+    ok: false,
+  };
+};
+
+const runGhJson = async function runGhJson(
+  args: string[],
+  signal: AbortSignal,
+  stdin?: string,
+): Promise<GhResult> {
+  try {
+    return { data: await gh(args, signal, stdin), ok: true };
+  } catch (error) {
+    return ghFailureResult(error, signal);
+  }
+};
+
+// gh exits non-zero when GitHub returns data with errors, e.g. a tracked PR that no longer exists.
+const runGhJsonAllowingNotFound = async function runGhJsonAllowingNotFound(
+  args: string[],
+  signal: AbortSignal,
+): Promise<GhResult> {
+  try {
+    return { data: await gh(args, signal), ok: true };
+  } catch (error) {
+    const partial = readNotFoundPartial(stdoutOf(error));
+    return partial !== null ? { data: partial, ok: true } : ghFailureResult(error, signal);
+  }
+};
+
+const runGhJsonRetryingTimeout = async function runGhJsonRetryingTimeout(
+  args: string[],
+  signal: AbortSignal,
+): Promise<GhResult> {
+  const result = await runGhJsonAllowingNotFound(args, signal);
+  return !result.ok && isGithubTimeout(result.failure)
+    ? runGhJsonAllowingNotFound(args, signal)
+    : result;
+};
+
+const fetchReviewQueue = async function fetchReviewQueue(
+  batches: string[][],
+  signal: AbortSignal,
+): Promise<GhResult> {
+  const results = await Promise.all(batches.map((args) => runGhJsonRetryingTimeout(args, signal)));
+  const failures = results.filter((result) => !result.ok);
+  const failure = failures.find(({ failure }) => failure.kind !== "failed") ?? failures[0];
+  if (failure !== undefined) {
+    return failure;
+  }
+  return { data: results.filter((result) => result.ok).map(({ data }) => data), ok: true };
+};
+
+const RENDER_MARKDOWN_ARGS = ["api", "markdown", "--input", "-"];
+
 export default experimental_defineHostEntry({
   contract: hostContract,
   handlers: {
@@ -92,85 +196,3 @@ export default experimental_defineHostEntry({
       uploadImage(request, context.signal, { fetch: globalThis.fetch, gh: ghText }),
   },
 });
-
-const RENDER_MARKDOWN_ARGS = ["api", "markdown", "--input", "-"];
-
-async function spawnGh(args: string[], signal?: AbortSignal, stdin?: string): Promise<string> {
-  const run = execFileAsync("gh", args, {
-    maxBuffer: 64 * 1024 * 1024,
-    signal,
-  });
-  run.child.stdin?.end(stdin);
-  const { stdout } = await run;
-  return stdout;
-}
-
-const ghText = createGhApi({ fetch: globalThis.fetch, runGh: spawnGh });
-
-async function gh(args: string[], signal: AbortSignal, stdin?: string): Promise<unknown> {
-  return JSON.parse(await ghText(args, signal, stdin)) as unknown;
-}
-
-async function fetchReviewQueue(batches: string[][], signal: AbortSignal): Promise<GhResult> {
-  const results = await Promise.all(batches.map((args) => runGhJsonRetryingTimeout(args, signal)));
-  const failures = results.filter((result) => !result.ok);
-  const failure = failures.find(({ failure }) => failure.kind !== "failed") ?? failures[0];
-  if (failure !== undefined) {
-    return failure;
-  }
-  return { data: results.filter((result) => result.ok).map(({ data }) => data), ok: true };
-}
-
-async function runGhJsonRetryingTimeout(args: string[], signal: AbortSignal): Promise<GhResult> {
-  const result = await runGhJsonAllowingNotFound(args, signal);
-  return !result.ok && isGithubTimeout(result.failure)
-    ? runGhJsonAllowingNotFound(args, signal)
-    : result;
-}
-
-// gh exits non-zero when GitHub returns data with errors, e.g. a tracked PR that no longer exists.
-async function runGhJsonAllowingNotFound(args: string[], signal: AbortSignal): Promise<GhResult> {
-  try {
-    return { data: await gh(args, signal), ok: true };
-  } catch (error) {
-    const partial = readNotFoundPartial(stdoutOf(error));
-    return partial !== null ? { data: partial, ok: true } : ghFailureResult(error, signal);
-  }
-}
-
-async function runGhJson(args: string[], signal: AbortSignal, stdin?: string): Promise<GhResult> {
-  try {
-    return { data: await gh(args, signal, stdin), ok: true };
-  } catch (error) {
-    return ghFailureResult(error, signal);
-  }
-}
-
-async function ghFailureResult(
-  error: unknown,
-  signal: AbortSignal,
-): Promise<Extract<GhResult, { ok: false }>> {
-  const failure = classifyGhFailure(ghProcessError(error));
-  if (failure.kind !== "rate_limited") {
-    return { failure, ok: false };
-  }
-  return {
-    failure: { ...failure, resetAt: rateLimitResetOf(error) ?? (await readRateLimitReset(signal)) },
-    ok: false,
-  };
-}
-
-// GitHub does not count `gh api rate_limit` against the rate limit.
-async function readRateLimitReset(signal: AbortSignal): Promise<number | null> {
-  try {
-    return parseGraphqlRateLimitReset(await gh(RATE_LIMIT_ARGS, signal));
-  } catch {
-    return null;
-  }
-}
-
-function stdoutOf(error: unknown): string {
-  return typeof error === "object" && error !== null && "stdout" in error
-    ? String(error.stdout)
-    : "";
-}

@@ -8,28 +8,6 @@ import type { QuotaReason } from "../quota/quota-cache.js";
 // Static OAuth loaders are required in the self-contained host artifact.
 registerBunOAuthFlows();
 
-export type { AuthState };
-export { resolvePiAuth };
-let runtimePromise: ReturnType<typeof ModelRuntime.create> | undefined;
-function runtime() {
-  runtimePromise ??= ModelRuntime.create({
-    allowModelNetwork: false,
-    authPath: join(getAgentDir(), "auth.json"),
-    refreshOnCreate: false,
-  })
-    .then((model) => {
-      // The provider and registered static loader must come from the same Pi AI module instance.
-      // This overrides only this private runtime, not Pi's global provider configuration.
-      model.registerNativeProvider(openaiCodexProvider());
-      return model;
-    })
-    .catch((error: unknown) => {
-      runtimePromise = undefined;
-      throw error;
-    });
-  return runtimePromise;
-}
-
 type AuthState =
   | { status: "ok"; token: string; identity: string }
   | {
@@ -47,7 +25,29 @@ type AuthState =
       >;
     };
 
-async function resolvePiAuth(signal: AbortSignal): Promise<AuthState> {
+export type { AuthState };
+let runtimePromise: ReturnType<typeof ModelRuntime.create> | undefined;
+
+const runtime = function runtime() {
+  runtimePromise ??= ModelRuntime.create({
+    allowModelNetwork: false,
+    authPath: join(getAgentDir(), "auth.json"),
+    refreshOnCreate: false,
+  })
+    .then((model) => {
+      // The provider and registered static loader must come from the same Pi AI module instance.
+      // This overrides only this private runtime, not Pi's global provider configuration.
+      model.registerNativeProvider(openaiCodexProvider());
+      return model;
+    })
+    .catch((error: unknown) => {
+      runtimePromise = undefined;
+      throw error;
+    });
+  return runtimePromise;
+};
+
+const resolvePiAuth = async function resolvePiAuth(signal: AbortSignal): Promise<AuthState> {
   let model;
   try {
     model = await runtime();
@@ -93,4 +93,6 @@ async function resolvePiAuth(signal: AbortSignal): Promise<AuthState> {
   }
   // Never return this fingerprint in the host RPC or persist it on the BB server.
   return { identity: createHash("sha256").update(token).digest("hex"), status: "ok", token };
-}
+};
+
+export { resolvePiAuth };

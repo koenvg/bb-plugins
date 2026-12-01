@@ -2,7 +2,7 @@ export const RATE_LIMIT_FALLBACK_MS = 5 * 60_000;
 
 export type RateLimitPause = ReturnType<typeof createRateLimitPause>;
 
-export function createRateLimitPause() {
+export const createRateLimitPause = function createRateLimitPause() {
   let until = 0;
   return {
     isPaused: () => Date.now() < until,
@@ -11,4 +11,4 @@ export function createRateLimitPause() {
     },
     pausedUntil: () => until,
   };
-}
+};

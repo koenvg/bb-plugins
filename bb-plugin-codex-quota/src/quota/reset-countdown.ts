@@ -6,7 +6,7 @@ const unitText = (value: number, unit: string): string =>
   `${value} ${unit}${value === 1 ? "" : "s"}`;
 
 /** Uses elapsed time, not calendar days; reaching a reset never implies renewed quota. */
-export function resetCountdown(resetAt: string | null, now: number): string {
+export const resetCountdown = function resetCountdown(resetAt: string | null, now: number): string {
   const remaining = (resetAt === null ? NaN : Date.parse(resetAt)) - now;
   if (!Number.isFinite(remaining)) {
     return "Reset unknown";
@@ -32,4 +32,4 @@ export function resetCountdown(resetAt: string | null, now: number): string {
     .filter(([value]) => value > 0)
     .map(([value, unit]) => unitText(value, unit))
     .join(", ")} left`;
-}
+};

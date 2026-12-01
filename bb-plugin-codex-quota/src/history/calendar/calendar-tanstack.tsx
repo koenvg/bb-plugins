@@ -21,7 +21,7 @@ interface DrawingRow {
   uncertain: boolean;
 }
 
-function dailyInspection(
+const dailyInspection = function dailyInspection(
   rows: DailyRow[],
   models: ChartData["models"][number][],
   metric: TokenMetric,
@@ -75,7 +75,7 @@ function dailyInspection(
       return { nodes, points };
     },
   }));
-}
+};
 
 export const CalendarChart = ({
   data,

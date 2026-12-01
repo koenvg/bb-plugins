@@ -61,7 +61,9 @@ try {
   cancellation.signal.throwIfAborted();
   const css = await compile(await readFile(join(scripts, "preview.css"), "utf8"), {
     base: scripts,
-    onDependency() {},
+    onDependency() {
+      return undefined;
+    },
   });
   cancellation.signal.throwIfAborted();
   const scanner = new Scanner({

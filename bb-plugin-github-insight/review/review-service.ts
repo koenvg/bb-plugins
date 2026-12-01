@@ -117,20 +117,20 @@ interface ReviewServiceDeps {
 
 export type ReviewService = ReturnType<typeof createReviewService>;
 
-function prDataKey({ head, files, collected, imageBasis }: LoadedPr): string {
+const prDataKey = function prDataKey({ head, files, collected, imageBasis }: LoadedPr): string {
   const { threads, othersComments, complete } = collected;
   return JSON.stringify({ complete, files, head, imageBasis, othersComments, threads });
-}
+};
 
-function samePr(a: LoadedPr, b: LoadedPr): boolean {
+const samePr = function samePr(a: LoadedPr, b: LoadedPr): boolean {
   return prDataKey(a) === prDataKey(b);
-}
+};
 
-export function createReviewService(deps: ReviewServiceDeps) {
+export const createReviewService = function createReviewService(deps: ReviewServiceDeps) {
   const loadedPrs = createReadCache<LoadedPr>({ now: deps.now, sameData: samePr });
   const viewers = new Map<string, Set<string>>();
 
-  async function withPr<T>(
+  const withPr = async function withPr<T>(
     threadId: string,
     read: (target: PrTarget) => Promise<T>,
   ): Promise<PrLoad<T>> {
@@ -146,9 +146,9 @@ export function createReviewService(deps: ReviewServiceDeps) {
       }
       throw error;
     }
-  }
+  };
 
-  function hasPreviewFiles(files: readonly ReviewFile[]): boolean {
+  const hasPreviewFiles = function hasPreviewFiles(files: readonly ReviewFile[]): boolean {
     return files.some(
       (file) =>
         isRasterPath(file.path) ||
@@ -156,9 +156,12 @@ export function createReviewService(deps: ReviewServiceDeps) {
         isVideoPath(file.path) ||
         isVideoPath(file.previousPath ?? ""),
     );
-  }
+  };
 
-  async function readImageBasis(target: PrTarget, refs: PrImageRefs): Promise<PrImageBasis | null> {
+  const readImageBasis = async function readImageBasis(
+    target: PrTarget,
+    refs: PrImageRefs,
+  ): Promise<PrImageBasis | null> {
     try {
       const compared = await deps.fetchImageMergeBase?.(target, refs);
       const { merge_base_commit } = z
@@ -168,9 +171,9 @@ export function createReviewService(deps: ReviewServiceDeps) {
     } catch {
       return null;
     }
-  }
+  };
 
-  async function readHeadAndFiles(target: PrTarget) {
+  const readHeadAndFiles = async function readHeadAndFiles(target: PrTarget) {
     const readFiles = (fileCount?: Promise<number | null>) =>
       collectPrFiles((page) => deps.fetchPrFilesPage(target, page), fileCount);
     const headRead = deps.fetchPrHead(target);
@@ -184,7 +187,7 @@ export function createReviewService(deps: ReviewServiceDeps) {
     }
     // Previews need files read strictly between two equal head reads, so they show the head's revisions.
     files = await readFiles();
-    async function verifyImageBasis(
+    const verifyImageBasis = async function verifyImageBasis(
       currentRefs: NonNullable<ReturnType<typeof parseImageRefs>>,
       canRetry: boolean,
     ): Promise<PrImageBasis | null> {
@@ -202,29 +205,39 @@ export function createReviewService(deps: ReviewServiceDeps) {
       rawHead = nextRaw;
       files = await readFiles();
       return verifyImageBasis(nextRefs, false);
-    }
+    };
     const imageBasis = await verifyImageBasis(refs, true);
     return { files, head: parsePrHead(rawHead), imageBasis };
-  }
+  };
 
-  async function readPr(target: PrTarget): Promise<LoadedPr> {
+  const readPr = async function readPr(target: PrTarget): Promise<LoadedPr> {
     const [{ head, files, imageBasis }, collected] = await Promise.all([
       readHeadAndFiles(target),
       collectReviewThreads((after) => deps.fetchReviewThreadsPage(target, after)),
     ]);
     return { collected, files, head, hostId: target.hostId, imageBasis };
-  }
+  };
 
-  async function fetchPr(target: PrTarget): Promise<LoadedPr> {
+  const fetchPr = async function fetchPr(target: PrTarget): Promise<LoadedPr> {
     return (await loadedPrs.fetch(prKey(target.ref), () => readPr(target))).value;
-  }
+  };
 
-  async function loadedPr(target: PrTarget): Promise<LoadedPr> {
+  const loadedPr = async function loadedPr(target: PrTarget): Promise<LoadedPr> {
     const key = prKey(target.ref);
     return loadedPrs.peek(key) ?? (await loadedPrs.shared(key, () => readPr(target))).value;
-  }
+  };
 
-  function revalidate(target: PrTarget, threadId: string): void {
+  const viewersOf = function viewersOf(key: string): Set<string> {
+    const known = viewers.get(key);
+    if (known !== undefined) {
+      return known;
+    }
+    const created = new Set<string>();
+    viewers.set(key, created);
+    return created;
+  };
+
+  const revalidate = function revalidate(target: PrTarget, threadId: string): void {
     const key = prKey(target.ref);
     viewersOf(key).add(threadId);
     if (loadedPrs.isFresh(key)) {
@@ -241,35 +254,28 @@ export function createReviewService(deps: ReviewServiceDeps) {
         await deps.drafts.liveDrafts(target.ref, value.collected);
       })
       .catch(() => {});
-  }
+  };
 
-  function viewersOf(key: string): Set<string> {
-    const known = viewers.get(key);
-    if (known !== undefined) {
-      return known;
-    }
-    const created = new Set<string>();
-    viewers.set(key, created);
-    return created;
-  }
-
-  async function prefetch(threadId: string): Promise<void> {
+  const prefetch = async function prefetch(threadId: string): Promise<void> {
     const resolution = await deps.resolvePr(threadId);
     if (resolution.kind === "pr") {
       revalidate(resolution.target, threadId);
     }
-  }
+  };
 
-  async function readDrafts(pr: PullRequestRef, replyDrafts: Promise<Drafts>) {
+  const readDrafts = async function readDrafts(pr: PullRequestRef, replyDrafts: Promise<Drafts>) {
     const [drafts, commentDrafts, summaryDraft] = await Promise.all([
       replyDrafts,
       deps.drafts.comments(pr),
       deps.drafts.summary(pr),
     ]);
     return { commentDrafts, drafts, summaryDraft };
-  }
+  };
 
-  function signedThreads({ threads, bodyHtml }: CollectedReviewThreads): ReviewThread[] {
+  const signedThreads = function signedThreads({
+    threads,
+    bodyHtml,
+  }: CollectedReviewThreads): ReviewThread[] {
     return threads.map((thread) => ({
       ...thread,
       comments: thread.comments.map((comment) => ({
@@ -277,9 +283,9 @@ export function createReviewService(deps: ReviewServiceDeps) {
         body: deps.signMedia(comment.body, bodyHtml.get(comment.id) ?? ""),
       })),
     }));
-  }
+  };
 
-  async function draftMedia(
+  const draftMedia = async function draftMedia(
     target: PrTarget,
     commentDrafts: readonly ListedCommentDraft[],
   ): Promise<DisplayedDrafts["draftMedia"]> {
@@ -301,13 +307,41 @@ export function createReviewService(deps: ReviewServiceDeps) {
     } catch {
       return {};
     }
-  }
+  };
 
-  function load(threadId: string): Promise<ReviewLoad> {
+  const reviewOf = async function reviewOf(
+    target: PrTarget,
+    { head, files, collected, imageBasis }: LoadedPr,
+    threadsOf: (collected: CollectedReviewThreads) => ReviewThread[],
+    replyDrafts: (pr: PullRequestRef, collected: CollectedReviewThreads) => Promise<Drafts>,
+  ): Promise<{ allThreadsRead: boolean; review: PrReview }> {
+    const [drafts, viewedMarks, { markedAt, seen }] = await Promise.all([
+      readDrafts(target.ref, replyDrafts(target.ref, collected)),
+      deps.viewed.get(target.ref),
+      deps.newCommentBasis(target.ref),
+    ]);
+    const threads = placeThreads(files, threadsOf(collected));
+    const newIds = newCommentIds(collected.othersComments, markedAt, seen);
+    return {
+      allThreadsRead: collected.complete,
+      review: { files, head, imageBasis, newCommentIds: newIds, threads, viewedMarks, ...drafts },
+    };
+  };
+
+  const loadReview = function loadReview(
+    threadId: string,
+    threadsOf: (collected: CollectedReviewThreads) => ReviewThread[],
+  ): Promise<ReviewLoad> {
+    return withPr(threadId, async (target) =>
+      reviewOf(target, await fetchPr(target), threadsOf, deps.drafts.liveDrafts),
+    );
+  };
+
+  const load = function load(threadId: string): Promise<ReviewLoad> {
     return loadReview(threadId, ({ threads }) => threads);
-  }
+  };
 
-  async function loadForDisplay(
+  const loadForDisplay = async function loadForDisplay(
     threadId: string,
     { fresh = false }: { fresh?: boolean } = {},
   ): Promise<DisplayedReviewLoad> {
@@ -325,45 +359,17 @@ export function createReviewService(deps: ReviewServiceDeps) {
     }
     const media = await draftMedia(load.target, load.review.commentDrafts);
     return { ...load, review: { ...load.review, draftMedia: media } };
-  }
+  };
 
-  function loadReview(
-    threadId: string,
-    threadsOf: (collected: CollectedReviewThreads) => ReviewThread[],
-  ): Promise<ReviewLoad> {
-    return withPr(threadId, async (target) =>
-      reviewOf(target, await fetchPr(target), threadsOf, deps.drafts.liveDrafts),
-    );
-  }
-
-  async function reviewOf(
-    target: PrTarget,
-    { head, files, collected, imageBasis }: LoadedPr,
-    threadsOf: (collected: CollectedReviewThreads) => ReviewThread[],
-    replyDrafts: (pr: PullRequestRef, collected: CollectedReviewThreads) => Promise<Drafts>,
-  ): Promise<{ allThreadsRead: boolean; review: PrReview }> {
-    const [drafts, viewedMarks, { markedAt, seen }] = await Promise.all([
-      readDrafts(target.ref, replyDrafts(target.ref, collected)),
-      deps.viewed.get(target.ref),
-      deps.newCommentBasis(target.ref),
-    ]);
-    const threads = placeThreads(files, threadsOf(collected));
-    const newIds = newCommentIds(collected.othersComments, markedAt, seen);
-    return {
-      allThreadsRead: collected.complete,
-      review: { files, head, imageBasis, newCommentIds: newIds, threads, viewedMarks, ...drafts },
-    };
-  }
-
-  function loadDrafts(threadId: string): Promise<DraftsLoad> {
+  const loadDrafts = function loadDrafts(threadId: string): Promise<DraftsLoad> {
     return withPr(threadId, async (target) => {
       const { collected } = await loadedPr(target);
       const drafts = await readDrafts(target.ref, deps.drafts.knownDrafts(target.ref, collected));
       return { drafts: { ...drafts, draftMedia: await draftMedia(target, drafts.commentDrafts) } };
     });
-  }
+  };
 
-  function loadBasis(threadId: string): Promise<BasisLoad> {
+  const loadBasis = function loadBasis(threadId: string): Promise<BasisLoad> {
     return withPr(threadId, async (target) => {
       const [{ head, files }, commentDrafts] = await Promise.all([
         loadedPr(target),
@@ -371,9 +377,9 @@ export function createReviewService(deps: ReviewServiceDeps) {
       ]);
       return { basis: { commentDrafts, files, head } };
     });
-  }
+  };
 
-  async function saveDraft(
+  const saveDraft = async function saveDraft(
     threadId: string,
     pr: PullRequestRef,
     reviewThreadId: string,
@@ -381,9 +387,9 @@ export function createReviewService(deps: ReviewServiceDeps) {
   ) {
     await deps.drafts.save(pr, reviewThreadId, draft);
     deps.publishDrafts({ threadId });
-  }
+  };
 
-  async function createCommentDraft(
+  const createCommentDraft = async function createCommentDraft(
     threadId: string,
     pr: PullRequestRef,
     basis: ReviewBasis,
@@ -411,13 +417,13 @@ export function createReviewService(deps: ReviewServiceDeps) {
     });
     deps.publishDrafts({ threadId });
     return { draftId, kind: "created" };
-  }
+  };
 
-  function loadTarget(threadId: string): Promise<TargetLoad> {
+  const loadTarget = function loadTarget(threadId: string): Promise<TargetLoad> {
     return withPr(threadId, () => Promise.try(() => ({})));
-  }
+  };
 
-  async function editCommentDraft(
+  const editCommentDraft = async function editCommentDraft(
     threadId: string,
     pr: PullRequestRef,
     draftId: string,
@@ -428,13 +434,16 @@ export function createReviewService(deps: ReviewServiceDeps) {
       deps.publishDrafts({ threadId });
     }
     return edited;
-  }
+  };
 
-  function commentDraft(pr: PullRequestRef, draftId: string): Promise<CommentDraft | null> {
+  const commentDraft = function commentDraft(
+    pr: PullRequestRef,
+    draftId: string,
+  ): Promise<CommentDraft | null> {
     return deps.drafts.comment(pr, draftId);
-  }
+  };
 
-  async function deleteCommentDraft(
+  const deleteCommentDraft = async function deleteCommentDraft(
     threadId: string,
     pr: PullRequestRef,
     draftId: string,
@@ -445,14 +454,18 @@ export function createReviewService(deps: ReviewServiceDeps) {
     await deps.drafts.deleteComment(pr, draftId);
     deps.publishDrafts({ threadId });
     return true;
-  }
+  };
 
-  async function saveSummaryDraft(threadId: string, pr: PullRequestRef, draft: SummaryDraft) {
+  const saveSummaryDraft = async function saveSummaryDraft(
+    threadId: string,
+    pr: PullRequestRef,
+    draft: SummaryDraft,
+  ) {
     await deps.drafts.saveSummary(pr, draft);
     deps.publishDrafts({ threadId });
-  }
+  };
 
-  async function withPrRef(
+  const withPrRef = async function withPrRef(
     threadId: string,
     write: (pr: PullRequestRef) => Promise<ActionResult>,
   ): Promise<ActionResult> {
@@ -464,24 +477,28 @@ export function createReviewService(deps: ReviewServiceDeps) {
       return { kind: "error", message: "No pull request for this thread" };
     }
     return write(resolution.target.ref);
-  }
+  };
 
-  function updateViewed({ threadId, set, remove }: UpdateViewedRequest): Promise<ActionResult> {
+  const updateViewed = function updateViewed({
+    threadId,
+    set,
+    remove,
+  }: UpdateViewedRequest): Promise<ActionResult> {
     return Promise.try(() => {
       return withPrRef(threadId, (pr) => deps.viewed.update(pr, set, remove));
     });
-  }
+  };
 
-  function markCommentsSeen({
+  const markCommentsSeen = function markCommentsSeen({
     threadId,
     commentIds,
   }: MarkCommentsSeenRequest): Promise<ActionResult> {
     return Promise.try(() => {
       return withPrRef(threadId, (pr) => deps.markCommentsSeen(pr, commentIds));
     });
-  }
+  };
 
-  async function sendToAgent(
+  const sendToAgent = async function sendToAgent(
     threadId: string,
     reviewThreadIds: readonly string[],
   ): Promise<SendToAgentResult> {
@@ -501,7 +518,7 @@ export function createReviewService(deps: ReviewServiceDeps) {
     }
     const delivery = await deps.sendMessage(threadId, buildAgentPrompt(threads));
     return { delivery, kind: "sent", threadCount: threads.length };
-  }
+  };
 
   function getPrContent(
     kind: "image",
@@ -588,4 +605,4 @@ export function createReviewService(deps: ReviewServiceDeps) {
     sendToAgent,
     updateViewed,
   };
-}
+};

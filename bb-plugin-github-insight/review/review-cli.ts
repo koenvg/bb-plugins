@@ -64,18 +64,21 @@ const draftIdPositional = {
 } as const;
 
 // The SDK renders help in key order. Keep help and JSON stdout stable independently of source order.
-function withKeyOrder<const T extends object>(value: T, keys: readonly (keyof T & string)[]): T {
+const withKeyOrder = function withKeyOrder<const T extends object>(
+  value: T,
+  keys: readonly (keyof T & string)[],
+): T {
   return { ...Object.fromEntries(keys.map((key) => [key, value[key]])), ...value };
-}
+};
 
-function formatQueueListJson(list: QueueList): string {
+const formatQueueListJson = function formatQueueListJson(list: QueueList): string {
   const prs = list.prs.map((pr) =>
     withKeyOrder(pr, ["key", "title", "url", "author", "section", "marks", "labels", "thread"]),
   );
   return `${JSON.stringify(withKeyOrder({ ...list, prs }, ["loadedAt", "truncated", "error", "prs"]), null, 2)}\n`;
-}
+};
 
-function formatReviewListJson(
+const formatReviewListJson = function formatReviewListJson(
   entries: readonly ReviewListEntry[],
   drafts: readonly ReviewCommentEntry[],
   summary: string | null,
@@ -107,39 +110,55 @@ function formatReviewListJson(
     ]),
   );
   return `${JSON.stringify(withKeyOrder({ comments, summary, threads }, ["threads", "comments", "summary"]), null, 2)}\n`;
-}
+};
 
-export function createReviewCli(deps: ReviewCliDeps) {
-  function threadIdOf(ctx: PluginCliContext): string {
-    if (ctx.threadId === undefined) {
-      throw new PluginCliError("Not running in a bb thread", {
-        hint: "Run this command from an agent in a bb thread.",
-      });
-    }
-    return ctx.threadId;
+const loaded = function loaded<T>(load: PrLoad<T>, threadId: string) {
+  if (load.kind === "no_pr") {
+    throw new PluginCliError("No pull request for this thread");
   }
-
-  function loaded<T>(load: PrLoad<T>, threadId: string) {
-    if (load.kind === "no_pr") {
-      throw new PluginCliError("No pull request for this thread");
-    }
-    if (load.kind === "error") {
-      throw new PluginCliError(load.message);
-    }
-    return { ...load, threadId };
+  if (load.kind === "error") {
+    throw new PluginCliError(load.message);
   }
+  return { ...load, threadId };
+};
 
-  async function loadReview(ctx: PluginCliContext) {
+const threadIdOf = function threadIdOf(ctx: PluginCliContext): string {
+  if (ctx.threadId === undefined) {
+    throw new PluginCliError("Not running in a bb thread", {
+      hint: "Run this command from an agent in a bb thread.",
+    });
+  }
+  return ctx.threadId;
+};
+
+const findThread = function findThread(
+  placement: ThreadPlacement,
+  id: string,
+): ReviewThread | undefined {
+  return (
+    placement.placed.find(({ thread }) => thread.id === id)?.thread ??
+    placement.outdated.find((thread) => thread.id === id)
+  );
+};
+
+const unknownCommentDraft = function unknownCommentDraft(draftId: string) {
+  return new PluginCliError(`Unknown comment draft: ${draftId}`, {
+    hint: "Run `bb github-insight review list` for the draft ids.",
+  });
+};
+
+export const createReviewCli = function createReviewCli(deps: ReviewCliDeps) {
+  const loadReview = async function loadReview(ctx: PluginCliContext) {
     const threadId = threadIdOf(ctx);
     return loaded(await deps.review.load(threadId), threadId);
-  }
+  };
 
-  async function loadTarget(ctx: PluginCliContext) {
+  const loadTarget = async function loadTarget(ctx: PluginCliContext) {
     const threadId = threadIdOf(ctx);
     return loaded(await deps.review.loadTarget(threadId), threadId);
-  }
+  };
 
-  async function readBody(
+  const readBody = async function readBody(
     hostId: string,
     options: { body?: string; "body-file"?: string },
     ctx: PluginCliContext,
@@ -153,9 +172,9 @@ export function createReviewCli(deps: ReviewCliDeps) {
       throw new PluginCliError(result.message);
     }
     return result.text;
-  }
+  };
 
-  async function uploadAttachments(
+  const uploadAttachments = async function uploadAttachments(
     target: PrTarget,
     specs: readonly string[],
     ctx: PluginCliContext,
@@ -178,9 +197,9 @@ export function createReviewCli(deps: ReviewCliDeps) {
       attachments.push({ alt, url: result.url });
     });
     return attachments;
-  }
+  };
 
-  async function storedQueueList(): Promise<QueueList> {
+  const storedQueueList = async function storedQueueList(): Promise<QueueList> {
     const load = queueListOf(await deps.readReviewQueue());
     if (load.kind === "loading") {
       throw new PluginCliError("The review queue has not loaded yet", {
@@ -191,7 +210,7 @@ export function createReviewCli(deps: ReviewCliDeps) {
       throw new PluginCliError(load.message);
     }
     return load.list;
-  }
+  };
 
   return defineCli({
     commands: withKeyOrder(
@@ -410,17 +429,4 @@ export function createReviewCli(deps: ReviewCliDeps) {
     name: "github-insight",
     summary: "Review threads of this thread's pull request, and the review queue",
   });
-}
-
-function unknownCommentDraft(draftId: string) {
-  return new PluginCliError(`Unknown comment draft: ${draftId}`, {
-    hint: "Run `bb github-insight review list` for the draft ids.",
-  });
-}
-
-function findThread(placement: ThreadPlacement, id: string): ReviewThread | undefined {
-  return (
-    placement.placed.find(({ thread }) => thread.id === id)?.thread ??
-    placement.outdated.find((thread) => thread.id === id)
-  );
-}
+};

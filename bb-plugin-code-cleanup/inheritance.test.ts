@@ -18,15 +18,17 @@ const projects = ["enabled", "disabled", "prompt_only", "absent", "new_prompt"].
   kind: "standard",
   name: id,
 }));
-function fixture() {
+const fixture = function fixture() {
   const host = createFakePluginHost({
     pluginId: "code-cleanup",
     sdk: { projects: { list: async () => projects as never } },
   });
   hosts.push(host.harness);
   return host;
-}
+};
 const exact = `  Legacy prompt\r\n\n\`$(literal)\` \${text}\n `;
+
+const context = (id: string) => makePluginAgentConfigurationContext({ project: { id } });
 
 describe("enablement inheritance through the official host", () => {
   it("declares an initially disabled host field and signals only confirmed effective changes", async () => {
@@ -199,7 +201,6 @@ describe("enablement inheritance through the official host", () => {
   it("updates fresh sessions without reload, preserves explicit choices and excludes other contexts", async () => {
     let host = fixture();
     await plugin(host.bb);
-    const context = (id: string) => makePluginAgentConfigurationContext({ project: { id } });
     const initial = await host.harness.behavior.resolveAgentConfiguration(context("absent"));
     await host.harness.behavior.runCli(["enable", "--project", "enabled"]);
     await host.harness.behavior.runCli(["disable", "--project", "disabled"]);

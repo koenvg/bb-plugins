@@ -1,4 +1,4 @@
-export function createHiddenPins() {
+export const createHiddenPins = function createHiddenPins() {
   const hidden = new Set<string>();
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((listener) => listener());
@@ -26,6 +26,6 @@ export function createHiddenPins() {
       };
     },
   };
-}
+};
 
 export type HiddenPins = ReturnType<typeof createHiddenPins>;

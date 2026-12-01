@@ -9,7 +9,7 @@ export interface RootProof {
   identity: string;
 }
 export const identity = (s: { dev: number; ino: number }) => `${s.dev}:${s.ino}`;
-export async function proveRoot(configured: string): Promise<RootProof> {
+export const proveRoot = async function proveRoot(configured: string): Promise<RootProof> {
   const resolved = await realpath(configured);
   const stat = await lstat(resolved);
   if (!stat.isDirectory() || resolved === "/") {
@@ -20,13 +20,13 @@ export async function proveRoot(configured: string): Promise<RootProof> {
     resolved,
     identity: identity(stat),
   };
-}
-export async function revalidateRoot(root: RootProof) {
+};
+export const revalidateRoot = async function revalidateRoot(root: RootProof) {
   const actual = await proveRoot(root.configured);
   if (actual.resolved !== root.resolved || actual.identity !== root.identity) {
     throw new Error("Import root changed");
   }
-}
+};
 export interface SourceStamp {
   identity: string;
   size: number;
@@ -43,11 +43,11 @@ export const sourceStamp = (s: {
   size: s.size,
   stamp: `${s.mtimeMs}:${s.ctimeMs}`,
 });
-export function sameStamp(a: SourceStamp, b: SourceStamp) {
+export const sameStamp = function sameStamp(a: SourceStamp, b: SourceStamp) {
   return a.identity === b.identity && a.size === b.size && a.stamp === b.stamp;
-}
+};
 /** No bytes until both owning-root proof and opened-file/path identities agree. Flat configured roots only. */
-export async function confinedFile(
+export const confinedFile = async function confinedFile(
   root: RootProof,
   name: string,
   saved?: SourceStamp,
@@ -91,8 +91,8 @@ export async function confinedFile(
     await file.close();
     throw error;
   }
-}
-export async function revalidateFile(
+};
+export const revalidateFile = async function revalidateFile(
   file: FileHandle,
   root: RootProof,
   name: string,
@@ -109,4 +109,4 @@ export async function revalidateFile(
   ) {
     throw new Error("Import source changed");
   }
-}
+};

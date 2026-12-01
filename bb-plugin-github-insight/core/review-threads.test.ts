@@ -3,7 +3,7 @@ import recordedThreads from "../test/fixtures/pr-25259-review-threads.json";
 import { collectReviewThreads, MAX_THREAD_PAGES, parseReviewThreads } from "./review-threads";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
-function threadsPage(
+const threadsPage = function threadsPage(
   nodes: unknown[],
   pageInfo: { hasNextPage: boolean; endCursor: string | null } = {
     endCursor: null,
@@ -11,9 +11,9 @@ function threadsPage(
   },
 ) {
   return { data: { repository: { pullRequest: { reviewThreads: { nodes, pageInfo } } } } };
-}
+};
 
-function threadNode(id: string) {
+const threadNode = function threadNode(id: string) {
   return {
     comments: { nodes: [], totalCount: 0 },
     diffSide: "RIGHT",
@@ -24,13 +24,13 @@ function threadNode(id: string) {
     originalLine: 1,
     path: "src/a.ts",
   };
-}
+};
 
-function byId(id: string) {
+const byId = function byId(id: string) {
   return requireFixtureValue(
     parseReviewThreads([recordedThreads]).find((thread) => thread.id === id),
   );
-}
+};
 
 describe("parseReviewThreads", () => {
   it("reads an open thread with its line and side", () => {
@@ -97,6 +97,17 @@ describe("parseReviewThreads", () => {
   });
 });
 
+const comment = (id: string, author: unknown, publishedAt: string | null) => ({
+  author,
+  body: "hi",
+  bodyHTML: "<p>hi</p>",
+  createdAt: "2026-10-01T09:00:00Z",
+  diffHunk: "@@ -1 +1 @@",
+  id,
+  publishedAt,
+  url: `https://github.com/o/r/pull/1#discussion_${id}`,
+});
+
 describe("collectReviewThreads", () => {
   it("follows the cursor and joins all pages", async () => {
     const asked: (string | null)[] = [];
@@ -129,16 +140,6 @@ describe("collectReviewThreads", () => {
 
   it("lists the comments of other people with their publish time", async () => {
     const node = threadNode("t1");
-    const comment = (id: string, author: unknown, publishedAt: string | null) => ({
-      author,
-      body: "hi",
-      bodyHTML: "<p>hi</p>",
-      createdAt: "2026-10-01T09:00:00Z",
-      diffHunk: "@@ -1 +1 @@",
-      id,
-      publishedAt,
-      url: `https://github.com/o/r/pull/1#discussion_${id}`,
-    });
     node.comments.nodes = [
       comment("c1", { __typename: "User", login: "alice" }, "2026-10-01T11:00:00Z"),
       comment("c2", { __typename: "User", login: "me" }, null),

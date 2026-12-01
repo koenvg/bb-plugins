@@ -36,7 +36,7 @@ const cached: CachedPr = { insight, kind: "cached", pullRequestId: "PR_7", targe
 
 type Deps = Parameters<typeof createPrWrites>[0];
 
-function writesWith(overrides: Partial<Deps> = {}) {
+const writesWith = function writesWith(overrides: Partial<Deps> = {}) {
   const merges: unknown[][] = [];
   const enqueues: unknown[][] = [];
   const updates: unknown[][] = [];
@@ -78,7 +78,7 @@ function writesWith(overrides: Partial<Deps> = {}) {
     ...overrides,
   });
   return { autoMerges, enqueues, merges, refreshed, updates, warnings, writes };
-}
+};
 
 const request = { action: "merge", expectedHeadOid: HEAD, threadId: "thr_1" } as const;
 

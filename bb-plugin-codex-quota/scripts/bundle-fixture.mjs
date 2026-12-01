@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-export function createBundleFixture(prefix) {
+export const createBundleFixture = function createBundleFixture(prefix) {
   const root = mkdtempSync(join(tmpdir(), prefix));
   // Pi registerNativeProvider starts an unawaited local refresh. Host disposal
   // does not drain its auth/models-store writes. Let Node drain the owned check
@@ -19,4 +19,4 @@ export function createBundleFixture(prefix) {
     }
   });
   return root;
-}
+};

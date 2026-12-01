@@ -5,7 +5,7 @@ const ERROR_TITLE = '[data-testid="app-toast-title"]';
 const EDITOR =
   "[data-promptbox-input-region] [contenteditable], [data-promptbox-input-region] textarea";
 
-function visible(element: HTMLElement): boolean {
+const visible = function visible(element: HTMLElement): boolean {
   if (!element.isConnected || element.closest('[hidden], [inert], [aria-hidden="true"]')) {
     return false;
   }
@@ -13,43 +13,13 @@ function visible(element: HTMLElement): boolean {
   return (
     style.display !== "none" && style.visibility !== "hidden" && element.getClientRects().length > 0
   );
-}
-function modalOpen(): boolean {
+};
+const modalOpen = function modalOpen(): boolean {
   return Array.from(
     document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"], dialog[open]'),
   ).some(visible);
-}
-function focusedForm(): HTMLFormElement | null {
-  if (modalOpen()) {
-    return null;
-  }
-  const target = document.activeElement;
-  const form = target?.closest<HTMLFormElement>(FORM);
-  if (!form || !visible(form)) {
-    return null;
-  }
-  if (target === form.querySelector(EDITOR)) {
-    return form;
-  }
-  if (target === button(form, "Start voice input")) {
-    return form;
-  }
-  const controls = voiceButtons(form);
-  return target === controls.cancel || target === controls.confirm || target === controls.indicator
-    ? form
-    : null;
-}
-function editable(form: HTMLFormElement): HTMLElement | null {
-  const editor = form.querySelector<HTMLElement>(EDITOR);
-  if (!editor || !visible(editor) || editor.getAttribute("aria-readonly") === "true") {
-    return null;
-  }
-  if (editor instanceof HTMLTextAreaElement) {
-    return editor.disabled || editor.readOnly ? null : editor;
-  }
-  return editor.getAttribute("contenteditable") === "true" ? editor : null;
-}
-function button(root: HTMLElement, label: string): HTMLButtonElement | null {
+};
+const button = function button(root: HTMLElement, label: string): HTMLButtonElement | null {
   const matches = Array.from(root.querySelectorAll<HTMLButtonElement>("button")).filter(
     (button) => button.getAttribute("aria-label") === label,
   );
@@ -61,8 +31,9 @@ function button(root: HTMLElement, label: string): HTMLButtonElement | null {
     visible(candidate)
     ? candidate
     : null;
-}
-function voiceButtons(form: HTMLFormElement) {
+};
+
+const voiceButtons = function voiceButtons(form: HTMLFormElement) {
   const empty = { cancel: null, confirm: null, indicator: null };
   const roots = form.querySelectorAll<HTMLElement>(CONTROLS);
   const root = roots.length === 1 ? roots[0] : null;
@@ -105,14 +76,45 @@ function voiceButtons(form: HTMLFormElement) {
     return { cancel, confirm: null, indicator: confirm };
   }
   return empty;
-}
-function voiceErrors(): Set<HTMLElement> {
+};
+
+const focusedForm = function focusedForm(): HTMLFormElement | null {
+  if (modalOpen()) {
+    return null;
+  }
+  const target = document.activeElement;
+  const form = target?.closest<HTMLFormElement>(FORM);
+  if (!form || !visible(form)) {
+    return null;
+  }
+  if (target === form.querySelector(EDITOR)) {
+    return form;
+  }
+  if (target === button(form, "Start voice input")) {
+    return form;
+  }
+  const controls = voiceButtons(form);
+  return target === controls.cancel || target === controls.confirm || target === controls.indicator
+    ? form
+    : null;
+};
+const editable = function editable(form: HTMLFormElement): HTMLElement | null {
+  const editor = form.querySelector<HTMLElement>(EDITOR);
+  if (!editor || !visible(editor) || editor.getAttribute("aria-readonly") === "true") {
+    return null;
+  }
+  if (editor instanceof HTMLTextAreaElement) {
+    return editor.disabled || editor.readOnly ? null : editor;
+  }
+  return editor.getAttribute("contenteditable") === "true" ? editor : null;
+};
+const voiceErrors = function voiceErrors(): Set<HTMLElement> {
   return new Set(
     Array.from(document.querySelectorAll<HTMLElement>(ERROR_TITLE)).filter(
       (title) => title.textContent?.trim() === "Voice input failed",
     ),
   );
-}
+};
 
 interface Session {
   form: HTMLFormElement;
@@ -122,8 +124,22 @@ interface Session {
   confirmed: boolean;
 }
 
+const restoreHint = function restoreHint(
+  control: HTMLButtonElement,
+  entry: { previous: string | null; value: string },
+) {
+  if (control.getAttribute("aria-keyshortcuts") !== entry.value) {
+    return;
+  }
+  if (entry.previous === null) {
+    control.removeAttribute("aria-keyshortcuts");
+  } else {
+    control.setAttribute("aria-keyshortcuts", entry.previous);
+  }
+};
+
 /** Delegate only to BB 0.44/0.45's named native controls. Never own audio or draft data. */
-export function createVoiceKeyboardControls() {
+export const createVoiceKeyboardControls = function createVoiceKeyboardControls() {
   let mounted = false;
   let lastFocused: HTMLFormElement | null = null;
   let session: Session | null = null;
@@ -132,15 +148,15 @@ export function createVoiceKeyboardControls() {
   let heldEnter: HTMLFormElement | null = null;
   const metadata = new Map<HTMLButtonElement, { previous: string | null; value: string }>();
 
-  function ownsFocus(form: HTMLFormElement): boolean {
+  const ownsFocus = function ownsFocus(form: HTMLFormElement): boolean {
     if (modalOpen() || !visible(form)) {
       return false;
     }
     return (
       focusedForm() === form || (document.activeElement === document.body && lastFocused === form)
     );
-  }
-  function newSession(form: HTMLFormElement, keyboard: boolean): Session {
+  };
+  const newSession = function newSession(form: HTMLFormElement, keyboard: boolean): Session {
     return {
       confirmed: false,
       form,
@@ -148,8 +164,8 @@ export function createVoiceKeyboardControls() {
       restore: ownsFocus(form),
       sawActive: form.hasAttribute(ACTIVE),
     };
-  }
-  function hint(control: HTMLButtonElement | null, value: string) {
+  };
+  const hint = function hint(control: HTMLButtonElement | null, value: string) {
     if (!control || metadata.has(control)) {
       return;
     }
@@ -160,21 +176,8 @@ export function createVoiceKeyboardControls() {
     }
     metadata.set(control, { previous, value });
     control.setAttribute("aria-keyshortcuts", value);
-  }
-  function restoreHint(
-    control: HTMLButtonElement,
-    entry: { previous: string | null; value: string },
-  ) {
-    if (control.getAttribute("aria-keyshortcuts") !== entry.value) {
-      return;
-    }
-    if (entry.previous === null) {
-      control.removeAttribute("aria-keyshortcuts");
-    } else {
-      control.setAttribute("aria-keyshortcuts", entry.previous);
-    }
-  }
-  function sync() {
+  };
+  const sync = function sync() {
     if (!mounted) {
       return;
     }
@@ -236,8 +239,8 @@ export function createVoiceKeyboardControls() {
     if (completed.keyboard && completed.restore && ownsFocus(completed.form)) {
       editor.focus({ preventScroll: true });
     }
-  }
-  function canStart(): boolean {
+  };
+  const canStart = function canStart(): boolean {
     if (!mounted) {
       return false;
     }
@@ -251,8 +254,8 @@ export function createVoiceKeyboardControls() {
       !!editable(form) &&
       !!button(form, "Start voice input")
     );
-  }
-  function start() {
+  };
+  const start = function start() {
     if (!canStart()) {
       return;
     }
@@ -270,8 +273,8 @@ export function createVoiceKeyboardControls() {
     session = newSession(form, true);
     mic.click();
     sync();
-  }
-  function focusChanged() {
+  };
+  const focusChanged = function focusChanged() {
     const form = focusedForm();
     // Native control removal leaves body focus without a focusin event. An
     // actual focusin elsewhere permanently releases restoration ownership.
@@ -280,8 +283,8 @@ export function createVoiceKeyboardControls() {
       session.restore = false;
     }
     sync();
-  }
-  function keyDown(event: KeyboardEvent) {
+  };
+  const keyDown = function keyDown(event: KeyboardEvent) {
     if (
       event.key !== "Enter" ||
       event.isComposing ||
@@ -333,16 +336,16 @@ export function createVoiceKeyboardControls() {
     session.confirmed = true;
     controls.confirm.click();
     sync();
-  }
-  function keyUp(event: KeyboardEvent) {
+  };
+  const keyUp = function keyUp(event: KeyboardEvent) {
     if (event.key === "Enter") {
       heldEnter = null;
     }
-  }
+  };
 
-  function mount({ signal }: { signal: AbortSignal }): () => void {
+  const mount = function mount({ signal }: { signal: AbortSignal }): () => void {
     if (signal.aborted) {
-      return () => {};
+      return () => undefined;
     }
     mounted = true;
     lastFocused = focusedForm();
@@ -391,6 +394,6 @@ export function createVoiceKeyboardControls() {
     };
     signal.addEventListener("abort", dispose, { once: true });
     return dispose;
-  }
+  };
   return { canStart, mount, start };
-}
+};

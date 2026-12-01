@@ -19,7 +19,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
-async function toggle(container: HTMLElement, open: boolean) {
+const toggle = async function toggle(container: HTMLElement, open: boolean) {
   await act(async () => {
     const details = requireFixtureValue(
       Array.from(container.querySelectorAll("details")).find(
@@ -29,7 +29,7 @@ async function toggle(container: HTMLElement, open: boolean) {
     details.open = open;
     fireEvent(details, new Event("toggle"));
   });
-}
+};
 describe("account activity disclosure and presentation", () => {
   it("renders each unknown separately, scopes every table, and expires numbers without a request", () => {
     const view = fresh();

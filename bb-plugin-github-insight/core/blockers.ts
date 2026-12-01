@@ -50,11 +50,11 @@ const READY_TO_MERGE: ReadonlySet<BlockerInput["mergeStateStatus"]> = new Set([
   "HAS_HOOKS",
 ]);
 
-export function countOf(count: number, noun: string): string {
+export const countOf = function countOf(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
+};
 
-export function buildBlockers(input: BlockerInput): Blocker[] {
+export const buildBlockers = function buildBlockers(input: BlockerInput): Blocker[] {
   if (input.prState === "merged" || input.prState === "closed") {
     return [];
   }
@@ -117,4 +117,4 @@ export function buildBlockers(input: BlockerInput): Blocker[] {
     return [{ code: "blocked", text: "Blocked by branch rules" }];
   }
   return blockers;
-}
+};

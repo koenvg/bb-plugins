@@ -5,7 +5,11 @@ import type { ReadTextFileRequest, ReadTextFileResult } from "./contract";
 
 export const MAX_TEXT_FILE_BYTES = 64 * 1024;
 
-export async function readTextFile({
+const errorCode = function errorCode(error: unknown): unknown {
+  return typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+};
+
+export const readTextFile = async function readTextFile({
   path,
   cwd,
 }: ReadTextFileRequest): Promise<ReadTextFileResult> {
@@ -44,8 +48,4 @@ export async function readTextFile({
       ok: false,
     };
   }
-}
-
-function errorCode(error: unknown): unknown {
-  return typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
-}
+};

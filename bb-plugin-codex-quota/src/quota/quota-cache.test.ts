@@ -14,13 +14,13 @@ const snapshot = (time = start): QuotaSnapshot => ({
 });
 const success = (time = start) => ({ status: "ok" as const, snapshot: snapshot(time) });
 
-function delayed<T>() {
+const delayed = function delayed<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => {
     resolve = done;
   });
   return { promise, resolve };
-}
+};
 
 describe("host-owned account cache", () => {
   it("coalesces simultaneous forced reads and discards a delayed old-account response", async () => {
