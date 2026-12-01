@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { origin } from "./fixture-origin";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 
 const filename = "investigation-with-a-long-filename-and-important-observations.MARKDOWN";
 const source = `\uFEFF---\r\ntitle: Investigation\r\n---\r\n\r\n# Investigation\r\n\r\nA generic task report. Read the findings without changing the task.\r\n\r\n## Findings\r\n\r\n- [x] Keep downloads unchanged\r\n- [ ] Check the next step\r\n\r\n[external](https://example.org) ![chart](./chart.png)\r\n\r\n| Observation | Value | Notes |\r\n| --- | --- | --- |\r\n| attachment-identity | fulfilled | ${"wide-value-".repeat(
@@ -24,7 +24,7 @@ function previewGeometry(element: Element) {
 }
 
 for (const width of [1280, 390]) {
-  test(`generic real overlay at ${width}px`, async ({ page, context }) => {
+  test(`generic real overlay at ${width}px`, async ({ page, context }, testInfo) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(String(error)));
     const external: string[] = [];
@@ -129,13 +129,10 @@ for (const width of [1280, 390]) {
     expect(geometry.controlsFit).toBe(true);
     expect(geometry.focusInside).toBe(true);
     expect(geometry.focusOutline).toBe("2px");
-    const phase = process.env.BBP53_CAPTURE_PHASE || "final";
-    const directory = "../verification/BBP-53";
-    if (phase !== "none") {
-      await mkdir(directory, { recursive: true });
-      await page.screenshot({ fullPage: true, path: `${directory}/${phase}-${width}.png` });
+    if (process.env.BBP53_CAPTURE_PHASE === "final") {
+      await page.screenshot({ fullPage: true, path: testInfo.outputPath(`final-${width}.png`) });
       await writeFile(
-        `${directory}/${phase}-${width}.json`,
+        testInfo.outputPath(`final-${width}.json`),
         `${JSON.stringify(
           {
             fixtureOnly: true,

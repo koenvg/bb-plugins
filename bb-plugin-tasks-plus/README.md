@@ -47,14 +47,24 @@ bun run format:check
   bun run build
 )
 EVIDENCE="$(mktemp -d "${TMPDIR:-/tmp}/tasks-browser.XXXXXX")"
-BBP53_CAPTURE_PHASE=none bun run test:browser \
+bun run test:browser \
   --config ../.pi/skills/verify-bb-plugins/references/tasks-playwright.config.ts \
   --trace on --output "$EVIDENCE/results"
 ```
 
 Tasks Plus selects `BB_PLAYWRIGHT_RUNTIME=node` in `test:browser` so its database-backed Playwright tests can load `better-sqlite3`. The launcher and preview still use Bun. The shared runner defaults to Bun when this variable is unset, accepts only `bun` or `node`, and rejects other values before fixture launch.
 
-The browser script starts this checkout on an OS-assigned loopback port with a private Vite cache. Playwright requires the runner's origin handoff and does not reuse another listener. Cross-origin fixture URLs use `localhost` on that same owned port. Teardown stops only the run's process groups. Keep `BBP53_CAPTURE_PHASE=none` and the private-capture config to preserve historical captures.
+The browser script starts this checkout on an OS-assigned loopback port with a private Vite cache. Playwright requires the runner's origin handoff and does not reuse another listener. Cross-origin fixture URLs use `localhost` on that same owned port. Teardown stops only the run's process groups. The default run leaves `verification/BBP-53` unchanged. The config above adds Playwright screenshots to the private output directory.
+
+To recapture the BBP-53 preview screenshots and geometry JSON, opt in and use a fresh output directory outside the checkout:
+
+```sh
+EVIDENCE="$(mktemp -d "${TMPDIR:-/tmp}/tasks-recapture.XXXXXX")"
+BBP53_CAPTURE_PHASE=final bun run test:browser preview.spec.ts \
+  --grep 'generic real overlay' --output "$EVIDENCE/results"
+```
+
+Playwright puts each viewport's PNG and JSON in its own test results folder.
 
 Typecheck uses TypeScript **7.0.2**, the stable npm release selected for BBP-127.
 The `typescript-7` dependency is pinned to `npm:typescript@7.0.2`. The script runs
@@ -278,7 +288,7 @@ Remote raster images require credential-free CORS. They reject the current BB or
 
 Raw HTML and MDX do not execute. No standalone reader installation is needed.
 
-The BBP-54 browser checks in `tests/browser/preview.spec.ts` use the production card and dialog with local fixture transport. The recoverable scenario fails the first preview read, then succeeds after **Retry**. Its Download check clicks the production dialog link and receives a real response from the local Vite fixture server at the production-shaped download path. It checks the exact saved-ID URL, suggested filename, successful completion, and original bytes. The fixture serves only the saved fixture identity and rejects missing, unknown, or duplicate IDs. This is fixture-only transport proof, not installed-server acceptance. The migration API test separately checks real saved-ID routes and blob bytes. Use the [Tasks verification recipe](../.pi/skills/verify-bb-plugins/features/tasks-plus.md) with `BBP53_CAPTURE_PHASE=none`, its private Playwright config, and fresh private output. Historical BBP-53 captures must remain unchanged.
+The BBP-54 browser checks in `tests/browser/preview.spec.ts` use the production card and dialog with local fixture transport. The recoverable scenario fails the first preview read, then succeeds after **Retry**. Its Download check clicks the production dialog link and receives a real response from the local Vite fixture server at the production-shaped download path. It checks the exact saved-ID URL, suggested filename, successful completion, and original bytes. The fixture serves only the saved fixture identity and rejects missing, unknown, or duplicate IDs. This is fixture-only transport proof, not installed-server acceptance. The migration API test separately checks real saved-ID routes and blob bytes. Use the [Tasks verification recipe](../.pi/skills/verify-bb-plugins/features/tasks-plus.md) for Playwright screenshots and traces in a fresh output directory.
 
 ## Delete a Tasks project
 

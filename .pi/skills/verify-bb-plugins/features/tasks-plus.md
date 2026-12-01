@@ -32,10 +32,10 @@ Follow the [existing-binary selection policy](../references/browser-contract.md#
 Require a fresh, absent `$EVIDENCE/tasks-browser` output directory, then run:
 
 ```sh
-BBP53_CAPTURE_PHASE=none bun run --cwd bb-plugin-tasks-plus test:browser --config "$SKILL/references/tasks-playwright.config.ts" --trace on --output "$EVIDENCE/tasks-browser"
+bun run --cwd bb-plugin-tasks-plus test:browser --config "$SKILL/references/tasks-playwright.config.ts" --trace on --output "$EVIDENCE/tasks-browser"
 ```
 
-`BBP53_CAPTURE_PHASE=none` disables only the fixture's fixed-path captures under `verification/BBP-53`. A dedicated checkout is not sufficient protection because it includes those historical files. The [private-capture config](../references/tasks-playwright.config.ts) preserves the package's test assertions, strict listener and browser settings, and enables fresh Playwright screenshots in the private output directory. The CLI does not support a screenshot flag. Retain those screenshots and action traces there instead. Record historical capture hashes before and after the run and require them unchanged; do not delete or replace historical evidence.
+The default Tasks Plus browser run leaves `verification/BBP-53` unchanged. The [private-capture config](../references/tasks-playwright.config.ts) keeps the package's test assertions, listener and browser settings, and enables Playwright screenshots in the private output directory. Retain the screenshots and traces there. Verify that historical capture hashes match before and after the run. For an explicit BBP-53 recapture, follow the [package README](../../../../bb-plugin-tasks-plus/README.md#development-checks).
 
 The complete suite includes `navigation.spec.ts` for the production overlay's outline, local scroll/focus, safe external activation and remote images. Image responses use `localhost` with the run's actual port as a cross-origin host on the same owned listener. Successful image, missing CORS header, redirect and broken bytes are deliberate fixture responses. Cookies exist only in owned browser contexts. The suite reads complete request headers and uses a positive cookie control before checking image credential omission. Blob URL instrumentation observes cleanup without supplying passing UI state. Native external links load `tests/native-destination.html` from the cross-origin listener, not the internet. URL-preference calls use the SDK test provider.
 
