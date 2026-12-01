@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { MergeActionButton, MergeConfirmation } from "./merge-action-button";
 import { prStatusView } from "./pr-status-view";
 import type { StatusRow } from "./pr-status-view";
-import { RefreshError } from "./feedback";
+import { BUTTON_CLASS, RefreshedTime } from "./feedback";
 import { useInsight } from "./use-insight";
 import { usePrefetchPr } from "./use-prefetch-pr";
 import { usePaletteMerge } from "./use-palette-merge";
@@ -86,6 +86,37 @@ export const usePrSummaryVisible = function usePrSummaryVisible({
     (state.insight.result?.kind !== "no_pr" ||
       state.palette.state.kind !== "idle" ||
       state.palette.operation.kind !== "idle")
+  );
+};
+
+interface BannerRefreshErrorProps {
+  message: string;
+  refreshedAt: number | null;
+  retry: () => void;
+  busy: boolean;
+}
+
+const BannerRefreshError = ({ message, refreshedAt, retry, busy }: BannerRefreshErrorProps) => {
+  return (
+    <div role="alert" className="flex min-w-0 items-center gap-1.5 px-3 py-1 text-xs">
+      <Icon name="AlertCircle" aria-hidden="true" className="size-3.5 shrink-0 text-destructive" />
+      <span className="min-w-0 truncate text-destructive" title={message}>
+        {message}
+      </span>
+      {refreshedAt !== null && (
+        <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">
+          · Updated <RefreshedTime at={refreshedAt} />
+        </span>
+      )}
+      <button
+        type="button"
+        className={cn(BUTTON_CLASS, "ml-auto h-5 px-1.5")}
+        onClick={retry}
+        disabled={busy}
+      >
+        Retry
+      </button>
+    </div>
   );
 };
 
@@ -202,24 +233,20 @@ const ThreadBanner = ({ threadId, insight, palette }: ComposerPrState & { thread
     <div className="min-w-min flex-1 [overflow-wrap:anywhere]">
       {normalBanner()}
       {result?.kind === "error" && (
-        <div className="px-3 py-1.5">
-          <RefreshError
-            message={result.message}
-            refreshedAt={null}
-            retry={refresh}
-            busy={refreshing}
-          />
-        </div>
+        <BannerRefreshError
+          message={result.message}
+          refreshedAt={null}
+          retry={refresh}
+          busy={refreshing}
+        />
       )}
       {result?.kind === "ok" && result.error !== null && (
-        <div className="px-3 py-1.5">
-          <RefreshError
-            message={result.error}
-            refreshedAt={result.refreshedAt}
-            retry={refresh}
-            busy={refreshing}
-          />
-        </div>
+        <BannerRefreshError
+          message={result.error}
+          refreshedAt={result.refreshedAt}
+          retry={refresh}
+          busy={refreshing}
+        />
       )}
       {message && (
         <div className="flex min-w-0 items-start gap-2 px-3 py-1.5">

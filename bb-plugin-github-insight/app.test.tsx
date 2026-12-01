@@ -943,6 +943,8 @@ describe("Composer banner", () => {
 
     const byRole6 = await slot.findByRole("button", { name: /Open/ });
     expect(byRole6.textContent).toContain("2 checks failed");
+    const alert = slot.getByRole("alert");
+    expect(alert.textContent).toMatch(/^rate limited· Updated \d.*Retry$/);
   });
 
   it("updates when the server says this thread's insight changed", async () => {

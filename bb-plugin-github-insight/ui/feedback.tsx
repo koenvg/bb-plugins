@@ -68,13 +68,7 @@ export const RefreshError = ({ message, refreshedAt, retry, busy }: RefreshError
         <span className="break-words text-destructive">{message}</span>
         {refreshedAt !== null && (
           <span className="text-xs tabular-nums text-muted-foreground">
-            Last updated{" "}
-            <time dateTime={new Date(refreshedAt).toISOString()}>
-              {new Date(refreshedAt).toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </time>
+            Last updated <RefreshedTime at={refreshedAt} />
           </span>
         )}
       </div>
@@ -82,6 +76,14 @@ export const RefreshError = ({ message, refreshedAt, retry, busy }: RefreshError
         Retry
       </button>
     </div>
+  );
+};
+
+export const RefreshedTime = ({ at }: { at: number }) => {
+  return (
+    <time dateTime={new Date(at).toISOString()}>
+      {new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+    </time>
   );
 };
 
