@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { createServer as createViteServer } from "vite";
+import { createServer as createViteServer, DevEnvironment } from "vite";
 import type { ViteDevServer } from "vite";
 import { reportPreviewReady } from "../../scripts/browser-fixture-runner.mjs";
 
@@ -29,10 +29,17 @@ try {
   vite = await createViteServer({
     cacheDir: cache,
     configFile: join(root, "vite.config.ts"),
+    environments: {
+      client: {
+        dev: {
+          // Keep file watching, but don't send reloads when parallel tests rebuild public assets.
+          createEnvironment: (name, config) => new DevEnvironment(name, config, { hot: false }),
+        },
+      },
+    },
     root,
     server: {
-      // Parallel tests rebuild public preview assets while other pages are open.
-      hmr: false,
+      hmr: { server: http },
       host: "127.0.0.1",
       middlewareMode: { server: http },
     },
