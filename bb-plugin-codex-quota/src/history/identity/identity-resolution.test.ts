@@ -2,9 +2,9 @@ import { expect, it } from "vitest";
 import { resolveIdentity } from "./identity-resolution.js";
 
 const record = {
-  sessionId: "pi-header-id",
-  providerSessionKey: "provider-a.jsonl",
   claimedThreadId: null,
+  providerSessionKey: "provider-a.jsonl",
+  sessionId: "pi-header-id",
   workspace: "/recorded",
 };
 const identities = [
@@ -45,7 +45,7 @@ it("conflicts stay ambiguous and confirmed imports join distinct IDs", () => {
     ).grade,
   ).toBe("ambiguous");
   const imported = [
-    { sessionId: "pi-header-id", providerIdentity: "provider-b", workspace: "/recorded" },
+    { providerIdentity: "provider-b", sessionId: "pi-header-id", workspace: "/recorded" },
   ];
   expect(
     resolveIdentity({ ...record, providerSessionKey: null }, identities, imported, true),

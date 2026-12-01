@@ -17,28 +17,28 @@ export const metadataFixture = function metadataFixture(
   }));
   return quota
     ? {
-        machines,
-        truncated: false,
         accounts: [
           {
+            activity: emptyActivity("unavailable"),
+            identity: "verified",
             key: "shared",
             machines: ids,
-            identity: "verified",
             quota,
-            activity: emptyActivity("unavailable"),
           },
         ],
-      }
-    : {
         machines,
         truncated: false,
+      }
+    : {
         accounts: machines.map((machine) => ({
+          activity: emptyActivity("auth-required"),
+          identity: "unknown",
           key: `unknown-${machine.id}`,
           machines: [machine.id],
-          identity: "unknown",
-          quota: { state: "unavailable", reason: "auth-required", snapshot: null },
-          activity: emptyActivity("auth-required"),
+          quota: { reason: "auth-required", snapshot: null, state: "unavailable" },
         })),
+        machines,
+        truncated: false,
       };
 };
 export const reportFixture = function reportFixture(
@@ -46,23 +46,23 @@ export const reportFixture = function reportFixture(
   id = "host_a",
 ): MachineReports {
   return {
+    cache: "saved",
     machines: [
       {
-        machine: { id, name: "Host A", status: "connected" },
         cached: false,
+        machine: { id, name: "Host A", status: "connected" },
+        preparation: { progress: "ready", state: "settled" },
         report,
-        preparation: { state: "settled", progress: "ready" },
       },
     ],
     truncated: false,
-    cache: "saved",
   };
 };
 export const missingHistory = {
-  state: "not-configured",
-  reason: "not-configured",
-  storage: "unconfigured",
   collector: "missing",
+  reason: "not-configured",
+  state: "not-configured",
+  storage: "unconfigured",
   writer: "unconfirmed",
 } as const;
 export const dashboardFixture = async function dashboardFixture() {
@@ -73,18 +73,18 @@ export const dashboardFixture = async function dashboardFixture() {
     reportsFixture((input as { query: CalendarQuery }).query),
   );
   const machineReportSnapshot = vi.fn(async (_input: unknown): Promise<unknown> => ({
+    cache: "saved",
     machines: [],
     truncated: false,
-    cache: "saved",
   }));
   const machinePreparation = vi.fn(async (_input: unknown): Promise<unknown> => ({
-    state: "settled",
     progress: "ready",
+    state: "settled",
   }));
   let generation = 0;
   const selectHost = vi.fn(async (input: unknown) => ({
-    hostId: (input as { hostId: string }).hostId,
     generation: (generation += 1),
+    hostId: (input as { hostId: string }).hostId,
   }));
   const historyReadiness = vi.fn(async (_input: unknown): Promise<unknown> => missingHistory);
   const historicalImport = vi.fn(async (_input: unknown): Promise<unknown> =>
@@ -93,17 +93,17 @@ export const dashboardFixture = async function dashboardFixture() {
   const collectorControl = vi.fn(async (_input: unknown): Promise<unknown> => missingHistory);
   const options = {
     rpc: {
-      machineAccountsV2: machineAccounts,
-      machineReports,
-      machineReportSnapshot,
-      machinePreparation,
-      selectHost,
-      historyReadiness,
-      historicalImport,
       collectorControl,
+      historicalImport,
+      historyReadiness,
+      machineAccountsV2: machineAccounts,
+      machinePreparation,
+      machineReportSnapshot,
+      machineReports,
+      selectHost,
     },
   };
   const page = () => renderSlot(app.navPanels[0], { subPath: "" }, options);
   const settings = () => renderSlot(app.settingsSections[0], {}, options);
-  return { app, data, options, page, settings, machineAccounts, ...options.rpc };
+  return { app, data, machineAccounts, options, page, settings, ...options.rpc };
 };

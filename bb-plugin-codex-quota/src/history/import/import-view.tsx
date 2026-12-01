@@ -11,20 +11,20 @@ interface Props {
   call: (input: HistoryRequest & { command: ImportCommand }) => Promise<unknown>;
 }
 const reasonText: Record<ImportView["reason"], string> = {
-  ok: "Configured sources are not proof of complete host coverage.",
-  "not-configured": "BB Pi source root is not configured.",
+  "foreign-host": "Import does not match the selected host.",
+  "host-offline": "Selected host is offline.",
   "invalid-configuration": "Source roots or workspace scopes could not be verified on this host.",
-  "unfinished-generation":
-    "Resume or cancel the unfinished import before changing sources or starting another import.",
   "metadata-incomplete":
     "Verified identity metadata is incomplete. Check history readiness, then start again.",
   "no-generation": "There is no unfinished import to resume or cancel.",
-  "storage-unavailable": "Import storage is unavailable. Quota still works.",
-  "storage-incompatible": "Import storage is incompatible. Existing data is unchanged.",
-  "selection-changed": "Host selection changed. Check import status on the owning host.",
-  "host-offline": "Selected host is offline.",
   "no-selection": "Select a host to manage import.",
-  "foreign-host": "Import does not match the selected host.",
+  "not-configured": "BB Pi source root is not configured.",
+  ok: "Configured sources are not proof of complete host coverage.",
+  "selection-changed": "Host selection changed. Check import status on the owning host.",
+  "storage-incompatible": "Import storage is incompatible. Existing data is unchanged.",
+  "storage-unavailable": "Import storage is unavailable. Quota still works.",
+  "unfinished-generation":
+    "Resume or cancel the unfinished import before changing sources or starting another import.",
   unsupported: "Import is unavailable in this plugin or host version.",
 };
 const button =
@@ -64,8 +64,8 @@ export const ImportPanel = ({
     draft?.key === key
       ? draft
       : {
-          key,
           bbRoot: view?.configuration?.bbRoot ?? "",
+          key,
           ordinary: view?.configuration?.ordinaryRoots.join("\n") ?? "",
           workspaces: view?.configuration?.workspaces.join("\n") ?? "",
         };
@@ -75,7 +75,7 @@ export const ImportPanel = ({
         return;
       }
       const seq = (sequence.current += 1);
-      const input = { hostId, generation, command };
+      const input = { command, generation, hostId };
       const valid = () =>
         mounted.current &&
         currentKey.current === key &&

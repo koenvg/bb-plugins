@@ -10,22 +10,28 @@ describe("Codex quota normalization", () => {
   it("keeps general and additional windows separate and chooses the most restrictive general window", () => {
     const snapshot = normalizeQuota(
       {
-        plan_type: "plus",
-        rate_limit: {
-          primary_window: { used_percent: 0, reset_at: observedAt / 1000 + 3600 },
-          secondary_window: { used_percent: 100, reset_after_seconds: 60 },
-        },
         additional_rate_limits: [
           { limit_name: "Code review", rate_limit: { primary_window: { used_percent: 85 } } },
         ],
+        plan_type: "plus",
+        rate_limit: {
+          primary_window: { reset_at: observedAt / 1000 + 3600, used_percent: 0 },
+          secondary_window: { reset_after_seconds: 60, used_percent: 100 },
+        },
         rate_limit_reset_credits: { available_count: 0 },
       },
       observedAt,
     );
     expect(snapshot).toEqual({
-      observedAt: new Date(observedAt).toISOString(),
-      plan: "plus",
+      additional: [
+        {
+          name: "Code review",
+          windows: [{ id: "primary_window", name: "Primary", remainingPercent: 15, resetAt: null }],
+        },
+      ],
       bankedResets: 0,
+      bindingRemainingPercent: 0,
+      bindingWindowId: "secondary_window",
       general: [
         {
           id: "primary_window",
@@ -40,25 +46,19 @@ describe("Codex quota normalization", () => {
           resetAt: new Date(observedAt + 60_000).toISOString(),
         },
       ],
-      additional: [
-        {
-          name: "Code review",
-          windows: [{ id: "primary_window", name: "Primary", remainingPercent: 15, resetAt: null }],
-        },
-      ],
-      bindingWindowId: "secondary_window",
-      bindingRemainingPercent: 0,
+      observedAt: new Date(observedAt).toISOString(),
+      plan: "plus",
     });
   });
 
   it("breaks general-window ties in upstream order without counting additional limits", () => {
     const snapshot = normalizeQuota(
       {
-        rate_limit: {
-          secondary_window: { used_percent: 70 },
-          primary_window: { used_percent: 70 },
-        },
         additional_rate_limits: [{ rate_limit: { primary_window: { used_percent: 100 } } }],
+        rate_limit: Object.fromEntries([
+          ["secondary_window", { used_percent: 70 }],
+          ["primary_window", { used_percent: 70 }],
+        ]),
       },
       observedAt,
     );
@@ -69,19 +69,19 @@ describe("Codex quota normalization", () => {
   it("uses unknown instead of zero for invalid percentages, resets, plan, or absent banked count", () => {
     const snapshot = normalizeQuota(
       {
-        plan_type: "user@example.com",
-        rate_limit: {
-          primary_window: { used_percent: "0", reset_at: "tomorrow" },
-          secondary_window: { used_percent: 125, reset_after_seconds: -2 },
-        },
         additional_rate_limits: [
           {
             limit_name: "GPT-5",
             rate_limit: {
-              primary_window: { used_percent: 33.333, reset_at: -1, reset_after_seconds: 30 },
+              primary_window: { reset_after_seconds: 30, reset_at: -1, used_percent: 33.333 },
             },
           },
         ],
+        plan_type: "user@example.com",
+        rate_limit: {
+          primary_window: { reset_at: "tomorrow", used_percent: "0" },
+          secondary_window: { reset_after_seconds: -2, used_percent: 125 },
+        },
         rate_limit_reset_credits: { available_count: -1 },
       },
       observedAt,
@@ -120,28 +120,28 @@ describe("bounded quota GET", () => {
   it.each([
     [undefined, undefined],
     [
-      { has_credits: true, unlimited: false, balance: "12345678901234567890.125" },
-      { kind: "balance", balance: "12345678901234567890.125" },
+      { balance: "12345678901234567890.125", has_credits: true, unlimited: false },
+      { balance: "12345678901234567890.125", kind: "balance" },
     ],
     [
-      { has_credits: false, unlimited: false, balance: "0.00" },
-      { kind: "balance", balance: "0.00" },
+      { balance: "0.00", has_credits: false, unlimited: false },
+      { balance: "0.00", kind: "balance" },
     ],
     [{ has_credits: true, unlimited: true }, { kind: "unlimited" }],
     [{ has_credits: false, unlimited: false }, undefined],
-    [{ has_credits: true, unlimited: false, balance: 9.99 }, undefined],
-    [{ has_credits: true, unlimited: false, balance: "1e2" }, undefined],
-    [{ has_credits: true, unlimited: false, balance: "-1.25" }, undefined],
-    [{ has_credits: true, unlimited: false, balance: "2\n" }, undefined],
-    [{ has_credits: true, unlimited: "true", balance: "10" }, undefined],
+    [{ balance: 9.99, has_credits: true, unlimited: false }, undefined],
+    [{ balance: "1e2", has_credits: true, unlimited: false }, undefined],
+    [{ balance: "-1.25", has_credits: true, unlimited: false }, undefined],
+    [{ balance: "2\n", has_credits: true, unlimited: false }, undefined],
+    [{ balance: "10", has_credits: true, unlimited: "true" }, undefined],
   ])(
     "projects paid credits from WHAM %j without changing quota windows",
     async (credits, expected) => {
       const get = async () =>
         new Response(
           JSON.stringify({
-            rate_limit: { primary_window: { used_percent: 35 } },
             credits,
+            rate_limit: { primary_window: { used_percent: 35 } },
           }),
         );
       const result = await fetchNormalizedQuota(token, signal, get, observedAt);
@@ -151,12 +151,12 @@ describe("bounded quota GET", () => {
   );
   it.each([
     [
-      { has_credits: true, unlimited: false, balance: "740.25" },
+      { balance: "740.25", has_credits: true, unlimited: false },
       undefined,
-      { credits: { kind: "balance", balance: "740.25" }, bankedResets: null },
+      { bankedResets: null, credits: { balance: "740.25", kind: "balance" } },
     ],
     [undefined, 0, { bankedResets: 0 }],
-    [{ has_credits: true, unlimited: false, balance: "invalid" }, -1, null],
+    [{ balance: "invalid", has_credits: true, unlimited: false }, -1, null],
   ])(
     "keeps independently valid allowance when windows are absent (%j, %j)",
     async (credits, count, expected) => {
@@ -166,25 +166,25 @@ describe("bounded quota GET", () => {
         async () =>
           new Response(
             JSON.stringify({
-              rate_limit: null,
               credits,
+              rate_limit: null,
               rate_limit_reset_credits: { available_count: count },
             }),
           ),
         observedAt,
       );
       if (expected === null) {
-        expect(result).toEqual({ status: "unsupported", snapshot: null });
+        expect(result).toEqual({ snapshot: null, status: "unsupported" });
       } else {
         expect(result).toMatchObject({
-          status: "ok",
           snapshot: {
             ...expected,
-            general: [],
             additional: [],
-            bindingWindowId: null,
             bindingRemainingPercent: null,
+            bindingWindowId: null,
+            general: [],
           },
+          status: "ok",
         });
       }
     },
@@ -209,7 +209,7 @@ describe("bounded quota GET", () => {
       [new Response("x".repeat(65537)), "unsupported"],
     ] as const) {
       const result = await fetchNormalizedQuota(token, signal, async () => failure, observedAt);
-      expect(result).toEqual({ status, snapshot: null });
+      expect(result).toEqual({ snapshot: null, status });
     }
     expect(
       await fetchNormalizedQuota(
@@ -220,6 +220,6 @@ describe("bounded quota GET", () => {
         },
         observedAt,
       ),
-    ).toEqual({ status: "network", snapshot: null });
+    ).toEqual({ snapshot: null, status: "network" });
   });
 });

@@ -455,7 +455,7 @@ const pathOf = (width: number, height: number, radius: number, offset: number): 
   const ax = hx - vr;
   const ay = hy - vr;
   const quarter = ax + ay + HALF_PI * vr;
-  return { hx, hy, r, vr, ax, ay, quarter, perimeter: quarter * 4 };
+  return { ax, ay, hx, hy, perimeter: quarter * 4, quarter, r, vr };
 };
 
 const pointOn = (path: BorderPath, s: number) => {
@@ -496,7 +496,7 @@ const pointOn = (path: BorderPath, s: number) => {
   const nx = roundBox(px + 0.5, py, hx, hy, r) - roundBox(px - 0.5, py, hx, hy, r);
   const ny = roundBox(px, py + 0.5, hx, hy, r) - roundBox(px, py - 0.5, hx, hy, r);
   const length = Math.hypot(nx, ny) || 1;
-  return { x: px, y: py, nx: nx / length, ny: ny / length };
+  return { nx: nx / length, ny: ny / length, x: px, y: py };
 };
 const nearestOn = (path: BorderPath, x: number, y: number) => {
   const { ax, ay, vr, quarter } = path;
@@ -549,26 +549,26 @@ const ElectricBorder = ({
 
   const base = parseColor(color);
   const settings: Settings = {
-    core: base.map((channel) => channel + (1 - channel) * 0.55),
-    glowColor: glowColor ? parseColor(glowColor) : base,
-    paused,
-    maxFps: clamp(maxFps, 1, 30),
-    speed: Math.max(0, speed),
-    chaos: clamp(chaos, 0, 2),
-    spread: clamp(spread, 0, 2),
-    thickness: Math.max(0.25, thickness),
-    strands: clamp(Math.round(strands), 1, 6),
-    glow: clamp(glow, 0, 3),
-    intensity: Math.max(0, intensity),
-    arcs: Math.max(0, arcs),
-    flicker: clamp(flicker, 0, 1),
-    borderRadius: Math.max(0, borderRadius),
-    offset,
     active,
-    intro,
-    interactive,
+    arcs: Math.max(0, arcs),
+    borderRadius: Math.max(0, borderRadius),
+    chaos: clamp(chaos, 0, 2),
+    core: base.map((channel) => channel + (1 - channel) * 0.55),
     cursorRadius: Math.max(1, cursorRadius),
+    flicker: clamp(flicker, 0, 1),
+    glow: clamp(glow, 0, 3),
+    glowColor: glowColor ? parseColor(glowColor) : base,
+    intensity: Math.max(0, intensity),
+    interactive,
+    intro,
     light: theme === "light",
+    maxFps: clamp(maxFps, 1, 30),
+    offset,
+    paused,
+    speed: Math.max(0, speed),
+    spread: clamp(spread, 0, 2),
+    strands: clamp(Math.round(strands), 1, 6),
+    thickness: Math.max(0.25, thickness),
   };
   const settingsRef = useRef(settings);
   useLayoutEffect(() => {
@@ -588,11 +588,11 @@ const ElectricBorder = ({
 
     const gl = canvas.getContext("webgl2", {
       alpha: true,
-      premultipliedAlpha: true,
       antialias: false,
       depth: false,
-      stencil: false,
       powerPreference: "default",
+      premultipliedAlpha: true,
+      stencil: false,
     });
     const program = gl ? link(gl) : null;
     if (!gl || !program) {
@@ -605,9 +605,9 @@ const ElectricBorder = ({
     const arcEnds = new Float32Array(ARCS * 4);
     const arcShape = new Float32Array(ARCS * 4);
     const pulseData = new Float32Array(PULSES * 4);
-    const size = { width: 1, height: 1, ratio: 1 };
-    const pointer = { x: 0, y: 0, over: false, near: false };
-    const hover = { x: 0, y: 0, vx: 0, vy: 0, power: 0 };
+    const size = { height: 1, ratio: 1, width: 1 };
+    const pointer = { near: false, over: false, x: 0, y: 0 };
+    const hover = { power: 0, vx: 0, vy: 0, x: 0, y: 0 };
     const sparks: Spark[] = [];
     const pulses: Pulse[] = [];
     const first = settingsRef.current;
@@ -645,7 +645,7 @@ const ElectricBorder = ({
       }
       canvas.style.width = `${canvasWidth}px`;
       canvas.style.height = `${canvasHeight}px`;
-      Object.assign(size, { width, height, ratio: pixelWidth / canvasWidth });
+      Object.assign(size, { height, ratio: pixelWidth / canvasWidth, width });
       path = pathOf(width, height, s.borderRadius, s.offset);
     };
 
@@ -662,15 +662,16 @@ const ElectricBorder = ({
       const length = Math.hypot(dx, dy) || 1;
       const side = (-dy / length) * mid.nx + (dx / length) * mid.ny;
       const bow = Math.min(MARGIN - 30, length * (0.14 + Math.random() * 0.16) + 5);
+      const seed = 1 + Math.random() * 60;
       return {
         ax: a.x,
         ay: a.y,
+        born: now,
+        bow: side >= 0 ? bow : -bow,
         bx: b.x,
         by: b.y,
-        bow: side >= 0 ? bow : -bow,
-        seed: 1 + Math.random() * 60,
-        born: now,
         life: 0.35 + Math.random() * 0.45,
+        seed,
       };
     };
 
@@ -874,7 +875,7 @@ const ElectricBorder = ({
         return;
       }
       const along = nearestOn(path, pointer.x - size.width / 2, pointer.y - size.height / 2);
-      pulses.push({ s: along, born: performance.now() });
+      pulses.push({ born: performance.now(), s: along });
       if (pulses.length > PULSES) {
         pulses.shift();
       }
@@ -958,7 +959,7 @@ const ElectricBorder = ({
       <canvas
         ref={canvasRef}
         className="electric-border__canvas"
-        style={{ top: -MARGIN, left: -MARGIN }}
+        style={{ left: -MARGIN, top: -MARGIN }}
         aria-hidden="true"
       />
     </div>

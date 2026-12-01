@@ -7,32 +7,32 @@ import { requireFixtureValue } from "../../require-fixture-value.test-support.js
 
 afterEach(cleanup);
 const missing: HistoryReadiness = {
-  state: "not-configured",
-  reason: "not-configured",
-  storage: "unconfigured",
   collector: "missing",
+  reason: "not-configured",
+  state: "not-configured",
+  storage: "unconfigured",
   writer: "unconfirmed",
 };
 const installed: HistoryReadiness = {
-  state: "available",
-  reason: "ok",
-  storage: "compatible",
-  collector: "compatible-v1",
-  writer: "unconfirmed",
   collection: {
+    backlog: false,
+    conflictingEntries: 0,
     enabled: true,
     firstObservedAt: "2026-10-01T00:00:00.000Z",
-    pauseCount: 0,
-    backlog: false,
     invalidRecords: 0,
-    unconfirmedEvents: 0,
-    conflictingEntries: 0,
-    workspaces: [],
+    pauseCount: 0,
     truncated: false,
+    unconfirmedEvents: 0,
+    workspaces: [],
   },
+  collector: "compatible-v1",
+  reason: "ok",
+  state: "available",
+  storage: "compatible",
+  writer: "unconfirmed",
 };
 const readMissing = async () => missing;
-const selection = { hostId: "host_a", generation: 1 };
+const selection = { generation: 1, hostId: "host_a" };
 it("does no installation on mount/disclosure; explicit install, repair, pause and resume show honest state", async () => {
   const control = vi.fn(async ({ action }) => ({
     ...installed,

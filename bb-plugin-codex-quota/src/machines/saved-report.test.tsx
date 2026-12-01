@@ -9,11 +9,11 @@ import { calendarEmptySnapshot } from "../history/calendar/calendar-test-support
 
 const now = Date.parse("2026-10-01T12:00:00Z");
 const query: CalendarQuery = {
+  group: "workspace",
+  includeUncertain: true,
+  scope: { kind: "host" },
   startDate: "2026-09-02",
   timezone: "UTC",
-  group: "workspace",
-  scope: { kind: "host" },
-  includeUncertain: true,
 };
 const deferred = <T,>() => {
   let resolve!: (value: T) => void;
@@ -22,7 +22,7 @@ const deferred = <T,>() => {
     resolve = yes;
     reject = no;
   });
-  return { promise, resolve, reject };
+  return { promise, reject, resolve };
 };
 const observation = function observation(q: CalendarQuery, tokens = 1200, cached = false) {
   const value = reportsFixture(q, now);
@@ -92,7 +92,7 @@ it("does not let a hanging saved lookup delay a cold live report or let a late s
   const read = vi.fn(async () => observation(query, 1800));
   const hook = renderHook(() => useMachineReport(query, 0, read, () => saved.promise));
   await waitFor(() =>
-    expect(hook.result.current.view?.summary).toMatchObject({ totalTokens: 1800, capturedCost: 6 }),
+    expect(hook.result.current.view?.summary).toMatchObject({ capturedCost: 6, totalTokens: 1800 }),
   );
   await act(async () => saved.resolve(observation(query, 1200, true)));
   expect(hook.result.current.view?.summary.totalTokens).toBe(1800);
@@ -110,9 +110,9 @@ it("retains same-query known marked values on rejection and clears them on autho
   revision += 1;
   hook.rerender();
   await waitFor(() => expect(hook.result.current.failed).toBe(true));
-  expect(hook.result.current.view?.summary).toMatchObject({ totalTokens: 1800, capturedCost: 6 });
+  expect(hook.result.current.view?.summary).toMatchObject({ capturedCost: 6, totalTokens: 1800 });
   expect(hook.result.current.current?.machines.map((row) => row.cached)).toEqual([true, true]);
-  read.mockResolvedValueOnce({ machines: [], truncated: false, cache: "saved" });
+  read.mockResolvedValueOnce({ cache: "saved", machines: [], truncated: false });
   await act(async () => hook.result.current.retry());
   await waitFor(() => expect(hook.result.current.failed).toBe(false));
   expect(hook.result.current.view).toBeNull();
@@ -184,16 +184,16 @@ it("uses a replacement reader on retry without restarting the same query", async
   const first = vi.fn().mockResolvedValue(observation(query, 1200));
   const replacement = vi.fn().mockResolvedValue(observation(query, 2400));
   const hook = renderHook(({ selected, read }) => useMachineReport(selected, 0, read), {
-    initialProps: { selected: query, read: first },
+    initialProps: { read: first, selected: query },
   });
   await waitFor(() => expect(hook.result.current.view?.summary.totalTokens).toBe(1200));
-  hook.rerender({ selected: { ...query }, read: replacement });
+  hook.rerender({ read: replacement, selected: { ...query } });
   expect(replacement).not.toHaveBeenCalled();
 
   act(() => hook.result.current.retry());
   await waitFor(() => expect(hook.result.current.view?.summary.totalTokens).toBe(2400));
   expect(first).toHaveBeenCalledTimes(1);
-  expect(replacement).toHaveBeenCalledExactlyOnceWith({ query, prepare: false, refresh: false });
+  expect(replacement).toHaveBeenCalledExactlyOnceWith({ prepare: false, query, refresh: false });
 });
 
 it("preserves a certified zero while its live reread is pending", async () => {

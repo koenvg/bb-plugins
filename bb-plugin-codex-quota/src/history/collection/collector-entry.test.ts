@@ -9,24 +9,24 @@ import { requireFixtureValue } from "../../require-fixture-value.test-support.js
 const roots: string[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+  await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
 const assistantMessage = (cost?: number) => ({
-  role: "assistant",
-  provider: "openai-codex",
+  content: "conversation-secret",
   model: "gpt-5",
+  provider: "openai-codex",
+  role: "assistant",
   timestamp: 1234567890000,
+  toolArgs: "tool-credential-secret",
   usage: {
-    input: 3,
-    output: 4,
     cacheRead: 2,
     cacheWrite: 1,
+    input: 3,
+    output: 4,
     reasoning: 2,
     totalTokens: 10,
     ...(cost === undefined ? {} : { cost: { total: cost } }),
   },
-  content: "conversation-secret",
-  toolArgs: "tool-credential-secret",
 });
 
 const fixture = async function fixture() {
@@ -54,27 +54,27 @@ const fixture = async function fixture() {
   const ctx = {
     cwd: join(root, "workspace"),
     sessionManager: {
-      getSessionId: () => "synthetic-session",
-      getSessionFile: () => "/bounded/provider.jsonl",
-      getLeafId: () => leaf,
       getEntry: (id: string) => {
         entryReads += 1;
         return entries.get(id);
       },
+      getLeafId: () => leaf,
+      getSessionFile: () => "/bounded/provider.jsonl",
+      getSessionId: () => "synthetic-session",
     },
   };
   const persist = (message: unknown, id: string) => {
-    entries.set(id, { type: "message", id, parentId: leaf, message });
+    entries.set(id, { id, message, parentId: leaf, type: "message" });
     leaf = id;
   };
   return {
-    root,
     ctx,
-    persist,
-    message: assistantMessage,
     handlers,
-    reads: () => entryReads,
     log: join(root, "history/events-v1-2009-02-13.jsonl"),
+    message: assistantMessage,
+    persist,
+    reads: () => entryReads,
+    root,
   };
 };
 it.each(["gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol"])(
@@ -91,10 +91,10 @@ it.each(["gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol"])(
       .split("\n")
       .map((line) => usageRecordSchema.parse(JSON.parse(line)));
     expect(
-      records.map(({ model, totalTokens, capturedCost }) => ({ model, totalTokens, capturedCost })),
+      records.map(({ model, totalTokens, capturedCost }) => ({ capturedCost, model, totalTokens })),
     ).toEqual([
-      { model, totalTokens: 10, capturedCost: 0.125 },
-      { model, totalTokens: 10, capturedCost: null },
+      { capturedCost: 0.125, model, totalTokens: 10 },
+      { capturedCost: null, model, totalTokens: 10 },
     ]);
   },
 );
@@ -125,12 +125,12 @@ it("serializes actual compact writes, validates metadata, preserves original pri
   expect(new Set(records.map((r) => r.eventId)).size).toBe(3);
   expect(records.map((r) => r.capturedCost)).toEqual([0.125, null, null]);
   expect(records[0]).toMatchObject({
-    occurredAt: "2009-02-13T23:31:30.000Z",
-    workspace: f.ctx.cwd,
-    providerSessionKey: "provider.jsonl",
     claimedThreadId: "thr_claim",
+    occurredAt: "2009-02-13T23:31:30.000Z",
+    providerSessionKey: "provider.jsonl",
     reasoningTokens: 2,
     totalTokens: 10,
+    workspace: f.ctx.cwd,
   });
   const confirmations = (
     await readFile(join(f.root, "history/confirmations-v1-2009-02-13.jsonl"), "utf8")
@@ -195,9 +195,9 @@ it("captures assistant response IDs without subscribing to obsolete legacy tier 
   expect(f.handlers.has("provider_stream_event")).toBe(false);
   const message = {
     ...f.message(0.03),
+    content: "synthetic-secret-body",
     responseId: "resp_match",
     service_tier: "priority",
-    content: "synthetic-secret-body",
   };
   await requireFixtureValue(f.handlers.get("message_end"))({ message }, f.ctx);
   f.persist(message, "entry-match");
@@ -212,9 +212,9 @@ it("captures assistant response IDs without subscribing to obsolete legacy tier 
     .split("\n")
     .map((line) => JSON.parse(line));
   expect(records[0]).toMatchObject({
-    version: 2,
-    usage: { capturedCost: 0.03, totalTokens: 10 },
     metadata: { responseId: "resp_match" },
+    usage: { capturedCost: 0.03, totalTokens: 10 },
+    version: 2,
   });
   expect(records[0].metadata).toEqual({ responseId: "resp_match" });
   expect(body).not.toMatch(/serviceTier|service_tier/);

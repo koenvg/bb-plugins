@@ -16,7 +16,7 @@ const roots: string[] = [];
 const now = Date.parse("2026-10-01T12:00:00Z");
 afterEach(async () => {
   for (const root of roots.splice(0)) {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { force: true, recursive: true });
   }
 });
 it("prepares multiple host batches without reading bodies, maintaining history, or changing controls and assets", async () => {
@@ -28,8 +28,8 @@ it("prepares multiple host batches without reading bodies, maintaining history, 
   const db = requireFixtureValue(await openHistoryDatabase(path));
   initializeHistory(db, new Date(now).toISOString());
   const control = JSON.stringify({
-    protocol: 2,
     enabled: false,
+    protocol: 2,
     revision: "00000000-0000-4000-8000-000000000000",
   });
   await writeFile(join(directory, "collector-control-v1.json"), control);
@@ -40,23 +40,23 @@ it("prepares multiple host batches without reading bodies, maintaining history, 
       projectCompactRecord(
         db,
         usageRecordSchema.parse({
-          version: 1,
-          eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
-          provenance: "observed",
-          occurredAt: "2026-09-15T12:00:00.000Z",
-          sessionId: "pi-original",
-          workspace: "/original",
-          providerSessionKey: "provider.jsonl",
-          claimedThreadId: null,
-          provider: "openai-codex",
-          model: "synthetic",
-          inputTokens: 1,
-          outputTokens: 2,
           cacheReadTokens: 0,
           cacheWriteTokens: 0,
-          reasoningTokens: 0,
-          totalTokens: 3,
           capturedCost: null,
+          claimedThreadId: null,
+          eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+          inputTokens: 1,
+          model: "synthetic",
+          occurredAt: "2026-09-15T12:00:00.000Z",
+          outputTokens: 2,
+          provenance: "observed",
+          provider: "openai-codex",
+          providerSessionKey: "provider.jsonl",
+          reasoningTokens: 0,
+          sessionId: "pi-original",
+          totalTokens: 3,
+          version: 1,
+          workspace: "/original",
         }),
       );
     }
@@ -70,18 +70,18 @@ it("prepares multiple host batches without reading bodies, maintaining history, 
   db.close();
   const bodyRead = vi.fn();
   const history = createHostHistory({
-    now: () => now,
     bodyRead,
     collector: async () => {
       throw new Error("no asset checks");
     },
+    now: () => now,
   });
   const harness = experimental_createHostEntryHarness(
     createQuotaHostEntry({
-      history,
       auth: async () => {
         throw new Error("no account");
       },
+      history,
       read: async () => {
         throw new Error("no quota");
       },
@@ -95,18 +95,18 @@ it("prepares multiple host batches without reading bodies, maintaining history, 
     do {
       result = await harness.experimental_call("reportPreparation", {
         identities: {
-          hostId: "host_a",
           generation: 1,
+          hostId: "host_a",
           offset: 0,
-          total: 1,
           rows: [
             {
-              threadId: "thr_verified",
               providerIdentity: "provider",
-              title: null,
               state: "available",
+              threadId: "thr_verified",
+              title: null,
             },
           ],
+          total: 1,
         },
       });
       expect(result.state).toBe("available");
@@ -121,8 +121,8 @@ it("prepares multiple host batches without reading bodies, maintaining history, 
       throw new Error("Preparation unavailable");
     }
     expect(result.attribution).toMatchObject({
-      discovery: "complete",
       backlog: false,
+      discovery: "complete",
       threads: [{ threadId: "thr_verified", totalTokens: 2403 }],
     });
     expect(bodyRead).not.toHaveBeenCalled();
@@ -162,10 +162,10 @@ it("rejects unsafe control before opening the index for writes", async () => {
     expect(
       await requireFixtureValue(history.prepare)({
         dataDir,
+        identities: { generation: 1, hostId: "host_a", offset: 0, rows: [], total: 0 },
         signal: new AbortController().signal,
-        identities: { hostId: "host_a", generation: 1, offset: 0, total: 0, rows: [] },
       }),
-    ).toEqual({ state: "unavailable", reason: "storage-unavailable" });
+    ).toEqual({ reason: "storage-unavailable", state: "unavailable" });
     expect(await readFile(path)).toEqual(before);
   } finally {
     history.dispose();

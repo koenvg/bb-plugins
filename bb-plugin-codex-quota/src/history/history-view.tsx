@@ -28,30 +28,30 @@ interface Props {
   control?: (input: CollectorRequest) => Promise<unknown>;
 }
 const reasonText: Record<HistoryReadiness["reason"], string> = {
-  ok: "History storage and collector asset are compatible. Writer activation is not confirmed.",
-  "not-configured": "History not configured on this host.",
-  "storage-unavailable": "History storage is unavailable on this host. Quota still works.",
-  "storage-incompatible": "History storage is incompatible. Existing data is unchanged.",
   "collector-incompatible": "Collector is incompatible on this host. Quota still works.",
-  "no-selection": "Select a host to check history readiness.",
   "foreign-host": "History request does not match the selected host.",
-  "selection-changed": "Host selection changed. Check readiness again.",
   "host-offline": "Selected host is offline. History readiness is unavailable.",
-  unsupported: "History readiness is unavailable in this plugin or host version.",
+  "no-selection": "Select a host to check history readiness.",
+  "not-configured": "History not configured on this host.",
+  ok: "History storage and collector asset are compatible. Writer activation is not confirmed.",
   "retirement-incomplete":
     "Legacy retirement is incomplete. Check the stop confirmation and storage status. Quota still works.",
+  "selection-changed": "Host selection changed. Check readiness again.",
+  "storage-incompatible": "History storage is incompatible. Existing data is unchanged.",
+  "storage-unavailable": "History storage is unavailable on this host. Quota still works.",
+  unsupported: "History readiness is unavailable in this plugin or host version.",
 };
 const storageText = {
   compatible: "compatible",
-  unconfigured: "compatible, no database yet",
-  unavailable: "unavailable",
   incompatible: "incompatible",
+  unavailable: "unavailable",
   unchecked: "not checked",
+  unconfigured: "compatible, no database yet",
 };
 const collectorText = {
   "compatible-v1": "compatible asset, fenced writer protocol 2",
-  missing: "missing",
   incompatible: "incompatible",
+  missing: "missing",
   unchecked: "not checked",
 };
 
@@ -91,22 +91,22 @@ export const HistoryReadinessPanel = ({
     }
     let active = true;
     const valid = () => active && latestScope.current === scope && (activeRef.current?.() ?? true);
-    const input = { hostId: selection.hostId, generation: selection.generation };
+    const input = { generation: selection.generation, hostId: selection.hostId };
     void Promise.resolve()
       .then(() => (valid() ? readRef.current(input) : null))
       .then((value) => {
         const parsed = historyReadinessSchema.safeParse(value);
         if (valid()) {
           setObservation({
-            key,
             attempt,
+            key,
             view: parsed.success ? parsed.data : historyUnavailable("unsupported"),
           });
         }
       })
       .catch(() => {
         if (valid()) {
-          setObservation({ key, attempt, view: historyUnavailable("unsupported") });
+          setObservation({ attempt, key, view: historyUnavailable("unsupported") });
         }
       });
     return () => {
@@ -122,9 +122,9 @@ export const HistoryReadinessPanel = ({
     const valid = () =>
       mounted.current && latestScope.current === capturedScope && (activeRef.current?.() ?? true);
     const input = {
-      hostId: selection.hostId,
-      generation: selection.generation,
       action,
+      generation: selection.generation,
+      hostId: selection.hostId,
       ...(confirmation ? { confirmation } : {}),
     };
     setAcknowledgment(null);
@@ -137,14 +137,14 @@ export const HistoryReadinessPanel = ({
         }
         const parsed = historyReadinessSchema.safeParse(value);
         setObservation({
-          key,
           attempt,
+          key,
           view: parsed.success ? parsed.data : historyUnavailable("unsupported"),
         });
       })
       .catch(() => {
         if (valid()) {
-          setObservation({ key, attempt, view: historyUnavailable("unsupported") });
+          setObservation({ attempt, key, view: historyUnavailable("unsupported") });
         }
       })
       .finally(() => {
@@ -279,8 +279,8 @@ export const HistoryReadinessPanel = ({
                         onClick={() =>
                           retirement.token &&
                           activate("retire-legacy", {
-                            token: retirement.token,
                             legacyWritersStopped: true,
+                            token: retirement.token,
                           })
                         }
                       >
@@ -438,10 +438,10 @@ export const HistoryReadinessSection = ({
   }, [rpc]);
   const history = useMemo(
     () => ({
-      read: (input: HistoryRequest) => rpcRef.current.call("historyReadiness", input),
       control: (input: CollectorRequest) => rpcRef.current.call("collectorControl", input),
       importCall: (input: HistoryRequest & { command: ImportCommand }) =>
         rpcRef.current.call("historicalImport", input),
+      read: (input: HistoryRequest) => rpcRef.current.call("historyReadiness", input),
     }),
     [],
   );

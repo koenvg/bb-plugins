@@ -55,12 +55,12 @@ interface Context {
   blocked: boolean;
 }
 const emptyContext = (): Context => ({
-  thread: null,
-  root: null,
-  workspace: null,
-  turn: null,
-  model: null,
   blocked: false,
+  model: null,
+  root: null,
+  thread: null,
+  turn: null,
+  workspace: null,
 });
 interface Source {
   name: string;
@@ -99,15 +99,26 @@ const admitNative = function admitNative(
   }
   const key = responseKey(db, fact.source.responseId);
   const retention = effectiveRetentionState(db, now);
+  // Match the stored proof's field order and omit the root session ID.
   const proof = hash(
-    JSON.stringify({
-      ...fact,
-      source: {
-        kind: "codex-native",
-        responseId: fact.source.responseId,
-        providerThreadId: fact.source.providerThreadId,
-      },
-    }),
+    JSON.stringify(fact, [
+      "eventId",
+      "occurredAt",
+      "workspace",
+      "model",
+      "totalTokens",
+      "capturedCost",
+      "classes",
+      "input",
+      "cacheRead",
+      "cacheWrite",
+      "output",
+      "reasoning",
+      "source",
+      "kind",
+      "responseId",
+      "providerThreadId",
+    ]),
   );
   const owner = db.prepare("SELECT * FROM usage_response_owners WHERE response_key=?").get(key) as
     | {
@@ -136,31 +147,33 @@ const admitNative = function admitNative(
     return;
   }
   const classes = fact.classes ?? {
-    input: 0,
-    output: 0,
     cacheRead: 0,
     cacheWrite: 0,
+    input: 0,
+    output: 0,
     reasoning: 0,
   };
-  const payload = JSON.stringify({
-    version: 1,
-    eventId: fact.eventId,
-    provenance: "imported",
-    occurredAt: fact.occurredAt,
-    sessionId: `codex-native:${fact.source.providerThreadId}`,
-    workspace: fact.workspace,
-    providerSessionKey: null,
-    claimedThreadId: null,
-    provider: "openai-codex",
-    model: fact.model ?? "unavailable",
-    inputTokens: classes.input,
-    outputTokens: classes.output,
-    reasoningTokens: classes.reasoning,
-    cacheReadTokens: classes.cacheRead,
-    cacheWriteTokens: classes.cacheWrite,
-    totalTokens: fact.totalTokens,
-    capturedCost: null,
-  });
+  const payload = JSON.stringify(
+    Object.fromEntries([
+      ["version", 1],
+      ["eventId", fact.eventId],
+      ["provenance", "imported"],
+      ["occurredAt", fact.occurredAt],
+      ["sessionId", `codex-native:${fact.source.providerThreadId}`],
+      ["workspace", fact.workspace],
+      ["providerSessionKey", null],
+      ["claimedThreadId", null],
+      ["provider", "openai-codex"],
+      ["model", fact.model ?? "unavailable"],
+      ["inputTokens", classes.input],
+      ["outputTokens", classes.output],
+      ["reasoningTokens", classes.reasoning],
+      ["cacheReadTokens", classes.cacheRead],
+      ["cacheWriteTokens", classes.cacheWrite],
+      ["totalTokens", fact.totalTokens],
+      ["capturedCost", null],
+    ]),
+  );
   insertCompact(db, payload, 1, 1);
   if (fact.classes && fact.occurredAt >= retention.detail_cutoff) {
     db.prepare("INSERT INTO usage_events VALUES (?,?,?,?,?,1,1)").run(
@@ -248,22 +261,22 @@ const decodeFact = function decodeFact(
   const turnMatches = !!context.turn && payload.turn_id === context.turn;
   const key = responseKey(db, id);
   return {
-    eventId: uuid(key),
-    occurredAt: new Date(timestamp.data).toISOString(),
-    workspace: context.workspace,
-    model: turnMatches ? context.model : null,
-    totalTokens: total,
     capturedCost: null,
     classes:
       write === 0
-        ? { input: input - cached, cacheRead: cached, cacheWrite: 0, output, reasoning }
+        ? { cacheRead: cached, cacheWrite: 0, input: input - cached, output, reasoning }
         : null,
+    eventId: uuid(key),
+    model: turnMatches ? context.model : null,
+    occurredAt: new Date(timestamp.data).toISOString(),
     source: {
       kind: "codex-native",
-      responseId: id,
       providerThreadId: context.thread,
+      responseId: id,
       rootSessionId: scalar(payload.session_id) ?? context.root,
     },
+    totalTokens: total,
+    workspace: context.workspace,
   };
 };
 
@@ -306,14 +319,14 @@ export const createNativeUsage = function createNativeUsage(options: Options = {
       .get() as { value: string; pending: number; incomplete: number } | undefined;
     let discovery: Discovery = saved
       ? JSON.parse(saved.value)
-      : { home: home(), directories: ["sessions", "archived_sessions"], reading: "", entry: 0 };
+      : { directories: ["sessions", "archived_sessions"], entry: 0, home: home(), reading: "" };
     if (discovery.home !== home()) {
       await close();
       discovery = {
-        home: home(),
         directories: ["sessions", "archived_sessions"],
-        reading: "",
         entry: 0,
+        home: home(),
+        reading: "",
       };
     }
     if (!discovery.directories.length && !discovery.reading) {
@@ -569,5 +582,5 @@ export const createNativeUsage = function createNativeUsage(options: Options = {
       throw error;
     }
   };
-  return { available, prepare: prepareNativeUsage, dispose: close };
+  return { available, dispose: close, prepare: prepareNativeUsage };
 };

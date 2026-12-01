@@ -25,15 +25,15 @@ const fixture = function fixture(multiple = false) {
     reportsFixture((input as { query: CalendarQuery }).query, now),
   );
   const selectHost = vi.fn(async (input: unknown) => ({
-    hostId: (input as { hostId: string }).hostId,
     generation: 1,
+    hostId: (input as { hostId: string }).hostId,
   }));
-  const machinePreparation = vi.fn(async () => ({ state: "settled", progress: "ready" }));
+  const machinePreparation = vi.fn(async () => ({ progress: "ready", state: "settled" }));
   const options = {
     rpc: {
       machineAccountsV2: machineAccounts,
-      machineReports,
       machinePreparation,
+      machineReports,
       selectHost,
     },
   };
@@ -43,15 +43,15 @@ const fixture = function fixture(multiple = false) {
   };
   const accessory = () => renderSlot({ component: NavigationBadge }, {}, options);
   return {
-    now,
+    accessory,
+    dashboard,
     data,
     machineAccounts,
-    machineReports,
     machinePreparation,
-    selectHost,
+    machineReports,
+    now,
     options,
-    dashboard,
-    accessory,
+    selectHost,
   };
 };
 describe("all-machine Codex slots", () => {
@@ -132,7 +132,7 @@ describe("all-machine Codex slots", () => {
   });
   it("shows a known qualifier when some account quota is unavailable, without a min label", async () => {
     const f = fixture(true);
-    f.data.accounts[1].quota = { state: "unavailable", reason: "auth-required", snapshot: null };
+    f.data.accounts[1].quota = { reason: "auth-required", snapshot: null, state: "unavailable" };
     f.data.accounts[1].activity = emptyActivity("auth-required");
     const page = f.dashboard();
     const badge = f.accessory();
@@ -146,8 +146,8 @@ describe("all-machine Codex slots", () => {
     const f = fixture(true);
     const first = requireFixtureValue(requireFixtureValue(f.data.accounts[0]).quota.snapshot);
     Object.assign(first, {
-      credits: { kind: "balance", balance: "0.00000000001" },
       bankedResets: 0,
+      credits: { balance: "0.00000000001", kind: "balance" },
     });
     const page = f.dashboard();
     const allowance = page.getByRole("region", { name: "Account allowance" });
@@ -195,7 +195,7 @@ describe("all-machine Codex slots", () => {
     staleSnapshot.general[0].resetAt = new Date(f.now - 60_000).toISOString();
     const expiredSnapshot = requireFixtureValue(requireFixtureValue(expired).quota.snapshot);
     expiredSnapshot.observedAt = new Date(f.now - 25 * 60 * 60_000).toISOString();
-    expiredSnapshot.credits = { kind: "balance", balance: "125" };
+    expiredSnapshot.credits = { balance: "125", kind: "balance" };
     expiredSnapshot.bankedResets = 12;
     const page = f.dashboard();
     const stale = within(await page.findByRole("region", { name: "Account 1 allowance" }));

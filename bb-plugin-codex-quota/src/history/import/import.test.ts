@@ -11,37 +11,37 @@ import { requireFixtureValue } from "../../require-fixture-value.test-support.js
 
 const owned: string[] = [];
 afterEach(async () => {
-  await Promise.all(owned.splice(0).map((p) => rm(p, { recursive: true, force: true })));
+  await Promise.all(owned.splice(0).map((p) => rm(p, { force: true, recursive: true })));
 });
 const instant = "2026-10-01T00:00:00.000Z";
 export const header = (id = "pi-a", cwd = "/unused", parentSession?: string) => ({
+  cwd,
+  id,
+  timestamp: instant,
   type: "session",
   version: 3,
-  id,
-  cwd,
-  timestamp: instant,
   ...(parentSession ? { parentSession } : {}),
 });
 export const message = (id = "entry-a", parentId: string | null = null) => ({
-  type: "message",
   id,
-  parentId,
-  timestamp: instant,
   message: {
-    role: "assistant",
-    provider: "openai-codex",
+    content: [{ text: "PRIVATE_PROMPT_TOOL_SECRET", type: "text" }],
     model: "synthetic",
+    provider: "openai-codex",
+    role: "assistant",
     timestamp: Date.parse(instant),
-    content: [{ type: "text", text: "PRIVATE_PROMPT_TOOL_SECRET" }],
     usage: {
-      input: 2,
-      output: 3,
       cacheRead: 0,
       cacheWrite: 0,
-      totalTokens: 5,
       cost: { total: 0.02 },
+      input: 2,
+      output: 3,
+      totalTokens: 5,
     },
   },
+  parentId,
+  timestamp: instant,
+  type: "message",
 });
 const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp22-test-"));
@@ -54,26 +54,26 @@ const fixture = async function fixture() {
   initializeHistory(db, instant);
   initializeIdentityStorage(db);
   acceptIdentityBatch(db, {
-    hostId: "host-a",
     generation: 1,
+    hostId: "host-a",
     offset: 0,
-    total: 1,
     rows: [
       {
         providerIdentity: "provider-a",
+        state: "available",
         threadId: "thr_a",
         title: null,
-        state: "available",
       },
     ],
+    total: 1,
   });
   let reads = 0;
   const opts = {
-    signal: new AbortController().signal,
-    now: () => Date.parse("2026-10-03T00:00:00.000Z"),
     bodyRead: () => {
       reads += 1;
     },
+    now: () => Date.parse("2026-10-03T00:00:00.000Z"),
+    signal: new AbortController().signal,
   };
   const run = (command: ImportCommand, options = {}) =>
     executeImport(db, "host-a", command, [workspace], { ...opts, ...options });
@@ -88,14 +88,14 @@ const fixture = async function fixture() {
     [header("pi-a", workspace), message()].map((row) => JSON.stringify(row)).join("\n") + "\n",
   );
   return {
-    root,
-    sources,
-    workspace,
+    config,
     db,
     path,
-    config,
-    run,
     reads: () => reads,
+    root,
+    run,
+    sources,
+    workspace,
   };
 };
 
@@ -105,31 +105,31 @@ it("does not admit unresolved live overlap after detail expiry and reopen", asyn
   try {
     const old = {
       ...message(),
-      timestamp: time,
       message: { ...message().message, timestamp: Date.parse(time) },
+      timestamp: time,
     };
     await writeFile(
       f.path,
       [header("pi-a", f.workspace), old].map((row) => JSON.stringify(row)).join("\n") + "\n",
     );
     projectCompactRecord(f.db, {
-      version: 1,
-      eventId: "00000000-0000-4000-8000-000000000001",
-      provenance: "observed",
-      occurredAt: time,
-      sessionId: "pi-a",
-      workspace: f.workspace,
-      providerSessionKey: null,
-      claimedThreadId: null,
-      provider: "openai-codex",
-      model: "synthetic",
-      inputTokens: 2,
-      outputTokens: 3,
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
-      reasoningTokens: 0,
-      totalTokens: 5,
       capturedCost: 0.02,
+      claimedThreadId: null,
+      eventId: "00000000-0000-4000-8000-000000000001",
+      inputTokens: 2,
+      model: "synthetic",
+      occurredAt: time,
+      outputTokens: 3,
+      provenance: "observed",
+      provider: "openai-codex",
+      providerSessionKey: null,
+      reasoningTokens: 0,
+      sessionId: "pi-a",
+      totalTokens: 5,
+      version: 1,
+      workspace: f.workspace,
     });
     const { maintainHistory } = await import("../storage/history-retention.js");
     maintainHistory(f.db, Date.parse("2026-10-03T00:00:00Z"));
@@ -140,20 +140,20 @@ it("does not admit unresolved live overlap after detail expiry and reopen", asyn
       v = await f.run({ action: "resume" });
     }
     expect(v.generation).toMatchObject({
-      state: "completed",
-      records: 0,
-      omissions: 1,
       diagnostics: ["unresolved-overlap"],
+      omissions: 1,
+      records: 0,
+      state: "completed",
     });
     expect(f.db.prepare("SELECT total_tokens,events FROM workspace_totals").get()).toEqual({
-      total_tokens: 5,
       events: 1,
+      total_tokens: 5,
     });
     const reopened = requireFixtureValue(await openHistoryDatabase(join(f.root, "usage.sqlite")));
     try {
       expect(
         reopened.prepare("SELECT provenance,confirmed,total FROM usage_compact").all(),
-      ).toEqual([{ provenance: "observed", confirmed: 0, total: 5 }]);
+      ).toEqual([{ confirmed: 0, provenance: "observed", total: 5 }]);
     } finally {
       reopened.close();
     }
@@ -196,20 +196,20 @@ it.each(["missing", "invalid", "empty", "canceled"])(
         }
       }
       const query = {
-        start: "2026-10-01T00:00:00Z",
         end: "2026-10-02T00:00:00Z",
+        start: "2026-10-01T00:00:00Z",
         workspace: f.workspace,
       };
       recordCoverage(f.db, {
         ...query,
         id: "live-inactivity",
-        threadId: null,
         kind: "observed-inactivity",
+        threadId: null,
       });
       expect(readCoverage(f.db, query), kind).toMatchObject({
-        zero: false,
         state: "incomplete",
         uncertain: true,
+        zero: false,
       });
       if (kind === "missing") {
         expect(readCoverage(f.db, query).omissions).toBe(1);
@@ -219,21 +219,21 @@ it.each(["missing", "invalid", "empty", "canceled"])(
       }
       expect(readCoverage(f.db, { ...query, workspace: "/other" }), kind).toMatchObject(
         ["empty", "invalid"].includes(kind)
-          ? { omissions: 0, uncertain: false, backlog: false }
-          : { zero: false, uncertain: true, backlog: false },
+          ? { backlog: false, omissions: 0, uncertain: false }
+          : { backlog: false, uncertain: true, zero: false },
       );
       expect(
         readCoverage(f.db, {
           ...query,
-          start: "2026-10-04T00:00:00Z",
           end: "2026-10-05T00:00:00Z",
+          start: "2026-10-04T00:00:00Z",
         }),
         kind,
-      ).toMatchObject({ omissions: 0, uncertain: false, backlog: false });
+      ).toMatchObject({ backlog: false, omissions: 0, uncertain: false });
       expect(
-        readCoverage(f.db, { ...query, workspace: undefined, verifiedThread: "thr_unknown" }),
+        readCoverage(f.db, { ...query, verifiedThread: "thr_unknown", workspace: undefined }),
         kind,
-      ).toMatchObject({ zero: false, uncertain: true });
+      ).toMatchObject({ uncertain: true, zero: false });
     } finally {
       f.db.close();
     }
@@ -405,10 +405,10 @@ it("bounds oversized UTF-8 records, preserves original values and accepts distin
       [
         header("pi-a", f.workspace),
         {
-          type: "message",
           id: "large",
           parentId: null,
           payload: "秘密".repeat(400000),
+          type: "message",
         },
         message("first"),
         message("second", "first"),
@@ -444,31 +444,31 @@ it("confirmed live overlap retains the original first owner and excludes importe
   try {
     const { usageRecordSchema } = await import("../collection/usage-record.js");
     const live = usageRecordSchema.parse({
-      version: 1,
-      eventId: "00000000-0000-4000-8000-000000000001",
-      provenance: "observed",
-      occurredAt: instant,
-      sessionId: "pi-a",
-      workspace: f.workspace,
-      providerSessionKey: "provider-a.jsonl",
-      claimedThreadId: null,
-      provider: "openai-codex",
-      model: "synthetic",
-      inputTokens: 2,
-      outputTokens: 3,
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
-      reasoningTokens: 0,
-      totalTokens: 5,
       capturedCost: 0.02,
+      claimedThreadId: null,
+      eventId: "00000000-0000-4000-8000-000000000001",
+      inputTokens: 2,
+      model: "synthetic",
+      occurredAt: instant,
+      outputTokens: 3,
+      provenance: "observed",
+      provider: "openai-codex",
+      providerSessionKey: "provider-a.jsonl",
+      reasoningTokens: 0,
+      sessionId: "pi-a",
+      totalTokens: 5,
+      version: 1,
+      workspace: f.workspace,
     });
     f.db.transaction(() => {
       projectCompactRecord(f.db, live);
       projectCompactRecord(f.db, {
-        version: 1,
+        entryId: "entry-a",
         eventId: live.eventId,
         sessionId: "pi-a",
-        entryId: "entry-a",
+        version: 1,
       });
     });
     const owner = f.db.prepare("SELECT * FROM usage_entry_owners").get();
@@ -534,9 +534,9 @@ it("imports proven fork ancestry once and accepts the new child branch", async (
     expect(
       v.generation?.omissions,
       JSON.stringify({
-        v,
         entries: f.db.prepare("SELECT * FROM import_entries").all(),
         events: f.db.prepare("SELECT event_id,accepted FROM usage_events").all(),
+        v,
       }),
     ).toBe(0);
     expect(v.generation?.replayed).toBe(1);
@@ -613,7 +613,7 @@ it("yields to cancellation without committing an interrupted message slice", asy
     const controller = new AbortController();
     const v = await f.run(
       { action: "resume" },
-      { signal: controller.signal, bodyRead: () => controller.abort() },
+      { bodyRead: () => controller.abort(), signal: controller.signal },
     );
     expect(v.reason).toBe("selection-changed");
     expect(f.db.prepare("SELECT * FROM usage_events").all()).toEqual([]);
@@ -635,27 +635,27 @@ it("paginates frozen BB identities and bounds ordinary discovery without scannin
     );
     const rows = Array.from({ length: 101 }, (_, i) => ({
       providerIdentity: `provider-${String(i).padStart(3, "0")}`,
+      state: "available" as const,
       threadId: "thr_a",
       title: null,
-      state: "available" as const,
     }));
     for (let offset = 0; offset < 101; offset += 100) {
       acceptIdentityBatch(f.db, {
-        hostId: "host-a",
         generation: 2,
+        hostId: "host-a",
         offset,
-        total: 101,
         rows: rows.slice(offset, offset + 100),
+        total: 101,
       });
     }
     await start(f, { ...f.config, ordinaryRoots: [ordinary] });
     expect((await f.run({ action: "status" })).generation?.candidates).toBe(100);
     acceptIdentityBatch(f.db, {
-      hostId: "host-a",
       generation: 3,
+      hostId: "host-a",
       offset: 0,
-      total: 1,
       rows: [{ ...rows[0], providerIdentity: "later-provider" }],
+      total: 1,
     });
     const v = await finish(f);
     expect(v.generation?.candidates).toBe(102);
@@ -673,18 +673,18 @@ it("preserves the original imported owner when a second confirmed provider path 
   try {
     await writeFile(join(f.sources, "provider-b.jsonl"), await readFile(f.path));
     acceptIdentityBatch(f.db, {
-      hostId: "host-a",
       generation: 2,
+      hostId: "host-a",
       offset: 0,
-      total: 1,
       rows: [
         {
           providerIdentity: "provider-b",
+          state: "available",
           threadId: "thr_a",
           title: null,
-          state: "available",
         },
       ],
+      total: 1,
     });
     await start(f);
     await finish(f);
@@ -726,10 +726,10 @@ it("reserves unresolved scalar exclusions across later imports and never resurre
       event_id: p.record.eventId,
     });
     projectCompactRecord(f.db, {
-      version: 1,
+      entryId: "entry-a",
       eventId: live.eventId,
       sessionId: "pi-a",
-      entryId: "entry-a",
+      version: 1,
     });
     await f.run({ action: "start" });
     await finish(f);
@@ -836,17 +836,17 @@ it.each([false, true])(
       }
       const live = {
         ...usage.record,
-        eventId: "00000000-0000-4000-8000-000000000001",
         claimedThreadId: "thr_captured",
+        eventId: "00000000-0000-4000-8000-000000000001",
         provenance: "observed" as const,
       };
       f.db.transaction(() => {
         projectCompactRecord(f.db, live);
         projectCompactRecord(f.db, {
-          version: 1,
+          entryId: "entry-a",
           eventId: live.eventId,
           sessionId: live.sessionId,
-          entryId: "entry-a",
+          version: 1,
         });
       });
       const ordinary = join(f.root, "ordinary");
@@ -915,16 +915,16 @@ it("does not use an excluded canonical owner as fork evidence", async () => {
     };
     const conflict = {
       ...live,
-      eventId: "00000000-0000-4000-8000-000000000002",
       capturedCost: 0.03,
+      eventId: "00000000-0000-4000-8000-000000000002",
     };
     for (const record of [live, conflict]) {
       projectCompactRecord(f.db, record);
       projectCompactRecord(f.db, {
-        version: 1,
+        entryId: "entry-a",
         eventId: record.eventId,
         sessionId: "pi-a",
-        entryId: "entry-a",
+        version: 1,
       });
     }
     const ordinary = join(f.root, "ordinary");
@@ -942,8 +942,8 @@ it("does not use an excluded canonical owner as fork evidence", async () => {
     expect(v.generation?.diagnostics).toEqual(["unresolved-ancestry"]);
     expect(f.db.prepare("SELECT * FROM workspace_totals").all()).toEqual([]);
     expect(f.db.prepare("SELECT event_id,conflicted FROM usage_entry_owners").get()).toEqual({
-      event_id: live.eventId,
       conflicted: 1,
+      event_id: live.eventId,
     });
   } finally {
     f.db.close();

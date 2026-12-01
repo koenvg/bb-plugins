@@ -8,48 +8,48 @@ describe("Live speed-border settings", () => {
     const { bb, harness } = createFakePluginHost({ pluginId: "compose-chat" });
     server(bb);
     expect(harness.registrations.settingsDescriptors.speedBorder).toMatchObject({
-      type: "select",
-      options: ["Glow", "Electric", "Off"],
       default: "Glow",
+      options: ["Glow", "Electric", "Off"],
+      type: "select",
     });
     expect(harness.registrations.settingsDescriptors.electricMotion).toMatchObject({
-      type: "boolean",
       default: true,
+      type: "boolean",
     });
-    await harness.behavior.setSettings({ speedBorder: "Electric", electricMotion: false });
+    await harness.behavior.setSettings({ electricMotion: false, speedBorder: "Electric" });
     await expect(harness.behavior.setSettings({ speedBorder: "broken" })).rejects.toThrow();
     await harness.lifecycle.dispose();
   });
   it("copies the light-mode preset without changing the dark preset", () => {
     expect(lightSpeedPreset).toEqual({
-      fastColor: "#7fc9df",
-      ultraColor: "#96d3e5",
-      glowColor: "#7fc9df",
-      speed: 1,
-      chaos: 0.14,
-      thickness: 0.8,
-      intensity: 0.6,
-      glow: 0.4,
       arcs: 1.5,
+      chaos: 0.14,
+      fastColor: "#7fc9df",
       fps: 15,
+      glow: 0.4,
+      glowColor: "#7fc9df",
       glowIntensity: 0.6,
       glowRadius: 32,
+      intensity: 0.6,
+      speed: 1,
+      thickness: 0.8,
+      ultraColor: "#96d3e5",
     });
   });
   it("copies the approved colors and parameters without reading draft data", () => {
     expect(speedPreset).toEqual({
-      fastColor: "#c8a260",
-      ultraColor: "#e4ba6d",
-      glowColor: "#d6ad68",
-      speed: 1,
-      chaos: 0.08,
-      thickness: 1,
-      intensity: 0.4,
-      glow: 0.25,
       arcs: 2,
+      chaos: 0.08,
+      fastColor: "#c8a260",
       fps: 15,
+      glow: 0.25,
+      glowColor: "#d6ad68",
       glowIntensity: 0.6,
       glowRadius: 32,
+      intensity: 0.4,
+      speed: 1,
+      thickness: 1,
+      ultraColor: "#e4ba6d",
     });
   });
   it("uses Glow by default and rejects malformed persisted choices safely", () => {

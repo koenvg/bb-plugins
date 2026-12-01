@@ -25,37 +25,37 @@ it("redelivers an unchanged cached catalog after host recovery without changing 
       environments: {
         list: async () => {
           sdkCalls += 1;
-          return [{ id: "env_owned", hostId: "host-one" }];
+          return [{ hostId: "host-one", id: "env_owned" }];
         },
       },
       threads: {
+        events: {
+          list: async () => {
+            sdkCalls += 1;
+            return [
+              {
+                createdAt: 1,
+                data: { providerThreadId: "provider-owned" },
+                id: "identity-one",
+                scope: { kind: "thread" },
+                seq: 1,
+                threadId: "thr_owned",
+                type: "thread/identity",
+              },
+            ];
+          },
+        },
         list: async (args = {}) => {
           sdkCalls += 1;
           return args.archived
             ? []
             : [
                 makeThreadResponse({
+                  environmentId: "env_owned",
                   id: "thr_owned",
                   providerId: "pi",
-                  environmentId: "env_owned",
                 }),
               ];
-        },
-        events: {
-          list: async () => {
-            sdkCalls += 1;
-            return [
-              {
-                id: "identity-one",
-                threadId: "thr_owned",
-                scope: { kind: "thread" },
-                seq: 1,
-                createdAt: 1,
-                type: "thread/identity",
-                data: { providerThreadId: "provider-owned" },
-              },
-            ];
-          },
         },
       },
     },
@@ -74,12 +74,12 @@ it("redelivers an unchanged cached catalog after host recovery without changing 
   } as unknown as BbPluginApi;
   const history = createHostHistory({
     agentDir: () => join(root, "agent"),
-    now: () => Date.parse("2026-10-01T12:00:00Z"),
     collector: async () => "compatible-v1",
+    now: () => Date.parse("2026-10-01T12:00:00Z"),
   });
   const entry = createQuotaHostEntry({
-    history,
     auth: async () => ({ status: "auth-required" }),
+    history,
     read: async () => {
       throw new Error("No network");
     },
@@ -92,32 +92,32 @@ it("redelivers an unchanged cached catalog after host recovery without changing 
     await harness.experimental_call("collectorControl", { action: "install" });
     await harness.experimental_call("collectorControl", { action: "pause" });
     const r = {
-      version: 1,
-      eventId: "00000000-0000-4000-8000-000000000001",
-      provenance: "observed",
-      occurredAt: "2026-09-30T00:00:00.000Z",
-      sessionId: "original-session",
-      workspace: "/original",
-      providerSessionKey: "provider-owned.jsonl",
-      claimedThreadId: null,
-      provider: "openai-codex",
-      model: "gpt-5",
-      inputTokens: 2,
-      outputTokens: 3,
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
-      reasoningTokens: 1,
-      totalTokens: 5,
       capturedCost: 0.25,
+      claimedThreadId: null,
+      eventId: "00000000-0000-4000-8000-000000000001",
+      inputTokens: 2,
+      model: "gpt-5",
+      occurredAt: "2026-09-30T00:00:00.000Z",
+      outputTokens: 3,
+      provenance: "observed",
+      provider: "openai-codex",
+      providerSessionKey: "provider-owned.jsonl",
+      reasoningTokens: 1,
+      sessionId: "original-session",
+      totalTokens: 5,
+      version: 1,
+      workspace: "/original",
     };
     await writeFile(join(directory, "events-v1-2026-09-30.jsonl"), JSON.stringify(r) + "\n");
     await writeFile(
       join(directory, "confirmations-v1-2026-09-30.jsonl"),
       JSON.stringify({
-        version: 1,
+        entryId: "entry-one",
         eventId: r.eventId,
         sessionId: r.sessionId,
-        entryId: "entry-one",
+        version: 1,
       }) + "\n",
     );
     const call = createIdentityHistoryCall(bb, (_host, _signal, input) =>
@@ -157,6 +157,6 @@ it("redelivers an unchanged cached catalog after host recovery without changing 
     await harness.experimental_dispose();
     await fake.harness.lifecycle.dispose();
     db.close();
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { force: true, recursive: true });
   }
 });

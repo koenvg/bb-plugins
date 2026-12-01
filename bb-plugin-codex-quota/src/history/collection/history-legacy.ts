@@ -17,34 +17,34 @@ const LOCK = "legacy-retirement-v1.lock";
 const MAX_LINE = 64 * 1024;
 const count = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const manifestSchema = z
-  .object({ identity: z.string().max(128), stamp: z.string().max(128), size: count })
+  .object({ identity: z.string().max(128), size: count, stamp: z.string().max(128) })
   .strict();
 type Manifest = z.infer<typeof manifestSchema>;
 const inputSchema = z
-  .object({ manifest: manifestSchema.nullable(), offset: count, dropping: z.boolean() })
+  .object({ dropping: z.boolean(), manifest: manifestSchema.nullable(), offset: count })
   .strict();
 const groupSchema = z
   .object({
-    kind: z.enum(["events", "confirmations"]),
     inputs: z.tuple([inputSchema, inputSchema]),
+    kind: z.enum(["events", "confirmations"]),
     output: count,
     outputIdentity: z.string().max(128).nullable(),
-    published: manifestSchema.nullable(),
     phase: z.enum(["copy", "replace", "cleanup", "done"]),
+    published: manifestSchema.nullable(),
   })
   .strict();
 const receiptSchema = z
   .object({
-    version: z.literal(1),
-    token: z.uuid(),
-    revision: z.uuid(),
     created: z.iso.datetime(),
-    day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     cutoff: z.iso.datetime(),
+    day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    groups: z.tuple([groupSchema, groupSchema]),
     mode: z.enum(["operator", "maintenance"]),
     phase: z.enum(["awaiting-confirmation", "ingesting", "retaining", "complete", "blocked"]),
-    groups: z.tuple([groupSchema, groupSchema]),
     reason: z.enum(["source-changed", "source-incomplete", "control-changed"]).optional(),
+    revision: z.uuid(),
+    token: z.uuid(),
+    version: z.literal(1),
   })
   .strict()
   .refine((r) => r.groups[0].kind === "events" && r.groups[1].kind === "confirmations");
@@ -70,8 +70,8 @@ const describe = function describe(stat: BigIntStats): Manifest {
   }
   return manifestSchema.parse({
     identity: `${stat.dev}:${stat.ino}`,
-    stamp: `${stat.mtimeNs}:${stat.ctimeNs}`,
     size: Number(stat.size),
+    stamp: `${stat.mtimeNs}:${stat.ctimeNs}`,
   });
 };
 const manifest = async function manifest(path: string): Promise<Manifest | null> {
@@ -175,10 +175,10 @@ const pending = function pending(db: HistoryDatabase, value: boolean) {
 const publicStatus = function publicStatus(receipt: Receipt): Status {
   return receipt.phase === "awaiting-confirmation"
     ? {
-        phase: receipt.phase,
-        token: receipt.token,
         expiresAt: new Date(Date.parse(receipt.created) + 15 * 60000).toISOString(),
+        phase: receipt.phase,
         reason: "confirmation-required",
+        token: receipt.token,
       }
     : { phase: receipt.phase, ...(receipt.reason ? { reason: receipt.reason } : {}) };
 };
@@ -200,7 +200,7 @@ const begin = async function begin(
     const paths = names(kind);
     const inputs = [];
     for (const name of [paths.retained, paths.legacy]) {
-      inputs.push({ manifest: await manifest(join(directory, name)), offset: 0, dropping: false });
+      inputs.push({ dropping: false, manifest: await manifest(join(directory, name)), offset: 0 });
     }
     const staged = await manifest(join(directory, paths.spool));
     const owned = previous?.groups.find((group) => group.kind === kind)?.outputIdentity;
@@ -208,24 +208,24 @@ const begin = async function begin(
       throw new Error("Legacy retirement unavailable");
     }
     groups.push({
-      kind,
       inputs: inputs as Group["inputs"],
+      kind,
       output: 0,
       outputIdentity: staged?.identity ?? null,
-      published: null,
       phase: "copy",
+      published: null,
     });
   }
   return receiptSchema.parse({
-    version: 1,
-    token: randomUUID(),
-    revision,
     created: new Date(now).toISOString(),
-    day: new Date(now).toISOString().slice(0, 10),
     cutoff,
+    day: new Date(now).toISOString().slice(0, 10),
+    groups,
     mode,
     phase: mode === "operator" ? "awaiting-confirmation" : "ingesting",
-    groups,
+    revision,
+    token: randomUUID(),
+    version: 1,
   });
 };
 const validSources = async function validSources(directory: string, receipt: Receipt) {
@@ -501,7 +501,7 @@ export const maintainLegacy = async function maintainLegacy(
     if (action === "prepare-legacy") {
       if (control.enabled) {
         pending(db, true);
-        return { status: { phase: "required", reason: "control-changed" }, failed: true };
+        return { failed: true, status: { phase: "required", reason: "control-changed" } };
       }
       // Snapshot safe fixed files before publishing the fence; no path or activity guesses.
       const initial = await begin(db, directory, now, randomUUID(), "operator", receipt);
@@ -517,8 +517,8 @@ export const maintainLegacy = async function maintainLegacy(
         (await manifest(join(directory, "confirmations-v1.jsonl")));
       pending(db, !!legacy);
       return {
-        status: legacy ? { phase: "required", reason: "confirmation-required" } : undefined,
         failed: action === "retire-legacy",
+        status: legacy ? { phase: "required", reason: "confirmation-required" } : undefined,
       };
     }
     const fenced = control.protocol === 2;
@@ -534,7 +534,7 @@ export const maintainLegacy = async function maintainLegacy(
         receipt.reason = "control-changed";
         pending(db, true);
         await save(directory, receipt, options.signal);
-        return { status: publicStatus(receipt), failed: true };
+        return { failed: true, status: publicStatus(receipt) };
       }
     }
     if (!(await validSources(directory, receipt))) {
@@ -542,7 +542,7 @@ export const maintainLegacy = async function maintainLegacy(
       receipt.reason = "source-changed";
       pending(db, true);
       await save(directory, receipt, options.signal);
-      return { status: publicStatus(receipt), failed: true };
+      return { failed: true, status: publicStatus(receipt) };
     }
     if (action === "retire-legacy") {
       const parsed = legacyConfirmationSchema.safeParse(confirmation);
@@ -554,8 +554,8 @@ export const maintainLegacy = async function maintainLegacy(
         now > Date.parse(receipt.created) + 15 * 60000
       ) {
         return {
-          status: { ...publicStatus(receipt), reason: "confirmation-invalid" },
           failed: true,
+          status: { ...publicStatus(receipt), reason: "confirmation-invalid" },
         };
       }
       receipt.phase = "ingesting";
@@ -563,11 +563,11 @@ export const maintainLegacy = async function maintainLegacy(
     }
     if (receipt.phase === "awaiting-confirmation") {
       pending(db, true);
-      return { status: publicStatus(receipt), failed: false };
+      return { failed: false, status: publicStatus(receipt) };
     }
     if (receipt.phase === "blocked") {
       pending(db, true);
-      return { status: publicStatus(receipt), failed: true };
+      return { failed: true, status: publicStatus(receipt) };
     }
     const day = new Date(now).toISOString().slice(0, 10);
     if (receipt.phase === "complete" && day > receipt.day) {
@@ -584,9 +584,9 @@ export const maintainLegacy = async function maintainLegacy(
     ) {
       const backlog = await reconcileCollector(db, directory, {
         ...options,
-        rows: options.rows ?? 500,
-        now,
         legacyOnly: true,
+        now,
+        rows: options.rows ?? 500,
       });
       if (!(await validSources(directory, receipt))) {
         throw new Error("Legacy retirement source changed");
@@ -600,7 +600,7 @@ export const maintainLegacy = async function maintainLegacy(
         throw new Error("Legacy retirement source incomplete");
       }
       if (backlog) {
-        return { status: publicStatus(receipt), failed: false };
+        return { failed: false, status: publicStatus(receipt) };
       }
       if (receipt.phase === "ingesting") {
         receipt.phase = "retaining";
@@ -628,8 +628,8 @@ export const maintainLegacy = async function maintainLegacy(
     const more = receipt.phase !== "complete" || day > receipt.day;
     pending(db, more);
     return {
-      status: more && receipt.phase === "complete" ? { phase: "retaining" } : publicStatus(receipt),
       failed: false,
+      status: more && receipt.phase === "complete" ? { phase: "retaining" } : publicStatus(receipt),
     };
   } catch (error) {
     pending(db, true);
@@ -649,9 +649,9 @@ export const maintainLegacy = async function maintainLegacy(
           ? "source-incomplete"
           : "source-changed";
       await save(directory, receipt, options.signal).catch(() => undefined);
-      return { status: publicStatus(receipt), failed: true };
+      return { failed: true, status: publicStatus(receipt) };
     }
-    return { status: { phase: "blocked", reason: "work-incomplete" }, failed: true };
+    return { failed: true, status: { phase: "blocked", reason: "work-incomplete" } };
   } finally {
     await release?.();
   }

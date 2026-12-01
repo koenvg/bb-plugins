@@ -21,21 +21,21 @@ export const safeCapturedSum = function safeCapturedSum(value: number | null): n
 };
 export const calendarMoney = function calendarMoney(row: MoneyAggregate): CalendarMoney {
   const counts = {
+    pricedEntities: row.pricedEntities,
     pricedRecords: row.pricedEvents,
     records: row.events,
-    pricedEntities: row.pricedEntities,
   };
   if (!row.pricedEvents) {
-    return { ...counts, state: "unavailable", capturedCost: null, reason: "missing-prices" };
+    return { ...counts, capturedCost: null, reason: "missing-prices", state: "unavailable" };
   }
   const capturedCost = safeCapturedSum(row.capturedCost);
   if (capturedCost === null || capturedCost === 0) {
-    return { ...counts, state: "unavailable", capturedCost: null, reason: "unsafe-sum" };
+    return { ...counts, capturedCost: null, reason: "unsafe-sum", state: "unavailable" };
   }
   return {
     ...counts,
-    state: row.pricedEvents === row.events ? "available" : "partial",
     capturedCost,
     reason: row.pricedEvents === row.events ? "ok" : "missing-prices",
+    state: row.pricedEvents === row.events ? "available" : "partial",
   };
 };

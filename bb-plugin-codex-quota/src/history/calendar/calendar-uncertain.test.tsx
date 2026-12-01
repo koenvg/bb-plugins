@@ -13,8 +13,8 @@ const now = Date.parse("2026-10-01T12:00:00Z");
 const snapshot = function snapshot(query: CalendarQuery) {
   const view = calendarSnapshot(query, now);
   if (query.includeUncertain) {
-    view.days[14].uncertain = { totalTokens: 300, records: 3 };
-    view.summary.uncertain = { totalTokens: 300, records: 3 };
+    view.days[14].uncertain = { records: 3, totalTokens: 300 };
+    view.summary.uncertain = { records: 3, totalTokens: 300 };
   }
   return view;
 };
@@ -22,10 +22,10 @@ it("includes uncertain tokens by default without toggles, status clutter or extr
   const read = vi.fn(async ({ query }: { query: CalendarQuery }) => snapshot(query));
   render(
     <CalendarReportPanel
-      selection={{ hostId: "host-a", generation: 1 }}
+      selection={{ generation: 1, hostId: "host-a" }}
       now={now}
       read={read}
-      prepare={async () => ({ state: "pending", progress: "first" })}
+      prepare={async () => ({ progress: "first", state: "pending" })}
     />,
   );
   await screen.findByRole("group", { name: "Daily recorded values" });
@@ -60,17 +60,17 @@ it("includes estimates for each selected host while discarding late responses fr
       : snapshot(query),
   );
   const ui = render(
-    <CalendarReportPanel selection={{ hostId: "host-a", generation: 1 }} now={now} read={read} />,
+    <CalendarReportPanel selection={{ generation: 1, hostId: "host-a" }} now={now} read={read} />,
   );
   await waitFor(() => expect(release).toBeTruthy());
   const oldQuery = read.mock.calls[0][0].query;
   ui.rerender(
-    <CalendarReportPanel selection={{ hostId: "host-b", generation: 2 }} now={now} read={read} />,
+    <CalendarReportPanel selection={{ generation: 2, hostId: "host-b" }} now={now} read={read} />,
   );
   await screen.findByRole("group", { name: "Daily recorded values" });
   const old = snapshot(oldQuery);
-  old.days[14].uncertain = { totalTokens: 999, records: 1 };
-  old.summary.uncertain = { totalTokens: 999, records: 1 };
+  old.days[14].uncertain = { records: 1, totalTokens: 999 };
+  old.summary.uncertain = { records: 1, totalTokens: 999 };
   await act(async () => release(old));
   expect(screen.queryByText("999")).toBeNull();
   expect(read.mock.calls.at(-1)?.[0]).toMatchObject({
@@ -81,16 +81,16 @@ it("includes estimates for each selected host while discarding late responses fr
 
 it("shows an uncertain-only day without treating missing recorded history as zero or adding uncertain cost", () => {
   const view = snapshot({
+    group: "workspace",
+    includeUncertain: true,
+    scope: { kind: "host" },
     startDate: "2026-09-01",
     timezone: "UTC",
-    group: "workspace",
-    scope: { kind: "host" },
-    includeUncertain: true,
   });
-  view.days[0].uncertain = { totalTokens: 900, records: 1 };
+  view.days[0].uncertain = { records: 1, totalTokens: 900 };
   const tokens = chartData(view.days, "tokens");
   expect(tokens.maximum).toBe(900);
-  expect(tokens.rows[0]).toMatchObject({ value: null, height: 0, uncertainHeight: 1 });
+  expect(tokens.rows[0]).toMatchObject({ height: 0, uncertainHeight: 1, value: null });
   expect(tokens.rows[14]).toMatchObject({ height: 600 / 900, uncertainHeight: 300 / 900 });
   const cost = chartData(view.days, "cost");
   expect(cost.maximum).toBe(0);
@@ -99,12 +99,12 @@ it("shows an uncertain-only day without treating missing recorded history as zer
 
 it("starts manual imports with uncertain recovery by default and keeps Resume frozen", async () => {
   const configured: ImportView = {
-    reason: "ok",
     configuration: { bbRoot: "/source", ordinaryRoots: [], workspaces: ["/work"] },
     generation: null,
+    reason: "ok",
   };
   const call = vi.fn(async (_input: { command: ImportCommand }) => configured);
-  const ui = render(<ImportPanel selection={{ hostId: "host-a", generation: 1 }} call={call} />);
+  const ui = render(<ImportPanel selection={{ generation: 1, hostId: "host-a" }} call={call} />);
   (ui.container.querySelector("details") as HTMLDetailsElement).open = true;
   await waitFor(() =>
     expect(
@@ -116,21 +116,21 @@ it("starts manual imports with uncertain recovery by default and keeps Resume fr
   const stopped: ImportView = {
     ...configured,
     generation: {
-      id: "00000000-0000-4000-8000-000000000001",
-      state: "stopped",
-      startAt: "2026-07-01T00:00:00.000Z",
-      endAt: "2026-10-01T00:00:00.000Z",
-      workspaces: ["/work"],
-      candidates: 1,
-      finished: 0,
       bytes: 0,
-      records: 0,
-      replayed: 0,
-      omissions: 0,
+      candidates: 1,
       coverage: "partial",
       diagnostics: [],
+      endAt: "2026-10-01T00:00:00.000Z",
+      finished: 0,
+      id: "00000000-0000-4000-8000-000000000001",
       includeUncertain: true,
+      omissions: 0,
+      records: 0,
+      replayed: 0,
+      startAt: "2026-07-01T00:00:00.000Z",
+      state: "stopped",
       uncertainRecords: 2,
+      workspaces: ["/work"],
     },
   };
   call.mockResolvedValue(stopped);

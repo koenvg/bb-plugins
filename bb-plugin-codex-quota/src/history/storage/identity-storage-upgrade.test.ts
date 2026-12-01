@@ -16,14 +16,14 @@ const roots: string[] = [];
 const now = Date.parse("2026-10-01T12:00:00Z");
 const signal = () => new AbortController().signal;
 const row = {
-  threadId: "thr_synthetic",
   providerIdentity: "provider",
-  title: "Synthetic",
   state: "available" as const,
+  threadId: "thr_synthetic",
+  title: "Synthetic",
 };
 afterEach(async () => {
   for (const p of roots.splice(0)) {
-    await rm(p, { recursive: true, force: true });
+    await rm(p, { force: true, recursive: true });
   }
 });
 const fixture = async function fixture(collector = true) {
@@ -38,26 +38,26 @@ const fixture = async function fixture(collector = true) {
   projectCompactRecord(
     db,
     usageRecordSchema.parse({
-      version: 1,
-      eventId: "00000000-0000-4000-8000-000000000001",
-      provenance: "observed",
-      occurredAt: "2026-10-01T10:00:00.000Z",
-      sessionId: "session",
-      workspace: "/original",
-      providerSessionKey: "provider.jsonl",
-      claimedThreadId: "thr_synthetic",
-      provider: "openai-codex",
-      model: "synthetic",
-      inputTokens: 1,
-      outputTokens: 2,
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
-      reasoningTokens: 0,
-      totalTokens: 3,
       capturedCost: 0.125,
+      claimedThreadId: "thr_synthetic",
+      eventId: "00000000-0000-4000-8000-000000000001",
+      inputTokens: 1,
+      model: "synthetic",
+      occurredAt: "2026-10-01T10:00:00.000Z",
+      outputTokens: 2,
+      provenance: "observed",
+      provider: "openai-codex",
+      providerSessionKey: "provider.jsonl",
+      reasoningTokens: 0,
+      sessionId: "session",
+      totalTokens: 3,
+      version: 1,
+      workspace: "/original",
     }),
   );
-  acceptIdentityBatch(db, { hostId: "host_a", generation: 1, offset: 0, total: 1, rows: [row] });
+  acceptIdentityBatch(db, { generation: 1, hostId: "host_a", offset: 0, rows: [row], total: 1 });
   reconcileIdentity(db, signal());
   db.exec("DROP TABLE identity_uncertain; PRAGMA user_version=4");
   db.close();
@@ -65,8 +65,8 @@ const fixture = async function fixture(collector = true) {
     await writeFile(
       join(directory, "collector-control-v1.json"),
       JSON.stringify({
-        protocol: 2,
         enabled: false,
+        protocol: 2,
         revision: "00000000-0000-4000-8000-000000000003",
       }),
     );
@@ -95,23 +95,23 @@ it("inspects legacy storage without mutation, preserves all recorded data on app
   const facts = snapshot(db);
   const receipt = db.prepare("SELECT * FROM identity_receipt").get();
   db.close();
-  expect(await upgradeRetainedIdentityStorage({ ...f, signal: signal(), apply: true })).toEqual({
+  expect(await upgradeRetainedIdentityStorage({ ...f, apply: true, signal: signal() })).toEqual({
     state: "upgraded",
   });
   db = requireFixtureValue(await openHistoryDatabase(f.path, true));
   expect(snapshot(db)).toEqual(facts);
   expect(db.prepare("SELECT * FROM identity_receipt").get()).toEqual({
     ...(receipt as object),
-    revision: 2,
     evidence_changed: 1,
+    revision: 2,
   });
   expect(db.prepare("SELECT * FROM identity_uncertain").all()).toEqual([
-    { thread_id: "thr_synthetic", provider_identity: "provider" },
+    { provider_identity: "provider", thread_id: "thr_synthetic" },
   ]);
   expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: 4 });
   db.close();
   const current = await readFile(f.path);
-  expect(await upgradeRetainedIdentityStorage({ ...f, signal: signal(), apply: true })).toEqual({
+  expect(await upgradeRetainedIdentityStorage({ ...f, apply: true, signal: signal() })).toEqual({
     state: "current",
   });
   expect((await readFile(f.path)).equals(current)).toBe(true);
@@ -120,7 +120,7 @@ it("inspects legacy storage without mutation, preserves all recorded data on app
 });
 it("requires fresh positive evidence to restore exact ownership and permits bounded preparation", async () => {
   const f = await fixture();
-  await upgradeRetainedIdentityStorage({ ...f, signal: signal(), apply: true });
+  await upgradeRetainedIdentityStorage({ ...f, apply: true, signal: signal() });
   let db = requireFixtureValue(await openHistoryDatabase(f.path));
   reconcileIdentity(db, signal());
   expect(db.prepare("SELECT grade FROM identity_usage").get()).toEqual({ grade: "workspace-only" });
@@ -133,8 +133,8 @@ it("requires fresh positive evidence to restore exact ownership and permits boun
   const history = createHostHistory({ now: () => now });
   const prepared = await requireFixtureValue(history.prepare)({
     ...f,
+    identities: { generation: 2, hostId: "host_a", offset: 0, rows: [row], total: 1 },
     signal: signal(),
-    identities: { hostId: "host_a", generation: 2, offset: 0, total: 1, rows: [row] },
   });
   expect(prepared.state).toBe("available");
   if (prepared.state === "available") {
@@ -149,7 +149,7 @@ it("requires fresh positive evidence to restore exact ownership and permits boun
 });
 it("supports import-only storage without creating collector control", async () => {
   const f = await fixture(false);
-  expect(await upgradeRetainedIdentityStorage({ ...f, signal: signal(), apply: true })).toEqual({
+  expect(await upgradeRetainedIdentityStorage({ ...f, apply: true, signal: signal() })).toEqual({
     state: "upgraded",
   });
   expect(await readdir(f.directory)).not.toContain("collector-control-v1.json");
@@ -199,7 +199,7 @@ for (const problem of [
     const before = await readFile(f.path);
     const files = await readdir(f.directory);
     expect(
-      (await upgradeRetainedIdentityStorage({ ...f, signal: signal(), apply: true })).state,
+      (await upgradeRetainedIdentityStorage({ ...f, apply: true, signal: signal() })).state,
     ).toBe("unavailable");
     expect((await readFile(f.path)).equals(before)).toBe(true);
     expect(await readdir(f.directory)).toEqual(files);
@@ -210,11 +210,11 @@ it("does not create missing storage or follow a symbolic data directory", async 
   const alias = join(f.dataDir, "alias");
   await symlink(f.dataDir, alias);
   expect(
-    await upgradeRetainedIdentityStorage({ dataDir: alias, signal: signal(), apply: true }),
-  ).toEqual({ state: "unavailable", reason: "storage-incompatible" });
+    await upgradeRetainedIdentityStorage({ apply: true, dataDir: alias, signal: signal() }),
+  ).toEqual({ reason: "storage-incompatible", state: "unavailable" });
   const missing = join(f.dataDir, "missing");
   expect(
-    (await upgradeRetainedIdentityStorage({ dataDir: missing, signal: signal(), apply: true }))
+    (await upgradeRetainedIdentityStorage({ apply: true, dataDir: missing, signal: signal() }))
       .state,
   ).toBe("unavailable");
   expect(await readdir(f.dataDir)).not.toContain("missing");
@@ -225,8 +225,8 @@ it("stops before opening storage when already cancelled", async () => {
   controller.abort();
   const before = await readFile(f.path);
   expect(
-    await upgradeRetainedIdentityStorage({ ...f, signal: controller.signal, apply: true }),
-  ).toEqual({ state: "unavailable", reason: "selection-changed" });
+    await upgradeRetainedIdentityStorage({ ...f, apply: true, signal: controller.signal }),
+  ).toEqual({ reason: "selection-changed", state: "unavailable" });
   expect((await readFile(f.path)).equals(before)).toBe(true);
 });
 
@@ -236,7 +236,7 @@ it("rolls back the complete upgrade when cancellation follows DDL", async () => 
   const factory = requireFixtureValue(await loadHistoryStorage());
   const before = await readFile(f.path);
   const result = await upgradeRetainedIdentityStorage(
-    { ...f, signal: controller.signal, apply: true },
+    { ...f, apply: true, signal: controller.signal },
     {
       storage: async () => (path, readonly) => {
         const db = factory(path, readonly);
@@ -252,6 +252,6 @@ it("rolls back the complete upgrade when cancellation follows DDL", async () => 
       },
     },
   );
-  expect(result).toEqual({ state: "unavailable", reason: "selection-changed" });
+  expect(result).toEqual({ reason: "selection-changed", state: "unavailable" });
   expect((await readFile(f.path)).equals(before)).toBe(true);
 });

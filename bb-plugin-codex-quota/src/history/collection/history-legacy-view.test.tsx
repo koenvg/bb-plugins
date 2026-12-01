@@ -12,43 +12,43 @@ const view = function view(
   challenge = token,
 ): HistoryReadiness {
   return {
-    state: "available",
-    reason: "ok",
-    storage: "compatible",
-    collector: "compatible-v1",
-    writer: "unconfirmed",
     collection: {
+      backlog: false,
+      conflictingEntries: 0,
       enabled,
       firstObservedAt: "2026-10-01T00:00:00.000Z",
-      pauseCount: 1,
-      backlog: false,
       invalidRecords: 0,
-      unconfirmedEvents: 0,
-      conflictingEntries: 0,
-      workspaces: [],
+      pauseCount: 1,
       truncated: false,
+      unconfirmedEvents: 0,
+      workspaces: [],
     },
+    collector: "compatible-v1",
     health: {
-      state: "maintenance",
-      detailFrom: "2026-08-17T12:00:00.000Z",
       compactFrom: "2026-06-22T00:00:00.000Z",
-      pending: true,
+      detailFrom: "2026-08-17T12:00:00.000Z",
       legacyLogsPending: true,
-      recoveryGaps: [],
       legacyRetirement: {
         phase,
         ...(phase === "awaiting-confirmation"
-          ? { token: challenge, expiresAt: "2026-10-01T12:15:00.000Z" }
+          ? { expiresAt: "2026-10-01T12:15:00.000Z", token: challenge }
           : {}),
       },
+      pending: true,
+      recoveryGaps: [],
+      state: "maintenance",
     },
+    reason: "ok",
+    state: "available",
+    storage: "compatible",
+    writer: "unconfirmed",
   };
 };
 it("requires paused capture and an explicit unchecked stop acknowledgment", async () => {
   const control = vi.fn(async (_input: CollectorRequest) => view(false, "ingesting"));
   render(
     <HistoryReadinessPanel
-      selection={{ hostId: "host_a", generation: 1 }}
+      selection={{ generation: 1, hostId: "host_a" }}
       read={async () => view()}
       control={control}
     />,
@@ -61,16 +61,16 @@ it("requires paused capture and an explicit unchecked stop acknowledgment", asyn
   fireEvent.click(retire);
   await waitFor(() => expect(control).toHaveBeenCalledOnce());
   expect(control.mock.calls[0][0]).toEqual({
-    hostId: "host_a",
-    generation: 1,
     action: "retire-legacy",
-    confirmation: { token, legacyWritersStopped: true },
+    confirmation: { legacyWritersStopped: true, token },
+    generation: 1,
+    hostId: "host_a",
   });
 });
 it("disables preparation and acknowledgment while capture is enabled", async () => {
   render(
     <HistoryReadinessPanel
-      selection={{ hostId: "host_a", generation: 1 }}
+      selection={{ generation: 1, hostId: "host_a" }}
       read={async () => view(true)}
       control={async () => view()}
     />,
@@ -88,7 +88,7 @@ it("clears acknowledgment when a readiness check returns a different challenge",
   let challenge = token;
   render(
     <HistoryReadinessPanel
-      selection={{ hostId: "host_a", generation: 1 }}
+      selection={{ generation: 1, hostId: "host_a" }}
       read={async () => view(false, "awaiting-confirmation", challenge)}
       control={async () => view()}
     />,
@@ -112,7 +112,7 @@ it("cancels queued retirement before dispatch when selection becomes pending", a
   const control = vi.fn(async () => view());
   const page = render(
     <HistoryReadinessPanel
-      selection={{ hostId: "host_a", generation: 1 }}
+      selection={{ generation: 1, hostId: "host_a" }}
       read={async () => view()}
       control={control}
     />,
@@ -122,7 +122,7 @@ it("cancels queued retirement before dispatch when selection becomes pending", a
     fireEvent.click(screen.getByRole("button", { name: "Retire stopped legacy logs" }));
     page.rerender(
       <HistoryReadinessPanel
-        selection={{ hostId: "host_a", generation: 1 }}
+        selection={{ generation: 1, hostId: "host_a" }}
         selectionPending
         read={async () => view()}
         control={control}

@@ -22,7 +22,7 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 const roots: string[] = [];
 afterEach(async () => {
   for (const root of roots.splice(0)) {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { force: true, recursive: true });
   }
 });
 it("settles a large catalog over bounded RPC batches without management, account or transcript calls", async () => {
@@ -33,23 +33,9 @@ it("settles a large catalog over bounded RPC batches without management, account
   initializeIdentityStorage(usage);
   let hardUnknown = false;
   const threads = Array.from({ length: 685 }, (_, n) =>
-    makeThreadResponse({ id: `thr_${n}`, environmentId: "env_a", providerId: "pi" }),
+    makeThreadResponse({ environmentId: "env_a", id: `thr_${n}`, providerId: "pi" }),
   );
   const { bb, harness } = createFakePluginHost({
-    pluginId: "codex-quota",
-    sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-      environments: { list: async () => [{ id: "env_a", hostId: "host_a" }] },
-      threads: {
-        list: async ({
-          archived,
-          offset = 0,
-          limit = 50,
-        }: { archived?: boolean; offset?: number; limit?: number } = {}) =>
-          archived ? [] : threads.slice(offset, offset + limit),
-        events: { list: async () => [] },
-      },
-    },
     experimental_callHostRpc: async ({ method, input }) => {
       expect(method).toBe("reportPreparation");
       const batch = (input as { identities: Parameters<typeof acceptIdentityBatch>[1] }).identities;
@@ -58,15 +44,29 @@ it("settles a large catalog over bounded RPC batches without management, account
         reconcileIdentity(usage, new AbortController().signal);
       }
       return {
-        state: "available",
         attribution: hardUnknown
           ? { ...identityView(usage), discovery: "unknown" }
           : batch.total === null
             ? { ...identityView(usage), discovery: "partial" }
             : identityView(usage),
-        progress: "host",
         ingestionPending: false,
+        progress: "host",
+        state: "available",
       };
+    },
+    pluginId: "codex-quota",
+    sdk: {
+      environments: { list: async () => [{ hostId: "host_a", id: "env_a" }] },
+      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+      threads: {
+        events: { list: async () => [] },
+        list: async ({
+          archived,
+          offset = 0,
+          limit = 50,
+        }: { archived?: boolean; offset?: number; limit?: number } = {}) =>
+          archived ? [] : threads.slice(offset, offset + limit),
+      },
     },
   });
   const discovery = requireFixtureValue(await openHistoryDatabase(":memory:"));
@@ -97,8 +97,8 @@ it("settles a large catalog over bounded RPC batches without management, account
       clock.mockReturnValue(1_000_000 + calls * 10_000);
       const before = harness.inspection.sdk.calls.length;
       result = (await harness.behavior.callRpc("reportPreparation", {
-        hostId: "host_a",
         generation: selection.generation,
+        hostId: "host_a",
         refresh: (calls += 1) - 1 === 0,
       })) as Preparation;
       const metadata = harness.inspection.sdk.calls
@@ -126,17 +126,17 @@ it("settles a large catalog over bounded RPC batches without management, account
     hardUnknown = true;
     expect(
       await harness.behavior.callRpc("reportPreparation", {
-        hostId: "host_a",
         generation: selection.generation,
+        hostId: "host_a",
         refresh: false,
       }),
-    ).toMatchObject({ state: "unavailable", reason: "identity-unavailable" });
+    ).toMatchObject({ reason: "identity-unavailable", state: "unavailable" });
     hardUnknown = false;
     clock.mockReturnValue(1_000_000 + calls * 10_000 + 60_000);
     expect(
       await harness.behavior.callRpc("reportPreparation", {
-        hostId: "host_a",
         generation: selection.generation,
+        hostId: "host_a",
         refresh: true,
       }),
     ).toMatchObject({ state: "pending" });
@@ -144,8 +144,8 @@ it("settles a large catalog over bounded RPC batches without management, account
     const dispatched = harness.experimental_hostRpcCalls.length;
     expect(
       await harness.behavior.callRpc("reportPreparation", {
-        hostId: "host_a",
         generation: selection.generation,
+        hostId: "host_a",
         refresh: false,
       }),
     ).toMatchObject({ state: "unavailable" });
@@ -166,7 +166,6 @@ it("does not deliver a late metadata page after the selected host changes", asyn
   const { bb, harness } = createFakePluginHost({
     pluginId: "codex-quota",
     sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
       environments: {
         list: async () => {
           started();
@@ -175,6 +174,7 @@ it("does not deliver a late metadata page after the selected host changes", asyn
           });
         },
       },
+      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
     },
   });
   try {
@@ -183,13 +183,13 @@ it("does not deliver a late metadata page after the selected host changes", asyn
       generation: number;
     };
     const held = harness.behavior.callRpc("reportPreparation", {
-      hostId: "host_a",
       generation: selection.generation,
+      hostId: "host_a",
       refresh: true,
     });
     await entered;
     await harness.behavior.callRpc("selectHost", { hostId: "host_b" });
-    expect(await held).toMatchObject({ state: "unavailable", reason: "selection-changed" });
+    expect(await held).toMatchObject({ reason: "selection-changed", state: "unavailable" });
     finish([]);
     await new Promise((resolve) => setImmediate(resolve));
     expect(harness.experimental_hostRpcCalls).toHaveLength(0);
@@ -202,12 +202,12 @@ it("stops an unexpected metadata failure without dispatching host or management 
   const { bb, harness } = createFakePluginHost({
     pluginId: "codex-quota",
     sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
       environments: {
         list: async () => {
           throw new Error("Unexpected metadata");
         },
       },
+      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
     },
   });
   try {
@@ -217,11 +217,11 @@ it("stops an unexpected metadata failure without dispatching host or management 
     };
     expect(
       await harness.behavior.callRpc("reportPreparation", {
-        hostId: "host_a",
         generation: selection.generation,
+        hostId: "host_a",
         refresh: true,
       }),
-    ).toMatchObject({ state: "unavailable", reason: "discovery-unavailable" });
+    ).toMatchObject({ reason: "discovery-unavailable", state: "unavailable" });
     expect(harness.experimental_hostRpcCalls).toHaveLength(0);
     expect(harness.logEntries).toMatchObject([
       { level: "warn", message: "Identity discovery unavailable" },
@@ -240,24 +240,24 @@ it.each([
   "includes ingestion backlog in settlement and rejects incompatible status: %s",
   async (ingestionPending, expected) => {
     const { bb, harness } = createFakePluginHost({
-      pluginId: "codex-quota",
-      sdk: {
-        hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-        environments: { list: async () => [] },
-        threads: { list: async () => [], events: { list: async () => [] } },
-      },
       experimental_callHostRpc: async () => ({
-        state: "available",
         attribution: {
-          discovery: "complete",
           backlog: false,
+          discovery: "complete",
           grades: [],
           threads: [],
           truncated: false,
         },
         progress: "same-host",
+        state: "available",
         ...(ingestionPending === undefined ? {} : { ingestionPending }),
       }),
+      pluginId: "codex-quota",
+      sdk: {
+        environments: { list: async () => [] },
+        hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+        threads: { events: { list: async () => [] }, list: async () => [] },
+      },
     });
     try {
       plugin(bb);
@@ -267,8 +267,8 @@ it.each([
       let result: Preparation | undefined;
       for (let batch = 0; batch < 10; batch += 1) {
         result = (await harness.behavior.callRpc("reportPreparation", {
-          hostId: "host_a",
           generation: selection.generation,
+          hostId: "host_a",
           refresh: batch === 0,
         })) as Preparation;
         if (result.state !== "pending") {

@@ -91,12 +91,12 @@ export const metadataColumns = function metadataColumns(db: HistoryDatabase) {
   return version >= 5
     ? {
         join: "LEFT JOIN usage_metadata m ON m.event_id=c.event_id",
-        native: "coalesce(m.source,'pi')='codex-native'",
         missing: "e.event_id IS NULL OR m.classes_available=0",
+        native: "coalesce(m.source,'pi')='codex-native'",
       }
     : {
         join: "",
-        native: "0",
         missing: "e.event_id IS NULL",
+        native: "0",
       };
 };

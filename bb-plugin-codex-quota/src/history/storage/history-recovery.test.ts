@@ -20,7 +20,7 @@ import { requireFixtureValue } from "../../require-fixture-value.test-support.js
 const roots: string[] = [];
 afterEach(async () => {
   for (const root of roots.splice(0)) {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { force: true, recursive: true });
   }
 });
 const at = Date.parse("2026-10-01T12:00:00.000Z");
@@ -33,33 +33,33 @@ const fixture = async function fixture() {
   const history = createHostHistory({ agentDir: () => agent, now: () => at });
   await history.control("install", context);
   return {
-    root,
-    dataDir,
     agent,
     context,
-    history,
+    dataDir,
     directory: join(dataDir, "history"),
+    history,
     path: join(dataDir, "history/usage-v1.sqlite"),
+    root,
   };
 };
 const value = {
-  version: 1,
-  eventId: "00000000-0000-4000-8000-000000000001",
-  provenance: "observed",
-  occurredAt: "2026-09-30T00:00:00.000Z",
-  sessionId: "session",
-  workspace: "/kept",
-  providerSessionKey: null,
-  claimedThreadId: null,
-  provider: "openai-codex",
-  model: "gpt-5",
-  inputTokens: 2,
-  outputTokens: 3,
   cacheReadTokens: 0,
   cacheWriteTokens: 0,
-  reasoningTokens: 1,
-  totalTokens: 5,
   capturedCost: 0.25,
+  claimedThreadId: null,
+  eventId: "00000000-0000-4000-8000-000000000001",
+  inputTokens: 2,
+  model: "gpt-5",
+  occurredAt: "2026-09-30T00:00:00.000Z",
+  outputTokens: 3,
+  provenance: "observed",
+  provider: "openai-codex",
+  providerSessionKey: null,
+  reasoningTokens: 1,
+  sessionId: "session",
+  totalTokens: 5,
+  version: 1,
+  workspace: "/kept",
 };
 it("quarantines only confirmed corrupt owned storage, preserves sidecars and reconstructs retained sources with a lost interval", async () => {
   const f = await fixture();
@@ -74,11 +74,11 @@ it("quarantines only confirmed corrupt owned storage, preserves sidecars and rec
   await writeFile(f.path + "-shm", "retained-shm");
   const view = await f.history.read(f.context);
   expect(view.health).toMatchObject({
+    recoveryGaps: [{ end: "2026-10-01T12:00:00.000Z", start: "2026-06-22T00:00:00.000Z" }],
     state: "recovered",
-    recoveryGaps: [{ start: "2026-06-22T00:00:00.000Z", end: "2026-10-01T12:00:00.000Z" }],
   });
   expect(requireFixtureValue(view.collection).workspaces).toEqual([
-    { workspace: "/kept", totalTokens: 5, events: 1 },
+    { events: 1, totalTokens: 5, workspace: "/kept" },
   ]);
   const quarantine = requireFixtureValue(
     (await readdir(f.directory)).find((n) => n.startsWith("quarantine-")),
@@ -97,12 +97,12 @@ it("quarantines only confirmed corrupt owned storage, preserves sidecars and rec
     });
     expect(
       readCalendarTotals(db, {
-        workspace: "/kept",
-        timezone: "UTC",
-        start: "2026-09-30T00:00:00.000Z",
         end: "2026-10-01T00:00:00.000Z",
+        start: "2026-09-30T00:00:00.000Z",
+        timezone: "UTC",
+        workspace: "/kept",
       }).coverage,
-    ).toMatchObject({ state: "incomplete", zero: false, recoveryGap: true });
+    ).toMatchObject({ recoveryGap: true, state: "incomplete", zero: false });
   } finally {
     db.close();
   }
@@ -142,11 +142,11 @@ it("leaves a newer schema and all sidecars untouched even with a saved unfinishe
   let calls = 0;
   const factory = requireFixtureValue(await loadHistoryStorage());
   const history = createHostHistory({
+    agentDir: () => f.agent,
     storage: async () => (p, r) => {
       calls += 1;
       return factory(p, r);
     },
-    agentDir: () => f.agent,
   });
   for (const action of [undefined, "repair", "install"] as const) {
     expect(
@@ -185,11 +185,11 @@ it("resumes durable quarantine after the database move without touching unrelate
   await writeFile(
     join(f.directory, "recovery-v2.json"),
     JSON.stringify({
-      phase: "quarantine",
-      directory,
       boundary,
-      start: boundary.compact,
+      directory,
       end: new Date(at).toISOString(),
+      phase: "quarantine",
+      start: boundary.compact,
     }),
   );
   expect((await f.history.read(f.context)).health).toMatchObject({ state: "recovered" });
@@ -224,11 +224,11 @@ it.each([false, true])(
     await writeFile(
       receiptPath,
       JSON.stringify({
-        phase: "quarantine",
-        directory,
         boundary,
-        start: boundary.compact,
+        directory,
         end: new Date(at).toISOString(),
+        phase: "quarantine",
+        start: boundary.compact,
       }),
     );
     await mkdir(join(f.directory, directory));
@@ -242,8 +242,8 @@ it.each([false, true])(
     await writeFile(
       join(home, "sessions", "rollout.jsonl"),
       JSON.stringify({
+        payload: { cwd: "/fixture", id: "native-A" },
         type: "session_meta",
-        payload: { id: "native-A", cwd: "/fixture" },
       }) + "\n",
     );
     const history = createHostHistory({
@@ -256,31 +256,31 @@ it.each([false, true])(
         ? await requireFixtureValue(history.prepare)({
             ...f.context,
             identities: {
-              hostId: "host_fixture",
               generation: 1,
+              hostId: "host_fixture",
               offset: 0,
-              total: 0,
               rows: [],
+              total: 0,
             },
           })
         : null;
       const afterPreparation = {
-        names: await readdir(f.directory),
-        receipt: await readFile(receiptPath),
         control: await readFile(join(f.directory, "collector-control-v1.json")),
+        names: await readdir(f.directory),
         quarantined: await readFile(join(f.directory, directory, "usage-v1.sqlite")),
+        receipt: await readFile(receiptPath),
       };
       const readiness = await history.read(f.context);
       expect({
-        state: readiness.state,
-        reason: readiness.reason,
         phase: JSON.parse(await readFile(receiptPath, "utf8")).phase,
-      }).toEqual({ state: "available", reason: "ok", phase: "complete" });
+        reason: readiness.reason,
+        state: readiness.state,
+      }).toEqual({ phase: "complete", reason: "ok", state: "available" });
       expect(readiness.health).toMatchObject({ state: "recovered" });
       if (prepare) {
-        expect(preparation).toEqual({ state: "unavailable", reason: "storage-unavailable" });
+        expect(preparation).toEqual({ reason: "storage-unavailable", state: "unavailable" });
       }
-      expect(afterPreparation).toEqual({ names, receipt, control, quarantined });
+      expect(afterPreparation).toEqual({ control, names, quarantined, receipt });
       expect(await readFile(join(f.directory, directory, "usage-v1.sqlite"))).toEqual(quarantined);
       expect(await readFile(join(f.directory, "collector-control-v1.json"))).toEqual(control);
     } finally {
@@ -308,8 +308,8 @@ it.each([
       join(f.directory, evidence),
       evidence === "collector-control-v1.json"
         ? JSON.stringify({
-            protocol: 2,
             enabled: false,
+            protocol: 2,
             revision: "00000000-0000-4000-8000-000000000099",
           })
         : "retained-evidence",
@@ -323,14 +323,14 @@ it.each([
       await requireFixtureValue(history.prepare)({
         ...f.context,
         identities: {
-          hostId: "host_fixture",
           generation: 1,
+          hostId: "host_fixture",
           offset: 0,
-          total: 0,
           rows: [],
+          total: 0,
         },
       }),
-    ).toEqual({ state: "unavailable", reason: "storage-unavailable" });
+    ).toEqual({ reason: "storage-unavailable", state: "unavailable" });
     expect(await readdir(f.directory)).toEqual([evidence]);
   } finally {
     history.dispose();

@@ -12,10 +12,10 @@ it("removes the retained date from a continuously mounted chart when the current
   const commits: (string | null)[] = [];
   const draw = (startDate: string) => {
     const view = calendarSnapshot({
-      startDate,
-      timezone: "UTC",
       group: "workspace",
       scope: { kind: "host" },
+      startDate,
+      timezone: "UTC",
     });
     const data = chartData(view.days, "tokens");
     return (

@@ -52,37 +52,37 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 const roots: string[] = [];
 const now = Date.parse("2026-10-01T12:00:00Z");
 const query: CalendarQuery = {
-  startDate: "2026-09-02",
-  timezone: "UTC",
   group: "workspace",
   scope: { kind: "host" },
+  startDate: "2026-09-02",
+  timezone: "UTC",
 };
-const identities = { hostId: "host_a", generation: 1, offset: 0, total: 0, rows: [] };
+const identities = { generation: 1, hostId: "host_a", offset: 0, rows: [], total: 0 };
 afterEach(async () => {
   vi.restoreAllMocks();
   for (const root of roots.splice(0)) {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { force: true, recursive: true });
   }
 });
 const record = function record(n: number, capturedCost: number | null = 0.125) {
   return usageRecordSchema.parse({
-    version: 1,
-    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
-    provenance: "observed",
-    occurredAt: "2026-10-01T10:00:00.000Z",
-    sessionId: "synthetic",
-    workspace: "/original",
-    providerSessionKey: null,
-    claimedThreadId: null,
-    provider: "openai-codex",
-    model: "synthetic",
-    inputTokens: 1,
-    outputTokens: 2,
     cacheReadTokens: 0,
     cacheWriteTokens: 0,
-    reasoningTokens: 0,
-    totalTokens: 3,
     capturedCost,
+    claimedThreadId: null,
+    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+    inputTokens: 1,
+    model: "synthetic",
+    occurredAt: "2026-10-01T10:00:00.000Z",
+    outputTokens: 2,
+    provenance: "observed",
+    provider: "openai-codex",
+    providerSessionKey: null,
+    reasoningTokens: 0,
+    sessionId: "synthetic",
+    totalTokens: 3,
+    version: 1,
+    workspace: "/original",
   });
 };
 const fixture = async function fixture(collector = true, ingestRows?: number) {
@@ -100,8 +100,8 @@ const fixture = async function fixture(collector = true, ingestRows?: number) {
     await writeFile(
       controlPath,
       JSON.stringify({
-        protocol: 2,
         enabled: false,
+        protocol: 2,
         revision: "00000000-0000-4000-8000-000000000000",
       }),
     );
@@ -110,27 +110,12 @@ const fixture = async function fixture(collector = true, ingestRows?: number) {
   const forbidden = vi.fn(async () => {
     throw new Error("No management, collector assets, or account requests allowed");
   });
-  const history = createHostHistory({ now: () => now, ingestRows, bodyRead, collector: forbidden });
+  const history = createHostHistory({ bodyRead, collector: forbidden, ingestRows, now: () => now });
   const harness = experimental_createHostEntryHarness(
-    createQuotaHostEntry({ history, auth: forbidden, read: forbidden }),
+    createQuotaHostEntry({ auth: forbidden, history, read: forbidden }),
     { experimental_paths: { dataDir, tempDir: join(dataDir, "temp") } },
   );
   return {
-    directory,
-    path,
-    controlPath,
-    bodyRead,
-    forbidden,
-    history,
-    harness,
-    async read() {
-      const value = await harness.experimental_call("calendarReport", query);
-      if (value.state === "unavailable") {
-        throw new Error(value.reason);
-      }
-      return value;
-    },
-    prepare: () => harness.experimental_call("reportPreparation", { identities }),
     async append(
       n: number,
       cost: number | null = 0.125,
@@ -141,12 +126,27 @@ const fixture = async function fixture(collector = true, ingestRows?: number) {
       await appendFile(
         join(directory, "confirmations-v1-2026-10-01.jsonl"),
         JSON.stringify({
-          version: 1,
+          entryId: `entry-${n}`,
           eventId: usage.eventId,
           sessionId: usage.sessionId,
-          entryId: `entry-${n}`,
+          version: 1,
         }) + "\n",
       );
+    },
+    bodyRead,
+    controlPath,
+    directory,
+    forbidden,
+    harness,
+    history,
+    path,
+    prepare: () => harness.experimental_call("reportPreparation", { identities }),
+    async read() {
+      const value = await harness.experimental_call("calendarReport", query);
+      if (value.state === "unavailable") {
+        throw new Error(value.reason);
+      }
+      return value;
     },
   };
 };
@@ -158,7 +158,7 @@ it("rejects a legacy identity layout before accepting metadata or ingesting reco
   db.exec("DROP TABLE identity_uncertain");
   db.close();
   const before = await readFile(f.path);
-  expect(await f.prepare()).toEqual({ state: "unavailable", reason: "storage-incompatible" });
+  expect(await f.prepare()).toEqual({ reason: "storage-incompatible", state: "unavailable" });
   expect(await readFile(f.path)).toEqual(before);
   expect(f.bodyRead).not.toHaveBeenCalled();
   expect(f.forbidden).not.toHaveBeenCalled();
@@ -187,10 +187,10 @@ it("walks an old owned-log gap through bounded public preparation without prunin
       logs.set(
         `confirmations-v1-${date}.jsonl`,
         JSON.stringify({
-          version: 1,
+          entryId: `entry-${n + 1}`,
           eventId: usage.eventId,
           sessionId: usage.sessionId,
-          entryId: `entry-${n + 1}`,
+          version: 1,
         }) + "\n",
       );
     }
@@ -231,13 +231,13 @@ it("walks an old owned-log gap through bounded public preparation without prunin
       after.prepare("SELECT count(*) AS n FROM usage_compact WHERE confirmed=1").get(),
     ).toEqual({ n: 49 });
     expect(after.prepare("SELECT * FROM collector_log_retention").get()).toEqual({
-      id: 1,
       date: "2026-08-01",
+      id: 1,
     });
     expect(after.prepare("SELECT * FROM history_retention").get()).toEqual(retention);
     after.close();
     const reads = f.bodyRead.mock.calls.length;
-    expect(await f.prepare()).toMatchObject({ state: "available", ingestionPending: false });
+    expect(await f.prepare()).toMatchObject({ ingestionPending: false, state: "available" });
     expect(f.bodyRead).toHaveBeenCalledTimes(reads);
     for (const [name, body] of logs) {
       expect(await readFile(join(f.directory, name), "utf8")).toBe(body);
@@ -279,10 +279,10 @@ it("keeps a partly loaded old slice until its confirmations are drained", async 
           .map(
             (n) =>
               JSON.stringify({
-                version: 1,
+                entryId: `entry-${n}`,
                 eventId: record(n).eventId,
                 sessionId: record(n).sessionId,
-                entryId: `entry-${n}`,
+                version: 1,
               }) + "\n",
           )
           .join(""),
@@ -309,7 +309,7 @@ it("keeps a partly loaded old slice until its confirmations are drained", async 
     for (let n = 0; n < 3; n += 1) {
       await f.prepare();
     }
-    expect(await f.prepare()).toMatchObject({ state: "available", ingestionPending: false });
+    expect(await f.prepare()).toMatchObject({ ingestionPending: false, state: "available" });
     const final = await f.harness.experimental_call("calendarReport", {
       ...query,
       startDate: "2026-07-01",
@@ -350,16 +350,16 @@ it("does not advance old discovery past a canceled source read", async () => {
     const wait = new Promise<void>((resolve) => {
       release = resolve;
     });
-    heldRead.gate = { entered, wait, name };
+    heldRead.gate = { entered, name, wait };
     const controller = new AbortController();
     const preparing = requireFixtureValue(f.history.prepare)({
       dataDir: join(f.directory, ".."),
-      signal: controller.signal,
       identities,
+      signal: controller.signal,
     });
     await started;
     controller.abort();
-    expect(await preparing).toEqual({ state: "unavailable", reason: "selection-changed" });
+    expect(await preparing).toEqual({ reason: "selection-changed", state: "unavailable" });
     release();
     // This read waits for actual cancellation completion and storage close.
     await f.read();
@@ -368,11 +368,11 @@ it("does not advance old discovery past a canceled source read", async () => {
     expect(after.prepare("SELECT * FROM collector_log_retention").get()).toBeUndefined();
     after.close();
     const first = await f.prepare();
-    expect(first).toMatchObject({ state: "available", ingestionPending: true });
+    expect(first).toMatchObject({ ingestionPending: true, state: "available" });
     for (let n = 0; n < 4; n += 1) {
       await f.prepare();
     }
-    expect(await f.prepare()).toMatchObject({ state: "available", ingestionPending: false });
+    expect(await f.prepare()).toMatchObject({ ingestionPending: false, state: "available" });
     const view = await f.harness.experimental_call("calendarReport", {
       ...query,
       startDate: "2026-07-01",
@@ -393,21 +393,26 @@ it("resumes report preparation after an archived thread disappears without losin
   const discovery = requireFixtureValue(await openHistoryDatabase(":memory:"));
   const clock = vi.spyOn(Date, "now").mockReturnValue(now);
   const archived = (id: string) =>
-    makeThreadResponse({ id, environmentId: "env_a", providerId: "pi", archivedAt: now });
+    makeThreadResponse({ archivedAt: now, environmentId: "env_a", id, providerId: "pi" });
   let threads = [archived("thr_gone")];
   const notFound = Object.assign(new Error("Thread not found"), {
-    status: 404,
     code: "thread_not_found",
+    status: 404,
   });
   let failure: Error | null = null;
   const { bb, harness } = createFakePluginHost({
+    experimental_callHostRpc: async ({ method, input }) => {
+      expect(method).toBe("reportPreparation");
+      return f.harness.experimental_call(
+        "reportPreparation",
+        input as { identities: IdentityBatch },
+      );
+    },
     pluginId: "codex-quota",
     sdk: {
+      environments: { list: async () => [{ hostId: "host_a", id: "env_a" }] },
       hosts: { get: async () => makeHostResponse({ id: "host_a" }) },
-      environments: { list: async () => [{ id: "env_a", hostId: "host_a" }] },
       threads: {
-        list: async ({ archived: isArchived }: { archived?: boolean } = {}) =>
-          isArchived ? threads : [],
         events: {
           list: async ({ threadId }: { threadId: string }) => {
             if (threadId === "thr_new") {
@@ -418,22 +423,17 @@ it("resumes report preparation after an archived thread disappears without losin
             }
             return [
               {
+                data: { providerThreadId: `provider-${threadId}` },
                 seq: 1,
                 threadId,
                 type: "thread/identity",
-                data: { providerThreadId: `provider-${threadId}` },
               },
             ];
           },
         },
+        list: async ({ archived: isArchived }: { archived?: boolean } = {}) =>
+          isArchived ? threads : [],
       },
-    },
-    experimental_callHostRpc: async ({ method, input }) => {
-      expect(method).toBe("reportPreparation");
-      return f.harness.experimental_call(
-        "reportPreparation",
-        input as { identities: IdentityBatch },
-      );
     },
   });
   try {
@@ -455,8 +455,8 @@ it("resumes report preparation after an archived thread disappears without losin
     const prepare = async function prepare(refresh = false) {
       for (let batch = 0; batch < 16; batch += 1) {
         const result = (await harness.behavior.callRpc("reportPreparation", {
-          hostId: "host_a",
           generation,
+          hostId: "host_a",
           refresh: refresh && batch === 0,
         })) as Preparation;
         if (result.state !== "pending") {
@@ -487,10 +487,10 @@ it("resumes report preparation after an archived thread disappears without losin
       [503, "thread_not_found"],
       [404, "route_not_found"],
     ] as const) {
-      failure = Object.assign(new Error("Events lookup failed"), { status, code });
+      failure = Object.assign(new Error("Events lookup failed"), { code, status });
       expect(await prepare(true)).toMatchObject({
-        state: "unavailable",
         reason: "discovery-unavailable",
+        state: "unavailable",
       });
     }
 
@@ -506,7 +506,7 @@ it("resumes report preparation after an archived thread disappears without losin
     failure = notFound;
     expect(await prepare()).toMatchObject({ state: "settled" });
     expect(await f.read()).toMatchObject({
-      summary: { totalTokens: 9, money: { capturedCost: 0.375 } },
+      summary: { money: { capturedCost: 0.375 }, totalTokens: 9 },
     });
     for (const [threadId, totalTokens] of [
       ["thr_gone", 3],
@@ -569,13 +569,13 @@ it.each([false, true])(
       heldRead.gate = { entered, wait };
       const preparing = requireFixtureValue(f.history.prepare)({
         dataDir: join(f.directory, ".."),
-        signal: controller.signal,
         identities,
+        signal: controller.signal,
       });
       await started;
       if (cancel) {
         controller.abort();
-        expect(await preparing).toEqual({ state: "unavailable", reason: "selection-changed" });
+        expect(await preparing).toEqual({ reason: "selection-changed", state: "unavailable" });
       }
       let readFinished = false;
       const queued = f.read().then((value) => {
@@ -611,10 +611,10 @@ it("advances durable multi-batch ingestion progress with identity already comple
       records
         .map((r, n) =>
           JSON.stringify({
-            version: 1,
+            entryId: `entry-${n + 1}`,
             eventId: r.eventId,
             sessionId: r.sessionId,
-            entryId: `entry-${n + 1}`,
+            version: 1,
           }),
         )
         .join("\n") + "\n",
@@ -660,13 +660,13 @@ it("drains paused logs without removing pause coverage and keeps current-day usa
     db.close();
     const control = await readFile(f.controlPath);
     await f.append(1, null);
-    expect(await f.prepare()).toMatchObject({ state: "available", ingestionPending: false });
+    expect(await f.prepare()).toMatchObject({ ingestionPending: false, state: "available" });
     const view = await f.read();
     expect(view.summary.totalTokens).toBe(3);
-    expect(view.summary.money).toMatchObject({ state: "unavailable", capturedCost: null });
+    expect(view.summary.money).toMatchObject({ capturedCost: null, state: "unavailable" });
     expect(view.days.at(-1)?.coverage).toMatchObject({
-      state: "incomplete",
       pauses: 1,
+      state: "incomplete",
       zero: false,
     });
     expect(view.days[0].coverage.zero).toBe(false);
@@ -685,7 +685,7 @@ it("prepares retained import-only values without creating control or reading col
     db.close();
     const before = await f.read();
     expect(before.summary.totalTokens).toBe(3);
-    expect(await f.prepare()).toMatchObject({ state: "available", ingestionPending: false });
+    expect(await f.prepare()).toMatchObject({ ingestionPending: false, state: "available" });
     expect((await f.read()).summary).toEqual(before.summary);
     expect(f.bodyRead).not.toHaveBeenCalled();
     await expect(readFile(f.controlPath)).rejects.toMatchObject({ code: "ENOENT" });
@@ -713,13 +713,13 @@ it.each(["missing", "version", "backfill"])(
       }
       await f.append(1);
       expect(await f.prepare()).toMatchObject({
-        state: "unavailable",
         reason:
           mode === "missing"
             ? "not-configured"
             : mode === "version"
               ? "storage-incompatible"
               : "storage-unavailable",
+        state: "unavailable",
       });
       expect(f.bodyRead).not.toHaveBeenCalled();
       if (mode === "missing") {
@@ -749,7 +749,7 @@ it("leaves an incomplete source pending without spinning or losing invalid-data 
   try {
     const source = join(f.directory, "events-v1-2026-10-01.jsonl");
     await writeFile(source, "invalid\n" + JSON.stringify(record(1)));
-    expect(await f.prepare()).toMatchObject({ state: "available", ingestionPending: true });
+    expect(await f.prepare()).toMatchObject({ ingestionPending: true, state: "available" });
     const reads = f.bodyRead.mock.calls.length;
     const progress = new Set<string>();
     for (let n = 0; n < 4; n += 1) {
@@ -763,7 +763,7 @@ it("leaves an incomplete source pending without spinning or losing invalid-data 
     expect(progress.size).toBe(1);
     expect(f.bodyRead).toHaveBeenCalledTimes(reads);
     await appendFile(source, "\n");
-    expect(await f.prepare()).toMatchObject({ state: "available", ingestionPending: false });
+    expect(await f.prepare()).toMatchObject({ ingestionPending: false, state: "available" });
     const view = await f.read();
     expect(view.summary.totalTokens).toBe(3);
     expect(view.days.at(-1)?.coverage).toMatchObject({
@@ -783,10 +783,10 @@ it("accepts confirmation-before-event ordering while preserving exclusions and l
     await writeFile(
       join(f.directory, "confirmations-v1-2026-10-01.jsonl"),
       JSON.stringify({
-        version: 1,
+        entryId: "entry-1",
         eventId: usage.eventId,
         sessionId: usage.sessionId,
-        entryId: "entry-1",
+        version: 1,
       }) + "\n",
     );
     await f.prepare();
@@ -810,10 +810,10 @@ it("accepts confirmation-before-event ordering while preserving exclusions and l
     );
     await f.prepare();
     const view = await f.read();
-    expect(view.summary).toMatchObject({ totalTokens: 0, excludedTokens: 3 });
+    expect(view.summary).toMatchObject({ excludedTokens: 3, totalTokens: 0 });
     const after = requireFixtureValue(await openHistoryDatabase(f.path));
     expect(after.prepare("SELECT event_id,accepted FROM usage_compact").all()).toEqual([
-      { event_id: usage.eventId, accepted: 0 },
+      { accepted: 0, event_id: usage.eventId },
     ]);
     after.close();
     expect(f.forbidden).not.toHaveBeenCalled();

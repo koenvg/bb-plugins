@@ -13,13 +13,13 @@ import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
 const now = Date.parse("2026-10-01T12:00:00Z");
 const query: CalendarQuery = {
+  group: "workspace",
+  includeUncertain: true,
+  scope: { kind: "host" },
   startDate: "2026-09-02",
   timezone: "UTC",
-  group: "workspace",
-  scope: { kind: "host" },
-  includeUncertain: true,
 };
-const prepare = () => Promise.try(() => ({ state: "settled", progress: "ready" }));
+const prepare = () => Promise.try(() => ({ progress: "ready", state: "settled" }));
 afterEach(cleanup);
 
 it.each([
@@ -83,16 +83,16 @@ it.each(["loading", "unavailable"] as const)(
             state === "loading"
               ? Promise.withResolvers<never>().promise
               : {
+                  cache: "saved",
                   machines: [
                     {
-                      machine: { id: "host_a", name: "Host A", status: "connected" },
                       cached: false,
-                      preparation: { state: "settled", progress: "ready" },
-                      report: { state: "unavailable", reason: "host-offline" },
+                      machine: { id: "host_a", name: "Host A", status: "connected" },
+                      preparation: { progress: "ready", state: "settled" },
+                      report: { reason: "host-offline", state: "unavailable" },
                     },
                   ],
                   truncated: false,
-                  cache: "saved",
                 },
           )
         }
@@ -116,14 +116,14 @@ it("uses full token units for each tooltip row and keeps the daily facts exact",
   const day = view.days[14];
   day.totalTokens = 5_880_000_001;
   day.classes = {
-    state: "available",
-    input: 301_550_001,
-    output: 745_920_001,
     cacheRead: 1_200_000_000,
     cacheWrite: 1_200,
+    input: 301_550_001,
+    output: 745_920_001,
     reasoning: 301_550_001,
+    state: "available",
   };
-  day.uncertain = { totalTokens: 745_920_001, records: 1 };
+  day.uncertain = { records: 1, totalTokens: 745_920_001 };
   day.excludedTokens = 301_550_001;
   render(
     <>
@@ -165,12 +165,12 @@ it("formats excluded tokens in cost tooltips without changing money", () => {
   const day = calendarSnapshot(query).days[14];
   day.excludedTokens = 745_920_001;
   day.money = {
-    state: "available",
     capturedCost: 0.39813160000000003,
-    records: 1,
-    pricedRecords: 1,
     pricedEntities: 1,
+    pricedRecords: 1,
     reason: "ok",
+    records: 1,
+    state: "available",
   };
   render(<UsageTooltip day={day} metric="cost" />);
   expect(

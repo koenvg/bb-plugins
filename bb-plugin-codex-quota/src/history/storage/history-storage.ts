@@ -30,7 +30,7 @@ const readHistoryHeader = async function readHistoryHeader(
     const bytes = Buffer.alloc(100);
     const { bytesRead } = await file.read(bytes, 0, 100, 0);
     return bytesRead === 100 && bytes.subarray(0, 16).toString("ascii") === "SQLite format 3\u0000"
-      ? { version: bytes.readUInt32BE(60), rollback: bytes[18] === 1 && bytes[19] === 1 }
+      ? { rollback: bytes[18] === 1 && bytes[19] === 1, version: bytes.readUInt32BE(60) }
       : null;
   } finally {
     await file.close();
@@ -90,9 +90,9 @@ export const loadHistoryStorage =
         const raw = new Constructor(path, { readOnly: readonly });
         raw.exec("PRAGMA busy_timeout = 1000");
         return {
+          close: () => raw.close(),
           exec: (sql) => raw.exec(sql),
           prepare: (sql) => raw.prepare(sql),
-          close: () => raw.close(),
           transaction<T>(work: () => T): T {
             raw.exec("BEGIN IMMEDIATE");
             try {

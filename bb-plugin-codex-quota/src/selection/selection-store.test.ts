@@ -6,17 +6,17 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const observedAt = new Date(Date.now() - 1000).toISOString();
 const view: QuotaStatus = {
-  state: "fresh",
   reason: "ok",
   snapshot: {
+    additional: [],
+    bankedResets: 2,
+    bindingRemainingPercent: 30,
+    bindingWindowId: "primary_window",
+    general: [{ id: "primary_window", name: "Primary", remainingPercent: 30, resetAt: null }],
     observedAt,
     plan: null,
-    bankedResets: 2,
-    general: [{ id: "primary_window", name: "Primary", remainingPercent: 30, resetAt: null }],
-    additional: [],
-    bindingWindowId: "primary_window",
-    bindingRemainingPercent: 30,
   },
+  state: "fresh",
 };
 const deferred = function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
@@ -29,13 +29,13 @@ describe("shared badge/dashboard selection", () => {
     const pending = deferred<QuotaStatus>();
     let reads = 0;
     const api: QuotaApi = {
-      selection: () => Promise.try(() => ({ hostId: "host_a", generation: 1 })),
-      selectHost: ({ hostId }) => Promise.try(() => ({ hostId, generation: 2 })),
       read: ({ hostId }) =>
         Promise.try(() => {
           reads += 1;
           return hostId === "host_a" ? pending.promise : view;
         }),
+      selectHost: ({ hostId }) => Promise.try(() => ({ generation: 2, hostId })),
+      selection: () => Promise.try(() => ({ generation: 1, hostId: "host_a" })),
     };
     await store.connect(api);
     const badge = store.refresh(api);
@@ -53,13 +53,13 @@ describe("shared badge/dashboard selection", () => {
     const store = new QuotaSelectionStore();
     let reads = 0;
     const api: QuotaApi = {
-      selection: () => Promise.try(() => ({ hostId: "host_a", generation: 1 })),
-      selectHost: ({ hostId }) => Promise.try(() => ({ hostId, generation: 2 })),
       read: () =>
         Promise.try(() => {
           reads += 1;
           return view;
         }),
+      selectHost: ({ hostId }) => Promise.try(() => ({ generation: 2, hostId })),
+      selection: () => Promise.try(() => ({ generation: 1, hostId: "host_a" })),
     };
     expect(store.getSnapshot().ready).toBe(false);
     await store.connect(api);
@@ -79,9 +79,9 @@ describe("shared badge/dashboard selection", () => {
     const switched = deferred<QuotaStatus>();
     let reads = 0;
     const api: QuotaApi = {
-      selection: () => Promise.try(() => ({ hostId: "host_a", generation: 1 })),
-      selectHost: ({ hostId }) => Promise.try(() => ({ hostId, generation: 2 })),
       read: () => Promise.try(() => ((reads += 1) === 1 ? view : switched.promise)),
+      selectHost: ({ hostId }) => Promise.try(() => ({ generation: 2, hostId })),
+      selection: () => Promise.try(() => ({ generation: 1, hostId: "host_a" })),
     };
     await store.connect(api);
     await store.refresh(api);
@@ -90,36 +90,36 @@ describe("shared badge/dashboard selection", () => {
     await returning;
     const recheck = store.refresh(api);
     expect(store.getSnapshot().loading).toBe(true);
-    switched.resolve({ state: "unavailable", reason: "identity-changed", snapshot: null });
+    switched.resolve({ reason: "identity-changed", snapshot: null, state: "unavailable" });
     await recheck;
     expect(store.getSnapshot().view).toEqual({
-      state: "unavailable",
       reason: "identity-changed",
       snapshot: null,
+      state: "unavailable",
     });
   });
   it("keeps a prior observation stale when selection sync temporarily fails", async () => {
     const store = new QuotaSelectionStore();
     let unavailable = false;
     const api: QuotaApi = {
+      read: () => Promise.try(() => view),
+      selectHost: ({ hostId }) => Promise.try(() => ({ generation: 2, hostId })),
       selection: () =>
         Promise.try(() => {
           if (unavailable) {
             throw new Error("disconnected");
           }
-          return { hostId: "host_a", generation: 1 };
+          return { generation: 1, hostId: "host_a" };
         }),
-      selectHost: ({ hostId }) => Promise.try(() => ({ hostId, generation: 2 })),
-      read: () => Promise.try(() => view),
     };
     await store.connect(api);
     await store.refresh(api);
     unavailable = true;
     await store.connect(api);
     expect(store.getSnapshot().view).toMatchObject({
-      state: "stale",
       reason: "host-offline",
       snapshot: view.snapshot,
+      state: "stale",
     });
     expect(store.getSnapshot().ready).toBe(true);
   });
@@ -133,13 +133,13 @@ describe("shared badge/dashboard selection", () => {
     };
     let reads = 0;
     const api: QuotaApi = {
-      selection: () => Promise.try(() => ({ hostId: "host_a", generation: 1 })),
-      selectHost: ({ hostId }) => Promise.try(() => ({ hostId, generation: 2 })),
       read: () =>
         Promise.try(() => {
           reads += 1;
-          return { state: "fresh", reason: "ok", snapshot };
+          return { reason: "ok", snapshot, state: "fresh" };
         }),
+      selectHost: ({ hostId }) => Promise.try(() => ({ generation: 2, hostId })),
+      selection: () => Promise.try(() => ({ generation: 1, hostId: "host_a" })),
     };
     await store.connect(api);
     await store.refresh(api);
@@ -178,9 +178,9 @@ describe("shared badge/dashboard selection", () => {
       observedAt: new Date(1000000).toISOString(),
     };
     const api: QuotaApi = {
-      selection: () => Promise.try(() => ({ hostId: "host_a", generation: 1 })),
-      selectHost: ({ hostId }) => Promise.try(() => ({ hostId, generation: 2 })),
-      read: () => Promise.try(() => ({ state: "fresh", reason: "ok", snapshot })),
+      read: () => Promise.try(() => ({ reason: "ok", snapshot, state: "fresh" })),
+      selectHost: ({ hostId }) => Promise.try(() => ({ generation: 2, hostId })),
+      selection: () => Promise.try(() => ({ generation: 1, hostId: "host_a" })),
     };
     await store.connect(api);
     await store.refresh(api);
@@ -190,9 +190,9 @@ describe("shared badge/dashboard selection", () => {
     expect(store.getSnapshot().view.state).toBe("stale");
     store.tick(1000000 + 86400000);
     expect(store.getSnapshot().view).toEqual({
-      state: "unavailable",
       reason: "expired",
       snapshot: null,
+      state: "unavailable",
     });
   });
   it("keeps a prior percentage stale when a refresh RPC fails", async () => {
@@ -200,8 +200,6 @@ describe("shared badge/dashboard selection", () => {
     const store = new QuotaSelectionStore(() => now);
     let fail = false;
     const api: QuotaApi = {
-      selection: () => Promise.try(() => ({ hostId: "host_a", generation: 1 })),
-      selectHost: ({ hostId }) => Promise.try(() => ({ hostId, generation: 2 })),
       read: () =>
         Promise.try(() => {
           if (fail) {
@@ -209,6 +207,8 @@ describe("shared badge/dashboard selection", () => {
           }
           return view;
         }),
+      selectHost: ({ hostId }) => Promise.try(() => ({ generation: 2, hostId })),
+      selection: () => Promise.try(() => ({ generation: 1, hostId: "host_a" })),
     };
     await store.connect(api);
     await store.refresh(api);
@@ -216,9 +216,9 @@ describe("shared badge/dashboard selection", () => {
     fail = true;
     await store.refresh(api, true);
     expect(store.getSnapshot().view).toMatchObject({
-      state: "stale",
       reason: "host-offline",
       snapshot: view.snapshot,
+      state: "stale",
     });
   });
 

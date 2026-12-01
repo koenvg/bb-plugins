@@ -27,17 +27,27 @@ const scalarValues = function scalarValues(payload: string) {
 const proofs = function proofs(payload: string) {
   const values = scalarValues(payload);
   const { version, ...rest } = values;
+  // Versions 2/3 hashed these keys in this order. Keep the proofs comparable
+  // to old owners even after their detailed payloads expire.
+  const legacyProof = (provenance: string) =>
+    hash(
+      JSON.stringify(
+        Object.fromEntries([
+          ["version", version],
+          ["provenance", provenance],
+          ...Object.entries(rest),
+        ]),
+      ),
+    );
   return {
-    v: 2,
     d: hash(JSON.stringify(values)),
-    // Versions 2/3 hashed provenance into entry evidence. Keep content-free comparison
-    // proofs so new aliases can match old owners even after detailed payload expiry.
-    o: hash(JSON.stringify({ version, provenance: "observed", ...rest })),
-    i: hash(JSON.stringify({ version, provenance: "imported", ...rest })),
+    i: legacyProof("imported"),
+    o: legacyProof("observed"),
+    v: 2,
   };
 };
 export const usageEvidence = function usageEvidence(payload: string) {
-  return JSON.stringify(proofs(payload));
+  return JSON.stringify(proofs(payload), ["v", "d", "o", "i"]);
 };
 const evidenceHashes = function evidenceHashes(value: string): string[] {
   if (!value.startsWith("{")) {
@@ -59,7 +69,15 @@ export const sameUsageEvidence = function sameUsageEvidence(left: string, right:
   return evidenceHashes(right).some((value) => known.has(value));
 };
 export const usageDigest = function usageDigest(payload: string) {
-  return hash(JSON.stringify({ eventId: JSON.parse(payload).eventId, d: proofs(payload).d }));
+  const { eventId } = JSON.parse(payload);
+  return hash(
+    JSON.stringify(
+      Object.fromEntries([
+        ["eventId", eventId],
+        ["d", proofs(payload).d],
+      ]),
+    ),
+  );
 };
 export const sameCompactUsage = function sameCompactUsage(row: CompactRow, payload: string) {
   if (row.digest === usageDigest(payload)) {
@@ -69,9 +87,9 @@ export const sameCompactUsage = function sameCompactUsage(row: CompactRow, paylo
   // incoming scalars with those original fields, without rewriting the stored row.
   const legacy = usageRecordSchema.parse({
     ...JSON.parse(payload),
-    providerSessionKey: row.provider_key,
     claimedThreadId: row.claimed_thread,
     provenance: row.provenance,
+    providerSessionKey: row.provider_key,
   });
   return row.digest === hash(JSON.stringify(legacy));
 };

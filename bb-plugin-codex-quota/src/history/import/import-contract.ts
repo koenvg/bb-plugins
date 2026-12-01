@@ -59,29 +59,29 @@ export const importDiagnosticSchema = z.enum([
 ]);
 export const importViewSchema = z
   .object({
-    reason: importReasonSchema,
     configuration: importConfigurationSchema.nullable(),
     generation: z
       .object({
-        id: z.string().uuid(),
-        state: z.enum(["stopped", "completed", "canceled"]),
-        startAt: z.iso.datetime(),
-        endAt: z.iso.datetime(),
-        workspaces: z.array(path).max(50),
-        sourceRoots: z.array(path).max(9).optional(),
-        candidates: count,
-        finished: count,
         bytes: count,
-        records: count,
-        replayed: count,
-        omissions: count,
-        includeUncertain: z.boolean().optional(),
-        uncertainRecords: count.optional(),
+        candidates: count,
         coverage: z.literal("partial"),
         diagnostics: z.array(importDiagnosticSchema).max(20),
+        endAt: z.iso.datetime(),
+        finished: count,
+        id: z.string().uuid(),
+        includeUncertain: z.boolean().optional(),
+        omissions: count,
+        records: count,
+        replayed: count,
+        sourceRoots: z.array(path).max(9).optional(),
+        startAt: z.iso.datetime(),
+        state: z.enum(["stopped", "completed", "canceled"]),
+        uncertainRecords: count.optional(),
+        workspaces: z.array(path).max(50),
       })
       .strict()
       .nullable(),
+    reason: importReasonSchema,
   })
   .strict();
 export type ImportConfiguration = z.infer<typeof importConfigurationSchema>;
@@ -89,7 +89,7 @@ export type ImportCommand = z.infer<typeof importCommandSchema>;
 export type ImportView = z.infer<typeof importViewSchema>;
 export type ImportDiagnostic = z.infer<typeof importDiagnosticSchema>;
 export const importUnavailable = (reason: ImportView["reason"]): ImportView => ({
-  reason,
   configuration: null,
   generation: null,
+  reason,
 });

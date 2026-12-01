@@ -19,9 +19,14 @@ export const packagedCollectorAsset = function packagedCollectorAsset(dataDir: s
   if (!validHostDataDir(dataDir)) {
     throw new Error("Invalid collector configuration");
   }
+  // Compatibility checks hash the full asset, including the configuration key order.
+  const configuration = JSON.stringify({ dataDir, protocol: COLLECTOR_PROTOCOL }, [
+    "protocol",
+    "dataDir",
+  ]);
   return (
     `// BB Codex usage collector protocol ${COLLECTOR_PROTOCOL}. No checkout or server dependency.\n` +
-    `export const configuration = Object.freeze(${JSON.stringify({ protocol: COLLECTOR_PROTOCOL, dataDir })});\n` +
+    `export const configuration = Object.freeze(${configuration});\n` +
     `export default function bbCodexUsage(pi) { return (${COLLECTOR_ENTRY})(pi, configuration); }\n`
   );
 };

@@ -9,15 +9,13 @@ const scalar = z
   // oxlint-disable-next-line no-control-regex -- Reject control characters in untrusted input.
   .regex(/^[^\u0000-\u001f\u007f]+$/u);
 export const importedHeaderSchema = z.object({
-  type: z.literal("session"),
-  version: z.literal(3),
-  id: scalar,
   cwd: z
     .string()
     .min(1)
     .max(4096)
     // oxlint-disable-next-line no-control-regex -- Reject control characters in untrusted input.
     .regex(/^\/[^\u0000-\u001f\u007f]*$/),
+  id: scalar,
   parentSession: z
     .string()
     .min(1)
@@ -25,12 +23,14 @@ export const importedHeaderSchema = z.object({
     // oxlint-disable-next-line no-control-regex -- Reject control characters in untrusted input.
     .regex(/^\/[^\u0000-\u001f\u007f]*$/)
     .optional(),
+  type: z.literal("session"),
+  version: z.literal(3),
 });
 export const parseLine = function parseLine(bytes: Buffer): unknown {
   return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
 };
 export const entryIdentity = function entryIdentity(value: unknown) {
-  return z.object({ type: scalar, id: scalar, parentId: scalar.nullable() }).safeParse(value);
+  return z.object({ id: scalar, parentId: scalar.nullable(), type: scalar }).safeParse(value);
 };
 export const importedUsage = function importedUsage(
   value: unknown,
@@ -80,24 +80,24 @@ export const importedUsage = function importedUsage(
   const eventId = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
   const cost = u.cost?.total;
   const result = usageRecordSchema.safeParse({
-    version: 1,
-    eventId,
-    provenance: "imported",
-    occurredAt: new Date(timestamp).toISOString(),
-    sessionId,
-    workspace,
-    providerSessionKey,
-    claimedThreadId: null,
-    provider: "openai-codex",
-    model: m.model,
-    inputTokens: u.input,
-    outputTokens: u.output,
     cacheReadTokens: u.cacheRead,
     cacheWriteTokens: u.cacheWrite,
-    reasoningTokens: u.reasoning ?? 0,
-    totalTokens: u.totalTokens,
     capturedCost:
       typeof cost === "number" && Number.isFinite(cost) && cost > 0 && cost <= 1e9 ? cost : null,
+    claimedThreadId: null,
+    eventId,
+    inputTokens: u.input,
+    model: m.model,
+    occurredAt: new Date(timestamp).toISOString(),
+    outputTokens: u.output,
+    provenance: "imported",
+    provider: "openai-codex",
+    providerSessionKey,
+    reasoningTokens: u.reasoning ?? 0,
+    sessionId,
+    totalTokens: u.totalTokens,
+    version: 1,
+    workspace,
   });
   return result.success
     ? { kind: "usage" as const, record: result.data }

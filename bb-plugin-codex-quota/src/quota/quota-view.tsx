@@ -10,11 +10,11 @@ const percentText = (value: number): string => `${Math.round(value)}%`;
 const dateText = (value: string): string =>
   new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
-    month: "long",
-    year: "numeric",
     hour: "numeric",
     minute: "2-digit",
+    month: "long",
     timeZoneName: "short",
+    year: "numeric",
   }).format(new Date(value));
 const WindowRow = ({ window, now }: { window: QuotaWindow; now: number }) => {
   const { resetAt } = window;

@@ -12,25 +12,25 @@ import { requireFixtureValue } from "../../require-fixture-value.test-support.js
 
 const at = "2026-10-01T00:00:00.000Z";
 const message = (id: string, parentId: string | null = null) => ({
-  type: "message",
   id,
-  parentId,
   message: {
-    role: "assistant",
-    provider: "openai-codex",
     model: "synthetic",
+    provider: "openai-codex",
+    role: "assistant",
     timestamp: Date.parse(at),
     usage: {
-      input: 2,
-      output: 3,
       cacheRead: 0,
       cacheWrite: 0,
-      totalTokens: 5,
       cost: { total: 0.02 },
+      input: 2,
+      output: 3,
+      totalTokens: 5,
     },
   },
+  parentId,
+  type: "message",
 });
-const contextEntry = { type: "custom", id: "context", parentId: null };
+const contextEntry = { id: "context", parentId: null, type: "custom" };
 
 const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp177-replay-"));
@@ -42,18 +42,18 @@ const fixture = async function fixture() {
   let db = requireFixtureValue(await openHistoryDatabase(path));
   initializeHistory(db, at, false);
   acceptIdentityBatch(db, {
-    hostId: "host-synthetic",
     generation: 1,
+    hostId: "host-synthetic",
     offset: 0,
-    total: 1,
     rows: [
       {
         providerIdentity: "provider-a",
+        state: "available",
         threadId: "thr_synthetic",
         title: null,
-        state: "available",
       },
     ],
+    total: 1,
   });
   const parent = join(sources, "provider-a.jsonl");
   const child = join(ordinary, "child.jsonl");
@@ -63,10 +63,10 @@ const fixture = async function fixture() {
       path,
       [
         {
+          cwd: workspace,
+          id: session,
           type: "session",
           version: 3,
-          id: session,
-          cwd: workspace,
           ...(parentSession ? { parentSession } : {}),
         },
         ...entries,
@@ -81,8 +81,8 @@ const fixture = async function fixture() {
   await write(chained, "pi-chained", [...branch, message("chained-entry", "child-entry")], child);
   const run = (command: ImportCommand) =>
     executeImport(db, "host-synthetic", command, [workspace], {
-      signal: new AbortController().signal,
       now: () => Date.parse("2026-10-03T00:00:00Z"),
+      signal: new AbortController().signal,
     });
   expect(
     (
@@ -93,17 +93,9 @@ const fixture = async function fixture() {
     ).reason,
   ).toBe("ok");
   return {
-    get db() {
-      return db;
-    },
-    parent,
-    child,
-    chained,
-    ordinary,
-    workspace,
-    shared,
     branch,
-    write,
+    chained,
+    child,
     async completeImport(includeUncertain = false) {
       let result = await run({
         action: "start",
@@ -115,24 +107,32 @@ const fixture = async function fixture() {
       expect(result.generation?.state, JSON.stringify(result)).toBe("completed");
       return requireFixtureValue(result.generation);
     },
+    get db() {
+      return db;
+    },
+    async dispose() {
+      db.close();
+      await rm(root, { force: true, recursive: true });
+    },
+    ordinary,
+    parent,
     async reopen() {
       db.close();
       db = requireFixtureValue(await openHistoryDatabase(path));
     },
-    async dispose() {
-      db.close();
-      await rm(root, { recursive: true, force: true });
-    },
+    shared,
+    workspace,
+    write,
   };
 };
 
 const snapshot = function snapshot(f: Awaited<ReturnType<typeof fixture>>) {
   return {
-    totals: f.db.prepare("SELECT * FROM workspace_totals ORDER BY workspace").all(),
     compact: f.db.prepare("SELECT * FROM usage_compact ORDER BY event_id").all(),
+    confirmations: f.db.prepare("SELECT * FROM usage_confirmations ORDER BY event_id").all(),
     events: f.db.prepare("SELECT * FROM usage_events ORDER BY event_id").all(),
     owners: f.db.prepare("SELECT * FROM usage_entry_owners ORDER BY session_id,entry_id").all(),
-    confirmations: f.db.prepare("SELECT * FROM usage_confirmations ORDER BY event_id").all(),
+    totals: f.db.prepare("SELECT * FROM workspace_totals ORDER BY workspace").all(),
   };
 };
 
@@ -155,16 +155,16 @@ it.each([false, true])(
         liveId = "00000000-0000-4000-8000-000000000001";
         projectCompactRecord(f.db, { ...usage.record, eventId: liveId, provenance: "observed" });
         projectCompactRecord(f.db, {
-          version: 1,
+          entryId: "entry-a",
           eventId: liveId,
           sessionId: "pi-parent",
-          entryId: "entry-a",
+          version: 1,
         });
       }
       const first = await f.completeImport();
-      expect(first).toMatchObject({ omissions: 0, replayed: 3, diagnostics: [] });
+      expect(first).toMatchObject({ diagnostics: [], omissions: 0, replayed: 3 });
       const original = snapshot(f);
-      expect(original.totals).toEqual([{ workspace: f.workspace, total_tokens: 15, events: 3 }]);
+      expect(original.totals).toEqual([{ events: 3, total_tokens: 15, workspace: f.workspace }]);
       expect(
         f.db
           .prepare(
@@ -172,9 +172,9 @@ it.each([false, true])(
           )
           .all(),
       ).toEqual([
-        { session_id: "pi-chained", entry_id: "chained-entry", conflicted: 0 },
-        { session_id: "pi-child", entry_id: "child-entry", conflicted: 0 },
-        { session_id: "pi-parent", entry_id: "entry-a", conflicted: 0 },
+        { conflicted: 0, entry_id: "chained-entry", session_id: "pi-chained" },
+        { conflicted: 0, entry_id: "child-entry", session_id: "pi-child" },
+        { conflicted: 0, entry_id: "entry-a", session_id: "pi-parent" },
       ]);
       const inherited = f.db
         .prepare("SELECT path,entry,parent_entry,event_id FROM import_entries ORDER BY path,entry")
@@ -193,7 +193,7 @@ it.each([false, true])(
         await f.reopen();
         const repeat = await f.completeImport(estimate);
         expect(repeat.id).not.toBe(first.id);
-        expect(repeat).toMatchObject({ omissions: 0, replayed: 3, diagnostics: [] });
+        expect(repeat).toMatchObject({ diagnostics: [], omissions: 0, replayed: 3 });
         expect(snapshot(f)).toEqual(original);
         expect(
           f.db
@@ -281,7 +281,7 @@ it("rejects a novel child entry that collides with an unrelated first owner", as
     await f.write(join(f.ordinary, "unrelated.jsonl"), "unrelated", [message("collision")]);
     await f.completeImport();
     const original = snapshot(f);
-    expect(original.totals).toEqual([{ workspace: f.workspace, total_tokens: 20, events: 4 }]);
+    expect(original.totals).toEqual([{ events: 4, total_tokens: 20, workspace: f.workspace }]);
     await f.write(
       f.child,
       "pi-child",
@@ -290,7 +290,7 @@ it("rejects a novel child entry that collides with an unrelated first owner", as
     );
     await f.reopen();
     const repeat = await f.completeImport();
-    expect(repeat).toMatchObject({ omissions: 1, diagnostics: ["unresolved-ancestry"] });
+    expect(repeat).toMatchObject({ diagnostics: ["unresolved-ancestry"], omissions: 1 });
     expect(snapshot(f)).toEqual(original);
     expect(
       f.db

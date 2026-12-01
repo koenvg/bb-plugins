@@ -103,7 +103,7 @@ export const retentionCutoffs = function retentionCutoffs(now: number) {
   const month = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 3, 1));
   const last = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0)).getUTCDate();
   month.setUTCDate(Math.min(day, last) - 9);
-  return { detail: new Date(now - 45 * 86400000).toISOString(), compact: month.toISOString() };
+  return { compact: month.toISOString(), detail: new Date(now - 45 * 86400000).toISOString() };
 };
 interface Retention {
   detail_cutoff: string;
@@ -123,8 +123,8 @@ export const effectiveRetentionState = function effectiveRetentionState(
   const cutoffs = retentionCutoffs(now);
   return {
     ...state,
-    detail_cutoff: state.detail_cutoff > cutoffs.detail ? state.detail_cutoff : cutoffs.detail,
     compact_cutoff: state.compact_cutoff > cutoffs.compact ? state.compact_cutoff : cutoffs.compact,
+    detail_cutoff: state.detail_cutoff > cutoffs.detail ? state.detail_cutoff : cutoffs.detail,
   };
 };
 export const maintainHistory = function maintainHistory(
@@ -209,9 +209,9 @@ export const maintainHistory = function maintainHistory(
         )
         .get(state.detail_cutoff);
     return {
-      pending: pending || uncertainPending,
-      detail: state.detail_cutoff,
       compact: state.compact_cutoff,
+      detail: state.detail_cutoff,
+      pending: pending || uncertainPending,
     };
   });
 };
@@ -257,7 +257,7 @@ export function readCalendarTotals(db: HistoryDatabase, query: CalendarQuery, no
   const start = interval.start < state.compact_cutoff ? state.compact_cutoff : interval.start;
   const days =
     start < interval.end
-      ? aggregateDays(db, { ...query, start, end: interval.end }, state.detail_cutoff).filter(
+      ? aggregateDays(db, { ...query, end: interval.end, start }, state.detail_cutoff).filter(
           (day) => day.events > 0,
         )
       : [];
@@ -266,18 +266,18 @@ export function readCalendarTotals(db: HistoryDatabase, query: CalendarQuery, no
     days: query.group
       ? days
       : days.map(({ date, totalTokens, capturedCost, pricedEvents, events }) => ({
-          date,
-          totalTokens,
           capturedCost,
-          pricedEvents,
+          date,
           events,
+          pricedEvents,
+          totalTokens,
         })),
-    truncated: false,
     detail:
       interval.start < state.detail_cutoff || days.some((day) => day.detailMissing > 0)
         ? ("unavailable" as const)
         : ("available" as const),
     expired: interval.start < state.compact_cutoff,
     pending: !state.backfill_done,
+    truncated: false,
   };
 }

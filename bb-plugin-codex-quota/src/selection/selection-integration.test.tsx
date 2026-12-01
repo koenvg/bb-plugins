@@ -29,12 +29,12 @@ it.each([
     f.selectHost.mockImplementation(async (raw) => {
       const { hostId } = raw as { hostId: string };
       if ((selected += 1) === 1) {
-        return { hostId, generation: 1 };
+        return { generation: 1, hostId };
       }
       if (hostId === "host_two") {
         return selection.promise;
       }
-      return { hostId, generation: 3 };
+      return { generation: 3, hostId };
     });
     const dashboard = within(f.page().container);
     const settings = f.settings();
@@ -57,20 +57,20 @@ it.each([
     await act(async () => {
       if (late) {
         stale.resolve({
-          state: "unavailable",
-          reason: "collector-incompatible",
-          storage: "unavailable",
-          collector: "incompatible",
-          writer: "unavailable",
           collection: null,
+          collector: "incompatible",
+          reason: "collector-incompatible",
+          state: "unavailable",
+          storage: "unavailable",
+          writer: "unavailable",
         });
       }
-      selection.resolve({ hostId: "host_two", generation: 2 });
+      selection.resolve({ generation: 2, hostId: "host_two" });
     });
     await q.findByText("History not configured on this host.");
     expect(requireFixtureValue(f.historyReadiness.mock.lastCall)[0]).toEqual({
-      hostId: back ? "host_one" : "host_two",
       generation: back ? 3 : 2,
+      hostId: back ? "host_one" : "host_two",
     });
     expect(q.queryByText(/Collector is incompatible/)).toBeNull();
     expect(f.collectorControl).not.toHaveBeenCalled();
@@ -86,7 +86,7 @@ it("does not dispatch management reads while an explicit machine choice is pendi
   const f = await dashboardFixture();
   const pending = deferred<{ hostId: string; generation: number }>();
   f.selectHost
-    .mockImplementationOnce(async () => ({ hostId: "host_one", generation: 1 }))
+    .mockImplementationOnce(async () => ({ generation: 1, hostId: "host_one" }))
     .mockImplementationOnce(async () => pending.promise);
   const page = f.settings();
   const q = within(page.container);
@@ -98,19 +98,19 @@ it("does not dispatch management reads while an explicit machine choice is pendi
   expect(f.historyReadiness).toHaveBeenCalledTimes(reads);
   expect(f.collectorControl).not.toHaveBeenCalled();
   await act(async () => {
-    pending.resolve({ hostId: "host_two", generation: 2 });
+    pending.resolve({ generation: 2, hostId: "host_two" });
   });
   await q.findByText("History not configured on this host.");
   expect(requireFixtureValue(f.historyReadiness.mock.lastCall)[0]).toEqual({
-    hostId: "host_two",
     generation: 2,
+    hostId: "host_two",
   });
 });
 it("blocks a queued collector request when a same-turn machine choice starts", async () => {
   const f = await dashboardFixture();
   const pending = deferred<{ hostId: string; generation: number }>();
   f.selectHost
-    .mockImplementationOnce(async () => ({ hostId: "host_one", generation: 1 }))
+    .mockImplementationOnce(async () => ({ generation: 1, hostId: "host_one" }))
     .mockImplementationOnce(async () => pending.promise);
   const page = f.settings();
   const q = within(page.container);
@@ -127,6 +127,6 @@ it("blocks a queued collector request when a same-turn machine choice starts", a
   });
   expect(f.collectorControl).not.toHaveBeenCalled();
   await act(async () => {
-    pending.resolve({ hostId: "host_two", generation: 2 });
+    pending.resolve({ generation: 2, hostId: "host_two" });
   });
 });

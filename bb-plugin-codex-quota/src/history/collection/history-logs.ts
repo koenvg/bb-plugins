@@ -142,5 +142,5 @@ export const pruneCollectorLogs = async function pruneCollectorLogs(
       }
     }
   }
-  return { pending, legacyLogsPending };
+  return { legacyLogsPending, pending };
 };

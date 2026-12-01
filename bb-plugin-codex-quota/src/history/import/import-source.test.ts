@@ -36,16 +36,16 @@ it.each([false, true])(
       const result = spawnSync(
         process.execPath,
         ["--experimental-strip-types", "--input-type=module", "-e", program, root],
-        { encoding: "utf8", timeout: 3000, killSignal: "SIGKILL" },
+        { encoding: "utf8", killSignal: "SIGKILL", timeout: 3000 },
       );
       expect(result.error?.message).toBeUndefined();
       expect(result.status).toBe(0);
       expect(JSON.parse(result.stdout)).toEqual({
-        rejected: true,
         opens: race ? 1 : 0,
+        rejected: true,
       });
     } finally {
-      await rm(root, { recursive: true, force: true });
+      await rm(root, { force: true, recursive: true });
     }
   },
   10000,

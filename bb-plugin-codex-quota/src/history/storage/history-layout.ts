@@ -4,27 +4,6 @@ type Layout = Record<string, readonly string[]>;
 const base: Layout = {
   collector_meta: ["id", "first_observed"],
   collector_pauses: ["id", "started", "ended"],
-  history_counters: [
-    "id",
-    "observed_events",
-    "unconfirmed_events",
-    "invalid_records",
-    "conflicting_entries",
-    "pause_count",
-  ],
-  usage_events: [
-    "event_id",
-    "session_id",
-    "workspace",
-    "total",
-    "payload",
-    "accepted",
-    "confirmed",
-  ],
-  usage_confirmations: ["event_id", "session_id", "entry_id"],
-  usage_conflicts: ["event_id"],
-  usage_entry_owners: ["session_id", "entry_id", "event_id", "evidence", "conflicted"],
-  workspace_totals: ["workspace", "total_tokens", "events"],
   collector_sources: [
     "name",
     "identity",
@@ -36,8 +15,35 @@ const base: Layout = {
     "invalid",
     "stalled",
   ],
+  history_counters: [
+    "id",
+    "observed_events",
+    "unconfirmed_events",
+    "invalid_records",
+    "conflicting_entries",
+    "pause_count",
+  ],
+  usage_confirmations: ["event_id", "session_id", "entry_id"],
+  usage_conflicts: ["event_id"],
+  usage_entry_owners: ["session_id", "entry_id", "event_id", "evidence", "conflicted"],
+  usage_events: [
+    "event_id",
+    "session_id",
+    "workspace",
+    "total",
+    "payload",
+    "accepted",
+    "confirmed",
+  ],
+  workspace_totals: ["workspace", "total_tokens", "events"],
 };
 const retention: Layout = {
+  collector_log_retention: ["id", "date"],
+  history_coverage: ["id", "workspace", "thread_id", "started", "ended", "kind"],
+  history_owner: ["id", "host_key"],
+  history_reconciliation: ["id", "started", "ended", "pending"],
+  history_recovery: ["id", "started", "ended"],
+  history_retention: ["id", "detail_cutoff", "compact_cutoff", "backfill_cursor", "backfill_done"],
   usage_compact: [
     "event_id",
     "session_id",
@@ -56,17 +62,18 @@ const retention: Layout = {
     "provenance",
     "detail_available",
   ],
-  history_retention: ["id", "detail_cutoff", "compact_cutoff", "backfill_cursor", "backfill_done"],
-  history_owner: ["id", "host_key"],
-  collector_log_retention: ["id", "date"],
   usage_expired: ["event_id"],
-  history_coverage: ["id", "workspace", "thread_id", "started", "ended", "kind"],
-  history_recovery: ["id", "started", "ended"],
-  history_reconciliation: ["id", "started", "ended", "pending"],
 };
 const legacy: Layout = { history_legacy_pending: ["id", "pending"] };
 const writer: Layout = { history_writer_observation: ["id", "observed"] };
 const identity: Layout = {
+  identity_aliases: ["recorded", "verified"],
+  identity_batches: ["generation", "offset", "digest"],
+  identity_edges: ["generation", "provider_identity", "thread_id"],
+  identity_generations: ["generation", "complete"],
+  identity_grade_totals: ["grade", "total_tokens", "events"],
+  identity_imports: ["session_id", "provider_identity", "workspace"],
+  identity_metadata: ["generation", "thread_id", "title", "state"],
   identity_receipt: [
     "id",
     "host_id",
@@ -79,12 +86,7 @@ const identity: Layout = {
     "expected_total",
     "evidence_changed",
   ],
-  identity_generations: ["generation", "complete"],
-  identity_batches: ["generation", "offset", "digest"],
-  identity_edges: ["generation", "provider_identity", "thread_id"],
-  identity_metadata: ["generation", "thread_id", "title", "state"],
-  identity_imports: ["session_id", "provider_identity", "workspace"],
-  identity_aliases: ["recorded", "verified"],
+  identity_totals: ["grade", "thread_id", "total_tokens", "events"],
   identity_usage: [
     "event_id",
     "session_id",
@@ -99,12 +101,24 @@ const identity: Layout = {
     "revision",
     "projected",
   ],
-  identity_grade_totals: ["grade", "total_tokens", "events"],
-  identity_totals: ["grade", "thread_id", "total_tokens", "events"],
 };
 const imports: Layout = {
+  import_candidates: [
+    "generation",
+    "path",
+    "root",
+    "name",
+    "provider",
+    "state",
+    "offset",
+    "dropping",
+    "stamp",
+    "session",
+    "workspace",
+    "parent",
+  ],
   import_config: ["host", "configuration"],
-  import_host: ["id", "host"],
+  import_entries: ["generation", "path", "entry", "parent_entry", "event_id"],
   import_generations: [
     "id",
     "host",
@@ -121,21 +135,7 @@ const imports: Layout = {
     "omissions",
     "diagnostics",
   ],
-  import_candidates: [
-    "generation",
-    "path",
-    "root",
-    "name",
-    "provider",
-    "state",
-    "offset",
-    "dropping",
-    "stamp",
-    "session",
-    "workspace",
-    "parent",
-  ],
-  import_entries: ["generation", "path", "entry", "parent_entry", "event_id"],
+  import_host: ["id", "host"],
 };
 const matches = function matches(db: HistoryDatabase, layout: Layout) {
   return Object.entries(layout).every(([table, columns]) => {
@@ -210,6 +210,8 @@ const coreHistoryLayout = function coreHistoryLayout(db: HistoryDatabase, versio
 };
 
 const native: Layout = {
+  native_discovery: ["id", "value", "pending", "incomplete"],
+  native_sources: ["name", "identity", "size", "stamp", "offset", "edge", "context", "incomplete"],
   usage_metadata: [
     "event_id",
     "source",
@@ -226,8 +228,6 @@ const native: Layout = {
     "native_evidence",
     "native_conflicted",
   ],
-  native_sources: ["name", "identity", "size", "stamp", "offset", "edge", "context", "incomplete"],
-  native_discovery: ["id", "value", "pending", "incomplete"],
 };
 const uncertainty: Layout = { identity_uncertain: ["thread_id", "provider_identity"] };
 

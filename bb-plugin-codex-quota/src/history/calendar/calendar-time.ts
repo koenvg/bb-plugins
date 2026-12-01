@@ -42,12 +42,12 @@ const dateFromParts = function dateFromParts(parts: Intl.DateTimeFormatPart[]): 
 
 export const localDate = function localDate(instant: number, timezone: string): string {
   const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
     calendar: "iso8601",
-    numberingSystem: "latn",
-    year: "numeric",
-    month: "2-digit",
     day: "2-digit",
+    month: "2-digit",
+    numberingSystem: "latn",
+    timeZone: timezone,
+    year: "numeric",
   }).formatToParts(instant);
   return dateFromParts(parts);
 };
@@ -58,12 +58,12 @@ export const dayBoundary = function dayBoundary(date: string, timezone: string):
   const nominal = Date.parse(`${date}T00:00:00Z`);
   // Find the first real instant belonging to this local date. Midnight can be skipped or repeated.
   const format = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone,
     calendar: "iso8601",
-    numberingSystem: "latn",
-    year: "numeric",
-    month: "2-digit",
     day: "2-digit",
+    month: "2-digit",
+    numberingSystem: "latn",
+    timeZone: timezone,
+    year: "numeric",
   });
   const label = (n: number) => dateFromParts(format.formatToParts(n));
   let low = nominal - 48 * 3600000;
@@ -93,5 +93,5 @@ export const calendarDays = function calendarDays(startDate: string, timezone: s
   );
   return boundaries
     .slice(0, -1)
-    .map((start, n) => ({ date: shiftDate(startDate, n), start, end: boundaries[n + 1] }));
+    .map((start, n) => ({ date: shiftDate(startDate, n), end: boundaries[n + 1], start }));
 };

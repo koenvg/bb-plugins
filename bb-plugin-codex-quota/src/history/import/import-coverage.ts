@@ -20,11 +20,11 @@ export const readImportCoverage = function readImportCoverage(
   scope: HistoryScope,
 ) {
   const result = {
-    pending: false,
-    uncertain: false,
-    omissions: 0,
     imported: false,
+    omissions: 0,
+    pending: false,
     truncated: false,
+    uncertain: false,
   };
   if (
     !db

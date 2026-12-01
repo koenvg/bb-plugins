@@ -34,16 +34,16 @@ const viewerTimezone = function viewerTimezone(): string | null {
   }
 };
 const reasons = {
-  "no-selection": "Select a host to view recorded tokens.",
-  "selection-changed": "Host selection changed. The earlier report is hidden.",
   "foreign-host": "The report does not match the selected host.",
   "host-offline": "Selected host is offline.",
-  "storage-unavailable": "History storage is unavailable or unfinished. Quota still works.",
-  "storage-incompatible": "History storage is incompatible or unsafe. Existing data is unchanged.",
-  "not-configured": "No retained history is configured on this host.",
-  "range-unavailable": "This 30-day range is outside the retained bounds. Use Latest 30 days.",
   "identity-unavailable":
     "Exact-thread identity is unknown or still being resolved. Workspace reports remain separate.",
+  "no-selection": "Select a host to view recorded tokens.",
+  "not-configured": "No retained history is configured on this host.",
+  "range-unavailable": "This 30-day range is outside the retained bounds. Use Latest 30 days.",
+  "selection-changed": "Host selection changed. The earlier report is hidden.",
+  "storage-incompatible": "History storage is incompatible or unsafe. Existing data is unchanged.",
+  "storage-unavailable": "History storage is unavailable or unfinished. Quota still works.",
   unsupported: "The calendar report is unavailable in this host/plugin version.",
 };
 const dateNavigationButton =
@@ -59,7 +59,7 @@ export const CalendarReportPanel = ({
   const preparation = useReportPreparation(selection, selectionPending, selectionRevision, prepare);
   const [range, setRange] = useState(() => {
     const timezone = viewerTimezone();
-    return { timezone, start: timezone ? latestStart(now, timezone) : null };
+    return { start: timezone ? latestStart(now, timezone) : null, timezone };
   });
   const { timezone, start } = range;
   const { hostId, generation } = selection;
@@ -99,8 +99,8 @@ export const CalendarReportPanel = ({
     }
     const controller = new AbortController();
     const frozen = {
-      hostId,
       generation,
+      hostId,
       query: structuredClone(query),
     };
     const valid = () => !controller.signal.aborted && latest.current === requestKey;
@@ -116,8 +116,8 @@ export const CalendarReportPanel = ({
           : calendarUnavailable("unsupported");
       setObservation((old) =>
         view.state === "unavailable" && old?.key === key && old.view.state !== "unavailable"
-          ? { ...old, stale: true, attempt }
-          : { key, view, stale: false, attempt },
+          ? { ...old, attempt, stale: true }
+          : { attempt, key, stale: false, view },
       );
     };
     // Cancel just before dispatch. SDK frontend RPC has no request-signal parameter.
@@ -290,9 +290,9 @@ export const CalendarReportSection = (props: Omit<Props, "read" | "prepare" | "n
   }, [rpc]);
   const callbacks = useMemo(
     () => ({
+      prepare: (input: PreparationRequest) => rpcRef.current.call("reportPreparation", input),
       read: (input: HistoryRequest & { query: CalendarQuery }) =>
         rpcRef.current.call("calendarReport", input),
-      prepare: (input: PreparationRequest) => rpcRef.current.call("reportPreparation", input),
     }),
     [],
   );

@@ -43,15 +43,15 @@ export const useReportPreparation = function useReportPreparation(
     let failures = 0;
     let stalls = 0;
     let previous = "";
-    const frozen = { hostId, generation };
+    const frozen = { generation, hostId };
     const valid = () =>
       !disposed && latest.current === runKey && document.visibilityState === "visible";
     const publish = (state: State) => {
       phase = state;
       setResult((old) => ({
         key,
-        state,
         revision: (old?.key === key ? old.revision : 0) + (state === "settled" ? 1 : 0),
+        state,
       }));
     };
     const schedule = (delay: number, task: () => Promise<void>) => {
@@ -149,8 +149,8 @@ export const useReportPreparation = function useReportPreparation(
     };
   }, [key, runKey, enabled, hostId, generation]);
   return {
-    state: enabled && result?.key === key ? result.state : null,
-    revision: result?.key === key ? result.revision : 0,
     retry: () => setRetry((n) => n + 1),
+    revision: result?.key === key ? result.revision : 0,
+    state: enabled && result?.key === key ? result.state : null,
   };
 };

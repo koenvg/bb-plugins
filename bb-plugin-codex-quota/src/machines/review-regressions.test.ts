@@ -12,11 +12,11 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const now = Date.UTC(2026, 9, 1, 12);
 const query: CalendarQuery = {
+  group: "workspace",
+  includeUncertain: true,
+  scope: { kind: "host" },
   startDate: latestStart(now, "UTC"),
   timezone: "UTC",
-  group: "workspace",
-  scope: { kind: "host" },
-  includeUncertain: true,
 };
 it("keeps token detail from active machines when another has no recorded tokens", () => {
   const data = reportsFixture(query, now);
@@ -28,12 +28,12 @@ it("keeps token detail from active machines when another has no recorded tokens"
   empty.days[14].classes = { state: "unavailable" };
   expect(combineReports(data, query)?.days[0].classes).toEqual({ state: "unavailable" });
   expect(combineReports(data, query)?.days[14].classes).toEqual({
-    state: "available",
-    input: 40,
-    output: 360,
     cacheRead: 200,
     cacheWrite: 0,
+    input: 40,
+    output: 360,
     reasoning: 100,
+    state: "available",
   });
   empty.days[14].totalTokens = 1;
   expect(combineReports(data, query)?.days[14].classes).toEqual({ state: "unavailable" });
@@ -62,16 +62,16 @@ it("rejects joint accepted and uncertain sums even when each subtotal is safe", 
     const day = report.days[14];
     day.totalTokens = 4e15;
     day.classes = {
-      state: "available",
+      cacheRead: 0,
+      cacheWrite: 0,
       input: 4e15,
       output: 0,
       reasoning: 0,
-      cacheRead: 0,
-      cacheWrite: 0,
+      state: "available",
     };
-    day.uncertain = { totalTokens: 1e15, records: 1 };
+    day.uncertain = { records: 1, totalTokens: 1e15 };
     report.summary.totalTokens = 4e15;
-    report.summary.uncertain = { totalTokens: 1e15, records: 1 };
+    report.summary.uncertain = { records: 1, totalTokens: 1e15 };
     expect(calendarReportSchema.safeParse(report).success).toBe(true);
   }
   expect(() => combineReports(data, query)).toThrow();
@@ -82,16 +82,6 @@ it.each([false, true])(
     let connected = true;
     let finish!: () => void;
     const { bb, harness } = createFakePluginHost({
-      pluginId: "codex-quota",
-      sdk: {
-        hosts: {
-          list: async () => [
-            makeHostResponse({ id: "host_one", status: connected ? "connected" : "disconnected" }),
-          ],
-          get: async () =>
-            makeHostResponse({ id: "host_one", status: connected ? "connected" : "disconnected" }),
-        },
-      },
       experimental_callHostRpc: async ({ method, input }) => {
         if (method === "calendarReport") {
           return recordedFixture(input as CalendarQuery, Date.now());
@@ -104,14 +94,24 @@ it.each([false, true])(
             throw new Error("Synthetic failure");
           }
           return {
-            state: "not-configured",
-            reason: "not-configured",
-            storage: "unconfigured",
             collector: "missing",
+            reason: "not-configured",
+            state: "not-configured",
+            storage: "unconfigured",
             writer: "unconfirmed",
           };
         }
         throw new Error(`Unexpected synthetic RPC ${method}`);
+      },
+      pluginId: "codex-quota",
+      sdk: {
+        hosts: {
+          get: async () =>
+            makeHostResponse({ id: "host_one", status: connected ? "connected" : "disconnected" }),
+          list: async () => [
+            makeHostResponse({ id: "host_one", status: connected ? "connected" : "disconnected" }),
+          ],
+        },
       },
     });
     await plugin(bb);
@@ -120,15 +120,15 @@ it.each([false, true])(
         generation: number;
       };
       const request = {
-        query: { ...query, startDate: latestStart(Date.now(), "UTC") },
         prepare: false,
+        query: { ...query, startDate: latestStart(Date.now(), "UTC") },
         refresh: false,
       };
       await harness.behavior.callRpc("machineReports", request);
       const action = harness.behavior.callRpc("collectorControl", {
-        hostId: "host_one",
-        generation: selection.generation,
         action: "pause",
+        generation: selection.generation,
+        hostId: "host_one",
       });
       await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
       await harness.behavior.callRpc("machineReports", request);
@@ -190,25 +190,25 @@ it("merges new captured model money with an old cached report without inferring 
     throw new Error("Fixture unavailable");
   }
   const empty = {
-    state: "unavailable" as const,
     capturedCost: null,
-    records: 0,
     pricedRecords: 0,
     reason: "missing-prices" as const,
+    records: 0,
+    state: "unavailable" as const,
   };
   first.days[14].money = {
-    state: "available",
     capturedCost: 4,
-    records: 1,
-    pricedRecords: 1,
     pricedEntities: 1,
+    pricedRecords: 1,
     reason: "ok",
+    records: 1,
+    state: "available",
   };
   first.days[14].modelCosts = {
     named: [
       {
         model: "A",
-        money: { state: "available", capturedCost: 4, records: 1, pricedRecords: 1, reason: "ok" },
+        money: { capturedCost: 4, pricedRecords: 1, reason: "ok", records: 1, state: "available" },
       },
     ],
     other: empty,
@@ -239,11 +239,11 @@ it("merges new captured model money with an old cached report without inferring 
     named: [
       {
         model: "A",
-        money: { state: "available", capturedCost: 4, records: 1, pricedRecords: 1, reason: "ok" },
+        money: { capturedCost: 4, pricedRecords: 1, reason: "ok", records: 1, state: "available" },
       },
     ],
     other: empty,
-    unknown: { state: "available", capturedCost: 3, records: 1, pricedRecords: 1, reason: "ok" },
+    unknown: { capturedCost: 3, pricedRecords: 1, reason: "ok", records: 1, state: "available" },
   });
 });
 it("caps model dollars again across machines and withholds unsafe sums without losing tokens", () => {
@@ -255,29 +255,29 @@ it("caps model dollars again across machines and withholds unsafe sums without l
     }
     const day = report.days[14];
     const empty = {
-      state: "unavailable" as const,
       capturedCost: null,
-      records: 0,
       pricedRecords: 0,
       reason: "missing-prices" as const,
+      records: 0,
+      state: "unavailable" as const,
     };
     day.money = {
-      state: "available",
       capturedCost: 5,
-      records: 5,
-      pricedRecords: 5,
       pricedEntities: 1,
+      pricedRecords: 5,
       reason: "ok",
+      records: 5,
+      state: "available",
     };
     day.modelCosts = {
       named: Array.from({ length: 5 }, (_, n) => ({
         model: `model-${machine * 5 + n}`,
         money: {
-          state: "available" as const,
           capturedCost: 1,
-          records: 1,
           pricedRecords: 1,
           reason: "ok" as const,
+          records: 1,
+          state: "available" as const,
         },
       })),
       other: empty,
@@ -297,11 +297,11 @@ it("caps model dollars again across machines and withholds unsafe sums without l
     "model-7",
   ]);
   expect(day.modelCosts?.other).toEqual({
-    state: "available",
     capturedCost: 2,
-    records: 2,
     pricedRecords: 2,
     reason: "ok",
+    records: 2,
+    state: "available",
   });
   for (const machine of data.machines) {
     if (machine.report.state === "unavailable") {
@@ -311,18 +311,18 @@ it("caps model dollars again across machines and withholds unsafe sums without l
     value.money = {
       ...value.money,
       capturedCost: Number.MAX_SAFE_INTEGER,
-      records: 1,
       pricedRecords: 1,
+      records: 1,
     };
     requireFixtureValue(value.modelCosts).named = [
       {
         model: "same",
         money: {
-          state: "available",
           capturedCost: Number.MAX_SAFE_INTEGER,
-          records: 1,
           pricedRecords: 1,
           reason: "ok",
+          records: 1,
+          state: "available",
         },
       },
     ];
@@ -332,11 +332,11 @@ it("caps model dollars again across machines and withholds unsafe sums without l
   expect(unsafe.modelCosts?.named[0]).toEqual({
     model: "same",
     money: {
-      state: "unavailable",
       capturedCost: null,
-      records: 2,
       pricedRecords: 2,
       reason: "unsafe-sum",
+      records: 2,
+      state: "unavailable",
     },
   });
   expect(unsafe.totalTokens).toBe(1200);
@@ -346,31 +346,31 @@ it("exposes a strict saved-only report RPC without host dispatch", async () => {
     recordedFixture(input as CalendarQuery, Date.now()),
   );
   const { bb, harness } = createFakePluginHost({
+    experimental_callHostRpc: call,
     pluginId: "codex-quota",
     sdk: {
       hosts: {
+        get: async ({ hostId }) => makeHostResponse({ id: hostId, status: "connected" }),
         list: async () => [
           makeHostResponse({ id: "host_one", status: "connected" }),
           makeHostResponse({ id: "host_two", status: "connected" }),
         ],
-        get: async ({ hostId }) => makeHostResponse({ id: hostId, status: "connected" }),
       },
     },
-    experimental_callHostRpc: call,
   });
   await plugin(bb);
   const q = { ...query, startDate: latestStart(Date.now(), "UTC") };
   try {
-    await harness.behavior.callRpc("machineReports", { query: q, prepare: false, refresh: false });
+    await harness.behavior.callRpc("machineReports", { prepare: false, query: q, refresh: false });
     call.mockClear();
     const saved = await harness.behavior.callRpc("machineReportSnapshot", { query: q });
     expect(combineReports(reportsSchema.parse(saved), q)?.summary).toMatchObject({
-      totalTokens: 1200,
       capturedCost: 6,
+      totalTokens: 1200,
     });
     expect(call.mock.calls).toEqual([]);
     await expect(
-      harness.behavior.callRpc("machineReportSnapshot", { query: q, prepare: true }),
+      harness.behavior.callRpc("machineReportSnapshot", { prepare: true, query: q }),
     ).rejects.toThrow();
   } finally {
     await harness.lifecycle.dispose();

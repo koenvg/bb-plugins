@@ -28,9 +28,9 @@ export const useMachineReport = function useMachineReport(
   const [failed, setFailed] = useState(false);
   const schedule = useRef<(() => void) | null>(null);
   const trigger = JSON.stringify([key, revision, attempt]);
-  const requestInputs = useRef({ read, snapshot, query, trigger });
+  const requestInputs = useRef({ query, read, snapshot, trigger });
   useLayoutEffect(() => {
-    requestInputs.current = { read, snapshot, query, trigger };
+    requestInputs.current = { query, read, snapshot, trigger };
   }, [read, snapshot, query, trigger]);
   const scheduled = useRef(trigger);
   useEffect(() => {
@@ -61,7 +61,7 @@ export const useMachineReport = function useMachineReport(
       setPending(true);
       void Promise.resolve()
         .then(() =>
-          active ? requestInputs.current.read({ query, prepare: false, refresh: false }) : null,
+          active ? requestInputs.current.read({ prepare: false, query, refresh: false }) : null,
         )
         .then((raw) => {
           if (!active) {
@@ -128,10 +128,10 @@ export const useMachineReport = function useMachineReport(
   );
   return {
     current,
-    view,
+    failed,
     loading: query !== null && pending && !view,
     refreshing: query !== null && pending && !!view,
-    failed,
     retry: () => setAttempt((value) => value + 1),
+    view,
   };
 };

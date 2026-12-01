@@ -27,10 +27,10 @@ const billingLimit = "Captured estimate, not billed charges.";
 const isMoney = (metric: TokenMetric) => metric === "cost" || metric === "cost-per-entity";
 const usageFacts = function usageFacts(day: CalendarDay, metric: TokenMetric) {
   return {
-    value: displayValue(day, metric),
     coverage: coverageLabel(day),
-    pricing: isMoney(metric) ? pricingLabel(day.money) : null,
     exclusions: `${exact(day.excludedTokens)} excluded tokens`,
+    pricing: isMoney(metric) ? pricingLabel(day.money) : null,
+    value: displayValue(day, metric),
   };
 };
 interface SeriesSelection {
@@ -73,10 +73,10 @@ export const CalendarValues = ({
     }
     restoreButton.current = node;
   }, []);
-  const [selection, setSelection] = useState<SeriesSelection>(() => ({ query, hidden: new Set() }));
+  const [selection, setSelection] = useState<SeriesSelection>(() => ({ hidden: new Set(), query }));
   const hidden = selection.query === query ? selection.hidden : new Set<string>();
   if (selection.query !== query) {
-    setSelection({ query, hidden: new Set() });
+    setSelection({ hidden: new Set(), query });
   }
   const toggle = (id: string) => {
     lastToggled.current = id;
@@ -87,14 +87,14 @@ export const CalendarValues = ({
       } else {
         next.add(id);
       }
-      return { query, hidden: next };
+      return { hidden: next, query };
     });
   };
   const data = chartData(view.days, metric);
   const { rows, models } = data;
   const entries = models.map((series) => {
     const id = seriesId(series);
-    return { id, series, hidden: hidden.has(id) };
+    return { hidden: hidden.has(id), id, series };
   });
   const metricPrefix = `["${metric}",`;
   const hasSelection = [...hidden].some((id) => id.startsWith(metricPrefix));
@@ -188,8 +188,8 @@ export const CalendarValues = ({
                     focusSeries();
                   }
                   setSelection({
-                    query,
                     hidden: new Set([...hidden].filter((id) => !id.startsWith(metricPrefix))),
+                    query,
                   });
                 }}
               >

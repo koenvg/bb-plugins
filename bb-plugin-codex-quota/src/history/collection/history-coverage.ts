@@ -23,19 +23,19 @@ export const canonicalInterval = function canonicalInterval(
   if (last <= first || (maximumDays !== undefined && last - first > maximumDays * 86400000)) {
     throw new Error("History range unavailable");
   }
-  return { start: new Date(first).toISOString(), end: new Date(last).toISOString() };
+  return { end: new Date(last).toISOString(), start: new Date(first).toISOString() };
 };
 export const coverageEvidenceSchema = z
   .object({
+    end: utcInstant,
     id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
-    workspace: z.string().min(1).max(16384).nullable(),
+    kind: z.enum(kinds),
+    start: utcInstant,
     threadId: z
       .string()
       .regex(/^thr_[A-Za-z0-9_-]{1,124}$/)
       .nullable(),
-    start: utcInstant,
-    end: utcInstant,
-    kind: z.enum(kinds),
+    workspace: z.string().min(1).max(16384).nullable(),
   })
   .strict()
   .refine((value) => Date.parse(value.start) < Date.parse(value.end));
@@ -111,7 +111,7 @@ export const recordSourceUncertainty = function recordSourceUncertainty(
   if (start >= end) {
     return;
   }
-  recordCoverage(db, { id, workspace: null, threadId: null, start, end, kind: "uncertain" });
+  recordCoverage(db, { end, id, kind: "uncertain", start, threadId: null, workspace: null });
 };
 
 const evidenceScope = function evidenceScope(scope: HistoryScope) {
@@ -243,6 +243,10 @@ export const readCoverage = function readCoverage(db: HistoryDatabase, query: Co
   };
   const inactivity = !hasEvents && !incomplete && covers("observed-inactivity");
   return {
+    backlog,
+    omissions: imported.omissions + rows.filter((row) => row.kind === "omission").length,
+    pauses: Math.min(pauses.length, 1000),
+    recoveryGap: recovery,
     state: expired
       ? ("unavailable" as const)
       : incomplete
@@ -254,10 +258,7 @@ export const readCoverage = function readCoverage(db: HistoryDatabase, query: Co
             : hasEvents
               ? ("observed" as const)
               : ("uncovered" as const),
-    zero: inactivity && !expired,
-    writerActive: covers("writer-active"),
-    pauses: Math.min(pauses.length, 1000),
-    omissions: imported.omissions + rows.filter((row) => row.kind === "omission").length,
+    truncated,
     uncertain:
       nativeUncertain ||
       imported.uncertain ||
@@ -268,8 +269,7 @@ export const readCoverage = function readCoverage(db: HistoryDatabase, query: Co
         rows.some(
           (row) => row.workspace !== null && row.thread_id === null && negativeKinds.has(row.kind),
         )),
-    backlog,
-    recoveryGap: recovery,
-    truncated,
+    writerActive: covers("writer-active"),
+    zero: inactivity && !expired,
   };
 };

@@ -134,6 +134,21 @@ export const createReportCache = function createReportCache(
     await storage.delete(root + "index");
   };
   return {
+    pruneMachines(ids: Set<string>) {
+      return serial(async () => {
+        const hosts = new Set(
+          (await storage.list(prefix)).map((key) => key.slice(prefix.length).split("/")[0]),
+        );
+        for (const hostId of hosts) {
+          if (!ids.has(hostId)) {
+            await removeHost(hostId);
+          }
+        }
+        for (const hostId of ids) {
+          await pruneHost(hostId);
+        }
+      });
+    },
     read(hostId: string, query: CalendarQuery): Promise<CalendarSnapshot | null> {
       return serial(async () => {
         const values = await pruneHost(hostId);
@@ -142,31 +157,12 @@ export const createReportCache = function createReportCache(
         return values.find(({ report }) => eligible(report, query, now()))?.report ?? null;
       });
     },
-    save(hostId: string, report: CalendarSnapshot, admit = () => true) {
+    remove(hostId: string, admit = () => true) {
       return serial(async () => {
         if (!admit()) {
           return;
         }
-        const parsed = calendarReportSchema.parse(report);
-        if (parsed.state === "unavailable") {
-          return;
-        }
-        const root = `${prefix}${hostId}/`;
-        const key = digest(parsed.query);
-        const old = (await pruneHost(hostId)).map((value) => value.key);
-        if (!admit()) {
-          return;
-        }
-        const keys = [key, ...old.filter((entry) => entry !== key)].slice(0, 8);
-        await storage.set(root + key, parsed);
-        if (!admit()) {
-          return;
-        }
-        await storage.set(root + "index", keys);
-        for (const remove of old.filter((entry) => !keys.includes(entry))) {
-          await storage.delete(root + remove);
-        }
-        await pruneHost(hostId);
+        await removeHost(hostId);
       });
     },
     removeQuery(hostId: string, query: CalendarQuery, admit = () => true) {
@@ -202,27 +198,31 @@ export const createReportCache = function createReportCache(
         }
       });
     },
-    remove(hostId: string, admit = () => true) {
+    save(hostId: string, report: CalendarSnapshot, admit = () => true) {
       return serial(async () => {
         if (!admit()) {
           return;
         }
-        await removeHost(hostId);
-      });
-    },
-    pruneMachines(ids: Set<string>) {
-      return serial(async () => {
-        const hosts = new Set(
-          (await storage.list(prefix)).map((key) => key.slice(prefix.length).split("/")[0]),
-        );
-        for (const hostId of hosts) {
-          if (!ids.has(hostId)) {
-            await removeHost(hostId);
-          }
+        const parsed = calendarReportSchema.parse(report);
+        if (parsed.state === "unavailable") {
+          return;
         }
-        for (const hostId of ids) {
-          await pruneHost(hostId);
+        const root = `${prefix}${hostId}/`;
+        const key = digest(parsed.query);
+        const old = (await pruneHost(hostId)).map((value) => value.key);
+        if (!admit()) {
+          return;
         }
+        const keys = [key, ...old.filter((entry) => entry !== key)].slice(0, 8);
+        await storage.set(root + key, parsed);
+        if (!admit()) {
+          return;
+        }
+        await storage.set(root + "index", keys);
+        for (const remove of old.filter((entry) => !keys.includes(entry))) {
+          await storage.delete(root + remove);
+        }
+        await pruneHost(hostId);
       });
     },
   };

@@ -3,7 +3,7 @@ import type { CalendarMoney } from "./calendar-contract.js";
 export const capturedEstimate = function capturedEstimate(value: number): string {
   return value > 0 && value < 0.01
     ? "<$0.01"
-    : `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    : `$${value.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`;
 };
 export { capturedEstimate as compactEstimate };
 export const pricedAverage = function pricedAverage(money: CalendarMoney): string {

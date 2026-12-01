@@ -275,7 +275,7 @@ export const projectCompactRecord = function projectCompactRecord(
     }
     recordPiMetadata(db, record.eventId, metadata);
   } else {
-    const binding: Binding = { session_id: record.sessionId, entry_id: record.entryId };
+    const binding: Binding = { entry_id: record.entryId, session_id: record.sessionId };
     const prior = db
       .prepare("SELECT session_id,entry_id FROM usage_confirmations WHERE event_id=?")
       .get(record.eventId) as Binding | undefined;
@@ -326,18 +326,18 @@ const confirmedUsage = function confirmedUsage(
   }
   const original = usageRecordSchema.parse({
     ...candidate,
-    workspace: row.workspace,
-    occurredAt: row.occurred_at,
-    totalTokens: row.total,
     capturedCost: row.captured_cost,
+    claimedThreadId: row.claimed_thread,
+    occurredAt: row.occurred_at,
     provenance: row.provenance,
     providerSessionKey: row.provider_key,
-    claimedThreadId: row.claimed_thread,
+    totalTokens: row.total,
+    workspace: row.workspace,
   });
   return {
+    accepted: !!row.accepted && !!row.confirmed && !row.conflicted,
     eventId: row.event_id,
     record: original,
-    accepted: !!row.accepted && !!row.confirmed && !row.conflicted,
   };
 };
 /** Caller must first verify the confined parent and shared entry chain. Claims do not prove ancestry. */
@@ -369,10 +369,10 @@ export const admitImportedUsage = function admitImportedUsage(
   }
   projectCompactRecord(db, { ...record, provenance: "imported" });
   projectCompactRecord(db, {
-    version: 1,
+    entryId,
     eventId: record.eventId,
     sessionId: record.sessionId,
-    entryId,
+    version: 1,
   });
   return { kind: "usage", owner: confirmedUsage(db, record.eventId, record) };
 };
@@ -417,14 +417,14 @@ export const collectionView = function collectionView(
     )
     .all() as { workspace: string; totalTokens: number; events: number }[];
   return {
+    backlog,
+    conflictingEntries: counts.conflicting_entries,
     enabled,
     firstObservedAt: meta.first_observed,
-    pauseCount: counts.pause_count,
     invalidRecords: invalid + counts.invalid_records,
-    unconfirmedEvents: counts.unconfirmed_events,
-    conflictingEntries: counts.conflicting_entries,
-    backlog,
-    workspaces: rows.slice(0, 50).map((row) => ({ ...row })),
+    pauseCount: counts.pause_count,
     truncated: rows.length > 50,
+    unconfirmedEvents: counts.unconfirmed_events,
+    workspaces: rows.slice(0, 50).map((row) => ({ ...row })),
   };
 };

@@ -33,74 +33,74 @@ afterEach(async () => {
     history.dispose();
   }
   for (const root of roots.splice(0)) {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { force: true, recursive: true });
   }
 });
 const now = Date.parse("2026-10-01T12:00:00Z");
 const query: CalendarQuery = {
-  startDate: "2026-09-01",
-  timezone: "UTC",
   group: "workspace",
   scope: { kind: "host" },
+  startDate: "2026-09-01",
+  timezone: "UTC",
 };
 const header = (id = "native-A", extra = {}) => ({
+  payload: { cwd: "/fixture", id, session_id: "root-S", ...extra },
   type: "session_meta",
-  payload: { id, session_id: "root-S", cwd: "/fixture", ...extra },
 });
 const turn = (id = "t1", tier?: unknown) => ({
-  type: "turn_context",
   payload: {
-    turn_id: id,
     model: "synthetic",
+    turn_id: id,
     ...(tier === undefined ? {} : { service_tier: tier }),
   },
+  type: "turn_context",
 });
 const usage = (id = "one", total = 120, extra = {}) => ({
-  type: "token_usage_record",
-  timestamp: "2026-09-15T12:00:00Z",
   payload: {
+    response_id: `resp_${id}`,
+    session_id: "root-S",
     thread_id: "native-A",
     turn_id: "t1",
-    session_id: "root-S",
-    response_id: `resp_${id}`,
     usage: {
-      input_tokens: total - 20,
-      cached_input_tokens: 40,
       cache_write_input_tokens: 0,
+      cached_input_tokens: 40,
+      input_tokens: total - 20,
       output_tokens: 20,
       reasoning_output_tokens: 5,
       total_tokens: total,
     },
     ...extra,
   },
+  timestamp: "2026-09-15T12:00:00Z",
+  type: "token_usage_record",
 });
 const snapshot = {
-  type: "event_msg",
   payload: {
-    type: "token_count",
     info: { last_token_usage: { total_tokens: 120 }, total_token_usage: { total_tokens: 240 } },
+    type: "token_count",
   },
+  type: "event_msg",
 };
 const text = (rows: unknown[]) => rows.map((row) => JSON.stringify(row)).join("\n") + "\n";
 const pi = function pi(n = 1, total = 20) {
   return {
-    version: 1,
-    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
-    provenance: "observed",
-    occurredAt: "2026-09-15T12:00:00.000Z",
-    sessionId: "pi-A",
-    workspace: "/fixture",
-    providerSessionKey: null,
-    claimedThreadId: null,
-    provider: "openai-codex",
-    model: "synthetic",
-    inputTokens: total,
-    outputTokens: 0,
-    reasoningTokens: 0,
     cacheReadTokens: 0,
     cacheWriteTokens: 0,
-    totalTokens: total,
     capturedCost: n === 2 ? 0.03 : null,
+    claimedThreadId: null,
+    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+    inputTokens: total,
+    model: "synthetic",
+    occurredAt: "2026-09-15T12:00:00.000Z",
+    outputTokens: 0,
+    provenance: "observed",
+    provider: "openai-codex",
+    providerSessionKey: null,
+    reasoningTokens: 0,
+    sessionId: "pi-A",
+    totalTokens: total,
+    version: 1,
+    workspace: "/fixture",
   };
 };
 const fixture = async function fixture(
@@ -119,15 +119,15 @@ const fixture = async function fixture(
   await writeFile(file, text(rows));
   const context: HistoryReadContext & { identities: IdentityBatch } = {
     dataDir,
+    identities: { generation: 1, hostId: "host_fixture", offset: 0, rows: [], total: 0 },
     signal: new AbortController().signal,
-    identities: { hostId: "host_fixture", generation: 1, offset: 0, total: 0, rows: [] },
   };
   const make = () => {
     const h = createHostHistory({
-      now: () => now,
       codexHome: () => home,
       nativeLines: options.lines,
       nativeRead: options.read,
+      now: () => now,
     });
     histories.push(h);
     return h;
@@ -154,15 +154,15 @@ const fixture = async function fixture(
     }
     return result;
   };
-  return { root, home, sessions, file, dataDir, path, context, make, history, prepare, report };
+  return { context, dataDir, file, history, home, make, path, prepare, report, root, sessions };
 };
 
 it("feeds public prepare/report with mixed legacy Pi and native usage, preserving prices and subset classes", async () => {
   const small = usage("unknown", 10);
   small.payload.usage = {
-    input_tokens: 10,
-    cached_input_tokens: 0,
     cache_write_input_tokens: 0,
+    cached_input_tokens: 0,
+    input_tokens: 10,
     output_tokens: 0,
     reasoning_output_tokens: 0,
     total_tokens: 10,
@@ -189,9 +189,9 @@ it("feeds public prepare/report with mixed legacy Pi and native usage, preservin
       requireFixtureValue(
         parseCompact(
           JSON.stringify({
-            version: 2,
-            usage: pi(2, 60),
             metadata: { responseId: "resp_pi-fast", serviceTier: "priority" },
+            usage: pi(2, 60),
+            version: 2,
           }),
           false,
         ),
@@ -202,16 +202,16 @@ it("feeds public prepare/report with mixed legacy Pi and native usage, preservin
   await f.prepare();
   const view = await f.report();
   expect(view.summary).toMatchObject({
-    totalTokens: 450,
     money: { capturedCost: 0.03, pricedRecords: 1, records: 6 },
+    totalTokens: 450,
   });
   expect(view.days[14].classes).toEqual({
-    state: "available",
+    cacheRead: 120,
+    cacheWrite: 0,
     input: 270,
     output: 60,
     reasoning: 15,
-    cacheRead: 120,
-    cacheWrite: 0,
+    state: "available",
   });
   const before = await readFile(f.path);
   const source = await readFile(f.file);
@@ -239,26 +239,32 @@ it("preserves historical metadata and native proof bytes while stripping legacy 
   expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: 5 });
   const row = db.prepare("SELECT * FROM usage_metadata").get() as { event_id: string };
   expect(row).toMatchObject({
+    classes_available: 1,
+    origin: "",
     source: "codex-native",
     speed: "",
-    origin: "",
     speed_conflict: 0,
-    classes_available: 1,
   });
   const owner = db.prepare("SELECT * FROM usage_response_owners").get() as {
     native_evidence: string;
   };
-  const expected = JSON.stringify({
-    eventId: row.event_id,
-    occurredAt: "2026-09-15T12:00:00.000Z",
-    workspace: "/fixture",
-    model: "synthetic",
-    totalTokens: 120,
-    capturedCost: null,
-    classes: { input: 60, cacheRead: 40, cacheWrite: 0, output: 20, reasoning: 5 },
-    source: { kind: "codex-native", responseId: "resp_proof", providerThreadId: "native-A" },
-  });
+  const expected =
+    `{"eventId":"${row.event_id}","occurredAt":"2026-09-15T12:00:00.000Z",` +
+    '"workspace":"/fixture","model":"synthetic","totalTokens":120,"capturedCost":null,' +
+    '"classes":{"input":60,"cacheRead":40,"cacheWrite":0,"output":20,"reasoning":5},' +
+    '"source":{"kind":"codex-native","responseId":"resp_proof","providerThreadId":"native-A"}}';
   expect(owner.native_evidence).toBe(createHash("sha256").update(expected).digest("hex"));
+  expect(db.prepare("SELECT payload FROM usage_events WHERE event_id=?").get(row.event_id)).toEqual(
+    {
+      payload:
+        `{"version":1,"eventId":"${row.event_id}","provenance":"imported",` +
+        '"occurredAt":"2026-09-15T12:00:00.000Z","sessionId":"codex-native:native-A",' +
+        '"workspace":"/fixture","providerSessionKey":null,"claimedThreadId":null,' +
+        '"provider":"openai-codex","model":"synthetic","inputTokens":60,"outputTokens":20,' +
+        '"reasoningTokens":5,"cacheReadTokens":40,"cacheWriteTokens":0,"totalTokens":120,' +
+        '"capturedCost":null}',
+    },
+  );
   db.prepare("UPDATE usage_metadata SET speed='fast',origin='response',speed_conflict=1").run();
   const historic = db.prepare("SELECT * FROM usage_metadata").all();
   const source = db.prepare("SELECT context FROM native_sources").get() as { context: string };
@@ -315,22 +321,22 @@ it.each(["gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol"])(
       otherTokens: 0,
     });
     expect(view.days[14].money).toEqual({
-      state: "unavailable",
       capturedCost: null,
-      records: 1,
-      pricedRecords: 0,
       pricedEntities: 0,
+      pricedRecords: 0,
       reason: "missing-prices",
+      records: 1,
+      state: "unavailable",
     });
     expect(view.days[14].modelCosts?.named).toEqual([
       {
         model,
         money: {
-          state: "unavailable",
           capturedCost: null,
-          records: 1,
           pricedRecords: 0,
           reason: "missing-prices",
+          records: 1,
+          state: "unavailable",
         },
       },
     ]);
@@ -382,9 +388,9 @@ for (const order of ["pi-first", "native-first"]) {
         requireFixtureValue(
           parseCompact(
             JSON.stringify({
-              version: 2,
-              usage: pi(2, 120),
               metadata: { responseId: "resp_alias", serviceTier: "fast" },
+              usage: pi(2, 120),
+              version: 2,
             }),
             false,
           ),
@@ -397,8 +403,8 @@ for (const order of ["pi-first", "native-first"]) {
     }
     await f.prepare();
     expect((await f.report()).summary).toMatchObject({
-      totalTokens: 120,
       money: { capturedCost: 0.03, pricedRecords: 1, records: 1 },
+      totalTokens: 120,
     });
     await appendFile(f.file, text([usage("alias", 121)]));
     await f.prepare();
@@ -419,13 +425,13 @@ it("does not acknowledge partial lines, handles replacement/truncation, and neve
   const f = await fixture([
     header(),
     turn(),
-    { type: "response_item", payload: { text: "synthetic-private-sentinel" } },
+    { payload: { text: "synthetic-private-sentinel" }, type: "response_item" },
   ]);
   await f.prepare();
   const full = JSON.stringify(usage("partial"));
   await appendFile(f.file, full.slice(0, 80));
   const pending = await requireFixtureValue(f.history.prepare)(f.context);
-  expect(pending).toMatchObject({ state: "available", ingestionPending: true });
+  expect(pending).toMatchObject({ ingestionPending: true, state: "available" });
   expect((await f.report()).summary.totalTokens).toBe(0);
   await appendFile(f.file, full.slice(80) + "\n");
   await f.prepare();
@@ -449,8 +455,8 @@ it("rolls back unacknowledged admission on cancellation and reopens without repl
   expect(
     await requireFixtureValue(f.history.prepare)({ ...f.context, signal: controller.signal }),
   ).toEqual({
-    state: "unavailable",
     reason: "selection-changed",
+    state: "unavailable",
   });
   cancel = false;
   await f.prepare(f.make());
@@ -465,7 +471,7 @@ it("rejects symlink escapes and oversized lines with visible incomplete work", a
     text([header(), turn()]) + "x".repeat(1024 * 1024 + 1) + "\n",
   );
   const result = await requireFixtureValue(f.history.prepare)(f.context);
-  expect(result).toMatchObject({ state: "available", ingestionPending: true });
+  expect(result).toMatchObject({ ingestionPending: true, state: "available" });
   const view = await f.report();
   expect(view.summary.totalTokens).toBe(120);
   expect(view.days[14].coverage.state).toBe("incomplete");
@@ -483,7 +489,7 @@ it("bounds discovery and resumes it before ingesting usage from a deferred direc
   }
 
   const first = await requireFixtureValue(f.history.prepare)(f.context);
-  expect(first).toMatchObject({ state: "available", ingestionPending: true });
+  expect(first).toMatchObject({ ingestionPending: true, state: "available" });
   expect((await f.report()).summary.totalTokens).toBeLessThanOrEqual(120);
   await f.prepare();
   expect((await f.report()).summary.totalTokens).toBe(136 * 120);
@@ -495,25 +501,25 @@ it("bounds lines, revisits pending files, and gives native identity only to the 
     await writeFile(join(f.sessions, `${i}.jsonl`), text([header(), turn(), usage(`file${i}`)]));
   }
   const first = await requireFixtureValue(f.history.prepare)(f.context);
-  expect(first).toMatchObject({ state: "available", ingestionPending: true });
+  expect(first).toMatchObject({ ingestionPending: true, state: "available" });
   expect((await f.report()).summary.totalTokens).toBeLessThanOrEqual(480);
   await f.prepare();
   expect((await f.report()).summary.totalTokens).toBe(5 * 120);
   f.context.identities = {
-    hostId: "host_fixture",
     generation: 2,
+    hostId: "host_fixture",
     offset: 0,
-    total: 2,
     rows: [
       {
-        threadId: "thr_native",
         provider: "codex-native",
         providerIdentity: "native-A",
-        title: "Native fixture",
         state: "available",
+        threadId: "thr_native",
+        title: "Native fixture",
       },
-      { threadId: "thr_pi", providerIdentity: "native-A", title: "Pi fixture", state: "available" },
+      { providerIdentity: "native-A", state: "available", threadId: "thr_pi", title: "Pi fixture" },
     ],
+    total: 2,
   } as typeof f.context.identities;
   await f.prepare();
   const native = await f.report({
@@ -567,8 +573,8 @@ it("compact usage survives detail expiry, physical expiry removes numbers, and e
   await writeFile(f.file, text([header(), turn(), usage("retained")]));
   await f.prepare(f.make());
   expect(await f.history.report(query, f.context)).toMatchObject({
-    state: "unavailable",
     reason: "range-unavailable",
+    state: "unavailable",
   });
   db = requireFixtureValue(await openHistoryDatabase(f.path, true));
   expect(db.prepare("SELECT count(*) AS n FROM usage_compact").get()).toEqual({ n: 0 });
@@ -586,15 +592,15 @@ it("drains existing Pi logs even while native oversized work stays pending", asy
   await writeFile(
     join(f.dataDir, "history", "collector-control-v1.json"),
     JSON.stringify({
-      protocol: 2,
       enabled: false,
+      protocol: 2,
       revision: "00000000-0000-4000-8000-000000000099",
     }),
   );
   await writeFile(join(f.dataDir, "history", "events-v1-2026-10-01.jsonl"), text([pi()]));
   await writeFile(join(f.sessions, "oversize.jsonl"), "x".repeat(1024 * 1024 + 1) + "\n");
   const pending = await requireFixtureValue(f.history.prepare)(f.context);
-  expect(pending).toMatchObject({ state: "available", ingestionPending: true });
+  expect(pending).toMatchObject({ ingestionPending: true, state: "available" });
   expect((await f.report()).summary).toMatchObject({
     totalTokens: 140,
   });
@@ -626,8 +632,8 @@ it("does not acknowledge or admit a source replaced after its descriptor opens",
     },
   });
   expect(await requireFixtureValue(f.history.prepare)(f.context)).toEqual({
-    state: "unavailable",
     reason: "storage-unavailable",
+    state: "unavailable",
   });
   expect((await f.report()).summary.totalTokens).toBe(0);
   await f.prepare();
@@ -648,8 +654,8 @@ it("rolls back schema-4 migration, facts and controls when version publication f
   const before = await readFile(f.path);
   const real = requireFixtureValue(await loadHistoryStorage());
   const failing = createHostHistory({
-    now: () => now,
     codexHome: () => f.home,
+    now: () => now,
     storage: async () => (path, readonly) => {
       const opened = real(path, readonly);
       return {
@@ -665,8 +671,8 @@ it("rolls back schema-4 migration, facts and controls when version publication f
   });
   histories.push(failing);
   expect(await requireFixtureValue(failing.prepare)(f.context)).toEqual({
-    state: "unavailable",
     reason: "storage-unavailable",
+    state: "unavailable",
   });
   expect(await readFile(f.path)).toEqual(before);
   expect((await f.report()).summary.totalTokens).toBe(20);
@@ -692,8 +698,8 @@ it("drains the 80-token Pi backlog when native descriptor replacement fails and 
   await writeFile(
     join(f.dataDir, "history", "collector-control-v1.json"),
     JSON.stringify({
-      protocol: 2,
       enabled: false,
+      protocol: 2,
       revision: "00000000-0000-4000-8000-000000000099",
     }),
   );
@@ -701,8 +707,8 @@ it("drains the 80-token Pi backlog when native descriptor replacement fails and 
   await appendFile(f.file, text([usage("unacknowledged")]));
   replace = true;
   expect(await requireFixtureValue(f.history.prepare)(f.context)).toEqual({
-    state: "unavailable",
     reason: "storage-unavailable",
+    state: "unavailable",
   });
   expect((await f.report()).summary).toMatchObject({
     totalTokens: 200,

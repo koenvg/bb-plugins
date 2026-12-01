@@ -114,8 +114,8 @@ export const header = async function header(
       await revalidateFile(source.file, f.roots[c.root], c.name, source.stamp);
       o.signal.throwIfAborted();
       recordConfirmedRelationship(db, {
-        sessionId: h.id,
         providerIdentity: c.provider,
+        sessionId: h.id,
         workspace: h.cwd,
       });
     }

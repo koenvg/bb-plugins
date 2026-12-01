@@ -108,7 +108,7 @@ const MachineManagement = ({ machines }: { machines: Machine[] }) => {
         if (next.hostId !== id) {
           setFailed(true);
         } else {
-          setSelection({ value: next, revision: request });
+          setSelection({ revision: request, value: next });
         }
       }
     } catch {
@@ -191,12 +191,12 @@ const QuotaPage = () => {
   }, [rpc]);
   const reports = useMemo(
     () => ({
+      prepare: (input: { refresh: boolean }) =>
+        reference.current.call("machinePreparation", { refresh: input.refresh }),
       read: (input: Parameters<typeof rpc.call<"machineReports">>[1]) =>
         reference.current.call("machineReports", input),
       snapshot: (input: Parameters<typeof rpc.call<"machineReportSnapshot">>[1]) =>
         reference.current.call("machineReportSnapshot", input),
-      prepare: (input: { refresh: boolean }) =>
-        reference.current.call("machinePreparation", { refresh: input.refresh }),
     }),
     [],
   );
@@ -295,8 +295,8 @@ const useQuotaNavigationBadge = function useQuotaNavigationBadge() {
   const summary = footerAllowance(state.data, state.now, state.owners > 0);
   const detail = accountDetails(state.data, state.now).join(". ");
   return {
-    text: summary.label,
     label: `${summary.known ? "Lowest known" : "Lowest"} Codex account allowance; ${summary.label}${summary.known ? "; some accounts unavailable or unverified" : ""}. ${detail}`,
+    text: summary.label,
   };
 };
 const QuotaBatteryIcon = ({ className }: { className?: string }) => {
@@ -332,8 +332,8 @@ const FooterQuotaBadge = ({ target }: { target: FooterTarget }) => {
       }
       const box = button.getBoundingClientRect();
       setPosition({
-        left: Math.max(8, Math.min(box.left - 8, window.innerWidth - 304)),
         bottom: window.innerHeight - box.top + 8,
+        left: Math.max(8, Math.min(box.left - 8, window.innerWidth - 304)),
       });
     };
     const hide = () => {
@@ -408,31 +408,31 @@ const QuotaFooter = function QuotaFooter() {
   return targets.map((target) => <FooterQuotaBadge key={target.container.id} target={target} />);
 };
 export default definePluginApp((app) => {
-  app.experimental_icons.register({ name: QUOTA_ICON, component: QuotaBatteryIcon });
+  app.experimental_icons.register({ component: QuotaBatteryIcon, name: QUOTA_ICON });
   app.contentScripts.register({
     id: "quota-footer",
     mount: ({ pluginId, signal }) => footer.mount(pluginId, signal),
   });
   app.experimental_sidebarFooter.register({
+    icon: QUOTA_ICON,
     id: "quota",
     kind: "action",
     label: "Codex quota",
-    icon: QUOTA_ICON,
     onActivate: footer.activate,
   });
-  app.slots.experimental_appOverlay({ id: "quota-footer", component: QuotaFooter });
-  app.slots.experimental_appOverlay({ id: "quota-refresh", component: QuotaRefreshOwner });
+  app.slots.experimental_appOverlay({ component: QuotaFooter, id: "quota-footer" });
+  app.slots.experimental_appOverlay({ component: QuotaRefreshOwner, id: "quota-refresh" });
   app.slots.settingsSection({
+    component: UsageSettings,
     id: "usage-settings",
     title: "Usage collection",
-    component: UsageSettings,
   });
   app.slots.navPanel({
-    id: "quota",
-    title: "Codex Quota",
-    icon: QUOTA_ICON,
-    path: "quota",
     component: QuotaPage,
     experimental_useBadge: useQuotaNavigationBadge,
+    icon: QUOTA_ICON,
+    id: "quota",
+    path: "quota",
+    title: "Codex Quota",
   });
 });

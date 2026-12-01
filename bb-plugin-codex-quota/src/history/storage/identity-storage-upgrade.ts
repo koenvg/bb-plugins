@@ -11,7 +11,7 @@ type Result =
   | { state: "ready" | "current" | "upgraded" }
   | { state: "unavailable"; reason: string };
 
-const unavailable = (reason: string): Result => ({ state: "unavailable", reason });
+const unavailable = (reason: string): Result => ({ reason, state: "unavailable" });
 
 /** Offline, explicit schema-only operation. The caller must back up before applying. */
 export const upgradeRetainedIdentityStorage = async function upgradeRetainedIdentityStorage(

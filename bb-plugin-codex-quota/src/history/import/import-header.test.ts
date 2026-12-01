@@ -24,19 +24,19 @@ it.each([false, true])(
       db = requireFixtureValue(await openHistoryDatabase(path));
       initializeHistory(db, "2026-10-01T00:00:00Z", false);
       acceptIdentityBatch(db, {
-        hostId: "host-a",
         generation: 1,
+        hostId: "host-a",
         offset: 0,
-        total: 50,
         rows: Array.from({ length: 50 }, (_, n) => ({
-          threadId: `thr_missing_${n}`,
           providerIdentity: `missing-${n}`,
-          title: null,
           state: "available" as const,
+          threadId: `thr_missing_${n}`,
+          title: null,
         })),
+        total: 50,
       });
       const controller = new AbortController();
-      const options = { signal: controller.signal, now: () => Date.parse("2026-10-01T12:00:00Z") };
+      const options = { now: () => Date.parse("2026-10-01T12:00:00Z"), signal: controller.signal };
       await executeImport(
         db,
         "host-a",
@@ -48,7 +48,7 @@ it.each([false, true])(
         options,
       );
       const started = await executeImport(db, "host-a", { action: "start" }, [workspace], options);
-      expect(started.generation).toMatchObject({ state: "stopped", candidates: 50, finished: 0 });
+      expect(started.generation).toMatchObject({ candidates: 50, finished: 0, state: "stopped" });
       // A second connection observes real commits. SQLite can elide unchanged
       // UPDATEs, so counting statements alone overstates durable disk work.
       observer = requireFixtureValue(await openHistoryDatabase(path, true));
@@ -73,13 +73,13 @@ it.each([false, true])(
       let standalone = 0;
       const storage = db;
       const measured: HistoryDatabase = {
-        exec: (sql) => storage.exec(sql),
         close: () => storage.close(),
+        exec: (sql) => storage.exec(sql),
         prepare(sql) {
           const statement = storage.prepare(sql);
           return {
-            get: (...args) => statement.get(...args),
             all: (...args) => statement.all(...args),
+            get: (...args) => statement.get(...args),
             run(...args) {
               const result = statement.run(...args);
               if (!depth) {
@@ -119,11 +119,11 @@ it.each([false, true])(
       expect(durableCommits).toBe(cancel ? 2 : 32);
       expect(resumed.reason).toBe(cancel ? "selection-changed" : "ok");
       expect(resumed.generation).toMatchObject({
-        state: "stopped",
+        bytes: 0,
         candidates: 50,
         finished: cancel ? 1 : 32,
         omissions: cancel ? 1 : 32,
-        bytes: 0,
+        state: "stopped",
       });
       expect(commits).toBe(cancel ? 1 : 32);
       // Only the interruption diagnostic may write outside the per-header transaction.
@@ -138,8 +138,8 @@ it.each([false, true])(
           )
           .all(),
       ).toEqual([
-        { state: "omitted", n: cancel ? 1 : 32 },
-        { state: "pending", n: cancel ? 49 : 18 },
+        { n: cancel ? 1 : 32, state: "omitted" },
+        { n: cancel ? 49 : 18, state: "pending" },
       ]);
       expect(db.prepare("SELECT bytes,omissions FROM import_generations").get()).toEqual({
         bytes: 0,
@@ -150,14 +150,14 @@ it.each([false, true])(
         signal: new AbortController().signal,
       });
       expect(canceled.generation).toMatchObject({
-        state: "canceled",
         finished: cancel ? 1 : 32,
         omissions: cancel ? 1 : 32,
+        state: "canceled",
       });
     } finally {
       observer?.close();
       db?.close();
-      await rm(root, { recursive: true, force: true });
+      await rm(root, { force: true, recursive: true });
     }
   },
 );

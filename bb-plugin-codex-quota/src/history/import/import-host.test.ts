@@ -16,7 +16,7 @@ import { requireFixtureValue } from "../../require-fixture-value.test-support.js
 
 const roots: string[] = [];
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map((p) => rm(p, { recursive: true, force: true })));
+  await Promise.all(roots.splice(0).map((p) => rm(p, { force: true, recursive: true })));
 });
 const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp22-host-"));
@@ -29,12 +29,12 @@ const fixture = async function fixture() {
   let reads = 0;
   const history = createHostHistory({
     agentDir: () => join(root, "agent"),
-    now: () => Date.parse("2026-10-03T00:00:00.000Z"),
     bodyRead: () => (reads += 1) - 1,
+    now: () => Date.parse("2026-10-03T00:00:00.000Z"),
   });
   const entry = createQuotaHostEntry({
-    history,
     auth: async () => ({ status: "auth-required" }),
+    history,
     read: async () => {
       throw new Error("No account request");
     },
@@ -43,8 +43,8 @@ const fixture = async function fixture() {
     experimental_paths: paths,
   });
   const input = (command: ImportCommand) => ({
-    hostId: "host-a",
     command,
+    hostId: "host-a",
     knownWorkspaces: [workspace],
   });
   const configure = () =>
@@ -60,64 +60,64 @@ const fixture = async function fixture() {
       }),
     );
   const identities = {
-    hostId: "host-a",
     generation: 1,
+    hostId: "host-a",
     offset: 0,
-    total: 1,
     rows: [
       {
         providerIdentity: "provider-a",
+        state: "available" as const,
         threadId: "thr_a",
         title: null,
-        state: "available" as const,
       },
     ],
+    total: 1,
   };
   await writeFile(
     join(source, "provider-a.jsonl"),
     [
       {
+        cwd: workspace,
+        id: "pi-a",
+        timestamp: "2026-10-01T00:00:00.000Z",
         type: "session",
         version: 3,
-        id: "pi-a",
-        cwd: workspace,
-        timestamp: "2026-10-01T00:00:00.000Z",
       },
       {
-        type: "message",
         id: "e-a",
-        parentId: null,
         message: {
-          role: "assistant",
-          provider: "openai-codex",
-          model: "synthetic",
-          timestamp: Date.parse("2026-10-01T00:00:00.000Z"),
           content: "PRIVATE_SYNTHETIC_TEXT",
+          model: "synthetic",
+          provider: "openai-codex",
+          role: "assistant",
+          timestamp: Date.parse("2026-10-01T00:00:00.000Z"),
           usage: {
-            input: 1,
-            output: 1,
             cacheRead: 0,
             cacheWrite: 0,
-            totalTokens: 2,
             cost: { total: 0 },
+            input: 1,
+            output: 1,
+            totalTokens: 2,
           },
         },
+        parentId: null,
+        type: "message",
       },
     ]
       .map((row) => JSON.stringify(row))
       .join("\n") + "\n",
   );
   return {
+    configure,
+    harness,
+    history,
+    identities,
+    input,
+    paths,
+    reads: () => reads,
     root,
     source,
     workspace,
-    paths,
-    history,
-    harness,
-    input,
-    configure,
-    identities,
-    reads: () => reads,
   };
 };
 it.each([
@@ -138,12 +138,12 @@ it.each([
       const secondEntry = {
         ...entry,
         id: "e-second",
-        parentId: "e-a",
         message: {
           ...entry.message,
           model: secondModel,
-          usage: { ...entry.message.usage, input: 6, totalTokens: 7, cost: { total: 0.25 } },
+          usage: { ...entry.message.usage, cost: { total: 0.25 }, input: 6, totalTokens: 7 },
         },
+        parentId: "e-a",
       };
       await writeFile(
         path,
@@ -158,12 +158,12 @@ it.each([
       for (let i = 0; i < 10 && view.generation?.state === "stopped"; i += 1) {
         view = await f.harness.experimental_call("historicalImport", f.input({ action: "resume" }));
       }
-      expect(view.generation).toMatchObject({ state: "completed", records: 2 });
+      expect(view.generation).toMatchObject({ records: 2, state: "completed" });
       const report = await f.harness.experimental_call("calendarReport", {
-        startDate: "2026-09-04",
-        timezone: "UTC",
         group: "workspace",
         scope: { kind: "host" },
+        startDate: "2026-09-04",
+        timezone: "UTC",
       });
       if (report.state === "unavailable") {
         throw new Error(report.reason);
@@ -183,11 +183,11 @@ it.each([
       expect(costs.models.map((series) => series.label)).toEqual([firstModel, secondModel]);
       expect(costs.rows[0].modelFacts).toEqual({ c0: 0.125, c1: 0.25 });
       expect(costs.rows[0].costFacts.c0).toEqual({
-        state: "available",
         capturedCost: 0.125,
-        records: 1,
         pricedRecords: 1,
         reason: "ok",
+        records: 1,
+        state: "available",
       });
     } finally {
       await f.harness.experimental_dispose();
@@ -275,9 +275,9 @@ it("cancels queued work before dispatch and releases lifecycle-aborted leases", 
       identities: f.identities,
     });
     const ctx = {
+      dataDir: f.paths.dataDir,
       hostId: "host-a",
       knownWorkspaces: [f.workspace],
-      dataDir: f.paths.dataDir,
       signal: new AbortController().signal,
     };
     const start = f.history.controlImport({ action: "start" }, ctx);
@@ -325,18 +325,12 @@ it.each([
       const dispatches: string[] = [];
       let pages = 0;
       const server = createFakePluginHost({
-        pluginId: "codex-quota",
-        sdk: {
-          hosts: {
-            get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }),
-          },
-        },
         experimental_callHostRpc: async ({ method, signal, input }) => {
           if (method === "quota") {
             accountSignal = signal;
             enteredAccount();
             await accountHeld;
-            return { state: "unavailable", reason: "service", snapshot: null };
+            return { reason: "service", snapshot: null, state: "unavailable" };
           }
           if (method === "historyReadiness") {
             if (stage === "identity") {
@@ -355,6 +349,12 @@ it.each([
             hostContract.historicalImport.input.parse(input),
           );
         },
+        pluginId: "codex-quota",
+        sdk: {
+          hosts: {
+            get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }),
+          },
+        },
       });
       await plugin(server.bb);
       server.harness.inspection.sdk.stub("environments.list", async () => {
@@ -366,7 +366,7 @@ it.each([
         return [];
       });
       await server.harness.behavior.callRpc("selectHost", { hostId: "host-a" });
-      const request = { hostId: "host-a", generation: 1 };
+      const request = { generation: 1, hostId: "host-a" };
       const account = server.harness.behavior.callRpc("read", request);
       await accountStarted;
       try {

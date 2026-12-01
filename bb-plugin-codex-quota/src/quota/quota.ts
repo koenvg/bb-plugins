@@ -36,7 +36,7 @@ const accountCredits = function accountCredits(value: unknown): AccountCredits |
   }
   const { balance } = credits;
   return typeof balance === "string" && creditBalancePattern.test(balance)
-    ? { kind: "balance", balance }
+    ? { balance, kind: "balance" }
     : undefined;
 };
 
@@ -202,13 +202,13 @@ export const normalizeQuota = function normalizeQuota(
     null,
   );
   return {
+    additional,
+    bankedResets,
+    bindingRemainingPercent: binding?.remainingPercent ?? null,
+    bindingWindowId: binding?.id ?? null,
+    general,
     observedAt: new Date(observedAtMs).toISOString(),
     plan: knownPlans.find((value) => value === plan) ?? null,
-    general,
-    additional,
     ...(credits ? { credits } : {}),
-    bindingWindowId: binding?.id ?? null,
-    bindingRemainingPercent: binding?.remainingPercent ?? null,
-    bankedResets,
   };
 };

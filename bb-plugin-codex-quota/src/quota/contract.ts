@@ -27,9 +27,6 @@ const windowSchema = z
 
 export const quotaSnapshotSchema = z
   .object({
-    observedAt: z.string().datetime(),
-    plan: z.enum(["free", "plus", "pro", "team", "business", "enterprise", "edu"]).nullable(),
-    general: z.array(windowSchema).max(32),
     additional: z
       .array(
         z
@@ -37,9 +34,12 @@ export const quotaSnapshotSchema = z
           .strict(),
       )
       .max(17),
-    bindingWindowId: z.string().max(56).nullable(),
-    bindingRemainingPercent: z.number().finite().min(0).max(100).nullable(),
     bankedResets: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(),
+    bindingRemainingPercent: z.number().finite().min(0).max(100).nullable(),
+    bindingWindowId: z.string().max(56).nullable(),
+    general: z.array(windowSchema).max(32),
+    observedAt: z.string().datetime(),
+    plan: z.enum(["free", "plus", "pro", "team", "business", "enterprise", "edu"]).nullable(),
   })
   .strict();
 
@@ -47,7 +47,7 @@ const dashboardQuotaSnapshotSchema = quotaSnapshotSchema.extend({
   credits: z
     .discriminatedUnion("kind", [
       z
-        .object({ kind: z.literal("balance"), balance: z.string().regex(creditBalancePattern) })
+        .object({ balance: z.string().regex(creditBalancePattern), kind: z.literal("balance") })
         .strict(),
       z.object({ kind: z.literal("unlimited") }).strict(),
     ])
@@ -56,7 +56,6 @@ const dashboardQuotaSnapshotSchema = quotaSnapshotSchema.extend({
 
 export const quotaViewSchema = z
   .object({
-    state: z.enum(["fresh", "stale", "unavailable"]),
     reason: z.enum([
       "ok",
       "aged",
@@ -85,6 +84,7 @@ export const quotaViewSchema = z
       "foreign-host",
     ]),
     snapshot: quotaSnapshotSchema.nullable(),
+    state: z.enum(["fresh", "stale", "unavailable"]),
   })
   .strict()
   .refine((view) =>
@@ -102,25 +102,25 @@ export function legacyQuotaView(view: QuotaStatus): z.infer<typeof quotaViewSche
   const { credits: _credits, ...snapshot } = view.snapshot;
   return snapshot.general.length || snapshot.additional.length
     ? { ...view, snapshot }
-    : { state: "unavailable", reason: "unsupported", snapshot: null };
+    : { reason: "unsupported", snapshot: null, state: "unavailable" };
 }
 
 // Host/server-only account correlation, separate from private token fingerprints.
 export const accountObservationInput = z
   .object({
     challenge: z.string().regex(/^[a-f0-9]{64}$/),
-    refresh: z.boolean(),
     includeActivity: z.boolean(),
+    refresh: z.boolean(),
   })
   .strict();
 export const accountObservationSchema = z
   .object({
+    activity: activityViewSchema,
     proof: z
       .string()
       .regex(/^[a-f0-9]{64}$/)
       .nullable(),
     quota: quotaViewSchema,
-    activity: activityViewSchema,
   })
   .strict();
 
@@ -130,15 +130,9 @@ export const dashboardObservationSchema = accountObservationSchema.extend({
 export const hostContract = defineRpcContract({
   accountObservation: { input: accountObservationInput, output: accountObservationSchema },
   accountObservationV2: { input: accountObservationInput, output: dashboardObservationSchema },
-  ping: { input: z.null(), output: z.object({ reachable: z.boolean() }).strict() },
-  quota: { input: z.object({ refresh: z.boolean().optional() }).strict(), output: quotaViewSchema },
-  historyReadiness: {
-    input: z.union([z.null(), z.object({ identities: identityBatchSchema }).strict()]),
-    output: historyReadinessSchema,
-  },
-  reportPreparation: {
-    input: z.object({ identities: identityBatchSchema }).strict(),
-    output: hostPreparationSchema,
+  activity: {
+    input: z.object({ refresh: z.boolean().optional() }).strict(),
+    output: activityViewSchema,
   },
   calendarReport: { input: calendarQuerySchema, output: calendarReportSchema },
   collectorControl: { input: collectorCommandSchema, output: historyReadinessSchema },
@@ -146,15 +140,21 @@ export const hostContract = defineRpcContract({
   historicalImport: {
     input: z
       .object({
-        hostId: z.string().min(1).max(128),
         command: importCommandSchema,
+        hostId: z.string().min(1).max(128),
         knownWorkspaces: z.array(z.string().min(1).max(4096)).max(50),
       })
       .strict(),
     output: importViewSchema,
   },
-  activity: {
-    input: z.object({ refresh: z.boolean().optional() }).strict(),
-    output: activityViewSchema,
+  historyReadiness: {
+    input: z.union([z.null(), z.object({ identities: identityBatchSchema }).strict()]),
+    output: historyReadinessSchema,
+  },
+  ping: { input: z.null(), output: z.object({ reachable: z.boolean() }).strict() },
+  quota: { input: z.object({ refresh: z.boolean().optional() }).strict(), output: quotaViewSchema },
+  reportPreparation: {
+    input: z.object({ identities: identityBatchSchema }).strict(),
+    output: hostPreparationSchema,
   },
 });

@@ -58,7 +58,7 @@ describe("SDK settings delivery to native speed decorations", () => {
           const slot = renderSlot(
             app.appOverlays[0],
             {},
-            { settings: { speedBorder: effect, electricMotion: false } },
+            { settings: { electricMotion: false, speedBorder: effect } },
           );
           try {
             const spy = effect === "Electric" ? components.electric : components.glow;
@@ -75,26 +75,26 @@ describe("SDK settings delivery to native speed decorations", () => {
                   : "#e4ba6d";
             if (effect === "Electric") {
               expect(props).toMatchObject({
-                color,
-                glowColor: theme === "light" ? "#7fc9df" : "#d6ad68",
                 chaos: theme === "light" ? 0.14 : 0.08,
-                thickness: theme === "light" ? 0.8 : 1,
+                color,
+                flicker: 0,
                 glow: theme === "light" ? 0.4 : 0.25,
-                maxFps: 15,
-                paused: true,
+                glowColor: theme === "light" ? "#7fc9df" : "#d6ad68",
                 interactive: false,
                 intro: false,
-                flicker: 0,
+                maxFps: 15,
+                paused: true,
+                thickness: theme === "light" ? 0.8 : 1,
               });
               expect(props.speed).toBeCloseTo(factor, 10);
               expect(props.intensity).toBeCloseTo((theme === "light" ? 0.6 : 0.4) * factor, 10);
               expect(props.arcs).toBeCloseTo((theme === "light" ? 1.5 : 2) * factor, 10);
             } else {
               expect(props).toMatchObject({
-                glowRadius: 32,
                 animated: false,
-                fillOpacity: 0,
                 backgroundColor: "transparent",
+                fillOpacity: 0,
+                glowRadius: 32,
               });
               expect(props.glowColor).toBe(
                 theme === "light" ? "193.75 60 68.627451" : "37.636364 57.291667 62.352941",

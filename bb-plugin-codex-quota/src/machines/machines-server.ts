@@ -21,9 +21,9 @@ import { MAX_MACHINES } from "./machines-contract.js";
 import type { Machine, MachineAccounts, MachineReports } from "./machines-contract.js";
 
 const noQuota = (reason: "host-offline" | "unsupported" | "identity-changed") => ({
-  state: "unavailable" as const,
   reason,
   snapshot: null,
+  state: "unavailable" as const,
 });
 const proofSchema = z.string().regex(/^[a-f0-9]{64}$/);
 const aliasPrefix = "machine-account-v1/";
@@ -147,7 +147,7 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
         }
       }
     }
-    return { machines, truncated: all.length > MAX_MACHINES, persistence };
+    return { machines, persistence, truncated: all.length > MAX_MACHINES };
   };
   const onMachine = async function onMachine<T>(
     machine: Machine,
@@ -209,103 +209,6 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
     blocked.delete(hostId);
   };
   return {
-    dispose: () => lifetime.abort(),
-    invalidate,
-    async mutate<T>(hostId: string, work: () => Promise<T>): Promise<T> {
-      mutations.set(hostId, (mutations.get(hostId) ?? 0) + 1);
-      try {
-        await invalidate(hostId);
-        try {
-          return await work();
-        } finally {
-          await invalidate(hostId);
-        }
-      } finally {
-        const count = mutations.get(hostId);
-        const remaining = count === undefined ? 0 : count - 1;
-        if (remaining) {
-          mutations.set(hostId, remaining);
-        } else {
-          mutations.delete(hostId);
-        }
-      }
-    },
-    async lastKnown(query: CalendarQuery): Promise<MachineReports> {
-      const before = new Map(revisions);
-      const { machines, truncated, persistence: retained } = await catalog(true);
-      let persistence = retained;
-      const rows = await batch(machines, async (machine) => {
-        const revision = before.get(machine.id) ?? 0;
-        let report: CalendarReport = calendarUnavailable("host-offline");
-        let cached = false;
-        if (blocked.has(machine.id)) {
-          persistence = false;
-        }
-        if (usable(machine.id, revision)) {
-          try {
-            const previous = await cache.read(machine.id, query);
-            if (previous) {
-              report = previous;
-              cached = true;
-            }
-          } catch {
-            persistence = false;
-          }
-        }
-        const current = await verified(machine.id);
-        if (blocked.has(machine.id)) {
-          persistence = false;
-        }
-        if (!usable(machine.id, revision)) {
-          report = calendarUnavailable("selection-changed");
-          cached = false;
-        }
-        return current
-          ? { machine: current, report, cached, preparation: preparationUnavailable("unsupported") }
-          : null;
-      });
-      for (const row of rows) {
-        if (!row) {
-          continue;
-        }
-        if (blocked.has(row.machine.id)) {
-          persistence = false;
-        }
-        if (!usable(row.machine.id, before.get(row.machine.id) ?? 0)) {
-          row.report = calendarUnavailable("selection-changed");
-          row.cached = false;
-        }
-      }
-      return {
-        machines: rows.filter((row) => row !== null),
-        truncated: truncated || rows.some((row) => !row),
-        cache: persistence ? "saved" : "unavailable",
-      };
-    },
-    async preparation(refresh: boolean) {
-      const { machines } = await catalog();
-      const deadline = AbortSignal.timeout(25_000);
-      const rows = await batch(
-        machines,
-        async (machine) =>
-          (await onMachine(
-            machine,
-            preparationSchema,
-            (signal) => deps.prepare(machine.id, signal, refresh),
-            deadline,
-          )) ?? preparationUnavailable("host-offline"),
-      );
-      if (!rows.some((row) => row.state !== "unavailable")) {
-        return preparationUnavailable("not-configured");
-      }
-      const progress = createHash("sha256").update(JSON.stringify(rows)).digest("hex");
-      return {
-        state: rows.some((row) => row.state === "pending")
-          ? ("pending" as const)
-          : ("settled" as const),
-        progress,
-      };
-    },
     async accounts(input: {
       refresh: boolean;
       includeActivity: boolean;
@@ -342,7 +245,7 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
           await deps.storage.delete(aliasPrefix + machine.id).catch(() => undefined);
         }
         const current = await verified(machine.id, deadline);
-        return current ? { machine: current, proof, observation } : null;
+        return current ? { machine: current, observation, proof } : null;
       });
       const groups = new Map<string, MachineAccounts["accounts"][number]>();
       const now = deps.now?.() ?? Date.now();
@@ -360,16 +263,16 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
         if (!Number.isFinite(age) || age < 0 || age >= MAX_AGE_MS) {
           activity = emptyActivity("expired");
         } else if (age >= FRESH_MS && activity.state === "fresh") {
-          activity = { ...activity, state: "stale", reason: "aged" };
+          activity = { ...activity, reason: "aged", state: "stale" };
         }
         const old = groups.get(key);
         if (!old) {
           groups.set(key, {
-            key,
+            activity,
             identity: proof ? "verified" : "unknown",
+            key,
             machines: [machine.id],
             quota,
-            activity,
           });
         } else {
           old.machines.push(machine.id);
@@ -384,9 +287,106 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
       }
       lifetime.signal.throwIfAborted();
       return {
+        accounts: [...groups.values()],
         machines: rows.flatMap((row) => (row ? [row.machine] : [])),
         truncated: truncated || rows.some((row) => !row),
-        accounts: [...groups.values()],
+      };
+    },
+    dispose: () => lifetime.abort(),
+    invalidate,
+    async lastKnown(query: CalendarQuery): Promise<MachineReports> {
+      const before = new Map(revisions);
+      const { machines, truncated, persistence: retained } = await catalog(true);
+      let persistence = retained;
+      const rows = await batch(machines, async (machine) => {
+        const revision = before.get(machine.id) ?? 0;
+        let report: CalendarReport = calendarUnavailable("host-offline");
+        let cached = false;
+        if (blocked.has(machine.id)) {
+          persistence = false;
+        }
+        if (usable(machine.id, revision)) {
+          try {
+            const previous = await cache.read(machine.id, query);
+            if (previous) {
+              report = previous;
+              cached = true;
+            }
+          } catch {
+            persistence = false;
+          }
+        }
+        const current = await verified(machine.id);
+        if (blocked.has(machine.id)) {
+          persistence = false;
+        }
+        if (!usable(machine.id, revision)) {
+          report = calendarUnavailable("selection-changed");
+          cached = false;
+        }
+        return current
+          ? { cached, machine: current, preparation: preparationUnavailable("unsupported"), report }
+          : null;
+      });
+      for (const row of rows) {
+        if (!row) {
+          continue;
+        }
+        if (blocked.has(row.machine.id)) {
+          persistence = false;
+        }
+        if (!usable(row.machine.id, before.get(row.machine.id) ?? 0)) {
+          row.report = calendarUnavailable("selection-changed");
+          row.cached = false;
+        }
+      }
+      return {
+        cache: persistence ? "saved" : "unavailable",
+        machines: rows.filter((row) => row !== null),
+        truncated: truncated || rows.some((row) => !row),
+      };
+    },
+    async mutate<T>(hostId: string, work: () => Promise<T>): Promise<T> {
+      mutations.set(hostId, (mutations.get(hostId) ?? 0) + 1);
+      try {
+        await invalidate(hostId);
+        try {
+          return await work();
+        } finally {
+          await invalidate(hostId);
+        }
+      } finally {
+        const count = mutations.get(hostId);
+        const remaining = count === undefined ? 0 : count - 1;
+        if (remaining) {
+          mutations.set(hostId, remaining);
+        } else {
+          mutations.delete(hostId);
+        }
+      }
+    },
+    async preparation(refresh: boolean) {
+      const { machines } = await catalog();
+      const deadline = AbortSignal.timeout(25_000);
+      const rows = await batch(
+        machines,
+        async (machine) =>
+          (await onMachine(
+            machine,
+            preparationSchema,
+            (signal) => deps.prepare(machine.id, signal, refresh),
+            deadline,
+          )) ?? preparationUnavailable("host-offline"),
+      );
+      if (!rows.some((row) => row.state !== "unavailable")) {
+        return preparationUnavailable("not-configured");
+      }
+      const progress = createHash("sha256").update(JSON.stringify(rows)).digest("hex");
+      return {
+        progress,
+        state: rows.some((row) => row.state === "pending")
+          ? ("pending" as const)
+          : ("settled" as const),
       };
     },
     async reports(input: {
@@ -470,7 +470,7 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
           cached = false;
         }
         reportRevisions.set(machine.id, revision);
-        return current ? { machine: current, preparation, report, cached } : null;
+        return current ? { cached, machine: current, preparation, report } : null;
       });
       for (const row of rows) {
         if (!row) {
@@ -488,9 +488,9 @@ export const createMachineCoordinator = function createMachineCoordinator(deps: 
         }
       }
       return {
+        cache: persistence ? "saved" : "unavailable",
         machines: rows.filter((row) => row !== null),
         truncated: truncated || rows.some((row) => !row),
-        cache: persistence ? "saved" : "unavailable",
       };
     },
   };

@@ -22,12 +22,12 @@ export const createIdentityHistoryCall = function createIdentityHistoryCall(
   const discovery = createIdentityDiscovery(bb.sdk, () => {
     const db = bb.storage.database();
     return {
+      close: () => undefined,
       exec: (sql) => {
         db.exec(sql);
       },
       prepare: (sql) => db.prepare<SqlValue[]>(sql),
       transaction: (work) => db.transaction(work)(),
-      close: () => undefined,
     };
   });
   const read = async (
@@ -97,6 +97,7 @@ export const createIdentityHistoryCall = function createIdentityHistoryCall(
       }
       discovery.delivered(batch);
       return {
+        progress: discovery.progress(batch) + ":" + progress,
         state:
           batch.total === null ||
           batch.offset + batch.rows.length < batch.total ||
@@ -105,7 +106,6 @@ export const createIdentityHistoryCall = function createIdentityHistoryCall(
           ingestionPending
             ? "pending"
             : "settled",
-        progress: discovery.progress(batch) + ":" + progress,
       };
     },
   });

@@ -9,10 +9,10 @@ import { calendarModelCostSnapshot } from "./calendar-test-support.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
 
 const query = {
-  startDate: "2026-09-01",
-  timezone: "UTC",
   group: "workspace" as const,
   scope: { kind: "host" as const },
+  startDate: "2026-09-01",
+  timezone: "UTC",
 };
 afterEach(cleanup);
 
@@ -74,11 +74,11 @@ it.each([
 ] as const)("keeps zero, tiny prices and unsafe sums distinct for %s", (cost, expected) => {
   const day = calendarModelCostSnapshot(query).days[14];
   const money = {
-    state: cost === null ? ("unavailable" as const) : ("available" as const),
     capturedCost: cost,
-    records: 1,
     pricedRecords: 1,
     reason: cost === null ? ("unsafe-sum" as const) : ("ok" as const),
+    records: 1,
+    state: cost === null ? ("unavailable" as const) : ("available" as const),
   };
   day.money = { ...money, pricedEntities: 1 };
   day.modelCosts = {

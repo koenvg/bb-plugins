@@ -50,9 +50,9 @@ interface BorderGlowProps {
 const parseHSL = function parseHSL(hslStr: string): { h: number; s: number; l: number } {
   const match = hslStr.match(/([\d.]+)\s*([\d.]+)%?\s*([\d.]+)%?/);
   if (!match) {
-    return { h: 40, s: 80, l: 80 };
+    return { h: 40, l: 80, s: 80 };
   }
-  return { h: parseFloat(match[1]), s: parseFloat(match[2]), l: parseFloat(match[3]) };
+  return { h: parseFloat(match[1]), l: parseFloat(match[3]), s: parseFloat(match[2]) };
 };
 
 const buildGlowVars = function buildGlowVars(
@@ -253,8 +253,8 @@ const BorderGlow: React.FC<BorderGlowProps> = ({
       onUpdate: (v) => card.style.setProperty("--edge-proximity", `${v}`),
     });
     animateValue({
-      ease: easeInCubic,
       duration: 1500,
+      ease: easeInCubic,
       end: 50,
       onUpdate: (v) => {
         card.style.setProperty(
@@ -264,10 +264,9 @@ const BorderGlow: React.FC<BorderGlowProps> = ({
       },
     });
     animateValue({
-      ease: easeOutCubic,
       delay: 1500,
       duration: 2250,
-      start: 50,
+      ease: easeOutCubic,
       end: 100,
       onUpdate: (v) => {
         card.style.setProperty(
@@ -275,15 +274,16 @@ const BorderGlow: React.FC<BorderGlowProps> = ({
           `${(angleEnd - angleStart) * (v / 100) + angleStart}deg`,
         );
       },
+      start: 50,
     });
     animateValue({
-      ease: easeInCubic,
       delay: 2500,
       duration: 1500,
-      start: 100,
+      ease: easeInCubic,
       end: 0,
-      onUpdate: (v) => card.style.setProperty("--edge-proximity", `${v}`),
       onEnd: () => card.classList.remove("sweep-active"),
+      onUpdate: (v) => card.style.setProperty("--edge-proximity", `${v}`),
+      start: 100,
     });
   }, [animated]);
 
@@ -297,12 +297,12 @@ const BorderGlow: React.FC<BorderGlowProps> = ({
       className={`border-glow-card${lightSurface ? " border-glow-card--light" : ""} ${className}`}
       style={
         {
-          "--card-bg": backgroundColor,
-          "--edge-sensitivity": edgeSensitivity,
           "--border-radius": `${borderRadius}px`,
-          "--glow-padding": `${glowRadius}px`,
+          "--card-bg": backgroundColor,
           "--cone-spread": coneSpread,
+          "--edge-sensitivity": edgeSensitivity,
           "--fill-opacity": fillOpacity,
+          "--glow-padding": `${glowRadius}px`,
           ...glowVars,
           ...buildGradientVars(colors),
         } as React.CSSProperties

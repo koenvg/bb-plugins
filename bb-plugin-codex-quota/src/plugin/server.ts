@@ -43,64 +43,64 @@ import type { HistoryRequest } from "../history/history-contract.js";
 const hostIdSchema = z.string().min(1).max(128);
 const generationSchema = z.number().int().min(0).max(1_000_000_000);
 const selectionSchema = z
-  .object({ hostId: hostIdSchema.nullable(), generation: generationSchema })
+  .object({ generation: generationSchema, hostId: hostIdSchema.nullable() })
   .strict();
 
 export const rpcContract = defineRpcContract({
-  machineAccounts: { input: accountsRequestSchema, output: legacyAccountsSchema },
-  machineAccountsV2: { input: accountsRequestSchema, output: accountsSchema },
-  machineReports: { input: reportsRequestSchema, output: reportsSchema },
-  machineReportSnapshot: {
-    input: z.object({ query: calendarQuerySchema }).strict(),
-    output: reportsSchema,
-  },
-  machinePreparation: {
-    input: z.object({ refresh: z.boolean() }).strict(),
-    output: preparationSchema,
-  },
-  ping: {
-    input: z.object({ hostId: hostIdSchema }).strict(),
-    output: z.object({ reachable: z.boolean() }).strict(),
-  },
-  selection: { input: z.null(), output: selectionSchema },
-  selectHost: {
-    input: z.object({ hostId: hostIdSchema.nullable() }).strict(),
-    output: selectionSchema,
-  },
-  read: {
-    input: z
-      .object({
-        hostId: hostIdSchema,
-        generation: generationSchema,
-        refresh: z.boolean().optional(),
-      })
-      .strict(),
-    output: quotaViewSchema,
-  },
-  historyReadiness: { input: historyRequestSchema, output: historyReadinessSchema },
-  collectorMaintenance: { input: maintenanceRequestSchema, output: maintenanceResultSchema },
-  reportPreparation: { input: preparationRequestSchema, output: preparationSchema },
-  calendarReport: {
-    input: historyRequestSchema.extend({ query: calendarQuerySchema }),
-    output: calendarReportSchema,
-  },
-  collectorControl: { input: collectorRequestSchema, output: historyReadinessSchema },
-  historicalImport: { input: importRequestSchema, output: importViewSchema },
   activity: {
     input: z
       .object({
-        hostId: hostIdSchema,
         generation: generationSchema,
+        hostId: hostIdSchema,
         refresh: z.boolean().optional(),
       })
       .strict(),
     output: activityViewSchema,
   },
+  calendarReport: {
+    input: historyRequestSchema.extend({ query: calendarQuerySchema }),
+    output: calendarReportSchema,
+  },
+  collectorControl: { input: collectorRequestSchema, output: historyReadinessSchema },
+  collectorMaintenance: { input: maintenanceRequestSchema, output: maintenanceResultSchema },
+  historicalImport: { input: importRequestSchema, output: importViewSchema },
+  historyReadiness: { input: historyRequestSchema, output: historyReadinessSchema },
+  machineAccounts: { input: accountsRequestSchema, output: legacyAccountsSchema },
+  machineAccountsV2: { input: accountsRequestSchema, output: accountsSchema },
+  machinePreparation: {
+    input: z.object({ refresh: z.boolean() }).strict(),
+    output: preparationSchema,
+  },
+  machineReportSnapshot: {
+    input: z.object({ query: calendarQuerySchema }).strict(),
+    output: reportsSchema,
+  },
+  machineReports: { input: reportsRequestSchema, output: reportsSchema },
+  ping: {
+    input: z.object({ hostId: hostIdSchema }).strict(),
+    output: z.object({ reachable: z.boolean() }).strict(),
+  },
+  read: {
+    input: z
+      .object({
+        generation: generationSchema,
+        hostId: hostIdSchema,
+        refresh: z.boolean().optional(),
+      })
+      .strict(),
+    output: quotaViewSchema,
+  },
+  reportPreparation: { input: preparationRequestSchema, output: preparationSchema },
+  selectHost: {
+    input: z.object({ hostId: hostIdSchema.nullable() }).strict(),
+    output: selectionSchema,
+  },
+  selection: { input: z.null(), output: selectionSchema },
 });
 
 const unavailable = (
   reason: "no-selection" | "foreign-host" | "selection-changed" | "host-offline" | "unsupported",
-) => ({ state: "unavailable" as const, reason, snapshot: null });
+) => ({ reason, snapshot: null, state: "unavailable" as const });
 
 export default function plugin(bb: BbPluginApi) {
   const hostClient = bb.hosts.experimental_client({ contract: hostContract });
@@ -129,7 +129,6 @@ export default function plugin(bb: BbPluginApi) {
     }
   };
   const machines = createMachineCoordinator({
-    storage: bb.storage.kv,
     get: enrolledMachine,
     list: async () =>
       (await bb.sdk.hosts.list())
@@ -164,77 +163,55 @@ export default function plugin(bb: BbPluginApi) {
     },
     prepare: (hostId, signal, refresh) => historyCall.prepare(hostId, signal, refresh),
     report: (hostId, input, signal) => hostClient.call("calendarReport", input, { hostId, signal }),
+    storage: bb.storage.kv,
   });
   bb.onDispose(() => machines.dispose());
   const maintenance = createCollectorMaintenance({
     get: (hostId) => bb.sdk.hosts.get({ hostId }),
+    mutate: (hostId, work) => machines.mutate(hostId, work),
     readiness: historyCall,
     repair: (hostId, signal) =>
       hostClient.call("collectorMaintenance", { operation: "repair-existing" }, { hostId, signal }),
-    mutate: (hostId, work) => machines.mutate(hostId, work),
   });
   bb.onDispose(() => maintenance.dispose());
   const readHistory = (input: HistoryRequest) =>
     session.request(input, {
+      call: (signal) => historyCall(input.hostId, signal),
       schema: historyReadinessSchema,
       unavailable: historyUnavailable,
-      call: (signal) => historyCall(input.hostId, signal),
     });
   bb.rpc.register(rpcContract, {
-    collectorMaintenance: (input) => maintenance.run(input),
-    machineAccounts: async (input) => {
-      const result = await machines.accounts(input);
-      return {
-        ...result,
-        accounts: result.accounts.map((account) => ({
-          ...account,
-          quota: legacyQuotaView(account.quota),
-        })),
-      };
-    },
-    machineAccountsV2: (input) => machines.accounts(input),
-    machineReports: (input) => machines.reports(input),
-    machineReportSnapshot: ({ query }) => machines.lastKnown(query),
-    machinePreparation: ({ refresh }) => machines.preparation(refresh),
-    selection: async () => session.selection(),
-    selectHost: ({ hostId }) => session.select(hostId),
-    read: (input) =>
-      session.request(input, {
-        schema: quotaViewSchema,
-        unavailable,
-        errorReason: "host-offline",
-        call: (signal) =>
-          hostClient.call(
-            "quota",
-            { refresh: input.refresh === true },
-            { hostId: input.hostId, signal },
-          ),
-      }),
     activity: (input) =>
       session.request(input, {
-        schema: activityViewSchema,
-        unavailable: emptyActivity,
-        errorReason: "host-offline",
-        timeoutMs: 12_000,
         call: (signal) =>
           hostClient.call(
             "activity",
             { refresh: input.refresh === true },
             { hostId: input.hostId, signal },
           ),
-      }),
-    reportPreparation: (input) =>
-      session.request(input, {
-        schema: preparationSchema,
-        unavailable: preparationUnavailable,
+        errorReason: "host-offline",
+        schema: activityViewSchema,
         timeoutMs: 12_000,
-        call: (signal) => historyCall.prepare(input.hostId, signal, input.refresh),
+        unavailable: emptyActivity,
       }),
-    historyReadiness: readHistory,
+    calendarReport: (input) => {
+      const query = structuredClone(input.query);
+      return session.request(input, {
+        call: async (signal) => {
+          const result = await hostClient.call("calendarReport", query, {
+            hostId: input.hostId,
+            signal,
+          });
+          return result.state === "unavailable" || sameCalendarQuery(result.query, query)
+            ? result
+            : calendarUnavailable("unsupported");
+        },
+        schema: calendarReportSchema,
+        unavailable: calendarUnavailable,
+      });
+    },
     collectorControl: (input) =>
       session.request(input, {
-        schema: historyReadinessSchema,
-        unavailable: historyUnavailable,
         call: (signal) =>
           machines.mutate(input.hostId, async () => {
             signal.throwIfAborted();
@@ -247,27 +224,11 @@ export default function plugin(bb: BbPluginApi) {
               { hostId: input.hostId, signal },
             );
           }),
+        schema: historyReadinessSchema,
+        unavailable: historyUnavailable,
       }),
-    calendarReport: (input) => {
-      const query = structuredClone(input.query);
-      return session.request(input, {
-        schema: calendarReportSchema,
-        unavailable: calendarUnavailable,
-        call: async (signal) => {
-          const result = await hostClient.call("calendarReport", query, {
-            hostId: input.hostId,
-            signal,
-          });
-          return result.state === "unavailable" || sameCalendarQuery(result.query, query)
-            ? result
-            : calendarUnavailable("unsupported");
-        },
-      });
-    },
+    collectorMaintenance: (input) => maintenance.run(input),
     historicalImport: createImportHandler({
-      session,
-      sdk: bb.sdk,
-      prepare: readHistory,
       call: (hostId, signal, input) => {
         const call = async () => {
           signal.throwIfAborted();
@@ -275,7 +236,25 @@ export default function plugin(bb: BbPluginApi) {
         };
         return input.command.action === "status" ? call() : machines.mutate(hostId, call);
       },
+      prepare: readHistory,
+      sdk: bb.sdk,
+      session,
     }),
+    historyReadiness: readHistory,
+    machineAccounts: async (input) => {
+      const result = await machines.accounts(input);
+      return {
+        ...result,
+        accounts: result.accounts.map((account) => ({
+          ...account,
+          quota: legacyQuotaView(account.quota),
+        })),
+      };
+    },
+    machineAccountsV2: (input) => machines.accounts(input),
+    machinePreparation: ({ refresh }) => machines.preparation(refresh),
+    machineReportSnapshot: ({ query }) => machines.lastKnown(query),
+    machineReports: (input) => machines.reports(input),
     async ping({ hostId }) {
       try {
         const host = await bb.sdk.hosts.get({ hostId });
@@ -287,5 +266,26 @@ export default function plugin(bb: BbPluginApi) {
         return { reachable: false };
       }
     },
+    read: (input) =>
+      session.request(input, {
+        call: (signal) =>
+          hostClient.call(
+            "quota",
+            { refresh: input.refresh === true },
+            { hostId: input.hostId, signal },
+          ),
+        errorReason: "host-offline",
+        schema: quotaViewSchema,
+        unavailable,
+      }),
+    reportPreparation: (input) =>
+      session.request(input, {
+        call: (signal) => historyCall.prepare(input.hostId, signal, input.refresh),
+        schema: preparationSchema,
+        timeoutMs: 12_000,
+        unavailable: preparationUnavailable,
+      }),
+    selectHost: ({ hostId }) => session.select(hostId),
+    selection: async () => session.selection(),
   });
 }

@@ -37,9 +37,9 @@ export type QuotaRead =
 const RENEW_AFTER_MS = FRESH_MS - 150_000;
 const RETRY_MS = 30_000;
 const empty = (reason: QuotaReason): QuotaView => ({
-  state: "unavailable",
   reason,
   snapshot: null,
+  state: "unavailable",
 });
 
 /** Host-worker memory only. Neither identity fingerprints nor pending credentials cross RPC. */
@@ -76,12 +76,12 @@ export class QuotaCache {
       return empty("expired");
     }
     if (this.lastFailure) {
-      return { state: "stale", reason: this.lastFailure, snapshot: this.snapshot };
+      return { reason: this.lastFailure, snapshot: this.snapshot, state: "stale" };
     }
     return {
-      state: age < FRESH_MS ? "fresh" : "stale",
       reason: age < FRESH_MS ? "ok" : "aged",
       snapshot: this.snapshot,
+      state: age < FRESH_MS ? "fresh" : "stale",
     };
   }
 
@@ -121,7 +121,7 @@ export class QuotaCache {
       try {
         result = await load();
       } catch {
-        result = { status: "network", snapshot: null };
+        result = { snapshot: null, status: "network" };
       }
       if (signal?.aborted) {
         if (generation === this.generation) {
@@ -159,7 +159,7 @@ export class QuotaCache {
       const retained = this.peek(identity);
       if (retained.snapshot) {
         this.lastFailure = result.status;
-        return { ...retained, state: "stale", reason: result.status };
+        return { ...retained, reason: result.status, state: "stale" };
       }
       return empty(result.status);
     })();

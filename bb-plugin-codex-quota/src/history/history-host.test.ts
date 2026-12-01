@@ -14,14 +14,14 @@ const fixture = async function fixture() {
   const paths = { dataDir: join(root, "data"), tempDir: join(root, "temp") };
   const history = createHostHistory({ agentDir: () => join(root, "agent") });
   return {
-    root,
-    paths,
+    context: { dataDir: paths.dataDir, signal: new AbortController().signal },
     history,
-    context: { signal: new AbortController().signal, dataDir: paths.dataDir },
+    paths,
+    root,
   };
 };
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+  await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
 
 describe("host-local readiness", () => {
@@ -31,17 +31,17 @@ describe("host-local readiness", () => {
       auth: async () => {
         throw new Error("must not authenticate");
       },
+      history,
       read: async () => {
         throw new Error("must not fetch");
       },
-      history,
     });
     const harness = experimental_createHostEntryHarness(entry, { experimental_paths: paths });
     expect(await harness.experimental_call("historyReadiness", null)).toEqual({
-      state: "not-configured",
-      reason: "not-configured",
-      storage: "unconfigured",
       collector: "missing",
+      reason: "not-configured",
+      state: "not-configured",
+      storage: "unconfigured",
       writer: "unconfirmed",
     });
     expect(await readdir(root)).toEqual([]);
@@ -51,26 +51,26 @@ describe("host-local readiness", () => {
 
   it("uses fixed missing-capability diagnostics and leaves quota independently callable", async () => {
     const { paths } = await fixture();
-    const history = createHostHistory({ storage: async () => null, agentDir: () => "/not-used" });
+    const history = createHostHistory({ agentDir: () => "/not-used", storage: async () => null });
     const entry = createQuotaHostEntry({
-      history,
       auth: async () => ({ status: "auth-required" }),
+      history,
       read: async () => {
         throw new Error("not called");
       },
     });
     const harness = experimental_createHostEntryHarness(entry, { experimental_paths: paths });
     expect(await harness.experimental_call("historyReadiness", null)).toEqual({
-      state: "unavailable",
-      reason: "storage-unavailable",
-      storage: "unavailable",
       collector: "unchecked",
+      reason: "storage-unavailable",
+      state: "unavailable",
+      storage: "unavailable",
       writer: "unconfirmed",
     });
     expect(await harness.experimental_call("quota", {})).toEqual({
-      state: "unavailable",
       reason: "auth-required",
       snapshot: null,
+      state: "unavailable",
     });
     await harness.experimental_dispose();
   });
@@ -78,8 +78,8 @@ describe("host-local readiness", () => {
   it("rejects canceled reads before touching storage", async () => {
     const { history, context } = await fixture();
     expect(await history.read({ ...context, signal: AbortSignal.abort() })).toMatchObject({
-      state: "unavailable",
       reason: "selection-changed",
+      state: "unavailable",
     });
   });
 
@@ -106,10 +106,10 @@ describe("host-local readiness", () => {
     const { context } = await fixture();
     const history = createHostHistory({ collector: async () => "incompatible" });
     expect(await history.read(context)).toEqual({
-      state: "unavailable",
-      reason: "collector-incompatible",
-      storage: "unconfigured",
       collector: "incompatible",
+      reason: "collector-incompatible",
+      state: "unavailable",
+      storage: "unconfigured",
       writer: "unconfirmed",
     });
   });
@@ -126,8 +126,8 @@ describe("host-local readiness", () => {
       },
     });
     const entry = createQuotaHostEntry({
-      history,
       auth: async () => ({ status: "auth-required" }),
+      history,
       read: async () => {
         throw new Error("not called");
       },

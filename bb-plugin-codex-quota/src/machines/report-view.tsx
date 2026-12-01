@@ -9,7 +9,7 @@ import type { PreparationRequest } from "../history/report-preparation-contract.
 import { useMachineReport } from "./use-report.js";
 import type { SnapshotReader } from "./use-report.js";
 
-const allMachines = { hostId: "all-machines", generation: 0 };
+const allMachines = { generation: 0, hostId: "all-machines" };
 interface Props {
   now: number;
   read: (input: { query: CalendarQuery; prepare: boolean; refresh: boolean }) => Promise<unknown>;
@@ -26,16 +26,16 @@ export const MachineReportPanel = ({ now, read, snapshot, prepare }: Props) => {
     } catch {
       timezone = "";
     }
-    return { timezone, start: timezone ? latestStart(now, timezone) : "1970-01-01" };
+    return { start: timezone ? latestStart(now, timezone) : "1970-01-01", timezone };
   });
   const { timezone, start } = range;
   const selectStart = function selectStart(next: string) {
     if (next !== start) {
-      setRange({ timezone, start: next });
+      setRange({ start: next, timezone });
     }
   };
   const preparation = useReportPreparation(
-    timezone ? allMachines : { hostId: null, generation: 0 },
+    timezone ? allMachines : { generation: 0, hostId: null },
     false,
     0,
     prepare,
@@ -43,11 +43,11 @@ export const MachineReportPanel = ({ now, read, snapshot, prepare }: Props) => {
   const [metric, setMetric] = useState<"tokens" | "cost">("tokens");
   const query = useMemo<CalendarQuery>(
     () => ({
+      group: "workspace",
+      includeUncertain: true,
+      scope: { kind: "host" },
       startDate: start,
       timezone: timezone || "UTC",
-      group: "workspace",
-      scope: { kind: "host" },
-      includeUncertain: true,
     }),
     [start, timezone],
   );

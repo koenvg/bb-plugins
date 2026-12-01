@@ -4,20 +4,20 @@ import plugin from "../../plugin/server.js";
 import { importRequestSchema, importUnavailable } from "./import-contract.js";
 
 const readiness = {
-  state: "not-configured",
-  reason: "not-configured",
-  storage: "unconfigured",
   collector: "missing",
+  reason: "not-configured",
+  state: "not-configured",
+  storage: "unconfigured",
   writer: "unconfirmed",
 };
-const request = { hostId: "host-a", generation: 1, command: { action: "start" as const } };
+const request = { command: { action: "start" as const }, generation: 1, hostId: "host-a" };
 const setup = async function setup(call: (method: string, input: unknown) => Promise<unknown>) {
   const { bb, harness } = createFakePluginHost({
+    experimental_callHostRpc: ({ method, input }) => call(method, input),
     pluginId: "codex-quota",
     sdk: {
       hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
     },
-    experimental_callHostRpc: ({ method, input }) => call(method, input),
   });
   await plugin(bb);
   await harness.behavior.callRpc("selectHost", { hostId: request.hostId });

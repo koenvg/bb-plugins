@@ -90,11 +90,11 @@ export const createImportOperation = function createImportOperation(
           }
         }
         const options: ImportOptions = {
-          signal: context.signal,
-          now: deps.now,
           bodyRead: deps.bodyRead,
-          rows: deps.rows,
           bytes: deps.bytes,
+          now: deps.now,
+          rows: deps.rows,
+          signal: context.signal,
         };
         return await executeImport(db, context.hostId, command, context.knownWorkspaces, options);
       } finally {

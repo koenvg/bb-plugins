@@ -5,18 +5,18 @@ import type { CalendarSnapshot } from "./calendar-contract.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
 
 const query = {
-  startDate: "2026-09-01",
-  timezone: "UTC",
   group: "workspace",
   scope: { kind: "host" },
+  startDate: "2026-09-01",
+  timezone: "UTC",
 };
 it("routes only the frozen calendar query without metadata, account, quota or import work", async () => {
   const { bb, harness } = createFakePluginHost({
+    experimental_callHostRpc: async () => ({ reason: "not-configured", state: "unavailable" }),
     pluginId: "codex-quota",
     sdk: {
       hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
     },
-    experimental_callHostRpc: async () => ({ state: "unavailable", reason: "not-configured" }),
   });
   await plugin(bb);
   const selection = (await harness.behavior.callRpc("selectHost", { hostId: "host_a" })) as {
@@ -24,14 +24,14 @@ it("routes only the frozen calendar query without metadata, account, quota or im
   };
   expect(
     await harness.behavior.callRpc("calendarReport", {
-      hostId: "host_a",
       generation: selection.generation,
+      hostId: "host_a",
       query,
     }),
-  ).toEqual({ state: "unavailable", reason: "not-configured" });
+  ).toEqual({ reason: "not-configured", state: "unavailable" });
   expect(
-    harness.experimental_hostRpcCalls.map((call) => ({ method: call.method, input: call.input })),
-  ).toEqual([{ method: "calendarReport", input: query }]);
+    harness.experimental_hostRpcCalls.map((call) => ({ input: call.input, method: call.method })),
+  ).toEqual([{ input: query, method: "calendarReport" }]);
   expect(harness.inspection.sdk.calls.map((call) => call.path)).toEqual([
     "hosts.get",
     "hosts.get",
@@ -40,39 +40,39 @@ it("routes only the frozen calendar query without metadata, account, quota or im
   await harness.lifecycle.dispose();
 });
 it.each([
-  { startDate: "2026-02-30", timezone: "UTC", group: "workspace", scope: { kind: "host" } },
+  { group: "workspace", scope: { kind: "host" }, startDate: "2026-02-30", timezone: "UTC" },
   {
+    group: "workspace",
+    scope: { kind: "host" },
     startDate: "2026-09-01",
     timezone: "Mars/Invalid",
-    group: "workspace",
-    scope: { kind: "host" },
   },
-  { startDate: "2026-09-01", timezone: "", group: "workspace", scope: { kind: "host" } },
-  { startDate: "2026-09-01", timezone: "+02:00", group: "workspace", scope: { kind: "host" } },
+  { group: "workspace", scope: { kind: "host" }, startDate: "2026-09-01", timezone: "" },
+  { group: "workspace", scope: { kind: "host" }, startDate: "2026-09-01", timezone: "+02:00" },
   {
-    startDate: "2026-09-01",
-    timezone: "UTC",
     group: "thread",
     scope: { kind: "workspace", workspace: "/original" },
-  },
-  {
     startDate: "2026-09-01",
     timezone: "UTC",
+  },
+  {
     group: "workspace",
     scope: { kind: "workspace", workspace: "relative" },
-  },
-  {
     startDate: "2026-09-01",
     timezone: "UTC",
+  },
+  {
+    endDate: "2026-10-02",
     group: "workspace",
     scope: { kind: "host" },
-    endDate: "2026-10-02",
+    startDate: "2026-09-01",
+    timezone: "UTC",
   },
 ])("rejects invalid calendar inputs before dispatch %#", async (query) => {
   const { bb, harness } = createFakePluginHost({ pluginId: "codex-quota" });
   await plugin(bb);
   await expect(
-    harness.behavior.callRpc("calendarReport", { hostId: "host_a", generation: 0, query }),
+    harness.behavior.callRpc("calendarReport", { generation: 0, hostId: "host_a", query }),
   ).rejects.toThrow();
   expect(harness.experimental_hostRpcCalls).toHaveLength(0);
   await harness.lifecycle.dispose();
@@ -87,13 +87,13 @@ it.each(["switch", "dispose"])("suppresses a late report after %s", async (actio
     entered = resolve;
   });
   const { bb, harness } = createFakePluginHost({
-    pluginId: "codex-quota",
-    sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-    },
     experimental_callHostRpc: async () => {
       entered();
       return pendingResult;
+    },
+    pluginId: "codex-quota",
+    sdk: {
+      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
     },
   });
   await plugin(bb);
@@ -101,8 +101,8 @@ it.each(["switch", "dispose"])("suppresses a late report after %s", async (actio
     generation: number;
   };
   const pending = harness.behavior.callRpc("calendarReport", {
-    hostId: "host_a",
     generation: selection.generation,
+    hostId: "host_a",
     query,
   });
   await started;
@@ -111,8 +111,8 @@ it.each(["switch", "dispose"])("suppresses a late report after %s", async (actio
   } else {
     await harness.lifecycle.dispose();
   }
-  finish({ state: "unavailable", reason: "not-configured" });
-  expect(await pending).toEqual({ state: "unavailable", reason: "selection-changed" });
+  finish({ reason: "not-configured", state: "unavailable" });
+  expect(await pending).toEqual({ reason: "selection-changed", state: "unavailable" });
   expect(harness.experimental_hostRpcCalls[0]?.signal?.aborted).toBe(true);
   if (action === "switch") {
     await harness.lifecycle.dispose();
@@ -128,12 +128,12 @@ it("cancels immediately before dispatch when enrollment preparation is disposed"
     entered = resolve;
   });
   const { bb, harness } = createFakePluginHost({
+    experimental_callHostRpc: async () => {
+      throw new Error("must not dispatch");
+    },
     pluginId: "codex-quota",
     sdk: {
       hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-    },
-    experimental_callHostRpc: async () => {
-      throw new Error("must not dispatch");
     },
   });
   await plugin(bb);
@@ -146,30 +146,30 @@ it("cancels immediately before dispatch when enrollment preparation is disposed"
     return makeHostResponse({ id: "host_a" });
   });
   const pending = harness.behavior.callRpc("calendarReport", {
-    hostId: "host_a",
     generation: selection.generation,
+    hostId: "host_a",
     query,
   });
   await started;
   await harness.lifecycle.dispose();
   finish();
-  expect(await pending).toEqual({ state: "unavailable", reason: "selection-changed" });
+  expect(await pending).toEqual({ reason: "selection-changed", state: "unavailable" });
   expect(harness.experimental_hostRpcCalls).toHaveLength(0);
 });
 it("rejects a valid-shaped report for a different frozen query", async () => {
   const { calendarSnapshot } = await import("./calendar-test-support.js");
   const { bb, harness } = createFakePluginHost({
+    experimental_callHostRpc: async () =>
+      calendarSnapshot({
+        group: "workspace",
+        scope: { kind: "host" },
+        startDate: "2026-08-02",
+        timezone: "UTC",
+      }),
     pluginId: "codex-quota",
     sdk: {
       hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
     },
-    experimental_callHostRpc: async () =>
-      calendarSnapshot({
-        startDate: "2026-08-02",
-        timezone: "UTC",
-        group: "workspace",
-        scope: { kind: "host" },
-      }),
   });
   await plugin(bb);
   const selected = (await harness.behavior.callRpc("selectHost", { hostId: "host_a" })) as {
@@ -177,31 +177,31 @@ it("rejects a valid-shaped report for a different frozen query", async () => {
   };
   expect(
     await harness.behavior.callRpc("calendarReport", {
-      hostId: "host_a",
       generation: selected.generation,
+      hostId: "host_a",
       query,
     }),
-  ).toEqual({ state: "unavailable", reason: "unsupported" });
+  ).toEqual({ reason: "unsupported", state: "unavailable" });
   await harness.lifecycle.dispose();
 });
 it("rejects daily values outside the request range even when the echoed query matches", async () => {
   const { calendarSnapshot } = await import("./calendar-test-support.js");
   const input = {
-    startDate: "2026-09-01",
-    timezone: "UTC",
     group: "workspace" as const,
     scope: { kind: "host" as const },
+    startDate: "2026-09-01",
+    timezone: "UTC",
   };
   const { bb, harness } = createFakePluginHost({
-    pluginId: "codex-quota",
-    sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-    },
     experimental_callHostRpc: async () => {
       const value = calendarSnapshot(input);
       value.days[0].date = "2026-08-01";
       return value;
     },
+    pluginId: "codex-quota",
+    sdk: {
+      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+    },
   });
   await plugin(bb);
   const selected = (await harness.behavior.callRpc("selectHost", { hostId: "host_a" })) as {
@@ -209,38 +209,38 @@ it("rejects daily values outside the request range even when the echoed query ma
   };
   expect(
     await harness.behavior.callRpc("calendarReport", {
-      hostId: "host_a",
       generation: selected.generation,
+      hostId: "host_a",
       query: input,
     }),
-  ).toEqual({ state: "unavailable", reason: "unsupported" });
+  ).toEqual({ reason: "unsupported", state: "unavailable" });
   await harness.lifecycle.dispose();
 });
 it("rejects priced entity counts that exceed the corresponding accepted token entities", async () => {
   const { calendarSnapshot } = await import("./calendar-test-support.js");
   const input = {
-    startDate: "2026-09-01",
-    timezone: "UTC",
     group: "workspace" as const,
     scope: { kind: "host" as const },
+    startDate: "2026-09-01",
+    timezone: "UTC",
   };
   const { bb, harness } = createFakePluginHost({
-    pluginId: "codex-quota",
-    sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-    },
     experimental_callHostRpc: async () => {
       const value = calendarSnapshot(input);
       value.days[14].activeEntities = 1;
       value.days[14].money = {
-        state: "partial",
         capturedCost: 10,
-        records: 60,
-        pricedRecords: 2,
         pricedEntities: 2,
+        pricedRecords: 2,
         reason: "missing-prices",
+        records: 60,
+        state: "partial",
       };
       return value;
+    },
+    pluginId: "codex-quota",
+    sdk: {
+      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
     },
   });
   await plugin(bb);
@@ -249,11 +249,11 @@ it("rejects priced entity counts that exceed the corresponding accepted token en
   };
   expect(
     await harness.behavior.callRpc("calendarReport", {
-      hostId: "host_a",
       generation: selected.generation,
+      hostId: "host_a",
       query: input,
     }),
-  ).toEqual({ state: "unavailable", reason: "unsupported" });
+  ).toEqual({ reason: "unsupported", state: "unavailable" });
   await harness.lifecycle.dispose();
 });
 it.each([
@@ -270,28 +270,28 @@ it.each([
 ])("rejects unsafe or inconsistent monetary DTO values %#", async (change) => {
   const { calendarSnapshot } = await import("./calendar-test-support.js");
   const input = {
-    startDate: "2026-09-01",
-    timezone: "UTC",
     group: "workspace" as const,
     scope: { kind: "host" as const },
+    startDate: "2026-09-01",
+    timezone: "UTC",
   };
   const { bb, harness } = createFakePluginHost({
-    pluginId: "codex-quota",
-    sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-    },
     experimental_callHostRpc: async () => {
       const value = calendarSnapshot(input);
       value.summary.money = {
-        state: "available",
         capturedCost: 10,
-        records: 60,
-        pricedRecords: 60,
         pricedEntities: 60,
+        pricedRecords: 60,
         reason: "ok",
+        records: 60,
+        state: "available",
         ...change,
       };
       return value;
+    },
+    pluginId: "codex-quota",
+    sdk: {
+      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
     },
   });
   await plugin(bb);
@@ -300,11 +300,11 @@ it.each([
   };
   expect(
     await harness.behavior.callRpc("calendarReport", {
-      hostId: "host_a",
       generation: selected.generation,
+      hostId: "host_a",
       query: input,
     }),
-  ).toEqual({ state: "unavailable", reason: "unsupported" });
+  ).toEqual({ reason: "unsupported", state: "unavailable" });
   await harness.lifecycle.dispose();
 });
 
@@ -342,21 +342,21 @@ it.each([
 ])("rejects incompatible, stale, absent or contradictory prior DTOs %#", async (change) => {
   const { calendarSnapshot } = await import("./calendar-test-support.js");
   const input = {
-    startDate: "2026-09-01",
-    timezone: "UTC",
+    comparison: true,
     group: "workspace" as const,
     scope: { kind: "host" as const },
-    comparison: true,
+    startDate: "2026-09-01",
+    timezone: "UTC",
   };
   const { bb, harness } = createFakePluginHost({
-    pluginId: "codex-quota",
-    sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-    },
     experimental_callHostRpc: async () => {
       const value = calendarSnapshot(input);
       change(value);
       return value;
+    },
+    pluginId: "codex-quota",
+    sdk: {
+      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
     },
   });
   await plugin(bb);
@@ -365,11 +365,11 @@ it.each([
   };
   expect(
     await harness.behavior.callRpc("calendarReport", {
-      hostId: "host_a",
       generation: selected.generation,
+      hostId: "host_a",
       query: input,
     }),
-  ).toEqual({ state: "unavailable", reason: "unsupported" });
+  ).toEqual({ reason: "unsupported", state: "unavailable" });
   await harness.lifecycle.dispose();
 });
 it("routes a frozen comparison once and cancels it before dispatch after enrollment disposal", async () => {
@@ -382,12 +382,12 @@ it("routes a frozen comparison once and cancels it before dispatch after enrollm
     entered = resolve;
   });
   const { bb, harness } = createFakePluginHost({
+    experimental_callHostRpc: async () => {
+      throw new Error("must not dispatch");
+    },
     pluginId: "codex-quota",
     sdk: {
       hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-    },
-    experimental_callHostRpc: async () => {
-      throw new Error("must not dispatch");
     },
   });
   await plugin(bb);
@@ -400,34 +400,34 @@ it("routes a frozen comparison once and cancels it before dispatch after enrollm
     return makeHostResponse({ id: "host_a" });
   });
   const pending = harness.behavior.callRpc("calendarReport", {
-    hostId: "host_a",
     generation: selected.generation,
+    hostId: "host_a",
     query: { ...query, comparison: true },
   });
   await started;
   await harness.lifecycle.dispose();
   finish();
-  expect(await pending).toEqual({ state: "unavailable", reason: "selection-changed" });
+  expect(await pending).toEqual({ reason: "selection-changed", state: "unavailable" });
   expect(harness.experimental_hostRpcCalls).toHaveLength(0);
 });
 
 it("rejects any monetary or token percentage in the conservative contract", async () => {
   const { calendarSnapshot } = await import("./calendar-test-support.js");
   const input = {
-    startDate: "2026-09-01",
-    timezone: "UTC",
+    comparison: true,
     group: "workspace" as const,
     scope: { kind: "host" as const },
-    comparison: true,
+    startDate: "2026-09-01",
+    timezone: "UTC",
   };
   const { bb, harness } = createFakePluginHost({
-    pluginId: "codex-quota",
-    sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-    },
     experimental_callHostRpc: async () => {
       const value = calendarSnapshot(input);
       return { ...value, comparison: { ...value.comparison, percentage: 5 } };
+    },
+    pluginId: "codex-quota",
+    sdk: {
+      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
     },
   });
   await plugin(bb);
@@ -436,17 +436,17 @@ it("rejects any monetary or token percentage in the conservative contract", asyn
   };
   expect(
     await harness.behavior.callRpc("calendarReport", {
-      hostId: "host_a",
       generation: selected.generation,
+      hostId: "host_a",
       query: input,
     }),
-  ).toEqual({ state: "unavailable", reason: "unsupported" });
+  ).toEqual({ reason: "unsupported", state: "unavailable" });
   await harness.lifecycle.dispose();
 });
 
 const invalidZeroCoverage = [
   { state: "uncovered" as const },
-  { state: "incomplete" as const, backlog: true },
+  { backlog: true, state: "incomplete" as const },
   { pauses: 1 },
   { uncertain: true },
   { omissions: 1 },
@@ -461,17 +461,13 @@ it.each(
 )("rejects contradictory empty %s inactivity certificates %#", async (location, change) => {
   const { calendarEmptySnapshot } = await import("./calendar-test-support.js");
   const input = {
-    startDate: "2026-09-01",
-    timezone: "UTC",
+    comparison: true,
     group: "workspace" as const,
     scope: { kind: "host" as const },
-    comparison: true,
+    startDate: "2026-09-01",
+    timezone: "UTC",
   };
   const { bb, harness } = createFakePluginHost({
-    pluginId: "codex-quota",
-    sdk: {
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-    },
     experimental_callHostRpc: async () => {
       const value = calendarEmptySnapshot(input, "observed-inactivity");
       if (location === "day") {
@@ -484,6 +480,10 @@ it.each(
       }
       return value;
     },
+    pluginId: "codex-quota",
+    sdk: {
+      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+    },
   });
   await plugin(bb);
   const selected = (await harness.behavior.callRpc("selectHost", { hostId: "host_a" })) as {
@@ -491,10 +491,10 @@ it.each(
   };
   expect(
     await harness.behavior.callRpc("calendarReport", {
-      hostId: "host_a",
       generation: selected.generation,
+      hostId: "host_a",
       query: input,
     }),
-  ).toEqual({ state: "unavailable", reason: "unsupported" });
+  ).toEqual({ reason: "unsupported", state: "unavailable" });
   await harness.lifecycle.dispose();
 });

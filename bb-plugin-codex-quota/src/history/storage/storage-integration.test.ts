@@ -34,28 +34,28 @@ type UsageRecord = z.infer<typeof usageRecordSchema>;
 const roots: string[] = [];
 afterEach(async () => {
   for (const root of roots.splice(0)) {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { force: true, recursive: true });
   }
 });
 const now = Date.parse("2026-10-01T12:00:00.000Z");
 const record = (n = 1, provenance: "observed" | "imported" = "observed") => ({
-  version: 1 as const,
-  eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
-  provenance,
-  occurredAt: "2026-09-30T00:00:00.000Z",
-  sessionId: "original-session",
-  providerSessionKey: null,
-  claimedThreadId: null,
-  workspace: "/original",
-  provider: "openai-codex" as const,
-  model: "gpt-5",
-  inputTokens: 2,
-  outputTokens: 3,
   cacheReadTokens: 0,
   cacheWriteTokens: 0,
-  reasoningTokens: 1,
-  totalTokens: 5,
   capturedCost: 0.25,
+  claimedThreadId: null,
+  eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+  inputTokens: 2,
+  model: "gpt-5",
+  occurredAt: "2026-09-30T00:00:00.000Z",
+  outputTokens: 3,
+  provenance,
+  provider: "openai-codex" as const,
+  providerSessionKey: null,
+  reasoningTokens: 1,
+  sessionId: "original-session",
+  totalTokens: 5,
+  version: 1 as const,
+  workspace: "/original",
 });
 const seedCollectorV1 = function seedCollectorV1(db: HistoryDatabase, r: UsageRecord = record()) {
   // Seed the same persisted v1 state with one commit, not one disk sync per statement.
@@ -110,8 +110,8 @@ const fixture = async function fixture() {
   await writeFile(
     join(directory, "collector-control-v1.json"),
     JSON.stringify({
-      protocol: 2,
       enabled: false,
+      protocol: 2,
       revision: "00000000-0000-4000-8000-000000000099",
     }),
   );
@@ -119,15 +119,15 @@ const fixture = async function fixture() {
   let reads = 0;
   const make = () =>
     createHostHistory({
-      now: () => now,
       agentDir: () => join(root, "agent"),
-      collector: async () => "compatible-v1",
-      maintenanceRows: 1,
       bodyRead: () => {
         reads += 1;
       },
+      collector: async () => "compatible-v1",
+      maintenanceRows: 1,
+      now: () => now,
     });
-  return { root, directory, path, db, context, make, reads: () => reads };
+  return { context, db, directory, make, path, reads: () => reads, root };
 };
 it("upgrades collector-only version 1 to schema 5 and resumes bounded ownership backfill before collector replay", async () => {
   const f = await fixture();
@@ -137,10 +137,10 @@ it("upgrades collector-only version 1 to schema 5 and resumes bounded ownership 
   await writeFile(
     join(f.directory, "confirmations-v1.jsonl"),
     JSON.stringify({
-      version: 1,
+      entryId: "entry-one",
       eventId: record(2).eventId,
       sessionId: record().sessionId,
-      entryId: "entry-one",
+      version: 1,
     }) + "\n",
   );
   const first = await f.make().read(f.context);
@@ -160,13 +160,13 @@ it("upgrades collector-only version 1 to schema 5 and resumes bounded ownership 
   try {
     expect(
       readCalendarTotals(stored, {
-        start: "2026-09-30T00:00:00Z",
         end: "2026-10-01T00:00:00Z",
-        workspace: "/original",
+        start: "2026-09-30T00:00:00Z",
         timezone: "UTC",
+        workspace: "/original",
       }).days,
     ).toEqual([
-      { date: "2026-09-30", totalTokens: 5, capturedCost: 0.25, pricedEvents: 1, events: 1 },
+      { capturedCost: 0.25, date: "2026-09-30", events: 1, pricedEvents: 1, totalTokens: 5 },
     ]);
     expect(
       stored
@@ -204,9 +204,9 @@ test.each([1, 2, 3])(
       workspaces: ["/original"],
     };
     const frozen = JSON.stringify({
-      roots: [],
-      workspaces: [{ recorded: "/original", resolved: "/original", identity: "original-proof" }],
       catalog: 7,
+      roots: [],
+      workspaces: [{ identity: "original-proof", recorded: "/original", resolved: "/original" }],
     });
     const id = "00000000-0000-4000-8000-000000000077";
     f.db.prepare("INSERT INTO import_host VALUES (1,'host-one')").run();
@@ -247,12 +247,12 @@ test.each([1, 2, 3])(
     expect(status.reason).toBe("ok");
     expect(status.configuration).toEqual(configuration);
     expect(status.generation).toMatchObject({
-      id,
-      state: "stopped",
       bytes: 128,
-      records: 1,
-      omissions: 1,
       diagnostics: ["unresolved-overlap"],
+      id,
+      omissions: 1,
+      records: 1,
+      state: "stopped",
     });
     const reopened = f.make();
     await reopened.read(f.context);
@@ -271,7 +271,7 @@ test.each([1, 2, 3])(
         db
           .prepare("SELECT generation,received,complete,revision FROM identity_receipt WHERE id=1")
           .get(),
-      ).toEqual({ generation: 7, received: 1, complete: 0, revision: 4 });
+      ).toEqual({ complete: 0, generation: 7, received: 1, revision: 4 });
       expect(
         db.prepare("SELECT digest FROM identity_batches WHERE generation=7 AND offset=0").get(),
       ).toEqual({ digest: "original-delivery-digest" });
@@ -312,12 +312,12 @@ test.each(["newer", "wal"] as const)(
     let opens = 0;
     const real = requireFixtureValue(await factory());
     const host = createHostHistory({
+      agentDir: () => join(f.root, "agent"),
+      now: () => now,
       storage: async () => (path, readonly) => {
         opens += 1;
         return real(path, readonly);
       },
-      now: () => now,
-      agentDir: () => join(f.root, "agent"),
     });
     const ready = await host.read(f.context);
     expect(ready.storage).toBe(kind === "newer" ? "incompatible" : "unavailable");
@@ -344,35 +344,35 @@ it("keeps first imported ownership through observed overlap and detailed expiry,
   expect(historyObserved(f.db)).toBe(false);
   projectCompactRecord(f.db, {
     ...imported,
+    claimedThreadId: "thr_claim",
     provenance: "observed",
     providerSessionKey: "later-key.jsonl",
-    claimedThreadId: "thr_claim",
   });
   expect(historyObserved(f.db)).toBe(true);
   maintainHistory(f.db, now);
   const fork = {
     ...imported,
     eventId: record(2).eventId,
-    sessionId: "verified-fork-session",
     provenance: "imported" as const,
+    sessionId: "verified-fork-session",
   };
   expect(confirmedReplay(f.db, imported.eventId, fork)).toMatchObject({
-    eventId: imported.eventId,
     accepted: true,
-    record: { sessionId: imported.sessionId, workspace: "/original", provenance: "imported" },
+    eventId: imported.eventId,
+    record: { provenance: "imported", sessionId: imported.sessionId, workspace: "/original" },
   });
   expect(projectImportedUsage(f.db, imported, "entry-one")).toMatchObject({
-    eventId: imported.eventId,
     accepted: true,
+    eventId: imported.eventId,
   });
   const calendar = readCalendarTotals(f.db, {
-    start: "2026-08-01T00:00:00Z",
     end: "2026-08-02T00:00:00Z",
-    workspace: "/original",
+    start: "2026-08-01T00:00:00Z",
     timezone: "UTC",
+    workspace: "/original",
   });
   expect(calendar.days).toEqual([
-    { date: "2026-08-01", totalTokens: 5, capturedCost: 0.25, pricedEvents: 1, events: 1 },
+    { capturedCost: 0.25, date: "2026-08-01", events: 1, pricedEvents: 1, totalTokens: 5 },
   ]);
   expect(calendar.detail).toBe("unavailable");
   expect(f.db.prepare("SELECT count(*) AS n FROM usage_events").get()).toEqual({ n: 0 });
@@ -383,12 +383,12 @@ it("keeps first imported ownership through observed overlap and detailed expiry,
       )
       .get(),
   ).toEqual({
-    session_id: imported.sessionId,
-    workspace: "/original",
-    total: 5,
+    claimed_thread: null,
     provenance: "imported",
     provider_key: null,
-    claimed_thread: null,
+    session_id: imported.sessionId,
+    total: 5,
+    workspace: "/original",
   });
   f.db.close();
 });
@@ -403,44 +403,44 @@ it("resolves late verified attribution for compact-only rows and removes numeric
   };
   projectCompactRecord(f.db, captured);
   projectCompactRecord(f.db, {
-    version: 1,
+    entryId: "entry-one",
     eventId: captured.eventId,
     sessionId: captured.sessionId,
-    entryId: "entry-one",
+    version: 1,
   });
   maintainHistory(f.db, now);
   f.db.close();
   const identities = {
-    hostId: "host-one",
     generation: 1,
+    hostId: "host-one",
     offset: 0,
-    total: 1,
     rows: [
       {
-        threadId: "thr_owned",
         providerIdentity: "provider-owned",
-        title: "Owned",
         state: "available" as const,
+        threadId: "thr_owned",
+        title: "Owned",
       },
     ],
+    total: 1,
   };
   const view = await f.make().read({ ...f.context, identities });
   expect(view.collection?.attribution?.threads).toMatchObject([
-    { threadId: "thr_owned", totalTokens: 5, events: 1 },
+    { events: 1, threadId: "thr_owned", totalTokens: 5 },
   ]);
   const db = requireFixtureValue(await openHistoryDatabase(f.path));
   try {
     const report = readCalendarTotals(db, {
-      start: "2026-08-01T00:00:00Z",
       end: "2026-08-02T00:00:00Z",
-      verifiedThread: "thr_owned",
+      start: "2026-08-01T00:00:00Z",
       timezone: "UTC",
+      verifiedThread: "thr_owned",
     });
-    expect(report.days).toMatchObject([{ totalTokens: 5, capturedCost: 0.25, events: 1 }]);
+    expect(report.days).toMatchObject([{ capturedCost: 0.25, events: 1, totalTokens: 5 }]);
     expect(report.detail).toBe("unavailable");
     expect(
       db.prepare("SELECT workspace,verified_thread,detail_available FROM usage_compact").get(),
-    ).toEqual({ workspace: "/original", verified_thread: "thr_owned", detail_available: 0 });
+    ).toEqual({ detail_available: 0, verified_thread: "thr_owned", workspace: "/original" });
     maintainHistory(db, Date.parse("2027-01-01T00:00:00Z"));
   } finally {
     db.close();
@@ -460,8 +460,8 @@ it("resolves late verified attribution for compact-only rows and removes numeric
 test.each(
   [2, 3].flatMap((version) =>
     ["current serializer", "frozen legacy fixture"].map((proofSource) => ({
-      version,
       proofSource,
+      version,
     })),
   ),
 )(
@@ -511,16 +511,16 @@ test.each(
     try {
       const imported = {
         ...original,
+        claimedThreadId: "thr_claim",
         provenance: "imported" as const,
         providerSessionKey: "another-provider.jsonl",
-        claimedThreadId: "thr_claim",
       };
       expect(projectImportedUsage(db, imported, "entry-one")?.accepted).toBe(true);
       const alias = { ...imported, eventId: record(2).eventId };
       projectImportedUsage(db, alias, "entry-one");
       expect(
         db.prepare("SELECT event_id,evidence,conflicted FROM usage_entry_owners").get(),
-      ).toEqual({ event_id: original.eventId, evidence, conflicted: 0 });
+      ).toEqual({ conflicted: 0, event_id: original.eventId, evidence });
       expect(
         db
           .prepare(
@@ -528,11 +528,11 @@ test.each(
           )
           .get(original.eventId),
       ).toEqual({
+        claimed_thread: original.claimedThreadId,
+        detail_available: 0,
         digest: uuidProof,
         provenance: "observed",
         provider_key: original.providerSessionKey,
-        claimed_thread: original.claimedThreadId,
-        detail_available: 0,
       });
       expect(
         confirmedReplay(db, original.eventId, { ...imported, sessionId: "verified-fork" })
@@ -540,14 +540,14 @@ test.each(
       ).toBe(true);
       expect(
         readCalendarTotals(db, {
-          start: "2026-08-01T00:00:00Z",
           end: "2026-08-02T00:00:00Z",
-          workspace: "/original",
+          start: "2026-08-01T00:00:00Z",
           timezone: "UTC",
+          workspace: "/original",
         }),
       ).toMatchObject({
+        days: [{ capturedCost: original.capturedCost, events: 1, totalTokens: 5 }],
         detail: "unavailable",
-        days: [{ totalTokens: 5, capturedCost: original.capturedCost, events: 1 }],
       });
       expect(db.prepare("SELECT count(*) AS n FROM usage_events").get()).toEqual({ n: 0 });
     } finally {
@@ -575,25 +575,25 @@ it("does not start transcript work while a version-1 ownership backfill is incom
   await mkdir(workspace);
   await writeFile(
     join(source, "provider-one.jsonl"),
-    JSON.stringify({ type: "session", version: 3, id: "import-session", cwd: workspace }) + "\n",
+    JSON.stringify({ cwd: workspace, id: "import-session", type: "session", version: 3 }) + "\n",
   );
   const host = f.make();
   const context = { ...f.context, hostId: "host-one", knownWorkspaces: [workspace] };
   await host.read({
     ...f.context,
     identities: {
-      hostId: "host-one",
       generation: 1,
+      hostId: "host-one",
       offset: 0,
-      total: 1,
       rows: [
         {
-          threadId: "thr_owned",
           providerIdentity: "provider-one",
-          title: null,
           state: "available",
+          threadId: "thr_owned",
+          title: null,
         },
       ],
+      total: 1,
     },
   });
   expect(
@@ -638,16 +638,16 @@ test.each(["foreign-table", "partial-history"] as const)(
     );
     const opens: boolean[] = [];
     const host = createHostHistory({
+      agentDir: () => join(f.root, "agent"),
+      now: () => now,
       storage: async () => (path, readonly) => {
         opens.push(!!readonly);
         return real(path, readonly);
       },
-      now: () => now,
-      agentDir: () => join(f.root, "agent"),
     });
     expect(await host.read(f.context)).toMatchObject({
-      storage: "incompatible",
       reason: "storage-incompatible",
+      storage: "incompatible",
     });
     expect(
       await host.controlImport(
@@ -667,8 +667,8 @@ it("treats import admission as imported evidence, even when a source claims obse
   expect(historyObserved(f.db)).toBe(false);
   expect(
     readCoverage(f.db, {
-      start: "2026-09-30T00:00:00Z",
       end: "2026-10-01T00:00:00Z",
+      start: "2026-09-30T00:00:00Z",
       workspace: "/original",
     }),
   ).toMatchObject({ state: "imported", writerActive: false, zero: false });
@@ -695,7 +695,7 @@ it("rebuilds only retained observed collector records, not imported records or u
   expect(recovered.health?.state).toBe("recovered");
   expect(recovered.collection?.enabled).toBe(false);
   expect(recovered.collection?.workspaces).toEqual([
-    { workspace: "/original", totalTokens: 5, events: 1 },
+    { events: 1, totalTokens: 5, workspace: "/original" },
   ]);
   const status = await f
     .make()
@@ -711,11 +711,11 @@ it("rebuilds only retained observed collector records, not imported records or u
     ]);
     expect(
       readCoverage(db, {
-        start: "2026-09-30T00:00:00Z",
         end: "2026-10-01T00:00:00Z",
+        start: "2026-09-30T00:00:00Z",
         workspace: "/original",
       }),
-    ).toMatchObject({ zero: false, recoveryGap: true });
+    ).toMatchObject({ recoveryGap: true, zero: false });
   } finally {
     db.close();
   }
@@ -734,9 +734,9 @@ it("expires import-only storage on status and readiness checks without capture c
   await unlink(join(f.directory, "collector-control-v1.json"));
   let reads = 0;
   const history = createHostHistory({
-    now: () => Date.parse("2027-01-01T00:00:00Z"),
     agentDir: () => join(f.root, "agent"),
     bodyRead: () => (reads += 1) - 1,
+    now: () => Date.parse("2027-01-01T00:00:00Z"),
   });
   const view = await history.read(f.context);
   expect(view.writer).toBe("unconfirmed");
@@ -769,7 +769,7 @@ test.each(
       "retention-row",
       "counter-row",
       ...(version === 4 ? ["identity-table", "import-table"] : []),
-    ].map((damage) => ({ version, damage })),
+    ].map((damage) => ({ damage, version })),
   ),
 )(
   "protects required compact tables and singleton state for version $version with $damage damage",
@@ -849,11 +849,11 @@ test.each(["absent", "empty"])(
       );
       let opens = 0;
       const history = createHostHistory({
+        agentDir: () => join(f.root, "agent"),
         storage: async () => (path, readonly) => {
           opens += 1;
           return real(path, readonly);
         },
-        agentDir: () => join(f.root, "agent"),
       });
       expect((await history.read(f.context)).storage, layout).toBe("unavailable");
       expect(

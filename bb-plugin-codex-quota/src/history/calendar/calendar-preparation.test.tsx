@@ -6,9 +6,9 @@ import { calendarSnapshot } from "./calendar-test-support.js";
 import type { PreparationRequest } from "../report-preparation-contract.js";
 
 const now = Date.parse("2026-10-01T12:00:00Z");
-const selection = { hostId: "host_a", generation: 1 };
-const pending = (progress: string) => ({ state: "pending", progress });
-const settled = { state: "settled", progress: "done" };
+const selection = { generation: 1, hostId: "host_a" };
+const pending = (progress: string) => ({ progress, state: "pending" });
+const settled = { progress: "done", state: "settled" };
 const flush = async () => {
   await act(async () => {
     await Promise.resolve();
@@ -122,7 +122,7 @@ it("waits for a held request after visibility return and ignores late settlement
   expect(prepare).toHaveBeenCalledTimes(1);
   page.rerender(
     <CalendarReportPanel
-      selection={{ hostId: "host_b", generation: 2 }}
+      selection={{ generation: 2, hostId: "host_b" }}
       selectionRevision={1}
       now={now}
       read={read}
@@ -146,7 +146,7 @@ it.each(["stalled", "unknown", "failure"])(
         throw new Error("offline");
       }
       return mode === "unknown"
-        ? { state: "unavailable", progress: "", reason: "identity-unavailable" }
+        ? { progress: "", reason: "identity-unavailable", state: "unavailable" }
         : pending("same");
     });
     render(

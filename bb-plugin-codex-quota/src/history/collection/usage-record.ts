@@ -9,49 +9,60 @@ const scalar = (max: number) =>
     // oxlint-disable-next-line no-control-regex -- Reject control characters in untrusted input.
     .regex(/^[^\u0000-\u001f\u007f]+$/u);
 const token = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
-export const usageRecordSchema = z
-  .object({
-    version: z.literal(1),
-    eventId: z.uuid(),
-    provenance: z.enum(["observed", "imported"]),
-    occurredAt: z.iso.datetime(),
-    sessionId: scalar(256),
-    workspace: scalar(16_384).refine(isAbsolute),
-    providerSessionKey: scalar(256)
+// Legacy UUID proofs hash the parsed record, so the schema must retain its wire order.
+const usageRecordFields = [
+  ["version", z.literal(1)],
+  ["eventId", z.uuid()],
+  ["provenance", z.enum(["observed", "imported"])],
+  ["occurredAt", z.iso.datetime()],
+  ["sessionId", scalar(256)],
+  ["workspace", scalar(16_384).refine(isAbsolute)],
+  [
+    "providerSessionKey",
+    scalar(256)
       .refine((v) => basename(v) === v && v.endsWith(".jsonl") && v !== ".jsonl")
       .nullable(),
-    claimedThreadId: z
+  ],
+  [
+    "claimedThreadId",
+    z
       .string()
       .regex(/^thr_[A-Za-z0-9_-]{1,124}$/)
       .nullable(),
-    provider: z.literal("openai-codex"),
-    model: scalar(128),
-    inputTokens: token,
-    outputTokens: token,
-    cacheReadTokens: token,
-    cacheWriteTokens: token,
-    reasoningTokens: token,
-    totalTokens: token,
-    capturedCost: z.number().finite().positive().max(1e9).nullable(),
-  })
+  ],
+  ["provider", z.literal("openai-codex")],
+  ["model", scalar(128)],
+  ["inputTokens", token],
+  ["outputTokens", token],
+  ["cacheReadTokens", token],
+  ["cacheWriteTokens", token],
+  ["reasoningTokens", token],
+  ["totalTokens", token],
+  ["capturedCost", z.number().finite().positive().max(1e9).nullable()],
+] as const;
+type UsageRecordShape = {
+  [Field in (typeof usageRecordFields)[number] as Field[0]]: Field[1];
+};
+export const usageRecordSchema = z
+  .object(Object.fromEntries(usageRecordFields) as UsageRecordShape)
   .strict();
 export const confirmationSchema = z
   .object({
-    version: z.literal(1),
+    entryId: scalar(256),
     eventId: z.uuid(),
     sessionId: scalar(256),
-    entryId: scalar(256),
+    version: z.literal(1),
   })
   .strict();
 const envelopeSchema = z
   .object({
-    version: z.literal(2),
-    usage: usageRecordSchema,
     metadata: z
       .object({
         responseId: scalar(256).nullable(),
       })
       .strict(),
+    usage: usageRecordSchema,
+    version: z.literal(2),
   })
   .strict();
 export const parseCompact = function parseCompact(line: string, confirmation: boolean) {

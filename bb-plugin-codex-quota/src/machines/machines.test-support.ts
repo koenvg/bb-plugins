@@ -7,23 +7,24 @@ import type { SummaryStorage } from "./report-cache.js";
 export const memorySummaries = function memorySummaries(): SummaryStorage {
   const rows = new Map<string, unknown>();
   return {
-    get: async <T>(key: string) => structuredClone(rows.get(key)) as T | undefined,
-    set: async (key, value) => {
-      rows.set(key, structuredClone(value));
-    },
     delete: async (key) => {
       rows.delete(key);
     },
+    get: async <T>(key: string) => structuredClone(rows.get(key)) as T | undefined,
     list: async (prefix = "") => [...rows.keys()].filter((key) => key.startsWith(prefix)),
+    set: async (key, value) => {
+      rows.set(key, structuredClone(value));
+    },
   };
 };
 export const quotaFixture = function quotaFixture(now: number, percent = 63) {
   return {
-    state: "fresh" as const,
     reason: "ok" as const,
     snapshot: {
-      observedAt: new Date(now).toISOString(),
-      plan: "plus" as const,
+      additional: [],
+      bankedResets: 0,
+      bindingRemainingPercent: percent,
+      bindingWindowId: "primary_window",
       general: [
         {
           id: "primary_window",
@@ -38,11 +39,10 @@ export const quotaFixture = function quotaFixture(now: number, percent = 63) {
           resetAt: new Date(now + 86400000).toISOString(),
         },
       ],
-      additional: [],
-      bankedResets: 0,
-      bindingWindowId: "primary_window",
-      bindingRemainingPercent: percent,
+      observedAt: new Date(now).toISOString(),
+      plan: "plus" as const,
     },
+    state: "fresh" as const,
   };
 };
 export const machineFixture = (
@@ -55,37 +55,37 @@ export const accountsFixture = function accountsFixture(
 ): MachineAccounts {
   const machines = [machineFixture(), machineFixture("host_two")];
   return {
-    machines,
-    truncated: false,
     accounts: multiple
       ? machines.map((machine, index) => ({
+          activity: emptyActivity("unavailable"),
+          identity: "verified",
           key: `account-${index + 1}`,
           machines: [machine.id],
-          identity: "verified",
           quota: quotaFixture(now, index ? 38 : 63),
-          activity: emptyActivity("unavailable"),
         }))
       : [
           {
+            activity: emptyActivity("unavailable"),
+            identity: "verified",
             key: "account-shared",
             machines: machines.map((machine) => machine.id),
-            identity: "verified",
             quota: quotaFixture(now),
-            activity: emptyActivity("unavailable"),
           },
         ],
+    machines,
+    truncated: false,
   };
 };
 export const recordedFixture = function recordedFixture(query: CalendarQuery, now: number) {
   const report = calendarSnapshot(query, now);
   report.summary.activeEntities = 1;
   const priced = {
-    state: "available" as const,
     capturedCost: 3,
-    pricedRecords: 1,
-    records: 1,
     pricedEntities: 1,
+    pricedRecords: 1,
     reason: "ok" as const,
+    records: 1,
+    state: "available" as const,
   };
   report.summary.money = priced;
   report.days[14].activeEntities = 1;
@@ -98,13 +98,13 @@ export const reportsFixture = function reportsFixture(
   now = Date.now(),
 ): MachineReports {
   return {
+    cache: "saved",
     machines: [machineFixture(), machineFixture("host_two")].map((machine) => ({
-      machine,
       cached: false,
+      machine,
+      preparation: { progress: "ready", state: "settled" },
       report: recordedFixture(query, now),
-      preparation: { state: "settled", progress: "ready" },
     })),
     truncated: false,
-    cache: "saved",
   };
 };

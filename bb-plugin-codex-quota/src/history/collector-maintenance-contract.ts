@@ -21,14 +21,15 @@ const captureSchema = collectionSchema.pick({
   pauseCount: true,
 });
 const establishedReadinessSchema = historyReadinessSchema.safeExtend({
-  state: z.literal("available"),
-  reason: z.literal("ok"),
-  storage: z.literal("compatible"),
-  collector: z.literal("compatible-v1"),
   collection: collectionSchema,
+  collector: z.literal("compatible-v1"),
+  reason: z.literal("ok"),
+  state: z.literal("available"),
+  storage: z.literal("compatible"),
 });
 const unavailableSchema = z
   .object({
+    hostWork: z.enum(["not-started", "may-have-run"]),
     kind: z.literal("unavailable"),
     reason: z.enum([
       "host-offline",
@@ -37,14 +38,13 @@ const unavailableSchema = z
       "unsupported",
       "verification-failed",
     ]),
-    hostWork: z.enum(["not-started", "may-have-run"]),
   })
   .strict();
 const unchangedSchema = z
   .object({
     kind: z.literal("unchanged"),
-    reason: z.literal("collector-compatible"),
     readiness: establishedReadinessSchema,
+    reason: z.literal("collector-compatible"),
   })
   .strict();
 const repairedSchema = z
@@ -63,6 +63,7 @@ const repairedSchema = z
 const refusedSchema = z
   .object({
     kind: z.literal("refused"),
+    readiness: historyReadinessSchema,
     reason: z.enum([
       "collector-missing",
       "unsafe-collector",
@@ -71,7 +72,6 @@ const refusedSchema = z
       "collection-invalid",
       "readiness-ineligible",
     ]),
-    readiness: historyReadinessSchema,
   })
   .strict();
 export const repairResultSchema = z.discriminatedUnion("kind", [
@@ -93,5 +93,5 @@ export const maintenanceUnavailable = function maintenanceUnavailable(
   reason: z.infer<typeof unavailableSchema>["reason"],
   hostWork: z.infer<typeof unavailableSchema>["hostWork"],
 ): z.infer<typeof unavailableSchema> {
-  return { kind: "unavailable", reason, hostWork };
+  return { hostWork, kind: "unavailable", reason };
 };
