@@ -17,9 +17,9 @@ export interface QuotaSummaryProps {
 const observedText = (value: string) =>
   new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
-    month: "short",
     hour: "numeric",
     minute: "2-digit",
+    month: "short",
     timeZoneName: "short",
   }).format(new Date(value));
 const statusText = function statusText(view: QuotaStatus, selectedHostId: string | null) {

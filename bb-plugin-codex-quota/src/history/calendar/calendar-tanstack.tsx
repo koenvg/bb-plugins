@@ -27,8 +27,8 @@ const dailyInspection = function dailyInspection(
   metric: TokenMetric,
 ) {
   return createMark<DailyRow, string, number>(() => ({
-    id: "calendar-days",
     channels: { x: { scale: "x", values: rows.map((row) => row.date) } },
+    id: "calendar-days",
     render: ({ scales, chart }) => {
       const nodes: SceneRect[] = [];
       const points = rows.map((row, datumIndex) => {
@@ -47,29 +47,29 @@ const dailyInspection = function dailyInspection(
             : (row.value ?? 0) > 0;
         if (positive && height * chart.height < 2) {
           nodes.push({
-            kind: "rect",
-            key: `positive:${row.date}`,
+            ariaHidden: true,
             className: "calendar-positive-usage",
+            height: 2,
+            key: `positive:${row.date}`,
+            kind: "rect",
+            style: { fill: "currentColor" },
+            width: 6,
             x: x - 3,
             y: y - 2,
-            width: 6,
-            height: 2,
-            ariaHidden: true,
-            style: { fill: "currentColor" },
           });
         }
         return {
-          key: row.date,
-          markId: "calendar-days",
+          color: "currentColor",
           datum: row,
           datumIndex,
           group: null,
           groupLabel: row.date,
-          xValue: row.date,
-          yValue: 0,
+          key: row.date,
+          markId: "calendar-days",
           x,
+          xValue: row.date,
           y,
-          color: "currentColor",
+          yValue: 0,
         };
       });
       return { nodes, points };
@@ -136,10 +136,10 @@ export const CalendarChart = ({
                 ? []
                 : [
                     {
-                      date: row.date,
-                      series: series.key,
-                      height,
                       color: series.color,
+                      date: row.date,
+                      height,
+                      series: series.key,
                       uncertain: false,
                     },
                   ];
@@ -148,10 +148,10 @@ export const CalendarChart = ({
             ? []
             : [
                 {
-                  date: row.date,
-                  series: "recorded",
-                  height: row.height,
                   color: "var(--primary)",
+                  date: row.date,
+                  height: row.height,
+                  series: "recorded",
                   uncertain: false,
                 },
               ];
@@ -159,84 +159,84 @@ export const CalendarChart = ({
         ? [
             ...recorded,
             {
-              date: row.date,
-              series: "uncertain",
-              height: row.uncertainHeight,
               color: "var(--muted)",
+              date: row.date,
+              height: row.uncertainHeight,
+              series: "uncertain",
               uncertain: true,
             },
           ]
         : recorded;
     });
     return defineChart({
+      focus: "nearest-x",
+      margin: { bottom: 46, right: 8, top: 14 },
       marks: [
         decorative(
           barY(drawing, {
-            id: "calendar-bars",
-            x: "date",
-            y: "height",
-            z: "series",
-            key: (row) => JSON.stringify([row.date, row.series]),
             fill: (row) => row.color,
-            stroke: (row) => (row.uncertain ? "var(--muted-foreground)" : "none"),
-            strokeDasharray: (row) => (row.uncertain ? "3 2" : ""),
-            maxThickness: 28,
-            radius: metric === "tokens" || metric === "cost" ? 0 : { end: 3 },
+            id: "calendar-bars",
+            key: (row) => JSON.stringify([row.date, row.series]),
             layout: stack({
               order: [...data.models.map((series) => series.key), "recorded", "uncertain"],
             }),
+            maxThickness: 28,
+            radius: metric === "tokens" || metric === "cost" ? 0 : { end: 3 },
+            stroke: (row) => (row.uncertain ? "var(--muted-foreground)" : "none"),
+            strokeDasharray: (row) => (row.uncertain ? "3 2" : ""),
+            x: "date",
+            y: "height",
+            z: "series",
           }),
         ),
         dailyInspection(rows, visibleModels, metric),
       ],
+      maxFocusDistance: Number.POSITIVE_INFINITY,
       scales: {
         x: {
+          axis: {
+            line: { stroke: "currentColor", strokeOpacity: 0.3 },
+            tickLabels: {
+              anchor: ({ index }) =>
+                index === 0 ? "start" : index === data.rows.length - 1 ? "end" : "middle",
+              fontSize: 11,
+              opacity: 1,
+              thin: { minGap: 12, priority: "ends" },
+            },
+            ticks: {
+              format: (date) => `${weekdayTick(date)} ${dateTick(date)}`,
+              line: false,
+              padding: 8,
+            },
+          },
           scale: scaleBand<string>()
             .domain(data.rows.map((row) => row.date))
             .padding(0.2),
-          axis: {
-            line: { stroke: "currentColor", strokeOpacity: 0.3 },
-            ticks: {
-              line: false,
-              padding: 8,
-              format: (date) => `${weekdayTick(date)} ${dateTick(date)}`,
-            },
-            tickLabels: {
-              fontSize: 11,
-              opacity: 1,
-              anchor: ({ index }) =>
-                index === 0 ? "start" : index === data.rows.length - 1 ? "end" : "middle",
-              thin: { minGap: 12, priority: "ends" },
-            },
-          },
         },
         y: {
-          scale: scaleLinear().domain([0, 1]),
-          grid: { stroke: "currentColor", strokeOpacity: 0.16 },
           axis: {
+            label: { fontSize: 11, offset: 64, text: metricName(metric) },
             line: false,
+            tickLabels: { fontSize: 12, opacity: 1 },
             ticks: {
+              format: (value) => axisValue(value * maximum, metric),
+              line: false,
               values:
                 modelMetric && maximum === 0 ? [0] : maximum < 4 ? [0, 1] : [0, 0.25, 0.5, 0.75, 1],
-              line: false,
-              format: (value) => axisValue(value * maximum, metric),
             },
-            tickLabels: { fontSize: 12, opacity: 1 },
-            label: { text: metricName(metric), fontSize: 11, offset: 64 },
           },
+          grid: { stroke: "currentColor", strokeOpacity: 0.16 },
+          scale: scaleLinear().domain([0, 1]),
         },
       },
-      margin: { top: 14, right: 8, bottom: 46 },
-      theme: { foreground: "currentColor", muted: "currentColor", background: "var(--background)" },
-      focus: "nearest-x",
-      maxFocusDistance: Number.POSITIVE_INFINITY,
+      theme: { background: "var(--background)", foreground: "currentColor", muted: "currentColor" },
       tooltip: {
-        use: tooltip,
-        portal,
         className: "calendar-tooltip",
-        unstyled: true,
-        placement: "top",
         format: (point) => `${point.datum.date}: ${displayValue(point.datum.day, metric)}`,
+        placement: "top",
+        portal,
+        unstyled: true,
+        use: tooltip,
       },
     });
   }, [data, visibleModels, metric, includeUncertain]);
@@ -265,9 +265,9 @@ export const CalendarChart = ({
               pinned={pinned}
               metric={metric}
               modelView={{
+                costFacts: row.costFacts,
                 series: data.models,
                 values: row.modelFacts,
-                costFacts: row.costFacts,
               }}
             />
           </div>

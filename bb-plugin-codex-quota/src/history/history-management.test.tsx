@@ -30,16 +30,28 @@ it("keeps management idle during chart navigation and opens only the explicitly 
 
 const fixture = function fixture() {
   const missing = {
-    state: "not-configured",
-    reason: "not-configured",
-    storage: "unconfigured",
     collector: "missing",
+    reason: "not-configured",
+    state: "not-configured",
+    storage: "unconfigured",
     writer: "unconfirmed",
   };
   const pending: { method: string; input: unknown; resolve: (value: unknown) => void }[] = [];
   const request = (method: string, input: unknown) =>
-    new Promise((resolve) => pending.push({ method, input, resolve }));
+    new Promise((resolve) => pending.push({ input, method, resolve }));
   const options = {
+    rpc: {
+      collectorControl: (input: unknown) => request("collectorControl", input),
+      historicalImport: (input: unknown) => request("historicalImport", input),
+      historyReadiness: (input: unknown) => request("historyReadiness", input),
+      machineAccountsV2: async () => metadataFixture(),
+      read: async () => ({ reason: "auth-required", snapshot: null, state: "unavailable" }),
+      selectHost: async (input: unknown) => ({
+        generation: 2,
+        hostId: (input as { hostId: string }).hostId,
+      }),
+      selection: async () => ({ generation: 1, hostId: "host_a" }),
+    },
     sdk: {
       hosts: {
         list: async () => [
@@ -47,18 +59,6 @@ const fixture = function fixture() {
           makeHostResponse({ id: "host_b", name: "Host B" }),
         ],
       },
-    },
-    rpc: {
-      selection: async () => ({ hostId: "host_a", generation: 1 }),
-      selectHost: async (input: unknown) => ({
-        hostId: (input as { hostId: string }).hostId,
-        generation: 2,
-      }),
-      read: async () => ({ state: "unavailable", reason: "auth-required", snapshot: null }),
-      machineAccountsV2: async () => metadataFixture(),
-      historyReadiness: (input: unknown) => request("historyReadiness", input),
-      historicalImport: (input: unknown) => request("historicalImport", input),
-      collectorControl: (input: unknown) => request("collectorControl", input),
     },
   };
   const owner = renderSlot(
@@ -69,10 +69,10 @@ const fixture = function fixture() {
   const page = renderSlot(app.settingsSections[0], {}, options);
   const q = within(page.container);
   return {
-    page,
-    q,
-    pending,
     missing,
+    page,
+    pending,
+    q,
     settle: async () =>
       act(async () => {
         for (const call of pending) {
@@ -129,16 +129,16 @@ it("discards closed-host results and refreshes readiness and import status on re
   await waitFor(() => expect(f.pending).toHaveLength(4));
   expect(f.pending.slice(2).map((call) => call.input)).toEqual(
     expect.arrayContaining([
-      { hostId: "host_b", generation: 2 },
-      { hostId: "host_b", generation: 2, command: { action: "status" } },
+      { generation: 2, hostId: "host_b" },
+      { command: { action: "status" }, generation: 2, hostId: "host_b" },
     ]),
   );
   await act(async () => {
     old[0].resolve({
       ...f.missing,
-      state: "unavailable",
-      reason: "collector-incompatible",
       collector: "incompatible",
+      reason: "collector-incompatible",
+      state: "unavailable",
     });
     old[1].resolve(importUnavailable("storage-incompatible"));
   });
@@ -203,9 +203,9 @@ it("does not publish a late collector or import result after closing and reopeni
   await act(async () => {
     f.pending[2].resolve({
       ...f.missing,
-      state: "unavailable",
-      reason: "collector-incompatible",
       collector: "incompatible",
+      reason: "collector-incompatible",
+      state: "unavailable",
     });
     f.pending[3].resolve(importUnavailable("storage-incompatible"));
   });

@@ -28,7 +28,7 @@ vi.mock("node:fs/promises", async (original) => {
 const roots: string[] = [];
 afterEach(async () => {
   publicationFailure.control = "";
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+  await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
 const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp235-"));
@@ -42,7 +42,7 @@ const fixture = async function fixture() {
   await history.control("install", context);
   const asset = join(agent, "extensions/bb-codex-usage/index.js");
   const control = join(dataDir, "history/collector-control-v1.json");
-  return { root, agent, dataDir, history, context, asset, control };
+  return { agent, asset, context, control, dataDir, history, root };
 };
 
 it.each([true, false])(
@@ -67,22 +67,22 @@ it.each([true, false])(
         pauseCount: enabled ? 0 : 1,
       },
       readiness: {
-        state: "available",
-        reason: "ok",
-        storage: "compatible",
-        collector: "compatible-v1",
         collection: {
           enabled,
           firstObservedAt: "2026-10-01T00:00:00.000Z",
           pauseCount: enabled ? 0 : 1,
-          workspaces: [{ workspace: "/retained", totalTokens: 42, events: 2 }],
+          workspaces: [{ events: 2, totalTokens: 42, workspace: "/retained" }],
         },
+        collector: "compatible-v1",
+        reason: "ok",
+        state: "available",
+        storage: "compatible",
       },
     });
     expect(await readFile(f.asset, "utf8")).toBe(packagedCollectorAsset(f.dataDir));
     expect(JSON.parse(await readFile(f.control, "utf8"))).toEqual({
-      protocol: 2,
       enabled,
+      protocol: 2,
       revision: expect.stringMatching(/^[a-f0-9-]{36}$/),
     });
     expect(await readFile(join(f.agent, "settings.json"), "utf8")).toBe("unrelated-settings");
@@ -203,18 +203,18 @@ it("cancellation settles the caller but retains the real queue turn", async () =
   const queued = history.read({ dataDir: "/unused", signal: new AbortController().signal });
   try {
     expect(await pending).toEqual({
+      hostWork: "may-have-run",
       kind: "unavailable",
       reason: "canceled",
-      hostWork: "may-have-run",
     });
     await new Promise<void>((resolve) => setImmediate(resolve));
     expect(opens).toBe(1);
     release();
     expect(await queued).toEqual({
-      state: "unavailable",
-      reason: "storage-unavailable",
-      storage: "unavailable",
       collector: "unchecked",
+      reason: "storage-unavailable",
+      state: "unavailable",
+      storage: "unavailable",
       writer: "unconfirmed",
     });
     expect(opens).toBe(2);
@@ -233,9 +233,9 @@ it.each(["asset", "control"])(
     const before = await readFile(f.control);
     publicationFailure.control = failed === "asset" ? f.asset : f.control;
     expect(await f.history.repairExisting(f.context)).toEqual({
+      hostWork: "may-have-run",
       kind: "unavailable",
       reason: "verification-failed",
-      hostWork: "may-have-run",
     });
     expect(await readFile(f.asset, "utf8")).toBe(
       failed === "asset" ? "old" : packagedCollectorAsset(f.dataDir),
@@ -254,31 +254,31 @@ it("does one bounded mutable pass and verifies without ingesting a second batch"
   f.history.dispose();
   const history = createHostHistory({
     agentDir: () => f.agent,
-    now: () => Date.UTC(2026, 9, 1),
     ingestRows: 1,
+    now: () => Date.UTC(2026, 9, 1),
   });
   const log = join(f.dataDir, "history/events-v1-2026-10-01.jsonl");
   const records = [1, 2, 3]
     .map(
       (id) =>
         JSON.stringify({
-          version: 1,
-          eventId: `00000000-0000-4000-8000-${String(id).padStart(12, "0")}`,
-          provenance: "observed",
-          occurredAt: "2026-10-01T00:00:00.000Z",
-          sessionId: "synthetic",
-          workspace: "/retained",
-          providerSessionKey: "synthetic.jsonl",
-          claimedThreadId: null,
-          provider: "openai-codex",
-          model: "gpt-5",
-          inputTokens: 2,
-          outputTokens: 3,
           cacheReadTokens: 1,
           cacheWriteTokens: 0,
-          reasoningTokens: 0,
-          totalTokens: 6,
           capturedCost: null,
+          claimedThreadId: null,
+          eventId: `00000000-0000-4000-8000-${String(id).padStart(12, "0")}`,
+          inputTokens: 2,
+          model: "gpt-5",
+          occurredAt: "2026-10-01T00:00:00.000Z",
+          outputTokens: 3,
+          provenance: "observed",
+          provider: "openai-codex",
+          providerSessionKey: "synthetic.jsonl",
+          reasoningTokens: 0,
+          sessionId: "synthetic",
+          totalTokens: 6,
+          version: 1,
+          workspace: "/retained",
         }) + "\n",
     )
     .join("");
@@ -288,11 +288,11 @@ it("does one bounded mutable pass and verifies without ingesting a second batch"
   expect(result).toMatchObject({
     kind: "repaired",
     readiness: {
-      writer: "observed",
       collection: {
         backlog: true,
-        workspaces: [{ workspace: "/retained", totalTokens: 6, events: 1 }],
+        workspaces: [{ events: 1, totalTokens: 6, workspace: "/retained" }],
       },
+      writer: "observed",
     },
   });
   expect(await readFile(log, "utf8")).toBe(records);
@@ -372,15 +372,15 @@ it("does not report success when read-back fails after both durable publications
     },
   });
   expect(await history.repairExisting(f.context)).toEqual({
+    hostWork: "may-have-run",
     kind: "unavailable",
     reason: "verification-failed",
-    hostWork: "may-have-run",
   });
   expect(await readFile(f.asset, "utf8")).toBe(packagedCollectorAsset(f.dataDir));
   const published = JSON.parse(await readFile(f.control, "utf8"));
   expect(published).toEqual({
-    protocol: 2,
     enabled: false,
+    protocol: 2,
     revision: expect.stringMatching(/^[a-f0-9-]{36}$/),
   });
   expect(published.revision).not.toBe(JSON.parse(before).revision);

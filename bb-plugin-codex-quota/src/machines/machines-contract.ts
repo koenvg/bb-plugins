@@ -18,18 +18,18 @@ export const machineSchema = z
 export type Machine = z.infer<typeof machineSchema>;
 export { accountObservationInput, accountObservationSchema } from "../quota/contract.js";
 export const accountsRequestSchema = z
-  .object({ refresh: z.boolean(), includeActivity: z.boolean() })
+  .object({ includeActivity: z.boolean(), refresh: z.boolean() })
   .strict();
 const accountSchema = z.strictObject({
+  activity: activityViewSchema,
+  identity: z.enum(["verified", "unknown"]),
   key: z.string().min(1).max(256),
   machines: z.array(z.string().min(1).max(128)).max(MAX_MACHINES),
-  identity: z.enum(["verified", "unknown"]),
   quota: quotaViewSchema,
-  activity: activityViewSchema,
 });
 export const legacyAccountsSchema = z.strictObject({
-  machines: z.array(machineSchema).max(MAX_MACHINES),
   accounts: z.array(accountSchema).max(MAX_MACHINES),
+  machines: z.array(machineSchema).max(MAX_MACHINES),
   truncated: z.boolean(),
 });
 export const accountsSchema = legacyAccountsSchema.extend({
@@ -38,27 +38,27 @@ export const accountsSchema = legacyAccountsSchema.extend({
 export type MachineAccounts = z.infer<typeof accountsSchema>;
 export const reportsRequestSchema = z
   .object({
-    query: calendarQuerySchema,
     prepare: z.boolean(),
+    query: calendarQuerySchema,
     refresh: z.boolean(),
   })
   .strict();
 export const reportsSchema = z
   .object({
+    cache: z.enum(["saved", "unavailable"]),
     machines: z
       .array(
         z
           .object({
-            machine: machineSchema,
-            report: calendarReportSchema,
             cached: z.boolean(),
+            machine: machineSchema,
             preparation: preparationSchema,
+            report: calendarReportSchema,
           })
           .strict(),
       )
       .max(MAX_MACHINES),
     truncated: z.boolean(),
-    cache: z.enum(["saved", "unavailable"]),
   })
   .strict();
 export type MachineReports = z.infer<typeof reportsSchema>;

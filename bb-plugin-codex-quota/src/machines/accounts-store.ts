@@ -16,7 +16,7 @@ interface State {
 }
 /** One app-window owner for account refresh; footer and icon subscribers are passive. */
 export class MachineAccountsStore {
-  private state: State = { data: null, loading: false, failed: false, now: Date.now(), owners: 0 };
+  private state: State = { data: null, failed: false, loading: false, now: Date.now(), owners: 0 };
   private listeners = new Set<() => void>();
   private api: AccountsApi | null = null;
   private apis = new Set<{ api: AccountsApi }>();
@@ -67,7 +67,7 @@ export class MachineAccountsStore {
         clearInterval(this.clock);
         this.api = null;
         this.inFlight = null;
-        this.set({ loading: false, data: null, failed: false });
+        this.set({ data: null, failed: false, loading: false });
       }
     };
   }
@@ -88,7 +88,7 @@ export class MachineAccountsStore {
     this.set({ loading: true, now: Date.now() });
     const valid = () => generation === this.generation && this.state.owners > 0;
     const run = Promise.resolve()
-      .then(() => (valid() ? api({ refresh: force, includeActivity }) : null))
+      .then(() => (valid() ? api({ includeActivity, refresh: force }) : null))
       .then((raw) => {
         if (!valid()) {
           return;
@@ -112,21 +112,21 @@ export class MachineAccountsStore {
         }
         const data = this.state.data;
         this.set({
-          failed: true,
           data: data
             ? {
                 ...data,
                 accounts: data.accounts.map((account) => ({
                   ...account,
-                  quota: account.quota.snapshot
-                    ? { ...account.quota, state: "stale", reason: "network" }
-                    : account.quota,
                   activity: account.activity.snapshot
-                    ? { ...account.activity, state: "stale", reason: "network" }
+                    ? { ...account.activity, reason: "network", state: "stale" }
                     : account.activity,
+                  quota: account.quota.snapshot
+                    ? { ...account.quota, reason: "network", state: "stale" }
+                    : account.quota,
                 })),
               }
             : null,
+          failed: true,
         });
       })
       .finally(() => {
@@ -159,26 +159,26 @@ export const footerAllowance = function footerAllowance(
   now: number,
   active = true,
 ) {
-  const empty: QuotaStatus = { state: "unavailable", reason: "unavailable", snapshot: null };
+  const empty: QuotaStatus = { reason: "unavailable", snapshot: null, state: "unavailable" };
   if (!active || !data) {
-    return { view: empty, known: false, label: "—" };
+    return { known: false, label: "—", view: empty };
   }
   const views = data.accounts.map((account) => visibleView(account.quota, now));
   const candidates = views.flatMap((view) => {
     const remaining = view.snapshot?.bindingRemainingPercent;
     return (view.state === "fresh" || view.state === "stale") && remaining != null
-      ? [{ view, remaining }]
+      ? [{ remaining, view }]
       : [];
   });
   const fresh = candidates.filter(({ view }) => view.state === "fresh");
   const lowest = candidates.sort((a, b) => a.remaining - b.remaining)[0];
   if (!lowest) {
-    return { view: empty, known: false, label: "—" };
+    return { known: false, label: "—", view: empty };
   }
   const known =
     data.truncated ||
     data.machines.some((machine) => machine.status !== "connected") ||
     fresh.length !== views.length ||
     data.accounts.some((account) => account.identity === "unknown");
-  return { view: lowest.view, known, label: `${lowest.remaining}%` };
+  return { known, label: `${lowest.remaining}%`, view: lowest.view };
 };

@@ -14,16 +14,16 @@ const pollingAccount = function pollingAccount(rpcMs = 12_000, cachedRpcMs = rpc
   const store = new MachineAccountsStore();
   const controller = new AbortController();
   const upstream = {
-    status: "ok" as QuotaRead["status"],
     identity: "account-a" as string | null,
     observationAge: 0,
     rpcFailed: false,
+    status: "ok" as QuotaRead["status"],
   };
   const load = vi.fn(async (): Promise<QuotaRead> => {
     await wait(8000);
     return upstream.status === "ok"
-      ? { status: "ok", snapshot: quotaFixture(Date.now() - upstream.observationAge).snapshot }
-      : { status: upstream.status, snapshot: null };
+      ? { snapshot: quotaFixture(Date.now() - upstream.observationAge).snapshot, status: "ok" }
+      : { snapshot: null, status: upstream.status };
   });
   const recheck = vi.fn(async () => {
     await wait(1000);
@@ -51,26 +51,26 @@ const pollingAccount = function pollingAccount(rpcMs = 12_000, cachedRpcMs = rpc
     }
     samples.push({
       at: now - start,
-      state: visibleView(data.accounts[0].quota, now).state,
       label: footerAllowance(data, now).label,
       observedAt: data.accounts[0].quota.snapshot?.observedAt ?? null,
+      state: visibleView(data.accounts[0].quota, now).state,
     });
   });
   const stop = store.start(api);
   return {
-    cache,
-    store,
-    controller,
-    upstream,
-    load,
-    recheck,
     api,
-    requests,
-    samples,
+    cache,
+    controller,
     dispose() {
       unsubscribe();
       stop();
     },
+    load,
+    recheck,
+    requests,
+    samples,
+    store,
+    upstream,
   };
 };
 
@@ -88,17 +88,17 @@ afterEach(() => {
 const displayed = function displayed() {
   const { data, now } = requireFixtureValue(account).store.getSnapshot();
   return {
-    quota: visibleView(requireFixtureValue(data).accounts[0].quota, now),
     footer: footerAllowance(data, now),
+    quota: visibleView(requireFixtureValue(data).accounts[0].quota, now),
   };
 };
 
 describe("account polling through the host quota cache", () => {
   it.each([
-    { rpcMs: 0, cachedRpcMs: 0 },
-    { rpcMs: 12_000, cachedRpcMs: 12_000 },
-    { rpcMs: 24_000, cachedRpcMs: 24_000 },
-    { rpcMs: 24_000, cachedRpcMs: 33_000 },
+    { cachedRpcMs: 0, rpcMs: 0 },
+    { cachedRpcMs: 12_000, rpcMs: 12_000 },
+    { cachedRpcMs: 24_000, rpcMs: 24_000 },
+    { cachedRpcMs: 33_000, rpcMs: 24_000 },
   ])(
     "keeps the footer current across delayed healthy renewals with $rpcMs/$cachedRpcMs ms RPC overhead",
     async ({ rpcMs, cachedRpcMs }) => {
@@ -113,7 +113,7 @@ describe("account polling through the host quota cache", () => {
       expect(account.load.mock.calls.length).toBeGreaterThan(3);
       expect(account.api.mock.calls.length).toBeGreaterThan(account.load.mock.calls.length);
       expect(account.api.mock.calls.every(([input]) => !input.refresh)).toBe(true);
-      expect(displayed().footer).toMatchObject({ label: "63%", known: false });
+      expect(displayed().footer).toMatchObject({ known: false, label: "63%" });
     },
   );
 
@@ -124,8 +124,8 @@ describe("account polling through the host quota cache", () => {
     account.upstream.status = "network";
     await vi.advanceTimersByTimeAsync(229_000);
 
-    expect(displayed().quota).toEqual({ state: "stale", reason: "network", snapshot: original });
-    expect(displayed().footer).toMatchObject({ label: "63%", known: true });
+    expect(displayed().quota).toEqual({ reason: "network", snapshot: original, state: "stale" });
+    expect(displayed().footer).toMatchObject({ known: true, label: "63%" });
     expect(Date.now() - Date.parse(requireFixtureValue(original).observedAt)).toBeLessThan(300_000);
     await vi.advanceTimersByTimeAsync(950_000);
     expect(
@@ -143,9 +143,9 @@ describe("account polling through the host quota cache", () => {
     await vi.advanceTimersByTimeAsync(229_000);
 
     expect(displayed().quota).toEqual({
-      state: "unavailable",
       reason: "identity-unavailable",
       snapshot: null,
+      state: "unavailable",
     });
     expect(displayed().footer.label).toBe("—");
     expect(account.cache.peek("account-a").snapshot).toBeNull();
@@ -166,7 +166,7 @@ describe("account polling through the host quota cache", () => {
     }
     await vi.advanceTimersByTimeAsync(21_000);
 
-    expect(displayed().quota).toMatchObject({ state: "unavailable", snapshot: null });
+    expect(displayed().quota).toMatchObject({ snapshot: null, state: "unavailable" });
     expect(displayed().footer.label).toBe("—");
     expect(account.cache.peek("account-a").snapshot).toBeNull();
   });
@@ -177,27 +177,27 @@ describe("account polling through the host quota cache", () => {
     const original = displayed().quota.snapshot;
     account.upstream.rpcFailed = true;
     await vi.advanceTimersByTimeAsync(72_000);
-    expect(displayed().quota).toEqual({ state: "stale", reason: "network", snapshot: original });
-    expect(displayed().footer).toMatchObject({ label: "63%", known: true });
+    expect(displayed().quota).toEqual({ reason: "network", snapshot: original, state: "stale" });
+    expect(displayed().footer).toMatchObject({ known: true, label: "63%" });
     vi.setSystemTime(start + 86_408_000);
     await vi.advanceTimersByTimeAsync(1000);
-    expect(displayed().quota).toEqual({ state: "unavailable", reason: "expired", snapshot: null });
+    expect(displayed().quota).toEqual({ reason: "expired", snapshot: null, state: "unavailable" });
     expect(displayed().footer.label).toBe("—");
     expect(account.load).toHaveBeenCalledTimes(1);
   });
 
   it.each([
-    { age: 300_000, state: "stale", reason: "aged", label: "63%", known: true },
-    { age: 86_400_000, state: "unavailable", reason: "expired", label: "—", known: false },
-    { age: -60_000, state: "unavailable", reason: "expired", label: "—", known: false },
+    { age: 300_000, known: true, label: "63%", reason: "aged", state: "stale" },
+    { age: 86_400_000, known: false, label: "—", reason: "expired", state: "unavailable" },
+    { age: -60_000, known: false, label: "—", reason: "expired", state: "unavailable" },
   ])(
     "never presents a non-current upstream observation as current ($age ms)",
     async ({ age, state, reason, label, known }) => {
       account = pollingAccount();
       account.upstream.observationAge = age;
       await vi.advanceTimersByTimeAsync(21_000);
-      expect(displayed().quota).toMatchObject({ state, reason });
-      expect(displayed().footer).toMatchObject({ label, known });
+      expect(displayed().quota).toMatchObject({ reason, state });
+      expect(displayed().footer).toMatchObject({ known, label });
       await vi.advanceTimersByTimeAsync(600_000);
       expect(
         account.samples.filter((sample) => sample.label !== label || sample.state === "fresh"),

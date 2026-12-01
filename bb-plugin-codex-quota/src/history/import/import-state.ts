@@ -88,23 +88,24 @@ export const importStatus = function importStatus(
         .get(g.id) as { candidates: number; finished: number | null })
     : null;
   return {
-    reason: reason === "ok" && !configuration ? "not-configured" : reason,
     configuration,
     generation:
       g && counts
         ? {
-            id: g.id,
-            state: g.state,
-            startAt: g.start_at,
-            endAt: g.end_at,
-            workspaces: (JSON.parse(g.frozen) as Frozen).workspaces.map((w) => w.recorded),
-            sourceRoots: (JSON.parse(g.frozen) as Frozen).roots.map((r) => r.resolved),
-            candidates: counts.candidates,
-            finished: counts.finished ?? 0,
             bytes: g.bytes,
+            candidates: counts.candidates,
+            coverage: "partial",
+            diagnostics: JSON.parse(g.diagnostics),
+            endAt: g.end_at,
+            finished: counts.finished ?? 0,
+            id: g.id,
+            omissions: g.omissions,
             records: g.records,
             replayed: g.replayed,
-            omissions: g.omissions,
+            sourceRoots: (JSON.parse(g.frozen) as Frozen).roots.map((r) => r.resolved),
+            startAt: g.start_at,
+            state: g.state,
+            workspaces: (JSON.parse(g.frozen) as Frozen).workspaces.map((w) => w.recorded),
             ...((JSON.parse(g.frozen) as Frozen).includeUncertain
               ? {
                   includeUncertain: true,
@@ -115,10 +116,9 @@ export const importStatus = function importStatus(
                   ).n,
                 }
               : {}),
-            coverage: "partial",
-            diagnostics: JSON.parse(g.diagnostics),
           }
         : null,
+    reason: reason === "ok" && !configuration ? "not-configured" : reason,
   };
 };
 export const diagnostic = function diagnostic(

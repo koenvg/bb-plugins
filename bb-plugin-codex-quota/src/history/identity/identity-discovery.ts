@@ -40,17 +40,17 @@ interface State {
   retained?: boolean;
 }
 const initial = (generation: number, evidenceAll = true): State => ({
-  generation,
-  evidenceAll,
-  retained: !evidenceAll,
-  phase: "environments",
-  offset: 0,
-  returnPhase: "active",
-  threadOffset: 0,
-  threadId: null,
   afterSeq: 0,
-  finishedAt: 0,
   catalog: emptyCatalogCursor(),
+  evidenceAll,
+  finishedAt: 0,
+  generation,
+  offset: 0,
+  phase: "environments",
+  retained: !evidenceAll,
+  returnPhase: "active",
+  threadId: null,
+  threadOffset: 0,
 });
 const PAGE = 50;
 const save = (database: HistoryDatabase, state: State) =>
@@ -138,15 +138,15 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
                 .get(state.generation, thread.environmentId) as { host_id: string } | undefined)
             : undefined;
           const row = identityRowSchema.safeParse({
-            threadId: thread.id,
             providerIdentity: null,
-            title: (thread.title ?? thread.titleFallback)?.slice(0, 256) || null,
             state:
               thread.deletedAt !== null
                 ? "deleted"
                 : thread.archivedAt !== null
                   ? "archived"
                   : "available",
+            threadId: thread.id,
+            title: (thread.title ?? thread.titleFallback)?.slice(0, 256) || null,
           });
           if (!row.success) {
             throw new Error("Identity metadata unavailable");
@@ -253,12 +253,12 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
       let page: Awaited<ReturnType<Sdk["threads"]["events"]["list"]>>;
       try {
         page = await sdk.threads.events.list({
-          threadId: next.thread_id,
-          types: ["thread/identity"],
-          order: "asc",
           afterSeq: String(state.afterSeq),
           limit: String(PAGE),
+          order: "asc",
           signal,
+          threadId: next.thread_id,
+          types: ["thread/identity"],
         });
       } catch (error) {
         signal.throwIfAborted();
@@ -331,10 +331,10 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
           }
           seq = event.seq;
           const row = identityRowSchema.safeParse({
-            threadId: next.thread_id,
             providerIdentity: event.data.providerThreadId,
-            title: next.host_id ? next.title : null,
             state: next.state,
+            threadId: next.thread_id,
+            title: next.host_id ? next.title : null,
           });
           if (!row.success) {
             throw new Error("Identity evidence unavailable");
@@ -511,7 +511,7 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
     }
     signal.throwIfAborted();
     if (state.phase !== "complete") {
-      const batch = { hostId, generation: state.generation, offset: 0, total: null, rows: [] };
+      const batch = { generation: state.generation, hostId, offset: 0, rows: [], total: null };
       const pendingThread = database
         .prepare(
           "SELECT thread_id FROM discovery_threads WHERE generation=? AND scanned=0 ORDER BY thread_id LIMIT 1",
@@ -544,7 +544,7 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
       database
         .prepare("INSERT INTO discovery_receipts VALUES (?,?,0,0,?)")
         .run(generation, hostId, catalog.total);
-      receipt = { offset: 0, last_id: 0, total: catalog.total };
+      receipt = { last_id: 0, offset: 0, total: catalog.total };
     }
     const rows = database
       .prepare(
@@ -556,10 +556,9 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
       ownership_resolved: number;
     })[];
     const batch = {
-      hostId,
       generation,
+      hostId,
       offset: receipt.offset,
-      total: receipt.total,
       rows: rows.map(({ id: _id, host_id, ownership_resolved, ...row }) => ({
         ...row,
         ...(row.providerIdentity?.startsWith("codex-native:")
@@ -567,6 +566,7 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
           : {}),
         ...(!host_id ? { ownershipUnknown: !ownership_resolved } : {}),
       })),
+      total: receipt.total,
     };
     deliveryIds.set(batch, rows.at(-1)?.id ?? receipt.last_id);
     progress.set(
@@ -578,14 +578,6 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
     return batch;
   };
   return {
-    next(hostId: string, signal: AbortSignal, refresh = true) {
-      const result = queue.then(() => next(hostId, signal, refresh));
-      queue = result.catch(() => null);
-      return result;
-    },
-    progress(batch: IdentityBatch) {
-      return progress.get(batch) ?? "";
-    },
     delivered(batch: IdentityBatch) {
       const lastId = deliveryIds.get(batch);
       if (batch.total === null || lastId === undefined) {
@@ -596,6 +588,14 @@ export const createIdentityDiscovery = function createIdentityDiscovery(
           "UPDATE discovery_receipts SET offset=max(offset,?),last_id=max(last_id,?) WHERE generation=? AND host_id=?",
         )
         .run(batch.offset + batch.rows.length, lastId, batch.generation, batch.hostId);
+    },
+    next(hostId: string, signal: AbortSignal, refresh = true) {
+      const result = queue.then(() => next(hostId, signal, refresh));
+      queue = result.catch(() => null);
+      return result;
+    },
+    progress(batch: IdentityBatch) {
+      return progress.get(batch) ?? "";
     },
     resetDelivery(batch: IdentityBatch) {
       if (batch.total === null || !deliveryIds.has(batch)) {

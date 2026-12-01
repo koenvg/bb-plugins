@@ -24,13 +24,13 @@ const fixtures: { root: string; db: HistoryDatabase }[] = [];
 afterEach(async () => {
   for (const f of fixtures.splice(0)) {
     f.db.close();
-    await rm(f.root, { recursive: true, force: true });
+    await rm(f.root, { force: true, recursive: true });
   }
 });
 const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp23-maintenance-"));
   const db = requireFixtureValue(await openHistoryDatabase(join(root, "usage.sqlite")));
-  const f = { root, db };
+  const f = { db, root };
   fixtures.push(f);
   initializeHistory(db, "2026-08-10T00:00:00.000Z");
   return f;
@@ -39,23 +39,23 @@ const now = Date.parse("2026-10-01T12:00:00.000Z");
 const signal = new AbortController().signal;
 const event = function event(n: number, at = "2026-08-10T00:00:00.000Z") {
   return {
-    version: 1,
-    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
-    provenance: "observed",
-    occurredAt: at,
-    sessionId: "session",
-    workspace: "/original",
-    providerSessionKey: null,
-    claimedThreadId: null,
-    provider: "openai-codex",
-    model: "gpt-5",
-    inputTokens: 2,
-    outputTokens: 3,
     cacheReadTokens: 0,
     cacheWriteTokens: 0,
-    reasoningTokens: 1,
-    totalTokens: 5,
     capturedCost: 0.123,
+    claimedThreadId: null,
+    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+    inputTokens: 2,
+    model: "gpt-5",
+    occurredAt: at,
+    outputTokens: 3,
+    provenance: "observed",
+    provider: "openai-codex",
+    providerSessionKey: null,
+    reasoningTokens: 1,
+    sessionId: "session",
+    totalTokens: 5,
+    version: 1,
+    workspace: "/original",
   };
 };
 it("backfills supported v1 in durable bounded transactions before pruning; original prices and ranked totals persist", async () => {
@@ -83,22 +83,22 @@ it("backfills supported v1 in durable bounded transactions before pruning; origi
   expect(f.db.prepare("SELECT count(*) AS n FROM usage_events").get()).toMatchObject({ n: 0 });
   expect(f.db.prepare("SELECT count(*) AS n FROM usage_compact").get()).toMatchObject({ n: 5 });
   const report = readCalendarTotals(f.db, {
-    workspace: "/original",
-    start: "2026-08-10T00:00:00.000Z",
     end: "2026-08-11T00:00:00.000Z",
+    start: "2026-08-10T00:00:00.000Z",
     timezone: "UTC",
+    workspace: "/original",
   });
-  expect(report.days[0]).toMatchObject({ totalTokens: 25, pricedEvents: 5 });
+  expect(report.days[0]).toMatchObject({ pricedEvents: 5, totalTokens: 25 });
   expect(report.days[0].capturedCost).toBeCloseTo(0.615);
 });
 it("does not prune a daily source until bounded ingestion reaches its stable complete boundary, preserves compact tokens and reports legacy limits", async () => {
   const f = await fixture();
   const path = join(f.root, "events-v1-2026-08-10.jsonl");
   await writeFile(path, [1, 2, 3].map((n) => JSON.stringify(event(n)) + "\n").join(""));
-  await reconcileCollector(f.db, f.root, { signal, now, rows: 2 });
+  await reconcileCollector(f.db, f.root, { now, rows: 2, signal });
   expect(await pruneCollectorLogs(f.db, f.root, now, signal)).toMatchObject({ pending: true });
   expect(await readFile(path, "utf8")).toContain("000000000003");
-  await reconcileCollector(f.db, f.root, { signal, now, rows: 2 });
+  await reconcileCollector(f.db, f.root, { now, rows: 2, signal });
   await pruneCollectorLogs(f.db, f.root, now, signal);
   await expect(readFile(path)).rejects.toThrow();
   maintainHistory(f.db, now);
@@ -124,10 +124,10 @@ it("late conflicting replay after detail expiry excludes totals without replacin
         requireFixtureValue(
           parseCompact(
             JSON.stringify({
-              version: 1,
+              entryId: "original-entry",
               eventId: event(n).eventId,
               sessionId: "session",
-              entryId: "original-entry",
+              version: 1,
             }),
             true,
           ),
@@ -138,14 +138,14 @@ it("late conflicting replay after detail expiry excludes totals without replacin
   maintainHistory(f.db, now);
   put(2, 0.456);
   expect(collectionView(f.db, true, false)).toMatchObject({
-    workspaces: [],
     conflictingEntries: 1,
+    workspaces: [],
   });
   expect(
     f.db
       .prepare("SELECT captured_cost,accepted FROM usage_compact WHERE event_id=?")
       .get(event(1).eventId),
-  ).toMatchObject({ captured_cost: 0.123, accepted: 0 });
+  ).toMatchObject({ accepted: 0, captured_cost: 0.123 });
   expect(f.db.prepare("SELECT event_id FROM usage_entry_owners").get()).toMatchObject({
     event_id: event(1).eventId,
   });
@@ -162,12 +162,12 @@ it("regroups repeated DST instants and indexes executed compact aggregate and mo
   }
   const capture = recordHistoryExecutions(f.db);
   const view = readCalendarTotals(capture.db, {
-    workspace: "/original",
-    start: "2026-11-01T00:00:00.000Z",
     end: "2026-11-02T12:00:00.000Z",
+    start: "2026-11-01T00:00:00.000Z",
     timezone: "America/Los_Angeles",
+    workspace: "/original",
   });
-  expect(view.days).toMatchObject([{ date: "2026-11-01", totalTokens: 10, events: 2 }]);
+  expect(view.days).toMatchObject([{ date: "2026-11-01", events: 2, totalTokens: 10 }]);
   expect(view.days[0]).toMatchObject({ capturedCost: 0.246, pricedEvents: 2 });
   const compactReads = capture.executed.filter((execution) =>
     /\bFROM usage_compact\b/i.test(execution.sql),

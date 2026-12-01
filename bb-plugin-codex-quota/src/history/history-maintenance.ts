@@ -123,10 +123,10 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
       }
       if (action && action !== "install" && storage === "unconfigured") {
         return {
-          state: "not-configured",
-          reason: "not-configured",
-          storage,
           collector: "missing",
+          reason: "not-configured",
+          state: "not-configured",
+          storage,
           writer: "unconfirmed",
         };
       }
@@ -186,15 +186,15 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
             ? "not-configured"
             : "ok";
       const view: HistoryReadiness = {
+        collector,
+        reason,
         state:
           reason === "ok"
             ? "available"
             : reason === "not-configured"
               ? "not-configured"
               : "unavailable",
-        reason,
         storage,
-        collector,
         writer: "unconfirmed",
       };
       if (storage === "compatible") {
@@ -213,18 +213,18 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
             const legacyAction =
               action === "prepare-legacy" || action === "retire-legacy" ? action : undefined;
             const legacy = backfilling
-              ? { status: undefined, failed: !!legacyAction }
+              ? { failed: !!legacyAction, status: undefined }
               : await maintainLegacy(
                   db,
                   directory,
                   now,
                   {
-                    signal,
-                    rows: deps.retirementRows ?? deps.ingestRows,
                     checkpoint: deps.retirementCheckpoint,
                     recoveryFloor: db.prepare("SELECT id FROM history_recovery WHERE id=1").get()
                       ? maintenance.detail
                       : undefined,
+                    rows: deps.retirementRows ?? deps.ingestRows,
+                    signal,
                   },
                   legacyAction,
                   confirmation,
@@ -233,14 +233,14 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
               backfilling ||
               (!legacy.failed &&
                 (await reconcileCollector(db, directory, {
-                  signal,
-                  bytes: deps.ingestBytes,
-                  rows: deps.ingestRows,
                   bodyRead: deps.bodyRead,
+                  bytes: deps.ingestBytes,
                   now,
                   recoveryFloor: db.prepare("SELECT id FROM history_recovery WHERE id=1").get()
                     ? maintenance.detail
                     : undefined,
+                  rows: deps.ingestRows,
+                  signal,
                 })));
             if (legacy.failed) {
               view.state = "unavailable";
@@ -249,7 +249,7 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
             signal.throwIfAborted();
             const logs =
               backfilling || legacy.failed
-                ? { pending: true, legacyLogsPending: !!legacy.status }
+                ? { legacyLogsPending: !!legacy.status, pending: true }
                 : await pruneCollectorLogs(db, directory, now, signal);
             await saveBoundary(db, directory, now, signal);
             const latestEnabled = await readControl(directory);
@@ -269,6 +269,15 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
               .prepare("SELECT started AS start,ended AS end FROM history_recovery LIMIT 1")
               .all() as { start: string; end: string }[];
             view.health = {
+              compactFrom: maintenance.compact,
+              detailFrom: maintenance.detail,
+              legacyLogsPending: logs.legacyLogsPending,
+              legacyRetirement: legacy.status,
+              pending:
+                maintenance.pending ||
+                logs.pending ||
+                (!!legacy.status && legacy.status.phase !== "complete"),
+              recoveryGaps: gaps,
               state: gaps.length
                 ? "recovered"
                 : maintenance.pending ||
@@ -278,15 +287,6 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
                     (!!legacy.status && legacy.status.phase !== "complete")
                   ? "maintenance"
                   : "healthy",
-              detailFrom: maintenance.detail,
-              compactFrom: maintenance.compact,
-              pending:
-                maintenance.pending ||
-                logs.pending ||
-                (!!legacy.status && legacy.status.phase !== "complete"),
-              recoveryGaps: gaps,
-              legacyLogsPending: logs.legacyLogsPending,
-              legacyRetirement: legacy.status,
             };
           } else if (
             db
@@ -296,12 +296,12 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
             initializeIdentityStorage(db);
             const maintenance = maintainHistory(db, now, deps.maintenanceRows);
             view.health = {
-              state: maintenance.pending ? "maintenance" : "healthy",
-              detailFrom: maintenance.detail,
               compactFrom: maintenance.compact,
+              detailFrom: maintenance.detail,
+              legacyLogsPending: false,
               pending: maintenance.pending,
               recoveryGaps: [],
-              legacyLogsPending: false,
+              state: maintenance.pending ? "maintenance" : "healthy",
             };
             if (identities) {
               acceptIdentityBatch(db, identities);
@@ -350,7 +350,7 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
     const readiness = parsed.success ? parsed.data : historyUnavailable("unsupported");
     const refuse = (
       reason: Extract<RepairResult, { kind: "refused" }>["reason"],
-    ): RepairResult => ({ kind: "refused", reason, readiness });
+    ): RepairResult => ({ kind: "refused", readiness, reason });
     if (!parsed.success) {
       return refuse("collection-invalid");
     }
@@ -381,8 +381,8 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
     if (asset === "compatible") {
       const result = repairResultSchema.safeParse({
         kind: "unchanged",
-        reason: "collector-compatible",
         readiness,
+        reason: "collector-compatible",
       });
       return result.success ? result.data : refuse("readiness-ineligible");
     }
@@ -457,13 +457,13 @@ export const createHistoryMaintenance = function createHistoryMaintenance(
           preserved,
           readiness: {
             ...readiness,
-            state: "available",
-            reason: "ok",
-            collector: "compatible-v1",
             collection: {
               ...collection,
               attribution: readiness.collection.attribution,
             },
+            collector: "compatible-v1",
+            reason: "ok",
+            state: "available",
           },
         });
         signal.throwIfAborted();

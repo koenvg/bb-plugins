@@ -32,17 +32,14 @@ export const createImportHandler = function createImportHandler(deps: Dependenci
     }
     const controller = new AbortController();
     if (command.action === "start" || command.action === "resume") {
-      work.set(controller, { hostId, generation });
+      work.set(controller, { generation, hostId });
     }
     try {
       return await deps.session.request(input, {
-        schema: importViewSchema,
-        unavailable: importUnavailable,
-        signal: controller.signal,
         call: async (signal) => {
           if (command.action === "start" || command.action === "resume") {
             const prepared = historyReadinessSchema.safeParse(
-              await deps.prepare({ hostId, generation }),
+              await deps.prepare({ generation, hostId }),
             );
             signal.throwIfAborted();
             const attribution = prepared.success
@@ -55,7 +52,7 @@ export const createImportHandler = function createImportHandler(deps: Dependenci
           const knownWorkspaces: string[] = [];
           if (command.action === "configure" || command.action === "start") {
             for (let offset = 0; offset < 200; offset += 50) {
-              const page = await deps.sdk.environments.list({ offset, limit: 50, signal });
+              const page = await deps.sdk.environments.list({ limit: 50, offset, signal });
               signal.throwIfAborted();
               for (const env of page) {
                 if (env.hostId === hostId && env.path && knownWorkspaces.length < 50) {
@@ -68,8 +65,11 @@ export const createImportHandler = function createImportHandler(deps: Dependenci
             }
           }
           signal.throwIfAborted();
-          return deps.call(hostId, signal, { hostId, command, knownWorkspaces });
+          return deps.call(hostId, signal, { command, hostId, knownWorkspaces });
         },
+        schema: importViewSchema,
+        signal: controller.signal,
+        unavailable: importUnavailable,
       });
     } finally {
       work.delete(controller);

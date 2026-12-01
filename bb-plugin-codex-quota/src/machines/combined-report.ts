@@ -14,23 +14,23 @@ type Day = CalendarSnapshot["days"][number];
 const sum = (values: number[]) =>
   checkedCount(values.reduce((total, value) => checkedCount(total + value), 0));
 const emptyMoney: CalendarMoney = {
-  state: "unavailable",
   capturedCost: null,
-  pricedRecords: 0,
-  records: 0,
   pricedEntities: 0,
+  pricedRecords: 0,
   reason: "missing-prices",
+  records: 0,
+  state: "unavailable",
 };
 const uncovered: Day["coverage"] = {
-  state: "uncovered",
-  zero: false,
-  writerActive: false,
-  pauses: 0,
-  omissions: 0,
-  uncertain: false,
   backlog: false,
+  omissions: 0,
+  pauses: 0,
   recoveryGap: false,
+  state: "uncovered",
   truncated: false,
+  uncertain: false,
+  writerActive: false,
+  zero: false,
 };
 const money = function money(values: CalendarMoney[]): CalendarMoney {
   const records = sum(values.map((value) => value.records));
@@ -40,17 +40,17 @@ const money = function money(values: CalendarMoney[]): CalendarMoney {
       ? null
       : safeCapturedSum(values.reduce((total, value) => total + (value.capturedCost ?? 0), 0));
   return {
-    records,
-    pricedRecords,
-    pricedEntities: sum(values.map((value) => value.pricedEntities)),
     capturedCost: cost,
-    state: cost === null ? "unavailable" : pricedRecords === records ? "available" : "partial",
+    pricedEntities: sum(values.map((value) => value.pricedEntities)),
+    pricedRecords,
     reason:
       pricedRecords && cost === null
         ? "unsafe-sum"
         : pricedRecords < records || !records
           ? "missing-prices"
           : "ok",
+    records,
+    state: cost === null ? "unavailable" : pricedRecords === records ? "available" : "partial",
   };
 };
 const coverage = function coverage(
@@ -59,20 +59,20 @@ const coverage = function coverage(
 ): Day["coverage"] {
   const zero = !incomplete && values.length > 0 && values.every((value) => value.zero);
   return {
+    backlog: incomplete || values.some((value) => value.backlog),
+    omissions: sum(values.map((value) => value.omissions)),
+    pauses: sum(values.map((value) => value.pauses)),
+    recoveryGap: values.some((value) => value.recoveryGap),
     state: zero
       ? "observed-inactivity"
       : incomplete ||
           values.some((value) => ["incomplete", "uncovered", "unavailable"].includes(value.state))
         ? "incomplete"
         : "observed",
-    zero,
-    writerActive: !incomplete && values.every((value) => value.writerActive),
-    pauses: sum(values.map((value) => value.pauses)),
-    omissions: sum(values.map((value) => value.omissions)),
-    uncertain: values.some((value) => value.uncertain),
-    backlog: incomplete || values.some((value) => value.backlog),
-    recoveryGap: values.some((value) => value.recoveryGap),
     truncated: values.some((value) => value.truncated),
+    uncertain: values.some((value) => value.uncertain),
+    writerActive: !incomplete && values.every((value) => value.writerActive),
+    zero,
   };
 };
 export interface CombinedReport {
@@ -129,20 +129,29 @@ export const combineReports = function combineReports(
     const values = available.map(
       (row) =>
         row.report.days.find((day) => day.date === date) ?? {
-          date,
-          totalTokens: 0,
           activeEntities: 0,
+          classes: { state: "unavailable" as const },
+          coverage: uncovered,
+          date,
           excludedTokens: 0,
           money: emptyMoney,
-          coverage: uncovered,
-          classes: { state: "unavailable" as const },
+          totalTokens: 0,
         },
     );
     const classes =
       values.some((value) => value.classes.state === "available") &&
       values.every((value) => value.classes.state === "available" || value.totalTokens === 0)
         ? {
-            state: "available" as const,
+            cacheRead: sum(
+              values.map((value) =>
+                value.classes.state === "available" ? value.classes.cacheRead : 0,
+              ),
+            ),
+            cacheWrite: sum(
+              values.map((value) =>
+                value.classes.state === "available" ? value.classes.cacheWrite : 0,
+              ),
+            ),
             input: sum(
               values.map((value) =>
                 value.classes.state === "available" ? value.classes.input : 0,
@@ -158,45 +167,36 @@ export const combineReports = function combineReports(
                 value.classes.state === "available" ? value.classes.reasoning : 0,
               ),
             ),
-            cacheRead: sum(
-              values.map((value) =>
-                value.classes.state === "available" ? value.classes.cacheRead : 0,
-              ),
-            ),
-            cacheWrite: sum(
-              values.map((value) =>
-                value.classes.state === "available" ? value.classes.cacheWrite : 0,
-              ),
-            ),
+            state: "available" as const,
           }
         : { state: "unavailable" as const };
     return {
-      date,
-      totalTokens: sum(values.map((value) => value.totalTokens)),
-      models: mergeDayModels(values),
-      modelCosts: mergeModelCosts(values),
       activeEntities: sum(values.map((value) => value.activeEntities)),
-      excludedTokens: sum(values.map((value) => value.excludedTokens)),
       classes,
+      coverage: coverage(
+        values.map((value) => value.coverage),
+        incomplete,
+      ),
+      date,
+      excludedTokens: sum(values.map((value) => value.excludedTokens)),
+      modelCosts: mergeModelCosts(values),
+      models: mergeDayModels(values),
       money: money(values.map((value) => value.money)),
+      totalTokens: sum(values.map((value) => value.totalTokens)),
       ...(query.includeUncertain
         ? {
             uncertain: {
+              records: sum(
+                values.map((value) => ("uncertain" in value ? (value.uncertain?.records ?? 0) : 0)),
+              ),
               totalTokens: sum(
                 values.map((value) =>
                   "uncertain" in value ? (value.uncertain?.totalTokens ?? 0) : 0,
                 ),
               ),
-              records: sum(
-                values.map((value) => ("uncertain" in value ? (value.uncertain?.records ?? 0) : 0)),
-              ),
             },
           }
         : {}),
-      coverage: coverage(
-        values.map((value) => value.coverage),
-        incomplete,
-      ),
     };
   });
   for (const day of days) {
@@ -205,19 +205,19 @@ export const combineReports = function combineReports(
   sum(days.flatMap((day) => [day.totalTokens, day.uncertain?.totalTokens ?? 0]));
   const totalMoney = money(days.map((day) => day.money));
   return {
-    query,
     days,
+    incomplete,
+    next: available.some((row) => row.report.next),
     observedAt: available.map((row) => row.report.observedAt).sort()[0],
     previous: available.some((row) => row.report.previous),
-    next: available.some((row) => row.report.next),
+    query,
     summary: {
-      totalTokens: sum(days.map((day) => day.totalTokens)),
       capturedCost: totalMoney.capturedCost,
+      excludedTokens: sum(days.map((day) => day.excludedTokens)),
       pricedRecords: totalMoney.pricedRecords,
       records: totalMoney.records,
+      totalTokens: sum(days.map((day) => day.totalTokens)),
       uncertainTokens: sum(days.map((day) => day.uncertain?.totalTokens ?? 0)),
-      excludedTokens: sum(days.map((day) => day.excludedTokens)),
     },
-    incomplete,
   };
 };

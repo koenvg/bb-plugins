@@ -92,7 +92,7 @@ export const uncertainTotals = function uncertainTotals(
   workspace?: string,
 ) {
   if (!hasUncertainHistory(db)) {
-    return { totalTokens: 0, records: 0 };
+    return { records: 0, totalTokens: 0 };
   }
   // Do not double count accepted records, shared fork entries, or plausible live overlap.
   // These comparisons do not promote uncertain records into the canonical index.

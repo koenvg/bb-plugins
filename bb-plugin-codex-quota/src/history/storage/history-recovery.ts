@@ -10,19 +10,19 @@ import { retentionCutoffs } from "./history-retention.js";
 
 const boundarySchema = z
   .object({
-    firstObservedAt: z.iso.datetime(),
-    detail: z.iso.datetime(),
     compact: z.iso.datetime(),
+    detail: z.iso.datetime(),
+    firstObservedAt: z.iso.datetime(),
     hostKey: z.uuid(),
   })
   .strict();
 const receiptSchema = z
   .object({
-    phase: z.enum(["quarantine", "rebuild", "complete"]),
-    directory: z.string().regex(/^quarantine-[a-f0-9-]{36}$/),
     boundary: boundarySchema,
-    start: z.iso.datetime(),
+    directory: z.string().regex(/^quarantine-[a-f0-9-]{36}$/),
     end: z.iso.datetime(),
+    phase: z.enum(["quarantine", "rebuild", "complete"]),
+    start: z.iso.datetime(),
   })
   .strict();
 const absent = (e: unknown) => !!e && typeof e === "object" && "code" in e && e.code === "ENOENT";
@@ -78,12 +78,12 @@ export const saveBoundary = async function saveBoundary(
     join(directory, "retention-boundary-v2.json"),
     JSON.stringify(
       boundarySchema.parse({
+        compact: state.compact_cutoff || cutoff.compact,
+        detail: state.detail_cutoff || cutoff.detail,
         firstObservedAt: meta.first_observed,
         hostKey: (
           db.prepare("SELECT host_key FROM history_owner WHERE id=1").get() as { host_key: string }
         ).host_key,
-        detail: state.detail_cutoff || cutoff.detail,
-        compact: state.compact_cutoff || cutoff.compact,
       }),
     ),
     signal,
@@ -121,11 +121,11 @@ export const recoverHistory = async function recoverHistory(
     );
     const cutoff = retentionCutoffs(now);
     receipt = {
-      phase: "quarantine",
-      directory: `quarantine-${randomUUID()}`,
       boundary,
-      start: boundary.compact > cutoff.compact ? boundary.compact : cutoff.compact,
+      directory: `quarantine-${randomUUID()}`,
       end: new Date(now).toISOString(),
+      phase: "quarantine",
+      start: boundary.compact > cutoff.compact ? boundary.compact : cutoff.compact,
     };
     for (const name of names) {
       try {

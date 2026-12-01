@@ -22,13 +22,13 @@ import { requireFixtureValue } from "../../require-fixture-value.test-support.js
 const roots: string[] = [];
 const now = Date.parse("2026-10-01T12:00:00Z");
 const query: CalendarQuery = {
-  startDate: "2026-09-01",
-  timezone: "UTC",
   group: "workspace",
   scope: { kind: "host" },
+  startDate: "2026-09-01",
+  timezone: "UTC",
 };
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+  await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
 const fixture = async function fixture(clock = now) {
   const root = await mkdtemp(join(tmpdir(), "bbp21-money-"));
@@ -42,10 +42,10 @@ const fixture = async function fixture(clock = now) {
   const history = createHostHistory({ now: () => clock });
   const harness = experimental_createHostEntryHarness(
     createQuotaHostEntry({
-      history,
       auth: async () => {
         throw new Error("Money report must not read auth");
       },
+      history,
       read: async () => {
         throw new Error("Money report must not read quota");
       },
@@ -54,8 +54,8 @@ const fixture = async function fixture(clock = now) {
   );
   return {
     db,
-    path,
     harness,
+    path,
     read: (input = query) => harness.experimental_call("calendarReport", input),
   };
 };
@@ -68,23 +68,23 @@ const put = function put(
   details: { model?: string; totalTokens?: number } = {},
 ) {
   const record = usageRecordSchema.parse({
-    version: 1,
-    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
-    provenance: "observed",
-    occurredAt,
-    sessionId: "synthetic",
-    workspace,
-    providerSessionKey: null,
-    claimedThreadId: null,
-    provider: "openai-codex",
-    model: "synthetic",
-    inputTokens: 4,
-    outputTokens: 6,
-    reasoningTokens: 3,
     cacheReadTokens: 2,
     cacheWriteTokens: 0,
-    totalTokens: 10,
     capturedCost,
+    claimedThreadId: null,
+    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+    inputTokens: 4,
+    model: "synthetic",
+    occurredAt,
+    outputTokens: 6,
+    provenance: "observed",
+    provider: "openai-codex",
+    providerSessionKey: null,
+    reasoningTokens: 3,
+    sessionId: "synthetic",
+    totalTokens: 10,
+    version: 1,
+    workspace,
     ...details,
   });
   projectCompactRecord(db, record);
@@ -97,7 +97,6 @@ it("reports captured dollars by model independently of token ranking and missing
   f.db.close();
   const result = await f.read();
   expect(result).toMatchObject({
-    summary: { money: { capturedCost: 10 } },
     days: expect.arrayContaining([
       expect.objectContaining({
         date: "2026-09-15",
@@ -106,41 +105,42 @@ it("reports captured dollars by model independently of token ranking and missing
             {
               model: "B",
               money: {
-                state: "available",
                 capturedCost: 6,
-                records: 1,
                 pricedRecords: 1,
                 reason: "ok",
+                records: 1,
+                state: "available",
               },
             },
             {
               model: "A",
               money: {
-                state: "partial",
                 capturedCost: 4,
-                records: 2,
                 pricedRecords: 1,
                 reason: "missing-prices",
+                records: 2,
+                state: "partial",
               },
             },
           ],
           other: {
-            state: "unavailable",
             capturedCost: null,
-            records: 0,
             pricedRecords: 0,
             reason: "missing-prices",
+            records: 0,
+            state: "unavailable",
           },
           unknown: {
-            state: "unavailable",
             capturedCost: null,
-            records: 0,
             pricedRecords: 0,
             reason: "missing-prices",
+            records: 0,
+            state: "unavailable",
           },
         },
       }),
     ]),
+    summary: { money: { capturedCost: 10 } },
   });
   await f.harness.experimental_dispose();
 });
@@ -159,7 +159,7 @@ it("caps money by captured dollars, includes zero-token prices, and directly sum
     throw new Error(report.reason);
   }
   const day = report.days[14];
-  expect(day.money).toMatchObject({ capturedCost: 55, records: 11, pricedRecords: 11 });
+  expect(day.money).toMatchObject({ capturedCost: 55, pricedRecords: 11, records: 11 });
   expect(day.modelCosts?.named.map((row) => [row.model, row.money.capturedCost])).toEqual([
     ["model-9", 10],
     ["model-8", 9],
@@ -171,11 +171,11 @@ it("caps money by captured dollars, includes zero-token prices, and directly sum
     ["model-2", 3],
   ]);
   expect(day.modelCosts?.other).toEqual({
-    state: "available",
     capturedCost: 3,
-    records: 3,
     pricedRecords: 3,
     reason: "ok",
+    records: 3,
+    state: "available",
   });
   expect(day.models?.named.map((row) => row.model)).not.toContain("model-9");
   await f.harness.experimental_dispose();
@@ -191,18 +191,18 @@ it("withholds model identities at logical detail expiry before maintenance", asy
   expect(report.days[3].modelCosts).toEqual({
     named: [],
     other: {
-      state: "unavailable",
       capturedCost: null,
-      records: 0,
       pricedRecords: 0,
       reason: "missing-prices",
+      records: 0,
+      state: "unavailable",
     },
     unknown: {
-      state: "available",
       capturedCost: 0.125,
-      records: 1,
       pricedRecords: 1,
       reason: "ok",
+      records: 1,
+      state: "available",
     },
   });
   expect(report.summary.money.capturedCost).toBe(0.125);
@@ -225,18 +225,18 @@ it("does not erase subnormal Other or Unknown prices beside large named subtotal
   }
   expect(report.days[14].money.capturedCost).toBe(8e9);
   expect(report.days[14].modelCosts?.other).toEqual({
-    state: "available",
     capturedCost: Number.MIN_VALUE,
-    records: 1,
     pricedRecords: 1,
     reason: "ok",
+    records: 1,
+    state: "available",
   });
   expect(report.days[14].modelCosts?.unknown).toEqual({
-    state: "available",
     capturedCost: Number.MIN_VALUE,
-    records: 1,
     pricedRecords: 1,
     reason: "ok",
+    records: 1,
+    state: "available",
   });
   await f.harness.experimental_dispose();
 });
@@ -250,34 +250,34 @@ it("keeps the known captured estimate and priced denominator separate from all t
   f.db.close();
   const result = await f.read();
   expect(result).toMatchObject({
-    state: "partial",
-    summary: {
-      totalTokens: 30,
-      activeEntities: 3,
-      money: {
-        state: "partial",
-        capturedCost: 10,
-        pricedRecords: 2,
-        records: 3,
-        pricedEntities: 2,
-        reason: "missing-prices",
-      },
-    },
     days: expect.arrayContaining([
       expect.objectContaining({
-        date: "2026-09-15",
-        totalTokens: 30,
         activeEntities: 3,
+        date: "2026-09-15",
         money: {
-          state: "partial",
           capturedCost: 10,
-          pricedRecords: 2,
-          records: 3,
           pricedEntities: 2,
+          pricedRecords: 2,
           reason: "missing-prices",
+          records: 3,
+          state: "partial",
         },
+        totalTokens: 30,
       }),
     ]),
+    state: "partial",
+    summary: {
+      activeEntities: 3,
+      money: {
+        capturedCost: 10,
+        pricedEntities: 2,
+        pricedRecords: 2,
+        reason: "missing-prices",
+        records: 3,
+        state: "partial",
+      },
+      totalTokens: 30,
+    },
   });
   await f.harness.experimental_dispose();
 });
@@ -288,23 +288,23 @@ it("keeps imported tokens with missing, zero, negative, invalid and non-finite p
     prices.forEach((cost, n) => {
       const value = importedUsage(
         {
-          type: "message",
           id: `entry-${n}`,
           message: {
-            role: "assistant",
-            provider: "openai-codex",
             model: "synthetic",
+            provider: "openai-codex",
+            role: "assistant",
             timestamp: Date.parse("2026-09-15T12:00:00Z"),
             usage: {
+              cacheRead: 0,
+              cacheWrite: 0,
+              cost: { total: cost },
               input: 4,
               output: 6,
               reasoning: 3,
-              cacheRead: 0,
-              cacheWrite: 0,
               totalTokens: 10,
-              cost: { total: cost },
             },
           },
+          type: "message",
         },
         "imported",
         `/workspace-${n}`,
@@ -319,23 +319,23 @@ it("keeps imported tokens with missing, zero, negative, invalid and non-finite p
   f.db.close();
   expect(await f.read()).toMatchObject({
     capture: "unconfirmed",
-    summary: {
-      totalTokens: 100,
-      activeEntities: 10,
-      money: {
-        state: "partial",
-        capturedCost: 10,
-        pricedRecords: 2,
-        records: 10,
-        pricedEntities: 2,
-      },
-    },
     days: expect.arrayContaining([
       expect.objectContaining({
-        date: "2026-09-15",
         coverage: expect.objectContaining({ state: "imported" }),
+        date: "2026-09-15",
       }),
     ]),
+    summary: {
+      activeEntities: 10,
+      money: {
+        capturedCost: 10,
+        pricedEntities: 2,
+        pricedRecords: 2,
+        records: 10,
+        state: "partial",
+      },
+      totalTokens: 100,
+    },
   });
   await f.harness.experimental_dispose();
 });
@@ -345,23 +345,23 @@ it("never creates a monetary zero when accepted usage has no eligible prices or 
   f.db.close();
   const view = await f.read();
   expect(view).toMatchObject({
-    summary: {
-      totalTokens: 10,
-      money: { capturedCost: null, state: "unavailable", pricedEntities: 0 },
-    },
     days: expect.arrayContaining([
       expect.objectContaining({
         date: "2026-09-01",
         money: {
           capturedCost: null,
-          state: "unavailable",
-          records: 0,
-          pricedRecords: 0,
           pricedEntities: 0,
+          pricedRecords: 0,
           reason: "missing-prices",
+          records: 0,
+          state: "unavailable",
         },
       }),
     ]),
+    summary: {
+      money: { capturedCost: null, pricedEntities: 0, state: "unavailable" },
+      totalTokens: 10,
+    },
   });
   await f.harness.experimental_dispose();
 });
@@ -375,15 +375,15 @@ it("uses every accepted priced entity and record beyond the old event cap", asyn
   f.db.close();
   expect(await f.read()).toMatchObject({
     summary: {
-      totalTokens: 120600,
       activeEntities: 60,
       money: {
-        state: "partial",
         capturedCost: 11859,
+        pricedEntities: 59,
         pricedRecords: 11859,
         records: 12060,
-        pricedEntities: 59,
+        state: "partial",
       },
+      totalTokens: 120600,
     },
   });
   await f.harness.experimental_dispose();
@@ -395,7 +395,7 @@ it("preserves tiny and large finite originally captured values without price loo
   f.db.close();
   const tiny = await f.read({ ...query, scope: { kind: "workspace", workspace: "/tiny" } });
   expect(tiny).toMatchObject({
-    summary: { money: { capturedCost: Number.MIN_VALUE, pricedRecords: 1, pricedEntities: 1 } },
+    summary: { money: { capturedCost: Number.MIN_VALUE, pricedEntities: 1, pricedRecords: 1 } },
   });
   const large = await f.read({ ...query, scope: { kind: "workspace", workspace: "/large" } });
   expect(large).toMatchObject({ summary: { money: { capturedCost: 1e9, state: "available" } } });
@@ -409,21 +409,21 @@ it("retains compact prices after class expiry, reopen and changes in later model
   const before = await readFile(f.path);
   const previous = { ...query, startDate: "2026-08-02" };
   expect(await f.read(previous)).toMatchObject({
-    summary: { totalTokens: 10, money: { capturedCost: 0.125 } },
     days: expect.arrayContaining([
       expect.objectContaining({
+        classes: { state: "unavailable" },
         date: "2026-08-05",
         money: expect.objectContaining({ capturedCost: 0.125 }),
-        classes: { state: "unavailable" },
       }),
     ]),
+    summary: { money: { capturedCost: 0.125 }, totalTokens: 10 },
   });
   expect(await readFile(f.path)).toEqual(before);
   const db = requireFixtureValue(await openHistoryDatabase(f.path));
   put(db, 2, "/original", 999);
   db.close();
   expect(await f.read(previous)).toMatchObject({
-    summary: { totalTokens: 10, money: { capturedCost: 0.125 } },
+    summary: { money: { capturedCost: 0.125 }, totalTokens: 10 },
   });
   await f.harness.experimental_dispose();
 });
@@ -437,49 +437,49 @@ it("excludes canonical rejected prices and unverified shares from exact-thread e
   });
   // Supply exact provider evidence through the canonical ingestion producer, not a guessed workspace allocation.
   const record = usageRecordSchema.parse({
-    version: 1,
-    eventId: "00000000-0000-4000-8000-000000000004",
-    provenance: "observed",
-    occurredAt: "2026-09-15T12:00:00.000Z",
-    sessionId: "exact",
-    workspace: "/shared",
-    providerSessionKey: "provider-a.jsonl",
-    claimedThreadId: null,
-    provider: "openai-codex",
-    model: "synthetic",
-    inputTokens: 4,
-    outputTokens: 6,
-    reasoningTokens: 3,
     cacheReadTokens: 0,
     cacheWriteTokens: 0,
-    totalTokens: 10,
     capturedCost: 8,
+    claimedThreadId: null,
+    eventId: "00000000-0000-4000-8000-000000000004",
+    inputTokens: 4,
+    model: "synthetic",
+    occurredAt: "2026-09-15T12:00:00.000Z",
+    outputTokens: 6,
+    provenance: "observed",
+    provider: "openai-codex",
+    providerSessionKey: "provider-a.jsonl",
+    reasoningTokens: 3,
+    sessionId: "exact",
+    totalTokens: 10,
+    version: 1,
+    workspace: "/shared",
   });
   projectCompactRecord(f.db, record);
   acceptIdentityBatch(f.db, {
-    hostId: "host_a",
     generation: 1,
+    hostId: "host_a",
     offset: 0,
-    total: 1,
     rows: [
-      { threadId: "thr_deleted", providerIdentity: "provider-a", title: null, state: "deleted" },
+      { providerIdentity: "provider-a", state: "deleted", threadId: "thr_deleted", title: null },
     ],
+    total: 1,
   });
   reconcileIdentity(f.db, new AbortController().signal);
   reconcileIdentity(f.db, new AbortController().signal);
   f.db.close();
   expect(await f.read()).toMatchObject({
     summary: {
-      totalTokens: 30,
       excludedTokens: 10,
-      money: { capturedCost: 18, records: 3, pricedEntities: 1 },
+      money: { capturedCost: 18, pricedEntities: 1, records: 3 },
+      totalTokens: 30,
     },
   });
   expect(await f.read({ ...query, group: "thread" })).toMatchObject({
     summary: {
-      totalTokens: 10,
       excludedTokens: 30,
-      money: { capturedCost: 8, records: 1, pricedEntities: 1 },
+      money: { capturedCost: 8, pricedEntities: 1, records: 1 },
+      totalTokens: 10,
     },
   });
   await f.harness.experimental_dispose();
@@ -491,7 +491,6 @@ it("assigns captured estimates to the same real local dates across the fall DST 
   f.db.close();
   const view = await f.read({ ...query, startDate: "2026-10-31", timezone: "America/New_York" });
   expect(view).toMatchObject({
-    summary: { totalTokens: 20, activeEntities: 1, money: { capturedCost: 10, pricedEntities: 1 } },
     days: expect.arrayContaining([
       expect.objectContaining({
         date: "2026-10-31",
@@ -502,6 +501,7 @@ it("assigns captured estimates to the same real local dates across the fall DST 
         money: expect.objectContaining({ capturedCost: 6, pricedEntities: 1 }),
       }),
     ]),
+    summary: { activeEntities: 1, money: { capturedCost: 10, pricedEntities: 1 }, totalTokens: 20 },
   });
   await f.harness.experimental_dispose();
 });
@@ -511,20 +511,20 @@ it("retains prices but never restores classes or expired ranges after saved cuto
   maintainHistory(f.db, Date.parse("2026-11-15T12:00:00Z"));
   f.db.close();
   expect(await f.read()).toMatchObject({
-    summary: { totalTokens: 10, money: { capturedCost: 0.125 } },
     compactFrom: "2026-08-06T00:00:00.000Z",
-    previous: false,
     days: expect.arrayContaining([
       expect.objectContaining({
-        date: "2026-09-15",
         classes: { state: "unavailable" },
+        date: "2026-09-15",
         money: expect.objectContaining({ capturedCost: 0.125 }),
       }),
     ]),
+    previous: false,
+    summary: { money: { capturedCost: 0.125 }, totalTokens: 10 },
   });
   expect(await f.read({ ...query, startDate: "2026-08-02" })).toEqual({
-    state: "unavailable",
     reason: "range-unavailable",
+    state: "unavailable",
   });
   await f.harness.experimental_dispose();
 });
@@ -539,46 +539,46 @@ it("reads current/prior subtotals in one bounded read and withholds active perce
   put(f.db, 4, "/a", 2, "2026-08-05T12:00:00.000Z");
   put(f.db, 5, "/b", null, "2026-08-05T12:00:00.000Z");
   recordCoverage(f.db, {
-    id: "active-not-complete",
-    workspace: null,
-    threadId: null,
-    start: "2026-08-02T00:00:00Z",
     end: "2026-10-01T00:00:00Z",
+    id: "active-not-complete",
     kind: "writer-active",
+    start: "2026-08-02T00:00:00Z",
+    threadId: null,
+    workspace: null,
   });
   recordReconciliation(f.db, false);
-  acceptIdentityBatch(f.db, { hostId: "host_a", generation: 1, offset: 0, total: 0, rows: [] });
+  acceptIdentityBatch(f.db, { generation: 1, hostId: "host_a", offset: 0, rows: [], total: 0 });
   reconcileIdentity(f.db, new AbortController().signal);
   reconcileIdentity(f.db, new AbortController().signal);
   f.db.close();
   const before = await readFile(f.path);
   const view = await f.read({ ...query, comparison: true });
   expect(view).toMatchObject({
-    state: "partial",
-    summary: { totalTokens: 30, activeEntities: 3, money: { capturedCost: 10, pricedEntities: 2 } },
     comparison: {
-      query: { ...query, startDate: "2026-08-02", comparison: true },
       observedAt: new Date(now).toISOString(),
+      percentage: null,
       prior: {
-        state: "partial",
+        coverage: { backlog: false, writerActive: true, zero: false },
         identity: "complete",
         identityPending: false,
-        coverage: { zero: false, writerActive: true, backlog: false },
+        state: "partial",
         summary: {
-          totalTokens: 20,
           activeEntities: 2,
           money: { capturedCost: 2, pricedEntities: 1, state: "partial" },
+          totalTokens: 20,
         },
       },
+      query: { ...query, comparison: true, startDate: "2026-08-02" },
       reasons: {
-        tokens: "collection-unproved",
-        entities: "collection-unproved",
-        "per-entity": "collection-unproved",
         cost: "collection-unproved",
         "cost-per-entity": "collection-unproved",
+        entities: "collection-unproved",
+        "per-entity": "collection-unproved",
+        tokens: "collection-unproved",
       },
-      percentage: null,
     },
+    state: "partial",
+    summary: { activeEntities: 3, money: { capturedCost: 10, pricedEntities: 2 }, totalTokens: 30 },
   });
   expect(await readFile(f.path)).toEqual(before);
   await f.harness.experimental_dispose();
@@ -587,34 +587,34 @@ it("allows only genuine inactive token zeros and refuses zero-baseline, missing-
   const { recordCoverage } = await import("../collection/history-coverage.js");
   const f = await fixture();
   recordCoverage(f.db, {
-    id: "genuine-inactive",
-    workspace: "/empty",
-    threadId: null,
-    start: "2026-08-02T00:00:00Z",
     end: "2026-10-01T00:00:00Z",
+    id: "genuine-inactive",
     kind: "observed-inactivity",
+    start: "2026-08-02T00:00:00Z",
+    threadId: null,
+    workspace: "/empty",
   });
   f.db.close();
   expect(
-    await f.read({ ...query, scope: { kind: "workspace", workspace: "/empty" }, comparison: true }),
+    await f.read({ ...query, comparison: true, scope: { kind: "workspace", workspace: "/empty" } }),
   ).toMatchObject({
-    state: "observed-inactivity",
-    summary: { totalTokens: 0, activeEntities: 0, money: { capturedCost: null } },
     comparison: {
-      prior: {
-        state: "observed-inactivity",
-        coverage: { zero: true },
-        summary: { totalTokens: 0, activeEntities: 0, money: { capturedCost: null } },
-      },
       percentage: null,
+      prior: {
+        coverage: { zero: true },
+        state: "observed-inactivity",
+        summary: { activeEntities: 0, money: { capturedCost: null }, totalTokens: 0 },
+      },
       reasons: {
-        tokens: "zero-baseline",
-        entities: "zero-baseline",
-        "per-entity": "denominator-unavailable",
         cost: "pricing-unavailable",
         "cost-per-entity": "pricing-unavailable",
+        entities: "zero-baseline",
+        "per-entity": "denominator-unavailable",
+        tokens: "zero-baseline",
       },
     },
+    state: "observed-inactivity",
+    summary: { activeEntities: 0, money: { capturedCost: null }, totalTokens: 0 },
   });
   await f.harness.experimental_dispose();
 });
@@ -625,23 +625,23 @@ it("keeps retained current subtotals when the immediately prior range expired, w
   expect(
     await f.read({
       ...query,
-      startDate: "2026-07-03",
-      scope: { kind: "workspace", workspace: "/scoped" },
       comparison: true,
+      scope: { kind: "workspace", workspace: "/scoped" },
+      startDate: "2026-07-03",
     }),
   ).toMatchObject({
-    summary: { totalTokens: 10, money: { capturedCost: 4 } },
     comparison: {
+      percentage: null,
+      prior: { reason: "range-unavailable", state: "unavailable" },
       query: {
         ...query,
-        startDate: "2026-06-03",
-        scope: { kind: "workspace", workspace: "/scoped" },
         comparison: true,
+        scope: { kind: "workspace", workspace: "/scoped" },
+        startDate: "2026-06-03",
       },
-      prior: { state: "unavailable", reason: "range-unavailable" },
-      percentage: null,
-      reasons: { tokens: "prior-unavailable", cost: "prior-unavailable" },
+      reasons: { cost: "prior-unavailable", tokens: "prior-unavailable" },
     },
+    summary: { money: { capturedCost: 4 }, totalTokens: 10 },
   });
   await f.harness.experimental_dispose();
 });
@@ -654,12 +654,12 @@ it.each(["paused", "backlog", "omitted", "recovery", "unknown"])(
     const f = await fixture();
     put(f.db, 1, "/current", 4);
     recordCoverage(f.db, {
-      id: "prior-inactive",
-      workspace: null,
-      threadId: null,
-      start: "2026-08-02T00:00:00Z",
       end: "2026-09-01T00:00:00Z",
+      id: "prior-inactive",
       kind: "observed-inactivity",
+      start: "2026-08-02T00:00:00Z",
+      threadId: null,
+      workspace: null,
     });
     if (mode === "paused") {
       f.db
@@ -671,12 +671,12 @@ it.each(["paused", "backlog", "omitted", "recovery", "unknown"])(
     }
     if (mode === "omitted") {
       recordCoverage(f.db, {
-        id: "omitted",
-        workspace: null,
-        threadId: null,
-        start: "2026-08-03T00:00:00Z",
         end: "2026-08-04T00:00:00Z",
+        id: "omitted",
         kind: "omission",
+        start: "2026-08-03T00:00:00Z",
+        threadId: null,
+        workspace: null,
       });
     }
     if (mode === "recovery") {
@@ -689,16 +689,16 @@ it.each(["paused", "backlog", "omitted", "recovery", "unknown"])(
     }
     f.db.close();
     expect(await f.read({ ...query, comparison: true })).toMatchObject({
-      summary: { totalTokens: 10, money: { capturedCost: 4 } },
       comparison: {
+        percentage: null,
         prior: {
-          state: "unknown",
           coverage: { zero: false },
+          state: "unknown",
           summary: { money: { capturedCost: null } },
         },
-        percentage: null,
         reasons: { tokens: "collection-unproved" },
       },
+      summary: { money: { capturedCost: 4 }, totalTokens: 10 },
     });
     await f.harness.experimental_dispose();
   },
@@ -711,21 +711,21 @@ it("compares the immediately adjacent local dates across DST, not a fixed UTC du
   expect(
     await f.read({
       ...query,
+      comparison: true,
+      scope: { kind: "workspace", workspace: "/scope" },
       startDate: "2026-10-31",
       timezone: "America/New_York",
-      scope: { kind: "workspace", workspace: "/scope" },
-      comparison: true,
     }),
   ).toMatchObject({
-    summary: { totalTokens: 10, money: { capturedCost: 6 } },
     comparison: {
+      prior: { summary: { money: { capturedCost: 4 }, totalTokens: 10 } },
       query: {
+        scope: { kind: "workspace", workspace: "/scope" },
         startDate: "2026-10-01",
         timezone: "America/New_York",
-        scope: { kind: "workspace", workspace: "/scope" },
       },
-      prior: { summary: { totalTokens: 10, money: { capturedCost: 4 } } },
     },
+    summary: { money: { capturedCost: 6 }, totalTokens: 10 },
   });
   await f.harness.experimental_dispose();
 });
@@ -734,34 +734,34 @@ it("keeps current tokens/prices when prior token arithmetic is unsafe, without c
   const f = await fixture();
   put(f.db, 1, "/current", 4);
   const record = usageRecordSchema.parse({
-    version: 1,
-    eventId: "00000000-0000-4000-8000-000000099999",
-    provenance: "observed",
-    occurredAt: "2026-08-05T12:00:00.000Z",
-    sessionId: "synthetic",
-    workspace: "/prior",
-    providerSessionKey: null,
-    claimedThreadId: null,
-    provider: "openai-codex",
-    model: "synthetic",
-    inputTokens: 0,
-    outputTokens: 0,
-    reasoningTokens: 0,
     cacheReadTokens: 0,
     cacheWriteTokens: 0,
-    totalTokens: Number.MAX_SAFE_INTEGER,
     capturedCost: 4,
+    claimedThreadId: null,
+    eventId: "00000000-0000-4000-8000-000000099999",
+    inputTokens: 0,
+    model: "synthetic",
+    occurredAt: "2026-08-05T12:00:00.000Z",
+    outputTokens: 0,
+    provenance: "observed",
+    provider: "openai-codex",
+    providerSessionKey: null,
+    reasoningTokens: 0,
+    sessionId: "synthetic",
+    totalTokens: Number.MAX_SAFE_INTEGER,
+    version: 1,
+    workspace: "/prior",
   });
   projectCompactRecord(f.db, record);
   put(f.db, 2, "/other-prior", null, "2026-08-05T12:00:00.000Z");
   f.db.close();
   expect(await f.read({ ...query, comparison: true })).toMatchObject({
-    summary: { totalTokens: 10, money: { capturedCost: 4 } },
     comparison: {
-      prior: { state: "unavailable", reason: "storage-unavailable" },
       percentage: null,
+      prior: { reason: "storage-unavailable", state: "unavailable" },
       reasons: { tokens: "prior-unavailable" },
     },
+    summary: { money: { capturedCost: 4 }, totalTokens: 10 },
   });
   await f.harness.experimental_dispose();
 });

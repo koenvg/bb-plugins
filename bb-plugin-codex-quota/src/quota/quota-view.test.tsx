@@ -8,9 +8,15 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const observedAt = Date.UTC(2026, 3, 23, 12);
 const snapshot = (remainingPercent: number) => ({
-  observedAt: new Date(observedAt).toISOString(),
-  plan: "plus" as const,
+  additional: [
+    {
+      name: "Code review",
+      windows: [{ id: "primary_window", name: "Primary", remainingPercent: 75, resetAt: null }],
+    },
+  ],
   bankedResets: 0,
+  bindingRemainingPercent: remainingPercent,
+  bindingWindowId: "primary_window",
   general: [
     {
       id: "primary_window",
@@ -19,28 +25,22 @@ const snapshot = (remainingPercent: number) => ({
       resetAt: new Date(observedAt + 3600000).toISOString(),
     },
   ],
-  additional: [
-    {
-      name: "Code review",
-      windows: [{ id: "primary_window", name: "Primary", remainingPercent: 75, resetAt: null }],
-    },
-  ],
-  bindingWindowId: "primary_window",
-  bindingRemainingPercent: remainingPercent,
+  observedAt: new Date(observedAt).toISOString(),
+  plan: "plus" as const,
 });
 const fresh = (remainingPercent: number): QuotaStatus => ({
-  state: "fresh",
   reason: "ok",
   snapshot: snapshot(remainingPercent),
+  state: "fresh",
 });
-const absent: QuotaStatus = { state: "unavailable", reason: "no-selection", snapshot: null };
+const absent: QuotaStatus = { reason: "no-selection", snapshot: null, state: "unavailable" };
 const hosts = [{ id: "host_1", name: "My Mac", status: "connected" as const }];
 const props = {
   hosts,
-  selectedHostId: "host_1",
+  now: observedAt,
   onHostChange: vi.fn(),
   onRefresh: vi.fn(),
-  now: observedAt,
+  selectedHostId: "host_1",
 };
 
 afterEach(cleanup);
@@ -95,7 +95,7 @@ describe("Codex quota UI", () => {
     page.rerender(
       <QuotaDashboard
         {...props}
-        view={{ state: "unavailable", reason: "host-offline", snapshot: null }}
+        view={{ reason: "host-offline", snapshot: null, state: "unavailable" }}
         ready
       />,
     );
@@ -130,9 +130,6 @@ describe("Codex quota UI", () => {
       ...fresh(80),
       snapshot: {
         ...snapshot(80),
-        general: [...snapshot(80).general, weekly],
-        bindingWindowId: weekly.id,
-        bindingRemainingPercent: 20,
         additional: [
           {
             name: "Code review",
@@ -146,6 +143,9 @@ describe("Codex quota UI", () => {
             ],
           },
         ],
+        bindingRemainingPercent: 20,
+        bindingWindowId: weekly.id,
+        general: [...snapshot(80).general, weekly],
       },
     };
     const page = render(<QuotaDashboard {...props} view={view} />);
@@ -218,9 +218,9 @@ describe("Codex quota UI", () => {
       ...fresh(25),
       snapshot: {
         ...snapshot(25),
-        general: [],
-        bindingWindowId: null,
         bindingRemainingPercent: null,
+        bindingWindowId: null,
+        general: [],
       },
     };
     render(<QuotaDashboard {...props} view={view} />);
@@ -232,7 +232,7 @@ describe("Codex quota UI", () => {
   });
 
   it("shows unavailable authentication and a labelled stale percentage without a fresh badge", () => {
-    const auth: QuotaStatus = { state: "unavailable", reason: "auth-required", snapshot: null };
+    const auth: QuotaStatus = { reason: "auth-required", snapshot: null, state: "unavailable" };
     const { rerender } = render(<QuotaDashboard {...props} view={auth} />);
     expect(screen.getByText(/Pi Codex sign-in required/i)).toBeTruthy();
     const stale = visibleView(fresh(25), observedAt + 300_000);
@@ -260,9 +260,9 @@ describe("Codex quota UI", () => {
             ...fresh(42),
             snapshot: {
               ...snapshot(42),
-              general: [],
-              bindingWindowId: null,
               bindingRemainingPercent: null,
+              bindingWindowId: null,
+              general: [],
             },
           }
         : fresh(42);
@@ -337,17 +337,17 @@ describe("Codex quota UI", () => {
   );
   it("labels a tied binding window and hides percentages for offline or unselected hosts", () => {
     const tied: QuotaStatus = {
-      state: "fresh",
       reason: "ok",
       snapshot: {
         ...snapshot(30),
+        bindingRemainingPercent: 30,
+        bindingWindowId: "primary_window",
         general: [
           { id: "primary_window", name: "Primary", remainingPercent: 30, resetAt: null },
           { id: "secondary_window", name: "Secondary", remainingPercent: 30, resetAt: null },
         ],
-        bindingWindowId: "primary_window",
-        bindingRemainingPercent: 30,
       },
+      state: "fresh",
     };
     const badge = render(<QuotaBadge view={tied} hostName="My Mac" now={observedAt} />);
     expect(
@@ -355,7 +355,7 @@ describe("Codex quota UI", () => {
     ).toBeTruthy();
     badge.rerender(
       <QuotaBadge
-        view={{ state: "unavailable", reason: "host-offline", snapshot: null }}
+        view={{ reason: "host-offline", snapshot: null, state: "unavailable" }}
         hostName="My Mac"
         now={observedAt}
       />,
@@ -394,7 +394,7 @@ describe("Codex quota UI", () => {
       { now: observedAt + 86_400_000 },
       { view: absent },
       { view: { ...fresh(72), state: "stale" as const } },
-      { view: { state: "unavailable" as const, reason: "host-offline" as const, snapshot: null } },
+      { view: { reason: "host-offline" as const, snapshot: null, state: "unavailable" as const } },
     ]) {
       icon.rerender(<QuotaBattery view={fresh(72)} now={observedAt} {...overrides} />);
       expect(icon.container.querySelector("svg")).not.toBeNull();

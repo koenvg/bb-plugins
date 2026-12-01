@@ -13,7 +13,7 @@ const app = await loadPluginApp(() => import("../../plugin/app.js"));
 
 afterEach(cleanup);
 it("uses public BB navigation and clears verified totals during a host switch", async () => {
-  let selected: { hostId: string | null; generation: number } = { hostId: "host_a", generation: 1 };
+  let selected: { hostId: string | null; generation: number } = { generation: 1, hostId: "host_a" };
   let quotaReads = 0;
   const options: RenderSlotOptions<
     Pick<
@@ -21,58 +21,58 @@ it("uses public BB navigation and clears verified totals during a host switch", 
       "selection" | "selectHost" | "read" | "historyReadiness" | "machineAccountsV2"
     >
   > = {
-    sdk: {
-      hosts: {
-        list: async () => [makeHostResponse({ id: "host_a" }), makeHostResponse({ id: "host_b" })],
-      },
-    },
     rpc: {
-      machineAccountsV2: async () => metadataFixture(),
-      selection: async () => selected,
-      selectHost: async ({ hostId }) => {
-        selected = { hostId, generation: 2 };
-        return selected;
-      },
-      read: async () => {
-        quotaReads += 1;
-        return { state: "unavailable", reason: "auth-required", snapshot: null };
-      },
       historyReadiness: async ({ hostId }) => ({
-        state: "available",
-        reason: "ok",
-        storage: "compatible",
-        collector: "compatible-v1",
-        writer: "observed",
         collection: {
-          enabled: true,
-          firstObservedAt: "2026-10-01T00:00:00.000Z",
-          pauseCount: 0,
-          invalidRecords: 0,
-          unconfirmedEvents: 0,
-          conflictingEntries: 0,
-          backlog: false,
-          workspaces: [],
-          truncated: false,
           attribution:
             hostId === "host_a"
               ? {
-                  discovery: "complete",
                   backlog: false,
+                  discovery: "complete",
                   grades: [],
                   threads: [
                     {
-                      threadId: "thr_verified",
+                      events: 1,
                       label: "Verified synthetic thread",
                       state: "available",
+                      threadId: "thr_verified",
                       totalTokens: 3,
-                      events: 1,
                     },
                   ],
                   truncated: false,
                 }
-              : { discovery: "partial", backlog: true, grades: [], threads: [], truncated: false },
+              : { backlog: true, discovery: "partial", grades: [], threads: [], truncated: false },
+          backlog: false,
+          conflictingEntries: 0,
+          enabled: true,
+          firstObservedAt: "2026-10-01T00:00:00.000Z",
+          invalidRecords: 0,
+          pauseCount: 0,
+          truncated: false,
+          unconfirmedEvents: 0,
+          workspaces: [],
         },
+        collector: "compatible-v1",
+        reason: "ok",
+        state: "available",
+        storage: "compatible",
+        writer: "observed",
       }),
+      machineAccountsV2: async () => metadataFixture(),
+      read: async () => {
+        quotaReads += 1;
+        return { reason: "auth-required", snapshot: null, state: "unavailable" };
+      },
+      selectHost: async ({ hostId }) => {
+        selected = { generation: 2, hostId };
+        return selected;
+      },
+      selection: async () => selected,
+    },
+    sdk: {
+      hosts: {
+        list: async () => [makeHostResponse({ id: "host_a" }), makeHostResponse({ id: "host_b" })],
+      },
     },
   };
   const owner = renderSlot(

@@ -4,53 +4,53 @@ import plugin from "../plugin/server.js";
 
 const feeds = [
   {
+    extra: {},
     method: "read",
-    extra: {},
-    result: { state: "unavailable", reason: "unsupported", snapshot: null },
+    result: { reason: "unsupported", snapshot: null, state: "unavailable" },
   },
   {
+    extra: {},
     method: "activity",
-    extra: {},
-    result: { state: "unavailable", reason: "unsupported", snapshot: null },
+    result: { reason: "unsupported", snapshot: null, state: "unavailable" },
   },
   {
+    extra: {},
     method: "historyReadiness",
-    extra: {},
     result: {
-      state: "not-configured",
-      reason: "not-configured",
-      storage: "unconfigured",
       collector: "missing",
+      reason: "not-configured",
+      state: "not-configured",
+      storage: "unconfigured",
       writer: "unconfirmed",
     },
   },
   {
-    method: "collectorControl",
     extra: { action: "pause" },
+    method: "collectorControl",
     result: {
-      state: "not-configured",
-      reason: "not-configured",
-      storage: "unconfigured",
       collector: "missing",
+      reason: "not-configured",
+      state: "not-configured",
+      storage: "unconfigured",
       writer: "unconfirmed",
     },
   },
   {
-    method: "calendarReport",
     extra: {
       query: {
-        startDate: "2026-09-01",
-        timezone: "UTC",
         group: "workspace",
         scope: { kind: "host" },
+        startDate: "2026-09-01",
+        timezone: "UTC",
       },
     },
-    result: { state: "unavailable", reason: "not-configured" },
+    method: "calendarReport",
+    result: { reason: "not-configured", state: "unavailable" },
   },
   {
-    method: "historicalImport",
     extra: { command: { action: "status" } },
-    result: { reason: "not-configured", configuration: null, generation: null },
+    method: "historicalImport",
+    result: { configuration: null, generation: null, reason: "not-configured" },
   },
 ] as const;
 
@@ -70,41 +70,41 @@ type Failure =
   | "unsupported";
 const unavailable = function unavailable(method: string, reason: Failure) {
   if (method === "read" || method === "activity") {
-    return { state: "unavailable", reason, snapshot: null };
+    return { reason, snapshot: null, state: "unavailable" };
   }
   if (method === "historyReadiness" || method === "collectorControl") {
     return {
-      state: "unavailable",
-      reason,
-      storage: "unchecked",
       collector: "unchecked",
+      reason,
+      state: "unavailable",
+      storage: "unchecked",
       writer: "unconfirmed",
     };
   }
   if (method === "historicalImport") {
-    return { reason, configuration: null, generation: null };
+    return { configuration: null, generation: null, reason };
   }
-  return { state: "unavailable", reason };
+  return { reason, state: "unavailable" };
 };
 
 const setup = async function setup(result: unknown) {
   let call = async (): Promise<unknown> => result;
   const { bb, harness } = createFakePluginHost({
+    experimental_callHostRpc: () => call(),
     pluginId: "codex-quota",
     sdk: {
       hosts: {
         get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }),
       },
     },
-    experimental_callHostRpc: () => call(),
   });
   await plugin(bb);
   const selection = (await harness.behavior.callRpc("selectHost", { hostId: "host_a" })) as {
     generation: number;
   };
   return {
-    harness,
     generation: selection.generation,
+    harness,
     setCall(handler: () => Promise<unknown>) {
       call = handler;
     },
@@ -117,18 +117,18 @@ describe.each(feeds)("selected-host $method guards", ({ method, extra, result })
     const { harness, generation } = await setup(result);
     try {
       expect(
-        await harness.behavior.callRpc(method, { hostId: "host_b", generation, ...extra }),
+        await harness.behavior.callRpc(method, { generation, hostId: "host_b", ...extra }),
       ).toEqual(unavailable(method, "foreign-host"));
       expect(
         await harness.behavior.callRpc(method, {
-          hostId: "host_a",
           generation: generation - 1,
+          hostId: "host_a",
           ...extra,
         }),
       ).toEqual(unavailable(method, "selection-changed"));
       await harness.behavior.callRpc("selectHost", { hostId: null });
       expect(
-        await harness.behavior.callRpc(method, { hostId: "host_a", generation, ...extra }),
+        await harness.behavior.callRpc(method, { generation, hostId: "host_a", ...extra }),
       ).toEqual(unavailable(method, "no-selection"));
       expect(harness.experimental_hostRpcCalls).toHaveLength(0);
     } finally {
@@ -149,7 +149,7 @@ describe.each(feeds)("selected-host $method guards", ({ method, extra, result })
         { source: "/private" },
       ]) {
         await expect(
-          harness.behavior.callRpc(method, { hostId: "host_a", generation, ...extra, ...invalid }),
+          harness.behavior.callRpc(method, { generation, hostId: "host_a", ...extra, ...invalid }),
         ).rejects.toThrow();
       }
       expect(harness.experimental_hostRpcCalls).toHaveLength(0);
@@ -163,7 +163,7 @@ describe.each(feeds)("selected-host $method guards", ({ method, extra, result })
     const { harness, generation } = await setup(result);
     try {
       expect(
-        await harness.behavior.callRpc(method, { hostId: "host_a", generation, ...extra }),
+        await harness.behavior.callRpc(method, { generation, hostId: "host_a", ...extra }),
       ).toEqual(result);
       expect(harness.experimental_hostRpcCalls).toHaveLength(1);
       expect(harness.experimental_hostRpcCalls[0]).toMatchObject({
@@ -176,14 +176,14 @@ describe.each(feeds)("selected-host $method guards", ({ method, extra, result })
   });
 
   const invalidHosts = [
-    { name: "offline", host: makeHostResponse({ id: "host_a", status: "disconnected" }) },
-    { name: "foreign enrollment", host: makeHostResponse({ id: "host_b" }) },
+    { host: makeHostResponse({ id: "host_a", status: "disconnected" }), name: "offline" },
+    { host: makeHostResponse({ id: "host_b" }), name: "foreign enrollment" },
     {
-      name: "inactive enrollment",
       host: makeHostResponse({
         id: "host_a",
         lifecycle: { ...makeHostResponse().lifecycle, phase: "suspended" },
       }),
+      name: "inactive enrollment",
     },
   ];
   it.each(
@@ -200,7 +200,7 @@ describe.each(feeds)("selected-host $method guards", ({ method, extra, result })
         return stage === "before" || checks === 2 ? host : makeHostResponse({ id: "host_a" });
       });
       expect(
-        await harness.behavior.callRpc(method, { hostId: "host_a", generation, ...extra }),
+        await harness.behavior.callRpc(method, { generation, hostId: "host_a", ...extra }),
       ).toEqual(unavailable(method, "host-offline"));
       expect(harness.experimental_hostRpcCalls).toHaveLength(stage === "before" ? 0 : 1);
     } finally {
@@ -221,8 +221,8 @@ describe.each(feeds)("selected-host $method guards", ({ method, extra, result })
       });
       try {
         const observed = await harness.behavior.callRpc(method, {
-          hostId: "host_a",
           generation,
+          hostId: "host_a",
           ...extra,
         });
         const reason = method === "read" || method === "activity" ? "host-offline" : "unsupported";
@@ -236,7 +236,7 @@ describe.each(feeds)("selected-host $method guards", ({ method, extra, result })
 
   const stages = ["enrollment", "host call", "publication"] as const;
   const changes = ["switch", "deselect", "switch back", "dispose"] as const;
-  it.each(stages.flatMap((stage) => changes.map((change) => ({ stage, change }))))(
+  it.each(stages.flatMap((stage) => changes.map((change) => ({ change, stage }))))(
     "settles on $change during $stage even if the adapter ignores cancellation",
     async ({ stage, change }) => {
       const held = deferred<undefined>();
@@ -263,7 +263,7 @@ describe.each(feeds)("selected-host $method guards", ({ method, extra, result })
         }
         return result;
       });
-      const pending = harness.behavior.callRpc(method, { hostId: "host_a", generation, ...extra });
+      const pending = harness.behavior.callRpc(method, { generation, hostId: "host_a", ...extra });
       let deadline: ReturnType<typeof setTimeout> | undefined;
       try {
         await entered.promise;

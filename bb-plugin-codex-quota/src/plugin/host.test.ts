@@ -20,27 +20,23 @@ describe("Codex Quota host entry", () => {
     let account = "account-a";
     let calls = 0;
     const entry = createQuotaHostEntry({
-      auth: async () => ({ status: "ok", token: "secret", identity: account }),
-      read: async () => ({
-        status: "ok",
-        snapshot: {
-          observedAt: new Date(now).toISOString(),
-          plan: null,
-          bankedResets: null,
-          general: [
-            {
-              id: "primary_window",
-              name: "Primary",
-              remainingPercent: (calls += 1) === 1 ? 42 : 65,
-              resetAt: null,
-            },
-          ],
-          additional: [],
-          bindingWindowId: "primary_window",
-          bindingRemainingPercent: calls === 1 ? 42 : 65,
-        },
-      }),
+      auth: async () => ({ identity: account, status: "ok", token: "secret" }),
       now: () => now,
+      read: async () => {
+        const remainingPercent = (calls += 1) === 1 ? 42 : 65;
+        return {
+          snapshot: {
+            additional: [],
+            bankedResets: null,
+            bindingRemainingPercent: remainingPercent,
+            bindingWindowId: "primary_window",
+            general: [{ id: "primary_window", name: "Primary", remainingPercent, resetAt: null }],
+            observedAt: new Date(now).toISOString(),
+            plan: null,
+          },
+          status: "ok",
+        };
+      },
     });
     const harness = experimental_createHostEntryHarness(entry);
     expect((await harness.experimental_call("quota", {})).snapshot?.bindingRemainingPercent).toBe(
@@ -60,13 +56,13 @@ describe("Codex Quota host entry", () => {
   it("rechecks account identity after a delayed quota response and never returns the old account", async () => {
     const observedAt = Date.UTC(2026, 3, 23, 12);
     const snapshot: QuotaSnapshot = {
+      additional: [],
+      bankedResets: 0,
+      bindingRemainingPercent: 42,
+      bindingWindowId: "primary_window",
+      general: [{ id: "primary_window", name: "Primary", remainingPercent: 42, resetAt: null }],
       observedAt: new Date(observedAt).toISOString(),
       plan: null,
-      bankedResets: 0,
-      general: [{ id: "primary_window", name: "Primary", remainingPercent: 42, resetAt: null }],
-      additional: [],
-      bindingWindowId: "primary_window",
-      bindingRemainingPercent: 42,
     };
     let active = "account-a";
     let resolveRead!: (result: { status: "ok"; snapshot: QuotaSnapshot }) => void;
@@ -78,22 +74,22 @@ describe("Codex Quota host entry", () => {
       started = done;
     });
     const entry = createQuotaHostEntry({
-      auth: async () => ({ status: "ok", token: "secret", identity: active }),
+      auth: async () => ({ identity: active, status: "ok", token: "secret" }),
+      now: () => observedAt,
       read: async () => {
         started();
         return read;
       },
-      now: () => observedAt,
     });
     const harness = experimental_createHostEntryHarness(entry);
     const pending = harness.experimental_call("quota", {});
     await readStarted;
     active = "account-b";
-    resolveRead({ status: "ok", snapshot });
+    resolveRead({ snapshot, status: "ok" });
     expect(await pending).toEqual({
-      state: "unavailable",
       reason: "identity-changed",
       snapshot: null,
+      state: "unavailable",
     });
     expect(JSON.stringify(await pending)).not.toContain("secret");
     await harness.experimental_dispose();
@@ -102,13 +98,13 @@ describe("Codex Quota host entry", () => {
   it("discards a cancelled host read before publishing it to the host cache", async () => {
     const observedAt = Date.UTC(2026, 3, 23, 12);
     const snapshot: QuotaSnapshot = {
+      additional: [],
+      bankedResets: null,
+      bindingRemainingPercent: 42,
+      bindingWindowId: "primary_window",
+      general: [{ id: "primary_window", name: "Primary", remainingPercent: 42, resetAt: null }],
       observedAt: new Date(observedAt).toISOString(),
       plan: null,
-      bankedResets: null,
-      general: [{ id: "primary_window", name: "Primary", remainingPercent: 42, resetAt: null }],
-      additional: [],
-      bindingWindowId: "primary_window",
-      bindingRemainingPercent: 42,
     };
     let finish!: () => void;
     let started!: () => void;
@@ -120,15 +116,15 @@ describe("Codex Quota host entry", () => {
     });
     let calls = 0;
     const entry = createQuotaHostEntry({
-      auth: async () => ({ status: "ok", token: "secret", identity: "account-a" }),
+      auth: async () => ({ identity: "account-a", status: "ok", token: "secret" }),
+      now: () => observedAt,
       read: async () => {
         if ((calls += 1) === 1) {
           started();
           await delayed;
         }
-        return { status: "ok", snapshot };
+        return { snapshot, status: "ok" };
       },
-      now: () => observedAt,
     });
     const harness = experimental_createHostEntryHarness(entry);
     const controller = new AbortController();
@@ -137,9 +133,9 @@ describe("Codex Quota host entry", () => {
     controller.abort();
     finish();
     expect(await pending).toEqual({
-      state: "unavailable",
       reason: "selection-changed",
       snapshot: null,
+      state: "unavailable",
     });
     expect((await harness.experimental_call("quota", {})).state).toBe("fresh");
     expect(calls).toBe(2);
@@ -152,26 +148,26 @@ describe("Codex Quota host entry", () => {
     const entry = createQuotaHostEntry({
       auth: async () =>
         checkable
-          ? { status: "ok", token: "secret", identity: "account-a" }
+          ? { identity: "account-a", status: "ok", token: "secret" }
           : { status: "auth-unavailable" },
+      now: () => observedAt,
       read: async () => {
         calls += 1;
         return {
-          status: "ok" as const,
           snapshot: {
-            observedAt: new Date(observedAt).toISOString(),
-            plan: null,
+            additional: [],
             bankedResets: null,
+            bindingRemainingPercent: 25,
+            bindingWindowId: "primary_window",
             general: [
               { id: "primary_window", name: "Primary", remainingPercent: 25, resetAt: null },
             ],
-            additional: [],
-            bindingWindowId: "primary_window",
-            bindingRemainingPercent: 25,
+            observedAt: new Date(observedAt).toISOString(),
+            plan: null,
           },
+          status: "ok" as const,
         };
       },
-      now: () => observedAt,
     });
     const first = experimental_createHostEntryHarness(entry);
     expect((await first.experimental_call("quota", {})).state).toBe("fresh");
@@ -179,25 +175,25 @@ describe("Codex Quota host entry", () => {
     expect(calls).toBe(1);
     checkable = false;
     expect(await first.experimental_call("quota", {})).toEqual({
-      state: "unavailable",
       reason: "auth-unavailable",
       snapshot: null,
+      state: "unavailable",
     });
     await first.experimental_dispose();
     const second = experimental_createHostEntryHarness(
       createQuotaHostEntry({
-        auth: async () => ({ status: "ok", token: "secret", identity: "account-a" }),
+        auth: async () => ({ identity: "account-a", status: "ok", token: "secret" }),
+        now: () => observedAt,
         read: async () => {
           calls += 1;
-          return { status: "network" as const, snapshot: null };
+          return { snapshot: null, status: "network" as const };
         },
-        now: () => observedAt,
       }),
     );
     expect(await second.experimental_call("quota", {})).toEqual({
-      state: "unavailable",
       reason: "network",
       snapshot: null,
+      state: "unavailable",
     });
     expect(calls).toBe(2);
     await second.experimental_dispose();
@@ -205,25 +201,25 @@ describe("Codex Quota host entry", () => {
   it("adapts narrow maintenance to host-owned paths and lifecycle without account access", async () => {
     let captured: { dataDir: string; signal: AbortSignal } | undefined;
     const history: HostHistory = {
-      read: unexpected,
-      report: unexpected,
       control: unexpected,
       controlImport: unexpected,
+      dispose() {},
+      read: unexpected,
       repairExisting: async (context) => {
         captured = context;
-        return { kind: "unavailable", reason: "canceled", hostWork: "not-started" };
+        return { hostWork: "not-started", kind: "unavailable", reason: "canceled" };
       },
-      dispose() {},
+      report: unexpected,
     };
     const h = experimental_createHostEntryHarness(
-      createQuotaHostEntry({ history, auth: unexpected, read: unexpected }),
+      createQuotaHostEntry({ auth: unexpected, history, read: unexpected }),
       {
         experimental_paths: { dataDir: "/owned-fixture/data", tempDir: "/owned-fixture/temp" },
       },
     );
     expect(
       await h.experimental_call("collectorMaintenance", { operation: "repair-existing" }),
-    ).toEqual({ kind: "unavailable", reason: "canceled", hostWork: "not-started" });
+    ).toEqual({ hostWork: "not-started", kind: "unavailable", reason: "canceled" });
     expect(captured?.dataDir).toBe("/owned-fixture/data");
     expect(captured?.signal.aborted).toBe(false);
     await h.experimental_dispose();

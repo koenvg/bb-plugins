@@ -15,12 +15,12 @@ const scanPluginSources = function scanPluginSources(
   const excludedRoots = new Set(["node_modules", "dist", "playwright-report", "test-results"]);
   try {
     cpSync(packageRoot, scanRoot, {
-      recursive: true,
       filter: (path) => !excludedRoots.has(relative(packageRoot, path).split(sep)[0]),
+      recursive: true,
     });
     return experimental_scanPublicSdkOnly(scanRoot, options);
   } finally {
-    rmSync(scanRoot, { recursive: true, force: true });
+    rmSync(scanRoot, { force: true, recursive: true });
   }
 };
 
@@ -64,7 +64,7 @@ describe("public SDK and quota-only boundary", () => {
       expect(scan.violations).toHaveLength(sourceImports.length);
       expect(scan.violations).toEqual(
         expect.arrayContaining(
-          sourceImports.map(([file, specifier, reason]) => ({ file, specifier, reason })),
+          sourceImports.map(([file, specifier, reason]) => ({ file, reason, specifier })),
         ),
       );
       expect(scan.privateDependencies).toEqual(["@bb/private", "@bb/private-dev"]);
@@ -72,7 +72,7 @@ describe("public SDK and quota-only boundary", () => {
         expect(readFileSync(join(root, file), "utf8")).toBe(generatedContent);
       }
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { force: true, recursive: true });
     }
   });
 
@@ -189,23 +189,23 @@ describe("public SDK and quota-only boundary", () => {
         expect.arrayContaining([
           {
             file: "scripts/check-bundled-history.mjs",
-            specifier: foreignExpression,
             reason: "dynamic-specifier",
+            specifier: foreignExpression,
           },
           {
             file: "scripts/check-bundled-history.mjs",
-            specifier: changedExpression,
             reason: "dynamic-specifier",
+            specifier: changedExpression,
           },
           {
             file: "scripts/unexpected.mjs",
-            specifier: knownExpression,
             reason: "dynamic-specifier",
+            specifier: knownExpression,
           },
         ]),
       );
     } finally {
-      rmSync(probeRoot, { recursive: true, force: true });
+      rmSync(probeRoot, { force: true, recursive: true });
     }
     const hostHarnessProbes = new Set([
       "scripts/check-bundled-oauth.mjs",

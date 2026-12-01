@@ -8,11 +8,11 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 it("publishes scalar totals and rejects obsolete fields on the strict new contract", () => {
   const report = calendarSnapshot({
-    startDate: "2026-09-02",
-    timezone: "UTC",
+    comparison: true,
     group: "workspace",
     scope: { kind: "host" },
-    comparison: true,
+    startDate: "2026-09-02",
+    timezone: "UTC",
   });
   const decoded = calendarReportSchema.parse(report);
   if (decoded.state === "unavailable") {
@@ -26,9 +26,9 @@ it("publishes scalar totals and rejects obsolete fields on the strict new contra
   expect(decoded.comparison?.prior.summary.totalTokens).toBe(600);
   expect(JSON.stringify(decoded)).not.toMatch(/speedTokens|otherSpeedTokens/);
   for (const speedTokens of [
-    { normal: 1, fast: 0, ultrafast: 0 },
-    { normal: 600, fast: -1, ultrafast: 1 },
-    { normal: 600, fast: 0 },
+    { fast: 0, normal: 1, ultrafast: 0 },
+    { fast: -1, normal: 600, ultrafast: 1 },
+    { fast: 0, normal: 600 },
     null,
   ]) {
     expect(
@@ -42,14 +42,14 @@ it.each(["day", "model", "overflow", "prior"])(
   "rejects obsolete %s fields on new report writes",
   (target) => {
     const report = calendarSnapshot({
-      startDate: "2026-09-02",
-      timezone: "UTC",
+      comparison: true,
       group: "workspace",
       scope: { kind: "host" },
-      comparison: true,
+      startDate: "2026-09-02",
+      timezone: "UTC",
     });
     if (target === "day") {
-      Object.assign(report.days[14], { speedTokens: { normal: 600, fast: 0, ultrafast: 0 } });
+      Object.assign(report.days[14], { speedTokens: { fast: 0, normal: 600, ultrafast: 0 } });
     }
     if (target === "model") {
       Object.assign(report.days[14], {
@@ -57,8 +57,8 @@ it.each(["day", "model", "overflow", "prior"])(
           named: [
             {
               model: "named",
+              speedTokens: { fast: 0, normal: 600, ultrafast: 0 },
               totalTokens: 600,
-              speedTokens: { normal: 600, fast: 0, ultrafast: 0 },
             },
           ],
           otherTokens: 0,
@@ -69,8 +69,8 @@ it.each(["day", "model", "overflow", "prior"])(
       Object.assign(report.days[14], {
         models: {
           named: [],
+          otherSpeedTokens: { fast: 0, normal: 600, ultrafast: 0 },
           otherTokens: 600,
-          otherSpeedTokens: { normal: 600, fast: 0, ultrafast: 0 },
         },
       });
     }
@@ -79,7 +79,7 @@ it.each(["day", "model", "overflow", "prior"])(
       if (prior.state === "unavailable") {
         throw new Error("Expected a prior report fixture");
       }
-      Object.assign(prior.summary, { speedTokens: { normal: 600, fast: 0, ultrafast: 0 } });
+      Object.assign(prior.summary, { speedTokens: { fast: 0, normal: 600, ultrafast: 0 } });
     }
     expect(calendarReportSchema.safeParse(report).success).toBe(false);
   },
@@ -110,23 +110,23 @@ it("keeps the removed feature API absent from runtime modules", async () => {
 });
 it("combines aligned offline dates and does not deduplicate equal reports from separate machines", () => {
   const query = {
-    startDate: "2026-09-02",
-    timezone: "UTC",
     group: "workspace" as const,
     scope: { kind: "host" as const },
+    startDate: "2026-09-02",
+    timezone: "UTC",
   };
   const report = calendarSnapshot({ ...query, startDate: "2026-09-01" });
   const result = requireFixtureValue(
     combineReports(
       {
+        cache: "saved",
         machines: ["one", "two"].map((id) => ({
-          machine: { id, name: id, status: "disconnected" as const },
           cached: true,
-          preparation: { state: "settled" as const, progress: "fixture" },
+          machine: { id, name: id, status: "disconnected" as const },
+          preparation: { progress: "fixture", state: "settled" as const },
           report,
         })),
         truncated: false,
-        cache: "saved",
       },
       query,
     ),

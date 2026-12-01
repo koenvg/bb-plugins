@@ -6,36 +6,36 @@ import type { AttributionView } from "./identity-contract.js";
 
 afterEach(cleanup);
 const view: AttributionView = {
-  discovery: "complete",
   backlog: false,
+  discovery: "complete",
   grades: [
-    { grade: "exact-thread", totalTokens: 3, events: 1 },
-    { grade: "workspace-only", totalTokens: 6, events: 2 },
-    { grade: "ambiguous", totalTokens: 3, events: 1 },
-    { grade: "unattributed", totalTokens: 0, events: 0 },
+    { events: 1, grade: "exact-thread", totalTokens: 3 },
+    { events: 2, grade: "workspace-only", totalTokens: 6 },
+    { events: 1, grade: "ambiguous", totalTokens: 3 },
+    { events: 0, grade: "unattributed", totalTokens: 0 },
   ],
   threads: [
-    { threadId: "thr_a", label: "A", state: "available", totalTokens: 3, events: 1 },
+    { events: 1, label: "A", state: "available", threadId: "thr_a", totalTokens: 3 },
     {
-      threadId: "thr_old",
+      events: 1,
       label: "Archived thread thr_old",
       state: "archived",
+      threadId: "thr_old",
       totalTokens: 3,
-      events: 1,
     },
     {
-      threadId: "thr_gone",
+      events: 1,
       label: "Deleted thread thr_gone",
       state: "deleted",
+      threadId: "thr_gone",
       totalTokens: 3,
-      events: 1,
     },
     {
-      threadId: "thr_missing",
+      events: 1,
       label: "Unavailable thread thr_missing",
       state: "missing",
+      threadId: "thr_missing",
       totalTokens: 3,
-      events: 1,
     },
   ],
   truncated: true,

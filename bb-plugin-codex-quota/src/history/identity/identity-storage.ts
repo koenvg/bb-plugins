@@ -100,7 +100,24 @@ export const acceptIdentityBatch = function acceptIdentityBatch(
     if (batch.offset > current.received || batch.offset + batch.rows.length > batch.total) {
       throw new Error("Identity batch gap");
     }
-    const digest = createHash("sha256").update(JSON.stringify(batch)).digest("hex");
+    // An already accepted batch has a digest in the original wire order.
+    const digest = createHash("sha256")
+      .update(
+        JSON.stringify(batch, [
+          "hostId",
+          "generation",
+          "offset",
+          "total",
+          "rows",
+          "threadId",
+          "provider",
+          "providerIdentity",
+          "title",
+          "state",
+          "ownershipUnknown",
+        ]),
+      )
+      .digest("hex");
     const stored = db
       .prepare("SELECT digest FROM identity_batches WHERE generation=? AND offset=?")
       .get(batch.generation, batch.offset) as { digest: string } | undefined;
@@ -384,9 +401,9 @@ export const reconcileIdentity = function reconcileIdentity(
         .get(row.provider_key?.slice(0, -6) ?? null, row.session_id, row.workspace, row.workspace);
       const result = resolveCandidates(
         {
-          sessionId: row.session_id,
-          providerSessionKey: row.provider_key,
           claimedThreadId: row.claim,
+          providerSessionKey: row.provider_key,
+          sessionId: row.session_id,
           workspace: row.workspace,
         },
         candidates.map((c) => c.threadId),
@@ -426,18 +443,18 @@ export const identityView = function identityView(db: HistoryDatabase): Attribut
   const discovery = !state.generation ? "unknown" : state.complete ? "complete" : "partial";
   // Never display stale exact aggregates during re-resolution or incomplete discovery.
   if (backlog || discovery !== "complete") {
-    return { discovery, backlog, grades: [], threads: [], truncated: false };
+    return { backlog, discovery, grades: [], threads: [], truncated: false };
   }
   const totals = db
     .prepare("SELECT grade,total_tokens AS totalTokens,events FROM identity_grade_totals")
     .all() as { grade: AttributionGrade; totalTokens: number; events: number }[];
   const grades = (["exact-thread", "workspace-only", "ambiguous", "unattributed"] as const).map(
     (grade) => ({
+      events: totals.filter((t) => t.grade === grade).reduce((sum, t) => sum + t.events, 0),
       grade,
       totalTokens: totals
         .filter((t) => t.grade === grade)
         .reduce((sum, t) => sum + t.totalTokens, 0),
-      events: totals.filter((t) => t.grade === grade).reduce((sum, t) => sum + t.events, 0),
     }),
   );
   const ranked = db
@@ -456,12 +473,12 @@ export const identityView = function identityView(db: HistoryDatabase): Attribut
       meta?.title ??
       `${status === "archived" ? "Archived thread" : status === "deleted" ? "Deleted thread" : status === "missing" ? "Unavailable thread" : "Untitled thread"} ${row.thread_id}`;
     return {
-      threadId: row.thread_id,
+      events: row.events,
       label,
       state: status,
+      threadId: row.thread_id,
       totalTokens: row.totalTokens,
-      events: row.events,
     };
   });
-  return { discovery, backlog, grades, threads, truncated: ranked.length > 50 };
+  return { backlog, discovery, grades, threads, truncated: ranked.length > 50 };
 };

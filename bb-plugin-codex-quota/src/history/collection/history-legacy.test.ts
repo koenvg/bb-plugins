@@ -15,28 +15,28 @@ import { requireFixtureValue } from "../../require-fixture-value.test-support.js
 const roots: string[] = [];
 afterEach(async () => {
   for (const root of roots.splice(0)) {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { force: true, recursive: true });
   }
 });
 const initial = Date.parse("2026-10-01T12:00:00.000Z");
 const record = (n: number, occurredAt = "2026-09-30T00:00:00.000Z") => ({
-  version: 1,
-  eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
-  provenance: "observed",
-  occurredAt,
-  sessionId: "session",
-  workspace: "/original",
-  providerSessionKey: null,
-  claimedThreadId: null,
-  provider: "openai-codex",
-  model: "gpt-5",
-  inputTokens: 2,
-  outputTokens: 3,
   cacheReadTokens: 0,
   cacheWriteTokens: 0,
-  reasoningTokens: 1,
-  totalTokens: 5,
   capturedCost: 0.25,
+  claimedThreadId: null,
+  eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+  inputTokens: 2,
+  model: "gpt-5",
+  occurredAt,
+  outputTokens: 3,
+  provenance: "observed",
+  provider: "openai-codex",
+  providerSessionKey: null,
+  reasoningTokens: 1,
+  sessionId: "session",
+  totalTokens: 5,
+  version: 1,
+  workspace: "/original",
 });
 interface Status {
   phase: string;
@@ -56,11 +56,11 @@ const fixture = async function fixture(hook?: (step: string) => void) {
   const make = () =>
     createHostHistory({
       agentDir: () => agentDir,
-      now: () => now,
       ingestRows: 2,
       maintenanceRows: 2,
-      retirementRows: 2,
+      now: () => now,
       retirementCheckpoint: hook,
+      retirementRows: 2,
     } as never);
   let history = make();
   await history.control("install", context);
@@ -75,10 +75,10 @@ const fixture = async function fixture(hook?: (step: string) => void) {
       .map(
         (v, n) =>
           JSON.stringify({
-            version: 1,
+            entryId: `entry-${n}`,
             eventId: v.eventId,
             sessionId: "session",
-            entryId: `entry-${n}`,
+            version: 1,
           }) + "\n",
       )
       .join(""),
@@ -94,7 +94,7 @@ const fixture = async function fixture(hook?: (step: string) => void) {
     return requireFixtureValue(status(view).token);
   };
   const confirm = (token: string, stopped = true) =>
-    control("retire-legacy", { token, legacyWritersStopped: stopped });
+    control("retire-legacy", { legacyWritersStopped: stopped, token });
   const finish = async () => {
     let view = await read();
     for (let n = 0; n < 100 && status(view)?.phase !== "complete"; n += 1) {
@@ -104,21 +104,21 @@ const fixture = async function fixture(hook?: (step: string) => void) {
     return view;
   };
   return {
-    root,
-    dataDir,
-    directory,
+    confirm,
     context,
     control,
-    read,
+    dataDir,
+    directory,
+    finish,
     pause,
     prepare,
-    confirm,
-    finish,
-    setNow: (v: number) => {
-      now = v;
-    },
+    read,
     reopen: () => {
       history = make();
+    },
+    root,
+    setNow: (v: number) => {
+      now = v;
     },
   };
 };
@@ -129,7 +129,7 @@ it("requires paused capture and a fresh explicit stopped-writer confirmation, ne
   expect((await f.control("prepare-legacy")).reason).toBe("retirement-incomplete");
   expect(await readFile(path)).toEqual(before);
   const token = await f.prepare();
-  expect(JSON.parse(await readFile(path, "utf8"))).toMatchObject({ protocol: 2, enabled: false });
+  expect(JSON.parse(await readFile(path, "utf8"))).toMatchObject({ enabled: false, protocol: 2 });
   for (let n = 0; n < 4; n += 1) {
     expect(status(await f.read())?.phase).toBe("awaiting-confirmation");
   }
@@ -148,7 +148,7 @@ it("reconciles the final tail and retains original in-window bodies, prices, own
   expect(view.collection).toMatchObject({
     enabled: false,
     pauseCount: 1,
-    workspaces: [{ workspace: "/original", totalTokens: 10, events: 2 }],
+    workspaces: [{ events: 2, totalTokens: 10, workspace: "/original" }],
   });
   expect(view.writer).toBe("observed");
   expect(view.health?.legacyLogsPending).toBe(false);
@@ -171,8 +171,8 @@ it("reconciles the final tail and retains original in-window bodies, prices, own
         )
         .all(),
     ).toEqual([
-      { workspace: "/original", occurred_at: "2026-08-01T00:00:00.000Z", captured_cost: 0.25 },
-      { workspace: "/original", occurred_at: "2026-09-30T00:00:00.000Z", captured_cost: 0.25 },
+      { captured_cost: 0.25, occurred_at: "2026-08-01T00:00:00.000Z", workspace: "/original" },
+      { captured_cost: 0.25, occurred_at: "2026-09-30T00:00:00.000Z", workspace: "/original" },
     ]);
   } finally {
     db.close();
@@ -227,7 +227,7 @@ it.each(["output-written", "published", "source-removed"])(
     f.reopen();
     const view = await f.finish();
     expect(view.collection?.workspaces).toEqual([
-      { workspace: "/original", totalTokens: 10, events: 2 },
+      { events: 2, totalTokens: 10, workspace: "/original" },
     ]);
     expect(await readFile(join(f.directory, "events-legacy-retained-v1.jsonl"), "utf8")).toBe(
       JSON.stringify(record(2)) + "\n",
@@ -243,21 +243,21 @@ it("retains invalid-source uncertainty after retirement and expires sealed bodie
   let db = requireFixtureValue(await openHistoryDatabase(join(f.directory, "usage-v1.sqlite")));
   try {
     recordCoverage(db, {
-      id: "empty",
-      workspace: "/empty",
-      threadId: null,
-      start: "2026-09-30T00:00:00.000Z",
       end: "2026-10-01T00:00:00.000Z",
+      id: "empty",
       kind: "observed-inactivity",
+      start: "2026-09-30T00:00:00.000Z",
+      threadId: null,
+      workspace: "/empty",
     });
     expect(
       readCalendarTotals(db, {
-        workspace: "/empty",
-        start: "2026-09-30T00:00:00.000Z",
         end: "2026-10-01T00:00:00.000Z",
+        start: "2026-09-30T00:00:00.000Z",
         timezone: "UTC",
+        workspace: "/empty",
       }).coverage,
-    ).toMatchObject({ zero: false, uncertain: true });
+    ).toMatchObject({ uncertain: true, zero: false });
   } finally {
     db.close();
   }
@@ -271,7 +271,7 @@ it("retains invalid-source uncertainty after retirement and expires sealed bodie
       db
         .prepare("SELECT total,captured_cost,detail_available FROM usage_compact WHERE event_id=?")
         .get(record(2).eventId),
-    ).toEqual({ total: 5, captured_cost: 0.25, detail_available: 0 });
+    ).toEqual({ captured_cost: 0.25, detail_available: 0, total: 5 });
   } finally {
     db.close();
   }
@@ -296,17 +296,17 @@ it("fails closed on symlinks and partial final records, without retiring unrelat
   expect(await readFile(join(f.directory, "events-v1.jsonl"), "utf8")).toBe("partial");
 });
 const message = () => ({
-  role: "assistant",
-  provider: "openai-codex",
   model: "gpt-5",
+  provider: "openai-codex",
+  role: "assistant",
   timestamp: initial,
   usage: {
-    input: 2,
-    output: 3,
     cacheRead: 0,
     cacheWrite: 0,
-    totalTokens: 5,
     cost: { total: 0.5 },
+    input: 2,
+    output: 3,
+    totalTokens: 5,
   },
 });
 
@@ -314,7 +314,7 @@ it("fences actual obsolete writer handlers before retirement and after explicit 
   const f = await fixture();
   await writeFile(
     join(f.directory, "collector-control-v1.json"),
-    JSON.stringify({ protocol: 1, enabled: true }),
+    JSON.stringify({ enabled: true, protocol: 1 }),
   );
   const oldWriter = async function oldWriter() {
     const handlers = new Map<string, (...args: unknown[]) => unknown>();
@@ -326,13 +326,13 @@ it("fences actual obsolete writer handlers before retirement and after explicit 
       {
         on: (name: string, handler: (...args: unknown[]) => unknown) => handlers.set(name, handler),
       },
-      { protocol: 1, dataDir: f.dataDir },
+      { dataDir: f.dataDir, protocol: 1 },
     );
     return handlers;
   };
   const context = {
     cwd: "/original",
-    sessionManager: { getSessionId: () => "legacy-session", getLeafId: () => null },
+    sessionManager: { getLeafId: () => null, getSessionId: () => "legacy-session" },
   };
   const old = await oldWriter();
   await requireFixtureValue(old.get("message_end"))({ message: message() }, context);
@@ -365,7 +365,7 @@ it("requires fresh consent for a changed source and merges already retained bodi
   await f.confirm(next);
   const view = await f.finish();
   expect(view.collection?.workspaces).toEqual([
-    { workspace: "/original", totalTokens: 15, events: 3 },
+    { events: 3, totalTokens: 15, workspace: "/original" },
   ]);
   expect(await readFile(join(f.directory, "events-legacy-retained-v1.jsonl"), "utf8")).toBe(
     JSON.stringify(record(2)) + "\n" + JSON.stringify(record(3)) + "\n",
@@ -381,7 +381,7 @@ it("rebuilds retained legacy detail after corruption without enabling capture or
   expect(view.health?.state).toBe("recovered");
   expect(view.collection).toMatchObject({
     enabled: false,
-    workspaces: [{ workspace: "/original", totalTokens: 5, events: 1 }],
+    workspaces: [{ events: 1, totalTokens: 5, workspace: "/original" }],
   });
   const db = requireFixtureValue(await openHistoryDatabase(join(f.directory, "usage-v1.sqlite")));
   try {
@@ -402,7 +402,7 @@ it("reconciles retained sources before resuming a copy after mid-retirement corr
   const view = await f.finish();
   expect(view.collection).toMatchObject({
     enabled: false,
-    workspaces: [{ workspace: "/original", totalTokens: 5, events: 1 }],
+    workspaces: [{ events: 1, totalTokens: 5, workspace: "/original" }],
   });
   expect(
     await readFile(join(f.directory, "confirmations-legacy-retained-v1.jsonl"), "utf8"),
@@ -441,9 +441,9 @@ it("blocks publication when control changes during a bounded copy and reports it
       writeFileSync(
         join(directory, "collector-control-v1.json"),
         JSON.stringify({
+          enabled: true,
           protocol: 2,
           revision: "00000000-0000-4000-8000-000000000999",
-          enabled: true,
         }),
       );
     }
@@ -494,7 +494,7 @@ it("upgrades checkpoint schema 2 without new backfill or changing scalar ownersh
   f.reopen();
   const view = await f.read();
   expect(view.collection?.workspaces).toEqual([
-    { workspace: "/original", totalTokens: 10, events: 2 },
+    { events: 2, totalTokens: 10, workspace: "/original" },
   ]);
   const reopened = requireFixtureValue(
     await openHistoryDatabase(join(f.directory, "usage-v1.sqlite")),

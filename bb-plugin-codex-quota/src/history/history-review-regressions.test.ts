@@ -16,38 +16,38 @@ const fixtures: { root: string; db?: HistoryDatabase }[] = [];
 afterEach(async () => {
   for (const fixture of fixtures.splice(0)) {
     fixture.db?.close();
-    await rm(fixture.root, { recursive: true, force: true });
+    await rm(fixture.root, { force: true, recursive: true });
   }
 });
 const start = "2026-09-30T00:00:00.000Z";
 const end = "2026-10-01T00:00:00.000Z";
 const now = Date.parse("2026-10-01T12:00:00.000Z");
-const report = { start, end, workspace: "/original", timezone: "UTC" };
+const report = { end, start, timezone: "UTC", workspace: "/original" };
 const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp23-review-regression-"));
   const db = requireFixtureValue(await openHistoryDatabase(join(root, "usage.sqlite")));
-  fixtures.push({ root, db });
+  fixtures.push({ db, root });
   initializeHistory(db, start);
-  return { root, db };
+  return { db, root };
 };
 const value = {
-  version: 1,
-  eventId: "00000000-0000-4000-8000-000000000001",
-  provenance: "observed",
-  occurredAt: start,
-  sessionId: "session",
-  workspace: "/original",
-  providerSessionKey: null,
-  claimedThreadId: null,
-  provider: "openai-codex",
-  model: "gpt-5",
-  inputTokens: 2,
-  outputTokens: 3,
   cacheReadTokens: 0,
   cacheWriteTokens: 0,
-  reasoningTokens: 1,
-  totalTokens: 5,
   capturedCost: 0.25,
+  claimedThreadId: null,
+  eventId: "00000000-0000-4000-8000-000000000001",
+  inputTokens: 2,
+  model: "gpt-5",
+  occurredAt: start,
+  outputTokens: 3,
+  provenance: "observed",
+  provider: "openai-codex",
+  providerSessionKey: null,
+  reasoningTokens: 1,
+  sessionId: "session",
+  totalTokens: 5,
+  version: 1,
+  workspace: "/original",
 };
 const inactivity = function inactivity(
   db: HistoryDatabase,
@@ -55,12 +55,12 @@ const inactivity = function inactivity(
   threadId: string | null = null,
 ) {
   recordCoverage(db, {
-    id: `inactivity-${threadId ?? workspace ?? "host"}`.replaceAll("/", "_"),
-    start,
     end,
-    workspace,
-    threadId,
+    id: `inactivity-${threadId ?? workspace ?? "host"}`.replaceAll("/", "_"),
     kind: "observed-inactivity",
+    start,
+    threadId,
+    workspace,
   });
 };
 it("persists unresolved source backlog across reopen and prevents false inactivity", async () => {
@@ -71,14 +71,14 @@ it("persists unresolved source backlog across reopen and prevents false inactivi
     "invalid\n" + JSON.stringify(value) + "\n",
   );
   expect(
-    await reconcileCollector(f.db, f.root, { signal: new AbortController().signal, now, rows: 1 }),
+    await reconcileCollector(f.db, f.root, { now, rows: 1, signal: new AbortController().signal }),
   ).toBe(true);
   const reread = requireFixtureValue(await openHistoryDatabase(join(f.root, "usage.sqlite"), true));
   try {
     expect(readCalendarTotals(reread, report).coverage).toMatchObject({
+      backlog: true,
       state: "incomplete",
       zero: false,
-      backlog: true,
     });
   } finally {
     reread.close();
@@ -96,15 +96,15 @@ it("records sources skipped when the row budget is exhausted as durable unknown-
     JSON.stringify({ ...value, eventId: "00000000-0000-4000-8000-000000000002" }) + "\n",
   );
   expect(
-    await reconcileCollector(f.db, f.root, { signal: new AbortController().signal, now, rows: 1 }),
+    await reconcileCollector(f.db, f.root, { now, rows: 1, signal: new AbortController().signal }),
   ).toBe(true);
   expect(f.db.prepare("SELECT pending FROM history_reconciliation WHERE id=1").get()).toMatchObject(
     { pending: 1 },
   );
   expect(readCalendarTotals(f.db, report).coverage).toMatchObject({
+    backlog: true,
     state: "incomplete",
     zero: false,
-    backlog: true,
   });
 });
 it("clears completed ingestion backlog, but invalid unknown-scope records remain uncertain", async () => {
@@ -113,39 +113,39 @@ it("clears completed ingestion backlog, but invalid unknown-scope records remain
   const source = join(f.root, "events-v1-2026-09-30.jsonl");
   await writeFile(source, JSON.stringify({ ...value, workspace: "/other" }) + "\n");
   expect(
-    await reconcileCollector(f.db, f.root, { signal: new AbortController().signal, now, rows: 0 }),
+    await reconcileCollector(f.db, f.root, { now, rows: 0, signal: new AbortController().signal }),
   ).toBe(true);
-  expect(readCalendarTotals(f.db, report).coverage).toMatchObject({ zero: false, backlog: true });
+  expect(readCalendarTotals(f.db, report).coverage).toMatchObject({ backlog: true, zero: false });
   expect(
-    await reconcileCollector(f.db, f.root, { signal: new AbortController().signal, now }),
+    await reconcileCollector(f.db, f.root, { now, signal: new AbortController().signal }),
   ).toBe(false);
-  expect(readCalendarTotals(f.db, report).coverage).toMatchObject({ zero: true, backlog: false });
+  expect(readCalendarTotals(f.db, report).coverage).toMatchObject({ backlog: false, zero: true });
   await writeFile(source, "invalid\n");
-  await reconcileCollector(f.db, f.root, { signal: new AbortController().signal, now });
-  expect(readCalendarTotals(f.db, report).coverage).toMatchObject({ zero: false, uncertain: true });
+  await reconcileCollector(f.db, f.root, { now, signal: new AbortController().signal });
+  expect(readCalendarTotals(f.db, report).coverage).toMatchObject({ uncertain: true, zero: false });
   f.db.prepare("DELETE FROM collector_sources").run();
-  expect(readCalendarTotals(f.db, report).coverage).toMatchObject({ zero: false, uncertain: true });
+  expect(readCalendarTotals(f.db, report).coverage).toMatchObject({ uncertain: true, zero: false });
   recordCoverage(f.db, {
-    id: "later-inactivity",
-    workspace: "/original",
-    threadId: null,
-    start: "2026-10-02T00:00:00.000Z",
     end: "2026-10-03T00:00:00.000Z",
+    id: "later-inactivity",
     kind: "observed-inactivity",
+    start: "2026-10-02T00:00:00.000Z",
+    threadId: null,
+    workspace: "/original",
   });
   expect(
     readCoverage(f.db, {
       ...report,
-      start: "2026-10-02T00:00:00.000Z",
       end: "2026-10-03T00:00:00.000Z",
+      start: "2026-10-02T00:00:00.000Z",
     }),
-  ).toMatchObject({ zero: true, uncertain: false });
+  ).toMatchObject({ uncertain: false, zero: true });
 });
 it("does not record maintenance work for an already-aborted ingestion", async () => {
   const f = await fixture();
   const abort = new AbortController();
   abort.abort();
-  await expect(reconcileCollector(f.db, f.root, { signal: abort.signal, now })).rejects.toThrow();
+  await expect(reconcileCollector(f.db, f.root, { now, signal: abort.signal })).rejects.toThrow();
   expect(f.db.prepare("SELECT id FROM history_reconciliation").all()).toEqual([]);
 });
 it("keeps interrupted reconciliation uncertain until an explicit bounded retry completes", async () => {
@@ -157,11 +157,11 @@ it("keeps interrupted reconciliation uncertain until an explicit bounded retry c
     JSON.stringify({ ...value, workspace: "/other" }) + "\n",
   );
   await expect(
-    reconcileCollector(f.db, f.root, { signal: abort.signal, now, bodyRead: () => abort.abort() }),
+    reconcileCollector(f.db, f.root, { bodyRead: () => abort.abort(), now, signal: abort.signal }),
   ).rejects.toThrow();
-  expect(readCalendarTotals(f.db, report).coverage).toMatchObject({ zero: false, backlog: true });
-  await reconcileCollector(f.db, f.root, { signal: new AbortController().signal, now });
-  expect(readCalendarTotals(f.db, report).coverage).toMatchObject({ zero: true, backlog: false });
+  expect(readCalendarTotals(f.db, report).coverage).toMatchObject({ backlog: true, zero: false });
+  await reconcileCollector(f.db, f.root, { now, signal: new AbortController().signal });
+  expect(readCalendarTotals(f.db, report).coverage).toMatchObject({ backlog: false, zero: true });
 });
 it.each(["omission", "uncertain", "backlog"] as const)(
   "includes overlapping host-wide %s without broadening positive evidence",
@@ -170,35 +170,35 @@ it.each(["omission", "uncertain", "backlog"] as const)(
     inactivity(f.db);
     inactivity(f.db, null, "thr_verified");
     recordCoverage(f.db, {
-      id: "host-negative",
-      start,
       end,
-      workspace: null,
-      threadId: null,
+      id: "host-negative",
       kind,
+      start,
+      threadId: null,
+      workspace: null,
     });
     for (const scope of [{ workspace: "/original" }, { verifiedThread: "thr_verified" }, {}]) {
-      expect(readCoverage(f.db, { start, end, ...scope })).toMatchObject({
+      expect(readCoverage(f.db, { end, start, ...scope })).toMatchObject({
         state: "incomplete",
         zero: false,
       });
     }
     expect(
-      readCoverage(f.db, { start: end, end: "2026-10-02T00:00:00.000Z", workspace: "/original" }),
+      readCoverage(f.db, { end: "2026-10-02T00:00:00.000Z", start: end, workspace: "/original" }),
     ).toMatchObject({ state: "uncovered", zero: false });
   },
 );
 it("supports exact host reads without using host or workspace activity as thread inactivity", async () => {
   const f = await fixture();
   inactivity(f.db, null);
-  expect(readCoverage(f.db, { start, end })).toMatchObject({
-    zero: true,
+  expect(readCoverage(f.db, { end, start })).toMatchObject({
     state: "observed-inactivity",
+    zero: true,
   });
-  expect(readCoverage(f.db, { start, end, workspace: "/original" })).toMatchObject({ zero: false });
+  expect(readCoverage(f.db, { end, start, workspace: "/original" })).toMatchObject({ zero: false });
   inactivity(f.db);
   expect(
-    readCoverage(f.db, { start, end, workspace: "/original", verifiedThread: "thr_unverified" }),
+    readCoverage(f.db, { end, start, verifiedThread: "thr_unverified", workspace: "/original" }),
   ).toMatchObject({ zero: false });
 });
 it("applies workspace negatives to host and verified-thread reads, not another established workspace", async () => {
@@ -206,24 +206,24 @@ it("applies workspace negatives to host and verified-thread reads, not another e
   inactivity(f.db, null);
   inactivity(f.db, null, "thr_verified");
   recordCoverage(f.db, {
-    id: "workspace-gap",
-    start,
     end,
-    workspace: "/original",
-    threadId: null,
+    id: "workspace-gap",
     kind: "omission",
+    start,
+    threadId: null,
+    workspace: "/original",
   });
-  expect(readCoverage(f.db, { start, end })).toMatchObject({ zero: false, omissions: 1 });
+  expect(readCoverage(f.db, { end, start })).toMatchObject({ omissions: 1, zero: false });
   expect(
-    readCoverage(f.db, { start, end, workspace: "/original", verifiedThread: "thr_verified" }),
-  ).toMatchObject({ zero: false, omissions: 1 });
-  expect(readCoverage(f.db, { start, end, verifiedThread: "thr_verified" })).toMatchObject({
-    zero: false,
+    readCoverage(f.db, { end, start, verifiedThread: "thr_verified", workspace: "/original" }),
+  ).toMatchObject({ omissions: 1, zero: false });
+  expect(readCoverage(f.db, { end, start, verifiedThread: "thr_verified" })).toMatchObject({
     uncertain: true,
+    zero: false,
   });
   expect(
-    readCoverage(f.db, { start, end, workspace: "/other", verifiedThread: "thr_verified" }),
-  ).toMatchObject({ zero: true, omissions: 0 });
+    readCoverage(f.db, { end, start, verifiedThread: "thr_verified", workspace: "/other" }),
+  ).toMatchObject({ omissions: 0, zero: true });
 });
 it("does not turn excluded observed events into certified inactivity", async () => {
   const f = await fixture();
@@ -251,24 +251,24 @@ it("normalizes equivalent UTC precision and offsets for reports and evidence", a
   expect(
     readCalendarTotals(f.db, {
       ...report,
-      start: "2026-09-30T00:00:00Z",
       end: "2026-10-01T00:00:00Z",
+      start: "2026-09-30T00:00:00Z",
     }),
   ).toEqual(expected);
   expect(
     readCalendarTotals(f.db, {
       ...report,
-      start: "2026-09-29T20:00:00-04:00",
       end: "2026-09-30T20:00:00-04:00",
+      start: "2026-09-29T20:00:00-04:00",
     }),
   ).toEqual(expected);
   recordCoverage(f.db, {
-    id: "offset-evidence",
-    workspace: "/empty",
-    threadId: null,
-    start: "2026-09-29T20:00:00-04:00",
     end: "2026-09-30T20:00:00-04:00",
+    id: "offset-evidence",
     kind: "observed-inactivity",
+    start: "2026-09-29T20:00:00-04:00",
+    threadId: null,
+    workspace: "/empty",
   });
   expect(readCoverage(f.db, { ...report, workspace: "/empty" })).toMatchObject({ zero: true });
 });
@@ -280,7 +280,7 @@ it("keeps a conservative open pause after corrupt recovery, reopen and later exp
   const directory = join(dataDir, "history");
   const context = { dataDir, signal: new AbortController().signal };
   let clock = Date.parse("2026-10-01T00:00:00.000Z");
-  let history = createHostHistory({ now: () => clock, agentDir: () => agentDir });
+  let history = createHostHistory({ agentDir: () => agentDir, now: () => clock });
   await mkdir(root, { recursive: true });
   await history.control("install", context);
   clock = Date.parse("2026-10-02T00:00:00.000Z");
@@ -289,22 +289,22 @@ it("keeps a conservative open pause after corrupt recovery, reopen and later exp
   await writeFile(join(directory, "usage-v1.sqlite"), "confirmed-corruption");
   const recovered = await history.read(context);
   expect(recovered.collection).toMatchObject({ enabled: false, pauseCount: 1 });
-  history = createHostHistory({ now: () => clock, agentDir: () => agentDir });
+  history = createHostHistory({ agentDir: () => agentDir, now: () => clock });
   expect((await history.read(context)).collection).toMatchObject({ enabled: false, pauseCount: 1 });
   const later = {
-    start: "2026-10-04T00:00:00.000Z",
     end: "2026-10-05T00:00:00.000Z",
+    start: "2026-10-04T00:00:00.000Z",
     workspace: "/original",
   };
   let db = requireFixtureValue(await openHistoryDatabase(join(directory, "usage-v1.sqlite")));
   try {
     recordCoverage(db, {
-      id: "after-recovery",
       ...later,
-      threadId: null,
+      id: "after-recovery",
       kind: "observed-inactivity",
+      threadId: null,
     });
-    expect(readCoverage(db, later)).toMatchObject({ zero: false, pauses: 1, recoveryGap: false });
+    expect(readCoverage(db, later)).toMatchObject({ pauses: 1, recoveryGap: false, zero: false });
   } finally {
     db.close();
   }
@@ -312,10 +312,10 @@ it("keeps a conservative open pause after corrupt recovery, reopen and later exp
   await history.control("resume", context);
   db = requireFixtureValue(await openHistoryDatabase(join(directory, "usage-v1.sqlite")));
   try {
-    expect(readCoverage(db, later)).toMatchObject({ zero: false, pauses: 1 });
+    expect(readCoverage(db, later)).toMatchObject({ pauses: 1, zero: false });
     expect(readCoverage(db, { ...later, start: "2026-10-04T12:00:00.000Z" })).toMatchObject({
-      zero: true,
       pauses: 0,
+      zero: true,
     });
   } finally {
     db.close();

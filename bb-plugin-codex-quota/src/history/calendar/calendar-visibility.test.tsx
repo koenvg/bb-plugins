@@ -7,11 +7,11 @@ import { calendarMixedMagnitudeSnapshot } from "./calendar-test-support.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
 
 const query = {
+  group: "workspace" as const,
+  includeUncertain: true,
+  scope: { kind: "host" as const },
   startDate: "2026-09-01",
   timezone: "UTC",
-  group: "workspace" as const,
-  scope: { kind: "host" as const },
-  includeUncertain: true,
 };
 afterEach(cleanup);
 
@@ -75,20 +75,20 @@ it.each([15, 16])("keeps exact tooltip facts for small day %s", (index) => {
 it("marks an original positive cost even when its drawing ratio underflows", () => {
   const view = calendarMixedMagnitudeSnapshot(query);
   view.days[14].money = {
-    state: "available",
     capturedCost: Number.MAX_SAFE_INTEGER,
-    pricedRecords: 1,
-    records: 1,
     pricedEntities: 1,
+    pricedRecords: 1,
     reason: "ok",
+    records: 1,
+    state: "available",
   };
   view.days[15].money = {
-    state: "available",
     capturedCost: Number.MIN_VALUE,
-    pricedRecords: 1,
-    records: 1,
     pricedEntities: 1,
+    pricedRecords: 1,
     reason: "ok",
+    records: 1,
+    state: "available",
   };
   const data = chartData(view.days, "cost");
   expect(data.rows[15].height).toBe(0);

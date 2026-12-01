@@ -8,14 +8,14 @@ import "./speed.css";
 
 export default definePluginApp((app) => {
   app.contentScripts.register({ id: "chat-styles", mount: mountStyles });
-  app.slots.experimental_appOverlay({ id: "speed-borders", component: SpeedBorderAppOverlay });
+  app.slots.experimental_appOverlay({ component: SpeedBorderAppOverlay, id: "speed-borders" });
   const voice = createVoiceKeyboardControls();
   app.contentScripts.register({ id: "voice-keyboard", mount: voice.mount });
   app.commands.register({
+    defaultShortcut: { control: true, key: "Space", shift: true },
     id: "start-voice-input",
-    title: "Start voice input",
-    defaultShortcut: { key: "Space", control: true, shift: true },
     isAvailable: voice.canStart,
     run: voice.start,
+    title: "Start voice input",
   });
 });

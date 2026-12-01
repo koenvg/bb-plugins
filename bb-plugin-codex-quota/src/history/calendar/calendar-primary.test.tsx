@@ -13,17 +13,17 @@ it("puts the remaining allowance before the chart", () => {
   render(
     <QuotaDashboard
       view={{
-        state: "fresh",
         reason: "ok",
         snapshot: {
+          additional: [],
+          bankedResets: 0,
+          bindingRemainingPercent: 31,
+          bindingWindowId: "primary_window",
+          general: [{ id: "primary_window", name: "7 days", remainingPercent: 31, resetAt: null }],
           observedAt: new Date(now).toISOString(),
           plan: null,
-          bankedResets: 0,
-          additional: [],
-          general: [{ id: "primary_window", name: "7 days", remainingPercent: 31, resetAt: null }],
-          bindingWindowId: "primary_window",
-          bindingRemainingPercent: 31,
         },
+        state: "fresh",
       }}
       hosts={[]}
       selectedHostId="host_a"
@@ -46,17 +46,17 @@ it.each([true, false])(
   async (includeUncertain) => {
     render(
       <CalendarReportPanel
-        selection={{ hostId: "host_a", generation: 1 }}
+        selection={{ generation: 1, hostId: "host_a" }}
         now={now}
-        read={async ({ query }) =>
-          calendarSnapshot({
-            startDate: query.startDate,
-            timezone: query.timezone,
+        read={async ({ query }) => {
+          const dates = { startDate: query.startDate, timezone: query.timezone };
+          return calendarSnapshot({
+            ...dates,
             group: query.group,
-            scope: query.scope,
             includeUncertain,
-          })
-        }
+            scope: query.scope,
+          });
+        }}
       />,
     );
     if (includeUncertain) {
@@ -69,7 +69,7 @@ it.each([true, false])(
 it("removes secondary reports and instruction text from the primary view", async () => {
   render(
     <CalendarReportPanel
-      selection={{ hostId: "host_a", generation: 1 }}
+      selection={{ generation: 1, hostId: "host_a" }}
       now={now}
       read={async ({ query }) => calendarSnapshot(query)}
     />,
@@ -92,7 +92,7 @@ it("puts a background-free refresh icon after the allowance heading", () => {
   const onRefresh = vi.fn();
   render(
     <QuotaDashboard
-      view={{ state: "unavailable", reason: "auth-required", snapshot: null }}
+      view={{ reason: "auth-required", snapshot: null, state: "unavailable" }}
       hosts={[]}
       selectedHostId="host_a"
       now={now}
@@ -117,7 +117,7 @@ it("gives both native dropdowns inset, centred decorative arrows without changin
   render(
     <>
       <QuotaDashboard
-        view={{ state: "unavailable", reason: "auth-required", snapshot: null }}
+        view={{ reason: "auth-required", snapshot: null, state: "unavailable" }}
         hosts={[
           { id: "host_a", name: "Host A", status: "connected" },
           { id: "host_b", name: "Host B", status: "disconnected" },
@@ -127,7 +127,7 @@ it("gives both native dropdowns inset, centred decorative arrows without changin
         onHostChange={onHostChange}
         onRefresh={vi.fn()}
       />
-      <CalendarReportPanel selection={{ hostId: "host_a", generation: 1 }} now={now} read={read} />
+      <CalendarReportPanel selection={{ generation: 1, hostId: "host_a" }} now={now} read={read} />
     </>,
   );
   await screen.findByRole("group", { name: "Daily recorded values" });

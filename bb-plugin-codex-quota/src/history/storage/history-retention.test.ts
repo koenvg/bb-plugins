@@ -13,13 +13,13 @@ const fixtures: { root: string; db: HistoryDatabase }[] = [];
 afterEach(async () => {
   for (const f of fixtures.splice(0)) {
     f.db.close();
-    await rm(f.root, { recursive: true, force: true });
+    await rm(f.root, { force: true, recursive: true });
   }
 });
 const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp23-retention-"));
   const db = requireFixtureValue(await openHistoryDatabase(join(root, "usage.sqlite")));
-  fixtures.push({ root, db });
+  fixtures.push({ db, root });
   initializeHistory(db, "2026-01-01T00:00:00.000Z");
   return db;
 };
@@ -29,23 +29,23 @@ const event = function event(
   cost: number | null = 0.123,
 ) {
   return {
-    version: 1,
-    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
-    provenance: "observed",
-    occurredAt: at,
-    sessionId: "session",
-    workspace: "/original",
-    providerSessionKey: "provider.jsonl",
-    claimedThreadId: "thr_claim",
-    provider: "openai-codex",
-    model: "gpt-5",
-    inputTokens: 2,
-    outputTokens: 3,
     cacheReadTokens: 0,
     cacheWriteTokens: 0,
-    reasoningTokens: 1,
-    totalTokens: 5,
     capturedCost: cost,
+    claimedThreadId: "thr_claim",
+    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+    inputTokens: 2,
+    model: "gpt-5",
+    occurredAt: at,
+    outputTokens: 3,
+    provenance: "observed",
+    provider: "openai-codex",
+    providerSessionKey: "provider.jsonl",
+    reasoningTokens: 1,
+    sessionId: "session",
+    totalTokens: 5,
+    version: 1,
+    workspace: "/original",
   };
 };
 const put = function put(
@@ -60,10 +60,10 @@ const put = function put(
       requireFixtureValue(
         parseCompact(
           JSON.stringify({
-            version: 1,
+            entryId: entry,
             eventId: value.eventId,
             sessionId: value.sessionId,
-            entryId: entry,
+            version: 1,
           }),
           true,
         ),
@@ -74,8 +74,8 @@ const put = function put(
 const now = Date.parse("2026-10-01T12:00:00.000Z");
 it("uses calendar months with month-end clamping and nine support/margin dates", () => {
   expect(retentionCutoffs(now)).toEqual({
-    detail: "2026-08-17T12:00:00.000Z",
     compact: "2026-06-22T00:00:00.000Z",
+    detail: "2026-08-17T12:00:00.000Z",
   });
   expect(retentionCutoffs(Date.parse("2026-05-31T12:00:00Z")).compact).toBe(
     "2026-02-19T00:00:00.000Z",
@@ -88,16 +88,16 @@ it("expires details but keeps original instant, tokens, cost and replay ownershi
   maintainHistory(db, now, 500);
   expect(db.prepare("SELECT count(*) AS n FROM usage_events").get()).toMatchObject({ n: 0 });
   const query = {
-    start: "2026-07-31T00:00:00.000Z",
     end: "2026-08-02T00:00:00.000Z",
-    workspace: "/original",
+    start: "2026-07-31T00:00:00.000Z",
     timezone: "UTC",
+    workspace: "/original",
   };
   expect(readCalendarTotals(db, query)).toMatchObject({
-    detail: "unavailable",
     days: [
-      { date: "2026-08-01", totalTokens: 10, capturedCost: 0.123, pricedEvents: 1, events: 2 },
+      { capturedCost: 0.123, date: "2026-08-01", events: 2, pricedEvents: 1, totalTokens: 10 },
     ],
+    detail: "unavailable",
   });
   expect(readCalendarTotals(db, { ...query, timezone: "America/Los_Angeles" }).days[0].date).toBe(
     "2026-07-31",
@@ -105,7 +105,7 @@ it("expires details but keeps original instant, tokens, cost and replay ownershi
   put(db, event(1));
   put(db, event(3), `entry-${event(1).eventId}`);
   expect(collectionView(db, true, false).workspaces).toEqual([
-    { workspace: "/original", totalTokens: 10, events: 2 },
+    { events: 2, totalTokens: 10, workspace: "/original" },
   ]);
   expect(
     db
@@ -153,17 +153,17 @@ it("keeps verified links separate from original host/workspace and claims after 
     .prepare("SELECT recorded_host,workspace,claimed_thread,verified_thread FROM usage_compact")
     .get();
   expect(original).toMatchObject({
-    workspace: "/original",
     claimed_thread: "thr_claim",
     verified_thread: null,
+    workspace: "/original",
   });
   db.prepare("UPDATE usage_compact SET verified_thread=? WHERE event_id=?").run(
     "thr_verified",
     event(1).eventId,
   );
   const query = {
-    start: "2026-07-31T00:00:00.000Z",
     end: "2026-08-02T00:00:00.000Z",
+    start: "2026-07-31T00:00:00.000Z",
     timezone: "UTC",
   };
   expect(

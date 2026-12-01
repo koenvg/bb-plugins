@@ -25,81 +25,104 @@ const fixtures: { root: string; db: HistoryDatabase }[] = [];
 afterEach(async () => {
   for (const { root, db } of fixtures.splice(0)) {
     db.close();
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { force: true, recursive: true });
   }
 });
 const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp19-identity-"));
   const db = requireFixtureValue(await openHistoryDatabase(join(root, "usage.sqlite")));
-  fixtures.push({ root, db });
+  fixtures.push({ db, root });
   initializeHistory(db, "2026-10-01T00:00:00.000Z");
   initializeIdentityStorage(db);
-  return { root, db };
+  return { db, root };
 };
 const signal = () => new AbortController().signal;
+const captureId = function captureId(n: number) {
+  return `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+};
 const capture = function capture(
   db: HistoryDatabase,
   n: number,
   extra: Record<string, unknown> = {},
 ) {
-  const value = {
-    version: 1,
-    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
-    provenance: "observed",
-    occurredAt: "2026-10-01T00:00:00.000Z",
-    sessionId: "pi-id",
-    workspace: "/original",
-    providerSessionKey: "provider-a.jsonl",
-    claimedThreadId: null,
-    provider: "openai-codex",
-    model: "gpt-5",
-    inputTokens: 1,
-    outputTokens: 2,
-    cacheReadTokens: 0,
-    cacheWriteTokens: 0,
-    reasoningTokens: 1,
-    totalTokens: 3,
-    capturedCost: 0.001,
-    ...extra,
-  };
-  const record = parseCompact(JSON.stringify(value), false);
+  const eventId = captureId(n);
+  const payload = JSON.stringify(
+    Object.fromEntries([
+      ["version", 1],
+      ["eventId", eventId],
+      ["provenance", "observed"],
+      ["occurredAt", "2026-10-01T00:00:00.000Z"],
+      ["sessionId", "pi-id"],
+      ["workspace", "/original"],
+      ["providerSessionKey", "provider-a.jsonl"],
+      ["claimedThreadId", null],
+      ["provider", "openai-codex"],
+      ["model", "gpt-5"],
+      ["inputTokens", 1],
+      ["outputTokens", 2],
+      ["cacheReadTokens", 0],
+      ["cacheWriteTokens", 0],
+      ["reasoningTokens", 1],
+      ["totalTokens", 3],
+      ["capturedCost", 0.001],
+      ...Object.entries(extra),
+    ]),
+  );
+  const record = parseCompact(payload, false);
   if (record) {
     db.transaction(() => projectCompactRecord(db, record));
   }
-  return value;
+  return { eventId, payload };
 };
 const batch = (
   generation = 1,
   rows: IdentityBatch["rows"] = [
-    { threadId: "thr_a", providerIdentity: "provider-a", title: "A", state: "available" },
+    { providerIdentity: "provider-a", state: "available", threadId: "thr_a", title: "A" },
   ],
   hostId = "host_a",
-): IdentityBatch => ({ hostId, generation, offset: 0, total: rows.length, rows });
+): IdentityBatch => ({ generation, hostId, offset: 0, rows, total: rows.length });
+it("keeps the digest of an already accepted identity batch stable", async () => {
+  const { db } = await fixture();
+  const input = batch(1, [
+    {
+      ownershipUnknown: false,
+      provider: "pi",
+      providerIdentity: "provider-a",
+      state: "available",
+      threadId: "thr_a",
+      title: "A",
+    },
+  ]);
+  acceptIdentityBatch(db, input);
+  expect(
+    db.prepare("SELECT digest FROM identity_batches WHERE generation=1 AND offset=0").get(),
+  ).toEqual({ digest: "2dfd91df2126468a77e40579545b81539268bb147720ea3281acd0d18055b353" });
+});
 it("counts multiple identities exactly once and keeps shared-path records workspace-only", async () => {
   const { db } = await fixture();
   capture(db, 1);
   capture(db, 2, { providerSessionKey: "provider-b.jsonl" });
-  capture(db, 3, { providerSessionKey: null, claimedThreadId: "thr_a" });
+  capture(db, 3, { claimedThreadId: "thr_a", providerSessionKey: null });
   acceptIdentityBatch(
     db,
     batch(1, [
       ...batch().rows,
-      { threadId: "thr_a", providerIdentity: "provider-b", title: "A", state: "available" },
-      { threadId: "thr_b", providerIdentity: "provider-c", title: "B", state: "available" },
+      { providerIdentity: "provider-b", state: "available", threadId: "thr_a", title: "A" },
+      { providerIdentity: "provider-c", state: "available", threadId: "thr_b", title: "B" },
     ]),
   );
   reconcileIdentity(db, signal());
   expect(identityView(db)).toMatchObject({
-    discovery: "complete",
     backlog: false,
-    threads: [{ threadId: "thr_a", totalTokens: 6, events: 2 }],
+    discovery: "complete",
+    threads: [{ events: 2, threadId: "thr_a", totalTokens: 6 }],
   });
   expect(identityView(db).grades.slice(0, 2)).toMatchObject([
     { grade: "exact-thread", totalTokens: 6 },
     { grade: "workspace-only", totalTokens: 3 },
   ]);
   expect(collectionView(db, true, false).workspaces).toEqual([
-    { workspace: "/original", totalTokens: 9, events: 3 },
+    { events: 3, totalTokens: 9, workspace: "/original" },
   ]);
 });
 it("persists verified links across missing, archived, deleted metadata and workspace moves", async () => {
@@ -111,11 +134,11 @@ it("persists verified links across missing, archived, deleted metadata and works
     [2, [], "Unavailable thread thr_a", "missing"],
     [
       3,
-      [{ ...batch().rows[0], title: null, state: "archived" }],
+      [{ ...batch().rows[0], state: "archived", title: null }],
       "Archived thread thr_a",
       "archived",
     ],
-    [4, [{ ...batch().rows[0], title: null, state: "deleted" }], "Deleted thread thr_a", "deleted"],
+    [4, [{ ...batch().rows[0], state: "deleted", title: null }], "Deleted thread thr_a", "deleted"],
   ] as const) {
     acceptIdentityBatch(db, batch(generation, [...rows] as IdentityBatch["rows"]));
     reconcileIdentity(db, signal());
@@ -123,7 +146,7 @@ it("persists verified links across missing, archived, deleted metadata and works
   }
   expect(
     db.prepare("SELECT workspace,payload FROM usage_events WHERE event_id=?").get(original.eventId),
-  ).toMatchObject({ workspace: "/original", payload: JSON.stringify(original) });
+  ).toMatchObject({ payload: original.payload, workspace: "/original" });
 });
 it("excludes conflicting evidence, untrusted claims and malformed captures", async () => {
   const { db } = await fixture();
@@ -151,8 +174,8 @@ it("requires all contiguous batches, rejects host changes and keeps incomplete e
   acceptIdentityBatch(db, {
     ...batch(),
     offset: 1,
-    total: 2,
     rows: [{ ...batch().rows[0], providerIdentity: "provider-b" }],
+    total: 2,
   });
   reconcileIdentity(db, signal());
   expect(identityView(db).threads[0]?.totalTokens).toBe(3);
@@ -169,10 +192,10 @@ it("retains different hosts, paths and confirmed filesystem aliases without chan
   const alias = join(a.root, "alias");
   await mkdir(actual);
   await symlink(actual, alias);
-  capture(a.db, 2, { workspace: alias, providerSessionKey: null, sessionId: "import-pi" });
+  capture(a.db, 2, { providerSessionKey: null, sessionId: "import-pi", workspace: alias });
   recordConfirmedRelationship(a.db, {
-    sessionId: "import-pi",
     providerIdentity: "provider-a",
+    sessionId: "import-pi",
     workspace: actual,
   });
   expect(await verifyWorkspaceAlias(a.db, alias, actual, realpath)).toBe(true);
@@ -185,9 +208,6 @@ it("retains different hosts, paths and confirmed filesystem aliases without chan
     true,
   );
 });
-const captureId = function captureId(n: number) {
-  return `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-};
 
 it("keeps replay ownership and conflict exclusions and bounds unchanged reads", async () => {
   const { db } = await fixture();
@@ -198,7 +218,7 @@ it("keeps replay ownership and conflict exclusions and bounds unchanged reads", 
     }
     const confirmation = requireFixtureValue(
       parseCompact(
-        JSON.stringify({ version: 1, eventId: captureId(n), sessionId: "pi-id", entryId: "entry" }),
+        JSON.stringify({ entryId: "entry", eventId: captureId(n), sessionId: "pi-id", version: 1 }),
         true,
       ),
     );
@@ -217,10 +237,10 @@ it("keeps replay ownership and conflict exclusions and bounds unchanged reads", 
       requireFixtureValue(
         parseCompact(
           JSON.stringify({
-            version: 1,
+            entryId: "entry",
             eventId: captureId(2),
             sessionId: "pi-id",
-            entryId: "entry",
+            version: 1,
           }),
           true,
         ),
@@ -271,15 +291,15 @@ it("does not hide a later conflicting import behind a candidate limit", async ()
   const rows: IdentityBatch["rows"] = [];
   for (let n = 0; n < 5; n += 1) {
     recordConfirmedRelationship(db, {
+      providerIdentity: `p${n}`,
       sessionId: "pi-id",
       workspace: "/original",
-      providerIdentity: `p${n}`,
     });
     rows.push({
-      threadId: n === 4 ? "thr_b" : "thr_a",
       providerIdentity: `p${n}`,
-      title: null,
       state: "available",
+      threadId: n === 4 ? "thr_b" : "thr_a",
+      title: null,
     });
   }
   acceptIdentityBatch(db, batch(1, rows));
@@ -319,23 +339,23 @@ it("does not restart 1000 usage rows for unchanged or title-only catalog generat
       const record = requireFixtureValue(
         parseCompact(
           JSON.stringify({
-            version: 1,
-            eventId: captureId(n),
-            provenance: "observed",
-            occurredAt: "2026-10-01T00:00:00.000Z",
-            sessionId: "pi-id",
-            workspace: "/original",
-            providerSessionKey: "provider-a.jsonl",
-            claimedThreadId: null,
-            provider: "openai-codex",
-            model: "gpt-5",
-            inputTokens: 1,
-            outputTokens: 2,
             cacheReadTokens: 0,
             cacheWriteTokens: 0,
-            reasoningTokens: 1,
-            totalTokens: 3,
             capturedCost: null,
+            claimedThreadId: null,
+            eventId: captureId(n),
+            inputTokens: 1,
+            model: "gpt-5",
+            occurredAt: "2026-10-01T00:00:00.000Z",
+            outputTokens: 2,
+            provenance: "observed",
+            provider: "openai-codex",
+            providerSessionKey: "provider-a.jsonl",
+            reasoningTokens: 1,
+            sessionId: "pi-id",
+            totalTokens: 3,
+            version: 1,
+            workspace: "/original",
           }),
           false,
         ),
@@ -387,8 +407,8 @@ it("does not replace a resumable delivery with a partial newer catalog heartbeat
   acceptIdentityBatch(db, {
     ...batch(),
     offset: 1,
-    total: 2,
     rows: [{ ...batch().rows[0], providerIdentity: "provider-b" }],
+    total: 2,
   });
   reconcileIdentity(db, signal());
   expect(identityView(db).threads[0]?.totalTokens).toBe(3);
@@ -401,11 +421,11 @@ it("revokes only uncertain identities and keeps multi-batch uncertainty changes 
   reconcileIdentity(db, signal());
   expect(identityView(db).threads[0]?.totalTokens).toBe(3);
   const uncertain = {
-    threadId: "thr_unknown",
-    providerIdentity: "provider-a",
-    title: null,
-    state: "archived",
     ownershipUnknown: true,
+    providerIdentity: "provider-a",
+    state: "archived",
+    threadId: "thr_unknown",
+    title: null,
   } as const;
   for (let generation = 2; generation <= 3; generation += 1) {
     acceptIdentityBatch(db, { ...batch(generation), total: 2 });
@@ -424,7 +444,7 @@ it("revokes only uncertain identities and keeps multi-batch uncertainty changes 
   // Remove uncertainty on the final page, not the page that starts this generation.
   acceptIdentityBatch(db, { ...batch(5), total: 2 });
   acceptIdentityBatch(db, {
-    ...batch(5, [{ ...uncertain, providerIdentity: null, ownershipUnknown: false }]),
+    ...batch(5, [{ ...uncertain, ownershipUnknown: false, providerIdentity: null }]),
     offset: 1,
     total: 2,
   });
@@ -441,11 +461,11 @@ it("keeps uncertainty revision changes across an abandoned partial delivery", as
   acceptIdentityBatch(db, {
     ...batch(2, [
       {
-        threadId: "thr_unknown",
-        providerIdentity: "provider-a",
-        title: null,
-        state: "archived",
         ownershipUnknown: true,
+        providerIdentity: "provider-a",
+        state: "archived",
+        threadId: "thr_unknown",
+        title: null,
       },
     ]),
     total: 2,

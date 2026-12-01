@@ -9,7 +9,7 @@ import { requireFixtureValue } from "../../require-fixture-value.test-support.js
 const roots: string[] = [];
 const now = () => Date.UTC(2026, 9, 1);
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+  await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
 const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp18-"));
@@ -25,40 +25,40 @@ const fixture = async function fixture() {
     bodyRead: () => {
       reads += 1;
     },
-    now,
     ingestBytes: 65536,
     ingestRows: 2,
+    now,
   });
   const context = { dataDir, signal: new AbortController().signal };
   return {
-    root,
     agent,
+    context,
     dataDir,
     history,
-    context,
-    reads: () => reads,
     log: join(dataDir, "history/events-v1.jsonl"),
+    reads: () => reads,
+    root,
   };
 };
 const event = function event(id: string, workspace = "/shared/a/../work") {
   return {
-    version: 1,
-    eventId: id,
-    provenance: "observed",
-    occurredAt: "2026-10-01T00:00:00.000Z",
-    sessionId: "session",
-    workspace,
-    providerSessionKey: "provider.jsonl",
-    claimedThreadId: "thr_claim",
-    provider: "openai-codex",
-    model: "gpt-5",
-    inputTokens: 2,
-    outputTokens: 3,
     cacheReadTokens: 1,
     cacheWriteTokens: 0,
-    reasoningTokens: 2,
-    totalTokens: 6,
     capturedCost: null,
+    claimedThreadId: "thr_claim",
+    eventId: id,
+    inputTokens: 2,
+    model: "gpt-5",
+    occurredAt: "2026-10-01T00:00:00.000Z",
+    outputTokens: 3,
+    provenance: "observed",
+    provider: "openai-codex",
+    providerSessionKey: "provider.jsonl",
+    reasoningTokens: 2,
+    sessionId: "session",
+    totalTokens: 6,
+    version: 1,
+    workspace,
   };
 };
 const line = (id: string) => JSON.stringify(event(id)) + "\n";
@@ -85,7 +85,7 @@ it("installs explicitly, repairs without reset, preserves settings/events, recor
     pauseCount: 1,
   });
   expect(requireFixtureValue(resumed.collection).workspaces).toEqual([
-    { workspace: "/shared/work", totalTokens: 6, events: 1 },
+    { events: 1, totalTokens: 6, workspace: "/shared/work" },
   ]);
 });
 it("persists transactions and unchanged-source progress, bounds backlog, excludes private/malformed records, counts confirmed replay once", async () => {
@@ -107,10 +107,10 @@ it("persists transactions and unchanged-source progress, bounds backlog, exclude
       .map(
         (eventId) =>
           JSON.stringify({
-            version: 1,
+            entryId: "persisted-entry",
             eventId,
             sessionId: "session",
-            entryId: "persisted-entry",
+            version: 1,
           }) + "\n",
       )
       .join(""),
@@ -118,8 +118,8 @@ it("persists transactions and unchanged-source progress, bounds backlog, exclude
   expect(
     requireFixtureValue((await f.history.read(f.context)).collection).workspaces[0],
   ).toMatchObject({
-    totalTokens: 12,
     events: 2,
+    totalTokens: 12,
   });
   const before = f.reads();
   await f.history.read(f.context);
@@ -171,8 +171,8 @@ it("handles oversized and partial UTF-8 lines without storing body fragments or 
     await f.history.read(f.context);
   }
   expect((await f.history.read(f.context)).collection).toMatchObject({
-    invalidRecords: 1,
     backlog: false,
+    invalidRecords: 1,
   });
   await appendFile(
     f.log,
@@ -214,7 +214,7 @@ it("fails closed on lost control after pause, including repair and reinstall", a
   expect(await f.history.read(f.context)).toMatchObject({ state: "unavailable" });
 });
 const confirmation = (eventId: string) =>
-  JSON.stringify({ version: 1, eventId, sessionId: "session", entryId: "same-entry" }) + "\n";
+  JSON.stringify({ entryId: "same-entry", eventId, sessionId: "session", version: 1 }) + "\n";
 
 it("keeps first capture ownership on lower-UUID replay and excludes conflicting entry evidence", async () => {
   const f = await fixture();
@@ -229,16 +229,16 @@ it("keeps first capture ownership on lower-UUID replay and excludes conflicting 
   await appendFile(f.log, line(replay));
   await appendFile(confirmations, confirmation(replay));
   expect(requireFixtureValue((await f.history.read(f.context)).collection).workspaces).toEqual([
-    { workspace: "/shared/work", totalTokens: 6, events: 1 },
+    { events: 1, totalTokens: 6, workspace: "/shared/work" },
   ]);
   await appendFile(
     f.log,
-    JSON.stringify({ ...event(conflict, "/replay-workspace"), totalTokens: 9, capturedCost: 0.1 }) +
+    JSON.stringify({ ...event(conflict, "/replay-workspace"), capturedCost: 0.1, totalTokens: 9 }) +
       "\n",
   );
   await appendFile(confirmations, confirmation(conflict));
   const result = await f.history.read(f.context);
-  expect(result.collection).toMatchObject({ workspaces: [], conflictingEntries: 1 });
+  expect(result.collection).toMatchObject({ conflictingEntries: 1, workspaces: [] });
   const db = await openHistoryDatabase(join(f.dataDir, "history/usage-v1.sqlite"), true);
   expect(
     requireFixtureValue(db)
@@ -255,12 +255,12 @@ it("keeps first capture ownership on lower-UUID replay and excludes conflicting 
         }
       ).payload,
     ),
-  ).toMatchObject({ workspace: "/shared/work", totalTokens: 6, capturedCost: null });
+  ).toMatchObject({ capturedCost: null, totalTokens: 6, workspace: "/shared/work" });
   requireFixtureValue(db).close();
   const reload = createHostHistory({ agentDir: () => f.agent, now });
   expect((await reload.read(f.context)).collection).toMatchObject({
-    workspaces: [],
     conflictingEntries: 1,
+    workspaces: [],
   });
 });
 it("reads persisted bounded projections after reload without rescanning detailed events", async () => {

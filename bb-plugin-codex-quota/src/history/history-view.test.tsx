@@ -6,10 +6,10 @@ import { QuotaDashboard } from "../quota/quota-view.js";
 import type { HistoryReadiness, HistoryRequest } from "./history-contract.js";
 
 const missing: HistoryReadiness = {
-  state: "not-configured",
-  reason: "not-configured",
-  storage: "unconfigured",
   collector: "missing",
+  reason: "not-configured",
+  state: "not-configured",
+  storage: "unconfigured",
   writer: "unconfirmed",
 };
 afterEach(cleanup);
@@ -17,7 +17,7 @@ afterEach(cleanup);
 describe("visible history readiness independent from quota", () => {
   it("shows no selection without a history request or setup side effect", () => {
     const read = vi.fn();
-    render(<HistoryReadinessPanel selection={{ hostId: null, generation: 0 }} read={read} />);
+    render(<HistoryReadinessPanel selection={{ generation: 0, hostId: null }} read={read} />);
     expect(screen.getByText(/Select a host to check history readiness/)).toBeTruthy();
     expect(read).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: /install|import/i })).toBeNull();
@@ -30,12 +30,12 @@ describe("visible history readiness independent from quota", () => {
         selectedHostId="host_a"
         hosts={[{ id: "host_a", name: "A", status: "connected" }]}
         view={{
-          state: "fresh",
           reason: "ok",
           snapshot: {
-            observedAt: new Date(now).toISOString(),
-            plan: null,
+            additional: [],
             bankedResets: null,
+            bindingRemainingPercent: 42,
+            bindingWindowId: "primary_window",
             general: [
               {
                 id: "primary_window",
@@ -44,21 +44,21 @@ describe("visible history readiness independent from quota", () => {
                 resetAt: new Date(now + 3_600_000).toISOString(),
               },
             ],
-            additional: [],
-            bindingWindowId: "primary_window",
-            bindingRemainingPercent: 42,
+            observedAt: new Date(now).toISOString(),
+            plan: null,
           },
+          state: "fresh",
         }}
         now={now}
         onRefresh={refresh}
         onHostChange={() => {}}
         history={
           <HistoryReadinessPanel
-            selection={{ hostId: "host_a", generation: 1 }}
+            selection={{ generation: 1, hostId: "host_a" }}
             read={async () => ({
               ...missing,
-              state: "unavailable",
               reason: "storage-unavailable",
+              state: "unavailable",
               storage: "unavailable",
             })}
           />
@@ -83,22 +83,22 @@ describe("visible history readiness independent from quota", () => {
       input.generation === 1 ? pending : Promise.resolve(missing),
     );
     const view = render(
-      <HistoryReadinessPanel selection={{ hostId: "host_a", generation: 1 }} read={read} />,
+      <HistoryReadinessPanel selection={{ generation: 1, hostId: "host_a" }} read={read} />,
     );
     await waitFor(() => expect(read).toHaveBeenCalledOnce());
     view.rerender(
-      <HistoryReadinessPanel selection={{ hostId: "host_b", generation: 2 }} read={read} />,
+      <HistoryReadinessPanel selection={{ generation: 2, hostId: "host_b" }} read={read} />,
     );
     await screen.findByText(/Collector: missing/);
     view.rerender(
-      <HistoryReadinessPanel selection={{ hostId: "host_a", generation: 3 }} read={read} />,
+      <HistoryReadinessPanel selection={{ generation: 3, hostId: "host_a" }} read={read} />,
     );
     await act(async () => {
       complete({
         ...missing,
+        collector: "incompatible",
         reason: "collector-incompatible",
         state: "unavailable",
-        collector: "incompatible",
       });
     });
     expect(screen.queryByText(/Collector is incompatible/)).toBeNull();
@@ -110,7 +110,7 @@ describe("visible history readiness independent from quota", () => {
     let view!: ReturnType<typeof render>;
     await act(async () => {
       view = render(
-        <HistoryReadinessPanel selection={{ hostId: "host_a", generation: 1 }} read={read} />,
+        <HistoryReadinessPanel selection={{ generation: 1, hostId: "host_a" }} read={read} />,
       );
     });
     await act(async () => {
@@ -125,24 +125,24 @@ describe("visible history readiness independent from quota", () => {
     "shows bounded %s storage status and unavailable expired classes",
     async (state) => {
       const read = vi.fn(async () => ({
-        state: "available",
-        reason: "ok",
-        storage: "compatible",
         collector: "compatible-v1",
-        writer: "unconfirmed",
         health: {
-          state,
-          detailFrom: "2026-08-17T12:00:00.000Z",
           compactFrom: "2026-06-22T00:00:00.000Z",
-          pending: state === "maintenance",
+          detailFrom: "2026-08-17T12:00:00.000Z",
           legacyLogsPending: true,
+          pending: state === "maintenance",
           recoveryGaps:
             state === "recovered"
-              ? [{ start: "2026-06-22T00:00:00.000Z", end: "2026-10-01T12:00:00.000Z" }]
+              ? [{ end: "2026-10-01T12:00:00.000Z", start: "2026-06-22T00:00:00.000Z" }]
               : [],
+          state,
         },
+        reason: "ok",
+        state: "available",
+        storage: "compatible",
+        writer: "unconfirmed",
       }));
-      render(<HistoryReadinessPanel selection={{ hostId: "host_a", generation: 1 }} read={read} />);
+      render(<HistoryReadinessPanel selection={{ generation: 1, hostId: "host_a" }} read={read} />);
       const summary = await screen.findByText("Storage health and retention");
       expect(summary.closest("details")?.open).toBe(false);
       fireEvent.click(summary);

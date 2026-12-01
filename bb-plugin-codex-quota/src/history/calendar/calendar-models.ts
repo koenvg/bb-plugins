@@ -108,10 +108,10 @@ export const projectTokenModels = function projectTokenModels(days: readonly Mod
     .map(([model]) => model)
     .sort(compareId);
   const series: ModelSeries[] = selected.map((model, index) => ({
+    color: modelColor(model),
     key: `m${index}`,
     label: model,
     model,
-    color: modelColor(model),
   }));
   const facts = days.map((day) => {
     const values: Record<string, number | null> = {};
@@ -141,17 +141,17 @@ export const projectTokenModels = function projectTokenModels(days: readonly Mod
   for (const base of ["other", "unknown"] as const) {
     if (facts.some((day) => (day[base] ?? 0) > 0)) {
       series.push({
+        color: modelColor(base),
         key: base,
         label: base === "other" ? "Other models" : "Unknown model",
-        color: modelColor(base),
       });
     }
   }
   const keys = new Set(series.map((item) => item.key));
   return {
-    series,
     facts: facts.map((values) =>
       Object.fromEntries(Object.entries(values).filter(([name]) => keys.has(name))),
     ),
+    series,
   };
 };

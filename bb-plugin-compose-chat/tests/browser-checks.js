@@ -354,13 +354,13 @@ export const runChecks = function runChecks() {
   field.blur();
   submit.blur();
   return {
+    checks: passed.length,
+    coarsePointer: matchMedia("(pointer: coarse)").matches,
+    contrast: { body: bodyContrast, placeholder: placeholderContrast },
     mode,
+    passed,
+    reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
     theme: root.dataset.theme,
     viewport: [innerWidth, innerHeight],
-    coarsePointer: matchMedia("(pointer: coarse)").matches,
-    reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
-    contrast: { body: bodyContrast, placeholder: placeholderContrast },
-    checks: passed.length,
-    passed,
   };
 };

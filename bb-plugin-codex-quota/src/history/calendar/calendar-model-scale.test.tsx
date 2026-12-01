@@ -9,11 +9,11 @@ import { calendarSnapshot } from "./calendar-test-support.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
 
 const query = {
+  group: "workspace" as const,
+  includeUncertain: true,
+  scope: { kind: "host" as const },
   startDate: "2026-09-01",
   timezone: "UTC",
-  group: "workspace" as const,
-  scope: { kind: "host" as const },
-  includeUncertain: true,
 };
 afterEach(cleanup);
 const ticks = (container: HTMLElement) =>
@@ -35,12 +35,12 @@ it("recovers a minimum positive model price and removes its marker after filteri
   ] as const) {
     const day = view.days[index];
     day.money = {
-      state: "available",
       capturedCost,
-      records: 1,
-      pricedRecords: 1,
       pricedEntities: 1,
+      pricedRecords: 1,
       reason: "ok",
+      records: 1,
+      state: "available",
     };
     day.modelCosts = {
       named: [{ model, money: capturedSubtotal(capturedCost, 1, 1) }],
@@ -81,8 +81,8 @@ it("recovers a minimum positive model price and removes its marker after filteri
 
 it("uses only drawn uncertainty in the scale and tiny-positive markers", () => {
   const view = calendarSnapshot(query);
-  view.days[14].uncertain = { totalTokens: 300, records: 1 };
-  view.days[15].uncertain = { totalTokens: 1, records: 1 };
+  view.days[14].uncertain = { records: 1, totalTokens: 300 };
+  view.days[15].uncertain = { records: 1, totalTokens: 1 };
   const data = chartData(view.days, "tokens");
   const original = structuredClone(data);
   const draw = (includeUncertain: boolean, visibleModels = data.models) => (
@@ -121,12 +121,12 @@ it("keeps unavailable daily cost stacks hidden even when a model has a captured 
   const view = calendarSnapshot(query);
   const day = view.days[14];
   day.money = {
-    state: "unavailable",
     capturedCost: null,
-    records: 2,
-    pricedRecords: 2,
     pricedEntities: 1,
+    pricedRecords: 2,
     reason: "unsafe-sum",
+    records: 2,
+    state: "unavailable",
   };
   day.modelCosts = {
     named: [
@@ -152,9 +152,9 @@ it("keeps unavailable daily cost stacks hidden even when a model has a captured 
 });
 
 it.each([
-  { metric: "entities", labels: ["0", "15", "30", "45", "60"], count: 1 },
-  { metric: "per-entity", labels: ["0", "3", "5", "8", "10"], count: 1 },
-  { metric: "cost-per-entity", labels: ["$0", "$0"], count: 0 },
+  { count: 1, labels: ["0", "15", "30", "45", "60"], metric: "entities" },
+  { count: 1, labels: ["0", "3", "5", "8", "10"], metric: "per-entity" },
+  { count: 0, labels: ["$0", "$0"], metric: "cost-per-entity" },
 ] as const)(
   "keeps $metric drawing coordinates independent of model selection",
   ({ metric, labels, count }) => {

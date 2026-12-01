@@ -5,9 +5,9 @@ import { dayModelsSchema, mergeDayModels, projectTokenModels } from "./calendar-
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
 
 const day = (model: string, totalTokens = 10) => ({
-  totalTokens,
   coverage: { zero: false },
   models: { named: [{ model, totalTokens }], otherTokens: 0 },
+  totalTokens,
 });
 it("rejects duplicate, unsafe, malformed, and excessive model attribution at the report boundary", () => {
   for (const models of [
@@ -29,10 +29,10 @@ it("rejects duplicate, unsafe, malformed, and excessive model attribution at the
     expect(dayModelsSchema.safeParse(models).success).toBe(false);
   }
   const value = calendarSnapshot({
-    startDate: "2026-09-01",
-    timezone: "UTC",
     group: "workspace",
     scope: { kind: "host" },
+    startDate: "2026-09-01",
+    timezone: "UTC",
   }).days[14];
   expect(calendarDaySchema.safeParse(value).success).toBe(true);
   expect(calendarDaySchema.safeParse({ ...value, models: day("gpt", 601).models }).success).toBe(
@@ -44,7 +44,7 @@ it("keeps Other distinct from Unknown and uses safe generated drawing keys", () 
   expect(merged.named).toHaveLength(8);
   expect(merged.otherTokens).toBe(20);
   const chart = projectTokenModels([
-    { totalTokens: 110, coverage: { zero: false }, models: merged },
+    { coverage: { zero: false }, models: merged, totalTokens: 110 },
   ]);
   expect(chart.series.map((row) => row.key)).toEqual([
     "m0",
@@ -75,8 +75,8 @@ it("keeps colors stable when ranks, dates, or neighboring models change", () => 
 it("preserves unknown dates, observed zero, and a real model named unknown", () => {
   const projection = projectTokenModels([
     day("unknown"),
-    { totalTokens: 0, coverage: { zero: false } },
-    { totalTokens: 0, coverage: { zero: true } },
+    { coverage: { zero: false }, totalTokens: 0 },
+    { coverage: { zero: true }, totalTokens: 0 },
   ]);
   expect(projection.series[0]).toMatchObject({
     key: "m0",

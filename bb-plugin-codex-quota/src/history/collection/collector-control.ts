@@ -13,7 +13,7 @@ import type { HistoryDatabase } from "../storage/history-storage.js";
 import { recordPause } from "../storage/history-projection.js";
 
 export const safeDirectory = async function safeDirectory(path: string) {
-  await mkdir(path, { recursive: true, mode: 0o700 });
+  await mkdir(path, { mode: 0o700, recursive: true });
   const stat = await lstat(path);
   if (!stat.isDirectory() || stat.isSymbolicLink()) {
     throw new Error("Collector path unavailable");
@@ -119,7 +119,7 @@ export const publishControl = async function publishControl(
   enabled: boolean,
   signal: AbortSignal,
 ) {
-  const control = { protocol: 2 as const, enabled, revision: randomUUID() };
+  const control = { enabled, protocol: 2 as const, revision: randomUUID() };
   await atomicWrite(join(directory, "collector-control-v1.json"), JSON.stringify(control), signal);
   return control;
 };
@@ -197,7 +197,7 @@ export const replaceExistingCollector = async function replaceExistingCollector(
     signal,
     () => check("repairable-existing"),
   );
-  const control = { protocol: 2 as const, enabled, revision: randomUUID() };
+  const control = { enabled, protocol: 2 as const, revision: randomUUID() };
   await atomicWrite(
     join(directory, "collector-control-v1.json"),
     JSON.stringify(control),

@@ -10,16 +10,9 @@ it.each(["missing method", "offline", "malformed reply"])(
     const quota = quotaFixture(Date.now(), 63);
     quota.snapshot.bankedResets = 2;
     const { bb, harness } = createFakePluginHost({
-      pluginId: "codex-quota",
-      sdk: {
-        hosts: {
-          list: async () => [makeHostResponse({ id: "old_host", status: "connected" })],
-          get: async () => makeHostResponse({ id: "old_host", status: "connected" }),
-        },
-      },
       experimental_callHostRpc: async ({ method }) => {
         if (method === "accountObservation") {
-          return { proof: "a".repeat(64), quota, activity: emptyActivity("unavailable") };
+          return { activity: emptyActivity("unavailable"), proof: "a".repeat(64), quota };
         }
         if (failure === "malformed reply") return { quota: {} };
         const missing = failure === "missing method";
@@ -27,16 +20,23 @@ it.each(["missing method", "offline", "malformed reply"])(
           ? 'unknown host method "accountObservationV2"'
           : "Host is not connected";
         throw Object.assign(new Error(message), {
-          status: 502,
           body: { code: missing ? "command_failed" : "host_unavailable", message },
+          status: 502,
         });
+      },
+      pluginId: "codex-quota",
+      sdk: {
+        hosts: {
+          get: async () => makeHostResponse({ id: "old_host", status: "connected" }),
+          list: async () => [makeHostResponse({ id: "old_host", status: "connected" })],
+        },
       },
     });
     await plugin(bb);
     try {
       const reading = await harness.behavior.callRpc("machineAccountsV2", {
-        refresh: true,
         includeActivity: false,
+        refresh: true,
       });
       if (failure === "missing method") {
         expect(reading).toMatchObject({ accounts: [{ identity: "verified", quota }] });
@@ -48,7 +48,7 @@ it.each(["missing method", "offline", "malformed reply"])(
         expect(calls[1]?.input).toEqual(calls[0]?.input);
       } else {
         expect(reading).toMatchObject({
-          accounts: [{ identity: "unknown", quota: { state: "unavailable", snapshot: null } }],
+          accounts: [{ identity: "unknown", quota: { snapshot: null, state: "unavailable" } }],
         });
         expect(harness.experimental_hostRpcCalls.map(({ method }) => method)).toEqual([
           "accountObservationV2",
@@ -62,20 +62,20 @@ it.each(["missing method", "offline", "malformed reply"])(
 
 it("keeps paid credits on the versioned dashboard route only", async () => {
   const quota = quotaFixture(Date.now(), 63);
-  const credits = { kind: "balance", balance: "740.25" };
+  const credits = { balance: "740.25", kind: "balance" };
   const host = makeHostResponse({ id: "host_one", status: "connected" });
   const { bb, harness } = createFakePluginHost({
-    pluginId: "codex-quota",
-    sdk: { hosts: { list: async () => [host], get: async () => host } },
     experimental_callHostRpc: async () => ({
+      activity: emptyActivity("unavailable"),
       proof: "a".repeat(64),
       quota: { ...quota, snapshot: { ...quota.snapshot, credits } },
-      activity: emptyActivity("unavailable"),
     }),
+    pluginId: "codex-quota",
+    sdk: { hosts: { get: async () => host, list: async () => [host] } },
   });
   await plugin(bb);
   try {
-    const request = { refresh: false, includeActivity: false };
+    const request = { includeActivity: false, refresh: false };
     const dashboard = await harness.behavior.callRpc("machineAccountsV2", request);
     const legacy = await harness.behavior.callRpc("machineAccounts", request);
     expect(dashboard).toMatchObject({
@@ -90,14 +90,14 @@ it("keeps paid credits on the versioned dashboard route only", async () => {
 describe("Codex Quota scaffold", () => {
   it("only calls the selected enrolled host through the typed host RPC", async () => {
     const { bb, harness } = createFakePluginHost({
-      pluginId: "codex-quota",
-      sdk: {
-        hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-      },
       experimental_callHostRpc: async ({ hostId, method }) => {
         expect(hostId).toBe("host_selected");
         expect(method).toBe("ping");
         return { reachable: true };
+      },
+      pluginId: "codex-quota",
+      sdk: {
+        hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
       },
     });
     await plugin(bb);
@@ -135,13 +135,13 @@ describe("Codex Quota scaffold", () => {
       started = done;
     });
     const { bb, harness } = createFakePluginHost({
-      pluginId: "codex-quota",
-      sdk: {
-        hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-      },
       experimental_callHostRpc: async () => {
         started();
         return inFlight;
+      },
+      pluginId: "codex-quota",
+      sdk: {
+        hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
       },
     });
     await plugin(bb);
@@ -149,28 +149,28 @@ describe("Codex Quota scaffold", () => {
       generation: number;
     };
     const pending = harness.behavior.callRpc("read", {
-      hostId: "host_a",
       generation: selection.generation,
+      hostId: "host_a",
     });
     await called;
     await harness.behavior.callRpc("selectHost", { hostId: "host_b" });
     complete({
-      state: "fresh",
       reason: "ok",
       snapshot: {
+        additional: [],
+        bankedResets: 0,
+        bindingRemainingPercent: 42,
+        bindingWindowId: "primary_window",
+        general: [{ id: "primary_window", name: "Primary", remainingPercent: 42, resetAt: null }],
         observedAt: "2026-04-23T12:00:00.000Z",
         plan: null,
-        bankedResets: 0,
-        general: [{ id: "primary_window", name: "Primary", remainingPercent: 42, resetAt: null }],
-        additional: [],
-        bindingWindowId: "primary_window",
-        bindingRemainingPercent: 42,
       },
+      state: "fresh",
     });
     expect(await pending).toEqual({
-      state: "unavailable",
       reason: "selection-changed",
       snapshot: null,
+      state: "unavailable",
     });
     expect(harness.experimental_hostRpcCalls).toHaveLength(1);
     expect(harness.experimental_hostRpcCalls[0]?.signal?.aborted).toBe(true);
@@ -220,33 +220,33 @@ describe("Codex Quota scaffold", () => {
       },
     });
     await plugin(bb);
-    expect(await harness.behavior.callRpc("read", { hostId: "host_a", generation: 0 })).toEqual({
-      state: "unavailable",
+    expect(await harness.behavior.callRpc("read", { generation: 0, hostId: "host_a" })).toEqual({
       reason: "no-selection",
       snapshot: null,
+      state: "unavailable",
     });
     const selection = (await harness.behavior.callRpc("selectHost", { hostId: "host_a" })) as {
       generation: number;
     };
     expect(
       await harness.behavior.callRpc("read", {
-        hostId: "host_foreign",
         generation: selection.generation,
+        hostId: "host_foreign",
       }),
     ).toEqual({
-      state: "unavailable",
       reason: "foreign-host",
       snapshot: null,
+      state: "unavailable",
     });
     expect(
       await harness.behavior.callRpc("read", {
-        hostId: "host_a",
         generation: selection.generation,
+        hostId: "host_a",
       }),
     ).toEqual({
-      state: "unavailable",
       reason: "host-offline",
       snapshot: null,
+      state: "unavailable",
     });
     expect(harness.experimental_hostRpcCalls).toHaveLength(0);
     expect(JSON.stringify(harness.inspection.sdk.calls)).not.toContain("usageLimits");
@@ -255,34 +255,34 @@ describe("Codex Quota scaffold", () => {
   it("never forwards an accidental credential or raw upstream response in the quota snapshot", async () => {
     const secret = "sentinel-secret-never-cross-rpc";
     const { bb, harness } = createFakePluginHost({
+      experimental_callHostRpc: async () => ({
+        reason: "ok",
+        snapshot: {
+          additional: [],
+          bankedResets: 0,
+          bindingRemainingPercent: 42,
+          bindingWindowId: "primary_window",
+          general: [{ id: "primary_window", name: "Primary", remainingPercent: 42, resetAt: null }],
+          observedAt: "2026-04-23T12:00:00.000Z",
+          plan: null,
+          rawResponse: secret,
+        },
+        state: "fresh",
+      }),
       pluginId: "codex-quota",
       sdk: {
         hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
       },
-      experimental_callHostRpc: async () => ({
-        state: "fresh",
-        reason: "ok",
-        snapshot: {
-          observedAt: "2026-04-23T12:00:00.000Z",
-          plan: null,
-          bankedResets: 0,
-          general: [{ id: "primary_window", name: "Primary", remainingPercent: 42, resetAt: null }],
-          additional: [],
-          bindingWindowId: "primary_window",
-          bindingRemainingPercent: 42,
-          rawResponse: secret,
-        },
-      }),
     });
     await plugin(bb);
     const selection = (await harness.behavior.callRpc("selectHost", { hostId: "host_a" })) as {
       generation: number;
     };
     const result = await harness.behavior.callRpc("read", {
-      hostId: "host_a",
       generation: selection.generation,
+      hostId: "host_a",
     });
-    expect(result).toEqual({ state: "unavailable", reason: "host-offline", snapshot: null });
+    expect(result).toEqual({ reason: "host-offline", snapshot: null, state: "unavailable" });
     expect(JSON.stringify(result) + JSON.stringify(harness.logEntries)).not.toContain(secret);
     await harness.lifecycle.dispose();
   });

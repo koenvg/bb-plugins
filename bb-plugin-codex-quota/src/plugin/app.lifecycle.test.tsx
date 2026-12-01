@@ -18,24 +18,24 @@ afterEach(() => {
 });
 const options = function options() {
   const read = vi.fn(async () => ({
-    state: "fresh" as const,
     reason: "ok" as const,
     snapshot: {
+      additional: [],
+      bankedResets: null,
+      bindingRemainingPercent: 42,
+      bindingWindowId: "primary_window",
+      general: [{ id: "primary_window", name: "Primary", remainingPercent: 42, resetAt: null }],
       observedAt: new Date(Date.now()).toISOString(),
       plan: null,
-      bankedResets: null,
-      general: [{ id: "primary_window", name: "Primary", remainingPercent: 42, resetAt: null }],
-      additional: [],
-      bindingWindowId: "primary_window",
-      bindingRemainingPercent: 42,
     },
+    state: "fresh" as const,
   }));
   return {
     read,
     rpc: {
-      selection: async () => ({ hostId: "host_a", generation: 1 }),
       machineAccountsV2: async () => metadataFixture(["host_a"], await read()),
       read,
+      selection: async () => ({ generation: 1, hostId: "host_a" }),
     },
   };
 };
@@ -115,19 +115,19 @@ describe("app-wide quota ownership", () => {
         new Promise((resolve) => {
           finish = () =>
             resolve({
-              state: "fresh",
               reason: "ok",
               snapshot: {
-                observedAt: new Date(Date.now()).toISOString(),
-                plan: null,
+                additional: [],
                 bankedResets: null,
+                bindingRemainingPercent: 42,
+                bindingWindowId: "primary_window",
                 general: [
                   { id: "primary_window", name: "Primary", remainingPercent: 42, resetAt: null },
                 ],
-                additional: [],
-                bindingWindowId: "primary_window",
-                bindingRemainingPercent: 42,
+                observedAt: new Date(Date.now()).toISOString(),
+                plan: null,
               },
+              state: "fresh",
             });
         }),
     );

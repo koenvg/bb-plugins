@@ -17,8 +17,8 @@ export const proveRoot = async function proveRoot(configured: string): Promise<R
   }
   return {
     configured: normalize(configured),
-    resolved,
     identity: identity(stat),
+    resolved,
   };
 };
 export const revalidateRoot = async function revalidateRoot(root: RootProof) {

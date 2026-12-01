@@ -121,7 +121,7 @@ export const observeSpeedTargets = function observeSpeedTargets(
             nodes.add(footer);
           }
         }
-        const clip = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+        const clip = { bottom: innerHeight, left: 0, right: innerWidth, top: 0 };
         let opaque = style.opacity !== "0";
         for (let parent = frame.parentElement; parent; parent = parent.parentElement) {
           const css = getComputedStyle(parent);
@@ -163,18 +163,18 @@ export const observeSpeedTargets = function observeSpeedTargets(
           clip.left - rect.left + margin,
         ].map((n) => Math.max(0, n));
         targets.push({
-          id,
-          frame,
-          mode,
-          left: rect.left,
-          top: rect.top,
-          width: rect.width,
-          height,
-          radius: parseFloat(style.borderTopLeftRadius) || 14,
-          cornerAngle: (Math.atan2(rect.width, height) * 180) / Math.PI,
-          theme: lightSurface(frame) ? "light" : "dark",
-          visible,
           clip: `inset(${inset.join("px ")}px)`,
+          cornerAngle: (Math.atan2(rect.width, height) * 180) / Math.PI,
+          frame,
+          height,
+          id,
+          left: rect.left,
+          mode,
+          radius: parseFloat(style.borderTopLeftRadius) || 14,
+          theme: lightSurface(frame) ? "light" : "dark",
+          top: rect.top,
+          visible,
+          width: rect.width,
         });
       }
     }
@@ -211,9 +211,6 @@ export const observeSpeedTargets = function observeSpeedTargets(
   });
 
   observer.observe(document.documentElement, {
-    childList: true,
-    subtree: true,
-    attributes: true,
     attributeFilter: [
       "title",
       "class",
@@ -225,6 +222,9 @@ export const observeSpeedTargets = function observeSpeedTargets(
       "data-theme",
       "data-compose-chat",
     ],
+    attributes: true,
+    childList: true,
+    subtree: true,
   });
   window.addEventListener("resize", schedule);
   window.addEventListener("scroll", schedule, true);

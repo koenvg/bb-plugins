@@ -37,14 +37,32 @@ export const createQuotaHostEntry = function createQuotaHostEntry(deps: Dependen
       history.dispose();
     },
     handlers: {
-      ping: async () => ({ reachable: true }),
       accountObservation: async (input, context) => {
         const observation = await observe(input, context);
         return { ...observation, quota: legacyQuotaView(observation.quota) };
       },
       accountObservationV2: observe,
+      activity: ({ refresh }, context) =>
+        account.activity(
+          refresh === true,
+          AbortSignal.any([context.signal, context.lifecycle.signal]),
+        ),
       calendarReport: (calendar, context) =>
         history.report(calendar, {
+          dataDir: context.experimental_paths.dataDir,
+          signal: AbortSignal.any([context.signal, context.lifecycle.signal]),
+        }),
+      collectorControl: async ({ action, confirmation }, context) =>
+        history.control(
+          action,
+          {
+            dataDir: context.experimental_paths.dataDir,
+            signal: AbortSignal.any([context.signal, context.lifecycle.signal]),
+          },
+          confirmation,
+        ),
+      collectorMaintenance: (_input, context) =>
+        history.repairExisting({
           dataDir: context.experimental_paths.dataDir,
           signal: AbortSignal.any([context.signal, context.lifecycle.signal]),
         }),
@@ -60,48 +78,22 @@ export const createQuotaHostEntry = function createQuotaHostEntry(deps: Dependen
         try {
           signal.throwIfAborted();
           return await history.controlImport(command, {
+            dataDir: context.experimental_paths.dataDir,
             hostId,
             knownWorkspaces,
-            dataDir: context.experimental_paths.dataDir,
             signal,
           });
         } finally {
           await lease?.dispose();
         }
       },
-      reportPreparation: async ({ identities }, context) =>
-        history.prepare
-          ? history.prepare({
-              dataDir: context.experimental_paths.dataDir,
-              identities,
-              signal: AbortSignal.any([context.signal, context.lifecycle.signal]),
-            })
-          : { state: "unavailable" as const, reason: "unsupported" as const },
       historyReadiness: async (input, context) =>
         history.read({
           dataDir: context.experimental_paths.dataDir,
           identities: input?.identities,
           signal: AbortSignal.any([context.signal, context.lifecycle.signal]),
         }),
-      collectorMaintenance: (_input, context) =>
-        history.repairExisting({
-          dataDir: context.experimental_paths.dataDir,
-          signal: AbortSignal.any([context.signal, context.lifecycle.signal]),
-        }),
-      collectorControl: async ({ action, confirmation }, context) =>
-        history.control(
-          action,
-          {
-            dataDir: context.experimental_paths.dataDir,
-            signal: AbortSignal.any([context.signal, context.lifecycle.signal]),
-          },
-          confirmation,
-        ),
-      activity: ({ refresh }, context) =>
-        account.activity(
-          refresh === true,
-          AbortSignal.any([context.signal, context.lifecycle.signal]),
-        ),
+      ping: async () => ({ reachable: true }),
       quota: async ({ refresh }, context) =>
         legacyQuotaView(
           await account.quota(
@@ -109,12 +101,20 @@ export const createQuotaHostEntry = function createQuotaHostEntry(deps: Dependen
             AbortSignal.any([context.signal, context.lifecycle.signal]),
           ),
         ),
+      reportPreparation: async ({ identities }, context) =>
+        history.prepare
+          ? history.prepare({
+              dataDir: context.experimental_paths.dataDir,
+              identities,
+              signal: AbortSignal.any([context.signal, context.lifecycle.signal]),
+            })
+          : { reason: "unsupported" as const, state: "unavailable" as const },
     },
   });
 };
 
 export default createQuotaHostEntry({
+  activityRead: fetchNormalizedActivity,
   auth: resolvePiAuth,
   read: fetchNormalizedQuota,
-  activityRead: fetchNormalizedActivity,
 });

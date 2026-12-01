@@ -60,7 +60,7 @@ const cancellable = function cancellable<T>(
 export const createSelectedHost = function createSelectedHost(deps: {
   enrolled: (hostId: string) => Promise<{ status: string } | null>;
 }) {
-  let selected: HostSelection = { hostId: null, generation: 0 };
+  let selected: HostSelection = { generation: 0, hostId: null };
   let selectionRequest = 0;
   const lifecycle = new AbortController();
   const active = new Set<AbortController>();
@@ -83,30 +83,9 @@ export const createSelectedHost = function createSelectedHost(deps: {
     return input.hostId !== selected.hostId ? "foreign-host" : null;
   };
   return {
-    selection,
-    async select(hostId: string | null): Promise<HostSelection> {
-      const request = (selectionRequest += 1);
-      if (lifecycle.signal.aborted) {
-        return selection();
-      }
-      try {
-        if (
-          hostId !== null &&
-          !(await cancellable(() => deps.enrolled(hostId), lifecycle.signal))
-        ) {
-          return selection();
-        }
-      } catch {
-        return selection();
-      }
-      if (lifecycle.signal.aborted || request !== selectionRequest) {
-        return selection();
-      }
-      if (selected.hostId !== hostId) {
-        selected = { hostId, generation: selected.generation + 1 };
-        abortReads();
-      }
-      return selection();
+    dispose() {
+      lifecycle.abort();
+      abortReads();
     },
     async request<T>(input: HostRequest, options: RequestOptions<T>): Promise<T> {
       const failure = reject(input);
@@ -154,10 +133,31 @@ export const createSelectedHost = function createSelectedHost(deps: {
         active.delete(controller);
       }
     },
-    dispose() {
-      lifecycle.abort();
-      abortReads();
+    async select(hostId: string | null): Promise<HostSelection> {
+      const request = (selectionRequest += 1);
+      if (lifecycle.signal.aborted) {
+        return selection();
+      }
+      try {
+        if (
+          hostId !== null &&
+          !(await cancellable(() => deps.enrolled(hostId), lifecycle.signal))
+        ) {
+          return selection();
+        }
+      } catch {
+        return selection();
+      }
+      if (lifecycle.signal.aborted || request !== selectionRequest) {
+        return selection();
+      }
+      if (selected.hostId !== hostId) {
+        selected = { generation: selected.generation + 1, hostId };
+        abortReads();
+      }
+      return selection();
     },
+    selection,
   };
 };
 export type SelectedHost = ReturnType<typeof createSelectedHost>;

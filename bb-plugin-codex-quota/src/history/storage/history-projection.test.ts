@@ -13,44 +13,44 @@ const fixtures: { root: string; db: HistoryDatabase }[] = [];
 afterEach(async () => {
   for (const { root, db } of fixtures.splice(0)) {
     db.close();
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { force: true, recursive: true });
   }
 });
 const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp18-projection-"));
   const db = requireFixtureValue(await openHistoryDatabase(join(root, "usage.sqlite")));
-  fixtures.push({ root, db });
+  fixtures.push({ db, root });
   initializeHistory(db, "2026-10-01T00:00:00.000Z");
   return db;
 };
 const record = function record(n: number, workspace = "/workspace") {
   return {
-    version: 1,
-    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
-    provenance: "observed",
-    occurredAt: "2026-10-01T00:00:00.000Z",
-    sessionId: "session",
-    workspace,
-    providerSessionKey: null,
-    claimedThreadId: null,
-    provider: "openai-codex",
-    model: "gpt-5",
-    inputTokens: 1,
-    outputTokens: 2,
     cacheReadTokens: 0,
     cacheWriteTokens: 0,
-    reasoningTokens: 1,
-    totalTokens: 3,
     capturedCost: null,
+    claimedThreadId: null,
+    eventId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+    inputTokens: 1,
+    model: "gpt-5",
+    occurredAt: "2026-10-01T00:00:00.000Z",
+    outputTokens: 2,
+    provenance: "observed",
+    provider: "openai-codex",
+    providerSessionKey: null,
+    reasoningTokens: 1,
+    sessionId: "session",
+    totalTokens: 3,
+    version: 1,
+    workspace,
   };
 };
 const compact = (value: unknown) =>
   requireFixtureValue(parseCompact(JSON.stringify(value), !("workspace" in (value as object))));
 const bind = (n: number, entryId = "entry") => ({
-  version: 1,
+  entryId,
   eventId: record(n).eventId,
   sessionId: "session",
-  entryId,
+  version: 1,
 });
 it("rolls back events, replay ownership, counters and totals together", async () => {
   const db = await fixture();
@@ -62,9 +62,9 @@ it("rolls back events, replay ownership, counters and totals together", async ()
     }),
   ).toThrow();
   expect(collectionView(db, true, false)).toMatchObject({
-    workspaces: [],
-    unconfirmedEvents: 0,
     conflictingEntries: 0,
+    unconfirmedEvents: 0,
+    workspaces: [],
   });
   expect(db.prepare("SELECT count(*) AS n FROM usage_entry_owners").get()).toMatchObject({ n: 0 });
   db.transaction(() => {
@@ -73,7 +73,7 @@ it("rolls back events, replay ownership, counters and totals together", async ()
   });
   expect(collectionView(db, true, false)).toMatchObject({
     unconfirmedEvents: 0,
-    workspaces: [{ workspace: "/workspace", totalTokens: 3, events: 1 }],
+    workspaces: [{ events: 1, totalTokens: 3, workspace: "/workspace" }],
   });
 });
 it("keeps conflicting confirmation-before-event evidence excluded", async () => {
@@ -83,7 +83,7 @@ it("keeps conflicting confirmation-before-event evidence excluded", async () => 
     projectCompactRecord(db, compact(bind(1, "different-entry")));
     projectCompactRecord(db, compact(record(1)));
   });
-  expect(collectionView(db, true, false)).toMatchObject({ workspaces: [], conflictingEntries: 1 });
+  expect(collectionView(db, true, false)).toMatchObject({ conflictingEntries: 1, workspaces: [] });
 });
 it("bounds ranking with a persistent index and no grouping or detailed-event scan", async () => {
   const db = await fixture();
@@ -98,14 +98,14 @@ it("bounds ranking with a persistent index and no grouping or detailed-event sca
   expect(view.truncated).toBe(true);
   expect(view.unconfirmedEvents).toBe(80);
   expect(view.workspaces[0]).toMatchObject({
-    workspace: "/workspace-1",
-    totalTokens: 3,
     events: 1,
+    totalTokens: 3,
+    workspace: "/workspace-1",
   });
   expect(view.workspaces[49]).toMatchObject({
-    workspace: "/workspace-54",
-    totalTokens: 3,
     events: 1,
+    totalTokens: 3,
+    workspace: "/workspace-54",
   });
   const rankings = capture.executed.filter((execution) =>
     /\bFROM workspace_totals\b/i.test(execution.sql),

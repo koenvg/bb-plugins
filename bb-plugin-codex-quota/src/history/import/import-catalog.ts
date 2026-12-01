@@ -29,9 +29,9 @@ export const freeze = async function freeze(
       throw new Error("Import workspace unavailable");
     }
     workspaces.push({
+      identity: proof.identity,
       recorded: normalize(recorded),
       resolved: proof.resolved,
-      identity: proof.identity,
     });
   }
   const roots = await Promise.all(
@@ -40,7 +40,7 @@ export const freeze = async function freeze(
   if (new Set(roots.map((r) => r.resolved)).size !== roots.length) {
     throw new Error("Import roots overlap");
   }
-  return { roots, workspaces, catalog };
+  return { catalog, roots, workspaces };
 };
 export const validateFrozen = async function validateFrozen(frozen: Frozen) {
   for (const root of frozen.roots) {
@@ -49,8 +49,8 @@ export const validateFrozen = async function validateFrozen(frozen: Frozen) {
   for (const w of frozen.workspaces) {
     await revalidateRoot({
       configured: w.recorded,
-      resolved: w.resolved,
       identity: w.identity,
+      resolved: w.resolved,
     });
   }
 };

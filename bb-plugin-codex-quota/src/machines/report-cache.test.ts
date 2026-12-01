@@ -8,11 +8,11 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const now = Date.parse("2026-10-01T12:00:00Z");
 const query: CalendarQuery = {
+  group: "workspace",
+  includeUncertain: true,
+  scope: { kind: "host" },
   startDate: "2026-09-02",
   timezone: "UTC",
-  group: "workspace",
-  scope: { kind: "host" },
-  includeUncertain: true,
 };
 const deferred = () => {
   let resolve!: () => void;
@@ -57,8 +57,8 @@ it.each(["save", "removeQuery", "remove"] as const)(
     release.resolve();
     await Promise.all([waiting, next, retired]);
     expect((await cache.read("host_one", query))?.summary).toMatchObject({
-      totalTokens: 900,
       money: { capturedCost: 3 },
+      totalTokens: 900,
     });
   },
 );
@@ -101,19 +101,19 @@ it("keeps only eight query payloads and reads chart totals from a legacy report 
     ...report,
     ranking: [
       {
+        attribution: "workspace-only",
+        coverage: report.days[14].coverage,
         key: "/legacy-private-workspace",
         label: "/legacy-private-workspace",
         metadata: "recorded-workspace",
-        totalTokens: 600,
-        attribution: "workspace-only",
-        coverage: report.days[14].coverage,
         money: report.summary.money,
+        totalTokens: 600,
       },
     ],
     truncated: true,
   });
   const decoded = await cache.read("host_one", latest);
-  expect(decoded?.summary).toMatchObject({ totalTokens: 600, money: { capturedCost: 3 } });
+  expect(decoded?.summary).toMatchObject({ money: { capturedCost: 3 }, totalTokens: 600 });
   expect(decoded?.ranking).toEqual([]);
 });
 
@@ -132,9 +132,9 @@ it("decodes legacy speed keys before both cache validation paths without deletin
   legacy.summary.speedTokens = "obsolete malformed bucket";
   legacy.days[14].speedTokens = { fast: "obsolete" };
   legacy.days[14].models = {
-    named: [{ model: "legacy-named", totalTokens: 300, speedTokens: false }],
-    otherTokens: 0,
+    named: [{ model: "legacy-named", speedTokens: false, totalTokens: 300 }],
     otherSpeedTokens: "obsolete",
+    otherTokens: 0,
   };
   await storage.set(key, legacy);
   const report = await cache.read("host_one", query);
@@ -169,7 +169,7 @@ it.each([-1, 601])("rejects genuine malformed legacy model attribution %s", asyn
 it("preserves captured model money and comparison summaries through legacy cache decoding", async () => {
   const storage = memorySummaries();
   const cache = createReportCache(storage, () => now);
-  const compared = { ...query, includeUncertain: false, comparison: true };
+  const compared = { ...query, comparison: true, includeUncertain: false };
   const original = calendarModelCostSnapshot(compared);
   requireFixtureValue(original.comparison).reasons = comparisonReasons(
     original,
@@ -199,7 +199,7 @@ it.each([-1, Number.MAX_SAFE_INTEGER + 1, "600"])(
     const key = requireFixtureValue((await storage.list()).find((key) => !key.endsWith("index")));
     const legacy = requireFixtureValue(await storage.get<LegacyReportFixture>(key));
     legacy.days[14].totalTokens = totalTokens;
-    legacy.days[14].speedTokens = { normal: 600, fast: 0, ultrafast: 0 };
+    legacy.days[14].speedTokens = { fast: 0, normal: 600, ultrafast: 0 };
     await storage.set(key, legacy);
     expect(await cache.read("host_one", query)).toBeNull();
   },

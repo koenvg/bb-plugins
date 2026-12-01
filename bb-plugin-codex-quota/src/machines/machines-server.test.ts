@@ -20,22 +20,22 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const now = Date.UTC(2026, 9, 1, 12);
 const query: CalendarQuery = {
+  group: "workspace",
+  includeUncertain: true,
+  scope: { kind: "host" },
   startDate: latestStart(now, "UTC"),
   timezone: "UTC",
-  group: "workspace",
-  scope: { kind: "host" },
-  includeUncertain: true,
 };
 const fixture = function fixture(storage = memorySummaries()) {
   let machines = [machineFixture(), machineFixture("host_two")];
   const observe = vi.fn(
     async (_id: string, _input: unknown, _signal: AbortSignal): Promise<unknown> => ({
+      activity: emptyActivity("unavailable"),
       proof: "a".repeat(64),
       quota: {
         ...quotaFixture(now),
-        snapshot: { ...quotaFixture(now).snapshot, credits: { kind: "balance", balance: "25.25" } },
+        snapshot: { ...quotaFixture(now).snapshot, credits: { balance: "25.25", kind: "balance" } },
       },
-      activity: emptyActivity("unavailable"),
     }),
   );
   const report = vi.fn(
@@ -46,44 +46,44 @@ const fixture = function fixture(storage = memorySummaries()) {
     preparationUnavailable("not-configured"),
   );
   const deps = {
-    storage,
-    now: () => now,
-    list: async () => machines,
     get: async (id: string) => machines.find((row) => row.id === id) ?? null,
+    list: async () => machines,
+    now: () => now,
     observe,
-    report,
     prepare,
+    report,
+    storage,
   };
   return {
-    storage,
+    create: () => createMachineCoordinator(deps),
     deps,
     observe,
-    report,
     prepare,
+    report,
     setMachines: (next: typeof machines) => {
       machines = next;
     },
-    create: () => createMachineCoordinator(deps),
+    storage,
   };
 };
 describe("footer allowance selection", () => {
   it.each([
-    { stalePercent: 0, label: "0%", state: "stale", reason: "network" },
-    { stalePercent: 38, label: "38%", state: "stale", reason: "network" },
-    { stalePercent: 80, label: "63%", state: "fresh", reason: "ok" },
+    { label: "0%", reason: "network", stalePercent: 0, state: "stale" },
+    { label: "38%", reason: "network", stalePercent: 38, state: "stale" },
+    { label: "63%", reason: "ok", stalePercent: 80, state: "fresh" },
   ])(
     "includes stale $stalePercent percent in the minimum without claiming fresh coverage",
     ({ stalePercent, label, state, reason }) => {
       const data = accountsFixture(now, true);
       data.accounts[1].quota = {
         ...quotaFixture(now, stalePercent),
-        state: "stale",
         reason: "network",
+        state: "stale",
       };
       expect(footerAllowance(data, now)).toMatchObject({
-        label,
         known: true,
-        view: { state, reason },
+        label,
+        view: { reason, state },
       });
     },
   );
@@ -91,41 +91,41 @@ describe("footer allowance selection", () => {
   it.each(["fresh", "stale"] as const)("excludes %s snapshots without a binding value", (state) => {
     const data = accountsFixture(now, true);
     data.accounts[1].quota = {
-      state,
       reason: state === "fresh" ? "ok" : "network",
       snapshot: { ...quotaFixture(now).snapshot, bindingRemainingPercent: null },
+      state,
     };
-    expect(footerAllowance(data, now)).toMatchObject({ label: "63%", known: true });
+    expect(footerAllowance(data, now)).toMatchObject({ known: true, label: "63%" });
     data.accounts.shift();
     expect(footerAllowance(data, now)).toEqual({
-      label: "—",
       known: false,
-      view: { state: "unavailable", reason: "unavailable", snapshot: null },
+      label: "—",
+      view: { reason: "unavailable", snapshot: null, state: "unavailable" },
     });
   });
 
   it("uses only current accounts after replacement and removal", () => {
     const data = accountsFixture(now);
-    data.accounts[0].quota = { ...quotaFixture(now, 0), state: "stale", reason: "network" };
-    expect(footerAllowance(data, now)).toMatchObject({ label: "0%", known: true });
+    data.accounts[0].quota = { ...quotaFixture(now, 0), reason: "network", state: "stale" };
+    expect(footerAllowance(data, now)).toMatchObject({ known: true, label: "0%" });
     data.accounts = accountsFixture(now, true).accounts;
-    expect(footerAllowance(data, now)).toMatchObject({ label: "38%", known: false });
+    expect(footerAllowance(data, now)).toMatchObject({ known: false, label: "38%" });
     data.accounts = [];
     expect(footerAllowance(data, now)).toEqual({
-      label: "—",
       known: false,
-      view: { state: "unavailable", reason: "unavailable", snapshot: null },
+      label: "—",
+      view: { reason: "unavailable", snapshot: null, state: "unavailable" },
     });
   });
 
   it("does not show a retained stale snapshot without an active owner", () => {
     const data = accountsFixture(now);
-    data.accounts[0].quota = { ...quotaFixture(now), state: "stale", reason: "network" };
-    expect(footerAllowance(data, now, true)).toMatchObject({ label: "63%", known: true });
+    data.accounts[0].quota = { ...quotaFixture(now), reason: "network", state: "stale" };
+    expect(footerAllowance(data, now, true)).toMatchObject({ known: true, label: "63%" });
     expect(footerAllowance(data, now, false)).toEqual({
-      label: "—",
       known: false,
-      view: { state: "unavailable", reason: "unavailable", snapshot: null },
+      label: "—",
+      view: { reason: "unavailable", snapshot: null, state: "unavailable" },
     });
   });
 });
@@ -135,21 +135,21 @@ describe("all-machine public reports", () => {
     const f = fixture();
     const service = f.create();
     const accounts = accountsSchema.parse(
-      await service.accounts({ refresh: false, includeActivity: false }),
+      await service.accounts({ includeActivity: false, refresh: false }),
     );
     expect(accounts.accounts).toHaveLength(1);
     expect(accounts.accounts[0]?.quota.snapshot?.credits).toEqual({
-      kind: "balance",
       balance: "25.25",
+      kind: "balance",
     });
     expect(accounts.accounts[0]?.machines).toEqual(["host_one", "host_two"]);
     expect(JSON.stringify(accounts)).not.toContain("a".repeat(64));
     expect(footerAllowance(accounts, now).label).toBe("63%");
     const input = reportsSchema.parse(
-      await service.reports({ query, prepare: false, refresh: false }),
+      await service.reports({ prepare: false, query, refresh: false }),
     );
     const result = combineReports(input, query);
-    expect(result?.summary).toMatchObject({ totalTokens: 1200, capturedCost: 6, records: 2 });
+    expect(result?.summary).toMatchObject({ capturedCost: 6, records: 2, totalTokens: 1200 });
     expect(f.report.mock.calls.map((call) => call[0])).toEqual(["host_one", "host_two"]);
     expect(f.prepare).not.toHaveBeenCalled();
     service.dispose();
@@ -157,14 +157,14 @@ describe("all-machine public reports", () => {
   it("groups distinct accounts without adding quota percentages or duplicating account-wide activity", async () => {
     const f = fixture();
     f.observe.mockImplementation(async (id) => ({
+      activity: emptyActivity("unavailable"),
       proof: (id === "host_one" ? "a" : "b").repeat(64),
       quota: quotaFixture(now, id === "host_one" ? 63 : 38),
-      activity: emptyActivity("unavailable"),
     }));
     const service = f.create();
-    const result = await service.accounts({ refresh: true, includeActivity: false });
+    const result = await service.accounts({ includeActivity: false, refresh: true });
     expect(result.accounts).toHaveLength(2);
-    expect(footerAllowance(result, now)).toMatchObject({ label: "38%", known: false });
+    expect(footerAllowance(result, now)).toMatchObject({ known: false, label: "38%" });
     expect(
       f.observe.mock.calls.every(
         (call) => (call[1] as { includeActivity: boolean }).includeActivity === false,
@@ -175,18 +175,18 @@ describe("all-machine public reports", () => {
   it("retains validated offline history and associations across coordinator restart, without persisting quota", async () => {
     const f = fixture();
     const first = f.create();
-    await first.accounts({ refresh: false, includeActivity: false });
-    await first.reports({ query, prepare: false, refresh: false });
+    await first.accounts({ includeActivity: false, refresh: false });
+    await first.reports({ prepare: false, query, refresh: false });
     first.dispose();
     f.setMachines([
       machineFixture("host_one", "disconnected"),
       machineFixture("host_two", "disconnected"),
     ]);
     const restarted = f.create();
-    const data = await restarted.reports({ query, prepare: false, refresh: false });
+    const data = await restarted.reports({ prepare: false, query, refresh: false });
     expect(data.machines.every((row) => row.cached)).toBe(true);
     expect(combineReports(data, query)?.summary.totalTokens).toBe(1200);
-    const accounts = await restarted.accounts({ refresh: false, includeActivity: false });
+    const accounts = await restarted.accounts({ includeActivity: false, refresh: false });
     expect(accounts.accounts).toHaveLength(1);
     expect(footerAllowance(accounts, now).label).toBe("—");
     expect(f.observe).toHaveBeenCalledTimes(2);
@@ -199,7 +199,7 @@ describe("all-machine public reports", () => {
   it("aligns cached dates after restart rather than shifting old totals into the new range", async () => {
     const f = fixture();
     const first = f.create();
-    await first.reports({ query, prepare: false, refresh: false });
+    await first.reports({ prepare: false, query, refresh: false });
     first.dispose();
     f.setMachines([
       machineFixture("host_one", "disconnected"),
@@ -209,7 +209,7 @@ describe("all-machine public reports", () => {
     const shifted = { ...query, startDate: shiftDate(query.startDate, -1) };
     const result = requireFixtureValue(
       combineReports(
-        await next.reports({ query: shifted, prepare: false, refresh: false }),
+        await next.reports({ prepare: false, query: shifted, refresh: false }),
         shifted,
       ),
     );
@@ -220,17 +220,17 @@ describe("all-machine public reports", () => {
     expect(result.incomplete).toBe(true);
     const far = { ...query, startDate: shiftDate(query.startDate, 200) };
     expect(
-      combineReports(await next.reports({ query: far, prepare: false, refresh: false }), far),
+      combineReports(await next.reports({ prepare: false, query: far, refresh: false }), far),
     ).toBeNull();
     next.dispose();
   });
   it("clears old summaries when a machine explicitly reports incompatible history", async () => {
     const f = fixture();
     const service = f.create();
-    await service.reports({ query, prepare: false, refresh: false });
+    await service.reports({ prepare: false, query, refresh: false });
     f.report.mockResolvedValue(calendarUnavailable("storage-incompatible"));
     expect(
-      (await service.reports({ query, prepare: false, refresh: false })).machines.every(
+      (await service.reports({ prepare: false, query, refresh: false })).machines.every(
         (row) => row.report.state === "unavailable" && !row.cached,
       ),
     ).toBe(true);
@@ -239,7 +239,7 @@ describe("all-machine public reports", () => {
       machineFixture("host_two", "disconnected"),
     ]);
     expect(
-      combineReports(await service.reports({ query, prepare: false, refresh: false }), query),
+      combineReports(await service.reports({ prepare: false, query, refresh: false }), query),
     ).toBeNull();
     service.dispose();
   });
@@ -247,10 +247,10 @@ describe("all-machine public reports", () => {
     const f = fixture();
     f.setMachines([machineFixture("host_one", "disconnected"), machineFixture("host_two")]);
     const service = f.create();
-    const accounts = await service.accounts({ refresh: false, includeActivity: false });
-    expect(footerAllowance(accounts, now)).toMatchObject({ label: "63%", known: true });
+    const accounts = await service.accounts({ includeActivity: false, refresh: false });
+    expect(footerAllowance(accounts, now)).toMatchObject({ known: true, label: "63%" });
     const result = requireFixtureValue(
-      combineReports(await service.reports({ query, prepare: false, refresh: false }), query),
+      combineReports(await service.reports({ prepare: false, query, refresh: false }), query),
     );
     expect(result.summary.totalTokens).toBe(600);
     expect(result.incomplete).toBe(true);
@@ -260,7 +260,7 @@ describe("all-machine public reports", () => {
   it("does not publish results or cached summaries after enrollment removal", async () => {
     const f = fixture();
     const service = f.create();
-    await service.reports({ query, prepare: false, refresh: false });
+    await service.reports({ prepare: false, query, refresh: false });
     let resolve!: (value: unknown) => void;
     f.report.mockImplementation(
       async () =>
@@ -269,13 +269,13 @@ describe("all-machine public reports", () => {
         }),
     );
     f.setMachines([machineFixture()]);
-    const pending = service.reports({ query, prepare: false, refresh: false });
+    const pending = service.reports({ prepare: false, query, refresh: false });
     await vi.waitFor(() => expect(resolve).toBeTypeOf("function"));
     f.setMachines([]);
     resolve(recordedFixture(query, now));
     expect((await pending).machines).toHaveLength(0);
     expect(
-      (await service.accounts({ refresh: false, includeActivity: false })).machines,
+      (await service.accounts({ includeActivity: false, refresh: false })).machines,
     ).toHaveLength(0);
     expect((await f.storage.list("machine-summary-v1/")).length).toBe(0);
     service.dispose();
@@ -283,44 +283,44 @@ describe("all-machine public reports", () => {
   it("does not retain credentials or invalid host fields, and signals failed summary persistence", async () => {
     const f = fixture();
     f.observe.mockResolvedValue({
+      access_token: "secret-token",
+      activity: emptyActivity("unavailable"),
       proof: "a".repeat(64),
       quota: quotaFixture(now),
-      activity: emptyActivity("unavailable"),
-      access_token: "secret-token",
     });
     const service = f.create();
-    const accounts = await service.accounts({ refresh: false, includeActivity: false });
+    const accounts = await service.accounts({ includeActivity: false, refresh: false });
     expect(accounts.accounts).toMatchObject([
       {
-        machines: ["host_one"],
         identity: "unknown",
-        quota: { state: "unavailable", reason: "unsupported", snapshot: null },
+        machines: ["host_one"],
+        quota: { reason: "unsupported", snapshot: null, state: "unavailable" },
       },
       {
-        machines: ["host_two"],
         identity: "unknown",
-        quota: { state: "unavailable", reason: "unsupported", snapshot: null },
+        machines: ["host_two"],
+        quota: { reason: "unsupported", snapshot: null, state: "unavailable" },
       },
     ]);
     expect(JSON.stringify(accounts)).not.toContain("secret-token");
     f.storage.set = async () => {
       throw new Error("storage unavailable");
     };
-    const result = await service.reports({ query, prepare: false, refresh: false });
+    const result = await service.reports({ prepare: false, query, refresh: false });
     expect(result.cache).toBe("unavailable");
     expect(combineReports(result, query)?.summary.totalTokens).toBe(1200);
     service.dispose();
   });
   it("rejects unsafe cumulative counts rather than silently losing token precision", () => {
     const input = {
+      cache: "saved" as const,
       machines: [machineFixture(), machineFixture("host_two")].map((machine) => ({
-        machine,
         cached: false,
+        machine,
         preparation: preparationUnavailable("not-configured"),
         report: recordedFixture(query, now),
       })),
       truncated: false,
-      cache: "saved" as const,
     };
     input.machines[0].report.days[14].totalTokens = Number.MAX_SAFE_INTEGER;
     expect(() => combineReports(input, query)).toThrow();
@@ -332,9 +332,9 @@ describe("saved machine observations", () => {
     const f = fixture();
     const first = f.create();
     expect(
-      combineReports(await first.reports({ query, prepare: false, refresh: false }), query)
+      combineReports(await first.reports({ prepare: false, query, refresh: false }), query)
         ?.summary,
-    ).toMatchObject({ totalTokens: 1200, capturedCost: 6 });
+    ).toMatchObject({ capturedCost: 6, totalTokens: 1200 });
     first.dispose();
     f.report.mockClear().mockImplementation(() => new Promise(() => {}));
     f.prepare.mockClear().mockImplementation(() => new Promise(() => {}));
@@ -342,8 +342,8 @@ describe("saved machine observations", () => {
     const restarted = f.create();
     const saved = reportsSchema.parse(await restarted.lastKnown(query));
     expect(combineReports(saved, query)?.summary).toMatchObject({
-      totalTokens: 1200,
       capturedCost: 6,
+      totalTokens: 1200,
     });
     expect(
       saved.machines.map((row) => [
@@ -367,17 +367,17 @@ describe("saved machine observations", () => {
     const service = f.create();
     const cold = await service.lastKnown(query);
     expect(cold.machines.map((row) => row.report)).toEqual([
-      { state: "unavailable", reason: "host-offline" },
-      { state: "unavailable", reason: "host-offline" },
+      { reason: "host-offline", state: "unavailable" },
+      { reason: "host-offline", state: "unavailable" },
     ]);
-    await service.reports({ query, prepare: false, refresh: false });
+    await service.reports({ prepare: false, query, refresh: false });
     f.setMachines([machineFixture("host_two"), machineFixture("host_cold")]);
     const saved = await service.lastKnown(query);
     expect(saved.machines.map((row) => row.machine.id)).toEqual(["host_two", "host_cold"]);
-    expect(saved.machines[1]?.report).toEqual({ state: "unavailable", reason: "host-offline" });
+    expect(saved.machines[1]?.report).toEqual({ reason: "host-offline", state: "unavailable" });
     expect(combineReports(saved, query)?.summary).toMatchObject({
-      totalTokens: 600,
       capturedCost: 3,
+      totalTokens: 600,
     });
     service.dispose();
   });
@@ -385,14 +385,14 @@ describe("saved machine observations", () => {
   it("enforces requested retention, future dates and every non-date query dimension", async () => {
     const f = fixture();
     const service = f.create();
-    await service.reports({ query, prepare: false, refresh: false });
+    await service.reports({ prepare: false, query, refresh: false });
     for (const changed of [
       { ...query, startDate: shiftDate(query.startDate, 1) },
       { ...query, startDate: "2020-01-01" },
       { ...query, timezone: "Europe/Brussels" },
       { ...query, group: "thread" as const, includeUncertain: false },
       { ...query, includeUncertain: false },
-      { ...query, includeUncertain: false, comparison: true },
+      { ...query, comparison: true, includeUncertain: false },
       { ...query, scope: { kind: "workspace" as const, workspace: "/other" } },
     ]) {
       expect(combineReports(await service.lastKnown(changed), changed)).toBeNull();
@@ -407,7 +407,7 @@ describe("saved machine observations", () => {
   it("fails closed during overlapping mutations and does not dispatch after failed initial invalidation", async () => {
     const f = fixture();
     const service = f.create();
-    await service.reports({ query, prepare: false, refresh: false });
+    await service.reports({ prepare: false, query, refresh: false });
     let finishOne!: () => void;
     let finishTwo!: () => void;
     const one = service.mutate(
@@ -429,10 +429,10 @@ describe("saved machine observations", () => {
     );
     finishOne();
     await one;
-    const during = await service.reports({ query, prepare: false, refresh: false });
+    const during = await service.reports({ prepare: false, query, refresh: false });
     expect(during.machines[0]?.report).toEqual({
-      state: "unavailable",
       reason: "selection-changed",
+      state: "unavailable",
     });
     expect(combineReports(await service.lastKnown(query), query)?.summary.totalTokens).toBe(600);
     finishTwo();
@@ -459,9 +459,9 @@ describe("saved machine observations", () => {
     async (reason) => {
       const f = fixture();
       const service = f.create();
-      await service.reports({ query, prepare: false, refresh: false });
+      await service.reports({ prepare: false, query, refresh: false });
       const overlap = { ...query, startDate: shiftDate(query.startDate, -1) };
-      await service.reports({ query: overlap, prepare: false, refresh: false });
+      await service.reports({ prepare: false, query: overlap, refresh: false });
       const remove = f.storage.delete;
       f.storage.delete = async (key) => {
         if (key.startsWith("machine-summary-v1/host_one/")) {
@@ -472,17 +472,17 @@ describe("saved machine observations", () => {
       f.report.mockImplementation(async (id, q) =>
         id === "host_one" ? calendarUnavailable(reason) : recordedFixture(q, now),
       );
-      const invalid = await service.reports({ query, prepare: false, refresh: false });
+      const invalid = await service.reports({ prepare: false, query, refresh: false });
       expect(invalid.cache).toBe("unavailable");
-      expect(invalid.machines[0]?.report).toEqual({ state: "unavailable", reason });
+      expect(invalid.machines[0]?.report).toEqual({ reason, state: "unavailable" });
       expect(combineReports(invalid, query)?.summary.totalTokens).toBe(600);
       service.dispose();
       const restarted = f.create();
       const saved = await restarted.lastKnown(query);
       expect(saved.machines[0]?.cached).toBe(false);
       expect(combineReports(saved, query)?.summary).toMatchObject({
-        totalTokens: 600,
         capturedCost: 3,
+        totalTokens: 600,
       });
       restarted.dispose();
     },
@@ -491,7 +491,7 @@ describe("saved machine observations", () => {
   it("reports corruption and storage failure as unknown, never zero", async () => {
     const f = fixture();
     const service = f.create();
-    await service.reports({ query, prepare: false, refresh: false });
+    await service.reports({ prepare: false, query, refresh: false });
     await f.storage.set("machine-summary-v1/host_one/index", ["not-a-digest"]);
     const corrupt = await service.lastKnown(query);
     expect(corrupt.cache).toBe("unavailable");
@@ -509,7 +509,7 @@ describe("saved machine observations", () => {
     async (failure) => {
       const f = fixture();
       const service = f.create();
-      await service.reports({ query, prepare: false, refresh: false });
+      await service.reports({ prepare: false, query, refresh: false });
       let finish!: () => void;
       const get = f.deps.get;
       f.deps.get = async (id) => {
@@ -538,12 +538,12 @@ describe("saved machine observations", () => {
       const saved = await pending;
       expect(saved.cache).toBe(failure ? "unavailable" : "saved");
       expect(saved.machines[0]?.report).toEqual({
-        state: "unavailable",
         reason: "selection-changed",
+        state: "unavailable",
       });
       expect(combineReports(saved, query)?.summary).toMatchObject({
-        totalTokens: 600,
         capturedCost: 3,
+        totalTokens: 600,
       });
       service.dispose();
     },
@@ -552,7 +552,7 @@ describe("saved machine observations", () => {
   it("fences an already-started cache save before management host work can begin", async () => {
     const f = fixture();
     const service = f.create();
-    await service.reports({ query, prepare: false, refresh: false });
+    await service.reports({ prepare: false, query, refresh: false });
     const get = f.storage.get;
     let hold = false;
     let entered!: () => void;
@@ -574,7 +574,7 @@ describe("saved machine observations", () => {
       }
       return get<T>(key);
     };
-    const pending = service.reports({ query, prepare: false, refresh: false });
+    const pending = service.reports({ prepare: false, query, refresh: false });
     await waiting;
     const work = vi.fn(async () => 7);
     const mutation = service.mutate("host_one", work);
@@ -583,8 +583,8 @@ describe("saved machine observations", () => {
     expect(await mutation).toBe(7);
     const retired = await pending;
     expect(retired.machines[0]?.report).toEqual({
-      state: "unavailable",
       reason: "selection-changed",
+      state: "unavailable",
     });
     expect(combineReports(retired, query)?.summary.totalTokens).toBe(600);
     f.storage.get = get;
@@ -595,26 +595,26 @@ describe("saved machine observations", () => {
   it("keeps current comparison totals when prior is unavailable, but rejects starts before snapshot retention", async () => {
     const f = fixture();
     const service = f.create();
-    const comparison = { ...query, includeUncertain: false, comparison: true };
+    const comparison = { ...query, comparison: true, includeUncertain: false };
     f.report.mockImplementation(async (_id, q) => {
       const value = recordedFixture(q, now);
       value.compactFrom = q.startDate + "T00:00:00.000Z";
       if (value.comparison) {
-        value.comparison.prior = { state: "unavailable", reason: "range-unavailable" };
+        value.comparison.prior = { reason: "range-unavailable", state: "unavailable" };
         value.comparison.reasons = comparisonReasons(value, value.comparison.prior);
       }
       return value;
     });
-    await service.reports({ query: comparison, prepare: false, refresh: false });
+    await service.reports({ prepare: false, query: comparison, refresh: false });
     const saved = await service.lastKnown(comparison);
     expect(combineReports(saved, comparison)?.summary).toMatchObject({
-      totalTokens: 1200,
       capturedCost: 6,
+      totalTokens: 1200,
     });
     expect(
       saved.machines[0]?.report.state !== "unavailable" &&
         saved.machines[0]?.report.comparison?.prior,
-    ).toEqual({ state: "unavailable", reason: "range-unavailable" });
+    ).toEqual({ reason: "range-unavailable", state: "unavailable" });
     const earlier = { ...comparison, startDate: shiftDate(comparison.startDate, -1) };
     expect(combineReports(await service.lastKnown(earlier), earlier)).toBeNull();
     service.dispose();
@@ -622,7 +622,7 @@ describe("saved machine observations", () => {
   it("retires an in-flight observation after another response definitively rejects its history", async () => {
     const f = fixture();
     const service = f.create();
-    await service.reports({ query, prepare: false, refresh: false });
+    await service.reports({ prepare: false, query, refresh: false });
     let finish!: (value: unknown) => void;
     f.report.mockImplementationOnce(
       () =>
@@ -630,26 +630,26 @@ describe("saved machine observations", () => {
           finish = done;
         }),
     );
-    const old = service.reports({ query, prepare: false, refresh: false });
+    const old = service.reports({ prepare: false, query, refresh: false });
     await vi.waitFor(() => expect(typeof finish).toBe("function"));
     f.report.mockImplementation(async (id, q) =>
       id === "host_one" ? calendarUnavailable("storage-incompatible") : recordedFixture(q, now),
     );
-    const authoritative = await service.reports({ query, prepare: false, refresh: false });
+    const authoritative = await service.reports({ prepare: false, query, refresh: false });
     expect(authoritative.machines[0]?.report).toEqual({
-      state: "unavailable",
       reason: "storage-incompatible",
+      state: "unavailable",
     });
     expect(combineReports(authoritative, query)?.summary.totalTokens).toBe(600);
     finish(recordedFixture(query, now));
     const retired = await old;
     expect(retired.machines[0]?.report).toEqual({
-      state: "unavailable",
       reason: "selection-changed",
+      state: "unavailable",
     });
     expect(combineReports(await service.lastKnown(query), query)?.summary).toMatchObject({
-      totalTokens: 600,
       capturedCost: 3,
+      totalTokens: 600,
     });
     service.dispose();
   });
@@ -663,7 +663,7 @@ describe("saved machine observations", () => {
     async (mode, failure) => {
       const f = fixture();
       const service = f.create();
-      await service.reports({ query, prepare: false, refresh: false });
+      await service.reports({ prepare: false, query, refresh: false });
       let entered!: () => void;
       let finish!: () => void;
       let firstHostChecks = 0;
@@ -687,7 +687,7 @@ describe("saved machine observations", () => {
         const pending =
           mode === "saved"
             ? service.lastKnown(query)
-            : service.reports({ query, prepare: false, refresh: false });
+            : service.reports({ prepare: false, query, refresh: false });
         await waiting;
         await vi.waitFor(() => expect(firstHostChecks).toBe(mode === "saved" ? 1 : 3));
         await new Promise<void>((done) => setTimeout(done, 0));
@@ -710,12 +710,12 @@ describe("saved machine observations", () => {
         finish();
         const result = await pending;
         expect(combineReports(result, query)?.summary).toMatchObject({
-          totalTokens: 600,
           capturedCost: 3,
+          totalTokens: 600,
         });
         expect(result.machines.find((row) => row.machine.id === "host_one")).toMatchObject({
           cached: false,
-          report: { state: "unavailable", reason: "selection-changed" },
+          report: { reason: "selection-changed", state: "unavailable" },
         });
         expect(result.cache).toBe(failure ? "unavailable" : "saved");
         expect(combineReports(await service.lastKnown(query), query)?.summary.totalTokens).toBe(

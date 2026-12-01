@@ -11,10 +11,10 @@ export interface CatalogCursor {
   total: number;
 }
 export const emptyCatalogCursor = (): CatalogCursor => ({
-  host: "",
-  thread: "",
-  provider: "",
   digest: "",
+  host: "",
+  provider: "",
+  thread: "",
   total: 0,
 });
 export const initializeCatalog = function initializeCatalog(db: HistoryDatabase) {

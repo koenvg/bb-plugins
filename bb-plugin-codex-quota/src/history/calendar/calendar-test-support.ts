@@ -7,86 +7,86 @@ export const calendarSnapshot = function calendarSnapshot(
   now = Date.parse("2026-10-01T12:00:00Z"),
 ): CalendarSnapshot {
   const uncovered = {
-    state: "uncovered" as const,
-    zero: false,
-    writerActive: false,
-    pauses: 0,
-    omissions: 0,
-    uncertain: false,
     backlog: false,
+    omissions: 0,
+    pauses: 0,
     recoveryGap: false,
+    state: "uncovered" as const,
     truncated: false,
+    uncertain: false,
+    writerActive: false,
+    zero: false,
   };
   const recorded = { ...uncovered, state: "observed" as const };
   const emptyMoney = {
-    state: "unavailable" as const,
     capturedCost: null,
-    pricedRecords: 0,
-    records: 0,
     pricedEntities: 0,
+    pricedRecords: 0,
     reason: "missing-prices" as const,
+    records: 0,
+    state: "unavailable" as const,
   };
   const value: CalendarSnapshot = {
-    state: "partial",
-    reason: "ok",
-    query,
-    observedAt: new Date(now).toISOString(),
-    compactFrom: "2026-06-22T00:00:00.000Z",
     capture: "observed",
-    previous: true,
-    next: query.startDate < "2026-09-02",
-    summary: {
-      totalTokens: 600,
-      activeEntities: 60,
-      excludedTokens: 2,
-      money: { ...emptyMoney, records: 60 },
-    },
+    compactFrom: "2026-06-22T00:00:00.000Z",
     days: Array.from({ length: 30 }, (_, n) => ({
-      date: shiftDate(query.startDate, n),
-      totalTokens: n === 14 ? 600 : 0,
       activeEntities: n === 14 ? 60 : 0,
-      excludedTokens: n === 14 ? 2 : 0,
-      coverage: n === 14 ? recorded : uncovered,
-      money: { ...emptyMoney, records: n === 14 ? 60 : 0 },
       classes:
         n === 14
           ? {
-              state: "available",
+              cacheRead: 200,
+              cacheWrite: 0,
               input: 40,
               output: 360,
               reasoning: 100,
-              cacheRead: 200,
-              cacheWrite: 0,
+              state: "available",
             }
           : { state: "unavailable" },
+      coverage: n === 14 ? recorded : uncovered,
+      date: shiftDate(query.startDate, n),
+      excludedTokens: n === 14 ? 2 : 0,
+      money: { ...emptyMoney, records: n === 14 ? 60 : 0 },
+      totalTokens: n === 14 ? 600 : 0,
     })),
-    ranking: [],
-    truncated: false,
     identity: "complete",
     identityPending: false,
+    next: query.startDate < "2026-09-02",
+    observedAt: new Date(now).toISOString(),
+    previous: true,
+    query,
+    ranking: [],
+    reason: "ok",
+    state: "partial",
+    summary: {
+      activeEntities: 60,
+      excludedTokens: 2,
+      money: { ...emptyMoney, records: 60 },
+      totalTokens: 600,
+    },
+    truncated: false,
   };
   if (query.includeUncertain) {
-    value.summary.uncertain = { totalTokens: 0, records: 0 };
+    value.summary.uncertain = { records: 0, totalTokens: 0 };
     value.days.forEach((day) => {
-      day.uncertain = { totalTokens: 0, records: 0 };
+      day.uncertain = { records: 0, totalTokens: 0 };
     });
   }
   if (query.comparison) {
     const priorQuery = { ...query, startDate: shiftDate(query.startDate, -30) };
     const range = calendarSnapshot({ ...priorQuery, comparison: false }, now);
     const prior = {
-      state: range.state,
-      summary: range.summary,
-      coverage: range.days[14].coverage,
       capture: range.capture,
+      coverage: range.days[14].coverage,
       identity: range.identity,
       identityPending: range.identityPending,
+      state: range.state,
+      summary: range.summary,
     };
     value.comparison = {
-      query: priorQuery,
       observedAt: value.observedAt,
-      prior,
       percentage: null,
+      prior,
+      query: priorQuery,
       reasons: comparisonReasons(value, prior),
     };
   }
@@ -100,19 +100,19 @@ export const calendarModelCostSnapshot = function calendarModelCostSnapshot(
   const day = view.days[14];
   day.excludedTokens = view.summary.excludedTokens = 0;
   day.money = {
-    state: "partial",
     capturedCost: 323.7267296,
-    records: 8072,
-    pricedRecords: 8053,
     pricedEntities: 3,
+    pricedRecords: 8053,
     reason: "missing-prices",
+    records: 8072,
+    state: "partial",
   };
   const empty = {
-    state: "unavailable" as const,
     capturedCost: null,
-    records: 0,
     pricedRecords: 0,
     reason: "missing-prices" as const,
+    records: 0,
+    state: "unavailable" as const,
   };
   day.modelCosts = {
     named: [
@@ -120,31 +120,31 @@ export const calendarModelCostSnapshot = function calendarModelCostSnapshot(
       {
         model: "gpt6-astra",
         money: {
-          state: "available",
           capturedCost: 55.753468,
-          records: 360,
           pricedRecords: 360,
           reason: "ok",
+          records: 360,
+          state: "available",
         },
       },
       {
         model: "gpt6-sol",
         money: {
-          state: "partial",
           capturedCost: 1.6619412,
-          records: 35,
           pricedRecords: 31,
           reason: "missing-prices",
+          records: 35,
+          state: "partial",
         },
       },
       {
         model: "gpt6.1-sol",
         money: {
-          state: "partial",
           capturedCost: 266.3113204,
-          records: 7674,
           pricedRecords: 7662,
           reason: "missing-prices",
+          records: 7674,
+          state: "partial",
         },
       },
     ],
@@ -162,12 +162,12 @@ export const calendarEmptySnapshot = function calendarEmptySnapshot(
 ): CalendarSnapshot {
   const value = calendarSnapshot(query);
   const money = {
-    state: "unavailable" as const,
     capturedCost: null,
-    records: 0,
-    pricedRecords: 0,
     pricedEntities: 0,
+    pricedRecords: 0,
     reason: "missing-prices" as const,
+    records: 0,
+    state: "unavailable" as const,
   };
   const coverage = {
     ...value.days[0].coverage,
@@ -177,29 +177,29 @@ export const calendarEmptySnapshot = function calendarEmptySnapshot(
   };
   value.state = state;
   value.summary = {
-    ...(query.includeUncertain ? { uncertain: { totalTokens: 0, records: 0 } } : {}),
-    totalTokens: 0,
+    ...(query.includeUncertain ? { uncertain: { records: 0, totalTokens: 0 } } : {}),
     activeEntities: 0,
     excludedTokens: 0,
     money,
+    totalTokens: 0,
   };
   value.days = value.days.map((day) => ({
     ...day,
-    totalTokens: 0,
     activeEntities: 0,
+    classes: { state: "unavailable" },
+    coverage,
     excludedTokens: 0,
     money,
-    coverage,
-    classes: { state: "unavailable" },
+    totalTokens: 0,
   }));
   if (value.comparison) {
     value.comparison.prior = {
-      state,
-      summary: value.summary,
-      coverage,
       capture: value.capture,
+      coverage,
       identity: value.identity,
       identityPending: false,
+      state,
+      summary: value.summary,
     };
     value.comparison.reasons = comparisonReasons(value, value.comparison.prior);
   }
@@ -223,12 +223,12 @@ export const calendarMixedMagnitudeSnapshot = function calendarMixedMagnitudeSna
     day.coverage = { ...day.coverage, state: "observed", zero: false };
     if (index !== 16) {
       day.classes = {
-        state: "available",
-        input: totalTokens / 4,
-        output: totalTokens / 4,
         cacheRead: totalTokens / 4,
         cacheWrite: totalTokens / 4,
+        input: totalTokens / 4,
+        output: totalTokens / 4,
         reasoning: 0,
+        state: "available",
       };
       day.models = {
         named: [
@@ -245,8 +245,8 @@ export const calendarMixedMagnitudeSnapshot = function calendarMixedMagnitudeSna
     zero: true,
   };
   if (query.includeUncertain) {
-    view.days[18].uncertain = { totalTokens: 10_000_000, records: 1 };
-    view.summary.uncertain = { totalTokens: 10_000_000, records: 1 };
+    view.days[18].uncertain = { records: 1, totalTokens: 10_000_000 };
+    view.summary.uncertain = { records: 1, totalTokens: 10_000_000 };
   }
   view.state = "partial";
   view.summary.totalTokens = 1_000_000_005;

@@ -15,35 +15,35 @@ import { requireFixtureValue } from "../../require-fixture-value.test-support.js
 
 const roots: string[] = [];
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map((p) => rm(p, { recursive: true, force: true })));
+  await Promise.all(roots.splice(0).map((p) => rm(p, { force: true, recursive: true })));
 });
 const now = Date.parse("2026-10-03T12:00:00Z");
 const at = "2026-10-01T12:00:00.000Z";
 const query = {
-  startDate: "2026-09-03",
-  timezone: "UTC",
   group: "workspace" as const,
   scope: { kind: "host" as const },
+  startDate: "2026-09-03",
+  timezone: "UTC",
 };
 const message = (id = "entry-a", tokens = 5, time = at) => ({
-  type: "message",
   id,
-  parentId: null,
   message: {
-    role: "assistant",
-    provider: "openai-codex",
+    content: [{ text: "PRIVATE_BODY_MUST_NOT_BE_STORED", type: "text" }],
     model: "synthetic",
+    provider: "openai-codex",
+    role: "assistant",
     timestamp: Date.parse(time),
-    content: [{ type: "text", text: "PRIVATE_BODY_MUST_NOT_BE_STORED" }],
     usage: {
-      input: tokens - 1,
-      output: 1,
       cacheRead: 0,
       cacheWrite: 0,
-      totalTokens: tokens,
       cost: { total: 0.02 },
+      input: tokens - 1,
+      output: 1,
+      totalTokens: tokens,
     },
   },
+  parentId: null,
+  type: "message",
 });
 const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "codex-uncertain-"));
@@ -60,24 +60,24 @@ const fixture = async function fixture() {
   initializeHistory(db, at, false);
   maintainHistory(db, now);
   acceptIdentityBatch(db, {
-    hostId: "host-a",
     generation: 1,
+    hostId: "host-a",
     offset: 0,
-    total: 3,
     rows: ["a", "b", "c"].map((id) => ({
-      threadId: `thr_${id}`,
       providerIdentity: `provider-${id}`,
-      title: null,
       state: "available" as const,
+      threadId: `thr_${id}`,
+      title: null,
     })),
+    total: 3,
   });
   let reads = 0;
-  const run = createImportOperation({ now: () => now, bodyRead: () => (reads += 1) - 1, rows: 2 });
+  const run = createImportOperation({ bodyRead: () => (reads += 1) - 1, now: () => now, rows: 2 });
   const context = {
-    hostId: "host-a",
     dataDir,
-    signal: new AbortController().signal,
+    hostId: "host-a",
     knownWorkspaces: [workspace],
+    signal: new AbortController().signal,
   };
   const call = (command: ImportCommand) => run(command, context);
   const write = async (
@@ -91,10 +91,10 @@ const fixture = async function fixture() {
       join(sources, `provider-${provider}.jsonl`),
       [
         {
+          cwd,
+          id: session,
           type: "session",
           version: 3,
-          id: session,
-          cwd,
           ...(parentSession ? { parentSession } : {}),
         },
         ...entries,
@@ -122,9 +122,9 @@ const fixture = async function fixture() {
   const report = async (includeUncertain = false) => {
     const view = await readHostCalendar(
       {
+        calendar: { ...query, ...(includeUncertain ? { includeUncertain: true } : {}) },
         dataDir,
         signal: context.signal,
-        calendar: { ...query, ...(includeUncertain ? { includeUncertain: true } : {}) },
       },
       { now: () => now },
     );
@@ -134,7 +134,7 @@ const fixture = async function fixture() {
     }
     return view;
   };
-  return { root, db, sources, workspace, other, write, complete, report, call, reads: () => reads };
+  return { call, complete, db, other, reads: () => reads, report, root, sources, workspace, write };
 };
 
 it("keeps uncertain import and stats opt-in, with recorded tokens and prices unchanged", async () => {
@@ -143,7 +143,7 @@ it("keeps uncertain import and stats opt-in, with recorded tokens and prices unc
     await f.write("a", "pi-a", f.workspace);
     await f.write("b", "pi-b", f.other, [message("entry-b", 20)]);
     await f.complete();
-    expect((await f.report(true)).summary.uncertain).toEqual({ totalTokens: 0, records: 0 });
+    expect((await f.report(true)).summary.uncertain).toEqual({ records: 0, totalTokens: 0 });
     const baseline = await f.report();
     const imported = await f.complete(true);
     expect(imported.generation?.includeUncertain).toBe(true);
@@ -154,7 +154,7 @@ it("keeps uncertain import and stats opt-in, with recorded tokens and prices unc
     expect(normal.summary.uncertain).toBeUndefined();
     expect(estimated.summary.totalTokens).toBe(5);
     expect(estimated.summary.money).toEqual(normal.summary.money);
-    expect(estimated.summary.uncertain).toEqual({ totalTokens: 20, records: 1 });
+    expect(estimated.summary.uncertain).toEqual({ records: 1, totalTokens: 20 });
     expect(estimated.days.find((d) => d.date === "2026-10-01")?.uncertain?.totalTokens).toBe(20);
     expect(JSON.stringify(f.db.prepare("SELECT * FROM usage_uncertain").all())).not.toContain(
       "PRIVATE_BODY",
@@ -175,7 +175,7 @@ it("uses best-effort shared-entry deduplication across forks and repeat imports,
     const reads = f.reads();
     await rm(f.sources, { recursive: true });
     const view = await f.report(true);
-    expect(view.summary.uncertain).toEqual({ totalTokens: 5, records: 1 });
+    expect(view.summary.uncertain).toEqual({ records: 1, totalTokens: 5 });
     expect(view.summary.totalTokens).toBe(0);
     expect(view.state).toBe("partial");
     expect(f.reads()).toBe(reads);
@@ -189,23 +189,23 @@ it("suppresses plausible live duplicates but retains additional uncertain usage 
   const f = await fixture();
   try {
     projectCompactRecord(f.db, {
-      version: 1,
-      eventId: "00000000-0000-4000-8000-000000000001",
-      occurredAt: at,
-      sessionId: "pi-a",
-      workspace: f.workspace,
-      providerSessionKey: "provider-a.jsonl",
-      claimedThreadId: null,
-      provider: "openai-codex",
-      model: "synthetic",
-      inputTokens: 4,
-      outputTokens: 1,
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
-      reasoningTokens: 0,
-      totalTokens: 5,
       capturedCost: 0.02,
+      claimedThreadId: null,
+      eventId: "00000000-0000-4000-8000-000000000001",
+      inputTokens: 4,
+      model: "synthetic",
+      occurredAt: at,
+      outputTokens: 1,
       provenance: "observed",
+      provider: "openai-codex",
+      providerSessionKey: "provider-a.jsonl",
+      reasoningTokens: 0,
+      sessionId: "pi-a",
+      totalTokens: 5,
+      version: 1,
+      workspace: f.workspace,
     });
     await f.write("a", "pi-a", f.workspace, [
       message(),
@@ -214,7 +214,7 @@ it("suppresses plausible live duplicates but retains additional uncertain usage 
     await f.complete(true);
     const view = await f.report(true);
     expect(view.summary.totalTokens).toBe(5);
-    expect(view.summary.uncertain).toEqual({ totalTokens: 10, records: 1 });
+    expect(view.summary.uncertain).toEqual({ records: 1, totalTokens: 10 });
     expect(f.db.prepare("SELECT count(*) AS n FROM usage_entry_owners").get()).toEqual({ n: 0 });
   } finally {
     f.db.close();
@@ -226,7 +226,7 @@ it("retains readable unresolved ancestry as uncertain, never follows the parent 
   try {
     await f.write("a", "pi-a", f.workspace, [message()], "/outside/parent.jsonl");
     await f.complete(true);
-    expect((await f.report(true)).summary.uncertain).toEqual({ totalTokens: 5, records: 1 });
+    expect((await f.report(true)).summary.uncertain).toEqual({ records: 1, totalTokens: 5 });
     expect((await f.report()).summary.totalTokens).toBe(0);
     expect(f.db.prepare("SELECT count(*) AS n FROM identity_imports").get()).toEqual({ n: 0 });
   } finally {
@@ -250,21 +250,21 @@ it("accepts older indexes without creating tables on report reads, and rejects u
   const f = await fixture();
   try {
     f.db.exec("DROP TABLE usage_uncertain; DROP TABLE import_uncertain_candidates;");
-    expect((await f.report(true)).summary.uncertain).toEqual({ totalTokens: 0, records: 0 });
+    expect((await f.report(true)).summary.uncertain).toEqual({ records: 0, totalTokens: 0 });
     expect(
       f.db.prepare("SELECT name FROM sqlite_master WHERE name='usage_uncertain'").get(),
     ).toBeUndefined();
     expect(
-      calendarQuerySchema.safeParse({ ...query, includeUncertain: true, group: "thread" }).success,
+      calendarQuerySchema.safeParse({ ...query, group: "thread", includeUncertain: true }).success,
     ).toBe(false);
     expect(
-      calendarQuerySchema.safeParse({ ...query, includeUncertain: true, comparison: true }).success,
+      calendarQuerySchema.safeParse({ ...query, comparison: true, includeUncertain: true }).success,
     ).toBe(false);
     expect(
       importCommandSchema.safeParse({ action: "resume", includeUncertain: true }).success,
     ).toBe(false);
     const view = await f.report();
-    view.summary.uncertain = { totalTokens: 1, records: 1 };
+    view.summary.uncertain = { records: 1, totalTokens: 1 };
     expect(calendarReportSchema.safeParse(view).success).toBe(false);
   } finally {
     f.db.close();

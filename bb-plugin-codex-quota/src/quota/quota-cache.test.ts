@@ -4,15 +4,15 @@ import type { QuotaSnapshot } from "./quota.js";
 
 const start = Date.UTC(2026, 3, 23, 12);
 const snapshot = (time = start): QuotaSnapshot => ({
+  additional: [],
+  bankedResets: null,
+  bindingRemainingPercent: 25,
+  bindingWindowId: "primary_window",
+  general: [{ id: "primary_window", name: "Primary", remainingPercent: 25, resetAt: null }],
   observedAt: new Date(time).toISOString(),
   plan: "plus",
-  bankedResets: null,
-  general: [{ id: "primary_window", name: "Primary", remainingPercent: 25, resetAt: null }],
-  additional: [],
-  bindingWindowId: "primary_window",
-  bindingRemainingPercent: 25,
 });
-const success = (time = start) => ({ status: "ok" as const, snapshot: snapshot(time) });
+const success = (time = start) => ({ snapshot: snapshot(time), status: "ok" as const });
 
 const delayed = function delayed<T>() {
   let resolve!: (value: T) => void;
@@ -69,9 +69,9 @@ describe("host-owned account cache", () => {
         async () => null,
       ),
     ).toEqual({
-      state: "unavailable",
       reason: "identity-unavailable",
       snapshot: null,
+      state: "unavailable",
     });
   });
 
@@ -90,9 +90,9 @@ describe("host-owned account cache", () => {
     now += 299_999;
     expect(cache.peek("a").state).toBe("fresh");
     now += 1;
-    expect(cache.peek("a")).toMatchObject({ state: "stale", reason: "aged", snapshot: snapshot() });
+    expect(cache.peek("a")).toMatchObject({ reason: "aged", snapshot: snapshot(), state: "stale" });
     now = start + 86_400_000;
-    expect(cache.peek("a")).toEqual({ state: "unavailable", reason: "expired", snapshot: null });
+    expect(cache.peek("a")).toEqual({ reason: "expired", snapshot: null, state: "unavailable" });
   });
 
   it("retains an original observation as stale on refresh failure, then loses it on reload", async () => {
@@ -106,14 +106,14 @@ describe("host-owned account cache", () => {
     now += 300_001;
     const stale = await cache.read(
       "a",
-      async () => ({ status: "network" as const, snapshot: null }),
+      async () => ({ snapshot: null, status: "network" as const }),
       async () => "a",
     );
-    expect(stale).toEqual({ state: "stale", reason: "network", snapshot: snapshot() });
+    expect(stale).toEqual({ reason: "network", snapshot: snapshot(), state: "stale" });
     expect(new QuotaCache(() => now).peek("a")).toEqual({
-      state: "unavailable",
       reason: "unavailable",
       snapshot: null,
+      state: "unavailable",
     });
   });
   it("keeps a fresh snapshot explicitly stale after a failed forced refresh", async () => {
@@ -127,11 +127,11 @@ describe("host-owned account cache", () => {
     now += 31_000;
     const failed = await cache.read(
       "a",
-      async () => ({ status: "network" as const, snapshot: null }),
+      async () => ({ snapshot: null, status: "network" as const }),
       async () => "a",
       true,
     );
-    expect(failed).toEqual({ state: "stale", reason: "network", snapshot: snapshot() });
+    expect(failed).toEqual({ reason: "network", snapshot: snapshot(), state: "stale" });
     expect(cache.peek("a")).toEqual(failed);
   });
   it("does not publish a snapshot if its request is cancelled during the read", async () => {
@@ -148,9 +148,9 @@ describe("host-owned account cache", () => {
     controller.abort();
     inFlight.resolve(success());
     expect(await pending).toEqual({
-      state: "unavailable",
       reason: "selection-changed",
       snapshot: null,
+      state: "unavailable",
     });
     expect(cache.peek("a").snapshot).toBeNull();
   });

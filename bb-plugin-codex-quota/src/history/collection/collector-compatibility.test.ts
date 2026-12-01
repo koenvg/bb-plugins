@@ -13,7 +13,7 @@ const fixture = async function fixture() {
 };
 afterEach(async () => {
   vi.restoreAllMocks();
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+  await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
 
 describe("self-contained collector compatibility", () => {
@@ -22,6 +22,11 @@ describe("self-contained collector compatibility", () => {
       expect(() => packagedCollectorAsset(path)).toThrow();
     }
     expect(await readCollectorCompatibility("/tmp", "/tmp", false)).toBe("incompatible");
+  });
+  it("keeps the configuration bytes recognized by installed protocol 2 collectors", () => {
+    expect(packagedCollectorAsset("/fixture")).toContain(
+      'export const configuration = Object.freeze({"protocol":2,"dataDir":"/fixture"});',
+    );
   });
   it("checks only the bounded plugin-owned asset and does not follow extension symlinks", async () => {
     const root = await fixture();
@@ -55,25 +60,25 @@ describe("self-contained collector compatibility", () => {
     const context = {
       cwd: "/synthetic/workspace",
       sessionManager: {
-        getSessionId: () => "session-fixture",
         getSessionFile: () => "/isolated/provider-session.jsonl",
+        getSessionId: () => "session-fixture",
       },
     };
     const message = {
-      role: "assistant",
-      provider: "openai-codex",
+      content: "SENTINEL-private-prompt",
       model: "synthetic",
+      provider: "openai-codex",
+      role: "assistant",
       timestamp,
+      toolArgs: "SENTINEL-credential",
       usage: {
-        input: 1,
-        output: 2,
         cacheRead: 0,
         cacheWrite: 0,
-        totalTokens: 3,
         cost: { total: 0 },
+        input: 1,
+        output: 2,
+        totalTokens: 3,
       },
-      content: "SENTINEL-private-prompt",
-      toolArgs: "SENTINEL-credential",
     };
     await requireFixtureValue(handlers.get("message_end"))({ message }, context);
     await requireFixtureValue(handlers.get("session_shutdown"))();
@@ -82,9 +87,9 @@ describe("self-contained collector compatibility", () => {
     await writeFile(
       join(root, "history/collector-control-v1.json"),
       JSON.stringify({
+        enabled: true,
         protocol: 2,
         revision: "00000000-0000-4000-8000-000000000001",
-        enabled: true,
       }),
     );
     await requireFixtureValue(handlers.get("message_end"))({ message }, context);
@@ -92,12 +97,12 @@ describe("self-contained collector compatibility", () => {
     const text = await readFile(log, "utf8");
     const event = JSON.parse(text.trim());
     expect(event).toMatchObject({
-      version: 1,
+      capturedCost: null,
       provider: "openai-codex",
-      workspace: context.cwd,
       sessionId: "session-fixture",
       totalTokens: 3,
-      capturedCost: null,
+      version: 1,
+      workspace: context.cwd,
     });
     expect(text).not.toContain("SENTINEL");
     expect(text).not.toContain("content");
@@ -111,9 +116,9 @@ describe("self-contained collector compatibility", () => {
     await writeFile(
       join(root, "history/collector-control-v1.json"),
       JSON.stringify({
+        enabled: false,
         protocol: 2,
         revision: "00000000-0000-4000-8000-000000000001",
-        enabled: false,
       }),
     );
     await requireFixtureValue(handlers.get("message_end"))({ message }, context);
@@ -121,7 +126,7 @@ describe("self-contained collector compatibility", () => {
     expect(await readFile(log, "utf8")).toBe(text);
     await writeFile(
       join(root, "history/collector-control-v1.json"),
-      JSON.stringify({ protocol: 99, enabled: true }),
+      JSON.stringify({ enabled: true, protocol: 99 }),
     );
     await requireFixtureValue(handlers.get("message_end"))({ message }, context);
     await requireFixtureValue(handlers.get("session_shutdown"))();

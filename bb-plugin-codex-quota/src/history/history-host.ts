@@ -41,15 +41,15 @@ export const createHostHistory = function createHostHistory(
   const lifecycle = new AbortController();
   const native = createNativeUsage({
     home: deps.codexHome,
+    lines: deps.nativeLines,
     now: deps.now,
     read: deps.nativeRead,
-    lines: deps.nativeLines,
   });
   const maintenance = createHistoryMaintenance(deps);
   const importOperation = createImportOperation({
-    storage: deps.storage,
-    now: deps.now,
     bodyRead: deps.bodyRead,
+    now: deps.now,
+    storage: deps.storage,
   });
   const importControllers = new Map<string, AbortController>();
   const importEpochs = new Map<string, number>();
@@ -69,28 +69,6 @@ export const createHostHistory = function createHostHistory(
     return drain ? result : abortable(result, signal, canceled);
   };
   return {
-    prepare: (context) =>
-      serialize(context, (scoped) => prepareHostReport(scoped, deps, native), {
-        state: "unavailable",
-        reason: "selection-changed",
-      } as const),
-    read: (context) =>
-      serialize(context, (scoped) => maintenance(scoped), historyUnavailable("selection-changed")),
-    repairExisting: (context) =>
-      serialize(
-        context,
-        (scoped) => maintenance.repairExisting(scoped),
-        maintenanceUnavailable(
-          "canceled",
-          context.signal.aborted || lifecycle.signal.aborted ? "not-started" : "may-have-run",
-        ),
-      ),
-    report: (query, context) =>
-      serialize(
-        context,
-        (scoped) => readHostCalendar({ ...scoped, calendar: query }, deps),
-        calendarUnavailable("selection-changed"),
-      ),
     control: (action, context, confirmation) =>
       serialize(
         context,
@@ -128,5 +106,27 @@ export const createHostHistory = function createHostHistory(
       lifecycle.abort();
       void queue.finally(() => native.dispose()).catch(() => undefined);
     },
+    prepare: (context) =>
+      serialize(context, (scoped) => prepareHostReport(scoped, deps, native), {
+        reason: "selection-changed",
+        state: "unavailable",
+      } as const),
+    read: (context) =>
+      serialize(context, (scoped) => maintenance(scoped), historyUnavailable("selection-changed")),
+    repairExisting: (context) =>
+      serialize(
+        context,
+        (scoped) => maintenance.repairExisting(scoped),
+        maintenanceUnavailable(
+          "canceled",
+          context.signal.aborted || lifecycle.signal.aborted ? "not-started" : "may-have-run",
+        ),
+      ),
+    report: (query, context) =>
+      serialize(
+        context,
+        (scoped) => readHostCalendar({ ...scoped, calendar: query }, deps),
+        calendarUnavailable("selection-changed"),
+      ),
   };
 };

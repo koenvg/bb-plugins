@@ -5,8 +5,8 @@ import { attributionViewSchema } from "./identity/identity-contract.js";
 
 export const historyRequestSchema = z
   .object({
-    hostId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/),
     generation: z.number().int().min(0).max(1_000_000_000),
+    hostId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/),
   })
   .strict();
 
@@ -20,7 +20,7 @@ export const collectorActionSchema = z.enum([
 ]);
 export type CollectorAction = z.infer<typeof collectorActionSchema>;
 export const legacyConfirmationSchema = z
-  .object({ token: z.uuid(), legacyWritersStopped: z.literal(true) })
+  .object({ legacyWritersStopped: z.literal(true), token: z.uuid() })
   .strict();
 export type LegacyConfirmation = z.infer<typeof legacyConfirmationSchema>;
 export const collectorCommandSchema = z
@@ -34,36 +34,32 @@ export type CollectorRequest = z.infer<typeof collectorRequestSchema>;
 const count = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 export const collectionSchema = z
   .object({
+    attribution: attributionViewSchema.optional(),
+    backlog: z.boolean(),
+    conflictingEntries: count,
     enabled: z.boolean(),
     firstObservedAt: z.iso.datetime(),
-    pauseCount: count,
-    backlog: z.boolean(),
     invalidRecords: count,
+    pauseCount: count,
+    truncated: z.boolean(),
     unconfirmedEvents: count,
-    conflictingEntries: count,
     workspaces: z
       .array(
         z
-          .object({ workspace: z.string().min(1).max(16_384), totalTokens: count, events: count })
+          .object({ events: count, totalTokens: count, workspace: z.string().min(1).max(16_384) })
           .strict(),
       )
       .max(50),
-    truncated: z.boolean(),
-    attribution: attributionViewSchema.optional(),
   })
   .strict();
 export const historyHealthSchema = z
   .object({
-    state: z.enum(["healthy", "maintenance", "recovered"]),
-    detailFrom: z.iso.datetime(),
     compactFrom: z.iso.datetime(),
-    pending: z.boolean(),
-    recoveryGaps: z
-      .array(z.object({ start: z.iso.datetime(), end: z.iso.datetime() }).strict())
-      .max(1),
+    detailFrom: z.iso.datetime(),
     legacyLogsPending: z.boolean(),
     legacyRetirement: z
       .object({
+        expiresAt: z.iso.datetime().optional(),
         phase: z.enum([
           "required",
           "awaiting-confirmation",
@@ -72,8 +68,6 @@ export const historyHealthSchema = z
           "complete",
           "blocked",
         ]),
-        token: z.uuid().optional(),
-        expiresAt: z.iso.datetime().optional(),
         reason: z
           .enum([
             "confirmation-required",
@@ -84,14 +78,24 @@ export const historyHealthSchema = z
             "work-incomplete",
           ])
           .optional(),
+        token: z.uuid().optional(),
       })
       .strict()
       .optional(),
+    pending: z.boolean(),
+    recoveryGaps: z
+      .array(z.object({ end: z.iso.datetime(), start: z.iso.datetime() }).strict())
+      .max(1),
+    state: z.enum(["healthy", "maintenance", "recovered"]),
   })
   .strict();
 export const historyReadinessSchema = z
   .object({
-    state: z.enum(["available", "not-configured", "unavailable"]),
+    attribution: attributionViewSchema.optional(),
+    calendar: calendarReportSchema.optional(),
+    collection: collectionSchema.optional(),
+    collector: z.enum(["compatible-v1", "missing", "incompatible", "unchecked"]),
+    health: historyHealthSchema.optional(),
     reason: z.enum([
       "ok",
       "not-configured",
@@ -105,13 +109,9 @@ export const historyReadinessSchema = z
       "unsupported",
       "retirement-incomplete",
     ]),
+    state: z.enum(["available", "not-configured", "unavailable"]),
     storage: z.enum(["compatible", "unconfigured", "unavailable", "incompatible", "unchecked"]),
-    collector: z.enum(["compatible-v1", "missing", "incompatible", "unchecked"]),
     writer: z.enum(["unconfirmed", "observed"]),
-    collection: collectionSchema.optional(),
-    health: historyHealthSchema.optional(),
-    attribution: attributionViewSchema.optional(),
-    calendar: calendarReportSchema.optional(),
   })
   .strict()
   .refine((view) =>
@@ -129,10 +129,10 @@ export const historyUnavailable = function historyUnavailable(
   reason: HistoryReadiness["reason"],
 ): HistoryReadiness {
   return {
-    state: "unavailable",
-    reason,
-    storage: "unchecked",
     collector: "unchecked",
+    reason,
+    state: "unavailable",
+    storage: "unchecked",
     writer: "unconfirmed",
   };
 };

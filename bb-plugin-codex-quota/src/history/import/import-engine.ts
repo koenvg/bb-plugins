@@ -96,13 +96,13 @@ export const executeImport = async function executeImport(
     | { host: string }
     | undefined;
   if (owningHost && owningHost.host !== host) {
-    return { reason: "foreign-host", configuration: null, generation: null };
+    return { configuration: null, generation: null, reason: "foreign-host" };
   }
   const receipt = db
     .prepare("SELECT host_id,generation,complete FROM identity_receipt WHERE id=1")
     .get() as { host_id: string | null; generation: number; complete: number };
   if (receipt.host_id && receipt.host_id !== host) {
-    return { reason: "foreign-host", configuration: null, generation: null };
+    return { configuration: null, generation: null, reason: "foreign-host" };
   }
   let g = unfinished(db, host);
   if (command.action === "status") {

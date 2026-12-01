@@ -12,10 +12,10 @@ import { createMachineCoordinator } from "../machines/machines-server.js";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const readiness = {
-  state: "not-configured",
-  reason: "not-configured",
-  storage: "unconfigured",
   collector: "missing",
+  reason: "not-configured",
+  state: "not-configured",
+  storage: "unconfigured",
   writer: "unconfirmed",
 } as const;
 const fixture = async function fixture(
@@ -27,13 +27,13 @@ const fixture = async function fixture(
   }) => Promise<unknown> = async () => readiness,
 ) {
   const { bb, harness } = createFakePluginHost({
+    experimental_callHostRpc: call,
     pluginId: "codex-quota",
     sdk: {
       environments: { list: async () => [] },
-      threads: { list: async () => [] },
       hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+      threads: { list: async () => [] },
     },
-    experimental_callHostRpc: call,
   });
   const database = requireFixtureValue(await openHistoryDatabase(":memory:"));
   const local = {
@@ -72,7 +72,7 @@ it.each([null, "host_other", "host_target"])(
       { hostId: "host_target", method: "historyReadiness" },
     ]);
     expect(h.experimental_hostRpcCalls[0]?.input).toEqual({
-      identities: { generation: 1, hostId: "host_target", offset: 0, total: null, rows: [] },
+      identities: { generation: 1, hostId: "host_target", offset: 0, rows: [], total: null },
     });
     expect(JSON.stringify(h.inspection.sdk.calls)).not.toContain('"hosts.list"');
     await h.lifecycle.dispose();
@@ -90,7 +90,7 @@ it("does not cancel maintenance when dashboard selection changes", async () => {
   const h = await fixture(async () => {
     entered();
     await held;
-    return { kind: "refused", reason: "collector-missing", readiness };
+    return { kind: "refused", readiness, reason: "collector-missing" };
   });
   const pending = h.behavior.callRpc("collectorMaintenance", {
     hostId: "host_target",
@@ -99,15 +99,15 @@ it("does not cancel maintenance when dashboard selection changes", async () => {
   await started;
   const selection = await h.behavior.callRpc("selectHost", { hostId: "host_other" });
   release();
-  expect(await pending).toEqual({ kind: "refused", reason: "collector-missing", readiness });
+  expect(await pending).toEqual({ kind: "refused", readiness, reason: "collector-missing" });
   expect(await h.behavior.callRpc("selection", null)).toEqual(selection);
   expect(
-    h.experimental_hostRpcCalls.map(({ hostId, method, input }) => ({ hostId, method, input })),
+    h.experimental_hostRpcCalls.map(({ hostId, method, input }) => ({ hostId, input, method })),
   ).toEqual([
     {
       hostId: "host_target",
-      method: "collectorMaintenance",
       input: { operation: "repair-existing" },
+      method: "collectorMaintenance",
     },
   ]);
   await h.lifecycle.dispose();
@@ -136,9 +136,9 @@ it.each(["mismatch", "ephemeral", "inactive", "offline", "throws"])(
         operation: "repair-existing",
       }),
     ).toEqual({
+      hostWork: "not-started",
       kind: "unavailable",
       reason: state === "offline" ? "host-offline" : "host-unapproved",
-      hostWork: "not-started",
     });
     expect(h.experimental_hostRpcCalls).toHaveLength(0);
     await h.lifecycle.dispose();
@@ -147,8 +147,8 @@ it.each(["mismatch", "ephemeral", "inactive", "offline", "throws"])(
 it.each([
   { hostId: "../bad", operation: "readiness" },
   { hostId: "host_a", operation: "install" },
-  { hostId: "host_a", operation: "repair-existing", approved: true },
-  { hostId: "host_a", operation: "readiness", generation: 0 },
+  { approved: true, hostId: "host_a", operation: "repair-existing" },
+  { generation: 0, hostId: "host_a", operation: "readiness" },
   { hostId: "host_a", operation: "readiness", path: "/secret" },
 ])("rejects hostile input %j", async (input) => {
   const h = await fixture();
@@ -160,7 +160,7 @@ it.each([
   null,
   { kind: "checked", readiness },
   { kind: "repaired", preserved: { enabled: true }, readiness },
-  { kind: "refused", reason: "collector-missing", readiness, raw: "private-sentinel" },
+  { kind: "refused", raw: "private-sentinel", readiness, reason: "collector-missing" },
 ])("hides hostile repair results %j", async (output) => {
   const h = await fixture(async () => output);
   expect(
@@ -168,7 +168,7 @@ it.each([
       hostId: "host_a",
       operation: "repair-existing",
     }),
-  ).toEqual({ kind: "unavailable", reason: "unsupported", hostWork: "may-have-run" });
+  ).toEqual({ hostWork: "may-have-run", kind: "unavailable", reason: "unsupported" });
   await h.lifecycle.dispose();
 });
 it.each(["revoked", "offline"])("suppresses a late result after %s target loss", async (state) => {
@@ -179,7 +179,7 @@ it.each(["revoked", "offline"])("suppresses a late result after %s target loss",
       }
       return makeHostResponse({ id: "host_a", status: "disconnected" });
     });
-    return { kind: "refused", reason: "collector-missing", readiness };
+    return { kind: "refused", readiness, reason: "collector-missing" };
   });
   expect(
     await h.behavior.callRpc("collectorMaintenance", {
@@ -187,9 +187,9 @@ it.each(["revoked", "offline"])("suppresses a late result after %s target loss",
       operation: "repair-existing",
     }),
   ).toEqual({
+    hostWork: "may-have-run",
     kind: "unavailable",
     reason: state === "revoked" ? "host-unapproved" : "host-offline",
-    hostWork: "may-have-run",
   });
   await h.lifecycle.dispose();
 });
@@ -215,9 +215,9 @@ it("disposal settles an uncooperative host call and suppresses late publication"
   await h.lifecycle.dispose();
   try {
     expect(await pending).toEqual({
+      hostWork: "may-have-run",
       kind: "unavailable",
       reason: "canceled",
-      hostWork: "may-have-run",
     });
     expect(h.experimental_hostRpcCalls[0]?.signal?.aborted).toBe(true);
   } finally {
@@ -260,10 +260,10 @@ it.each(["revoked", "offline", "canceled"])(
     }
     release();
     expect(await pending).toEqual({
+      hostWork: "not-started",
       kind: "unavailable",
       reason:
         state === "revoked" ? "host-unapproved" : state === "offline" ? "host-offline" : "canceled",
-      hostWork: "not-started",
     });
     expect(h.experimental_hostRpcCalls).toHaveLength(0);
     if (state !== "canceled") {
@@ -277,10 +277,6 @@ it.each(["readiness", "repair-existing"])(
   "invalidates only the target before and finally for %s",
   async (operation) => {
     const { bb, harness: h } = createFakePluginHost({
-      pluginId: "codex-quota",
-      sdk: {
-        hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-      },
       experimental_callHostRpc: async () => {
         expect(await bb.storage.kv.get("machine-summary-v1/host_a/fixture")).toBeUndefined();
         expect(await bb.storage.kv.get("machine-summary-v1/host_b/fixture")).toEqual({
@@ -289,7 +285,11 @@ it.each(["readiness", "repair-existing"])(
         await bb.storage.kv.set("machine-summary-v1/host_a/late", { stale: true });
         return operation === "readiness"
           ? readiness
-          : { kind: "refused", reason: "collector-missing", readiness };
+          : { kind: "refused", readiness, reason: "collector-missing" };
+      },
+      pluginId: "codex-quota",
+      sdk: {
+        hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
       },
     });
     await bb.storage.kv.set("machine-summary-v1/host_a/fixture", { stale: true });
@@ -300,7 +300,7 @@ it.each(["readiness", "repair-existing"])(
     ).toEqual(
       operation === "readiness"
         ? { kind: "checked", readiness }
-        : { kind: "refused", reason: "collector-missing", readiness },
+        : { kind: "refused", readiness, reason: "collector-missing" },
     );
     expect(await bb.storage.kv.list("machine-summary-v1/host_a/")).toEqual([]);
     expect(await bb.storage.kv.get("machine-summary-v1/host_b/fixture")).toEqual({ kept: true });
@@ -310,7 +310,7 @@ it.each(["readiness", "repair-existing"])(
 
 it.each(
   ["revoked", "offline"].flatMap((state) =>
-    ["checked", "unchanged", "repaired", "refused"].map((kind) => ({ state, kind })),
+    ["checked", "unchanged", "repaired", "refused"].map((kind) => ({ kind, state })),
   ),
 )("suppresses $kind after $state during final cache invalidation", async ({ state, kind }) => {
   let release!: () => void;
@@ -323,29 +323,23 @@ it.each(
   });
   const preserved = { enabled: false, firstObservedAt: "2026-10-01T00:00:00.000Z", pauseCount: 1 };
   const compatible = {
-    state: "available",
-    reason: "ok",
-    storage: "compatible",
-    collector: "compatible-v1",
-    writer: "unconfirmed",
     collection: {
       ...preserved,
       backlog: false,
-      invalidRecords: 0,
-      unconfirmedEvents: 0,
       conflictingEntries: 0,
-      workspaces: [],
+      invalidRecords: 0,
       truncated: false,
+      unconfirmedEvents: 0,
+      workspaces: [],
     },
+    collector: "compatible-v1",
+    reason: "ok",
+    state: "available",
+    storage: "compatible",
+    writer: "unconfirmed",
   };
   const operation = kind === "checked" ? "readiness" : "repair-existing";
   const { bb, harness: h } = createFakePluginHost({
-    pluginId: "codex-quota",
-    sdk: {
-      environments: { list: async () => [] },
-      threads: { list: async () => [] },
-      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
-    },
     experimental_callHostRpc: async () => {
       expect(await bb.storage.kv.list("machine-summary-v1/host_a/")).toEqual([]);
       await bb.storage.kv.set("machine-summary-v1/host_a/late", { stale: true });
@@ -353,11 +347,17 @@ it.each(
         return readiness;
       }
       if (kind === "refused") {
-        return { kind, reason: "collector-missing", readiness };
+        return { kind, readiness, reason: "collector-missing" };
       }
       return kind === "unchanged"
-        ? { kind, reason: "collector-compatible", readiness: compatible }
+        ? { kind, readiness: compatible, reason: "collector-compatible" }
         : { kind, preserved, readiness: compatible };
+    },
+    pluginId: "codex-quota",
+    sdk: {
+      environments: { list: async () => [] },
+      hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
+      threads: { list: async () => [] },
     },
   });
   let invalidations = 0;
@@ -390,9 +390,9 @@ it.each(
   release();
   try {
     expect(await pending).toEqual({
+      hostWork: "may-have-run",
       kind: "unavailable",
       reason: state === "revoked" ? "host-unapproved" : "host-offline",
-      hostWork: "may-have-run",
     });
     expect(invalidations).toBe(2);
     expect(h.experimental_hostRpcCalls.map(({ hostId, method }) => ({ hostId, method }))).toEqual([
@@ -419,17 +419,17 @@ it("does not dispatch repair when canceled in the awaited guard continuation gap
       }
       return makeHostResponse({ id: hostId });
     },
+    mutate: (_hostId, work) => work(),
     readiness: async () => readiness,
     repair: async () => {
       repairCalls += 1;
-      return { kind: "refused", reason: "collector-missing", readiness };
+      return { kind: "refused", readiness, reason: "collector-missing" };
     },
-    mutate: (_hostId, work) => work(),
   });
   try {
     expect(
       await maintenance.run({ hostId: "host_a", operation: "repair-existing" }, controller.signal),
-    ).toEqual({ kind: "unavailable", reason: "canceled", hostWork: "may-have-run" });
+    ).toEqual({ hostWork: "may-have-run", kind: "unavailable", reason: "canceled" });
     expect(checks).toBe(2);
     expect(repairCalls).toBe(0);
   } finally {
@@ -441,8 +441,8 @@ it("delivers and acknowledges public identity metadata through maintenance readi
   const view = {
     ...readiness,
     attribution: {
-      discovery: "complete",
       backlog: false,
+      discovery: "complete",
       grades: [],
       threads: [],
       truncated: false,
@@ -450,29 +450,29 @@ it("delivers and acknowledges public identity metadata through maintenance readi
   };
   const h = await fixture(async () => view);
   h.inspection.sdk.stub("environments.list", async () => [
-    { id: "env_owned", hostId: "host_target" },
+    { hostId: "host_target", id: "env_owned" },
   ]);
   h.inspection.sdk.stub("threads.list", async (args: { archived?: boolean }) =>
     args.archived
       ? []
       : [
           makeThreadResponse({
+            environmentId: "env_owned",
             id: "thr_owned",
             providerId: "pi",
-            environmentId: "env_owned",
             title: "Synthetic thread",
           }),
         ],
   );
   h.inspection.sdk.stub("threads.events.list", async () => [
     {
+      createdAt: 1,
+      data: { providerThreadId: "provider-owned" },
       id: "identity-owned",
-      threadId: "thr_owned",
       scope: { kind: "thread" },
       seq: 1,
-      createdAt: 1,
+      threadId: "thr_owned",
       type: "thread/identity",
-      data: { providerThreadId: "provider-owned" },
     },
   ]);
   let delivered: unknown;
@@ -493,24 +493,24 @@ it("delivers and acknowledges public identity metadata through maintenance readi
   }
   expect(delivered).toEqual({
     identities: {
-      hostId: "host_target",
       generation: 1,
+      hostId: "host_target",
       offset: 0,
-      total: 2,
       rows: [
         {
-          threadId: "thr_owned",
           providerIdentity: null,
-          title: "Synthetic thread",
           state: "available",
+          threadId: "thr_owned",
+          title: "Synthetic thread",
         },
         {
-          threadId: "thr_owned",
           providerIdentity: "provider-owned",
-          title: "Synthetic thread",
           state: "available",
+          threadId: "thr_owned",
+          title: "Synthetic thread",
         },
       ],
+      total: 2,
     },
   });
   expect(
@@ -518,7 +518,7 @@ it("delivers and acknowledges public identity metadata through maintenance readi
       .prepare("SELECT host_id,offset,total FROM discovery_receipts WHERE host_id='host_target'")
       .get(),
   ).toEqual({ host_id: "host_target", offset: 2, total: 2 });
-  expect(await h.behavior.callRpc("selection", null)).toEqual({ hostId: null, generation: 0 });
+  expect(await h.behavior.callRpc("selection", null)).toEqual({ generation: 0, hostId: null });
   await h.lifecycle.dispose();
 });
 
@@ -539,15 +539,16 @@ it.each(["throw", "cancel"])(
     });
     const { bb, harness: h } = createFakePluginHost({ pluginId: "codex-quota" });
     const machines = createMachineCoordinator({
-      storage: bb.storage.kv,
       get: async () => null,
       list: async () => [],
       observe: unexpected,
       prepare: unexpected,
       report: unexpected,
+      storage: bb.storage.kv,
     });
     const maintenance = createCollectorMaintenance({
       get: async (hostId) => makeHostResponse({ id: hostId }),
+      mutate: (hostId, work) => machines.mutate(hostId, work),
       readiness: unexpected,
       repair: async () => {
         expect(await bb.storage.kv.list("machine-summary-v1/host_a/")).toEqual([]);
@@ -558,7 +559,6 @@ it.each(["throw", "cancel"])(
         await bb.storage.kv.set("machine-summary-v1/host_a/late", { stale: true });
         throw new Error("private-sentinel");
       },
-      mutate: (hostId, work) => machines.mutate(hostId, work),
     });
     await bb.storage.kv.set("machine-summary-v1/host_a/initial", { stale: true });
     await bb.storage.kv.set("machine-summary-v1/host_b/retained", { kept: true });
@@ -573,9 +573,9 @@ it.each(["throw", "cancel"])(
     }
     try {
       expect(await pending).toEqual({
+        hostWork: "may-have-run",
         kind: "unavailable",
         reason: mode === "cancel" ? "canceled" : "unsupported",
-        hostWork: "may-have-run",
       });
     } finally {
       release();

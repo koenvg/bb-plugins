@@ -14,13 +14,13 @@ const fixtures: { root: string; db: HistoryDatabase }[] = [];
 afterEach(async () => {
   for (const { root, db } of fixtures.splice(0)) {
     db.close();
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { force: true, recursive: true });
   }
 });
 const fixture = async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "bbp147-retention-"));
   const db = requireFixtureValue(await openHistoryDatabase(join(root, "discovery.sqlite")));
-  fixtures.push({ root, db });
+  fixtures.push({ db, root });
   return db;
 };
 
@@ -35,34 +35,34 @@ it.each([101, 501])(
       sdk: {
         environments: {
           list: async () => [
-            { id: "env_a", hostId: "host_a" },
-            { id: "env_b", hostId: "host_b" },
+            { hostId: "host_a", id: "env_a" },
+            { hostId: "host_b", id: "env_b" },
           ],
         },
         threads: {
-          list: async (args = {}) =>
-            args.archived
-              ? []
-              : [
-                  makeThreadResponse({ id: "thr_a", providerId: "pi", environmentId: "env_a" }),
-                  makeThreadResponse({
-                    id: "thr_b",
-                    providerId: "pi",
-                    environmentId: "env_b",
-                    title,
-                  }),
-                ],
           events: {
             list: async (args) =>
               Array.from({ length: args.threadId === "thr_a" ? identities : 1 }, (_, n) => ({
+                data: { providerThreadId: `${args.threadId}_${n}` },
                 seq: n + 1,
                 threadId: args.threadId,
                 type: "thread/identity",
-                data: { providerThreadId: `${args.threadId}_${n}` },
               }))
                 .filter((r) => r.seq > Number(args.afterSeq))
                 .slice(0, Number(args.limit)),
           },
+          list: async (args = {}) =>
+            args.archived
+              ? []
+              : [
+                  makeThreadResponse({ environmentId: "env_a", id: "thr_a", providerId: "pi" }),
+                  makeThreadResponse({
+                    environmentId: "env_b",
+                    id: "thr_b",
+                    providerId: "pi",
+                    title,
+                  }),
+                ],
         },
       },
     });
@@ -165,38 +165,38 @@ it("retains canonical evidence and ownership resolution for hosts that miss many
     sdk: {
       environments: {
         list: async () => [
-          { id: "env_a", hostId: "host_a" },
-          { id: "env_b", hostId: "host_b" },
+          { hostId: "host_a", id: "env_a" },
+          { hostId: "host_b", id: "env_b" },
         ],
       },
       threads: {
+        events: {
+          list: async (args) => [
+            {
+              data: { providerThreadId: args.threadId === "thr_known" ? "known" : "unknown" },
+              seq: 1,
+              threadId: args.threadId,
+              type: "thread/identity",
+            },
+          ],
+        },
         list: async (args = {}) =>
           args.archived || stage === "absent" || stage === "gone"
             ? []
             : [
                 makeThreadResponse({
+                  environmentId: "env_a",
                   id: "thr_known",
                   providerId: "pi",
-                  environmentId: "env_a",
                   title: "Known title",
                 }),
                 makeThreadResponse({
+                  environmentId: stage === "resolved" ? "env_b" : null,
                   id: "thr_unknown",
                   providerId: "pi",
-                  environmentId: stage === "resolved" ? "env_b" : null,
                   title: "Private unknown title",
                 }),
               ],
-        events: {
-          list: async (args) => [
-            {
-              seq: 1,
-              threadId: args.threadId,
-              type: "thread/identity",
-              data: { providerThreadId: args.threadId === "thr_known" ? "known" : "unknown" },
-            },
-          ],
-        },
       },
     },
   });
@@ -247,21 +247,21 @@ it("retains canonical evidence and ownership resolution for hosts that miss many
   expect(resolution.generation).toBeGreaterThan(oldOffline.generation);
   expect(resolution.rows).toEqual([
     {
-      threadId: "thr_unknown",
-      providerIdentity: null,
-      title: null,
-      state: "available",
       ownershipUnknown: false,
+      providerIdentity: null,
+      state: "available",
+      threadId: "thr_unknown",
+      title: null,
     },
   ]);
   acceptIdentityBatch(offline, resolution);
   expect(offline.prepare("SELECT count(*) AS n FROM identity_uncertain").get()).toEqual({ n: 0 });
   const owner = await complete("host_b");
   expect(owner.rows).toContainEqual({
-    threadId: "thr_unknown",
     providerIdentity: "unknown",
-    title: "Private unknown title",
     state: "available",
+    threadId: "thr_unknown",
+    title: "Private unknown title",
   });
   expect(JSON.stringify(resolution)).not.toContain("Private unknown title");
   expect(
@@ -332,10 +332,10 @@ it.each(["complete", "uncertainty", "fingerprint"])(
     const rest = await discovery.next("host_a", new AbortController().signal);
     received.push(...rest.rows);
     expect(received).toContainEqual({
-      threadId: "thr_a",
       providerIdentity: "legacy-only",
-      title: "Title 1",
       state: "archived",
+      threadId: "thr_a",
+      title: "Title 1",
     });
     expect(received.find((r) => r.providerIdentity === "provider_0")?.title).toBe("Title 20");
     discovery.delivered(rest);

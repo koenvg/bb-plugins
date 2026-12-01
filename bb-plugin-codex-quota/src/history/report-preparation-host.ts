@@ -36,12 +36,12 @@ export const prepareHostReport = async function prepareHostReport(
       async (db) => {
         context.signal.throwIfAborted();
         if (!context.identities) {
-          return { state: "unavailable", reason: "identity-unavailable" };
+          return { reason: "identity-unavailable", state: "unavailable" };
         }
         acceptIdentityBatch(db, context.identities);
         const retention = retentionState(db);
         if (!retention.backfill_done) {
-          return { state: "unavailable", reason: "storage-unavailable" };
+          return { reason: "storage-unavailable", state: "unavailable" };
         }
         if (nativeAvailable) {
           maintainHistory(db, now, deps.maintenanceRows);
@@ -62,14 +62,14 @@ export const prepareHostReport = async function prepareHostReport(
         const collectorPending =
           collector &&
           (await reconcileCollector(db, join(context.dataDir, "history"), {
-            signal: context.signal,
-            bytes: deps.ingestBytes,
-            rows: deps.ingestRows,
             bodyRead: deps.bodyRead,
+            bytes: deps.ingestBytes,
             now,
             recoveryFloor: db.prepare("SELECT id FROM history_recovery WHERE id=1").get()
               ? retention.detail_cutoff
               : undefined,
+            rows: deps.ingestRows,
+            signal: context.signal,
           }));
         const ingestionPending = nativeProgress.pending || collectorPending;
         context.signal.throwIfAborted();
@@ -85,7 +85,7 @@ export const prepareHostReport = async function prepareHostReport(
           : [];
         reconcileIdentity(db, context.signal);
         if (nativeFailed) {
-          return { state: "unavailable", reason: "storage-unavailable" };
+          return { reason: "storage-unavailable", state: "unavailable" };
         }
         const receipt = db.prepare("SELECT * FROM identity_receipt WHERE id=1").get();
         // Indexed first-pending markers change after each bounded reconciliation step.
@@ -114,18 +114,18 @@ export const prepareHostReport = async function prepareHostReport(
           .digest("hex");
         const attribution = identityView(db);
         return {
-          state: "available",
           attribution:
             context.identities.total === null
               ? { ...attribution, discovery: "partial" }
               : attribution,
-          progress,
           ingestionPending,
+          progress,
+          state: "available",
         };
       },
       nativeAvailable ? now : undefined,
     );
   } catch (error) {
-    return { state: "unavailable", reason: retainedHistoryReason(error, context.signal) };
+    return { reason: retainedHistoryReason(error, context.signal), state: "unavailable" };
   }
 };

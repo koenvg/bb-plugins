@@ -23,18 +23,18 @@ it("disposal settles active and queued history calls without opening queued stor
   });
   const harness = experimental_createHostEntryHarness(
     createQuotaHostEntry({
-      history,
       auth: async () => ({ status: "auth-required" }),
-      read: async () => ({ status: "service", snapshot: null }),
+      history,
+      read: async () => ({ snapshot: null, status: "service" }),
     }),
   );
   const active = harness.experimental_call("historyReadiness", null);
   await started;
   const queued = harness.experimental_call("calendarReport", {
-    startDate: "2026-09-01",
-    timezone: "UTC",
     group: "workspace",
     scope: { kind: "host" },
+    startDate: "2026-09-01",
+    timezone: "UTC",
   });
   await harness.experimental_dispose();
   let deadline: ReturnType<typeof setTimeout> | undefined;
@@ -47,7 +47,7 @@ it("disposal settles active and queued history calls without opening queued stor
     ]);
     expect(results).toEqual([
       expect.objectContaining({ reason: "selection-changed" }),
-      { state: "unavailable", reason: "selection-changed" },
+      { reason: "selection-changed", state: "unavailable" },
     ]);
     expect(opens).toBe(1);
   } finally {
@@ -75,17 +75,17 @@ it("retains an import worker until canceled storage work has actually drained", 
   });
   const harness = experimental_createHostEntryHarness(
     createQuotaHostEntry({
-      history,
       auth: async () => ({ status: "auth-required" }),
-      read: async () => ({ status: "service", snapshot: null }),
+      history,
+      read: async () => ({ snapshot: null, status: "service" }),
     }),
   );
   const controller = new AbortController();
   const pending = harness.experimental_call(
     "historicalImport",
     {
-      hostId: "host_a",
       command: { action: "start" },
+      hostId: "host_a",
       knownWorkspaces: [],
     },
     { signal: controller.signal },

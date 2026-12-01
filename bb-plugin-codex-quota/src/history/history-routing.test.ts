@@ -4,10 +4,10 @@ import plugin from "../plugin/server.js";
 import { historyReadinessSchema, historyRequestSchema } from "./history-contract.js";
 
 const readiness = {
-  state: "not-configured",
-  reason: "not-configured",
-  storage: "unconfigured",
   collector: "missing",
+  reason: "not-configured",
+  state: "not-configured",
+  storage: "unconfigured",
   writer: "unconfirmed",
 } as const;
 
@@ -19,11 +19,11 @@ const setup = async function setup(
   }): Promise<unknown> => readiness,
 ) {
   const host = createFakePluginHost({
+    experimental_callHostRpc: call,
     pluginId: "codex-quota",
     sdk: {
       hosts: { get: async ({ hostId }: { hostId: string }) => makeHostResponse({ id: hostId }) },
     },
-    experimental_callHostRpc: call,
   });
   await plugin(host.bb);
   return host.harness;
@@ -32,13 +32,13 @@ const setup = async function setup(
 describe("bounded selected-host history routing", () => {
   it("rejects malformed inputs and arbitrary public fields", () => {
     for (const input of [
-      { hostId: "", generation: 0 },
-      { hostId: "../host", generation: 0 },
-      { hostId: "h".repeat(129), generation: 0 },
-      { hostId: "host_a", generation: -1 },
-      { hostId: "host_a", generation: 1.5 },
-      { hostId: "host_a", generation: 1_000_000_001 },
-      { hostId: "host_a", generation: 0, filename: "/secret" },
+      { generation: 0, hostId: "" },
+      { generation: 0, hostId: "../host" },
+      { generation: 0, hostId: "h".repeat(129) },
+      { generation: -1, hostId: "host_a" },
+      { generation: 1.5, hostId: "host_a" },
+      { generation: 1_000_000_001, hostId: "host_a" },
+      { filename: "/secret", generation: 0, hostId: "host_a" },
     ]) {
       expect(historyRequestSchema.safeParse(input).success).toBe(false);
     }
@@ -46,21 +46,21 @@ describe("bounded selected-host history routing", () => {
       false,
     );
     expect(
-      historyReadinessSchema.safeParse({ ...readiness, state: "available", reason: "ok" }).success,
+      historyReadinessSchema.safeParse({ ...readiness, reason: "ok", state: "available" }).success,
     ).toBe(false);
   });
   it("requires selection and excludes foreign/offline hosts before a host call", async () => {
     const harness = await setup();
     expect(
-      await harness.behavior.callRpc("historyReadiness", { hostId: "host_a", generation: 0 }),
+      await harness.behavior.callRpc("historyReadiness", { generation: 0, hostId: "host_a" }),
     ).toMatchObject({ reason: "no-selection" });
     const selection = (await harness.behavior.callRpc("selectHost", { hostId: "host_a" })) as {
       generation: number;
     };
     expect(
       await harness.behavior.callRpc("historyReadiness", {
-        hostId: "host_b",
         generation: selection.generation,
+        hostId: "host_b",
       }),
     ).toMatchObject({ reason: "foreign-host" });
     harness.inspection.sdk.stub("hosts.get", async ({ hostId }: { hostId: string }) =>
@@ -68,8 +68,8 @@ describe("bounded selected-host history routing", () => {
     );
     expect(
       await harness.behavior.callRpc("historyReadiness", {
-        hostId: "host_a",
         generation: selection.generation,
+        hostId: "host_a",
       }),
     ).toMatchObject({ reason: "host-offline" });
     expect(harness.experimental_hostRpcCalls).toHaveLength(0);
@@ -85,8 +85,8 @@ describe("bounded selected-host history routing", () => {
       generation: number;
     };
     const result = await harness.behavior.callRpc("historyReadiness", {
-      hostId: "host_a",
       generation: selection.generation,
+      hostId: "host_a",
     });
     expect(result).toEqual(readiness);
     expect(JSON.stringify(result).length).toBeLessThan(512);
@@ -109,8 +109,8 @@ describe("bounded selected-host history routing", () => {
       generation: number;
     };
     const pending = harness.behavior.callRpc("historyReadiness", {
-      hostId: "host_a",
       generation: a.generation,
+      hostId: "host_a",
     });
     await entered;
     await harness.behavior.callRpc("selectHost", { hostId: "host_b" });
@@ -137,8 +137,8 @@ describe("bounded selected-host history routing", () => {
       generation: number;
     };
     const pending = harness.behavior.callRpc("historyReadiness", {
-      hostId: "host_a",
       generation: a.generation,
+      hostId: "host_a",
     });
     await entered;
     await harness.lifecycle.dispose();
@@ -155,8 +155,8 @@ describe("bounded selected-host history routing", () => {
       generation: number;
     };
     const result = await harness.behavior.callRpc("historyReadiness", {
-      hostId: "host_a",
       generation: a.generation,
+      hostId: "host_a",
     });
     expect(result).toMatchObject({ reason: "unsupported" });
     expect(JSON.stringify(result) + JSON.stringify(harness.logEntries)).not.toContain(secret);
@@ -174,8 +174,8 @@ describe("bounded selected-host history routing", () => {
     };
     expect(
       await harness.behavior.callRpc("historyReadiness", {
-        hostId: "host_a",
         generation: selected.generation,
+        hostId: "host_a",
       }),
     ).toMatchObject({ reason: "host-offline" });
     await harness.lifecycle.dispose();
@@ -183,9 +183,9 @@ describe("bounded selected-host history routing", () => {
   it("enforces malformed-input rejection through the registered RPC boundary", async () => {
     const harness = await setup();
     for (const input of [
-      { hostId: "../host", generation: 0 },
-      { hostId: "host_a", generation: -1 },
-      { hostId: "host_a", generation: 0, source: "/private" },
+      { generation: 0, hostId: "../host" },
+      { generation: -1, hostId: "host_a" },
+      { generation: 0, hostId: "host_a", source: "/private" },
     ]) {
       await expect(harness.behavior.callRpc("historyReadiness", input)).rejects.toThrow();
     }
@@ -210,9 +210,9 @@ describe("bounded selected-host history routing", () => {
     for (const action of ["install", "repair", "pause", "resume"]) {
       expect(
         await harness.behavior.callRpc("collectorControl", {
-          hostId: "host_a",
-          generation: 0,
           action,
+          generation: 0,
+          hostId: "host_a",
         }),
       ).toMatchObject({ reason: "no-selection" });
     }
@@ -221,23 +221,23 @@ describe("bounded selected-host history routing", () => {
     };
     expect(
       await harness.behavior.callRpc("collectorControl", {
-        hostId: "host_b",
-        generation: selected.generation,
         action: "install",
+        generation: selected.generation,
+        hostId: "host_b",
       }),
     ).toMatchObject({ reason: "foreign-host" });
     await expect(
       harness.behavior.callRpc("collectorControl", {
-        hostId: "host_a",
-        generation: selected.generation,
         action: "delete",
         filename: "/secret",
+        generation: selected.generation,
+        hostId: "host_a",
       }),
     ).rejects.toThrow();
     const pending = harness.behavior.callRpc("collectorControl", {
-      hostId: "host_a",
-      generation: selected.generation,
       action: "install",
+      generation: selected.generation,
+      hostId: "host_a",
     });
     await entered;
     await harness.behavior.callRpc("selectHost", { hostId: "host_b" });
@@ -265,9 +265,9 @@ describe("bounded selected-host history routing", () => {
       return makeHostResponse({ id: "host_a" });
     });
     const pending = harness.behavior.callRpc("collectorControl", {
-      hostId: "host_a",
-      generation: selected.generation,
       action: "repair",
+      generation: selected.generation,
+      hostId: "host_a",
     });
     await entered;
     await harness.lifecycle.dispose();

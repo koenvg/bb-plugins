@@ -86,12 +86,12 @@ const SpeedBorder = ({
 
   const color = target.mode === "Ultrafast" ? preset.ultraColor : preset.fastColor;
   const style: CSSProperties = {
+    clipPath: target.clip,
+    height: target.height + margin * 2,
     left: target.left - margin,
     top: target.top - margin,
-    width: target.width + margin * 2,
-    height: target.height + margin * 2,
-    clipPath: target.clip,
     visibility: target.visible ? "visible" : "hidden",
+    width: target.width + margin * 2,
   };
   return (
     <div
@@ -109,12 +109,12 @@ const SpeedBorder = ({
         className="compose-speed-frame"
         style={
           {
+            "--compose-corner-angle": `${angle}deg`,
+            "--compose-speed-color": color,
+            height: target.height,
             left: margin,
             top: margin,
             width: target.width,
-            height: target.height,
-            "--compose-corner-angle": `${angle}deg`,
-            "--compose-speed-color": color,
           } as CSSProperties
         }
       >

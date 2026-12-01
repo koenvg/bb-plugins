@@ -29,9 +29,9 @@ interface RefreshOwner {
   release: () => void;
 }
 const unavailable = (reason: "no-selection" | "foreign-host" | "host-offline"): QuotaStatus => ({
-  state: "unavailable",
   reason,
   snapshot: null,
+  state: "unavailable",
 });
 
 /** App-window memory only. One start/dispose owner drives refresh; views only subscribe.
@@ -54,14 +54,14 @@ export class QuotaSelectionStore {
   constructor(now: () => number = () => Date.now()) {
     this.now = now;
     this.state = {
-      selection: { hostId: null, generation: 0 },
+      hasActiveOwner: false,
+      loading: false,
+      now: now(),
+      ready: false,
+      selection: { generation: 0, hostId: null },
       selectionPending: false,
       selectionRevision: 0,
       view: unavailable("no-selection"),
-      loading: false,
-      ready: false,
-      hasActiveOwner: false,
-      now: now(),
     };
   }
   subscribe = (listener: () => void) => {
@@ -105,21 +105,21 @@ export class QuotaSelectionStore {
     this.reading = null;
     this.selecting = null;
     this.publish({
-      selection: { hostId: null, generation: 0 },
+      loading: false,
+      now: this.now(),
+      ready: false,
+      selection: { generation: 0, hostId: null },
       selectionPending: false,
       selectionRevision: this.revision,
       view: unavailable("no-selection"),
-      loading: false,
-      ready: false,
-      now: this.now(),
     });
     const owner: RefreshOwner = {
-      api,
-      timer: null,
       aging: null,
+      api,
       dueAt: 0,
       failures: 0,
       release: this.retainOwner(),
+      timer: null,
     };
     this.owner = owner;
     owner.aging = setInterval(() => this.tick(), 1000);
@@ -246,12 +246,12 @@ export class QuotaSelectionStore {
             QuotaSelectionStore.resetSchedule(this.owner);
           }
           this.publish({
+            loading: false,
+            ready: selection.hostId === null,
             selection,
             selectionPending: false,
             selectionRevision: this.revision,
             view: unavailable("no-selection"),
-            ready: selection.hostId === null,
-            loading: false,
           });
         } else if (!this.state.ready && selection.hostId === null) {
           this.publish({ ready: true });
@@ -263,11 +263,11 @@ export class QuotaSelectionStore {
         }
         const previous = visibleView(this.state.view, this.now());
         this.publish({
-          view: previous.snapshot
-            ? { state: "stale", reason: "host-offline", snapshot: previous.snapshot }
-            : unavailable("host-offline"),
           loading: false,
           ready: true,
+          view: previous.snapshot
+            ? { reason: "host-offline", snapshot: previous.snapshot, state: "stale" }
+            : unavailable("host-offline"),
         });
         return false;
       }
@@ -295,11 +295,11 @@ export class QuotaSelectionStore {
     this.reading = null;
     // Other selected-host views must invalidate at switch start, not after quota/auth completes.
     this.publish({
+      loading: true,
+      ready: false,
       selectionPending: true,
       selectionRevision: revision,
       view: unavailable("no-selection"),
-      loading: true,
-      ready: false,
     });
     try {
       const selection = await api.selectHost({ hostId });
@@ -308,11 +308,11 @@ export class QuotaSelectionStore {
       }
       this.selecting = null;
       this.publish({
+        loading: false,
+        ready: selection.hostId !== hostId || hostId === null,
         selection,
         selectionPending: false,
         view: unavailable(selection.hostId === hostId ? "no-selection" : "foreign-host"),
-        loading: false,
-        ready: selection.hostId !== hostId || hostId === null,
       });
       if (selection.hostId === hostId && hostId !== null) {
         await this.refresh(api);
@@ -321,10 +321,10 @@ export class QuotaSelectionStore {
       if (this.revision === revision) {
         this.selecting = null;
         this.publish({
-          selectionPending: false,
-          view: unavailable("host-offline"),
           loading: false,
           ready: true,
+          selectionPending: false,
+          view: unavailable("host-offline"),
         });
       }
     } finally {
@@ -359,29 +359,30 @@ export class QuotaSelectionStore {
       owner.timer = null;
       owner.dueAt = Infinity;
     }
-    this.publish({ view: visibleView(this.state.view, this.now()), loading: true });
+    this.publish({ loading: true, view: visibleView(this.state.view, this.now()) });
     const task = (async () => {
       try {
-        const result = await api.read({ hostId, generation, refresh: force });
+        const result = await api.read({ generation, hostId, refresh: force });
         if (
           this.revision === revision &&
           this.state.selection.hostId === hostId &&
           this.state.selection.generation === generation
         ) {
+          const view = visibleView(result, this.now());
           this.publish({
-            view: visibleView(result, this.now()),
             loading: false,
-            ready: true,
             now: this.now(),
+            ready: true,
+            view,
           });
         }
       } catch {
         if (this.revision === revision) {
           const previous = visibleView(this.state.view, this.now());
           const view: QuotaStatus = previous.snapshot
-            ? { state: "stale", reason: "host-offline", snapshot: previous.snapshot }
+            ? { reason: "host-offline", snapshot: previous.snapshot, state: "stale" }
             : unavailable("host-offline");
-          this.publish({ view, loading: false, ready: true });
+          this.publish({ loading: false, ready: true, view });
         }
       }
     })();
@@ -402,7 +403,7 @@ export class QuotaSelectionStore {
     const visible = visibleView(this.state.view, at);
     const minuteChanged = Math.floor(at / 60_000) !== Math.floor(this.state.now / 60_000);
     if (visible !== this.state.view || (visible.snapshot && minuteChanged)) {
-      this.publish({ view: visible, now: at });
+      this.publish({ now: at, view: visible });
     }
   }
 }

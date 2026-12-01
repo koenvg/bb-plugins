@@ -53,7 +53,7 @@ const readRange = function readRange(
   const filter = scopeFilter({ ...scope, group: query.group });
   const totals = readCalendarTotals(
     db,
-    { start, end, timezone: query.timezone, ...scope, group: query.group },
+    { end, group: query.group, start, timezone: query.timezone, ...scope },
     now,
   );
   const excludedFilter =
@@ -67,7 +67,7 @@ const readRange = function readRange(
   );
   const days: CalendarSnapshot["days"] = boundaries.map((day) => {
     const recorded = totals.days.find((row) => row.date === day.date);
-    const fullCoverage = readCoverage(db, { start: day.start, end: day.end, ...scope });
+    const fullCoverage = readCoverage(db, { end: day.end, start: day.start, ...scope });
     const coverage =
       day.end > observedAt
         ? { ...fullCoverage, state: "incomplete" as const, zero: false }
@@ -86,30 +86,30 @@ const readRange = function readRange(
         )
       : undefined;
     return {
-      date: day.date,
-      totalTokens: recorded?.totalTokens ?? 0,
-      models: recorded?.models ?? { named: [], otherTokens: 0 },
-      modelCosts: recorded?.modelCosts,
       activeEntities: recorded?.activeEntities ?? 0,
-      excludedTokens,
-      coverage: uncertain?.records
-        ? { ...coverage, state: "incomplete" as const, zero: false, uncertain: true }
-        : coverage,
-      ...(uncertain ? { uncertain } : {}),
-      money: calendarMoney(
-        recorded ?? { capturedCost: 0, pricedEvents: 0, events: 0, pricedEntities: 0 },
-      ),
       classes:
         !recorded || recorded.detailMissing
           ? { state: "unavailable" }
           : {
-              state: "available",
+              cacheRead: recorded.cacheRead,
+              cacheWrite: recorded.cacheWrite,
               input: recorded.input,
               output: recorded.output,
               reasoning: recorded.reasoning,
-              cacheRead: recorded.cacheRead,
-              cacheWrite: recorded.cacheWrite,
+              state: "available",
             },
+      coverage: uncertain?.records
+        ? { ...coverage, state: "incomplete" as const, uncertain: true, zero: false }
+        : coverage,
+      date: day.date,
+      excludedTokens,
+      modelCosts: recorded?.modelCosts,
+      models: recorded?.models ?? { named: [], otherTokens: 0 },
+      money: calendarMoney(
+        recorded ?? { capturedCost: 0, events: 0, pricedEntities: 0, pricedEvents: 0 },
+      ),
+      totalTokens: recorded?.totalTokens ?? 0,
+      ...(uncertain ? { uncertain } : {}),
     };
   });
   const entity = query.group === "thread" ? "c.verified_thread" : "c.workspace";
@@ -126,15 +126,19 @@ const readRange = function readRange(
   const inactive = days.every((day) => day.coverage.zero);
   const anyUsage = days.some((day) => day.activeEntities > 0 || (day.uncertain?.records ?? 0) > 0);
   const value: CalendarSnapshot = {
-    state: inactive ? "observed-inactivity" : anyUsage ? "partial" : "unknown",
-    reason: "ok",
-    query,
-    observedAt,
-    compactFrom: retention.compact_cutoff,
     capture: historyObserved(db) ? "observed" : "unconfirmed",
+    compactFrom: retention.compact_cutoff,
+    days,
+    identity,
+    identityPending,
+    next: shiftDate(query.startDate, 30) <= latest,
+    observedAt,
     previous:
       dayBoundary(shiftDate(query.startDate, -30), query.timezone) >= retention.compact_cutoff,
-    next: shiftDate(query.startDate, 30) <= latest,
+    query,
+    ranking: [],
+    reason: "ok",
+    state: inactive ? "observed-inactivity" : anyUsage ? "partial" : "unknown",
     summary: {
       ...(query.includeUncertain
         ? {
@@ -146,16 +150,12 @@ const readRange = function readRange(
             ),
           }
         : {}),
-      totalTokens: summary.totalTokens,
       activeEntities: summary.activeEntities,
-      money: calendarMoney(summary),
       excludedTokens: checkedCount(days.reduce((n, day) => n + day.excludedTokens, 0)),
+      money: calendarMoney(summary),
+      totalTokens: summary.totalTokens,
     },
-    days,
-    ranking: [],
     truncated: false,
-    identity,
-    identityPending,
   };
   return value;
 };
@@ -178,27 +178,27 @@ export const readCalendarReport = function readCalendarReport(
       } else {
         const boundaries = calendarDays(priorQuery.startDate, priorQuery.timezone);
         const coverage = readCoverage(db, {
-          start: boundaries[0].start,
           end: boundaries[29].end,
+          start: boundaries[0].start,
           ...queryScope(priorQuery),
         });
         prior = {
-          state: range.state === "observed-inactivity" && !coverage.zero ? "unknown" : range.state,
-          summary: range.summary,
-          coverage,
           capture: range.capture,
+          coverage,
           identity: range.identity,
           identityPending: range.identityPending,
+          state: range.state === "observed-inactivity" && !coverage.zero ? "unknown" : range.state,
+          summary: range.summary,
         };
       }
     } catch {
-      prior = { state: "unavailable", reason: "storage-unavailable" };
+      prior = { reason: "storage-unavailable", state: "unavailable" };
     }
     current.comparison = {
-      query: priorQuery,
       observedAt: current.observedAt,
-      prior,
       percentage: null,
+      prior,
+      query: priorQuery,
       reasons: comparisonReasons(current, prior),
     };
   }
