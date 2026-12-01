@@ -464,13 +464,9 @@ describe("far-away diffs", () => {
   beforeEach(() => {
     ControlledObserver.reset();
     vi.stubGlobal("IntersectionObserver", ControlledObserver);
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        observe() {}
-        disconnect() {}
-      },
-    );
+    vi.stubGlobal("ResizeObserver", function ResizeObserver() {
+      return { disconnect: () => undefined, observe: () => undefined };
+    });
   });
   afterEach(() => {
     vi.stubGlobal("IntersectionObserver", VisibleAtOnce);
