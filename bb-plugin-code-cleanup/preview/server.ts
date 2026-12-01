@@ -58,14 +58,6 @@ await host.harness.behavior.runCli([
   "--text",
   "Disabled custom guidance",
 ]);
-const vite = await createViteServer({
-  appType: "custom",
-  configFile: false,
-  // The initial scan misses the JSX runtime that Vite injects when serving TSX.
-  optimizeDeps: { include: ["react/jsx-dev-runtime"] },
-  root: fileURLToPath(new URL("..", import.meta.url)),
-  server: { middlewareMode: true },
-});
 let failedRefreshRead = false;
 const server = createServer(async (req, res) => {
   if (!/^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i.test(req.headers.host ?? "")) {
@@ -178,6 +170,14 @@ const server = createServer(async (req, res) => {
     return;
   }
   vite.middlewares(req, res);
+});
+const vite = await createViteServer({
+  appType: "custom",
+  configFile: false,
+  // The initial scan misses the JSX runtime that Vite injects when serving TSX.
+  optimizeDeps: { include: ["react/jsx-dev-runtime"] },
+  root: fileURLToPath(new URL("..", import.meta.url)),
+  server: { hmr: { server }, middlewareMode: true },
 });
 const port = Number(process.env.PORT ?? 4888);
 server.listen(port, "127.0.0.1", () => {

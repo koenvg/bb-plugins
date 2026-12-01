@@ -460,12 +460,21 @@ it("renders only the diff lines near the scroll area through one virtualizer", a
 });
 
 describe("far-away diffs", () => {
+  const resizeObserver = globalThis.ResizeObserver;
   beforeEach(() => {
     ControlledObserver.reset();
     vi.stubGlobal("IntersectionObserver", ControlledObserver);
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
   });
   afterEach(() => {
     vi.stubGlobal("IntersectionObserver", VisibleAtOnce);
+    vi.stubGlobal("ResizeObserver", resizeObserver);
   });
 
   it("replaces a diff that scrolls far away with its header at the same height, and renders it again when it comes back", async () => {
@@ -487,8 +496,66 @@ describe("far-away diffs", () => {
     expect(section.style.height).toBe("");
     expect(callsTo(slot, "getPatches")).toHaveLength(1);
   });
-});
 
+  it("requests an outline selection before it intersects the diff viewport", async () => {
+    const slot = renderTab({ getChanges: () => changes([file("src/a.ts"), file("src/b.ts")]) });
+    const outline = await slot.findByRole("navigation", { name: "Files" });
+    expect(callsTo(slot, "getPatches")).toEqual([]);
+
+    fireEvent.click(within(outline).getByRole("button", { name: /^b\.ts/ }));
+    await waitFor(() =>
+      expect(callsTo(slot, "getPatches")).toEqual([
+        { paths: ["src/b.ts"], query: ALL_QUERY, threadId: slot.threadId },
+      ]),
+    );
+
+    comeNear();
+    await waitFor(() => expect(slot.getAllByTestId("file-diff")).toHaveLength(2));
+    expect(callsTo(slot, "getPatches")).toEqual([
+      { paths: ["src/b.ts"], query: ALL_QUERY, threadId: slot.threadId },
+      { paths: ["src/a.ts"], query: ALL_QUERY, threadId: slot.threadId },
+    ]);
+  });
+
+  it("keeps the selected target's patch when the previous target replies last", async () => {
+    const oldPatch = Promise.withResolvers<PatchesResult>();
+    const path = "src/a.ts";
+    const slot = renderTab({
+      getChanges: vi
+        .fn()
+        .mockReturnValueOnce(A_ONLY)
+        .mockReturnValueOnce(
+          changes([file(path), file("target-marker.bin", { binary: true })], {
+            query: { ...ALL_QUERY, target: "uncommitted" },
+          }),
+        ),
+      getPatches: vi
+        .fn()
+        .mockReturnValueOnce(oldPatch.promise)
+        .mockReturnValueOnce({
+          kind: "ok",
+          patches: { [path]: PATCH_A.replace("+new", "+target B") },
+        }),
+    });
+    const selectFile = async () => {
+      const outline = await slot.findByRole("navigation", { name: "Files" });
+      fireEvent.click(within(outline).getByRole("button", { name: /^a\.ts/ }));
+    };
+    await selectFile();
+    await waitFor(() => expect(callsTo(slot, "getPatches")).toHaveLength(1));
+    fireEvent.change(slot.getByRole("combobox", { name: "Diff target" }), {
+      target: { value: "uncommitted" },
+    });
+    await slot.findByRole("region", { name: "target-marker.bin" });
+    await selectFile();
+    comeNear();
+    const diff = within(slot.getByRole("region", { name: path }));
+    expect((await diff.findByTestId("file-diff")).textContent).toContain("target B");
+    await act(async () => oldPatch.resolve({ kind: "ok", patches: { [path]: PATCH_A } }));
+    expect(diff.getByTestId("file-diff").textContent).toContain("target B");
+    expect(callsTo(slot, "getPatches")).toHaveLength(2);
+  });
+});
 describe("Changes tab", () => {
   it("is a flush thread panel action named Changes, not offered on root compose", () => {
     expect(changesTab).toMatchObject({ layout: "flush", title: "Changes" });

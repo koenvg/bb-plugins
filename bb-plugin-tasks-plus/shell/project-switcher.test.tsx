@@ -10,6 +10,7 @@ import { ShortcutProvider, useShortcuts } from "./shortcut-provider.js";
 import { ProjectSwitcher } from "./project-switcher.js";
 import type { useProjects } from "./data.js";
 import { TasksRefreshProvider } from "./refresh.js";
+import { NoopResizeObserver } from "../test-fixtures/resize-observer.js";
 
 const projects = [
   { folderId: "child", id: "one", name: "Product", prefix: "PROD" },
@@ -101,14 +102,7 @@ const setupPicker = function setupPicker(inventory = readyInventory(), compact =
 };
 
 beforeEach(() => {
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe = vi.fn();
-      unobserve = vi.fn();
-      disconnect = vi.fn();
-    },
-  );
+  vi.stubGlobal("ResizeObserver", NoopResizeObserver);
 });
 afterEach(() => {
   cleanup();

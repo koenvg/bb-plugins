@@ -3,10 +3,11 @@ import { fail as missingValue } from "node:assert/strict";
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { createStore, registerTasksApi } from "../../api";
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { Task, TaskDependencyRef } from "../../shared/contract.js";
 import { makeTask, rpcInput } from "../../test-fixtures.js";
+import { NoopResizeObserver } from "../../test-fixtures/resize-observer.js";
 
 window.matchMedia ??= (query: string) => ({
   addEventListener: () => {},
@@ -18,11 +19,7 @@ window.matchMedia ??= (query: string) => ({
   removeEventListener: () => {},
   removeListener: () => {},
 });
-window.ResizeObserver ??= class {
-  observe = vi.fn();
-  unobserve = vi.fn();
-  disconnect = vi.fn();
-};
+window.ResizeObserver ??= NoopResizeObserver;
 Element.prototype.scrollIntoView ??= () => {};
 
 const app = await loadPluginApp(() => import("../../app"));

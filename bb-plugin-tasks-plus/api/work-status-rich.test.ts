@@ -526,6 +526,50 @@ function setup(
   return { getMetadata, harness, host, plugins, read, store, task };
 }
 
+it.each([
+  [
+    "reordered known fields",
+    '{"state":"queued","position":2}',
+    '{"position":2,"state":"queued"}',
+    { details: "available", rich: { queue: { position: 2, state: "queued" } } },
+  ],
+  [
+    "different queue positions",
+    '{"state":"queued","position":2}',
+    '{"position":3,"state":"queued"}',
+    { details: "unavailable", detailsReason: "conflict" },
+  ],
+  [
+    "reordered nested fields",
+    '{"state":"queued","position":2,"future":{"a":1,"b":2}}',
+    '{"state":"queued","position":2,"future":{"b":2,"a":1}}',
+    { details: "incomplete", detailsReason: "unsupported_queue", rich: { readiness: "unknown" } },
+  ],
+  [
+    "equivalent JSON zero values",
+    '{"state":"queued","position":2,"future":{"a":1,"b":0}}',
+    '{"state":"queued","position":2,"future":{"a":1,"b":-0}}',
+    {
+      details: "incomplete",
+      detailsReason: "unsupported_queue",
+      rich: { queue: { reported: '{"state":"queued","position":2,"future":{"a":1,"b":0}}' } },
+    },
+  ],
+  [
+    "different unknown array order",
+    '{"state":"queued","position":2,"future":[1,2]}',
+    '{"state":"queued","position":2,"future":[2,1]}',
+    { details: "unavailable", detailsReason: "conflict" },
+  ],
+])("compares equal-time queue observations with %s", async (_label, a, b, expected) => {
+  const { read } = setup({
+    thr_a: clearSummary({ mergeQueue: JSON.parse(a) as unknown }),
+    thr_b: clearSummary({ mergeQueue: JSON.parse(b) as unknown }),
+  });
+  const result = await read();
+  expect(result.pullRequests.items[0]).toMatchObject(expected);
+});
+
 it("reads producer-shaped rich details for attached archived threads without mutating workflow, associations or external state", async () => {
   const { read, task, store, harness, getMetadata, plugins } = setup();
   const before = store.tasks.listTaskThreads(task.id);

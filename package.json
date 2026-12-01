@@ -34,6 +34,9 @@
     "oxlint": "1.86.0",
     "ultracite": "8.1.0"
   },
+  "overrides": {
+    "cross-spawn": "7.1.2"
+  },
   "patchedDependencies": {
     "tiptap-markdown@0.9.0": "patches/tiptap-markdown@0.9.0.patch",
     "@shikijs/transformers@4.4.3": "patches/@shikijs%2Ftransformers@4.4.3.patch",

@@ -366,7 +366,13 @@ const ChangesTabContent = ({ threadId }: { threadId: string }) => {
     return () => virtualizer.cleanUp();
   }, [virtualizer]);
 
-  const handleJumpTo = navigation.jumpTo;
+  const handleJumpTo = (path: string) => {
+    const file = files.find((entry) => entry.path === path);
+    if (file !== undefined && canMark(file)) {
+      patches.load(path);
+    }
+    navigation.jumpTo(path);
+  };
   const refreshedDestination = useRef<typeof destination>(undefined);
   useLayoutEffect(() => {
     if (destination === undefined) {

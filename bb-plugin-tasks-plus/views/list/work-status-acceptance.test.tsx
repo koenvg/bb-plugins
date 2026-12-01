@@ -12,6 +12,7 @@ import { mockPrStatusRpc } from "../../test-fixtures.js";
 import { useTaskListMeta } from "./data.js";
 import { TaskRow } from "./row.js";
 import { LIST_PREFERENCE_STORAGE_KEY } from "./list-preference.js";
+import { NoopResizeObserver } from "../../test-fixtures/resize-observer.js";
 
 const disposers: (() => Promise<void>)[] = [];
 beforeEach(() => {
@@ -26,11 +27,7 @@ beforeEach(() => {
     removeEventListener() {},
     removeListener() {},
   });
-  window.ResizeObserver ??= class {
-    observe = vi.fn();
-    unobserve = vi.fn();
-    disconnect = vi.fn();
-  };
+  window.ResizeObserver ??= NoopResizeObserver;
   Element.prototype.scrollIntoView ??= () => {};
 });
 afterEach(async () => {
