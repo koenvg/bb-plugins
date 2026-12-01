@@ -50,8 +50,10 @@ const formatEntry = function formatEntry(entry: ReviewListEntry): string {
   const heading = `${entry.id}  ${entry.path}:${entry.line ?? "?"}`;
   const lines = [tags === "" ? heading : `${heading}  ${tags}`];
   for (const comment of entry.comments) {
-    lines.push(`  ${comment.author}, ${comment.createdAt}:`);
-    lines.push(...comment.body.split("\n").map((text) => `    ${text}`));
+    lines.push(
+      `  ${comment.author}, ${comment.createdAt}:`,
+      ...comment.body.split("\n").map((text) => `    ${text}`),
+    );
   }
   if (entry.hasMoreComments) {
     lines.push("  More comments on GitHub");

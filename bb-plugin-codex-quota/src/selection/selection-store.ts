@@ -134,7 +134,8 @@ export class QuotaSelectionStore {
     if (owner.aging !== null) {
       clearInterval(owner.aging);
     }
-    owner.timer = owner.aging = null;
+    owner.aging = null;
+    owner.timer = null;
     owner.release();
     if (this.owner !== owner) {
       return;
@@ -161,7 +162,7 @@ export class QuotaSelectionStore {
     if (this.selecting !== null) {
       return;
     }
-    const revision = this.revision;
+    const { revision } = this;
     const before = this.state.selection;
     const synced = await this.connect(owner.api);
     if (this.owner !== owner) {
@@ -229,7 +230,7 @@ export class QuotaSelectionStore {
     if (this.connecting) {
       return this.connecting;
     }
-    const revision = this.revision;
+    const { revision } = this;
     const task = (async () => {
       try {
         const selection = await api.selection();
@@ -286,7 +287,8 @@ export class QuotaSelectionStore {
     if (this.disposed) {
       return;
     }
-    const revision = (this.revision += 1);
+    this.revision += 1;
+    const { revision } = this;
     this.selecting = revision;
     this.connecting = null;
     if (this.owner) {
@@ -346,12 +348,12 @@ export class QuotaSelectionStore {
     if (!hostId) {
       return;
     }
-    const revision = this.revision;
+    const { revision } = this;
     const key = `${revision}:${hostId}:${generation}`;
     if (this.reading?.key === key) {
       return this.reading.promise;
     }
-    const owner = this.owner;
+    const { owner } = this;
     if (owner) {
       if (owner.timer !== null) {
         clearTimeout(owner.timer);

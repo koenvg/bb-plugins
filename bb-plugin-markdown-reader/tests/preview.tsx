@@ -21,15 +21,18 @@ const target: ReaderTarget = {
 };
 const params = new URLSearchParams(location.search);
 let reads = 0;
-const text =
-  params.get("document") === "navigation"
-    ? navigation
-    : params.get("document") === "footnotes"
-      ? (params.get("headings") === "none" ? "" : "# Actual\r\n\r\n") +
-        "Text[^1] and repeated[^1]\r\n\r\n[^1]: Note é.\r\n"
-      : params.get("document") === "no-headings"
-        ? "Plain text without headings.\r\n"
-        : report;
+let text;
+if (params.get("document") === "navigation") {
+  text = navigation;
+} else if (params.get("document") === "footnotes") {
+  text = `${
+    params.get("headings") === "none" ? "" : "# Actual\r\n\r\n"
+  }Text[^1] and repeated[^1]\r\n\r\n[^1]: Note é.\r\n`;
+} else if (params.get("document") === "no-headings") {
+  text = "Plain text without headings.\r\n" as const;
+} else {
+  text = report;
+}
 const readDocument = (): Promise<ReadResult> =>
   Promise.try(() => {
     document.documentElement.dataset.fixtureReads = String(reads + 1);
@@ -64,7 +67,7 @@ const FixtureReader = ({ index = 0 }: { index?: number }) => {
   );
   useEffect(() => {
     const request = (event: Event) => {
-      const detail = (event as CustomEvent<{ reader?: number; range: LineRequest }>).detail;
+      const { detail } = event as CustomEvent<{ reader?: number; range: LineRequest }>;
       if ((detail.reader ?? 0) === index) {
         setLineRange(detail.range);
       }
@@ -78,7 +81,7 @@ const FixtureReader = ({ index = 0 }: { index?: number }) => {
 };
 // The reader's host icons need the public SDK runtime even in this direct-render fixture.
 installTestPluginRuntime();
-const root = document.getElementById("root");
+const root = document.querySelector("#root");
 if (!root) {
   throw new Error("Missing preview root");
 }

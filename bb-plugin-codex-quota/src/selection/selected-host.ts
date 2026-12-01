@@ -80,7 +80,7 @@ export const createSelectedHost = function createSelectedHost(deps: {
     if (input.generation !== selected.generation) {
       return "selection-changed";
     }
-    return input.hostId !== selected.hostId ? "foreign-host" : null;
+    return input.hostId === selected.hostId ? null : "foreign-host";
   };
   return {
     dispose() {

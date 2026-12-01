@@ -5,7 +5,7 @@ export const actorSchema = z
   .nullable();
 
 // GitHub types some CI accounts as User, so their login is the only sign.
-const MACHINE_LOGIN = /\[bot\]$|-bot$|cicd/i;
+const MACHINE_LOGIN = /\[bot\]$|-bot$|cicd/iu;
 
 export const isOtherPerson = function isOtherPerson(
   actor: { __typename?: string; login?: string } | null | undefined,

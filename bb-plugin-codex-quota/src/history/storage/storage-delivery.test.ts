@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { expect, it } from "vitest";
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/host";
@@ -11,6 +11,8 @@ import { createIdentityHistoryCall } from "../identity/identity-server.js";
 import { historyReadinessSchema } from "../history-contract.js";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
+const { join } = nodePath;
 
 it("redelivers an unchanged cached catalog after host recovery without changing its fingerprint or generation", async () => {
   const root = await mkdtemp(join(tmpdir(), "bbp16-delivery-"));
@@ -110,15 +112,15 @@ it("redelivers an unchanged cached catalog after host recovery without changing 
       version: 1,
       workspace: "/original",
     };
-    await writeFile(join(directory, "events-v1-2026-09-30.jsonl"), JSON.stringify(r) + "\n");
+    await writeFile(join(directory, "events-v1-2026-09-30.jsonl"), `${JSON.stringify(r)}\n`);
     await writeFile(
       join(directory, "confirmations-v1-2026-09-30.jsonl"),
-      JSON.stringify({
+      `${JSON.stringify({
         entryId: "entry-one",
         eventId: r.eventId,
         sessionId: r.sessionId,
         version: 1,
-      }) + "\n",
+      })}\n`,
     );
     const call = createIdentityHistoryCall(bb, (_host, _signal, input) =>
       harness.experimental_call("historyReadiness", input),

@@ -98,7 +98,9 @@ export const MergeActionButton = ({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const running = ownRunning !== null;
   const busyLabel = ownRunning ? PR_ACTION_BUSY_LABEL[ownRunning] : "Merging…";
-  const runAction = () => void run({ action: action.kind, expectedHeadOid: pr.headOid });
+  const runAction = () => {
+    run({ action: action.kind, expectedHeadOid: pr.headOid });
+  };
   return (
     <div className="flex min-w-0 shrink-0 flex-col items-start gap-1">
       {action.kind === "enqueue" ? (

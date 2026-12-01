@@ -14,7 +14,7 @@ describe("relativeTime", () => {
 
   it("uses the largest whole unit", () => {
     expect(ago(5 * 60)).toBe("5 minutes ago");
-    expect(ago(2 * 3_600)).toBe("2 hours ago");
+    expect(ago(2 * 3600)).toBe("2 hours ago");
     expect(ago(86_400)).toBe("yesterday");
     expect(ago(3 * 604_800)).toBe("3 weeks ago");
     expect(ago(400 * 86_400)).toBe("last year");

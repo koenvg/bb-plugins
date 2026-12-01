@@ -111,7 +111,7 @@ it.each([
       threadId: "thr_target",
       updatedAt: expect.any(Number),
     });
-    expect(JSON.stringify(after)).not.toMatch(/Private fixture|private BB error|credentials/);
+    expect(JSON.stringify(after)).not.toMatch(/Private fixture|private BB error|credentials/u);
     const result5 = await poll(uncertain.operationId);
     const status = result5.structuredContent;
     expect(status).toMatchObject({
@@ -119,7 +119,7 @@ it.each([
       state: "accepted",
       threadId: "thr_target",
     });
-    expect(status.meaning).toMatch(/Owner verified.*not completed/);
+    expect(status.meaning).toMatch(/Owner verified.*not completed/u);
     if (tool === "bb_send_message") {
       expect(status).toMatchObject({ delivery, waitingOn: null });
     }
@@ -152,8 +152,8 @@ it.each(Object.keys(inputs) as Tool[])(
   "verified failure of %s remains protected and does not claim no dispatch",
   async (tool) => {
     const credential = await setup();
-    const result9 = await call(tool, inputs[tool], credential);
-    const operationId = result9.structuredContent.operationId;
+    const reply = await call(tool, inputs[tool], credential);
+    const { operationId } = reply.structuredContent;
     const calls = f.host.harness.inspection.sdk.calls.length;
     const result10 = await resolve(operationId, "failed", tool);
     expect(result10.exitCode).toBe(0);
@@ -161,8 +161,8 @@ it.each(Object.keys(inputs) as Tool[])(
     const result11 = await poll(operationId);
     const status = result11.structuredContent;
     expect(status).toMatchObject({ code: "OWNER_VERIFIED_FAILED", state: "failed" });
-    expect(status.meaning).toMatch(/Owner verified that BB did not accept/);
-    expect(status.meaning).not.toMatch(/No .* dispatched/);
+    expect(status.meaning).toMatch(/Owner verified that BB did not accept/u);
+    expect(status.meaning).not.toMatch(/No .* dispatched/u);
     const result12 = await call(tool, inputs[tool], credential);
     expect(result12.structuredContent).toEqual(status);
     await f.restart();
@@ -227,8 +227,8 @@ it("rejects pending and timed-out active operations atomically even when a late 
 it("retains unresolved keys indefinitely and resolved keys for 24 hours from resolution", async () => {
   let clock = 1000;
   const credential = await setup({ now: () => clock });
-  const result23 = await call("bb_start_thread", inputs.bb_start_thread, credential);
-  const operationId = result23.structuredContent.operationId;
+  const reply = await call("bb_start_thread", inputs.bb_start_thread, credential);
+  const { operationId } = reply.structuredContent;
   clock += 48 * 60 * 60 * 1000;
   const result24 = await call("bb_start_thread", inputs.bb_start_thread, credential);
   expect(result24.structuredContent.state).toBe("unknown");
@@ -254,8 +254,8 @@ it.each(["project", "owner", "issuer", "remote", "moved", "deleted", "missing"])
   "resolved private results remain inaccessible after %s access loss",
   async (loss) => {
     const credential = await setup();
-    const result28 = await call("bb_start_thread", inputs.bb_start_thread, credential);
-    const operationId = result28.structuredContent.operationId;
+    const reply = await call("bb_start_thread", inputs.bb_start_thread, credential);
+    const { operationId } = reply.structuredContent;
     const result29 = await resolve(operationId, "accepted", "bb_start_thread");
     expect(result29.exitCode).toBe(0);
     f.change({ controlEnabled: false });
@@ -304,7 +304,7 @@ it.each(["project", "owner", "issuer", "remote", "moved", "deleted", "missing"])
       async ([name, args, auth]) => {
         const reply = await f.rpc("tools/call", { arguments: args, name }, auth);
         const body = await reply.text();
-        expect(body).not.toMatch(/thr_target|OWNER_VERIFIED_ACCEPTED|private thread details/);
+        expect(body).not.toMatch(/thr_target|OWNER_VERIFIED_ACCEPTED|private thread details/u);
         if (reply.status === 200) {
           expect(JSON.parse(body).result.isError).toBe(true);
         } else {

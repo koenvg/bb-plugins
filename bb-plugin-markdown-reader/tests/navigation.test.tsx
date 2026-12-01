@@ -15,7 +15,7 @@ const source = {
 const props = { Original: () => <p>Bound original</p>, path: "note.md", source };
 const text =
   "# Title\n\n## **日本語** `code` [link](next.md)\n\n## 日本語 code link\n\n[second](#%E6%97%A5%E6%9C%AC%E8%AA%9E-code-link-1) [file](next.md#title) [bad](#%zz)\n";
-const ready = function ready(text: string): ReadResult {
+const ready = function ready(markdown: string): ReadResult {
   return {
     kind: "ready",
     snapshot: {
@@ -24,9 +24,9 @@ const ready = function ready(text: string): ReadResult {
       hostId: "remote",
       rootPath: "/work",
       sha256: "hash",
-      sizeBytes: text.length,
+      sizeBytes: markdown.length,
       target: { path: props.path, source },
-      text,
+      text: markdown,
     },
   };
 };
@@ -39,11 +39,7 @@ const mount = async function mount(content = text) {
       rpc: { read_document: () => ready(content) },
     },
   );
-  if (content === "") {
-    await slot.findByText("This file is empty.");
-  } else {
-    await slot.findByRole("article");
-  }
+  await (content === "" ? slot.findByText("This file is empty.") : slot.findByRole("article"));
   return {
     Opener: (app.fileOpeners[0] ?? missingValue("Expected app.fileOpeners[0]")).component,
     slot,
@@ -113,10 +109,9 @@ describe("local heading navigation", () => {
     const Opener = (app.fileOpeners[0] ?? missingValue("Expected app.fileOpeners[0]")).component;
     let finish!: (result: ReadResult) => void;
     const initial = { endLineNumber: 3, startLineNumber: 2 };
-    const sourceText =
-      "---\r\ntitle: é\r\n---\r\n# 日本語\r\n\r\n```text\r\n  " +
-      "long ".repeat(100) +
-      "\r\n```\r\n";
+    const sourceText = `---\r\ntitle: é\r\n---\r\n# 日本語\r\n\r\n\`\`\`text\r\n  ${"long ".repeat(
+      100,
+    )}\r\n\`\`\`\r\n`;
     const slot = renderSlot(
       app.fileOpeners[0] ?? missingValue("Expected app.fileOpeners[0]"),
       { ...props, experimental_lineRange: initial },
@@ -142,7 +137,7 @@ describe("local heading navigation", () => {
     await waitFor(() => expect(document.activeElement).toBe(line));
     expect(raw.textContent).toBe(sourceText);
     expect(raw.querySelectorAll('[data-highlighted="true"]')).toHaveLength(1);
-    expect(line.textContent).toBe("  " + "long ".repeat(100) + "\r\n");
+    expect(line.textContent).toBe(`  ${"long ".repeat(100)}\r\n`);
     slot.getByRole("button", { name: "Raw" }).focus();
     slot.lifecycle.rerender(<Opener {...props} experimental_lineRange={{ ...request }} />);
     await waitFor(() => expect(document.activeElement).toBe(line));
@@ -214,7 +209,7 @@ describe("local heading navigation", () => {
     expect(slot.getByRole("complementary", { name: "On this page" })).toBeTruthy();
     expect(slot.container.querySelector("details")).toBeNull();
     fireEvent.click(slot.getByRole("button", { name: "Outline" }));
-    expect(slot.container.querySelector(".mr-document-layout")?.getAttribute("data-outline")).toBe(
+    expect(slot.container.querySelector<HTMLElement>(".mr-document-layout")?.dataset.outline).toBe(
       "hidden",
     );
     size(390);
@@ -278,7 +273,7 @@ describe("local heading navigation", () => {
     );
     (finishes[1] ?? missingValue("Expected finishes[1]"))(ready("Current\nSecond\n"));
     const raw = await slot.findByLabelText("Raw Markdown");
-    expect(raw.querySelector('[data-highlighted="true"]')?.getAttribute("data-source-line")).toBe(
+    expect(raw.querySelector<HTMLElement>('[data-highlighted="true"]')?.dataset.sourceLine).toBe(
       "2",
     );
     (finishes[0] ?? missingValue("Expected finishes[0]"))(ready("Wrong source"));
@@ -320,10 +315,10 @@ describe("local heading navigation", () => {
     expect(slot.getByRole("button", { name: "Raw" }).getAttribute("aria-pressed")).toBe("true");
     finish(ready("First\nSecond"));
     const raw = await slot.findByLabelText("Raw Markdown");
-    expect(raw.querySelector('[data-highlighted="true"]')?.textContent).toBe("Second");
+    expect(raw.querySelector<HTMLElement>('[data-highlighted="true"]')?.textContent).toBe("Second");
     expect(slot.inspection.rpcCalls.filter((c) => c.method === "read_document")).toHaveLength(1);
   });
-  it.each([1.5, NaN, Infinity])(
+  it.each([1.5, Number.NaN, Infinity])(
     "does not highlight malformed numeric line bounds %s",
     async (startLineNumber) => {
       const { slot, Opener } = await mount();
@@ -342,7 +337,7 @@ describe("local heading navigation", () => {
     "loads used footnotes in initial targeted Raw and keeps the source outline correct for prefix %j",
     async (prefix) => {
       const app = await loadPluginApp(plugin);
-      const content = prefix + "Text[^1]\r\n\r\n[^1]: Note é.\r\n";
+      const content = `${prefix}Text[^1]\r\n\r\n[^1]: Note é.\r\n`;
       const slot = renderSlot(
         app.fileOpeners[0] ?? missingValue("Expected app.fileOpeners[0]"),
         { ...props, experimental_lineRange: { endLineNumber: 1, startLineNumber: 1 } },
@@ -350,7 +345,7 @@ describe("local heading navigation", () => {
       );
       const raw = await slot.findByLabelText("Raw Markdown");
       expect(raw.textContent).toBe(content);
-      expect(raw.querySelector('[data-highlighted="true"]')?.getAttribute("data-source-line")).toBe(
+      expect(raw.querySelector<HTMLElement>('[data-highlighted="true"]')?.dataset.sourceLine).toBe(
         "1",
       );
       fireEvent.click(slot.getByRole("button", { name: "Preview" }));

@@ -3,7 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vitest";
@@ -14,6 +14,8 @@ import { Type } from "typebox";
 import { BB_PI_EXTENSION_SOURCE } from "./bb-pi-extension.js";
 import { PiBridgeChannel } from "./bridge-channel.js";
 import { CODEX_SPEED_SOURCE } from "./codex-speed-source.js";
+
+const { join } = nodePath;
 
 const cli = join(
   fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent")),
@@ -142,7 +144,7 @@ const startPi = async function startPi(projectTrust = false, runtime = process.e
         throw new Error(`Pi response timeout: ${stderr}; ${JSON.stringify(messages)}`);
       }
       const index = messages.findIndex(predicate);
-      if (index >= 0) {
+      if (index !== -1) {
         return (
           messages.splice(index, 1)[0] ?? missingValue("Expected messages.splice(index, 1)[0]")
         );
@@ -158,7 +160,7 @@ const startPi = async function startPi(projectTrust = false, runtime = process.e
   const rpc = async function rpc(type: string, fields: Record<string, unknown> = {}) {
     const id = `rpc-${(nextId += 1)}`;
     (child.stdin ?? missingValue("Expected child.stdin")).write(
-      JSON.stringify({ id, type, ...fields }) + "\n",
+      `${JSON.stringify({ id, type, ...fields })}\n`,
     );
     const reply = await waitFor((message) => message.type === "response" && message.id === id);
     expect(reply.success, JSON.stringify(reply)).toBe(true);
@@ -166,7 +168,7 @@ const startPi = async function startPi(projectTrust = false, runtime = process.e
   };
   const channel = async function channel(method: string) {
     const id = `channel-${(nextId += 1)}`;
-    bridgeChannel.write(JSON.stringify({ id, kind: "request", method }) + "\n");
+    bridgeChannel.write(`${JSON.stringify({ id, kind: "request", method })}\n`);
     const reply = await waitFor((message) => message.kind === "reply" && message.id === id);
     expect(reply.error, JSON.stringify(reply)).toBeUndefined();
     return reply.result;
@@ -177,7 +179,7 @@ const startPi = async function startPi(projectTrust = false, runtime = process.e
   const timestamp = new Date().toISOString();
   writeFileSync(
     sessionPath,
-    [
+    `${[
       {
         cwd: root,
         id: "11111111-1111-4111-8111-111111111111",
@@ -195,7 +197,7 @@ const startPi = async function startPi(projectTrust = false, runtime = process.e
       },
     ]
       .map((entry) => JSON.stringify(entry))
-      .join("\n") + "\n",
+      .join("\n")}\n`,
   );
   return { channel, env, extension, root, rpc, sessionPath };
 };
@@ -226,7 +228,7 @@ it("keeps the Bun channel usable after session replacement and reload", async ()
   const pi = await startPi(false, "bun");
   const load = spawnSync("bun", ["--no-install", pi.extension], {
     cwd: pi.root,
-    encoding: "utf8",
+    encoding: "utf-8",
     env: pi.env,
     timeout: 10_000,
   });
@@ -258,10 +260,10 @@ it("ignores late tool results from a replaced session", async () => {
   }
   expect(BB_PI_EXTENSION_SOURCE.startsWith(CODEX_SPEED_SOURCE)).toBe(true);
   const source = BB_PI_EXTENSION_SOURCE.slice(CODEX_SPEED_SOURCE.length)
-    .replace(/^import .+;$/gm, "")
+    .replaceAll(/^import .+;$/gmu, "")
     .replace("export default async function bbExtension", "async function bbExtension");
   const { StringDecoder } = await import("node:string_decoder");
-  const factory = runInNewContext(source + "\nbbExtension;", {
+  const factory = runInNewContext(`${source}\nbbExtension;`, {
     Buffer,
     PiRuntime: { VERSION: "1.1.0" },
     StringDecoder,
@@ -329,7 +331,7 @@ it("ignores late tool results from a replaced session", async () => {
     (readers[0] ?? missingValue("Expected readers[0]")).emit(
       "data",
       Buffer.from(
-        JSON.stringify({ content: [{ text, type: "text" }], id, kind: "tool-result" }) + "\n",
+        `${JSON.stringify({ content: [{ text, type: "text" }], id, kind: "tool-result" })}\n`,
       ),
     );
   sendResult(oldId, "OLD SESSION RESULT");

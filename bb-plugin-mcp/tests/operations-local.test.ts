@@ -95,15 +95,15 @@ it("lists bounded local summaries and inspects one record without BB calls or co
   expect(next.nextCursor).toBeNull();
   const one = await operations(["--operation", "op-000"]);
   expect(one.operations).toEqual([first.operations[0]]);
-  expect(JSON.stringify(first)).not.toMatch(/input-hash|prompt|message|generation|token|output/);
+  expect(JSON.stringify(first)).not.toMatch(/input-hash|prompt|message|generation|token|output/u);
   expect(host.harness.inspection.sdk.calls).toEqual([]);
 });
 
 it("records a verified acceptance locally and retains it across plugin restart without SDK calls", async () => {
   seed();
   await plugin(host.bb);
-  const result2 = await operations();
-  const before = result2.operations[0];
+  const beforeList = await operations();
+  const [before] = beforeList.operations;
   const resolved = await cli([
     "resolve-operation",
     "op-000",
@@ -117,8 +117,8 @@ it("records a verified acceptance locally and retains it across plugin restart w
     "--json",
   ]);
   expect(resolved.exitCode).toBe(0);
-  const result3 = await operations();
-  const after = result3.operations[0];
+  const afterList = await operations();
+  const [after] = afterList.operations;
   expect(after).toMatchObject({
     ...before,
     code: "OWNER_VERIFIED_ACCEPTED",
@@ -250,12 +250,12 @@ it.each([
 });
 
 it("bounds encoded diagnostic output and retains a continuation with long identities", async () => {
-  seed(50, { issuer: "https://issuer.example.org/" + "界".repeat(1900), owner: "界".repeat(256) });
+  seed(50, { issuer: `https://issuer.example.org/${"界".repeat(1900)}`, owner: "界".repeat(256) });
   await plugin(host.bb);
   await Array.fromAsync([[], ["--json"]], async (flags) => {
     const result = await cli(["operations", ...flags]);
     expect(result.exitCode).toBe(0);
-    expect(Buffer.byteLength(result.stdout)).toBeLessThan(65536);
+    expect(Buffer.byteLength(result.stdout)).toBeLessThan(65_536);
     const page = JSON.parse(result.stdout);
     expect(page.operations.length).toBeGreaterThan(0);
     expect(page.operations.length).toBeLessThan(50);

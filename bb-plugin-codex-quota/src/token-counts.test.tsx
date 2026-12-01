@@ -26,7 +26,7 @@ it.each([
   [5_880_000_001, "5.88 billion", "5,880,000,001"],
   [301_550_001, "301.55 million", "301,550,001"],
   [745_920_001, "745.92 million", "745,920,001"],
-  [1_200, "1.2 thousand", "1,200"],
+  [1200, "1.2 thousand", "1,200"],
   [42, "42", "42"],
   [999_999, "1 million", "999,999"],
   [999_999_999, "1 billion", "999,999,999"],
@@ -37,10 +37,11 @@ it.each([
       <MachineReportPanel
         now={now}
         prepare={prepare}
-        read={({ query }) =>
+        read={({ query: reportQuery }) =>
           Promise.try(() => {
-            const view = calendarSnapshot(query);
-            view.days[14].totalTokens = view.summary.totalTokens = count;
+            const view = calendarSnapshot(reportQuery);
+            view.summary.totalTokens = count;
+            view.days[14].totalTokens = count;
             return reportFixture(view);
           })
         }
@@ -61,7 +62,9 @@ it.each(["unknown", "observed-inactivity"] as const)(
       <MachineReportPanel
         now={now}
         prepare={prepare}
-        read={({ query }) => Promise.try(() => reportFixture(calendarEmptySnapshot(query, state)))}
+        read={({ query: reportQuery }) =>
+          Promise.try(() => reportFixture(calendarEmptySnapshot(reportQuery, state)))
+        }
       />,
     );
     await screen.findByRole("table", { name: "Daily recorded usage" });
@@ -99,7 +102,7 @@ it.each(["loading", "unavailable"] as const)(
       />,
     );
     if (state === "unavailable") {
-      await screen.findByText(/No usable recorded history for this range/);
+      await screen.findByText(/No usable recorded history for this range/u);
     } else {
       expect(screen.getByText("Loading recorded usage…").textContent).toBe(
         "Loading recorded usage…",
@@ -113,11 +116,11 @@ it.each(["loading", "unavailable"] as const)(
 
 it("uses full token units for each tooltip row and keeps the daily facts exact", () => {
   const view = calendarSnapshot(query);
-  const day = view.days[14];
+  const day = requireFixtureValue(view.days.at(14));
   day.totalTokens = 5_880_000_001;
   day.classes = {
     cacheRead: 1_200_000_000,
-    cacheWrite: 1_200,
+    cacheWrite: 1200,
     input: 301_550_001,
     output: 745_920_001,
     reasoning: 301_550_001,
@@ -145,9 +148,12 @@ it("uses full token units for each tooltip row and keeps the daily facts exact",
     ["Uncertain estimate", "745.92 million tokens", "745,920,001 tokens"],
     ["Excluded tokens", "301.55 million", "301,550,001 tokens"],
   ]);
-  const row = screen
-    .getByRole("table", { name: "Daily recorded usage" })
-    .querySelectorAll("tbody tr")[14];
+  const row = requireFixtureValue(
+    screen
+      .getByRole("table", { name: "Daily recorded usage" })
+      .querySelectorAll("tbody tr")
+      .item(14),
+  );
   expect(Array.from(row.children, (cell) => cell.textContent).slice(1, 9)).toEqual([
     "5,880,000,001",
     "301,550,001",
@@ -162,7 +168,7 @@ it("uses full token units for each tooltip row and keeps the daily facts exact",
 });
 
 it("formats excluded tokens in cost tooltips without changing money", () => {
-  const day = calendarSnapshot(query).days[14];
+  const day = requireFixtureValue(calendarSnapshot(query).days.at(14));
   day.excludedTokens = 745_920_001;
   day.money = {
     capturedCost: 0.39813160000000003,
@@ -195,7 +201,7 @@ it.each(["unknown", "observed-inactivity"] as const)(
 );
 
 it("leaves tooltip averages on the exact general number policy", () => {
-  const day = calendarSnapshot(query).days[14];
+  const day = requireFixtureValue(calendarSnapshot(query).days.at(14));
   day.totalTokens = 1_000_000;
   day.activeEntities = 3;
   render(<UsageTooltip day={day} metric="per-entity" />);

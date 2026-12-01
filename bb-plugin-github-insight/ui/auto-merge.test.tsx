@@ -88,7 +88,7 @@ describe("Auto-merge", () => {
     const { view } = renderTab({ ...waiting, autoMergeAction: { kind: "none" } });
     await view.findByText("#9");
 
-    expect(view.queryByRole("button", { name: /auto-merge/i })).toBeNull();
+    expect(view.queryByRole("button", { name: /auto-merge/iu })).toBeNull();
     expect(view.queryByRole("button", { name: "Disable" })).toBeNull();
   });
 

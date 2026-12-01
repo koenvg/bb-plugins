@@ -28,7 +28,7 @@ for (const [width, theme] of [
         throw new Error('Missing browser fixture value: e.querySelector(".mr-content")');
       }
       return {
-        buttonsInside: Array.from(toolbar.querySelectorAll("button")).every((b) => {
+        buttonsInside: [...toolbar.querySelectorAll("button")].every((b) => {
           const r = b.getBoundingClientRect();
           const t = toolbar.getBoundingClientRect();
           return r.left >= t.left && r.right <= t.right && r.top >= t.top && r.bottom <= t.bottom;

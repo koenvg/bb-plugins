@@ -33,7 +33,7 @@ it("starts one ordinary thread through authenticated MCP and polls acceptance wi
     state: "accepted",
     threadId: "thr_started",
   });
-  const operationId = reply.result.structuredContent.operationId;
+  const { operationId } = reply.result.structuredContent;
   const result3 = await f.rpc("tools/call", {
     arguments: { operationId },
     name: "bb_get_operation",

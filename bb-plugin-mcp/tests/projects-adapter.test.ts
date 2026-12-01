@@ -55,13 +55,13 @@ const setup = async function setup(
   vi.stubGlobal("fetch", (input: Parameters<typeof fetch>[0]) =>
     Promise.try(() => {
       const url = String(input);
-      if (url === settings.issuer + "/.well-known/openid-configuration") {
-        return Response.json({ issuer: settings.issuer, jwks_uri: settings.issuer + "/keys" });
+      if (url === `${settings.issuer}/.well-known/openid-configuration`) {
+        return Response.json({ issuer: settings.issuer, jwks_uri: `${settings.issuer}/keys` });
       }
-      if (url === settings.issuer + "/keys" || url === settings.issuer + "/cdn-cgi/access/certs") {
+      if (url === `${settings.issuer}/keys` || url === `${settings.issuer}/cdn-cgi/access/certs`) {
         return Response.json({ keys: [jwk] });
       }
-      throw new Error("Unexpected external fetch: " + url);
+      throw new Error(`Unexpected external fetch: ${url}`);
     }),
   );
   host = createFakePluginHost({ settings });
@@ -94,7 +94,7 @@ const setup = async function setup(
 
   const token = await new SignJWT({
     aud:
-      authMode === "cloudflare-access" ? settings.accessAudience : settings.publicOrigin + "/mcp",
+      authMode === "cloudflare-access" ? settings.accessAudience : `${settings.publicOrigin}/mcp`,
     exp: Math.floor(Date.now() / 1000) + 900,
     iss: settings.issuer,
     scope: control ? "bb.read bb.control" : "bb.read",
@@ -112,7 +112,7 @@ const setup = async function setup(
           host: "mcp.example.org",
           ...(authMode === "cloudflare-access"
             ? { "cf-access-jwt-assertion": token }
-            : { authorization: "Bearer " + token }),
+            : { authorization: `Bearer ${token}` }),
         },
       },
     }),
@@ -320,23 +320,21 @@ describe.each(["bearer-jwt", "cloudflare-access"] as const)(
           state: "accepted",
           threadId: "thr_adapter",
         });
+        const expectedWorkspace =
+          workspace === "project-folder"
+            ? { path: null, type: "unmanaged" }
+            : { baseBranch: { kind: "default" }, type: "managed-worktree" };
         expect(spawn.mock.calls).toEqual([
           [
             {
               environment:
                 workspace === undefined
                   ? { type: "project-default" }
-                  : workspace === "project-folder"
-                    ? {
-                        hostId: "host_adapter",
-                        type: "host",
-                        workspace: { path: null, type: "unmanaged" },
-                      }
-                    : {
-                        hostId: "host_adapter",
-                        type: "host",
-                        workspace: { baseBranch: { kind: "default" }, type: "managed-worktree" },
-                      },
+                  : {
+                      hostId: "host_adapter",
+                      type: "host",
+                      workspace: expectedWorkspace,
+                    },
               model: "adapter-model",
               origin: "plugin",
               originPluginId: "test-plugin",

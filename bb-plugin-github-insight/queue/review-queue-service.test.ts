@@ -153,7 +153,7 @@ const serviceWith = function serviceWith(overrides: Partial<ReviewQueueServiceDe
     listProjects: () => Promise.try(() => []),
     listReviewThreads: () => Promise.try(() => []),
     listThreads: () => Promise.try(() => []),
-    now: () => 1_000,
+    now: () => 1000,
     primaryHostId: () => Promise.resolve("host-1"),
     publish: (result) => published.push(result),
     readPluginMetadata: () => Promise.try(() => ({})),
@@ -201,7 +201,7 @@ describe("review queue service", () => {
     const result = await service.refreshReviewQueue();
 
     expect(hostIds).toEqual(["host-1"]);
-    expect(result).toMatchObject({ kind: "ok", loadedAt: 1_000 });
+    expect(result).toMatchObject({ kind: "ok", loadedAt: 1000 });
   });
 
   it("stores and publishes each load and returns the stored view without a GitHub call", async () => {
@@ -1079,7 +1079,7 @@ describe("new activity after the mark", () => {
     const { service, kv } = serviceWith();
     const loaded = await service.refreshReviewQueue();
     const stored = structuredClone(loaded) as { kind: "ok" } & Record<string, unknown>;
-    const prs = (stored.needsReview as { prs: Record<string, unknown>[] }[])[0].prs;
+    const [{ prs }] = stored.needsReview as { prs: Record<string, unknown>[] }[];
     delete prs[0].newActivity;
     delete prs[0].activity;
     kv.entries.set(REVIEW_QUEUE_STORAGE_KEY, { result: stored, v: 6 });
@@ -1093,7 +1093,7 @@ describe("new activity after the mark", () => {
     const { service, kv } = serviceWith();
     const loaded = await service.refreshReviewQueue();
     const stored = structuredClone(loaded) as { kind: "ok" } & Record<string, unknown>;
-    const prs = (stored.needsReview as { prs: Record<string, unknown>[] }[])[0].prs;
+    const [{ prs }] = stored.needsReview as { prs: Record<string, unknown>[] }[];
     delete prs[0].labels;
     kv.entries.set(REVIEW_QUEUE_STORAGE_KEY, { result: stored, v: 6 });
 
@@ -1263,9 +1263,9 @@ describe("startReview", () => {
 
     expect(spawned).toEqual([[pr, request]]);
     await vi.waitFor(() => expect(published).toHaveLength(2));
-    const update = published[1];
+    const [, update] = published;
     expect(firstReviewRequest(update).thread?.id).toBe("thr_review");
-    expect(update).toMatchObject({ loadedAt: 1_000 });
+    expect(update).toMatchObject({ loadedAt: 1000 });
     expect(hostIds).toHaveLength(1);
     expect(await service.getReviewQueue()).toEqual(update);
   });
@@ -1317,7 +1317,7 @@ describe("startReview", () => {
     await service.startReview(pr, request);
 
     await vi.waitFor(() => expect(published).toHaveLength(3));
-    const update = published[2];
+    const update = requireFixtureValue(published.at(2));
     if (update.kind !== "error") {
       throw new Error("expected error");
     }
@@ -1329,7 +1329,7 @@ describe("startReview", () => {
 
   it("keeps a load that finished during the re-link", async () => {
     let number = 15;
-    let clock = 1_000;
+    let clock = 1000;
     let gate: ReturnType<typeof deferred<undefined>> | null = null;
     const { service, published } = serviceWith({
       fetchReviewQueue: () => Promise.try(() => queueOf([queuePr("acme/api", number)])),
@@ -1409,7 +1409,7 @@ describe("archiveReview", () => {
     expect(await service.archiveReview("thr_review")).toEqual({ kind: "ok" });
 
     await vi.waitFor(() => expect(published).toHaveLength(2));
-    const update = published[1];
+    const [, update] = published;
     expect(firstReviewRequest(update).thread).toBeNull();
     expect(hostIds).toHaveLength(1);
   });
@@ -1529,12 +1529,11 @@ describe("markReviewed", () => {
     if (stored.kind === "loading") {
       throw new Error("expected a stored view");
     }
-    expect(
-      allPrs(stored)
-        .filter((pr) => pr.review === "reviewed")
-        .map((pr) => pr.number)
-        .sort(),
-    ).toEqual([15, 16]);
+    const reviewed = allPrs(stored)
+      .filter((pr) => pr.review === "reviewed")
+      .map((pr) => pr.number);
+    expect(reviewed).toHaveLength(2);
+    expect(new Set(reviewed)).toEqual(new Set([15, 16]));
   });
 
   it("rejects a repository that is not owner/name", async () => {
@@ -1743,7 +1742,7 @@ describe("returned review threads", () => {
     const loaded = await service.refreshReviewQueue();
     const stored = structuredClone(loaded) as { kind: "ok" } & Record<string, unknown>;
     delete stored.hasReturned;
-    const prs = (stored.needsReview as { prs: { thread: Record<string, unknown> }[] }[])[0].prs;
+    const [{ prs }] = stored.needsReview as { prs: { thread: Record<string, unknown> }[] }[];
     delete prs[0].thread.returned;
     kv.entries.set(REVIEW_QUEUE_STORAGE_KEY, { result: stored, v: 6 });
 

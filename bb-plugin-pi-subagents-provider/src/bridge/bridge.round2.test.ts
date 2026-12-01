@@ -1,11 +1,13 @@
 import { fail as missingValue } from "node:assert/strict";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { handleLine } from "./bridge.js";
 import { PI_BRIDGE_ARGS_ENV, PI_BRIDGE_COMMAND_ENV } from "./rpc-child.js";
 import { FULL_PERMISSION_OPTIONS, startFakePiBridge } from "./test-support.js";
 import type { FakePiBridgeHarness } from "./test-support.js";
+
+const { join } = nodePath;
 
 let harness: FakePiBridgeHarness;
 let nextId = 1000;
@@ -34,13 +36,15 @@ afterEach(async () => {
 });
 
 const providerThreadIdFor = function providerThreadIdFor(threadId: string): string {
-  const identity = [...harness.messages]
-    .reverse()
-    .find(
-      (message) =>
-        message.method === "thread/identity" &&
-        (message.params as { threadId?: unknown }).threadId === threadId,
-    );
+  let identity: (typeof harness.messages)[number] | undefined;
+  for (const message of harness.messages) {
+    if (
+      message.method === "thread/identity" &&
+      (message.params as { threadId?: unknown }).threadId === threadId
+    ) {
+      identity = message;
+    }
+  }
   const providerThreadId = (identity?.params as { providerThreadId?: unknown } | undefined)
     ?.providerThreadId;
   expect(typeof providerThreadId).toBe("string");
@@ -101,7 +105,7 @@ it("a missing executable fails thread/start fast with the spawn error", async ()
   vi.stubEnv(PI_BRIDGE_ARGS_ENV, "[]");
   const startedAt = Date.now();
   const response = await harness.startThread("thr_r2_enoent");
-  expect(Date.now() - startedAt).toBeLessThan(5_000);
+  expect(Date.now() - startedAt).toBeLessThan(5000);
   expect(response.error).toMatchObject({
     message: expect.stringMatching(/ENOENT/u),
   });

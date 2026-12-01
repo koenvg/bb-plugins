@@ -15,7 +15,7 @@ vi.mock("node:child_process", async () => {
           state.error
             ? Promise.reject(state.error)
             : Promise.resolve({ stdout: state.stdout(args[1] as string[]) }),
-          { child: { stdin: { end: () => undefined } } },
+          { child: { stdin: { end: () => {} } } },
         );
       },
     }),
@@ -55,7 +55,7 @@ describe("authenticated bounded image host", () => {
   it("reads base64 content from the JSON contents response at a literal immutable ref", async () => {
     resetGh();
     serve({ content: `${png.toString("base64")}\n`, encoding: "base64", size: 12 });
-    const signal = new AbortController().signal;
+    const { signal } = new AbortController();
     expect(await host.handlers.readPrImage(request, { signal } as never)).toEqual(readyPng);
     expect(state.calls.map((call) => call[1])).toEqual([["api", contentsUrl]]);
     expect(state.calls[0]?.[2]).toMatchObject({ signal });
@@ -105,7 +105,7 @@ describe("authenticated bounded image host", () => {
     expect(state.calls).toEqual([]);
   });
   it("compares pinned fork refs through the authenticated GitHub API in the base repository", async () => {
-    const signal = new AbortController().signal;
+    const { signal } = new AbortController();
     expect(
       await host.handlers.fetchImageMergeBase(
         {
@@ -137,6 +137,6 @@ describe("authenticated bounded image host", () => {
       signal: new AbortController().signal,
     } as never);
     expect(result).toMatchObject({ code, kind: "error" });
-    expect(JSON.stringify(result)).not.toMatch(/secret|partial|token/);
+    expect(JSON.stringify(result)).not.toMatch(/secret|partial|token/u);
   });
 });

@@ -74,7 +74,7 @@ export const projectServer = function projectServer(
       inputSchema: z.strictObject({ limit: z.number().int().min(1).max(50).default(50) }).extend({
         cursor: z
           .string()
-          .regex(/^(0|[1-9][0-9]{0,5})$/)
+          .regex(/^(?:0|[1-9][0-9]{0,5})$/u)
           .optional(),
       }),
     },
@@ -100,7 +100,7 @@ export const projectServer = function projectServer(
         };
         const text = JSON.stringify(data, ["projects", "id", "name", "nextCursor"]);
         // Text and structured copies must fit the complete 64 KiB response.
-        if (Buffer.byteLength(text) > 28000) {
+        if (Buffer.byteLength(text) > 28_000) {
           throw new Error("Project listing exceeds the response limit");
         }
         return {
@@ -165,7 +165,7 @@ export const projectServer = function projectServer(
           ],
           structuredContent: data,
         };
-        if (Buffer.byteLength(JSON.stringify(result)) >= 60000) {
+        if (Buffer.byteLength(JSON.stringify(result)) >= 60_000) {
           throw new Error("Provider listing exceeds the response limit");
         }
         return result;

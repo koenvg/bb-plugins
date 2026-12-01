@@ -10,11 +10,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 
-const root = dirname(fileURLToPath(import.meta.url));
+const { join } = nodePath;
+
+const root = import.meta.dirname;
 const directories: string[] = [];
 const privateMarker = "private-generator-fixture-marker";
 afterEach(() => {
@@ -51,7 +52,7 @@ const fixture = function fixture() {
     run: (...args: string[]) =>
       spawnSync(process.execPath, [join(directory, script), ...args], {
         cwd: directory,
-        encoding: "utf8",
+        encoding: "utf-8",
         timeout: 15_000,
       }),
   };
@@ -119,7 +120,7 @@ for (const check of [false, true]) {
     it.each(mutations)(`rejects $label before any output write (${mode})`, ({ path, change }) => {
       const harness = fixture();
       const input = join(harness.installed, path);
-      const original = readFileSync(input, "utf8");
+      const original = readFileSync(input, "utf-8");
       const altered = change(original);
       expect(altered === original).toBe(false);
       writeFileSync(input, altered);

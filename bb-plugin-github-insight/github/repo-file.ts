@@ -66,10 +66,14 @@ export const readRepoFile = async function readRepoFile(
       return { code: "too_large", ok: false };
     }
     const stderr = "stderr" in fields ? String(fields.stderr) : "";
-    if (/\b(401|403)\b|authentication|not logged/i.test(stderr)) {
+    if (
+      /\b(?:401|403)\b|authentication|not logged/u.test(
+        stderr.replace(/[A-Z]/gu, (letter) => letter.toLowerCase()),
+      )
+    ) {
       return { code: "auth", ok: false };
     }
-    if (/\b404\b/.test(stderr)) {
+    if (/\b404\b/u.test(stderr)) {
       return { code: "missing", ok: false };
     }
     return { code: "read", ok: false };

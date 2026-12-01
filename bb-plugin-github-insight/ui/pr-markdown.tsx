@@ -14,9 +14,10 @@ import type { rpcContract } from "../contract";
 import { repoFileFromRawUrl } from "../core/repo-file";
 import type { RepoFile } from "../core/repo-file";
 
-const VIDEO_TAG = /<video\b[^>]*?(?<![\w-])src="([^"]+)"[^>]*>\s*<\/video>/g;
-const MARKDOWN_IMAGE = /!\[([^\]]*)\]\(\s*<?([^\s)>]+)>?(?:\s+"[^"]*")?\s*\)/g;
-const HTML_IMAGE = /<img\b[^>]*>/gi;
+const VIDEO_TAG = /<video\b[^>]*?(?<![\w-])src="(?<source>[^"]+)"[^>]*>\s*<\/video>/gu;
+const MARKDOWN_IMAGE =
+  /!\[(?<altText>[^\]]*)\]\(\s*<?(?<destination>[^\s)>]+)>?(?:\s+"[^"]*")?\s*\)/gu;
+const HTML_IMAGE = /<[iI][mM][gG]\b[^>]*>/gu;
 const SLOT_ID = "pr-media-";
 const RENDERED_SLOT_ID = `user-content-${SLOT_ID}`;
 
@@ -39,7 +40,7 @@ interface MediaSlots {
 }
 
 const attribute = function attribute(tag: string, name: string): string | undefined {
-  return new RegExp(`(?<![\\w-])${name}="([^"]*)"`).exec(tag)?.[1]?.replaceAll("&amp;", "&");
+  return new RegExp(`(?<![\\w-])${name}="([^"]*)"`, "u").exec(tag)?.[1]?.replaceAll("&amp;", "&");
 };
 
 const withMediaSlots = function withMediaSlots(content: string): MediaSlots {
@@ -148,9 +149,10 @@ export const PrMarkdown = ({ content, className }: { content: string; className:
       return;
     }
     const sync = () => {
-      const found = Array.from(
-        element.querySelectorAll<HTMLElement>(`span[id^="${RENDERED_SLOT_ID}"]`),
-      );
+      const found: HTMLElement[] = [];
+      element.querySelectorAll<HTMLElement>(`span[id^="${RENDERED_SLOT_ID}"]`).forEach((slot) => {
+        found.push(slot);
+      });
       setSlots((current) => (sameSlots(current, found) ? current : found));
     };
     sync();

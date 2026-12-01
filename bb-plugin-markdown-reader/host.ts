@@ -1,7 +1,9 @@
 import { experimental_defineHostEntry } from "@get-bb/plugin-sdk";
 import { readdir, realpath } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
+import nodePath from "node:path";
 import { hostContract } from "./host-contract";
+
+const { isAbsolute, join } = nodePath;
 
 const MAX_MATCHES = 10;
 const MAX_DIRECTORIES = 5000;

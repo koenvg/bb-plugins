@@ -9,8 +9,14 @@ import type { PullRequestRef } from "./pr-ref";
 export const REVIEW_QUEUE_PAGE_SIZE = 50;
 export const TEAM_PR_WINDOW_MS = 7 * 24 * 3_600_000;
 
-const GITHUB_REMOTE =
-  /^(?:https:\/\/(?:[^@/]+@)?github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)([^/]+)\/([^/]+?)(?:\.git)?\/?$/i;
+// Preserve ASCII host and scheme matching; Unicode ignoreCase also folds ſ and K.
+const githubHost = String.raw`[gG][iI][tT][hH][uU][bB]\.[cC][oO][mM]`;
+const httpsPrefix = `[hH][tT][tT][pP][sS]://(?:[^@/]+@)?${githubHost}/`;
+const sshHost = `[gG][iI][tT]@${githubHost}`;
+const GITHUB_REMOTE = new RegExp(
+  String.raw`^(?:${httpsPrefix}|[sS][sS][hH]://${sshHost}/|${sshHost}:)(?<owner>[^/]+)/(?<repository>[^/]+?)(?:\.[gG][iI][tT])?/?$`,
+  "u",
+);
 
 export const parseGithubRepo = function parseGithubRepo(remoteUrl: string | null): string | null {
   if (remoteUrl === null) {

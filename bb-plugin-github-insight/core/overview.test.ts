@@ -88,7 +88,7 @@ describe("collectInsight on PR 25337", () => {
       headOwner: null,
       headRefName: "feat/ootb-domain-type-ids",
       isCrossRepository: false,
-      number: 25337,
+      number: 25_337,
       state: "open",
       title: "feat(*): add ootbDomainTypesIds constants and replace hardcoded domain type UUIDs",
       url: "https://github.com/collibra/frontend/pull/25337",

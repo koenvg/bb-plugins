@@ -322,7 +322,7 @@ const BlockerFix = ({
     return null;
   }
   switch (code) {
-    case "behind":
+    case "behind": {
       return canUpdateBranch ? (
         <BranchUpdateButton
           threadId={controls.threadId}
@@ -330,15 +330,18 @@ const BlockerFix = ({
           onUpdated={() => controls.onBranchUpdated()}
         />
       ) : null;
-    case "unresolved_threads":
+    }
+    case "unresolved_threads": {
       return (
         <button type="button" className={LINK_ACTION} onClick={() => showFiles({ commentIds: [] })}>
           Open in Files
           <Icon name="ChevronRight" aria-hidden="true" className="size-3" />
         </button>
       );
-    default:
+    }
+    default: {
       return null;
+    }
   }
 };
 
@@ -486,36 +489,46 @@ const MergeStatusCard = ({ insight, status, controls }: MergeStatusCardProps) =>
         <ul aria-label="Merge blockers" className="flex flex-col border-t border-border">
           {blockers.map((blocker) => {
             const checkStatus = CHECK_STATUS_OF_BLOCKER[blocker.code];
+            let content;
+            if (REVIEW_BLOCKERS.has(blocker.code)) {
+              content = (
+                <>
+                  <BlockerLabel blocker={blocker} />
+                  {insight.reviewers.length > 0 && (
+                    <div className="basis-full pl-6">
+                      <ReviewerRows reviewers={insight.reviewers} />
+                    </div>
+                  )}
+                </>
+              );
+            } else if (checkStatus === undefined) {
+              content = (
+                <>
+                  <BlockerLabel blocker={blocker} />
+                  <BlockerFix
+                    code={blocker.code}
+                    pr={pr}
+                    canUpdateBranch={insight.canUpdateBranch}
+                    controls={controls}
+                  />
+                </>
+              );
+            } else {
+              content = (
+                <CheckBlocker
+                  blocker={blocker}
+                  checks={insight.checks.filter(
+                    ({ status: checkState }) => checkState === checkStatus,
+                  )}
+                />
+              );
+            }
             return (
               <li
                 key={blocker.code}
                 className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border/60 px-3 py-2 text-sm last:border-b-0"
               >
-                {REVIEW_BLOCKERS.has(blocker.code) ? (
-                  <>
-                    <BlockerLabel blocker={blocker} />
-                    {insight.reviewers.length > 0 && (
-                      <div className="basis-full pl-6">
-                        <ReviewerRows reviewers={insight.reviewers} />
-                      </div>
-                    )}
-                  </>
-                ) : checkStatus === undefined ? (
-                  <>
-                    <BlockerLabel blocker={blocker} />
-                    <BlockerFix
-                      code={blocker.code}
-                      pr={pr}
-                      canUpdateBranch={insight.canUpdateBranch}
-                      controls={controls}
-                    />
-                  </>
-                ) : (
-                  <CheckBlocker
-                    blocker={blocker}
-                    checks={insight.checks.filter(({ status }) => status === checkStatus)}
-                  />
-                )}
+                {content}
               </li>
             );
           })}

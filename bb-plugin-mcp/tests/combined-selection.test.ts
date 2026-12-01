@@ -77,7 +77,7 @@ it.each([
     readConfig.mockImplementation(() => ready.promise);
     const selection = { providerId: ` ${providerId} `, workspace };
     const results = await Promise.all(Array.from({ length: 4 }, () => start(selection)));
-    const operationId = results[0].structuredContent.operationId;
+    const { operationId } = results[0].structuredContent;
     for (const result of results) {
       expect(result.structuredContent).toMatchObject({ operationId, state: "pending" });
     }

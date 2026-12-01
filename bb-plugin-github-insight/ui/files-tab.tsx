@@ -408,8 +408,8 @@ const ReviewContent = ({
   );
   const content = useRef<HTMLDivElement>(null);
   const navigation = useCommentNavigation(scrollArea, content, stops);
-  const commentStep = requests.commentStep;
-  const step = navigation.step;
+  const { commentStep } = requests;
+  const { step } = navigation;
   useEffect(() => {
     if (!commentStep) {
       return;
@@ -417,7 +417,7 @@ const ReviewContent = ({
     step(commentStep.direction);
     commentStep.onHandled();
   }, [commentStep, step]);
-  const jumpToFirstThread = navigation.jumpToFirstThread;
+  const { jumpToFirstThread } = navigation;
   const jumpTargets = useMemo(
     () => (jump === null ? [] : threadsWithComments(threads, jump.commentIds)),
     [threads, jump],
@@ -498,7 +498,13 @@ const ReviewContent = ({
                     }}
                     threads={placedByPath.get(file.path) ?? NO_THREADS}
                     commentDrafts={draftsByPath.get(file.path) ?? NO_COMMENT_DRAFTS}
-                    onAddComment={canAddComment ? (...args) => void create(...args) : undefined}
+                    onAddComment={
+                      canAddComment
+                        ? (...args) => {
+                            create(...args);
+                          }
+                        : undefined
+                    }
                     viewed={viewed.of(file)}
                   />
                 ))}

@@ -140,10 +140,9 @@ it("refuses unknown keys, wrong signatures, unsigned tokens and wrong algorithms
     await new SignJWT(claims())
       .setProtectedHeader({ alg: "HS256", kid: "fixture" })
       .sign(new Uint8Array(32)),
-    Buffer.from(JSON.stringify({ alg: "none", kid: "fixture" })).toString("base64url") +
-      "." +
-      Buffer.from(JSON.stringify(claims())).toString("base64url") +
-      ".",
+    `${Buffer.from(JSON.stringify({ alg: "none", kid: "fixture" })).toString(
+      "base64url",
+    )}.${Buffer.from(JSON.stringify(claims())).toString("base64url")}.`,
   ];
   await Array.fromAsync(tokens, async (token) => {
     const result31 = await f.rpc("tools/list", {}, token);
@@ -157,10 +156,10 @@ it("never falls back to bearer, cookies, forwarding claims or a combined asserti
   const valid = await f.token();
   await Array.fromAsync(
     [
-      { authorization: "Bearer " + valid },
-      { cookie: "CF_Authorization=" + valid },
+      { authorization: `Bearer ${valid}` },
+      { cookie: `CF_Authorization=${valid}` },
       { "cf-access-authenticated-user-email": "owner@example.net", "x-forwarded-user": "owner-1" },
-      { "cf-access-jwt-assertion": valid + ", " + valid },
+      { "cf-access-jwt-assertion": `${valid}, ${valid}` },
       { "cf-access-jwt-assertion": "malformed" },
       { "cf-access-jwt-assertion": "a".repeat(8193) },
     ] as Record<string, string>[],
@@ -190,9 +189,11 @@ it("ignores token-selected key URLs and caches only trusted configured key sourc
   const result8 = await f.rpc("tools/list", {}, token);
   expect(result8.status).toBe(200);
   expect(f.issuerCalls).toEqual(["/cdn-cgi/access/certs"]);
-  const identity = await authenticator(() =>
-    Promise.try(() => new Response(JSON.stringify(f.issuerKeys))),
-  )({ "cf-access-jwt-assertion": token }, f.policy(), f.policy());
+  const identity = await authenticator(() => Promise.try(() => Response.json(f.issuerKeys)))(
+    { "cf-access-jwt-assertion": token },
+    f.policy(),
+    f.policy(),
+  );
   expect(identity).toEqual({
     audience: "dedicated-app",
     expiresAt: expect.any(Number),
@@ -217,7 +218,7 @@ it("accepts current/previous keys after bounded cache expiry and refuses unavail
     kid: "rotated",
     use: "sig",
   });
-  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 300001);
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 300_001);
   const current = await f.token({}, next.privateKey, { kid: "rotated" });
   const result10 = await f.rpc("tools/list", {}, current);
   expect(result10.status).toBe(200);
@@ -228,7 +229,7 @@ it("accepts current/previous keys after bounded cache expiry and refuses unavail
   await Array.fromAsync(
     [
       new Response("{}", { status: 503 }),
-      new Response("x".repeat(32769)),
+      new Response("x".repeat(32_769)),
       new Response("bad-json"),
     ],
     async (response) => {
@@ -326,7 +327,7 @@ it.each(["bb_send_message", "bb_stop_thread"])(
     );
     f.host.harness.sdk.stub("threads.stop", () => Promise.try(() => ({ ok: true })));
     const args = {
-      operationKey: name + "-1",
+      operationKey: `${name}-1`,
       threadId: "thr_cf",
       ...(name === "bb_send_message" ? { message: "Synthetic" } : {}),
     };
@@ -449,7 +450,7 @@ it("enforces assertion expiry after an awaited default lookup", async () => {
   const { spawn, readDefaults } = stubStart();
   readDefaults.mockImplementation(() =>
     Promise.try(() => {
-      vi.spyOn(Date, "now").mockReturnValue(Date.now() + 900001);
+      vi.spyOn(Date, "now").mockReturnValue(Date.now() + 900_001);
       return defaults();
     }),
   );

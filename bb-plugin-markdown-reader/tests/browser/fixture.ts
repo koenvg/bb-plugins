@@ -1,4 +1,5 @@
 import { test as base, expect } from "@playwright/test";
+export { expect } from "@playwright/test";
 import type { Locator, Page, TestInfo } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -35,14 +36,13 @@ export const test = base.extend<{ localTraffic: undefined; pageErrors: string[] 
     { auto: true },
   ],
 });
-export { expect };
 
 export const sourceText = (name: string) =>
-  readFile(new URL(`../fixtures/${name}.md`, import.meta.url), "utf8");
+  readFile(new URL(`../fixtures/${name}.md`, import.meta.url), "utf-8");
 
 export const results = async function results(info: TestInfo, value: object) {
   await info.attach("results", {
-    body: JSON.stringify({ fixtureOnly: true, ...value }, null, 2) + "\n",
+    body: `${JSON.stringify({ fixtureOnly: true, ...value }, null, 2)}\n`,
     contentType: "application/json",
   });
 };

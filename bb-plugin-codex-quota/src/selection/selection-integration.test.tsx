@@ -72,7 +72,7 @@ it.each([
       generation: back ? 3 : 2,
       hostId: back ? "host_one" : "host_two",
     });
-    expect(q.queryByText(/Collector is incompatible/)).toBeNull();
+    expect(q.queryByText(/Collector is incompatible/u)).toBeNull();
     expect(f.collectorControl).not.toHaveBeenCalled();
     expect(
       f.historicalImport.mock.calls.every(

@@ -12,7 +12,7 @@ export interface SummaryStorage {
   list: (prefix?: string) => Promise<string[]>;
 }
 const prefix = "machine-summary-v1/";
-const indexSchema = z.array(z.string().regex(/^[a-f0-9]{64}$/)).max(8);
+const indexSchema = z.array(z.string().regex(/^[a-f0-9]{64}$/u)).max(8);
 const digest = (query: CalendarQuery) =>
   createHash("sha256").update(JSON.stringify(query)).digest("hex");
 const sameScope = (a: CalendarQuery, b: CalendarQuery) =>
@@ -85,14 +85,14 @@ export const createReportCache = function createReportCache(
   const serial = <T>(work: () => Promise<T>): Promise<T> => {
     const run = writes.then(work);
     writes = run.then(
-      () => undefined,
-      () => undefined,
+      () => {},
+      () => {},
     );
     return run;
   };
   const pruneHost = async (hostId: string) => {
     const root = `${prefix}${hostId}/`;
-    const keys = indexSchema.parse((await storage.get<unknown>(root + "index")) ?? []);
+    const keys = indexSchema.parse((await storage.get<unknown>(`${root}index`)) ?? []);
     const retained: { key: string; report: CalendarSnapshot }[] = [];
     const clock = now();
     const cutoff = retentionCutoffs(clock).compact;
@@ -112,26 +112,25 @@ export const createReportCache = function createReportCache(
         retained.push({ key, report });
       }
     }
-    if (retained.length) {
-      await storage.set(
-        root + "index",
-        retained.map((value) => value.key),
-      );
-    } else {
-      await storage.delete(root + "index");
-    }
+    const indexKey = `${root}index`;
+    await (retained.length
+      ? storage.set(
+          indexKey,
+          retained.map((value) => value.key),
+        )
+      : storage.delete(indexKey));
     return retained;
   };
   const removeHost = async (hostId: string) => {
     const root = `${prefix}${hostId}/`;
     // The index is the durable reachability boundary when body deletion fails.
-    await storage.set(root + "index", []);
+    await storage.set(`${root}index`, []);
     for (const key of await storage.list(root)) {
-      if (key !== root + "index") {
+      if (key !== `${root}index`) {
         await storage.delete(key);
       }
     }
-    await storage.delete(root + "index");
+    await storage.delete(`${root}index`);
   };
   return {
     pruneMachines(ids: Set<string>) {
@@ -171,7 +170,7 @@ export const createReportCache = function createReportCache(
           return;
         }
         const root = `${prefix}${hostId}/`;
-        const keys = indexSchema.parse((await storage.get<unknown>(root + "index")) ?? []);
+        const keys = indexSchema.parse((await storage.get<unknown>(`${root}index`)) ?? []);
         const remove: string[] = [];
         for (const key of keys) {
           const parsed = calendarReportSchema.safeParse(
@@ -190,7 +189,7 @@ export const createReportCache = function createReportCache(
         }
         // Exclude invalid summaries durably even if deleting their bodies fails.
         await storage.set(
-          root + "index",
+          `${root}index`,
           keys.filter((key) => !remove.includes(key)),
         );
         for (const key of remove) {
@@ -218,7 +217,7 @@ export const createReportCache = function createReportCache(
         if (!admit()) {
           return;
         }
-        await storage.set(root + "index", keys);
+        await storage.set(`${root}index`, keys);
         for (const remove of old.filter((entry) => !keys.includes(entry))) {
           await storage.delete(root + remove);
         }

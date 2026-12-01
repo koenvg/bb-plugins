@@ -9,7 +9,7 @@ import { createTimelineService } from "./timeline-service";
 const target = {
   hostId: "host-1",
   openOnBb: true,
-  ref: { number: 14578, owner: "cli", repo: "cli" },
+  ref: { number: 14_578, owner: "cli", repo: "cli" },
 };
 
 type Deps = Parameters<typeof createTimelineService>[0];
@@ -183,7 +183,7 @@ describe("timeline service", () => {
 
     expect(await service.getTimeline("thr_1", null)).toEqual({
       kind: "error",
-      message: expect.stringMatching(/rate limit/i),
+      message: expect.stringMatching(/rate limit/iu),
     });
   });
 
@@ -210,7 +210,7 @@ describe("timeline service", () => {
 
     expect(
       await service.addPrComment({ body: "Thanks", prNodeId: "PR_1", threadId: "thr_1" }),
-    ).toEqual({ kind: "error", message: expect.stringMatching(/rate limit/i) });
+    ).toEqual({ kind: "error", message: expect.stringMatching(/rate limit/iu) });
   });
 
   it("posts nothing for a thread without a PR", async () => {

@@ -14,6 +14,17 @@ export interface Identity {
 
 const discoverySchema = z.object({ issuer: z.string(), jwks_uri: z.string().url() });
 
+const readToken = function readToken(headers: IncomingHttpHeaders, cloudflare: boolean): string {
+  const credential = cloudflare ? headers["cf-access-jwt-assertion"] : headers.authorization;
+  const format = cloudflare
+    ? /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/u
+    : /^Bearer [A-Za-z0-9_.-]+$/u;
+  if (typeof credential !== "string" || credential.length > 8192 || !format.test(credential)) {
+    throw new Error("Credential format is invalid");
+  }
+  return cloudflare ? credential : credential.slice(7);
+};
+
 export const authenticator = function authenticator(fetcher: typeof fetch = fetch) {
   // Only the configured issuer supplies key locations. Keep one issuer cache.
   let cached:
@@ -43,7 +54,7 @@ export const authenticator = function authenticator(fetcher: typeof fetch = fetc
           break;
         }
         size += value.byteLength;
-        if (size > 32768) {
+        if (size > 32_768) {
           throw new Error("AUTH_UNAVAILABLE");
         }
         chunks.push(value);
@@ -58,7 +69,7 @@ export const authenticator = function authenticator(fetcher: typeof fetch = fetc
   };
   const keys = async function keys(config: Config) {
     const { issuer, authMode } = config;
-    const id = authMode + "\n" + issuer;
+    const id = `${authMode}\n${issuer}`;
     if (cached?.id === id && cached.expires > Date.now()) {
       return cached.keys;
     }
@@ -66,11 +77,11 @@ export const authenticator = function authenticator(fetcher: typeof fetch = fetc
       loading = {
         id,
         promise: (async () => {
-          let url = new URL(issuer + "/cdn-cgi/access/certs");
+          let url = new URL(`${issuer}/cdn-cgi/access/certs`);
           if (authMode === "bearer-jwt") {
             // Remove only the discovery separator; issuer identity stays exact.
             const response = await boundedFetch(
-              issuer.replace(/\/$/, "") + "/.well-known/openid-configuration",
+              `${issuer.replace(/\/$/u, "")}/.well-known/openid-configuration`,
             );
             const discovery = discoverySchema.parse(await response.json());
             url = new URL(discovery.jwks_uri);
@@ -86,12 +97,12 @@ export const authenticator = function authenticator(fetcher: typeof fetch = fetc
             }
           }
           return {
-            expires: Date.now() + 300000,
+            expires: Date.now() + 300_000,
             id,
             keys: createRemoteJWKSet(url, {
               [customFetch]: boundedFetch,
-              cacheMaxAge: 300000,
-              cooldownDuration: 30000,
+              cacheMaxAge: 300_000,
+              cooldownDuration: 30_000,
               timeoutDuration: 3000,
             }),
           };
@@ -114,24 +125,14 @@ export const authenticator = function authenticator(fetcher: typeof fetch = fetc
     connection: Connection,
   ): Promise<Identity> => {
     const cloudflare = config.authMode === "cloudflare-access";
-    const credential = cloudflare ? headers["cf-access-jwt-assertion"] : headers.authorization;
-    if (
-      typeof credential !== "string" ||
-      credential.length > 8192 ||
-      !(
-        cloudflare ? /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/ : /^Bearer [A-Za-z0-9_.-]+$/
-      ).test(credential)
-    ) {
-      throw new Error("Credential format is invalid");
-    }
-    const token = cloudflare ? credential : credential.slice(7);
+    const token = readToken(headers, cloudflare);
     if (cloudflare) {
       const header = decodeProtectedHeader(token);
       if (typeof header.kid !== "string" || !header.kid || header.kid.length > 256) {
         throw new Error("Token key ID is invalid");
       }
     }
-    const audience = cloudflare ? config.accessAudience : connection.publicOrigin + "/mcp";
+    const audience = cloudflare ? config.accessAudience : `${connection.publicOrigin}/mcp`;
     const { payload } = await jwtVerify(token, await keys(config), {
       algorithms: ["RS256"],
       audience,

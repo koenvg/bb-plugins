@@ -124,7 +124,7 @@ describe("provider discovery through MCP", () => {
         ]);
       }
       unavailable(await discover());
-      expect(JSON.stringify(f.logs)).not.toMatch(/private|😀|secret-plugin/);
+      expect(JSON.stringify(f.logs)).not.toMatch(/private|😀|secret-plugin/u);
     },
   );
   it.each(["project", "provider"])("rechecks read access after the %s await", async (stage) => {
@@ -169,7 +169,7 @@ describe("provider discovery through MCP", () => {
         });
       }
       const controller = new AbortController();
-      const pending = loopbackFetch(f.local + "/mcp", {
+      const pending = loopbackFetch(`${f.local}/mcp`, {
         body: JSON.stringify({
           id: 1,
           jsonrpc: "2.0",
@@ -178,7 +178,7 @@ describe("provider discovery through MCP", () => {
         }),
         headers: {
           accept: "application/json, text/event-stream",
-          authorization: "Bearer " + (await f.token()),
+          authorization: `Bearer ${await f.token()}`,
           "content-type": "application/json",
           host: "mcp.example.org",
         },
@@ -226,7 +226,7 @@ describe("provider discovery through MCP", () => {
     const data = {
       providers: [{ available: true, displayName: name, id: "x", permissionModes: ["full"] }],
     };
-    expect(Buffer.byteLength(JSON.stringify(data))).toBeLessThan(28000);
+    expect(Buffer.byteLength(JSON.stringify(data))).toBeLessThan(28_000);
     expect(
       Buffer.byteLength(
         JSON.stringify({
@@ -234,7 +234,7 @@ describe("provider discovery through MCP", () => {
           structuredContent: data,
         }),
       ),
-    ).toBeGreaterThan(60000);
+    ).toBeGreaterThan(60_000);
     providers.mockResolvedValue([{ ...provider("x", ["full"]), displayName: name }]);
     unavailable(await discover());
     providers.mockResolvedValue([
@@ -245,7 +245,7 @@ describe("provider discovery through MCP", () => {
       name: "bb_list_providers",
     });
     const text = await response.text();
-    expect(Buffer.byteLength(text)).toBeLessThan(60000);
+    expect(Buffer.byteLength(text)).toBeLessThan(60_000);
     expect(JSON.parse(text).result.structuredContent.providers).toEqual([
       { available: true, displayName: '\\"\n😀'.repeat(1000), id: "x", permissionModes: ["full"] },
     ]);
@@ -562,7 +562,7 @@ describe("explicit provider start", () => {
       )
       .toBe(1);
     const realNow = Date.now;
-    const clock = vi.spyOn(Date, "now").mockImplementation(() => realNow() + 31000);
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => realNow() + 31_000);
     ready.resolve(undefined);
     const result11 = await pending;
     expect(result11.content).toEqual([{ text: "OPERATION_UNAVAILABLE", type: "text" }]);
@@ -591,7 +591,7 @@ describe("explicit provider start", () => {
         });
       }
       const controller = new AbortController();
-      const pending = loopbackFetch(f.local + "/mcp", {
+      const pending = loopbackFetch(`${f.local}/mcp`, {
         body: JSON.stringify({
           id: 1,
           jsonrpc: "2.0",
@@ -600,7 +600,7 @@ describe("explicit provider start", () => {
         }),
         headers: {
           accept: "application/json, text/event-stream",
-          authorization: "Bearer " + credential,
+          authorization: `Bearer ${credential}`,
           "content-type": "application/json",
           host: "mcp.example.org",
         },

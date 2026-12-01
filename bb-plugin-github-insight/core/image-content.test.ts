@@ -20,7 +20,7 @@ describe("raster transport policy", () => {
       imageWire({
         content: bytes.toString("base64"),
         contentEncoding: "base64",
-        sizeBytes: 4194304,
+        sizeBytes: 4_194_304,
       }).kind,
     ).toBe("ready");
   });

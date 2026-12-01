@@ -11,18 +11,18 @@ import {
   rm,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, relative, isAbsolute } from "node:path";
+import nodePath from "node:path";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { experimental_createHostEntryHarness } from "@get-bb/plugin-sdk/testing/host";
 import hostEntry from "../host";
 import plugin from "../server";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
+const { join, relative, isAbsolute } = nodePath;
+
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
-  await Array.fromAsync(disposers.splice(0).reverse(), async (dispose) => {
-    await dispose();
-  });
+  await Array.fromAsync(disposers.splice(0).toReversed(), (dispose) => dispose());
 });
 
 const setup = async function setup() {
@@ -49,7 +49,7 @@ const setup = async function setup() {
     if (tail === ".." || tail.startsWith("../") || isAbsolute(tail)) {
       throw new Error("File escapes read root");
     }
-    const content = await readFile(filePath, "utf8");
+    const content = await readFile(filePath, "utf-8");
     return {
       content,
       contentEncoding: "utf8",

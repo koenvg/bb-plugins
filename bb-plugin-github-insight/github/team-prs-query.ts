@@ -28,7 +28,7 @@ query ($q: String!, $after: String) {
 `;
 
 const searchTime = function searchTime(iso: string): string {
-  return new Date(iso).toISOString().replace(/\.\d{3}Z$/, "Z");
+  return new Date(iso).toISOString().replace(/\.\d{3}Z$/u, "Z");
 };
 
 export const teamPrPageArgs = function teamPrPageArgs({

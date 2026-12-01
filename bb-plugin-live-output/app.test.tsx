@@ -99,7 +99,7 @@ describe("native Live Output page", () => {
     );
     expect(view.getByText("10 minutes ago")).toBeDefined();
     expect(view.getByText("Peak est. tokens/s · last 10m")).toBeDefined();
-    expect(smoothPath?.match(/[ML]/g)).toHaveLength(600);
+    expect(smoothPath?.match(/[ML]/gu)).toHaveLength(600);
     expect(smoothPath).toContain("L960,");
     fireEvent.click(view.getByRole("button", { name: "Raw · 1 second" }));
     expect(view.getByLabelText("Current rate").textContent).toBe("20est. tokens/s");
@@ -110,8 +110,8 @@ describe("native Live Output page", () => {
     expect(view.getByLabelText("Current rate").textContent).toBe("80bytes/s");
     fireEvent.click(view.getByRole("button", { name: "Child work" }));
     expect(view.inspection.navigateCalls).toEqual([{ method: "toThread", threadId: "thr_child" }]);
-    expect(view.getByText(/not billing data/)).toBeDefined();
-    expect(view.getByText(/tool-call generation are excluded/)).toBeDefined();
+    expect(view.getByText(/not billing data/u)).toBeDefined();
+    expect(view.getByText(/tool-call generation are excluded/u)).toBeDefined();
   });
 
   it("shows the hovered sample's time and rate in the selected mode and unit", async () => {
@@ -135,7 +135,7 @@ describe("native Live Output page", () => {
     expect(tooltip.getAttribute("role")).toBe("status");
     expect(tooltip.style.pointerEvents).toBe("none");
     expect(tooltip.querySelector('[data-bb-plugin="live-output"]')).not.toBeNull();
-    expect(view.queryByText(/Hover or focus chart/)).toBeNull();
+    expect(view.queryByText(/Hover or focus chart/u)).toBeNull();
     expect(readout().textContent).toContain("15 est. tokens/s");
     expect(readout().textContent).toContain("30-second average");
     expect(readout().querySelector("time")?.dateTime).toBe("1970-01-01T00:05:00.000Z");
@@ -287,7 +287,7 @@ describe("native Live Output page", () => {
     next = snapshot({ backlog: 2, coverage: "degraded" });
     await tick();
     expect(view.getByRole("status").textContent).toBe("Degraded");
-    expect(view.getByText(/Coverage is incomplete/)).toBeDefined();
+    expect(view.getByText(/Coverage is incomplete/u)).toBeDefined();
     next = snapshot({
       contributors: [],
       rawBytesPerSecond: 0,

@@ -59,20 +59,23 @@ for (const { width, theme, viewport, name } of cases) {
       await page.waitForFunction("document.querySelector('.mr-prose img')?.naturalWidth === 1200");
       const outlineMode = width > 1080 ? "aside" : "inline";
       await page.waitForFunction(
-        "document.querySelector('.mr-document-layout').dataset.outline === " +
-          JSON.stringify(outlineMode),
+        `document.querySelector('.mr-document-layout').dataset.outline === ${JSON.stringify(
+          outlineMode,
+        )}`,
       );
       const geometry = await reader.evaluate(measureGeometry);
       expect(geometry.width).toBe(width);
       expect(geometry.scrollWidth).toBe(width);
       expect(geometry.documentWidth).toBe(viewport);
-      expect(geometry.proseWidth).toBe(
-        Math.min(720, width - (width <= 600 ? 48 : width <= 1080 ? 80 : 96)),
-      );
+      const desktopPadding = width <= 1080 ? 80 : 96;
+      const prosePadding = width <= 600 ? 48 : desktopPadding;
+      expect(geometry.proseWidth).toBe(Math.min(720, width - prosePadding));
       expect(Math.abs(geometry.leftSpace - geometry.rightSpace)).toBeLessThan(1);
       expect(geometry.proseFont).toBe(width === 390 ? "15px" : "16px");
       expect(geometry.lineHeight).toBe(width === 390 ? "27px" : "28px");
-      expect(parseFloat(geometry.sectionAbove)).toBeGreaterThan(parseFloat(geometry.sectionBelow));
+      expect(Number.parseFloat(geometry.sectionAbove)).toBeGreaterThan(
+        Number.parseFloat(geometry.sectionBelow),
+      );
       expect(geometry.pathTruncated).toBe(true);
       expect(geometry.buttons.every((b) => b.inside && b.height === 28)).toBe(true);
       expect(geometry.buttons).toHaveLength(4);
@@ -200,8 +203,9 @@ for (const { width, theme, viewport, name } of cases) {
       );
       await page.keyboard.press("Enter");
       await page.waitForFunction(
-        "document.querySelector('.mr-document-layout').dataset.outline === " +
-          JSON.stringify(outlineMode),
+        `document.querySelector('.mr-document-layout').dataset.outline === ${JSON.stringify(
+          outlineMode,
+        )}`,
       );
       if (width <= 1080) {
         const summary = page.locator(".mr-outline-inline summary");

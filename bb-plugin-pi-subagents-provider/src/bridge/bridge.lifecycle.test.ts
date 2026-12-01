@@ -1,11 +1,13 @@
 import { fail as missingValue } from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { experimental_closeAllForTests, experimental_scratchDirForTests } from "./bridge.js";
 import { FULL_PERMISSION_OPTIONS, startFakePiBridge } from "./test-support.js";
 import type { FakePiBridgeHarness } from "./test-support.js";
+
+const { join } = nodePath;
 
 let harness: FakePiBridgeHarness;
 
@@ -24,7 +26,7 @@ afterEach(async () => {
 let nextId = 1000;
 
 const resultProviderThreadId = function resultProviderThreadId(result: unknown): string {
-  const providerThreadId = (result as { providerThreadId?: unknown }).providerThreadId;
+  const { providerThreadId } = result as { providerThreadId?: unknown };
   expect(typeof providerThreadId).toBe("string");
   if (typeof providerThreadId !== "string") {
     throw new TypeError("missing providerThreadId");
@@ -33,13 +35,15 @@ const resultProviderThreadId = function resultProviderThreadId(result: unknown):
 };
 
 const providerThreadIdFor = function providerThreadIdFor(threadId: string): string {
-  const identity = [...harness.messages]
-    .reverse()
-    .find(
-      (message) =>
-        message.method === "thread/identity" &&
-        (message.params as { threadId?: unknown }).threadId === threadId,
-    );
+  let identity: (typeof harness.messages)[number] | undefined;
+  for (const message of harness.messages) {
+    if (
+      message.method === "thread/identity" &&
+      (message.params as { threadId?: unknown }).threadId === threadId
+    ) {
+      identity = message;
+    }
+  }
   return resultProviderThreadId(identity?.params);
 };
 
@@ -205,7 +209,7 @@ it("the fork helper child exits once the fork is done", async () => {
     },
   });
   const sourceFile = source.getSessionFile() ?? missingValue("Expected source.getSessionFile()");
-  const sourceBefore = readFileSync(sourceFile, "utf8");
+  const sourceBefore = readFileSync(sourceFile, "utf-8");
   mkdirSync(sessionDir, { recursive: true });
   copyFileSync(sourceFile, join(sessionDir, "thr_lc_src.jsonl"));
   const forkResponse = await harness.request((nextId += 1), "thread/fork", {
@@ -218,7 +222,7 @@ it("the fork helper child exits once the fork is done", async () => {
   expect(forkResponse.result).toMatchObject({
     providerThreadId: "thr_lc_fork",
   });
-  expect(readFileSync(join(sessionDir, "thr_lc_src.jsonl"), "utf8")).toBe(sourceBefore);
+  expect(readFileSync(join(sessionDir, "thr_lc_src.jsonl"), "utf-8")).toBe(sourceBefore);
   expect(existsSync(join(sessionDir, "thr_lc_fork.jsonl"))).toBe(true);
   await harness.request((nextId += 1), "thread/stop", {
     activeTurnId: null,
@@ -275,7 +279,7 @@ it("start_after_release_selects_fresh_pi_session", async () => {
   expect(reopened.getEntries().some((entry) => JSON.stringify(entry).includes(sentinel))).toBe(
     true,
   );
-  const oldBytes = readFileSync(oldSessionFile, "utf8");
+  const oldBytes = readFileSync(oldSessionFile, "utf-8");
 
   const second = await harness.startThread(threadId, {
     options: { ...FULL_PERMISSION_OPTIONS, instructions: "fresh instructions" },
@@ -288,7 +292,7 @@ it("start_after_release_selects_fresh_pi_session", async () => {
   expect(newProviderThreadId).toMatch(
     /^pi_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
   );
-  expect(readFileSync(oldSessionFile, "utf8")).toBe(oldBytes);
+  expect(readFileSync(oldSessionFile, "utf-8")).toBe(oldBytes);
   const freshSessionFile = join(harness.sessionDir, `${newProviderThreadId}.jsonl`);
   expect(freshSessionFile).not.toBe(oldSessionFile);
   expect(existsSync(freshSessionFile)).toBe(true);
@@ -342,7 +346,7 @@ it("release_resume_preserves_pi_session_and_replaces_configuration", async () =>
   const sessionFile = join(harness.sessionDir, `${providerThreadId}.jsonl`);
   expect(existsSync(sessionFile)).toBe(true);
   const initialHeader = JSON.parse(
-    readFileSync(sessionFile, "utf8").split("\n", 1)[0] ??
+    readFileSync(sessionFile, "utf-8").split("\n", 1)[0] ??
       missingValue("Expected a non-null value"),
   );
   const initialFiles = scratchFiles();
@@ -354,7 +358,7 @@ it("release_resume_preserves_pi_session_and_replaces_configuration", async () =>
         initialFiles.find((name) => name.endsWith(".md")) ??
           missingValue("Expected a non-null value"),
       ),
-      "utf8",
+      "utf-8",
     ),
   ).toContain(oldInstructions);
   expect(
@@ -365,7 +369,7 @@ it("release_resume_preserves_pi_session_and_replaces_configuration", async () =>
           initialFiles.find((name) => name.endsWith(".json")) ??
             missingValue("Expected a non-null value"),
         ),
-        "utf8",
+        "utf-8",
       ),
     ).map((tool: { name: string }) => tool.name),
   ).toContain(oldTool.name);
@@ -410,7 +414,7 @@ it("release_resume_preserves_pi_session_and_replaces_configuration", async () =>
   });
   expect(resumed.result).toMatchObject({ providerThreadId });
   expect(existsSync(sessionFile)).toBe(true);
-  const resumedBytes = readFileSync(sessionFile, "utf8");
+  const resumedBytes = readFileSync(sessionFile, "utf-8");
   const resumedHeader = JSON.parse(
     resumedBytes.split("\n", 1)[0] ?? missingValue("Expected a non-null value"),
   );
@@ -429,7 +433,7 @@ it("release_resume_preserves_pi_session_and_replaces_configuration", async () =>
       resumedFiles.find((name) => name.endsWith(".md")) ??
         missingValue("Expected a non-null value"),
     ),
-    "utf8",
+    "utf-8",
   );
   const resumedTools = JSON.parse(
     readFileSync(
@@ -438,7 +442,7 @@ it("release_resume_preserves_pi_session_and_replaces_configuration", async () =>
         resumedFiles.find((name) => name.endsWith(".json")) ??
           missingValue("Expected a non-null value"),
       ),
-      "utf8",
+      "utf-8",
     ),
   );
   expect(resumedPrompt).toContain(newInstructions);
@@ -494,7 +498,7 @@ it("resume_legacy_pi_session", async () => {
     source.getSessionFile() ?? missingValue("Expected source.getSessionFile()"),
     legacyFile,
   );
-  const before = readFileSync(legacyFile, "utf8");
+  const before = readFileSync(legacyFile, "utf-8");
   const reopened = SessionManager.open(legacyFile, harness.sessionDir, harness.workspaceDir);
   expect(JSON.stringify(reopened.buildSessionContext().messages)).toContain(sentinel);
 
@@ -508,7 +512,7 @@ it("resume_legacy_pi_session", async () => {
   expect(resumed.result).toMatchObject({
     providerThreadId: legacyProviderThreadId,
   });
-  const after = readFileSync(legacyFile, "utf8");
+  const after = readFileSync(legacyFile, "utf-8");
   expect(after).toBe(before);
   expect(
     JSON.parse(after.split("\n", 1)[0] ?? missingValue('Expected after.split("\\n", 1)[0]')),
@@ -548,8 +552,8 @@ it("a child's tool and prompt files go with the child after release and failed c
     options: { ...FULL_PERMISSION_OPTIONS, instructions: "be brief" },
   });
   expect(scratchFiles()).toEqual([
-    expect.stringMatching(/^pi-append-.*\.md$/),
-    expect.stringMatching(/^pi-tools-.*\.json$/),
+    expect.stringMatching(/^pi-append-.*\.md$/u),
+    expect.stringMatching(/^pi-tools-.*\.json$/u),
   ]);
   await harness.request((nextId += 1), "thread/stop", {
     activeTurnId: null,
@@ -595,7 +599,8 @@ it("a child that ignores EOF and SIGTERM is SIGKILLed", async () => {
   const pid = spawned[0] ?? missingValue("Expected spawned[0]");
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
-    const stopId = (nextId += 1);
+    nextId += 1;
+    const stopId = nextId;
     const stopping = harness.request(stopId, "thread/stop", {
       activeTurnId: null,
       intent: "release",
@@ -611,10 +616,10 @@ it("a child that ignores EOF and SIGTERM is SIGKILLed", async () => {
     const result2 = await stopping;
     expect(result2.result).toMatchObject({ ok: true });
     expect(harness.runningChildPids()).toContain(pid);
-    await vi.advanceTimersByTimeAsync(8_000);
+    await vi.advanceTimersByTimeAsync(8000);
     await expect.poll(() => harness.runningChildPids(), { timeout: 15_000 }).not.toContain(pid);
   } finally {
-    await vi.advanceTimersByTimeAsync(8_000);
+    await vi.advanceTimersByTimeAsync(8000);
     vi.useRealTimers();
   }
 }, 90_000);

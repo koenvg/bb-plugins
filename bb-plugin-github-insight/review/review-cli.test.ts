@@ -75,7 +75,7 @@ const reviewHost = function reviewHost(
 };
 
 const threadsWithResolved = function threadsWithResolved(threadId: string) {
-  const pullRequest = reviewThreads.data.repository.pullRequest;
+  const { pullRequest } = reviewThreads.data.repository;
   return {
     data: {
       repository: {
@@ -112,7 +112,7 @@ const summaryOf = async function summaryOf(harness: Awaited<ReturnType<typeof se
 const setupWithPr = function setupWithPr(host = reviewHost()) {
   return setup({
     host,
-    pullRequests: { env_1: linkedPr(25259) },
+    pullRequests: { env_1: linkedPr(25_259) },
     threads: [{ environmentId: "env_1", id: "thr_1" }],
   });
 };
@@ -190,7 +190,7 @@ describe("review CLI", () => {
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.runCli(["review", "list"], { threadId: "thr_1" });
-    pullRequests.env_1 = linkedPr(25259);
+    pullRequests.env_1 = linkedPr(25_259);
 
     const result = await harness.behavior.runCli(["review", "list"], { threadId: "thr_1" });
 
@@ -205,7 +205,7 @@ describe("review CLI", () => {
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.runCli(["review", "list"], { threadId: "thr_1" });
-    pullRequests.env_1 = linkedPr(25259);
+    pullRequests.env_1 = linkedPr(25_259);
 
     const result = await harness.behavior.runCli(["review", "draft", OPEN, "--body", "Done"], {
       threadId: "thr_1",
@@ -420,7 +420,7 @@ describe("review CLI", () => {
     });
 
     const methods = new Set(harness.experimental_hostRpcCalls.map((call) => call.method));
-    expect([...methods].sort()).toEqual(READ_METHODS);
+    expect(methods).toEqual(new Set(READ_METHODS));
   });
 
   it("hides the draft of a thread that got resolved", async () => {
@@ -1249,7 +1249,7 @@ describe("review CLI", () => {
 
       expect(result.stdout).toContain(`\nComment drafts:\n`);
       expect(result.stdout).toMatch(
-        new RegExp(`[a-z0-9]{8}  ${FILE}:146-147  RIGHT\\n    Second\\n`),
+        new RegExp(`[a-z0-9]{8}  ${FILE}:146-147  RIGHT\\n    Second\\n`, "u"),
       );
       expect(result.stdout.endsWith("Summary draft:\n    Two notes.\n")).toBe(true);
     });

@@ -5,11 +5,12 @@ import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
 const threadsPage = function threadsPage(
   nodes: unknown[],
-  pageInfo: { hasNextPage: boolean; endCursor: string | null } = {
+  pagination?: { hasNextPage: boolean; endCursor: string | null },
+) {
+  const pageInfo = pagination ?? {
     endCursor: null,
     hasNextPage: false,
-  },
-) {
+  };
   return { data: { repository: { pullRequest: { reviewThreads: { nodes, pageInfo } } } } };
 };
 
@@ -65,7 +66,7 @@ describe("parseReviewThreads", () => {
     ]);
     expect(thread.comments[0]).toMatchObject({
       body: expect.stringContaining("actionTimeout"),
-      diffHunk: expect.stringMatching(/^@@ -10,22 \+14,31 @@/),
+      diffHunk: expect.stringMatching(/^@@ -10,22 \+14,31 @@/u),
       url: expect.stringContaining("#discussion_r"),
     });
   });

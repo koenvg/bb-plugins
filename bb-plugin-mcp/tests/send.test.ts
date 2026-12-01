@@ -109,7 +109,7 @@ it("sends an idle instruction once and inspects acceptance without claiming comp
     threadId: input.threadId,
     waitingOn: null,
   });
-  expect(reply.structuredContent.meaning).toMatch(/not complete/);
+  expect(reply.structuredContent.meaning).toMatch(/not complete/u);
   const result5 = await call();
   expect(result5.structuredContent).toEqual(reply.structuredContent);
   const operationId = reply.structuredContent.operationId;
@@ -125,7 +125,7 @@ it("sends an idle instruction once and inspects acceptance without claiming comp
     mode: "auto",
     threadId: input.threadId,
   });
-  expect(new Set(f.host.harness.inspection.sdk.calls.map((call) => call.path))).toEqual(
+  expect(new Set(f.host.harness.inspection.sdk.calls.map((sdkCall) => sdkCall.path))).toEqual(
     new Set(["threads.get", "threads.send"]),
   );
 });
@@ -158,8 +158,8 @@ it.each([
       state: "accepted",
       waitingOn: waitingOn?.kind ?? null,
     });
-    expect(result.structuredContent.meaning).toMatch(/queued.*not complete/);
-    expect(JSON.stringify(result)).not.toMatch(/Private|private-host|dispatch-rule/);
+    expect(result.structuredContent.meaning).toMatch(/queued.*not complete/u);
+    expect(JSON.stringify(result)).not.toMatch(/Private|private-host|dispatch-rule/u);
     await restart();
     const result7 = await poll(result.structuredContent.operationId);
     expect(result7.structuredContent).toEqual(result.structuredContent);
@@ -187,8 +187,7 @@ it("advertises a strict text-only write with costs and leaves pending approvals 
   const { send, credential } = await setup();
   const client = await f.client();
   try {
-    const tools2 = await client.listTools();
-    const tools = tools2.tools;
+    const { tools } = await client.listTools();
     const tool =
       tools.find((t) => t.name === "bb_send_message") ?? missingValue("Expected a non-null value");
     expect(tool.annotations).toEqual({
@@ -203,8 +202,8 @@ it("advertises a strict text-only write with costs and leaves pending approvals 
       ),
     ).toEqual(["threadId", "message", "operationKey"]);
     expect(tool.inputSchema.additionalProperties).toBe(false);
-    expect(tool.description).toMatch(/code.*external actions.*provider costs/);
-    expect(tool.description).toMatch(/Pending approvals remain in BB/);
+    expect(tool.description).toMatch(/code.*external actions.*provider costs/u);
+    expect(tool.description).toMatch(/Pending approvals remain in BB/u);
     expect(tools.map((t) => t.name)).toContain("bb_stop_thread");
   } finally {
     await client.close();
@@ -221,7 +220,7 @@ it("advertises a strict text-only write with costs and leaves pending approvals 
 it.each([
   { message: "" },
   { message: " \n " },
-  { message: "x".repeat(32769) },
+  { message: "x".repeat(32_769) },
   { message: "😀".repeat(8193) },
   { threadId: "" },
   { threadId: "x".repeat(201) },
@@ -251,8 +250,8 @@ it.each([
 
 it("accepts the 32 KiB UTF-8 boundary and preserves message whitespace", async () => {
   const { send, credential } = await setup();
-  const message = " 😀".repeat(6553) + "abc";
-  expect(Buffer.byteLength(message)).toBe(32768);
+  const message = `${" 😀".repeat(6553)}abc`;
+  expect(Buffer.byteLength(message)).toBe(32_768);
   const result11 = await call(credential, { message });
   expect(result11.structuredContent.state).toBe("accepted");
   expect(send.mock.calls[0][0].input).toEqual([{ mentions: [], text: message, type: "text" }]);
@@ -263,16 +262,16 @@ it("concurrent duplicates share identity, normalized IDs replay, and changed tex
   const work = deferred<SendResult>();
   send.mockImplementation(() => work.promise);
   const results = await Promise.all(Array.from({ length: 6 }, () => call(credential)));
-  const operationId = results[0].structuredContent.operationId;
+  const { operationId } = results[0].structuredContent;
   expect(
     results.every(
       (r) =>
         r.structuredContent.operationId === operationId && r.structuredContent.state === "pending",
     ),
   ).toBe(true);
-  const result12 = await call(credential, { threadId: "  " + input.threadId + " " });
+  const result12 = await call(credential, { threadId: `  ${input.threadId} ` });
   expect(result12.structuredContent.operationId).toBe(operationId);
-  const result13 = await call(credential, { message: input.message + " " });
+  const result13 = await call(credential, { message: `${input.message} ` });
   expect(result13.content[0].text).toBe("OPERATION_CONFLICT");
   get.mockImplementation(({ threadId }) =>
     Promise.try(() => makeThreadResponse({ id: threadId, projectId: "proj_a" })),
@@ -370,17 +369,18 @@ it.each(["outside", "missing", "deleted", "projectless"])(
     if (kind === "missing") {
       get.mockRejectedValue(new Error("Private missing detail"));
     } else {
+      const projectId = kind === "projectless" ? "" : "proj_a";
       get.mockResolvedValue(
         makeThreadResponse({
           deletedAt: kind === "deleted" ? 1 : null,
           id: input.threadId,
-          projectId: kind === "outside" ? "proj_personal" : kind === "projectless" ? "" : "proj_a",
+          projectId: kind === "outside" ? "proj_personal" : projectId,
         }),
       );
     }
     const result = await call(credential);
     unavailable(result);
-    expect(JSON.stringify(result)).not.toMatch(/Private|proj_personal/);
+    expect(JSON.stringify(result)).not.toMatch(/Private|proj_personal/u);
     expect(send).not.toHaveBeenCalled();
   },
 );
@@ -404,7 +404,7 @@ it.each(["remote", "control", "owner", "expiry", "move"])(
             f.change({ owner: "other" });
           }
           if (kind === "expiry") {
-            vi.spyOn(Date, "now").mockReturnValue(Date.now() + 600000);
+            vi.spyOn(Date, "now").mockReturnValue(Date.now() + 600_000);
           }
         }
         return makeThreadResponse({
@@ -427,7 +427,7 @@ it.each(["project", "control", "move", "deleted"])(
   async (kind) => {
     const { get, send, credential } = await setup();
     const result = await call(credential);
-    const operationId = result.structuredContent.operationId;
+    const { operationId } = result.structuredContent;
     if (kind === "project") {
       get.mockResolvedValue(makeThreadResponse({ id: input.threadId, projectId: "proj_personal" }));
     }
@@ -459,7 +459,7 @@ it.each(["BB rejection", "connection loss", "uncertain dispatch"])(
   "protects errors after invoking send without unsafe retries: %s",
   async (reason) => {
     const { send, credential } = await setup();
-    send.mockRejectedValue(new Error(reason + " private message"));
+    send.mockRejectedValue(new Error(`${reason} private message`));
     const result = await call(credential);
     expect(result.structuredContent).toMatchObject({
       code: "BB_OUTCOME_UNKNOWN",
@@ -467,8 +467,8 @@ it.each(["BB rejection", "connection loss", "uncertain dispatch"])(
       state: "unknown",
       threadId: input.threadId,
     });
-    expect(result.structuredContent.meaning).toMatch(/Inspect BB/);
-    expect(JSON.stringify(result)).not.toMatch(/private message/);
+    expect(result.structuredContent.meaning).toMatch(/Inspect BB/u);
+    expect(JSON.stringify(result)).not.toMatch(/private message/u);
     const result17 = await call(credential);
     expect(result17.structuredContent).toEqual(result.structuredContent);
     expect(send).toHaveBeenCalledTimes(1);
@@ -568,7 +568,7 @@ it("a failed pre-dispatch membership read is confirmed failed, not retried", asy
     delivery: null,
     state: "failed",
   });
-  expect(result.structuredContent.meaning).toMatch(/No message was dispatched/);
+  expect(result.structuredContent.meaning).toMatch(/No message was dispatched/u);
   const result25 = await call(credential);
   expect(result25.structuredContent.state).toBe("failed");
   expect(send).not.toHaveBeenCalled();
@@ -604,7 +604,7 @@ it.each([false, true])(
         .mockImplementationOnce(() => ready.promise);
     }
     const controller = new AbortController();
-    const request = loopbackFetch(f.local + "/mcp", {
+    const request = loopbackFetch(`${f.local}/mcp`, {
       body: JSON.stringify({
         id: 1,
         jsonrpc: "2.0",
@@ -613,7 +613,7 @@ it.each([false, true])(
       }),
       headers: {
         accept: "application/json, text/event-stream",
-        authorization: "Bearer " + credential,
+        authorization: `Bearer ${credential}`,
         "content-type": "application/json",
         host: "mcp.example.org",
       },
@@ -735,14 +735,13 @@ it("returns a pending operation within the production budget after a slow initia
   const elapsed = Date.now() - started;
   expect(response.status).toBe(200);
   expect(elapsed).toBeLessThan(4000);
-  const result35 = await response.json();
-  const result = result35.result;
+  const { result } = await response.json();
   expect(result.structuredContent).toMatchObject({
     code: null,
     state: "pending",
     threadId: input.threadId,
   });
-  const operationId = result.structuredContent.operationId;
+  const { operationId } = result.structuredContent;
   expect(operationId).toEqual(expect.any(String));
   const result36 = await poll(operationId);
   expect(result36.structuredContent.state).toBe("pending");
@@ -758,4 +757,4 @@ it("returns a pending operation within the production budget after a slow initia
   const result38 = await call(credential);
   expect(result38.structuredContent.operationId).toBe(operationId);
   expect(send).toHaveBeenCalledTimes(1);
-}, 10000);
+}, 10_000);

@@ -21,20 +21,31 @@ const Stat = ({ label, value }: { label: string; value: string }) => {
   );
 };
 
+const noticeForStatus = {
+  Degraded: "Coverage is incomplete. Discovery or event reads are behind or failed.",
+  Disconnected: "Live updates stopped. The last graph is stale and incomplete.",
+  Idle: "No observed output in the last five complete seconds. Collection is live.",
+  Live: "Real BB events. Output before plugin startup is excluded.",
+  Starting: "Discovering threads. Output before plugin startup is excluded.",
+};
+
 const LiveOutput = ({ getOwner }: { getOwner: OutputSnapshotOwner }) => {
   const navigate = useBbNavigate();
   const { snapshot, disconnected } = useOutputSnapshot(getOwner);
   const [windowSize, setWindowSize] = useState<WindowSize>(smoothSeconds);
   const [unit, setUnit] = useState<Unit>("tokens");
-  const status = disconnected
-    ? "Disconnected"
-    : !snapshot || snapshot.coverage === "starting"
-      ? "Starting"
-      : snapshot.coverage === "degraded"
-        ? "Degraded"
-        : snapshot.streamingThreads === 0
-          ? "Idle"
-          : "Live";
+  let status;
+  if (disconnected) {
+    status = "Disconnected" as const;
+  } else if (!snapshot || snapshot.coverage === "starting") {
+    status = "Starting" as const;
+  } else if (snapshot.coverage === "degraded") {
+    status = "Degraded" as const;
+  } else if (snapshot.streamingThreads === 0) {
+    status = "Idle" as const;
+  } else {
+    status = "Live" as const;
+  }
   const view = useMemo(
     () =>
       projectOutputRates(
@@ -44,15 +55,7 @@ const LiveOutput = ({ getOwner }: { getOwner: OutputSnapshotOwner }) => {
     [snapshot, windowSize, unit],
   );
   const { rate, peak, unitLabel } = view;
-  const notice = disconnected
-    ? "Live updates stopped. The last graph is stale and incomplete."
-    : status === "Starting"
-      ? "Discovering threads. Output before plugin startup is excluded."
-      : status === "Degraded"
-        ? "Coverage is incomplete. Discovery or event reads are behind or failed."
-        : status === "Idle"
-          ? "No observed output in the last five complete seconds. Collection is live."
-          : "Real BB events. Output before plugin startup is excluded.";
+  const notice = noticeForStatus[status];
 
   return (
     <main className="h-full overflow-auto p-4 text-foreground md:p-6">
@@ -128,7 +131,7 @@ const LiveOutput = ({ getOwner }: { getOwner: OutputSnapshotOwner }) => {
             />
             <Stat
               label={`Peak ${unitLabel} · last 10m`}
-              value={peak !== null ? format(peak) : "—"}
+              value={peak === null ? "—" : format(peak)}
             />
           </dl>
           <p className="mt-4 min-h-10 text-xs text-muted-foreground">

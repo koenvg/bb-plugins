@@ -269,7 +269,9 @@ export const CommentDraftCard = ({
           type="button"
           className={QUIET_BUTTON}
           disabled={busy}
-          onClick={() => void drafts.remove(draft.id)}
+          onClick={() => {
+            drafts.remove(draft.id);
+          }}
         >
           <Icon name="Trash2" className="size-3.5" />
           Delete

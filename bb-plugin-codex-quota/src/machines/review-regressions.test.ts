@@ -58,8 +58,8 @@ it("rejects joint accepted and uncertain sums even when each subtotal is safe", 
     if (row.report.state === "unavailable") {
       throw new Error("Fixture must be available");
     }
-    const report = row.report;
-    const day = report.days[14];
+    const { report } = row;
+    const day = requireFixtureValue(report.days.at(14));
     day.totalTokens = 4e15;
     day.classes = {
       cacheRead: 0,
@@ -152,18 +152,18 @@ it("merges model IDs across machines while retaining an older report remainder",
   if (reports.some((row) => row.state === "unavailable")) {
     throw new Error("Fixture unavailable");
   }
-  const first = reports[0];
+  const [first] = reports;
   if (first.state === "unavailable") {
     throw new Error("Fixture unavailable");
   }
   first.days[14].models = { named: [{ model: "gpt-5", totalTokens: 400 }], otherTokens: 100 };
-  const day = requireFixtureValue(combineReports(data, query)).days[14];
+  const day = requireFixtureValue(requireFixtureValue(combineReports(data, query)).days.at(14));
   expect(day.totalTokens).toBe(1200);
   expect(day.models).toEqual({
     named: [{ model: "gpt-5", totalTokens: 400 }],
     otherTokens: 100,
   });
-  const second = reports[1];
+  const [, second] = reports;
   if (second.state === "unavailable") {
     throw new Error("Fixture unavailable");
   }
@@ -214,9 +214,11 @@ it("merges new captured model money with an old cached report without inferring 
     other: empty,
     unknown: empty,
   };
-  first.days[14].activeEntities = second.days[14].activeEntities = 1;
+  second.days[14].activeEntities = 1;
+  first.days[14].activeEntities = 1;
   first.summary.money = { ...first.days[14].money };
-  first.summary.activeEntities = second.summary.activeEntities = 1;
+  second.summary.activeEntities = 1;
+  first.summary.activeEntities = 1;
   second.days[14].money = { ...first.days[14].money, capturedCost: 3 };
   second.summary.money = { ...second.days[14].money };
   second.days[14].models = { named: [{ model: "A", totalTokens: 600 }], otherTokens: 0 };
@@ -249,11 +251,11 @@ it("merges new captured model money with an old cached report without inferring 
 it("caps model dollars again across machines and withholds unsafe sums without losing tokens", () => {
   const data = reportsFixture(query, now);
   for (let machine = 0; machine < 2; machine += 1) {
-    const report = data.machines[machine].report;
+    const { report } = data.machines[machine];
     if (report.state === "unavailable") {
       throw new Error("Fixture unavailable");
     }
-    const day = report.days[14];
+    const day = requireFixtureValue(report.days.at(14));
     const empty = {
       capturedCost: null,
       pricedRecords: 0,
@@ -284,7 +286,7 @@ it("caps model dollars again across machines and withholds unsafe sums without l
       unknown: empty,
     };
   }
-  const day = requireFixtureValue(combineReports(data, query)).days[14];
+  const day = requireFixtureValue(requireFixtureValue(combineReports(data, query)).days.at(14));
   expect(day.money.capturedCost).toBe(10);
   expect(day.modelCosts?.named.map((row) => row.model)).toEqual([
     "model-0",
@@ -307,7 +309,7 @@ it("caps model dollars again across machines and withholds unsafe sums without l
     if (machine.report.state === "unavailable") {
       throw new Error("Fixture unavailable");
     }
-    const value = machine.report.days[14];
+    const value = requireFixtureValue(machine.report.days.at(14));
     value.money = {
       ...value.money,
       capturedCost: Number.MAX_SAFE_INTEGER,
@@ -327,7 +329,7 @@ it("caps model dollars again across machines and withholds unsafe sums without l
       },
     ];
   }
-  const unsafe = requireFixtureValue(combineReports(data, query)).days[14];
+  const unsafe = requireFixtureValue(requireFixtureValue(combineReports(data, query)).days.at(14));
   expect(unsafe.money).toMatchObject({ capturedCost: null, reason: "unsafe-sum" });
   expect(unsafe.modelCosts?.named[0]).toEqual({
     model: "same",

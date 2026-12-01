@@ -3,7 +3,7 @@ import { normalizeQuota } from "./quota.js";
 import { fetchNormalizedQuota } from "../account/feasibility.js";
 
 const observedAt = Date.UTC(2026, 3, 23, 12);
-const signal = new AbortController().signal;
+const { signal } = new AbortController();
 const token = "synthetic-secret-do-not-return";
 
 describe("Codex quota normalization", () => {
@@ -104,7 +104,7 @@ describe("Codex quota normalization", () => {
   it("rejects malformed roots and oversized or unrecognized window collections", () => {
     expect(normalizeQuota(null, observedAt)).toBeNull();
     expect(
-      normalizeQuota({ rate_limit: { primary_window: { used_percent: NaN } } }, observedAt),
+      normalizeQuota({ rate_limit: { primary_window: { used_percent: Number.NaN } } }, observedAt),
     ).toBeNull();
     const many = Object.fromEntries(
       Array.from({ length: 33 }, (_, i) => [`limit_${i}_window`, { used_percent: 1 }]),
@@ -138,12 +138,10 @@ describe("bounded quota GET", () => {
     "projects paid credits from WHAM %j without changing quota windows",
     async (credits, expected) => {
       const get = async () =>
-        new Response(
-          JSON.stringify({
-            credits,
-            rate_limit: { primary_window: { used_percent: 35 } },
-          }),
-        );
+        Response.json({
+          credits,
+          rate_limit: { primary_window: { used_percent: 35 } },
+        });
       const result = await fetchNormalizedQuota(token, signal, get, observedAt);
       expect(result.snapshot?.bindingRemainingPercent).toBe(65);
       expect(result.snapshot?.credits).toEqual(expected);
@@ -164,13 +162,11 @@ describe("bounded quota GET", () => {
         token,
         signal,
         async () =>
-          new Response(
-            JSON.stringify({
-              credits,
-              rate_limit: null,
-              rate_limit_reset_credits: { available_count: count },
-            }),
-          ),
+          Response.json({
+            credits,
+            rate_limit: null,
+            rate_limit_reset_credits: { available_count: count },
+          }),
         observedAt,
       );
       if (expected === null) {
@@ -190,9 +186,7 @@ describe("bounded quota GET", () => {
     },
   );
   it("returns only normalized values and fixed status on request failures", async () => {
-    const response = new Response(
-      JSON.stringify({ rate_limit: { primary_window: { used_percent: 35 } } }),
-    );
+    const response = Response.json({ rate_limit: { primary_window: { used_percent: 35 } } });
     const get = vi.fn(async (_url: string, _init: RequestInit) => response);
     const success = await fetchNormalizedQuota(token, signal, get, observedAt);
     expect(success.status).toBe("ok");
@@ -206,7 +200,7 @@ describe("bounded quota GET", () => {
       [new Response("denied", { status: 401 }), "auth-expired"],
       [new Response("down", { status: 503 }), "service"],
       [new Response("{}"), "unsupported"],
-      [new Response("x".repeat(65537)), "unsupported"],
+      [new Response("x".repeat(65_537)), "unsupported"],
     ] as const) {
       const result = await fetchNormalizedQuota(token, signal, async () => failure, observedAt);
       expect(result).toEqual({ snapshot: null, status });

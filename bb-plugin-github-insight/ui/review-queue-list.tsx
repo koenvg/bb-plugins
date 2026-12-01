@@ -214,8 +214,8 @@ interface QueueSectionViewProps {
   collapsible?: boolean;
 }
 
-const HEX_COLOR = /^[0-9a-f]{6}$/i;
-const BLOCKING_LABEL = /\bdo not\b/i;
+const HEX_COLOR = /^[0-9a-f]{6}$/iu;
+const BLOCKING_LABEL = /\b[dD][oO] [nN][oO][tT]\b/u;
 
 const LabelChip = ({ label }: { label: PrLabel }) => {
   const validColor = HEX_COLOR.test(label.color);
@@ -281,22 +281,18 @@ const ThreadStatusButton = ({ state, onClick }: { state: AgentState; onClick: ()
 
 const RowActions = ({ pr, actions }: { pr: LinkedQueuePr; actions: CardHandlers }) => {
   const navigation = usePullRequestsNavigation();
-  const thread = pr.thread;
+  const { thread } = pr;
   const busy = actions.busy(pr);
   const reviewed = isReviewed(pr);
   const markLabel = reviewed ? "Mark as needs review" : "Mark reviewed";
+  const markIcon = reviewed ? "RotateCcw" : "Check";
   const overviewShown = actions.selected(pr);
   const overviewLabel = overviewShown ? "Hide overview" : "Show overview";
   const archiveThreadId = thread?.isReviewThread ? thread.id : null;
   return (
     <div className="col-start-2 -ml-2 flex flex-wrap items-center gap-0.5 @lg:col-start-3 @lg:row-start-1 @lg:-mr-1.5 @lg:ml-0 @lg:self-center">
       <div className="ml-2 mr-1 flex shrink-0 empty:hidden @lg:ml-0 @lg:min-w-36 @lg:justify-end @lg:empty:block">
-        {thread !== null ? (
-          <ThreadStatusButton
-            state={agentStateOf(thread)}
-            onClick={() => navigation.toThread(thread.id)}
-          />
-        ) : (
+        {thread === null ? (
           pr.projectIds.length > 0 && (
             <PillButton
               toneClass={NEUTRAL_PILL_TONE}
@@ -306,15 +302,20 @@ const RowActions = ({ pr, actions }: { pr: LinkedQueuePr; actions: CardHandlers 
               Start review
             </PillButton>
           )
+        ) : (
+          <ThreadStatusButton
+            state={agentStateOf(thread)}
+            onClick={() => navigation.toThread(thread.id)}
+          />
         )}
       </div>
       <IconTooltip
-        label={archiveThreadId !== null ? "Archive thread" : "Only review threads can be archived"}
+        label={archiveThreadId === null ? "Only review threads can be archived" : "Archive thread"}
       >
         <button
           type="button"
           aria-label="Archive thread"
-          aria-disabled={archiveThreadId !== null ? undefined : true}
+          aria-disabled={archiveThreadId === null ? true : undefined}
           className={ICON_ACTION_CLASS}
           onClick={() => {
             if (archiveThreadId !== null) {
@@ -335,7 +336,7 @@ const RowActions = ({ pr, actions }: { pr: LinkedQueuePr; actions: CardHandlers 
           disabled={busy}
         >
           <Icon
-            name={busy ? "Loading" : reviewed ? "RotateCcw" : "Check"}
+            name={busy ? "Loading" : markIcon}
             className={cn("size-4", busy && "animate-spin motion-reduce:animate-none")}
           />
         </button>
@@ -720,9 +721,13 @@ export const ReviewQueueLists = ({
     setAgentFilter(null);
   }
   const actions: CardHandlers = {
-    archive: (pr, threadId) => void archive(pr, threadId),
+    archive: (pr, threadId) => {
+      archive(pr, threadId);
+    },
     busy: (pr) => busy.has(keyOf(pr)),
-    mark: (pr, value) => void mark(pr, value),
+    mark: (pr, value) => {
+      mark(pr, value);
+    },
     selected: (pr) => isSelected(pr, selected),
   };
 

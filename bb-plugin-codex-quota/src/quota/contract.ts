@@ -18,7 +18,7 @@ import {
 
 const windowSchema = z
   .object({
-    id: z.string().regex(/^[a-z][a-z0-9_]{0,47}_window$/),
+    id: z.string().regex(/^[a-z][a-z0-9_]{0,47}_window$/u),
     name: z.string().min(1).max(48),
     remainingPercent: z.number().finite().min(0).max(100),
     resetAt: z.string().datetime().nullable(),
@@ -108,7 +108,7 @@ export function legacyQuotaView(view: QuotaStatus): z.infer<typeof quotaViewSche
 // Host/server-only account correlation, separate from private token fingerprints.
 export const accountObservationInput = z
   .object({
-    challenge: z.string().regex(/^[a-f0-9]{64}$/),
+    challenge: z.string().regex(/^[a-f0-9]{64}$/u),
     includeActivity: z.boolean(),
     refresh: z.boolean(),
   })
@@ -118,7 +118,7 @@ export const accountObservationSchema = z
     activity: activityViewSchema,
     proof: z
       .string()
-      .regex(/^[a-f0-9]{64}$/)
+      .regex(/^[a-f0-9]{64}$/u)
       .nullable(),
     quota: quotaViewSchema,
   })

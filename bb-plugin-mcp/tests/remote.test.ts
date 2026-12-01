@@ -133,7 +133,7 @@ describe("authenticated HTTP boundary", () => {
       const second = result6.structuredContent as { projects: unknown[]; nextCursor: null };
       expect(second.projects).toHaveLength(16);
       expect(second.nextCursor).toBeNull();
-      expect(JSON.stringify([first, second])).not.toMatch(/secret|private SDK field/);
+      expect(JSON.stringify([first, second])).not.toMatch(/secret|private SDK field/u);
       expect(second.projects.at(-1)).toEqual({ id: "proj_hidden", name: "Hidden" });
       f.list.mockResolvedValue([]);
       const calls = f.list.mock.calls.length;
@@ -161,7 +161,7 @@ describe("authenticated HTTP boundary", () => {
     ["audience", { aud: "https://other.example.org/mcp" }],
     ["owner", { sub: "not-owner" }],
     ["expired", { exp: 1 }],
-    ["not yet valid", { nbf: 9999999999 }],
+    ["not yet valid", { nbf: 9_999_999_999 }],
     ["scope", { scope: "bb.control" }],
     ["missing scope", { scope: undefined }],
   ])("rejects %s tokens before any BB operation", async (_name, claims) => {
@@ -175,8 +175,8 @@ describe("authenticated HTTP boundary", () => {
     const f = await setup();
     const other = await generateKeyPair("RS256");
     const hs = await new SignJWT({
-      aud: f.policy().publicOrigin + "/mcp",
-      exp: 9999999999,
+      aud: `${f.policy().publicOrigin}/mcp`,
+      exp: 9_999_999_999,
       iss: f.policy().issuer,
       scope: "bb.read",
       sub: "owner-1",
@@ -184,7 +184,7 @@ describe("authenticated HTTP boundary", () => {
       .setProtectedHeader({ alg: "HS256", kid: "fixture" })
       .sign(new Uint8Array(32));
     const noExpiry = await new SignJWT({
-      aud: f.policy().publicOrigin + "/mcp",
+      aud: `${f.policy().publicOrigin}/mcp`,
       iss: f.policy().issuer,
       scope: "bb.read",
       sub: "owner-1",
@@ -211,7 +211,7 @@ describe("authenticated HTTP boundary", () => {
     const result9 = await f.rpc("tools/call", call, credential);
     expect(result9.status).toBe(200);
     expect(f.issuerCalls).toEqual(["/realm/.well-known/openid-configuration", "/keys"]);
-    const result10 = await f.request("/mcp?access_token=" + credential);
+    const result10 = await f.request(`/mcp?access_token=${credential}`);
     expect(result10.status).toBe(400);
     expect(JSON.stringify(f.logs)).not.toContain(credential);
   });
@@ -251,7 +251,7 @@ describe("authenticated HTTP boundary", () => {
     expect(result17.status).toBe(200);
     const result36 = await f.rpc("missing");
     const result18 = await result36.json();
-    expect(result18.error.code).toBe(-32601);
+    expect(result18.error.code).toBe(-32_601);
     await Array.fromAsync(
       [{ limit: 51 }, { cursor: "../private" }, { extra: true }],
       async (arguments_) => {
@@ -263,7 +263,7 @@ describe("authenticated HTTP boundary", () => {
     expect(f.list).not.toHaveBeenCalled();
     await Array.fromAsync(["GET", "DELETE", "PUT"], async (method) => {
       const result20 = await f.request("/mcp", {
-        headers: { accept: "text/event-stream", authorization: "Bearer " + (await f.token()) },
+        headers: { accept: "text/event-stream", authorization: `Bearer ${await f.token()}` },
         method,
       });
       expect(result20.status).toBe(405);
@@ -272,7 +272,7 @@ describe("authenticated HTTP boundary", () => {
       body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
       headers: {
         accept: "application/json, text/event-stream",
-        authorization: "Bearer " + (await f.token()),
+        authorization: `Bearer ${await f.token()}`,
         "content-type": "application/json",
       },
       method: "POST",
@@ -306,8 +306,8 @@ describe("authenticated HTTP boundary", () => {
     const f = await setup();
     const credential = await f.token();
     const result26 = await f.request("/mcp", {
-      body: "x".repeat(65537),
-      headers: { authorization: "Bearer " + credential, "content-type": "application/json" },
+      body: "x".repeat(65_537),
+      headers: { authorization: `Bearer ${credential}`, "content-type": "application/json" },
       method: "POST",
     });
     expect(result26.status).toBe(413);
@@ -331,8 +331,8 @@ describe("authenticated HTTP boundary", () => {
           },
         );
         request.on("error", reject);
-        request.write("x".repeat(40000));
-        request.end("x".repeat(30000));
+        request.write("x".repeat(40_000));
+        request.end("x".repeat(30_000));
       } catch (error) {
         reject(error);
       }
@@ -408,7 +408,7 @@ describe("authenticated HTTP boundary", () => {
     const error = await result31.text();
     expect(error).toContain("PROJECTS_UNAVAILABLE");
     expect(error).not.toContain("secret");
-    f.list.mockResolvedValueOnce([project("proj_a", "x".repeat(65537))]);
+    f.list.mockResolvedValueOnce([project("proj_a", "x".repeat(65_537))]);
     const result32 = await f.rpc("tools/call", call);
     expect(await result32.text()).toContain("PROJECTS_UNAVAILABLE");
     expect(JSON.stringify(f.logs)).not.toMatch(/TOKEN|secret|Private/);

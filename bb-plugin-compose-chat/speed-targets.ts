@@ -24,7 +24,7 @@ const lightSurface = function lightSurface(element: HTMLElement): boolean {
   if (explicit === "light" || explicit === "dark") {
     return explicit === "light";
   }
-  const rgb = color.match(/^rgba?\(\s*([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)/);
+  const rgb = color.match(/^rgba?\(\s*(?<red>[\d.]+)[, ]+(?<green>[\d.]+)[, ]+(?<blue>[\d.]+)/u);
   if (rgb) {
     return Number(rgb[1]) * 0.2126 + Number(rgb[2]) * 0.7152 + Number(rgb[3]) * 0.0722 > 160;
   }
@@ -35,7 +35,8 @@ const lightSurface = function lightSurface(element: HTMLElement): boolean {
     return cached;
   }
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1;
+  canvas.height = 1;
+  canvas.width = 1;
   const ctx = canvas.getContext("2d");
   if (!ctx) {
     return false;
@@ -51,6 +52,115 @@ const lightSurface = function lightSurface(element: HTMLElement): boolean {
   return light;
 };
 
+const speedMode = function speedMode(composer: HTMLElement): SpeedTarget["mode"] | undefined {
+  const picker = composer.querySelector('button[aria-label^="Provider, model and reasoning"]');
+  const titles = [...(picker?.querySelectorAll("[title]") ?? [])].map((element) =>
+    (element.getAttribute("title") ?? "").replace(/[A-Z]/gu, (letter) => letter.toLowerCase()),
+  );
+  if (titles.some((title) => title.endsWith("(ultrafast mode)"))) {
+    return "Ultrafast";
+  }
+  if (titles.some((title) => title.endsWith("(fast mode)"))) {
+    return "Fast";
+  }
+  return undefined;
+};
+
+const clipFrame = function clipFrame(frame: HTMLElement, style: CSSStyleDeclaration) {
+  const clip = { bottom: innerHeight, left: 0, right: innerWidth, top: 0 };
+  let opaque = style.opacity !== "0";
+  for (let parent = frame.parentElement; parent; parent = parent.parentElement) {
+    const css = getComputedStyle(parent);
+    if (css.opacity === "0") {
+      opaque = false;
+    }
+    const bounds = parent.getBoundingClientRect();
+    if (/auto|scroll|hidden|clip/u.test(css.overflowX)) {
+      clip.left = Math.max(clip.left, bounds.left + parent.clientLeft);
+      clip.right = Math.min(clip.right, bounds.left + parent.clientLeft + parent.clientWidth);
+    }
+    if (/auto|scroll|hidden|clip/u.test(css.overflowY)) {
+      clip.top = Math.max(clip.top, bounds.top + parent.clientTop);
+      clip.bottom = Math.min(clip.bottom, bounds.top + parent.clientTop + parent.clientHeight);
+    }
+  }
+  return { clip, opaque };
+};
+
+const inViewport = function inViewport(
+  rect: DOMRect,
+  bottom: number,
+  clip: ReturnType<typeof clipFrame>["clip"],
+): boolean {
+  return (
+    rect.right > clip.left && rect.left < clip.right && bottom > clip.top && rect.top < clip.bottom
+  );
+};
+
+const measureComposer = function measureComposer(
+  composer: HTMLElement,
+  modal: boolean,
+  nodes: Set<Element>,
+  idOf: (frame: HTMLElement) => number,
+): SpeedTarget | null {
+  const mode = speedMode(composer);
+  if (mode === undefined) {
+    return null;
+  }
+  const form = composer.querySelector<HTMLElement>("form[data-promptbox]");
+  if (!form) {
+    return null;
+  }
+  const wrapper = form.closest<HTMLElement>("[data-follow-up-composer]");
+  const frame = wrapper && !Object.hasOwn(form.dataset, "promptboxCompact") ? wrapper : form;
+  const style = getComputedStyle(frame);
+  const rect = frame.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0 || style.visibility === "hidden") {
+    return null;
+  }
+  nodes.add(frame);
+  let { bottom } = rect;
+  // BB's new-thread footer is a sibling; its seam is internal to one frame.
+  const footer =
+    !wrapper &&
+    form.nextElementSibling instanceof HTMLElement &&
+    form.nextElementSibling.querySelector("[data-promptbox-project-control]")
+      ? form.nextElementSibling
+      : null;
+  if (footer) {
+    const footerRect = footer.getBoundingClientRect();
+    if (Math.abs(footerRect.left - rect.left) < 2 && Math.abs(footerRect.width - rect.width) < 2) {
+      bottom = Math.max(bottom, footerRect.bottom);
+      nodes.add(footer);
+    }
+  }
+  const { clip, opaque } = clipFrame(frame, style);
+  const height = bottom - rect.top;
+  const id = idOf(frame);
+  const visible =
+    opaque && !modal && document.visibilityState !== "hidden" && inViewport(rect, bottom, clip);
+  const inset = [
+    clip.top - rect.top + margin,
+    rect.right + margin - clip.right,
+    bottom + margin - clip.bottom,
+    clip.left - rect.left + margin,
+  ].map((n) => Math.max(0, n));
+  return {
+    clip: `inset(${inset.join("px ")}px)`,
+    cornerAngle: (Math.atan2(rect.width, height) * 180) / Math.PI,
+    frame,
+    height,
+    id,
+    left: rect.left,
+    mode,
+    radius: Number.parseFloat(style.borderTopLeftRadius) || 14,
+    theme: lightSurface(frame) ? "light" : "dark",
+    top: rect.top,
+    visible,
+    width: rect.width,
+  };
+};
+
 /** Read-only native DOM boundary. No polling, native node moves or style writes. */
 export const observeSpeedTargets = function observeSpeedTargets(
   publish: (targets: SpeedTarget[]) => void,
@@ -62,6 +172,16 @@ export const observeSpeedTargets = function observeSpeedTargets(
   const ids = new WeakMap<HTMLElement, number>();
   const observed = new Set<Element>();
   let resize: ResizeObserver | undefined;
+  const targetId = function targetId(frame: HTMLElement): number {
+    let id = ids.get(frame);
+    if (id === undefined) {
+      nextId += 1;
+      id = nextId;
+      ids.set(frame, id);
+    }
+    return id;
+  };
+
   const reconcile = function reconcile() {
     scheduled = 0;
     if (disposed) {
@@ -69,7 +189,7 @@ export const observeSpeedTargets = function observeSpeedTargets(
     }
     const targets: SpeedTarget[] = [];
     const nodes = new Set<Element>();
-    const active = document.documentElement.getAttribute("data-compose-chat") === "active";
+    const active = document.documentElement.dataset.composeChat === "active";
     const modal = [
       ...document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]'),
     ].some(
@@ -77,105 +197,11 @@ export const observeSpeedTargets = function observeSpeedTargets(
     );
     if (active) {
       for (const composer of document.querySelectorAll<HTMLElement>("[data-app-composer]")) {
-        const picker = composer.querySelector(
-          'button[aria-label^="Provider, model and reasoning"]',
-        );
-        const titles = [...(picker?.querySelectorAll("[title]") ?? [])].map(
-          (el) => el.getAttribute("title") ?? "",
-        );
-        const mode = titles.some((t) => /\(Ultrafast mode\)$/i.test(t))
-          ? "Ultrafast"
-          : titles.some((t) => /\(Fast mode\)$/i.test(t))
-            ? "Fast"
-            : undefined;
-        if (!mode) {
+        const target = measureComposer(composer, modal, nodes, targetId);
+        if (target === null) {
           continue;
         }
-        const form = composer.querySelector<HTMLElement>("form[data-promptbox]");
-        if (!form) {
-          continue;
-        }
-        const wrapper = form.closest<HTMLElement>("[data-follow-up-composer]");
-        const frame = wrapper && !form.hasAttribute("data-promptbox-compact") ? wrapper : form;
-        const style = getComputedStyle(frame);
-        const rect = frame.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0 || style.visibility === "hidden") {
-          continue;
-        }
-        nodes.add(frame);
-        let bottom = rect.bottom;
-        // BB's new-thread footer is a sibling; its seam is internal to one frame.
-        const footer =
-          !wrapper &&
-          form.nextElementSibling instanceof HTMLElement &&
-          form.nextElementSibling.querySelector("[data-promptbox-project-control]")
-            ? form.nextElementSibling
-            : null;
-        if (footer) {
-          const footerRect = footer.getBoundingClientRect();
-          if (
-            Math.abs(footerRect.left - rect.left) < 2 &&
-            Math.abs(footerRect.width - rect.width) < 2
-          ) {
-            bottom = Math.max(bottom, footerRect.bottom);
-            nodes.add(footer);
-          }
-        }
-        const clip = { bottom: innerHeight, left: 0, right: innerWidth, top: 0 };
-        let opaque = style.opacity !== "0";
-        for (let parent = frame.parentElement; parent; parent = parent.parentElement) {
-          const css = getComputedStyle(parent);
-          if (css.opacity === "0") {
-            opaque = false;
-          }
-          const bounds = parent.getBoundingClientRect();
-          if (/auto|scroll|hidden|clip/.test(css.overflowX)) {
-            clip.left = Math.max(clip.left, bounds.left + parent.clientLeft);
-            clip.right = Math.min(clip.right, bounds.left + parent.clientLeft + parent.clientWidth);
-          }
-          if (/auto|scroll|hidden|clip/.test(css.overflowY)) {
-            clip.top = Math.max(clip.top, bounds.top + parent.clientTop);
-            clip.bottom = Math.min(
-              clip.bottom,
-              bounds.top + parent.clientTop + parent.clientHeight,
-            );
-          }
-        }
-        const height = bottom - rect.top;
-        let id = ids.get(frame);
-        if (id === undefined) {
-          nextId += 1;
-          id = nextId;
-          ids.set(frame, id);
-        }
-        const visible =
-          opaque &&
-          !modal &&
-          document.visibilityState !== "hidden" &&
-          rect.right > clip.left &&
-          rect.left < clip.right &&
-          bottom > clip.top &&
-          rect.top < clip.bottom;
-        const inset = [
-          clip.top - rect.top + margin,
-          rect.right + margin - clip.right,
-          bottom + margin - clip.bottom,
-          clip.left - rect.left + margin,
-        ].map((n) => Math.max(0, n));
-        targets.push({
-          clip: `inset(${inset.join("px ")}px)`,
-          cornerAngle: (Math.atan2(rect.width, height) * 180) / Math.PI,
-          frame,
-          height,
-          id,
-          left: rect.left,
-          mode,
-          radius: parseFloat(style.borderTopLeftRadius) || 14,
-          theme: lightSurface(frame) ? "light" : "dark",
-          top: rect.top,
-          visible,
-          width: rect.width,
-        });
+        targets.push(target);
       }
     }
     for (const node of observed) {

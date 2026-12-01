@@ -26,7 +26,7 @@ const open = function open(): { channel: PiBridgeChannel; lines: string[] } {
       throw error;
     },
     onLine: (line) => lines.push(line),
-    onOverflow: () => undefined,
+    onOverflow: () => {},
   });
   channels.push(channel);
   return { channel, lines };
@@ -43,11 +43,11 @@ const dial = function dial(
   const socket = connect(channel.env[PI_BRIDGE_CHANNEL_ENV]);
   sockets.push(socket);
   let received = "";
-  socket.setEncoding("utf8");
+  socket.setEncoding("utf-8");
   socket.on("data", (chunk: string) => {
     received += chunk;
   });
-  socket.on("error", () => undefined);
+  socket.on("error", () => {});
   const closed = (() => {
     const { promise: pendingPromise, resolve, reject: fail } = Promise.withResolvers<void>();
     try {

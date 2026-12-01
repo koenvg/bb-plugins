@@ -94,7 +94,7 @@ const RETURNED_STATE: Record<ReturnedReason, AgentState> = {
 };
 
 export const agentStateOf = function agentStateOf(thread: LinkedThread): AgentState {
-  return thread.returned !== null
-    ? RETURNED_STATE[thread.returned]
-    : THREAD_STATUS_STATE[thread.status];
+  return thread.returned === null
+    ? THREAD_STATUS_STATE[thread.status]
+    : RETURNED_STATE[thread.returned];
 };

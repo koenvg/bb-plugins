@@ -24,7 +24,7 @@ const policy = function policy(issuer: string): Config {
     controlEnabled: false,
     issuer,
     owner: "owner-1",
-    port: 38991,
+    port: 38_991,
     publicOrigin: "https://mcp.example.org",
     remoteEnabled: true,
   };
@@ -41,7 +41,7 @@ const credential = function credential(issuer: string) {
   });
 };
 const discovery = function discovery(configured: string, discovered = configured) {
-  const discoveryURL = configured.replace(/\/$/, "") + "/.well-known/openid-configuration";
+  const discoveryURL = `${configured.replace(/\/$/u, "")}/.well-known/openid-configuration`;
   return vi.fn<typeof fetch>((input) =>
     Promise.try(() => {
       const url = String(input);
@@ -51,7 +51,7 @@ const discovery = function discovery(configured: string, discovered = configured
       if (url === "https://issuer.example.org/keys") {
         return Response.json(jwks);
       }
-      throw new Error("Unexpected discovery or key URL: " + url);
+      throw new Error(`Unexpected discovery or key URL: ${url}`);
     }),
   );
 };
@@ -62,13 +62,13 @@ it.each(issuers)(
     const config = policy(issuer);
     const authenticate = authenticator(fetcher);
     const identity = await authenticate(
-      { authorization: "Bearer " + (await credential(issuer)) },
+      { authorization: `Bearer ${await credential(issuer)}` },
       config,
       config,
     );
     expect(identity).toMatchObject({ issuer, owner: "owner-1", permissions: ["read"] });
     expect(fetcher.mock.calls.map(([url]) => String(url))).toEqual([
-      issuer.replace(/\/$/, "") + "/.well-known/openid-configuration",
+      `${issuer.replace(/\/$/u, "")}/.well-known/openid-configuration`,
       "https://issuer.example.org/keys",
     ]);
   },
@@ -76,29 +76,29 @@ it.each(issuers)(
 it.each(issuers)(
   "rejects a discovery issuer differing only by trailing slash: %s",
   async (issuer) => {
-    const mismatch = issuer.endsWith("/") ? issuer.slice(0, -1) : issuer + "/";
+    const mismatch = issuer.endsWith("/") ? issuer.slice(0, -1) : `${issuer}/`;
     const fetcher = discovery(issuer, mismatch);
     const config = policy(issuer);
     await expect(
       authenticator(fetcher)(
-        { authorization: "Bearer " + (await credential(issuer)) },
+        { authorization: `Bearer ${await credential(issuer)}` },
         config,
         config,
       ),
     ).rejects.toThrow();
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(String(fetcher.mock.calls[0][0])).toBe(
-      issuer.replace(/\/$/, "") + "/.well-known/openid-configuration",
+      `${issuer.replace(/\/$/u, "")}/.well-known/openid-configuration`,
     );
   },
 );
 it.each(issuers)("rejects a JWT issuer differing only by trailing slash: %s", async (issuer) => {
-  const mismatch = issuer.endsWith("/") ? issuer.slice(0, -1) : issuer + "/";
+  const mismatch = issuer.endsWith("/") ? issuer.slice(0, -1) : `${issuer}/`;
   const config = policy(issuer);
   const fetcher = discovery(issuer);
   await expect(
     authenticator(fetcher)(
-      { authorization: "Bearer " + (await credential(mismatch)) },
+      { authorization: `Bearer ${await credential(mismatch)}` },
       config,
       config,
     ),

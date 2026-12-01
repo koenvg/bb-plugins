@@ -14,8 +14,9 @@ export const reviewBadge = function reviewBadge(view: ReviewQueueView | null): R
   if (waiting === 0 && !view.hasReturned) {
     return null;
   }
+  const waitingCount = view.truncated ? "50+" : String(waiting);
   return {
-    count: waiting === 0 ? null : view.truncated ? "50+" : String(waiting),
+    count: waiting === 0 ? null : waitingCount,
     returned: view.hasReturned,
     unseen: view.hasUnseen,
   };

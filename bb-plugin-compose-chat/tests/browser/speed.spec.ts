@@ -36,18 +36,25 @@ for (const { theme, layout, mobile } of cases) {
       });
       await expect(page.locator(".compose-speed-layer")).toHaveCount(0);
       await Array.fromAsync(["Fast", "Ultrafast"], async (tier) => {
-        await title.evaluate((el, tier) => el.setAttribute("title", `Codex (${tier} mode)`), tier);
+        await title.evaluate(
+          (el, selectedTier) => el.setAttribute("title", `Codex (${selectedTier} mode)`),
+          tier,
+        );
         const layer = page.locator(`.compose-speed-layer[data-speed="${tier}"]`);
         await expect(layer).toHaveCount(1);
         await expect(layer).toHaveAttribute("data-effect", "Glow");
-        const expectedColor =
-          theme === "light"
-            ? tier === "Fast"
-              ? "#7fc9df"
-              : "#96d3e5"
-            : tier === "Fast"
-              ? "#c8a260"
-              : "#e4ba6d";
+        let expectedColor;
+        if (theme === "light") {
+          if (tier === "Fast") {
+            expectedColor = "#7fc9df" as const;
+          } else {
+            expectedColor = "#96d3e5" as const;
+          }
+        } else if (tier === "Fast") {
+          expectedColor = "#c8a260" as const;
+        } else {
+          expectedColor = "#e4ba6d" as const;
+        }
         expect(
           await layer
             .locator(".compose-speed-frame")
@@ -86,7 +93,9 @@ for (const { theme, layout, mobile } of cases) {
         }
         const corner = await layer
           .locator(".border-glow-card")
-          .evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--cursor-angle")));
+          .evaluate((el) =>
+            Number.parseFloat(getComputedStyle(el).getPropertyValue("--cursor-angle")),
+          );
         if (tier === "Ultrafast") {
           expect(corner).toBeCloseTo(
             (Math.atan2(
@@ -166,7 +175,7 @@ test("Electric motion stays bounded, stops on switch, hide and reduced motion", 
   const pixels = await page
     .locator(".compose-speed-layer canvas")
     .evaluate((el) => (el as HTMLCanvasElement).width * (el as HTMLCanvasElement).height);
-  expect(pixels).toBeLessThanOrEqual(200000);
+  expect(pixels).toBeLessThanOrEqual(200_000);
   const frame = page.locator("[data-follow-up-composer]");
   await frame.evaluate((el) => ((el as HTMLElement).style.opacity = "0"));
   await expect(page.locator(".compose-speed-layer")).toBeHidden();
@@ -269,7 +278,7 @@ test("Electric backing pixels never exceed the hard cap across frame sizes", asy
     await expect
       .poll(() =>
         Promise.try(() =>
-          canvas.evaluate((el) => parseFloat((el as HTMLCanvasElement).style.width)),
+          canvas.evaluate((el) => Number.parseFloat((el as HTMLCanvasElement).style.width)),
         ),
       )
       .toBe(width + 64);
@@ -277,7 +286,7 @@ test("Electric backing pixels never exceed the hard cap across frame sizes", asy
       await canvas.evaluate(
         (el) => (el as HTMLCanvasElement).width * (el as HTMLCanvasElement).height,
       ),
-    ).toBeLessThanOrEqual(200000);
+    ).toBeLessThanOrEqual(200_000);
   });
 });
 
@@ -290,12 +299,17 @@ for (const theme of ["dark", "light"]) {
       await page.waitForFunction(() => window.fixture?.ready);
       await page
         .locator('button[aria-label^="Provider, model and reasoning"] [title]')
-        .evaluate((el, tier) => el.setAttribute("title", `Codex (${tier} mode)`), tier);
+        .evaluate(
+          (el, selectedTier) => el.setAttribute("title", `Codex (${selectedTier} mode)`),
+          tier,
+        );
       const card = page.locator(".compose-speed-layer .border-glow-card");
       await expect(card).toHaveCount(1);
       const bounds = requireFixtureValue(await page.locator(".compose-speed-frame").boundingBox());
       const angle = () =>
-        card.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--cursor-angle")));
+        card.evaluate((el) =>
+          Number.parseFloat(getComputedStyle(el).getPropertyValue("--cursor-angle")),
+        );
       await Array.fromAsync(
         [
           [25, 120],

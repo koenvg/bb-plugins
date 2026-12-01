@@ -11,8 +11,13 @@ import { mergeDayModels } from "../history/calendar/calendar-models.js";
 import { mergeModelCosts } from "../history/calendar/calendar-model-costs.js";
 
 type Day = CalendarSnapshot["days"][number];
-const sum = (values: number[]) =>
-  checkedCount(values.reduce((total, value) => checkedCount(total + value), 0));
+const sum = function sum(values: number[]): number {
+  let total = 0;
+  for (const value of values) {
+    total = checkedCount(total + value);
+  }
+  return total;
+};
 const emptyMoney: CalendarMoney = {
   capturedCost: null,
   pricedEntities: 0,
@@ -39,18 +44,15 @@ const money = function money(values: CalendarMoney[]): CalendarMoney {
     values.some((value) => value.reason === "unsafe-sum") || !pricedRecords
       ? null
       : safeCapturedSum(values.reduce((total, value) => total + (value.capturedCost ?? 0), 0));
+  const pricedState = pricedRecords === records ? "available" : "partial";
+  const priceCoverage = pricedRecords < records || !records ? "missing-prices" : "ok";
   return {
     capturedCost: cost,
     pricedEntities: sum(values.map((value) => value.pricedEntities)),
     pricedRecords,
-    reason:
-      pricedRecords && cost === null
-        ? "unsafe-sum"
-        : pricedRecords < records || !records
-          ? "missing-prices"
-          : "ok",
+    reason: pricedRecords && cost === null ? "unsafe-sum" : priceCoverage,
     records,
-    state: cost === null ? "unavailable" : pricedRecords === records ? "available" : "partial",
+    state: cost === null ? "unavailable" : pricedState,
   };
 };
 const coverage = function coverage(
@@ -58,17 +60,16 @@ const coverage = function coverage(
   incomplete: boolean,
 ): Day["coverage"] {
   const zero = !incomplete && values.length > 0 && values.every((value) => value.zero);
+  const incompleteCoverage =
+    incomplete ||
+    values.some((value) => ["incomplete", "uncovered", "unavailable"].includes(value.state));
+  const observedCoverage = incompleteCoverage ? "incomplete" : "observed";
   return {
     backlog: incomplete || values.some((value) => value.backlog),
     omissions: sum(values.map((value) => value.omissions)),
     pauses: sum(values.map((value) => value.pauses)),
     recoveryGap: values.some((value) => value.recoveryGap),
-    state: zero
-      ? "observed-inactivity"
-      : incomplete ||
-          values.some((value) => ["incomplete", "uncovered", "unavailable"].includes(value.state))
-        ? "incomplete"
-        : "observed",
+    state: zero ? "observed-inactivity" : observedCoverage,
     truncated: values.some((value) => value.truncated),
     uncertain: values.some((value) => value.uncertain),
     writerActive: !incomplete && values.every((value) => value.writerActive),
@@ -204,11 +205,17 @@ export const combineReports = function combineReports(
   }
   sum(days.flatMap((day) => [day.totalTokens, day.uncertain?.totalTokens ?? 0]));
   const totalMoney = money(days.map((day) => day.money));
+  let observedAt = available[0].report.observedAt;
+  for (const { report } of available) {
+    if (report.observedAt < observedAt) {
+      observedAt = report.observedAt;
+    }
+  }
   return {
     days,
     incomplete,
     next: available.some((row) => row.report.next),
-    observedAt: available.map((row) => row.report.observedAt).sort()[0],
+    observedAt,
     previous: available.some((row) => row.report.previous),
     query,
     summary: {

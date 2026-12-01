@@ -106,7 +106,7 @@ export const useMachineReport = function useMachineReport(
             old?.key === key && combineReports(old.value, query) ? old : { key, value },
           );
         })
-        .catch(() => undefined);
+        .catch(() => {});
     }
     request();
     return () => {

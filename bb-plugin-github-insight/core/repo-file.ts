@@ -7,7 +7,8 @@ export const repoFileSchema = imageRepoSchema
   .strict();
 export type RepoFile = z.infer<typeof repoFileSchema>;
 
-const RAW_FILE_URL = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/raw\/([a-f0-9]{40})\/([^?#]+)$/i;
+const RAW_FILE_URL =
+  /^[hH][tT][tT][pP][sS]:\/\/[gG][iI][tT][hH][uU][bB]\.[cC][oO][mM]\/(?<owner>[^/]+)\/(?<repository>[^/]+)\/[rR][aA][wW]\/(?<revision>[a-fA-F0-9]{40})\/(?<path>[^?#]+)$/u;
 
 const decodedPath = function decodedPath(encoded: string): string | null {
   try {

@@ -203,7 +203,7 @@ let summaryListener: BroadcastChannel | undefined;
 const listenForSummaries = function listenForSummaries(): unknown[] {
   const signals: unknown[] = [];
   summaryListener = new BroadcastChannel("github-insight.summary-written");
-  summaryListener.onmessage = (event) => signals.push(event.data);
+  summaryListener.addEventListener("message", (event) => signals.push(event.data));
   return signals;
 };
 
@@ -360,16 +360,14 @@ describe("PR raster review", () => {
         },
       );
       const diff = await slot.findByTestId("file-diff");
-      expect(diff.getAttribute("data-additions")).toContain(
-        "version https://git-lfs.github.com/spec/v1",
-      );
-      expect(diff.getAttribute("data-additions")).toContain("size 10000001");
+      expect(diff.dataset.additions).toContain("version https://git-lfs.github.com/spec/v1");
+      expect(diff.dataset.additions).toContain("size 10000001");
       const draft = slot.getByRole("region", { name: "Pending comment" });
       expect(
         (within(draft).getByRole("textbox", { name: "Comment" }) as HTMLTextAreaElement).value,
       ).toBe("Keep the LFS object tracked");
-      expect(draft.closest("[data-testid=line-annotation]")?.getAttribute("data-line")).toBe("2");
-      expect(slot.queryByRole("button", { name: /Load (before|after) video/ })).toBeNull();
+      expect(draft.closest<HTMLElement>("[data-testid=line-annotation]")?.dataset.line).toBe("2");
+      expect(slot.queryByRole("button", { name: /Load (?:before|after) video/u })).toBeNull();
       expect(callsTo(slot, "getPrVideo")).toEqual([]);
       const viewed = slot.getByRole("checkbox", { name: `Viewed ${path}` }) as HTMLInputElement;
       fireEvent.click(viewed);
@@ -448,7 +446,7 @@ describe("PR raster review", () => {
     });
     expect(callsTo(slot, "getPrImage")).toHaveLength(1);
     fireEvent.click(slot.getByRole("button", { name: "Collapse logo.png" }));
-    expect(slot.queryByRole("img", { name: /^After:/ })).toBeNull();
+    expect(slot.queryByRole("img", { name: /^After:/u })).toBeNull();
     expect(revoke).toHaveBeenCalledWith("blob:pr");
     create.mockRestore();
     revoke.mockRestore();
@@ -499,7 +497,7 @@ describe("PR raster review", () => {
       ),
     );
     expect(create).not.toHaveBeenCalled();
-    expect(slot.queryByRole("img", { name: /^After:/ })).toBeNull();
+    expect(slot.queryByRole("img", { name: /^After:/u })).toBeNull();
     await act(() => Promise.try(() => finishReview?.(value)));
     await waitFor(() => expect(callsTo(slot, "getPrImage")).toHaveLength(2));
     create.mockRestore();
@@ -532,11 +530,11 @@ describe("Files tab", () => {
     const slot = renderTab(recorded);
 
     await slot.findAllByTestId("file-diff");
-    expect(slot.getAllByTestId("file-diff").map((diff) => diff.getAttribute("data-path"))).toEqual([
+    expect(slot.getAllByTestId("file-diff").map((diff) => diff.dataset.path)).toEqual([
       "plugins/github-insight/app.tsx",
       "plugins/github-insight/core/pr-ref.ts",
     ]);
-    expect(slot.getAllByTestId("file-diff")[0].getAttribute("data-type")).toBe("new");
+    expect(slot.getAllByTestId("file-diff")[0].dataset.type).toBe("new");
   });
 
   it("shows the path and 'Diff not available' for a file without a patch", async () => {
@@ -733,8 +731,8 @@ describe("Files tab viewed files", () => {
   });
 
   it("keeps the thread count in the header of a viewed file", async () => {
-    const files = threaded.files;
-    const path = files[0].path;
+    const { files } = threaded;
+    const [{ path }] = files;
     const slot = renderViewed({}, { ...threaded, viewedMarks: markedIn(files, path) });
 
     await slot.findAllByTestId("file-diff");
@@ -765,7 +763,7 @@ describe("Files tab viewed files", () => {
 
     await slot.findByText("1 file changed");
 
-    expect(slot.queryByText(/viewed$/)).toBeNull();
+    expect(slot.queryByText(/viewed$/u)).toBeNull();
   });
 
   it("drops the mark and expands the file when a push changes it", async () => {
@@ -878,7 +876,7 @@ describe("Files tab threads", () => {
     const annotation = requireFixtureValue(annotationWith(slot, OPEN_THREAD));
     expect(annotation.dataset).toMatchObject({ line: "46", side: "additions" });
     expect(
-      requireFixtureValue(annotation.closest("[data-testid=file-diff]")).getAttribute("data-path"),
+      requireFixtureValue(annotation.closest<HTMLElement>("[data-testid=file-diff]")).dataset.path,
     ).toBe(
       "apps/shell/e2e/catalog/integrations/components/asset/generic-configuration/createDatabricksOutboundSyncConfigurationComponent.ts",
     );
@@ -891,7 +889,7 @@ describe("Files tab threads", () => {
     const thread = within(requireFixtureValue(annotationWith(slot, OPEN_THREAD)));
     const bodies = thread.getAllByTestId("bb-markdown").map((body) => body.textContent);
     expect(bodies).toHaveLength(2);
-    expect(bodies[0]).toMatch(/^There's no wait/);
+    expect(bodies[0]).toMatch(/^There's no wait/u);
     expect(thread.getByText("a-bandziuk")).toBeTruthy();
     expect(thread.getByText("RuslanPleskunCollibra")).toBeTruthy();
     expect(thread.getAllByRole("time").map((time) => time.getAttribute("datetime"))).toEqual([
@@ -923,8 +921,8 @@ describe("Files tab threads", () => {
     ).toBeTruthy();
     expect(section.getByText("Line 32")).toBeTruthy();
     const snippet = section.getByTestId("bb-diff");
-    expect(snippet.textContent).toMatch(/^@@ -10,22 \+14,31 @@/);
-    expect(snippet.getAttribute("data-path")).toBe(
+    expect(snippet.textContent).toMatch(/^@@ -10,22 \+14,31 @@/u);
+    expect(snippet.dataset.path).toBe(
       "apps/shell/e2e/catalog/integrations/components/helpers/clickWithScrollHelper.ts",
     );
     expect(section.getByText(REPLY, { exact: false })).toBeTruthy();
@@ -946,12 +944,12 @@ describe("Files tab threads", () => {
     const collapsed = requireFixtureValue(annotationWith(slot, "Resolved"));
     expect(collapsed.dataset).toMatchObject({ line: "46", side: "additions" });
     expect(within(collapsed).queryByTestId("bb-markdown")).toBeNull();
-    const toggle = within(collapsed).getByRole("button", { name: /a-bandziuk.*Resolved/ });
+    const toggle = within(collapsed).getByRole("button", { name: /a-bandziuk.*Resolved/u });
     fireEvent.click(toggle);
     expect(within(collapsed).getAllByTestId("bb-markdown")).toHaveLength(2);
 
     const outdated = within(slot.getByRole("region", { name: "Outdated" }));
-    expect(outdated.getByRole("button", { name: /wiz-22f56a2082.*Resolved/ })).toBeTruthy();
+    expect(outdated.getByRole("button", { name: /wiz-22f56a2082.*Resolved/u })).toBeTruthy();
   });
 
   it("counts open threads and outdated open threads", async () => {
@@ -1318,7 +1316,7 @@ describe("Files tab send to agent", () => {
 
     await slot.findAllByTestId("line-annotation");
     expect(slot.getAllByRole("checkbox", { name: "Add to agent" })).toHaveLength(3);
-    expect(slot.queryByRole("button", { name: /to agent/ })).toBeNull();
+    expect(slot.queryByRole("button", { name: /to agent/u })).toBeNull();
   });
 
   it("counts the selected threads", async () => {
@@ -1338,7 +1336,7 @@ describe("Files tab send to agent", () => {
 
     fireEvent.click(await slot.findByRole("checkbox", { name: "Show resolved" }));
     const resolved = within(slot.getByRole("region", { name: "Outdated" })).getByRole("button", {
-      name: /wiz-22f56a2082.*Resolved/,
+      name: /wiz-22f56a2082.*Resolved/u,
     });
     fireEvent.click(resolved);
 
@@ -1357,7 +1355,7 @@ describe("Files tab send to agent", () => {
 
     fireEvent.click(slot.getByRole("button", { name: "Send 2 to agent" }));
 
-    await waitFor(() => expect(slot.queryByRole("button", { name: /to agent/ })).toBeNull());
+    await waitFor(() => expect(slot.queryByRole("button", { name: /to agent/u })).toBeNull());
     expect(sendCalls(slot)).toEqual([
       expect.objectContaining({
         input: { reviewThreadIds: [PLACED, OUTDATED], threadId: "thr_1" },
@@ -1654,10 +1652,10 @@ describe("Files tab thread actions", () => {
     const slot = renderTab(resolvedPlaced());
 
     fireEvent.click(await slot.findByRole("checkbox", { name: "Show resolved" }));
-    fireEvent.click(slot.getByRole("button", { name: /a-bandziuk.*Resolved/ }));
+    fireEvent.click(slot.getByRole("button", { name: /a-bandziuk.*Resolved/u }));
     const card = within(
       requireFixtureValue(
-        slot.getByRole("button", { name: /a-bandziuk.*Resolved/ }).closest("article"),
+        slot.getByRole("button", { name: /a-bandziuk.*Resolved/u }).closest("article"),
       ),
     );
     expect(card.queryByRole("textbox", { name: "Reply" })).toBeNull();
@@ -1697,10 +1695,10 @@ describe("Files tab thread actions", () => {
       signals = listenForSummaries();
       const slot = renderTab(resolvedPlaced());
       fireEvent.click(await slot.findByRole("checkbox", { name: "Show resolved" }));
-      fireEvent.click(slot.getByRole("button", { name: /a-bandziuk.*Resolved/ }));
+      fireEvent.click(slot.getByRole("button", { name: /a-bandziuk.*Resolved/u }));
       const card = within(
         requireFixtureValue(
-          slot.getByRole("button", { name: /a-bandziuk.*Resolved/ }).closest("article"),
+          slot.getByRole("button", { name: /a-bandziuk.*Resolved/u }).closest("article"),
         ),
       );
 
@@ -1805,10 +1803,10 @@ describe("Files tab comment drafts", () => {
 
     const { card, box } = await findCommentDraft(slot);
     expect(box.value).toBe("Name the slot id");
-    const annotation = card.closest("[data-testid=line-annotation]") as HTMLElement;
+    const annotation = card.closest<HTMLElement>("[data-testid=line-annotation]") as HTMLElement;
     expect(annotation.dataset).toMatchObject({ line: "4", side: "additions" });
     expect(
-      requireFixtureValue(annotation.closest("[data-testid=file-diff]")).getAttribute("data-path"),
+      requireFixtureValue(annotation.closest<HTMLElement>("[data-testid=file-diff]")).dataset.path,
     ).toBe(APP_TSX);
   });
 
@@ -1816,9 +1814,9 @@ describe("Files tab comment drafts", () => {
     const slot = renderTab(withCommentDrafts(commentDraft("c1", { side: "LEFT" })));
 
     const { card } = await findCommentDraft(slot);
-    expect((card.closest("[data-testid=line-annotation]") as HTMLElement).dataset.side).toBe(
-      "deletions",
-    );
+    expect(
+      (card.closest<HTMLElement>("[data-testid=line-annotation]") as HTMLElement).dataset.side,
+    ).toBe("deletions");
   });
 
   it("shows the screenshots of a comment draft below its text, with their signed URLs", async () => {
@@ -2085,7 +2083,7 @@ describe("Files tab new comment glow", () => {
     const observer = {
       disconnect: () => undefined,
       observe(target: Element) {
-        if (target.hasAttribute("data-review-comment-id")) {
+        if (target instanceof HTMLElement && Object.hasOwn(target.dataset, "reviewCommentId")) {
           watchedComments.set(target, onIntersection);
           return;
         }
@@ -2271,7 +2269,7 @@ describe("Files tab new comment glow", () => {
 
     const allByTestId3 = await slot.findAllByTestId("file-diff");
     const diff = requireFixtureValue(
-      allByTestId3.find((candidate) => candidate.getAttribute("data-path") === DATABRICKS),
+      allByTestId3.find((candidate) => candidate.dataset.path === DATABRICKS),
     );
     expect(diff.dataset.collapsed).toBe("false");
     expect(
@@ -2637,7 +2635,7 @@ describe("Files tab viewer review", () => {
     const slot = renderTab(recorded);
 
     await slot.findByText("3 files changed");
-    expect(slot.queryByText(/^You /)).toBeNull();
+    expect(slot.queryByText(/^You /u)).toBeNull();
   });
 
   it("shows the new verdict after a submit", async () => {
@@ -2757,7 +2755,9 @@ describe("Files tab comment navigation", () => {
 
   const sectionOffset = function sectionOffset(area: HTMLElement, section: HTMLElement): number {
     let offset = 0;
-    for (const other of Array.from(area.querySelectorAll<HTMLElement>("section[data-path]"))) {
+    const sections = area.querySelectorAll<HTMLElement>("section[data-path]");
+    for (let index = 0; index < sections.length; index += 1) {
+      const other = sections.item(index);
       if (other === section) {
         return offset;
       }
@@ -2970,10 +2970,10 @@ describe("Files tab comment navigation", () => {
       slot.area.querySelector<HTMLElement>('[data-review-thread-id="tb"]'),
     );
     expect(slot.area.scrollTop).toBe(cardTop(UNMOUNTED_HEIGHT + 4 * LINE_HEIGHT));
-    expect(card.hasAttribute("data-jumped")).toBe(true);
+    expect(Object.hasOwn(card.dataset, "jumped")).toBe(true);
 
     act(() => vi.advanceTimersByTime(1500));
-    expect(card.hasAttribute("data-jumped")).toBe(false);
+    expect(Object.hasOwn(card.dataset, "jumped")).toBe(false);
   });
 
   it("stops holding the jumped comment when the user turns the wheel", async () => {
@@ -3012,7 +3012,7 @@ describe("Files tab comment navigation", () => {
     await slot.findByText("gh failed");
 
     act(() => postIntent("thr_1", "files", "next-comment"));
-    fireEvent.click(slot.getByRole("button", { name: /Retry/ }));
+    fireEvent.click(slot.getByRole("button", { name: /Retry/u }));
     await slot.findByRole("group", { name: "Comment navigation" });
     await act(quietly);
     resize();

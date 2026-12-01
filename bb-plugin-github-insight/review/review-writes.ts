@@ -84,8 +84,8 @@ const reviewInput = function reviewInput(
       commitOid: commit.value,
       event,
       pullRequestId: head.prNodeId,
-      threads: comments.map(({ path, side, line, startLine, body }) => ({
-        body,
+      threads: comments.map(({ path, side, line, startLine, body: commentBody }) => ({
+        body: commentBody,
         line,
         path,
         side,

@@ -124,12 +124,14 @@ describe("rendered destinations and source-owned image transport", () => {
       expect(sibling.tagName).toBe("A");
       expect(sibling.getAttribute("href")).toBeTruthy();
       fireEvent.click(sibling);
-      const expected =
-        target.source.kind === "workspace"
-          ? { environmentId: "env", kind: "workspace", path: "reports/next.md" }
-          : target.source.kind === "host"
-            ? { hostId: "remote", kind: "host", path: "/notes/next.md" }
-            : { kind: "thread-storage", path: "reports/next.md", threadId: "thread" };
+      let expected;
+      if (target.source.kind === "workspace") {
+        expected = { environmentId: "env", kind: "workspace", path: "reports/next.md" };
+      } else if (target.source.kind === "host") {
+        expected = { hostId: "remote", kind: "host", path: "/notes/next.md" };
+      } else {
+        expected = { kind: "thread-storage", path: "reports/next.md", threadId: "thread" };
+      }
       expect(slot.inspection.navigateCalls).toContainEqual({
         method: "experimental_openFilePreview",
         options: { location: null, target: expected },
@@ -145,9 +147,9 @@ describe("rendered destinations and source-owned image transport", () => {
       });
       const image = await slot.findByRole("img", { name: "Local alt" });
       expect(image.getAttribute("src")).toMatch(
-        /^\/api\/v1\/plugins\/markdown-reader\/http\/image\?asset=/,
+        /^\/api\/v1\/plugins\/markdown-reader\/http\/image\?asset=/u,
       );
-      expect(image.getAttribute("src")).not.toMatch(/remote|\/notes|\/work|\/actual/);
+      expect(image.getAttribute("src")).not.toMatch(/remote|\/notes|\/work|\/actual/u);
       expect(slot.getByRole("img", { name: "Remote alt" }).getAttribute("src")).toBe(
         "https://images.test/picture.png",
       );
@@ -168,10 +170,9 @@ describe("rendered destinations and source-owned image transport", () => {
       "https:/broken",
       "image.svg",
     ];
-    const text =
-      "# Note\n\n" +
-      urls.map((u, i) => `[link ${i}](${u}) ![alt ${i}](${u})`).join("\n\n") +
-      '\n\n<script>bad()</script>\n<iframe src="https://example.com"></iframe>';
+    const text = `# Note\n\n${urls
+      .map((u, i) => `[link ${i}](${u}) ![alt ${i}](${u})`)
+      .join("\n\n")}\n\n<script>bad()</script>\n<iframe src="https://example.com"></iframe>`;
     const { slot, harness } = await mount(targets[0], text);
     await slot.findByRole("heading", { name: "Note" });
     await waitFor(() =>
@@ -251,7 +252,7 @@ describe("rendered destinations and source-owned image transport", () => {
     fireEvent.error(image);
     expect(slot.queryByRole("img", { name: "Symlink alt" })).toBeNull();
     expect(slot.getByText("Symlink alt")).toBeTruthy();
-    expect(slot.getByText(/Image unavailable/)).toBeTruthy();
+    expect(slot.getByText(/Image unavailable/u)).toBeTruthy();
     expect(slot.getByText("Surrounding text.")).toBeTruthy();
     expect(harness.inspection.sdk.callsTo("files.createPreview")).toHaveLength(0);
     fireEvent.click(slot.getByRole("button", { name: "Refresh" }));
@@ -317,7 +318,7 @@ describe("rendered destinations and source-owned image transport", () => {
     const image = mounted.slot.getByRole("img");
     const src = image.getAttribute("src");
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(86400000);
+      await vi.advanceTimersByTimeAsync(86_400_000);
     });
     expect(mounted.slot.getByRole("img")).toBe(image);
     expect(image.getAttribute("src")).toBe(src);
@@ -336,9 +337,9 @@ describe("rendered destinations and source-owned image transport", () => {
         "https://images.test/a%2f..%2fpicture.png",
         "https://example.com/a%2f%2e%2e/guide",
       ];
-      const text =
-        urls.map((url, i) => `[rejected ${i}](${url}) ![blocked ${i}](${url})`).join("\n\n") +
-        "\n\n[sibling](next.md)";
+      const text = `${urls
+        .map((url, i) => `[rejected ${i}](${url}) ![blocked ${i}](${url})`)
+        .join("\n\n")}\n\n[sibling](next.md)`;
       const { slot, harness } = await mount(target, text);
       await slot.findByRole("link", { name: "sibling" });
       for (let i = 0; i < urls.length; i += 1) {
@@ -356,7 +357,7 @@ describe("rendered destinations and source-owned image transport", () => {
   it.each(targets)(
     "rejects oversized URLs individually for $source.kind without disabling a sibling or image",
     async (target) => {
-      const oversized = "https://example.com/" + "a".repeat(4100);
+      const oversized = `https://example.com/${"a".repeat(4100)}`;
       const text = `[oversized](${oversized}) ![Oversized alt](${oversized}) [sibling](next.md) ![Good alt](picture.png)`;
       const { slot, harness } = await mount(target, text);
       const byRole = await slot.findByRole("link", { name: "sibling" });

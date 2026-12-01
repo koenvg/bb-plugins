@@ -44,7 +44,9 @@ export const useDraftSaves = function useDraftSaves(
   const schedule = useCallback(
     (key: string, body: string) => {
       clearTimeout(unsaved.current.get(key)?.timer);
-      const timer = setTimeout(() => void flush(key), DRAFT_SAVE_DELAY_MS);
+      const timer = setTimeout(() => {
+        flush(key);
+      }, DRAFT_SAVE_DELAY_MS);
       unsaved.current.set(key, { body, timer });
     },
     [flush],

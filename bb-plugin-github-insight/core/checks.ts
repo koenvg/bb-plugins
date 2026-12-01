@@ -169,11 +169,19 @@ export const latestCheckCandidates = function latestCheckCandidates(
     }
     newestByName.set(candidate.name, newestBySource);
   }
-  return [...newestByName.values()].map((newestBySource) =>
-    [...newestBySource.values()].reduce((current, candidate) =>
-      isNewer(candidate, current) ? candidate : current,
-    ),
-  );
+  const selected: CheckCandidate[] = [];
+  for (const newestBySource of newestByName.values()) {
+    let newest: CheckCandidate | undefined;
+    for (const candidate of newestBySource.values()) {
+      if (newest === undefined || isNewer(candidate, newest)) {
+        newest = candidate;
+      }
+    }
+    if (newest !== undefined) {
+      selected.push(newest);
+    }
+  }
+  return selected;
 };
 
 export const QUIET_STATUS_MS = 3 * 60_000;

@@ -1,10 +1,10 @@
 export const ASSET_ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const ASSET_URL = new RegExp(`https://github\\.com/user-attachments/assets/(${ASSET_ID})`, "g");
+const ASSET_URL = new RegExp(`https://github\\.com/user-attachments/assets/(${ASSET_ID})`, "gu");
 const BARE_ASSET_LINE = new RegExp(
   `^[ \\t]*https://github\\.com/user-attachments/assets/(${ASSET_ID})[ \\t]*$`,
-  "gm",
+  "gmu",
 );
-const MEDIA_TAG = /<(img|video)\b[^>]*?(?<![\w-])src="([^"]+)"/g;
+const MEDIA_TAG = /<(?<tag>img|video)\b[^>]*?(?<![\w-])src="(?<source>[^"]+)"/gu;
 const SIGNED_HOST = "https://private-user-images.githubusercontent.com/";
 const EXPIRY_MARGIN_MS = 60_000;
 
@@ -71,10 +71,10 @@ export const createMediaSigner = function createMediaSigner(now: () => number): 
     }
     for (const [assetId, signed] of media) {
       const kept = known.get(assetId);
-      if (kept !== undefined) {
-        media.set(assetId, kept);
-      } else {
+      if (kept === undefined) {
         known.set(assetId, signed);
+      } else {
+        media.set(assetId, kept);
       }
     }
     return withMedia(markdown, media);

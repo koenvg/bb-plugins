@@ -13,30 +13,33 @@ export interface AttachSpec {
 }
 
 const ascii = function ascii(text: string): number[] {
-  return [...text].map((character) => character.charCodeAt(0));
+  return [...Buffer.from(text, "ascii")];
 };
 
 const IMAGE_TYPES = [
   {
     extension: ".png",
     magic: [[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]],
-    named: /\.png$/i,
+    named: /\.png$/iu,
     type: "image/png",
   },
-  { extension: ".jpg", magic: [[0xff, 0xd8, 0xff]], named: /\.jpe?g$/i, type: "image/jpeg" },
+  { extension: ".jpg", magic: [[0xff, 0xd8, 0xff]], named: /\.jpe?g$/iu, type: "image/jpeg" },
   {
     extension: ".gif",
     magic: [ascii("GIF87a"), ascii("GIF89a")],
-    named: /\.gif$/i,
+    named: /\.gif$/iu,
     type: "image/gif",
   },
 ] as const;
 
 export type ImageContentType = (typeof IMAGE_TYPES)[number]["type"];
 
-const ATTACHMENT_URL = new RegExp(`^https://github\\.com/user-attachments/assets/${ASSET_ID}$`);
-const IMG_TAG = /<img\b[^>]*>/gi;
-const ATTRIBUTE = /(?<![\w-])(alt|src)="([^"]*)"/gi;
+const ATTACHMENT_URL = new RegExp(
+  `^https://github\\.com/user-attachments/assets/${ASSET_ID}$`,
+  "u",
+);
+const IMG_TAG = /<[iI][mM][gG]\b[^>]*>/gu;
+const ATTRIBUTE = /(?<![\w-])(?<name>[aA][lL][tT]|[sS][rR][cC])="(?<value>[^"]*)"/gu;
 
 const stem = function stem(name: string): string {
   const dot = name.lastIndexOf(".");
@@ -44,7 +47,7 @@ const stem = function stem(name: string): string {
 };
 
 const baseName = function baseName(path: string): string {
-  return path.split(/[\\/]/).at(-1) ?? path;
+  return path.split(/[\\/]/u).at(-1) ?? path;
 };
 
 export const parseAttachSpec = function parseAttachSpec(raw: string): AttachSpec {

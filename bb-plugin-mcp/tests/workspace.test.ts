@@ -73,23 +73,17 @@ it.each(modes)("submits the exact %s environment and all execution defaults", as
     state: "accepted",
     threadId: "thr_workspace",
   });
+  const expectedWorkspace =
+    workspace === "project-folder"
+      ? { path: null, type: "unmanaged" }
+      : { baseBranch: { kind: "default" }, type: "managed-worktree" };
   expect(spawn.mock.calls).toEqual([
     [
       {
         environment:
           workspace === undefined
             ? { type: "project-default" }
-            : workspace === "project-folder"
-              ? {
-                  hostId: "host_primary",
-                  type: "host",
-                  workspace: { path: null, type: "unmanaged" },
-                }
-              : {
-                  hostId: "host_primary",
-                  type: "host",
-                  workspace: { baseBranch: { kind: "default" }, type: "managed-worktree" },
-                },
+            : { hostId: "host_primary", type: "host", workspace: expectedWorkspace },
         model: "fixture-model",
         origin: "plugin",
         originPluginId: "test-plugin",
@@ -497,7 +491,7 @@ it.each(["defaults", "config"])(
       readConfig.mockImplementation(() => configReady.promise);
     }
     const controller = new AbortController();
-    const request = loopbackFetch(f.local + "/mcp", {
+    const request = loopbackFetch(`${f.local}/mcp`, {
       body: JSON.stringify({
         id: 1,
         jsonrpc: "2.0",
@@ -506,7 +500,7 @@ it.each(["defaults", "config"])(
       }),
       headers: {
         accept: "application/json, text/event-stream",
-        authorization: "Bearer " + token,
+        authorization: `Bearer ${token}`,
         "content-type": "application/json",
         host: "mcp.example.org",
       },
@@ -557,7 +551,7 @@ it.each(["project-folder", "worktree"] as const)(
     await Array.fromAsync(
       ["missing-source", "invalid-host", "non-Git", "unavailable-provider"],
       async (reason) => {
-        spawn.mockRejectedValueOnce(new Error(reason + " private"));
+        spawn.mockRejectedValueOnce(new Error(`${reason} private`));
         const changes = { operationKey: reason, workspace };
         const result = await call(token, changes);
         expect(result.structuredContent).toMatchObject({

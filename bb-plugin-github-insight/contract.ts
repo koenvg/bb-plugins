@@ -52,14 +52,14 @@ export type TimelinePageRequest = z.infer<typeof timelinePageRequestSchema>;
 const teamPrPageRequestSchema = z
   .object({
     after: z.string().nullable(),
-    repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
+    repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/u),
     since: z.string().datetime(),
   })
   .strict();
 export type TeamPrPageRequest = z.infer<typeof teamPrPageRequestSchema>;
 
 const addCommentRequestSchema = z
-  .object({ body: z.string().regex(/\S/), subjectId: z.string().min(1) })
+  .object({ body: z.string().regex(/\S/u), subjectId: z.string().min(1) })
   .strict();
 export type AddCommentRequest = z.infer<typeof addCommentRequestSchema>;
 
@@ -344,7 +344,7 @@ export type SendToAgentResult = z.infer<typeof sendToAgentResultSchema>;
 
 const replyRequestSchema = z
   .object({
-    body: z.string().regex(/\S/),
+    body: z.string().regex(/\S/u),
     resolve: z.boolean(),
     reviewThreadId: z.string().min(1),
     threadId: z.string().min(1),
@@ -403,7 +403,7 @@ export type TimelineResult = z.infer<typeof timelineResultSchema>;
 
 const addPrCommentRequestSchema = z
   .object({
-    body: z.string().regex(/\S/),
+    body: z.string().regex(/\S/u),
     prNodeId: z.string().min(1),
     threadId: z.string().min(1),
   })

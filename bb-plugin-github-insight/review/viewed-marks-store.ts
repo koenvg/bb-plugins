@@ -38,11 +38,7 @@ export const createViewedMarksStore = function createViewedMarksStore(kv: Plugin
           const marks = Object.fromEntries(
             Object.entries({ ...(await read(key)), ...set }).filter(([path]) => !removed.has(path)),
           );
-          if (Object.keys(marks).length === 0) {
-            await kv.delete(key);
-          } else {
-            await kv.set(key, { marks, v: 1 });
-          }
+          await (Object.keys(marks).length === 0 ? kv.delete(key) : kv.set(key, { marks, v: 1 }));
           return { kind: "ok" as const };
         });
       } catch (error) {

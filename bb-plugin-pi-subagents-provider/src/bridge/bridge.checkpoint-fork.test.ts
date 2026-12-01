@@ -1,10 +1,12 @@
 import { fail as missingValue } from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { FULL_PERMISSION_OPTIONS, startFakePiBridge } from "./test-support.js";
 import type { FakePiBridgeHarness } from "./test-support.js";
+
+const { join } = nodePath;
 
 let harness: FakePiBridgeHarness;
 let sessionDir: string;
@@ -14,7 +16,7 @@ beforeEach(async () => {
     initialize: true,
     prefix: "bb-pi-checkpoint-fork-",
   });
-  sessionDir = harness.sessionDir;
+  ({ sessionDir } = harness);
   mkdirSync(sessionDir, { recursive: true });
 }, 30_000);
 
@@ -61,7 +63,7 @@ it("branches the source session at the checkpoint and leaves the source untouche
     source.getSessionFile() ?? missingValue("Expected source.getSessionFile()"),
     sourceFile,
   );
-  const sourceBefore = readFileSync(sourceFile, "utf8");
+  const sourceBefore = readFileSync(sourceFile, "utf-8");
 
   const fork = await harness.request(1, "thread/fork", {
     cwd: harness.workspaceDir,
@@ -83,12 +85,12 @@ it("branches the source session at the checkpoint and leaves the source untouche
     .getBranch()
     .filter((entry) => entry.type === "message")
     .map((entry) => {
-      const message = (entry as { message: { role: string; content: unknown } }).message;
+      const { message } = entry as { message: { role: string; content: unknown } };
       return `${message.role}:${typeof message.content === "string" ? message.content : (message.content as { text: string }[]).map((c) => c.text).join("")}`;
     });
   expect(texts).toEqual(["user:first question", "assistant:first answer"]);
   expect(forked.getLeafId()).toBe(checkpointId);
-  expect(readFileSync(sourceFile, "utf8")).toBe(sourceBefore);
+  expect(readFileSync(sourceFile, "utf-8")).toBe(sourceBefore);
 }, 30_000);
 
 it("refuses a fork whose source session is missing", async () => {

@@ -88,6 +88,7 @@ afterEach(() => {
 
 const HOST_RATE_LIMIT_MESSAGE = "gh pr view failed: GraphQL: API rate limit already exceeded";
 
+// In the Unicode regexes, (?-i:…) keeps the original ASCII case folding and word boundaries.
 describe("getInsight", () => {
   it("reports no PR and makes no GitHub call for a thread without an environment", async () => {
     const harness = await setup({ threads: [{ environmentId: null, id: "thr_1" }] });
@@ -114,7 +115,7 @@ describe("getInsight", () => {
   it.each([false, true])(
     "reports no PR for missing Git remotes with a previous reading: %s",
     async (hasPreviousReading) => {
-      const pullRequests: Record<string, PullRequestResult> = { env_1: linkedPr(25337) };
+      const pullRequests: Record<string, PullRequestResult> = { env_1: linkedPr(25_337) };
       const harness = await setup({
         host: pages(),
         pullRequests,
@@ -157,7 +158,7 @@ describe("getInsight", () => {
   it("reads every contexts page and the failure details through the thread's host", async () => {
     const harness = await setup({
       host: pages(),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
@@ -168,11 +169,11 @@ describe("getInsight", () => {
     expect(harness.experimental_hostRpcCalls).toEqual([
       expect.objectContaining({
         hostId: "host-1",
-        input: { after: null, number: 25337, owner: "collibra", repo: "frontend" },
+        input: { after: null, number: 25_337, owner: "collibra", repo: "frontend" },
         method: "fetchOverviewPage",
       }),
       expect.objectContaining({
-        input: { after: "MTAw", number: 25337, owner: "collibra", repo: "frontend" },
+        input: { after: "MTAw", number: 25_337, owner: "collibra", repo: "frontend" },
       }),
       expect.objectContaining({
         hostId: "host-1",
@@ -182,7 +183,7 @@ describe("getInsight", () => {
     ]);
     expect(result).toMatchObject({
       error: null,
-      insight: { pr: { number: 25337, state: "open" } },
+      insight: { pr: { number: 25_337, state: "open" } },
       kind: "ok",
     });
   });
@@ -190,7 +191,7 @@ describe("getInsight", () => {
   it("reuses the last refresh instead of calling GitHub again", async () => {
     const harness = await setup({
       host: pages(),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
@@ -207,7 +208,7 @@ describe("getInsight", () => {
   ])("names the gh failure %j", async (failure, message) => {
     const harness = await setup({
       host: () => failed(failure),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
@@ -236,7 +237,7 @@ describe("getInsight", () => {
 describe("getInsight after a rate-limited PR lookup", () => {
   it("shows the last PR data with the rate limited error", async () => {
     vi.useFakeTimers({ now: new Date("2026-10-12T10:00:00Z"), toFake: ["Date"] });
-    const pullRequests: Record<string, PullRequestResult> = { env_1: linkedPr(25337) };
+    const pullRequests: Record<string, PullRequestResult> = { env_1: linkedPr(25_337) };
     const harness = await setup({
       host: (call) => (call.method === "readRateLimitReset" ? { resetAt: null } : pages()(call)),
       pullRequests,
@@ -258,7 +259,7 @@ describe("getInsight after a rate-limited PR lookup", () => {
       host: () => ({ resetAt: null }),
       pullRequests: {
         env_1: { message: HOST_RATE_LIMIT_MESSAGE, outcome: "unavailable" },
-        env_2: linkedPr(25337),
+        env_2: linkedPr(25_337),
       },
       threads: [
         { environmentId: "env_1", id: "thr_1" },
@@ -279,7 +280,7 @@ describe("refresh", () => {
     let first: unknown = pageOne;
     const harness = await setup({
       host: (call) => pages(first)(call),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
@@ -299,7 +300,7 @@ describe("refresh", () => {
     let host: (call: HostCall) => unknown = pages();
     const harness = await setup({
       host: (call) => host(call),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
@@ -310,7 +311,7 @@ describe("refresh", () => {
 
     expect(result).toMatchObject({
       error: "gh not logged in",
-      insight: { pr: { number: 25337 } },
+      insight: { pr: { number: 25_337 } },
       kind: "ok",
       refreshedAt: Date.parse("2026-09-24T10:00:00Z"),
     });
@@ -319,7 +320,7 @@ describe("refresh", () => {
   it("does not tell open tabs when a refresh finds the same data", async () => {
     const harness = await setup({
       host: pages(),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("refresh", { threadId: "thr_1" });
@@ -331,7 +332,7 @@ describe("refresh", () => {
 });
 
 describe("getPrInsight", () => {
-  const REF = { number: 25337, owner: "collibra", repo: "frontend" };
+  const REF = { number: 25_337, owner: "collibra", repo: "frontend" };
 
   it("reads a PR without a thread through the primary host", async () => {
     const harness = await setup({ host: pages(), primaryHostId: "host-7", threads: [] });
@@ -340,7 +341,7 @@ describe("getPrInsight", () => {
 
     expect(result).toMatchObject({
       error: null,
-      insight: { pr: { number: 25337, state: "open" } },
+      insight: { pr: { number: 25_337, state: "open" } },
       kind: "ok",
     });
     expect(overviewRefreshes(harness)).toEqual([
@@ -359,7 +360,7 @@ describe("getPrInsight", () => {
   it("serves the reading a thread already made", async () => {
     const harness = await setup({
       host: pages(),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     const fromThread = await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
@@ -373,7 +374,7 @@ describe("getPrInsight", () => {
   it("gives a thread the reading the PR request made", async () => {
     const harness = await setup({
       host: pages(),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     const fromRef = await harness.behavior.callRpc("getPrInsight", REF);
@@ -439,7 +440,7 @@ describe("getPrInsight", () => {
   it("makes no GitHub call while rate limited", async () => {
     const harness = await setup({
       host: () => failed({ kind: "rate_limited", resetAt: null }),
-      pullRequests: { env_1: linkedPr(25338) },
+      pullRequests: { env_1: linkedPr(25_338) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
@@ -467,7 +468,7 @@ describe("getPrInsight", () => {
   it("refreshes the summary of a thread on the same PR", async () => {
     const harness = await setup({
       host: pages(),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
@@ -483,11 +484,11 @@ describe("getPrInsight", () => {
   it("keeps the stored reading of a thread PR when the poller prunes", async () => {
     const harness = await setup({
       host: pages(),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("getPrInsight", REF);
-    await harness.behavior.callRpc("getPrInsight", { ...REF, number: 25338 });
+    await harness.behavior.callRpc("getPrInsight", { ...REF, number: 25_338 });
 
     const run = harness.behavior.runService("pr-poller");
     try {
@@ -518,7 +519,7 @@ describe("insight snapshot", () => {
   const storedReading = async function storedReading(first: unknown = pageOne) {
     const harness = await setup({
       host: pages(first),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
@@ -530,7 +531,7 @@ describe("insight snapshot", () => {
 
     expect(await storedReading()).toMatchObject({
       reading: {
-        insight: { pr: { number: 25337 } },
+        insight: { pr: { number: 25_337 } },
         pullRequestId: "PR_kwDOHI7l-88AAAABEiddXg",
       },
       refreshedAt: Date.parse("2026-09-24T10:00:00Z"),
@@ -541,7 +542,7 @@ describe("insight snapshot", () => {
   it("does not store again when a refresh finds the same data", async () => {
     const harness = await setup({
       host: pages(),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
@@ -556,7 +557,7 @@ describe("insight snapshot", () => {
   it("does not store a failed first read", async () => {
     const harness = await setup({
       host: () => failed({ kind: "gh_logged_out" }),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
@@ -570,7 +571,7 @@ describe("insight snapshot", () => {
     const harness = await setup({
       host: () => Promise.withResolvers<never>().promise,
       kv: { [KEY]: stored },
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
@@ -589,7 +590,7 @@ describe("insight snapshot", () => {
     const harness = await setup({
       host: pages(),
       kv: { [KEY]: stored },
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
@@ -612,7 +613,7 @@ describe("insight snapshot", () => {
     const harness = await setup({
       host: pages(),
       kv: { [KEY]: stored },
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
@@ -629,13 +630,13 @@ describe("insight snapshot", () => {
     const harness = await setup({
       host: pages(),
       kv: { [KEY]: { v: 0 } },
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     const result = await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
 
-    expect(result).toMatchObject({ insight: { pr: { number: 25337 } }, kind: "ok" });
+    expect(result).toMatchObject({ insight: { pr: { number: 25_337 } }, kind: "ok" });
     expect(overviewRefreshes(harness)).toHaveLength(1);
   });
 
@@ -657,7 +658,7 @@ describe("insight snapshot", () => {
     const harness = await setup({
       host: pages(),
       kv: { [KEY]: stored, "insight:o/r#1": stored },
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
@@ -709,7 +710,7 @@ describe("pr-poller", () => {
   it("refreshes an open PR every 60 seconds", async () => {
     const harness = await setup({
       host: pages(),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
@@ -730,7 +731,7 @@ describe("pr-poller", () => {
     async (method) => {
       let state: "OPEN" | "MERGED" = "OPEN";
       let unavailable = true;
-      const pullRequests = { env_1: linkedPr(25337), env_2: linkedPr(25338) };
+      const pullRequests = { env_1: linkedPr(25_337), env_2: linkedPr(25_338) };
       const harness = await setup({
         host: (call) => {
           if (call.method !== "fetchOverviewPage") {
@@ -765,10 +766,10 @@ describe("pr-poller", () => {
         (update) => update.threadId === "thr_2",
       );
       expect(unresolvedReading).toMatchObject({
-        reading: { insight: { pr: { number: 25338, state: "open" } } },
+        reading: { insight: { pr: { number: 25_338, state: "open" } } },
       });
       expect(unresolvedSummary).toMatchObject({
-        set: { prSummary: { error: null, pr: { number: 25338, state: "open" } } },
+        set: { prSummary: { error: null, pr: { number: 25_338, state: "open" } } },
       });
       await harness.kv.set("insight:orphan/repo#1", unresolvedReading);
       const read = (environmentId: string) => {
@@ -808,7 +809,7 @@ describe("pr-poller", () => {
               prSummary: expect.objectContaining({
                 error: null,
                 pr: {
-                  number: 25337,
+                  number: 25_337,
                   state: "merged",
                   url: "https://github.com/collibra/frontend/pull/25337",
                 },
@@ -836,11 +837,11 @@ describe("pr-poller", () => {
         unavailable = false;
         await advance(60_000);
         expect(metadataUpdates(harness).at(-1)).toMatchObject({
-          set: { prSummary: { error: null, pr: { number: 25338, state: "merged" } } },
+          set: { prSummary: { error: null, pr: { number: 25_338, state: "merged" } } },
           threadId: "thr_2",
         });
         expect(await harness.kv.get("insight:collibra/frontend#25338")).toMatchObject({
-          reading: { insight: { pr: { number: 25338, state: "merged" } } },
+          reading: { insight: { pr: { number: 25_338, state: "merged" } } },
         });
         expect(await harness.kv.list("insight:")).toEqual([
           "insight:collibra/frontend#25337",
@@ -856,7 +857,7 @@ describe("pr-poller", () => {
   it("refreshes the PR of a hidden thread", async () => {
     const harness = await setup({
       host: pages(),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1", visibility: "hidden" }],
     });
 
@@ -870,7 +871,7 @@ describe("pr-poller", () => {
   it("tells open tabs of every thread on the PR that the data changed", async () => {
     const harness = await setup({
       host: pages(),
-      pullRequests: { env_1: linkedPr(25337), env_2: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337), env_2: linkedPr(25_337) },
       threads: [
         { environmentId: "env_1", id: "thr_1" },
         { environmentId: "env_2", id: "thr_2" },
@@ -891,7 +892,7 @@ describe("pr-poller", () => {
   it("refreshes a PR once when several threads share it", async () => {
     const harness = await setup({
       host: pages(),
-      pullRequests: { env_1: linkedPr(25337), env_2: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337), env_2: linkedPr(25_337) },
       threads: [
         { environmentId: "env_1", id: "thr_1" },
         { environmentId: "env_1", id: "thr_2" },
@@ -948,7 +949,7 @@ describe("pr-poller", () => {
   it("stops when aborted while a GitHub call never answers", async () => {
     const harness = await setup({
       host: () => Promise.withResolvers<never>().promise,
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
@@ -966,7 +967,7 @@ describe("pr-poller", () => {
   it("stops refreshing a merged PR after one last refresh that records it", async () => {
     const harness = await setup({
       host: pages(withPrState("MERGED")),
-      pullRequests: { env_1: linkedPr(25337, "merged") },
+      pullRequests: { env_1: linkedPr(25_337, "merged") },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
@@ -983,7 +984,7 @@ describe("pr-poller", () => {
   });
 
   it("refreshes a closed PR again when bb reports it open again 15 minutes later", async () => {
-    const pullRequests = { env_1: linkedPr(25337, "closed") };
+    const pullRequests = { env_1: linkedPr(25_337, "closed") };
     const harness = await setup({
       host: pages(withPrState("CLOSED")),
       pullRequests,
@@ -992,7 +993,7 @@ describe("pr-poller", () => {
     const run = harness.behavior.runService("pr-poller");
     await settle();
 
-    pullRequests.env_1 = linkedPr(25337, "open");
+    pullRequests.env_1 = linkedPr(25_337, "open");
     await advance(14 * 60_000);
     expect(overviewRefreshes(harness)).toHaveLength(1);
 
@@ -1010,7 +1011,10 @@ describe("pr-poller", () => {
     const harness = await setup({
       host: (call) => (call.method === "readRateLimitReset" ? { resetAt } : pages()(call)),
       pullRequests: new Proxy(pullRequests, {
-        get: (target, key: string) => (lookups.push(key), target[key]),
+        get: (target, key: string) => {
+          lookups.push(key);
+          return target[key];
+        },
       }),
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
@@ -1019,7 +1023,7 @@ describe("pr-poller", () => {
     await settle();
     expect(lookups).toEqual(["env_1"]);
 
-    pullRequests.env_1 = linkedPr(25337);
+    pullRequests.env_1 = linkedPr(25_337);
     await advance(12 * 60_000 - 1);
     expect(lookups).toEqual(["env_1"]);
     expect(overviewRefreshes(harness)).toHaveLength(0);
@@ -1033,7 +1037,7 @@ describe("pr-poller", () => {
   it("keeps the global pause for a mixed unavailable, rate-limited and healthy inventory", async () => {
     const pullRequests: Record<string, PullRequestResult> = {
       env_2: { message: HOST_RATE_LIMIT_MESSAGE, outcome: "unavailable" },
-      env_3: linkedPr(25337),
+      env_3: linkedPr(25_337),
     };
     const resetAt = Date.now() + 12 * 60_000;
     let state: "OPEN" | "MERGED" = "OPEN";
@@ -1049,7 +1053,7 @@ describe("pr-poller", () => {
     });
     expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_3" })).toMatchObject({
       error: null,
-      insight: { pr: { number: 25337, state: "open" } },
+      insight: { pr: { number: 25_337, state: "open" } },
       kind: "ok",
     });
     harness.sdk.stub("environments.get", ({ environmentId }: { environmentId: string }) =>
@@ -1067,7 +1071,7 @@ describe("pr-poller", () => {
       await settle();
       expect(await harness.behavior.callRpc("getInsight", { threadId: "thr_3" })).toMatchObject({
         error: "rate limited",
-        insight: { pr: { number: 25337, state: "open" } },
+        insight: { pr: { number: 25_337, state: "open" } },
         kind: "ok",
       });
       await advance(resetAt - Date.now() - 1);
@@ -1082,7 +1086,7 @@ describe("pr-poller", () => {
           prSummary: expect.objectContaining({
             error: null,
             pr: {
-              number: 25337,
+              number: 25_337,
               state: "merged",
               url: "https://github.com/collibra/frontend/pull/25337",
             },
@@ -1091,7 +1095,7 @@ describe("pr-poller", () => {
         threadId: "thr_3",
       });
       expect(await harness.kv.get("insight:collibra/frontend#25337")).toMatchObject({
-        reading: { insight: { pr: { number: 25337, state: "merged" } } },
+        reading: { insight: { pr: { number: 25_337, state: "merged" } } },
       });
     } finally {
       run.controller.abort();
@@ -1103,7 +1107,7 @@ describe("pr-poller", () => {
     let host: (call: HostCall) => unknown = rateLimitedWithReset;
     const harness = await setup({
       host: (call) => host(call),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
@@ -1122,7 +1126,7 @@ describe("pr-poller", () => {
     let host: (call: HostCall) => unknown = rateLimitedWithoutReset;
     const harness = await setup({
       host: (call) => host(call),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
@@ -1162,7 +1166,7 @@ describe("pr-poller", () => {
     let host: (call: HostCall) => unknown = rateLimitedWithoutReset;
     const harness = await setup({
       host: (call) => host(call),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     const run = harness.behavior.runService("pr-poller");
@@ -1213,7 +1217,7 @@ describe("pr-poller", () => {
           return pendingPromise3;
         })();
       },
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [
         { environmentId: "env_1", id: "thr_1" },
         { environmentId: "env_1", id: "thr_2" },
@@ -1285,7 +1289,7 @@ describe("refresh on idle", () => {
   it("refreshes the PR and writes the summary when its thread goes idle", async () => {
     const harness = await setup({
       host: pages(),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
@@ -1318,7 +1322,7 @@ describe("refresh on idle", () => {
           return pendingPromise4;
         })();
       },
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     const run = harness.behavior.runService("pr-poller");
@@ -1341,8 +1345,8 @@ describe("refresh on idle", () => {
     });
 
     await goIdle(harness, "thr_1");
-    pullRequests.env_1 = linkedPr(25337);
-    await advance(9_999);
+    pullRequests.env_1 = linkedPr(25_337);
+    await advance(9999);
     expect(overviewRefreshes(harness)).toHaveLength(0);
 
     await advance(1);
@@ -1360,7 +1364,7 @@ describe("refresh on idle", () => {
       kind: "no_pr",
     });
 
-    pullRequests.env_1 = linkedPr(25337);
+    pullRequests.env_1 = linkedPr(25_337);
     await goIdle(harness, "thr_1");
 
     expect(overviewRefreshes(harness)).toHaveLength(1);
@@ -1382,7 +1386,7 @@ describe("refresh on idle", () => {
   it("makes no GitHub request while the service waits on a rate limit", async () => {
     const harness = await setup({
       host: () => failed({ kind: "rate_limited", resetAt: null }),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     const run = harness.behavior.runService("pr-poller");
@@ -1398,7 +1402,7 @@ describe("refresh on idle", () => {
   it("makes no GitHub request for a PR that is merged on GitHub and on bb", async () => {
     const harness = await setup({
       host: pages(withPrState("MERGED")),
-      pullRequests: { env_1: linkedPr(25337, "merged") },
+      pullRequests: { env_1: linkedPr(25_337, "merged") },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     const run = harness.behavior.runService("pr-poller");
@@ -1450,7 +1454,7 @@ describe("prSummary metadata", () => {
     vi.useFakeTimers({ now: new Date("2026-09-24T10:00:00Z"), toFake: ["Date"] });
     const harness = await setup({
       host: pages(),
-      pullRequests: { env_1: linkedPr(25337), env_2: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337), env_2: linkedPr(25_337) },
       threads: [
         { environmentId: "env_1", id: "thr_1" },
         { environmentId: "env_2", id: "thr_2" },
@@ -1466,7 +1470,7 @@ describe("prSummary metadata", () => {
           prSummary: expect.objectContaining({
             error: null,
             pr: {
-              number: 25337,
+              number: 25_337,
               state: "open",
               url: "https://github.com/collibra/frontend/pull/25337",
             },
@@ -1483,7 +1487,7 @@ describe("prSummary metadata", () => {
   it("does not write when a refresh finds the same summary", async () => {
     const harness = await setup({
       host: pages(),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("refresh", { threadId: "thr_1" });
@@ -1500,7 +1504,7 @@ describe("prSummary metadata", () => {
     });
     const harness = await setup({
       host: pages(),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     const run = harness.behavior.runService("pr-poller");
@@ -1524,7 +1528,7 @@ describe("prSummary metadata", () => {
     let host: (call: HostCall) => unknown = pages();
     const harness = await setup({
       host: (call) => host(call),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("refresh", { threadId: "thr_1" });
@@ -1541,7 +1545,7 @@ describe("prSummary metadata", () => {
     let host: (call: HostCall) => unknown = pages();
     const harness = await setup({
       host: (call) => host(call),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     await harness.behavior.callRpc("refresh", { threadId: "thr_1" });
@@ -1580,7 +1584,7 @@ describe("prSummary metadata", () => {
       now: new Date("2026-09-24T10:00:00Z"),
       toFake: ["setTimeout", "clearTimeout", "Date"],
     });
-    const pullRequests: Record<string, PullRequestResult> = { env_1: linkedPr(25337) };
+    const pullRequests: Record<string, PullRequestResult> = { env_1: linkedPr(25_337) };
     const harness = await setup({
       host: pages(),
       pullRequests,
@@ -1612,7 +1616,7 @@ describe("prSummary metadata", () => {
   });
 
   it("keeps the summary when bb cannot read the PR", async () => {
-    const pullRequests: Record<string, PullRequestResult> = { env_1: linkedPr(25337) };
+    const pullRequests: Record<string, PullRequestResult> = { env_1: linkedPr(25_337) };
     const harness = await setup({
       host: pages(),
       pullRequests,
@@ -1629,7 +1633,7 @@ describe("prSummary metadata", () => {
   it("still returns the insight when the metadata write fails", async () => {
     const harness = await setup({
       host: pages(),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
     harness.sdk.stub("threads.updatePluginMetadata", () =>
@@ -1683,7 +1687,7 @@ const reviewWithHead = function reviewWithHead() {
           call.method === "fetchPrHead"
             ? ok(prHeadResponse({ oid: head.oid }))
             : recordedReviewHost(call),
-        pullRequests: { env_1: linkedPr(25259) },
+        pullRequests: { env_1: linkedPr(25_259) },
         threads: [{ environmentId: "env_1", id: "thr_1" }],
       }),
   };
@@ -1705,13 +1709,13 @@ describe("getReview", () => {
   it("reads the PR files and review threads through the thread's host", async () => {
     const harness = await setup({
       host: recordedReviewHost,
-      pullRequests: { env_1: linkedPr(25259) },
+      pullRequests: { env_1: linkedPr(25_259) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
     await harness.behavior.callRpc("getReview", { threadId: "thr_1" });
 
-    const pr = { number: 25259, owner: "collibra", repo: "frontend" };
+    const pr = { number: 25_259, owner: "collibra", repo: "frontend" };
     expect(harness.experimental_hostRpcCalls).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -1732,7 +1736,7 @@ describe("getReview", () => {
   it("returns the files and places the threads on their lines", async () => {
     const harness = await setup({
       host: recordedReviewHost,
-      pullRequests: { env_1: linkedPr(25259) },
+      pullRequests: { env_1: linkedPr(25_259) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
@@ -1764,7 +1768,7 @@ describe("getReview", () => {
         call.method === "fetchReviewThreads"
           ? ok(reviewThreadsWithAttachment())
           : recordedReviewHost(call),
-      pullRequests: { env_1: linkedPr(25259) },
+      pullRequests: { env_1: linkedPr(25_259) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
@@ -1794,7 +1798,7 @@ describe("getReview", () => {
           v: 1,
         },
       },
-      pullRequests: { env_1: linkedPr(25259) },
+      pullRequests: { env_1: linkedPr(25_259) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
@@ -1822,7 +1826,7 @@ describe("getReview", () => {
   it("returns no drafts when the PR has none", async () => {
     const harness = await setup({
       host: recordedReviewHost,
-      pullRequests: { env_1: linkedPr(25259) },
+      pullRequests: { env_1: linkedPr(25_259) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 
@@ -1839,7 +1843,7 @@ describe("getReview", () => {
       const harness = await setup({
         host: (call) =>
           call.method === failing ? failed({ kind: "gh_logged_out" }) : recordedReviewHost(call),
-        pullRequests: { env_1: linkedPr(25259) },
+        pullRequests: { env_1: linkedPr(25_259) },
         threads: [{ environmentId: "env_1", id: "thr_1" }],
       });
 
@@ -1934,7 +1938,7 @@ describe("getReview", () => {
 
 const threadsSeenBy = function threadsSeenBy(viewer: string) {
   const { data } = reviewThreads;
-  const pullRequest = data.repository.pullRequest;
+  const { pullRequest } = data.repository;
   return {
     data: {
       repository: {
@@ -1972,7 +1976,7 @@ const reviewedBy = function reviewedBy(viewer: string, kv: Record<string, unknow
     host: (call: HostCall) =>
       call.method === "fetchReviewThreads" ? ok(threadsSeenBy(viewer)) : recordedReviewHost(call),
     kv,
-    pullRequests: { env_1: linkedPr(25259) },
+    pullRequests: { env_1: linkedPr(25_259) },
     threads: [{ environmentId: "env_1", id: "thr_1" }],
   });
 };
@@ -1987,7 +1991,7 @@ describe("new comments", () => {
       [MARK_KEY]: {
         headOid: "abc",
         markedAt: Date.parse(at),
-        number: 25259,
+        number: 25_259,
         owner: "collibra",
         repo: "frontend",
         v: 1,
@@ -2039,7 +2043,7 @@ const twoThreadsOnOnePr = function twoThreadsOnOnePr(kv: Record<string, unknown>
   return setup({
     host: recordedReviewHost,
     kv,
-    pullRequests: { env_1: linkedPr(25259), env_2: linkedPr(25259) },
+    pullRequests: { env_1: linkedPr(25_259), env_2: linkedPr(25_259) },
     threads: [
       { environmentId: "env_1", id: "thr_1" },
       { environmentId: "env_2", id: "thr_2" },
@@ -2150,7 +2154,7 @@ const writeHost = function writeHost(results: { reply?: unknown; resolve?: unkno
 const setupForReply = function setupForReply(host = writeHost()) {
   return setup({
     host,
-    pullRequests: { env_1: linkedPr(25259) },
+    pullRequests: { env_1: linkedPr(25_259) },
     threads: [{ environmentId: "env_1", id: "thr_1" }],
   });
 };
@@ -2419,7 +2423,7 @@ describe("getDrafts", () => {
     return setup({
       host: recordedReviewHost,
       kv: KV,
-      pullRequests: { env_1: linkedPr(25259) },
+      pullRequests: { env_1: linkedPr(25_259) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
   };
@@ -2490,7 +2494,7 @@ describe("draft media", () => {
       host: (call) =>
         call.method === "renderMarkdown" ? renderMarkdown() : recordedReviewHost(call),
       kv,
-      pullRequests: { env_1: linkedPr(25259) },
+      pullRequests: { env_1: linkedPr(25_259) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
   };
@@ -2589,7 +2593,7 @@ const draftsOf = async function draftsOf(harness: Awaited<ReturnType<typeof setu
 const setupForTabDrafts = function setupForTabDrafts(host = reviewHost()) {
   return setup({
     host,
-    pullRequests: { env_1: linkedPr(25259) },
+    pullRequests: { env_1: linkedPr(25_259) },
     threads: [{ environmentId: "env_1", id: "thr_1" }],
   });
 };
@@ -2708,7 +2712,7 @@ describe("comment and summary drafts from the tab", () => {
     return setup({
       host: recordedReviewHost,
       kv: KV,
-      pullRequests: { env_1: linkedPr(25259) },
+      pullRequests: { env_1: linkedPr(25_259) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
   };
@@ -2834,7 +2838,7 @@ const setupWithPr = function setupWithPr(
   return setup({
     host,
     kv,
-    pullRequests: { env_1: linkedPr(25259) },
+    pullRequests: { env_1: linkedPr(25_259) },
     threads: [{ environmentId: "env_1", id: "thr_1" }],
   });
 };
@@ -2993,7 +2997,7 @@ describe("createCommentDraft", () => {
       threadId: "thr_1",
     })) as CreateCommentDraftResult;
 
-    expect(result).toEqual({ draftId: expect.stringMatching(/^[a-z0-9]{8}$/), kind: "created" });
+    expect(result).toEqual({ draftId: expect.stringMatching(/^[a-z0-9]{8}$/u), kind: "created" });
     if (result.kind !== "created") {
       throw new Error("expected a created draft");
     }
@@ -3112,7 +3116,7 @@ describe("submitReview", () => {
     return setup({
       host,
       kv,
-      pullRequests: { env_1: linkedPr(25259) },
+      pullRequests: { env_1: linkedPr(25_259) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
   };
@@ -3208,7 +3212,7 @@ describe("submitReview", () => {
       harness.experimental_hostRpcCalls
         .filter(({ method }) => method === "fetchReviewQueue")
         .map(({ input }) => input),
-    ).toEqual([{ tracked: [{ number: 25259, owner: "collibra", repo: "frontend" }] }]);
+    ).toEqual([{ tracked: [{ number: 25_259, owner: "collibra", repo: "frontend" }] }]);
   });
 
   it("keeps all drafts and names the GitHub error when the submit fails", async () => {
@@ -3734,7 +3738,7 @@ describe("startReview", () => {
       throw new Error(update.message);
     }
     const row = requireFixtureValue(
-      update.needsReview.flatMap((group) => group.prs).find((pr) => pr.number === 15),
+      update.needsReview.flatMap((group) => group.prs).find((queuePr) => queuePr.number === 15),
     );
     expect(row.thread?.id).toBe("thr_review");
   });
@@ -3916,7 +3920,7 @@ describe("runPrAction", () => {
   const setupWithPr = function setupWithPr(host = mergeHost()) {
     return setup({
       host,
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
   };
@@ -4059,7 +4063,7 @@ describe("runPrAction", () => {
 
     const help = await harness.behavior.runCli(["--help"]);
 
-    expect(help.stdout).not.toMatch(/merge|enqueue|update|rebase/i);
+    expect(help.stdout).not.toMatch(/merge|enqueue|update|reba(?-i:[sS])e/iu);
     expect(merges(harness)).toEqual([]);
     expect(enqueues(harness)).toEqual([]);
   });
@@ -4114,7 +4118,7 @@ const setupRead = async function setupRead(
   const harness = await setup({
     environments: { env_1: { path: options.path === undefined ? "/work/tree" : options.path } },
     host: options.host ?? counting(),
-    pullRequests: { env_1: linkedPr(25337) },
+    pullRequests: { env_1: linkedPr(25_337) },
     threads: [{ environmentId, id: "thr_1" }],
   });
   await harness.behavior.callRpc("getInsight", { threadId: "thr_1" });
@@ -4183,7 +4187,7 @@ describe("localCommitsAhead", () => {
     const harness = await setup({
       environments: { env_1: { path: "/work/tree" } },
       host: counting(),
-      pullRequests: { env_1: linkedPr(25337) },
+      pullRequests: { env_1: linkedPr(25_337) },
       threads: [{ environmentId: "env_1", id: "thr_1" }],
     });
 

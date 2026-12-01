@@ -1,6 +1,5 @@
 import type { PluginBbSdk } from "@get-bb/plugin-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fileURLToPath } from "node:url";
 import {
   createFakePluginHost,
   experimental_scanPublicSdkOnly,
@@ -190,21 +189,21 @@ describe("public plugin boundary", () => {
   });
 
   it("uses only public SDK imports and declared external test dependencies", () => {
-    const scan = experimental_scanPublicSdkOnly(fileURLToPath(new URL(".", import.meta.url)), {
+    const scan = experimental_scanPublicSdkOnly(import.meta.dirname, {
       allow: [
-        /^vitest$/,
-        /^react(?:-dom)?(?:\/.*)?$/,
-        /^@testing-library\/react$/,
-        /^@tanstack\/charts$/,
-        /^@tanstack\/charts\/cursor$/,
-        /^@tanstack\/charts\/mark\/decorative$/,
-        /^@tanstack\/charts\/renderer$/,
-        /^@tanstack\/charts\/scales\/linear$/,
-        /^@tanstack\/charts\/svg\/renderer$/,
-        /^@tanstack\/charts\/tooltip$/,
-        /^@tanstack\/charts\/tooltip\/portal$/,
-        /^@playwright\/test$/,
-        /^vitest\/config$/,
+        /^vitest$/u,
+        /^react(?:-dom)?(?:\/.*)?$/u,
+        /^@testing-library\/react$/u,
+        /^@tanstack\/charts$/u,
+        /^@tanstack\/charts\/cursor$/u,
+        /^@tanstack\/charts\/mark\/decorative$/u,
+        /^@tanstack\/charts\/renderer$/u,
+        /^@tanstack\/charts\/scales\/linear$/u,
+        /^@tanstack\/charts\/svg\/renderer$/u,
+        /^@tanstack\/charts\/tooltip$/u,
+        /^@tanstack\/charts\/tooltip\/portal$/u,
+        /^@playwright\/test$/u,
+        /^vitest\/config$/u,
       ],
     });
     expect(scan.violations).toEqual([]);

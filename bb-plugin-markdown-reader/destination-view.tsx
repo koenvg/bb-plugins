@@ -41,16 +41,16 @@ export const DestinationProvider = function DestinationProvider({
     ).then(
       (result) => {
         if (!current) {
-          return undefined;
+          return;
         }
-        const identity = result.identity;
+        const { identity } = result;
         if (
           !identity ||
           identity.hostId !== snapshot.hostId ||
           identity.rootPath !== snapshot.rootPath ||
           identity.documentPath !== snapshot.documentPath
         ) {
-          return undefined;
+          return;
         }
         return setState({
           results: new Map(
@@ -79,20 +79,22 @@ export const DestinationProvider = function DestinationProvider({
     resolve(request) {
       const result = state.results.get(destinationKey(request));
       if (!result) {
-        return undefined;
+        return;
       }
       if (result.kind === "rejected") {
         return result;
       }
       if (request.image) {
         if (result.kind !== "image") {
-          return undefined;
+          return;
         }
         if (
           !result.remote &&
-          !/^\/api\/v1\/plugins\/markdown-reader\/http\/image\?asset=[a-z\d_-]+$/i.test(result.url)
+          !/^\/api\/v1\/plugins\/markdown-reader\/http\/image\?asset=[a-z\d_-]+$/u.test(
+            result.url.replace(/[A-Z]/gu, (letter) => letter.toLowerCase()),
+          )
         ) {
-          return undefined;
+          return;
         }
         return { kind: "image", source: result.remote ? "remote" : "source", url: result.url };
       }
@@ -110,7 +112,7 @@ export const DestinationProvider = function DestinationProvider({
           ),
         };
       }
-      return undefined;
+      return;
     },
   };
   return children(policy);

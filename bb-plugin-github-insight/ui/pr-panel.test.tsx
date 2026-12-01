@@ -27,7 +27,9 @@ vi.mock("@get-bb/plugin-sdk/app", async (importOriginal) => ({
             content.replaceAll(' id="', ' id="user-content-'),
             "text/html",
           );
-          node.replaceChildren(...Array.from(parsed.body.childNodes));
+          const children: ChildNode[] = [];
+          parsed.body.childNodes.forEach((child) => children.push(child));
+          node.replaceChildren(...children);
         }
       },
       [content],
@@ -281,7 +283,7 @@ describe("PR panel", () => {
 
     const panel = slot.getByRole("tabpanel");
     expect(await within(panel).findByText("gh not logged in")).toBeTruthy();
-    expect(within(panel).getByRole("button", { name: /Retry/ })).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: /Retry/u })).toBeTruthy();
   });
 });
 
@@ -423,8 +425,9 @@ describe("PR panel Overview conversation", () => {
     await vi.waitFor(() => expect(files.textContent).toContain("18"));
     expect(files.querySelector("[title='Unresolved review threads']")).toBeTruthy();
     expect(
-      document.getElementById(requireFixtureValue(files.getAttribute("aria-describedby")))
-        ?.textContent,
+      document.querySelector(
+        `#${CSS.escape(requireFixtureValue(files.getAttribute("aria-describedby")))}`,
+      )?.textContent,
     ).toBe("18 changed files, unresolved review threads");
   });
 
@@ -548,8 +551,9 @@ const renderWithReview = function renderWithReview(threads: ReviewThread[]) {
 };
 
 const jumped = function jumped(slot: Slot) {
-  return Array.from(slot.container.querySelectorAll("[data-jumped]")).map((element) =>
-    element.getAttribute("data-review-thread-id"),
+  return Array.from(
+    slot.container.querySelectorAll<HTMLElement>("[data-jumped]"),
+    (element) => element.dataset.reviewThreadId,
   );
 };
 

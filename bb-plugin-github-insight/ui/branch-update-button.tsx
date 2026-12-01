@@ -76,7 +76,9 @@ export const BranchUpdateButton = ({ threadId, pr, onUpdated }: BranchUpdateButt
           type="button"
           className={cn(SECONDARY_BUTTON, "rounded-r-none")}
           disabled={busy}
-          onClick={() => void update("update-merge")}
+          onClick={() => {
+            update("update-merge");
+          }}
         >
           <Icon
             name={ownRunning ? "Spinner" : "GitBranch"}
@@ -90,7 +92,9 @@ export const BranchUpdateButton = ({ threadId, pr, onUpdated }: BranchUpdateButt
           aria-expanded={menuOpen}
           className={cn(SECONDARY_BUTTON, "-ml-px rounded-l-none px-1.5")}
           disabled={busy}
-          onClick={() => void toggleMenu()}
+          onClick={() => {
+            toggleMenu();
+          }}
         >
           <Icon name={menuOpen ? "ChevronUp" : "ChevronDown"} className="size-3.5" />
         </button>
@@ -121,7 +125,9 @@ export const BranchUpdateButton = ({ threadId, pr, onUpdated }: BranchUpdateButt
             }
             open={confirmOpen}
             onOpenChange={setConfirmOpen}
-            confirm={() => void update("update-rebase")}
+            confirm={() => {
+              update("update-rebase");
+            }}
           />
           {blocker !== null && <p className="text-xs text-muted-foreground">{blocker}</p>}
         </div>

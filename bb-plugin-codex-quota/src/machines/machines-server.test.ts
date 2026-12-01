@@ -192,7 +192,7 @@ describe("all-machine public reports", () => {
     expect(f.observe).toHaveBeenCalledTimes(2);
     const persisted = await Promise.all((await f.storage.list()).map((key) => f.storage.get(key)));
     expect(JSON.stringify(persisted)).not.toMatch(
-      /remainingPercent|access_token|transcript|account-shared/,
+      /remainingPercent|access_token|transcript|account-shared/u,
     );
     restarted.dispose();
   });
@@ -437,7 +437,7 @@ describe("saved machine observations", () => {
     expect(combineReports(await service.lastKnown(query), query)?.summary.totalTokens).toBe(600);
     finishTwo();
     await two;
-    const set = f.storage.set;
+    const { set } = f.storage;
     f.storage.set = async (key, value) => {
       if (key.startsWith("machine-summary-v1/host_one/")) {
         throw new Error("write failure");
@@ -511,7 +511,7 @@ describe("saved machine observations", () => {
       const service = f.create();
       await service.reports({ prepare: false, query, refresh: false });
       let finish!: () => void;
-      const get = f.deps.get;
+      const { get } = f.deps;
       f.deps.get = async (id) => {
         if (id === "host_one") {
           await new Promise<void>((done) => {
@@ -523,7 +523,7 @@ describe("saved machine observations", () => {
       const pending = service.lastKnown(query);
       await vi.waitFor(() => expect(typeof finish).toBe("function"));
       if (failure) {
-        const set = f.storage.set;
+        const { set } = f.storage;
         f.storage.set = async (key, value) => {
           if (key.startsWith("machine-summary-v1/host_one/")) {
             throw new Error("write failure");
@@ -553,7 +553,7 @@ describe("saved machine observations", () => {
     const f = fixture();
     const service = f.create();
     await service.reports({ prepare: false, query, refresh: false });
-    const get = f.storage.get;
+    const { get } = f.storage;
     let hold = false;
     let entered!: () => void;
     let release!: () => void;
@@ -598,7 +598,7 @@ describe("saved machine observations", () => {
     const comparison = { ...query, comparison: true, includeUncertain: false };
     f.report.mockImplementation(async (_id, q) => {
       const value = recordedFixture(q, now);
-      value.compactFrom = q.startDate + "T00:00:00.000Z";
+      value.compactFrom = `${q.startDate}T00:00:00.000Z`;
       if (value.comparison) {
         value.comparison.prior = { reason: "range-unavailable", state: "unavailable" };
         value.comparison.reasons = comparisonReasons(value, value.comparison.prior);
@@ -673,7 +673,7 @@ describe("saved machine observations", () => {
       const held = new Promise<void>((done) => {
         finish = done;
       });
-      const get = f.deps.get;
+      const { get } = f.deps;
       f.deps.get = async (id) => {
         if (id === "host_two") {
           entered();
@@ -691,7 +691,7 @@ describe("saved machine observations", () => {
         await waiting;
         await vi.waitFor(() => expect(firstHostChecks).toBe(mode === "saved" ? 1 : 3));
         await new Promise<void>((done) => setTimeout(done, 0));
-        const set = f.storage.set;
+        const { set } = f.storage;
         if (failure) {
           f.storage.set = async (key, value) => {
             if (key === "machine-summary-v1/host_one/index") {
@@ -700,11 +700,10 @@ describe("saved machine observations", () => {
             return set(key, value);
           };
         }
-        if (failure) {
-          await expect(service.invalidate("host_one")).rejects.toThrow("invalidation unavailable");
-        } else {
-          await service.invalidate("host_one");
-        }
+        const invalidation = service.invalidate("host_one");
+        await (failure
+          ? expect(invalidation).rejects.toThrow("invalidation unavailable")
+          : invalidation);
         f.storage.set = set;
         f.deps.get = get;
         finish();

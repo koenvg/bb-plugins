@@ -7,8 +7,7 @@ declare global {
   }
 }
 
-const source =
-  "\uFEFF# Dense\r\n" + "\n".repeat(30_000) + "  alpha **one**\r\n\r\n  beta `two`\r\n";
+const source = `\uFEFF# Dense\r\n${"\n".repeat(30_000)}  alpha **one**\r\n\r\n  beta \`two\`\r\n`;
 
 test("newline-dense Raw keeps bounded DOM, exact text, inclusive reveal and repeated focus", async ({
   page,
@@ -112,17 +111,18 @@ for (const requested of [false, true]) {
     await raw.evaluate((root) => {
       const text = root.textContent;
       const boundary = (offset: number): [Node, number] => {
+        let remaining = offset;
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
         let node = walker.nextNode();
         while (node) {
-          const text = node.textContent;
-          if (text === null) {
+          const nodeText = node.textContent;
+          if (nodeText === null) {
             throw new Error("Missing fixture text");
           }
-          if (offset <= text.length) {
-            return [node, offset];
+          if (remaining <= nodeText.length) {
+            return [node, remaining];
           }
-          offset -= text.length;
+          remaining -= nodeText.length;
           node = walker.nextNode();
         }
         throw new Error("Selection offset outside source");
@@ -252,9 +252,11 @@ for (const ending of ["lf", "crlf"] as const) {
     await page.getByRole("heading", { exact: true, name: "Rows" }).waitFor();
     await page.getByRole("button", { exact: true, name: "Raw" }).click();
     const raw = page.getByLabel("Raw Markdown");
-    const source = ["# Rows", ...Array.from({ length: 300 }, (_, i) => `line ${i + 1}`), ""].join(
-      ending === "crlf" ? "\r\n" : "\n",
-    );
+    const rawSource = [
+      "# Rows",
+      ...Array.from({ length: 300 }, (_, i) => `line ${i + 1}`),
+      "",
+    ].join(ending === "crlf" ? "\r\n" : "\n");
     const rows = () =>
       raw.evaluate((element) => {
         element.style.lineHeight = "20px";
@@ -264,20 +266,20 @@ for (const ending of ["lf", "crlf"] as const) {
           style.paddingBottom,
           style.borderTopWidth,
           style.borderBottomWidth,
-        ].reduce((sum, value) => sum + parseFloat(value), 0);
+        ].reduce((sum, value) => sum + Number.parseFloat(value), 0);
         return (element.getBoundingClientRect().height - edges) / 20;
       });
-    expect(await raw.textContent()).toBe(source);
+    expect(await raw.textContent()).toBe(rawSource);
     expect(await rows()).toBe(302);
     expect(await raw.locator("*").count()).toBeLessThanOrEqual(132);
     await page.evaluate(() => window.revealSelectionLines(2, 4));
     await expect(raw.locator('[data-source-line="2"]')).toBeFocused();
     expect(await rows()).toBe(302);
-    expect(await raw.textContent()).toBe(source);
+    expect(await raw.textContent()).toBe(rawSource);
     await page.evaluate(() => window.revealSelectionLines(null, null));
     await expect(raw).toBeFocused();
     expect(await rows()).toBe(302);
-    expect(await raw.textContent()).toBe(source);
+    expect(await raw.textContent()).toBe(rawSource);
     await results(info, { ending, exactSource: true, focusRetained: true, rows: await rows() });
   });
 }

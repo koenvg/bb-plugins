@@ -63,7 +63,7 @@ export const usePrViewed = function usePrViewed(
     of(file) {
       const identity = identities.get(file.path) ?? null;
       if (identity === null) {
-        return undefined;
+        return;
       }
       const viewed = summary.viewed.has(file.path);
       const collapsed =

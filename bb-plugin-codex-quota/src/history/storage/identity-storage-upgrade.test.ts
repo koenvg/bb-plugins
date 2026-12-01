@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { upgradeRetainedIdentityStorage } from "./identity-storage-upgrade.js";
 import { openHistoryDatabase, loadHistoryStorage } from "./history-storage.js";
@@ -11,6 +11,8 @@ import { acceptIdentityBatch, reconcileIdentity } from "../identity/identity-sto
 import { createHostHistory } from "../history-host.js";
 import { usageRecordSchema } from "../collection/usage-record.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
+const { join } = nodePath;
 
 const roots: string[] = [];
 const now = Date.parse("2026-10-01T12:00:00Z");

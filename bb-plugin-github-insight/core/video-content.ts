@@ -21,7 +21,7 @@ export const videoError = function videoError(
   return { code, kind: "error", message };
 };
 export const isVideoPath = function isVideoPath(path: string): boolean {
-  return /\.(mp4|webm)$/i.test(path);
+  return /\.(?:mp4|webm)$/iu.test(path);
 };
 export const videoBytes = function videoBytes(bytes: Buffer): VideoWireResult {
   if (bytes.length > MAX_VIDEO_BYTES) {
@@ -33,11 +33,12 @@ export const videoBytes = function videoBytes(bytes: Buffer): VideoWireResult {
   const mp4 =
     bytes.length >= 16 &&
     bytes.toString("ascii", 4, 8) === "ftyp" &&
-    /^(isom|iso[2-9]|mp4[12]|avc1|M4V |dash)$/.test(bytes.toString("ascii", 8, 12));
+    /^(?:isom|iso[2-9]|mp4[12]|avc1|M4V |dash)$/u.test(bytes.toString("ascii", 8, 12));
   const webm =
     bytes.subarray(0, 4).toString("hex") === "1a45dfa3" &&
     bytes.subarray(4, 4096).includes(Buffer.from([0x42, 0x82, 0x84, 0x77, 0x65, 0x62, 0x6d]));
-  const mime = mp4 ? "video/mp4" : webm ? "video/webm" : null;
+  const webmMime = webm ? "video/webm" : null;
+  const mime = mp4 ? "video/mp4" : webmMime;
   return mime
     ? { content: bytes.toString("base64"), kind: "ready", mime, sizeBytes: bytes.length }
     : videoError(

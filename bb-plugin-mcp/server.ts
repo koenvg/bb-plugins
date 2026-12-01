@@ -98,6 +98,35 @@ export default async function plugin(bb: BbPluginApi) {
       }
     },
   });
+  const listenerStatus = function listenerStatus() {
+    const current = readConfig(saved);
+    return {
+      ...(access?.status() ?? {
+        listener: "stopped",
+        port: null,
+        publicReachability: "unverified",
+        url: null,
+      }),
+      authMode: current?.authMode ?? null,
+      configuration: current ? "valid" : "invalid",
+      controlTools:
+        current?.controlEnabled &&
+        (current.authMode !== "cloudflare-access" || current.accessPermission === "read-control")
+          ? "enabled"
+          : "disabled",
+      localAppPermission:
+        current?.authMode === "cloudflare-access" ? current.accessPermission : undefined,
+      prerequisites:
+        "Existing tunnel, compatible OAuth issuer, and ChatGPT connection require operator setup.",
+      reloadRequired:
+        !access ||
+        connection.publicOrigin !== saved.publicOrigin ||
+        connection.port !== saved.port ||
+        (current?.remoteEnabled && access.status().listener === "stopped"),
+      remoteEnabled: current?.remoteEnabled ?? false,
+    };
+  };
+
   bb.cli.register({
     commands: [
       { name: "status", summary: "Show listener state", usage: "bb mcp status [--json]" },
@@ -116,37 +145,10 @@ export default async function plugin(bb: BbPluginApi) {
         ) {
           return { exitCode: 1, stderr: "Usage: bb mcp status [--json]" };
         }
-        const current = readConfig(saved);
-        const status = {
-          ...(access?.status() ?? {
-            listener: "stopped",
-            port: null,
-            publicReachability: "unverified",
-            url: null,
-          }),
-          authMode: current?.authMode ?? null,
-          configuration: current ? "valid" : "invalid",
-          controlTools:
-            current?.controlEnabled &&
-            (current.authMode !== "cloudflare-access" ||
-              current.accessPermission === "read-control")
-              ? "enabled"
-              : "disabled",
-          localAppPermission:
-            current?.authMode === "cloudflare-access" ? current.accessPermission : undefined,
-          prerequisites:
-            "Existing tunnel, compatible OAuth issuer, and ChatGPT connection require operator setup.",
-          reloadRequired:
-            !access ||
-            connection.publicOrigin !== saved.publicOrigin ||
-            connection.port !== saved.port ||
-            (current?.remoteEnabled && access.status().listener === "stopped"),
-          remoteEnabled: current?.remoteEnabled ?? false,
-        };
         return {
           exitCode: 0,
           stdout: JSON.stringify(
-            status,
+            listenerStatus(),
             [
               "url",
               "port",

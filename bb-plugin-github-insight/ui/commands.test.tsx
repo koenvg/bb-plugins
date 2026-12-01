@@ -98,7 +98,7 @@ describe("GitHub palette commands", () => {
   });
 
   it("has no command that sends to the agent", () => {
-    expect(GITHUB_COMMANDS.some(({ id, title }) => /agent/i.test(id + title))).toBe(false);
+    expect(GITHUB_COMMANDS.some(({ id, title }) => /agent/iu.test(id + title))).toBe(false);
   });
   const ALL_BUT_MERGE = [
     "open-pr-tab",

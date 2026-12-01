@@ -1,6 +1,8 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { extname } from "node:path";
+import nodePath from "node:path";
 import type { SourceAdapter } from "./source";
+
+const { extname } = nodePath;
 
 export interface ImageTarget {
   hostId: string;
@@ -27,7 +29,7 @@ export const createImageTransport = function createImageTransport(read: SourceAd
   return {
     async serve(asset: string | null): Promise<Response> {
       try {
-        if (!asset || !/^[a-z\d_-]+$/i.test(asset)) {
+        if (!asset || !/^[a-zA-Z\d_-]+$/u.test(asset)) {
           throw new Error("Invalid image URL");
         }
         const bytes = Buffer.from(asset, "base64url");
@@ -35,7 +37,7 @@ export const createImageTransport = function createImageTransport(read: SourceAd
         decipher.setAuthTag(bytes.subarray(12, 28));
         // Only urlFor can mint this authenticated payload. Callers cannot change its path/root/host.
         const target: ImageTarget = JSON.parse(
-          Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8"),
+          Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf-8"),
         );
         const mime = mimeTypes[extname(target.path).toLowerCase()];
         if (!mime) {

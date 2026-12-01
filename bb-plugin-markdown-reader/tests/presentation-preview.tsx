@@ -15,7 +15,7 @@ if (params.has("parity")) {
   document.documentElement.dataset.documentParity = "true";
 }
 const target: ReaderTarget = {
-  path: params.get("path") ?? "reports/" + "long-document-title-".repeat(12) + ".md",
+  path: params.get("path") ?? `reports/${"long-document-title-".repeat(12)}.md`,
   source: {
     environmentId: "fixture",
     experimental_hostId: "fixture-host",
@@ -24,20 +24,23 @@ const target: ReaderTarget = {
     threadId: null,
   },
 };
-const text = params.has("parity")
-  ? parityReport
-  : params.get("headings") === "none"
-    ? 'Plain text without headings.\n\n```json\n{"plain":true}\n```\n'
-    : params.get("document") === "lists"
-      ? lists
-      : report;
+let text;
+if (params.has("parity")) {
+  text = parityReport;
+} else if (params.get("headings") === "none") {
+  text = 'Plain text without headings.\n\n```json\n{"plain":true}\n```\n' as const;
+} else if (params.get("document") === "lists") {
+  text = lists;
+} else {
+  text = report;
+}
 const identity = {
-  documentPath: "/fixture/" + target.path,
+  documentPath: `/fixture/${target.path}`,
   hostId: "fixture-host",
   rootPath: "/fixture",
 };
 document.documentElement.dataset.theme = params.get("theme") ?? "light";
-const root = requireFixture(document.getElementById("root"), 'document.getElementById("root")');
+const root = requireFixture(document.querySelector("#root"), 'document.getElementById("root")');
 root.className = "fixture-layout";
 const sentinel = document.createElement("aside");
 sentinel.className = "fixture-outside fixture-sentinel";
@@ -80,21 +83,19 @@ const slot = renderSlot(
         Promise.try(() => {
           const { requests } = input as { requests: DestinationRequest[] };
           return {
-            destinations: requests.map((request) =>
-              params.has("parity") && !request.image && request.url === "notes.md"
-                ? {
-                    hostId: identity.hostId,
-                    kind: "local-file",
-                    target: {
-                      environmentId: "fixture",
-                      kind: "workspace",
-                      path: "reports/notes.md",
-                    },
-                  }
-                : request.image && request.url === "https://fixture.invalid/diagram.png"
-                  ? { kind: "image", remote: true, url: request.url }
-                  : { kind: "rejected", reason: "Unsupported fixture destination" },
-            ),
+            destinations: requests.map((request) => {
+              if (params.has("parity") && !request.image && request.url === "notes.md") {
+                return {
+                  hostId: identity.hostId,
+                  kind: "local-file",
+                  target: { environmentId: "fixture", kind: "workspace", path: "reports/notes.md" },
+                };
+              }
+              if (request.image && request.url === "https://fixture.invalid/diagram.png") {
+                return { kind: "image", remote: true, url: request.url };
+              }
+              return { kind: "rejected", reason: "Unsupported fixture destination" };
+            }),
             identity,
           };
         }),

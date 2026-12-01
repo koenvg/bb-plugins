@@ -75,7 +75,7 @@ export const insertCompact = function insertCompact(
 ) {
   const value = usageRecordSchema.parse(JSON.parse(payload));
   value.occurredAt = new Date(value.occurredAt).toISOString();
-  payload = JSON.stringify(value);
+  const normalizedPayload = JSON.stringify(value);
   db.prepare(
     "INSERT OR IGNORE INTO usage_compact VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NULL,(SELECT host_key FROM history_owner WHERE id=1),?,1)",
   ).run(
@@ -87,15 +87,15 @@ export const insertCompact = function insertCompact(
     confirmed,
     value.occurredAt,
     value.capturedCost,
-    usageDigest(payload),
-    usageEvidence(payload),
+    usageDigest(normalizedPayload),
+    usageEvidence(normalizedPayload),
     value.providerSessionKey,
     value.claimedThreadId,
     value.provenance,
   );
   db.prepare(
     "UPDATE usage_entry_owners SET evidence=? WHERE event_id=? AND substr(evidence,1,1)='{' ",
-  ).run(usageEvidence(payload), value.eventId);
+  ).run(usageEvidence(normalizedPayload), value.eventId);
 };
 export const retentionCutoffs = function retentionCutoffs(now: number) {
   const today = new Date(now);
@@ -103,7 +103,7 @@ export const retentionCutoffs = function retentionCutoffs(now: number) {
   const month = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 3, 1));
   const last = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0)).getUTCDate();
   month.setUTCDate(Math.min(day, last) - 9);
-  return { compact: month.toISOString(), detail: new Date(now - 45 * 86400000).toISOString() };
+  return { compact: month.toISOString(), detail: new Date(now - 45 * 86_400_000).toISOString() };
 };
 interface Retention {
   detail_cutoff: string;

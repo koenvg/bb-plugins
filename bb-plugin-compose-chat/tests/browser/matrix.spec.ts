@@ -185,7 +185,9 @@ for (const entry of cases) {
       await expect(actions).toBeFocused();
       expect(await actions.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
       expect(
-        await actions.evaluate((element) => parseFloat(getComputedStyle(element).outlineWidth)),
+        await actions.evaluate((element) =>
+          Number.parseFloat(getComputedStyle(element).outlineWidth),
+        ),
       ).toBeGreaterThanOrEqual(2);
       result.passed.push("actual Tab navigation preserves native order and visible focus");
       result.checks += 1;

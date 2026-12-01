@@ -14,16 +14,16 @@ for (const source of ["workspace", "host", "thread-storage"] as const) {
       const requests: { url: string; headers: Record<string, string> }[] = [];
       const imageRoute = async (route: Route) => {
         requests.push({ headers: route.request().headers(), url: route.request().url() });
-        if (route.request().url().includes("escape_png")) {
-          await route.fulfill({ body: "Confined fixture denial", status: 403 });
-        } else {
-          await route.fulfill({
-            body: png,
-            contentType: "image/png",
-            headers: { "access-control-allow-origin": "*" },
-            status: 200,
-          });
-        }
+        await route.fulfill(
+          route.request().url().includes("escape_png")
+            ? { body: "Confined fixture denial", status: 403 }
+            : {
+                body: png,
+                contentType: "image/png",
+                headers: { "access-control-allow-origin": "*" },
+                status: 200,
+              },
+        );
       };
       await page.route("**/api/v1/plugins/markdown-reader/http/image?asset=*", imageRoute);
       await page.route("https://images.test/**", imageRoute);
@@ -95,7 +95,7 @@ for (const source of ["workspace", "host", "thread-storage"] as const) {
       await expect(page.getByRole("img", { name: "Confined symlink alt" })).toHaveCount(0);
       await page.getByText("Rejected SVG alt", { exact: true }).waitFor();
       const imageRequests = requests.length;
-      await page.clock.fastForward(120000);
+      await page.clock.fastForward(120_000);
       await expect(local).toBeVisible();
       expect(await local.evaluate((e) => (e as HTMLImageElement).naturalWidth)).toBe(1200);
       expect(requests).toHaveLength(imageRequests);
@@ -326,7 +326,7 @@ for (const [width, theme] of [
       requireFixtureValue(bounds).x + requireFixtureValue(bounds).width / 2,
       350,
     );
-    await Promise.all([scrollEnd(), page.mouse.wheel(0, 10000)]);
+    await Promise.all([scrollEnd(), page.mouse.wheel(0, 10_000)]);
     await expect
       .poll(async () => {
         const current = await scroll();

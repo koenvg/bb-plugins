@@ -15,8 +15,7 @@ const target: ReaderTarget = {
     threadId: "owner",
   },
 };
-const denseText =
-  "\uFEFF# Dense\r\n" + "\n".repeat(30_000) + "  alpha **one**\r\n\r\n  beta `two`\r\n";
+const denseText = `\uFEFF# Dense\r\n${"\n".repeat(30_000)}  alpha **one**\r\n\r\n  beta \`two\`\r\n`;
 const rowText = ["# Rows", ...Array.from({ length: 300 }, (_, i) => `line ${i + 1}`), ""].join(
   params.get("ending") === "crlf" ? "\r\n" : "\n",
 );
@@ -30,7 +29,10 @@ const text =
   "# Heading\n\nSelected prose.\n\n| Left | Right |\n| --- | --- |\n| Table cell | value |\n\n```ts\nconst answer = 42;\n```\n";
 const app = await loadPluginApp(pluginApp);
 let reads = 0;
-const panel = requireFixture(document.getElementById("root"), 'document.getElementById("root")');
+const panel = requireFixture(
+  document.querySelector<HTMLElement>("#root"),
+  'document.getElementById("root")',
+);
 panel.className = "fixture-panel";
 panel.style.cssText = `width:${Number(params.get("width")) || 760}px;height:90vh`;
 const slot = renderSlot(

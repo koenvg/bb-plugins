@@ -9,13 +9,15 @@ import {
   mkdir,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { createHostHistory } from "../history-host.js";
 import { openHistoryDatabase, loadHistoryStorage } from "./history-storage.js";
 import { readCalendarTotals } from "./history-retention.js";
 import { controlCollector } from "../collection/collector-control.js";
 import { requireFixtureValue } from "../../require-fixture-value.test-support.js";
+
+const { join } = nodePath;
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -63,15 +65,15 @@ const value = {
 };
 it("quarantines only confirmed corrupt owned storage, preserves sidecars and reconstructs retained sources with a lost interval", async () => {
   const f = await fixture();
-  await writeFile(join(f.directory, "events-v1-2026-09-30.jsonl"), JSON.stringify(value) + "\n");
+  await writeFile(join(f.directory, "events-v1-2026-09-30.jsonl"), `${JSON.stringify(value)}\n`);
   await f.history.read(f.context);
   const originalOwner = JSON.parse(
-    await readFile(join(f.directory, "retention-boundary-v2.json"), "utf8"),
+    await readFile(join(f.directory, "retention-boundary-v2.json"), "utf-8"),
   ).hostKey;
   await writeFile(join(f.root, "unrelated.sqlite"), "unrelated");
   await writeFile(f.path, "confirmed-not-a-database");
-  await writeFile(f.path + "-wal", "retained-sidecar");
-  await writeFile(f.path + "-shm", "retained-shm");
+  await writeFile(`${f.path}-wal`, "retained-sidecar");
+  await writeFile(`${f.path}-shm`, "retained-shm");
   const view = await f.history.read(f.context);
   expect(view.health).toMatchObject({
     recoveryGaps: [{ end: "2026-10-01T12:00:00.000Z", start: "2026-06-22T00:00:00.000Z" }],
@@ -83,13 +85,13 @@ it("quarantines only confirmed corrupt owned storage, preserves sidecars and rec
   const quarantine = requireFixtureValue(
     (await readdir(f.directory)).find((n) => n.startsWith("quarantine-")),
   );
-  expect(await readFile(join(f.directory, quarantine, "usage-v1.sqlite"), "utf8")).toBe(
+  expect(await readFile(join(f.directory, quarantine, "usage-v1.sqlite"), "utf-8")).toBe(
     "confirmed-not-a-database",
   );
-  expect(await readFile(join(f.directory, quarantine, "usage-v1.sqlite-wal"), "utf8")).toBe(
+  expect(await readFile(join(f.directory, quarantine, "usage-v1.sqlite-wal"), "utf-8")).toBe(
     "retained-sidecar",
   );
-  expect(await readFile(join(f.root, "unrelated.sqlite"), "utf8")).toBe("unrelated");
+  expect(await readFile(join(f.root, "unrelated.sqlite"), "utf-8")).toBe("unrelated");
   const db = requireFixtureValue(await openHistoryDatabase(f.path));
   try {
     expect(db.prepare("SELECT recorded_host FROM usage_compact").get()).toMatchObject({
@@ -133,11 +135,11 @@ it("leaves a newer schema and all sidecars untouched even with a saved unfinishe
   const db = requireFixtureValue(await openHistoryDatabase(f.path));
   db.exec("PRAGMA user_version=99");
   db.close();
-  await writeFile(f.path + "-wal", "private-newer-wal");
-  await writeFile(f.path + "-shm", "private-newer-shm");
+  await writeFile(`${f.path}-wal`, "private-newer-wal");
+  await writeFile(`${f.path}-shm`, "private-newer-shm");
   await writeFile(join(f.directory, "recovery-v2.json"), "not-even-readable");
   const before = await Promise.all(
-    [f.path, f.path + "-wal", f.path + "-shm"].map((p) => readFile(p)),
+    [f.path, `${f.path}-wal`, `${f.path}-shm`].map((p) => readFile(p)),
   );
   let calls = 0;
   const factory = requireFixtureValue(await loadHistoryStorage());
@@ -155,7 +157,7 @@ it("leaves a newer schema and all sidecars untouched even with a saved unfinishe
   }
   expect(calls).toBe(0);
   expect(
-    await Promise.all([f.path, f.path + "-wal", f.path + "-shm"].map((p) => readFile(p))),
+    await Promise.all([f.path, `${f.path}-wal`, `${f.path}-shm`].map((p) => readFile(p))),
   ).toEqual(before);
 });
 it("does not follow a sidecar symlink or recreate missing control", async () => {
@@ -163,25 +165,25 @@ it("does not follow a sidecar symlink or recreate missing control", async () => 
   await writeFile(f.path, "confirmed-corruption");
   const target = join(f.root, "foreign");
   await writeFile(target, "safe");
-  await symlink(target, f.path + "-wal");
+  await symlink(target, `${f.path}-wal`);
   expect(await f.history.read(f.context)).toMatchObject({ state: "unavailable" });
-  expect(await readFile(target, "utf8")).toBe("safe");
+  expect(await readFile(target, "utf-8")).toBe("safe");
   expect((await readdir(f.directory)).some((n) => n.startsWith("quarantine-"))).toBe(false);
-  await rm(f.path + "-wal");
+  await rm(`${f.path}-wal`);
   await rm(join(f.directory, "collector-control-v1.json"));
   expect(await f.history.read(f.context)).toMatchObject({ state: "unavailable" });
-  expect(await readFile(f.path, "utf8")).toBe("confirmed-corruption");
+  expect(await readFile(f.path, "utf-8")).toBe("confirmed-corruption");
 });
 it("resumes durable quarantine after the database move without touching unrelated files", async () => {
   const f = await fixture();
   const boundary = JSON.parse(
-    await readFile(join(f.directory, "retention-boundary-v2.json"), "utf8"),
+    await readFile(join(f.directory, "retention-boundary-v2.json"), "utf-8"),
   );
   const directory = "quarantine-00000000-0000-4000-8000-000000000099";
-  const { mkdir } = await import("node:fs/promises");
-  await mkdir(join(f.directory, directory));
+  const { mkdir: makeDirectory } = await import("node:fs/promises");
+  await makeDirectory(join(f.directory, directory));
   await rename(f.path, join(f.directory, directory, "usage-v1.sqlite"));
-  await writeFile(f.path + "-wal", "late-sidecar");
+  await writeFile(`${f.path}-wal`, "late-sidecar");
   await writeFile(
     join(f.directory, "recovery-v2.json"),
     JSON.stringify({
@@ -193,7 +195,7 @@ it("resumes durable quarantine after the database move without touching unrelate
     }),
   );
   expect((await f.history.read(f.context)).health).toMatchObject({ state: "recovered" });
-  expect(await readFile(join(f.directory, directory, "usage-v1.sqlite-wal"), "utf8")).toBe(
+  expect(await readFile(join(f.directory, directory, "usage-v1.sqlite-wal"), "utf-8")).toBe(
     "late-sidecar",
   );
 });
@@ -217,7 +219,7 @@ it.each([false, true])(
       db.close();
     }
     const boundary = JSON.parse(
-      await readFile(join(f.directory, "retention-boundary-v2.json"), "utf8"),
+      await readFile(join(f.directory, "retention-boundary-v2.json"), "utf-8"),
     );
     const directory = "quarantine-00000000-0000-4000-8000-000000000099";
     const receiptPath = join(f.directory, "recovery-v2.json");
@@ -241,10 +243,10 @@ it.each([false, true])(
     await mkdir(join(home, "sessions"), { recursive: true });
     await writeFile(
       join(home, "sessions", "rollout.jsonl"),
-      JSON.stringify({
+      `${JSON.stringify({
         payload: { cwd: "/fixture", id: "native-A" },
         type: "session_meta",
-      }) + "\n",
+      })}\n`,
     );
     const history = createHostHistory({
       agentDir: () => f.agent,
@@ -272,7 +274,7 @@ it.each([false, true])(
       };
       const readiness = await history.read(f.context);
       expect({
-        phase: JSON.parse(await readFile(receiptPath, "utf8")).phase,
+        phase: JSON.parse(await readFile(receiptPath, "utf-8")).phase,
         reason: readiness.reason,
         state: readiness.state,
       }).toEqual({ phase: "complete", reason: "ok", state: "available" });
@@ -301,20 +303,18 @@ it.each([
   for (const name of await readdir(f.directory)) {
     await rm(join(f.directory, name), { recursive: true });
   }
-  if (evidence.startsWith("quarantine-")) {
-    await mkdir(join(f.directory, evidence));
-  } else {
-    await writeFile(
-      join(f.directory, evidence),
-      evidence === "collector-control-v1.json"
-        ? JSON.stringify({
-            enabled: false,
-            protocol: 2,
-            revision: "00000000-0000-4000-8000-000000000099",
-          })
-        : "retained-evidence",
-    );
-  }
+  const evidencePath = join(f.directory, evidence);
+  const contents =
+    evidence === "collector-control-v1.json"
+      ? JSON.stringify({
+          enabled: false,
+          protocol: 2,
+          revision: "00000000-0000-4000-8000-000000000099",
+        })
+      : "retained-evidence";
+  await (evidence.startsWith("quarantine-")
+    ? mkdir(evidencePath)
+    : writeFile(evidencePath, contents));
   const home = join(f.root, "codex");
   await mkdir(join(home, "sessions"), { recursive: true });
   const history = createHostHistory({ codexHome: () => home, now: () => at });

@@ -41,7 +41,7 @@ beforeEach(() => {
 });
 describe("authenticated bounded video host", () => {
   it("reads base64 content at an encoded immutable revision", async () => {
-    const signal = new AbortController().signal;
+    const { signal } = new AbortController();
     expect(await host.handlers.readPrVideo(request, { signal } as never)).toMatchObject({
       kind: "ready",
       mime: "video/mp4",
@@ -87,7 +87,7 @@ describe("authenticated bounded video host", () => {
         signal: new AbortController().signal,
       } as never);
       expect(result).toMatchObject({ code, kind: "error" });
-      expect(JSON.stringify(result)).not.toMatch(/secret|partial/);
+      expect(JSON.stringify(result)).not.toMatch(/secret|partial/u);
     },
   );
 });

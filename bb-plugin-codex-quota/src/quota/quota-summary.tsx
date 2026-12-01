@@ -46,6 +46,39 @@ const statusText = function statusText(view: QuotaStatus, selectedHostId: string
   }
   return "Quota unavailable. Try refreshing or check Codex Usage.";
 };
+const observationStatus = function observationStatus(
+  observedAt: string,
+  stale: boolean,
+  updating: boolean | undefined,
+) {
+  if (updating) {
+    const phase = stale ? "Stale · updating" : "Updating";
+    return `${phase} · last checked ${observedText(observedAt)}`;
+  }
+  return stale ? `Stale · updated ${observedText(observedAt)}` : "";
+};
+
+const snapshotStatus = function snapshotStatus(
+  view: QuotaStatus,
+  hostId: string | null,
+  ready: boolean,
+  loading: boolean | undefined,
+) {
+  if (!ready) {
+    return "";
+  }
+  const { snapshot } = view;
+  if (!snapshot) {
+    return statusText(view, hostId);
+  }
+  const remaining = snapshot.bindingRemainingPercent ?? null;
+  return [
+    remaining === null ? "Allowance unavailable" : "",
+    observationStatus(snapshot.observedAt, view.state === "stale", loading),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+};
 export const QuotaSummary = ({
   view,
   selectedHostId,
@@ -60,20 +93,10 @@ export const QuotaSummary = ({
   const visible = visibleView(view, now);
   const snapshot = ready ? visible.snapshot : null;
   const binding = snapshot?.general.find((window) => window.id === snapshot.bindingWindowId);
-  const status = !ready
-    ? ""
-    : snapshot
-      ? [
-          snapshot.bindingRemainingPercent == null ? "Allowance unavailable" : "",
-          loading
-            ? `${visible.state === "stale" ? "Stale · updating" : "Updating"} · last checked ${observedText(snapshot.observedAt)}`
-            : visible.state === "stale"
-              ? `Stale · updated ${observedText(snapshot.observedAt)}`
-              : "",
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      : statusText(visible, selectedHostId);
+  const hostLabel = selectedHostId ? "Allowance unavailable" : "No host selected";
+  const missingAllowanceLabel = ready ? hostLabel : "Allowance pending";
+  const status = snapshotStatus(visible, selectedHostId, ready, loading);
+  const remaining = snapshot?.bindingRemainingPercent ?? null;
   return (
     <header className="flex flex-col items-start gap-3 @[32rem]:flex-row @[32rem]:justify-between">
       <section
@@ -84,19 +107,9 @@ export const QuotaSummary = ({
         <div className="flex min-w-0 items-center gap-2">
           <h2
             className="min-w-0 text-2xl font-semibold tabular-nums text-foreground sm:text-3xl"
-            aria-label={
-              snapshot?.bindingRemainingPercent == null
-                ? !ready
-                  ? "Allowance pending"
-                  : selectedHostId
-                    ? "Allowance unavailable"
-                    : "No host selected"
-                : undefined
-            }
+            aria-label={remaining === null ? missingAllowanceLabel : undefined}
           >
-            {snapshot?.bindingRemainingPercent != null
-              ? `${Math.round(snapshot.bindingRemainingPercent)}% remaining`
-              : "—"}
+            {remaining === null ? "—" : `${Math.round(remaining)}% remaining`}
           </h2>
           <button
             type="button"

@@ -49,16 +49,16 @@ export const accountDetails = function accountDetails(data: MachineAccounts | nu
     return `${data.accounts.length === 1 && account.identity === "verified" ? "Shared account" : `Account ${index + 1}`}; ${machines}; ${view.state}${quotaReasonText[view.reason] ? `; ${quotaReasonText[view.reason]}` : ""}; ${view.snapshot?.bindingRemainingPercent ?? "unknown"}% remaining; ${binding?.name ?? "window unknown"}; ${resetCountdown(binding?.resetAt ?? null, now)}; ${view.snapshot ? `observed ${new Date(view.snapshot.observedAt).toLocaleString()}` : "no observation"}${account.identity === "unknown" ? "; account identity unverified" : ""}`;
   });
 };
+const accountStatusLabels = { fresh: "Fresh", stale: "Stale", unavailable: "Unavailable" };
 export const AccountsTooltip = ({ data, now }: { data: MachineAccounts | null; now: number }) => {
   const summary = footerAllowance(data, now);
+  const lowestAllowance = summary.known
+    ? "Lowest known account allowance"
+    : "Lowest account allowance";
   return (
     <div className="max-h-[60vh] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-md border border-border bg-popover p-4 text-xs text-popover-foreground shadow-md">
       <p className="font-medium">
-        {data?.accounts.length === 1 && !summary.known
-          ? "Account allowance"
-          : summary.known
-            ? "Lowest known account allowance"
-            : "Lowest account allowance"}
+        {data?.accounts.length === 1 && !summary.known ? "Account allowance" : lowestAllowance}
       </p>
       <p className="mt-1 text-muted-foreground">
         {summary.known
@@ -88,7 +88,8 @@ export const AccountsTooltip = ({ data, now }: { data: MachineAccounts | null; n
             </div>
             <div className="min-w-0 max-w-[60%] text-right [overflow-wrap:anywhere]">
               <p className="font-semibold tabular-nums">
-                {view.snapshot?.bindingRemainingPercent == null
+                {view.snapshot?.bindingRemainingPercent === null ||
+                view.snapshot?.bindingRemainingPercent === undefined
                   ? "Unavailable"
                   : `${view.snapshot.bindingRemainingPercent}%`}
               </p>
@@ -125,6 +126,115 @@ export const CodexUsageLink = () => {
     </>
   );
 };
+interface AccountAllowanceProps {
+  account: MachineAccounts["accounts"][number];
+  index: number;
+  machines: MachineAccounts["machines"];
+  single: boolean;
+  now: number;
+  loading: boolean;
+}
+
+const RemainingAllowance = ({
+  remaining,
+  single,
+}: {
+  remaining: number | null | undefined;
+  single: boolean;
+}) => {
+  const known = remaining !== null && remaining !== undefined;
+  return (
+    <p className={`${single ? "text-2xl" : "mt-3 text-xl"} font-semibold tabular-nums`}>
+      {known ? `${remaining}%` : "Unavailable"}{" "}
+      {known && <span className="text-xs font-normal text-muted-foreground">remaining</span>}
+    </p>
+  );
+};
+
+const AccountIdentity = ({
+  account,
+  index,
+  machines,
+}: Pick<AccountAllowanceProps, "account" | "index" | "machines">) => {
+  return (
+    <>
+      <h3 className="text-sm font-medium">
+        {account.identity === "unknown" ? "Account identity unavailable" : `Account ${index + 1}`}
+      </h3>
+      <p className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+        {account.machines
+          .map((id) => machines.find((machine) => machine.id === id)?.name ?? "Machine")
+          .join(" · ")}
+      </p>
+    </>
+  );
+};
+
+const AccountAllowance = ({
+  account,
+  index,
+  machines,
+  single,
+  now,
+  loading,
+}: AccountAllowanceProps) => {
+  const view = visibleView(account.quota, now);
+  const { snapshot } = view;
+  const remaining = snapshot?.bindingRemainingPercent;
+  const individualSnapshot = single ? undefined : snapshot;
+  const binding = snapshot?.general.find((window) => window.id === snapshot.bindingWindowId);
+  return (
+    <section
+      aria-label={single ? "Shared account allowance" : `Account ${index + 1} allowance`}
+      className={
+        single
+          ? "flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-border py-3"
+          : "min-w-0 rounded-md border border-border p-4"
+      }
+    >
+      {!single && <AccountIdentity account={account} index={index} machines={machines} />}
+      <RemainingAllowance remaining={remaining} single={single} />
+      <div className={single ? "text-xs" : "mt-2 text-xs"}>
+        {binding && (
+          <p className="tabular-nums">
+            {binding.name} window · {resetCountdown(binding.resetAt, now)}
+          </p>
+        )}
+        {snapshot?.general
+          .filter((window) => window.id !== binding?.id)
+          .map((window) => (
+            <p key={window.id} className="mt-1 text-muted-foreground tabular-nums">
+              {window.name}: {window.remainingPercent}% remaining ·{" "}
+              {resetCountdown(window.resetAt, now)}
+            </p>
+          ))}
+        <output
+          className="block mt-1 text-muted-foreground"
+          title={
+            snapshot ? `Observed ${new Date(snapshot.observedAt).toLocaleString()}` : view.reason
+          }
+        >
+          {accountStatusLabels[view.state]}
+          {loading ? " · updating" : ""}
+          {individualSnapshot
+            ? ` · observed ${new Date(individualSnapshot.observedAt).toLocaleString()}`
+            : ""}
+        </output>
+        {individualSnapshot && (
+          <p className="mt-1 text-muted-foreground">
+            Banked resets: {individualSnapshot.bankedResets ?? "Unknown"}
+          </p>
+        )}
+      </div>
+      {!!snapshot?.additional.length && (
+        <div className="w-full">
+          <QuotaOtherLimits view={view} now={now} />
+        </div>
+      )}
+    </section>
+  );
+};
+
 export const AccountsOverview = ({
   data,
   now,
@@ -144,100 +254,24 @@ export const AccountsOverview = ({
           Account-wide, separate from recorded usage
         </span>
       </div>
-      {!data?.accounts.length ? (
+      {data?.accounts.length ? (
+        <div className={single ? "" : "grid grid-cols-1 gap-3 sm:grid-cols-2"}>
+          {data.accounts.map((account, index) => (
+            <AccountAllowance
+              key={account.key}
+              account={account}
+              index={index}
+              machines={data.machines}
+              single={single}
+              now={now}
+              loading={loading}
+            />
+          ))}
+        </div>
+      ) : (
         <p className="text-sm text-muted-foreground">
           Account allowance unavailable. Enroll a persistent machine with Pi Codex sign-in.
         </p>
-      ) : (
-        <div className={single ? "" : "grid grid-cols-1 gap-3 sm:grid-cols-2"}>
-          {data.accounts.map((account, index) => {
-            const view = visibleView(account.quota, now);
-            const snapshot = view.snapshot;
-            const binding = snapshot?.general.find(
-              (window) => window.id === snapshot.bindingWindowId,
-            );
-            return (
-              <section
-                key={account.key}
-                aria-label={single ? "Shared account allowance" : `Account ${index + 1} allowance`}
-                className={
-                  single
-                    ? "flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-border py-3"
-                    : "min-w-0 rounded-md border border-border p-4"
-                }
-              >
-                {!single && (
-                  <>
-                    <h3 className="text-sm font-medium">
-                      {account.identity === "unknown"
-                        ? "Account identity unavailable"
-                        : `Account ${index + 1}`}
-                    </h3>
-                    <p className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                      {account.machines
-                        .map(
-                          (id) =>
-                            data.machines.find((machine) => machine.id === id)?.name ?? "Machine",
-                        )
-                        .join(" · ")}
-                    </p>
-                  </>
-                )}
-                <p className={`${single ? "text-2xl" : "mt-3 text-xl"} font-semibold tabular-nums`}>
-                  {snapshot?.bindingRemainingPercent == null
-                    ? "Unavailable"
-                    : `${snapshot.bindingRemainingPercent}%`}{" "}
-                  {snapshot?.bindingRemainingPercent != null && (
-                    <span className="text-xs font-normal text-muted-foreground">remaining</span>
-                  )}
-                </p>
-                <div className={single ? "text-xs" : "mt-2 text-xs"}>
-                  {binding && (
-                    <p className="tabular-nums">
-                      {binding.name} window · {resetCountdown(binding.resetAt, now)}
-                    </p>
-                  )}
-                  {snapshot?.general
-                    .filter((window) => window.id !== binding?.id)
-                    .map((window) => (
-                      <p key={window.id} className="mt-1 text-muted-foreground tabular-nums">
-                        {window.name}: {window.remainingPercent}% remaining ·{" "}
-                        {resetCountdown(window.resetAt, now)}
-                      </p>
-                    ))}
-                  <output
-                    className="block mt-1 text-muted-foreground"
-                    title={
-                      snapshot
-                        ? `Observed ${new Date(snapshot.observedAt).toLocaleString()}`
-                        : view.reason
-                    }
-                  >
-                    {view.state === "fresh"
-                      ? "Fresh"
-                      : view.state === "stale"
-                        ? "Stale"
-                        : "Unavailable"}
-                    {loading ? " · updating" : ""}
-                    {!single && snapshot
-                      ? ` · observed ${new Date(snapshot.observedAt).toLocaleString()}`
-                      : ""}
-                  </output>
-                  {!single && snapshot && (
-                    <p className="mt-1 text-muted-foreground">
-                      Banked resets: {snapshot.bankedResets ?? "Unknown"}
-                    </p>
-                  )}
-                </div>
-                {!!snapshot?.additional.length && (
-                  <div className="w-full">
-                    <QuotaOtherLimits view={view} now={now} />
-                  </div>
-                )}
-              </section>
-            );
-          })}
-        </div>
       )}
       <div className="mt-3 grid gap-1 text-xs text-muted-foreground">
         <CodexUsageLink />

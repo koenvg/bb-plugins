@@ -134,7 +134,7 @@ const LIFECYCLE_KIND = {
 
 const toEvent = function toEvent(node: Node, signMedia: SignMedia): TimelineEvent | null {
   switch (node.__typename) {
-    case "IssueComment":
+    case "IssueComment": {
       return {
         actor: node.author?.login ?? null,
         at: node.createdAt,
@@ -143,7 +143,8 @@ const toEvent = function toEvent(node: Node, signMedia: SignMedia): TimelineEven
         kind: "comment",
         url: node.url,
       };
-    case "PullRequestReview":
+    }
+    case "PullRequestReview": {
       if (node.state === "PENDING" || node.submittedAt === null) {
         return null;
       }
@@ -158,6 +159,7 @@ const toEvent = function toEvent(node: Node, signMedia: SignMedia): TimelineEven
         state: reviewStateSchema.parse(node.state.toLowerCase()),
         url: node.url,
       };
+    }
     case "PullRequestCommit": {
       const { author } = node.commit;
       return {
@@ -169,13 +171,14 @@ const toEvent = function toEvent(node: Node, signMedia: SignMedia): TimelineEven
         oid: node.commit.oid,
       };
     }
-    default:
+    default: {
       return {
         actor: node.actor?.login ?? null,
         at: node.createdAt,
         id: node.id,
         kind: LIFECYCLE_KIND[node.__typename],
       };
+    }
   }
 };
 

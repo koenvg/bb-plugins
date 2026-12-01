@@ -237,7 +237,10 @@ const returnedReason = function returnedReason(
 };
 
 const needsYou = function needsYou(pr: LinkedQueuePr): boolean {
-  return pr.thread?.status === "needs_you" || pr.thread?.returned != null;
+  return (
+    pr.thread?.status === "needs_you" ||
+    (pr.thread?.returned !== null && pr.thread?.returned !== undefined)
+  );
 };
 
 const byAttentionThenUpdate = function byAttentionThenUpdate(
@@ -459,7 +462,9 @@ export const createReviewQueueService = function createReviewQueueService(
         seenKeys: [...seen].filter((key) => !needsReviewKeys.has(key)),
       },
       view: {
-        hasReturned: linked.some((pr) => pr.thread?.returned != null),
+        hasReturned: linked.some(
+          (pr) => pr.thread?.returned !== null && pr.thread?.returned !== undefined,
+        ),
         hasUnseen: [...needsReviewKeys].some((key) => !seen.has(key)),
         loadedAt,
         needsReview: sectionOf(needsReview),

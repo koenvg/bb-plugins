@@ -13,7 +13,7 @@ export const metadataFixture = function metadataFixture(
 ): MachineAccounts {
   const machines = ids.map((id, index) => ({
     ...machineFixture(id),
-    name: `Host ${String.fromCharCode(65 + index)}`,
+    name: `Host ${String.fromCodePoint(65 + index)}`,
   }));
   return quota
     ? {

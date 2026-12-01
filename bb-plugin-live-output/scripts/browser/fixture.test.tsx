@@ -37,12 +37,15 @@ const data = (): OutputSnapshot => ({
   recentFailures: [],
   samples: Array.from({ length: 600 }, (_, index) => {
     const second = config.offset + index;
+    const noOutput = config.zero || second === 1;
+    const spikeRaw = config.revision ? 160 : 120;
+    const spikeSmooth = config.revision ? 80 : 60;
+    const rawRate = second === 300 ? spikeRaw : 80;
+    const smoothRate = second === 300 ? spikeSmooth : 40;
     return {
-      rawBytesPerSecond:
-        config.zero || second === 1 ? 0 : second === 300 ? (config.revision ? 160 : 120) : 80,
+      rawBytesPerSecond: noOutput ? 0 : rawRate,
       second,
-      smoothBytesPerSecond:
-        config.zero || second === 1 ? 0 : second === 300 ? (config.revision ? 80 : 60) : 40,
+      smoothBytesPerSecond: noOutput ? 0 : smoothRate,
     };
   }),
   smoothBytesPerSecond: config.zero ? 0 : 40,

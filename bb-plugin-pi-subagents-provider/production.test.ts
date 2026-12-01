@@ -10,14 +10,16 @@ import {
 } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
 
-const root = fileURLToPath(new URL(".", import.meta.url));
-const pluginManifest = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
+const { join } = nodePath;
+
+const root = import.meta.dirname;
+const pluginManifest = JSON.parse(readFileSync(new URL("package.json", import.meta.url), "utf-8"));
 const require = createRequire(import.meta.url);
-const bbCli = fileURLToPath(new URL("./bb.js", pathToFileURL(require.resolve("bb-app"))));
+const bbCli = fileURLToPath(new URL("bb.js", pathToFileURL(require.resolve("bb-app"))));
 const testingUrl = pathToFileURL(require.resolve("@get-bb/plugin-sdk/testing")).href;
 const hostTestingUrl = pathToFileURL(require.resolve("@get-bb/plugin-sdk/testing/host")).href;
 
@@ -37,11 +39,11 @@ it("builds and loads the public provider artifacts without development dependenc
       recursive: true,
     });
     const repository = join(root, "..");
-    const lock = readFileSync(join(repository, "bun.lock"), "utf8");
+    const lock = readFileSync(join(repository, "bun.lock"), "utf-8");
     for (const name of ["package.json", "bun.lock", "bunfig.toml"]) {
       cpSync(join(repository, name), join(directory, name));
     }
-    const manifest = JSON.parse(readFileSync(join(repository, "package.json"), "utf8"));
+    const manifest = JSON.parse(readFileSync(join(repository, "package.json"), "utf-8"));
     for (const patch of Object.values(manifest.patchedDependencies ?? {}) as string[]) {
       const target = join(directory, patch);
       mkdirSync(join(target, ".."), { recursive: true });
@@ -60,7 +62,7 @@ it("builds and loads the public provider artifacts without development dependenc
     const run = (command: string, args: string[]) => {
       const result = spawnSync(command, args, {
         cwd: packageDir,
-        encoding: "utf8",
+        encoding: "utf-8",
         env,
         maxBuffer: 4 * 1024 * 1024,
         timeout: 180_000,
@@ -81,7 +83,7 @@ it("builds and loads the public provider artifacts without development dependenc
       "--omit=optional",
       "--ignore-scripts",
     ]);
-    expect(readFileSync(join(directory, "bun.lock"), "utf8")).toBe(lock);
+    expect(readFileSync(join(directory, "bun.lock"), "utf-8")).toBe(lock);
     for (const name of [
       "@get-bb/plugin-sdk",
       "bb-app",
@@ -96,7 +98,7 @@ it("builds and loads the public provider artifacts without development dependenc
     run(process.execPath, [bbCli, "plugin", "build", packageDir]);
     for (const artifact of ["server", "host", "app"]) {
       const metadata = JSON.parse(
-        readFileSync(join(packageDir, "dist", `${artifact}.meta.json`), "utf8"),
+        readFileSync(join(packageDir, "dist", `${artifact}.meta.json`), "utf-8"),
       );
       expect(metadata).toMatchObject({
         artifactFormatVersion: 1,
@@ -133,7 +135,7 @@ it("builds and loads the public provider artifacts without development dependenc
       bridge.handleLine(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "packaging/unknown", params: {} }));
     `,
     ]);
-    expect(JSON.parse(output.trim())).toMatchObject({ error: { code: -32601 }, id: 1 });
+    expect(JSON.parse(output.trim())).toMatchObject({ error: { code: -32_601 }, id: 1 });
   } finally {
     rmSync(directory, { force: true, recursive: true });
   }

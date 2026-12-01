@@ -53,14 +53,14 @@ export const operationStopMigration = `ALTER TABLE operations ADD COLUMN stop_st
 ALTER TABLE operations ADD COLUMN queue_count INTEGER;
 ALTER TABLE operations ADD COLUMN pending_interaction INTEGER;`;
 export const operationResolutionMigration = `ALTER TABLE operations ADD COLUMN resolved INTEGER;`;
-export const operationLimits = { capacity: 10000, responseWaitMs: 4000, sdkDeadlineMs: 30000 };
+export const operationLimits = { capacity: 10_000, responseWaitMs: 4000, sdkDeadlineMs: 30_000 };
 const retentionMs = 24 * 60 * 60 * 1000;
 const id = z.string().trim().min(1).max(200);
 const text = z
   .string()
-  .max(32768)
-  .refine((v) => v.trim().length > 0 && Buffer.byteLength(v) <= 32768);
-const operationKey = z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/);
+  .max(32_768)
+  .refine((v) => v.trim().length > 0 && Buffer.byteLength(v) <= 32_768);
+const operationKey = z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/u);
 const startSchema = z
   .strictObject({
     projectId: id,
@@ -87,6 +87,58 @@ type Execution =
       serviceTier?: never;
     });
 
+const resolutionSchema = z.strictObject({
+  delivery: z.enum(["sent", "queued"]).optional(),
+  operationId: id,
+  outcome: z.enum(["accepted", "failed"]),
+  projectId: id,
+  threadId: id.optional(),
+  verified: z.literal(true),
+});
+
+const checkResolution = function checkResolution(
+  row: RecordRow,
+  verified: z.infer<typeof resolutionSchema>,
+): void {
+  const accepted = verified.outcome === "accepted";
+  const send = row.tool === "bb_send_message";
+  if (
+    !["bb_start_thread", "bb_send_message", "bb_stop_thread"].includes(row.tool) ||
+    verified.projectId !== row.project ||
+    (row.thread !== null && verified.threadId !== row.thread) ||
+    (accepted && !verified.threadId) ||
+    (!accepted && row.thread === null && verified.threadId !== undefined) ||
+    (send && accepted ? verified.delivery === undefined : verified.delivery !== undefined)
+  ) {
+    throw new Error("INCONSISTENT_RESOLUTION");
+  }
+};
+
+const operationMeaning = function operationMeaning(row: RecordRow): string {
+  if (row.resolved !== null) {
+    return row.state === "accepted"
+      ? "Owner verified BB acceptance locally. This is not completed work or confirmed stop completion."
+      : "Owner verified that BB did not accept this action. The original key remains protected.";
+  }
+  if (row.state === "accepted") {
+    if (row.tool === "bb_stop_thread") {
+      return "BB acknowledged the stop request. Stopping is not confirmed complete. Queue and approval observations are not an atomic snapshot; inspect BB.";
+    }
+    return row.delivery === "queued"
+      ? "BB queued the instruction. Agent work is not complete; BB controls its dispatch."
+      : "BB accepted the submission. Agent work is not complete.";
+  }
+  if (row.state === "failed") {
+    if (row.tool === "bb_start_thread") {
+      return "No start was dispatched.";
+    }
+    return row.tool === "bb_stop_thread" ? "No stop was dispatched." : "No message was dispatched.";
+  }
+  return row.state === "unknown"
+    ? "Outcome unknown. Inspect BB before submitting a new key. Do not repeat the action."
+    : "Submission outcome pending. Poll this operation; do not submit a new key.";
+};
+
 const ignoreAbort = () => undefined;
 
 // One generation owns dispatches. Request transports only observe them.
@@ -111,28 +163,27 @@ export const operationControl = function operationControl(options: {
   const claim = db.transaction(
     (identity: Identity, input: StartInput | SendInput | StopInput, project: string) => {
       const isStart = "prompt" in input;
-      const tool = isStart
-        ? "bb_start_thread"
-        : "message" in input
-          ? "bb_send_message"
-          : "bb_stop_thread";
-      const hash = createHash("sha256")
-        .update(
-          JSON.stringify(
-            isStart
-              ? [
-                  input.projectId,
-                  input.prompt,
-                  input.title ?? null,
-                  ...(input.providerId === undefined ? [] : [input.providerId]),
-                  ...(input.workspace === undefined ? [] : [["workspace-v1", input.workspace]]),
-                ]
-              : "message" in input
-                ? [input.threadId, input.message]
-                : [input.threadId],
-          ),
-        )
-        .digest("hex");
+      let tool;
+      if (isStart) {
+        tool = "bb_start_thread" as const;
+      } else if ("message" in input) {
+        tool = "bb_send_message" as const;
+      } else {
+        tool = "bb_stop_thread" as const;
+      }
+      let hashParts;
+      if (isStart) {
+        hashParts = [
+          input.projectId,
+          input.prompt,
+          input.title ?? null,
+          ...(input.providerId === undefined ? [] : [input.providerId]),
+          ...(input.workspace === undefined ? [] : [["workspace-v1", input.workspace]]),
+        ];
+      } else {
+        hashParts = "message" in input ? [input.threadId, input.message] : [input.threadId];
+      }
+      const hash = createHash("sha256").update(JSON.stringify(hashParts)).digest("hex");
       // Expiry permits key reuse only for completed records, never pending/unknown.
       db.prepare(
         "DELETE FROM operations WHERE state IN ('accepted', 'failed') AND updated < ?",
@@ -278,26 +329,7 @@ export const operationControl = function operationControl(options: {
     }
     return {
       code: row.code,
-      meaning:
-        row.resolved !== null
-          ? row.state === "accepted"
-            ? "Owner verified BB acceptance locally. This is not completed work or confirmed stop completion."
-            : "Owner verified that BB did not accept this action. The original key remains protected."
-          : row.state === "accepted"
-            ? row.tool === "bb_stop_thread"
-              ? "BB acknowledged the stop request. Stopping is not confirmed complete. Queue and approval observations are not an atomic snapshot; inspect BB."
-              : row.delivery === "queued"
-                ? "BB queued the instruction. Agent work is not complete; BB controls its dispatch."
-                : "BB accepted the submission. Agent work is not complete."
-            : row.state === "failed"
-              ? row.tool === "bb_start_thread"
-                ? "No start was dispatched."
-                : row.tool === "bb_stop_thread"
-                  ? "No stop was dispatched."
-                  : "No message was dispatched."
-              : row.state === "unknown"
-                ? "Outcome unknown. Inspect BB before submitting a new key. Do not repeat the action."
-                : "Submission outcome pending. Poll this operation; do not submit a new key.",
+      meaning: operationMeaning(row),
       ...(row.tool === "bb_send_message"
         ? { delivery: row.delivery, waitingOn: row.waiting_on }
         : {}),
@@ -397,6 +429,54 @@ export const operationControl = function operationControl(options: {
           workspace: { baseBranch: { kind: "default" }, type: "managed-worktree" },
         };
   };
+  const acceptStart = function acceptStart(
+    operationId: string,
+    thread: Awaited<ReturnType<typeof source.spawn>>,
+  ) {
+    if (!thread || typeof thread.id !== "string" || !thread.id.length || thread.id.length > 200) {
+      throw new Error("Thread creation did not return a valid thread ID");
+    }
+    finish(operationId, "accepted", null, thread.id);
+  };
+
+  const acceptMessage = function acceptMessage(
+    operationId: string,
+    threadId: string,
+    sent: Awaited<ReturnType<typeof source.send>>,
+  ) {
+    if (!sent || sent.ok !== true || !["sent", "queued"].includes(sent.delivery)) {
+      throw new Error("Message delivery was not acknowledged");
+    }
+    const waitingOn =
+      sent.delivery === "queued" ? (sent.queuedMessage?.waitingOn?.kind ?? null) : null;
+    if (
+      sent.delivery === "queued" &&
+      (!sent.queuedMessage || sent.queuedMessage.threadId !== threadId)
+    ) {
+      throw new Error("Queued message does not match its target thread");
+    }
+    finish(operationId, "accepted", null, threadId, sent.delivery, waitingOn);
+  };
+
+  const selectExecution = function selectExecution(
+    listed: unknown,
+    providerId: string,
+    defaults: NonNullable<Awaited<ReturnType<typeof source.defaults>>>,
+    execution: Execution,
+  ): Execution {
+    const selected = providerSummarySchema
+      .array()
+      .parse(listed)
+      .find((provider) => provider.id === providerId);
+    if (!selected?.available || !selected.permissionModes.includes(defaults.permissionMode)) {
+      throw new Error("PROVIDER_UNAVAILABLE");
+    }
+    if (selected.id !== defaults.providerId) {
+      return { permissionMode: defaults.permissionMode, providerId: selected.id };
+    }
+    return execution;
+  };
+
   const submit = async function submit(
     identity: Identity,
     input: StartInput | SendInput | StopInput,
@@ -451,6 +531,21 @@ export const operationControl = function operationControl(options: {
       };
       const readSignal = () =>
         AbortSignal.any([signal, AbortSignal.timeout(Math.max(1, sdkDeadline - Date.now()))]);
+      const recordDispatchFailure = () => {
+        // No public transactional submission-error guarantee: even a BB error may follow submission.
+        try {
+          const threadFailure =
+            "message" in input ? "MESSAGE_NOT_DISPATCHED" : "STOP_NOT_DISPATCHED";
+          const notDispatched = isStart ? "START_NOT_DISPATCHED" : threadFailure;
+          finish(
+            row.id,
+            dispatched ? "unknown" : "failed",
+            dispatched ? "BB_OUTCOME_UNKNOWN" : notDispatched,
+          );
+        } catch {
+          /* Never lose the claim or retry. */
+        }
+      };
       const done = (async () => {
         // Register this operation in running before it can dispatch or finish.
         await Promise.resolve();
@@ -475,19 +570,7 @@ export const operationControl = function operationControl(options: {
             if (input.providerId !== undefined) {
               const listed = await source.listProviders({ signal: readSignal() });
               checkDispatch();
-              const selected = providerSummarySchema
-                .array()
-                .parse(listed)
-                .find(({ id }) => id === input.providerId);
-              if (
-                !selected?.available ||
-                !selected.permissionModes.includes(defaults.permissionMode)
-              ) {
-                throw new Error("PROVIDER_UNAVAILABLE");
-              }
-              if (selected.id !== defaults.providerId) {
-                execution = { permissionMode: defaults.permissionMode, providerId: selected.id };
-              }
+              execution = selectExecution(listed, input.providerId, defaults, execution);
             }
           } else {
             await lookupThread(identity, input.threadId, project, true, readSignal());
@@ -511,15 +594,7 @@ export const operationControl = function operationControl(options: {
               ...(input.title === undefined ? {} : { title: input.title }),
               visibility: "visible",
             });
-            if (
-              !thread ||
-              typeof thread.id !== "string" ||
-              !thread.id.length ||
-              thread.id.length > 200
-            ) {
-              throw new Error("Thread creation did not return a valid thread ID");
-            }
-            finish(row.id, "accepted", null, thread.id);
+            acceptStart(row.id, thread);
           } else if ("message" in input) {
             dispatched = true;
             const sent = await source.send({
@@ -527,18 +602,7 @@ export const operationControl = function operationControl(options: {
               mode: "auto",
               threadId: input.threadId,
             });
-            if (!sent || sent.ok !== true || !["sent", "queued"].includes(sent.delivery)) {
-              throw new Error("Message delivery was not acknowledged");
-            }
-            const waitingOn =
-              sent.delivery === "queued" ? (sent.queuedMessage?.waitingOn?.kind ?? null) : null;
-            if (
-              sent.delivery === "queued" &&
-              (!sent.queuedMessage || sent.queuedMessage.threadId !== input.threadId)
-            ) {
-              throw new Error("Queued message does not match its target thread");
-            }
-            finish(row.id, "accepted", null, input.threadId, sent.delivery, waitingOn);
+            acceptMessage(row.id, input.threadId, sent);
           } else {
             dispatched = true;
             const stopped = await source.stop({ threadId: input.threadId });
@@ -549,22 +613,7 @@ export const operationControl = function operationControl(options: {
             await captureStop(identity, row, sdkDeadline);
           }
         } catch {
-          // No public transactional submission-error guarantee: even a BB error may follow submission.
-          try {
-            finish(
-              row.id,
-              dispatched ? "unknown" : "failed",
-              dispatched
-                ? "BB_OUTCOME_UNKNOWN"
-                : isStart
-                  ? "START_NOT_DISPATCHED"
-                  : "message" in input
-                    ? "MESSAGE_NOT_DISPATCHED"
-                    : "STOP_NOT_DISPATCHED",
-            );
-          } catch {
-            /* Never lose the claim or retry. */
-          }
+          recordDispatchFailure();
         } finally {
           clearTimeout(timer);
           signal.removeEventListener("abort", disconnected);
@@ -608,16 +657,7 @@ export const operationControl = function operationControl(options: {
     );
   };
   const resolve = db.transaction((input: unknown) => {
-    const verified = z
-      .strictObject({
-        delivery: z.enum(["sent", "queued"]).optional(),
-        operationId: id,
-        outcome: z.enum(["accepted", "failed"]),
-        projectId: id,
-        threadId: id.optional(),
-        verified: z.literal(true),
-      })
-      .parse(input);
+    const verified = resolutionSchema.parse(input);
     if (closed) {
       throw new Error("OPERATIONS_CLOSED");
     }
@@ -631,18 +671,8 @@ export const operationControl = function operationControl(options: {
     if (row.state !== "unknown" || row.resolved !== null) {
       throw new Error("OPERATION_ALREADY_FINAL");
     }
+    checkResolution(row, verified);
     const accepted = verified.outcome === "accepted";
-    const send = row.tool === "bb_send_message";
-    if (
-      !["bb_start_thread", "bb_send_message", "bb_stop_thread"].includes(row.tool) ||
-      verified.projectId !== row.project ||
-      (row.thread !== null && verified.threadId !== row.thread) ||
-      (accepted && !verified.threadId) ||
-      (!accepted && row.thread === null && verified.threadId !== undefined) ||
-      (send && accepted ? verified.delivery === undefined : verified.delivery !== undefined)
-    ) {
-      throw new Error("INCONSISTENT_RESOLUTION");
-    }
     const stamp = now();
     db.prepare(`UPDATE operations SET state = ?, code = ?, thread = COALESCE(?, thread),
       delivery = ?, waiting_on = NULL, stop_status = NULL, queue_count = NULL,
@@ -752,7 +782,7 @@ export const operationControl = function operationControl(options: {
       let bytes = 0;
       for (const summary of summaries.slice(0, query.limit)) {
         const size = Buffer.byteLength(JSON.stringify(summary, null, 2));
-        if (bytes + size > 60000) {
+        if (bytes + size > 60_000) {
           break;
         }
         page.push(summary);

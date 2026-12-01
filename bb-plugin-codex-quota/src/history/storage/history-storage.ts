@@ -25,7 +25,7 @@ const readHistoryHeader = async function readHistoryHeader(
 ): Promise<{ version: number; rollback: boolean } | null> {
   const { open } = await import("node:fs/promises");
   const { constants } = await import("node:fs");
-  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  const file = await open(path, constants.O_RDONLY + constants.O_NOFOLLOW);
   try {
     const bytes = Buffer.alloc(100);
     const { bytesRead } = await file.read(bytes, 0, 100, 0);
@@ -57,7 +57,7 @@ export const inspectHistoryStorage = async function inspectHistoryStorage(
   // corruption may preserve owned sidecars in quarantine; healthy WAL is protected.
   if (header !== null) {
     try {
-      const wal = await lstat(path + "-wal");
+      const wal = await lstat(`${path}-wal`);
       if (wal.size > 0 || wal.isSymbolicLink() || !wal.isFile()) {
         return "unavailable";
       }

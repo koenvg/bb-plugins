@@ -57,7 +57,7 @@ export const QuotaDashboard = ({ history, children, ...summary }: Props) => {
   );
 };
 export const QuotaOtherLimits = ({ view, now }: { view: QuotaStatus; now: number }) => {
-  const snapshot = visibleView(view, now).snapshot;
+  const { snapshot } = visibleView(view, now);
   return snapshot?.additional.length ? (
     <details className="mt-4 text-sm">
       <summary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-ring">
@@ -153,21 +153,26 @@ export const QuotaBadge = ({
   const snapshot = ready ? visible.snapshot : null;
   const binding = snapshot?.general.find((window) => window.id === snapshot.bindingWindowId);
   const remaining = freshRemaining(visible, ready);
+  const visibleStateLabel = loading ? `${visible.state}, updating` : visible.state;
   const label = [
     hostName ?? "No selected host",
     binding?.name ?? "general window unknown",
-    !ready ? "updating" : loading ? `${visible.state}, updating` : visible.state,
+    ready ? visibleStateLabel : "updating",
     remaining === null ? null : `${percentText(remaining)} remaining`,
     snapshot ? `observed ${dateText(snapshot.observedAt)}` : "no observation",
   ]
     .filter(Boolean)
     .join("; ");
-  const text =
-    remaining !== null
-      ? percentText(remaining)
-      : ready && visible.state === "stale"
-        ? "Stale"
-        : "—";
+  let text;
+  if (remaining === null) {
+    if (ready && visible.state === "stale") {
+      text = "Stale" as const;
+    } else {
+      text = "—" as const;
+    }
+  } else {
+    text = percentText(remaining);
+  }
   return (
     <>
       <span

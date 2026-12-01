@@ -11,9 +11,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vitest";
+
+const { join } = nodePath;
 
 const runner = fileURLToPath(new URL("../scripts/local-bb.mjs", import.meta.url));
 const fixtures: string[] = [];
@@ -83,7 +85,7 @@ if (action === "build") {
   ) {
     const result = spawnSync(process.execPath, [entry, ...args], {
       cwd: root,
-      encoding: "utf8",
+      encoding: "utf-8",
       env: {
         ...process.env,
         BB_APP_VERSION: "99.99.99",
@@ -98,7 +100,7 @@ if (action === "build") {
       },
     });
     const records = existsSync(calls)
-      ? readFileSync(calls, "utf8")
+      ? readFileSync(calls, "utf-8")
           .trim()
           .split("\n")
           .map((line) => JSON.parse(line))
@@ -146,15 +148,15 @@ it.each(["check", "build"])(
       expect(record.data).not.toBe(f.data);
       if (record.argv[1] === "build") {
         expect(record.data).toBe(join(f.pkg, "node_modules/.cache/mcp-local-bb"));
-        expect(readFileSync(join(record.data, "owned"), "utf8")).toBe("temporary");
+        expect(readFileSync(join(record.data, "owned"), "utf-8")).toBe("temporary");
       } else {
         expect(existsSync(record.data)).toBe(false);
       }
     }
     expect(existsSync(f.sentinel)).toBe(false);
-    expect(readFileSync(join(f.data, "keep"), "utf8")).toBe("live-data-must-survive");
+    expect(readFileSync(join(f.data, "keep"), "utf-8")).toBe("live-data-must-survive");
     if (action === "build") {
-      expect(JSON.parse(readFileSync(join(f.pkg, "dist/server.meta.json"), "utf8"))).toEqual({
+      expect(JSON.parse(readFileSync(join(f.pkg, "dist/server.meta.json"), "utf-8"))).toEqual({
         bbVersion: "1.2.3",
         sdkVersion: "2.3.4",
       });
@@ -176,7 +178,7 @@ it("retains the owned build cache across builds but removes each check's tempora
   const cache = join(f.pkg, "node_modules/.cache/mcp-local-bb");
   expect(result.records[1].data).toBe(cache);
   expect(result.records[3].data).toBe(cache);
-  expect(readFileSync(join(cache, "owned"), "utf8")).toBe("temporary");
+  expect(readFileSync(join(cache, "owned"), "utf-8")).toBe("temporary");
   expect(existsSync(result.records[0].data)).toBe(false);
   expect(existsSync(result.records[2].data)).toBe(false);
   expect(result.records[0].data).not.toBe(result.records[2].data);
@@ -298,7 +300,7 @@ it.each([
   expect(existsSync(result.records[0].data)).toBe(false);
   if (action === "build") {
     expect(result.records[1].data).toBe(join(f.pkg, "node_modules/.cache/mcp-local-bb"));
-    expect(readFileSync(join(result.records[1].data, "owned"), "utf8")).toBe("temporary");
+    expect(readFileSync(join(result.records[1].data, "owned"), "utf-8")).toBe("temporary");
   }
 });
 
@@ -329,5 +331,5 @@ require("node:module").syncBuiltinESMExports();
   expect(result.status).toBe(1);
   expect(result.stderr).toContain("spawn EACCES");
   expect(result.records).toEqual([]);
-  expect(existsSync(readFileSync(attempted, "utf8"))).toBe(false);
+  expect(existsSync(readFileSync(attempted, "utf-8"))).toBe(false);
 });

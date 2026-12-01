@@ -29,7 +29,7 @@ const reviewHost = function reviewHost({ method }: HostCall) {
 const setupWithPr = function setupWithPr(host: (call: HostCall) => unknown = reviewHost) {
   return setup({
     host,
-    pullRequests: { env_1: linkedPr(25259) },
+    pullRequests: { env_1: linkedPr(25_259) },
     threads: [{ environmentId: "env_1", id: "thr_1" }],
   });
 };

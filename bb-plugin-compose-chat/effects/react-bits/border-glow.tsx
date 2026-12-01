@@ -48,11 +48,15 @@ interface BorderGlowProps {
 }
 
 const parseHSL = function parseHSL(hslStr: string): { h: number; s: number; l: number } {
-  const match = hslStr.match(/([\d.]+)\s*([\d.]+)%?\s*([\d.]+)%?/);
+  const match = hslStr.match(/(?<hue>[\d.]+)\s*(?<saturation>[\d.]+)%?\s*(?<lightness>[\d.]+)%?/u);
   if (!match) {
     return { h: 40, l: 80, s: 80 };
   }
-  return { h: parseFloat(match[1]), l: parseFloat(match[3]), s: parseFloat(match[2]) };
+  return {
+    h: Number.parseFloat(match[1]),
+    l: Number.parseFloat(match[3]),
+    s: Number.parseFloat(match[2]),
+  };
 };
 
 const buildGlowVars = function buildGlowVars(
@@ -103,7 +107,7 @@ const buildGradientVars = function buildGradientVars(colors: string[]): Record<s
 
 const isLightColor = function isLightColor(color: string): boolean {
   const value = color.trim().replace("#", "");
-  if (!/^[\da-f]{3}([\da-f]{3})?$/i.test(value)) {
+  if (!/^[\da-f]{3}(?:[\da-f]{3})?$/iu.test(value)) {
     return false;
   }
   const hex =
@@ -113,14 +117,14 @@ const isLightColor = function isLightColor(color: string): boolean {
           .map((char) => char + char)
           .join("")
       : value;
-  const red = parseInt(hex.slice(0, 2), 16);
-  const green = parseInt(hex.slice(2, 4), 16);
-  const blue = parseInt(hex.slice(4, 6), 16);
+  const red = Number.parseInt(hex.slice(0, 2), 16);
+  const green = Number.parseInt(hex.slice(2, 4), 16);
+  const blue = Number.parseInt(hex.slice(4, 6), 16);
   return red * 0.2126 + green * 0.7152 + blue * 0.0722 > 180;
 };
 
 const easeOutCubic = function easeOutCubic(x: number) {
-  return 1 - Math.pow(1 - x, 3);
+  return 1 - (1 - x) ** 3;
 };
 const easeInCubic = function easeInCubic(x: number) {
   return x * x * x;
@@ -169,7 +173,7 @@ const BorderGlow: React.FC<BorderGlowProps> = ({
   backgroundColor = "#120F17",
   borderRadius = 28,
   glowRadius = 40,
-  glowIntensity = 1.0,
+  glowIntensity = 1,
   coneSpread = 25,
   animated = false,
   colors = DEFAULT_COLORS,

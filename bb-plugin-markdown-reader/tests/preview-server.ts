@@ -1,12 +1,14 @@
 import { createServer as createHttpServer } from "node:http";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { createServer as createViteServer } from "vite";
 import type { ViteDevServer } from "vite";
 import { reportPreviewReady } from "../../scripts/browser-fixture-runner.mjs";
+
+const { join } = nodePath;
 
 let requested = process.env.MARKDOWN_READER_PREVIEW_PORT ?? process.env.BB_FIXTURE_PORT ?? "0";
 const args = process.argv.slice(2);
@@ -24,7 +26,7 @@ for (let index = 0; index < args.length; index += 1) {
     throw new Error(`Unknown preview argument: ${arg}`);
   }
 }
-if (typeof requested !== "string" || !/^\d+$/.test(requested) || Number(requested) > 65535) {
+if (typeof requested !== "string" || !/^\d+$/u.test(requested) || Number(requested) > 65_535) {
   throw new Error("Invalid Markdown preview port (expected 0 through 65535)");
 }
 const port = Number(requested);
@@ -69,7 +71,7 @@ try {
   if (!address || typeof address === "string") {
     throw new Error("Expected owned loopback listener");
   }
-  const origin = new URL(`http://127.0.0.1:${address.port}`).origin;
+  const { origin } = new URL(`http://127.0.0.1:${address.port}`);
   console.log(`Synthetic preview ready at ${origin} (${cache})`);
   reportPreviewReady(origin);
   await (() => {

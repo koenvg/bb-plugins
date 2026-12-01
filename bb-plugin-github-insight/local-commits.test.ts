@@ -1,9 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { countLocalCommitsAhead } from "./local-commits";
+
+const { join } = nodePath;
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", args, { cwd, stdio: "pipe" }).toString().trim();

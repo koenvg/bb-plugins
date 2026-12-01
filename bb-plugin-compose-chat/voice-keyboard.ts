@@ -14,14 +14,36 @@ const visible = function visible(element: HTMLElement): boolean {
     style.display !== "none" && style.visibility !== "hidden" && element.getClientRects().length > 0
   );
 };
+const isPlainEnter = function isPlainEnter(event: KeyboardEvent): boolean {
+  return (
+    event.key === "Enter" &&
+    !event.isComposing &&
+    event.keyCode !== 229 &&
+    !event.shiftKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.metaKey &&
+    !event.defaultPrevented
+  );
+};
+
+const targetsForm = function targetsForm(
+  target: EventTarget | null,
+  form: HTMLFormElement,
+): boolean {
+  return target instanceof Node && (target === document.body || form.contains(target));
+};
+
 const modalOpen = function modalOpen(): boolean {
-  return Array.from(
-    document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"], dialog[open]'),
-  ).some(visible);
+  return [
+    ...document.querySelectorAll<HTMLElement>(
+      '[role="dialog"], [role="alertdialog"], dialog[open]',
+    ),
+  ].some(visible);
 };
 const button = function button(root: HTMLElement, label: string): HTMLButtonElement | null {
-  const matches = Array.from(root.querySelectorAll<HTMLButtonElement>("button")).filter(
-    (button) => button.getAttribute("aria-label") === label,
+  const matches = [...root.querySelectorAll<HTMLButtonElement>("button")].filter(
+    (control) => control.getAttribute("aria-label") === label,
   );
   const candidate = matches.length === 1 ? matches[0] : null;
   return candidate &&
@@ -109,11 +131,13 @@ const editable = function editable(form: HTMLFormElement): HTMLElement | null {
   return editor.getAttribute("contenteditable") === "true" ? editor : null;
 };
 const voiceErrors = function voiceErrors(): Set<HTMLElement> {
-  return new Set(
-    Array.from(document.querySelectorAll<HTMLElement>(ERROR_TITLE)).filter(
-      (title) => title.textContent?.trim() === "Voice input failed",
-    ),
-  );
+  const errors = new Set<HTMLElement>();
+  document.querySelectorAll<HTMLElement>(ERROR_TITLE).forEach((title) => {
+    if (title.textContent?.trim() === "Voice input failed") {
+      errors.add(title);
+    }
+  });
+  return errors;
 };
 
 interface Session {
@@ -177,6 +201,19 @@ export const createVoiceKeyboardControls = function createVoiceKeyboardControls(
     metadata.set(control, { previous, value });
     control.setAttribute("aria-keyshortcuts", value);
   };
+  const syncControlHints = function syncControlHints() {
+    for (const [control, entry] of metadata) {
+      if (!control.isConnected || !control.closest(`[${ACTIVE}]`)) {
+        restoreHint(control, entry);
+        metadata.delete(control);
+      }
+    }
+    document.querySelectorAll<HTMLFormElement>(`${FORM}[${ACTIVE}]`).forEach((form) => {
+      const controls = voiceButtons(form);
+      hint(controls.confirm, "Enter");
+      hint(controls.cancel, "Escape");
+    });
+  };
   const sync = function sync() {
     if (!mounted) {
       return;
@@ -186,24 +223,12 @@ export const createVoiceKeyboardControls = function createVoiceKeyboardControls(
       if (
         !pending.form.isConnected ||
         pending.form.hasAttribute(ACTIVE) ||
-        Array.from(voiceErrors()).some((error) => !pending.errors.has(error))
+        [...voiceErrors()].some((error) => !pending.errors.has(error))
       ) {
         pendingStart = null;
       }
     }
-    for (const [control, entry] of metadata) {
-      if (!control.isConnected || !control.closest(`[${ACTIVE}]`)) {
-        restoreHint(control, entry);
-        metadata.delete(control);
-      }
-    }
-    for (const form of Array.from(
-      document.querySelectorAll<HTMLFormElement>(`${FORM}[${ACTIVE}]`),
-    )) {
-      const controls = voiceButtons(form);
-      hint(controls.confirm, "Enter");
-      hint(controls.cancel, "Escape");
-    }
+    syncControlHints();
     if (!session && lastFocused?.hasAttribute(ACTIVE)) {
       session = newSession(lastFocused, false);
     }
@@ -285,25 +310,12 @@ export const createVoiceKeyboardControls = function createVoiceKeyboardControls(
     sync();
   };
   const keyDown = function keyDown(event: KeyboardEvent) {
-    if (
-      event.key !== "Enter" ||
-      event.isComposing ||
-      event.keyCode === 229 ||
-      event.shiftKey ||
-      event.ctrlKey ||
-      event.altKey ||
-      event.metaKey ||
-      event.defaultPrevented
-    ) {
+    if (!isPlainEnter(event)) {
       return;
     }
     sync();
     const form = focusedForm() ?? (lastFocused && ownsFocus(lastFocused) ? lastFocused : null);
-    if (
-      !form ||
-      !(event.target instanceof Node) ||
-      (event.target !== document.body && !form.contains(event.target))
-    ) {
+    if (!form || !targetsForm(event.target, form)) {
       return;
     }
     if (heldEnter === form && event.repeat) {

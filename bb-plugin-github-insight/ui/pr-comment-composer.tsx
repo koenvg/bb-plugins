@@ -61,7 +61,9 @@ export const PrCommentComposer = ({
         type="button"
         className={cn(PRIMARY_BUTTON, "self-end")}
         disabled={posting || body.trim() === ""}
-        onClick={() => void post()}
+        onClick={() => {
+          post();
+        }}
       >
         {posting ? "Commenting…" : "Comment"}
       </button>

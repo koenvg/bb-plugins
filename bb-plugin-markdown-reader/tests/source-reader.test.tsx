@@ -125,12 +125,11 @@ describe("source to rendered reader integration", () => {
       for (const [input] of reads) {
         expect(input).toMatchObject({
           hostId: "remote",
-          rootPath:
-            target.source.kind === "workspace"
-              ? "/work"
-              : target.source.kind === "host"
-                ? "/notes"
-                : "/host-data/actual-storage-root",
+          rootPath: {
+            host: "/notes",
+            "thread-storage": "/host-data/actual-storage-root",
+            workspace: "/work",
+          }[target.source.kind],
         });
       }
       expect(
@@ -176,7 +175,7 @@ describe("source to rendered reader integration", () => {
         [
           [file(""), "This file is empty."],
           [
-            file("not sent to reader", "utf8", 1048577),
+            file("not sent to reader", "utf8", 1_048_577),
             "This file exceeds the 1 MiB reader limit. Use BB preview.",
           ],
           [file("a\0b"), "This file contains non-text control characters. Use BB preview."],
@@ -207,7 +206,7 @@ describe("source to rendered reader integration", () => {
       let response = file("# Last snapshot");
       const { slot } = await mount(target, () => Promise.try(() => response));
       await slot.findByRole("heading", { name: "Last snapshot" });
-      response = file("rejected source", "utf8", 1048577);
+      response = file("rejected source", "utf8", 1_048_577);
       fireEvent.click(slot.getByRole("button", { name: "Refresh" }));
       await slot.findByText("Refresh failed. Showing stale snapshot.");
       expect(slot.getByRole("heading", { name: "Last snapshot" })).toBeTruthy();

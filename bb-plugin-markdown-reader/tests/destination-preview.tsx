@@ -30,7 +30,22 @@ const target: ReaderTarget =
           threadId: "thread",
         },
       };
-const rootPath = source === "host" ? "/notes" : source === "thread-storage" ? "/storage" : "/work";
+let rootPath;
+if (source === "host") {
+  rootPath = "/notes" as const;
+} else if (source === "thread-storage") {
+  rootPath = "/storage" as const;
+} else {
+  rootPath = "/work" as const;
+}
+const nextTarget = {
+  host: { hostId: "remote", kind: "host", path: "/notes/next.md" },
+  "thread-storage": { kind: "thread-storage", path: "reports/next.md", threadId: "thread" },
+  workspace: { environmentId: "env", kind: "workspace", path: "reports/next.md" },
+} as const;
+const nextFile =
+  source === "thread-storage" || source === "host" ? nextTarget[source] : nextTarget.workspace;
+
 const identity = {
   documentPath: `${rootPath}/${source === "host" ? "" : "reports/"}note.md`,
   hostId: "remote",
@@ -41,7 +56,7 @@ const text =
 let reads = 0;
 let resolutions = 0;
 document.documentElement.dataset.theme = params.get("theme") ?? "light";
-requireFixtureValue(document.getElementById("root")).style.cssText =
+requireFixtureValue(document.querySelector<HTMLElement>("#root")).style.cssText =
   `width:${Number(params.get("width")) || 760}px;max-width:100%;height:850px`;
 const app = await loadPluginApp(pluginApp);
 const slot = renderSlot(
@@ -85,12 +100,7 @@ const slot = renderSlot(
                 return {
                   hostId: "remote",
                   kind: "local-file",
-                  target:
-                    source === "host"
-                      ? { hostId: "remote", kind: "host", path: "/notes/next.md" }
-                      : source === "thread-storage"
-                        ? { kind: "thread-storage", path: "reports/next.md", threadId: "thread" }
-                        : { environmentId: "env", kind: "workspace", path: "reports/next.md" },
+                  target: nextFile,
                 };
               }
               if (["picture.png", "escape.png"].includes(request.url) && request.image) {
@@ -109,10 +119,10 @@ const slot = renderSlot(
   },
 );
 if (params.get("panel") === "viewport") {
-  requireFixtureValue(document.getElementById("root")).style.height = "100dvh";
+  requireFixtureValue(document.querySelector<HTMLElement>("#root")).style.height = "100dvh";
   slot.container.style.height = "100%";
 }
-requireFixtureValue(document.getElementById("root")).append(slot.container);
+requireFixtureValue(document.querySelector<HTMLElement>("#root")).append(slot.container);
 Object.assign(window, {
   destinationFixture: {
     inspection: slot.inspection,

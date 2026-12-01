@@ -73,11 +73,13 @@ describe("app-wide quota ownership", () => {
     expect(input.read).toHaveBeenCalledTimes(2);
     reloaded.lifecycle.unmount();
     cleanup();
-    for (const [name, handler] of focusAdds.mock.calls.filter(([name]) => name === "focus")) {
+    for (const [name, handler] of focusAdds.mock.calls.filter(
+      ([eventName]) => eventName === "focus",
+    )) {
       expect(focusRemoves).toHaveBeenCalledWith(name, handler);
     }
     for (const [name, handler] of visibilityAdds.mock.calls.filter(
-      ([name]) => name === "visibilitychange",
+      ([eventName]) => eventName === "visibilitychange",
     )) {
       expect(visibilityRemoves).toHaveBeenCalledWith(name, handler);
     }
@@ -97,7 +99,7 @@ describe("app-wide quota ownership", () => {
       {},
       config,
     );
-    const panel = installed.navPanels[0];
+    const [panel] = installed.navPanels;
     const page = renderSlot(panel, { subPath: "" }, config);
     const badge = renderSlot({ component: NavigationBadge }, {}, config);
     const Battery = installed.icons[0].component;
@@ -106,9 +108,9 @@ describe("app-wide quota ownership", () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(badge.container.textContent).toBe("42%");
-    const observation = requireFixtureValue(
+    const [, observation] = requireFixtureValue(
       requireFixtureValue(badge.container.querySelector("[title]")).getAttribute("title"),
-    ).split("; observed ")[1];
+    ).split("; observed ");
     let finish!: () => void;
     input.read.mockImplementationOnce(
       () =>
@@ -137,12 +139,12 @@ describe("app-wide quota ownership", () => {
     expect(input.read).toHaveBeenCalledTimes(2);
     expect(badge.container.textContent).toBe("42%");
     expect(
-      battery.container.querySelector("[data-battery-fill]")?.getAttribute("data-battery-fill"),
+      battery.container.querySelector<HTMLElement>("[data-battery-fill]")?.dataset.batteryFill,
     ).toBe("42");
     expect(
       within(page.getByRole("region", { name: "Account allowance" })).getByRole("status")
         .textContent,
-    ).toMatch(/^Observed .*Refreshing allowance/);
+    ).toMatch(/^Observed .*Refreshing allowance/u);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(240_000);
     });
@@ -151,11 +153,11 @@ describe("app-wide quota ownership", () => {
     expect(
       requireFixtureValue(badge.container.querySelector("[title]")).getAttribute("title"),
     ).toContain(`observed ${observation}`);
-    expect(battery.container.querySelector("[data-battery-fill]")).toBeNull();
+    expect(battery.container.querySelector<HTMLElement>("[data-battery-fill]")).toBeNull();
     expect(
       within(page.getByRole("region", { name: "Account allowance" })).getByRole("status")
         .textContent,
-    ).toMatch(/^Stale · Observed .*Refreshing allowance/);
+    ).toMatch(/^Stale · Observed .*Refreshing allowance/u);
     await act(async () => {
       finish();
     });

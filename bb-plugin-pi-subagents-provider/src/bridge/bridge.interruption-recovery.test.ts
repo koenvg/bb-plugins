@@ -1,9 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { handleLine } from "./bridge.js";
 import { startFakePiBridge, FULL_PERMISSION_OPTIONS } from "./test-support.js";
 import type { FakePiBridgeHarness } from "./test-support.js";
+
+const { join } = nodePath;
 
 let h: FakePiBridgeHarness | undefined;
 let nextId = 2000;
@@ -38,7 +40,7 @@ const start = async function start(
     vi.stubEnv("FAKE_PI_DUPLICATE_SETTLED", "1");
   }
   const response = await harness.startThread("thread");
-  const result = response.result;
+  const { result } = response;
   if (
     !result ||
     typeof result !== "object" ||
@@ -47,7 +49,7 @@ const start = async function start(
   ) {
     throw new Error("missing provider identity");
   }
-  const providerThreadId = result.providerThreadId;
+  const { providerThreadId } = result;
   const send = (method: string, fields: Record<string, unknown>) =>
     harness.request((nextId += 1), method, {
       providerThreadId,
@@ -56,13 +58,13 @@ const start = async function start(
     });
   let turnCount = 0;
   const turn = async (text: string) => {
-    const response = await send("turn/start", {
+    const resumedResponse = await send("turn/start", {
       clientRequestId: (turnCount += 1) === 1 ? "creq_ab23456789" : "creq_ef23456789",
       input: [{ mentions: [], text, type: "text" }],
       options: FULL_PERMISSION_OPTIONS,
     });
-    expect(response.error).toBeUndefined();
-    return response;
+    expect(resumedResponse.error).toBeUndefined();
+    return resumedResponse;
   };
   const deltas = () => harness.deltasOf("thread");
   const run = async (text: string) => {
@@ -73,7 +75,7 @@ const start = async function start(
   const wireEvents = (): Record<string, unknown>[] => {
     const path = join(harness.workspaceDir, "events.jsonl");
     return existsSync(path)
-      ? readFileSync(path, "utf8")
+      ? readFileSync(path, "utf-8")
           .trim()
           .split("\n")
           .filter(Boolean)
@@ -81,7 +83,7 @@ const start = async function start(
       : [];
   };
   const commands = () =>
-    readFileSync(join(harness.workspaceDir, "commands.log"), "utf8").trim().split("\n");
+    readFileSync(join(harness.workspaceDir, "commands.log"), "utf-8").trim().split("\n");
   return { commands, deltas, harness, run, send, turn, wireEvents };
 };
 
@@ -112,7 +114,7 @@ it.each([undefined, "false", "true", '"bad"', "null", "0"])(
     ]);
     expect(deltas.filter((d) => d.kind === "provider.error")).toHaveLength(failed ? 1 : 0);
     if (failed) {
-      expect(JSON.stringify(deltas)).toMatch(/interrupted|Invalid Pi settlement/);
+      expect(JSON.stringify(deltas)).toMatch(/interrupted|Invalid Pi settlement/u);
     }
   },
 );

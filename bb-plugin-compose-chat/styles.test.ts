@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "postcss";
 
-const css = readFileSync(new URL("./app.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("app.css", import.meta.url), "utf-8");
 const root = parse(css);
 
+// In the Unicode regexes, (?-i:…) keeps the original ASCII case folding and word boundaries.
 describe("Scoped, theme-native styling", () => {
   it("gates every style rule on the active content-script marker", () => {
     const selectors: string[] = [];
@@ -13,16 +14,18 @@ describe("Scoped, theme-native styling", () => {
     });
     expect(selectors.length).toBeGreaterThan(10);
     for (const selector of selectors) {
-      for (const part of selector.split(/,(?![^()]*\))/)) {
-        expect(part.trim()).toMatch(/^:root\[data-compose-chat(?:[=\]])/);
+      for (const part of selector.split(/,(?![^()]*\))/u)) {
+        expect(part.trim()).toMatch(/^:root\[data-compose-chat(?:[=\]])/u);
       }
     }
   });
 
   it("uses host colors and fonts without a decorative palette", () => {
-    expect(css).not.toMatch(/#[\da-f]{3,8}\b|\brgba?\(|\bhsla?\(|\boklch\(/i);
-    expect(css).not.toMatch(/font-family\s*:/);
-    expect(css).not.toMatch(/gradient\(|@keyframes|animation\s*:/);
+    expect(css).not.toMatch(
+      /#[\da-f]{3,8}(?-i:\b)|(?-i:\b)rgba?\(|(?-i:\b)h(?-i:[sS])la?\(|(?-i:\b)o(?-i:[kK])lch\(/iu,
+    );
+    expect(css).not.toMatch(/font-family\s*:/u);
+    expect(css).not.toMatch(/gradient\(|@keyframes|animation\s*:/u);
     expect(css).toContain("var(--canvas)");
     expect(css).toContain("var(--ink)");
   });

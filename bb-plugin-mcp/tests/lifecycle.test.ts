@@ -100,9 +100,9 @@ describe("BB settings and listener lifecycle", () => {
     { publicOrigin: "https://user:password@public.example.net" },
     { publicOrigin: "https://public.example.net?token=x" },
     { port: 0 },
-    { port: 38886 },
+    { port: 38_886 },
     { port: 1.5 },
-    { port: 65536 },
+    { port: 65_536 },
     { owner: "" },
     { issuer: "http://login.example.net" },
     { issuer: "not-a-url" },
@@ -147,7 +147,7 @@ describe("BB settings and listener lifecycle", () => {
       listener: "listening",
       port: values.port,
       reloadRequired: true,
-      url: values.publicOrigin + "/mcp",
+      url: `${values.publicOrigin}/mcp`,
     });
     const result6 = await metadata(values.port);
     expect(result6.status).toBe(200);

@@ -1,5 +1,7 @@
 import { defineConfig } from "@playwright/test";
-import { join } from "node:path";
+import nodePath from "node:path";
+
+const { join } = nodePath;
 
 export default defineConfig({
   expect: { timeout: 5000 },
@@ -12,7 +14,7 @@ export default defineConfig({
   retries: 0,
   testDir: "./browser",
   testMatch: "output.spec.ts",
-  timeout: 60000,
+  timeout: 60_000,
   use: {
     baseURL: process.env.LIVE_OUTPUT_BASE_URL,
     browserName: "chromium",

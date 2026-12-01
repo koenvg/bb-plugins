@@ -9,20 +9,21 @@ export const measure = function measure(root: HTMLElement) {
   };
   const lists = Array.from(
     root.querySelectorAll<HTMLOListElement | HTMLUListElement>(".mr-prose ol,.mr-prose ul"),
-  ).map((e) => ({
-    footnote: !!e.closest("[data-footnotes]"),
-    indent: parseFloat(getComputedStyle(e).paddingLeft),
-    items: Array.from(e.children).map((li) => ({
-      disabled: li.querySelector<HTMLInputElement>('input[type="checkbox"]')?.disabled ?? null,
-      display: getComputedStyle(li).display,
-      task: li.classList.contains("task-list-item"),
-      type: getComputedStyle(li).listStyleType,
-    })),
-    nested: !!e.closest("li"),
-    start: "start" in e ? e.start : null,
-    tag: e.tagName,
-    type: getComputedStyle(e).listStyleType,
-  }));
+    (e) => ({
+      footnote: !!e.closest("[data-footnotes]"),
+      indent: Number.parseFloat(getComputedStyle(e).paddingLeft),
+      items: Array.from(e.children, (li) => ({
+        disabled: li.querySelector<HTMLInputElement>('input[type="checkbox"]')?.disabled ?? null,
+        display: getComputedStyle(li).display,
+        task: li.classList.contains("task-list-item"),
+        type: getComputedStyle(li).listStyleType,
+      })),
+      nested: !!e.closest("li"),
+      start: "start" in e ? e.start : null,
+      tag: e.tagName,
+      type: getComputedStyle(e).listStyleType,
+    }),
+  );
   const toolbar = root.querySelector(".mr-toolbar");
   const outsideList = document.querySelector("#outside-list");
   if (!toolbar || !outsideList) {
@@ -32,12 +33,10 @@ export const measure = function measure(root: HTMLElement) {
   const actions = root.querySelector(".mr-reader-actions");
   const filename = root.querySelector(".mr-filename");
   const directory = root.querySelector(".mr-path");
-  const outline = Array.from(toolbar.querySelectorAll("button")).find(
-    (b) => b.getAttribute("aria-label") === "Outline",
-  );
+  const outline = toolbar.querySelector('button[aria-label="Outline"]');
   return {
     actions: actions ? rect(actions) : null,
-    buttons: Array.from(toolbar.querySelectorAll("button")).map((b) => ({
+    buttons: Array.from(toolbar.querySelectorAll("button"), (b) => ({
       name: b.getAttribute("aria-label") || b.textContent,
       ...rect(b),
     })),

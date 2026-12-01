@@ -19,7 +19,7 @@ it("upgrades the BBP-81 ledger without replaying accepted or unresolved starts",
       .digest("hex");
     for (const state of ["accepted", "unknown"]) {
       db.prepare("INSERT INTO operations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
-        "legacy-" + state,
+        `legacy-${state}`,
         "https://issuer.example.org/realm",
         "owner-1",
         "bb_start_thread",
@@ -51,7 +51,7 @@ it("upgrades the BBP-81 ledger without replaying accepted or unresolved starts",
     );
     const result = await result2.json();
     expect(result.result.structuredContent).toMatchObject({
-      operationId: "legacy-" + state,
+      operationId: `legacy-${state}`,
       state,
     });
     expect(result.result.structuredContent).not.toHaveProperty("delivery");

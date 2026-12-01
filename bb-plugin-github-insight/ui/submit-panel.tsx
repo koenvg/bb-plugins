@@ -281,7 +281,9 @@ export const SubmitPanel = ({
               className={cn(PRIMARY_BUTTON, "ml-auto")}
               aria-describedby={selected.disabledReason === null ? undefined : reasonId}
               disabled={busy || selected.disabledReason !== null}
-              onClick={() => void submit()}
+              onClick={() => {
+                submit();
+              }}
             >
               <SubmitLabel busy={busy} submission={visible ? generation : null} />
             </button>
