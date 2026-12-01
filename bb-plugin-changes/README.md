@@ -124,6 +124,6 @@ The diff, comment form, and comment card come from [`../review-ui`](../review-ui
 
 Run [`test:bb-renderer`](tests/bb-renderer/README.md) to check filename controls and context expansion against running BB without installing the candidate plugin. This separate acceptance check uses BB's renderer and native file viewer. It requires an owned local thread; CI's fixture tests do not replace it.
 
-Run [`test:perf-browser`](tests/perf-browser/README.md) to measure scroll time, jank, heap and DOM size on a 400-file diff, and to compare two versions.
+Run [`test:perf-browser`](tests/perf-browser/README.md) to compare first diff, context reveal, file selection, scroll stalls, heap use and read counts across small, lockfile and many-file reviews.
 
 Run [`test:video-browser`](tests/video-browser/README.md) for an unauthenticated, owned local component fixture. This proves native video playback and responsive layout, not installed BB playback or GitHub authentication.
