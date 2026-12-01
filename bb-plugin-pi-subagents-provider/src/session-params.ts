@@ -7,7 +7,7 @@ import type {
 
 type PiReasoningLevel = "off" | "low" | "medium" | "high" | "xhigh" | "max";
 
-function toPiThinkingLevel(
+const toPiThinkingLevel = function toPiThinkingLevel(
   reasoningLevel: ReasoningLevel | undefined,
 ): PiReasoningLevel | undefined {
   switch (reasoningLevel) {
@@ -22,7 +22,7 @@ function toPiThinkingLevel(
     default:
       return undefined;
   }
-}
+};
 
 interface PiSessionOptions {
   model?: string | undefined;
@@ -59,15 +59,19 @@ export interface PiTurnOptions {
   serviceTier: string;
 }
 
-export function buildPiTurnOptions(options: PiSessionOptions): PiTurnOptions {
+export const buildPiTurnOptions = function buildPiTurnOptions(
+  options: PiSessionOptions,
+): PiTurnOptions {
   return {
     model: options.model ? options.model : undefined,
     serviceTier: options.serviceTier ?? "default",
     thinkingLevel: toPiThinkingLevel(options.reasoningLevel),
   };
-}
+};
 
-export function buildPiSessionParams(args: BuildPiSessionParamsArgs): PiSessionParams {
+export const buildPiSessionParams = function buildPiSessionParams(
+  args: BuildPiSessionParamsArgs,
+): PiSessionParams {
   const instructions = args.options.instructions?.trim();
   const thinkingLevel = toPiThinkingLevel(args.options.reasoningLevel);
   return {
@@ -91,4 +95,4 @@ export function buildPiSessionParams(args: BuildPiSessionParamsArgs): PiSessionP
       ? { additionalSkillPaths: [...args.additionalSkillPaths] }
       : {}),
   };
-}
+};

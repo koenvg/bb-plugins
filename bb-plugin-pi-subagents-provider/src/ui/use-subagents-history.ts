@@ -5,7 +5,7 @@ import type { ViewState } from "../subagents-contract.js";
 import { restoreViewHistory } from "../view-history.js";
 
 /** Bounded, read-only history for one SDK thread. Late replies never cross threads. */
-export function useSubagentsHistory(threadId: string | undefined) {
+export const useSubagentsHistory = function useSubagentsHistory(threadId: string | undefined) {
   const sdk = useSdk();
   const [data, setData] = useState<{
     sdk: typeof sdk;
@@ -27,7 +27,7 @@ export function useSubagentsHistory(threadId: string | undefined) {
     let closed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const abort = new AbortController();
-    async function readHistory() {
+    const readHistory = async function readHistory() {
       try {
         const events = await sdk.threads.events.list({
           limit: "64",
@@ -69,14 +69,14 @@ export function useSubagentsHistory(threadId: string | undefined) {
           );
         }
       }
-    }
-    function refresh() {
+    };
+    const refresh = function refresh() {
       void readHistory().finally(() => {
         if (!closed) {
           timer = setTimeout(refresh, 4000);
         }
       });
-    }
+    };
     refresh();
     return () => {
       closed = true;
@@ -88,4 +88,4 @@ export function useSubagentsHistory(threadId: string | undefined) {
   return matchesRequest
     ? { error, loading, state, warning }
     : { error: undefined, loading: Boolean(threadId), state: undefined, warning: undefined };
-}
+};

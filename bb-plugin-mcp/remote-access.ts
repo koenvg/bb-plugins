@@ -21,7 +21,19 @@ const metadataPaths = new Set([
   "/.well-known/oauth-protected-resource/mcp",
 ]);
 
-export function remoteAccess(options: {
+const send = function send(response: ServerResponse, status: number, code: string) {
+  if (response.writableEnded || response.destroyed) {
+    return;
+  }
+  response.writeHead(status, {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-content-type-options": "nosniff",
+  });
+  response.end(JSON.stringify({ error: code }));
+};
+
+export const remoteAccess = function remoteAccess(options: {
   connection: Connection;
   policy: () => Config | null;
   projects: ProjectSource;
@@ -44,7 +56,7 @@ export function remoteAccess(options: {
   let state: "stopped" | "starting" | "listening" | "error" = "stopped";
   let active = 0;
   let activeBB = 0;
-  async function read<T>(operation: () => Promise<T>): Promise<T> {
+  const read = async function read<T>(operation: () => Promise<T>): Promise<T> {
     if (activeBB >= bound.concurrent) {
       throw new Error("BUSY");
     }
@@ -54,7 +66,7 @@ export function remoteAccess(options: {
     } finally {
       activeBB -= 1;
     }
-  }
+  };
   const projects: ProjectSource = { list: () => read(() => options.projects.list()) };
   const providers: ProviderSource = { list: (args) => read(() => options.providers.list(args)) };
   const threads: ThreadSource = {
@@ -68,26 +80,14 @@ export function remoteAccess(options: {
   const requests = new Set<{ response: ServerResponse; controller: AbortController }>();
   const resource = options.connection.publicOrigin + "/mcp";
   const metadata = options.connection.publicOrigin + "/.well-known/oauth-protected-resource/mcp";
-
-  function send(response: ServerResponse, status: number, code: string) {
-    if (response.writableEnded || response.destroyed) {
-      return;
-    }
-    response.writeHead(status, {
-      "cache-control": "no-store",
-      "content-type": "application/json",
-      "x-content-type-options": "nosniff",
-    });
-    response.end(JSON.stringify({ error: code }));
-  }
-  function challenge(response: ServerResponse, config: Config, scope = false) {
+  const challenge = function challenge(response: ServerResponse, config: Config, scope = false) {
     response.setHeader(
       "WWW-Authenticate",
       `Bearer resource_metadata="${metadata}"${config.authMode === "bearer-jwt" ? ', scope="bb.read"' : ""}, error="${scope ? "insufficient_scope" : "invalid_token"}"`,
     );
     send(response, scope ? 403 : 401, scope ? "INSUFFICIENT_SCOPE" : "UNAUTHORIZED");
-  }
-  async function body(request: IncomingMessage) {
+  };
+  const body = async function body(request: IncomingMessage) {
     const size = Number(request.headers["content-length"] ?? 0);
     if (!Number.isFinite(size) || size > bound.bodyBytes) {
       throw new Error("BODY_TOO_LARGE");
@@ -106,8 +106,8 @@ export function remoteAccess(options: {
     } catch {
       throw new Error("INVALID_JSON");
     }
-  }
-  async function handle(request: IncomingMessage, response: ServerResponse) {
+  };
+  const handle = async function handle(request: IncomingMessage, response: ServerResponse) {
     const id = randomUUID();
     let path: string;
     try {
@@ -320,14 +320,14 @@ export function remoteAccess(options: {
       requests.delete(context);
       active -= 1;
     }
-  }
+  };
   return {
     close(): Promise<void> {
       if (closing) {
         return closing;
       }
       closing = (async () => {
-        await starting?.catch(() => {});
+        await starting?.catch(() => undefined);
         const instance = listener;
         if (!instance) {
           return;
@@ -404,4 +404,4 @@ export function remoteAccess(options: {
       };
     },
   };
-}
+};

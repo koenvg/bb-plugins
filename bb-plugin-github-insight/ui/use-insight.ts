@@ -6,7 +6,7 @@ import { insightSnapshot, rememberInsight } from "./pr-availability";
 import { useThreadResult } from "./use-thread-result";
 import type { LoadMode } from "./use-thread-result";
 
-export function useInsight(threadId: string) {
+export const useInsight = function useInsight(threadId: string) {
   const rpc = useRpc<typeof rpcContract>();
   const fetchInsight = useCallback(
     (id: string, mode: LoadMode) =>
@@ -47,4 +47,4 @@ export function useInsight(threadId: string) {
   });
 
   return { ...state, refresh, result };
-}
+};

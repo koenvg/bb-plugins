@@ -5,10 +5,12 @@ export interface PrTabSummary {
   unresolvedThreads: boolean;
 }
 
-const ReportSummaryContext = createContext<(summary: PrTabSummary | null) => void>(() => {});
+const ReportSummaryContext = createContext<(summary: PrTabSummary | null) => void>(() => undefined);
 
 export const ReportSummaryProvider = ReportSummaryContext.Provider;
 
-export function useReportSummary(): (summary: PrTabSummary | null) => void {
+export const useReportSummary = function useReportSummary(): (
+  summary: PrTabSummary | null,
+) => void {
   return useContext(ReportSummaryContext);
-}
+};

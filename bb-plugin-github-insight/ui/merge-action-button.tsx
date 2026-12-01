@@ -36,6 +36,52 @@ interface MergeActionButtonProps {
   showError?: boolean;
 }
 
+const ActionButton = ({ icon, label, busyLabel, running, size, ...rest }: ActionButtonProps) => {
+  return (
+    <button
+      type="button"
+      className={cn(PRIMARY_CLASS, SIZE_CLASS[size])}
+      disabled={running}
+      {...rest}
+    >
+      <Icon
+        name={running ? "Spinner" : icon}
+        className={cn(ICON_SIZE_CLASS[size], running && "animate-spin motion-reduce:animate-none")}
+      />
+      {running ? busyLabel : label}
+    </button>
+  );
+};
+
+export const MergeConfirmation = ({
+  pr,
+  method,
+  running,
+  trigger,
+  open,
+  onOpenChange,
+  confirm,
+}: MergeConfirmationProps) => {
+  const label = MERGE_METHOD_LABEL[method];
+  return (
+    <ConfirmDialog
+      title={`Merge pull request #${pr.number}?`}
+      description={
+        <>
+          <span className="break-words text-foreground">{pr.title}</span>
+          <span>Method: {label}</span>
+        </>
+      }
+      confirmLabel={label}
+      running={running}
+      trigger={trigger}
+      open={open}
+      onOpenChange={onOpenChange}
+      confirm={confirm}
+    />
+  );
+};
+
 export const MergeActionButton = ({
   threadId,
   pr,
@@ -102,23 +148,6 @@ interface ActionButtonProps extends Omit<ComponentProps<"button">, "children"> {
   size: ButtonSize;
 }
 
-const ActionButton = ({ icon, label, busyLabel, running, size, ...rest }: ActionButtonProps) => {
-  return (
-    <button
-      type="button"
-      className={cn(PRIMARY_CLASS, SIZE_CLASS[size])}
-      disabled={running}
-      {...rest}
-    >
-      <Icon
-        name={running ? "Spinner" : icon}
-        className={cn(ICON_SIZE_CLASS[size], running && "animate-spin motion-reduce:animate-none")}
-      />
-      {running ? busyLabel : label}
-    </button>
-  );
-};
-
 interface MergeConfirmationProps {
   pr: PrInsight["pr"];
   method: MergeMethod;
@@ -128,32 +157,3 @@ interface MergeConfirmationProps {
   onOpenChange: (open: boolean) => void;
   confirm: () => void;
 }
-
-export const MergeConfirmation = ({
-  pr,
-  method,
-  running,
-  trigger,
-  open,
-  onOpenChange,
-  confirm,
-}: MergeConfirmationProps) => {
-  const label = MERGE_METHOD_LABEL[method];
-  return (
-    <ConfirmDialog
-      title={`Merge pull request #${pr.number}?`}
-      description={
-        <>
-          <span className="break-words text-foreground">{pr.title}</span>
-          <span>Method: {label}</span>
-        </>
-      }
-      confirmLabel={label}
-      running={running}
-      trigger={trigger}
-      open={open}
-      onOpenChange={onOpenChange}
-      confirm={confirm}
-    />
-  );
-};

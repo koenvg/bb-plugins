@@ -11,22 +11,26 @@ interface ResolvePiSessionFilePathArgs extends ResolvePiBridgeSessionDirArgs {
   threadId: string;
 }
 
-export function resolvePiBridgeSessionDir(args: ResolvePiBridgeSessionDirArgs): string {
+export const resolvePiBridgeSessionDir = function resolvePiBridgeSessionDir(
+  args: ResolvePiBridgeSessionDirArgs,
+): string {
   const configuredSessionDir = args.env[PI_BRIDGE_SESSION_DIR_ENV]?.trim();
   if (configuredSessionDir) {
     return resolve(configuredSessionDir);
   }
 
   return join(homedir(), ".bb", "pi-subagents-bridge-sessions");
-}
+};
 
-export function resolvePiSessionFilePath(args: ResolvePiSessionFilePathArgs): string {
+const sanitizeSessionKey = function sanitizeSessionKey(threadId: string): string {
+  return threadId.replace(/[^A-Za-z0-9._-]/g, "_");
+};
+
+export const resolvePiSessionFilePath = function resolvePiSessionFilePath(
+  args: ResolvePiSessionFilePathArgs,
+): string {
   return join(
     resolvePiBridgeSessionDir({ env: args.env }),
     `${sanitizeSessionKey(args.threadId)}.jsonl`,
   );
-}
-
-function sanitizeSessionKey(threadId: string): string {
-  return threadId.replace(/[^A-Za-z0-9._-]/g, "_");
-}
+};

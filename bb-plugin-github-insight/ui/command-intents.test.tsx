@@ -9,11 +9,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function listen<Tab extends CommandTab>(threadId: string, tab: Tab) {
+const listen = function listen<Tab extends CommandTab>(threadId: string, tab: Tab) {
   const received: IntentOf<Tab>[] = [];
   const hook = renderHook(() => useCommandIntent(threadId, tab, (intent) => received.push(intent)));
   return { received, unmount: hook.unmount };
-}
+};
 
 describe("command intents", () => {
   it("hands an intent to the mounted tab of its thread at once", () => {

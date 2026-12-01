@@ -2,7 +2,7 @@ import type { ExperimentalBadge } from "@get-bb/plugin-sdk/app";
 import { reviewBadge } from "../core/review-badge";
 import { useReviewQueue } from "./use-review-queue";
 
-export function usePrSidebarBadge(): ExperimentalBadge | null {
+export const usePrSidebarBadge = function usePrSidebarBadge(): ExperimentalBadge | null {
   const badge = reviewBadge(useReviewQueue().view);
   if (badge === null) {
     return null;
@@ -22,4 +22,4 @@ export function usePrSidebarBadge(): ExperimentalBadge | null {
     label: labels.join(". "),
     tone: badge.unseen || badge.returned ? "warning" : "neutral",
   };
-}
+};

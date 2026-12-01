@@ -14,7 +14,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function setup() {
+const setup = function setup() {
   vi.useFakeTimers();
   vi.setSystemTime(epoch);
   const fake = createFakeSdk({
@@ -30,7 +30,7 @@ function setup() {
   const collector = new OutputCollector(() => fake.sdk.threads);
   collectors.push(collector);
   return { collector, fake, start: () => collector.run(new AbortController().signal) };
-}
+};
 
 const step = (ms = 1000) => vi.advanceTimersByTimeAsync(ms);
 

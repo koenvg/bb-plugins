@@ -27,18 +27,18 @@ interface TimelineServiceDeps {
 
 const unsigned: SignMedia = (markdown) => markdown;
 
-function sameTimeline(a: unknown, b: unknown): boolean {
+const sameTimeline = function sameTimeline(a: unknown, b: unknown): boolean {
   return (
     JSON.stringify(parseTimelinePage(a, unsigned)) ===
     JSON.stringify(parseTimelinePage(b, unsigned))
   );
-}
+};
 
-export function createTimelineService(deps: TimelineServiceDeps) {
+export const createTimelineService = function createTimelineService(deps: TimelineServiceDeps) {
   const newestPages = createReadCache<unknown>({ now: deps.now, sameData: sameTimeline });
   const viewers = new Map<string, Set<string>>();
 
-  function revalidate(target: PrTarget, threadId: string): void {
+  const revalidate = function revalidate(target: PrTarget, threadId: string): void {
     const key = prKey(target.ref);
     const known = viewers.get(key) ?? new Set<string>();
     viewers.set(key, known.add(threadId));
@@ -55,9 +55,9 @@ export function createTimelineService(deps: TimelineServiceDeps) {
         }
       })
       .catch(() => {});
-  }
+  };
 
-  async function readPage(
+  const readPage = async function readPage(
     threadId: string,
     target: PrTarget,
     before: string | null,
@@ -77,9 +77,9 @@ export function createTimelineService(deps: TimelineServiceDeps) {
     }
     revalidate(target, threadId);
     return cached;
-  }
+  };
 
-  async function getTimeline(
+  const getTimeline = async function getTimeline(
     threadId: string,
     before: string | null,
     fresh = false,
@@ -106,16 +106,16 @@ export function createTimelineService(deps: TimelineServiceDeps) {
       }
       throw error;
     }
-  }
+  };
 
-  async function prefetch(threadId: string): Promise<void> {
+  const prefetch = async function prefetch(threadId: string): Promise<void> {
     const resolution = await deps.resolvePr(threadId);
     if (resolution.kind === "pr") {
       revalidate(resolution.target, threadId);
     }
-  }
+  };
 
-  async function addPrComment({
+  const addPrComment = async function addPrComment({
     threadId,
     prNodeId,
     body,
@@ -131,7 +131,7 @@ export function createTimelineService(deps: TimelineServiceDeps) {
       deps.addComment(resolution.target, { body, subjectId: prNodeId }),
     );
     return posted.ok ? { kind: "ok" } : { kind: "error", message: posted.message };
-  }
+  };
 
   return { addPrComment, getTimeline, prefetch };
-}
+};

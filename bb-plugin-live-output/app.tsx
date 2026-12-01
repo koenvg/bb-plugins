@@ -12,6 +12,14 @@ type Unit = "tokens" | "bytes";
 const format = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 1 });
 const buttonClass =
   "rounded-md px-3 py-2 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:bg-muted aria-pressed:text-foreground text-muted-foreground";
+const Stat = ({ label, value }: { label: string; value: string }) => {
+  return (
+    <div>
+      <dd className="text-lg tabular-nums">{value}</dd>
+      <dt className="mt-1 text-xs text-muted-foreground">{label}</dt>
+    </div>
+  );
+};
 
 const LiveOutput = ({ getOwner }: { getOwner: OutputSnapshotOwner }) => {
   const navigate = useBbNavigate();
@@ -200,14 +208,6 @@ const LiveOutput = ({ getOwner }: { getOwner: OutputSnapshotOwner }) => {
         </footer>
       </div>
     </main>
-  );
-};
-const Stat = ({ label, value }: { label: string; value: string }) => {
-  return (
-    <div>
-      <dd className="text-lg tabular-nums">{value}</dd>
-      <dt className="mt-1 text-xs text-muted-foreground">{label}</dt>
-    </div>
   );
 };
 export default definePluginApp((app) => {

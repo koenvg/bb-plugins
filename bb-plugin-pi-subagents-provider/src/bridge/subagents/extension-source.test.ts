@@ -1,9 +1,12 @@
 import { fail as missingValue } from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { runInThisContext } from "node:vm";
 import { afterEach, expect, it, vi } from "vitest";
 import { SUBAGENT_STATUS_SOURCE } from "./extension-source.js";
 
-function fixture(reply?: (method: string, request: { requestId: string }) => unknown) {
+const fixture = function fixture(
+  reply?: (method: string, request: { requestId: string }) => unknown,
+) {
   const bus = new EventEmitter();
   const methods: string[] = [];
   const hooks = new Map<string, () => void>();
@@ -40,7 +43,9 @@ function fixture(reply?: (method: string, request: { requestId: string }) => unk
       });
     }
   });
-  const install = new Function(`${SUBAGENT_STATUS_SOURCE}; return installSubagentStatusChannel;`)();
+  const install = runInThisContext(
+    `(() => { ${SUBAGENT_STATUS_SOURCE}; return installSubagentStatusChannel; })()`,
+  );
   const read = install(
     { events, on: (name: string, handler: () => void) => hooks.set(name, handler) },
     () => ({
@@ -57,7 +62,7 @@ function fixture(reply?: (method: string, request: { requestId: string }) => unk
       file = "/new/session.jsonl";
     },
   };
-}
+};
 afterEach(() => vi.useRealTimers());
 it("uses only correlated ping/status with no prompt or notification acknowledgement", async () => {
   const h = fixture();
@@ -108,7 +113,9 @@ it("rejects session replacement during a status reply", async () => {
 });
 it("guards reserved inspection input instead of falling through to a model", () => {
   const hooks = new Map<string, (event: unknown) => unknown>();
-  const install = new Function(`${SUBAGENT_STATUS_SOURCE}; return installSubagentStatusChannel;`)();
+  const install = runInThisContext(
+    `(() => { ${SUBAGENT_STATUS_SOURCE}; return installSubagentStatusChannel; })()`,
+  );
   const read = install(
     {
       getCommands: () => [{ name: "subagents-inspect-rpc", source: "extension" }],

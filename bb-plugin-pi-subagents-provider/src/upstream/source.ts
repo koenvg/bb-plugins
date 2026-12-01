@@ -16,7 +16,7 @@ export const prerequisites = [
   "src/upstream/trees.ts",
   "src/upstream/cli.ts",
 ];
-function isolatedGit(environment: NodeJS.ProcessEnv) {
+const isolatedGit = function isolatedGit(environment: NodeJS.ProcessEnv) {
   // Git's repository, index, object, discovery, and config overrides must not escape cwd.
   const env = Object.fromEntries(
     Object.entries(environment).filter(([key]) => !key.startsWith("GIT_")),
@@ -39,8 +39,8 @@ function isolatedGit(environment: NodeJS.ProcessEnv) {
     );
     return result.stdout;
   };
-}
-export async function readCommittedBaseline(
+};
+export const readCommittedBaseline = async function readCommittedBaseline(
   packageDir: string,
   environment: NodeJS.ProcessEnv = process.env,
 ): Promise<Baseline> {
@@ -57,13 +57,13 @@ export async function readCommittedBaseline(
   } catch {
     throw new Error("Missing or invalid committed baseline");
   }
-}
+};
 export type SourceInspection =
   | { ready: true; root: string; packageDir: string; sourceRevision: string }
   | { ready: false; reason: string };
 
 /** Only inspect. A durable source also needs an explicit server-host inventory attestation. */
-export async function inspectStableSource(
+export const inspectStableSource = async function inspectStableSource(
   path: string,
   environment: NodeJS.ProcessEnv = process.env,
 ): Promise<SourceInspection> {
@@ -146,4 +146,4 @@ export async function inspectStableSource(
       reason: "Stable source or committed checker prerequisites are unavailable",
     };
   }
-}
+};

@@ -6,7 +6,7 @@ import { CliError } from "./common";
 import type { TasksDomain } from "./common";
 import { resolveMachineId } from "./boundary";
 
-async function resolveClientHostId(
+const resolveClientHostId = async function resolveClientHostId(
   bb: BbPluginApi,
   domain: TasksDomain,
   machine: string | undefined,
@@ -26,14 +26,14 @@ async function resolveClientHostId(
     environmentId: thread.environmentId,
   });
   return environment.hostId;
-}
+};
 
-function isMissingClientFileError(error: unknown): boolean {
+const isMissingClientFileError = function isMissingClientFileError(error: unknown): boolean {
   const message = errorMessage(error);
   return /\bENOENT\b|does not exist|not found|is a directory/i.test(message);
-}
+};
 
-async function readClientFile(
+const readClientFile = async function readClientFile(
   bb: BbPluginApi,
   hostId: string | undefined,
   path: string,
@@ -46,9 +46,9 @@ async function readClientFile(
     bytes: Buffer.from(file.content, file.contentEncoding === "base64" ? "base64" : "utf8"),
     text: file.contentEncoding === "utf8" ? file.content : null,
   };
-}
+};
 
-async function readAttachmentSource(
+const readAttachmentSource = async function readAttachmentSource(
   bb: BbPluginApi,
   hostId: string | undefined,
   path: string,
@@ -64,9 +64,9 @@ async function readAttachmentSource(
     }
     throw error;
   }
-}
+};
 
-async function writeClientFile(
+const writeClientFile = async function writeClientFile(
   bb: BbPluginApi,
   hostId: string | undefined,
   path: string,
@@ -79,13 +79,13 @@ async function writeClientFile(
     createParents: true,
     path,
   });
-}
+};
 
-function attachmentFileName(path: string): string {
+const attachmentFileName = function attachmentFileName(path: string): string {
   return path.split(/[\\/]/).at(-1) || "attachment";
-}
+};
 
-async function readTextOption(
+const readTextOption = async function readTextOption(
   bb: BbPluginApi,
   ctx: PluginCliContext,
   hostId: string | undefined,
@@ -113,9 +113,9 @@ async function readTextOption(
     }
     throw new CliError(`could not read ${file}: ${errorMessage(error)}`);
   }
-}
+};
 
-async function readWebhookConfigFile(
+const readWebhookConfigFile = async function readWebhookConfigFile(
   bb: BbPluginApi,
   domain: TasksDomain,
   ctx: PluginCliContext,
@@ -144,7 +144,7 @@ async function readWebhookConfigFile(
   } catch {
     throw new CliError("Could not read webhook config file", { code: "webhook_file_error" });
   }
-}
+};
 
 export {
   resolveClientHostId,

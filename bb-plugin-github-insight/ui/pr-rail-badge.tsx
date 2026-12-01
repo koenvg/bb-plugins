@@ -6,6 +6,25 @@ import { useReviewQueue } from "./use-review-queue";
 const RAIL_ITEM = '[data-nav-rail-item="github-insight/pull-requests"]';
 const CUTOUT = { boxShadow: "0 0 0 2px var(--surface-recessed-solid)" };
 
+const useHostElement = function useHostElement(selector: string): HTMLElement | null {
+  const [element, setElement] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    let current: HTMLElement | null = null;
+    const find = () => {
+      if (current?.isConnected) {
+        return;
+      }
+      current = document.querySelector<HTMLElement>(selector);
+      setElement(current);
+    };
+    find();
+    const observer = new MutationObserver(find);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [selector]);
+  return element;
+};
+
 export const PrRailBadge = () => {
   const item = useHostElement(RAIL_ITEM);
   const badge = reviewBadge(useReviewQueue().view);
@@ -47,22 +66,3 @@ export const PrRailBadge = () => {
     item,
   );
 };
-
-function useHostElement(selector: string): HTMLElement | null {
-  const [element, setElement] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    let current: HTMLElement | null = null;
-    const find = () => {
-      if (current?.isConnected) {
-        return;
-      }
-      current = document.querySelector<HTMLElement>(selector);
-      setElement(current);
-    };
-    find();
-    const observer = new MutationObserver(find);
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, [selector]);
-  return element;
-}

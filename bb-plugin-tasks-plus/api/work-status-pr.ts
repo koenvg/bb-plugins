@@ -12,7 +12,7 @@ export type PrObservation =
   | { outcome: "unavailable" };
 
 /** Identity/lifecycle are independent from rich check/review quality. */
-export function normalizeHostPr(result: PullRequestResult): PrObservation {
+export const normalizeHostPr = function normalizeHostPr(result: PullRequestResult): PrObservation {
   if (result.outcome === "absent") {
     return { outcome: "absent" };
   }
@@ -43,13 +43,13 @@ export function normalizeHostPr(result: PullRequestResult): PrObservation {
   } catch {
     return { outcome: "unavailable" };
   }
-}
+};
 
 interface LifecycleEvidence {
   state: WorkPr["state"];
   time: number;
 }
-function lifecycle(evidence: readonly LifecycleEvidence[]): WorkPr["state"] {
+const lifecycle = function lifecycle(evidence: readonly LifecycleEvidence[]): WorkPr["state"] {
   const newest = evidence.reduce(
     (max, e) => (Number.isFinite(e.time) ? Math.max(max, e.time) : max),
     -Infinity,
@@ -59,10 +59,10 @@ function lifecycle(evidence: readonly LifecycleEvidence[]): WorkPr["state"] {
   const current = evidence.filter((e) => !Number.isFinite(e.time) || e.time === newest);
   const states = new Set(current.map((e) => e.state));
   return states.size === 1 ? (current[0]?.state ?? "unknown") : "unknown";
-}
+};
 
 /** Reconcile all evidence before choosing labels; an attachment order never chooses a winner. */
-export function taskPullRequests(
+export const taskPullRequests = function taskPullRequests(
   threadIds: readonly string[],
   observations: ReadonlyMap<string, PrObservation>,
   metadata: ReadonlyMap<string, RichObservation> = new Map(),
@@ -159,4 +159,4 @@ export function taskPullRequests(
     items,
     unavailableThreadIds,
   };
-}
+};

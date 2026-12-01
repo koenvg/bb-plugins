@@ -34,7 +34,10 @@ const comparable = (state: ViewState) =>
       updatedAt: 0,
     }),
   );
-export function createViewStore(publish: (state: ViewState) => void, now = Date.now) {
+export const createViewStore = function createViewStore(
+  publish: (state: ViewState) => void,
+  now = Date.now,
+) {
   const rows = new Map<string, ViewRow>();
   let lastBackgroundRows = new Map<string, BackgroundRow>();
   const disposedOwners = new Set<string>();
@@ -55,14 +58,14 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
     updatedAt: now(),
     version: 1,
   });
-  function cancelTimer() {
+  const cancelTimer = function cancelTimer() {
     timerToken += 1;
     if (timer !== undefined) {
       clearTimeout(timer);
     }
     timer = undefined;
-  }
-  function fitted() {
+  };
+  const fitted = function fitted() {
     const state = fitViewState({ ...snapshot(), rows: [...rows.values()].reverse() });
     state.rows.reverse();
     rows.clear();
@@ -71,8 +74,8 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
     }
     omitted = state.omitted;
     return state;
-  }
-  function flush() {
+  };
+  const flush = function flush() {
     cancelTimer();
     if (retired) {
       return;
@@ -83,8 +86,8 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
     }
     publish(structuredClone(state));
     lastPublished = structuredClone(state);
-  }
-  function emit(urgent = false) {
+  };
+  const emit = function emit(urgent = false) {
     if (retired) {
       return;
     }
@@ -125,8 +128,8 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
       }
     }, 250);
     timer.unref?.();
-  }
-  function acceptOwner(owner: ViewOwner) {
+  };
+  const acceptOwner = function acceptOwner(owner: ViewOwner) {
     const key = ownerKey(owner);
     if (retired || disposedOwners.has(key)) {
       return false;
@@ -136,8 +139,8 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
     }
     activeOwner = key;
     return true;
-  }
-  function put(
+  };
+  const put = function put(
     row: ViewRow,
     background?: { unchanged?: boolean; retainParent?: () => void },
   ): boolean {
@@ -165,8 +168,8 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
     rows.delete(row.id);
     rows.set(row.id, validated);
     return true;
-  }
-  function putForeground(owner: ViewOwner, details: unknown, final: boolean) {
+  };
+  const putForeground = function putForeground(owner: ViewOwner, details: unknown, final: boolean) {
     const projected = foregroundRows(owner, details, final, now());
     if (!projected.length) {
       availability = "unavailable";
@@ -180,7 +183,7 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
       }
       put({ ...row, capture: retainCapture(row.capture, previous?.capture) });
     }
-  }
+  };
   return {
     availability(value: ViewState["availability"], detail: string, owner?: ViewOwner) {
       if (
@@ -210,7 +213,7 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
       reason = options.reason ?? "";
       const targets: CaptureTarget[] = [];
       const observed = new Map<string, BackgroundRow>();
-      function visit(
+      const visit = function visit(
         node: RunNode,
         path: string[],
         parent: { id: string; retain: () => void } | undefined,
@@ -268,11 +271,11 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
           ((options.recaptureRuns?.has(target.asyncId) &&
             (node.kind === "subagent" || (node.kind === "step" && node.id === "step:0"))) ||
             (parent === undefined && options.settledRoots?.has(node.id)));
-        function retain(unchanged: boolean) {
+        const retain = function retain(unchanged: boolean) {
           if (put(row, { retainParent: parent?.retain, unchanged }) && target && !recapture) {
             targets.push(target);
           }
-        }
+        };
         retain(isDeepStrictEqual(lastBackgroundRows.get(id), projection));
         if (target && recapture) {
           targets.push(target);
@@ -288,7 +291,7 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
         for (const child of node.children ?? []) {
           visit(child, [...path, node.id], parentForChildren, canonical ? owningRun : undefined);
         }
-      }
+      };
       for (const root of roots) {
         visit(root, [], undefined, root.id);
       }
@@ -371,4 +374,4 @@ export function createViewStore(publish: (state: ViewState) => void, now = Date.
     },
     snapshot,
   };
-}
+};

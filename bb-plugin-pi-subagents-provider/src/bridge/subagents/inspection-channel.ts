@@ -2,7 +2,25 @@ import { boundedValue } from "../../subagents-contract.js";
 import type { CaptureTarget } from "./capture.js";
 
 export const INSPECTION_PREFIX = "PI_SUBAGENT_INSPECT_JSON:";
-export function createInspectionChannel(options: {
+const contextMatches = function contextMatches(raw: unknown, target: CaptureTarget) {
+  if (!boundedValue(raw, 16 * 1024)) {
+    return false;
+  }
+  const c = raw as {
+    sessionId?: unknown;
+    sessionFile?: unknown;
+    guard?: unknown;
+    command?: unknown;
+  };
+  return (
+    c?.sessionId === target.sessionId &&
+    c.sessionFile === target.sessionFile &&
+    c.guard === true &&
+    c.command === true
+  );
+};
+
+export const createInspectionChannel = function createInspectionChannel(options: {
   context: () => Promise<unknown>;
   command: (message: string) => Promise<unknown>;
   current: () => boolean;
@@ -13,23 +31,6 @@ export function createInspectionChannel(options: {
   let pending:
     | { requestId: string; resolve: (value: unknown) => void; reject: (error: Error) => void }
     | undefined;
-  function contextMatches(raw: unknown, target: CaptureTarget) {
-    if (!boundedValue(raw, 16 * 1024)) {
-      return false;
-    }
-    const c = raw as {
-      sessionId?: unknown;
-      sessionFile?: unknown;
-      guard?: unknown;
-      command?: unknown;
-    };
-    return (
-      c?.sessionId === target.sessionId &&
-      c.sessionFile === target.sessionFile &&
-      c.guard === true &&
-      c.command === true
-    );
-  }
   return {
     dispose() {
       closed = true;
@@ -70,7 +71,7 @@ export function createInspectionChannel(options: {
           }
           return promise;
         })();
-        void reply.catch(() => {});
+        void reply.catch(() => undefined);
         const response = await options.command(
           `/subagents-inspect-rpc ${requestId} ${target.asyncId}${target.childId ? " " + target.childId : ""} --lines 20`,
         );
@@ -119,4 +120,4 @@ export function createInspectionChannel(options: {
       return true;
     },
   };
-}
+};

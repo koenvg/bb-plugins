@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 
+const noop = () => undefined;
 const NOW = new Date("2026-10-07T15:00:00").getTime();
 const HOUR = 3_600_000;
 
@@ -25,7 +26,7 @@ const family = [
   row("sibling", "parent"),
   row("other"),
 ];
-function setup(
+const setup = function setup(
   options: {
     markUnread?: (args: { threadId: string }) => Promise<unknown>;
     rows?: ReturnType<typeof row>[];
@@ -78,7 +79,7 @@ function setup(
     plugin(bb);
   }
   return harness;
-}
+};
 type Harness = ReturnType<typeof setup>;
 const changes = (harness: Harness) =>
   harness.realtimeSignals.filter((signal) => signal.channel === "snoozes.changed");
@@ -187,7 +188,7 @@ describe("snoozes", () => {
   });
 
   it("serializes a replacement snooze after an in-flight deadline unread update", async () => {
-    let finishMarkUnread: () => void = () => {};
+    let finishMarkUnread: () => void = noop;
     const harness = setup({
       markUnread: () =>
         (() => {
@@ -423,9 +424,10 @@ describe("snoozes", () => {
     );
     expect(harness.sdk.callsTo("threads.markUnread")).toHaveLength(2);
   });
+
   it("does not let an old grouped sweep leave a replacement group unread", async () => {
+    let finishUnread: () => void = noop;
     const read = new Map<string, boolean>();
-    let finishUnread: () => void = () => {};
     const harness = setup({
       markUnread: async ({ threadId }) => {
         if (threadId === "child") {
@@ -538,7 +540,7 @@ describe("snoozes", () => {
     expect(harness.sdk.callsTo("threads.markRead")).not.toContainEqual([{ threadId: "child" }]);
   });
   it("captures terminal signals while a snooze waits behind a sweep", async () => {
-    let finishUnread: () => void = () => {};
+    let finishUnread: () => void = noop;
     const harness = setup({
       markUnread: async ({ threadId }) => {
         if (threadId === "child") {

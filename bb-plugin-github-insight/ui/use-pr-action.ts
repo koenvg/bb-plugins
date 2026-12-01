@@ -6,7 +6,7 @@ import type { PrOperationState } from "./pr-operations";
 
 const IDLE: PrOperationState = { kind: "idle" };
 
-export function usePrAction(threadId: string, headOid?: string) {
+export const usePrAction = function usePrAction(threadId: string, headOid?: string) {
   const rpc = useRpc<typeof rpcContract>();
   const subscribe = useCallback(
     (notify: () => void) => prOperations.subscribe(threadId, notify),
@@ -23,9 +23,9 @@ export function usePrAction(threadId: string, headOid?: string) {
   const shown =
     state.kind === "error" && headOid !== undefined && state.headOid !== headOid ? IDLE : state;
   return { dismiss, run, state: shown };
-}
+};
 
-export function usePrActionButton(
+export const usePrActionButton = function usePrActionButton(
   threadId: string,
   headOid: string,
   ownActions: ReadonlySet<PrAction>,
@@ -37,4 +37,4 @@ export function usePrActionButton(
     ownRunning: state.kind === "running" && ownActions.has(state.action) ? state.action : null,
     run,
   };
-}
+};

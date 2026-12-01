@@ -17,20 +17,20 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function addRailItem(key = "github-insight/pull-requests") {
+const addRailItem = function addRailItem(key = "github-insight/pull-requests") {
   const item = document.createElement("span");
   item.dataset.navRailItem = key;
   document.body.append(item);
   return item;
-}
+};
 
-function renderOverlay(getReviewQueue: QueueHandler) {
+const renderOverlay = function renderOverlay(getReviewQueue: QueueHandler) {
   return renderSlot<object, typeof rpcContract>(
     { component: overlay.component },
     {},
     { rpc: panelRpc(getReviewQueue) },
   );
-}
+};
 
 describe("Pull Requests rail badge", () => {
   it("shows the needs-review count on the Pull Requests rail item", async () => {

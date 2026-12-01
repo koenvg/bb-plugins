@@ -27,19 +27,19 @@ const inputs = {
   bb_start_thread: { operationKey: "start", projectId: "proj_future", prompt: "Synthetic" },
   bb_stop_thread: { operationKey: "stop", threadId: "thr_fixture" },
 };
-async function call(name: string, args: object) {
+const call = async function call(name: string, args: object) {
   const token = await f.token({ scope: "bb.read bb.control" });
   const result12 = await f.rpc("tools/call", { arguments: args, name }, token);
   const result2 = await result12.json();
   return result2.result;
-}
-function denied(result: unknown, text = "OPERATION_UNAVAILABLE") {
+};
+const denied = function denied(result: unknown, text = "OPERATION_UNAVAILABLE") {
   expect(result).toEqual({ content: [{ text, type: "text" }], isError: true });
-}
-async function setup(mode: (typeof modes)[number]) {
+};
+const setup = async function setup(mode: (typeof modes)[number]) {
   f = await fixture({}, {}, undefined, mode);
   f.change({ accessPermission: "read-control", controlEnabled: true });
-}
+};
 
 describe.each(modes)("%s project access", (mode) => {
   it.each([undefined, "", "bad,path", "proj_deleted", "proj_personal", 42, null, { bad: true }])(

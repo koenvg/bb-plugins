@@ -59,9 +59,9 @@ const NON_OVERFLOW_PATTERNS = [
   /too many requests/i,
 ];
 
-function buildProviderErrorPattern(patterns: readonly string[]) {
+const buildProviderErrorPattern = function buildProviderErrorPattern(patterns: readonly string[]) {
   return new RegExp(patterns.join("|"), "i");
-}
+};
 const NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN = buildProviderErrorPattern([
   "GoUsageLimitError",
   "FreeUsageLimitError",
@@ -125,21 +125,21 @@ const RETRYABLE_PROVIDER_ERROR_PATTERN = buildProviderErrorPattern([
   "subscription_sharing_user_unavailable",
 ]);
 
-function isContextOverflow(message: string): boolean {
+const isContextOverflow = function isContextOverflow(message: string): boolean {
   return (
     !NON_OVERFLOW_PATTERNS.some((pattern) => pattern.test(message)) &&
     OVERFLOW_PATTERNS.some((pattern) => pattern.test(message))
   );
-}
+};
 
-function isRetryableErrorMessage(message: string): boolean {
+const isRetryableErrorMessage = function isRetryableErrorMessage(message: string): boolean {
   return (
     !NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN.test(message) &&
     RETRYABLE_PROVIDER_ERROR_PATTERN.test(message)
   );
-}
+};
 
-export function piErrorInfo(message: string): ProviderErrorInfo {
+export const piErrorInfo = function piErrorInfo(message: string): ProviderErrorInfo {
   const status = message.match(
     /\b(?:HTTP(?:\/[\d.]+)?\s+|status(?:\s+code)?[=:\s]+)([45]\d{2})\b|(?:^|:\s*)([45]\d{2})(?=[\s:]|$)/i,
   );
@@ -180,4 +180,4 @@ export function piErrorInfo(message: string): ProviderErrorInfo {
     return "connection-failed";
   };
   return { category: category(), httpStatusCode, providerCode: null };
-}
+};

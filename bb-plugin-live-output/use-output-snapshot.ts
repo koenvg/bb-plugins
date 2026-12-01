@@ -13,7 +13,7 @@ const emptyState = () => ({
   snapshot: null as OutputSnapshot | null,
 });
 
-function createPollingOwner() {
+const createPollingOwner = function createPollingOwner() {
   let state = emptyState();
   const consumers = new Map<() => void, SnapshotRpc>();
   let stop: (() => void) | undefined;
@@ -78,11 +78,11 @@ function createPollingOwner() {
       };
     },
   };
-}
+};
 
 // Create once per app registration, not at module scope. Separate apps and windows
 // never share observations. Different SDK slot clients in this app share one owner.
-export function createOutputSnapshotOwner(): OutputSnapshotOwner {
+export const createOutputSnapshotOwner = function createOutputSnapshotOwner(): OutputSnapshotOwner {
   const owners = new WeakMap<Window, ReturnType<typeof createPollingOwner>>();
   return (window) => {
     let owner = owners.get(window);
@@ -92,9 +92,9 @@ export function createOutputSnapshotOwner(): OutputSnapshotOwner {
     }
     return owner;
   };
-}
+};
 
-export function useOutputSnapshot(getOwner: OutputSnapshotOwner) {
+export const useOutputSnapshot = function useOutputSnapshot(getOwner: OutputSnapshotOwner) {
   const rpc = useRpc<typeof rpcContract>();
   const connection = useRealtimeConnectionState();
   const owner = getOwner(window);
@@ -106,4 +106,4 @@ export function useOutputSnapshot(getOwner: OutputSnapshotOwner) {
     now - receivedAt > 5000 ||
     (snapshot !== null && connection !== "connected");
   return { disconnected, snapshot };
-}
+};

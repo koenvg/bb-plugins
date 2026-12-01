@@ -23,7 +23,10 @@ const root = (state = "running", children: unknown[] = []) => ({
   state,
   updatedAt: 2000,
 });
-function receipt(runs: unknown[], omitted = { byteLimitExceeded: false, children: 0, runs: 0 }) {
+const receipt = function receipt(
+  runs: unknown[],
+  omitted = { byteLimitExceeded: false, children: 0, runs: 0 },
+) {
   return {
     ping: {
       capabilities: {
@@ -54,8 +57,8 @@ function receipt(runs: unknown[], omitted = { byteLimitExceeded: false, children
       },
     },
   };
-}
-function harness(
+};
+const harness = function harness(
   view?: ReturnType<typeof createViewStore>,
   anchored = true,
   inspect?: ObservationOptions["inspect"],
@@ -116,7 +119,7 @@ function harness(
       now = next;
     },
   };
-}
+};
 it("keeps native accounting equal when a supported long session ID exceeds presentation limits", async () => {
   const value = receipt([root()]);
   value.sessionId = "s".repeat(1800);
@@ -210,6 +213,15 @@ it("publishes one coherent unavailable state for equal no-anchor receipts and cl
   expect(h.events.filter((e) => e.type === "turn/started")).toHaveLength(1);
   h.observation.dispose("release");
 });
+const reply = (target: CaptureTarget, requestId: string, finalOutput?: string) => ({
+  asyncId: target.asyncId,
+  kind: "pi-subagents.inspect-reply",
+  requestId,
+  task: "owned task",
+  version: 1,
+  ...(finalOutput === undefined ? {} : { finalOutput }),
+});
+
 it("recaptures the terminal result when settlement arrives during an earlier inspection", async () => {
   vi.useFakeTimers();
   let h: ReturnType<typeof harness> | undefined;
@@ -220,14 +232,6 @@ it("recaptures the terminal result when settlement arrives during an earlier ins
       () => 3000,
     );
     const { promise: first, resolve: finishFirst } = Promise.withResolvers<unknown>();
-    const reply = (target: CaptureTarget, requestId: string, finalOutput?: string) => ({
-      asyncId: target.asyncId,
-      kind: "pi-subagents.inspect-reply",
-      requestId,
-      task: "owned task",
-      version: 1,
-      ...(finalOutput === undefined ? {} : { finalOutput }),
-    });
     const inspect = vi.fn((target: CaptureTarget, requestId: string): Promise<unknown> =>
       Promise.try(() =>
         inspect.mock.calls.length === 1 ? first : reply(target, requestId, "Owned final answer"),
@@ -267,6 +271,26 @@ it("recaptures the terminal result when settlement arrives during an earlier ins
     vi.useRealTimers();
   }
 });
+
+const nested = (state: string) => ({
+  children: [{ id: "step:0", kind: "step", label: "inner step", state }],
+  id: "nested-run",
+  kind: "subagent",
+  label: "nested",
+  state,
+});
+const tree = (state: string) =>
+  root("complete", [
+    {
+      children: [nested(state)],
+      id: "step:0",
+      kind: "step",
+      label: "outer step",
+      state: "complete",
+    },
+  ]);
+
+const row = (index: number) => ({ agent: `agent-${index}`, index, task: "owned task" });
 
 describe("native single-run observation", () => {
   it("opens native work on the existing parent turn without an extra turn and keeps it through parent idle and silence", async () => {
@@ -507,23 +531,6 @@ describe("native single-run observation", () => {
 
   it("accepts parent-scoped step IDs in a terminal root with a live nested run", async () => {
     const h = harness();
-    const nested = (state: string) => ({
-      children: [{ id: "step:0", kind: "step", label: "inner step", state }],
-      id: "nested-run",
-      kind: "subagent",
-      label: "nested",
-      state,
-    });
-    const tree = (state: string) =>
-      root("complete", [
-        {
-          children: [nested(state)],
-          id: "step:0",
-          kind: "step",
-          label: "outer step",
-          state: "complete",
-        },
-      ]);
     h.set(receipt([tree("running")]));
     await h.observation.refresh();
     expect((h.items().at(-1) ?? missingValue("Expected h.items().at(-1)")).status).toBe("pending");
@@ -622,9 +629,9 @@ describe("native single-run observation", () => {
     await first;
     expect(deltas).toEqual([]);
   });
+
   it("correlates foreground rows by run and stable index without native work", () => {
     const h = harness();
-    const row = (index: number) => ({ agent: `agent-${index}`, index, task: "owned task" });
     for (const type of ["tool_execution_update", "tool_execution_end"]) {
       h.observation.tool({
         partialResult: {

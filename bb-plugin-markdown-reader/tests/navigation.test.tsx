@@ -15,7 +15,7 @@ const source = {
 const props = { Original: () => <p>Bound original</p>, path: "note.md", source };
 const text =
   "# Title\n\n## **日本語** `code` [link](next.md)\n\n## 日本語 code link\n\n[second](#%E6%97%A5%E6%9C%AC%E8%AA%9E-code-link-1) [file](next.md#title) [bad](#%zz)\n";
-function ready(text: string): ReadResult {
+const ready = function ready(text: string): ReadResult {
   return {
     kind: "ready",
     snapshot: {
@@ -29,8 +29,8 @@ function ready(text: string): ReadResult {
       text,
     },
   };
-}
-async function mount(content = text) {
+};
+const mount = async function mount(content = text) {
   const app = await loadPluginApp(plugin);
   const slot = renderSlot(
     app.fileOpeners[0] ?? missingValue("Expected app.fileOpeners[0]"),
@@ -48,7 +48,7 @@ async function mount(content = text) {
     Opener: (app.fileOpeners[0] ?? missingValue("Expected app.fileOpeners[0]")).component,
     slot,
   };
-}
+};
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -169,6 +169,9 @@ describe("local heading navigation", () => {
   it("uses measured reader width for the aside, retains the hide choice, and disposes its observer on fallback", async () => {
     let resize!: ResizeObserverCallback;
     let observed!: Element;
+    const observe = (element: Element) => {
+      observed = element;
+    };
     const disconnect = vi.fn();
     vi.stubGlobal(
       "ResizeObserver",
@@ -176,9 +179,7 @@ describe("local heading navigation", () => {
         constructor(onResize: ResizeObserverCallback) {
           resize = onResize;
         }
-        observe(element: Element) {
-          observed = element;
-        }
+        observe = observe;
         disconnect = disconnect;
       },
     );

@@ -113,7 +113,9 @@ const REVIEWED_BOOKKEEPING_CUSTOM_TYPES = new Set([
   "com.openforge.codex-usage.confirmation.v2",
 ]);
 
-function isReviewedBookkeepingAppend(message: Record<string, unknown>): boolean {
+const isReviewedBookkeepingAppend = function isReviewedBookkeepingAppend(
+  message: Record<string, unknown>,
+): boolean {
   if (getStringProperty(message, "type") !== "entry_appended") {
     return false;
   }
@@ -137,13 +139,13 @@ function isReviewedBookkeepingAppend(message: Record<string, unknown>): boolean 
     Number.isFinite(timestampMs) &&
     new Date(timestampMs).toISOString() === timestamp
   );
-}
+};
 
-function assertNever(value: never): never {
+const assertNever = function assertNever(value: never): never {
   throw new Error(`Unhandled Pi visibility value: ${String(value)}`);
-}
+};
 
-function toPiSdkEventType(type: string | undefined): PiSdkEventType {
+const toPiSdkEventType = function toPiSdkEventType(type: string | undefined): PiSdkEventType {
   switch (type) {
     case "agent_end":
     case "agent_start":
@@ -163,9 +165,11 @@ function toPiSdkEventType(type: string | undefined): PiSdkEventType {
     default:
       return "unknown";
   }
-}
+};
 
-function toPiMessageBoundaryRole(role: string | undefined): PiMessageBoundaryRole {
+const toPiMessageBoundaryRole = function toPiMessageBoundaryRole(
+  role: string | undefined,
+): PiMessageBoundaryRole {
   switch (role) {
     case "assistant":
     case "custom":
@@ -176,9 +180,11 @@ function toPiMessageBoundaryRole(role: string | undefined): PiMessageBoundaryRol
     default:
       return "unknown";
   }
-}
+};
 
-function toPiAssistantEventType(type: string | undefined): PiAssistantEventType {
+const toPiAssistantEventType = function toPiAssistantEventType(
+  type: string | undefined,
+): PiAssistantEventType {
   switch (type) {
     case "text_delta":
     case "text_end":
@@ -193,9 +199,11 @@ function toPiAssistantEventType(type: string | undefined): PiAssistantEventType 
     default:
       return "unknown";
   }
-}
+};
 
-function hasPiThinkingStartContent(rawMessage: JsonRpcMessage): boolean {
+const hasPiThinkingStartContent = function hasPiThinkingStartContent(
+  rawMessage: JsonRpcMessage,
+): boolean {
   const sdkMessage = getRawSdkMessage(rawMessage);
   if (!sdkMessage) {
     return false;
@@ -215,9 +223,9 @@ function hasPiThinkingStartContent(rawMessage: JsonRpcMessage): boolean {
     }
   }
   return false;
-}
+};
 
-function parsePiRawEvent(event: JsonRpcMessage): PiRawEvent {
+const parsePiRawEvent = function parsePiRawEvent(event: JsonRpcMessage): PiRawEvent {
   if (event.method === "thread/identity") {
     return { kind: "thread/identity" };
   }
@@ -299,9 +307,11 @@ function parsePiRawEvent(event: JsonRpcMessage): PiRawEvent {
     default:
       return assertNever(sdkType);
   }
-}
+};
 
-function describeParsedPiRawEvent(event: PiRawEvent): ProviderRawEventDescription {
+const describeParsedPiRawEvent = function describeParsedPiRawEvent(
+  event: PiRawEvent,
+): ProviderRawEventDescription {
   switch (event.kind) {
     case "thread/identity":
       return { coverage: "normalized", kind: "thread/identity" };
@@ -395,7 +405,7 @@ function describeParsedPiRawEvent(event: PiRawEvent): ProviderRawEventDescriptio
     default:
       return assertNever(event);
   }
-}
+};
 
 export const piVisibilityMetadata: ProviderVisibilityMetadata<PiRawEvent> =
   createProviderVisibilityMetadata({

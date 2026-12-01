@@ -15,6 +15,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { runInThisContext } from "node:vm";
 import { afterEach, expect, it } from "vitest";
 import { SUBAGENT_STATUS_SOURCE } from "./extension-source.js";
 import { createSessionModelReader } from "./session-model.js";
@@ -26,7 +27,7 @@ afterEach(async () => {
   await Array.fromAsync(owned.splice(0), (path) => rm(path, { force: true, recursive: true }));
 });
 
-async function fixture(existing = false) {
+const fixture = async function fixture(existing = false) {
   const base = await realpath(await mkdtemp(join(tmpdir(), "bb-model-")));
   owned.push(base);
   const parentFile = join(base, "parent.jsonl");
@@ -100,7 +101,9 @@ async function fixture(existing = false) {
   const bus = new EventEmitter();
   let observed = Promise.resolve<string | undefined>(undefined);
   const ready: string[] = [];
-  const install = new Function(`${SUBAGENT_STATUS_SOURCE}; return installSubagentStatusChannel;`)();
+  const install = runInThisContext(
+    `(() => { ${SUBAGENT_STATUS_SOURCE}; return installSubagentStatusChannel; })()`,
+  );
   install(
     {
       events: {
@@ -180,7 +183,7 @@ async function fixture(existing = false) {
     start,
     target,
   };
-}
+};
 
 it("attributes the completed assistant through real projection, distinct executor/async IDs and a pre-completion absent run-0", async () => {
   const h = await fixture();
@@ -204,13 +207,13 @@ it("never attributes an already-existing child file even with matching fresh com
   h.reader.dispose();
 });
 
-async function readyFixture() {
+const readyFixture = async function readyFixture() {
   const h = await fixture();
   await h.emit("subagent:async-started", h.start);
   await h.save();
   await h.emit("subagent:async-complete", h.complete);
   return h;
-}
+};
 const resolveModel = (h: Awaited<ReturnType<typeof fixture>>) =>
   h.reader.resolve(h.target, new AbortController().signal);
 

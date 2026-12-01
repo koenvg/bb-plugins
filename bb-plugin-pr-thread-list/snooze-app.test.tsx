@@ -52,7 +52,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mount(options: Options = {}, list = false, Observer?: ComponentType) {
+const mount = function mount(options: Options = {}, list = false, Observer?: ComponentType) {
   const { rpc, ...extras } = options;
   return renderSlot<Record<string, never>, typeof rpcContract>(
     {
@@ -90,7 +90,7 @@ function mount(options: Options = {}, list = false, Observer?: ComponentType) {
       },
     },
   );
-}
+};
 const calls = (slot: ReturnType<typeof renderSlot>, method: string) =>
   slot.inspection.rpcCalls.filter((call) => call.method === method);
 
@@ -194,13 +194,13 @@ it("keeps the sidebar and commands in sync after snooze, wake, and another clien
   expect(available()).toContain("snooze-tomorrow");
   expect(slot.queryByRole("button", { name: "Collapse Snoozed" })).toBeNull();
 });
-describe("captured subtree in the sidebar", () => {
-  const family = () => [
-    thread({ isPinned: true, pinnedAt: 1, runtimeStatus: "active", status: "active" }),
-    thread({ displayTitle: "Child", id: "child", parentThreadId: "t1" }),
-    thread({ displayTitle: "Grandchild", id: "grandchild", parentThreadId: "child" }),
-  ];
+const family = () => [
+  thread({ isPinned: true, pinnedAt: 1, runtimeStatus: "active", status: "active" }),
+  thread({ displayTitle: "Child", id: "child", parentThreadId: "t1" }),
+  thread({ displayTitle: "Grandchild", id: "grandchild", parentThreadId: "child" }),
+];
 
+describe("captured subtree in the sidebar", () => {
   it.each(["menu", "palette"] as const)(
     "snoozes the full tree through %s, and wakes it from the child's menu",
     async (entry) => {

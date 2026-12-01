@@ -12,7 +12,7 @@ const imageBlock = {
   type: "image",
 };
 
-function createHarness() {
+const createHarness = function createHarness() {
   const translator = createPiDeltaTranslator({
     resolveModelContextWindow: () => null,
   });
@@ -29,7 +29,7 @@ function createHarness() {
       }),
       threadId,
     });
-}
+};
 
 describe("Pi native image read completion", () => {
   it.each([

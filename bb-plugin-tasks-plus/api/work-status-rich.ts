@@ -39,7 +39,9 @@ const producerSchema = z.object({
 });
 
 /** Validate the producer's version-1 packet, retaining unorderable evidence, too. */
-export function normalizeRichMetadata(metadata: unknown): RichObservation {
+export const normalizeRichMetadata = function normalizeRichMetadata(
+  metadata: unknown,
+): RichObservation {
   const packet =
     metadata && typeof metadata === "object" && "prSummary" in metadata
       ? metadata.prSummary
@@ -89,9 +91,11 @@ export function normalizeRichMetadata(metadata: unknown): RichObservation {
       ...normalized,
     },
   };
-}
+};
 
-function fingerprintQueueEvidence(evidence: unknown): string | undefined {
+const fingerprintQueueEvidence = function fingerprintQueueEvidence(
+  evidence: unknown,
+): string | undefined {
   return JSON.stringify(evidence, (_key, value: unknown) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) {
       return value;
@@ -100,9 +104,9 @@ function fingerprintQueueEvidence(evidence: unknown): string | undefined {
     const keys = Object.keys(fields).toSorted();
     return Object.fromEntries(keys.map((key) => [key, fields[key]]));
   });
-}
+};
 
-export function richDetails(
+export const richDetails = function richDetails(
   pr: WorkPr,
   observations: readonly RichObservation[],
   now: number,
@@ -174,4 +178,4 @@ export function richDetails(
     },
     now,
   );
-}
+};

@@ -17,7 +17,10 @@ import type { TasksDomain } from "./common";
 import { resolveTask, resolvePreset, listPresets } from "./boundary";
 import { table } from "./format";
 
-function resolveInvokingThreadId(thread: string | undefined, ctx: PluginCliContext): string {
+const resolveInvokingThreadId = function resolveInvokingThreadId(
+  thread: string | undefined,
+  ctx: PluginCliContext,
+): string {
   const threadId = thread ?? process.env.BB_THREAD_ID ?? ctx.threadId;
   if (!threadId) {
     throw new CliError("missing --thread and BB_THREAD_ID is not set", {
@@ -25,9 +28,13 @@ function resolveInvokingThreadId(thread: string | undefined, ctx: PluginCliConte
     });
   }
   return threadId;
-}
+};
 
-export function delegationCommands(bb: BbPluginApi, store: TasksApiStore, domain: TasksDomain) {
+export const delegationCommands = function delegationCommands(
+  bb: BbPluginApi,
+  store: TasksApiStore,
+  domain: TasksDomain,
+) {
   return orderedCliFields([
     [
       "dispatch",
@@ -191,4 +198,4 @@ export function delegationCommands(bb: BbPluginApi, store: TasksApiStore, domain
       }),
     ],
   ]);
-}
+};

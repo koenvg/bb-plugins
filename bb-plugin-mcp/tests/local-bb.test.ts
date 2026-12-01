@@ -18,7 +18,11 @@ import { afterEach, expect, it } from "vitest";
 const runner = fileURLToPath(new URL("../scripts/local-bb.mjs", import.meta.url));
 const fixtures: string[] = [];
 
-function fixture() {
+const json = function json(path: string, value: unknown) {
+  writeFileSync(path, JSON.stringify(value));
+};
+
+const fixture = function fixture() {
   const root = mkdtempSync(join(realpathSync(tmpdir()), "mcp-local-bb-test-"));
   fixtures.push(root);
   const pkg = join(root, "plugin");
@@ -40,9 +44,6 @@ function fixture() {
   };
   const bbManifest = { bin: { bb: "dist/bb.js" }, name: "bb-app", version: "1.2.3" };
   const sdkManifest = { name: "@get-bb/plugin-sdk", version: "2.3.4" };
-  function json(path: string, value: unknown) {
-    writeFileSync(path, JSON.stringify(value));
-  }
   json(join(pkg, "package.json"), manifest);
   json(join(bb, "package.json"), bbManifest);
   json(join(sdk, "package.json"), sdkManifest);
@@ -75,7 +76,11 @@ if (action === "build") {
   writeFileSync(join(root, "bb"), `#!/bin/sh\nprintf hijacked > '${sentinel}'\nexit 92\n`, {
     mode: 0o755,
   });
-  function run(args: string[] = ["check"], extra: NodeJS.ProcessEnv = {}, entry = script) {
+  const run = function run(
+    args: string[] = ["check"],
+    extra: NodeJS.ProcessEnv = {},
+    entry = script,
+  ) {
     const result = spawnSync(process.execPath, [entry, ...args], {
       cwd: root,
       encoding: "utf8",
@@ -99,7 +104,7 @@ if (action === "build") {
           .map((line) => JSON.parse(line))
       : [];
     return { ...result, records };
-  }
+  };
   return {
     bb,
     bbManifest,
@@ -114,7 +119,7 @@ if (action === "build") {
     sdkManifest,
     sentinel,
   };
-}
+};
 
 afterEach(() => {
   for (const root of fixtures.splice(0)) {

@@ -168,9 +168,9 @@ const piCompactionNoopMessages = new Set([
   "Compaction failed: Already compacted",
 ]);
 
-function isPiCompactionNoop(errorMessage: string): boolean {
+const isPiCompactionNoop = function isPiCompactionNoop(errorMessage: string): boolean {
   return piCompactionNoopMessages.has(errorMessage.trim());
-}
+};
 
 const piMessageUpdateEventSchema = z
   .object({
@@ -232,7 +232,7 @@ export type PiModelContextWindowResolver = (
   lastAssistant: PiAssistantMessage | undefined,
 ) => number | null;
 
-function buildPiModelContextWindowLookup(
+const buildPiModelContextWindowLookup = function buildPiModelContextWindowLookup(
   models: readonly PiContextWindowModel[],
 ): PiModelContextWindowLookup {
   const byCanonicalId = new Map<string, number>();
@@ -246,16 +246,9 @@ function buildPiModelContextWindowLookup(
     byModelId.set(model.id, contextWindow);
   }
   return { byCanonicalId, byModelId };
-}
+};
 
-export function createPiModelContextWindowResolverFrom(
-  models: readonly PiContextWindowModel[],
-): PiModelContextWindowResolver {
-  const modelContextWindowLookup = buildPiModelContextWindowLookup(models);
-  return (lastAssistant) => resolvePiModelContextWindow(lastAssistant, modelContextWindowLookup);
-}
-
-function resolvePiModelContextWindow(
+const resolvePiModelContextWindow = function resolvePiModelContextWindow(
   lastAssistant: PiAssistantMessage | undefined,
   modelContextWindowLookup: PiModelContextWindowLookup,
 ): number | null {
@@ -272,7 +265,15 @@ function resolvePiModelContextWindow(
   }
 
   return modelContextWindowLookup.byModelId.get(modelId) ?? null;
-}
+};
+
+export const createPiModelContextWindowResolverFrom =
+  function createPiModelContextWindowResolverFrom(
+    models: readonly PiContextWindowModel[],
+  ): PiModelContextWindowResolver {
+    const modelContextWindowLookup = buildPiModelContextWindowLookup(models);
+    return (lastAssistant) => resolvePiModelContextWindow(lastAssistant, modelContextWindowLookup);
+  };
 
 interface PiDeltaTranslationContext {
   threadId?: string;
@@ -291,7 +292,200 @@ interface StartedPiTool {
   deferredImageReadPath: string | null;
 }
 
-export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions) {
+const toolShapeKey = function toolShapeKey(
+  context: PiDeltaTranslationContext | undefined,
+  toolCallId: string,
+): string {
+  return `${context?.threadId ?? ""} ${toolCallId}`;
+};
+
+const toRawEvent = function toRawEvent(rawEvent: JsonRpcMessage): ProviderRawEvent {
+  const parsed = providerRawEventSchema.safeParse(rawEvent);
+  if (parsed.success) {
+    return parsed.data;
+  }
+  return {
+    jsonrpc: "2.0",
+    ...(rawEvent.id !== undefined ? { id: rawEvent.id } : {}),
+    method: rawEvent.method,
+    params: {
+      serializationError: "Provider raw event params were not JSON-serializable.",
+    },
+  };
+};
+
+const extractAssistantText = function extractAssistantText(
+  message: PiAssistantMessage,
+): string | undefined {
+  const content = message.content;
+  const chunks: string[] = [];
+  for (const block of content) {
+    const parsedBlock = textBlockSchema.safeParse(block);
+    if (parsedBlock.success) {
+      chunks.push(parsedBlock.data.text);
+    }
+  }
+  const text = chunks.join("\n").trim();
+  return text.length > 0 ? text : undefined;
+};
+
+const extractCustomMessageText = function extractCustomMessageText(
+  content: z.infer<typeof piCustomMessageBoundaryEventSchema>["message"]["content"],
+): string | undefined {
+  const text = (
+    typeof content === "string"
+      ? content
+      : content
+          .flatMap((block) => {
+            const parsedBlock = textBlockSchema.safeParse(block);
+            return parsedBlock.success ? [parsedBlock.data.text] : [];
+          })
+          .join("\n")
+  ).trim();
+  return text.length > 0 ? text : undefined;
+};
+
+const findLastAssistantMessage = function findLastAssistantMessage(
+  messages: PiConversationMessage[],
+): PiAssistantMessage | undefined {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const message = messages[i];
+    const parsedMessage = piAssistantMessageSchema.safeParse(message);
+    if (parsedMessage.success) {
+      return parsedMessage.data;
+    }
+  }
+  return undefined;
+};
+
+const isPiAssistantError = function isPiAssistantError(
+  message: PiAssistantMessage,
+): message is PiAssistantErrorMessage {
+  return (
+    message.stopReason === "error" &&
+    typeof message.errorMessage === "string" &&
+    message.errorMessage.trim().length > 0
+  );
+};
+
+const toAssistantUsageBreakdown = function toAssistantUsageBreakdown(
+  lastAssistant: PiAssistantMessage | undefined,
+) {
+  const typedUsage = lastAssistant?.usage;
+  if (!typedUsage) {
+    return undefined;
+  }
+
+  const inputTokens = toNonNegativeNumber(typedUsage.input);
+  const outputTokens = toNonNegativeNumber(typedUsage.output);
+  const cachedInputTokens =
+    toNonNegativeNumber(typedUsage.cacheRead) + toNonNegativeNumber(typedUsage.cacheWrite);
+  const totalTokens = toNonNegativeNumber(typedUsage.totalTokens);
+
+  return {
+    cachedInputTokens,
+    inputTokens,
+    totalTokens: totalTokens > 0 ? totalTokens : inputTokens + outputTokens + cachedInputTokens,
+    ...(typedUsage.cacheRead === undefined ? {} : { cacheReadInputTokens: typedUsage.cacheRead }),
+    ...(typedUsage.cacheWrite === undefined
+      ? {}
+      : { cacheWriteInputTokens: typedUsage.cacheWrite }),
+    outputTokens,
+    reasoningOutputTokens: 0,
+  };
+};
+
+const PI_ONE_HOUR_CACHE_TTL_MS = 60 * 60_000;
+const PI_FIVE_MINUTE_CACHE_TTL_MS = 5 * 60_000;
+
+const toPromptCacheTtlMs = function toPromptCacheTtlMs(
+  lastAssistant: PiAssistantMessage | undefined,
+): number | undefined {
+  const usage = lastAssistant?.usage;
+  if (usage?.cacheWrite1h === undefined) {
+    return undefined;
+  }
+  if (usage.cacheWrite1h > 0) {
+    return PI_ONE_HOUR_CACHE_TTL_MS;
+  }
+  if (toNonNegativeNumber(usage.cacheWrite) > 0) {
+    return PI_FIVE_MINUTE_CACHE_TTL_MS;
+  }
+  return undefined;
+};
+
+const extractPiCommandExecutionOutput = function extractPiCommandExecutionOutput(
+  content: unknown,
+): string | undefined {
+  return normalizeProviderCommandOutput({
+    emptyPlaceholders: PI_EMPTY_BASH_OUTPUT_PLACEHOLDERS,
+    text: extractResultText(content),
+  });
+};
+
+const extractPiToolProgressText = function extractPiToolProgressText(
+  event: PiToolExecutionUpdateEvent,
+): string {
+  const text = extractResultText(event.partialResult).trim();
+  return text.length > 0 ? text : `${event.toolName} progress update`;
+};
+
+const unhandledDeltas = function unhandledDeltas(
+  rawEvent: JsonRpcMessage,
+  parentToolCallId: string | undefined,
+): ThreadDelta[] {
+  const description = piVisibilityMetadata.describeRawEvent(rawEvent);
+  if (description.coverage !== "unknown") {
+    return [];
+  }
+  return [
+    {
+      kind: "unhandled",
+      raw: toRawEvent(rawEvent),
+      rawType: description.kind,
+      vouchedTurn: true,
+      ...(parentToolCallId ? { parentRef: parentToolCallId } : {}),
+    },
+  ];
+};
+
+const noTurnFallbackFor = function noTurnFallbackFor(
+  rawMessage: unknown,
+  context: PiDeltaTranslationContext | undefined,
+): DeltaNoTurnFallback {
+  const rawEvent: JsonRpcMessage = {
+    jsonrpc: "2.0",
+    method: "sdk/message",
+    params: {
+      ...(context?.threadId ? { threadId: context.threadId } : {}),
+      message: rawMessage,
+    },
+  };
+  return {
+    raw: toRawEvent(rawEvent),
+    rawType: piVisibilityMetadata.describeRawEvent(rawEvent).kind,
+  };
+};
+
+const unexpectedSdkEventDeltas = function unexpectedSdkEventDeltas(
+  rawMessage: unknown,
+  context: PiDeltaTranslationContext | undefined,
+): ThreadDelta[] {
+  const fallback = noTurnFallbackFor(rawMessage, context);
+  return [
+    {
+      kind: "unhandled",
+      raw: fallback.raw,
+      rawType: fallback.rawType,
+      vouchedTurn: true,
+      ...(context?.parentToolCallId ? { parentRef: context.parentToolCallId } : {}),
+    },
+  ];
+};
+
+export const createPiDeltaTranslator = function createPiDeltaTranslator(
+  options: CreatePiDeltaTranslatorOptions,
+) {
   const { resolveModelContextWindow } = options;
 
   const startedToolShapes = new Map<string, StartedPiTool>();
@@ -299,21 +493,28 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
   const promptCacheTtlMsByThreadId = new Map<string, number>();
   const assistantStreams = new PiAssistantStreams();
 
-  function resetThread(threadId: string): void {
+  const clearThreadToolShapes = function clearThreadToolShapes(
+    context: PiDeltaTranslationContext | undefined,
+  ): void {
+    const prefix = `${context?.threadId ?? ""} `;
+    for (const key of startedToolShapes.keys()) {
+      if (key.startsWith(prefix)) {
+        startedToolShapes.delete(key);
+      }
+    }
+  };
+
+  const resetThread = function resetThread(threadId: string): void {
     cumulativeTokensByThreadId.delete(threadId);
     promptCacheTtlMsByThreadId.delete(threadId);
     clearThreadToolShapes({ threadId });
     assistantStreams.resetThread(threadId);
-  }
+  };
 
-  function toolShapeKey(
-    context: PiDeltaTranslationContext | undefined,
-    toolCallId: string,
-  ): string {
-    return `${context?.threadId ?? ""} ${toolCallId}`;
-  }
-
-  function rememberStartedToolShape(key: string, started: StartedPiTool): void {
+  const rememberStartedToolShape = function rememberStartedToolShape(
+    key: string,
+    started: StartedPiTool,
+  ): void {
     startedToolShapes.set(key, started);
     while (startedToolShapes.size > MAX_STARTED_TOOL_SHAPES) {
       const oldest = startedToolShapes.keys().next();
@@ -322,86 +523,12 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
       }
       startedToolShapes.delete(oldest.value);
     }
-  }
+  };
 
-  function clearThreadToolShapes(context: PiDeltaTranslationContext | undefined): void {
-    const prefix = `${context?.threadId ?? ""} `;
-    for (const key of startedToolShapes.keys()) {
-      if (key.startsWith(prefix)) {
-        startedToolShapes.delete(key);
-      }
-    }
-  }
-
-  function toRawEvent(rawEvent: JsonRpcMessage): ProviderRawEvent {
-    const parsed = providerRawEventSchema.safeParse(rawEvent);
-    if (parsed.success) {
-      return parsed.data;
-    }
-    return {
-      jsonrpc: "2.0",
-      ...(rawEvent.id !== undefined ? { id: rawEvent.id } : {}),
-      method: rawEvent.method,
-      params: {
-        serializationError: "Provider raw event params were not JSON-serializable.",
-      },
-    };
-  }
-
-  function unhandledDeltas(
-    rawEvent: JsonRpcMessage,
-    parentToolCallId: string | undefined,
+  const translate = function translate(
+    event: unknown,
+    context?: PiDeltaTranslationContext,
   ): ThreadDelta[] {
-    const description = piVisibilityMetadata.describeRawEvent(rawEvent);
-    if (description.coverage !== "unknown") {
-      return [];
-    }
-    return [
-      {
-        kind: "unhandled",
-        raw: toRawEvent(rawEvent),
-        rawType: description.kind,
-        vouchedTurn: true,
-        ...(parentToolCallId ? { parentRef: parentToolCallId } : {}),
-      },
-    ];
-  }
-
-  function noTurnFallbackFor(
-    rawMessage: unknown,
-    context: PiDeltaTranslationContext | undefined,
-  ): DeltaNoTurnFallback {
-    const rawEvent: JsonRpcMessage = {
-      jsonrpc: "2.0",
-      method: "sdk/message",
-      params: {
-        ...(context?.threadId ? { threadId: context.threadId } : {}),
-        message: rawMessage,
-      },
-    };
-    return {
-      raw: toRawEvent(rawEvent),
-      rawType: piVisibilityMetadata.describeRawEvent(rawEvent).kind,
-    };
-  }
-
-  function unexpectedSdkEventDeltas(
-    rawMessage: unknown,
-    context: PiDeltaTranslationContext | undefined,
-  ): ThreadDelta[] {
-    const fallback = noTurnFallbackFor(rawMessage, context);
-    return [
-      {
-        kind: "unhandled",
-        raw: fallback.raw,
-        rawType: fallback.rawType,
-        vouchedTurn: true,
-        ...(context?.parentToolCallId ? { parentRef: context.parentToolCallId } : {}),
-      },
-    ];
-  }
-
-  function translate(event: unknown, context?: PiDeltaTranslationContext): ThreadDelta[] {
     const sdkEnvelope = sdkMessageEnvelopeSchema.safeParse(event);
     if (sdkEnvelope.success) {
       if (piIgnoredEventSchema.safeParse(sdkEnvelope.data.params.message).success) {
@@ -897,111 +1024,7 @@ export function createPiDeltaTranslator(options: CreatePiDeltaTranslatorOptions)
       default:
         return [];
     }
-  }
+  };
 
   return { resetThread, translate };
-}
-
-function findLastAssistantMessage(
-  messages: PiConversationMessage[],
-): PiAssistantMessage | undefined {
-  for (let i = messages.length - 1; i >= 0; i -= 1) {
-    const message = messages[i];
-    const parsedMessage = piAssistantMessageSchema.safeParse(message);
-    if (parsedMessage.success) {
-      return parsedMessage.data;
-    }
-  }
-  return undefined;
-}
-
-function extractAssistantText(message: PiAssistantMessage): string | undefined {
-  const content = message.content;
-  const chunks: string[] = [];
-  for (const block of content) {
-    const parsedBlock = textBlockSchema.safeParse(block);
-    if (parsedBlock.success) {
-      chunks.push(parsedBlock.data.text);
-    }
-  }
-  const text = chunks.join("\n").trim();
-  return text.length > 0 ? text : undefined;
-}
-
-function extractCustomMessageText(
-  content: z.infer<typeof piCustomMessageBoundaryEventSchema>["message"]["content"],
-): string | undefined {
-  const text = (
-    typeof content === "string"
-      ? content
-      : content
-          .flatMap((block) => {
-            const parsedBlock = textBlockSchema.safeParse(block);
-            return parsedBlock.success ? [parsedBlock.data.text] : [];
-          })
-          .join("\n")
-  ).trim();
-  return text.length > 0 ? text : undefined;
-}
-
-function isPiAssistantError(message: PiAssistantMessage): message is PiAssistantErrorMessage {
-  return (
-    message.stopReason === "error" &&
-    typeof message.errorMessage === "string" &&
-    message.errorMessage.trim().length > 0
-  );
-}
-
-function extractPiCommandExecutionOutput(content: unknown): string | undefined {
-  return normalizeProviderCommandOutput({
-    emptyPlaceholders: PI_EMPTY_BASH_OUTPUT_PLACEHOLDERS,
-    text: extractResultText(content),
-  });
-}
-
-function extractPiToolProgressText(event: PiToolExecutionUpdateEvent): string {
-  const text = extractResultText(event.partialResult).trim();
-  return text.length > 0 ? text : `${event.toolName} progress update`;
-}
-
-const PI_ONE_HOUR_CACHE_TTL_MS = 60 * 60_000;
-const PI_FIVE_MINUTE_CACHE_TTL_MS = 5 * 60_000;
-
-function toPromptCacheTtlMs(lastAssistant: PiAssistantMessage | undefined): number | undefined {
-  const usage = lastAssistant?.usage;
-  if (usage?.cacheWrite1h === undefined) {
-    return undefined;
-  }
-  if (usage.cacheWrite1h > 0) {
-    return PI_ONE_HOUR_CACHE_TTL_MS;
-  }
-  if (toNonNegativeNumber(usage.cacheWrite) > 0) {
-    return PI_FIVE_MINUTE_CACHE_TTL_MS;
-  }
-  return undefined;
-}
-
-function toAssistantUsageBreakdown(lastAssistant: PiAssistantMessage | undefined) {
-  const typedUsage = lastAssistant?.usage;
-  if (!typedUsage) {
-    return undefined;
-  }
-
-  const inputTokens = toNonNegativeNumber(typedUsage.input);
-  const outputTokens = toNonNegativeNumber(typedUsage.output);
-  const cachedInputTokens =
-    toNonNegativeNumber(typedUsage.cacheRead) + toNonNegativeNumber(typedUsage.cacheWrite);
-  const totalTokens = toNonNegativeNumber(typedUsage.totalTokens);
-
-  return {
-    cachedInputTokens,
-    inputTokens,
-    totalTokens: totalTokens > 0 ? totalTokens : inputTokens + outputTokens + cachedInputTokens,
-    ...(typedUsage.cacheRead === undefined ? {} : { cacheReadInputTokens: typedUsage.cacheRead }),
-    ...(typedUsage.cacheWrite === undefined
-      ? {}
-      : { cacheWriteInputTokens: typedUsage.cacheWrite }),
-    outputTokens,
-    reasoningOutputTokens: 0,
-  };
-}
+};

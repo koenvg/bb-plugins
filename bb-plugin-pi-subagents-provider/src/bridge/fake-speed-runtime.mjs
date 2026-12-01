@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { setInterval as interval } from "node:timers/promises";
 
-export async function waitForMarkerFile(path) {
+export const waitForMarkerFile = async function waitForMarkerFile(path) {
   if (existsSync(path)) {
     return;
   }
@@ -10,15 +10,16 @@ export async function waitForMarkerFile(path) {
       return;
     }
   }
-}
+};
 
 // The generated extension runs its real shared controller against this HTTP/auth seam.
-export function fakeSpeedRuntime(models, emit) {
+const state = () =>
+  process.env.FAKE_PI_SPEED_STATE
+    ? JSON.parse(readFileSync(process.env.FAKE_PI_SPEED_STATE, "utf8"))
+    : { tiers: ["priority"] };
+
+export const fakeSpeedRuntime = function fakeSpeedRuntime(models, emit) {
   let registered;
-  const state = () =>
-    process.env.FAKE_PI_SPEED_STATE
-      ? JSON.parse(readFileSync(process.env.FAKE_PI_SPEED_STATE, "utf8"))
-      : { tiers: ["priority"] };
   const realNow = Date.now;
   Date.now = () => state().now ?? realNow();
   let accountOverride;
@@ -100,7 +101,9 @@ export function fakeSpeedRuntime(models, emit) {
       getProvider: () =>
         registered ?? {
           id: "openai-codex",
-          stream() {},
+          stream() {
+            return undefined;
+          },
           streamSimple(model, context, options) {
             if (state().nativeGuardFailure === "account-changed") {
               accountOverride = "changed-at-payload";
@@ -148,7 +151,9 @@ export function fakeSpeedRuntime(models, emit) {
       notify(message) {
         emit({ id: "speed-notification", message, method: "notify", type: "extension_ui_request" });
       },
-      setStatus() {},
+      setStatus() {
+        return undefined;
+      },
     },
   };
-}
+};

@@ -107,10 +107,10 @@ export type StatusReceipt = z.infer<typeof receipt>;
 export type AsyncSnapshot = StatusReceipt["status"]["asyncSnapshot"];
 
 /** Reject before recursive schema parsing, including cycles and deep unknown fields. */
-export function boundedJson(value: unknown, bytes: number): boolean {
+export const boundedJson = function boundedJson(value: unknown, bytes: number): boolean {
   const seen = new Set<object>();
   let nodes = 0;
-  function visit(v: unknown, depth: number): boolean {
+  const visit = function visit(v: unknown, depth: number): boolean {
     nodes += 1;
     if (nodes > 10000 || depth > 16) {
       return false;
@@ -126,15 +126,15 @@ export function boundedJson(value: unknown, bytes: number): boolean {
     }
     seen.add(v);
     return Object.values(v).every((child) => visit(child, depth + 1));
-  }
+  };
   try {
     return visit(value, 0) && Buffer.byteLength(JSON.stringify(value), "utf8") <= bytes;
   } catch {
     return false;
   }
-}
+};
 
-export function parseStatusReceipt(
+export const parseStatusReceipt = function parseStatusReceipt(
   value: unknown,
   expectedFile: string,
   expectedId?: string,
@@ -165,7 +165,7 @@ export function parseStatusReceipt(
   let total = 0;
   const roots = new Set<string>();
   const canonicalIds = new Set<string>();
-  function valid(n: RunNode, depth: number, ids: Set<string>): boolean {
+  const valid = function valid(n: RunNode, depth: number, ids: Set<string>): boolean {
     total += 1;
     if (
       total > 256 ||
@@ -186,7 +186,7 @@ export function parseStatusReceipt(
     }
     const siblingIds = new Set<string>();
     return (n.children ?? []).every((child) => valid(child, depth + 1, siblingIds));
-  }
+  };
   for (const run of snap.runs) {
     if (
       roots.has(run.id) ||
@@ -198,4 +198,4 @@ export function parseStatusReceipt(
     roots.add(run.id);
   }
   return data;
-}
+};

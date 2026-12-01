@@ -1,12 +1,18 @@
 import { boundedValue, VIEW_BYTES } from "./subagents-contract.js";
 import type { Capture, ViewState } from "./subagents-contract.js";
 
-function clip(text: string, limit: number, tail = false): string {
+const clip = function clip(text: string, limit: number, tail = false): string {
   const points = Array.from(text);
   return (tail && limit > 0 ? points.slice(-limit) : points.slice(0, limit)).join("");
-}
+};
 
-function compact(capture: Capture, task: number, output: number, messages: number, text: number) {
+const compact = function compact(
+  capture: Capture,
+  task: number,
+  output: number,
+  messages: number,
+  text: number,
+) {
   const truncated = capture.truncated ?? { finalOutput: false, messages: 0, task: false };
   capture.truncated = { ...truncated };
   if (capture.task !== undefined) {
@@ -40,12 +46,12 @@ function compact(capture: Capture, task: number, output: number, messages: numbe
       };
     });
   }
-}
+};
 
 /** Newest-priority rows first. All retained identities stay intact. */
-export function fitViewState(candidate: ViewState): ViewState {
+export const fitViewState = function fitViewState(candidate: ViewState): ViewState {
   const state = structuredClone(candidate);
-  function evict() {
+  const evict = function evict() {
     state.rows.pop();
     state.omitted += 1;
     const ids = new Set(state.rows.map((row) => row.id));
@@ -54,7 +60,7 @@ export function fitViewState(candidate: ViewState): ViewState {
         delete row.parentId;
       }
     }
-  }
+  };
   while (state.rows.length > 128) {
     evict();
   }
@@ -83,4 +89,4 @@ export function fitViewState(candidate: ViewState): ViewState {
     evict();
   }
   return state;
-}
+};

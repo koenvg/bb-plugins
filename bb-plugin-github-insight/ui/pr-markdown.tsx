@@ -23,13 +23,13 @@ const RENDERED_SLOT_ID = `user-content-${SLOT_ID}`;
 const RepoImageThreadContext = createContext<string | null>(null);
 export const RepoImageThreadProvider = RepoImageThreadContext.Provider;
 
-function useRepoImageThread(): string {
+const useRepoImageThread = function useRepoImageThread(): string {
   const threadId = useContext(RepoImageThreadContext);
   if (threadId === null) {
     throw new Error("RepoImage needs a RepoImageThreadProvider");
   }
   return threadId;
-}
+};
 
 type Media = { kind: "video"; src: string } | { kind: "image"; file: RepoFile; alt: string };
 
@@ -38,11 +38,11 @@ interface MediaSlots {
   media: readonly Media[];
 }
 
-function attribute(tag: string, name: string): string | undefined {
+const attribute = function attribute(tag: string, name: string): string | undefined {
   return new RegExp(`(?<![\\w-])${name}="([^"]*)"`).exec(tag)?.[1]?.replaceAll("&amp;", "&");
-}
+};
 
-function withMediaSlots(content: string): MediaSlots {
+const withMediaSlots = function withMediaSlots(content: string): MediaSlots {
   const media: Media[] = [];
   const slot = (item: Media) => {
     media.push(item);
@@ -61,7 +61,7 @@ function withMediaSlots(content: string): MediaSlots {
       repoImage(tag, attribute(tag, "src"), attribute(tag, "alt") ?? ""),
     );
   return { markdown, media };
-}
+};
 
 type RepoImageState = { kind: "ready"; url: string } | { kind: "error"; message: string };
 
@@ -82,7 +82,7 @@ const RepoImage = ({ file, alt }: { file: RepoFile; alt: string }) => {
     let live = true;
     let url: string | null = null;
     const publish = (state: RepoImageState) => setResult({ request, state });
-    async function readImage() {
+    const readImage = async function readImage() {
       let image: Awaited<ReturnType<typeof imageBlobResult>>;
       try {
         image = await imageBlobResult(await request.rpc.call("getPrBodyImage", request.args));
@@ -107,7 +107,7 @@ const RepoImage = ({ file, alt }: { file: RepoFile; alt: string }) => {
           message: image.kind === "error" ? image.message : "Image not found",
         });
       }
-    }
+    };
     void readImage();
     return () => {
       live = false;
@@ -128,9 +128,12 @@ const RepoImage = ({ file, alt }: { file: RepoFile; alt: string }) => {
   );
 };
 
-function sameSlots(a: readonly HTMLElement[], b: readonly HTMLElement[]): boolean {
+const sameSlots = function sameSlots(
+  a: readonly HTMLElement[],
+  b: readonly HTMLElement[],
+): boolean {
   return a.length === b.length && a.every((slot, index) => slot === b[index]);
-}
+};
 
 // BB's Markdown rebuilds its <video> component whenever a host context changes, which remounts
 // the element and restarts the video. Portaling our own <video> into a plain span keeps it alive.

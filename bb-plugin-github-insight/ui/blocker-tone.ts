@@ -13,6 +13,6 @@ const TONE: Record<Blocker["code"], string> = {
   unresolved_threads: "text-attention",
 };
 
-export function blockerTone(code: Blocker["code"]): string {
+export const blockerTone = function blockerTone(code: Blocker["code"]): string {
   return TONE[code];
-}
+};

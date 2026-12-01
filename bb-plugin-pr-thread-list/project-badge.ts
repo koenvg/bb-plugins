@@ -27,12 +27,12 @@ const luminance = (hex: string) => {
   return 0.2126 * light(1) + 0.7152 * light(3) + 0.0722 * light(5);
 };
 
-export function readableOn(background: string): ProjectBadge["foreground"] {
+export const readableOn = function readableOn(background: string): ProjectBadge["foreground"] {
   const light = luminance(background);
   return (light + 0.05) / 0.05 >= 1.05 / (light + 0.05) ? "#000000" : "#FFFFFF";
-}
+};
 
-export function projectBadge(projectId: string, name: string): ProjectBadge {
+export const projectBadge = function projectBadge(projectId: string, name: string): ProjectBadge {
   let hash = 0x811c9dc5;
   for (let index = 0; index < projectId.length; index += 1) {
     hash ^= projectId.charCodeAt(index);
@@ -44,4 +44,4 @@ export function projectBadge(projectId: string, name: string): ProjectBadge {
     foreground: readableOn(background),
     letter: [...name.trim()][0]?.toLocaleUpperCase() ?? "?",
   };
-}
+};

@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { createPiDeltaTranslator } from "./delta-translation.js";
 
-function sdkMessage(message: unknown) {
+const sdkMessage = function sdkMessage(message: unknown) {
   return {
     jsonrpc: "2.0" as const,
     method: "sdk/message",
     params: { message, parent_tool_use_id: "parent-tool-1", threadId: "pi-thread-1" },
   };
-}
+};
 
-function customEntry(overrides: Record<string, unknown> = {}) {
+const customEntry = function customEntry(overrides: Record<string, unknown> = {}) {
   return {
     customType: "codemode-store",
     data: { nested: [1, "useful raw body"], stored: "retained in Pi" },
@@ -19,11 +19,11 @@ function customEntry(overrides: Record<string, unknown> = {}) {
     type: "custom",
     ...overrides,
   };
-}
+};
 
-function createTranslator() {
+const createTranslator = function createTranslator() {
   return createPiDeltaTranslator({ resolveModelContextWindow: () => null });
-}
+};
 
 const reviewedCustomTypes = [
   "codemode-store",

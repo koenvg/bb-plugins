@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { piVisibilityMetadata } from "./visibility.js";
 
-function sdkMessage(message: unknown) {
+const sdkMessage = function sdkMessage(message: unknown) {
   return {
     jsonrpc: "2.0" as const,
     method: "sdk/message",
     params: { message, threadId: "pi-thread-1" },
   };
-}
+};
 
-function customEntry(overrides: Record<string, unknown> = {}) {
+const customEntry = function customEntry(overrides: Record<string, unknown> = {}) {
   return {
     customType: "codemode-store",
     data: { stored: "retained in Pi" },
@@ -19,7 +19,7 @@ function customEntry(overrides: Record<string, unknown> = {}) {
     type: "custom",
     ...overrides,
   };
-}
+};
 
 const reviewedCustomTypes = [
   "codemode-store",

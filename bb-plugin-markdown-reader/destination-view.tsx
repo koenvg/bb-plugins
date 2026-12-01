@@ -13,7 +13,7 @@ export type ResolveDocumentDestinations = (
 ) => Promise<DestinationResult>;
 
 /** One resolution per loaded snapshot. View changes reuse its image URLs. */
-export function DestinationProvider({
+export const DestinationProvider = function DestinationProvider({
   snapshot,
   requests,
   resolve,
@@ -114,4 +114,4 @@ export function DestinationProvider({
     },
   };
   return children(policy);
-}
+};

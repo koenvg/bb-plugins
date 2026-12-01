@@ -66,11 +66,12 @@ export default async function plugin(bb: BbPluginApi) {
     await access?.close();
     operations.close();
   });
+  const stop = () => {
+    void access?.close();
+  };
+
   bb.background.service("listener", {
     async start(signal) {
-      const stop = () => {
-        void access?.close();
-      };
       signal.addEventListener("abort", stop, { once: true });
       try {
         if (!signal.aborted && readConfig(saved)?.remoteEnabled) {

@@ -21,7 +21,7 @@ const mimeTypes: Record<string, string> = {
 };
 
 /** Each opaque URL binds one confined raster file. No registry or expiry timer. */
-export function createImageTransport(read: SourceAdapter["read"]) {
+export const createImageTransport = function createImageTransport(read: SourceAdapter["read"]) {
   // Reload discards this generation's URLs. Refresh gets URLs from the new generation.
   const key = randomBytes(32);
   return {
@@ -75,4 +75,4 @@ export function createImageTransport(read: SourceAdapter["read"]) {
       });
     },
   };
-}
+};

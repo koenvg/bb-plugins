@@ -24,13 +24,13 @@ const piToolResultContentSchema = z.object({
   content: z.array(z.unknown()),
 });
 
-export function hasPiImageContent(result: unknown): boolean {
+export const hasPiImageContent = function hasPiImageContent(result: unknown): boolean {
   const parsed = piToolResultContentSchema.safeParse(result);
   return (
     parsed.success &&
     parsed.data.content.some((block) => piImageContentBlockSchema.safeParse(block).success)
   );
-}
+};
 
 const piFileEditArgsSchema = z
   .object({
@@ -49,7 +49,7 @@ const piFileEditBatchSchema = z.array(
   }),
 );
 
-export function classifyPiToolUse(
+export const classifyPiToolUse = function classifyPiToolUse(
   toolName: string,
   args: unknown,
   sessionCwd: string | undefined,
@@ -103,9 +103,9 @@ export function classifyPiToolUse(
   }
 
   return { args, tool: toolName, type: "tool" };
-}
+};
 
-export function resolvePiImageReadPath(
+export const resolvePiImageReadPath = function resolvePiImageReadPath(
   toolName: string,
   args: unknown,
   sessionCwd: string | undefined,
@@ -135,11 +135,13 @@ export function resolvePiImageReadPath(
   return absolutePath !== null && PI_IMAGE_READ_PATH_PATTERN.test(absolutePath)
     ? absolutePath
     : null;
-}
+};
 
-export function classifyPiToolResultFallback(toolName: string): DeltaItemShape {
+export const classifyPiToolResultFallback = function classifyPiToolResultFallback(
+  toolName: string,
+): DeltaItemShape {
   if (PI_FILE_CHANGE_TOOL_NAMES.has(toolName)) {
     return { changes: [], type: "fileChange" };
   }
   return { tool: toolName, type: "tool" };
-}
+};

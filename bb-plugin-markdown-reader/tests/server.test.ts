@@ -13,9 +13,9 @@ afterEach(async () => {
   });
 });
 
-function isPluginSourceFile(file: string) {
+const isPluginSourceFile = function isPluginSourceFile(file: string) {
   return !/^(?:playwright-report|test-results)[\\/]/.test(file);
-}
+};
 
 describe("public SDK import audit scope", () => {
   it("excludes generated browser output without hiding source violations or private dependencies", () => {

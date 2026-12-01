@@ -15,7 +15,7 @@ const issuers = [
   "https://issuer.example.org/realm/",
   "https://issuer.example.org/realm",
 ];
-function policy(issuer: string): Config {
+const policy = function policy(issuer: string): Config {
   return {
     accessAudience: "",
     accessOAuthIssuer: "",
@@ -28,8 +28,8 @@ function policy(issuer: string): Config {
     publicOrigin: "https://mcp.example.org",
     remoteEnabled: true,
   };
-}
-function credential(issuer: string) {
+};
+const credential = function credential(issuer: string) {
   return Promise.try(() => {
     return new SignJWT({ scope: "bb.read" })
       .setProtectedHeader({ alg: "RS256", kid: "issuer-test" })
@@ -39,8 +39,8 @@ function credential(issuer: string) {
       .setExpirationTime(Math.floor(Date.now() / 1000) + 300)
       .sign(pair.privateKey);
   });
-}
-function discovery(configured: string, discovered = configured) {
+};
+const discovery = function discovery(configured: string, discovered = configured) {
   const discoveryURL = configured.replace(/\/$/, "") + "/.well-known/openid-configuration";
   return vi.fn<typeof fetch>((input) =>
     Promise.try(() => {
@@ -54,7 +54,7 @@ function discovery(configured: string, discovered = configured) {
       throw new Error("Unexpected discovery or key URL: " + url);
     }),
   );
-}
+};
 it.each(issuers)(
   "uses one discovery separator and retains exact issuer identity: %s",
   async (issuer) => {

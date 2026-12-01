@@ -7,7 +7,7 @@ import type {
 } from "../extension-ui-contract.js";
 import { createExtensionUiCoordinator } from "./extension-ui.js";
 
-function forward(title: string) {
+const forward = function forward(title: string) {
   const sent: InteractionUiRequest[] = [];
   const responses: PiExtensionUiResponseFields[] = [];
   const coordinator = createExtensionUiCoordinator({
@@ -26,7 +26,7 @@ function forward(title: string) {
     threadId: "thr_ui",
   });
   return { responses, sent };
-}
+};
 
 it.each([160, 161, 200, 201, 4096])(
   "forwards a %i-character title within core's limit and keeps the full title for the card (#4264)",

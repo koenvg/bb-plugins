@@ -55,13 +55,13 @@ const isState = (value: unknown): value is PrState => STATES.includes(value as P
 const isQueueState = (value: unknown): value is MergeQueueState =>
   QUEUE_STATES.includes(value as MergeQueueState);
 
-function readMergeQueue(value: unknown): MergeQueue | null {
+const readMergeQueue = function readMergeQueue(value: unknown): MergeQueue | null {
   const entry = record(value);
   const position = count(entry?.position);
   return position !== null && isQueueState(entry?.state) ? { position, state: entry.state } : null;
-}
+};
 
-export function readSummary(value: unknown, now: number): PrSummary | null {
+export const readSummary = function readSummary(value: unknown, now: number): PrSummary | null {
   const summary = record(value);
   const pr = record(summary?.pr);
   const checks = record(summary?.checks);
@@ -106,4 +106,4 @@ export function readSummary(value: unknown, now: number): PrSummary | null {
     url: pr.url,
     waitingChecks: count(checks.waiting) ?? 0,
   };
-}
+};

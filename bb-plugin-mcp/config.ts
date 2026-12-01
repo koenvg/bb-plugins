@@ -149,7 +149,7 @@ export const configSchema = z
 
 export type Config = z.infer<typeof configSchema>;
 export type Connection = Pick<Config, "publicOrigin" | "port">;
-export function readConfig(raw: unknown): Config | null {
+export const readConfig = function readConfig(raw: unknown): Config | null {
   if (
     raw !== null &&
     typeof raw === "object" &&
@@ -161,4 +161,4 @@ export function readConfig(raw: unknown): Config | null {
   }
   const parsed = configSchema.safeParse(raw);
   return parsed.success ? parsed.data : null;
-}
+};

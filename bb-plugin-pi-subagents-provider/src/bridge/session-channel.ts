@@ -9,7 +9,9 @@ interface StartReport {
   previousSettlement: SettlementReport | null;
 }
 
-function parseSettlementReport(value: unknown): SettlementReport | null {
+const parseSettlementReport = function parseSettlementReport(
+  value: unknown,
+): SettlementReport | null {
   if (
     !value ||
     typeof value !== "object" ||
@@ -32,7 +34,7 @@ function parseSettlementReport(value: unknown): SettlementReport | null {
     leafId: value.leafId,
     runId: value.runId,
   };
-}
+};
 
 const CHANNEL_REQUEST_TIMEOUT_MS = 30_000;
 const AGENT_END_LEAF_TIMEOUT_MS = 5_000;
@@ -41,6 +43,16 @@ interface ChannelReply {
   resolve: (result: unknown) => void;
   reject: (error: Error) => void;
 }
+
+const createDeferred = function createDeferred(): {
+  promise: Promise<void>;
+  resolve: () => void;
+  reject: (error: Error) => void;
+} {
+  const { promise, resolve, reject } = Promise.withResolvers<void>();
+  void promise.catch(() => undefined);
+  return { promise, reject, resolve };
+};
 
 /** One extension channel per child generation. Disposal settles all owned waits. */
 export class PiSessionChannel {
@@ -213,17 +225,18 @@ export class PiSessionChannel {
     {
       const { promise, resolve, reject } = Promise.withResolvers<string | null>();
       try {
-        const timer = setTimeout(() => {
+        let timer: ReturnType<typeof setTimeout>;
+        const settle = (leafId: string | null) => {
+          clearTimeout(timer);
+          resolve(leafId);
+        };
+        timer = setTimeout(() => {
           if (this.leafWaiter === settle) {
             this.leafWaiter = null;
           }
           resolve(null);
         }, AGENT_END_LEAF_TIMEOUT_MS);
         timer.unref?.();
-        const settle = (leafId: string | null) => {
-          clearTimeout(timer);
-          resolve(leafId);
-        };
         this.leafWaiter = settle;
       } catch (setupError) {
         reject(setupError);
@@ -243,17 +256,18 @@ export class PiSessionChannel {
     {
       const { promise, resolve, reject } = Promise.withResolvers<StartReport | null>();
       try {
-        const timer = setTimeout(() => {
+        let timer: ReturnType<typeof setTimeout>;
+        const settle = (report: StartReport | null) => {
+          clearTimeout(timer);
+          resolve(report);
+        };
+        timer = setTimeout(() => {
           if (this.agentStartWaiter === settle) {
             this.agentStartWaiter = null;
           }
           resolve(null);
         }, AGENT_END_LEAF_TIMEOUT_MS);
         timer.unref?.();
-        const settle = (report: StartReport | null) => {
-          clearTimeout(timer);
-          resolve(report);
-        };
         this.agentStartWaiter = settle;
       } catch (setupError) {
         reject(setupError);
@@ -273,17 +287,18 @@ export class PiSessionChannel {
     {
       const { promise, resolve, reject } = Promise.withResolvers<SettlementReport | null>();
       try {
-        const timer = setTimeout(() => {
+        let timer: ReturnType<typeof setTimeout>;
+        const settle = (report: SettlementReport | null) => {
+          clearTimeout(timer);
+          resolve(report);
+        };
+        timer = setTimeout(() => {
           if (this.agentSettledLeafWaiter === settle) {
             this.agentSettledLeafWaiter = null;
           }
           resolve(null);
         }, AGENT_END_LEAF_TIMEOUT_MS);
         timer.unref?.();
-        const settle = (report: SettlementReport | null) => {
-          clearTimeout(timer);
-          resolve(report);
-        };
         this.agentSettledLeafWaiter = settle;
       } catch (setupError) {
         reject(setupError);
@@ -310,14 +325,4 @@ export class PiSessionChannel {
     this.agentSettledLeafWaiter?.(null);
     this.agentSettledLeafWaiter = null;
   }
-}
-
-function createDeferred(): {
-  promise: Promise<void>;
-  resolve: () => void;
-  reject: (error: Error) => void;
-} {
-  const { promise, resolve, reject } = Promise.withResolvers<void>();
-  void promise.catch(() => undefined);
-  return { promise, reject, resolve };
 }

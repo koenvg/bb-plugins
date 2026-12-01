@@ -38,14 +38,63 @@ interface BuildPiAvailableModelsResult {
 
 const DATE_SUFFIX_PATTERN = /-\d{8}$/;
 
-function isModelAlias(id: string): boolean {
+const isModelAlias = function isModelAlias(id: string): boolean {
   if (id.endsWith("-latest")) {
     return true;
   }
   return !DATE_SUFFIX_PATTERN.test(id);
-}
+};
 
-function buildPiAvailableModel(model: PiCatalogModel): AvailableModel {
+export const toCanonicalPiModelId = function toCanonicalPiModelId(
+  provider: string,
+  modelId: string,
+): string {
+  return `${provider}/${modelId}`;
+};
+
+const getPiReasoningEfforts = function getPiReasoningEfforts(
+  model: PiCatalogModel,
+): ModelReasoningEffort[] {
+  const supportedLevels = new Set(model.supportedThinkingLevels);
+  const efforts: ModelReasoningEffort[] = [];
+  if (supportedLevels.has("off")) {
+    efforts.push(NONE_REASONING_EFFORT);
+  }
+  if (supportedLevels.has("low")) {
+    efforts.push(LOW_REASONING_EFFORT);
+  }
+  if (supportedLevels.has("medium")) {
+    efforts.push(MEDIUM_REASONING_EFFORT);
+  }
+  if (supportedLevels.has("high")) {
+    efforts.push(HIGH_REASONING_EFFORT);
+  }
+  if (supportedLevels.has("xhigh")) {
+    efforts.push(XHIGH_REASONING_EFFORT);
+  }
+  if (supportedLevels.has("max")) {
+    efforts.push(MAX_REASONING_EFFORT);
+  }
+  return efforts.length > 0 ? efforts : [NONE_REASONING_EFFORT];
+};
+
+const describePiModel = function describePiModel(model: PiCatalogModel): string {
+  const capabilities: string[] = [];
+  capabilities.push(model.reasoning ? "reasoning" : "non-reasoning");
+  if (model.input.includes("image")) {
+    capabilities.push("multimodal");
+  }
+
+  const provider =
+    model.provider.length > 0
+      ? model.provider[0].toUpperCase() + model.provider.slice(1)
+      : model.provider;
+  return `${provider} ${capabilities.join(", ")} model via Pi`;
+};
+
+const buildPiAvailableModel = function buildPiAvailableModel(
+  model: PiCatalogModel,
+): AvailableModel {
   const canonicalId = toCanonicalPiModelId(model.provider, model.id);
   const supportedReasoningEfforts = getPiReasoningEfforts(model);
   const defaultReasoningEffort =
@@ -71,9 +120,42 @@ function buildPiAvailableModel(model: PiCatalogModel): AvailableModel {
         : [],
   };
   return availableModel;
-}
+};
 
-export function buildPiAvailableModels(
+const PI_DEFAULT_MODEL_PER_PROVIDER: Partial<Record<string, string>> = {
+  "amazon-bedrock": "us.anthropic.claude-opus-4-8",
+  anthropic: "claude-opus-4-8",
+  google: "gemini-2.5-pro",
+  "google-gemini-cli": "gemini-2.5-pro",
+  "google-vertex": "gemini-3-pro-preview",
+  mistral: "devstral-medium-latest",
+  openai: "gpt-5.4",
+  "openai-codex": "gpt-5.6-sol",
+  openrouter: "openai/gpt-5.1-codex",
+  "vercel-ai-gateway": "anthropic/claude-opus-4.8",
+  xai: "grok-4-fast-non-reasoning",
+};
+
+const resolvePiDefaultModelId = function resolvePiDefaultModelId(
+  providerId: string,
+): string | undefined {
+  return PI_DEFAULT_MODEL_PER_PROVIDER[providerId];
+};
+
+const resolveDefaultPiModelId = function resolveDefaultPiModelId(
+  models: AvailableModel[],
+): string | undefined {
+  for (const model of models) {
+    const provider = model.id.split("/")[0];
+    const defaultId = resolvePiDefaultModelId(provider);
+    if (defaultId && model.id === toCanonicalPiModelId(provider, defaultId)) {
+      return model.id;
+    }
+  }
+  return models[0]?.id;
+};
+
+export const buildPiAvailableModels = function buildPiAvailableModels(
   args: BuildPiAvailableModelsArgs,
 ): BuildPiAvailableModelsResult {
   const scopedModelIds = args.scopedModelIds;
@@ -107,75 +189,4 @@ export function buildPiAvailableModels(
     models: models.map((model) => (model.id === defaultId ? { ...model, isDefault: true } : model)),
     selectedOnlyModels,
   };
-}
-
-export function toCanonicalPiModelId(provider: string, modelId: string): string {
-  return `${provider}/${modelId}`;
-}
-
-function getPiReasoningEfforts(model: PiCatalogModel): ModelReasoningEffort[] {
-  const supportedLevels = new Set(model.supportedThinkingLevels);
-  const efforts: ModelReasoningEffort[] = [];
-  if (supportedLevels.has("off")) {
-    efforts.push(NONE_REASONING_EFFORT);
-  }
-  if (supportedLevels.has("low")) {
-    efforts.push(LOW_REASONING_EFFORT);
-  }
-  if (supportedLevels.has("medium")) {
-    efforts.push(MEDIUM_REASONING_EFFORT);
-  }
-  if (supportedLevels.has("high")) {
-    efforts.push(HIGH_REASONING_EFFORT);
-  }
-  if (supportedLevels.has("xhigh")) {
-    efforts.push(XHIGH_REASONING_EFFORT);
-  }
-  if (supportedLevels.has("max")) {
-    efforts.push(MAX_REASONING_EFFORT);
-  }
-  return efforts.length > 0 ? efforts : [NONE_REASONING_EFFORT];
-}
-
-function describePiModel(model: PiCatalogModel): string {
-  const capabilities: string[] = [];
-  capabilities.push(model.reasoning ? "reasoning" : "non-reasoning");
-  if (model.input.includes("image")) {
-    capabilities.push("multimodal");
-  }
-
-  const provider =
-    model.provider.length > 0
-      ? model.provider[0].toUpperCase() + model.provider.slice(1)
-      : model.provider;
-  return `${provider} ${capabilities.join(", ")} model via Pi`;
-}
-
-const PI_DEFAULT_MODEL_PER_PROVIDER: Partial<Record<string, string>> = {
-  "amazon-bedrock": "us.anthropic.claude-opus-4-8",
-  anthropic: "claude-opus-4-8",
-  google: "gemini-2.5-pro",
-  "google-gemini-cli": "gemini-2.5-pro",
-  "google-vertex": "gemini-3-pro-preview",
-  mistral: "devstral-medium-latest",
-  openai: "gpt-5.4",
-  "openai-codex": "gpt-5.6-sol",
-  openrouter: "openai/gpt-5.1-codex",
-  "vercel-ai-gateway": "anthropic/claude-opus-4.8",
-  xai: "grok-4-fast-non-reasoning",
 };
-
-function resolvePiDefaultModelId(providerId: string): string | undefined {
-  return PI_DEFAULT_MODEL_PER_PROVIDER[providerId];
-}
-
-function resolveDefaultPiModelId(models: AvailableModel[]): string | undefined {
-  for (const model of models) {
-    const provider = model.id.split("/")[0];
-    const defaultId = resolvePiDefaultModelId(provider);
-    if (defaultId && model.id === toCanonicalPiModelId(provider, defaultId)) {
-      return model.id;
-    }
-  }
-  return models[0]?.id;
-}

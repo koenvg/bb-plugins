@@ -62,8 +62,12 @@ const QUEUE_ROW: Record<
   }),
 };
 
+export const listedBlockers = function listedBlockers(blockers: readonly Blocker[]): Blocker[] {
+  return blockers.filter((blocker) => blocker.code !== "draft");
+};
+
 /** Lifecycle governs visibility. Merge detail never changes that lifecycle. */
-export function prStatusView(insight: PrInsight): PrStatusView {
+export const prStatusView = function prStatusView(insight: PrInsight): PrStatusView {
   const lifecycle = LIFECYCLE[insight.pr.state];
   const status: PrStatusView = { action: null, blockers: [], detail: null, lifecycle };
   if (insight.pr.state === "closed" || insight.pr.state === "merged") {
@@ -109,15 +113,11 @@ export function prStatusView(insight: PrInsight): PrStatusView {
     };
   }
   return status;
-}
+};
 
 export type SummaryLine = StatusRow & { more: number };
 
-export function listedBlockers(blockers: readonly Blocker[]): Blocker[] {
-  return blockers.filter((blocker) => blocker.code !== "draft");
-}
-
-export function prSummaryLine(insight: PrInsight): SummaryLine | null {
+export const prSummaryLine = function prSummaryLine(insight: PrInsight): SummaryLine | null {
   if (insight.pr.state === "closed" || insight.pr.state === "merged") {
     return null;
   }
@@ -143,4 +143,4 @@ export function prSummaryLine(insight: PrInsight): SummaryLine | null {
     };
   }
   return detail?.kind === "ready" ? { ...detail, more: 0 } : null;
-}
+};

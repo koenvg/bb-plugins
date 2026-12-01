@@ -17,7 +17,7 @@ const targets: ReaderTarget[] = [
     source: { environmentId: null, kind: "thread-storage", projectId: null, threadId: "thread" },
   },
 ];
-function setup() {
+const setup = function setup() {
   const adapter: SourceAdapter = {
     environment: vi.fn(() =>
       Promise.try(() => ({
@@ -55,7 +55,7 @@ function setup() {
     ),
   };
   return { adapter, reader: createSourceReader(adapter) };
-}
+};
 
 describe("all live source identities", () => {
   it.each(targets)(
@@ -407,20 +407,21 @@ describe("all live source identities", () => {
   });
 });
 
+const setupMissing = function setupMissing(matches: string[]) {
+  const { adapter } = setup();
+  vi.mocked(adapter.read).mockRejectedValueOnce(
+    new Error("HTTP 404: Path does not exist: /work/project-instructions.md"),
+  );
+  const findByName = vi.fn((): Promise<string[]> => Promise.try(() => matches));
+  const reader = createSourceReader({ ...adapter, findByName });
+  return { adapter, findByName, reader };
+};
+
 describe("bare file names missing at the source root", () => {
   const bare: ReaderTarget = {
     path: "project-instructions.md",
     source: { environmentId: null, kind: "workspace", projectId: null, threadId: "thread" },
   };
-  function setupMissing(matches: string[]) {
-    const { adapter } = setup();
-    vi.mocked(adapter.read).mockRejectedValueOnce(
-      new Error("HTTP 404: Path does not exist: /work/project-instructions.md"),
-    );
-    const findByName = vi.fn((): Promise<string[]> => Promise.try(() => matches));
-    const reader = createSourceReader({ ...adapter, findByName });
-    return { adapter, findByName, reader };
-  }
 
   it("opens the only file with that name below the root", async () => {
     const { adapter, reader, findByName } = setupMissing(["knowledge/project-instructions.md"]);

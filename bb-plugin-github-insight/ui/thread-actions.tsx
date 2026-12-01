@@ -197,10 +197,10 @@ export const ThreadActionsProvider = ({
   return <ThreadActionsContext.Provider value={actions}>{children}</ThreadActionsContext.Provider>;
 };
 
-export function useThreadActions(): ThreadActions {
+export const useThreadActions = function useThreadActions(): ThreadActions {
   const actions = useContext(ThreadActionsContext);
   if (actions === null) {
     throw new Error("useThreadActions needs a ThreadActionsProvider");
   }
   return actions;
-}
+};

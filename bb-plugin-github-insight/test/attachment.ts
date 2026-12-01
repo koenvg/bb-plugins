@@ -7,7 +7,7 @@ export const SIGNED_ATTACHMENT_URL = `https://private-user-images.githubusercont
 export const ATTACHMENT_BODY = `![shot](${ATTACHMENT_URL})`;
 export const ATTACHMENT_HTML = `<p><img src="${SIGNED_ATTACHMENT_URL}" alt="shot"></p>`;
 
-export function reviewThreadsWithAttachment() {
+export const reviewThreadsWithAttachment = function reviewThreadsWithAttachment() {
   const page = structuredClone(reviewThreads);
   for (const thread of page.data.repository.pullRequest.reviewThreads.nodes) {
     for (const comment of thread.comments.nodes) {
@@ -16,4 +16,4 @@ export function reviewThreadsWithAttachment() {
     }
   }
   return page;
-}
+};

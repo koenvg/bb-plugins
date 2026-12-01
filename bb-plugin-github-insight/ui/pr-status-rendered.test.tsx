@@ -69,7 +69,7 @@ afterEach(() => {
   forgetInsights();
 });
 
-function renderBanner(result: InsightResult) {
+const renderBanner = function renderBanner(result: InsightResult) {
   return renderSlot<object, StatusMethods>(
     banner,
     {},
@@ -79,14 +79,14 @@ function renderBanner(result: InsightResult) {
       rpc: rpc(result),
     },
   );
-}
-function renderTab(result: InsightResult) {
+};
+const renderTab = function renderTab(result: InsightResult) {
   return renderSlot<ExperimentalThreadActionTabProps, StatusMethods>(
     tab,
     { environment: null, params: null, threadId: "thr_1" },
     { rpc: rpc(result) },
   );
-}
+};
 
 describe("PR read ahead", () => {
   const prefetches = (slot: ReturnType<typeof renderBanner>) =>

@@ -10,7 +10,9 @@ const managedInstallMarkerSchema = z.object({
 
 const PI_LAUNCHER_NAMES = new Set(["pi", "pi.cmd", "pi.ps1"]);
 
-export function resolvePiManagedInstallRoot(executablePath: string): string | null {
+export const resolvePiManagedInstallRoot = function resolvePiManagedInstallRoot(
+  executablePath: string,
+): string | null {
   try {
     const launcher = realpathSync(executablePath);
     if (!PI_LAUNCHER_NAMES.has(path.basename(launcher).toLowerCase())) {
@@ -26,4 +28,4 @@ export function resolvePiManagedInstallRoot(executablePath: string): string | nu
   } catch {
     return null;
   }
-}
+};

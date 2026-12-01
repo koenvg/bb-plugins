@@ -47,7 +47,7 @@ import { ViewerReviewBadge } from "./viewer-review-badge";
 
 const reviewSnapshots = createThreadSnapshots<ReviewResult>();
 
-function useReview(threadId: string) {
+const useReview = function useReview(threadId: string) {
   const rpc = useRpc<typeof rpcContract>();
   const fetchReview = useCallback(
     (id: string, mode: LoadMode) =>
@@ -105,7 +105,7 @@ function useReview(threadId: string) {
   });
 
   return { ...state, reloadDrafts, removeCommentDraft };
-}
+};
 
 interface SubmitRequest {
   onHandled: () => void;
@@ -123,7 +123,7 @@ interface ReviewCommandRequests {
 
 const STEP_OF_INTENT = { "next-comment": 1, "previous-comment": -1 } as const;
 
-function useReviewCommands(
+const useReviewCommands = function useReviewCommands(
   threadId: string,
   result: ReturnType<typeof useReview>["result"],
 ): ReviewCommandRequests {
@@ -155,89 +155,161 @@ function useReviewCommands(
     [stepRequested],
   );
   return { commentStep, submit };
-}
+};
 
 interface FilesTabProps {
   threadId: string;
   jump: FilesJumpRequest | null;
 }
 
-export const FilesTab = ({ threadId, jump }: FilesTabProps) => {
-  return <FilesTabContent key={threadId} threadId={threadId} jump={jump} />;
+const Padded = ({ children }: { children: ReactNode }) => {
+  return <div className="h-full overflow-y-auto p-3">{children}</div>;
 };
 
-const FilesTabContent = ({ threadId, jump }: FilesTabProps) => {
-  const {
-    result,
-    refreshing,
-    revalidating,
-    generation,
-    refresh,
-    reload,
-    reloadDrafts,
-    removeCommentDraft,
-  } = useReview(threadId);
-  const requests = useReviewCommands(threadId, result);
-  if (result === null) {
-    return (
-      <Padded>
-        <Notice>Loading pull request…</Notice>
-      </Padded>
-    );
+const useSendToAgent = function useSendToAgent(
+  threadId: string,
+  onSent: (reviewThreadIds: readonly string[]) => void,
+) {
+  const rpc = useRpc<typeof rpcContract>();
+  const [sending, setSending] = useState(false);
+  const [outcome, setOutcome] = useState<{ result: SendToAgentResult; requested: number } | null>(
+    null,
+  );
+
+  const send = async function send(reviewThreadIds: readonly string[]) {
+    setSending(true);
+    setOutcome(null);
+    let result: SendToAgentResult;
+    try {
+      result = await rpc.call("sendToAgent", { reviewThreadIds: [...reviewThreadIds], threadId });
+    } catch (error) {
+      result = { kind: "error", message: error instanceof Error ? error.message : String(error) };
+    }
+    if (result.kind === "sent") {
+      onSent(reviewThreadIds);
+    }
+    setOutcome({ requested: reviewThreadIds.length, result });
+    setSending(false);
+  };
+
+  return { outcome, send, sending };
+};
+
+const groupByPath = function groupByPath<T>(
+  entries: readonly T[],
+  pathOf: (entry: T) => string,
+): Map<string, T[]> {
+  const byPath = new Map<string, T[]>();
+  for (const entry of entries) {
+    const group = byPath.get(pathOf(entry));
+    if (group === undefined) {
+      byPath.set(pathOf(entry), [entry]);
+    } else {
+      group.push(entry);
+    }
   }
-  if (result.kind === "no_pr") {
-    return (
-      <Padded>
-        <Notice>No pull request for this thread</Notice>
-      </Padded>
-    );
-  }
-  if (result.kind === "error") {
-    return (
-      <Padded>
-        <RefreshError
-          message={result.message}
-          refreshedAt={null}
-          retry={refresh}
-          busy={refreshing}
-        />
-      </Padded>
-    );
+  return byPath;
+};
+
+const filesChangedText = function filesChangedText(files: readonly ReviewFile[]): string {
+  return files.length === 1 ? "1 file changed" : `${files.length} files changed`;
+};
+
+const CountPill = ({ emphasis, children }: { emphasis: boolean; children: ReactNode }) => {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-5 items-center rounded-full px-2 tabular-nums",
+        emphasis
+          ? "bg-foreground/[0.07] font-medium text-foreground"
+          : "bg-muted text-muted-foreground",
+      )}
+    >
+      {children}
+    </span>
+  );
+};
+
+const StepButton = ({
+  label,
+  icon,
+  onClick,
+}: {
+  label: string;
+  icon: "ChevronUp" | "ChevronDown";
+  onClick: () => void;
+}) => {
+  return (
+    <IconTooltip label={label}>
+      <button
+        type="button"
+        aria-label={label}
+        className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        onClick={onClick}
+      >
+        <Icon name={icon} className="size-3.5" />
+      </button>
+    </IconTooltip>
+  );
+};
+
+const CommentStepper = ({ navigation }: { navigation: CommentNavigation }) => {
+  if (navigation.position === null) {
+    return null;
   }
   return (
-    <ThreadActionsProvider
-      key={threadId}
-      threadId={threadId}
-      drafts={result.drafts}
-      onWritten={reload}
+    <fieldset aria-label="Comment navigation" className="flex items-center gap-0.5">
+      <StepButton label="Previous comment" icon="ChevronUp" onClick={() => navigation.step(-1)} />
+      <span className="min-w-12 text-center text-muted-foreground tabular-nums">
+        {navigation.position + 1} / {navigation.total}
+      </span>
+      <StepButton label="Next comment" icon="ChevronDown" onClick={() => navigation.step(1)} />
+    </fieldset>
+  );
+};
+
+const sentText = function sentText(
+  result: Extract<SendToAgentResult, { kind: "sent" }>,
+  requested: number,
+): string {
+  const count = result.threadCount < requested ? `${result.threadCount} of ${requested} ` : "";
+  return result.delivery === "queued"
+    ? `Queued ${count}until the agent is idle`
+    : `Sent ${count}to agent`;
+};
+
+const ShowResolvedSwitch = ({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) => {
+  return (
+    <label className="flex cursor-pointer select-none items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground">
+      <input
+        type="checkbox"
+        className="peer sr-only"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <span
+        aria-hidden
+        className="relative h-3.5 w-6 shrink-0 rounded-full bg-muted-foreground/25 transition-colors duration-200 after:absolute after:left-0.5 after:top-0.5 after:size-2.5 after:rounded-full after:bg-background after:shadow-[0_1px_2px_rgb(0_0_0/0.2)] after:transition-transform after:duration-200 after:ease-out peer-checked:bg-primary peer-checked:after:translate-x-2.5 peer-focus-visible:ring-2 peer-focus-visible:ring-ring/50"
+      />
+      Show resolved
+    </label>
+  );
+};
+
+const ErrorBanner = ({ children }: { children: ReactNode }) => {
+  return (
+    <div
+      role="alert"
+      className="shrink-0 border-b border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
     >
-      <CommentDraftsProvider
-        key={threadId}
-        threadId={threadId}
-        draftMedia={result.draftMedia}
-        onDeleteStarted={removeCommentDraft}
-        onDeleteFailed={reloadDrafts}
-      >
-        <ReviewContent
-          threadId={threadId}
-          files={result.files}
-          threads={result.threads}
-          head={result.head}
-          imageBasis={result.imageBasis ?? null}
-          imagesActive={!refreshing && !revalidating}
-          imageGeneration={generation}
-          commentDrafts={result.commentDrafts}
-          summaryDraft={result.summaryDraft}
-          viewedMarks={result.viewedMarks}
-          newCommentIds={result.newCommentIds}
-          reload={reload}
-          refreshing={refreshing}
-          refresh={refresh}
-          requests={requests}
-          jump={jump}
-        />
-      </CommentDraftsProvider>
-    </ThreadActionsProvider>
+      {children}
+    </div>
   );
 };
 
@@ -259,6 +331,9 @@ interface ReviewContentProps {
   requests: ReviewCommandRequests;
   jump: FilesJumpRequest | null;
 }
+
+const NO_THREADS: readonly PlacedThread[] = [];
+const NO_COMMENT_DRAFTS: readonly ListedCommentDraft[] = [];
 
 const ReviewContent = ({
   threadId,
@@ -436,147 +511,81 @@ const ReviewContent = ({
   );
 };
 
-const ErrorBanner = ({ children }: { children: ReactNode }) => {
+const FilesTabContent = ({ threadId, jump }: FilesTabProps) => {
+  const {
+    result,
+    refreshing,
+    revalidating,
+    generation,
+    refresh,
+    reload,
+    reloadDrafts,
+    removeCommentDraft,
+  } = useReview(threadId);
+  const requests = useReviewCommands(threadId, result);
+  if (result === null) {
+    return (
+      <Padded>
+        <Notice>Loading pull request…</Notice>
+      </Padded>
+    );
+  }
+  if (result.kind === "no_pr") {
+    return (
+      <Padded>
+        <Notice>No pull request for this thread</Notice>
+      </Padded>
+    );
+  }
+  if (result.kind === "error") {
+    return (
+      <Padded>
+        <RefreshError
+          message={result.message}
+          refreshedAt={null}
+          retry={refresh}
+          busy={refreshing}
+        />
+      </Padded>
+    );
+  }
   return (
-    <div
-      role="alert"
-      className="shrink-0 border-b border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+    <ThreadActionsProvider
+      key={threadId}
+      threadId={threadId}
+      drafts={result.drafts}
+      onWritten={reload}
     >
-      {children}
-    </div>
-  );
-};
-
-function useSendToAgent(threadId: string, onSent: (reviewThreadIds: readonly string[]) => void) {
-  const rpc = useRpc<typeof rpcContract>();
-  const [sending, setSending] = useState(false);
-  const [outcome, setOutcome] = useState<{ result: SendToAgentResult; requested: number } | null>(
-    null,
-  );
-
-  async function send(reviewThreadIds: readonly string[]) {
-    setSending(true);
-    setOutcome(null);
-    let result: SendToAgentResult;
-    try {
-      result = await rpc.call("sendToAgent", { reviewThreadIds: [...reviewThreadIds], threadId });
-    } catch (error) {
-      result = { kind: "error", message: error instanceof Error ? error.message : String(error) };
-    }
-    if (result.kind === "sent") {
-      onSent(reviewThreadIds);
-    }
-    setOutcome({ requested: reviewThreadIds.length, result });
-    setSending(false);
-  }
-
-  return { outcome, send, sending };
-}
-
-function sentText(result: Extract<SendToAgentResult, { kind: "sent" }>, requested: number): string {
-  const count = result.threadCount < requested ? `${result.threadCount} of ${requested} ` : "";
-  return result.delivery === "queued"
-    ? `Queued ${count}until the agent is idle`
-    : `Sent ${count}to agent`;
-}
-
-const NO_THREADS: readonly PlacedThread[] = [];
-const NO_COMMENT_DRAFTS: readonly ListedCommentDraft[] = [];
-
-function groupByPath<T>(entries: readonly T[], pathOf: (entry: T) => string): Map<string, T[]> {
-  const byPath = new Map<string, T[]>();
-  for (const entry of entries) {
-    const group = byPath.get(pathOf(entry));
-    if (group === undefined) {
-      byPath.set(pathOf(entry), [entry]);
-    } else {
-      group.push(entry);
-    }
-  }
-  return byPath;
-}
-
-function filesChangedText(files: readonly ReviewFile[]): string {
-  return files.length === 1 ? "1 file changed" : `${files.length} files changed`;
-}
-
-const CountPill = ({ emphasis, children }: { emphasis: boolean; children: ReactNode }) => {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-5 items-center rounded-full px-2 tabular-nums",
-        emphasis
-          ? "bg-foreground/[0.07] font-medium text-foreground"
-          : "bg-muted text-muted-foreground",
-      )}
-    >
-      {children}
-    </span>
-  );
-};
-
-const CommentStepper = ({ navigation }: { navigation: CommentNavigation }) => {
-  if (navigation.position === null) {
-    return null;
-  }
-  return (
-    <fieldset aria-label="Comment navigation" className="flex items-center gap-0.5">
-      <StepButton label="Previous comment" icon="ChevronUp" onClick={() => navigation.step(-1)} />
-      <span className="min-w-12 text-center text-muted-foreground tabular-nums">
-        {navigation.position + 1} / {navigation.total}
-      </span>
-      <StepButton label="Next comment" icon="ChevronDown" onClick={() => navigation.step(1)} />
-    </fieldset>
-  );
-};
-
-const StepButton = ({
-  label,
-  icon,
-  onClick,
-}: {
-  label: string;
-  icon: "ChevronUp" | "ChevronDown";
-  onClick: () => void;
-}) => {
-  return (
-    <IconTooltip label={label}>
-      <button
-        type="button"
-        aria-label={label}
-        className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-        onClick={onClick}
+      <CommentDraftsProvider
+        key={threadId}
+        threadId={threadId}
+        draftMedia={result.draftMedia}
+        onDeleteStarted={removeCommentDraft}
+        onDeleteFailed={reloadDrafts}
       >
-        <Icon name={icon} className="size-3.5" />
-      </button>
-    </IconTooltip>
+        <ReviewContent
+          threadId={threadId}
+          files={result.files}
+          threads={result.threads}
+          head={result.head}
+          imageBasis={result.imageBasis ?? null}
+          imagesActive={!refreshing && !revalidating}
+          imageGeneration={generation}
+          commentDrafts={result.commentDrafts}
+          summaryDraft={result.summaryDraft}
+          viewedMarks={result.viewedMarks}
+          newCommentIds={result.newCommentIds}
+          reload={reload}
+          refreshing={refreshing}
+          refresh={refresh}
+          requests={requests}
+          jump={jump}
+        />
+      </CommentDraftsProvider>
+    </ThreadActionsProvider>
   );
 };
 
-const ShowResolvedSwitch = ({
-  checked,
-  onChange,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) => {
-  return (
-    <label className="flex cursor-pointer select-none items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground">
-      <input
-        type="checkbox"
-        className="peer sr-only"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <span
-        aria-hidden
-        className="relative h-3.5 w-6 shrink-0 rounded-full bg-muted-foreground/25 transition-colors duration-200 after:absolute after:left-0.5 after:top-0.5 after:size-2.5 after:rounded-full after:bg-background after:shadow-[0_1px_2px_rgb(0_0_0/0.2)] after:transition-transform after:duration-200 after:ease-out peer-checked:bg-primary peer-checked:after:translate-x-2.5 peer-focus-visible:ring-2 peer-focus-visible:ring-ring/50"
-      />
-      Show resolved
-    </label>
-  );
-};
-
-const Padded = ({ children }: { children: ReactNode }) => {
-  return <div className="h-full overflow-y-auto p-3">{children}</div>;
+export const FilesTab = ({ threadId, jump }: FilesTabProps) => {
+  return <FilesTabContent key={threadId} threadId={threadId} jump={jump} />;
 };

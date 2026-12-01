@@ -36,12 +36,12 @@ import { createViewedMarksStore } from "./review/viewed-marks-store";
 
 export type { rpcContract } from "./contract";
 
-function unwrap(result: GhResult): unknown {
+const unwrap = function unwrap(result: GhResult): unknown {
   if (!result.ok) {
     throw new GhFailureError(result.failure);
   }
   return result.data;
-}
+};
 
 export default function plugin(bb: BbPluginApi) {
   return Promise.try(() => {
@@ -97,6 +97,46 @@ export default function plugin(bb: BbPluginApi) {
       bb.realtime.publish(REVIEW_DRAFTS_UPDATED_CHANNEL, update);
 
     const signMedia = createMediaSigner(Date.now);
+
+    const reviewQueue = createReviewQueueService({
+      archiveThread: async (threadId) => {
+        await bb.sdk.threads.archive({ threadId });
+      },
+      fetchReviewQueue: async (hostId, tracked) =>
+        parseReviewQueue(
+          unwrap(await host.call("fetchReviewQueue", { tracked }, { hostId })),
+          tracked,
+          Date.now(),
+        ),
+      kv: bb.storage.kv,
+      listProjects: () => bb.sdk.projects.list(),
+      listReviewThreads: () =>
+        bb.sdk.threads.list({ includeHidden: true, originPluginId: bb.pluginId }),
+      listThreads: () => bb.sdk.threads.list({ includeHidden: true }),
+      now: Date.now,
+      primaryHostId,
+      publish: (result) => bb.realtime.publish(REVIEW_QUEUE_UPDATED_CHANNEL, result),
+      readPluginMetadata: (threadId) => bb.sdk.threads.getPluginMetadata({ threadId }),
+      resolveEnvironmentPr,
+      scanTeamPrs: (hostId, request) =>
+        scanTeamPrs(
+          {
+            fetchPage: async (page) => unwrap(await host.call("fetchTeamPrPage", page, { hostId })),
+            fetchViewerTeams: async () =>
+              unwrap(await host.call("fetchViewerTeams", {}, { hostId })),
+          },
+          request,
+        ),
+      spawnReviewThread: async (pr, request) => {
+        const thread = await bb.sdk.threads.spawn({
+          ...request,
+          pluginMetadata: reviewPrMetadata(pr),
+          visibility: "hidden",
+        });
+        return thread.id;
+      },
+      warn: (message) => bb.log.warn(message),
+    });
 
     const review = createReviewService({
       drafts,
@@ -163,46 +203,6 @@ export default function plugin(bb: BbPluginApi) {
       warn: (message) => bb.log.warn(message),
     });
 
-    const reviewQueue = createReviewQueueService({
-      archiveThread: async (threadId) => {
-        await bb.sdk.threads.archive({ threadId });
-      },
-      fetchReviewQueue: async (hostId, tracked) =>
-        parseReviewQueue(
-          unwrap(await host.call("fetchReviewQueue", { tracked }, { hostId })),
-          tracked,
-          Date.now(),
-        ),
-      kv: bb.storage.kv,
-      listProjects: () => bb.sdk.projects.list(),
-      listReviewThreads: () =>
-        bb.sdk.threads.list({ includeHidden: true, originPluginId: bb.pluginId }),
-      listThreads: () => bb.sdk.threads.list({ includeHidden: true }),
-      now: Date.now,
-      primaryHostId,
-      publish: (result) => bb.realtime.publish(REVIEW_QUEUE_UPDATED_CHANNEL, result),
-      readPluginMetadata: (threadId) => bb.sdk.threads.getPluginMetadata({ threadId }),
-      resolveEnvironmentPr,
-      scanTeamPrs: (hostId, request) =>
-        scanTeamPrs(
-          {
-            fetchPage: async (page) => unwrap(await host.call("fetchTeamPrPage", page, { hostId })),
-            fetchViewerTeams: async () =>
-              unwrap(await host.call("fetchViewerTeams", {}, { hostId })),
-          },
-          request,
-        ),
-      spawnReviewThread: async (pr, request) => {
-        const thread = await bb.sdk.threads.spawn({
-          ...request,
-          pluginMetadata: reviewPrMetadata(pr),
-          visibility: "hidden",
-        });
-        return thread.id;
-      },
-      warn: (message) => bb.log.warn(message),
-    });
-
     const prWrites = createPrWrites({
       cachedPr: (threadId) => service.cachedPr(threadId),
       disablePullRequestAutoMerge: async ({ hostId }, request) =>
@@ -246,17 +246,23 @@ export default function plugin(bb: BbPluginApi) {
       signMedia,
     });
 
-    async function getReview(threadId: string, fresh?: boolean): Promise<ReviewResult> {
+    const getReview = async function getReview(
+      threadId: string,
+      fresh?: boolean,
+    ): Promise<ReviewResult> {
       const load = await review.loadForDisplay(threadId, { fresh });
       return load.kind === "ok" ? { kind: "ok", ...load.review } : load;
-    }
+    };
 
-    async function getDrafts(threadId: string): Promise<DraftsResult> {
+    const getDrafts = async function getDrafts(threadId: string): Promise<DraftsResult> {
       const load = await review.loadDrafts(threadId);
       return load.kind === "ok" ? { kind: "ok", ...load.drafts } : load;
-    }
+    };
 
-    async function getPrBodyImage(threadId: string, file: RepoFile): Promise<ImageWireResult> {
+    const getPrBodyImage = async function getPrBodyImage(
+      threadId: string,
+      file: RepoFile,
+    ): Promise<ImageWireResult> {
       const resolution = await resolvePr(threadId);
       if (resolution.kind === "pr") {
         return host.call("readPrImage", file, { hostId: resolution.target.hostId });
@@ -265,7 +271,7 @@ export default function plugin(bb: BbPluginApi) {
         "read",
         resolution.kind === "error" ? resolution.message : "No pull request for this thread",
       );
-    }
+    };
 
     bb.rpc.register(rpcContract, {
       addPrComment: (request) => timeline.addPrComment(request),

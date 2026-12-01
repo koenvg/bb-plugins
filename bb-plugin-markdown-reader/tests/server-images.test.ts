@@ -15,7 +15,7 @@ afterEach(async () => {
 });
 const png = Buffer.from("89504e470d0a1a0a", "hex");
 
-function setup() {
+const setup = function setup() {
   let failure = false;
   const { bb, harness } = createFakePluginHost({
     experimental_callHostRpc: ({ input }) => Promise.try(() => input),
@@ -74,7 +74,7 @@ function setup() {
     harness,
     resolve,
   };
-}
+};
 
 const sources: { target: ReaderTarget; root: string; path: string }[] = [
   {

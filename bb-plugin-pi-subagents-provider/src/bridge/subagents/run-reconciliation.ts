@@ -5,7 +5,7 @@ export interface RetainedRun {
   covered: boolean;
 }
 
-function mergeNode(previous: RunNode | undefined, next: RunNode): RunNode {
+const mergeNode = function mergeNode(previous: RunNode | undefined, next: RunNode): RunNode {
   if (!previous) {
     return next;
   }
@@ -14,14 +14,14 @@ function mergeNode(previous: RunNode | undefined, next: RunNode): RunNode {
     children.set(child.id, mergeNode(children.get(child.id), child));
   }
   return { ...next, children: [...children.values()] };
-}
+};
 
-function live(node: RunNode): boolean {
+const live = function live(node: RunNode): boolean {
   return node.state === "running" || node.state === "queued" || (node.children ?? []).some(live);
-}
+};
 
 /** Retain missing facts; coverage only changes when the owning root is received. */
-export function reconcileRunTrees(
+export const reconcileRunTrees = function reconcileRunTrees(
   retained: ReadonlyMap<string, RetainedRun>,
   snapshot: AsyncSnapshot,
 ) {
@@ -31,14 +31,14 @@ export function reconcileRunTrees(
     !snapshot.omitted.byteLimitExceeded;
   const roots = new Map(snapshot.runs.map((node) => [node.id, node]));
   const nestedOwners = new Set<string>();
-  function collectNested(node: RunNode) {
+  const collectNested = function collectNested(node: RunNode) {
     for (const child of node.children ?? []) {
       if (child.kind === "subagent" || child.kind === "workflow") {
         nestedOwners.add(child.id);
       }
       collectNested(child);
     }
-  }
+  };
   for (const run of retained.values()) {
     collectNested(run.node);
   }
@@ -46,7 +46,7 @@ export function reconcileRunTrees(
     collectNested(node);
   }
   let retainedNodes = 0;
-  function updateDescendants(node: RunNode, depth = 0): RunNode {
+  const updateDescendants = function updateDescendants(node: RunNode, depth = 0): RunNode {
     retainedNodes += 1;
     if (retainedNodes > 256 || depth > 3) {
       throw new Error("Retained child limit reached");
@@ -59,7 +59,7 @@ export function reconcileRunTrees(
         return updateDescendants(mergeNode(child, canonical ?? child), depth + 1);
       }),
     };
-  }
+  };
   const candidates = new Map([...retained].map(([id, run]) => [id, run.node]));
   for (const node of snapshot.runs) {
     if (!nestedOwners.has(node.id)) {
@@ -80,4 +80,4 @@ export function reconcileRunTrees(
       node: merged,
     };
   });
-}
+};

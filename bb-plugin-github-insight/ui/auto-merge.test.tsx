@@ -42,7 +42,7 @@ const autoMergeOn: PrInsight = {
   autoMergeAction: { kind: "disable", method: "SQUASH" },
 };
 
-function renderTab(
+const renderTab = function renderTab(
   insight: PrInsight,
   runPrAction: (input: { action: string }) => ActionResult | Promise<ActionResult> = () => ({
     kind: "ok",
@@ -63,7 +63,7 @@ function renderTab(
     },
   );
   return { run, view: within(slot.container) };
-}
+};
 
 afterEach(() => {
   cleanup();

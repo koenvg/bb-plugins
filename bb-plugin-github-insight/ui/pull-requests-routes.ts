@@ -10,15 +10,17 @@ export type PullRequestsRoute =
 
 export const LIST_ROUTE: PullRequestsRoute = { kind: "list", selected: null };
 
-function decodeSegment(segment: string): string {
+const decodeSegment = function decodeSegment(segment: string): string {
   try {
     return decodeURIComponent(segment);
   } catch {
     return segment;
   }
-}
+};
 
-export function parsePullRequestsRoute(subPath: string): PullRequestsRoute {
+export const parsePullRequestsRoute = function parsePullRequestsRoute(
+  subPath: string,
+): PullRequestsRoute {
   const segments = subPath
     .split("/")
     .filter((segment) => segment.length > 0)
@@ -39,21 +41,26 @@ export function parsePullRequestsRoute(subPath: string): PullRequestsRoute {
     }
   }
   return LIST_ROUTE;
-}
+};
 
-function prSubPath(head: string, { owner, repo, number }: PullRequestRef): string {
+const prSubPath = function prSubPath(
+  head: string,
+  { owner, repo, number }: PullRequestRef,
+): string {
   return `${head}/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${number}`;
-}
+};
 
-export function pullRequestsRouteToSubPath(route: PullRequestsRoute): string {
+export const pullRequestsRouteToSubPath = function pullRequestsRouteToSubPath(
+  route: PullRequestsRoute,
+): string {
   if (route.kind === "list") {
     return route.selected === null ? "" : prSubPath("pr", route.selected);
   }
   const [owner = "", repo = ""] = route.repo.split("/");
   return prSubPath("review", { number: route.number, owner, repo });
-}
+};
 
-export function usePullRequestsNavigation() {
+export const usePullRequestsNavigation = function usePullRequestsNavigation() {
   const navigate = useBbNavigate();
   return useMemo(
     () => ({
@@ -63,4 +70,4 @@ export function usePullRequestsNavigation() {
     }),
     [navigate],
   );
-}
+};

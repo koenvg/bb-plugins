@@ -17,11 +17,11 @@ const PENDING_TTL_MS = 10_000;
 const pending = new Map<string, { intent: string; postedAt: number }>();
 const listeners = new Map<string, Listener[]>();
 
-function keyOf(threadId: string, tab: CommandTab): string {
+const keyOf = function keyOf(threadId: string, tab: CommandTab): string {
   return `${tab}:${threadId}`;
-}
+};
 
-export function postIntent<Tab extends CommandTab>(
+export const postIntent = function postIntent<Tab extends CommandTab>(
   threadId: string,
   tab: Tab,
   intent: IntentOf<Tab>,
@@ -33,9 +33,9 @@ export function postIntent<Tab extends CommandTab>(
   } else {
     pending.set(key, { intent, postedAt: Date.now() });
   }
-}
+};
 
-export function peekIntent<Tab extends CommandTab>(
+export const peekIntent = function peekIntent<Tab extends CommandTab>(
   threadId: string,
   tab: Tab,
 ): IntentOf<Tab> | null {
@@ -44,18 +44,18 @@ export function peekIntent<Tab extends CommandTab>(
     return null;
   }
   return entry.intent as IntentOf<Tab>;
-}
+};
 
-function takePending(key: string): string | null {
+const takePending = function takePending(key: string): string | null {
   const entry = pending.get(key);
   pending.delete(key);
   if (!entry || Date.now() - entry.postedAt > PENDING_TTL_MS) {
     return null;
   }
   return entry.intent;
-}
+};
 
-export function useCommandIntent<Tab extends CommandTab>(
+export const useCommandIntent = function useCommandIntent<Tab extends CommandTab>(
   threadId: string,
   tab: Tab,
   onIntent: (intent: IntentOf<Tab>) => void,
@@ -83,4 +83,4 @@ export function useCommandIntent<Tab extends CommandTab>(
       }
     };
   }, [threadId, tab]);
-}
+};

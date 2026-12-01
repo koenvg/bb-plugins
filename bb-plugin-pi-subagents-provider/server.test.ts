@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import piPlugin from "./server.js";
 
-function registeredDeclaration() {
+const registeredDeclaration = function registeredDeclaration() {
   const host = createFakePluginHost({ pluginId: "pi-subagents-provider" });
   piPlugin(host.bb);
   const declaration = host.harness.registrations.providerRegistrations.find(
@@ -12,7 +12,7 @@ function registeredDeclaration() {
     throw new Error("expected pi to be registered");
   }
   return declaration;
-}
+};
 
 describe("the pi plugin's environment passthrough", () => {
   it("declares the bridge command override variables so a host-set value reaches the bridge", () => {
@@ -32,9 +32,11 @@ describe("the independent provider", () => {
   });
 });
 
-function rootPaths(side: readonly (string | { readonly path: string })[] | undefined): string[] {
+const rootPaths = function rootPaths(
+  side: readonly (string | { readonly path: string })[] | undefined,
+): string[] {
   return (side ?? []).map((root) => (typeof root === "string" ? root : root.path));
-}
+};
 
 describe("the pi plugin's skill roots", () => {
   it("declares pi's documented directories and resolves the rest per host", () => {

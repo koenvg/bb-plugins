@@ -5,16 +5,20 @@ import { expect, it, vi } from "vitest";
 import { PI_BRIDGE_ARGS_ENV } from "./rpc-child.js";
 import { fakePiPath, startFakePiBridge } from "./test-support.js";
 
-function isAlive(pid: number): boolean {
+const isAlive = function isAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
   } catch {
     return false;
   }
-}
+};
 
-function traceFixture(phase: string, pids: number[], workspaceDir: string): void {
+const traceFixture = function traceFixture(
+  phase: string,
+  pids: number[],
+  workspaceDir: string,
+): void {
   process.stderr.write(
     `${JSON.stringify({
       alive: pids.map(isAlive),
@@ -23,7 +27,7 @@ function traceFixture(phase: string, pids: number[], workspaceDir: string): void
       workspaceExists: existsSync(workspaceDir),
     })}\n`,
   );
-}
+};
 
 it("reaps an uncooperative fixture before removing its workspace", async () => {
   const harness = await startFakePiBridge({

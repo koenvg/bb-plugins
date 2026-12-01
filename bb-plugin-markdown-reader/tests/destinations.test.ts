@@ -23,7 +23,7 @@ const targets: ReaderTarget[] = [
     source: { environmentId: null, kind: "thread-storage", projectId: null, threadId: "thread" },
   },
 ];
-function setup() {
+const setup = function setup() {
   let images = 0;
   const adapter: SourceAdapter = {
     environment: vi.fn(() =>
@@ -62,7 +62,7 @@ function setup() {
     ),
   };
   return { adapter, reader: createSourceReader(adapter) };
-}
+};
 const request = (url: string, image = false) => ({ image, url });
 
 describe("source destination interface", () => {

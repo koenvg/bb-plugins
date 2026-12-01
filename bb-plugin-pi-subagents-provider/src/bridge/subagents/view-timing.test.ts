@@ -46,6 +46,12 @@ it("ignores timestamp-only receipt floods without postponing changed progress", 
   view.dispose(owner, "exit");
 });
 
+const details = (text: string) => ({
+  mode: "single",
+  results: [{ agent: "reader", exitCode: 0, finalOutput: text, index: 0, task: "task" }],
+  runId: "fg",
+});
+
 it("flushes foreground final receipts and changed unavailable assessments immediately", () => {
   vi.useFakeTimers();
   const states: ViewState[] = [];
@@ -53,11 +59,6 @@ it("flushes foreground final receipts and changed unavailable assessments immedi
     (state) => states.push(state),
     () => 1,
   );
-  const details = (text: string) => ({
-    mode: "single",
-    results: [{ agent: "reader", exitCode: 0, finalOutput: text, index: 0, task: "task" }],
-    runId: "fg",
-  });
   view.foreground(owner, details("partial"), false);
   view.foreground(owner, details("more partial"), false);
   expect(states).toHaveLength(1);

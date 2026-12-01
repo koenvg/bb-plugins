@@ -3,10 +3,10 @@ import { createPrOperations } from "./pr-operations";
 import type { ActionResult } from "../contract";
 
 const request = { action: "merge" as const, expectedHeadOid: "head-a" };
-function deferred() {
+const deferred = function deferred() {
   const { promise, resolve } = Promise.withResolvers<ActionResult>();
   return { promise, resolve };
-}
+};
 
 describe("shared merge operations", () => {
   it("shares progress and guards concurrent callers before the RPC resolves", async () => {

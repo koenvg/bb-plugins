@@ -69,26 +69,26 @@ afterEach(() => {
   cancelPrPanelRequest();
 });
 
-function showTab(slot: ReturnType<typeof renderSlot>, name: string) {
+const showTab = function showTab(slot: ReturnType<typeof renderSlot>, name: string) {
   fireEvent.click(slot.getByRole("tab", { name }));
-}
-function showLifecycle(slot: ReturnType<typeof renderSlot>, name: string) {
-  showTab(slot, "All");
-  chooseOption(slot, name);
-}
-function chooseOption(slot: ReturnType<typeof renderSlot>, name: string) {
+};
+const chooseOption = function chooseOption(slot: ReturnType<typeof renderSlot>, name: string) {
   fireEvent.click(slot.getByRole("button", { name: "List options" }));
   fireEvent.click(screen.getByRole("menuitemradio", { name }));
-}
-function optionChecked(slot: ReturnType<typeof renderSlot>, name: string) {
+};
+const showLifecycle = function showLifecycle(slot: ReturnType<typeof renderSlot>, name: string) {
+  showTab(slot, "All");
+  chooseOption(slot, name);
+};
+const optionChecked = function optionChecked(slot: ReturnType<typeof renderSlot>, name: string) {
   fireEvent.click(slot.getByRole("button", { name: "List options" }));
   const checked =
     screen.getByRole("menuitemradio", { name }).getAttribute("aria-checked") === "true";
   fireEvent.keyDown(document, { key: "Escape" });
   return checked;
-}
+};
 
-function prSummary(overrides: Record<string, unknown> = {}) {
+const prSummary = function prSummary(overrides: Record<string, unknown> = {}) {
   return {
     blockers: [],
     checks: { cancelled: 0, failed: 0, failedNames: [], passed: 0, running: 0, skipped: 0 },
@@ -99,21 +99,23 @@ function prSummary(overrides: Record<string, unknown> = {}) {
     version: 1,
     ...overrides,
   };
-}
-function withSummaries(summaries: Record<string, unknown>): Partial<RenderSlotOptions> {
+};
+const withSummaries = function withSummaries(
+  summaries: Record<string, unknown>,
+): Partial<RenderSlotOptions> {
   return { rpc: { listSummaries: () => ({ insightAvailable: true, summaries }) } };
-}
+};
 
 const summaryLoads = (slot: ReturnType<typeof renderSlot>) =>
   slot.inspection.rpcCalls.filter((call) => call.method === "listSummaries");
 
-function tip(slot: ReturnType<typeof renderSlot>, text: string) {
+const tip = function tip(slot: ReturnType<typeof renderSlot>, text: string) {
   return Array.from(slot.container.querySelectorAll("[data-tip]")).find(
     (node) => node.textContent === text,
   );
-}
+};
 
-function mount(
+const mount = function mount(
   threads = [thread()],
   state: Partial<AppSdk.PluginSidebarThreadsState> = {},
   extras: Partial<RenderSlotOptions> = {},
@@ -166,14 +168,17 @@ function mount(
       result.lifecycle.rerender(<slot.component {...currentProps} />);
     },
   });
-}
+};
 
 const heldTabs = [
   ["attention", "Needs attention", "In flight"],
   ["inflight", "In flight", "Needs attention"],
 ] as const;
 
-function family(tab: "attention" | "inflight", changed = false): AppSdk.PluginSidebarThread[] {
+const family = function family(
+  tab: "attention" | "inflight",
+  changed = false,
+): AppSdk.PluginSidebarThread[] {
   return [
     thread({
       displayTitle: "Parent",
@@ -190,13 +195,13 @@ function family(tab: "attention" | "inflight", changed = false): AppSdk.PluginSi
     thread({ displayTitle: "Sibling", id: "sibling", parentThreadId: "parent" }),
     thread({ displayTitle: "Outside", id: "outside" }),
   ];
-}
+};
 
-function expectFamily(slot: ReturnType<typeof mount>, shown: boolean) {
+const expectFamily = function expectFamily(slot: ReturnType<typeof mount>, shown: boolean) {
   for (const name of ["Parent", "Child", "Grandchild", "Sibling"]) {
     expect(Boolean(slot.queryByRole("link", { name }))).toBe(shown);
   }
-}
+};
 
 it("shows sidebar rows when the SDK supplies a fresh array on each read", () => {
   lifecycleViews.copyThreadsOnRead = true;
@@ -206,6 +211,9 @@ it("shows sidebar rows when the SDK supplies a fresh array on each read", () => 
 });
 
 // Host data and selection updates use the same mounted SDK slot, including combined updates.
+const withAncestor = (threads: AppSdk.PluginSidebarThread[]) =>
+  threads.map((row) => (row.id === "parent" ? { ...row, parentThreadId: "old-parent" } : row));
+
 describe.each(heldTabs)("selected tree in %s", (tab, heldTab, naturalTab) => {
   it.each(["parent", "child"])(
     "captures %s selection with separate and combined signal updates",
@@ -288,10 +296,6 @@ describe.each(heldTabs)("selected tree in %s", (tab, heldTab, naturalTab) => {
   it.each(["Archived", "Both"])(
     "keeps the hold through All's %s lifecycle snapshot",
     (lifecycle) => {
-      const withAncestor = (threads: AppSdk.PluginSidebarThread[]) =>
-        threads.map((row) =>
-          row.id === "parent" ? { ...row, parentThreadId: "old-parent" } : row,
-        );
       const oldParent = thread({
         displayTitle: "Archived ancestor",
         id: "old-parent",
@@ -459,6 +463,75 @@ describe("new attention in a selected In flight tree", () => {
     expectFamily(slot, true);
   });
 });
+
+const preventModifiedNavigation = (event: MouseEvent) => {
+  if (event.metaKey) {
+    event.preventDefault();
+  }
+};
+
+const rows = (status: "active" | "idle") => [
+  thread({ displayTitle: "Parent", id: "t1" }),
+  thread({ displayTitle: "Child", id: "t2", parentThreadId: "t1", status }),
+];
+
+const pending = (count: number) =>
+  prSummary({
+    blockers: ["review_required"],
+    reviewers: { approved: 0, changesRequested: 0, pending: count, pendingNames: [] },
+  });
+
+const announce = () => {
+  const channel = new BroadcastChannel("github-insight.summary-written");
+  channel.postMessage({ threadId: "t1" });
+  channel.close();
+};
+
+const quietly = () =>
+  (() => {
+    const { promise, resolve, reject } = Promise.withResolvers<unknown>();
+    try {
+      setTimeout(resolve, 20);
+    } catch (setupError) {
+      reject(setupError);
+    }
+    return promise;
+  })();
+
+const answers = (...results: (unknown | Promise<unknown>)[]) => {
+  let call = 0;
+  return {
+    rpc: {
+      listSummaries: () => {
+        const index = call;
+        call += 1;
+        return results[Math.min(index, results.length - 1)];
+      },
+    },
+  } as Partial<RenderSlotOptions>;
+};
+
+const summariesOf = (summary: unknown) => ({
+  insightAvailable: true,
+  summaries: { t1: summary },
+});
+
+const withSnoozes = (snoozes: Record<string, number>, handlers: Record<string, unknown> = {}) =>
+  ({
+    rpc: {
+      listSnoozes: () => snoozeSnapshot(snoozes),
+      listSummaries: () => ({ insightAvailable: true, summaries: {} }),
+      snooze: () => ({}),
+      wake: () => ({}),
+      ...handlers,
+    },
+  }) as Partial<RenderSlotOptions>;
+
+const calls = (slot: ReturnType<typeof renderSlot>, method: string) =>
+  slot.inspection.rpcCalls.filter((call) => call.method === method).map((call) => call.input);
+
+const openMenu = (slot: ReturnType<typeof renderSlot>, title = "Prepare release") =>
+  fireEvent.click(slot.getByRole("button", { name: `Actions for ${title}` }));
 
 describe("thread list slot", () => {
   it("keeps a parent aligned with its siblings and indents its child under the parent title", () => {
@@ -894,6 +967,7 @@ describe("thread list slot", () => {
       options: { focusPrompt: true, sectionId: "s1" },
     });
   });
+
   it("keeps native link semantics, keyboard targets, split drag and compact navigation", () => {
     const onNavigate = vi.fn();
     const slot = mount([thread()], {}, {}, { isCompactViewport: true, onNavigate });
@@ -904,11 +978,6 @@ describe("thread list slot", () => {
     fireEvent.click(link);
     expect(slot.inspection.threadActionCalls).toContainEqual({ method: "open", threadId: "t1" });
     expect(onNavigate).toHaveBeenCalledOnce();
-    const preventModifiedNavigation = (event: MouseEvent) => {
-      if (event.metaKey) {
-        event.preventDefault();
-      }
-    };
     document.addEventListener("click", preventModifiedNavigation);
     fireEvent.click(link, { metaKey: true });
     document.removeEventListener("click", preventModifiedNavigation);
@@ -1181,11 +1250,8 @@ describe("thread list slot", () => {
     showTab(slot, "In flight");
     expect(slot.getByRole("link", { name: "Waits on CI" })).toBeTruthy();
   });
+
   it("keeps a parent in flight only while its child runs", () => {
-    const rows = (status: "active" | "idle") => [
-      thread({ displayTitle: "Parent", id: "t1" }),
-      thread({ displayTitle: "Child", id: "t2", parentThreadId: "t1", status }),
-    ];
     const running = mount(rows("active"));
     expect(running.queryByRole("link", { name: "Parent" })).toBeNull();
     showTab(running, "In flight");
@@ -1216,43 +1282,6 @@ describe("thread list slot", () => {
   });
 
   describe("when github-insight announces a new summary", () => {
-    const pending = (count: number) =>
-      prSummary({
-        blockers: ["review_required"],
-        reviewers: { approved: 0, changesRequested: 0, pending: count, pendingNames: [] },
-      });
-    const announce = () => {
-      const channel = new BroadcastChannel("github-insight.summary-written");
-      channel.postMessage({ threadId: "t1" });
-      channel.close();
-    };
-    const quietly = () =>
-      (() => {
-        const { promise, resolve, reject } = Promise.withResolvers<unknown>();
-        try {
-          setTimeout(resolve, 20);
-        } catch (setupError) {
-          reject(setupError);
-        }
-        return promise;
-      })();
-    const answers = (...results: (unknown | Promise<unknown>)[]) => {
-      let call = 0;
-      return {
-        rpc: {
-          listSummaries: () => {
-            const index = call;
-            call += 1;
-            return results[Math.min(index, results.length - 1)];
-          },
-        },
-      } as Partial<RenderSlotOptions>;
-    };
-    const summariesOf = (summary: unknown) => ({
-      insightAvailable: true,
-      summaries: { t1: summary },
-    });
-
     it("loads the summaries again and shows the new badge", async () => {
       const slot = mount([thread()], {}, answers(summariesOf(pending(1)), summariesOf(pending(2))));
       showTab(slot, "All");
@@ -1267,12 +1296,7 @@ describe("thread list slot", () => {
     });
 
     it("keeps the newest summaries when an older load finishes after them", async () => {
-      let finishOlder: (value: unknown) => void = () => {};
-      const older = (() => {
-        const { promise, resolve } = Promise.withResolvers<unknown>();
-        finishOlder = resolve;
-        return promise;
-      })();
+      const { promise: older, resolve: finishOlder } = Promise.withResolvers<unknown>();
       const slot = mount(
         [thread()],
         {},
@@ -1307,18 +1331,6 @@ describe("thread list slot", () => {
   });
 
   describe("when the server reports changed summaries", () => {
-    const answers = (...results: (unknown | Promise<unknown>)[]) => {
-      let call = 0;
-      return {
-        rpc: {
-          listSummaries: () => {
-            const index = call;
-            call += 1;
-            return results[Math.min(index, results.length - 1)];
-          },
-        },
-      } as Partial<RenderSlotOptions>;
-    };
     const none = { insightAvailable: true, summaries: {} };
     const running = {
       insightAvailable: true,
@@ -1339,12 +1351,7 @@ describe("thread list slot", () => {
     });
 
     it("keeps the newest summaries when a load from before the signal finishes last", async () => {
-      let finishOlder: (value: unknown) => void = () => {};
-      const older = (() => {
-        const { promise, resolve } = Promise.withResolvers<unknown>();
-        finishOlder = resolve;
-        return promise;
-      })();
+      const { promise: older, resolve: finishOlder } = Promise.withResolvers<unknown>();
       const slot = mount([thread({ displayTitle: "Opened a PR" })], {}, answers(older, running));
       await vi.waitFor(() => expect(summaryLoads(slot)).toHaveLength(1));
 
@@ -1444,6 +1451,7 @@ describe("thread list slot", () => {
     ).toBeTruthy();
     expect(slot.container.querySelector("[data-icon=Spinner]")).toBeNull();
   });
+
   describe("snooze", () => {
     it("does not load snoozes when only the sidebar is mounted", () => {
       mounted = renderSlot(
@@ -1462,20 +1470,6 @@ describe("thread list slot", () => {
       ).toHaveLength(0);
     });
     const DAY = 86_400_000;
-    const withSnoozes = (snoozes: Record<string, number>, handlers: Record<string, unknown> = {}) =>
-      ({
-        rpc: {
-          listSnoozes: () => snoozeSnapshot(snoozes),
-          listSummaries: () => ({ insightAvailable: true, summaries: {} }),
-          snooze: () => ({}),
-          wake: () => ({}),
-          ...handlers,
-        },
-      }) as Partial<RenderSlotOptions>;
-    const calls = (slot: ReturnType<typeof renderSlot>, method: string) =>
-      slot.inspection.rpcCalls.filter((call) => call.method === method).map((call) => call.input);
-    const openMenu = (slot: ReturnType<typeof renderSlot>, title = "Prepare release") =>
-      fireEvent.click(slot.getByRole("button", { name: `Actions for ${title}` }));
 
     it("snoozes a thread until a preset time from the menu", async () => {
       const slot = mount([thread()], {}, withSnoozes({}));

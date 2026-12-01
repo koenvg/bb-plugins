@@ -45,13 +45,13 @@ const snapshot = (...rows: ViewRow[]): ViewState => ({
 const state = snapshot(alpha, beta);
 type View = ReturnType<typeof render>;
 const tab = (view: View, name: string) => view.getByRole("tab", { name });
-function open(view: View, name: string) {
+const open = function open(view: View, name: string) {
   fireEvent.click(view.getByRole("button", { name: new RegExp(`${name}.*Entry`) }));
-}
-function agents(view: View) {
+};
+const agents = function agents(view: View) {
   fireEvent.click(tab(view, "Agents"));
-}
-function selected(view: View) {
+};
+const selected = function selected(view: View) {
   return view
     .getAllByRole("tab")
     .filter((node) => node.getAttribute("aria-selected") === "true")
@@ -60,7 +60,7 @@ function selected(view: View) {
         (node.querySelector(".pi-subagents-tab-label") ?? missingValue("Expected a non-null value"))
           .textContent,
     );
-}
+};
 
 it("starts at a full overview, opens unique retained views and keeps their order", () => {
   const view = render(<SubagentsView state={state} />);
@@ -394,7 +394,7 @@ it.each(["discarded", "committed"] as const)(
       use(promise);
       return null;
     };
-    function display(snapshot: ViewState, target?: string) {
+    const display = function display(snapshot: ViewState, target?: string) {
       return (
         <>
           <input aria-label="Composer" />
@@ -404,7 +404,7 @@ it.each(["discarded", "committed"] as const)(
           </Suspense>
         </>
       );
-    }
+    };
 
     const view = render(display(state));
     open(view, "Alpha");

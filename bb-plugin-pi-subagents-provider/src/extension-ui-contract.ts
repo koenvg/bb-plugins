@@ -81,7 +81,7 @@ export interface RuntimeInteractionUiResponse {
   error?: { message?: string };
 }
 
-export function resolveExtensionUiResponseFields(
+export const resolveExtensionUiResponseFields = function resolveExtensionUiResponseFields(
   request: PiExtensionUiRequest,
   result: PiExtensionUiResolution,
 ): PiExtensionUiResponseFields {
@@ -96,4 +96,4 @@ export function resolveExtensionUiResponseFields(
     return { cancelled: true };
   }
   return { value };
-}
+};

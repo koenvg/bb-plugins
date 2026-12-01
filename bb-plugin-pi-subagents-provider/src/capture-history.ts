@@ -1,7 +1,7 @@
 import type { Capture } from "./subagents-contract.js";
 
 /** Retain accepted detail and its limits when a newer observation lacks those fields. */
-export function retainCapture(
+export const retainCapture = function retainCapture(
   newer: Capture | undefined,
   older: Capture | undefined,
 ): Capture | undefined {
@@ -41,4 +41,4 @@ export function retainCapture(
         }
       : {}),
   };
-}
+};

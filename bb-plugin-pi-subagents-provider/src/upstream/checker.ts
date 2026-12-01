@@ -43,19 +43,19 @@ export const limits = {
 const shaPattern = /^[0-9a-f]{40}$/;
 // oxlint-disable-next-line eslint/no-control-regex -- Reject control bytes in untrusted upstream identifiers and paths.
 const controlPattern = /[\x00-\x1f\x7f]/;
-function object(value: unknown): Record<string, unknown> {
+const object = function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Invalid upstream data");
   }
   return value as Record<string, unknown>;
-}
-function sha(value: unknown): string {
+};
+const sha = function sha(value: unknown): string {
   if (typeof value !== "string" || !shaPattern.test(value)) {
     throw new Error("Invalid upstream revision");
   }
   return value;
-}
-function repoPath(value: unknown): string {
+};
+const repoPath = function repoPath(value: unknown): string {
   if (
     typeof value !== "string" ||
     value.length > 512 ||
@@ -67,8 +67,8 @@ function repoPath(value: unknown): string {
     throw new Error("Invalid watched path or upstream filename");
   }
   return value;
-}
-export function parseBaseline(value: unknown): Baseline {
+};
+export const parseBaseline = function parseBaseline(value: unknown): Baseline {
   const b = object(value);
   if (
     b.schemaVersion !== 1 ||
@@ -91,10 +91,40 @@ export function parseBaseline(value: unknown): Baseline {
     sourcePath: repoPath(b.sourcePath),
     watchedContractPaths: b.watchedContractPaths.map(repoPath),
   };
-}
+};
+const safeReasons = new Set([
+  "Comparison bound exhausted",
+  "Comparison time bound exhausted",
+  "Invalid comparison bounds",
+  "Upstream request timed out",
+  "Upstream access refused or rate limited",
+  "Upstream unavailable",
+  "Upstream network failure",
+  "Upstream response bound exhausted",
+  "Missing upstream body",
+  "Invalid upstream UTF-8",
+  "Invalid upstream JSON",
+  "Invalid upstream pagination",
+  "Incomplete upstream pagination",
+  "Invalid upstream request",
+  "Invalid upstream data",
+  "Incomplete pagination data",
+  "Invalid branch pagination",
+  "Comparison page bound exhausted",
+  "Baseline is not an ancestor of upstream head",
+  "Incomplete comparison commit data",
+  "Duplicate or invalid comparison commit",
+  "Incomplete comparison pagination",
+  "Commit file page bound exhausted",
+  "Incomplete commit file data",
+  "Incomplete or bounded commit file coverage",
+  "Incomplete tree coverage",
+  "Incomplete tree metadata",
+  "Commit file list disagrees with complete trees",
+]);
 
 /** Compare all commits, then all files of each commit. Compare's capped file list is never used. */
-export async function checkUpstream(
+export const checkUpstream = async function checkUpstream(
   input: unknown,
   options: {
     transport: Transport;
@@ -118,7 +148,7 @@ export async function checkUpstream(
     let requests = 0;
     const repo = b.repository.slice("https://github.com/".length, -4);
     const prefix = `/repos/${repo}`;
-    async function get(path: string) {
+    const get = async function get(path: string) {
       const remaining = bound.durationMs - (options.now() - start);
       requests += 1;
       if (requests > bound.requests || remaining <= 0) {
@@ -166,7 +196,7 @@ export async function checkUpstream(
         controller.abort();
       }
       throw new Error("Upstream network failure");
-    }
+    };
     stage = "branch";
     const branch = await get(`${prefix}/branches/${encodeURIComponent(b.branch)}`);
     if (branch.next) {
@@ -340,39 +370,9 @@ export async function checkUpstream(
       ...(head ? { head } : {}),
     };
   }
-}
-const safeReasons = new Set([
-  "Comparison bound exhausted",
-  "Comparison time bound exhausted",
-  "Invalid comparison bounds",
-  "Upstream request timed out",
-  "Upstream access refused or rate limited",
-  "Upstream unavailable",
-  "Upstream network failure",
-  "Upstream response bound exhausted",
-  "Missing upstream body",
-  "Invalid upstream UTF-8",
-  "Invalid upstream JSON",
-  "Invalid upstream pagination",
-  "Incomplete upstream pagination",
-  "Invalid upstream request",
-  "Invalid upstream data",
-  "Incomplete pagination data",
-  "Invalid branch pagination",
-  "Comparison page bound exhausted",
-  "Baseline is not an ancestor of upstream head",
-  "Incomplete comparison commit data",
-  "Duplicate or invalid comparison commit",
-  "Incomplete comparison pagination",
-  "Commit file page bound exhausted",
-  "Incomplete commit file data",
-  "Incomplete or bounded commit file coverage",
-  "Incomplete tree coverage",
-  "Incomplete tree metadata",
-  "Commit file list disagrees with complete trees",
-]);
+};
 
-export function runOutput(result: CheckResult): {
+export const runOutput = function runOutput(result: CheckResult): {
   exitCode: number;
   stdout: string;
   stderr: string;
@@ -398,4 +398,4 @@ export function runOutput(result: CheckResult): {
     ["changes", result.changes],
   ]);
   return { exitCode: 0, stderr: "", stdout: `${JSON.stringify(report)}\n` };
-}
+};

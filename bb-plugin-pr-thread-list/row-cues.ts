@@ -7,7 +7,7 @@ export const hasActivity = ({ activity }: PluginSidebarThread) =>
   activity.workflows + activity.backgroundAgents + activity.backgroundCommands + activity.planMode >
   0;
 
-export function needsAttention(thread: PluginSidebarThread): boolean {
+export const needsAttention = function needsAttention(thread: PluginSidebarThread): boolean {
   return (
     thread.hasPendingInteraction ||
     thread.queuedWork === "failed" ||
@@ -15,12 +15,12 @@ export function needsAttention(thread: PluginSidebarThread): boolean {
     thread.indicator === "unread-error" ||
     thread.indicator === "queued-failed"
   );
-}
+};
 
 export const isActive = (thread: PluginSidebarThread) =>
   needsAttention(thread) || isBusy(thread) || hasActivity(thread) || thread.queuedWork !== "none";
 
-export function isSettled(thread: PluginSidebarThread): boolean {
+export const isSettled = function isSettled(thread: PluginSidebarThread): boolean {
   return (
     !thread.isPinned &&
     !thread.isUnread &&
@@ -30,10 +30,12 @@ export function isSettled(thread: PluginSidebarThread): boolean {
     thread.queuedWork === "none" &&
     !thread.hasPendingInteraction
   );
-}
+};
 
 /** Keep BB's accessible status wording; survive new kinds without guessing. */
-export function describeIndicator(thread: PluginSidebarThread): string | null {
+export const describeIndicator = function describeIndicator(
+  thread: PluginSidebarThread,
+): string | null {
   if (thread.indicatorLabel) {
     return thread.indicatorLabel;
   }
@@ -67,7 +69,7 @@ export function describeIndicator(thread: PluginSidebarThread): string | null {
     default:
       return `Thread status: ${thread.runtimeStatus || thread.status || "idle"}`;
   }
-}
+};
 
 export interface WorkItem {
   key: string;
@@ -79,7 +81,7 @@ export interface WorkItem {
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
-export function workItems(thread: PluginSidebarThread): WorkItem[] {
+export const workItems = function workItems(thread: PluginSidebarThread): WorkItem[] {
   const items: WorkItem[] = [];
   if (thread.queuedWork === "failed") {
     items.push({
@@ -113,7 +115,7 @@ export function workItems(thread: PluginSidebarThread): WorkItem[] {
     items.push({ error: false, icon: "ListTodo", key: "plan", text: "Plan", title: "Plan mode" });
   }
   return items;
-}
+};
 
 const UNITS: [number, string][] = [
   [365 * 86_400_000, "y"],
@@ -123,7 +125,7 @@ const UNITS: [number, string][] = [
   [60_000, "m"],
 ];
 
-export function relativeTime(at: number, now: number): string {
+export const relativeTime = function relativeTime(at: number, now: number): string {
   const elapsed = now - at;
   for (const [size, unit] of UNITS) {
     if (elapsed >= size) {
@@ -131,7 +133,7 @@ export function relativeTime(at: number, now: number): string {
     }
   }
   return "now";
-}
+};
 
 export interface RowState {
   label: string;
@@ -148,7 +150,10 @@ const LIVE_INDICATORS: Partial<Record<PluginSidebarThread["indicator"], string>>
   "working-draft": "Drafting",
 };
 
-function baseState(thread: PluginSidebarThread, hasDraft: boolean): RowState | null {
+const baseState = function baseState(
+  thread: PluginSidebarThread,
+  hasDraft: boolean,
+): RowState | null {
   const state = (label: string, title: string, tone: RowState["tone"]): RowState => ({
     label,
     title,
@@ -177,9 +182,12 @@ function baseState(thread: PluginSidebarThread, hasDraft: boolean): RowState | n
     return state("Draft", "Unsent draft", "muted");
   }
   return null;
-}
+};
 
-export function rowState(thread: PluginSidebarThread, hasDraft: boolean): RowState | null {
+export const rowState = function rowState(
+  thread: PluginSidebarThread,
+  hasDraft: boolean,
+): RowState | null {
   const state = baseState(thread, hasDraft);
   return state && { ...state, title: describeIndicator(thread) ?? state.title };
-}
+};

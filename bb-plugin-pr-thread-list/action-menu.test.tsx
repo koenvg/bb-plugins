@@ -9,7 +9,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function openWithTriggerAt(top: number, bottom: number, innerHeight = 1000) {
+const openWithTriggerAt = function openWithTriggerAt(
+  top: number,
+  bottom: number,
+  innerHeight = 1000,
+) {
   vi.stubGlobal("innerHeight", innerHeight);
   vi.stubGlobal("innerWidth", 400);
   render(<ActionMenu label="Actions" items={[{ label: "Pin", run: () => {} }]} />);
@@ -27,7 +31,7 @@ function openWithTriggerAt(top: number, bottom: number, innerHeight = 1000) {
   });
   fireEvent.click(trigger);
   return screen.getByRole("menu").style;
-}
+};
 
 describe("ActionMenu", () => {
   it("opens below a trigger with room under it", () => {

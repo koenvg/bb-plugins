@@ -22,7 +22,7 @@ afterEach(async () => {
   }
 });
 
-async function setup() {
+const setup = async function setup() {
   const { bb, harness } = createFakePluginHost({
     pluginId: "tasks",
     sdk: {
@@ -68,10 +68,10 @@ async function setup() {
       serviceTier: null,
     });
   return { bb, db, harness, preset, project, rows, store, task };
-}
+};
 
 type Fixture = Awaited<ReturnType<typeof setup>>;
-function expectRows(f: Fixture, expected: [string, TaskStatus, TaskStatus][]) {
+const expectRows = function expectRows(f: Fixture, expected: [string, TaskStatus, TaskStatus][]) {
   const rows = f.rows();
   expect(rows).toEqual(
     expected.map(([taskId, fromStatus, toStatus], index) => ({
@@ -85,7 +85,7 @@ function expectRows(f: Fixture, expected: [string, TaskStatus, TaskStatus][]) {
   for (const row of rows) {
     expect(row.changedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
   }
-}
+};
 
 describe("status history through public RPC and SDK CLI fixtures", () => {
   for (const method of ["updateTask", "boardMove"] as const) {

@@ -41,14 +41,15 @@ const model: Model<"openai-codex-responses"> = {
 };
 const priorityPayload = { model: "gpt-5.5", service_tier: "priority" };
 
-function fixture() {
+const discoverModels = () =>
+  Promise.try(() =>
+    Response.json({ models: [{ service_tiers: [{ id: "priority" }], slug: "gpt-5.5" }] }),
+  );
+const fixture = function fixture() {
   let now = 0;
   let account = "fixture-account";
   let discoveries = 0;
-  let discover = () =>
-    Promise.try(() =>
-      Response.json({ models: [{ service_tiers: [{ id: "priority" }], slug: "gpt-5.5" }] }),
-    );
+  let discover = discoverModels;
   const token = () =>
     `fixture.${Buffer.from(JSON.stringify({ "https://api.openai.com/auth": { chatgpt_account_id: account } })).toString("base64url")}.signature`;
   const source = new speed.CapabilitySource(
@@ -107,12 +108,12 @@ function fixture() {
     },
     token,
   };
-}
+};
 
-function gate() {
+const gate = function gate() {
   const { promise, resolve: release } = Promise.withResolvers<void>();
   return { promise, release };
-}
+};
 
 describe("generated speed controller at the native payload boundary", () => {
   it("renews expired successful evidence for a mid-turn continuation", async () => {

@@ -3,7 +3,7 @@ type ObservedActivity = Readonly<{
   currentTool?: string;
 }>;
 
-export function describeObservedActivity({
+export const describeObservedActivity = function describeObservedActivity({
   activityState,
   currentTool,
 }: ObservedActivity): string | undefined {
@@ -16,4 +16,4 @@ export function describeObservedActivity({
     return `${activity} · Reported tool: ${tool}`;
   }
   return activity ?? (tool ? `Last reported tool: ${tool}` : undefined);
-}
+};

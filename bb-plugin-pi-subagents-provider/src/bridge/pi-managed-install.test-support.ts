@@ -34,7 +34,9 @@ export const piManagedLauncherJs = [
   "process.exit(result.status ?? 1);",
 ].join("\r\n");
 
-export function piManagedCmdLauncher(node: "path" | "standalone" = "path"): string {
+export const piManagedCmdLauncher = function piManagedCmdLauncher(
+  node: "path" | "standalone" = "path",
+): string {
   return [
     "@ECHO off",
     "SETLOCAL",
@@ -58,4 +60,4 @@ export function piManagedCmdLauncher(node: "path" | "standalone" = "path"): stri
     "EXIT /B %pi_exit_code%",
     "",
   ].join("\r\n");
-}
+};

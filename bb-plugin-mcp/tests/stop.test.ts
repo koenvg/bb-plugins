@@ -9,7 +9,7 @@ afterEach(async () => {
 });
 const input = { operationKey: "stop-1", threadId: "thr_stop" };
 type Threads = typeof f.host.bb.sdk.threads;
-function deferred<T>() {
+const deferred = function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;
   const promise = (() => {
@@ -23,8 +23,8 @@ function deferred<T>() {
     return pendingPromise;
   })();
   return { promise, reject, resolve };
-}
-async function setup(options: Parameters<typeof fixture>[1] = {}) {
+};
+const setup = async function setup(options: Parameters<typeof fixture>[1] = {}) {
   f = await fixture(
     {},
     {
@@ -52,8 +52,8 @@ async function setup(options: Parameters<typeof fixture>[1] = {}) {
     queue,
     stop,
   };
-}
-async function call(credential?: string, changes: object = {}) {
+};
+const call = async function call(credential?: string, changes: object = {}) {
   const result34 = await f.rpc(
     "tools/call",
     {
@@ -64,8 +64,8 @@ async function call(credential?: string, changes: object = {}) {
   );
   const result2 = await result34.json();
   return result2.result;
-}
-async function poll(operationId: string, credential?: string) {
+};
+const poll = async function poll(operationId: string, credential?: string) {
   const result35 = await f.rpc(
     "tools/call",
     {
@@ -76,14 +76,14 @@ async function poll(operationId: string, credential?: string) {
   );
   const result3 = await result35.json();
   return result3.result;
-}
-function unavailable(reply: { structuredContent?: unknown }) {
+};
+const unavailable = function unavailable(reply: { structuredContent?: unknown }) {
   expect(reply).toMatchObject({
     content: [{ text: "OPERATION_UNAVAILABLE", type: "text" }],
     isError: true,
   });
   expect(reply.structuredContent).toBeUndefined();
-}
+};
 
 it("requests an ordinary active-thread stop once without claiming completed work", async () => {
   const { stop, credential } = await setup({ limits: { responseWaitMs: 4000 } });

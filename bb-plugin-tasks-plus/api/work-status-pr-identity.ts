@@ -1,5 +1,8 @@
 /** GitHub URL is the identity, not the PR number or an attachment. */
-export function canonicalPrIdentity(urlValue: unknown, number: unknown): string | null {
+export const canonicalPrIdentity = function canonicalPrIdentity(
+  urlValue: unknown,
+  number: unknown,
+): string | null {
   if (typeof urlValue !== "string" || !Number.isSafeInteger(number)) {
     return null;
   }
@@ -24,4 +27,4 @@ export function canonicalPrIdentity(urlValue: unknown, number: unknown): string 
   } catch {
     return null;
   }
-}
+};

@@ -6,7 +6,10 @@ const DRAFT_SAVE_DELAY_MS = 500;
 
 export type SaveDraft = (key: string, body: string) => Promise<ActionResult>;
 
-export function useDraftSaves(save: SaveDraft, onError: (key: string, message: string) => void) {
+export const useDraftSaves = function useDraftSaves(
+  save: SaveDraft,
+  onError: (key: string, message: string) => void,
+) {
   const unsaved = useRef(new Map<string, { body: string; timer: ReturnType<typeof setTimeout> }>());
   const saving = useRef(new Map<string, Promise<void>>());
 
@@ -62,4 +65,4 @@ export function useDraftSaves(save: SaveDraft, onError: (key: string, message: s
   }, [flush]);
 
   return useMemo(() => ({ flush, flushAll, schedule }), [flush, flushAll, schedule]);
-}
+};

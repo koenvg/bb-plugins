@@ -4,7 +4,7 @@ import { useRealtime, useRealtimeConnectionState } from "@get-bb/plugin-sdk/app"
 export type RpcLoadStatus = "loading" | "ready" | "error";
 
 /** `read` and `subscribe` must keep their identity, or every render loads again. */
-export function useLiveRpc<T>(
+export const useLiveRpc = function useLiveRpc<T>(
   channel: string,
   read: () => Promise<T>,
   subscribe?: (reload: () => void) => () => void,
@@ -26,7 +26,7 @@ export function useLiveRpc<T>(
     });
   }
   const { generation } = connectionVersion;
-  const reload = useRef(() => {});
+  const reload = useRef<() => void>(() => undefined);
   useRealtime(channel, () => reload.current());
   useEffect(() => {
     let current = true;
@@ -54,7 +54,7 @@ export function useLiveRpc<T>(
     const unsubscribe = subscribe?.(load);
     return () => {
       current = false;
-      reload.current = () => {};
+      reload.current = () => undefined;
       unsubscribe?.();
     };
   }, [read, subscribe, generation]);
@@ -65,4 +65,4 @@ export function useLiveRpc<T>(
       ? loadStatus.status
       : "loading",
   ];
-}
+};

@@ -12,7 +12,7 @@ vi.mock("node:fs/promises", async (original) => {
 });
 afterEach(() => vi.mocked(fs.open).mockReset());
 
-function setup() {
+const setup = function setup() {
   const { bb, harness } = createFakePluginHost({ pluginId: "tasks" });
   const database = bb.storage.database();
   const store = createTasksStore(database);
@@ -27,13 +27,13 @@ function setup() {
     ).file,
   );
   return { bb, harness, root, route, store, task };
-}
+};
 
-async function realOpen() {
+const realOpen = async function realOpen() {
   const actual = await vi.importActual<typeof fs>("node:fs/promises");
   vi.mocked(fs.open).mockImplementation(actual.open);
   return actual;
-}
+};
 
 describe("registered saved attachment preview", () => {
   it.each(["notes.md", "NOTES.MD", "notes.MarkDown", "NOTES.MARKDOWN"])(

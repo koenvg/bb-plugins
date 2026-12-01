@@ -4,7 +4,10 @@ import { readSummary } from "./pr-insight";
 const NOW = Date.parse("2026-10-01T12:00:00.000Z");
 const TWO_HOURS_AGO = "2026-10-01T10:00:00.000Z";
 
-function summary(overrides: Record<string, unknown> = {}, pr: Record<string, unknown> = {}) {
+const summary = function summary(
+  overrides: Record<string, unknown> = {},
+  pr: Record<string, unknown> = {},
+) {
   return {
     blockers: ["checks_failed", "review_required"],
     checks: { cancelled: 0, failed: 1, failedNames: ["lint"], passed: 5, running: 2, skipped: 0 },
@@ -15,7 +18,7 @@ function summary(overrides: Record<string, unknown> = {}, pr: Record<string, unk
     version: 1,
     ...overrides,
   };
-}
+};
 
 describe("github-insight PR summary", () => {
   it("reads the PR, counts, names and blockers", () => {

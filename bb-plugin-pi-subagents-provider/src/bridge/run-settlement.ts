@@ -1,4 +1,4 @@
-export function runSettlementError(
+export const runSettlementError = function runSettlementError(
   event: Record<string, unknown>,
   messages: unknown,
 ): string | undefined {
@@ -25,4 +25,4 @@ export function runSettlementError(
       : "Pi run failed";
   }
   return undefined;
-}
+};

@@ -75,7 +75,7 @@ interface FakeCatalogPaths {
   processLogPath: string;
 }
 
-function setUpFakeCatalog(env: Record<string, string>): FakeCatalogPaths {
+const setUpFakeCatalog = function setUpFakeCatalog(env: Record<string, string>): FakeCatalogPaths {
   const workspace = mkdtempSync(join(tmpdir(), "bb-pi-catalog-"));
   tempDirs.push(workspace);
   const paths: FakeCatalogPaths = {
@@ -96,22 +96,22 @@ function setUpFakeCatalog(env: Record<string, string>): FakeCatalogPaths {
   process.env.FAKE_PI_PROCESS_LOG = paths.processLogPath;
   Object.assign(process.env, env);
   return paths;
-}
+};
 
-function readLogLines(path: string): string[] {
+const readLogLines = function readLogLines(path: string): string[] {
   return existsSync(path) ? readFileSync(path, "utf8").split("\n").filter(Boolean) : [];
-}
+};
 
-function processIds(path: string, step: "spawn" | "exit"): string[] {
+const processIds = function processIds(path: string, step: "spawn" | "exit"): string[] {
   return readLogLines(path)
     .map((line) => line.split(":"))
     .filter(([entry]) => entry === step)
     .map(([, pid]) => pid ?? "");
-}
+};
 
-function modelIds(result: { models: { id: string }[] }): string[] {
+const modelIds = function modelIds(result: { models: { id: string }[] }): string[] {
   return result.models.map((model) => model.id);
-}
+};
 
 describe("pi catalog freshness", () => {
   it("lists models after an earlier session's tool manifest is deleted", async () => {

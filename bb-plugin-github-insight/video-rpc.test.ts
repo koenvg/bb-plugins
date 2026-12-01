@@ -9,7 +9,7 @@ const headSha = "1111111111111111111111111111111111111111";
 const baseSha = "2222222222222222222222222222222222222222";
 const mergeBaseSha = "3333333333333333333333333333333333333333";
 const ready = { content: "GkXfow==", kind: "ready", mime: "video/webm", sizeBytes: 4 };
-async function fixture(status = "renamed", path = "new.webm") {
+const fixture = async function fixture(status = "renamed", path = "new.webm") {
   const raw = prHeadResponse({ oid: headSha });
   const harness = await setup({
     host: ({ method }) => {
@@ -61,7 +61,7 @@ async function fixture(status = "renamed", path = "new.webm") {
     },
     review,
   };
-}
+};
 describe("PR video public loader", () => {
   it.each(["renamed", "copied"])(
     "pins %s sides to the merge base and private fork on the actual host",

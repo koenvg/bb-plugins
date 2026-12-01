@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { boundedJson, parseStatusReceipt } from "./protocol.js";
 
 const file = "/owned/session.jsonl";
-function receipt() {
+const receipt = function receipt() {
   return {
     ping: {
       capabilities: {
@@ -33,7 +33,7 @@ function receipt() {
       },
     },
   };
-}
+};
 it("rejects oversized and deep unknown fields before accepting a supported schema", () => {
   expect(parseStatusReceipt(receipt(), file)).toBeDefined();
   expect(parseStatusReceipt({ ...receipt(), extra: "x".repeat(128 * 1024) }, file)).toBeUndefined();

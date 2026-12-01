@@ -148,7 +148,7 @@ const payloadSchemas = {
     usage: usageSchema,
   }),
 };
-function sameIdentity(a: Stats, b: Stats) {
+const sameIdentity = function sameIdentity(a: Stats, b: Stats) {
   return (
     a.dev === b.dev &&
     a.ino === b.ino &&
@@ -157,8 +157,8 @@ function sameIdentity(a: Stats, b: Stats) {
     a.mode === b.mode &&
     a.birthtimeMs === b.birthtimeMs
   );
-}
-function stable(a: Stats, b: Stats) {
+};
+const stable = function stable(a: Stats, b: Stats) {
   return (
     sameIdentity(a, b) &&
     a.nlink === b.nlink &&
@@ -166,8 +166,8 @@ function stable(a: Stats, b: Stats) {
     a.mtimeMs === b.mtimeMs &&
     a.ctimeMs === b.ctimeMs
   );
-}
-function secure(stat: Stats, owned: boolean) {
+};
+const secure = function secure(stat: Stats, owned: boolean) {
   const uid = process.getuid?.();
   if (
     uid === undefined ||
@@ -183,8 +183,12 @@ function secure(stat: Stats, owned: boolean) {
   ) {
     throw new Error("Writable path");
   }
-}
-async function ancestry(path: string, base: string, check: () => void): Promise<Ancestry> {
+};
+const ancestry = async function ancestry(
+  path: string,
+  base: string,
+  check: () => void,
+): Promise<Ancestry> {
   const paths: string[] = [];
   for (let p = path; ; p = dirname(p)) {
     paths.unshift(p);
@@ -207,8 +211,13 @@ async function ancestry(path: string, base: string, check: () => void): Promise<
   }
   check();
   return result;
-}
-async function recheck(paths: Ancestry, check: () => void, unchanged: boolean, base?: string) {
+};
+const recheck = async function recheck(
+  paths: Ancestry,
+  check: () => void,
+  unchanged: boolean,
+  base?: string,
+) {
   await Array.fromAsync(paths, async ({ path, stat }) => {
     check();
     const next = await lstat(path);
@@ -218,8 +227,11 @@ async function recheck(paths: Ancestry, check: () => void, unchanged: boolean, b
       throw new Error("Changed ancestry");
     }
   });
-}
-function parseModel(
+};
+const valid = (value: unknown, max: number): value is string =>
+  typeof value === "string" && value.trim().length > 0 && value.length <= max;
+
+const parseModel = function parseModel(
   bytes: Buffer,
   route: Extract<SessionModelEvidence, { state: "ready" }>,
   parentFile: string,
@@ -349,15 +361,13 @@ function parseModel(
   ) {
     return;
   }
-  const valid = (value: unknown, max: number): value is string =>
-    typeof value === "string" && value.trim().length > 0 && value.length <= max;
   if (!valid(latest.provider, 160) || !valid(latest.model, 256)) {
     return;
   }
   return { model: latest.model, provider: latest.provider };
-}
+};
 
-export function createSessionModelReader(options: {
+export const createSessionModelReader = function createSessionModelReader(options: {
   parentFile: string;
   env: NodeJS.ProcessEnv;
   generation: number;
@@ -378,7 +388,7 @@ export function createSessionModelReader(options: {
     root: record && (record.state === "rejected" ? record.root : record.launch.root),
     state: "rejected",
   });
-  function put(id: string, record: SessionModelEvidence) {
+  const put = function put(id: string, record: SessionModelEvidence) {
     let bytes = Buffer.byteLength(JSON.stringify([id, record]));
     for (const [key, value] of records) {
       if (key !== id) {
@@ -394,7 +404,7 @@ export function createSessionModelReader(options: {
     }
     records.set(id, record);
     return true;
-  }
+  };
   const reject = (id: string) => put(id, rejection(records.get(id)));
   const rejectAll = () => {
     for (const id of records.keys()) {
@@ -416,7 +426,7 @@ export function createSessionModelReader(options: {
     }
   };
 
-  async function operation<T>(
+  const operation = async function operation<T>(
     work: (check: () => void) => Promise<T>,
     signal?: AbortSignal,
   ): Promise<T | undefined> {
@@ -464,7 +474,7 @@ export function createSessionModelReader(options: {
     } finally {
       clearTimeout(timer);
     }
-  }
+  };
 
   return {
     dispose() {
@@ -692,29 +702,30 @@ export function createSessionModelReader(options: {
       if (route?.state !== "ready") {
         return;
       }
+      const matchesContext = (raw: unknown) => {
+        if (!boundedValue(raw, 16 * 1024)) {
+          return false;
+        }
+        const context = raw as {
+          sessionId?: unknown;
+          sessionFile?: unknown;
+          guard?: unknown;
+          command?: unknown;
+        } | null;
+        return (
+          context?.sessionId === headerId &&
+          context?.sessionFile === parentFile &&
+          context?.guard === true &&
+          context?.command === true
+        );
+      };
+
       const result = await operation(async (check) => {
         const valid = () => {
           check();
           if (records.get(target.asyncId) !== route) {
             throw new Error("Route invalidated");
           }
-        };
-        const matchesContext = (raw: unknown) => {
-          if (!boundedValue(raw, 16 * 1024)) {
-            return false;
-          }
-          const context = raw as {
-            sessionId?: unknown;
-            sessionFile?: unknown;
-            guard?: unknown;
-            command?: unknown;
-          } | null;
-          return (
-            context?.sessionId === headerId &&
-            context?.sessionFile === parentFile &&
-            context?.guard === true &&
-            context?.command === true
-          );
         };
         if (!matchesContext(await options.context())) {
           return;
@@ -806,4 +817,4 @@ export function createSessionModelReader(options: {
       }
     },
   };
-}
+};

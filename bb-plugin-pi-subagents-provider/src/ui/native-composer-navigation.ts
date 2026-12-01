@@ -11,37 +11,47 @@ const contexts = new Set<Context>();
 let reconcileMounted: (() => void) | undefined;
 
 /** SDK owners supply observations, never DOM-derived thread or panel parameters. */
-export function bindNativeSubagents(context: Context): () => void {
+export const bindNativeSubagents = function bindNativeSubagents(context: Context): () => void {
   contexts.add(context);
   reconcileMounted?.();
   return () => {
     contexts.delete(context);
     reconcileMounted?.();
   };
-}
+};
 
-function currentContext(): Context | undefined {
+const currentContext = function currentContext(): Context | undefined {
   // There is no supported DOM-to-composer identity. Multiple visible owners are ambiguous.
   return contexts.size === 1 ? contexts.values().next().value : undefined;
-}
-function matchRoot(description: string, rows: readonly ViewRow[]): ViewRow | undefined {
+};
+const matchRoot = function matchRoot(
+  description: string,
+  rows: readonly ViewRow[],
+): ViewRow | undefined {
   const roots = rows.filter((row) => row.source === "background" && !row.parentId);
   const matches = roots.filter((row) => description === `${row.label} [${row.runId}]`);
   const row = matches.length === 1 ? matches[0] : undefined;
   return row && roots.filter((other) => other.runId === row.runId).length === 1 ? row : undefined;
-}
-function descriptionSpans(element: HTMLElement): string[] {
+};
+const descriptionSpans = function descriptionSpans(element: HTMLElement): string[] {
   return Array.from(element.querySelectorAll<HTMLSpanElement>("span[title]"))
     .filter((span) => span.title === span.textContent)
     .map((span) => span.title);
-}
-function labelMatches(label: string, prefix: string, description: string): boolean {
+};
+const labelMatches = function labelMatches(
+  label: string,
+  prefix: string,
+  description: string,
+): boolean {
   const expected = `${prefix}: ${description}`;
   return label === expected || label.startsWith(`${expected} · Model `);
-}
+};
 
 /** Private BB 0.45.0 composer shapes, isolated here. No transcript text matching. */
-function matchHeader(header: HTMLElement, context: Context): string | null | undefined {
+const matchHeader = function matchHeader(
+  header: HTMLElement,
+  context: Context,
+): string | null | undefined {
   if (context.providerId !== "pi-subagents") {
     return;
   }
@@ -116,7 +126,7 @@ function matchHeader(header: HTMLElement, context: Context): string | null | und
   }
   // A collapsed disclosure has no run IDs. Never select a run from its count.
   return null;
-}
+};
 
 export const nativeComposerNavigation: PluginContentScriptRegistration = {
   id: "native-subagents-navigation",
@@ -129,9 +139,14 @@ export const nativeComposerNavigation: PluginContentScriptRegistration = {
     let style: HTMLStyleElement | undefined;
     let closed = false;
     const hint = "Open Subagents. Native disclosure still expands or collapses.";
-    function decorate(header: HTMLElement, context: Context, rowId: string | null) {
+    const decorate = function decorate(
+      header: HTMLElement,
+      context: Context,
+      rowId: string | null,
+      reconcile: () => void,
+    ) {
       const owned = new Map<string, { before: string | null; after: string }>();
-      function set(name: string, value: string) {
+      const set = function set(name: string, value: string) {
         const previous = owned.get(name);
         if (previous && header.getAttribute(name) !== previous.after) {
           return;
@@ -143,14 +158,14 @@ export const nativeComposerNavigation: PluginContentScriptRegistration = {
         if (header.getAttribute(name) !== value) {
           header.setAttribute(name, value);
         }
-      }
+      };
       set("data-pi-subagents-navigation", marker);
       set("aria-description", hint);
       if (header.tagName === "DIV") {
         set("role", "button");
         set("tabindex", "0");
       }
-      function activate() {
+      const activate = function activate() {
         if (
           closed ||
           signal.aborted ||
@@ -172,8 +187,8 @@ export const nativeComposerNavigation: PluginContentScriptRegistration = {
         const failure = "Could not open Subagents. Open Subagents from the panel actions.";
         set("title", failure);
         set("aria-description", failure);
-      }
-      function keydown(event: KeyboardEvent) {
+      };
+      const keydown = function keydown(event: KeyboardEvent) {
         if (
           header.tagName !== "DIV" ||
           event.target !== header ||
@@ -185,7 +200,7 @@ export const nativeComposerNavigation: PluginContentScriptRegistration = {
         if (!event.repeat) {
           activate();
         }
-      }
+      };
       header.addEventListener("click", activate);
       header.addEventListener("keydown", keydown);
       return () => {
@@ -202,8 +217,8 @@ export const nativeComposerNavigation: PluginContentScriptRegistration = {
           }
         }
       };
-    }
-    function reconcile() {
+    };
+    const reconcile = function reconcile() {
       if (closed) {
         return;
       }
@@ -232,7 +247,11 @@ export const nativeComposerNavigation: PluginContentScriptRegistration = {
       }
       for (const [header, rowId] of matches) {
         if (!entries.has(header) && context) {
-          entries.set(header, { context, dispose: decorate(header, context, rowId), rowId });
+          entries.set(header, {
+            context,
+            dispose: decorate(header, context, rowId, reconcile),
+            rowId,
+          });
         }
       }
       if (entries.size && !style) {
@@ -243,7 +262,7 @@ export const nativeComposerNavigation: PluginContentScriptRegistration = {
         style?.remove();
         style = undefined;
       }
-    }
+    };
     const observer = new MutationObserver(reconcile);
     observer.observe(document.body, {
       attributeFilter: [
@@ -262,7 +281,7 @@ export const nativeComposerNavigation: PluginContentScriptRegistration = {
     });
     reconcileMounted = reconcile;
     reconcile();
-    function dispose() {
+    const dispose = function dispose() {
       if (closed) {
         return;
       }
@@ -277,7 +296,7 @@ export const nativeComposerNavigation: PluginContentScriptRegistration = {
       entries.clear();
       style?.remove();
       signal.removeEventListener("abort", dispose);
-    }
+    };
     signal.addEventListener("abort", dispose, { once: true });
     if (signal.aborted) {
       dispose();

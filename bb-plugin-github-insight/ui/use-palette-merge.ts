@@ -19,7 +19,7 @@ type PaletteState =
   | { kind: "message"; message: string; version: string };
 const IDLE: PaletteState = { kind: "idle" };
 
-function versionOf(result: InsightResult | null): string {
+const versionOf = function versionOf(result: InsightResult | null): string {
   if (result?.kind !== "ok") {
     return JSON.stringify(result);
   }
@@ -34,8 +34,8 @@ function versionOf(result: InsightResult | null): string {
     mergeQueue,
     result.error,
   ]);
-}
-function unavailable(insight: PrInsight): string {
+};
+const unavailable = function unavailable(insight: PrInsight): string {
   if (insight.pr.state === "merged") {
     return "Pull request merged";
   }
@@ -49,9 +49,12 @@ function unavailable(insight: PrInsight): string {
   return (
     insight.blockers.map((blocker) => blocker.text).join(" · ") || "This pull request cannot merge."
   );
-}
+};
 
-export function usePaletteMerge(threadId: string, insight: ReturnType<typeof useInsight>) {
+export const usePaletteMerge = function usePaletteMerge(
+  threadId: string,
+  insight: ReturnType<typeof useInsight>,
+) {
   const {
     state: operation,
     run,
@@ -129,10 +132,10 @@ export function usePaletteMerge(threadId: string, insight: ReturnType<typeof use
     threadId,
   ]);
 
-  function dismiss() {
+  const dismiss = function dismiss() {
     palette.publish(IDLE);
     dismissOperation();
-  }
+  };
   const confirm = () => {
     if (state.kind !== "confirm" || palette.read() !== state) {
       return;
@@ -141,10 +144,10 @@ export function usePaletteMerge(threadId: string, insight: ReturnType<typeof use
     void run({ action: state.target.action.kind, expectedHeadOid: state.target.pr.headOid });
   };
   return { confirm, dismiss, operation, state };
-}
+};
 
-function createPalette() {
-  let snapshot = IDLE;
+const createPalette = function createPalette() {
+  let snapshot: PaletteState = IDLE;
   const listeners = new Set<() => void>();
   return {
     publish(next: PaletteState) {
@@ -162,9 +165,9 @@ function createPalette() {
       return () => listeners.delete(listener);
     },
   };
-}
+};
 
-function prepareMerge(
+const prepareMerge = function prepareMerge(
   result: InsightResult,
   version: string,
 ): Extract<PaletteState, { kind: "message" | "confirm" }> {
@@ -181,9 +184,12 @@ function prepareMerge(
   return action === null
     ? { kind: "message", message: unavailable(result.insight), version }
     : { kind: "confirm", target: { action, pr: result.insight.pr } };
-}
+};
 
-function matchesTarget(result: InsightResult | null, target: Target): boolean {
+const matchesTarget = function matchesTarget(
+  result: InsightResult | null,
+  target: Target,
+): boolean {
   if (result?.kind !== "ok") {
     return false;
   }
@@ -194,4 +200,4 @@ function matchesTarget(result: InsightResult | null, target: Target): boolean {
     pr.headOid === target.pr.headOid &&
     JSON.stringify(prStatusView(result.insight).action) === JSON.stringify(target.action)
   );
-}
+};

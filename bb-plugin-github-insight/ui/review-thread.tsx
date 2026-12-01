@@ -13,48 +13,8 @@ import { PrMarkdown } from "./pr-markdown";
 import { useThreadActions } from "./thread-actions";
 import { useThreadSelection } from "./thread-selection";
 
-export const ReviewThreadCard = ({ thread }: { thread: ReviewThread }) => {
-  const selection = useThreadSelection();
-  const hasNewComment = useThreadHasNewComment(thread);
-  const [toggled, setToggled] = useState<boolean | null>(null);
-  const expanded = toggled ?? hasNewComment;
-  const selected = !thread.resolved && selection.isSelected(thread.id);
-  const open = !thread.resolved || expanded;
-  const jumped = useJumpHighlight("thread", thread.id);
-  return (
-    <article
-      data-review-thread-id={thread.id}
-      data-jumped={jumped || undefined}
-      className={cn(
-        "mx-2 my-2 flex flex-col overflow-hidden rounded-lg border bg-background font-sans text-sm shadow-[0_1px_2px_rgb(0_0_0/0.04),0_2px_8px_-2px_rgb(0_0_0/0.06)] transition-[border-color,box-shadow] duration-200 motion-reduce:transition-none",
-        selected ? "border-primary/50 ring-1 ring-primary/25" : "border-border",
-        JUMPED_RING,
-      )}
-    >
-      {thread.resolved && (
-        <ResolvedSummary thread={thread} expanded={expanded} toggle={() => setToggled(!expanded)} />
-      )}
-      {open && (
-        <>
-          <div className="flex flex-col divide-y divide-border/70">
-            {thread.comments.map((comment, index) => (
-              <CommentView
-                key={comment.id}
-                comment={comment}
-                trailing={
-                  index === 0 && !thread.resolved ? (
-                    <AgentToggle reviewThreadId={thread.id} />
-                  ) : null
-                }
-              />
-            ))}
-          </div>
-          {thread.hasMoreComments && <MoreCommentsLink thread={thread} />}
-          <ThreadActionsView thread={thread} />
-        </>
-      )}
-    </article>
-  );
+const firstLine = function firstLine(body: string): string {
+  return body.trimStart().split("\n", 1)[0] ?? "";
 };
 
 const ResolvedSummary = ({
@@ -91,27 +51,25 @@ const ResolvedSummary = ({
   );
 };
 
-const AgentToggle = ({ reviewThreadId }: { reviewThreadId: string }) => {
-  const selection = useThreadSelection();
-  const selected = selection.isSelected(reviewThreadId);
+const Avatar = ({ login, url }: { login: string; url: string | null }) => {
+  const [failed, setFailed] = useState(false);
+  if (url === null || failed) {
+    return (
+      <span
+        aria-hidden
+        className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold uppercase text-muted-foreground"
+      >
+        {login.slice(0, 1)}
+      </span>
+    );
+  }
   return (
-    <label
-      className={cn(
-        "inline-flex h-6 cursor-pointer select-none items-center gap-1 rounded-full border px-2 text-xs font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/50",
-        selected
-          ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
-          : "border-border text-muted-foreground hover:border-foreground/20 hover:bg-muted hover:text-foreground",
-      )}
-    >
-      <input
-        type="checkbox"
-        className="sr-only"
-        checked={selected}
-        onChange={() => selection.toggle(reviewThreadId)}
-      />
-      <Icon name={selected ? "Check" : "Bot"} className="size-3.5" />
-      Add to agent
-    </label>
+    <img
+      src={url}
+      alt=""
+      className="size-5 shrink-0 rounded-full bg-muted ring-1 ring-border"
+      onError={() => setFailed(true)}
+    />
   );
 };
 
@@ -144,25 +102,27 @@ const CommentView = ({ comment, trailing }: { comment: ReviewComment; trailing: 
   );
 };
 
-const Avatar = ({ login, url }: { login: string; url: string | null }) => {
-  const [failed, setFailed] = useState(false);
-  if (url === null || failed) {
-    return (
-      <span
-        aria-hidden
-        className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold uppercase text-muted-foreground"
-      >
-        {login.slice(0, 1)}
-      </span>
-    );
-  }
+const AgentToggle = ({ reviewThreadId }: { reviewThreadId: string }) => {
+  const selection = useThreadSelection();
+  const selected = selection.isSelected(reviewThreadId);
   return (
-    <img
-      src={url}
-      alt=""
-      className="size-5 shrink-0 rounded-full bg-muted ring-1 ring-border"
-      onError={() => setFailed(true)}
-    />
+    <label
+      className={cn(
+        "inline-flex h-6 cursor-pointer select-none items-center gap-1 rounded-full border px-2 text-xs font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/50",
+        selected
+          ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
+          : "border-border text-muted-foreground hover:border-foreground/20 hover:bg-muted hover:text-foreground",
+      )}
+    >
+      <input
+        type="checkbox"
+        className="sr-only"
+        checked={selected}
+        onChange={() => selection.toggle(reviewThreadId)}
+      />
+      <Icon name={selected ? "Check" : "Bot"} className="size-3.5" />
+      Add to agent
+    </label>
   );
 };
 
@@ -283,6 +243,46 @@ const ThreadActionsView = ({ thread }: { thread: ReviewThread }) => {
   );
 };
 
-function firstLine(body: string): string {
-  return body.trimStart().split("\n", 1)[0] ?? "";
-}
+export const ReviewThreadCard = ({ thread }: { thread: ReviewThread }) => {
+  const selection = useThreadSelection();
+  const hasNewComment = useThreadHasNewComment(thread);
+  const [toggled, setToggled] = useState<boolean | null>(null);
+  const expanded = toggled ?? hasNewComment;
+  const selected = !thread.resolved && selection.isSelected(thread.id);
+  const open = !thread.resolved || expanded;
+  const jumped = useJumpHighlight("thread", thread.id);
+  return (
+    <article
+      data-review-thread-id={thread.id}
+      data-jumped={jumped || undefined}
+      className={cn(
+        "mx-2 my-2 flex flex-col overflow-hidden rounded-lg border bg-background font-sans text-sm shadow-[0_1px_2px_rgb(0_0_0/0.04),0_2px_8px_-2px_rgb(0_0_0/0.06)] transition-[border-color,box-shadow] duration-200 motion-reduce:transition-none",
+        selected ? "border-primary/50 ring-1 ring-primary/25" : "border-border",
+        JUMPED_RING,
+      )}
+    >
+      {thread.resolved && (
+        <ResolvedSummary thread={thread} expanded={expanded} toggle={() => setToggled(!expanded)} />
+      )}
+      {open && (
+        <>
+          <div className="flex flex-col divide-y divide-border/70">
+            {thread.comments.map((comment, index) => (
+              <CommentView
+                key={comment.id}
+                comment={comment}
+                trailing={
+                  index === 0 && !thread.resolved ? (
+                    <AgentToggle reviewThreadId={thread.id} />
+                  ) : null
+                }
+              />
+            ))}
+          </div>
+          {thread.hasMoreComments && <MoreCommentsLink thread={thread} />}
+          <ThreadActionsView thread={thread} />
+        </>
+      )}
+    </article>
+  );
+};

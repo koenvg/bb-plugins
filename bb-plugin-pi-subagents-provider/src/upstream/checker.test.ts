@@ -16,8 +16,58 @@ const baseline = {
   sourcePath: "plugins/provider-pi",
   watchedContractPaths: ["packages/plugin-sdk", "docs/provider-plugin-api.md"],
 };
+const treeFixtures = new Map<
+  string,
+  {
+    sha: string;
+    truncated: false;
+    tree: { path: string; type: string; mode: string; sha: string }[];
+  }
+>();
+// Git generates fixture trees independently. No checker implementation builds its own expected data.
+const gitTree = function gitTree(paths: string[], content: string) {
+  const key = JSON.stringify([paths, content]);
+  const cached = treeFixtures.get(key);
+  if (cached) {
+    return cached;
+  }
+  const root = mkdtempSync(join(tmpdir(), "bbp76-tree-fixture-"));
+  const git = (...args: string[]) =>
+    execFileSync("git", args, {
+      cwd: root,
+      encoding: "utf8",
+      env: {
+        GIT_CONFIG_GLOBAL: "/dev/null",
+        GIT_CONFIG_NOSYSTEM: "1",
+        HOME: root,
+        PATH: process.env.PATH,
+      },
+    });
+  try {
+    git("init", "-q", "--object-format=sha1");
+    for (const path of paths) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), content);
+    }
+    git("add", ".");
+    const sha = git("write-tree").trim();
+    const tree = git("ls-tree", "-r", "-t", "-z", sha)
+      .split("\0")
+      .filter(Boolean)
+      .map((row) => {
+        const [metadata, path] = row.split("\t");
+        const [mode, type, sha] = metadata.split(" ");
+        return { mode, path, sha, type };
+      });
+    const data = { sha, tree, truncated: false as const };
+    treeFixtures.set(key, data);
+    return data;
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+};
 
-function fixture(paths: string[], before: string[] = []): Transport {
+const fixture = function fixture(paths: string[], before: string[] = []): Transport {
   const oldTree = gitTree(before, "before");
   const newTree = gitTree(paths, "after");
   return (path) =>
@@ -61,57 +111,7 @@ function fixture(paths: string[], before: string[] = []): Transport {
         status: 200,
       };
     });
-}
-const treeFixtures = new Map<
-  string,
-  {
-    sha: string;
-    truncated: false;
-    tree: { path: string; type: string; mode: string; sha: string }[];
-  }
->();
-// Git generates fixture trees independently. No checker implementation builds its own expected data.
-function gitTree(paths: string[], content: string) {
-  const key = JSON.stringify([paths, content]);
-  const cached = treeFixtures.get(key);
-  if (cached) {
-    return cached;
-  }
-  const root = mkdtempSync(join(tmpdir(), "bbp76-tree-fixture-"));
-  const git = (...args: string[]) =>
-    execFileSync("git", args, {
-      cwd: root,
-      encoding: "utf8",
-      env: {
-        GIT_CONFIG_GLOBAL: "/dev/null",
-        GIT_CONFIG_NOSYSTEM: "1",
-        HOME: root,
-        PATH: process.env.PATH,
-      },
-    });
-  try {
-    git("init", "-q", "--object-format=sha1");
-    for (const path of paths) {
-      mkdirSync(dirname(join(root, path)), { recursive: true });
-      writeFileSync(join(root, path), content);
-    }
-    git("add", ".");
-    const sha = git("write-tree").trim();
-    const tree = git("ls-tree", "-r", "-t", "-z", sha)
-      .split("\0")
-      .filter(Boolean)
-      .map((row) => {
-        const [metadata, path] = row.split("\t");
-        const [mode, type, sha] = metadata.split(" ");
-        return { mode, path, sha, type };
-      });
-    const data = { sha, tree, truncated: false as const };
-    treeFixtures.set(key, data);
-    return data;
-  } finally {
-    rmSync(root, { force: true, recursive: true });
-  }
-}
+};
 
 describe("read-only upstream comparison", () => {
   it("reports provider changes with incorporated baseline and pinned head", async () => {

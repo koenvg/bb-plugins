@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** Owned, model-free fixture for the Pi 1.0.0 widget wire and pi-subagents 0.75.0 public RPC v1. */
-export function fakePackageRpc(session, sendWidget) {
+export const fakePackageRpc = function fakePackageRpc(session, sendWidget) {
   const bus = new EventEmitter();
   const events = {
     emit(name, value) {
@@ -217,4 +217,4 @@ export function fakePackageRpc(session, sendWidget) {
       }
     },
   };
-}
+};

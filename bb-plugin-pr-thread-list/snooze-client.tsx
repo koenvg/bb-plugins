@@ -25,13 +25,13 @@ const STOPPED: SnoozeSnapshot = {
 };
 const NO_CONTROLS: SnoozeControls = {
   canSnooze: () => false,
-  snooze: async () => {},
+  snooze: () => Promise.resolve(),
   snoozed: new Map(),
-  wake: async () => {},
+  wake: () => Promise.resolve(),
 };
 
 /** One store per frontend registration, shared by the overlay, list, and commands. */
-export function createSnoozeClient() {
+export const createSnoozeClient = function createSnoozeClient() {
   let snapshot = STOPPED;
   let generation = 0;
   const listeners = new Set<() => void>();
@@ -39,14 +39,15 @@ export function createSnoozeClient() {
     snapshot = next;
     listeners.forEach((listener) => listener());
   };
+  const active = (id: string) =>
+    activeSnoozes(snapshot.threads, snapshot.snoozes, Date.now(), snapshot.groups).has(id);
+
   return {
     getSnapshot: () => snapshot,
     start() {
       const token = (generation += 1);
       let currentControls: SnoozeControls | null = null;
       const ready = () => token === generation && snapshot.threadsReady && snapshot.snoozesReady;
-      const active = (id: string) =>
-        activeSnoozes(snapshot.threads, snapshot.snoozes, Date.now(), snapshot.groups).has(id);
       const eligible = (id: string) =>
         ready() && canSnoozeSubtree(snapshot.threads, id) && !active(id);
       publish(STOPPED);
@@ -91,12 +92,12 @@ export function createSnoozeClient() {
       };
     },
   };
-}
+};
 export type SnoozeClient = ReturnType<typeof createSnoozeClient>;
 
-export function useSnoozeControls(client: SnoozeClient): SnoozeControls {
+export const useSnoozeControls = function useSnoozeControls(client: SnoozeClient): SnoozeControls {
   return useSyncExternalStore(client.subscribe, client.getSnapshot).controls ?? NO_CONTROLS;
-}
+};
 
 export const SnoozeOwner = ({ client }: { client: SnoozeClient }) => {
   const {
@@ -118,7 +119,7 @@ export const SnoozeOwner = ({ client }: { client: SnoozeClient }) => {
       !archived.isFetchingNextPage &&
       !archived.isFetchNextPageError
     ) {
-      void archived.fetchNextPage().catch(() => {});
+      void archived.fetchNextPage().catch(() => undefined);
     }
   }, [archived, status]);
   const snoozes = useSnoozes(threads, useNow(), status === "ready");

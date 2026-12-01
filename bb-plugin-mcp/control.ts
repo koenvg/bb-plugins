@@ -25,7 +25,10 @@ export const providerSummarySchema = z
     permissionModes: capabilities.permissionModes,
   }));
 
-export function hasAccess(config: Config | null, identity: Identity): config is Config {
+export const hasAccess = function hasAccess(
+  config: Config | null,
+  identity: Identity,
+): config is Config {
   return (
     !!config?.remoteEnabled &&
     config.authMode === identity.mode &&
@@ -35,18 +38,18 @@ export function hasAccess(config: Config | null, identity: Identity): config is 
     (config.authMode !== "cloudflare-access" || config.accessAudience === identity.audience) &&
     Date.now() < identity.expiresAt * 1000
   );
-}
+};
 
-export function hasControl(config: Config | null, identity: Identity): boolean {
+export const hasControl = function hasControl(config: Config | null, identity: Identity): boolean {
   return (
     hasAccess(config, identity) &&
     config.controlEnabled &&
     identity.permissions.includes("control") &&
     (config.authMode !== "cloudflare-access" || config.accessPermission === "read-control")
   );
-}
+};
 
-export function projectServer(
+export const projectServer = function projectServer(
   source: ProjectSource,
   threads: ThreadSource,
   providers: ProviderSource,
@@ -190,4 +193,4 @@ export function projectServer(
   );
   operations?.register(server, identity, signal, onFailure);
   return server;
-}
+};

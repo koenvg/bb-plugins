@@ -109,9 +109,9 @@ describe("tabFor with an active descendant", () => {
   });
 });
 
-describe("threadsWithActiveDescendant", () => {
-  const ids = (threads: PluginSidebarThread[]) => [...threadsWithActiveDescendant(threads)].sort();
+const ids = (threads: PluginSidebarThread[]) => [...threadsWithActiveDescendant(threads)].sort();
 
+describe("threadsWithActiveDescendant", () => {
   it("marks every ancestor of an active thread", () => {
     expect(
       ids([

@@ -7,7 +7,130 @@ import { tasksRpcContract } from "../shared/contract.js";
 
 import { primaryBucket } from "../views/list/pr-presentation.js";
 
-function clearSummary(overrides: Record<string, unknown> = {}) {
+const disposers: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  await Array.fromAsync(disposers.splice(0), (dispose) => dispose());
+  vi.useRealTimers();
+});
+const URL = "https://github.com/acme/bb/pull/42";
+const summary = function summary(overrides: Record<string, unknown> = {}) {
+  return {
+    blockers: ["checks_failed", "checks_running", "review_required", "changes_requested"],
+    checks: {
+      cancelled: 0,
+      failed: 2,
+      failedNames: ["unit", "lint"],
+      passed: 3,
+      running: 1,
+      skipped: 1,
+    },
+    error: null,
+    mergeQueue: null,
+    pr: { number: 42, state: "open", url: URL },
+    reviewers: {
+      approved: 1,
+      changesRequested: 1,
+      pending: 1,
+      pendingNames: ["koen"],
+    },
+    updatedAt: "2026-10-02T11:45:00Z",
+    version: 1,
+    ...overrides,
+  };
+};
+const setup = function setup(
+  metadata: Record<string, unknown> = { thr_a: summary() },
+  options: {
+    plugins?: () => Promise<unknown>;
+    getMetadata?: (id: string) => Promise<unknown>;
+    host?: (id: string) => Promise<unknown>;
+  } = {},
+) {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-10-02T12:00:00Z"));
+  const plugins = vi.fn(
+    options.plugins ??
+      (() =>
+        Promise.resolve({
+          plugins: [{ enabled: true, id: "github-insight", status: "running" }],
+        })),
+  );
+  const getMetadata = vi.fn((input: { threadId: string }) =>
+    Promise.try(
+      ({ threadId }: { threadId: string }) =>
+        options.getMetadata ? options.getMetadata(threadId) : { prSummary: metadata[threadId] },
+      input,
+    ),
+  );
+  const host = vi.fn((input: { environmentId: string }) =>
+    Promise.try(
+      ({ environmentId }: { environmentId: string }) =>
+        options.host
+          ? options.host(environmentId.slice(4))
+          : {
+              outcome: "available",
+              pullRequest: {
+                number: 42,
+                state: "open",
+                title: "Work",
+                updatedAt: "2026-10-02T11:00:00Z",
+                url: URL,
+              },
+            },
+      input,
+    ),
+  );
+  const { bb, harness } = createFakePluginHost({
+    pluginId: "tasks",
+    sdk: {
+      plugins: { callRpc: mockPrStatusRpc(host), list: plugins },
+      threads: {
+        get: (input: { threadId: string }) =>
+          Promise.try(
+            ({ threadId }: { threadId: string }) =>
+              makeThreadResponse({
+                archivedAt: 1,
+                environmentId: `env_${threadId}`,
+                id: threadId,
+              }),
+            input,
+          ),
+        getPluginMetadata: getMetadata,
+      },
+    },
+  });
+  disposers.push(() => harness.lifecycle.dispose());
+  const store = createStore(bb);
+  const project = store.tasks.createProject({
+    color: "blue",
+    name: "Rich",
+    prefix: "RCH",
+  });
+  const task = store.tasks.createTask({
+    projectId: project.id,
+    status: "in_review",
+    title: "Work",
+  });
+  for (const threadId of Object.keys(metadata)) {
+    store.tasks.upsertTaskThread({
+      liveStatus: "completed",
+      presetName: "Worker",
+      taskId: task.id,
+      threadId,
+      title: threadId,
+    });
+  }
+  registerTasksApi(bb, store);
+  const read = async (refresh?: { id: string; step: "start" | "continue" | "finish" }) =>
+    tasksRpcContract.listTaskWorkStatus.output.parse(
+      await harness.behavior.callRpc("listTaskWorkStatus", {
+        taskIds: [task.id],
+        ...(refresh ? { refresh } : {}),
+      }),
+    ).byTaskId[task.id] ?? missingValue("Expected a non-null value");
+  return { getMetadata, harness, host, plugins, read, store, task };
+};
+const clearSummary = function clearSummary(overrides: Record<string, unknown> = {}) {
   return summary({
     blockers: [],
     checks: {
@@ -27,7 +150,7 @@ function clearSummary(overrides: Record<string, unknown> = {}) {
     },
     ...overrides,
   });
-}
+};
 
 it("reports Ready through public RPC and presentation only with explicit complete fresh producer evidence", async () => {
   const { read } = setup({ thr_a: clearSummary() });
@@ -402,129 +525,6 @@ it.each([false, true])(
     expect(primaryBucket(pr).label).not.toContain("Ready");
   },
 );
-const disposers: (() => Promise<void>)[] = [];
-afterEach(async () => {
-  await Array.fromAsync(disposers.splice(0), (dispose) => dispose());
-  vi.useRealTimers();
-});
-const URL = "https://github.com/acme/bb/pull/42";
-function summary(overrides: Record<string, unknown> = {}) {
-  return {
-    blockers: ["checks_failed", "checks_running", "review_required", "changes_requested"],
-    checks: {
-      cancelled: 0,
-      failed: 2,
-      failedNames: ["unit", "lint"],
-      passed: 3,
-      running: 1,
-      skipped: 1,
-    },
-    error: null,
-    mergeQueue: null,
-    pr: { number: 42, state: "open", url: URL },
-    reviewers: {
-      approved: 1,
-      changesRequested: 1,
-      pending: 1,
-      pendingNames: ["koen"],
-    },
-    updatedAt: "2026-10-02T11:45:00Z",
-    version: 1,
-    ...overrides,
-  };
-}
-function setup(
-  metadata: Record<string, unknown> = { thr_a: summary() },
-  options: {
-    plugins?: () => Promise<unknown>;
-    getMetadata?: (id: string) => Promise<unknown>;
-    host?: (id: string) => Promise<unknown>;
-  } = {},
-) {
-  vi.useFakeTimers();
-  vi.setSystemTime(new Date("2026-10-02T12:00:00Z"));
-  const plugins = vi.fn(
-    options.plugins ??
-      (() =>
-        Promise.resolve({
-          plugins: [{ enabled: true, id: "github-insight", status: "running" }],
-        })),
-  );
-  const getMetadata = vi.fn((input: { threadId: string }) =>
-    Promise.try(
-      ({ threadId }: { threadId: string }) =>
-        options.getMetadata ? options.getMetadata(threadId) : { prSummary: metadata[threadId] },
-      input,
-    ),
-  );
-  const host = vi.fn((input: { environmentId: string }) =>
-    Promise.try(
-      ({ environmentId }: { environmentId: string }) =>
-        options.host
-          ? options.host(environmentId.slice(4))
-          : {
-              outcome: "available",
-              pullRequest: {
-                number: 42,
-                state: "open",
-                title: "Work",
-                updatedAt: "2026-10-02T11:00:00Z",
-                url: URL,
-              },
-            },
-      input,
-    ),
-  );
-  const { bb, harness } = createFakePluginHost({
-    pluginId: "tasks",
-    sdk: {
-      plugins: { callRpc: mockPrStatusRpc(host), list: plugins },
-      threads: {
-        get: (input: { threadId: string }) =>
-          Promise.try(
-            ({ threadId }: { threadId: string }) =>
-              makeThreadResponse({
-                archivedAt: 1,
-                environmentId: `env_${threadId}`,
-                id: threadId,
-              }),
-            input,
-          ),
-        getPluginMetadata: getMetadata,
-      },
-    },
-  });
-  disposers.push(() => harness.lifecycle.dispose());
-  const store = createStore(bb);
-  const project = store.tasks.createProject({
-    color: "blue",
-    name: "Rich",
-    prefix: "RCH",
-  });
-  const task = store.tasks.createTask({
-    projectId: project.id,
-    status: "in_review",
-    title: "Work",
-  });
-  for (const threadId of Object.keys(metadata)) {
-    store.tasks.upsertTaskThread({
-      liveStatus: "completed",
-      presetName: "Worker",
-      taskId: task.id,
-      threadId,
-      title: threadId,
-    });
-  }
-  registerTasksApi(bb, store);
-  const read = async (refresh?: { id: string; step: "start" | "continue" | "finish" }) =>
-    tasksRpcContract.listTaskWorkStatus.output.parse(
-      await harness.behavior.callRpc("listTaskWorkStatus", {
-        taskIds: [task.id],
-        ...(refresh ? { refresh } : {}),
-      }),
-    ).byTaskId[task.id] ?? missingValue("Expected a non-null value");
-  return { getMetadata, harness, host, plugins, read, store, task };
-}
 
 it.each([
   [

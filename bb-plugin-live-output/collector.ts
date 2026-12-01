@@ -8,6 +8,7 @@ import {
   contributorSeconds,
   retainedSeconds,
 } from "./timing";
+import { InvalidReadResponseError } from "./invalid-read-response-error";
 
 type ThreadId = string;
 type ThreadResponse = Awaited<ReturnType<PluginBbSdk["threads"]["get"]>>;
@@ -63,9 +64,22 @@ interface Verification {
 }
 
 type FailureDiagnostic = OutputSnapshot["recentFailures"][number];
-class InvalidReadResponseError extends Error {
-  override name = "InvalidReadResponseError";
-}
+const compactMetadata = function compactMetadata(row: ThreadMetadata): ThreadMetadata {
+  return {
+    archivedAt: row.archivedAt,
+    createdAt: row.createdAt,
+    deletedAt: row.deletedAt,
+    id: row.id,
+    parentThreadId: row.parentThreadId,
+    providerId: row.providerId.slice(0, 200),
+    status: row.status,
+    title: row.title?.slice(0, 200) ?? null,
+    titleFallback: row.titleFallback?.slice(0, 200) ?? null,
+    updatedAt: row.updatedAt,
+    visibility: row.visibility,
+  };
+};
+
 export class OutputCollector {
   private readonly threads = new Map<ThreadId, ThreadObservation>();
   private readonly live = new Set<ThreadId>();
@@ -148,14 +162,14 @@ export class OutputCollector {
         hintRevision: 0,
         lastAt: 0,
         liveContinuation: false,
-        metadata: this.metadata(metadata),
+        metadata: compactMetadata(metadata),
         metadataRevision: 0,
         nextVerifyAt: this.startedAt + verificationInterval,
         retryAt: 0,
       };
       this.threads.set(metadata.id, observation);
     } else if (metadata.updatedAt >= observation.metadata.updatedAt) {
-      observation.metadata = this.metadata(metadata);
+      observation.metadata = compactMetadata(metadata);
     }
     observation.metadataRevision += 1;
     this.discovery?.seen.add(metadata.id);
@@ -338,22 +352,6 @@ export class OutputCollector {
       streamingThreads,
       threadsDiscovered,
       totalBytes: this.totalBytes,
-    };
-  }
-
-  private metadata(row: ThreadMetadata): ThreadMetadata {
-    return {
-      archivedAt: row.archivedAt,
-      createdAt: row.createdAt,
-      deletedAt: row.deletedAt,
-      id: row.id,
-      parentThreadId: row.parentThreadId,
-      providerId: row.providerId.slice(0, 200),
-      status: row.status,
-      title: row.title?.slice(0, 200) ?? null,
-      titleFallback: row.titleFallback?.slice(0, 200) ?? null,
-      updatedAt: row.updatedAt,
-      visibility: row.visibility,
     };
   }
 

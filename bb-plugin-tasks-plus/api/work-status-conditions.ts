@@ -17,7 +17,7 @@ const KNOWN = new Set([
 ]);
 
 /** Producer counts and additive decisions must agree before an empty blocker list is useful. */
-export function normalizeConditions(
+export const normalizeConditions = function normalizeConditions(
   fields: Record<string, unknown>,
   value: {
     pr: { state: string };
@@ -101,4 +101,4 @@ export function normalizeConditions(
     ...(observations.length ? { mergeObservations: observations } : {}),
     ...(reason ? { reason } : {}),
   };
-}
+};

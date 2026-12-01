@@ -12,7 +12,7 @@ afterEach(async () => {
   h = undefined;
 });
 
-async function start(
+const start = async function start(
   options: {
     version?: string;
     settlement?: boolean;
@@ -83,7 +83,7 @@ async function start(
   const commands = () =>
     readFileSync(join(harness.workspaceDir, "commands.log"), "utf8").trim().split("\n");
   return { commands, deltas, harness, run, send, turn, wireEvents };
-}
+};
 
 it.each(["0.84.0", "1.0.2"])(
   "uses authoritative settlement and its checkpoint on Pi %s",

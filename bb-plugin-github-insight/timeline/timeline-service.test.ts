@@ -14,7 +14,7 @@ const target = {
 
 type Deps = Parameters<typeof createTimelineService>[0];
 
-function serviceWith(overrides: Partial<Deps> = {}) {
+const serviceWith = function serviceWith(overrides: Partial<Deps> = {}) {
   const pages: unknown[] = [];
   const comments: unknown[] = [];
   const published: unknown[] = [];
@@ -38,16 +38,16 @@ function serviceWith(overrides: Partial<Deps> = {}) {
     ...overrides,
   });
   return { clock, comments, pages, published, service };
-}
+};
 
-function withoutLastReply() {
+const withoutLastReply = function withoutLastReply() {
   const page = structuredClone(timelines["cli-14578"]);
   const { timelineItems } = page.data.repository.pullRequest;
   timelineItems.nodes = timelineItems.nodes.filter(
     (node) => node.id !== "IC_kwDODKw3uc8AAAABaMAhXA",
   );
   return page;
-}
+};
 
 const rateLimited = new GhFailureError({ kind: "rate_limited", resetAt: null });
 
@@ -225,7 +225,7 @@ describe("timeline service", () => {
   });
 
   describe("newest page cache", () => {
-    function changingTimeline() {
+    const changingTimeline = function changingTimeline() {
       let current: unknown = timelines["cli-14578"];
       const reads: (string | null)[] = [];
       const deps = serviceWith({
@@ -236,11 +236,11 @@ describe("timeline service", () => {
           }),
       });
       return { ...deps, change: () => (current = withoutLastReply()), reads };
-    }
+    };
 
-    async function settle() {
+    const settle = async function settle() {
       await new Promise((resolve) => setTimeout(resolve, 0));
-    }
+    };
 
     it("returns the stored page within a minute without a GitHub read", async () => {
       const { service, reads, clock } = changingTimeline();

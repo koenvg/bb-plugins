@@ -21,7 +21,7 @@ export const PrCommentComposer = ({
   const inFlight = useRef(false);
   const errorId = useId();
 
-  async function post() {
+  const post = async function post() {
     if (inFlight.current || body.trim() === "") {
       return;
     }
@@ -39,7 +39,7 @@ export const PrCommentComposer = ({
     }
     inFlight.current = false;
     setPosting(false);
-  }
+  };
 
   return (
     <div className="flex flex-col gap-1.5">

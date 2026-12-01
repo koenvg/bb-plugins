@@ -4,7 +4,10 @@ import plugin from "./server";
 
 type Metadata = Record<string, Record<string, unknown>>;
 
-function setup(metadata: Metadata, options: { listThreads?: () => Promise<unknown> } = {}) {
+const setup = function setup(
+  metadata: Metadata,
+  options: { listThreads?: () => Promise<unknown> } = {},
+) {
   return Promise.try(() => {
     const { bb, harness } = createFakePluginHost({
       pluginId: "pr-thread-list",
@@ -28,9 +31,9 @@ function setup(metadata: Metadata, options: { listThreads?: () => Promise<unknow
     plugin(bb);
     return harness;
   });
-}
+};
 
-async function settle() {
+const settle = async function settle() {
   await Array.fromAsync(
     Array.from({ length: 5 }, (_, index) => index),
     async () => {
@@ -45,12 +48,12 @@ async function settle() {
       })();
     },
   );
-}
+};
 
-async function advance(ms: number) {
+const advance = async function advance(ms: number) {
   await vi.advanceTimersByTimeAsync(ms);
   await settle();
-}
+};
 
 const changes = (harness: Awaited<ReturnType<typeof setup>>) =>
   harness.realtimeSignals.filter((signal) => signal.channel === "summaries.changed");

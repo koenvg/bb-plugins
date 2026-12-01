@@ -13,6 +13,9 @@ interface SubagentsPanel {
   openTab: (options: SubagentsTabRequest) => boolean;
 }
 
-export function openSubagentsTab(panel: SubagentsPanel, request: SubagentsTabRequest): boolean {
+export const openSubagentsTab = function openSubagentsTab(
+  panel: SubagentsPanel,
+  request: SubagentsTabRequest,
+): boolean {
   return panel.openTab(request);
-}
+};

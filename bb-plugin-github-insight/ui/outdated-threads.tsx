@@ -4,6 +4,24 @@ import { Icon } from "@/components/ui/icon";
 import type { ReviewThread } from "../core/review-threads";
 import { ReviewThreadCard } from "./review-thread";
 
+const OutdatedThread = ({ thread }: { thread: ReviewThread }) => {
+  const snippet = thread.comments[0]?.diffHunk;
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex min-w-0 items-center gap-2 text-xs">
+        <span className="min-w-0 truncate font-mono" title={thread.path}>
+          {thread.path}
+        </span>
+        <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 text-muted-foreground tabular-nums">
+          {thread.originalLine === null ? "Line unknown" : `Line ${thread.originalLine}`}
+        </span>
+      </div>
+      {snippet !== undefined && <Diff patch={snippet} path={thread.path} />}
+      <ReviewThreadCard thread={thread} />
+    </div>
+  );
+};
+
 export const OutdatedThreads = ({ threads }: { threads: readonly ReviewThread[] }) => {
   const headingId = useId();
   if (threads.length === 0) {
@@ -25,23 +43,5 @@ export const OutdatedThreads = ({ threads }: { threads: readonly ReviewThread[] 
         <OutdatedThread key={thread.id} thread={thread} />
       ))}
     </section>
-  );
-};
-
-const OutdatedThread = ({ thread }: { thread: ReviewThread }) => {
-  const snippet = thread.comments[0]?.diffHunk;
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="flex min-w-0 items-center gap-2 text-xs">
-        <span className="min-w-0 truncate font-mono" title={thread.path}>
-          {thread.path}
-        </span>
-        <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 text-muted-foreground tabular-nums">
-          {thread.originalLine === null ? "Line unknown" : `Line ${thread.originalLine}`}
-        </span>
-      </div>
-      {snippet !== undefined && <Diff patch={snippet} path={thread.path} />}
-      <ReviewThreadCard thread={thread} />
-    </div>
   );
 };

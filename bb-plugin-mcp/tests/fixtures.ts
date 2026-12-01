@@ -22,7 +22,7 @@ const pair = await generateKeyPair("RS256");
 const jwk = { ...(await exportJWK(pair.publicKey)), alg: "RS256", kid: "fixture", use: "sig" };
 
 type Provider = Awaited<ReturnType<BbPluginApi["sdk"]["providers"]["list"]>>[number];
-export function provider(
+export const provider = function provider(
   id: string,
   modes: Provider["capabilities"]["permissionModes"] = ["auto", "accept-edits", "full"],
 ): Provider {
@@ -46,7 +46,7 @@ export function provider(
     maintenance: { health: false, installation: false, usage: false },
     pluginId: "secret-plugin",
   };
-}
+};
 
 // Node's built-in fetch does not preserve a supplied Host header. This test
 // bridge uses a real TCP connection and keeps the tunnel's public Host.
@@ -94,7 +94,7 @@ export const loopbackFetch: typeof fetch = async (input, init) => {
     return pendingPromise;
   })();
 };
-export async function freePort() {
+export const freePort = async function freePort() {
   const server = createServer();
   await (() => {
     const { promise: pendingPromise2, resolve, reject: fail } = Promise.withResolvers<void>();
@@ -119,8 +119,8 @@ export async function freePort() {
     return pendingPromise3;
   })();
   return address.port;
-}
-export function project(id: string, name = id) {
+};
+export const project = function project(id: string, name = id) {
   return {
     createdAt: 1,
     gitRemoteUrl: null,
@@ -130,8 +130,8 @@ export function project(id: string, name = id) {
     sources: [],
     updatedAt: 1,
   };
-}
-export async function fixture(
+};
+export const fixture = async function fixture(
   overrides: Partial<typeof limits> = {},
   operationOptions: Pick<Parameters<typeof operationControl>[0], "now" | "limits"> = {},
   seedStorage?: (host: ReturnType<typeof createFakePluginHost>) => void,
@@ -202,7 +202,7 @@ export async function fixture(
   );
   host.harness.sdk.stub("projects.list", list);
   const logs: unknown[] = [];
-  function createAccess() {
+  const createAccess = function createAccess() {
     const db = host.bb.storage.database();
     host.bb.storage.migrate(db, [
       operationMigration,
@@ -244,13 +244,13 @@ export async function fixture(
       threads: host.bb.sdk.threads,
     });
     return { access, operations };
-  }
+  };
   let { operations, access } = createAccess();
   await access.start();
   // Keep the OS-assigned port bound instead of releasing a probe before startup.
   config.port = access.status().port;
   const local = `http://127.0.0.1:${config.port}`;
-  function token(
+  const token = function token(
     claims: JWTPayload = {},
     key = pair.privateKey,
     header: Record<string, unknown> = {},
@@ -272,16 +272,16 @@ export async function fixture(
         .setExpirationTime(claims.exp ?? Math.floor(Date.now() / 1000) + 300)
         .sign(key);
     });
-  }
-  function request(path = "/mcp", init: RequestInit = {}) {
+  };
+  const request = function request(path = "/mcp", init: RequestInit = {}) {
     return Promise.try(() => {
       return loopbackFetch(local + path, {
         ...init,
         headers: { host: "mcp.example.org", ...Object.fromEntries(new Headers(init.headers)) },
       });
     });
-  }
-  async function rpc(
+  };
+  const rpc = async function rpc(
     method: string,
     params: unknown = {},
     credential?: string,
@@ -302,8 +302,8 @@ export async function fixture(
       },
       method: "POST",
     });
-  }
-  async function client() {
+  };
+  const client = async function client() {
     const instance = new Client({ name: "boundary-test", version: "1" });
     const credential = await token();
     const transport = new StreamableHTTPClientTransport(new URL(local + "/mcp"), {
@@ -322,7 +322,7 @@ export async function fixture(
     });
     await instance.connect(transport);
     return instance;
-  }
+  };
   return {
     get access() {
       return access;
@@ -361,7 +361,7 @@ export async function fixture(
       if (!crash) {
         operations.close();
       }
-      host = await host.harness.lifecycle.reload(async () => {});
+      host = await host.harness.lifecycle.reload(() => Promise.resolve());
       ({ operations, access } = createAccess());
       await access.start();
     },
@@ -369,4 +369,4 @@ export async function fixture(
     signingKey: pair.privateKey,
     token,
   };
-}
+};

@@ -18,7 +18,7 @@ export const PR_ACTION_BUSY_LABEL: Record<PrAction, string> = {
   "update-rebase": "Updating…",
 };
 
-export function createPrOperations() {
+export const createPrOperations = function createPrOperations() {
   const states = new Map<string, PrOperationState>();
   const listeners = new Map<string, Set<() => void>>();
   const snapshot = (threadId: string): PrOperationState => states.get(threadId) ?? IDLE;
@@ -30,7 +30,7 @@ export function createPrOperations() {
       listeners.delete(threadId);
     }
   };
-  function publish(threadId: string, state: PrOperationState) {
+  const publish = function publish(threadId: string, state: PrOperationState) {
     if (state.kind === "idle") {
       states.delete(threadId);
     } else {
@@ -38,8 +38,8 @@ export function createPrOperations() {
     }
     listeners.get(threadId)?.forEach((notify) => notify());
     prune(threadId);
-  }
-  function subscribe(threadId: string, notify: () => void) {
+  };
+  const subscribe = function subscribe(threadId: string, notify: () => void) {
     const entries = listeners.get(threadId) ?? new Set();
     entries.add(notify);
     listeners.set(threadId, entries);
@@ -47,8 +47,8 @@ export function createPrOperations() {
       entries.delete(notify);
       prune(threadId);
     };
-  }
-  async function run(
+  };
+  const run = async function run(
     threadId: string,
     request: Request,
     send: () => Promise<ActionResult>,
@@ -70,13 +70,13 @@ export function createPrOperations() {
         : IDLE,
     );
     return result;
-  }
-  function dismiss(threadId: string) {
+  };
+  const dismiss = function dismiss(threadId: string) {
     if (snapshot(threadId).kind === "error") {
       publish(threadId, IDLE);
     }
-  }
+  };
   return { dismiss, run, snapshot, subscribe };
-}
+};
 
 export const prOperations = createPrOperations();

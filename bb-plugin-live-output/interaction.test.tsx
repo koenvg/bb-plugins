@@ -35,7 +35,7 @@ const snapshot = (): OutputSnapshot => ({
   threadsDiscovered: 1,
   totalBytes: 800,
 });
-async function mount() {
+const mount = async function mount() {
   const captured = await loadPluginApp(app);
   page = renderSlot(
     captured.navPanels[0],
@@ -54,7 +54,10 @@ async function mount() {
     width: 960,
   } as DOMRect);
   return { chart, view: page };
-}
+};
+const escape = () =>
+  new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" });
+
 it.each(["body", "control", "chart"] as const)(
   "dismisses hover with %s focused without consuming the host Escape",
   async (focusTarget) => {
@@ -72,8 +75,6 @@ it.each(["body", "control", "chart"] as const)(
     const host = vi.fn();
     window.addEventListener("keydown", host);
     try {
-      const escape = () =>
-        new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" });
       const inactiveEscape = escape();
       fireEvent(target, inactiveEscape);
       expect(queryReadout()).toBeNull();

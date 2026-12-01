@@ -16,7 +16,7 @@ afterEach(async () => {
   await harness.teardown();
 }, 30_000);
 
-for (const warm of [false, true]) {
+const registerModelResolutionCases = (warm: boolean) => {
   it.each([
     ["fake-gateway/vendor/slash-model", 64_000],
     ["vendor/slash-model", 64_000],
@@ -77,4 +77,7 @@ for (const warm of [false, true]) {
     },
     60_000,
   );
-}
+};
+
+registerModelResolutionCases(false);
+registerModelResolutionCases(true);

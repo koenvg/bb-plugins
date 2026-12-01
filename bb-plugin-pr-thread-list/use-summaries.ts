@@ -13,7 +13,7 @@ export interface SummariesState extends Summaries {
 
 const INITIAL: SummariesState = { insightAvailable: true, loaded: false, summaries: {} };
 
-function pollAndListen(reload: () => void): () => void {
+const pollAndListen = function pollAndListen(reload: () => void): () => void {
   const timer = setInterval(reload, POLL_MS);
   const announcements = new BroadcastChannel(SUMMARY_WRITTEN_CHANNEL);
   announcements.onmessage = reload;
@@ -21,11 +21,11 @@ function pollAndListen(reload: () => void): () => void {
     clearInterval(timer);
     announcements.close();
   };
-}
+};
 
-export function useSummaries(): SummariesState {
+export const useSummaries = function useSummaries(): SummariesState {
   const rpc = useRpc<typeof rpcContract>();
   const read = useCallback(() => rpc.call("listSummaries", {}), [rpc]);
   const [result] = useLiveRpc(SUMMARIES_CHANGED_CHANNEL, read, pollAndListen);
   return result ? { loaded: true, ...result } : INITIAL;
-}
+};

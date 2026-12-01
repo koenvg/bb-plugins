@@ -14,7 +14,7 @@ const context = (threadId: string | null = "t1"): PluginCommandContext => ({
 });
 const now = new Date(2026, 9, 7, 15);
 afterEach(() => vi.useRealTimers());
-function setup() {
+const setup = function setup() {
   vi.useFakeTimers();
   vi.setSystemTime(now);
   const client = createSnoozeClient();
@@ -40,7 +40,7 @@ function setup() {
   const visible = (ctx = context()) =>
     commands.filter((command) => command.isAvailable?.(ctx)).map(({ id }) => id);
   return { client, commands, owner, snooze, update, visible, wake };
-}
+};
 const SNOOZE_IDS = ["snooze-tomorrow", "snooze-next-week"];
 
 describe("command registration and availability", () => {

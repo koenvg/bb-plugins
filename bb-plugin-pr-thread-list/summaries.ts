@@ -7,7 +7,7 @@ const LIVE_STATUSES = new Set(["running", "starting", "degraded"]);
 
 type Sdk = Pick<BbPluginApi["sdk"], "threads" | "plugins">;
 
-async function insightAvailable(sdk: Sdk): Promise<boolean> {
+const insightAvailable = async function insightAvailable(sdk: Sdk): Promise<boolean> {
   try {
     const result = await sdk.plugins.list();
     const plugin = result.plugins.find((entry) => entry.id === INSIGHT_PLUGIN_ID);
@@ -16,9 +16,9 @@ async function insightAvailable(sdk: Sdk): Promise<boolean> {
     // A list we may not read must not hide PR status that github-insight still writes.
     return true;
   }
-}
+};
 
-async function eachLimited<T>(
+const eachLimited = async function eachLimited<T>(
   items: readonly T[],
   limit: number,
   run: (item: T) => Promise<void>,
@@ -46,9 +46,9 @@ async function eachLimited<T>(
     }
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-}
+};
 
-export async function listSummaries(sdk: Sdk): Promise<Summaries> {
+export const listSummaries = async function listSummaries(sdk: Sdk): Promise<Summaries> {
   const [available, threads] = await Promise.all([
     insightAvailable(sdk),
     sdk.threads.list({ archived: false }),
@@ -75,9 +75,9 @@ export async function listSummaries(sdk: Sdk): Promise<Summaries> {
     },
   );
   return { insightAvailable: true, summaries };
-}
+};
 
-function canonical(value: unknown): unknown {
+const canonical = function canonical(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map(canonical);
   }
@@ -89,8 +89,8 @@ function canonical(value: unknown): unknown {
       .sort()
       .map((key) => [key, canonical((value as Record<string, unknown>)[key])]),
   );
-}
+};
 
-export function summariesFingerprint(summaries: Summaries): string {
+export const summariesFingerprint = function summariesFingerprint(summaries: Summaries): string {
   return JSON.stringify(canonical(summaries));
-}
+};

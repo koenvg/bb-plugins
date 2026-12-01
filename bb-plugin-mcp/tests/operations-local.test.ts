@@ -12,7 +12,7 @@ afterEach(async () => {
   await host?.harness.lifecycle.dispose();
 });
 
-function seed(
+const seed = function seed(
   count = 1,
   options: { tool?: string; thread?: string; state?: string; issuer?: string; owner?: string } = {},
 ) {
@@ -40,17 +40,17 @@ function seed(
       "old-generation",
     );
   }
-}
-function cli(argv: string[]) {
+};
+const cli = function cli(argv: string[]) {
   return Promise.try(() => {
     return host.harness.behavior.runCli(argv);
   });
-}
-async function operations(argv: string[] = []) {
+};
+const operations = async function operations(argv: string[] = []) {
   const reply = await cli(["operations", ...argv, "--json"]);
   expect(reply.exitCode).toBe(0);
   return JSON.parse(reply.stdout);
-}
+};
 
 it("preserves the displayed field order in compact and pretty operation summaries", async () => {
   seed(1, { state: "failed" });

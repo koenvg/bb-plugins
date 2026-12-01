@@ -57,7 +57,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function setup(rows = [thread()], events: ThreadEventRow[] = []) {
+const setup = function setup(rows = [thread()], events: ThreadEventRow[] = []) {
   vi.useFakeTimers();
   vi.setSystemTime(epoch);
   const source = { events, rows };
@@ -101,10 +101,10 @@ function setup(rows = [thread()], events: ThreadEventRow[] = []) {
   const controller = new AbortController();
   const done = collector.run(controller.signal);
   return { collector, controller, done, fake, source };
-}
-async function step(ms = 1000) {
+};
+const step = async function step(ms = 1000) {
   await vi.advanceTimersByTimeAsync(ms);
-}
+};
 
 describe("observed output collector", () => {
   it("keeps ten streams current beside 850 previously observed idle threads without discovery requeues", async () => {

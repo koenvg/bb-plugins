@@ -5,7 +5,7 @@ export const SEEN_AFTER_MS = 1500;
 const VISIBLE_SHARE = 0.6;
 const THRESHOLDS = Array.from({ length: 11 }, (_, step) => step / 10);
 
-function isVisibleEnough(entry: IntersectionObserverEntry): boolean {
+const isVisibleEnough = function isVisibleEnough(entry: IntersectionObserverEntry): boolean {
   if (!entry.isIntersecting) {
     return false;
   }
@@ -14,13 +14,13 @@ function isVisibleEnough(entry: IntersectionObserverEntry): boolean {
   }
   const rootHeight = entry.rootBounds?.height ?? 0;
   return rootHeight > 0 && entry.intersectionRect.height >= VISIBLE_SHARE * rootHeight;
-}
+};
 
-function isAttended(): boolean {
+const isAttended = function isAttended(): boolean {
   return document.visibilityState === "visible" && document.hasFocus();
-}
+};
 
-export function useCommentSeen(
+export const useCommentSeen = function useCommentSeen(
   element: RefObject<HTMLElement | null>,
   root: RefObject<HTMLElement | null>,
   active: boolean,
@@ -66,4 +66,4 @@ export function useCommentSeen(
       window.removeEventListener("blur", update);
     };
   }, [element, root, active, onSeen]);
-}
+};

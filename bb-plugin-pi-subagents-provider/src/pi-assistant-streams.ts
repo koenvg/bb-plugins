@@ -12,15 +12,19 @@ interface AssistantStream {
 
 export const ASSISTANT_STREAM_KEY = "assistant";
 
-export function thinkingStreamChannel(contentIndex: number): string {
+export const thinkingStreamChannel = function thinkingStreamChannel(contentIndex: number): string {
   return `thinking-${contentIndex}`;
-}
+};
+
+const streamKey = function streamKey(context: StreamContext | undefined): string {
+  return `${context?.threadId ?? ""} ${context?.parentToolCallId ?? ""}`;
+};
 
 export class PiAssistantStreams {
   private readonly streams = new Map<string, AssistantStream>();
 
   start(context?: StreamContext): ThreadDelta[] {
-    const key = this.key(context);
+    const key = streamKey(context);
     const previous = this.streams.get(key);
     this.streams.delete(key);
     const parentRef = context?.parentToolCallId;
@@ -44,7 +48,7 @@ export class PiAssistantStreams {
   }
 
   takeMessageClosed(context?: StreamContext): boolean {
-    const key = this.key(context);
+    const key = streamKey(context);
     const state = this.streams.get(key);
     if (!state?.messageClosed) {
       return false;
@@ -61,7 +65,7 @@ export class PiAssistantStreams {
   }
 
   finishThinking(context: StreamContext | undefined, index: number): void {
-    const key = this.key(context);
+    const key = streamKey(context);
     const state = this.streams.get(key);
     if (!state) {
       return;
@@ -82,16 +86,12 @@ export class PiAssistantStreams {
   }
 
   private state(context: StreamContext | undefined): AssistantStream {
-    const key = this.key(context);
+    const key = streamKey(context);
     let state = this.streams.get(key);
     if (!state) {
       state = { messageClosed: false, thinking: new Set() };
       this.streams.set(key, state);
     }
     return state;
-  }
-
-  private key(context: StreamContext | undefined): string {
-    return `${context?.threadId ?? ""} ${context?.parentToolCallId ?? ""}`;
   }
 }

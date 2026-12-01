@@ -71,7 +71,11 @@ export type ListItem =
       context: boolean;
     };
 
-function compare(a: PluginSidebarThread, b: PluginSidebarThread, options: ListOptions): number {
+const compare = function compare(
+  a: PluginSidebarThread,
+  b: PluginSidebarThread,
+  options: ListOptions,
+): number {
   if (a.isPinned && b.isPinned) {
     if (a.pinSortKey !== null || b.pinSortKey !== null) {
       if (a.pinSortKey === null) {
@@ -97,7 +101,7 @@ function compare(a: PluginSidebarThread, b: PluginSidebarThread, options: ListOp
       : a[options.sort === "created" ? "createdAt" : "updatedAt"] -
         b[options.sort === "created" ? "createdAt" : "updatedAt"];
   return (options.direction === "asc" ? value : -value) || a.id.localeCompare(b.id);
-}
+};
 
 export interface Forest {
   parentOf: (thread: PluginSidebarThread) => PluginSidebarThread | undefined;
@@ -106,7 +110,7 @@ export interface Forest {
 }
 
 /** Hidden threads are left out, and one parent link of each cycle is cut. */
-export function buildForest(threads: readonly PluginSidebarThread[]): Forest {
+export const buildForest = function buildForest(threads: readonly PluginSidebarThread[]): Forest {
   const shown = threads.filter((t) => !t.isHidden);
   const byId = new Map(shown.map((t) => [t.id, t]));
   const parents = new Map<string, PluginSidebarThread>();
@@ -161,7 +165,7 @@ export function buildForest(threads: readonly PluginSidebarThread[]): Forest {
     parentOf: (thread) => parents.get(thread.id),
     rootOf: (thread) => roots.get(thread.id) ?? thread,
   };
-}
+};
 
 interface Tree {
   root: PluginSidebarThread;
@@ -169,7 +173,10 @@ interface Tree {
   rows: Set<string>;
 }
 
-function collectTrees(forest: Forest, members: readonly PluginSidebarThread[]): Tree[] {
+const collectTrees = function collectTrees(
+  forest: Forest,
+  members: readonly PluginSidebarThread[],
+): Tree[] {
   const trees = new Map<string, Tree>();
   for (const member of members) {
     const root = forest.rootOf(member);
@@ -188,14 +195,14 @@ function collectTrees(forest: Forest, members: readonly PluginSidebarThread[]): 
     }
   }
   return [...trees.values()];
-}
+};
 
 export interface TreePlacement {
   rootId: string;
   tab: AttentionTab;
 }
 
-function tabOfTree(
+const tabOfTree = function tabOfTree(
   { members }: Tree,
   forest: Forest,
   isMember: (thread: PluginSidebarThread) => boolean,
@@ -221,10 +228,10 @@ function tabOfTree(
   )
     ? "attention"
     : "inflight";
-}
+};
 
 /** Natural placement of eligible selections, independent of tab, collapse, or a hold. */
-export function naturalTreePlacements(
+export const naturalTreePlacements = function naturalTreePlacements(
   threads: readonly PluginSidebarThread[],
   pullRequests: ReadonlyMap<string, PrSummary | null>,
   snoozed: ReadonlyMap<string, number>,
@@ -242,9 +249,11 @@ export function naturalTreePlacements(
     }
   }
   return placements;
-}
+};
+const rank = (scope: GroupScope) => GROUP_RANKS[scope.kind];
+
 /** One stable, flattened tree for rendering and windowing. Never mutates host rows. */
-export function visibleItems(
+export const visibleItems = function visibleItems(
   threads: readonly PluginSidebarThread[],
   projects: readonly PluginSidebarProject[],
   sections: readonly PluginSidebarSection[],
@@ -347,7 +356,6 @@ export function visibleItems(
   for (const tree of collectTrees(forest, threads.filter(isSnoozedMember))) {
     add({ kind: "snoozed" }, tree);
   }
-  const rank = (scope: GroupScope) => GROUP_RANKS[scope.kind];
   const groupOrder = [...groups.values()].sort(({ scope: a }, { scope: b }) => {
     if (rank(a) !== rank(b)) {
       return rank(a) - rank(b);
@@ -388,4 +396,4 @@ export function visibleItems(
     }
   }
   return result;
-}
+};

@@ -23,7 +23,7 @@ interface Capture {
   scope: SelectionScope;
   lines?: { start: number; end: number };
 }
-function selectedLines(root: Element, range: Range, text: string) {
+const selectedLines = function selectedLines(root: Element, range: Range, text: string) {
   const prefix = range.cloneRange();
   prefix.selectNodeContents(root);
   prefix.setEnd(range.startContainer, range.startOffset);
@@ -43,8 +43,8 @@ function selectedLines(root: Element, range: Range, text: string) {
     }
   }
   return { end, start };
-}
-function quote(capture: Capture) {
+};
+const quote = function quote(capture: Capture) {
   const { snapshot, text } = capture;
   const { source, path } = snapshot.target;
   const pathReference = source.kind === "host" ? snapshot.documentPath : path;
@@ -65,7 +65,7 @@ function quote(capture: Capture) {
       .map((line) => `> ${line}`)
       .join("\n") + "\n"
   );
-}
+};
 
 /** Owns only this reader's selection. Draft writes stay with the slot owner. */
 export const SelectionAction = ({

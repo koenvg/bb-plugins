@@ -10,7 +10,7 @@ interface ActionCall {
 }
 
 /** Native registry and navigation fixtures. No host confirmation or mutation is emulated. */
-export function renderSidebarSlot<Props extends object>(
+export const renderSidebarSlot = function renderSidebarSlot<Props extends object>(
   registration: { component: ComponentType<Props> },
   props: Props,
   options: RenderSlotOptions = {},
@@ -89,4 +89,4 @@ export function renderSidebarSlot<Props extends object>(
       },
     },
   };
-}
+};

@@ -15,12 +15,12 @@ afterEach(() => {
   rmSync(homeDir, { force: true, recursive: true });
 });
 
-function writeSettings(agentDir: string, settings: unknown): void {
+const writeSettings = function writeSettings(agentDir: string, settings: unknown): void {
   mkdirSync(agentDir, { recursive: true });
   writeFileSync(join(agentDir, "settings.json"), JSON.stringify(settings));
-}
+};
 
-async function resolvedSkillPaths(
+const resolvedSkillPaths = async function resolvedSkillPaths(
   env: Readonly<Record<string, string | undefined>>,
 ): Promise<string[]> {
   const answer = await resolvePiNativeRoots({ env, homeDir });
@@ -35,7 +35,7 @@ async function resolvedSkillPaths(
     });
   }
   return parsed.skills.map((root) => root.path);
-}
+};
 
 it("answers empty without a settings file or with an unreadable one", async () => {
   await expect(resolvedSkillPaths({})).resolves.toEqual([]);

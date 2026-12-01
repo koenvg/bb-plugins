@@ -23,10 +23,10 @@ afterEach(async () => {
   );
 });
 
-function configureNodeProbe(script: string): void {
+const configureNodeProbe = function configureNodeProbe(script: string): void {
   vi.stubEnv(PI_BRIDGE_COMMAND_ENV, process.execPath);
   vi.stubEnv(PI_BRIDGE_ARGS_ENV, JSON.stringify(["-e", script, "--"]));
-}
+};
 
 describe("Pi version probe", () => {
   it("preserves configured launch arguments and parses stdout", async () => {

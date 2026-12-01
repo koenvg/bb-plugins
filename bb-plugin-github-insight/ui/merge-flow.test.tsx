@@ -45,11 +45,12 @@ const ok = (insight: PrInsight = ready, error: string | null = null): InsightRes
   kind: "ok",
   refreshedAt: 1,
 });
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
-}
-function fixture(initial: InsightResult = ok()) {
+};
+const mounted: ReturnType<typeof renderSlot>[] = [];
+const fixture = function fixture(initial: InsightResult = ok()) {
   let current = initial;
   const getInsight = vi.fn((): Promise<InsightResult> => Promise.try(() => current));
   const refresh = vi.fn((): Promise<InsightResult> => Promise.try(() => current));
@@ -83,11 +84,10 @@ function fixture(initial: InsightResult = ok()) {
     },
     write,
   };
-}
-const mounted: ReturnType<typeof renderSlot>[] = [];
+};
 const command = requireFixtureValue(GITHUB_COMMANDS.find((c) => c.id === "merge-pr"));
 const openPanel = vi.fn(() => true);
-async function merge(threadId = "flow") {
+const merge = async function merge(threadId = "flow") {
   await act(async () => {
     await command.run({
       experimental_panel: experimental_makePanelController({ openTab: openPanel }),
@@ -95,11 +95,11 @@ async function merge(threadId = "flow") {
       threadId,
     });
   });
-}
-async function confirm() {
+};
+const confirm = async function confirm() {
   const dialog = await screen.findByRole("alertdialog");
   fireEvent.click(within(dialog).getByRole("button", { name: "Squash and merge" }));
-}
+};
 afterEach(() => {
   for (const slot of mounted) {
     expect(slot.inspection.navigateCalls).toEqual([]);

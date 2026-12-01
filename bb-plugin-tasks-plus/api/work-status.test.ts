@@ -6,7 +6,7 @@ import { createWorkStatusReader, WORK_STATUS_REFRESH_THREAD_LIMIT } from "./work
 
 const refreshId = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
 
-function setup(
+const setup = function setup(
   get = vi.fn((input: { threadId: string }) =>
     Promise.try(
       ({ threadId }: { threadId: string }) => makeThreadResponse({ id: threadId, status: "idle" }),
@@ -39,7 +39,7 @@ function setup(
       title: threadId,
     });
   return { attach, bb, get, harness, project, store, task };
-}
+};
 
 describe("read-only task work status", () => {
   it.each(["future-status", "constructor"])(

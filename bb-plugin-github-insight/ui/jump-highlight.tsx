@@ -10,7 +10,10 @@ export interface JumpMark {
 
 export const JumpMarkContext = createContext<JumpMark | null>(null);
 
-export function useJumpHighlight(kind: CommentStop["kind"], id: string): boolean {
+export const useJumpHighlight = function useJumpHighlight(
+  kind: CommentStop["kind"],
+  id: string,
+): boolean {
   const mark = useContext(JumpMarkContext);
   const token = mark !== null && mark.stop.kind === kind && mark.stop.id === id ? mark.token : null;
   const [fadedToken, setFadedToken] = useState<number | null>(null);
@@ -22,4 +25,4 @@ export function useJumpHighlight(kind: CommentStop["kind"], id: string): boolean
     return () => clearTimeout(timer);
   }, [token]);
   return token !== null && token !== fadedToken;
-}
+};

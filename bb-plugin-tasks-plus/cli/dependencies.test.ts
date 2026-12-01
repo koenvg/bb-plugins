@@ -22,7 +22,7 @@ afterEach(async () => {
   }
 });
 
-async function setup() {
+const setup = async function setup() {
   const { bb, harness } = createFakePluginHost({
     pluginId: "tasks",
     sdk: {
@@ -54,7 +54,7 @@ async function setup() {
     return result;
   };
   return { cli, ok, store, task };
-}
+};
 
 describe("bb tasks dependencies", () => {
   it("adds blockers by key and by id with update --blocked-by", async () => {

@@ -17,14 +17,15 @@ const Badge = () => {
 };
 afterEach(cleanup);
 
+const renderBadge = function renderBadge(getReviewQueue: QueueHandler) {
+  return renderSlot<object, typeof rpcContract>(
+    { component: Badge },
+    {},
+    { rpc: panelRpc(getReviewQueue) },
+  );
+};
+
 describe("Pull Requests sidebar badge", () => {
-  function renderBadge(getReviewQueue: QueueHandler) {
-    return renderSlot<object, typeof rpcContract>(
-      { component: Badge },
-      {},
-      { rpc: panelRpc(getReviewQueue) },
-    );
-  }
   const returnedThread = { ...reviewThread, returned: "finished", status: "idle" } as const;
 
   it("shows nothing while loading and when nothing waits", async () => {

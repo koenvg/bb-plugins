@@ -52,7 +52,7 @@ afterEach(async () => {
   }
 });
 
-async function startPi(projectTrust = false, runtime = process.execPath) {
+const startPi = async function startPi(projectTrust = false, runtime = process.execPath) {
   const root = mkdtempSync(join(tmpdir(), "bb-pi-context-"));
   roots.push(root);
   const agentDir = join(root, "agent");
@@ -136,7 +136,7 @@ async function startPi(projectTrust = false, runtime = process.execPath) {
     });
   }
   let nextId = 0;
-  async function waitFor(predicate: (message: Record<string, unknown>) => boolean) {
+  const waitFor = async function waitFor(predicate: (message: Record<string, unknown>) => boolean) {
     const checkMessages = async (attempts: number): Promise<Record<string, unknown>> => {
       if (attempts === 0) {
         throw new Error(`Pi response timeout: ${stderr}; ${JSON.stringify(messages)}`);
@@ -154,8 +154,8 @@ async function startPi(projectTrust = false, runtime = process.execPath) {
       return checkMessages(attempts - 1);
     };
     return checkMessages(500);
-  }
-  async function rpc(type: string, fields: Record<string, unknown> = {}) {
+  };
+  const rpc = async function rpc(type: string, fields: Record<string, unknown> = {}) {
     const id = `rpc-${(nextId += 1)}`;
     (child.stdin ?? missingValue("Expected child.stdin")).write(
       JSON.stringify({ id, type, ...fields }) + "\n",
@@ -163,14 +163,14 @@ async function startPi(projectTrust = false, runtime = process.execPath) {
     const reply = await waitFor((message) => message.type === "response" && message.id === id);
     expect(reply.success, JSON.stringify(reply)).toBe(true);
     return reply.data as Record<string, unknown>;
-  }
-  async function channel(method: string) {
+  };
+  const channel = async function channel(method: string) {
     const id = `channel-${(nextId += 1)}`;
     bridgeChannel.write(JSON.stringify({ id, kind: "request", method }) + "\n");
     const reply = await waitFor((message) => message.kind === "reply" && message.id === id);
     expect(reply.error, JSON.stringify(reply)).toBeUndefined();
     return reply.result;
-  }
+  };
   await rpc("get_state");
   await waitFor((message) => message.kind === "ready");
   const sessionPath = join(root, "switched.jsonl");
@@ -198,7 +198,7 @@ async function startPi(projectTrust = false, runtime = process.execPath) {
       .join("\n") + "\n",
   );
   return { channel, env, extension, root, rpc, sessionPath };
-}
+};
 
 it("reads the active context after project-trust resource replacement", async () => {
   const pi = await startPi(true);
@@ -241,18 +241,20 @@ it("keeps the Bun channel usable after session replacement and reload", async ()
 it("ignores late tool results from a replaced session", async () => {
   const replies: Record<string, unknown>[] = [];
   const readers: EventEmitter[] = [];
+  const ignoreUnref = () => undefined;
+  const writeLine = (line: string) => {
+    if (line.startsWith("{")) {
+      replies.push(JSON.parse(line));
+    }
+  };
   class BridgeSocket extends EventEmitter {
     constructor() {
       super();
       readers.push(this);
     }
-    unref() {}
+    unref = ignoreUnref;
     writable = true;
-    write(line: string) {
-      if (line.startsWith("{")) {
-        replies.push(JSON.parse(line));
-      }
-    }
+    write = writeLine;
   }
   expect(BB_PI_EXTENSION_SOURCE.startsWith(CODEX_SPEED_SOURCE)).toBe(true);
   const source = BB_PI_EXTENSION_SOURCE.slice(CODEX_SPEED_SOURCE.length)
@@ -285,7 +287,7 @@ it("ignores late tool results from a replaced session", async () => {
     on: (event: string, handler: (event: unknown, ctx: unknown) => unknown) => void;
     registerTool: (tool: { execute: () => Promise<{ content: unknown }> }) => void;
   }) => Promise<void>;
-  async function start() {
+  const start = async function start() {
     const handlers = new Map<string, ((event: unknown, ctx: unknown) => unknown)[]>();
     let tool!: { execute: () => Promise<{ content: unknown }> };
     await factory({
@@ -305,7 +307,7 @@ it("ignores late tool results from a replaced session", async () => {
     };
     await emit("session_start");
     return { shutdown: () => emit("session_shutdown"), tool };
-  }
+  };
   const old = await start();
   const oldResult = old.tool.execute();
   const shutdownError = expect(oldResult).rejects.toThrow("Pi session shut down");

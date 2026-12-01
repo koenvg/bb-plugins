@@ -10,38 +10,11 @@ export const OVERVIEW_WIDTH = { default: 440, max: 960, min: 360 } as const;
 
 const DEFAULT_LAYOUT: OverviewLayout = { maximized: false, width: OVERVIEW_WIDTH.default };
 
-export function useOverviewLayout() {
-  const [layout, setLayout] = useState(readLayout);
+const clampWidth = function clampWidth(width: number): number {
+  return Math.round(Math.min(OVERVIEW_WIDTH.max, Math.max(OVERVIEW_WIDTH.min, width)));
+};
 
-  function save(next: OverviewLayout) {
-    setLayout(next);
-    try {
-      localStorage.setItem(OVERVIEW_LAYOUT_KEY, JSON.stringify(next));
-    } catch {
-      // Use the new layout for this session even if storage is unavailable.
-    }
-  }
-
-  function previewWidth(width: number) {
-    setLayout((current) => ({ ...current, width: clampWidth(width) }));
-  }
-
-  function commitWidth(width: number) {
-    save({ ...layout, width: clampWidth(width) });
-  }
-
-  function resetWidth() {
-    save({ ...layout, width: OVERVIEW_WIDTH.default });
-  }
-
-  function toggleMaximized() {
-    save({ ...layout, maximized: !layout.maximized });
-  }
-
-  return { commitWidth, layout, previewWidth, resetWidth, toggleMaximized };
-}
-
-function readLayout(): OverviewLayout {
+const readLayout = function readLayout(): OverviewLayout {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(OVERVIEW_LAYOUT_KEY) ?? "null");
     if (typeof stored !== "object" || stored === null) {
@@ -58,8 +31,35 @@ function readLayout(): OverviewLayout {
   } catch {
     return DEFAULT_LAYOUT;
   }
-}
+};
 
-function clampWidth(width: number): number {
-  return Math.round(Math.min(OVERVIEW_WIDTH.max, Math.max(OVERVIEW_WIDTH.min, width)));
-}
+export const useOverviewLayout = function useOverviewLayout() {
+  const [layout, setLayout] = useState(readLayout);
+
+  const save = function save(next: OverviewLayout) {
+    setLayout(next);
+    try {
+      localStorage.setItem(OVERVIEW_LAYOUT_KEY, JSON.stringify(next));
+    } catch {
+      // Use the new layout for this session even if storage is unavailable.
+    }
+  };
+
+  const previewWidth = function previewWidth(width: number) {
+    setLayout((current) => ({ ...current, width: clampWidth(width) }));
+  };
+
+  const commitWidth = function commitWidth(width: number) {
+    save({ ...layout, width: clampWidth(width) });
+  };
+
+  const resetWidth = function resetWidth() {
+    save({ ...layout, width: OVERVIEW_WIDTH.default });
+  };
+
+  const toggleMaximized = function toggleMaximized() {
+    save({ ...layout, maximized: !layout.maximized });
+  };
+
+  return { commitWidth, layout, previewWidth, resetWidth, toggleMaximized };
+};

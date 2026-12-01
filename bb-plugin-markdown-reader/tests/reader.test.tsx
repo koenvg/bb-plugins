@@ -15,7 +15,7 @@ const source = {
 };
 const target = { path: "note.md", source };
 const props = { ...target, Original: () => <p>Bound original for note.md</p> };
-function ready(text: string, path = target.path): ReadResult {
+const ready = function ready(text: string, path = target.path): ReadResult {
   return {
     kind: "ready",
     snapshot: {
@@ -29,8 +29,10 @@ function ready(text: string, path = target.path): ReadResult {
       text,
     },
   };
-}
-async function mount(read: () => ReadResult | Promise<ReadResult> = () => ready("# Document")) {
+};
+const mount = async function mount(
+  read: () => ReadResult | Promise<ReadResult> = () => ready("# Document"),
+) {
   const app = await loadPluginApp(plugin);
   const slot = renderSlot(
     app.fileOpeners[0] ?? missingValue("Expected app.fileOpeners[0]"),
@@ -38,7 +40,7 @@ async function mount(read: () => ReadResult | Promise<ReadResult> = () => ready(
     { rpc: { read_document: read } },
   );
   return { app, slot };
-}
+};
 afterEach(cleanup);
 
 describe("rendered reader", () => {

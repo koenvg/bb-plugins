@@ -4,6 +4,23 @@ import { FULL_PERMISSION_OPTIONS, startFakePiBridge } from "./test-support.js";
 
 afterEach(() => vi.unstubAllEnvs());
 
+const nativeComplete = (delta: Record<string, unknown>) => {
+  const item = delta.item as { type?: string; status?: string } | undefined;
+  return (
+    delta.kind === "item.close" && item?.type === "backgroundTask" && item.status === "completed"
+  );
+};
+
+const finalCapture = (delta: Record<string, unknown>) =>
+  delta.kind === "extension.state" &&
+  delta.extensionKind === VIEW_EXTENSION_KIND &&
+  parseViewState(delta.payload)?.rows.some(
+    (row) =>
+      row.runId === "owned-run-1" &&
+      row.state === "complete" &&
+      row.capture?.finalOutput === "Owned final answer",
+  ) === true;
+
 it("keeps a live thread's final viewer result after other threads fill the presentation cache", async () => {
   vi.stubEnv("FAKE_PI_SUBAGENT_PROTOCOL", "1");
   vi.stubEnv("FAKE_PI_VERSION", "1.0.0");
@@ -35,24 +52,7 @@ it("keeps a live thread's final viewer result after other threads fill the prese
       threadId,
     });
     await harness.waitForTurnBoundary(threadId, since);
-    const nativeComplete = (delta: Record<string, unknown>) => {
-      const item = delta.item as { type?: string; status?: string } | undefined;
-      return (
-        delta.kind === "item.close" &&
-        item?.type === "backgroundTask" &&
-        item.status === "completed"
-      );
-    };
     await harness.waitForDelta(threadId, nativeComplete, since);
-    const finalCapture = (delta: Record<string, unknown>) =>
-      delta.kind === "extension.state" &&
-      delta.extensionKind === VIEW_EXTENSION_KIND &&
-      parseViewState(delta.payload)?.rows.some(
-        (row) =>
-          row.runId === "owned-run-1" &&
-          row.state === "complete" &&
-          row.capture?.finalOutput === "Owned final answer",
-      ) === true;
     await harness.waitForDelta(threadId, finalCapture, since);
     const deltas = harness.deltasOf(threadId).slice(since);
     expect(deltas.some(nativeComplete)).toBe(true);

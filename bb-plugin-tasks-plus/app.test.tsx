@@ -5,6 +5,8 @@ import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react
 import { afterEach, describe, expect, it } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 
+const noop = () => undefined;
+
 const app = await loadPluginApp(() => import("./app"));
 
 afterEach(cleanup);
@@ -206,6 +208,7 @@ it("blocks webhook actions until repaired and confirms only the selected deletio
 });
 
 it("renames only the selected duplicate, preserving the draft on error and restoring focus", async () => {
+  let save: (result: unknown) => void = noop;
   const section =
     app.settingsSections.find(({ id }) => id === "webhooks") ??
     missingValue("Expected a non-null value");
@@ -216,7 +219,6 @@ it("renames only the selected duplicate, preserving the draft on error and resto
     scope: { kind: "global" },
   }));
   const [first, second] = endpoints;
-  let save: (result: unknown) => void = () => {};
   const slot = renderSlot(
     section,
     {},

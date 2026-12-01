@@ -15,7 +15,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { readCommittedBaseline, inspectStableSource, prerequisites } from "./source.ts";
 
 const owned: string[] = [];
-function repo() {
+const repo = function repo() {
   const root = mkdtempSync(join(realpathSync(tmpdir()), "bbp76-fixture-"));
   owned.push(root);
   const git = (...args: string[]) =>
@@ -51,10 +51,10 @@ function repo() {
   git("add", ".");
   git("commit", "-qm", "fixture");
   return { git, pkg, root };
-}
-function bytes(root: string): Record<string, string> {
+};
+const bytes = function bytes(root: string): Record<string, string> {
   const out: Record<string, string> = {};
-  function walk(p: string) {
+  const walk = function walk(p: string) {
     for (const e of readdirSync(p, { withFileTypes: true })) {
       const path = join(p, e.name);
       if (e.isDirectory()) {
@@ -63,11 +63,11 @@ function bytes(root: string): Record<string, string> {
         out[path.slice(root.length)] = readFileSync(path).toString("hex");
       }
     }
-  }
+  };
   walk(root);
   return out;
-}
-async function plannedWrapper(root: string) {
+};
+const plannedWrapper = async function plannedWrapper(root: string) {
   const { planWeeklyCheck } = await import("./setup.ts");
   const plan = await planWeeklyCheck(
     { projectId: "proj_fixture", serverHostId: "host_fixture" },
@@ -94,7 +94,7 @@ async function plannedWrapper(root: string) {
     throw new Error("Expected owned fixture wrapper plan");
   }
   return plan.script;
-}
+};
 afterEach(() => {
   vi.unstubAllEnvs();
   for (const path of owned.splice(0)) {

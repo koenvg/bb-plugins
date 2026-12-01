@@ -22,7 +22,7 @@ afterEach(async () => {
   }
 });
 
-function setup() {
+const setup = function setup() {
   const { bb, harness } = createFakePluginHost({ pluginId: "tasks" });
   disposers.push(() => harness.dispose());
   const store = createStore(bb);
@@ -43,7 +43,7 @@ function setup() {
     tasksRpcContract.getTaskByKey.output.parse(await call("getTaskByKey", { taskKey: task.key }))
       .task ?? missingValue("Expected a non-null value");
   return { call, db, lookup, project, store, task, transition };
-}
+};
 
 const completed = {
   completedAt: "2026-10-21T17:00:00.000Z",

@@ -31,7 +31,7 @@ const personal = { ...project("proj_personal", "Personal"), kind: "personal" as 
 const ordinary = project("proj_a", "Ordinary");
 const call = { arguments: {}, name: "bb_list_projects" };
 
-async function setup(
+const setup = async function setup(
   authMode: "bearer-jwt" | "cloudflare-access",
   projects: string,
   control = false,
@@ -118,7 +118,7 @@ async function setup(
     }),
   );
   return { client, list, port: listenerPort };
-}
+};
 
 it("keeps the adapter fixture isolated from an occupied configured port", async () => {
   const occupied = createServer();

@@ -62,9 +62,10 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
+const probe = () => harness.request((id += 1), "model/list", { cwd: harness.workspaceDir });
+
 describe("shared speed module through the BB bridge", () => {
   it("publishes Fast-only capability narrowing, including catalog refresh failures", async () => {
-    const probe = () => harness.request((id += 1), "model/list", { cwd: harness.workspaceDir });
     const initial = await probe();
     expect(initial.error).toBeUndefined();
     const models = (

@@ -22,7 +22,7 @@ afterEach(async () => {
   }
 });
 
-async function setup() {
+const setup = async function setup() {
   const { bb, harness } = createFakePluginHost({ pluginId: "task-stats" });
   disposers.push(() => harness.dispose());
   await plugin(bb);
@@ -30,7 +30,7 @@ async function setup() {
   const db = bb.storage.database();
   const alpha = store.tasks.createProject({ color: "blue", name: "Alpha", prefix: "A" });
   const beta = store.tasks.createProject({ color: "green", name: "Beta", prefix: "B" });
-  function task(
+  const task = function task(
     projectId: string,
     title: string,
     statuses: TaskStatus[],
@@ -49,9 +49,9 @@ async function setup() {
       );
     }
     return created;
-  }
+  };
   return { alpha, beta, db, harness, store, task };
-}
+};
 
 describe("public getTaskStats RPC", () => {
   it("reads more than 500 tasks across projects and counts subtasks independently", async () => {

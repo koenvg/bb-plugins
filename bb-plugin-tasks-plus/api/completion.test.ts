@@ -7,10 +7,10 @@ import { createStore } from ".";
 import plugin from "../server";
 import { mockPrStatusRpc } from "../test-fixtures.js";
 
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
-}
+};
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -28,7 +28,7 @@ afterEach(async () => {
   }
 });
 
-function pullRequest(state: "open" | "draft" | "merged" | "closed") {
+const pullRequest = function pullRequest(state: "open" | "draft" | "merged" | "closed") {
   return {
     outcome: "available",
     pullRequest: {
@@ -47,9 +47,9 @@ function pullRequest(state: "open" | "draft" | "merged" | "closed") {
       url: "https://github.com/acme/bb/pull/321",
     },
   } satisfies Lookup;
-}
+};
 
-async function setup(lookup: Lookup = pullRequest("open")) {
+const setup = async function setup(lookup: Lookup = pullRequest("open")) {
   const { bb, harness } = createFakePluginHost({
     pluginId: "tasks",
     sdk: {
@@ -83,12 +83,40 @@ async function setup(lookup: Lookup = pullRequest("open")) {
     });
   attach("thr_work");
   return { attach, harness, project, store, task };
-}
+};
 
 const openError = {
   code: "task_pr_open",
   message:
     "CMP-1 has an open or draft pull request: https://github.com/acme/bb/pull/321. Use in_review until it is merged or closed.",
+};
+
+const recordPr = function recordPr(
+  harness: Awaited<ReturnType<typeof setup>>["harness"],
+  { state, error = null, version = 1 }: { state: string; error?: string | null; version?: number },
+) {
+  harness.sdk.stub("threads.getPluginMetadata", () =>
+    Promise.try(() => ({
+      prSummary: {
+        blockers: [],
+        checks: {
+          cancelled: 0,
+          failed: 0,
+          failedNames: [],
+          passed: 1,
+          running: 0,
+          skipped: 0,
+          waiting: 0,
+        },
+        error,
+        mergeQueue: null,
+        pr: { number: 321, state, url: "https://github.com/acme/bb/pull/321" },
+        reviewers: { approved: 1, changesRequested: 0, pending: 0, pendingNames: [] },
+        updatedAt: "2026-10-28T17:12:26.653Z",
+        version,
+      },
+    })),
+  );
 };
 
 describe("task completion PR gate", () => {
@@ -156,6 +184,10 @@ describe("task completion PR gate", () => {
   }
 
   describe("when the host cannot look up the PR", () => {
+    const environmentGone = {
+      message: "Environment is not ready",
+      outcome: "unavailable",
+    } as const;
     it("completes an archived thread whose recorded PR is merged", async () => {
       const { harness, store, task } = await setup(environmentGone);
       recordPr(harness, { state: "merged" });
@@ -258,43 +290,6 @@ describe("task completion PR gate", () => {
       ).toMatchObject({ ok: true, task: { status: "done" } });
       expect(store.tasks.getTask(task.id)?.status).toBe("done");
     });
-
-    const environmentGone = {
-      message: "Environment is not ready",
-      outcome: "unavailable",
-    } as const;
-
-    function recordPr(
-      harness: Awaited<ReturnType<typeof setup>>["harness"],
-      {
-        state,
-        error = null,
-        version = 1,
-      }: { state: string; error?: string | null; version?: number },
-    ) {
-      harness.sdk.stub("threads.getPluginMetadata", () =>
-        Promise.try(() => ({
-          prSummary: {
-            blockers: [],
-            checks: {
-              cancelled: 0,
-              failed: 0,
-              failedNames: [],
-              passed: 1,
-              running: 0,
-              skipped: 0,
-              waiting: 0,
-            },
-            error,
-            mergeQueue: null,
-            pr: { number: 321, state, url: "https://github.com/acme/bb/pull/321" },
-            reviewers: { approved: 1, changesRequested: 0, pending: 0, pendingNames: [] },
-            updatedAt: "2026-10-28T17:12:26.653Z",
-            version,
-          },
-        })),
-      );
-    }
   });
 
   it("rejects CLI done in text and JSON, without saving labels, blockers, or fields", async () => {

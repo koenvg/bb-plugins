@@ -48,8 +48,42 @@ const marker = "bb-pi-upstream-monitor:v1";
 const idPattern = /^[a-z]+_[A-Za-z0-9_-]{1,100}$/;
 const quote = (text: string) => `'${text.replaceAll("'", `'"'"'`)}'`;
 
+/** BB copies this body. Its absolute source and ownership cannot depend on a worker cwd. */
+const weeklyWrapper = function weeklyWrapper(projectId: string, root: string): string {
+  if (
+    !idPattern.test(projectId) ||
+    !projectId.startsWith("proj_") ||
+    !isAbsolute(root) ||
+    // oxlint-disable-next-line eslint/no-control-regex -- Do not put control bytes into the shell wrapper's source path.
+    /[\x00-\x1f\x7f]/.test(root)
+  ) {
+    throw new Error("Invalid wrapper source");
+  }
+  const pkg = join(root, packageName);
+  return `#!/bin/bash
+# ${marker} ${projectId}
+set -euo pipefail
+for variable in \${!GIT_@}; do unset "$variable"; done
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+export GIT_OPTIONAL_LOCKS=0
+fail() { printf '%s\\n' 'Upstream check inconclusive: stable source or checker prerequisites unavailable' >&2; exit 1; }
+[ "\${BB_PROJECT_ID:-}" = ${quote(projectId)} ] || fail
+SOURCE=${quote(root)}
+PACKAGE=${quote(pkg)}
+[ -d "$SOURCE/.git" ] && [ ! -L "$SOURCE/.git" ] || fail
+cd "$SOURCE" || fail
+[ "$(pwd -P)" = "$SOURCE" ] || fail
+[ "$(git --no-optional-locks -c core.fsmonitor=false rev-parse --show-toplevel)" = "$SOURCE" ] || fail
+[ "$(cd "$PACKAGE/src/upstream" && pwd -P)" = "$PACKAGE/src/upstream" ] || fail
+${prerequisites.map((file) => `[ -f ${quote(`${pkg}/${file}`)} ] && [ ! -L ${quote(`${pkg}/${file}`)} ] || fail\ngit --no-optional-locks -c core.fsmonitor=false show ${quote(`HEAD:${packageName}/${file}`)} | cmp - ${quote(`${pkg}/${file}`)} >/dev/null || fail`).join("\n")}
+DIRTY=$(git --no-optional-locks -c core.fsmonitor=false status --porcelain=v1 --untracked-files=all -- ${prerequisites.map((file) => quote(`${packageName}/${file}`)).join(" ")}) || fail
+[ -z "$DIRTY" ] || fail
+exec bun "$PACKAGE/src/upstream/cli.ts" --source "$PACKAGE" --project ${quote(projectId)}
+`;
+};
+
 /** Return a plan only. This module cannot create, change, enable, pause, or run a schedule. */
-export async function planWeeklyCheck(
+export const planWeeklyCheck = async function planWeeklyCheck(
   input: { projectId: string; serverHostId: string },
   ports: SetupPorts,
 ): Promise<SetupPlan> {
@@ -147,38 +181,4 @@ export async function planWeeklyCheck(
   } catch {
     return { action: "blocked", reason: "Source or ownership lookup failed" };
   }
-}
-
-/** BB copies this body. Its absolute source and ownership cannot depend on a worker cwd. */
-function weeklyWrapper(projectId: string, root: string): string {
-  if (
-    !idPattern.test(projectId) ||
-    !projectId.startsWith("proj_") ||
-    !isAbsolute(root) ||
-    // oxlint-disable-next-line eslint/no-control-regex -- Do not put control bytes into the shell wrapper's source path.
-    /[\x00-\x1f\x7f]/.test(root)
-  ) {
-    throw new Error("Invalid wrapper source");
-  }
-  const pkg = join(root, packageName);
-  return `#!/bin/bash
-# ${marker} ${projectId}
-set -euo pipefail
-for variable in \${!GIT_@}; do unset "$variable"; done
-export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
-export GIT_OPTIONAL_LOCKS=0
-fail() { printf '%s\\n' 'Upstream check inconclusive: stable source or checker prerequisites unavailable' >&2; exit 1; }
-[ "\${BB_PROJECT_ID:-}" = ${quote(projectId)} ] || fail
-SOURCE=${quote(root)}
-PACKAGE=${quote(pkg)}
-[ -d "$SOURCE/.git" ] && [ ! -L "$SOURCE/.git" ] || fail
-cd "$SOURCE" || fail
-[ "$(pwd -P)" = "$SOURCE" ] || fail
-[ "$(git --no-optional-locks -c core.fsmonitor=false rev-parse --show-toplevel)" = "$SOURCE" ] || fail
-[ "$(cd "$PACKAGE/src/upstream" && pwd -P)" = "$PACKAGE/src/upstream" ] || fail
-${prerequisites.map((file) => `[ -f ${quote(`${pkg}/${file}`)} ] && [ ! -L ${quote(`${pkg}/${file}`)} ] || fail\ngit --no-optional-locks -c core.fsmonitor=false show ${quote(`HEAD:${packageName}/${file}`)} | cmp - ${quote(`${pkg}/${file}`)} >/dev/null || fail`).join("\n")}
-DIRTY=$(git --no-optional-locks -c core.fsmonitor=false status --porcelain=v1 --untracked-files=all -- ${prerequisites.map((file) => quote(`${packageName}/${file}`)).join(" ")}) || fail
-[ -z "$DIRTY" ] || fail
-exec bun "$PACKAGE/src/upstream/cli.ts" --source "$PACKAGE" --project ${quote(projectId)}
-`;
-}
+};

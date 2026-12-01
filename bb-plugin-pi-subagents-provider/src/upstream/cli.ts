@@ -5,7 +5,9 @@ import type { Transport } from "./checker.ts";
 import { readCommittedBaseline } from "./source.ts";
 import { githubTransport } from "./transport.ts";
 
-export async function checkerCommand(
+const fail = (reason: string) => runOutput({ reason, status: "inconclusive" });
+
+export const checkerCommand = async function checkerCommand(
   args: string[],
   options: {
     readBaseline?: (packageDir: string) => Promise<unknown>;
@@ -15,7 +17,6 @@ export async function checkerCommand(
     nodeVersion?: string;
   } = {},
 ) {
-  const fail = (reason: string) => runOutput({ reason, status: "inconclusive" });
   if (
     args.length !== 4 ||
     args[0] !== "--source" ||
@@ -44,7 +45,7 @@ export async function checkerCommand(
   } catch {
     return fail("Committed baseline or checker prerequisites are unavailable");
   }
-}
+};
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const output = await checkerCommand(process.argv.slice(2), {

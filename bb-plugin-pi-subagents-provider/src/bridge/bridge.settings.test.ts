@@ -28,11 +28,11 @@ afterEach(async () => {
   await harness.teardown();
 }, 30_000);
 
-function commandsSent(): string[] {
+const commandsSent = function commandsSent(): string[] {
   return existsSync(commandLogPath)
     ? readFileSync(commandLogPath, "utf8").split("\n").filter(Boolean)
     : [];
-}
+};
 
 it(
   "pins model and thinking at spawn and never sends set_model or set_thinking_level",

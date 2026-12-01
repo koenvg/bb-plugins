@@ -6,7 +6,7 @@ import type { PromptInput } from "@get-bb/plugin-sdk/provider-bridge";
 import { expect, it } from "vitest";
 import { extractPiPromptInput } from "./turn-input.js";
 
-function selectedSkillMention(
+const selectedSkillMention = function selectedSkillMention(
   name: string,
   start: number,
   source: "command" | "skill" = "skill",
@@ -25,11 +25,11 @@ function selectedSkillMention(
     },
     start,
   };
-}
+};
 
-function extractText(input: PromptInput[]): string | undefined {
+const extractText = function extractText(input: PromptInput[]): string | undefined {
   return extractPiPromptInput(input)?.text;
-}
+};
 
 it("preserves local file paths with and without text", () => {
   const path = "/workspace/notes.md";

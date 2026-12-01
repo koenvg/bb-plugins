@@ -15,7 +15,7 @@ afterEach(async () => {
   await harness?.teardown();
 });
 
-async function start(hold = false) {
+const start = async function start(hold = false) {
   vi.stubEnv("FAKE_PI_SUBAGENT_PROTOCOL", "1");
   vi.stubEnv("FAKE_PI_VERSION", "1.0.0");
   if (hold) {
@@ -40,8 +40,8 @@ async function start(hold = false) {
   });
   await harness.waitForTurnBoundary("thr_owned");
   return { harness, providerThreadId };
-}
-function assembled(h: FakePiBridgeHarness) {
+};
+const assembled = function assembled(h: FakePiBridgeHarness) {
   const assembler = createAssembler({ progressThrottleMs: 0, providerId: "pi-subagents" });
   const events = assembler.assemble({
     deltas: h.deltasOf("thr_owned").map((d) => threadDeltaSchema.parse(d)),
@@ -51,12 +51,15 @@ function assembled(h: FakePiBridgeHarness) {
     "item" in e && e.item.type === "backgroundTask" ? [e.item] : [],
   );
   return { assembler, events, items };
-}
-function nativeStatus(delta: Record<string, unknown>) {
+};
+const nativeStatus = function nativeStatus(delta: Record<string, unknown>) {
   const item = (delta.snapshot ?? delta.item) as { type?: unknown; status?: unknown } | undefined;
   return item?.type === "backgroundTask" ? item.status : undefined;
-}
-function hasOwnedFinalCapture(delta: Record<string, unknown>, sessionId: string): boolean {
+};
+const hasOwnedFinalCapture = function hasOwnedFinalCapture(
+  delta: Record<string, unknown>,
+  sessionId: string,
+): boolean {
   if (delta.kind !== "extension.state" || delta.extensionKind !== VIEW_EXTENSION_KIND) {
     return false;
   }
@@ -71,7 +74,7 @@ function hasOwnedFinalCapture(delta: Record<string, unknown>, sessionId: string)
         row.capture.finalOutput === "Owned final answer",
     ) ?? false
   );
-}
+};
 it("does not let retained history, another child or partial capture satisfy the final-result wait", () => {
   const row: ViewRow = {
     capture: { capturedAt: 1, finalOutput: "Owned final answer", status: "captured" },
@@ -302,15 +305,16 @@ it.each(["FAKE_PI_INSPECTION_MISSING", "FAKE_PI_INSPECTION_UNSUPPORTED"])(
   15000,
 );
 
+const rowFrom = (d: Record<string, unknown>) =>
+  d.kind === "extension.state" && d.extensionKind === VIEW_EXTENSION_KIND
+    ? parseViewState(d.payload)?.rows.find(
+        (r) => r.runId === "11111111-1111-4111-8111-111111111111",
+      )
+    : undefined;
+
 it("enriches an already-captured terminal child through the scripted Pi channel without another parent turn", async () => {
   vi.stubEnv("FAKE_PI_SESSION_MODEL", "1");
   const { harness: h } = await start();
-  const rowFrom = (d: Record<string, unknown>) =>
-    d.kind === "extension.state" && d.extensionKind === VIEW_EXTENSION_KIND
-      ? parseViewState(d.payload)?.rows.find(
-          (r) => r.runId === "11111111-1111-4111-8111-111111111111",
-        )
-      : undefined;
   await h.waitForDelta(
     "thr_owned",
     (d) =>

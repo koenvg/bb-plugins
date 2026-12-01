@@ -11,7 +11,7 @@ const COMMANDS = [
 
 type Command = (typeof COMMANDS)[number];
 
-function applicable(
+const applicable = function applicable(
   snapshot: SnoozeSnapshot,
   context: PluginCommandContext,
   command: Command,
@@ -40,9 +40,11 @@ function applicable(
   return preset
     ? { controls: snapshot.controls, threadId: thread.id, wakeAt: preset.wakeAt }
     : null;
-}
+};
 
-export function snoozeCommands(client: SnoozeClient): PluginCommandRegistration[] {
+export const snoozeCommands = function snoozeCommands(
+  client: SnoozeClient,
+): PluginCommandRegistration[] {
   return COMMANDS.map((command) => ({
     id: command.id,
     isAvailable: (context) =>
@@ -66,4 +68,4 @@ export function snoozeCommands(client: SnoozeClient): PluginCommandRegistration[
     },
     title: command.title,
   }));
-}
+};

@@ -95,7 +95,7 @@ test("Raw selection preserves indentation and blank lines without adding the nex
   );
 });
 
-async function selectVisible(locator: Locator) {
+const selectVisible = async function selectVisible(locator: Locator) {
   await locator.evaluate((element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
@@ -106,7 +106,7 @@ async function selectVisible(locator: Locator) {
     selection.removeAllRanges();
     selection.addRange(range);
   });
-}
+};
 for (const [label, selector, excerpt] of [
   ["table", ".mr-prose td", "Table cell"],
   ["highlighted code", ".mr-prose pre code", "const answer = 42;"],
@@ -368,7 +368,7 @@ for (const activation of ["Enter", "Space"] as const) {
     const button = page.getByRole("button", { name: "Add to chat" });
     await button.waitFor();
     // Tab must reach the action without a shortcut or pointer activation.
-    async function tabToButton(remaining: number): Promise<void> {
+    const tabToButton = async function tabToButton(remaining: number): Promise<void> {
       if (
         remaining === 0 ||
         (await button.evaluate((element) => document.activeElement === element))
@@ -377,7 +377,7 @@ for (const activation of ["Enter", "Space"] as const) {
       }
       await page.keyboard.press("Tab");
       await tabToButton(remaining - 1);
-    }
+    };
     await tabToButton(10);
     expect(
       await button.evaluate((element) => ({

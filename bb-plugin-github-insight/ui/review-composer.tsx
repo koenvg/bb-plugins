@@ -16,7 +16,7 @@ import type { ReviewQueueState } from "./use-review-queue";
 type ReviewEnvironment = NewThreadComposerProps["defaultEnvironment"];
 
 // bb drops a host seed that has no hostId and falls back to the project checkout.
-function reviewEnvironment(hostId: string | null): ReviewEnvironment {
+const reviewEnvironment = function reviewEnvironment(hostId: string | null): ReviewEnvironment {
   if (hostId === null) {
     return undefined;
   }
@@ -25,9 +25,12 @@ function reviewEnvironment(hostId: string | null): ReviewEnvironment {
     type: "host",
     workspace: { baseBranch: { kind: "default" }, type: "managed-worktree" },
   };
-}
+};
 
-function useReviewEnvironment(): { settled: boolean; environment: ReviewEnvironment } {
+const useReviewEnvironment = function useReviewEnvironment(): {
+  settled: boolean;
+  environment: ReviewEnvironment;
+} {
   const rpc = useRpc<typeof rpcContract>();
   const [state, setState] = useState<{ settled: boolean; environment: ReviewEnvironment }>({
     environment: undefined,
@@ -35,7 +38,7 @@ function useReviewEnvironment(): { settled: boolean; environment: ReviewEnvironm
   });
   useEffect(() => {
     let current = true;
-    async function readEnvironment() {
+    const readEnvironment = async function readEnvironment() {
       let environment: ReviewEnvironment;
       try {
         const { hostId } = await rpc.call("getPrimaryHost", {});
@@ -46,18 +49,21 @@ function useReviewEnvironment(): { settled: boolean; environment: ReviewEnvironm
       if (current) {
         setState({ environment, settled: true });
       }
-    }
+    };
     void readEnvironment();
     return () => {
       current = false;
     };
   }, [rpc]);
   return state;
-}
+};
 
 type ReviewRoute = Extract<PullRequestsRoute, { kind: "review" }>;
 
-function findReviewRequest(view: ReviewQueueView | null, route: ReviewRoute): LinkedQueuePr | null {
+const findReviewRequest = function findReviewRequest(
+  view: ReviewQueueView | null,
+  route: ReviewRoute,
+): LinkedQueuePr | null {
   const repo = route.repo.toLowerCase();
   for (const group of [...(view?.needsReview ?? []), ...(view?.reviewed ?? [])]) {
     if (group.repo.toLowerCase() !== repo) {
@@ -69,7 +75,55 @@ function findReviewRequest(view: ReviewQueueView | null, route: ReviewRoute): Li
     }
   }
   return null;
-}
+};
+
+const ReviewComposer = ({ pr, projectId }: { pr: LinkedQueuePr; projectId: string }) => {
+  const rpc = useRpc<typeof rpcContract>();
+  const navigation = usePullRequestsNavigation();
+  const [error, setError] = useState<string | null>(null);
+  const { settled, environment } = useReviewEnvironment();
+
+  const submit = async function submit(request: NewThreadRequest) {
+    setError(null);
+    try {
+      const { repo, number, title, url } = pr;
+      const { threadId } = await rpc.call("startReview", {
+        pr: { number, repo, title, url },
+        request,
+      });
+      navigation.toThread(threadId);
+    } catch (error) {
+      setError(messageOf(error));
+      throw error;
+    }
+  };
+
+  if (!settled) {
+    return <Notice>Loading pull request…</Notice>;
+  }
+
+  return (
+    <>
+      {error !== null && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm"
+        >
+          <Icon name="AlertCircle" className="size-4 shrink-0 text-destructive" />
+          <span className="break-words text-destructive">{error}</span>
+        </div>
+      )}
+      <NewThreadComposer
+        className="min-h-0 flex-1"
+        defaultProjectId={projectId}
+        defaultEnvironment={environment}
+        initialPrompt={buildReviewPrompt(pr)}
+        draftKey={`github-insight:review:${pr.repo}#${pr.number}`}
+        onSubmit={submit}
+      />
+    </>
+  );
+};
 
 export const ReviewComposerPage = ({
   route,
@@ -112,53 +166,5 @@ export const ReviewComposerPage = ({
         <ReviewComposer pr={pr} projectId={pr.projectIds[0]} />
       )}
     </div>
-  );
-};
-
-const ReviewComposer = ({ pr, projectId }: { pr: LinkedQueuePr; projectId: string }) => {
-  const rpc = useRpc<typeof rpcContract>();
-  const navigation = usePullRequestsNavigation();
-  const [error, setError] = useState<string | null>(null);
-  const { settled, environment } = useReviewEnvironment();
-
-  async function submit(request: NewThreadRequest) {
-    setError(null);
-    try {
-      const { repo, number, title, url } = pr;
-      const { threadId } = await rpc.call("startReview", {
-        pr: { number, repo, title, url },
-        request,
-      });
-      navigation.toThread(threadId);
-    } catch (error) {
-      setError(messageOf(error));
-      throw error;
-    }
-  }
-
-  if (!settled) {
-    return <Notice>Loading pull request…</Notice>;
-  }
-
-  return (
-    <>
-      {error !== null && (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm"
-        >
-          <Icon name="AlertCircle" className="size-4 shrink-0 text-destructive" />
-          <span className="break-words text-destructive">{error}</span>
-        </div>
-      )}
-      <NewThreadComposer
-        className="min-h-0 flex-1"
-        defaultProjectId={projectId}
-        defaultEnvironment={environment}
-        initialPrompt={buildReviewPrompt(pr)}
-        draftKey={`github-insight:review:${pr.repo}#${pr.number}`}
-        onSubmit={submit}
-      />
-    </>
   );
 };

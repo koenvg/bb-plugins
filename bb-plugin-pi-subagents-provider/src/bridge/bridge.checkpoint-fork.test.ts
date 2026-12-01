@@ -22,7 +22,7 @@ afterEach(async () => {
   await harness.teardown();
 }, 30_000);
 
-function assistant(text: string, timestamp: number) {
+const assistant = function assistant(text: string, timestamp: number) {
   return {
     api: "openai-responses",
     content: [{ text, type: "text" as const }],
@@ -40,7 +40,7 @@ function assistant(text: string, timestamp: number) {
       totalTokens: 2,
     },
   };
-}
+};
 
 it("branches the source session at the checkpoint and leaves the source untouched", async () => {
   const source = SessionManager.create(harness.workspaceDir, sessionDir);

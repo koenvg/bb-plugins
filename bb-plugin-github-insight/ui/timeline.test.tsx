@@ -10,10 +10,9 @@ import { forgetPrViews } from "./pr-view-snapshots";
 import { TimelineSections } from "./timeline";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
-class Unobserved {
-  observe() {}
-  disconnect() {}
-}
+const Unobserved = function Unobserved() {
+  return { disconnect: () => undefined, observe: () => undefined };
+};
 
 beforeAll(() => vi.stubGlobal("ResizeObserver", Unobserved));
 
@@ -24,21 +23,24 @@ afterEach(() => {
 
 type LoadedTimeline = Extract<TimelineResult, { kind: "ok" }>;
 
-function page(fixture: keyof typeof timelines, olderCursor: string | null = null): LoadedTimeline {
+const page = function page(
+  fixture: keyof typeof timelines,
+  olderCursor: string | null = null,
+): LoadedTimeline {
   const { othersComments: _, ...parsed } = parseTimelinePage(
     timelines[fixture],
     (markdown) => markdown,
   );
   return { ...parsed, kind: "ok", newCommentIds: [], olderCursor };
-}
+};
 
-function withEvents(
+const withEvents = function withEvents(
   events: TimelineEvent[],
   olderCursor: string | null = null,
   newCommentIds: string[] = [],
 ): LoadedTimeline {
   return { ...page("cli-14578"), events, newCommentIds, olderCursor };
-}
+};
 
 const scrollRoot = { current: null };
 
@@ -58,7 +60,10 @@ interface Handlers {
   markCommentsSeen?: () => ActionResult | Promise<ActionResult>;
 }
 
-function renderTimeline(handlers: Handlers | TimelineResult, refreshedAt = 1) {
+const renderTimeline = function renderTimeline(
+  handlers: Handlers | TimelineResult,
+  refreshedAt = 1,
+) {
   const { getTimeline, addPrComment, markCommentsSeen }: Handlers =
     "kind" in handlers ? { getTimeline: () => handlers } : handlers;
   return renderSlot<
@@ -75,26 +80,26 @@ function renderTimeline(handlers: Handlers | TimelineResult, refreshedAt = 1) {
       } as never,
     },
   );
-}
+};
 
 type Slot = ReturnType<typeof renderTimeline>;
 
-function events(slot: Slot) {
+const events = function events(slot: Slot) {
   const list = slot.getByRole("region", { name: "Conversation" }).querySelector("ol");
   return Array.from(
     list?.querySelectorAll(":scope > [data-rail-item=event]") ?? [],
   ) as HTMLElement[];
-}
+};
 
-async function loaded(slot: Slot) {
+const loaded = async function loaded(slot: Slot) {
   await vi.waitFor(() => expect(events(slot).length).toBeGreaterThan(0));
-}
+};
 
-function timelineCalls(slot: Slot) {
+const timelineCalls = function timelineCalls(slot: Slot) {
   return slot.inspection.rpcCalls
     .filter((call) => call.method === "getTimeline")
     .map((call) => call.input);
-}
+};
 
 describe("conversation timeline", () => {
   it("reads the newest events of its thread", async () => {
@@ -395,32 +400,39 @@ describe("conversation timeline", () => {
   });
 });
 
+const review = (id: string, body: string): TimelineEvent => ({
+  actor: "bob",
+  at,
+  body,
+  id,
+  inlineCommentIds: [],
+  inlineCount: 0,
+  kind: "review",
+  state: "commented",
+  url: `https://github.com/o/r/pull/1#pullrequestreview-${id}`,
+});
+
+const cardOf = function cardOf(slot: Slot, id: string) {
+  return slot.container.querySelector<HTMLElement>(`[data-timeline-comment-id="${id}"]`);
+};
+
+const seenCalls = function seenCalls(slot: Slot) {
+  return slot.inspection.rpcCalls
+    .filter((call) => call.method === "markCommentsSeen")
+    .map((call) => call.input);
+};
+
 describe("new conversation comments", () => {
   const watched = new Map<Element, IntersectionObserverCallback>();
 
-  class WatchCards {
-    private readonly callback: IntersectionObserverCallback;
-
-    constructor(onIntersection: IntersectionObserverCallback) {
-      this.callback = onIntersection;
-    }
-    observe(target: Element) {
-      watched.set(target, this.callback);
-    }
-    disconnect() {}
-  }
-
-  const review = (id: string, body: string): TimelineEvent => ({
-    actor: "bob",
-    at,
-    body,
-    id,
-    inlineCommentIds: [],
-    inlineCount: 0,
-    kind: "review",
-    state: "commented",
-    url: `https://github.com/o/r/pull/1#pullrequestreview-${id}`,
-  });
+  const WatchCards = function WatchCards(onIntersection: IntersectionObserverCallback) {
+    return {
+      disconnect: () => undefined,
+      observe(target: Element) {
+        watched.set(target, onIntersection);
+      },
+    };
+  };
 
   beforeEach(() => {
     vi.stubGlobal("IntersectionObserver", WatchCards);
@@ -437,11 +449,7 @@ describe("new conversation comments", () => {
     watched.clear();
   });
 
-  function cardOf(slot: Slot, id: string) {
-    return slot.container.querySelector<HTMLElement>(`[data-timeline-comment-id="${id}"]`);
-  }
-
-  function readFor(ms: number, inView: boolean, element: HTMLElement) {
+  const readFor = function readFor(ms: number, inView: boolean, element: HTMLElement) {
     vi.useFakeTimers();
     act(() => {
       watched.get(element)?.(
@@ -457,13 +465,7 @@ describe("new conversation comments", () => {
       vi.advanceTimersByTime(ms);
     });
     vi.useRealTimers();
-  }
-
-  function seenCalls(slot: Slot) {
-    return slot.inspection.rpcCalls
-      .filter((call) => call.method === "markCommentsSeen")
-      .map((call) => call.input);
-  }
+  };
 
   it("glows only the new comment", async () => {
     const slot = renderTimeline(

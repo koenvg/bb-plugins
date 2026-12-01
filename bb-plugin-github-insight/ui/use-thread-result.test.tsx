@@ -6,10 +6,10 @@ import { useThreadResult } from "./use-thread-result";
 import type { LoadMode } from "./use-thread-result";
 
 afterEach(cleanup);
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
-}
+};
 
 describe("thread result refresh ownership", () => {
   it("reconciles a realtime reload after refresh without cancelling its result", async () => {
@@ -124,11 +124,12 @@ describe("thread result refresh ownership", () => {
   });
 });
 
+const snapshot = (id: string) => (id === "a" ? { head: "old" } : null);
+
 describe("thread result snapshot", () => {
   it("shows the snapshot at once and replaces it when the load ends", async () => {
     const pending = deferred<{ head: string }>();
     const fetch = vi.fn(() => Promise.try(() => pending.promise));
-    const snapshot = (id: string) => (id === "a" ? { head: "old" } : null);
     const hook = renderHook(() => useThreadResult("a", fetch, snapshot));
 
     expect(hook.result.current.result).toEqual({ head: "old" });

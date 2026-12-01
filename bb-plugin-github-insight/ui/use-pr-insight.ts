@@ -9,7 +9,7 @@ import type { LoadMode } from "./use-thread-result";
 
 type OkInsightResult = Extract<InsightResult, { kind: "ok" }>;
 
-export function usePrInsight({ owner, repo, number }: PullRequestRef) {
+export const usePrInsight = function usePrInsight({ owner, repo, number }: PullRequestRef) {
   const rpc = useRpc<typeof rpcContract>();
   const key = prKey({ number, owner, repo });
   const fetchInsight = useCallback(
@@ -34,4 +34,4 @@ export function usePrInsight({ owner, repo, number }: PullRequestRef) {
   });
 
   return { ...state, result };
-}
+};

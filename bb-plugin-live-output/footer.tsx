@@ -10,7 +10,13 @@ interface Target {
 const itemSelector = '[data-footer-item="plugin:live-output/rate"]';
 const triggerSelector = `${itemSelector} button[data-sidebar="menu-button"]`;
 
-function RateBadges({ targets, getOwner }: { targets: Target[]; getOwner: OutputSnapshotOwner }) {
+const RateBadges = function RateBadges({
+  targets,
+  getOwner,
+}: {
+  targets: Target[];
+  getOwner: OutputSnapshotOwner;
+}) {
   const { snapshot, disconnected } = useOutputSnapshot(getOwner);
   const ready = snapshot && !disconnected && snapshot.coverage !== "starting";
   const rate = ready
@@ -31,11 +37,11 @@ function RateBadges({ targets, getOwner }: { targets: Target[]; getOwner: Output
       container.id,
     ),
   );
-}
+};
 
 // The public footer registration supplies only an icon/action, not a live label.
 // Keep the BB 0.46 DOM attachment here, as Codex Quota does, without replacing host children.
-export function createOutputFooter(getOwner: OutputSnapshotOwner) {
+export const createOutputFooter = function createOutputFooter(getOwner: OutputSnapshotOwner) {
   let open: (() => void) | null = null;
   let pending = false;
   const Overlay = () => {
@@ -165,4 +171,4 @@ export function createOutputFooter(getOwner: OutputSnapshotOwner) {
     },
     component: Overlay,
   };
-}
+};

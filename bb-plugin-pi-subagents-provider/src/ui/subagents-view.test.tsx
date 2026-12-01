@@ -11,12 +11,12 @@ beforeEach(() => {
   HTMLElement.prototype.scrollIntoView = vi.fn();
 });
 afterEach(cleanup);
-function required<T>(value: T | null | undefined, label = "fixture value"): T {
+const required = function required<T>(value: T | null | undefined, label = "fixture value"): T {
   if (value === null || value === undefined) {
     throw new Error(`Missing ${label}`);
   }
   return value;
-}
+};
 
 function byCss<K extends keyof HTMLElementTagNameMap>(
   scope: ParentNode,
@@ -27,13 +27,16 @@ function byCss(scope: ParentNode, selector: string) {
   return required(scope.querySelector(selector), selector);
 }
 
-function disclosure(scope: ParentNode, kind: "capture" | "task" | "conversation" | "tool") {
+const disclosure = function disclosure(
+  scope: ParentNode,
+  kind: "capture" | "task" | "conversation" | "tool",
+) {
   return byCss<HTMLDetailsElement>(scope, `details.pi-subagents-${kind}`);
-}
+};
 
-function openFirst(view: ReturnType<typeof render>) {
+const openFirst = function openFirst(view: ReturnType<typeof render>) {
   fireEvent.click(required(within(view.getByRole("navigation")).getAllByRole("button")[0]));
-}
+};
 const base = {
   generation: 1,
   incomplete: false,

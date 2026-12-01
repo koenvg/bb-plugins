@@ -125,7 +125,7 @@ const REASON_ORDER: Reason[] = [
   "draft",
 ];
 
-function reasonsFor(pr: PrSummary): Reason[] {
+const reasonsFor = function reasonsFor(pr: PrSummary): Reason[] {
   if (pr.state !== "open") {
     return [pr.state];
   }
@@ -135,16 +135,16 @@ function reasonsFor(pr: PrSummary): Reason[] {
   const named = new Set(pr.blockers.map((code) => BLOCKER_REASON[code]));
   const reasons = REASON_ORDER.filter((reason) => named.has(reason));
   return reasons.length ? reasons : ["ready"];
-}
+};
 
 const plural = (value: number, one: string, many: string) => `${value} ${value === 1 ? one : many}`;
 const names = (prefix: string, list: string[]) =>
   list.length ? [`${prefix}: ${list.join(", ")}`] : [];
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-function numbered(reason: Reason, text: string, pr: PrSummary): string {
+const numbered = function numbered(reason: Reason, text: string, pr: PrSummary): string {
   return REASONS[reason].numbered && pr.mergeQueue ? `${text} #${pr.mergeQueue.position}` : text;
-}
+};
 
 interface Counted {
   count: number;
@@ -175,10 +175,10 @@ const COUNTS: Partial<Record<Reason, (pr: PrSummary) => Counted>> = {
   }),
 };
 
-function counted(reason: Reason, pr: PrSummary): Counted | null {
+const counted = function counted(reason: Reason, pr: PrSummary): Counted | null {
   const found = COUNTS[reason]?.(pr);
   return found && found.count > 0 ? found : null;
-}
+};
 
 const CHECKS_TEXT: Record<ChecksState, string | null> = {
   failed: "Checks failed",
@@ -188,7 +188,7 @@ const CHECKS_TEXT: Record<ChecksState, string | null> = {
   waiting: "Checks waiting for you",
 };
 
-function checksState(pr: PrSummary): ChecksState {
+const checksState = function checksState(pr: PrSummary): ChecksState {
   if (pr.state === "merged" || pr.state === "closed") {
     return "unknown";
   }
@@ -202,9 +202,9 @@ function checksState(pr: PrSummary): ChecksState {
     return "running";
   }
   return pr.passedChecks > 0 ? "passed" : "unknown";
-}
+};
 
-export function presentPullRequest(pr: PrSummary): PrView {
+export const presentPullRequest = function presentPullRequest(pr: PrSummary): PrView {
   const reasons = reasonsFor(pr);
   const [firstReason = "ready"] = reasons;
   const first = REASONS[firstReason];
@@ -235,4 +235,4 @@ export function presentPullRequest(pr: PrSummary): PrView {
     tone: first.tone,
     word: first.word ? numbered(firstReason, first.word, pr) : null,
   };
-}
+};
