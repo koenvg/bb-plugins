@@ -18,18 +18,18 @@ const modes: Record<string, string> = {
   "120000": "blob",
   "160000": "commit",
 };
-function id(value: unknown): string {
+const id = function id(value: unknown): string {
   if (typeof value !== "string" || !/^[0-9a-f]{40}$/.test(value)) {
     throw new Error("Incomplete tree metadata");
   }
   return value;
-}
-function field(value: unknown, name: string): unknown {
+};
+const field = function field(value: unknown, name: string): unknown {
   return value !== null && typeof value === "object" && name in value
     ? (value as Record<string, unknown>)[name]
     : undefined;
-}
-function parseEntries(input: unknown): Entry[] {
+};
+const parseEntries = function parseEntries(input: unknown): Entry[] {
   if (!Array.isArray(input) || input.length >= 100_000) {
     throw new Error("Incomplete tree coverage");
   }
@@ -51,10 +51,10 @@ function parseEntries(input: unknown): Entry[] {
     seen.add(entry.path);
     return { mode: entry.mode, path: entry.path, sha: id(entry.sha), type: entry.type };
   });
-}
+};
 
 /** Rebuild every Git tree hash. Even mutually consistent file/tree omissions fail. */
-function verifyTreeHashes(root: string, entries: Entry[]) {
+const verifyTreeHashes = function verifyTreeHashes(root: string, entries: Entry[]) {
   const directories = new Map<string, string>([["", root]]);
   const groups = new Map<string, Entry[]>([["", []]]);
   for (const e of entries) {
@@ -99,12 +99,12 @@ function verifyTreeHashes(root: string, entries: Entry[]) {
       throw new Error("Incomplete tree coverage");
     }
   }
-}
+};
 
 /** Trees are immutable and cached only in this run's memory, never inside project source. */
-export function treeCoverage(prefix: string, get: ReadPage) {
+export const treeCoverage = function treeCoverage(prefix: string, get: ReadPage) {
   const cache = new Map<string, Map<string, string>>();
-  async function tree(revision: string) {
+  const tree = async function tree(revision: string) {
     const cached = cache.get(revision);
     if (cached) {
       return cached;
@@ -121,7 +121,7 @@ export function treeCoverage(prefix: string, get: ReadPage) {
     );
     cache.set(revision, files);
     return files;
-  }
+  };
   return async (metadata: Record<string, unknown>, files: Set<string>) => {
     if (
       !Array.isArray(metadata.parents) ||
@@ -144,4 +144,4 @@ export function treeCoverage(prefix: string, get: ReadPage) {
       throw new Error("Commit file list disagrees with complete trees");
     }
   };
-}
+};

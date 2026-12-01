@@ -45,11 +45,11 @@ const ok = (insight = base, error: string | null = null): InsightResult => ({
   kind: "ok",
   refreshedAt,
 });
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
-}
-function fixture(initial: InsightResult = ok()) {
+};
+const fixture = function fixture(initial: InsightResult = ok()) {
   let current = initial;
   const read = vi.fn((_input: { threadId: string }): Promise<InsightResult> =>
     Promise.try(() => current),
@@ -81,7 +81,7 @@ function fixture(initial: InsightResult = ok()) {
     },
     views,
   };
-}
+};
 afterEach(() => {
   cleanup();
   forgetInsights();

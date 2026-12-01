@@ -1,4 +1,7 @@
-export function npmNodeShim(cliPath: string, template: "modern" | "legacy" = "modern"): string {
+export const npmNodeShim = function npmNodeShim(
+  cliPath: string,
+  template: "modern" | "legacy" = "modern",
+): string {
   const lines =
     template === "legacy"
       ? [
@@ -34,4 +37,4 @@ export function npmNodeShim(cliPath: string, template: "modern" | "legacy" = "mo
           "",
         ];
   return lines.join("\r\n");
-}
+};

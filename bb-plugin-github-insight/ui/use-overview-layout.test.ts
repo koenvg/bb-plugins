@@ -5,9 +5,9 @@ import { OVERVIEW_LAYOUT_KEY, useOverviewLayout } from "./use-overview-layout";
 
 afterEach(() => localStorage.clear());
 
-function stored() {
+const stored = function stored() {
   return JSON.parse(localStorage.getItem(OVERVIEW_LAYOUT_KEY) ?? "null");
-}
+};
 
 describe("useOverviewLayout", () => {
   it.each([

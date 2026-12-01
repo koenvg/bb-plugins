@@ -10,11 +10,11 @@ afterEach(async () => {
   vi.restoreAllMocks();
   await f?.close();
 });
-async function setup() {
+const setup = async function setup() {
   f = await fixture({}, {}, undefined, "cloudflare-access");
   return f;
-}
-function claims(): JWTPayload {
+};
+const claims = function claims(): JWTPayload {
   return {
     aud: f.policy().accessAudience,
     exp: Math.floor(Date.now() / 1000) + 900,
@@ -22,27 +22,27 @@ function claims(): JWTPayload {
     sub: f.policy().owner,
     type: "app",
   };
-}
-function signed(changes: Record<string, unknown> = {}) {
+};
+const signed = function signed(changes: Record<string, unknown> = {}) {
   return Promise.try(() => {
     return new SignJWT({ ...claims(), ...changes })
       .setProtectedHeader({ alg: "RS256", kid: "fixture" })
       .sign(f.signingKey);
   });
-}
+};
 const start = { operationKey: "access-start", projectId: "proj_a", prompt: "Synthetic work only" };
-async function call(name: string, args: object, token?: string) {
+const call = async function call(name: string, args: object, token?: string) {
   const result30 = await f.rpc("tools/call", { arguments: args, name }, token);
   const result2 = await result30.json();
   return result2.result;
-}
-function unavailable(result: unknown) {
+};
+const unavailable = function unavailable(result: unknown) {
   expect(result).toMatchObject({
     content: [{ text: "OPERATION_UNAVAILABLE", type: "text" }],
     isError: true,
   });
-}
-function defaults() {
+};
+const defaults = function defaults() {
   return {
     model: "fixture-model",
     permissionMode: "accept-edits" as const,
@@ -50,8 +50,8 @@ function defaults() {
     reasoningLevel: "medium" as const,
     serviceTier: "default" as const,
   };
-}
-function stubStart() {
+};
+const stubStart = function stubStart() {
   const spawn = vi.fn<typeof f.host.bb.sdk.threads.spawn>(() =>
     Promise.try(() => makeThreadResponse({ id: "thr_cf", projectId: "proj_a" })),
   );
@@ -62,7 +62,7 @@ function stubStart() {
     Promise.try(() => makeThreadResponse({ id: "thr_cf", projectId: "proj_a" })),
   );
   return { readDefaults, spawn };
-}
+};
 
 it("uses the official MCP client and exact app assertion for reads, with truthful annotations", async () => {
   await setup();

@@ -54,9 +54,9 @@ const tick = async (ms = 1000) => {
     await vi.advanceTimersByTimeAsync(ms);
   });
 };
-async function setup(handler: () => OutputSnapshot | Promise<OutputSnapshot>) {
+const setup = async function setup(handler: () => OutputSnapshot | Promise<OutputSnapshot>) {
   const captured = await loadPluginApp(app);
-  function mount(kind: "page" | "footer") {
+  const mount = function mount(kind: "page" | "footer") {
     const options = { realtimeConnectionState: "connected" as const, rpc: { snapshot: handler } };
     const slot =
       kind === "page"
@@ -64,13 +64,13 @@ async function setup(handler: () => OutputSnapshot | Promise<OutputSnapshot>) {
         : renderSlot(captured.appOverlays[0], {}, options);
     slots.push(slot);
     return slot;
-  }
+  };
   return mount;
-}
-function unmount(slot: RenderedSlot) {
+};
+const unmount = function unmount(slot: RenderedSlot) {
   slot.lifecycle.unmount();
   slots = slots.filter((candidate) => candidate !== slot);
-}
+};
 it("shares one initial request and one poll for the page and attached footer with independent display modes", async () => {
   const handler = vi.fn(() => snapshot());
   const mount = await setup(handler);

@@ -22,7 +22,7 @@ const rejected = (reason = "Unsupported or unsafe destination."): Destination =>
 const raster = /\.(png|jpe?g|gif|webp|avif|bmp|ico)$/i;
 
 // Called after URL decoding succeeds. Share the encoded-path policy for all destinations.
-function unsafeEncodedPath(encodedPath: string): boolean {
+const unsafeEncodedPath = function unsafeEncodedPath(encodedPath: string): boolean {
   return (
     decodeURIComponent(encodedPath).includes("%") ||
     /%2f|%5c/i.test(encodedPath) ||
@@ -30,8 +30,11 @@ function unsafeEncodedPath(encodedPath: string): boolean {
       .split("/")
       .some((part) => part.includes("%") && [".", ".."].includes(decodeURIComponent(part)))
   );
-}
-function hasUnsafeUrlCharacter(value: string, allowSpace: boolean): boolean {
+};
+const hasUnsafeUrlCharacter = function hasUnsafeUrlCharacter(
+  value: string,
+  allowSpace: boolean,
+): boolean {
   for (const character of value) {
     const code = character.charCodeAt(0);
     if (character === "\\" || code === 0x7f || code < (allowSpace ? 0x20 : 0x21)) {
@@ -39,9 +42,12 @@ function hasUnsafeUrlCharacter(value: string, allowSpace: boolean): boolean {
     }
   }
   return false;
-}
+};
 /** One policy, used only after the source module has selected the actual host/root. */
-function resolve(location: DocumentLocation, { url, image }: DestinationRequest): Resolved {
+const resolve = function resolve(
+  location: DocumentLocation,
+  { url, image }: DestinationRequest,
+): Resolved {
   if (!url || url.trim() !== url || hasUnsafeUrlCharacter(url, false)) {
     return rejected();
   }
@@ -149,9 +155,9 @@ function resolve(location: DocumentLocation, { url, image }: DestinationRequest)
     kind: "local-file",
     target: { hostId: location.hostId, kind: "host", path: absolute },
   };
-}
+};
 
-export function resolveDestinations(
+export const resolveDestinations = function resolveDestinations(
   location: DocumentLocation,
   requests: DestinationRequest[],
   imageUrl?: (target: { hostId: string; rootPath: string; path: string }) => Promise<string>,
@@ -204,4 +210,4 @@ export function resolveDestinations(
       ),
     );
   });
-}
+};

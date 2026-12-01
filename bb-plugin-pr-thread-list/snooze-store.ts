@@ -21,7 +21,7 @@ interface Row {
   group_id: string;
 }
 
-export function createSnoozeStore(db: Database.Database) {
+export const createSnoozeStore = function createSnoozeStore(db: Database.Database) {
   // Older versions leave group IDs intact when updating an existing row.
   // Dissolve inconsistent groups on re-upgrade without changing their times.
   db.exec(`UPDATE snoozes SET group_id = 'legacy:' || lower(hex(randomblob(16)))
@@ -86,4 +86,4 @@ export function createSnoozeStore(db: Database.Database) {
       };
     },
   };
-}
+};

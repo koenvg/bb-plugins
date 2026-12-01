@@ -8,7 +8,7 @@ let host: ReturnType<typeof createFakePluginHost>;
 afterEach(async () => {
   await host?.harness.lifecycle.dispose();
 });
-async function values() {
+const values = async function values() {
   return {
     accessAudience: "dedicated-aud",
     accessOAuthIssuer: "https://oauth.example.net/",
@@ -20,11 +20,11 @@ async function values() {
     publicOrigin: "https://mcp.example.net",
     remoteEnabled: true,
   };
-}
-async function status() {
+};
+const status = async function status() {
   const result = await host.harness.behavior.runCli(["status", "--json"]);
   return JSON.parse(result.stdout ?? "{}");
-}
+};
 it("defaults legacy installations to bearer and all new Cloudflare permissions to read", async () => {
   const config = await values();
   expect(readConfig(config)?.accessPermission).toBe("read");

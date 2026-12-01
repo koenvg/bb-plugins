@@ -9,7 +9,7 @@ import type {
   ReviewQueueView,
 } from "../contract";
 
-export function queuePr(overrides: Partial<LinkedQueuePr> = {}): LinkedQueuePr {
+export const queuePr = function queuePr(overrides: Partial<LinkedQueuePr> = {}): LinkedQueuePr {
   return {
     activity: null,
     author: "alice",
@@ -35,18 +35,18 @@ export function queuePr(overrides: Partial<LinkedQueuePr> = {}): LinkedQueuePr {
     yourReview: null,
     ...overrides,
   };
-}
+};
 
-export function section(prs: LinkedQueuePr[]): QueueSection {
+export const section = function section(prs: LinkedQueuePr[]): QueueSection {
   return [...new Set(prs.map((pr) => pr.repo))].map((repo) => ({
     prs: prs.filter((pr) => pr.repo === repo),
     repo,
   }));
-}
+};
 
 const LOADED_AT = Date.parse("2026-10-02T09:30:00Z");
 
-export function view(prs: LinkedQueuePr[], truncated = false): ReviewQueueView {
+export const view = function view(prs: LinkedQueuePr[], truncated = false): ReviewQueueView {
   return {
     hasReturned: false,
     hasUnseen: false,
@@ -55,7 +55,7 @@ export function view(prs: LinkedQueuePr[], truncated = false): ReviewQueueView {
     reviewed: section(prs.filter(isReviewed)),
     truncated,
   };
-}
+};
 
 export const reviewThread = {
   id: "thr_review",
@@ -64,9 +64,9 @@ export const reviewThread = {
   status: "running",
 } as const;
 
-export function ok(queueView: ReviewQueueView): LoadedReviewQueue {
+export const ok = function ok(queueView: ReviewQueueView): LoadedReviewQueue {
   return { kind: "ok", ...queueView };
-}
+};
 
 export const unusedRpc = {
   addPrComment: () => ({ kind: "error" as const, message: "unused" }),
@@ -112,7 +112,10 @@ export interface PanelRpc {
   refreshPrInsight: () => InsightResult | Promise<InsightResult>;
 }
 
-export function panelRpc(getReviewQueue: QueueHandler, rpc: Partial<PanelRpc> = {}) {
+export const panelRpc = function panelRpc(
+  getReviewQueue: QueueHandler,
+  rpc: Partial<PanelRpc> = {},
+) {
   return {
     ...unusedRpc,
     archiveReview: () => ({ kind: "ok" as const }),
@@ -132,4 +135,4 @@ export function panelRpc(getReviewQueue: QueueHandler, rpc: Partial<PanelRpc> = 
     startReview: () => ({ threadId: "thr_new" }),
     ...rpc,
   };
-}
+};

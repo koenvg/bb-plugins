@@ -5,7 +5,7 @@ import type { SpawnPiRpcChildArgs } from "./rpc-child.js";
 import type { PiRpcSessionOptions } from "./rpc-session.js";
 
 /** The child owns launch files until exit, including a discarded auth attempt. */
-export function spawnPiSessionChild(
+export const spawnPiSessionChild = function spawnPiSessionChild(
   options: PiRpcSessionOptions,
   handlers: Pick<
     SpawnPiRpcChildArgs,
@@ -73,4 +73,4 @@ export function spawnPiSessionChild(
     cleanup();
     throw error;
   }
-}
+};

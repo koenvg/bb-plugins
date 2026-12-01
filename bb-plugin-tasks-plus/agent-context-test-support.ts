@@ -6,24 +6,28 @@ import { registerDelegation } from "./delegate";
 import { registerMentions } from "./mentions";
 import { displayName } from "./shared/display-name";
 
-export function wordCount(text: string): number {
+export const wordCount = function wordCount(text: string): number {
   return text.trim() ? text.trim().split(/\s+/u).length : 0;
-}
+};
 
-export function reportPolicy(prompt: string): string {
+export const reportPolicy = function reportPolicy(prompt: string): string {
   return prompt.split("## Report-back contract\n\n")[1]?.split("\n\n## ")[0]?.trim() ?? "";
-}
+};
 
 // These optional measurements use the same public fixtures as the regression tests.
-export function measureContext(kind: string, context: string, authored: string): void {
+export const measureContext = function measureContext(
+  kind: string,
+  context: string,
+  authored: string,
+): void {
   if (process.env.TASK_CONTEXT_MEASURE === "1") {
     console.info(
       JSON.stringify({ authoredWords: wordCount(authored), kind, totalWords: wordCount(context) }),
     );
   }
-}
+};
 
-export function mentionWrapper(
+export const mentionWrapper = function mentionWrapper(
   context: string,
   fixture: ReturnType<typeof createAgentContextFixture>,
 ): string {
@@ -50,9 +54,9 @@ export function mentionWrapper(
   return values
     .sort((a, b) => b.length - a.length)
     .reduce((text, value) => text.replaceAll(value, ""), context);
-}
+};
 
-export function createAgentContextFixture() {
+export const createAgentContextFixture = function createAgentContextFixture() {
   const { bb, harness } = createFakePluginHost({
     pluginId: "tasks",
     sdk: {
@@ -165,4 +169,4 @@ export function createAgentContextFixture() {
     taskAttachment,
     thread,
   };
-}
+};

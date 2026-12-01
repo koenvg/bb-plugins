@@ -45,16 +45,16 @@ export interface ExtensionUiCoordinator {
   cancelPendingForScope: (scope: object) => void;
 }
 
-function rawMethod(request: Record<string, unknown>): unknown {
+const rawMethod = function rawMethod(request: Record<string, unknown>): unknown {
   return request.method;
-}
+};
 
-function rawId(request: Record<string, unknown>): string | number | null {
+const rawId = function rawId(request: Record<string, unknown>): string | number | null {
   const id = request.id;
   return typeof id === "string" || typeof id === "number" ? id : null;
-}
+};
 
-function cardTitle(title: string): string {
+const cardTitle = function cardTitle(title: string): string {
   const trimmed = title.trim();
   if (trimmed.length <= PLUGIN_INTERACTION_MAX_TITLE_LENGTH) {
     return trimmed;
@@ -67,9 +67,9 @@ function cardTitle(title: string): string {
     shortened += codePoint;
   }
   return `${shortened.trimEnd()}…`;
-}
+};
 
-export function createExtensionUiCoordinator(
+export const createExtensionUiCoordinator = function createExtensionUiCoordinator(
   options: ExtensionUiCoordinatorOptions,
 ): ExtensionUiCoordinator {
   const pending = new Map<string, PendingExtensionUiRequest>();
@@ -154,4 +154,4 @@ export function createExtensionUiCoordinator(
       return true;
     },
   };
-}
+};

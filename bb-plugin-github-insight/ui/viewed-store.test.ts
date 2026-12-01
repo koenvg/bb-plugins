@@ -4,16 +4,19 @@ import { createViewedStore, effectiveMarks } from "./viewed-store";
 
 const THREAD = "thr_1";
 
-function deferred() {
+const deferred = function deferred() {
   const { promise, resolve } = Promise.withResolvers<ActionResult>();
   return { promise, resolve };
-}
+};
 
 const ok = (): Promise<ActionResult> => Promise.try(() => ({ kind: "ok" }));
 
-function marksOf(store: ReturnType<typeof createViewedStore>, base: Record<string, string>) {
+const marksOf = function marksOf(
+  store: ReturnType<typeof createViewedStore>,
+  base: Record<string, string>,
+) {
   return effectiveMarks(store.get(THREAD), base);
-}
+};
 
 describe("createViewedStore", () => {
   it("shows a mark while its save runs and keeps it after the save", async () => {

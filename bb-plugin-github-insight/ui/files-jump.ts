@@ -8,10 +8,10 @@ export interface FilesJumpRequest extends FilesJump {
   onHandled: () => void;
 }
 
-const ShowFilesContext = createContext<(jump: FilesJump) => void>(() => {});
+const ShowFilesContext = createContext<(jump: FilesJump) => void>(() => undefined);
 
 export const ShowFilesProvider = ShowFilesContext.Provider;
 
-export function useShowFiles(): (jump: FilesJump) => void {
+export const useShowFiles = function useShowFiles(): (jump: FilesJump) => void {
   return useContext(ShowFilesContext);
-}
+};

@@ -7,18 +7,18 @@ const MAX_MATCHES = 10;
 const MAX_DIRECTORIES = 5000;
 const SKIPPED_DIRECTORIES = new Set(["node_modules"]);
 
-async function findByName(rootPath: string, name: string): Promise<string[]> {
+const findByName = async function findByName(rootPath: string, name: string): Promise<string[]> {
   const matches: string[] = [];
   const pending = [""];
   let visited = 0;
-  async function readDirectory(relative: string) {
+  const readDirectory = async function readDirectory(relative: string) {
     const entries = await readdir(join(rootPath, relative), { withFileTypes: true }).catch(
       () => [],
     );
     return { entries, relative };
-  }
+  };
 
-  function* directories() {
+  const directories = function* directories() {
     while (pending.length && matches.length < MAX_MATCHES && visited < MAX_DIRECTORIES) {
       visited += 1;
       const relative = pending.shift();
@@ -27,7 +27,7 @@ async function findByName(rootPath: string, name: string): Promise<string[]> {
       }
       yield readDirectory(relative);
     }
-  }
+  };
 
   for await (const { relative, entries } of directories()) {
     for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
@@ -44,7 +44,7 @@ async function findByName(rootPath: string, name: string): Promise<string[]> {
     }
   }
   return matches.slice(0, MAX_MATCHES);
-}
+};
 
 export default experimental_defineHostEntry({
   contract: hostContract,

@@ -23,11 +23,11 @@ const defaults = {
 type Config = Awaited<ReturnType<NonNullable<typeof f>["host"]["bb"]["sdk"]["system"]["config"]>>;
 const config = (primaryHostId: unknown) =>
   ({ primaryHostId, privateValue: "config-secret" }) as unknown as Config;
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
-}
-async function setup(limits: Parameters<typeof fixture>[1] = {}) {
+};
+const setup = async function setup(limits: Parameters<typeof fixture>[1] = {}) {
   f = await fixture({}, { limits: { responseWaitMs: 40, sdkDeadlineMs: 1000 }, ...limits });
   f.change({ controlEnabled: true });
   const readDefaults = vi.fn<typeof f.host.bb.sdk.projects.defaultExecutionOptions>(() =>
@@ -46,8 +46,8 @@ async function setup(limits: Parameters<typeof fixture>[1] = {}) {
     Promise.try(() => makeThreadResponse({ id: "thr_workspace", projectId: "proj_a" })),
   );
   return { readConfig, readDefaults, spawn, token: await f.token({ scope: "bb.read bb.control" }) };
-}
-async function call(token: string, changes: object = {}) {
+};
+const call = async function call(token: string, changes: object = {}) {
   const result24 = await f.rpc(
     "tools/call",
     { arguments: { ...input, ...changes }, name: "bb_start_thread" },
@@ -55,15 +55,15 @@ async function call(token: string, changes: object = {}) {
   );
   const result2 = await result24.json();
   return result2.result;
-}
-async function poll(operationId: string) {
+};
+const poll = async function poll(operationId: string) {
   const result25 = await f.rpc("tools/call", {
     arguments: { operationId },
     name: "bb_get_operation",
   });
   const result3 = await result25.json();
   return result3.result;
-}
+};
 const modes = [undefined, "project-folder", "worktree"] as const;
 it.each(modes)("submits the exact %s environment and all execution defaults", async (workspace) => {
   const { readDefaults, readConfig, spawn, token } = await setup();

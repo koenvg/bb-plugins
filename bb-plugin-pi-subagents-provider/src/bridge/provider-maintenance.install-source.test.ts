@@ -62,7 +62,7 @@ afterEach(async () => {
   );
 });
 
-async function managedInstall(layout = "releases-v1") {
+const managedInstall = async function managedInstall(layout = "releases-v1") {
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "bb-pi-managed-")));
   temporaryDirectories.push(root);
   const agentBin = path.join(root, ".pi", "agent", "bin");
@@ -80,16 +80,16 @@ async function managedInstall(layout = "releases-v1") {
     ),
   ]);
   return { agentBin, launcher, root };
-}
+};
 
-async function offeredUpdate() {
+const offeredUpdate = async function offeredUpdate() {
   const status = await getPiProviderInstallationStatus();
   const run = await getPiProviderInstallationRun("update");
   return {
     action: status.installAction,
     command: run.available ? run.command : null,
   };
-}
+};
 
 const selfUpdate = {
   action: { command: "pi update --self", kind: "update", label: "Update" },

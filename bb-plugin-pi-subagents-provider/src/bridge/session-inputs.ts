@@ -14,6 +14,29 @@ export interface TrackedSessionInput {
   acknowledge: (error?: Error) => void;
 }
 
+const toStringArray = function toStringArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === "string")
+    : [];
+};
+
+const listMultisetDifference = function listMultisetDifference(
+  source: readonly string[],
+  subtract: readonly string[],
+): string[] {
+  const remaining = [...subtract];
+  const difference: string[] = [];
+  for (const entry of source) {
+    const index = remaining.indexOf(entry);
+    if (index === -1) {
+      difference.push(entry);
+    } else {
+      remaining.splice(index, 1);
+    }
+  }
+  return difference;
+};
+
 /** Owns queue snapshots, input acknowledgement, and the terminal steer probe. */
 export class PiSessionInputs {
   private readonly pending: PendingInput[] = [];
@@ -143,24 +166,4 @@ export class PiSessionInputs {
       pending.resolve();
     }
   }
-}
-
-function toStringArray(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((entry): entry is string => typeof entry === "string")
-    : [];
-}
-
-function listMultisetDifference(source: readonly string[], subtract: readonly string[]): string[] {
-  const remaining = [...subtract];
-  const difference: string[] = [];
-  for (const entry of source) {
-    const index = remaining.indexOf(entry);
-    if (index === -1) {
-      difference.push(entry);
-    } else {
-      remaining.splice(index, 1);
-    }
-  }
-  return difference;
 }

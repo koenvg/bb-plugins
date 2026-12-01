@@ -86,7 +86,7 @@ export const viewSchema = z.object({
 });
 export type ViewState = z.infer<typeof viewSchema>;
 /** Browser-safe validation before recursive schema parsing. Unknown fields are bounded too. */
-export function boundedValue(value: unknown, bytes: number): boolean {
+export const boundedValue = function boundedValue(value: unknown, bytes: number): boolean {
   try {
     const pending: { value: unknown; depth: number }[] = [{ depth: 0, value }];
     let nodes = 0;
@@ -109,11 +109,11 @@ export function boundedValue(value: unknown, bytes: number): boolean {
   } catch {
     return false;
   }
-}
-export function parseViewState(value: unknown): ViewState | undefined {
+};
+export const parseViewState = function parseViewState(value: unknown): ViewState | undefined {
   if (!boundedValue(value, LEGACY_VIEW_BYTES)) {
     return;
   }
   const parsed = viewSchema.safeParse(value);
   return parsed.success ? parsed.data : undefined;
-}
+};

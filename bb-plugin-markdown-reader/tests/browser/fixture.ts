@@ -40,29 +40,29 @@ export { expect };
 export const sourceText = (name: string) =>
   readFile(new URL(`../fixtures/${name}.md`, import.meta.url), "utf8");
 
-export async function results(info: TestInfo, value: object) {
+export const results = async function results(info: TestInfo, value: object) {
   await info.attach("results", {
     body: JSON.stringify({ fixtureOnly: true, ...value }, null, 2) + "\n",
     contentType: "application/json",
   });
-}
+};
 
-export async function capture(page: Page, info: TestInfo, name: string) {
+export const capture = async function capture(page: Page, info: TestInfo, name: string) {
   const path = info.outputPath(`${name}.png`);
   const bytes = await page.screenshot({ path });
   await info.attach(name, { contentType: "image/png", path });
   return { path: `${name}.png`, sha256: createHash("sha256").update(bytes).digest("hex") };
-}
+};
 
-export function raster(width: number, height: number, color: number[]) {
-  const chunk = (kind: string, data: Buffer) => {
-    const typeAndData = Buffer.concat([Buffer.from(kind), data]);
-    const size = Buffer.alloc(4);
-    const checksum = Buffer.alloc(4);
-    size.writeUInt32BE(data.length);
-    checksum.writeUInt32BE(crc32(typeAndData));
-    return Buffer.concat([size, typeAndData, checksum]);
-  };
+const chunk = (kind: string, data: Buffer) => {
+  const typeAndData = Buffer.concat([Buffer.from(kind), data]);
+  const size = Buffer.alloc(4);
+  const checksum = Buffer.alloc(4);
+  size.writeUInt32BE(data.length);
+  checksum.writeUInt32BE(crc32(typeAndData));
+  return Buffer.concat([size, typeAndData, checksum]);
+};
+export const raster = function raster(width: number, height: number, color: number[]) {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
@@ -78,9 +78,9 @@ export function raster(width: number, height: number, color: number[]) {
     chunk("IDAT", deflateSync(Buffer.concat(Array.from({ length: height }, () => row)))),
     chunk("IEND", Buffer.alloc(0)),
   ]);
-}
+};
 
-export async function focusProof(locator: Locator) {
+export const focusProof = async function focusProof(locator: Locator) {
   const value = await locator.evaluate((e) => {
     const s = getComputedStyle(e);
     const r = e.getBoundingClientRect();
@@ -101,7 +101,7 @@ export async function focusProof(locator: Locator) {
     width: "2px",
   });
   return value;
-}
+};
 
 export const revealed = (target: Locator) =>
   target.evaluate((e) => {

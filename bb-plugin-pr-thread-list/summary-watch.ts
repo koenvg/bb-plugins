@@ -4,25 +4,26 @@ import { summariesFingerprint } from "./summaries";
 export const SUMMARIES_CHANGED_CHANNEL = "summaries.changed";
 export const WATCH_INTERVAL_MS = 5_000;
 
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
+const sleep = function sleep(ms: number, signal: AbortSignal): Promise<void> {
   {
     const { promise, resolve, reject } = Promise.withResolvers<void>();
     try {
-      const timer = setTimeout(done, ms);
-      signal.addEventListener("abort", done, { once: true });
-      function done() {
+      let timer: ReturnType<typeof setTimeout>;
+      const done = () => {
         clearTimeout(timer);
         signal.removeEventListener("abort", done);
         resolve();
-      }
+      };
+      timer = setTimeout(done, ms);
+      signal.addEventListener("abort", done, { once: true });
     } catch (setupError) {
       reject(setupError);
     }
     return promise;
   }
-}
+};
 
-export async function watchSummaries({
+export const watchSummaries = async function watchSummaries({
   read,
   onChange,
   signal,
@@ -66,4 +67,4 @@ export async function watchSummaries({
       }
     }
   }
-}
+};

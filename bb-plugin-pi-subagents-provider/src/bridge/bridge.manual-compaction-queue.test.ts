@@ -14,7 +14,7 @@ afterEach(async () => {
   harness = undefined;
 });
 
-async function start(delayedSettlement = false) {
+const start = async function start(delayedSettlement = false) {
   const bridge = await startFakePiBridge({
     initialize: true,
     prefix: "bb-pi-manual-compaction-",
@@ -78,7 +78,7 @@ async function start(delayedSettlement = false) {
     settledAfterReply,
     turn,
   };
-}
+};
 
 it("does not let refresh settle compaction-held input after an older run settles", async () => {
   const t = await start(true);

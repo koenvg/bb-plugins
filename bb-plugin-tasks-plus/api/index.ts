@@ -57,7 +57,17 @@ export interface TasksApiStore {
   sidebarSummary: () => SidebarProjectSummary[];
 }
 
-export function createStore(bb: BbPluginApi): TasksApiStore {
+export const publishTasksChanged = function publishTasksChanged(
+  bb: BbPluginApi,
+  taskId: string,
+  projectId: string,
+  changeId?: string,
+): void {
+  const payload: TasksChangedEvent = { projectId, taskId, ...(changeId ? { changeId } : {}) };
+  bb.realtime.publish("tasks:changed", payload);
+};
+
+export const createStore = function createStore(bb: BbPluginApi): TasksApiStore {
   const database = bb.storage.database();
   const tasks = createTasksStore(database, {
     onCreatorBackfill(report) {
@@ -173,7 +183,7 @@ export function createStore(bb: BbPluginApi): TasksApiStore {
       return database.transaction(operation)();
     },
   };
-}
+};
 
 class TasksDomainFailureError extends Error {
   override name = "TasksDomainFailureError";
@@ -184,44 +194,23 @@ class TasksDomainFailureError extends Error {
   }
 }
 
-function fail(code: TasksDomainError["code"], message: string): never {
+const fail = function fail(code: TasksDomainError["code"], message: string): never {
   throw new TasksDomainFailureError({ code, message });
-}
+};
 
-function taskFailure(error: TasksDomainFailureError) {
+const taskFailure = function taskFailure(error: TasksDomainFailureError) {
   return { error: error.detail, ok: false as const };
-}
+};
 
-export function publishTasksChanged(
+export const publishProjectsChanged = function publishProjectsChanged(
   bb: BbPluginApi,
-  taskId: string,
-  projectId: string,
-  changeId?: string,
+  projectId: string | null,
 ): void {
-  const payload: TasksChangedEvent = { projectId, taskId, ...(changeId ? { changeId } : {}) };
-  bb.realtime.publish("tasks:changed", payload);
-}
-
-export function publishProjectsChanged(bb: BbPluginApi, projectId: string | null): void {
   const payload: ProjectsChangedEvent = { projectId };
   bb.realtime.publish("projects:changed", payload);
-}
+};
 
-function apiTask(store: TasksApiStore, task: StoredTask): SingleTask {
-  const [result] = apiTasks(store, [task]);
-  if (!result) {
-    throw new Error(`Missing API task ${task.id}`);
-  }
-  return {
-    ...result,
-    duration: calculateTaskDuration({
-      status: task.status,
-      transitions: store.tasks.listTaskStatusTransitions(task.id),
-    }),
-  };
-}
-
-function apiTasks(store: TasksApiStore, tasks: StoredTask[]): Task[] {
+const apiTasks = function apiTasks(store: TasksApiStore, tasks: StoredTask[]): Task[] {
   const taskIds = tasks.map((task) => task.id);
   const labelsByTask = store.taskLabelIds(taskIds);
   const dependencies = store.tasks.dependencyState(taskIds);
@@ -238,16 +227,30 @@ function apiTasks(store: TasksApiStore, tasks: StoredTask[]): Task[] {
       openBlockerCount,
     };
   });
-}
+};
 
-function dependencyFailure(error: TaskDependencyError) {
+const apiTask = function apiTask(store: TasksApiStore, task: StoredTask): SingleTask {
+  const [result] = apiTasks(store, [task]);
+  if (!result) {
+    throw new Error(`Missing API task ${task.id}`);
+  }
+  return {
+    ...result,
+    duration: calculateTaskDuration({
+      status: task.status,
+      transitions: store.tasks.listTaskStatusTransitions(task.id),
+    }),
+  };
+};
+
+const dependencyFailure = function dependencyFailure(error: TaskDependencyError) {
   return {
     error: { code: error.code, message: error.message },
     ok: false as const,
   };
-}
+};
 
-function changeTaskBlockers(
+const changeTaskBlockers = function changeTaskBlockers(
   store: TasksApiStore,
   taskId: string,
   input: { addBlockerTaskIds?: string[]; removeBlockerTaskIds?: string[] },
@@ -264,9 +267,9 @@ function changeTaskBlockers(
     }
   }
   return [...changed];
-}
+};
 
-export function blockedWorkWarnings(task: Task): string[] {
+export const blockedWorkWarnings = function blockedWorkWarnings(task: Task): string[] {
   const openBlockers = (task.blockedBy ?? []).filter(
     (ref) => ref.status !== "done" && ref.status !== "canceled",
   );
@@ -275,9 +278,9 @@ export function blockedWorkWarnings(task: Task): string[] {
   }
   const list = openBlockers.map((ref) => `${ref.key} (${ref.status})`).join(", ");
   return [`${task.key} is blocked by ${list}`];
-}
+};
 
-function validateTaskParent(
+const validateTaskParent = function validateTaskParent(
   store: TasksApiStore,
   projectId: string,
   parentTaskId: string | null,
@@ -303,9 +306,9 @@ function validateTaskParent(
   if (ownTaskId && store.tasks.listSubtasks(ownTaskId).length > 0) {
     fail("subtask_depth_exceeded", "A task with sub-tasks cannot itself become a sub-task");
   }
-}
+};
 
-function validateTaskLabels(
+const validateTaskLabels = function validateTaskLabels(
   store: TasksApiStore,
   projectId: string,
   labelIds: readonly string[],
@@ -316,9 +319,9 @@ function validateTaskLabels(
       fail("label_project_mismatch", `Task labels must belong to the task project: ${labelId}`);
     }
   }
-}
+};
 
-function replaceTaskLabels(
+const replaceTaskLabels = function replaceTaskLabels(
   store: TasksApiStore,
   taskId: string,
   labelIds: readonly string[],
@@ -335,9 +338,11 @@ function replaceTaskLabels(
       store.tasks.addTaskLabel(taskId, labelId);
     }
   }
-}
+};
 
-function attachmentMetadata(attachment: StoredAttachment): AttachmentMetadata {
+const attachmentMetadata = function attachmentMetadata(
+  attachment: StoredAttachment,
+): AttachmentMetadata {
   return {
     createdAt: attachment.createdAt,
     fileName: attachment.fileName,
@@ -347,11 +352,14 @@ function attachmentMetadata(attachment: StoredAttachment): AttachmentMetadata {
     sizeBytes: attachment.sizeBytes,
     taskId: attachment.taskId,
   };
-}
+};
 
-function attachmentsForTasks(store: TasksStore, taskIds: readonly string[]): StoredAttachment[] {
+const attachmentsForTasks = function attachmentsForTasks(
+  store: TasksStore,
+  taskIds: readonly string[],
+): StoredAttachment[] {
   return taskIds.flatMap((taskId) => store.listTaskAttachments(taskId, { includeBlobPath: true }));
-}
+};
 
 interface TaskPullRequestsResult {
   pullRequests: TaskPullRequest[];
@@ -360,26 +368,26 @@ interface TaskPullRequestsResult {
 
 const PULL_REQUEST_LOOKUP_CONCURRENCY = 4;
 
-async function forEachWithConcurrency<T>(
+const forEachWithConcurrency = async function forEachWithConcurrency<T>(
   items: readonly T[],
   limit: number,
   work: (item: T) => Promise<void>,
 ): Promise<void> {
   const pending = items.values();
-  async function* lookups() {
+  const lookups = async function* lookups() {
     for (const item of pending) {
       yield work(item);
     }
-  }
+  };
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
     for await (const _ of lookups()) {
       continue;
     }
   });
   await Promise.all(workers);
-}
+};
 
-async function recordedMergedPullRequest(
+const recordedMergedPullRequest = async function recordedMergedPullRequest(
   bb: BbPluginApi,
   threadId: string,
 ): Promise<Omit<TaskPullRequest, "threadIds"> | null> {
@@ -400,9 +408,9 @@ async function recordedMergedPullRequest(
   } catch {
     return null;
   }
-}
+};
 
-async function listTaskPullRequests(
+const listTaskPullRequests = async function listTaskPullRequests(
   bb: BbPluginApi,
   store: TasksApiStore,
   taskId: string,
@@ -501,9 +509,13 @@ async function listTaskPullRequests(
       (left, right) => orderByThread(left) - orderByThread(right),
     ),
   };
-}
+};
 
-async function prepareTaskCompletion(bb: BbPluginApi, store: TasksApiStore, task: StoredTask) {
+const prepareTaskCompletion = async function prepareTaskCompletion(
+  bb: BbPluginApi,
+  store: TasksApiStore,
+  task: StoredTask,
+) {
   const inspectedThreadIds = new Set(
     store.tasks.listTaskThreads(task.id).map((link) => link.threadId),
   );
@@ -527,9 +539,9 @@ async function prepareTaskCompletion(bb: BbPluginApi, store: TasksApiStore, task
       );
     }
   };
-}
+};
 
-export function registerHandlers(
+export const registerHandlers = function registerHandlers(
   bb: BbPluginApi,
   store: TasksApiStore,
   webhooks?: Pick<Webhooks, "taskCreated">,
@@ -988,8 +1000,12 @@ export function registerHandlers(
       }
     },
   };
-}
+};
 
-export function registerTasksApi(bb: BbPluginApi, store: TasksApiStore, webhooks?: Webhooks): void {
+export const registerTasksApi = function registerTasksApi(
+  bb: BbPluginApi,
+  store: TasksApiStore,
+  webhooks?: Webhooks,
+): void {
   bb.rpc.register(tasksRpcContract, registerHandlers(bb, store, webhooks));
-}
+};

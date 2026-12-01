@@ -19,6 +19,19 @@ export interface MenuItem {
   failure?: string;
 }
 
+const sectionsOf = function sectionsOf(items: readonly MenuItem[]) {
+  const sections: { section: string | undefined; entries: MenuItem[] }[] = [];
+  for (const item of items) {
+    const last = sections.at(-1);
+    if (last && last.section === item.section) {
+      last.entries.push(item);
+    } else {
+      sections.push({ entries: [item], section: item.section });
+    }
+  }
+  return sections;
+};
+
 /** Portals above the scrolling list, so menus at its lower edge stay visible. */
 export const ActionMenu = ({
   label,
@@ -172,16 +185,3 @@ export const ActionMenu = ({
     </span>
   );
 };
-
-function sectionsOf(items: readonly MenuItem[]) {
-  const sections: { section: string | undefined; entries: MenuItem[] }[] = [];
-  for (const item of items) {
-    const last = sections.at(-1);
-    if (last && last.section === item.section) {
-      last.entries.push(item);
-    } else {
-      sections.push({ entries: [item], section: item.section });
-    }
-  }
-  return sections;
-}

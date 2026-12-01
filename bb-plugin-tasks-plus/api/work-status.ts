@@ -30,7 +30,7 @@ type ThreadObservation = {
 } | null;
 
 /** List-only hydration. Never writes lifecycle data or trusts cached execution. */
-export function createWorkStatusReader({
+export const createWorkStatusReader = function createWorkStatusReader({
   store,
   threads,
   plugins,
@@ -436,4 +436,4 @@ export function createWorkStatusReader({
       integrationInFlight = undefined;
     },
   });
-}
+};

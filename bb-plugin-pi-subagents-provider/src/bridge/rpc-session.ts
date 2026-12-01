@@ -68,22 +68,24 @@ interface PendingRunSettlement {
 const PI_TRANSIENT_AUTH_RETRY_DELAY_MS = 250;
 const PI_TRANSIENT_AUTH_MAX_RETRIES = 8;
 const PI_COMPACTION_PROMPT_MAX_RETRIES = 8;
-function isPiCompactionPromptRejection(error: unknown): boolean {
+const isPiCompactionPromptRejection = function isPiCompactionPromptRejection(
+  error: unknown,
+): boolean {
   return (
     error instanceof Error &&
     !(error instanceof PiRpcChildExitedError) &&
     error.message.startsWith("Cannot submit a prompt while compaction is in progress.")
   );
-}
-function readinessTimeoutMs(): number {
+};
+const readinessTimeoutMs = function readinessTimeoutMs(): number {
   const configured = Number(process.env.BB_PI_BRIDGE_READINESS_TIMEOUT_MS);
   return Number.isFinite(configured) && configured > 0 ? configured : 60_000;
-}
+};
 const CHANNEL_REQUEST_TIMEOUT_MS = 30_000;
 
 type PiSessionConstructionOutcome = { ok: true } | { ok: false; error: Error };
 
-function waitForPiTransientAuthRetry(): Promise<void> {
+const waitForPiTransientAuthRetry = function waitForPiTransientAuthRetry(): Promise<void> {
   {
     const { promise, resolve, reject } = Promise.withResolvers<void>();
     try {
@@ -93,9 +95,9 @@ function waitForPiTransientAuthRetry(): Promise<void> {
     }
     return promise;
   }
-}
+};
 
-export function runPiTransientAuthConstruction(args: {
+export const runPiTransientAuthConstruction = function runPiTransientAuthConstruction(args: {
   attempt: () => Promise<PiSessionConstructionOutcome>;
   discardFailedAttempt: () => void;
   isClosed: () => boolean;
@@ -114,7 +116,7 @@ export function runPiTransientAuthConstruction(args: {
     return retry(attempt + 1);
   };
   return retry(0);
-}
+};
 
 export interface PiRpcSessionState {
   model?: { provider?: string; id?: string; contextWindow?: number };
@@ -123,6 +125,34 @@ export interface PiRpcSessionState {
   isCompacting: boolean;
   sessionFile?: string;
 }
+
+const asError = function asError(error: unknown): Error {
+  return error instanceof Error ? error : new Error(String(error));
+};
+
+const dispatchWithTransientAuthRetry = function dispatchWithTransientAuthRetry(
+  child: PiRpcChild,
+  command: Record<string, unknown>,
+  timeoutMs?: number,
+): Promise<void> {
+  const retry = async (attempt: number): Promise<void> => {
+    try {
+      await child.requestOk(command, timeoutMs);
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        error instanceof PiRpcChildExitedError ||
+        !error.message.startsWith("No API key found for ") ||
+        attempt >= PI_TRANSIENT_AUTH_MAX_RETRIES
+      ) {
+        throw error;
+      }
+      await waitForPiTransientAuthRetry();
+      return retry(attempt + 1);
+    }
+  };
+  return retry(0);
+};
 
 export class PiRpcSession {
   private child: PiRpcChild | undefined;
@@ -276,8 +306,9 @@ export class PiRpcSession {
 
   private async spawnAndVerify(): Promise<PiSessionConstructionOutcome> {
     const onExtensionUiRequest = this.options.onExtensionUiRequest;
+    let child: ReturnType<typeof spawnPiSessionChild>;
     const channel = new PiSessionChannel((message) => child.sendChannel(message));
-    const child = spawnPiSessionChild(this.options, {
+    child = spawnPiSessionChild(this.options, {
       onChannelMessage: (message) => {
         if (child === this.child) {
           this.handleChannelMessage(message);
@@ -458,7 +489,7 @@ export class PiRpcSession {
     const child = this.requireChild();
     const tracked = this.inputs.track("steering");
     try {
-      await this.dispatchWithTransientAuthRetry(child, {
+      await dispatchWithTransientAuthRetry(child, {
         message: text,
         type: "prompt",
         ...(images && images.length > 0 ? { images } : {}),
@@ -594,7 +625,7 @@ export class PiRpcSession {
       }
       try {
         await this.prepareSpeed();
-        await this.dispatchWithTransientAuthRetry(child, command, NO_REQUEST_TIMEOUT);
+        await dispatchWithTransientAuthRetry(child, command, NO_REQUEST_TIMEOUT);
       } catch (error) {
         if (!isPiCompactionPromptRejection(error) || attempt >= PI_COMPACTION_PROMPT_MAX_RETRIES) {
           throw error;
@@ -629,30 +660,6 @@ export class PiRpcSession {
     for (const resolve of this.piManualCompactionWaiters.splice(0)) {
       resolve();
     }
-  }
-
-  private dispatchWithTransientAuthRetry(
-    child: PiRpcChild,
-    command: Record<string, unknown>,
-    timeoutMs?: number,
-  ): Promise<void> {
-    const retry = async (attempt: number): Promise<void> => {
-      try {
-        await child.requestOk(command, timeoutMs);
-      } catch (error) {
-        if (
-          !(error instanceof Error) ||
-          error instanceof PiRpcChildExitedError ||
-          !error.message.startsWith("No API key found for ") ||
-          attempt >= PI_TRANSIENT_AUTH_MAX_RETRIES
-        ) {
-          throw error;
-        }
-        await waitForPiTransientAuthRetry();
-        return retry(attempt + 1);
-      }
-    };
-    return retry(0);
   }
 
   private handleEvent(raw: Record<string, unknown>): void {
@@ -1019,8 +1026,4 @@ export class PiRpcSession {
       this.releasePiManualCompactionWaiters();
     }
   }
-}
-
-function asError(error: unknown): Error {
-  return error instanceof Error ? error : new Error(String(error));
 }

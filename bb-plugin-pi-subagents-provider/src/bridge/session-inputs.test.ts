@@ -1,10 +1,10 @@
 import { expect, it, vi } from "vitest";
 import { PiSessionInputs } from "./session-inputs.js";
 
-function deferredStreaming() {
+const deferredStreaming = function deferredStreaming() {
   const { promise, resolve } = Promise.withResolvers<boolean>();
   return { promise, resolve };
-}
+};
 
 it("consumes duplicate text one input at a time without mixing queues", async () => {
   const inputs = new PiSessionInputs(() => null);

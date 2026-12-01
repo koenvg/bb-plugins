@@ -425,14 +425,15 @@ it.each(["middle", "clamped", "none"])(
   },
 );
 
+const content = (parent: ViewRow) => (
+  <>
+    <input aria-label="Composer" />
+    <SubagentsView state={snapshot(parent, child)} />
+  </>
+);
+
 it("keeps surviving row and composer focus through visible-hidden-visible refresh", () => {
   const populated = { ...workflow, capture: capture({ task: "Parent instructions" }) };
-  const content = (parent: ViewRow) => (
-    <>
-      <input aria-label="Composer" />
-      <SubagentsView state={snapshot(parent, child)} />
-    </>
-  );
   const view = render(content(populated));
   const surviving = view.getByRole("button", { name: /Child.*Entry/ });
   surviving.focus();

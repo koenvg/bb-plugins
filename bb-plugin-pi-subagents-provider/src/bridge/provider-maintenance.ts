@@ -32,31 +32,33 @@ const INSTALL_GATE_TTL_MS = 30_000;
 
 type PiVersionProbe = { version: string; failure: null } | { version: null; failure: string };
 
-function bunCommand(): string {
+const bunCommand = function bunCommand(): string {
   return process.platform === "win32" ? "bun.exe" : "bun";
-}
+};
 
-function bunGlobalInstallCommand(npmPackage: string): ProviderInstallationCommand {
+const bunGlobalInstallCommand = function bunGlobalInstallCommand(
+  npmPackage: string,
+): ProviderInstallationCommand {
   const command = bunCommand();
   const args = ["add", "-g", `${npmPackage}@latest`];
   return { args, command, displayCommand: formatCommand(command, args) };
-}
+};
 
-function firstOutputLine(output: string | null): string | null {
+const firstOutputLine = function firstOutputLine(output: string | null): string | null {
   return (
     output
       ?.split(/\r?\n/u)
       .map((line) => line.trim())
       .find(Boolean) ?? null
   );
-}
+};
 
-function pathIsInside(child: string, parent: string): boolean {
+const pathIsInside = function pathIsInside(child: string, parent: string): boolean {
   const relativePath = path.relative(path.resolve(parent), path.resolve(child));
   return relativePath === "" || (!relativePath.startsWith("..") && !path.isAbsolute(relativePath));
-}
+};
 
-function expandHomePath(value: string): string {
+const expandHomePath = function expandHomePath(value: string): string {
   const home = os.homedir();
   if (value.startsWith("$HOME/")) {
     return path.join(home, value.slice(6));
@@ -68,9 +70,11 @@ function expandHomePath(value: string): string {
     return path.join(home, value.slice(2));
   }
   return value;
-}
+};
 
-async function shellExecTarget(executablePath: string): Promise<string | null> {
+const shellExecTarget = async function shellExecTarget(
+  executablePath: string,
+): Promise<string | null> {
   const handle = await open(executablePath, "r").catch(() => null);
   if (handle === null) {
     return null;
@@ -93,9 +97,11 @@ async function shellExecTarget(executablePath: string): Promise<string | null> {
   } finally {
     await handle.close();
   }
-}
+};
 
-async function isBunManagedPi(executablePath: string | null): Promise<boolean> {
+const isBunManagedPi = async function isBunManagedPi(
+  executablePath: string | null,
+): Promise<boolean> {
   if (executablePath === null) {
     return false;
   }
@@ -126,9 +132,9 @@ async function isBunManagedPi(executablePath: string | null): Promise<boolean> {
   }
   const resolvedDelegatedTarget = await realpath(delegatedTarget).catch(() => null);
   return resolvedDelegatedTarget !== null && resolvedDelegatedTarget === resolvedBunPi;
-}
+};
 
-function piSelfUpdateCommand(): ProviderInstallationCommand {
+const piSelfUpdateCommand = function piSelfUpdateCommand(): ProviderInstallationCommand {
   const launch = resolvePiLaunch(process.env);
   const args = [...launch.args, "update", "--self"];
   return {
@@ -136,13 +142,13 @@ function piSelfUpdateCommand(): ProviderInstallationCommand {
     command: launch.command,
     displayCommand: formatCommand(launch.command, args),
   };
-}
+};
 
-function isPiManagedInstall(executablePath: string | null): boolean {
+const isPiManagedInstall = function isPiManagedInstall(executablePath: string | null): boolean {
   return executablePath !== null && resolvePiManagedInstallRoot(executablePath) !== null;
-}
+};
 
-async function piInstallationCommand(
+const piInstallationCommand = async function piInstallationCommand(
   action: "install" | "update",
   executablePath: string | null,
   installSource: ProviderInstallationSource,
@@ -159,9 +165,28 @@ async function piInstallationCommand(
   return installSource === "npmGlobal"
     ? npmGlobalInstallCommand(PI_NPM_PACKAGE)
     : piSelfUpdateCommand();
-}
+};
 
-export async function probePiVersion(): Promise<PiVersionProbe> {
+export const describePiVersionProbeFailure = function describePiVersionProbeFailure(
+  error: unknown,
+): string {
+  const failed =
+    error !== null && typeof error === "object"
+      ? (error as { code?: unknown; killed?: unknown; signal?: unknown })
+      : null;
+  if (failed?.killed === true) {
+    return `timed out after ${VERSION_PROBE_TIMEOUT_MS / 1000} s`;
+  }
+  if (typeof failed?.signal === "string") {
+    return `was stopped by ${failed.signal} before it answered`;
+  }
+  if (failed?.code !== undefined && failed.code !== null) {
+    return `exited with ${String(failed.code)}`;
+  }
+  return error instanceof Error ? error.message : String(error);
+};
+
+export const probePiVersion = async function probePiVersion(): Promise<PiVersionProbe> {
   const launch = resolvePiLaunch(process.env);
   const display = formatCommand(launch.command, [...launch.args, "--version"]);
   let stdout: string;
@@ -179,26 +204,9 @@ export async function probePiVersion(): Promise<PiVersionProbe> {
   return version === null
     ? { failure: `\`${display}\` printed no version`, version: null }
     : { failure: null, version };
-}
+};
 
-export function describePiVersionProbeFailure(error: unknown): string {
-  const failed =
-    error !== null && typeof error === "object"
-      ? (error as { code?: unknown; killed?: unknown; signal?: unknown })
-      : null;
-  if (failed?.killed === true) {
-    return `timed out after ${VERSION_PROBE_TIMEOUT_MS / 1000} s`;
-  }
-  if (typeof failed?.signal === "string") {
-    return `was stopped by ${failed.signal} before it answered`;
-  }
-  if (failed?.code !== undefined && failed.code !== null) {
-    return `exited with ${String(failed.code)}`;
-  }
-  return error instanceof Error ? error.message : String(error);
-}
-
-export async function getPiProviderInstallationStatus(
+export const getPiProviderInstallationStatus = async function getPiProviderInstallationStatus(
   checkUpdates = true,
 ): Promise<ProviderInstallationStatus> {
   const launch = resolvePiLaunch(process.env);
@@ -255,9 +263,9 @@ export async function getPiProviderInstallationStatus(
     npmPackageName: PI_NPM_PACKAGE,
     versionUnsupported,
   };
-}
+};
 
-export async function getPiProviderInstallationRun(
+export const getPiProviderInstallationRun = async function getPiProviderInstallationRun(
   action: "install" | "update",
 ): Promise<ProviderInstallationRunResult> {
   const status = await getPiProviderInstallationStatus();
@@ -272,9 +280,9 @@ export async function getPiProviderInstallationRun(
     command: await piInstallationCommand(action, status.executablePath, status.installSource),
     verification: installationVerification(status, action),
   };
-}
+};
 
-export function piHealthResult(
+export const piHealthResult = function piHealthResult(
   status: "ready" | "not_installed" | "unauthenticated" | "unsupported_version" | "unknown",
   args: {
     installedVersion?: string | null;
@@ -295,7 +303,7 @@ export function piHealthResult(
     },
     supported: true,
   };
-}
+};
 
 export type PiInstallGate =
   | { ok: true; installedVersion: string }
@@ -306,13 +314,13 @@ export type PiInstallGate =
       result: ProviderHealthResult;
     };
 
-function installGuidance(executablePath: string): string {
+const installGuidance = function installGuidance(executablePath: string): string {
   return isPiManagedInstall(executablePath)
     ? `Update Pi to ${PI_MINIMUM_SUPPORTED_VERSION} or newer: ${piSelfUpdateCommand().displayCommand}`
     : `Install ${PI_NPM_PACKAGE} ${PI_MINIMUM_SUPPORTED_VERSION} or newer: ${npmGlobalInstallCommand(PI_NPM_PACKAGE).displayCommand}`;
-}
+};
 
-async function probePiInstallGate(): Promise<PiInstallGate> {
+const probePiInstallGate = async function probePiInstallGate(): Promise<PiInstallGate> {
   const launch = resolvePiLaunch(process.env);
   const executablePath = await resolveExecutablePath(launch.command);
   if (executablePath === null) {
@@ -347,11 +355,11 @@ async function probePiInstallGate(): Promise<PiInstallGate> {
     };
   }
   return { installedVersion, ok: true };
-}
+};
 
 const installGateMemo = new Map<string, { expiresAt: number; gate: Promise<PiInstallGate> }>();
 
-export function getPiInstallGate(): Promise<PiInstallGate> {
+export const getPiInstallGate = function getPiInstallGate(): Promise<PiInstallGate> {
   const launch = resolvePiLaunch(process.env);
   const key = JSON.stringify([launch.command, launch.args]);
   const now = Date.now();
@@ -367,8 +375,8 @@ export function getPiInstallGate(): Promise<PiInstallGate> {
     }
   });
   return gate;
-}
+};
 
-export function resetPiInstallGateForTests(): void {
+export const resetPiInstallGateForTests = function resetPiInstallGateForTests(): void {
   installGateMemo.clear();
-}
+};

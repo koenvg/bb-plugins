@@ -33,10 +33,10 @@ if (args.includes("--version")) {
   process.stdout.write(`${process.env.FAKE_PI_VERSION ?? "0.84.0"}\n`);
   process.exit(0);
 }
-function flag(name) {
+const flag = function flag(name) {
   const index = args.indexOf(name);
   return index === -1 ? undefined : args[index + 1];
-}
+};
 const sessionFile = args.includes("--no-session") ? undefined : flag("--session");
 const extensionPath = flag("--extension");
 const processLogPath = process.env.FAKE_PI_PROCESS_LOG;
@@ -61,7 +61,7 @@ if (sessionFile !== undefined) {
   }
 }
 
-function logProcessStep(step) {
+const logProcessStep = function logProcessStep(step) {
   if (!processLogPath) {
     return;
   }
@@ -70,17 +70,17 @@ function logProcessStep(step) {
   } catch {
     // The child can still serve RPC when the fixture log is unavailable.
   }
-}
+};
 logProcessStep("spawn");
 let exiting = false;
-function exit() {
+const exit = function exit() {
   if (exiting) {
     return;
   }
   exiting = true;
   logProcessStep("exit");
   process.exit(0);
-}
+};
 const hangOnClose = process.env.FAKE_PI_HANG_ON_CLOSE === "1";
 process.on("SIGTERM", () => {
   if (hangOnClose) {
@@ -136,7 +136,7 @@ if (process.env.FAKE_PI_SPEED_STATE) {
     reasoning: true,
   });
 }
-function loadAvailableModels() {
+const loadAvailableModels = function loadAvailableModels() {
   const modelsPath = process.env.FAKE_PI_MODELS_FILE;
   if (!modelsPath) {
     return MODELS;
@@ -147,7 +147,7 @@ function loadAvailableModels() {
   } catch {
     return MODELS;
   }
-}
+};
 let availableModels = loadAvailableModels();
 
 let model = MODELS[0];
@@ -189,7 +189,7 @@ let endedWithStreamingFlag = false;
 
 let heldLine = null;
 
-function send(message) {
+const send = function send(message) {
   const line = `${JSON.stringify(message)}\n`;
   if (heldLine === null) {
     process.stdout.write(line);
@@ -197,11 +197,11 @@ function send(message) {
   }
   process.stdout.write(`${heldLine}${line}`);
   heldLine = null;
-}
-function holdUntilNextSend(message) {
+};
+const holdUntilNextSend = function holdUntilNextSend(message) {
   heldLine = `${JSON.stringify(message)}\n`;
-}
-function respond(id, command, data) {
+};
+const respond = function respond(id, command, data) {
   send({
     command,
     id,
@@ -209,23 +209,23 @@ function respond(id, command, data) {
     type: "response",
     ...(data === undefined ? {} : { data }),
   });
-}
-function respondError(id, command, error) {
+};
+const respondError = function respondError(id, command, error) {
   send({ command, error, id, success: false, type: "response" });
-}
-function event(payload) {
+};
+const event = function event(payload) {
   if (process.env.FAKE_PI_EVENT_LOG) {
     appendFileSync(process.env.FAKE_PI_EVENT_LOG, `${JSON.stringify(payload)}\n`);
   }
   send(payload);
-}
-function queueUpdate() {
+};
+const queueUpdate = function queueUpdate() {
   event({
     followUp: [...followUp],
     steering: [...steering],
     type: "queue_update",
   });
-}
+};
 
 const extensionTools = new Map();
 const extensionHandlers = new Map();
@@ -273,17 +273,17 @@ const fakeSubagents =
       )
     : undefined;
 
-async function emitExtensionEvent(type, payload = {}) {
+const emitExtensionEvent = async function emitExtensionEvent(type, payload = {}) {
   extensionContext.model = scopedModel ?? model;
   await Array.fromAsync(extensionHandlers.get(type) ?? [], async (handler) => {
     await handler({ type, ...payload }, extensionContext);
   });
-}
+};
 
 let extensionGeneration = 0;
 let extensionLoadPath = null;
 
-async function prepareExtensionLoadPath(path) {
+const prepareExtensionLoadPath = async function prepareExtensionLoadPath(path) {
   const runtimeUrl = new URL(
     "./core/session-manager.js",
     import.meta.resolve("@earendil-works/pi-coding-agent"),
@@ -331,9 +331,9 @@ async function prepareExtensionLoadPath(path) {
     });
   }
   return loadPath;
-}
+};
 
-async function loadExtension(path) {
+const loadExtension = async function loadExtension(path) {
   extensionLoadPath ??= prepareExtensionLoadPath(path);
   const loadUrl = pathToFileURL(await extensionLoadPath);
   loadUrl.searchParams.set("generation", String((extensionGeneration += 1)));
@@ -367,9 +367,9 @@ async function loadExtension(path) {
   if (process.env.FAKE_PI_NO_SESSION_START !== "1") {
     await emitExtensionEvent("session_start");
   }
-}
+};
 
-async function runExtensionTool(name, toolArgs) {
+const runExtensionTool = async function runExtensionTool(name, toolArgs) {
   const tool = extensionTools.get(name);
   const toolCallId = `call-${turnCounter}`;
   event({
@@ -403,9 +403,9 @@ async function runExtensionTool(name, toolArgs) {
     type: "tool_execution_end",
   });
   return result;
-}
+};
 
-async function runPrompt(text) {
+const runPrompt = async function runPrompt(text) {
   isStreaming = true;
   turnCounter += 1;
   if (text === "/compact-on-settle" || text === "/compact-on-settle-late") {
@@ -716,16 +716,16 @@ async function runPrompt(text) {
     });
   }
   isStreaming = false;
-}
+};
 
-async function waitForCompactionRelease() {
+const waitForCompactionRelease = async function waitForCompactionRelease() {
   const releasePath = process.env.FAKE_PI_COMPACTION_RELEASE_FILE;
   if (releasePath !== undefined) {
     await waitForMarkerFile(releasePath);
   }
-}
+};
 
-function startExtensionCompaction(mode) {
+const startExtensionCompaction = function startExtensionCompaction(mode) {
   isCompacting = true;
   const announce = () => {
     announceCompaction = null;
@@ -736,18 +736,18 @@ function startExtensionCompaction(mode) {
   } else {
     announceCompaction = announce;
   }
-  async function finishCompaction() {
+  const finishCompaction = async function finishCompaction() {
     await waitForCompactionRelease();
     announceCompaction?.();
     event({ aborted: false, reason: "manual", type: "compaction_end" });
     isCompacting = false;
     leafCounter += 1;
     leafId = `leaf-${leafCounter}`;
-  }
+  };
   void finishCompaction();
-}
+};
 
-async function emitSettlement() {
+const emitSettlement = async function emitSettlement() {
   if (!supportsSettlement) {
     return;
   }
@@ -776,20 +776,20 @@ async function emitSettlement() {
     await emitExtensionEvent("agent_settled", payload);
     event({ type: "agent_settled", ...payload });
   }
-}
+};
 
-async function drainFollowUps() {
-  function* requests() {
+const drainFollowUps = async function drainFollowUps() {
+  const requests = function* requests() {
     while (followUp.length > 0) {
       const text = followUp.shift();
       queueUpdate();
       yield runPrompt(text);
     }
-  }
+  };
   await Array.fromAsync(requests());
-}
+};
 
-async function handle(command) {
+const handle = async function handle(command) {
   const id = command.id;
   if (commandLogPath) {
     appendFileSync(commandLogPath, `${command.type}\n`);
@@ -955,9 +955,9 @@ async function handle(command) {
     default:
       respondError(id, command.type, `Unknown command "${command.type}"`);
   }
-}
+};
 
-function readLines(input, onLine) {
+const readLines = function readLines(input, onLine) {
   const decoder = new StringDecoder("utf8");
   let pending = "";
   input.on("data", (chunk) => {
@@ -975,7 +975,7 @@ function readLines(input, onLine) {
       onLine(line);
     }
   });
-}
+};
 
 const loaded = extensionPath ? loadExtension(extensionPath) : Promise.resolve();
 let chain = loaded;

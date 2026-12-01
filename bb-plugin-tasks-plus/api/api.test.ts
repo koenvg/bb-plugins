@@ -9,6 +9,49 @@ import { tasksRpcContract } from "../shared/contract";
 import { createStore, registerTasksApi } from ".";
 import { mockPrStatusRpc } from "../test-fixtures.js";
 
+const makePullRequest = function makePullRequest(
+  overrides: Partial<{
+    number: number;
+    title: string;
+    state: "open" | "draft" | "merged" | "closed";
+    url: string;
+    updatedAt: string;
+  }> = {},
+) {
+  return {
+    attention: "none" as const,
+    baseRefName: "main",
+    checks: {
+      failedCount: 0,
+      passedCount: 1,
+      pendingCount: 0,
+      state: "passing" as const,
+      totalCount: 1,
+    },
+    headRefName: "bb/fix-the-pill",
+    mergeability: {
+      mergeStateStatus: null,
+      mergeable: null,
+      state: "mergeable" as const,
+    },
+    number: 12,
+    review: { reviewRequestCount: 0, state: "none" as const },
+    state: "open" as const,
+    title: "Fix the pill",
+    updatedAt: "2026-07-15T10:00:00.000Z",
+    url: "https://github.com/acme/bb/pull/12",
+    ...overrides,
+  };
+};
+
+const thread = (
+  id: string,
+  title: string | null,
+  titleFallback: string | null,
+  updatedAt: number,
+  status: string,
+) => ({ id, status, title, titleFallback, updatedAt });
+
 describe("Tasks RPC domain API", () => {
   it("correlates each successful update reply with its event and does not publish failures", async () => {
     const { bb, harness } = createFakePluginHost({ pluginId: "tasks" });
@@ -359,13 +402,6 @@ describe("Tasks RPC domain API", () => {
   });
 
   it("searches threads and returns recent threads in updated order", async () => {
-    const thread = (
-      id: string,
-      title: string | null,
-      titleFallback: string | null,
-      updatedAt: number,
-      status: string,
-    ) => ({ id, status, title, titleFallback, updatedAt });
     const { bb, harness } = createFakePluginHost({
       pluginId: "tasks",
       sdk: {
@@ -1225,38 +1261,3 @@ type PullRequestLookup =
   | { outcome: "available"; pullRequest: ReturnType<typeof makePullRequest> }
   | { outcome: "absent" }
   | { outcome: "unavailable"; message: string };
-
-function makePullRequest(
-  overrides: Partial<{
-    number: number;
-    title: string;
-    state: "open" | "draft" | "merged" | "closed";
-    url: string;
-    updatedAt: string;
-  }> = {},
-) {
-  return {
-    attention: "none" as const,
-    baseRefName: "main",
-    checks: {
-      failedCount: 0,
-      passedCount: 1,
-      pendingCount: 0,
-      state: "passing" as const,
-      totalCount: 1,
-    },
-    headRefName: "bb/fix-the-pill",
-    mergeability: {
-      mergeStateStatus: null,
-      mergeable: null,
-      state: "mergeable" as const,
-    },
-    number: 12,
-    review: { reviewRequestCount: 0, state: "none" as const },
-    state: "open" as const,
-    title: "Fix the pill",
-    updatedAt: "2026-07-15T10:00:00.000Z",
-    url: "https://github.com/acme/bb/pull/12",
-    ...overrides,
-  };
-}

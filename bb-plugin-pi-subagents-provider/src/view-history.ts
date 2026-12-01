@@ -3,7 +3,7 @@ import { fitViewState } from "./view-budget.js";
 import { parseViewState } from "./subagents-contract.js";
 import type { ViewState, ViewRow } from "./subagents-contract.js";
 /** Newest first. Previous attribution is local to one mounted thread reader. */
-export function restoreViewHistory(
+export const restoreViewHistory = function restoreViewHistory(
   values: readonly unknown[],
   previous?: ViewState,
 ): ViewState | undefined {
@@ -71,4 +71,4 @@ export function restoreViewHistory(
   return parseViewState(
     fitViewState({ ...latest, omitted: latest.omitted, rows: [...rows.values()] }),
   );
-}
+};

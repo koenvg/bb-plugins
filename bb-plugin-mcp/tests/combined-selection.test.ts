@@ -22,11 +22,11 @@ const defaults = {
 };
 type SystemConfig = Awaited<ReturnType<typeof f.host.bb.sdk.system.config>>;
 const config = { primaryHostId: "host_primary" } as SystemConfig;
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
-}
-async function setup(options: Parameters<typeof fixture>[1] = {}) {
+};
+const setup = async function setup(options: Parameters<typeof fixture>[1] = {}) {
   f = await fixture({}, { limits: { responseWaitMs: 40, sdkDeadlineMs: 5000 }, ...options });
   f.change({ controlEnabled: true });
   const readDefaults = vi.fn<typeof f.host.bb.sdk.projects.defaultExecutionOptions>(() =>
@@ -62,7 +62,7 @@ async function setup(options: Parameters<typeof fixture>[1] = {}) {
       return result2.result;
     },
   };
-}
+};
 
 it.each([
   ["saved", "project-folder", "d16167700fa94a947adceb3a40379086cb513d2775e515a51338732ac334180a"],

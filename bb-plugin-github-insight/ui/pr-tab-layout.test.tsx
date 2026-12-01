@@ -38,11 +38,11 @@ const insight: PrInsight = {
   reviewers: [],
 };
 
-function check(name: string, status: Check["status"], required = false): Check {
+const check = function check(name: string, status: Check["status"], required = false): Check {
   return { failure: null, name, required, status, url: null };
-}
+};
 
-function renderTab(data: PrInsight) {
+const renderTab = function renderTab(data: PrInsight) {
   const result: InsightResult = { error: null, insight: data, kind: "ok", refreshedAt: Date.now() };
   const panel = renderSlot<ExperimentalThreadActionTabProps, ReadMethods>(
     tab,
@@ -50,7 +50,7 @@ function renderTab(data: PrInsight) {
     { rpc: { getInsight: () => Promise.try(() => result) } },
   );
   return within(panel.container);
-}
+};
 
 afterEach(() => {
   cleanup();
@@ -93,19 +93,19 @@ describe("PR header", () => {
   });
 });
 
+const card = function card(view: ReturnType<typeof renderTab>) {
+  return within(view.getByRole("region", { name: "Merge status" }));
+};
+
+const verdictOf = function verdictOf(view: ReturnType<typeof renderTab>) {
+  return card(view).getByRole("status", { name: "Merge verdict" }).textContent;
+};
+
+const blockerRows = function blockerRows(view: ReturnType<typeof renderTab>) {
+  return card(view).getByRole("list", { name: "Merge blockers" }).querySelectorAll(":scope > li");
+};
+
 describe("Merge status card", () => {
-  function card(view: ReturnType<typeof renderTab>) {
-    return within(view.getByRole("region", { name: "Merge status" }));
-  }
-
-  function verdictOf(view: ReturnType<typeof renderTab>) {
-    return card(view).getByRole("status", { name: "Merge verdict" }).textContent;
-  }
-
-  function blockerRows(view: ReturnType<typeof renderTab>) {
-    return card(view).getByRole("list", { name: "Merge blockers" }).querySelectorAll(":scope > li");
-  }
-
   it("says the PR can't merge yet and lists the only blocker", async () => {
     const view = renderTab({
       ...insight,

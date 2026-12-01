@@ -1,6 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { buildPiSessionParams } from "./session-params.js";
 
+const params = (reasoningLevel: "none" | "high" | "ultracode") =>
+  buildPiSessionParams({
+    cwd: "/tmp/worktree",
+    instructionMode: "append",
+    options: { reasoningLevel },
+    threadId: "bb-thread-1",
+  });
+
+const withMode = (instructionMode: "append" | "replace") =>
+  buildPiSessionParams({
+    cwd: "/tmp/worktree",
+    instructionMode,
+    options: { instructions: "  Focus on the failing tests first.  " },
+    threadId: "bb-thread-1",
+  });
+
 describe("buildPiSessionParams", () => {
   it("injects the bb thread id into the shell env and drops invalid keys", () => {
     expect(
@@ -39,28 +55,12 @@ describe("buildPiSessionParams", () => {
   });
 
   it("maps the bb reasoning ladder onto Pi thinking levels", () => {
-    const params = (reasoningLevel: "none" | "high" | "ultracode") =>
-      buildPiSessionParams({
-        cwd: "/tmp/worktree",
-        instructionMode: "append",
-        options: { reasoningLevel },
-        threadId: "bb-thread-1",
-      });
-
     expect(params("none").thinkingLevel).toBe("off");
     expect(params("high").thinkingLevel).toBe("high");
     expect(params("ultracode")).not.toHaveProperty("thinkingLevel");
   });
 
   it("routes instructions by mode", () => {
-    const withMode = (instructionMode: "append" | "replace") =>
-      buildPiSessionParams({
-        cwd: "/tmp/worktree",
-        instructionMode,
-        options: { instructions: "  Focus on the failing tests first.  " },
-        threadId: "bb-thread-1",
-      });
-
     expect(withMode("append")).toMatchObject({
       appendSystemPrompt: "Focus on the failing tests first.",
     });

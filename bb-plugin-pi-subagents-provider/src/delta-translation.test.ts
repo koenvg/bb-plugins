@@ -19,22 +19,22 @@ const builtinCatalogResolver = createPiModelContextWindowResolverFrom(
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const FIXTURES = resolve(__dirname, "./__fixtures__/pi");
 
-function threadScope(): ThreadEvent["scope"] {
+const threadScope = function threadScope(): ThreadEvent["scope"] {
   return { kind: "thread" };
-}
+};
 
-function turnScope(turnId: string): ThreadEvent["scope"] {
+const turnScope = function turnScope(turnId: string): ThreadEvent["scope"] {
   return { kind: "turn", turnId };
-}
+};
 
 const THREAD_ID = "bb-thread-1";
 const ENTROPY = "pi-test";
 const TURN_ID_PATTERN = /^pi-test-t\d+$/;
 const ITEM_ID_PATTERN = /^pi-test-i\d+$/;
 
-function loadFixture(name: string): AgentSessionEvent {
+const loadFixture = function loadFixture(name: string): AgentSessionEvent {
   return JSON.parse(readFileSync(resolve(FIXTURES, name), "utf8")) as AgentSessionEvent;
-}
+};
 
 interface PiTestContext {
   cwd?: string;
@@ -48,7 +48,7 @@ interface PiEquivalenceHarness {
   openTurnId: () => string;
 }
 
-function createHarness(options?: {
+const createHarness = function createHarness(options?: {
   resolveModelContextWindow?: PiModelContextWindowResolver;
 }): PiEquivalenceHarness {
   const translator = createPiDeltaTranslator({
@@ -71,17 +71,17 @@ function createHarness(options?: {
       });
     },
   };
-}
+};
 
-function sdkMessage(message: unknown) {
+const sdkMessage = function sdkMessage(message: unknown) {
   return {
     jsonrpc: "2.0" as const,
     method: "sdk/message",
     params: { message, threadId: "pi-thread-1" },
   };
-}
+};
 
-function createPiCustomMessage(args: {
+const createPiCustomMessage = function createPiCustomMessage(args: {
   content: string | Record<string, unknown>[];
   display?: boolean;
 }) {
@@ -93,9 +93,12 @@ function createPiCustomMessage(args: {
     role: "custom",
     timestamp: 1_786_919_243_630,
   };
-}
+};
 
-function createPiAgentErrorEvent(errorMessage: string, willRetry: boolean): AgentSessionEvent {
+const createPiAgentErrorEvent = function createPiAgentErrorEvent(
+  errorMessage: string,
+  willRetry: boolean,
+): AgentSessionEvent {
   return {
     messages: [
       {
@@ -120,7 +123,7 @@ function createPiAgentErrorEvent(errorMessage: string, willRetry: boolean): Agen
     type: "agent_end",
     willRetry,
   };
-}
+};
 
 interface PiBashStartEventArgs {
   command: string;
@@ -128,14 +131,16 @@ interface PiBashStartEventArgs {
   toolCallId: string;
 }
 
-function createPiBashStartEvent(args: PiBashStartEventArgs): AgentSessionEvent {
+const createPiBashStartEvent = function createPiBashStartEvent(
+  args: PiBashStartEventArgs,
+): AgentSessionEvent {
   return {
     args: { command: args.command, cwd: args.cwd ?? "/repo" },
     toolCallId: args.toolCallId,
     toolName: "bash",
     type: "tool_execution_start",
   };
-}
+};
 
 interface PiBashUpdateEventArgs {
   text: string;
@@ -143,7 +148,7 @@ interface PiBashUpdateEventArgs {
   toolCallId: string;
 }
 
-function createPiBashUpdateEvent(args: PiBashUpdateEventArgs) {
+const createPiBashUpdateEvent = function createPiBashUpdateEvent(args: PiBashUpdateEventArgs) {
   return {
     jsonrpc: "2.0" as const,
     method: "sdk/message",
@@ -159,19 +164,21 @@ function createPiBashUpdateEvent(args: PiBashUpdateEventArgs) {
       threadId: args.threadId,
     },
   };
-}
+};
 
-function createTextDeltaEvent(): AgentSessionEvent {
+const createTextDeltaEvent = function createTextDeltaEvent(): AgentSessionEvent {
   return loadFixture("message-update-delta.json");
-}
+};
 
-function agentMessageDeltaId(events: ThreadEvent[]): string | undefined {
+const agentMessageDeltaId = function agentMessageDeltaId(
+  events: ThreadEvent[],
+): string | undefined {
   const delta = events.find(
     (event): event is Extract<ThreadEvent, { type: "item/agentMessage/delta" }> =>
       event.type === "item/agentMessage/delta",
   );
   return delta?.itemId;
-}
+};
 
 it("isolates unfinished reasoning by thread and parent and clears it on reset", () => {
   const translator = createPiDeltaTranslator({ resolveModelContextWindow: () => null });
@@ -212,6 +219,31 @@ it("isolates unfinished reasoning by thread and parent and clears it on reset", 
     },
   ]);
 });
+
+const completedMessages = (events: ThreadEvent[]) =>
+  events.flatMap((event) =>
+    event.type === "item/completed" && event.item.type === "agentMessage" ? [event.item] : [],
+  );
+
+const translateManualCompaction = function translateManualCompaction(args: {
+  aborted: boolean;
+  errorMessage?: string;
+}) {
+  const harness = createHarness();
+  const started = harness.translate({
+    reason: "manual",
+    type: "compaction_start",
+  } satisfies AgentSessionEvent);
+  const turnId = harness.openTurnId();
+  const completed = harness.translate({
+    reason: "manual",
+    result: undefined,
+    type: "compaction_end",
+    willRetry: false,
+    ...args,
+  } satisfies AgentSessionEvent);
+  return { completed, started, turnId };
+};
 
 describe("pi delta translation equivalence", () => {
   it.each([false, true])("drops Pi system message boundaries (active turn: %s)", (activeTurn) => {
@@ -306,10 +338,6 @@ describe("pi delta translation equivalence", () => {
       ];
       return { events, message };
     };
-    const completedMessages = (events: ThreadEvent[]) =>
-      events.flatMap((event) =>
-        event.type === "item/completed" && event.item.type === "agentMessage" ? [event.item] : [],
-      );
 
     const first = assistant("Checking the workspace.");
     expect(completedMessages(first.events)).toEqual([
@@ -739,24 +767,6 @@ describe("pi delta translation equivalence", () => {
     );
     expect(events.some((event) => event.type === "thread/compacted")).toBe(false);
   });
-
-  function translateManualCompaction(args: { aborted: boolean; errorMessage?: string }) {
-    const harness = createHarness();
-    const started = harness.translate({
-      reason: "manual",
-      type: "compaction_start",
-    } satisfies AgentSessionEvent);
-    const turnId = harness.openTurnId();
-    const completed = harness.translate({
-      reason: "manual",
-      result: undefined,
-      type: "compaction_end",
-      willRetry: false,
-      ...args,
-    } satisfies AgentSessionEvent);
-    return { completed, started, turnId };
-  }
-
   it("manual compaction owns a complete maintenance turn", () => {
     const { completed, started, turnId } = translateManualCompaction({
       aborted: false,

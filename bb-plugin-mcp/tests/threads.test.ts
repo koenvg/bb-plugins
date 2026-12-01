@@ -5,7 +5,7 @@ import { fixture } from "./fixtures.js";
 
 type Threads = BbPluginApi["sdk"]["threads"];
 type Row = Awaited<ReturnType<Threads["list"]>>[number];
-function row(id: string, overrides: Partial<Row> = {}): Row {
+const row = function row(id: string, overrides: Partial<Row> = {}): Row {
   return {
     ...makeThreadResponse({ id, projectId: "proj_a", title: id }),
     activity: {
@@ -26,14 +26,14 @@ function row(id: string, overrides: Partial<Row> = {}): Row {
     queuedWork: "none",
     ...overrides,
   };
-}
+};
 const read = { arguments: { projectId: "proj_a", threadId: "thr_a" }, name: "bb_get_thread" };
 const list = { arguments: { projectId: "proj_a" }, name: "bb_list_threads" };
 let current: Awaited<ReturnType<typeof fixture>>;
 afterEach(async () => {
   await current?.close();
 });
-async function setup(options: Parameters<typeof fixture>[0] = {}) {
+const setup = async function setup(options: Parameters<typeof fixture>[0] = {}) {
   current = await fixture(options);
   const get = vi.fn(() =>
     Promise.try(() =>
@@ -62,21 +62,21 @@ async function setup(options: Parameters<typeof fixture>[0] = {}) {
   current.host.harness.sdk.stub("threads.interactions.list", interactions);
   current.host.harness.sdk.stub("threads.list", listing);
   return { ...current, get, interactions, listing, output, rows };
-}
-async function call(
+};
+const call = async function call(
   f: Awaited<ReturnType<typeof setup>>,
   tool: { name: string; arguments: Record<string, unknown> } = read,
   credential?: string,
 ) {
   const response = await f.rpc("tools/call", tool, credential);
   return { body: await response.json(), status: response.status };
-}
-function unavailable(body: { result: unknown }) {
+};
+const unavailable = function unavailable(body: { result: unknown }) {
   expect(body.result).toEqual({
     content: [{ text: "THREAD_UNAVAILABLE", type: "text" }],
     isError: true,
   });
-}
+};
 
 describe("read-only thread protocol", () => {
   it("discovers the planned tool set with accurate annotations and rejects unsupported thread arguments without SDK reads", async () => {

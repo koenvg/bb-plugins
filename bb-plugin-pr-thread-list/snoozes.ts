@@ -6,7 +6,10 @@ import { createSnoozeLifecycle } from "./snooze-lifecycle";
 
 export const SNOOZE_WAKE_SCHEDULE = "snooze-wake";
 
-export function registerSnoozes(bb: BbPluginApi, now: () => number = Date.now) {
+export const registerSnoozes = function registerSnoozes(
+  bb: BbPluginApi,
+  now: () => number = Date.now,
+) {
   const db = bb.storage.database();
   bb.storage.migrate(db, SNOOZE_MIGRATIONS);
   const store = createSnoozeStore(db);
@@ -98,4 +101,4 @@ export function registerSnoozes(bb: BbPluginApi, now: () => number = Date.now) {
       return {};
     },
   };
-}
+};

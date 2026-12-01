@@ -39,7 +39,7 @@ afterEach(async () => {
     await dispose();
   });
 });
-async function mount(
+const mount = async function mount(
   target = targets[0],
   text = "# Note",
   resolve?: (result: DestinationResult) => Promise<DestinationResult>,
@@ -111,7 +111,7 @@ async function mount(
     harness,
     slot,
   };
-}
+};
 
 describe("rendered destinations and source-owned image transport", () => {
   it.each(targets)(

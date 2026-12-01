@@ -23,7 +23,7 @@ afterEach(() => {
   }
 });
 
-function fixture() {
+const fixture = function fixture() {
   const directory = mkdtempSync(join(tmpdir(), "bb-speed-generator-"));
   directories.push(directory);
   for (const path of ["scripts", "vendor", "src/bridge", "node_modules/@koenvg"]) {
@@ -55,7 +55,7 @@ function fixture() {
         timeout: 15_000,
       }),
   };
-}
+};
 
 it("checks pristine inputs and repeatedly reproduces the committed bundle byte-for-byte", () => {
   const harness = fixture();

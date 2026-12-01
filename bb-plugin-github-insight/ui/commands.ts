@@ -5,16 +5,16 @@ import { canMerge, hasPr } from "./pr-availability";
 
 type ThreadCheck = (threadId: string) => boolean;
 
-function availableWhen(check: ThreadCheck) {
+const availableWhen = function availableWhen(check: ThreadCheck) {
   return (context: PluginCommandContext) => context.threadId !== null && check(context.threadId);
-}
+};
 
 type PostedIntent = { [Tab in CommandTab]: { tab: Tab; intent: IntentOf<Tab> } }[CommandTab];
 
 const SHOW_OVERVIEW = { intent: "show-overview", tab: "pr" } as const;
 const SHOW_FILES = { intent: "show-files", tab: "pr" } as const;
 
-function prTabCommand(
+const prTabCommand = function prTabCommand(
   id: string,
   title: string,
   ...intents: PostedIntent[]
@@ -38,7 +38,7 @@ function prTabCommand(
     },
     title,
   };
-}
+};
 
 export const GITHUB_COMMANDS: readonly PluginCommandRegistration[] = [
   {

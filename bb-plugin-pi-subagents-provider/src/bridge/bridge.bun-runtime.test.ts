@@ -19,7 +19,7 @@ afterEach(async () => {
   await harness.teardown();
 });
 
-function bunBinary(): string | null {
+const bunBinary = function bunBinary(): string | null {
   const probe = spawnSync("bun", ["--version"], { encoding: "utf8" });
   if (probe.status !== 0 || !probe.stdout?.trim()) {
     if (process.env.CI) {
@@ -28,7 +28,7 @@ function bunBinary(): string | null {
     return null;
   }
   return "bun";
-}
+};
 
 it.skipIf(bunBinary() === null)(
   "delivers dynamic tool results when pi runs under the Bun runtime",

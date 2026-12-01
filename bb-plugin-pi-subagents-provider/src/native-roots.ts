@@ -31,14 +31,11 @@ export interface ResolvePiNativeRootsArgs {
   env: Readonly<Record<string, string | undefined>>;
 }
 
-function resolvePiAgentDir(args: ResolvePiNativeRootsArgs): string {
-  const configured = args.env.PI_CODING_AGENT_DIR?.trim();
-  return configured
-    ? resolveStoredPath(args.homeDir, configured, args.homeDir)
-    : path.join(args.homeDir, ...DEFAULT_AGENT_DIR_SEGMENTS);
-}
-
-function resolveStoredPath(homeDir: string, value: string, baseDir: string): string {
+const resolveStoredPath = function resolveStoredPath(
+  homeDir: string,
+  value: string,
+  baseDir: string,
+): string {
   if (value === "~") {
     return homeDir;
   }
@@ -46,13 +43,20 @@ function resolveStoredPath(homeDir: string, value: string, baseDir: string): str
     return path.join(homeDir, value.slice(2));
   }
   return path.isAbsolute(value) ? value : path.resolve(baseDir, value);
-}
+};
 
-function isPlainSkillSource(value: string): boolean {
+const resolvePiAgentDir = function resolvePiAgentDir(args: ResolvePiNativeRootsArgs): string {
+  const configured = args.env.PI_CODING_AGENT_DIR?.trim();
+  return configured
+    ? resolveStoredPath(args.homeDir, configured, args.homeDir)
+    : path.join(args.homeDir, ...DEFAULT_AGENT_DIR_SEGMENTS);
+};
+
+const isPlainSkillSource = function isPlainSkillSource(value: string): boolean {
   return !/^(?:npm:|git:|https?:\/\/|git@)/u.test(value);
-}
+};
 
-export async function resolvePiNativeRoots(
+export const resolvePiNativeRoots = async function resolvePiNativeRoots(
   args: ResolvePiNativeRootsArgs,
 ): Promise<ExperimentalNativeRootsResolveAnswer> {
   const agentDir = resolvePiAgentDir(args);
@@ -91,4 +95,4 @@ export async function resolvePiNativeRoots(
       { warn: console.warn },
     ).answer.skills,
   };
-}
+};

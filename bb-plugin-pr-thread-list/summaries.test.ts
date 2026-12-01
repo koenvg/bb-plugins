@@ -4,7 +4,7 @@ import { listSummaries, summariesFingerprint } from "./summaries";
 
 type Sdk = Parameters<typeof listSummaries>[0];
 
-function fakeSdk({
+const fakeSdk = function fakeSdk({
   plugins = [{ enabled: true, id: "github-insight", status: "running" }],
   listPlugins,
 }: {
@@ -41,7 +41,7 @@ function fakeSdk({
     },
   } as unknown as Sdk;
   return { getPluginMetadata, sdk };
-}
+};
 
 describe("listSummaries", () => {
   it("returns the github-insight summary of each active thread that has one", async () => {

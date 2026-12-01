@@ -25,75 +25,9 @@ const SUB_TAB_OF_INTENT: Record<IntentOf<"pr">, PrSubTab> = {
   "show-overview": "overview",
 };
 
-function initialSubTab(threadId: string): PrSubTab {
+const initialSubTab = function initialSubTab(threadId: string): PrSubTab {
   const pending = peekIntent(threadId, "pr");
   return pending === null ? rememberedSubTab(threadId) : SUB_TAB_OF_INTENT[pending];
-}
-
-export const PrPanel = ({ threadId }: ExperimentalThreadActionTabProps) => {
-  return <PrPanelContent key={threadId} threadId={threadId} />;
-};
-
-const PrPanelContent = ({ threadId }: { threadId: string }) => {
-  const [selected, setSelected] = useState(() => initialSubTab(threadId));
-  const [filesShown, setFilesShown] = useState(selected === "files");
-  const select = useCallback(
-    (subTab: PrSubTab) => {
-      rememberSubTab(threadId, subTab);
-      setSelected(subTab);
-      if (subTab === "files") {
-        setFilesShown(true);
-      }
-    },
-    [threadId],
-  );
-  const [jump, setJump] = useState<FilesJump | null>(null);
-  const showFiles = useCallback(
-    (next: FilesJump) => {
-      select("files");
-      setJump(next);
-    },
-    [select],
-  );
-  const jumpRequest = useMemo<FilesJumpRequest | null>(
-    () => jump && { ...jump, onHandled: () => setJump(null) },
-    [jump],
-  );
-  useCommandIntent(threadId, "pr", (intent) => select(SUB_TAB_OF_INTENT[intent]));
-  const [summary, setSummary] = useState<PrTabSummary | null>(null);
-  const overviewScroll = useRef<HTMLDivElement>(null);
-  const idPrefix = useId();
-  const ids = (subTab: PrSubTab) => ({
-    panel: `${idPrefix}-${subTab}-panel`,
-    tab: `${idPrefix}-${subTab}-tab`,
-  });
-  return (
-    <RepoImageThreadProvider value={threadId}>
-      <div className="flex h-full min-w-0 flex-col [contain:inline-size]">
-        <SubTabBar
-          selected={selected}
-          select={select}
-          ids={ids}
-          filesShown={filesShown}
-          summary={summary}
-        />
-        <SubTabPanel ids={ids("overview")} shown={selected === "overview"}>
-          <div ref={overviewScroll} className="h-full overflow-y-auto px-4 py-4">
-            <ShowFilesProvider value={showFiles}>
-              <ReportSummaryProvider value={setSummary}>
-                <OverviewTab threadId={threadId} scrollRoot={overviewScroll} />
-              </ReportSummaryProvider>
-            </ShowFilesProvider>
-          </div>
-        </SubTabPanel>
-        {filesShown && (
-          <SubTabPanel ids={ids("files")} shown={selected === "files"}>
-            <FilesTab threadId={threadId} jump={jumpRequest} />
-          </SubTabPanel>
-        )}
-      </div>
-    </RepoImageThreadProvider>
-  );
 };
 
 interface SubTabIds {
@@ -116,7 +50,7 @@ const SubTabBar = ({
 }) => {
   const buttons = useRef(new Map<PrSubTab, HTMLButtonElement>());
   const filesDescriptionId = useId();
-  function onKeyDown(event: KeyboardEvent) {
+  const onKeyDown = function onKeyDown(event: KeyboardEvent) {
     const index = SUB_TABS.findIndex(({ id }) => id === selected);
     const target =
       event.key === "ArrowRight"
@@ -134,7 +68,7 @@ const SubTabBar = ({
     event.preventDefault();
     select(target.id);
     buttons.current.get(target.id)?.focus();
-  }
+  };
   return (
     <div className="shrink-0 border-b border-border px-4 py-2">
       <div
@@ -222,4 +156,70 @@ const SubTabPanel = ({
       {children}
     </div>
   );
+};
+
+const PrPanelContent = ({ threadId }: { threadId: string }) => {
+  const [selected, setSelected] = useState(() => initialSubTab(threadId));
+  const [filesShown, setFilesShown] = useState(selected === "files");
+  const select = useCallback(
+    (subTab: PrSubTab) => {
+      rememberSubTab(threadId, subTab);
+      setSelected(subTab);
+      if (subTab === "files") {
+        setFilesShown(true);
+      }
+    },
+    [threadId],
+  );
+  const [jump, setJump] = useState<FilesJump | null>(null);
+  const showFiles = useCallback(
+    (next: FilesJump) => {
+      select("files");
+      setJump(next);
+    },
+    [select],
+  );
+  const jumpRequest = useMemo<FilesJumpRequest | null>(
+    () => jump && { ...jump, onHandled: () => setJump(null) },
+    [jump],
+  );
+  useCommandIntent(threadId, "pr", (intent) => select(SUB_TAB_OF_INTENT[intent]));
+  const [summary, setSummary] = useState<PrTabSummary | null>(null);
+  const overviewScroll = useRef<HTMLDivElement>(null);
+  const idPrefix = useId();
+  const ids = (subTab: PrSubTab) => ({
+    panel: `${idPrefix}-${subTab}-panel`,
+    tab: `${idPrefix}-${subTab}-tab`,
+  });
+  return (
+    <RepoImageThreadProvider value={threadId}>
+      <div className="flex h-full min-w-0 flex-col [contain:inline-size]">
+        <SubTabBar
+          selected={selected}
+          select={select}
+          ids={ids}
+          filesShown={filesShown}
+          summary={summary}
+        />
+        <SubTabPanel ids={ids("overview")} shown={selected === "overview"}>
+          <div ref={overviewScroll} className="h-full overflow-y-auto px-4 py-4">
+            <ShowFilesProvider value={showFiles}>
+              <ReportSummaryProvider value={setSummary}>
+                <OverviewTab threadId={threadId} scrollRoot={overviewScroll} />
+              </ReportSummaryProvider>
+            </ShowFilesProvider>
+          </div>
+        </SubTabPanel>
+        {filesShown && (
+          <SubTabPanel ids={ids("files")} shown={selected === "files"}>
+            <FilesTab threadId={threadId} jump={jumpRequest} />
+          </SubTabPanel>
+        )}
+      </div>
+    </RepoImageThreadProvider>
+  );
+};
+
+export const PrPanel = ({ threadId }: ExperimentalThreadActionTabProps) => {
+  return <PrPanelContent key={threadId} threadId={threadId} />;
 };

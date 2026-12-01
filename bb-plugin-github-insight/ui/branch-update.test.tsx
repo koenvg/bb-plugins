@@ -43,11 +43,11 @@ const behind: PrInsight = {
   reviewers: [],
 };
 
-function ok(insight: PrInsight): InsightResult {
+const ok = function ok(insight: PrInsight): InsightResult {
   return { error: null, insight, kind: "ok", refreshedAt: Date.now() };
-}
+};
 
-function renderTab({
+const renderTab = function renderTab({
   insight = behind,
   runPrAction = (): Promise<ActionResult> => Promise.try(() => ({ kind: "ok" })),
   localCommits = { count: 0, kind: "count" } as LocalCommitsAhead,
@@ -75,11 +75,11 @@ function renderTab({
     },
   );
   return { localCommitsAhead, run, view: within(slot.container) };
-}
+};
 
-async function openMenu(view: ReturnType<typeof within>) {
+const openMenu = async function openMenu(view: ReturnType<typeof within>) {
   fireEvent.click(await view.findByRole("button", { name: "More update options" }));
-}
+};
 
 afterEach(() => {
   cleanup();

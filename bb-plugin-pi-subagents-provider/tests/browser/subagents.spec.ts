@@ -4,14 +4,14 @@ import { test, expect } from "./fixture.js";
 const label =
   "delegate reviewing captured conversation attribution and repeated labels across narrow Subagents panels without changing the original source text";
 
-async function ellipsis(locator: Locator) {
+const ellipsis = async function ellipsis(locator: Locator) {
   await expect(locator).toHaveCSS("text-overflow", "ellipsis");
   await expect(locator).toHaveCSS("white-space", "nowrap");
   await expect(locator).toHaveCSS("overflow-x", "hidden");
   expect(await locator.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
-}
+};
 
-async function paintedReference(locator: Locator, text: string) {
+const paintedReference = async function paintedReference(locator: Locator, text: string) {
   await expect(locator).toHaveText(text);
   await expect(locator).toBeVisible();
   const facts = await locator.evaluate((node) => {
@@ -50,7 +50,7 @@ async function paintedReference(locator: Locator, text: string) {
   expect(facts.color).not.toBe("rgba(0, 0, 0, 0)");
   expect(facts.opacity).toBe("1");
   expect(facts.visibility).toBe("visible");
-}
+};
 
 test("live captures preserve the reading position and focus", async ({ page }) => {
   await page.setViewportSize({ height: 520, width: 375 });

@@ -4,7 +4,10 @@ import type { ExperimentalPanelController } from "@get-bb/plugin-sdk/app";
 import { receivePrPanel } from "../pr-panel-navigation";
 import { postIntent } from "./command-intents";
 
-export function openPrOverview(panel: ExperimentalPanelController, threadId: string): boolean {
+export const openPrOverview = function openPrOverview(
+  panel: ExperimentalPanelController,
+  threadId: string,
+): boolean {
   const opened = panel.openTab({
     tab: { availability: "action", context: { kind: "thread" }, id: "pr" },
   });
@@ -12,9 +15,9 @@ export function openPrOverview(panel: ExperimentalPanelController, threadId: str
     postIntent(threadId, "pr", "show-overview");
   }
   return opened;
-}
+};
 
-export function usePrPanelNavigation(threadId: string): void {
+export const usePrPanelNavigation = function usePrPanelNavigation(threadId: string): void {
   const panel = experimental_useAppPanel();
   useEffect(() => {
     let disposed = false;
@@ -31,4 +34,4 @@ export function usePrPanelNavigation(threadId: string): void {
       dispose?.();
     };
   }, [threadId, panel]);
-}
+};

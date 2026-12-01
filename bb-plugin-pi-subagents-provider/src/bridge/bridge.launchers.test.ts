@@ -23,13 +23,13 @@ afterEach(async () => {
   await harness.teardown();
 });
 
-function clientRequestId(): string {
+const clientRequestId = function clientRequestId(): string {
   nextTurn += 1;
   const digits = String(nextTurn).padStart(10, "0");
   return `creq_${[...digits].map((digit) => "23456789ab"[Number(digit)]).join("")}`;
-}
+};
 
-async function startProbeThread(threadId: string): Promise<string> {
+const startProbeThread = async function startProbeThread(threadId: string): Promise<string> {
   const started = await harness.startThread(threadId, {
     dynamicTools: [
       {
@@ -44,9 +44,13 @@ async function startProbeThread(threadId: string): Promise<string> {
   });
   expect(started.error, JSON.stringify(started)).toBeUndefined();
   return String((started.result as { providerThreadId?: unknown }).providerThreadId);
-}
+};
 
-function startTurn(threadId: string, providerThreadId: string, text: string): void {
+const startTurn = function startTurn(
+  threadId: string,
+  providerThreadId: string,
+  text: string,
+): void {
   handleLine(
     JSON.stringify({
       id: (nextId += 1),
@@ -61,9 +65,9 @@ function startTurn(threadId: string, providerThreadId: string, text: string): vo
       },
     }),
   );
-}
+};
 
-async function expectToolRoundTrip(
+const expectToolRoundTrip = async function expectToolRoundTrip(
   threadId: string,
   providerThreadId: string,
   value: string,
@@ -95,9 +99,11 @@ async function expectToolRoundTrip(
     since,
   );
   await harness.waitForTurnBoundary(threadId, since);
-}
+};
 
-async function writeFakePiPackage(packageDirectory: string): Promise<string> {
+const writeFakePiPackage = async function writeFakePiPackage(
+  packageDirectory: string,
+): Promise<string> {
   await mkdir(packageDirectory, { recursive: true });
   await writeFile(
     join(packageDirectory, "package.json"),
@@ -106,7 +112,7 @@ async function writeFakePiPackage(packageDirectory: string): Promise<string> {
   const cli = join(packageDirectory, "cli.mjs");
   await writeFile(cli, `import ${JSON.stringify(pathToFileURL(fakePiPath).href)};`);
   return cli;
-}
+};
 
 it("reads the configured Pi command and validates its arguments", () => {
   expect(resolvePiLaunch({})).toEqual({ args: [], command: "pi" });

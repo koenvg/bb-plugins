@@ -8,10 +8,10 @@ let current: Awaited<ReturnType<typeof fixture>>;
 afterEach(async () => {
   await current?.close();
 });
-async function setup(options: Parameters<typeof fixture>[0] = {}) {
+const setup = async function setup(options: Parameters<typeof fixture>[0] = {}) {
   current = await fixture(options);
   return current;
-}
+};
 const call = { arguments: {}, name: "bb_list_projects" };
 
 describe("authenticated HTTP boundary", () => {

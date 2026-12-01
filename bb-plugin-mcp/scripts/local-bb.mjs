@@ -7,16 +7,16 @@ import { fileURLToPath } from "node:url";
 /** @typedef {"check" | "build"} Action */
 /** @typedef {{ bbVersion: string, sdkVersion: string, bbBin: string }} LocalToolchain */
 
-function readManifest(root) {
+const readManifest = function readManifest(root) {
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
     throw new Error(`Invalid package manifest at ${root}`);
   }
   return manifest;
-}
+};
 
 /** @returns {LocalToolchain} Verified paths to the package's pinned BB executable and SDK. */
-function localToolchain(root) {
+const localToolchain = function localToolchain(root) {
   const manifest = readManifest(root);
   const installed = new Map();
   for (const name of ["bb-app", "@get-bb/plugin-sdk"]) {
@@ -51,9 +51,9 @@ function localToolchain(root) {
     bbVersion: bb.manifest.version,
     sdkVersion: installed.get("@get-bb/plugin-sdk").manifest.version,
   };
-}
+};
 
-function main(args) {
+const main = function main(args) {
   if (args.length !== 1 || !["check", "build"].includes(args[0])) {
     throw new Error("Usage: node scripts/local-bb.mjs <check|build>");
   }
@@ -95,7 +95,7 @@ function main(args) {
   } finally {
     rmSync(data, { force: true, recursive: true });
   }
-}
+};
 
 try {
   process.exitCode = main(process.argv.slice(2));

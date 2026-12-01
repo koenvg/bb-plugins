@@ -3,7 +3,7 @@ import type { InsightResult } from "../contract";
 import type { MergeAction } from "../core/merge-action";
 import { canMerge, hasPr, insightSnapshot, rememberInsight } from "./pr-availability";
 
-function ok(mergeAction: MergeAction): InsightResult {
+const ok = function ok(mergeAction: MergeAction): InsightResult {
   return {
     error: null,
     insight: {
@@ -33,7 +33,7 @@ function ok(mergeAction: MergeAction): InsightResult {
     kind: "ok",
     refreshedAt: 0,
   };
-}
+};
 
 describe("PR availability", () => {
   it("knows nothing about a thread before its first load", () => {

@@ -14,7 +14,7 @@ const UPDATE_ACTIONS: ReadonlySet<PrAction> = new Set(["update-merge", "update-r
 
 type LocalCommitsCheck = { kind: "checking" } | LocalCommitsAhead;
 
-function rebaseBlocker(check: LocalCommitsCheck): string | null {
+const rebaseBlocker = function rebaseBlocker(check: LocalCommitsCheck): string | null {
   if (check.kind === "checking") {
     return "Checking local commits…";
   }
@@ -25,7 +25,7 @@ function rebaseBlocker(check: LocalCommitsCheck): string | null {
     return `${countOf(check.count, "unpushed commit")}. Push first.`;
   }
   return null;
-}
+};
 
 interface BranchUpdateButtonProps {
   threadId: string;
@@ -45,14 +45,14 @@ export const BranchUpdateButton = ({ threadId, pr, onUpdated }: BranchUpdateButt
   const [localCommits, setLocalCommits] = useState<LocalCommitsCheck>({ kind: "checking" });
   const latestCheck = useRef(0);
 
-  async function update(action: "update-merge" | "update-rebase") {
+  const update = async function update(action: "update-merge" | "update-rebase") {
     const result = await run({ action, expectedHeadOid: pr.headOid });
     if (result?.kind === "ok") {
       onUpdated();
     }
-  }
+  };
 
-  async function toggleMenu() {
+  const toggleMenu = async function toggleMenu() {
     const opening = !menuOpen;
     setMenuOpen(opening);
     if (!opening) {
@@ -66,7 +66,7 @@ export const BranchUpdateButton = ({ threadId, pr, onUpdated }: BranchUpdateButt
     if (check === latestCheck.current) {
       setLocalCommits(result);
     }
-  }
+  };
 
   const blocker = rebaseBlocker(localCommits);
   return (

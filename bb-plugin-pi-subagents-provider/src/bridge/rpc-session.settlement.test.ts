@@ -23,12 +23,12 @@ import { PiRpcSession } from "./rpc-session.js";
 import type { PiRpcEvent } from "./rpc-session.js";
 import { PiSessionChannel } from "./session-channel.js";
 
-function deferred() {
+const deferred = function deferred() {
   const { promise, resolve } = Promise.withResolvers<void>();
   return { promise, resolve };
-}
+};
 
-function harness(settlement = true) {
+const harness = function harness(settlement = true) {
   const events: PiRpcEvent[] = [];
   const aDelivered = deferred();
   const requestOk = vi.fn<(command: Record<string, unknown>) => Promise<unknown>>(() =>
@@ -124,7 +124,7 @@ function harness(settlement = true) {
     session,
     settle,
   };
-}
+};
 
 it("keeps accepted work busy when an older settlement arrives during manual compaction", async () => {
   const h = harness();
@@ -425,6 +425,24 @@ it("ignores duplicate authoritative settlement without duplicate delivery", asyn
   expect(h.kill).not.toHaveBeenCalled();
 });
 
+const message = (stopReason: AssistantMessage["stopReason"]): AssistantMessage => ({
+  api: "openai-completions",
+  content: [{ text: stopReason, type: "text" }],
+  model: "no-network",
+  provider: "local-test",
+  role: "assistant",
+  stopReason,
+  timestamp: 1,
+  usage: {
+    cacheRead: 0,
+    cacheWrite: 0,
+    cost: { cacheRead: 0, cacheWrite: 0, input: 0, output: 0, total: 0 },
+    input: 2,
+    output: 3,
+    totalTokens: 5,
+  },
+});
+
 it.each(["bb-first", "bb-last"])(
   "real pinned Pi 1.5 starts B inside an async settlement handler before A stdout (%s)",
   async (order) => {
@@ -520,23 +538,6 @@ it.each(["bb-first", "bb-last"])(
       session.subscribe((event) => {
         wireOrder.push(event.type);
         h.control.handleEvent(event);
-      });
-      const message = (stopReason: AssistantMessage["stopReason"]): AssistantMessage => ({
-        api: "openai-completions",
-        content: [{ text: stopReason, type: "text" }],
-        model: "no-network",
-        provider: "local-test",
-        role: "assistant",
-        stopReason,
-        timestamp: 1,
-        usage: {
-          cacheRead: 0,
-          cacheWrite: 0,
-          cost: { cacheRead: 0, cacheWrite: 0, input: 0, output: 0, total: 0 },
-          input: 2,
-          output: 3,
-          totalTokens: 5,
-        },
       });
       const a = h.session.prompt("A");
       await a.consumed;

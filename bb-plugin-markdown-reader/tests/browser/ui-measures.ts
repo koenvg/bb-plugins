@@ -1,7 +1,9 @@
 export const RESET = "ol,ul,menu { list-style:none; padding:0; margin:0; }";
 
-export function measure(root: HTMLElement) {
-  const rect = (e: Element) => {
+export const measure = function measure(root: HTMLElement) {
+  const rect = (target: Element | string) => {
+    const e = typeof target === "string" ? root.querySelector(target) : target;
+    if (!e) throw new Error("Markdown reader UI fixture is incomplete");
     const r = e.getBoundingClientRect();
     return { bottom: r.bottom, height: r.height, right: r.right, width: r.width, x: r.x, y: r.y };
   };
@@ -22,9 +24,8 @@ export function measure(root: HTMLElement) {
     type: getComputedStyle(e).listStyleType,
   }));
   const toolbar = root.querySelector(".mr-toolbar");
-  const view = root.querySelector(".mr-view-controls");
   const outsideList = document.querySelector("#outside-list");
-  if (!toolbar || !view || !outsideList) {
+  if (!toolbar || !outsideList) {
     throw new Error("Markdown reader UI fixture is incomplete");
   }
   const identity = root.querySelector<HTMLElement>(".mr-identity");
@@ -55,8 +56,8 @@ export function measure(root: HTMLElement) {
     scrollWidth: root.scrollWidth,
     title: identity?.title,
     toolbar: rect(toolbar),
-    view: rect(view),
+    view: rect(".mr-view-controls"),
     viewport: innerWidth,
     width: root.clientWidth,
   };
-}
+};

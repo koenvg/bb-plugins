@@ -13,7 +13,7 @@ const schema = z
   .strict();
 
 /** Unknown additive fields stay visible but cannot certify an idle queue. */
-export function normalizeQueue(value: unknown): {
+export const normalizeQueue = function normalizeQueue(value: unknown): {
   queue?: Queue;
   reason?: "unsupported_queue" | "missing_prerequisites";
 } {
@@ -37,4 +37,4 @@ export function normalizeQueue(value: unknown): {
     },
     ...(parsed.success ? {} : { reason: "unsupported_queue" }),
   };
-}
+};

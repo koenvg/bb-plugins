@@ -14,7 +14,9 @@ const PROBLEMS: readonly BlockerCode[] = [
 ];
 const WAITING: readonly BlockerCode[] = ["checks_running", "review_required"];
 
-export function threadsWithActiveDescendant(threads: readonly PluginSidebarThread[]): Set<string> {
+export const threadsWithActiveDescendant = function threadsWithActiveDescendant(
+  threads: readonly PluginSidebarThread[],
+): Set<string> {
   const parentOf = new Map(threads.map((t) => [t.id, t.parentThreadId]));
   const marked = new Set<string>();
   for (const thread of threads) {
@@ -30,11 +32,11 @@ export function threadsWithActiveDescendant(threads: readonly PluginSidebarThrea
     }
   }
   return marked;
-}
+};
 
 type AttentionReason = "urgent" | "settled";
 
-function attentionReason(
+const attentionReason = function attentionReason(
   thread: PluginSidebarThread,
   pr: PrSummary | null,
   hasActiveDescendant: boolean,
@@ -61,7 +63,7 @@ function attentionReason(
     return null;
   }
   return "settled";
-}
+};
 
 export const tabFor = (
   thread: PluginSidebarThread,
@@ -69,7 +71,7 @@ export const tabFor = (
   hasActiveDescendant: boolean,
 ): AttentionTab => (attentionReason(thread, pr, hasActiveDescendant) ? "attention" : "inflight");
 
-export function pullsTreeToAttention(
+export const pullsTreeToAttention = function pullsTreeToAttention(
   thread: PluginSidebarThread,
   pr: PrSummary | null,
   hasActiveDescendant: boolean,
@@ -77,4 +79,4 @@ export function pullsTreeToAttention(
 ): boolean {
   const reason = attentionReason(thread, pr, hasActiveDescendant);
   return reason !== null && (isTop || reason !== "settled");
-}
+};

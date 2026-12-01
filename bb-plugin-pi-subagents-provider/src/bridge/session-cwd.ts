@@ -8,7 +8,10 @@ const sessionHeaderSchema = z
   })
   .passthrough();
 
-export function piSessionNeedsRelocation(sessionFile: string, cwd: string): boolean {
+export const piSessionNeedsRelocation = function piSessionNeedsRelocation(
+  sessionFile: string,
+  cwd: string,
+): boolean {
   if (!statSync(cwd).isDirectory()) {
     throw new Error(`Cannot resume: working directory "${cwd}" is not a directory.`);
   }
@@ -29,4 +32,4 @@ export function piSessionNeedsRelocation(sessionFile: string, cwd: string): bool
     header.cwd !== cwd &&
     !(existsSync(header.cwd) && realpathSync(header.cwd) === realpathSync(cwd))
   );
-}
+};

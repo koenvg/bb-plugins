@@ -10,13 +10,17 @@ import type { FakePiBridgeHarness } from "./test-support.js";
 let harness: FakePiBridgeHarness;
 let nextId = 1000;
 
-async function waitWhile(deadline: number, ms: number, pending: () => boolean): Promise<void> {
+const waitWhile = async function waitWhile(
+  deadline: number,
+  ms: number,
+  pending: () => boolean,
+): Promise<void> {
   if (Date.now() >= deadline || !pending()) {
     return;
   }
   await delay(ms);
   await waitWhile(deadline, ms, pending);
-}
+};
 beforeEach(async () => {
   harness = await startFakePiBridge({
     initialize: true,
@@ -29,7 +33,7 @@ afterEach(async () => {
   await harness.teardown();
 });
 
-function providerThreadIdFor(threadId: string): string {
+const providerThreadIdFor = function providerThreadIdFor(threadId: string): string {
   const identity = [...harness.messages]
     .reverse()
     .find(
@@ -44,9 +48,13 @@ function providerThreadIdFor(threadId: string): string {
     throw new TypeError("missing provider thread identity");
   }
   return providerThreadId;
-}
+};
 
-function turnStart(threadId: string, text: string, clientRequestId: string): void {
+const turnStart = function turnStart(
+  threadId: string,
+  text: string,
+  clientRequestId: string,
+): void {
   handleLine(
     JSON.stringify({
       id: (nextId += 1),
@@ -61,7 +69,7 @@ function turnStart(threadId: string, text: string, clientRequestId: string): voi
       },
     }),
   );
-}
+};
 
 it("a child that dies mid-run does not take the bridge down: the next write is answered, not thrown", async () => {
   const threadId = "thr_r2_epipe";
@@ -204,6 +212,22 @@ it("a steer consumed by the run is reported accepted and named in the reply", as
   expect(harness.messages.some((m) => m.method === "error")).toBe(false);
 }, 90_000);
 
+const queueUpdateSteering = function queueUpdateSteering(
+  delta: Record<string, unknown>,
+): unknown[] | null {
+  if (delta.kind !== "unhandled") {
+    return null;
+  }
+  const raw = delta.raw as
+    | { params?: { message?: { type?: unknown; steering?: unknown } } }
+    | undefined;
+  const message = raw?.params?.message;
+  if (message?.type !== "queue_update" || !Array.isArray(message.steering)) {
+    return null;
+  }
+  return message.steering;
+};
+
 it("a steer's ack precedes the event pi wrote in the same chunk as the prompt response", async () => {
   vi.stubEnv("FAKE_PI_BATCH_STEER_REPLY", "1");
   const threadId = "thr_r2_steer_batch";
@@ -234,20 +258,6 @@ it("a steer's ack precedes the event pi wrote in the same chunk as the prompt re
   expect(accepted).toBeGreaterThan(queued);
   expect(consumed).toBeGreaterThan(accepted);
 }, 90_000);
-
-function queueUpdateSteering(delta: Record<string, unknown>): unknown[] | null {
-  if (delta.kind !== "unhandled") {
-    return null;
-  }
-  const raw = delta.raw as
-    | { params?: { message?: { type?: unknown; steering?: unknown } } }
-    | undefined;
-  const message = raw?.params?.message;
-  if (message?.type !== "queue_update" || !Array.isArray(message.steering)) {
-    return null;
-  }
-  return message.steering;
-}
 
 it("a steer still queued when the run ends is reported dropped through the delivery barrier, not a timer", async () => {
   vi.stubEnv("FAKE_PI_DROP_STEER_AT_END", "1");

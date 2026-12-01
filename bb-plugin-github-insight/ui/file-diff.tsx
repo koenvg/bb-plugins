@@ -32,55 +32,45 @@ interface ThreadsProps {
 
 type AddComment = (path: string, side: DiffSide, line: number) => void;
 
-function toPierreSide(side: DiffSide): PierreSide {
+const toPierreSide = function toPierreSide(side: DiffSide): PierreSide {
   return side === "RIGHT" ? "additions" : "deletions";
-}
+};
 
-function fromPierreSide(side: PierreSide): DiffSide {
+const fromPierreSide = function fromPierreSide(side: PierreSide): DiffSide {
   return side === "additions" ? "RIGHT" : "LEFT";
-}
+};
 
 type Annotation =
   | { kind: "thread"; thread: ReviewThread }
   | { kind: "comment-draft"; draft: ListedCommentDraft };
 
-export const PrFileDiff = ({
-  file,
-  threads,
-  commentDrafts,
-  onAddComment,
-  viewed,
-  image,
-}: ThreadsProps & {
-  file: ReviewFile;
-  onAddComment?: AddComment;
-  viewed?: FileViewedState;
-  image?: { threadId: string; basis: PrImageBasis | null; active: boolean; generation: number };
-}) => {
-  const fileDiff = useMemo(() => parseFileDiff(file), [file]);
-  if (
-    isRasterPath(file.path) ||
-    isRasterPath(file.previousPath ?? "") ||
-    (file.patch === null && (isVideoPath(file.path) || isVideoPath(file.previousPath ?? "")))
-  ) {
-    return (
-      <PrPreviewFile file={file} image={image} threads={threads} commentDrafts={commentDrafts} />
-    );
+const parseFileDiff = function parseFileDiff(file: ReviewFile): FileDiffMetadata | null {
+  const patch = gitPatch(file);
+  if (patch === null) {
+    return null;
   }
-  if (fileDiff === null) {
-    return <UnavailableFileDiff path={file.path} threads={threads} commentDrafts={commentDrafts} />;
+  try {
+    const files = parsePatchFiles(patch, undefined, true).flatMap((parsed) => parsed.files);
+    return files.length === 1 ? files[0] : null;
+  } catch {
+    return null;
+  }
+};
+
+const CHEVRONS = {
+  collapsed: <Icon name="ChevronRight" className="size-3.5" />,
+  expanded: <Icon name="ChevronDown" className="size-3.5" />,
+};
+
+const ThreadCount = ({ count }: { count: number }) => {
+  if (count === 0) {
+    return null;
   }
   return (
-    <LazyFileDiff
-      path={file.path}
-      fileDiff={fileDiff}
-      threads={threads}
-      commentDrafts={commentDrafts}
-      viewed={viewed}
-      onAddComment={
-        onAddComment && ((side, line) => onAddComment(file.path, fromPierreSide(side), line))
-      }
-    />
+    <span className="inline-flex items-center gap-1 font-sans text-xs text-muted-foreground tabular-nums">
+      <Icon name="MessageSquare" className="size-3.5" />
+      {count}
+    </span>
   );
 };
 
@@ -187,6 +177,28 @@ const UnavailableFileDiff = ({ path, threads, commentDrafts }: ThreadsProps & { 
   );
 };
 
+const useVisibleOnce = function useVisibleOnce<T extends Element>() {
+  const ref = useRef<T>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (visible || element === null) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+        }
+      },
+      { rootMargin: "800px 0px" },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [visible]);
+  return { ref, visible };
+};
+
 const LazyFileDiff = ({
   path,
   fileDiff,
@@ -263,54 +275,42 @@ const LazyFileDiff = ({
   );
 };
 
-const CHEVRONS = {
-  collapsed: <Icon name="ChevronRight" className="size-3.5" />,
-  expanded: <Icon name="ChevronDown" className="size-3.5" />,
-};
-
-const ThreadCount = ({ count }: { count: number }) => {
-  if (count === 0) {
-    return null;
+export const PrFileDiff = ({
+  file,
+  threads,
+  commentDrafts,
+  onAddComment,
+  viewed,
+  image,
+}: ThreadsProps & {
+  file: ReviewFile;
+  onAddComment?: AddComment;
+  viewed?: FileViewedState;
+  image?: { threadId: string; basis: PrImageBasis | null; active: boolean; generation: number };
+}) => {
+  const fileDiff = useMemo(() => parseFileDiff(file), [file]);
+  if (
+    isRasterPath(file.path) ||
+    isRasterPath(file.previousPath ?? "") ||
+    (file.patch === null && (isVideoPath(file.path) || isVideoPath(file.previousPath ?? "")))
+  ) {
+    return (
+      <PrPreviewFile file={file} image={image} threads={threads} commentDrafts={commentDrafts} />
+    );
+  }
+  if (fileDiff === null) {
+    return <UnavailableFileDiff path={file.path} threads={threads} commentDrafts={commentDrafts} />;
   }
   return (
-    <span className="inline-flex items-center gap-1 font-sans text-xs text-muted-foreground tabular-nums">
-      <Icon name="MessageSquare" className="size-3.5" />
-      {count}
-    </span>
+    <LazyFileDiff
+      path={file.path}
+      fileDiff={fileDiff}
+      threads={threads}
+      commentDrafts={commentDrafts}
+      viewed={viewed}
+      onAddComment={
+        onAddComment && ((side, line) => onAddComment(file.path, fromPierreSide(side), line))
+      }
+    />
   );
 };
-
-function parseFileDiff(file: ReviewFile): FileDiffMetadata | null {
-  const patch = gitPatch(file);
-  if (patch === null) {
-    return null;
-  }
-  try {
-    const files = parsePatchFiles(patch, undefined, true).flatMap((parsed) => parsed.files);
-    return files.length === 1 ? files[0] : null;
-  } catch {
-    return null;
-  }
-}
-
-function useVisibleOnce<T extends Element>() {
-  const ref = useRef<T>(null);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const element = ref.current;
-    if (visible || element === null) {
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setVisible(true);
-        }
-      },
-      { rootMargin: "800px 0px" },
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [visible]);
-  return { ref, visible };
-}

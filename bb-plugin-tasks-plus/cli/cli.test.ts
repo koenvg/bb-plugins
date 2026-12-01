@@ -24,7 +24,7 @@ vi.mock("../attachments", async (importOriginal) => {
   return { ...actual, saveAttachmentFromBytes };
 });
 
-function localFilesSdk() {
+const localFilesSdk = function localFilesSdk() {
   return {
     read: async ({ path }: { path: string }) => {
       const stats = await stat(path).catch(() => null);
@@ -61,12 +61,16 @@ function localFilesSdk() {
       return { outcome: "written", path };
     },
   };
-}
+};
 
-function stdout(result: { exitCode: number; stdout: string; stderr: string }): string {
+const stdout = function stdout(result: {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+}): string {
   expect(result, result.stderr).toMatchObject({ exitCode: 0, stderr: "" });
   return result.stdout;
-}
+};
 
 describe("bb tasks CLI", () => {
   it("lists seed-demo in help while retaining the explicit confirmation guard", async () => {

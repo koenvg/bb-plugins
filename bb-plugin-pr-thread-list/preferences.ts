@@ -24,7 +24,9 @@ const oneOf = <T extends string>(value: unknown, choices: readonly T[]): value i
 const ids = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
 
-export function readPreferences(storage: Store | undefined = localStore()): ListOptions {
+export const readPreferences = function readPreferences(
+  storage: Store | undefined = localStore(),
+): ListOptions {
   try {
     const parsed: unknown = JSON.parse(storage?.getItem(STORAGE_KEY) ?? "null");
     if (!parsed || typeof parsed !== "object" || !("version" in parsed) || parsed.version !== 1) {
@@ -52,9 +54,9 @@ export function readPreferences(storage: Store | undefined = localStore()): List
   } catch {
     return DEFAULT_PREFERENCES;
   }
-}
+};
 
-export function savePreferences(
+export const savePreferences = function savePreferences(
   value: ListOptions,
   storage: Store | undefined = localStore(),
 ): void {
@@ -63,4 +65,4 @@ export function savePreferences(
   } catch {
     /* A blocked client store must not break navigation. */
   }
-}
+};

@@ -7,26 +7,32 @@ import type { TasksDomain } from "./common";
 const TASK_KEY_PATTERN = /^([A-Z][A-Z0-9]{0,9})-(\d+)$/;
 const BB_PROJECT_ID_PATTERN = /^proj_[A-Za-z0-9_-]+$/;
 
-function normalizePrefix(value: string): string {
+const normalizePrefix = function normalizePrefix(value: string): string {
   return value.trim().toUpperCase();
-}
+};
 
-async function listProjects(domain: TasksDomain): Promise<Project[]> {
+const listProjects = async function listProjects(domain: TasksDomain): Promise<Project[]> {
   return tasksRpcContract.listProjects.output.parse(
     await domain.listProjects(tasksRpcContract.listProjects.input.parse({})),
   ).projects;
-}
+};
 
-function bbProjectIdHint(address: string, projects: readonly Project[]): string {
+const bbProjectIdHint = function bbProjectIdHint(
+  address: string,
+  projects: readonly Project[],
+): string {
   const linked = projects.filter((project) => project.linkedBbProjectId === address);
   const first = linked[0];
   if (linked.length === 1 && first) {
     return `${address} is a bb project id; its tracker project is ${first.prefix} — re-run with --project ${first.prefix}`;
   }
   return `${address} is a bb project id, but --project takes a tracker project prefix or id; run bb tasks project list`;
-}
+};
 
-async function resolveProject(domain: TasksDomain, address: string): Promise<Project> {
+const resolveProject = async function resolveProject(
+  domain: TasksDomain,
+  address: string,
+): Promise<Project> {
   const normalized = address.trim().toUpperCase();
   const projects = await listProjects(domain);
   const project = projects.find(
@@ -40,9 +46,9 @@ async function resolveProject(domain: TasksDomain, address: string): Promise<Pro
     });
   }
   return project;
-}
+};
 
-async function defaultProject(
+const defaultProject = async function defaultProject(
   domain: TasksDomain,
   ctx: PluginCliContext,
   required: boolean,
@@ -70,9 +76,9 @@ async function defaultProject(
     );
   }
   return matches[0];
-}
+};
 
-function selectedProject(
+const selectedProject = function selectedProject(
   domain: TasksDomain,
   ctx: PluginCliContext,
   address: string | undefined,
@@ -81,9 +87,9 @@ function selectedProject(
   return Promise.try(() => {
     return address ? resolveProject(domain, address) : defaultProject(domain, ctx, required);
   });
-}
+};
 
-async function requiredProject(
+const requiredProject = async function requiredProject(
   domain: TasksDomain,
   ctx: PluginCliContext,
   address: string | undefined,
@@ -100,9 +106,12 @@ async function requiredProject(
       ? `this thread's bb project ${ctx.projectId} is linked to tracker project ${suggestion.prefix}; re-run with --project ${suggestion.prefix}`
       : "pass a tracker project prefix or id; run bb tasks project list to see them",
   });
-}
+};
 
-async function resolveFolder(domain: TasksDomain, address: string): Promise<Folder> {
+const resolveFolder = async function resolveFolder(
+  domain: TasksDomain,
+  address: string,
+): Promise<Folder> {
   const folders = tasksRpcContract.listFolders.output.parse(
     await domain.listFolders(tasksRpcContract.listFolders.input.parse(null)),
   ).folders;
@@ -126,9 +135,16 @@ async function resolveFolder(domain: TasksDomain, address: string): Promise<Fold
     });
   }
   return folder;
-}
+};
 
-async function resolveTask(domain: TasksDomain, address: string): Promise<Task> {
+const taskNotFound = function taskNotFound(address: string): CliError {
+  return new CliError(`task not found: ${address}`, { code: "task_not_found" });
+};
+
+const resolveTask = async function resolveTask(
+  domain: TasksDomain,
+  address: string,
+): Promise<Task> {
   const normalized = address.trim().toUpperCase();
   if (ULID_PATTERN.test(normalized)) {
     const result = tasksRpcContract.getTask.output.parse(
@@ -149,20 +165,19 @@ async function resolveTask(domain: TasksDomain, address: string): Promise<Task> 
     throw taskNotFound(address);
   }
   return result.task;
-}
+};
 
-function resolveTaskIds(domain: TasksDomain, addresses: readonly string[]): Promise<string[]> {
+const resolveTaskIds = function resolveTaskIds(
+  domain: TasksDomain,
+  addresses: readonly string[],
+): Promise<string[]> {
   return Array.fromAsync(addresses, async (address) => {
     const task = await resolveTask(domain, address);
     return task.id;
   });
-}
+};
 
-function taskNotFound(address: string): CliError {
-  return new CliError(`task not found: ${address}`, { code: "task_not_found" });
-}
-
-function resolvePreset(presets: readonly Preset[], address: string): Preset {
+const resolvePreset = function resolvePreset(presets: readonly Preset[], address: string): Preset {
   const normalized = address.trim().toLowerCase();
   const matches = presets.filter(
     (preset) => preset.id.toLowerCase() === normalized || preset.name.toLowerCase() === normalized,
@@ -179,15 +194,18 @@ function resolvePreset(presets: readonly Preset[], address: string): Preset {
     });
   }
   return preset;
-}
+};
 
-async function listPresets(domain: TasksDomain): Promise<Preset[]> {
+const listPresets = async function listPresets(domain: TasksDomain): Promise<Preset[]> {
   return tasksRpcContract.listPresets.output.parse(
     await domain.listPresets(tasksRpcContract.listPresets.input.parse(null)),
   ).presets;
-}
+};
 
-async function resolveMachineId(domain: TasksDomain, address: string): Promise<string> {
+const resolveMachineId = async function resolveMachineId(
+  domain: TasksDomain,
+  address: string,
+): Promise<string> {
   const machines = tasksRpcContract.listMachines.output.parse(
     await domain.listMachines(tasksRpcContract.listMachines.input.parse({})),
   ).machines;
@@ -207,15 +225,18 @@ async function resolveMachineId(domain: TasksDomain, address: string): Promise<s
     });
   }
   return machine.id;
-}
+};
 
-async function projectLabels(domain: TasksDomain, projectId: string): Promise<Label[]> {
+const projectLabels = async function projectLabels(
+  domain: TasksDomain,
+  projectId: string,
+): Promise<Label[]> {
   return tasksRpcContract.listLabels.output.parse(
     await domain.listLabels(tasksRpcContract.listLabels.input.parse({ projectId })),
   ).labels;
-}
+};
 
-function resolveLabel(labels: readonly Label[], address: string): Label {
+const resolveLabel = function resolveLabel(labels: readonly Label[], address: string): Label {
   const normalizedId = address.trim().toUpperCase();
   const label = labels.find(
     (candidate) =>
@@ -228,7 +249,7 @@ function resolveLabel(labels: readonly Label[], address: string): Label {
     });
   }
   return label;
-}
+};
 
 export {
   normalizePrefix,

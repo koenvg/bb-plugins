@@ -157,21 +157,53 @@ export const CommentDraftsProvider = ({
   );
 };
 
-export function useCommentDrafts(): CommentDrafts {
+export const useCommentDrafts = function useCommentDrafts(): CommentDrafts {
   const drafts = useContext(CommentDraftsContext);
   if (drafts === null) {
     throw new Error("useCommentDrafts needs a CommentDraftsProvider");
   }
   return drafts;
-}
+};
 
-export function useNewComments(): NewComments {
+export const useNewComments = function useNewComments(): NewComments {
   const newComments = useContext(NewCommentsContext);
   if (newComments === null) {
     throw new Error("useNewComments needs a CommentDraftsProvider");
   }
   return newComments;
-}
+};
+
+const Pill = ({ children }: { children: ReactNode }) => {
+  return (
+    <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 text-muted-foreground tabular-nums">
+      {children}
+    </span>
+  );
+};
+
+const DraftImages = ({
+  text,
+  draftMedia,
+}: {
+  text: string;
+  draftMedia: DisplayedDrafts["draftMedia"];
+}) => {
+  const content = useMemo(
+    () =>
+      draftAttachments(text)
+        .map(({ alt, url }) => attachmentTag({ alt, url: draftMedia[url] ?? url }))
+        .join("\n"),
+    [text, draftMedia],
+  );
+  if (content === "") {
+    return null;
+  }
+  return (
+    <div className="leading-relaxed [&_img]:max-h-80 [&_img]:rounded-md">
+      <Markdown content={content} />
+    </div>
+  );
+};
 
 export const CommentDraftCard = ({
   draft,
@@ -244,37 +276,5 @@ export const CommentDraftCard = ({
         </button>
       </div>
     </section>
-  );
-};
-
-const DraftImages = ({
-  text,
-  draftMedia,
-}: {
-  text: string;
-  draftMedia: DisplayedDrafts["draftMedia"];
-}) => {
-  const content = useMemo(
-    () =>
-      draftAttachments(text)
-        .map(({ alt, url }) => attachmentTag({ alt, url: draftMedia[url] ?? url }))
-        .join("\n"),
-    [text, draftMedia],
-  );
-  if (content === "") {
-    return null;
-  }
-  return (
-    <div className="leading-relaxed [&_img]:max-h-80 [&_img]:rounded-md">
-      <Markdown content={content} />
-    </div>
-  );
-};
-
-const Pill = ({ children }: { children: ReactNode }) => {
-  return (
-    <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 text-muted-foreground tabular-nums">
-      {children}
-    </span>
   );
 };

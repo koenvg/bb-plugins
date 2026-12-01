@@ -24,7 +24,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-function root(runId = "run-1", label = "Reviewer"): ViewRow {
+const root = function root(runId = "run-1", label = "Reviewer"): ViewRow {
   return {
     generation: 1,
     id: `session/path/${runId}`,
@@ -37,9 +37,9 @@ function root(runId = "run-1", label = "Reviewer"): ViewRow {
     source: "background",
     state: "running",
   };
-}
+};
 const roots = [root(), root("run-2", "Builder")];
-function state(rows = roots): ViewState {
+const state = function state(rows = roots): ViewState {
   return {
     availability: "available",
     kind: "pi-subagents-view",
@@ -49,19 +49,19 @@ function state(rows = roots): ViewState {
     updatedAt: 1,
     version: 1,
   };
-}
-function events(rows = roots) {
+};
+const events = function events(rows = roots) {
   return [
     {
       data: { kind: VIEW_EXTENSION_KIND, payload: state(rows) },
       type: "thread/extensionState/updated",
     },
   ];
-}
+};
 
 // Shapes from BB 0.45.0 ThreadDetailView-D2XowauQ.js, Dc/Ec and its activity card.
 // Preserve structural and accessible attributes, not theme utility class names.
-function fixture(
+const fixture = function fixture(
   shape: "singleton" | "aggregate" | "narrow" = "singleton",
   rows = roots,
   expandedOnce = true,
@@ -107,7 +107,7 @@ function fixture(
     body.setAttribute("aria-labelledby", header.id);
     const inner = document.createElement("div");
     body.append(inner);
-    function populate() {
+    const populate = function populate() {
       if (inner.childNodes.length) {
         return;
       }
@@ -119,7 +119,7 @@ function fixture(
         item.append(span);
         inner.append(item);
       }
-    }
+    };
     if (expandedOnce) {
       populate();
     }
@@ -134,12 +134,12 @@ function fixture(
   }
   document.body.append(card);
   return { card, header };
-}
+};
 interface HostTabRequest {
   tab: ExperimentalTabReference;
   params?: JsonValue;
 }
-function panelHandlers(open: (request: HostTabRequest) => boolean) {
+const panelHandlers = function panelHandlers(open: (request: HostTabRequest) => boolean) {
   return {
     experimental_panel: {
       openTab: vi.fn((request: HostTabRequest) => {
@@ -151,8 +151,8 @@ function panelHandlers(open: (request: HostTabRequest) => boolean) {
       }),
     },
   };
-}
-async function mount(
+};
+const mount = async function mount(
   rows = roots,
   openTab = vi.fn<(request: HostTabRequest) => boolean>(() => true),
   list = vi.fn(() => Promise.try(() => events(rows) as never)),
@@ -191,7 +191,7 @@ async function mount(
     await waitFor(() => expect(list).toHaveBeenCalled());
   }
   return { handlers, list, openTab, view };
-}
+};
 it("opens the overview for a current BB total-count aggregate badge", async () => {
   const { header } = fixture("aggregate");
   (header.lastElementChild ?? missingValue("Expected header.lastElementChild")).textContent =

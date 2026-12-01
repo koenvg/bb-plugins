@@ -36,7 +36,7 @@ afterEach(async () => {
     await dispose();
   });
 });
-async function mount(
+const mount = async function mount(
   target: ReaderTarget,
   read: () => Promise<{
     content: string;
@@ -94,14 +94,14 @@ async function mount(
     harness,
     slot,
   };
-}
-function file(
+};
+const file = function file(
   content: string,
   contentEncoding: "utf8" | "base64" = "utf8",
   sizeBytes = new TextEncoder().encode(content).length,
 ) {
   return { content, contentEncoding, sha256: "hash", sizeBytes };
-}
+};
 
 describe("source to rendered reader integration", () => {
   it.each(targets)(

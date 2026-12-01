@@ -32,6 +32,8 @@ import reviewThreads from "../test/fixtures/pr-25259-review-threads.json";
 import type { VideoWireResult } from "../core/video-content";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
+const noop = () => undefined;
+
 const DiffsContainer = "diffs-container" as unknown as "div";
 
 vi.mock("@pierre/diffs/react", () => ({
@@ -114,24 +116,21 @@ class VisibleAtOnce {
       this as unknown as IntersectionObserver,
     );
   }
-  disconnect() {}
+  disconnect = noop;
 }
 
 const resizeCallbacks = new Set<ResizeObserverCallback>();
 
-class RecordedResizeObserver {
-  private readonly callback: ResizeObserverCallback;
-
-  constructor(onResize: ResizeObserverCallback) {
-    this.callback = onResize;
-  }
-  observe() {
-    resizeCallbacks.add(this.callback);
-  }
-  disconnect() {
-    resizeCallbacks.delete(this.callback);
-  }
-}
+const RecordedResizeObserver = function RecordedResizeObserver(onResize: ResizeObserverCallback) {
+  return {
+    disconnect() {
+      resizeCallbacks.delete(onResize);
+    },
+    observe() {
+      resizeCallbacks.add(onResize);
+    },
+  };
+};
 
 beforeAll(() => {
   vi.stubGlobal("IntersectionObserver", VisibleAtOnce);
@@ -201,17 +200,17 @@ interface RpcHandlers {
 
 let summaryListener: BroadcastChannel | undefined;
 
-function listenForSummaries(): unknown[] {
+const listenForSummaries = function listenForSummaries(): unknown[] {
   const signals: unknown[] = [];
   summaryListener = new BroadcastChannel("github-insight.summary-written");
   summaryListener.onmessage = (event) => signals.push(event.data);
   return signals;
-}
+};
 
-function stopListening() {
+const stopListening = function stopListening() {
   summaryListener?.close();
   summaryListener = undefined;
-}
+};
 
 const quietly = () => {
   const { promise: pendingPromise, resolve, reject: fail } = Promise.withResolvers();
@@ -223,22 +222,11 @@ const quietly = () => {
   return pendingPromise;
 };
 
-function renderTab(...results: ReviewResult[]) {
-  return renderTabWith({}, ...results);
-}
-
-function renderTabSending(
-  sendToAgent: () => SendToAgentResult | Promise<SendToAgentResult>,
+const renderTabFor = function renderTabFor(
+  threadId: string,
+  handlers: RpcHandlers,
   ...results: ReviewResult[]
 ) {
-  return renderTabWith({ sendToAgent }, ...results);
-}
-
-function renderTabWith(handlers: RpcHandlers, ...results: ReviewResult[]) {
-  return renderTabFor("thr_1", handlers, ...results);
-}
-
-function renderTabFor(threadId: string, handlers: RpcHandlers, ...results: ReviewResult[]) {
   let call = 0;
   const getReview = () => results[Math.min((call += 1) - 1, results.length - 1)];
   const getDrafts = (): DraftsResult => {
@@ -298,7 +286,48 @@ function renderTabFor(threadId: string, handlers: RpcHandlers, ...results: Revie
       },
     },
   );
-}
+};
+
+const renderTabWith = function renderTabWith(handlers: RpcHandlers, ...results: ReviewResult[]) {
+  return renderTabFor("thr_1", handlers, ...results);
+};
+
+const renderTab = function renderTab(...results: ReviewResult[]) {
+  return renderTabWith({}, ...results);
+};
+
+const renderTabSending = function renderTabSending(
+  sendToAgent: () => SendToAgentResult | Promise<SendToAgentResult>,
+  ...results: ReviewResult[]
+) {
+  return renderTabWith({ sendToAgent }, ...results);
+};
+
+const callsTo = function callsTo(slot: ReturnType<typeof renderTab>, method: string) {
+  return slot.inspection.rpcCalls
+    .filter((call) => call.method === method)
+    .map((call) => call.input);
+};
+const APP_TSX = "plugins/github-insight/app.tsx";
+
+const commentDraft = function commentDraft(
+  id: string,
+  overrides: Partial<ListedCommentDraft> = {},
+): ListedCommentDraft {
+  return {
+    body: "Name the slot id",
+    commitOid: "def456",
+    id,
+    line: 4,
+    path: APP_TSX,
+    side: "RIGHT",
+    source: "agent",
+    startLine: null,
+    updatedAt: 1,
+    ...overrides,
+  };
+};
+
 describe("PR raster review", () => {
   let lfsThreadCount = 0;
   const imageBasis = {
@@ -485,15 +514,9 @@ describe("PR raster review", () => {
   });
 });
 
-function methods(slot: ReturnType<typeof renderTab>) {
+const methods = function methods(slot: ReturnType<typeof renderTab>) {
   return slot.inspection.rpcCalls.map((call) => call.method);
-}
-
-function callsTo(slot: ReturnType<typeof renderTab>, method: string) {
-  return slot.inspection.rpcCalls
-    .filter((call) => call.method === method)
-    .map((call) => call.input);
-}
+};
 
 describe("Files tab", () => {
   it("asks for the review of its own thread", async () => {
@@ -586,48 +609,51 @@ describe("Files tab", () => {
   });
 });
 
+const fileAt = function fileAt(files: readonly ReviewFile[], path: string): ReviewFile {
+  return requireFixtureValue(files.find((file) => file.path === path));
+};
+
+const withFiles = function withFiles(
+  files: ReviewFile[],
+  viewedMarks: Record<string, string> = {},
+): ReviewResult {
+  return { ...recorded, files, viewedMarks };
+};
+
+const editPatch = function editPatch(files: readonly ReviewFile[], path: string): ReviewFile[] {
+  return files.map((file) =>
+    file.path === path
+      ? { ...file, patch: requireFixtureValue(file.patch).replace("\n+", "\n+edited ") }
+      : file,
+  );
+};
+
+const diffOf = function diffOf(slot: ReturnType<typeof renderTab>, path: string) {
+  return requireFixtureValue(
+    slot.getAllByTestId("file-diff").find((diff) => diff.getAttribute("data-path") === path),
+  );
+};
+
+const checkbox = function checkbox(slot: ReturnType<typeof renderTab>, path: string) {
+  return slot.getByRole("checkbox", { name: `Viewed ${path}` }) as HTMLInputElement;
+};
+
+const markedIn = function markedIn(files: readonly ReviewFile[], ...paths: string[]) {
+  return Object.fromEntries(
+    paths.map((path) => [path, requireFixtureValue(fileIdentity(fileAt(files, path)))]),
+  );
+};
+
 describe("Files tab viewed files", () => {
   const APP = "plugins/github-insight/app.tsx";
   const PR_REF = "plugins/github-insight/core/pr-ref.ts";
   const LOCK = "plugins/github-insight/package-lock.json";
   let threadCount = 0;
 
-  function fileAt(files: readonly ReviewFile[], path: string): ReviewFile {
-    return requireFixtureValue(files.find((file) => file.path === path));
-  }
-
-  function markedIn(files: readonly ReviewFile[], ...paths: string[]) {
-    return Object.fromEntries(
-      paths.map((path) => [path, requireFixtureValue(fileIdentity(fileAt(files, path)))]),
-    );
-  }
-
-  function withFiles(files: ReviewFile[], viewedMarks: Record<string, string> = {}): ReviewResult {
-    return { ...recorded, files, viewedMarks };
-  }
-
-  function editPatch(files: readonly ReviewFile[], path: string): ReviewFile[] {
-    return files.map((file) =>
-      file.path === path
-        ? { ...file, patch: requireFixtureValue(file.patch).replace("\n+", "\n+edited ") }
-        : file,
-    );
-  }
-
-  function renderViewed(handlers: RpcHandlers, ...results: ReviewResult[]) {
+  const renderViewed = function renderViewed(handlers: RpcHandlers, ...results: ReviewResult[]) {
     const threadId = `thr_viewed_${(threadCount += 1)}`;
     return Object.assign(renderTabFor(threadId, handlers, ...results), { threadId });
-  }
-
-  function diffOf(slot: ReturnType<typeof renderTab>, path: string) {
-    return requireFixtureValue(
-      slot.getAllByTestId("file-diff").find((diff) => diff.getAttribute("data-path") === path),
-    );
-  }
-
-  function checkbox(slot: ReturnType<typeof renderTab>, path: string) {
-    return slot.getByRole("checkbox", { name: `Viewed ${path}` }) as HTMLInputElement;
-  }
+  };
 
   it("marks a file as viewed, saves the mark, and collapses the file", async () => {
     const slot = renderViewed({}, withFiles(recorded.files));
@@ -795,31 +821,31 @@ describe("Files tab viewed files", () => {
   });
 });
 
+const annotationWith = function annotationWith(slot: ReturnType<typeof renderTab>, text: string) {
+  return slot
+    .getAllByTestId("line-annotation")
+    .find((annotation) => annotation.textContent?.includes(text));
+};
+
+const withResolved = function withResolved(threadId: string): ReviewResult {
+  const resolve = <T extends { id: string; resolved: boolean }>(thread: T) =>
+    thread.id === threadId ? { ...thread, resolved: true } : thread;
+  return {
+    ...threaded,
+    threads: {
+      outdated: threaded.threads.outdated.map(resolve),
+      placed: threaded.threads.placed.map((placed) => ({
+        ...placed,
+        thread: resolve(placed.thread),
+      })),
+    },
+  };
+};
+
 describe("Files tab threads", () => {
   const OPEN_THREAD = "There's no wait for the new row to mount";
   const REPLY = "Agreed, removed.";
   const RESOLVED_REPLY = "False positive.";
-
-  function annotationWith(slot: ReturnType<typeof renderTab>, text: string) {
-    return slot
-      .getAllByTestId("line-annotation")
-      .find((annotation) => annotation.textContent?.includes(text));
-  }
-
-  function withResolved(threadId: string): ReviewResult {
-    const resolve = <T extends { id: string; resolved: boolean }>(thread: T) =>
-      thread.id === threadId ? { ...thread, resolved: true } : thread;
-    return {
-      ...threaded,
-      threads: {
-        outdated: threaded.threads.outdated.map(resolve),
-        placed: threaded.threads.placed.map((placed) => ({
-          ...placed,
-          thread: resolve(placed.thread),
-        })),
-      },
-    };
-  }
 
   it("shows each file diff split, with the add-comment gutter", async () => {
     const slot = renderTab(threaded);
@@ -964,22 +990,22 @@ describe("Files tab threads", () => {
   });
 });
 
+const findDraft = async function findDraft(slot: ReturnType<typeof renderTab>) {
+  const section = await slot.findByRole("region", { name: "Draft from agent" });
+  return {
+    box: within(section).getByRole("textbox", { name: "Reply" }) as HTMLTextAreaElement,
+    section,
+  };
+};
+
 describe("Files tab drafts", () => {
   const PLACED = "PRRT_kwDOHI7l-86jxula";
   const OUTDATED = "PRRT_kwDOHI7l-86jx0SN";
   const draft = { body: "Renamed in abc123", source: "agent" as const, updatedAt: 1 };
 
-  function withDraft(reviewThreadId: string): ReviewResult {
+  const withDraft = function withDraft(reviewThreadId: string): ReviewResult {
     return { ...threaded, drafts: { [reviewThreadId]: draft } };
-  }
-
-  async function findDraft(slot: ReturnType<typeof renderTab>) {
-    const section = await slot.findByRole("region", { name: "Draft from agent" });
-    return {
-      box: within(section).getByRole("textbox", { name: "Reply" }) as HTMLTextAreaElement,
-      section,
-    };
-  }
+  };
 
   it("puts the draft in the reply box below the comments of its thread, as 'Draft from agent'", async () => {
     const slot = renderTab(withDraft(PLACED));
@@ -1259,33 +1285,33 @@ describe("Files tab drafts", () => {
   });
 });
 
+const checkboxOf = function checkboxOf(slot: ReturnType<typeof renderTab>, text: string) {
+  const card = requireFixtureValue(
+    slot.getAllByRole("article").find((article) => article.textContent?.includes(text)),
+  );
+  return within(card).getByRole("checkbox", { name: "Add to agent" }) as HTMLInputElement;
+};
+
+const outdatedCheckbox = function outdatedCheckbox(slot: ReturnType<typeof renderTab>) {
+  return within(slot.getByRole("region", { name: "Outdated" })).getByRole("checkbox", {
+    name: "Add to agent",
+  }) as HTMLInputElement;
+};
+
+const sendCalls = function sendCalls(slot: ReturnType<typeof renderTab>) {
+  return slot.inspection.rpcCalls.filter((call) => call.method === "sendToAgent");
+};
+
 describe("Files tab send to agent", () => {
   const PLACED = "PRRT_kwDOHI7l-86jxula";
   const OUTDATED = "PRRT_kwDOHI7l-86jx0SN";
   const PLACED_TEXT = "There's no wait for the new row to mount";
 
-  function checkboxOf(slot: ReturnType<typeof renderTab>, text: string) {
-    const card = requireFixtureValue(
-      slot.getAllByRole("article").find((article) => article.textContent?.includes(text)),
-    );
-    return within(card).getByRole("checkbox", { name: "Add to agent" }) as HTMLInputElement;
-  }
-
-  function outdatedCheckbox(slot: ReturnType<typeof renderTab>) {
-    return within(slot.getByRole("region", { name: "Outdated" })).getByRole("checkbox", {
-      name: "Add to agent",
-    }) as HTMLInputElement;
-  }
-
-  async function selectTwo(slot: ReturnType<typeof renderTab>) {
+  const selectTwo = async function selectTwo(slot: ReturnType<typeof renderTab>) {
     await slot.findAllByTestId("line-annotation");
     fireEvent.click(checkboxOf(slot, PLACED_TEXT));
     fireEvent.click(outdatedCheckbox(slot));
-  }
-
-  function sendCalls(slot: ReturnType<typeof renderTab>) {
-    return slot.inspection.rpcCalls.filter((call) => call.method === "sendToAgent");
-  }
+  };
 
   it("has a checkbox on each open thread and no send button before a selection", async () => {
     const slot = renderTab(threaded);
@@ -1366,7 +1392,7 @@ describe("Files tab send to agent", () => {
   });
 
   it("keeps a thread selected during the send, which was not sent", async () => {
-    let finish: (result: SendToAgentResult) => void = () => {};
+    let finish: (result: SendToAgentResult) => void = noop;
     const slot = renderTabSending(() => {
       const { promise: pendingPromise5, resolve } =
         Promise.withResolvers<Parameters<NonNullable<typeof finish>>[0]>();
@@ -1426,12 +1452,16 @@ describe("Files tab send to agent", () => {
   });
 });
 
+const writeCalls = function writeCalls(slot: ReturnType<typeof renderTab>) {
+  return slot.inspection.rpcCalls.filter((call) => call.method !== "getReview");
+};
+
 describe("Files tab thread actions", () => {
   const PLACED = "PRRT_kwDOHI7l-86jxula";
   const OPEN_THREAD = "There's no wait for the new row to mount";
   const REPLY = 'Fixed in "abc123"\nThanks';
 
-  async function openCard(slot: ReturnType<typeof renderTab>) {
+  const openCard = async function openCard(slot: ReturnType<typeof renderTab>) {
     await slot.findAllByTestId("line-annotation");
     const annotation = requireFixtureValue(
       slot
@@ -1439,17 +1469,13 @@ describe("Files tab thread actions", () => {
         .find((candidate) => candidate.textContent?.includes(OPEN_THREAD)),
     );
     return within(requireFixtureValue(annotation.querySelector("article")));
-  }
+  };
 
-  function typeReply(card: Awaited<ReturnType<typeof openCard>>, text = REPLY) {
+  const typeReply = function typeReply(card: Awaited<ReturnType<typeof openCard>>, text = REPLY) {
     fireEvent.change(card.getByRole("textbox", { name: "Reply" }), { target: { value: text } });
-  }
+  };
 
-  function writeCalls(slot: ReturnType<typeof renderTab>) {
-    return slot.inspection.rpcCalls.filter((call) => call.method !== "getReview");
-  }
-
-  function resolvedPlaced(): ReviewResult {
+  const resolvedPlaced = function resolvedPlaced(): ReviewResult {
     return {
       ...threaded,
       threads: {
@@ -1461,7 +1487,7 @@ describe("Files tab thread actions", () => {
         ),
       },
     };
-  }
+  };
 
   it("does not post an empty reply", async () => {
     const card = await openCard(renderTab(threaded));
@@ -1649,11 +1675,14 @@ describe("Files tab thread actions", () => {
 
     afterEach(stopListening);
 
-    async function noSignalAfter(slot: ReturnType<typeof renderTab>, calls: number) {
+    const noSignalAfter = async function noSignalAfter(
+      slot: ReturnType<typeof renderTab>,
+      calls: number,
+    ) {
       await waitFor(() => expect(slot.inspection.rpcCalls).toHaveLength(calls));
       await quietly();
       expect(signals).toEqual([]);
-    }
+    };
 
     it("announces the new summary after a resolve", async () => {
       signals = listenForSummaries();
@@ -1756,35 +1785,19 @@ describe("Files tab thread actions", () => {
     );
   });
 });
-
-const APP_TSX = "plugins/github-insight/app.tsx";
-
-function commentDraft(id: string, overrides: Partial<ListedCommentDraft> = {}): ListedCommentDraft {
-  return {
-    body: "Name the slot id",
-    commitOid: "def456",
-    id,
-    line: 4,
-    path: APP_TSX,
-    side: "RIGHT",
-    source: "agent",
-    startLine: null,
-    updatedAt: 1,
-    ...overrides,
-  };
-}
-
-function withCommentDrafts(...commentDrafts: ListedCommentDraft[]): ReviewResult {
+const withCommentDrafts = function withCommentDrafts(
+  ...commentDrafts: ListedCommentDraft[]
+): ReviewResult {
   return { ...recorded, commentDrafts };
-}
+};
 
-async function findCommentDraft(slot: ReturnType<typeof renderTab>) {
+const findCommentDraft = async function findCommentDraft(slot: ReturnType<typeof renderTab>) {
   const card = await slot.findByRole("region", { name: "Pending comment" });
   return {
     box: within(card).getByRole("textbox", { name: "Comment" }) as HTMLTextAreaElement,
     card,
   };
-}
+};
 
 describe("Files tab comment drafts", () => {
   it("shows a comment draft below its line on the new side, as 'Pending comment'", async () => {
@@ -1950,13 +1963,16 @@ describe("Files tab comment drafts", () => {
   });
 });
 
+const clickAdd = async function clickAdd(
+  slot: ReturnType<typeof renderTab>,
+  side: "additions" | "deletions",
+) {
+  const [diff] = await slot.findAllByTestId("file-diff");
+  fireEvent.click(within(diff).getByRole("button", { name: `+ ${side} 4` }));
+};
+
 describe("Files tab new comments", () => {
   const created = commentDraft("new1", { body: "", source: "user" });
-
-  async function clickAdd(slot: ReturnType<typeof renderTab>, side: "additions" | "deletions") {
-    const [diff] = await slot.findAllByTestId("file-diff");
-    fireEvent.click(within(diff).getByRole("button", { name: `+ ${side} 4` }));
-  }
 
   it("creates a comment draft on the new side and focuses its box after the drafts reload", async () => {
     const slot = renderTab(recorded, withCommentDrafts(created));
@@ -1973,7 +1989,7 @@ describe("Files tab new comments", () => {
   });
 
   it("focuses the new box when the reload shows the draft before the create returns", async () => {
-    let finishCreate: (result: CreateCommentDraftResult) => void = () => {};
+    let finishCreate: (result: CreateCommentDraftResult) => void = noop;
     const slot = renderTabWith(
       {
         createCommentDraft: () => {
@@ -2034,6 +2050,28 @@ describe("Files tab new comments", () => {
   });
 });
 
+const withNew = function withNew(result: ReviewResult, ...newCommentIds: string[]): ReviewResult {
+  return { ...result, newCommentIds } as ReviewResult;
+};
+
+const resolved = function resolved(threadId: string): ReviewResult {
+  return {
+    ...threaded,
+    threads: {
+      outdated: threaded.threads.outdated,
+      placed: threaded.threads.placed.map((placed) =>
+        placed.thread.id === threadId
+          ? { ...placed, thread: { ...placed.thread, resolved: true } }
+          : placed,
+      ),
+    },
+  };
+};
+
+const commentOf = function commentOf(slot: ReturnType<typeof renderTab>, id: string) {
+  return slot.container.querySelector<HTMLElement>(`[data-review-comment-id="${id}"]`);
+};
+
 describe("Files tab new comment glow", () => {
   const FIRST = "PRRC_kwDOHI7l-87xQrkh";
   const REPLY = "PRRC_kwDOHI7l-87xSFQS";
@@ -2043,24 +2081,22 @@ describe("Files tab new comment glow", () => {
   const watchedComments = new Map<Element, IntersectionObserverCallback>();
   let threadCount = 0;
 
-  class WatchComments {
-    private readonly callback: IntersectionObserverCallback;
-
-    constructor(onIntersection: IntersectionObserverCallback) {
-      this.callback = onIntersection;
-    }
-    observe(target: Element) {
-      if (target.hasAttribute("data-review-comment-id")) {
-        watchedComments.set(target, this.callback);
-        return;
-      }
-      this.callback(
-        [{ isIntersecting: true, target } as IntersectionObserverEntry],
-        this as unknown as IntersectionObserver,
-      );
-    }
-    disconnect() {}
-  }
+  const WatchComments = function WatchComments(onIntersection: IntersectionObserverCallback) {
+    const observer = {
+      disconnect: () => undefined,
+      observe(target: Element) {
+        if (target.hasAttribute("data-review-comment-id")) {
+          watchedComments.set(target, onIntersection);
+          return;
+        }
+        onIntersection(
+          [{ isIntersecting: true, target } as IntersectionObserverEntry],
+          observer as unknown as IntersectionObserver,
+        );
+      },
+    };
+    return observer;
+  };
 
   beforeEach(() => {
     vi.stubGlobal("IntersectionObserver", WatchComments);
@@ -2074,33 +2110,11 @@ describe("Files tab new comment glow", () => {
     watchedComments.clear();
   });
 
-  function withNew(result: ReviewResult, ...newCommentIds: string[]): ReviewResult {
-    return { ...result, newCommentIds } as ReviewResult;
-  }
-
-  function resolved(threadId: string): ReviewResult {
-    return {
-      ...threaded,
-      threads: {
-        outdated: threaded.threads.outdated,
-        placed: threaded.threads.placed.map((placed) =>
-          placed.thread.id === threadId
-            ? { ...placed, thread: { ...placed.thread, resolved: true } }
-            : placed,
-        ),
-      },
-    };
-  }
-
-  function renderGlow(handlers: RpcHandlers, ...results: ReviewResult[]) {
+  const renderGlow = function renderGlow(handlers: RpcHandlers, ...results: ReviewResult[]) {
     return renderTabFor(`thr_glow_${(threadCount += 1)}`, handlers, ...results);
-  }
+  };
 
-  function commentOf(slot: ReturnType<typeof renderTab>, id: string) {
-    return slot.container.querySelector<HTMLElement>(`[data-review-comment-id="${id}"]`);
-  }
-
-  function readFor(ms: number, ...elements: HTMLElement[]) {
+  const readFor = function readFor(ms: number, ...elements: HTMLElement[]) {
     vi.useFakeTimers();
     act(() => {
       for (const element of elements) {
@@ -2118,7 +2132,7 @@ describe("Files tab new comment glow", () => {
       vi.advanceTimersByTime(ms);
     });
     vi.useRealTimers();
-  }
+  };
 
   it("glows only the new reply of a thread", async () => {
     const slot = renderGlow({}, withNew(threaded, REPLY));
@@ -2301,6 +2315,28 @@ describe("Files tab drafts on an older commit", () => {
   });
 });
 
+const openPanel = async function openPanel(slot: ReturnType<typeof renderTab>) {
+  const toggle = await slot.findByRole("button", { name: "Submit review" });
+  if (toggle.getAttribute("aria-expanded") !== "true") {
+    fireEvent.click(toggle);
+  }
+  return within(slot.getByRole("region", { name: "Submit review" }));
+};
+
+const verdicts = function verdicts(panel: ReturnType<typeof within>) {
+  return panel
+    .getAllByRole("radio")
+    .map((radio: HTMLElement) => requireFixtureValue(radio.closest("label")).textContent);
+};
+
+const submitButton = function submitButton(panel: ReturnType<typeof within>) {
+  return panel.getByRole("button", { name: "Submit" }) as HTMLButtonElement;
+};
+
+const summaryBox = function summaryBox(panel: ReturnType<typeof within>) {
+  return panel.getByRole("textbox", { name: "Summary" }) as HTMLTextAreaElement;
+};
+
 describe("Files tab submit panel", () => {
   const summary = { body: "Looks good overall", source: "agent" as const, updatedAt: 5 };
   const ownPr = { ...recorded, head: { ...recorded.head, viewerIsAuthor: true } };
@@ -2312,28 +2348,6 @@ describe("Files tab submit panel", () => {
     ...withCommentDrafts(commentDraft("c1"), commentDraft("c2")),
     summaryDraft: summary,
   };
-
-  async function openPanel(slot: ReturnType<typeof renderTab>) {
-    const toggle = await slot.findByRole("button", { name: "Submit review" });
-    if (toggle.getAttribute("aria-expanded") !== "true") {
-      fireEvent.click(toggle);
-    }
-    return within(slot.getByRole("region", { name: "Submit review" }));
-  }
-
-  function verdicts(panel: ReturnType<typeof within>) {
-    return panel
-      .getAllByRole("radio")
-      .map((radio: HTMLElement) => requireFixtureValue(radio.closest("label")).textContent);
-  }
-
-  function submitButton(panel: ReturnType<typeof within>) {
-    return panel.getByRole("button", { name: "Submit" }) as HTMLButtonElement;
-  }
-
-  function summaryBox(panel: ReturnType<typeof within>) {
-    return panel.getByRole("textbox", { name: "Summary" }) as HTMLTextAreaElement;
-  }
 
   it("is closed when there are no drafts, and opens from the header", async () => {
     const slot = renderTab(recorded);
@@ -2534,10 +2548,10 @@ describe("Files tab submit panel", () => {
   });
 });
 
-describe("Files tab palette commands", () => {
-  const submitRegion = (slot: ReturnType<typeof renderTab>) =>
-    slot.queryByRole("region", { name: "Submit review" });
+const submitRegion = (slot: ReturnType<typeof renderTab>) =>
+  slot.queryByRole("region", { name: "Submit review" });
 
+describe("Files tab palette commands", () => {
   it("opens the submit panel once the review has loaded", async () => {
     postIntent("thr_1", "files", "submit");
     const slot = renderTab(recorded);
@@ -2591,17 +2605,20 @@ describe("Files tab palette commands", () => {
   });
 });
 
-describe("Files tab viewer review", () => {
-  function reviewedAt(commitOid: string, state: "APPROVED" | "CHANGES_REQUESTED" = "APPROVED") {
-    return {
-      ...recorded,
-      head: {
-        ...recorded.head,
-        viewerReview: { commitOid, state, submittedAt: new Date().toISOString() },
-      },
-    } satisfies ReviewResult;
-  }
+const reviewedAt = function reviewedAt(
+  commitOid: string,
+  state: "APPROVED" | "CHANGES_REQUESTED" = "APPROVED",
+) {
+  return {
+    ...recorded,
+    head: {
+      ...recorded.head,
+      viewerReview: { commitOid, state, submittedAt: new Date().toISOString() },
+    },
+  } satisfies ReviewResult;
+};
 
+describe("Files tab viewer review", () => {
   it("shows the viewer's last verdict on the current head", async () => {
     const slot = renderTab(reviewedAt("def456"));
 
@@ -2636,6 +2653,75 @@ describe("Files tab viewer review", () => {
   });
 });
 
+const reviewThread = function reviewThread(
+  id: string,
+  path: string,
+  line: number,
+  resolved = false,
+): ReviewThread {
+  return {
+    comments: [
+      {
+        author: "alice",
+        avatarUrl: null,
+        body: `Comment ${id}`,
+        createdAt: "2026-01-01T00:00:00Z",
+        diffHunk: "",
+        id: `${id}-c`,
+        url: "https://github.com/o/r/pull/1",
+      },
+    ],
+    hasMoreComments: false,
+    id,
+    line,
+    originalLine: line,
+    outdated: false,
+    path,
+    resolved,
+    side: "RIGHT",
+  };
+};
+
+const rect = function rect(top: number, height: number): DOMRect {
+  return {
+    bottom: top + height,
+    height,
+    left: 0,
+    right: 0,
+    toJSON() {},
+    top,
+    width: 0,
+    x: 0,
+    y: top,
+  };
+};
+
+const resize = function resize() {
+  act(() => {
+    for (const notifyResize of resizeCallbacks) {
+      notifyResize([], {} as ResizeObserver);
+    }
+  });
+};
+
+const renderNavigation = async function renderNavigation(result: ReviewResult) {
+  const slot = renderTab(result);
+  await slot.findByText(/files? changed/);
+  const area = requireFixtureValue(
+    slot.container.querySelector<HTMLElement>("[data-diff-scroll-area]"),
+  );
+  return Object.assign(slot, {
+    area,
+    next: () => fireEvent.click(slot.getByRole("button", { name: "Next comment" })),
+    previous: () => fireEvent.click(slot.getByRole("button", { name: "Previous comment" })),
+    scrollTo(top: number) {
+      area.scrollTop = top;
+      fireEvent.scroll(area);
+    },
+    stepper: () => within(slot.getByRole("group", { name: "Comment navigation" })),
+  });
+};
+
 describe("Files tab comment navigation", () => {
   const AREA_TOP = 100;
   const MOUNTED_HEIGHT = 1000;
@@ -2650,32 +2736,10 @@ describe("Files tab comment navigation", () => {
     previousPath: null,
     status: "modified",
   }));
-
-  function reviewThread(id: string, path: string, line: number, resolved = false): ReviewThread {
-    return {
-      comments: [
-        {
-          author: "alice",
-          avatarUrl: null,
-          body: `Comment ${id}`,
-          createdAt: "2026-01-01T00:00:00Z",
-          diffHunk: "",
-          id: `${id}-c`,
-          url: "https://github.com/o/r/pull/1",
-        },
-      ],
-      hasMoreComments: false,
-      id,
-      line,
-      originalLine: line,
-      outdated: false,
-      path,
-      resolved,
-      side: "RIGHT",
-    };
-  }
-
-  function review(threads: ReviewThread[], drafts: ListedCommentDraft[] = []): ReviewResult {
+  const review = function review(
+    threads: ReviewThread[],
+    drafts: ListedCommentDraft[] = [],
+  ): ReviewResult {
     return {
       ...noReviewDrafts,
       commentDrafts: drafts,
@@ -2684,28 +2748,14 @@ describe("Files tab comment navigation", () => {
       kind: "ok",
       threads: placeThreads(files, threads),
     };
-  }
+  };
 
   const standard = review(
     [reviewThread("t1", "a.ts", 2), reviewThread("t2", "c.ts", 1)],
     [commentDraft("d1", { body: "", line: 3, path: "a.ts" })],
   );
 
-  function rect(top: number, height: number): DOMRect {
-    return {
-      bottom: top + height,
-      height,
-      left: 0,
-      right: 0,
-      toJSON() {},
-      top,
-      width: 0,
-      x: 0,
-      y: top,
-    };
-  }
-
-  function sectionOffset(area: HTMLElement, section: HTMLElement): number {
+  const sectionOffset = function sectionOffset(area: HTMLElement, section: HTMLElement): number {
     let offset = 0;
     for (const other of Array.from(area.querySelectorAll<HTMLElement>("section[data-path]"))) {
       if (other === section) {
@@ -2714,9 +2764,9 @@ describe("Files tab comment navigation", () => {
       offset += other.querySelector("[data-testid=file-diff]") ? MOUNTED_HEIGHT : UNMOUNTED_HEIGHT;
     }
     return offset;
-  }
+  };
 
-  function contentOffset(area: HTMLElement, element: HTMLElement): number {
+  const contentOffset = function contentOffset(area: HTMLElement, element: HTMLElement): number {
     if (element.matches("section[data-path]")) {
       return sectionOffset(area, element);
     }
@@ -2726,23 +2776,20 @@ describe("Files tab comment navigation", () => {
       return 0;
     }
     return sectionOffset(area, section) + Number(line.dataset.line) * LINE_HEIGHT;
-  }
+  };
 
   const pendingReveals = new Map<Element, IntersectionObserverCallback>();
 
-  class RevealOnRequest {
-    private readonly callback: IntersectionObserverCallback;
+  const RevealOnRequest = function RevealOnRequest(onIntersection: IntersectionObserverCallback) {
+    return {
+      disconnect: () => undefined,
+      observe(target: Element) {
+        pendingReveals.set(target, onIntersection);
+      },
+    };
+  };
 
-    constructor(onIntersection: IntersectionObserverCallback) {
-      this.callback = onIntersection;
-    }
-    observe(target: Element) {
-      pendingReveals.set(target, this.callback);
-    }
-    disconnect() {}
-  }
-
-  function reveal(area: HTMLElement, path: string) {
+  const reveal = function reveal(area: HTMLElement, path: string) {
     const section = requireFixtureValue(area.querySelector(`section[data-path="${path}"]`));
     act(() => {
       pendingReveals.get(section)?.(
@@ -2750,18 +2797,10 @@ describe("Files tab comment navigation", () => {
         {} as IntersectionObserver,
       );
     });
-  }
-
-  function resize() {
-    act(() => {
-      for (const notifyResize of resizeCallbacks) {
-        notifyResize([], {} as ResizeObserver);
-      }
-    });
-  }
+  };
 
   beforeEach(() => {
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function fileBounds(
       this: HTMLElement,
     ) {
       if (this.matches("[data-diff-scroll-area]")) {
@@ -2784,25 +2823,6 @@ describe("Files tab comment navigation", () => {
     vi.stubGlobal("IntersectionObserver", VisibleAtOnce);
     pendingReveals.clear();
   });
-
-  async function renderNavigation(result: ReviewResult) {
-    const slot = renderTab(result);
-    await slot.findByText(/files? changed/);
-    const area = requireFixtureValue(
-      slot.container.querySelector<HTMLElement>("[data-diff-scroll-area]"),
-    );
-    return Object.assign(slot, {
-      area,
-      next: () => fireEvent.click(slot.getByRole("button", { name: "Next comment" })),
-      previous: () => fireEvent.click(slot.getByRole("button", { name: "Previous comment" })),
-      scrollTo(top: number) {
-        area.scrollTop = top;
-        fireEvent.scroll(area);
-      },
-      stepper: () => within(slot.getByRole("group", { name: "Comment navigation" })),
-    });
-  }
-
   it("marks each file section and comment card for the jump", async () => {
     const slot = await renderNavigation(standard);
     await slot.findAllByTestId("file-diff");

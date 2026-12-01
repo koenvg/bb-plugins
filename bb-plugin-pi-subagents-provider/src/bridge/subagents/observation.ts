@@ -34,12 +34,14 @@ interface NativeRun extends RetainedRun {
 }
 const MAX_RUNS = 64;
 const READ_INTERVAL_MS = 5000;
-function schedule(callback: () => void, delayMs: number): () => void {
+const schedule = function schedule(callback: () => void, delayMs: number): () => void {
   const timer = setTimeout(callback, delayMs);
   timer.unref();
   return () => clearTimeout(timer);
-}
-function outcome(node: RunNode): Required<Pick<DeltaBackgroundTaskShape, "status" | "taskStatus">> {
+};
+const outcome = function outcome(
+  node: RunNode,
+): Required<Pick<DeltaBackgroundTaskShape, "status" | "taskStatus">> {
   if (node.state === "complete") {
     return { status: "completed", taskStatus: "completed" };
   }
@@ -47,14 +49,17 @@ function outcome(node: RunNode): Required<Pick<DeltaBackgroundTaskShape, "status
     return { status: "failed", taskStatus: "failed" };
   }
   return { status: "interrupted", taskStatus: node.state === "paused" ? "paused" : "stopped" };
-}
+};
 
 /** Session-owned observer. Only correlated package status may settle native work. */
-export function createSubagentObservation(options: ObservationOptions) {
+export const createSubagentObservation = function createSubagentObservation(
+  options: ObservationOptions,
+) {
   const now = options.now ?? Date.now;
   const later = options.schedule ?? schedule;
   const runs = new Map<string, NativeRun>();
   const view = options.view;
+  let disposed = false;
   const captures =
     view && options.inspect
       ? createCaptureQueue({
@@ -69,17 +74,16 @@ export function createSubagentObservation(options: ObservationOptions) {
           resolveModel: options.resolveModel,
         })
       : undefined;
+  const pendingForeground = new Map<string, { details: unknown; final: boolean }>();
+  const recaptureRuns = new Set<string>();
+  let sessionId: string | undefined;
   const owner = () => ({
     generation: options.generation,
     sessionFile: options.sessionFile,
     sessionId: sessionId ?? "unbound",
   });
-  const pendingForeground = new Map<string, { details: unknown; final: boolean }>();
-  const recaptureRuns = new Set<string>();
-  let sessionId: string | undefined;
   let availability: "unavailable" | "available" = "unavailable";
   let reason = "No compatible package status received";
-  let disposed = false;
   let pending: Promise<void> | undefined;
   let cancelRead: (() => void) | undefined;
   let hintedDuringRead = false;
@@ -87,13 +91,13 @@ export function createSubagentObservation(options: ObservationOptions) {
   let generatedAt = -1;
   // Foreground details are bounded in-memory facts, not native background work.
   const foreground = new Map<string, { runId: string; index: number; agent: string }>();
-  function key(id: string) {
+  const key = function key(id: string) {
     return { providerItemId: `pi-subagent-${options.generation}-${id}` };
-  }
-  function hasLiveWork() {
+  };
+  const hasLiveWork = function hasLiveWork() {
     return [...runs.values()].some((run) => !run.settled);
-  }
-  function armRead() {
+  };
+  const armRead = function armRead(refresh: () => Promise<void>) {
     cancelRead?.();
     cancelRead = undefined;
     scheduledHint = false;
@@ -105,8 +109,8 @@ export function createSubagentObservation(options: ObservationOptions) {
         void refresh();
       }, delay);
     }
-  }
-  function shape(node: RunNode, active: boolean): DeltaBackgroundTaskShape {
+  };
+  const shape = function shape(node: RunNode, active: boolean): DeltaBackgroundTaskShape {
     const elapsed =
       node.startedAt === undefined
         ? "elapsed unavailable"
@@ -144,8 +148,8 @@ export function createSubagentObservation(options: ObservationOptions) {
           }
         : outcome(node)),
     };
-  }
-  async function refresh(): Promise<void> {
+  };
+  const refresh = async function refresh(): Promise<void> {
     if (disposed) {
       return;
     }
@@ -257,7 +261,7 @@ export function createSubagentObservation(options: ObservationOptions) {
       if (pending === read) {
         pending = undefined;
       }
-      armRead();
+      armRead(refresh);
     }
     if (!disposed && !viewCommitted && availability !== "available") {
       try {
@@ -266,8 +270,8 @@ export function createSubagentObservation(options: ObservationOptions) {
         /* Keep observation alive when detail publication fails. */
       }
     }
-  }
-  function hint(readyRunId?: string) {
+  };
+  const hint = function hint(readyRunId?: string) {
     // Coalesce repeated hints. The bounded read timer is not a foreground keepalive.
     if (disposed) {
       return;
@@ -289,7 +293,7 @@ export function createSubagentObservation(options: ObservationOptions) {
       scheduledHint = false;
       void refresh();
     }, 250);
-  }
+  };
   return {
     dispose(disposalReason: DisposalReason) {
       if (disposed) {
@@ -411,5 +415,5 @@ export function createSubagentObservation(options: ObservationOptions) {
       return true;
     },
   };
-}
+};
 export type SubagentObservation = ReturnType<typeof createSubagentObservation>;

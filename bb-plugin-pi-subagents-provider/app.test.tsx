@@ -11,7 +11,7 @@ const app = await loadPluginApp(() => import("./app"));
 
 afterEach(cleanup);
 
-function render(
+const render = function render(
   data: unknown,
   handlers: {
     submit?: (value: unknown) => Promise<void>;
@@ -34,7 +34,7 @@ function render(
       submit: handlers.submit ?? (() => Promise.resolve(undefined)),
     },
   );
-}
+};
 
 describe("pi extension ui interaction", () => {
   it("keeps the full question and successful submission locked", async () => {

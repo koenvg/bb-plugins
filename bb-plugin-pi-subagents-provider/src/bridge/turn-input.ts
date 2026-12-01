@@ -18,7 +18,9 @@ interface SelectedPiSkill {
   start: number;
 }
 
-export function extractPrivateSpeedCommand(input: PromptInput[]): string | null {
+export const extractPrivateSpeedCommand = function extractPrivateSpeedCommand(
+  input: PromptInput[],
+): string | null {
   const text = input
     .filter((item) => item.type === "text")
     .map((item) => item.text)
@@ -31,9 +33,11 @@ export function extractPrivateSpeedCommand(input: PromptInput[]): string | null 
     throw new Error("Speed commands do not accept attachments.");
   }
   return text.slice(6).trim() || "status";
-}
+};
 
-export function extractPiPromptInput(input: PromptInput[]): ExtractedPiPromptInput | null {
+export const extractPiPromptInput = function extractPiPromptInput(
+  input: PromptInput[],
+): ExtractedPiPromptInput | null {
   const chunks: string[] = [];
   const images: ImageContent[] = [];
   const skills: SelectedPiSkill[] = [];
@@ -87,4 +91,4 @@ export function extractPiPromptInput(input: PromptInput[]): ExtractedPiPromptInp
     return null;
   }
   return { images, text: text ?? "" };
-}
+};

@@ -87,8 +87,11 @@ type Execution =
       serviceTier?: never;
     });
 
+const ignoreAbort = () => undefined;
+
 // One generation owns dispatches. Request transports only observe them.
-export function operationControl(options: {
+
+export const operationControl = function operationControl(options: {
   db: Database;
   source: StartSource;
   policy: () => Config | null;
@@ -179,7 +182,11 @@ export function operationControl(options: {
       return { fresh: true, row };
     },
   );
-  function requireAccess(identity: Identity, project?: string, write = false) {
+  const requireAccess = function requireAccess(
+    identity: Identity,
+    project?: string,
+    write = false,
+  ) {
     const config = policy();
     if (
       !active ||
@@ -190,8 +197,8 @@ export function operationControl(options: {
     ) {
       throw new Error("OPERATION_UNAVAILABLE");
     }
-  }
-  function finish(
+  };
+  const finish = function finish(
     operationId: string,
     state: State,
     code: string | null,
@@ -205,8 +212,9 @@ export function operationControl(options: {
     db.prepare(
       "UPDATE operations SET state = ?, code = ?, thread = COALESCE(?, thread), delivery = ?, waiting_on = ?, updated = ? WHERE id = ? AND generation = ? AND state IN ('pending', 'unknown') AND resolved IS NULL",
     ).run(state, code, thread, delivery, waitingOn, now(), operationId, generation);
-  }
-  async function lookupThread(
+  };
+
+  const lookupThread = async function lookupThread(
     identity: Identity,
     threadId: string,
     project: string | undefined,
@@ -223,7 +231,7 @@ export function operationControl(options: {
       .finally(() => {
         activeReads -= 1;
       });
-    let abort: () => void = () => {};
+    let abort: () => void = ignoreAbort;
     const cancelled = (() => {
       const { promise: pendingPromise, resolve: _, reject } = Promise.withResolvers<never>();
       try {
@@ -250,8 +258,8 @@ export function operationControl(options: {
     } finally {
       signal.removeEventListener("abort", abort);
     }
-  }
-  async function observe(
+  };
+  const observe = async function observe(
     identity: Identity,
     operationId: string,
     write = false,
@@ -310,10 +318,14 @@ export function operationControl(options: {
       state: row.state,
       threadId: row.thread,
     };
-  }
-  async function captureStop(identity: Identity, row: RecordRow, sdkDeadline: number) {
+  };
+  const captureStop = async function captureStop(
+    identity: Identity,
+    row: RecordRow,
+    sdkDeadline: number,
+  ) {
     const signal = AbortSignal.timeout(Math.max(1, sdkDeadline - Date.now()));
-    let abort: () => void = () => {};
+    let abort: () => void = ignoreAbort;
     const cancelled = (() => {
       const { promise: pendingPromise2, resolve: _, reject } = Promise.withResolvers<never>();
       try {
@@ -367,8 +379,8 @@ export function operationControl(options: {
     } finally {
       signal.removeEventListener("abort", abort);
     }
-  }
-  async function resolveEnvironment(
+  };
+  const resolveEnvironment = async function resolveEnvironment(
     workspace: StartInput["workspace"],
     signal: AbortSignal,
   ): Promise<Parameters<StartSource["spawn"]>[0]["environment"]> {
@@ -384,8 +396,8 @@ export function operationControl(options: {
           type: "host",
           workspace: { baseBranch: { kind: "default" }, type: "managed-worktree" },
         };
-  }
-  async function submit(
+  };
+  const submit = async function submit(
     identity: Identity,
     input: StartInput | SendInput | StopInput,
     project: string,
@@ -594,7 +606,7 @@ export function operationControl(options: {
       true,
       AbortSignal.any([signal, AbortSignal.timeout(Math.max(1, responseDeadline - Date.now()))]),
     );
-  }
+  };
   const resolve = db.transaction((input: unknown) => {
     const verified = z
       .strictObject({
@@ -646,7 +658,7 @@ export function operationControl(options: {
     );
     return row.id;
   });
-  function result(data: Awaited<ReturnType<typeof observe>>) {
+  const result = function result(data: Awaited<ReturnType<typeof observe>>) {
     return {
       content: [
         {
@@ -669,7 +681,7 @@ export function operationControl(options: {
       ],
       structuredContent: data,
     };
-  }
+  };
   return {
     activate() {
       if (closed) {
@@ -901,7 +913,7 @@ export function operationControl(options: {
       return this.list({ operationId });
     },
   };
-}
+};
 export type OperationTool =
   | "bb_start_thread"
   | "bb_send_message"

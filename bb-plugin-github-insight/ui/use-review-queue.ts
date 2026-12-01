@@ -11,7 +11,7 @@ export interface ReviewQueueState {
   refresh: () => void;
 }
 
-export function useReviewQueue(): ReviewQueueState {
+export const useReviewQueue = function useReviewQueue(): ReviewQueueState {
   const rpc = useRpc<typeof rpcContract>();
   const [view, setView] = useState<ReviewQueueView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -75,4 +75,4 @@ export function useReviewQueue(): ReviewQueueState {
   }, [rpc, track]);
 
   return { error, refresh, refreshing, view };
-}
+};

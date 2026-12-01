@@ -21,7 +21,7 @@ export interface ThreadListActions extends ThreadListNavigation {
   requestDelete: () => Promise<void>;
 }
 
-export function useThreadListNavigation(): ThreadListNavigation {
+export const useThreadListNavigation = function useThreadListNavigation(): ThreadListNavigation {
   const navigate = useBbNavigate();
   return {
     open: (threadId, options) => navigate.toThread(threadId, options),
@@ -31,10 +31,12 @@ export function useThreadListNavigation(): ThreadListNavigation {
         ...(sectionId === undefined ? {} : { placement: { pinned: false, sectionId } }),
       }),
   };
-}
+};
 
 /** Row-bound native actions retain the host's archive and delete safeguards. */
-export function useThreadListActions(thread: PluginSidebarThread): ThreadListActions {
+export const useThreadListActions = function useThreadListActions(
+  thread: PluginSidebarThread,
+): ThreadListActions {
   const navigate = useThreadListNavigation();
   const sdk = useSdk();
   const entries = experimental_useThreadActions({
@@ -58,4 +60,4 @@ export function useThreadListActions(thread: PluginSidebarThread): ThreadListAct
     togglePinned: () => run("pin"),
     toggleRead: () => run("read"),
   };
-}
+};

@@ -28,7 +28,11 @@ import {
 } from "./client-files";
 import { bytes, table } from "./format";
 
-export function attachmentCommands(bb: BbPluginApi, store: TasksApiStore, domain: TasksDomain) {
+export const attachmentCommands = function attachmentCommands(
+  bb: BbPluginApi,
+  store: TasksApiStore,
+  domain: TasksDomain,
+) {
   return {
     attachment: groupCommand("attachment", "Add, download, list, or remove task attachments", [
       ["add", "Attach a file to a task"],
@@ -209,4 +213,4 @@ export function attachmentCommands(bb: BbPluginApi, store: TasksApiStore, domain
       summary: "Remove an attachment",
     }),
   };
-}
+};

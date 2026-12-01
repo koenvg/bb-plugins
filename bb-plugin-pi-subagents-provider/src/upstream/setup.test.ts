@@ -12,7 +12,7 @@ const source = {
   path: "/srv/bb-fixture",
   projectId,
 };
-function ports() {
+const ports = function ports() {
   const scheduler = {
     create: vi.fn(),
     delete: vi.fn(),
@@ -35,7 +35,7 @@ function ports() {
     sources: vi.fn(() => Promise.try(() => ({ complete: true, records: [source] }))),
   };
   return { p, scheduler };
-}
+};
 
 it("never returns a wrapper plan for a thread path even if it is a normal clone", async () => {
   const { p, scheduler } = ports();

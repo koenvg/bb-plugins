@@ -11,6 +11,9 @@ import {
 } from "@get-bb/plugin-sdk-runtime/provider-bridge";
 
 import { PiBridgeChannel } from "./bridge-channel.js";
+import { PiRpcChildExitedError, type PiRpcChildExitInfo } from "./rpc-child-exit.js";
+
+export { PiRpcChildExitedError, type PiRpcChildExitInfo } from "./rpc-child-exit.js";
 
 export const PI_BRIDGE_COMMAND_ENV = "BB_PI_BRIDGE_COMMAND";
 export const PI_BRIDGE_ARGS_ENV = "BB_PI_BRIDGE_ARGS";
@@ -22,12 +25,6 @@ export const NO_REQUEST_TIMEOUT = 0;
 const STDERR_TAIL_BYTES = 4_096;
 const SIGTERM_GRACE_MS = 4_000;
 const SIGKILL_ESCALATION_MS = 4_000;
-
-export interface PiRpcChildExitInfo {
-  code: number | null;
-  signal: NodeJS.Signals | null;
-  stderrTail: string;
-}
 
 export interface PiRpcResponse {
   id?: string;
@@ -49,24 +46,13 @@ export interface SpawnPiRpcChildArgs {
   onExtensionUiRequest?: (request: Record<string, unknown>) => void;
 }
 
-export class PiRpcChildExitedError extends Error {
-  constructor(info: PiRpcChildExitInfo) {
-    super(
-      `pi exited (code ${info.code ?? "null"}, signal ${info.signal ?? "null"})${
-        info.stderrTail ? `: ${info.stderrTail.trim()}` : ""
-      }`,
-    );
-    this.name = "PiRpcChildExitedError";
-  }
-}
-
 interface PendingRequest {
   resolve: (response: PiRpcResponse) => void;
   reject: (error: Error) => void;
   timer: ReturnType<typeof setTimeout> | null;
 }
 
-export function resolvePiLaunch(env: NodeJS.ProcessEnv): {
+export const resolvePiLaunch = function resolvePiLaunch(env: NodeJS.ProcessEnv): {
   command: string;
   args: string[];
 } {
@@ -86,9 +72,11 @@ export function resolvePiLaunch(env: NodeJS.ProcessEnv): {
     throw new Error(`${PI_BRIDGE_ARGS_ENV} must be a JSON array of strings`);
   }
   return { args: parsed, command };
-}
+};
 
-export function buildPiChildEnv(overrides: Record<string, string>): NodeJS.ProcessEnv {
+export const buildPiChildEnv = function buildPiChildEnv(
+  overrides: Record<string, string>,
+): NodeJS.ProcessEnv {
   const inheritedEnv = withoutBridgeRuntimeEnv(
     sanitizeInheritedChildProcessEnv({ env: process.env }),
   );
@@ -97,17 +85,44 @@ export function buildPiChildEnv(overrides: Record<string, string>): NodeJS.Proce
     ...inheritedEnv,
     ...overrides,
   };
-}
+};
 
 const liveChildren = new Set<PiRpcChild>();
 
-export async function experimental_closeAllPiRpcChildrenForTests(): Promise<void> {
-  const children = [...liveChildren];
-  for (const child of children) {
-    child.kill();
+export const experimental_closeAllPiRpcChildrenForTests =
+  async function experimental_closeAllPiRpcChildrenForTests(): Promise<void> {
+    const children = [...liveChildren];
+    for (const child of children) {
+      child.kill();
+    }
+    await Promise.all(children.map((child) => child.waitForExit()));
+  };
+
+const wrap = (message: unknown): string =>
+  `${JSON.stringify({ [PI_CHANNEL_RECORDING_KEY]: message })}\n`;
+
+const createChannelRecorder = function createChannelRecorder(
+  threadId: string | null,
+): ChannelRecorder | null {
+  if (!experimental_isProviderBridgeRecording()) {
+    return null;
   }
-  await Promise.all(children.map((child) => child.waitForExit()));
-}
+  const fromChild = new PassThrough();
+  const toChild = new Writable({
+    write(_chunk, _encoding, writeComplete) {
+      writeComplete();
+    },
+  });
+  experimental_recordProviderChildIo({ stdin: toChild, stdout: fromChild }, { threadId });
+  return {
+    fromChild: (message) => {
+      fromChild.push(wrap(message));
+    },
+    toChild: (message) => {
+      toChild.write(wrap(message));
+    },
+  };
+};
 
 export class PiRpcChild {
   readonly child: ChildProcess;
@@ -126,12 +141,9 @@ export class PiRpcChild {
   constructor(args: SpawnPiRpcChildArgs) {
     this.args = args;
     const launch = resolvePiLaunch(process.env);
-    let resolveSettledExit: (info: PiRpcChildExitInfo) => void = () => undefined;
-    this.settledExit = (() => {
-      const { promise, resolve } = Promise.withResolvers<PiRpcChildExitInfo>();
-      resolveSettledExit = resolve;
-      return promise;
-    })();
+    const { promise: settledExit, resolve: resolveSettledExit } =
+      Promise.withResolvers<PiRpcChildExitInfo>();
+    this.settledExit = settledExit;
     this.channel = new PiBridgeChannel({
       onError: (error) => {
         this.stderrTail = `${this.stderrTail}pi bridge channel: ${error.message}\n`;
@@ -400,27 +412,4 @@ export class PiRpcChild {
 interface ChannelRecorder {
   fromChild: (message: unknown) => void;
   toChild: (message: unknown) => void;
-}
-
-function createChannelRecorder(threadId: string | null): ChannelRecorder | null {
-  if (!experimental_isProviderBridgeRecording()) {
-    return null;
-  }
-  const fromChild = new PassThrough();
-  const toChild = new Writable({
-    write(_chunk, _encoding, writeComplete) {
-      writeComplete();
-    },
-  });
-  experimental_recordProviderChildIo({ stdin: toChild, stdout: fromChild }, { threadId });
-  const wrap = (message: unknown): string =>
-    `${JSON.stringify({ [PI_CHANNEL_RECORDING_KEY]: message })}\n`;
-  return {
-    fromChild: (message) => {
-      fromChild.push(wrap(message));
-    },
-    toChild: (message) => {
-      toChild.write(wrap(message));
-    },
-  };
 }

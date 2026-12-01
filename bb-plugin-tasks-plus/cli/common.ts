@@ -49,7 +49,7 @@ class CliError extends PluginCliError {
   }
 }
 
-function friendlyError(error: unknown): string {
+const friendlyError = function friendlyError(error: unknown): string {
   if (error instanceof PluginCliError) {
     return error.message;
   }
@@ -66,9 +66,11 @@ function friendlyError(error: unknown): string {
     return "label name is already in use in this project";
   }
   return message;
-}
+};
 
-async function guard(action: () => Promise<string | PluginCliResult>): Promise<PluginCliResult> {
+const guard = async function guard(
+  action: () => Promise<string | PluginCliResult>,
+): Promise<PluginCliResult> {
   try {
     const result = await action();
     return typeof result === "string" ? { exitCode: 0, stdout: result } : result;
@@ -78,9 +80,12 @@ async function guard(action: () => Promise<string | PluginCliResult>): Promise<P
     }
     throw new CliError(friendlyError(error));
   }
-}
+};
 
-function withWarnings(stdout: string, warnings: readonly string[]): string | PluginCliResult {
+const withWarnings = function withWarnings(
+  stdout: string,
+  warnings: readonly string[],
+): string | PluginCliResult {
   if (warnings.length === 0) {
     return stdout;
   }
@@ -89,9 +94,9 @@ function withWarnings(stdout: string, warnings: readonly string[]): string | Plu
     stderr: warnings.map((warning) => `warning: ${warning}`).join("\n"),
     stdout,
   };
-}
+};
 
-function groupCommand(
+const groupCommand = function groupCommand(
   group: string,
   summary: string,
   subcommands: readonly (readonly [string, string])[],
@@ -123,12 +128,14 @@ function groupCommand(
     },
     summary,
   });
-}
+};
 
 // The SDK enumerates command and option keys for help text and parser errors.
-function orderedCliFields<const T extends readonly (readonly [string, unknown])[]>(entries: T) {
+const orderedCliFields = function orderedCliFields<
+  const T extends readonly (readonly [string, unknown])[],
+>(entries: T) {
   return Object.fromEntries(entries) as { [Entry in T[number] as Entry[0]]: Entry[1] };
-}
+};
 
 export {
   orderedCliFields,

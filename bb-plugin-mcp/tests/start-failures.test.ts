@@ -20,7 +20,7 @@ const defaults = {
   reasoningLevel: "medium" as const,
   serviceTier: "default",
 };
-function deferred<T>() {
+const deferred = function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: Error) => void;
   const promise = (() => {
@@ -34,8 +34,10 @@ function deferred<T>() {
     return pendingPromise;
   })();
   return { promise, reject, resolve };
-}
-async function setup(options: Pick<Parameters<typeof operationControl>[0], "limits" | "now"> = {}) {
+};
+const setup = async function setup(
+  options: Pick<Parameters<typeof operationControl>[0], "limits" | "now"> = {},
+) {
   f = await fixture(
     {},
     { limits: { responseWaitMs: 50, sdkDeadlineMs: 500, ...options.limits }, now: options.now },
@@ -56,26 +58,26 @@ async function setup(options: Pick<Parameters<typeof operationControl>[0], "limi
   f.host.harness.sdk.stub("threads.spawn", spawn);
   f.host.harness.sdk.stub("threads.get", get);
   return { credential: await f.token({ scope: "bb.read bb.control" }), get, readDefaults, spawn };
-}
-async function call(name: string, args: object, credential?: string) {
+};
+const call = async function call(name: string, args: object, credential?: string) {
   const response = await f.rpc("tools/call", { arguments: args, name }, credential);
   return { body: await response.json(), status: response.status };
-}
-async function start(credential: string, changes: object = {}) {
+};
+const start = async function start(credential: string, changes: object = {}) {
   const result2 = await call("bb_start_thread", { ...input, ...changes }, credential);
   return result2.body.result;
-}
-async function poll(operationId: string, credential?: string) {
+};
+const poll = async function poll(operationId: string, credential?: string) {
   const result3 = await call("bb_get_operation", { operationId }, credential);
   return result3.body.result;
-}
-function unavailable(result: { structuredContent?: unknown }) {
+};
+const unavailable = function unavailable(result: { structuredContent?: unknown }) {
   expect(result).toMatchObject({
     content: [{ text: "OPERATION_UNAVAILABLE", type: "text" }],
     isError: true,
   });
   expect(result.structuredContent).toBeUndefined();
-}
+};
 
 describe("authenticated start safety", () => {
   it("advertises honest write risks and read-only status in the MCP catalog", async () => {

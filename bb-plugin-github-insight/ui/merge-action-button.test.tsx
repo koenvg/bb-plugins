@@ -33,7 +33,7 @@ const pr = {
 
 type Props = ComponentProps<typeof MergeActionButton>;
 
-function renderButton(
+const renderButton = function renderButton(
   action: RunnableMergeAction,
   props: Partial<Props> = {},
   runPrAction: () => ActionResult | Promise<ActionResult> = () => ({ kind: "ok" }),
@@ -43,11 +43,11 @@ function renderButton(
     { action, pr, threadId: "thr_1", ...props },
     { rpc: { runPrAction } as never },
   );
-}
+};
 
-function mergeCalls(slot: ReturnType<typeof renderButton>) {
+const mergeCalls = function mergeCalls(slot: ReturnType<typeof renderButton>) {
   return slot.inspection.rpcCalls.filter((call) => call.method === "runPrAction");
-}
+};
 
 describe("MergeActionButton", () => {
   it("opens confirmation on a click without sending a write", async () => {

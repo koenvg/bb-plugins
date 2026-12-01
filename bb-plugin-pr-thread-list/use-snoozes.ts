@@ -9,7 +9,7 @@ import type { SnoozeControls } from "./snooze-model";
 const NONE: Readonly<Record<string, number>> = {};
 const NO_GROUPS: Readonly<Record<string, string>> = {};
 
-export function useSnoozes(
+export const useSnoozes = function useSnoozes(
   threads: readonly PluginSidebarThread[],
   now: number,
   threadsReady = true,
@@ -78,4 +78,4 @@ export function useSnoozes(
     }),
     [snoozed, snooze, wake, canSnooze, status, snoozes, groups],
   );
-}
+};

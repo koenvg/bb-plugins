@@ -144,9 +144,9 @@ const state: ViewState = {
 const container = document.getElementById("root");
 if (!container) throw new Error("Missing viewer preview root");
 const root = createRoot(container);
-function render(next: ViewState | undefined, loading = false, error?: string) {
+const render = function render(next: ViewState | undefined, loading = false, error?: string) {
   root.render(<SubagentsView state={next} loading={loading} error={error} />);
-}
+};
 declare global {
   interface Window {
     viewerPreview: { state: ViewState; render: typeof render };

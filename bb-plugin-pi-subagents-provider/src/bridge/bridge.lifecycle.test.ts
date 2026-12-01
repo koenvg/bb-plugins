@@ -23,16 +23,16 @@ afterEach(async () => {
 
 let nextId = 1000;
 
-function resultProviderThreadId(result: unknown): string {
+const resultProviderThreadId = function resultProviderThreadId(result: unknown): string {
   const providerThreadId = (result as { providerThreadId?: unknown }).providerThreadId;
   expect(typeof providerThreadId).toBe("string");
   if (typeof providerThreadId !== "string") {
     throw new TypeError("missing providerThreadId");
   }
   return providerThreadId;
-}
+};
 
-function providerThreadIdFor(threadId: string): string {
+const providerThreadIdFor = function providerThreadIdFor(threadId: string): string {
   const identity = [...harness.messages]
     .reverse()
     .find(
@@ -41,11 +41,13 @@ function providerThreadIdFor(threadId: string): string {
         (message.params as { threadId?: unknown }).threadId === threadId,
     );
   return resultProviderThreadId(identity?.params);
-}
+};
 
-async function expectEveryChildGone(expectedSpawns: number): Promise<void> {
+const expectEveryChildGone = async function expectEveryChildGone(
+  expectedSpawns: number,
+): Promise<void> {
   const deadline = Date.now() + 30_000;
-  async function checkChildren(): Promise<void> {
+  const checkChildren = async function checkChildren(): Promise<void> {
     const log = harness.readProcessLog();
     const allExited =
       log.spawned.length >= expectedSpawns &&
@@ -62,11 +64,11 @@ async function expectEveryChildGone(expectedSpawns: number): Promise<void> {
     }
     await delay(25);
     await checkChildren();
-  }
+  };
   await checkChildren();
-}
+};
 
-async function startThread(threadId: string): Promise<string> {
+const startThread = async function startThread(threadId: string): Promise<string> {
   const response = await harness.startThread(threadId, {
     dynamicTools: [
       {
@@ -83,7 +85,7 @@ async function startThread(threadId: string): Promise<string> {
   expect(providerThreadId).toMatch(/^pi_/u);
   expect(response.result).toMatchObject({ providerThreadId });
   return providerThreadId;
-}
+};
 
 it("stop{release} ends the child after a local-file-only turn", async () => {
   const threadId = "thr_lc_release";
@@ -227,15 +229,15 @@ it("the fork helper child exits once the fork is done", async () => {
   await expectEveryChildGone(2);
 }, 90_000);
 
-function scratchFiles(): string[] {
+const scratchFiles = function scratchFiles(): string[] {
   return readdirSync(experimental_scratchDirForTests())
     .filter((name) => name !== "bb-pi-extension.mjs")
     .sort();
-}
+};
 
-async function expectScratchFilesGone(): Promise<void> {
+const expectScratchFilesGone = async function expectScratchFilesGone(): Promise<void> {
   const deadline = Date.now() + 10_000;
-  async function checkScratch(): Promise<void> {
+  const checkScratch = async function checkScratch(): Promise<void> {
     if (scratchFiles().length === 0) {
       return;
     }
@@ -244,9 +246,9 @@ async function expectScratchFilesGone(): Promise<void> {
     }
     await delay(25);
     await checkScratch();
-  }
+  };
   await checkScratch();
-}
+};
 
 it("start_after_release_selects_fresh_pi_session", async () => {
   const threadId = "thr_lc_start_fresh";

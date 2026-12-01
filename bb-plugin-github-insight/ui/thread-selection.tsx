@@ -7,15 +7,17 @@ export interface ThreadSelection {
 
 export const ThreadSelectionContext = createContext<ThreadSelection | null>(null);
 
-export function useThreadSelection(): ThreadSelection {
+export const useThreadSelection = function useThreadSelection(): ThreadSelection {
   const selection = useContext(ThreadSelectionContext);
   if (selection === null) {
     throw new Error("ReviewThreadCard needs a ThreadSelectionContext");
   }
   return selection;
-}
+};
 
-export function useThreadSelectionState(selectableIds: readonly string[]) {
+export const useThreadSelectionState = function useThreadSelectionState(
+  selectableIds: readonly string[],
+) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const selectedIds = useMemo(
     () => selectableIds.filter((id) => selected.has(id)),
@@ -38,4 +40,4 @@ export function useThreadSelectionState(selectableIds: readonly string[]) {
   const deselect = (ids: readonly string[]) =>
     setSelected((current) => new Set([...current].filter((id) => !ids.includes(id))));
   return { deselect, selectedIds, selection };
-}
+};

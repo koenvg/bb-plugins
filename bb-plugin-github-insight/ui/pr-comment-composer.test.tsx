@@ -7,7 +7,9 @@ import { PrCommentComposer } from "./pr-comment-composer";
 
 afterEach(cleanup);
 
-function renderComposer(addPrComment: () => ActionResult | Promise<ActionResult>) {
+const renderComposer = function renderComposer(
+  addPrComment: () => ActionResult | Promise<ActionResult>,
+) {
   const onPosted = vi.fn(async () => {});
   const slot = renderSlot<
     { threadId: string; prNodeId: string; onPosted: () => Promise<void> },
@@ -20,11 +22,11 @@ function renderComposer(addPrComment: () => ActionResult | Promise<ActionResult>
   const box = slot.getByRole("textbox", { name: "Comment" }) as HTMLTextAreaElement;
   const button = slot.getByRole("button", { name: "Comment" }) as HTMLButtonElement;
   return { box, button, onPosted, slot };
-}
+};
 
-function posts(slot: ReturnType<typeof renderSlot>) {
+const posts = function posts(slot: ReturnType<typeof renderSlot>) {
   return slot.inspection.rpcCalls.filter((call) => call.method === "addPrComment");
-}
+};
 
 describe("PR comment composer", () => {
   it("disables Comment while the box is empty", () => {

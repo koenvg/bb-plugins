@@ -20,7 +20,10 @@ export type OutputRateView = Readonly<{
     | { readonly kind: "history"; readonly points: readonly RatePoint[] };
   rate: (rates: ByteRates) => number;
 }>;
-export function projectOutputRates(history: RateHistory | null, mode: RateMode): OutputRateView {
+export const projectOutputRates = function projectOutputRates(
+  history: RateHistory | null,
+  mode: RateMode,
+): OutputRateView {
   const rate = (rates: ByteRates) =>
     (mode.window === 1 ? rates.rawBytesPerSecond : rates.smoothBytesPerSecond) /
     (mode.unit === "tokens" ? 4 : 1);
@@ -57,4 +60,4 @@ export function projectOutputRates(history: RateHistory | null, mode: RateMode):
     unitLabel: mode.unit === "tokens" ? "est. tokens/s" : "bytes/s",
     windowLabel: mode.window === 1 ? "Raw 1-second bucket" : "30-second average",
   };
-}
+};

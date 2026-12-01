@@ -24,27 +24,29 @@ interface NewCommentGlow {
 
 const NO_GLOW: NewCommentGlow = {
   glowingIds: new Set(),
-  markSeen: () => {},
+  markSeen: () => undefined,
   root: { current: null },
   watches: () => false,
 };
 
 export const NewCommentGlowContext = createContext<NewCommentGlow>(NO_GLOW);
 
-export function useThreadHasNewComment(thread: ReviewThread): boolean {
+export const useThreadHasNewComment = function useThreadHasNewComment(
+  thread: ReviewThread,
+): boolean {
   const { glowingIds } = useContext(NewCommentGlowContext);
   return thread.comments.some((comment) => glowingIds.has(comment.id));
-}
+};
 
-export function useNewComment(commentId: string) {
+export const useNewComment = function useNewComment(commentId: string) {
   const { root, glowingIds, watches, markSeen } = useContext(NewCommentGlowContext);
   const ref = useRef<HTMLDivElement>(null);
   const onSeen = useCallback(() => markSeen(commentId), [markSeen, commentId]);
   useCommentSeen(ref, root, watches(commentId), onSeen);
   return { glowing: glowingIds.has(commentId), ref };
-}
+};
 
-export function useNewCommentGlowState(
+export const useNewCommentGlowState = function useNewCommentGlowState(
   threadId: string,
   newCommentIds: readonly string[],
   root: RefObject<HTMLElement | null>,
@@ -68,7 +70,7 @@ export function useNewCommentGlowState(
     if (commentIds.length === 0) {
       return;
     }
-    rpc.call("markCommentsSeen", { commentIds, threadId }).catch(() => {});
+    rpc.call("markCommentsSeen", { commentIds, threadId }).catch(() => undefined);
   }, [rpc, threadId]);
 
   useEffect(
@@ -99,4 +101,4 @@ export function useNewCommentGlowState(
     }),
     [root, glowing.ids, seen, markSeen],
   );
-}
+};

@@ -10,7 +10,7 @@ afterEach(async () => {
 const input = { message: "Synthetic follow-up", operationKey: "send-1", threadId: "thr_followup" };
 
 type SendResult = Awaited<ReturnType<typeof f.host.bb.sdk.threads.send>>;
-function deferred<T>() {
+const deferred = function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;
   const promise = (() => {
@@ -24,8 +24,8 @@ function deferred<T>() {
     return pendingPromise;
   })();
   return { promise, reject, resolve };
-}
-async function setup(options: Parameters<typeof fixture>[1] = {}) {
+};
+const setup = async function setup(options: Parameters<typeof fixture>[1] = {}) {
   f = await fixture(
     {},
     { limits: { responseWaitMs: 80, sdkDeadlineMs: 600, ...options.limits }, now: options.now },
@@ -44,14 +44,14 @@ async function setup(options: Parameters<typeof fixture>[1] = {}) {
   f.host.harness.sdk.stub("threads.get", get);
   f.host.harness.sdk.stub("threads.send", send);
   return { credential: await f.token({ scope: "bb.read bb.control" }), get, send };
-}
-async function restart(crash = false) {
+};
+const restart = async function restart(crash = false) {
   await f.restart(crash);
   f.host.harness.sdk.stub("threads.get", () =>
     Promise.try(() => makeThreadResponse({ id: input.threadId, projectId: "proj_a" })),
   );
-}
-async function call(credential?: string, changes: object = {}) {
+};
+const call = async function call(credential?: string, changes: object = {}) {
   const result39 = await f.rpc(
     "tools/call",
     { arguments: { ...input, ...changes }, name: "bb_send_message" },
@@ -59,8 +59,8 @@ async function call(credential?: string, changes: object = {}) {
   );
   const result2 = await result39.json();
   return result2.result;
-}
-async function poll(operationId: string, credential?: string) {
+};
+const poll = async function poll(operationId: string, credential?: string) {
   const result40 = await f.rpc(
     "tools/call",
     { arguments: { operationId }, name: "bb_get_operation" },
@@ -68,14 +68,14 @@ async function poll(operationId: string, credential?: string) {
   );
   const result3 = await result40.json();
   return result3.result;
-}
-function unavailable(reply: { structuredContent?: unknown }) {
+};
+const unavailable = function unavailable(reply: { structuredContent?: unknown }) {
   expect(reply).toMatchObject({
     content: [{ text: "OPERATION_UNAVAILABLE", type: "text" }],
     isError: true,
   });
   expect(reply.structuredContent).toBeUndefined();
-}
+};
 it("sends an idle instruction once and inspects acceptance without claiming completed work", async () => {
   f = await fixture();
   f.change({ controlEnabled: true });

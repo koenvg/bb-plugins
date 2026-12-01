@@ -17,17 +17,17 @@ const defaults = {
   serviceTier: "saved-tier",
 };
 type Provider = Awaited<ReturnType<typeof f.host.bb.sdk.providers.list>>[number];
-function deferred<T>() {
+const deferred = function deferred<T>() {
   const { promise, resolve } = Promise.withResolvers<T>();
   return { promise, resolve };
-}
-async function call(name: string, args: object, credential?: string) {
+};
+const call = async function call(name: string, args: object, credential?: string) {
   const result15 = await f.rpc("tools/call", { arguments: args, name }, credential);
   const result2 = await result15.json();
   return result2.result;
-}
+};
 const discover = (projectId = "proj_a") => call("bb_list_providers", { projectId });
-async function setup(options: Parameters<typeof fixture>[1] = {}) {
+const setup = async function setup(options: Parameters<typeof fixture>[1] = {}) {
   f = await fixture({}, options);
   f.change({ controlEnabled: true });
   const providers = vi.fn<typeof f.host.bb.sdk.providers.list>(() =>
@@ -53,13 +53,13 @@ async function setup(options: Parameters<typeof fixture>[1] = {}) {
     spawn,
     start: (changes: object = {}) => call("bb_start_thread", { ...input, ...changes }, credential),
   };
-}
-function unavailable(result: unknown) {
+};
+const unavailable = function unavailable(result: unknown) {
   expect(result).toEqual({
     content: [{ text: "PROVIDERS_UNAVAILABLE", type: "text" }],
     isError: true,
   });
-}
+};
 
 describe("provider discovery through MCP", () => {
   it.each(["bearer-jwt", "cloudflare-access"] as const)(

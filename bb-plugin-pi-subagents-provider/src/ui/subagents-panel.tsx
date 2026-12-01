@@ -3,7 +3,10 @@ import { boundedValue } from "../subagents-contract.js";
 import { useSubagentsHistory } from "./use-subagents-history.js";
 import { SubagentsView } from "./subagents-view.js";
 
-function parseTarget(params: unknown): { rowId?: string | null; overview?: boolean } {
+const parseTarget = function parseTarget(params: unknown): {
+  rowId?: string | null;
+  overview?: boolean;
+} {
   if (params === null || params === undefined) {
     return {};
   }
@@ -26,7 +29,7 @@ function parseTarget(params: unknown): { rowId?: string | null; overview?: boole
     return { rowId: null };
   }
   return { rowId: value.rowId };
-}
+};
 
 export const SubagentsPanel = ({ threadId, params }: ExperimentalThreadActionTabProps) => {
   const current = useSubagentsHistory(threadId);

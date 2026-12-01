@@ -28,7 +28,7 @@ const target: ReaderTarget = {
   path: "note.md",
   source: { environmentId: null, kind: "workspace", projectId: null, threadId: "owner" },
 };
-async function mount(
+const mount = async function mount(
   selectedTarget = target,
   content = "# Heading\n\nSelected prose.\n",
   draft = "Keep @owner",
@@ -98,8 +98,8 @@ async function mount(
   );
   await slot.findByRole("heading", { name: "Heading" });
   return { api: api ?? missingValue("Expected api"), harness, slot };
-}
-function select(
+};
+const select = function select(
   node: Node,
   start = 0,
   end = (node.textContent ?? missingValue("Expected node.textContent")).length,
@@ -112,7 +112,7 @@ function select(
   selection.addRange(range);
   fireEvent(document, new Event("selectionchange"));
   fireEvent.pointerUp(node.parentElement ?? missingValue("Expected node.parentElement"));
-}
+};
 
 it("discards a deferred selection when the destination changes away and back", async () => {
   installTestPluginRuntime();

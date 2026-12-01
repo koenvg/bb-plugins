@@ -20,7 +20,7 @@ export const snoozeThreadFromServer = (row: ServerThread): SnoozeThread => ({
 });
 
 /** Fetch both lifecycles: excluded parents can still connect active descendants. */
-export async function listSnoozeThreads(threads: {
+export const listSnoozeThreads = async function listSnoozeThreads(threads: {
   list: (args: {
     archived: boolean;
     includeHidden: boolean;
@@ -30,11 +30,11 @@ export async function listSnoozeThreads(threads: {
 }): Promise<SnoozeThread[]> {
   const rows = new Map<string, SnoozeThread>();
   await Array.fromAsync([false, true], async (archived) => {
-    async function* pages() {
+    const pages = async function* pages() {
       for (let offset = 0; ; offset += 100) {
         yield threads.list({ archived, includeHidden: true, limit: 100, offset });
       }
-    }
+    };
     for await (const page of pages()) {
       for (const row of page) {
         rows.set(row.id, snoozeThreadFromServer(row));
@@ -45,10 +45,10 @@ export async function listSnoozeThreads(threads: {
     }
   });
   return [...rows.values()];
-}
+};
 
 /** Captured membership, independent of sidebar grouping, collapse, and projects. */
-export function subtreeMembers<T extends SnoozeThread>(
+export const subtreeMembers = function subtreeMembers<T extends SnoozeThread>(
   threads: readonly T[],
   selectedId: string,
 ): T[] {
@@ -84,4 +84,4 @@ export function subtreeMembers<T extends SnoozeThread>(
     pending.push(...(children.get(id) ?? []));
   }
   return members;
-}
+};

@@ -71,7 +71,7 @@ const readyInsight: InsightResult = {
   refreshedAt: Date.now(),
 };
 
-function mount(
+const mount = function mount(
   threadId = "thread-b",
   getInsight: () => InsightResult | Promise<InsightResult> = () => readyInsight,
   openThreadPanel = () => true,
@@ -86,7 +86,7 @@ function mount(
       rpc: { getInsight },
     },
   );
-}
+};
 
 it("opens from an already-mounted receiver without waiting for insight", async () => {
   let resolve!: (result: InsightResult) => void;
@@ -171,9 +171,11 @@ it("keeps a declined embedded-surface request for the destination side panel", a
   );
 });
 
+const initialOpenDrawer = () => false;
+
 it("opens a visible compact PR panel when the destination mounts", async () => {
+  let openDrawer = initialOpenDrawer;
   const Banner = banner.component;
-  let openDrawer = () => false;
   const CompactHost = () => {
     const { scope } = useComposer();
     const threadId = scope.kind === "thread" ? scope.threadId : null;
@@ -228,11 +230,11 @@ it("does not open an unmounted destination while registration is pending", async
   await waitFor(() => expect(destination.inspection.experimental_panelCalls).toHaveLength(1));
 });
 
-function listenForSubTab(threadId: string) {
+const listenForSubTab = function listenForSubTab(threadId: string) {
   const received: string[] = [];
   renderHook(() => useCommandIntent(threadId, "pr", (intent) => received.push(intent)));
   return received;
-}
+};
 
 it("selects Overview in the PR tab that the badge opens", async () => {
   const subTab = listenForSubTab("thread-sub-tab");

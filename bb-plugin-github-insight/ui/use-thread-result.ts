@@ -26,7 +26,7 @@ interface RequestSnapshot<R> {
   generation: number;
 }
 
-function createThreadRequests<R>() {
+const createThreadRequests = function createThreadRequests<R>() {
   let state: RequestSnapshot<R> = {
     generation: 0,
     loaded: null,
@@ -41,7 +41,7 @@ function createThreadRequests<R>() {
     listeners.forEach((notify) => notify());
   };
 
-  async function load(threadId: string, fetch: FetchResult<R>, mode: LoadMode) {
+  const load = async function load(threadId: string, fetch: FetchResult<R>, mode: LoadMode) {
     latestRequest += 1;
     const request = latestRequest;
     if (mode === "load" && state.loadingThreadId !== threadId) {
@@ -62,7 +62,7 @@ function createThreadRequests<R>() {
       loadingThreadId: state.loadingThreadId === threadId ? null : state.loadingThreadId,
     });
     return result;
-  }
+  };
 
   return {
     getSnapshot: () => state,
@@ -85,7 +85,7 @@ function createThreadRequests<R>() {
         return true;
       };
       const { promise, resolve, reject } = Promise.withResolvers<R | ErrorResult | null>();
-      async function settleNext(mode: LoadMode): Promise<void> {
+      const settleNext = async function settleNext(mode: LoadMode): Promise<void> {
         let result: R | ErrorResult | null;
         try {
           result = await load(threadId, fetch, mode);
@@ -100,7 +100,7 @@ function createThreadRequests<R>() {
           return;
         }
         resolve(finish() ? result : null);
-      }
+      };
       void settleNext("refresh").catch(reject);
       return promise;
     },
@@ -128,9 +128,9 @@ function createThreadRequests<R>() {
       };
     },
   };
-}
+};
 
-export function useThreadResult<R>(
+export const useThreadResult = function useThreadResult<R>(
   threadId: string,
   fetch: FetchResult<R>,
   snapshot?: (threadId: string) => R | null,
@@ -156,4 +156,4 @@ export function useThreadResult<R>(
     result,
     revalidating: state.loadingThreadId === threadId && result !== null,
   };
-}
+};

@@ -15,15 +15,15 @@ afterEach(() => {
   forgetInsights();
 });
 
-function command(id: string) {
+const command = function command(id: string) {
   const found = GITHUB_COMMANDS.find((entry) => entry.id === id);
   if (!found) {
     throw new Error(`no command ${id}`);
   }
   return found;
-}
+};
 
-function context(threadId: string | null, accepted = true) {
+const context = function context(threadId: string | null, accepted = true) {
   const opened: ExperimentalOpenTabOptions[] = [];
   const ctx: PluginCommandContext = {
     experimental_panel: experimental_makePanelController({
@@ -36,13 +36,51 @@ function context(threadId: string | null, accepted = true) {
     threadId,
   };
   return { ctx, opened };
-}
+};
 
-function listen(threadId: string, tab: CommandTab) {
+const listen = function listen(threadId: string, tab: CommandTab) {
   const received: string[] = [];
   renderHook(() => useCommandIntent(threadId, tab, (intent) => received.push(intent)));
   return received;
-}
+};
+
+const ok = function ok(mergeAction: MergeAction): InsightResult {
+  return {
+    error: null,
+    insight: {
+      autoMergeAction: { kind: "none" },
+      blockers: [],
+      canUpdateBranch: false,
+      checks: [],
+      mergeAction,
+      mergeQueue: null,
+      pr: {
+        additions: 1,
+        author: "koenvg",
+        baseRefName: "main",
+        changedFiles: 1,
+        deletions: 0,
+        headOid: "abc",
+        headOwner: null,
+        headRefName: "feature",
+        isCrossRepository: false,
+        number: 1,
+        state: "open",
+        title: "t",
+        url: "https://github.com/o/r/pull/1",
+      },
+      reviewers: [],
+    },
+    kind: "ok",
+    refreshedAt: 0,
+  };
+};
+
+const listed = function listed(threadId: string | null) {
+  return GITHUB_COMMANDS.filter((entry) => entry.isAvailable?.(context(threadId).ctx) ?? true).map(
+    ({ id }) => id,
+  );
+};
 
 describe("GitHub palette commands", () => {
   it("registers the eight commands without default keys", () => {
@@ -62,45 +100,6 @@ describe("GitHub palette commands", () => {
   it("has no command that sends to the agent", () => {
     expect(GITHUB_COMMANDS.some(({ id, title }) => /agent/i.test(id + title))).toBe(false);
   });
-
-  function ok(mergeAction: MergeAction): InsightResult {
-    return {
-      error: null,
-      insight: {
-        autoMergeAction: { kind: "none" },
-        blockers: [],
-        canUpdateBranch: false,
-        checks: [],
-        mergeAction,
-        mergeQueue: null,
-        pr: {
-          additions: 1,
-          author: "koenvg",
-          baseRefName: "main",
-          changedFiles: 1,
-          deletions: 0,
-          headOid: "abc",
-          headOwner: null,
-          headRefName: "feature",
-          isCrossRepository: false,
-          number: 1,
-          state: "open",
-          title: "t",
-          url: "https://github.com/o/r/pull/1",
-        },
-        reviewers: [],
-      },
-      kind: "ok",
-      refreshedAt: 0,
-    };
-  }
-
-  function listed(threadId: string | null) {
-    return GITHUB_COMMANDS.filter(
-      (entry) => entry.isAvailable?.(context(threadId).ctx) ?? true,
-    ).map(({ id }) => id);
-  }
-
   const ALL_BUT_MERGE = [
     "open-pr-tab",
     "open-pr-files",

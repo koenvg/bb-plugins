@@ -25,7 +25,7 @@ afterEach(async () => {
   });
 });
 
-async function setup() {
+const setup = async function setup() {
   const directory = await realpath(await mkdtemp(join(tmpdir(), "markdown-reader-root-")));
   disposers.push(() => rm(directory, { force: true, recursive: true }));
   const root = join(directory, "real");
@@ -80,7 +80,7 @@ async function setup() {
     },
   };
   return { alias, directory, harness, host, read, root, target };
-}
+};
 
 describe("host directory aliases", () => {
   it("resolves the system temporary directory on this host", async () => {

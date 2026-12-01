@@ -19,7 +19,7 @@ afterEach(() => {
   }
 });
 
-function open(): { channel: PiBridgeChannel; lines: string[] } {
+const open = function open(): { channel: PiBridgeChannel; lines: string[] } {
   const lines: string[] = [];
   const channel = new PiBridgeChannel({
     onError: (error) => {
@@ -30,9 +30,9 @@ function open(): { channel: PiBridgeChannel; lines: string[] } {
   });
   channels.push(channel);
   return { channel, lines };
-}
+};
 
-function dial(
+const dial = function dial(
   channel: PiBridgeChannel,
   firstLine: string,
 ): {
@@ -59,7 +59,7 @@ function dial(
   })();
   socket.write(`${firstLine}\n`);
   return { closed, received: () => received, socket };
-}
+};
 
 it("serves only the connection that presents the token", async () => {
   const { channel, lines } = open();

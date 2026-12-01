@@ -20,6 +20,8 @@ import manifest from "../package.json";
 import type * as AppSdk from "@get-bb/plugin-sdk/app";
 import { requireFixtureValue } from "../require-fixture-value.test-support.js";
 
+const noop = () => undefined;
+
 const submitOutcomes: Promise<"cleared" | "kept">[] = [];
 
 vi.mock("@get-bb/plugin-sdk/app", async (importOriginal) => {
@@ -56,22 +58,30 @@ afterEach(() => {
   submitOutcomes.length = 0;
 });
 
-function renderPanel(subPath: string, getReviewQueue: QueueHandler, rpc: Partial<PanelRpc> = {}) {
+const renderPanel = function renderPanel(
+  subPath: string,
+  getReviewQueue: QueueHandler,
+  rpc: Partial<PanelRpc> = {},
+) {
   return renderSlot<PluginNavPanelProps, typeof rpcContract>(
     panel,
     { subPath },
     { rpc: panelRpc(getReviewQueue, rpc) },
   );
-}
+};
 
-async function findCard(slot: ReturnType<typeof renderPanel>, listName: string, name: string) {
+const findCard = async function findCard(
+  slot: ReturnType<typeof renderPanel>,
+  listName: string,
+  name: string,
+) {
   const section = await slot.findByRole("region", { name: listName });
   return within(section).getByRole("listitem", { name });
-}
+};
 
-function rpcMethods(slot: ReturnType<typeof renderPanel>) {
+const rpcMethods = function rpcMethods(slot: ReturnType<typeof renderPanel>) {
   return slot.inspection.rpcCalls.map((call) => call.method);
-}
+};
 
 describe("Pull Requests panel routes", () => {
   it("registers the Pull Requests nav panel", () => {
@@ -321,7 +331,7 @@ describe("Pull Requests lists", () => {
   });
 
   it("keeps the old lists visible during a manual refresh", async () => {
-    let finish: (result: LoadedReviewQueue) => void = () => {};
+    let finish: (result: LoadedReviewQueue) => void = noop;
     const slot = renderPanel("", () => ok(view([queuePr()])), {
       refreshReviewQueue: () => {
         const { promise: pendingPromise, resolve } =
@@ -409,48 +419,73 @@ describe("Pull Requests card actions", () => {
   });
 });
 
-describe("PR overview side panel", () => {
-  const prInsight = (overrides: Partial<PrInsight> = {}): InsightResult => ({
-    error: null,
-    insight: {
-      autoMergeAction: { kind: "none" },
-      blockers: [],
-      canUpdateBranch: false,
-      checks: [],
-      mergeAction: { kind: "none" },
-      mergeQueue: null,
-      pr: {
-        additions: 12,
-        author: "alice",
-        baseRefName: "main",
-        changedFiles: 2,
-        deletions: 3,
-        headOid: "head-15",
-        headOwner: null,
-        headRefName: "rate-limits",
-        isCrossRepository: false,
-        number: 15,
-        state: "open",
-        title: "Add rate limits",
-        url: "https://github.com/acme/api/pull/15",
-      },
-      reviewers: [],
-      ...overrides,
+const prInsight = (overrides: Partial<PrInsight> = {}): InsightResult => ({
+  error: null,
+  insight: {
+    autoMergeAction: { kind: "none" },
+    blockers: [],
+    canUpdateBranch: false,
+    checks: [],
+    mergeAction: { kind: "none" },
+    mergeQueue: null,
+    pr: {
+      additions: 12,
+      author: "alice",
+      baseRefName: "main",
+      changedFiles: 2,
+      deletions: 3,
+      headOid: "head-15",
+      headOwner: null,
+      headRefName: "rate-limits",
+      isCrossRepository: false,
+      number: 15,
+      state: "open",
+      title: "Add rate limits",
+      url: "https://github.com/acme/api/pull/15",
     },
-    kind: "ok",
-    refreshedAt: Date.now(),
+    reviewers: [],
+    ...overrides,
+  },
+  kind: "ok",
+  refreshedAt: Date.now(),
+});
+
+const overview = function overview(slot: ReturnType<typeof renderPanel>) {
+  return slot.findByRole("complementary", { name: "Pull request overview" });
+};
+
+const prInsightCalls = function prInsightCalls(slot: ReturnType<typeof renderPanel>) {
+  return slot.inspection.rpcCalls.filter(
+    (call) => call.method === "getPrInsight" || call.method === "refreshPrInsight",
+  );
+};
+
+const prTitle = function prTitle(title: string) {
+  const result = prInsight();
+  if (result.kind !== "ok") {
+    throw new Error("unreachable");
+  }
+  return { ...result.insight.pr, title };
+};
+
+const renderOverview = function renderOverview() {
+  return renderPanel("pr/acme/api/15", () => ok(view([queuePr()])), {
+    getPrInsight: () => prInsight(),
   });
+};
 
-  function overview(slot: ReturnType<typeof renderPanel>) {
-    return slot.findByRole("complementary", { name: "Pull request overview" });
-  }
+const handleOf = async function handleOf(slot: ReturnType<typeof renderPanel>) {
+  const handle = within(await overview(slot)).getByRole("separator", {
+    name: "Resize overview",
+  });
+  return { handle, width: () => Number(handle.getAttribute("aria-valuenow")) };
+};
 
-  function prInsightCalls(slot: ReturnType<typeof renderPanel>) {
-    return slot.inspection.rpcCalls.filter(
-      (call) => call.method === "getPrInsight" || call.method === "refreshPrInsight",
-    );
-  }
+const saved = function saved() {
+  return JSON.parse(localStorage.getItem(OVERVIEW_LAYOUT_KEY) ?? "null");
+};
 
+describe("PR overview side panel", () => {
   it.each([
     ["without a thread", queuePr({ projectIds: [] })],
     ["with a thread", queuePr({ thread: reviewThread })],
@@ -593,45 +628,28 @@ describe("PR overview side panel", () => {
     beforeEach(() => {
       localStorage.clear();
       Element.prototype.setPointerCapture = vi.fn();
-      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
-        this: HTMLElement,
-      ) {
-        const width = parseFloat(this.style.getPropertyValue("--overview-width")) || 0;
-        return {
-          bottom: 0,
-          height: 0,
-          left: 0,
-          right: width,
-          toJSON: () => ({}),
-          top: 0,
-          width,
-          x: 0,
-          y: 0,
-        };
-      });
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+        function overviewBounds(this: HTMLElement) {
+          const width = parseFloat(this.style.getPropertyValue("--overview-width")) || 0;
+          return {
+            bottom: 0,
+            height: 0,
+            left: 0,
+            right: width,
+            toJSON: () => ({}),
+            top: 0,
+            width,
+            x: 0,
+            y: 0,
+          };
+        },
+      );
     });
 
     afterEach(() => {
       vi.restoreAllMocks();
       delete (Element.prototype as Partial<Element>).setPointerCapture;
     });
-
-    function renderOverview() {
-      return renderPanel("pr/acme/api/15", () => ok(view([queuePr()])), {
-        getPrInsight: () => prInsight(),
-      });
-    }
-
-    async function handleOf(slot: ReturnType<typeof renderPanel>) {
-      const handle = within(await overview(slot)).getByRole("separator", {
-        name: "Resize overview",
-      });
-      return { handle, width: () => Number(handle.getAttribute("aria-valuenow")) };
-    }
-
-    function saved() {
-      return JSON.parse(localStorage.getItem(OVERVIEW_LAYOUT_KEY) ?? "null");
-    }
 
     it("starts 440px wide", async () => {
       const slot = renderOverview();
@@ -733,14 +751,6 @@ describe("PR overview side panel", () => {
       expect(slot.queryByRole("region", { name: "Needs review" })).toBeNull();
     });
   });
-
-  function prTitle(title: string) {
-    const result = prInsight();
-    if (result.kind !== "ok") {
-      throw new Error("unreachable");
-    }
-    return { ...result.insight.pr, title };
-  }
 });
 
 describe("Pull Requests updates", () => {
@@ -1109,15 +1119,15 @@ describe("Reviewed section", () => {
   });
 });
 
-describe("Mark actions", () => {
-  async function expandReviewed(slot: ReturnType<typeof renderPanel>) {
-    const reviewed = await slot.findByRole("region", { name: "Reviewed" });
-    fireEvent.click(within(reviewed).getByRole("button", { name: /Reviewed/ }));
-    return reviewed;
-  }
+const expandReviewed = async function expandReviewed(slot: ReturnType<typeof renderPanel>) {
+  const reviewed = await slot.findByRole("region", { name: "Reviewed" });
+  fireEvent.click(within(reviewed).getByRole("button", { name: /Reviewed/ }));
+  return reviewed;
+};
 
+describe("Mark actions", () => {
   it("sends the head shown on the card and disables the action until the server answers", async () => {
-    let answer: (result: ActionResult) => void = () => {};
+    let answer: (result: ActionResult) => void = noop;
     const slot = renderPanel("", () => ok(view([queuePr()])), {
       markReviewed: () => {
         const { promise: pendingPromise2, resolve } =
@@ -1311,12 +1321,18 @@ describe("returned review threads on cards", () => {
   });
 });
 
+const visibleCards = function visibleCards(reviews: HTMLElement) {
+  return within(reviews)
+    .getAllByRole("listitem")
+    .map((card) => card.getAttribute("aria-label"));
+};
+
 describe("agent status filter", () => {
   const running = { ...reviewThread, status: "running" } as const;
   const needsYou = { ...reviewThread, status: "needs_you" } as const;
   const idle = { ...reviewThread, status: "idle" } as const;
 
-  function agentQueue() {
+  const agentQueue = function agentQueue() {
     return ok(
       view([
         queuePr({ number: 1, thread: running }),
@@ -1326,13 +1342,7 @@ describe("agent status filter", () => {
         queuePr({ number: 5, repo: "acme/web" }),
       ]),
     );
-  }
-
-  function visibleCards(reviews: HTMLElement) {
-    return within(reviews)
-      .getAllByRole("listitem")
-      .map((card) => card.getAttribute("aria-label"));
-  }
+  };
 
   it("counts active agent states in the Needs review header and skips idle threads", async () => {
     const slot = renderPanel("", agentQueue);
@@ -1434,13 +1444,13 @@ describe("agent status filter", () => {
   });
 });
 
-describe("marking PRs seen", () => {
-  function seenCalls(slot: ReturnType<typeof renderPanel>) {
-    return slot.inspection.rpcCalls
-      .filter((call) => call.method === "markQueueSeen")
-      .map((call) => call.input);
-  }
+const seenCalls = function seenCalls(slot: ReturnType<typeof renderPanel>) {
+  return slot.inspection.rpcCalls
+    .filter((call) => call.method === "markQueueSeen")
+    .map((call) => call.input);
+};
 
+describe("marking PRs seen", () => {
   it("marks the shown needs-review PRs seen when the panel opens with unseen PRs", async () => {
     const slot = renderPanel("", () =>
       ok({
@@ -1481,16 +1491,16 @@ describe("marking PRs seen", () => {
   });
 });
 
+const hover = function hover(element: HTMLElement) {
+  fireEvent.pointerMove(element, { pointerType: "mouse" });
+};
+
+const focusWithKeyboard = function focusWithKeyboard(element: HTMLElement) {
+  fireEvent.keyDown(document, { key: "Tab" });
+  act(() => element.focus());
+};
+
 describe("Row control tooltips", () => {
-  function hover(element: HTMLElement) {
-    fireEvent.pointerMove(element, { pointerType: "mouse" });
-  }
-
-  function focusWithKeyboard(element: HTMLElement) {
-    fireEvent.keyDown(document, { key: "Tab" });
-    act(() => element.focus());
-  }
-
   it("shows Mark reviewed on hover over the check icon", async () => {
     const slot = renderPanel("", () => ok(view([queuePr()])));
 

@@ -360,7 +360,7 @@ const DIRECTIONS: Record<SortField, [ListOptions["direction"], string][]> = {
   updated: BY_DATE,
 };
 
-function listOptionItems(
+const listOptionItems = function listOptionItems(
   prefs: ListOptions,
   update: (change: Partial<ListOptions>) => void,
   reset: () => void,
@@ -400,7 +400,7 @@ function listOptionItems(
     ...radio("Order", "direction", DIRECTIONS[prefs.sort]),
     { label: "Reset list preferences", run: reset },
   ];
-}
+};
 
 const TabBar = ({
   tab,
@@ -535,7 +535,7 @@ const GroupHeader = ({
   );
 };
 
-function samePlacements(
+const samePlacements = function samePlacements(
   previous: ReadonlyMap<string, TreePlacement>,
   current: ReadonlyMap<string, TreePlacement>,
 ) {
@@ -552,7 +552,7 @@ function samePlacements(
     }
   }
   return true;
-}
+};
 
 const ThreadList = (props: PluginThreadListProps & { snoozeClient: SnoozeClient }) => {
   const [prefs, setPrefs] = useState(readPreferences);
@@ -801,7 +801,7 @@ const ThreadList = (props: PluginThreadListProps & { snoozeClient: SnoozeClient 
             disabled={archived.isFetchingNextPage}
             className="mt-2 w-full rounded-md border border-border px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent disabled:opacity-50"
             onClick={() => {
-              void archived.fetchNextPage().catch(() => {});
+              void archived.fetchNextPage().catch(() => undefined);
             }}
           >
             {archived.isFetchNextPageError || archiveError

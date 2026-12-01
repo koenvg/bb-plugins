@@ -22,7 +22,7 @@ afterEach(async () => {
   }
 });
 
-function setup() {
+const setup = function setup() {
   const { bb, harness } = createFakePluginHost({
     pluginId: "tasks",
     sdk: {
@@ -50,7 +50,7 @@ function setup() {
     input: z.input<TasksRpcContract[K]["input"]>,
   ) => harness.callRpc(name, input) as Promise<z.output<TasksRpcContract[K]["output"]>>;
   return { harness, project, rpc, store, task };
-}
+};
 
 describe("task dependency API", () => {
   it("returns blocker and blocked fields on getTask", async () => {

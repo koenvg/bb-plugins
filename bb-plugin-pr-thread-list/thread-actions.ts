@@ -11,7 +11,7 @@ import type { SnoozeControls } from "./snooze-model";
 import { cancelPrPanelRequest } from "../bb-plugin-github-insight/pr-panel-navigation";
 import type { NameRequest } from "./name-dialog";
 
-export function threadMenuItems(
+export const threadMenuItems = function threadMenuItems(
   thread: PluginSidebarThread,
   actions: ThreadListActions,
   sdk: PluginBrowserBbSdk,
@@ -110,9 +110,9 @@ export function threadMenuItems(
   );
   items.push({ label: "Delete…", run: () => actions.requestDelete() });
   return items;
-}
+};
 
-export function snoozeMenuItems(
+export const snoozeMenuItems = function snoozeMenuItems(
   thread: PluginSidebarThread,
   wakeAt: number | undefined,
   { snooze, wake, canSnooze }: Pick<SnoozeControls, "snooze" | "wake" | "canSnooze">,
@@ -142,9 +142,9 @@ export function snoozeMenuItems(
       ),
     section,
   }));
-}
+};
 
-export function newThreadScope({
+export const newThreadScope = function newThreadScope({
   scope,
 }: Extract<ListItem, { kind: "group" }>): { projectId?: string; sectionId?: string } | null {
   if (scope.kind === "project") {
@@ -154,9 +154,9 @@ export function newThreadScope({
     return { sectionId: scope.sectionId };
   }
   return null;
-}
+};
 
-export function groupMenuItems(
+export const groupMenuItems = function groupMenuItems(
   group: Extract<ListItem, { kind: "group" }>,
   sdk: PluginBrowserBbSdk,
   requestName: (request: NameRequest) => void,
@@ -178,4 +178,4 @@ export function groupMenuItems(
         }),
     },
   ];
-}
+};

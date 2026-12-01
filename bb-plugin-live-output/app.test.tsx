@@ -15,7 +15,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-function snapshot(overrides: Partial<OutputSnapshot> = {}): OutputSnapshot {
+const snapshot = function snapshot(overrides: Partial<OutputSnapshot> = {}): OutputSnapshot {
   return {
     at: Date.now(),
     backlog: 0,
@@ -61,8 +61,8 @@ function snapshot(overrides: Partial<OutputSnapshot> = {}): OutputSnapshot {
     totalBytes: 800,
     ...overrides,
   };
-}
-async function mount(handler: () => OutputSnapshot | Promise<OutputSnapshot>) {
+};
+const mount = async function mount(handler: () => OutputSnapshot | Promise<OutputSnapshot>) {
   const captured = await loadPluginApp(app);
   expect(captured.navPanels).toHaveLength(1);
   expect(captured.contentScripts).toEqual([]);
@@ -74,12 +74,12 @@ async function mount(handler: () => OutputSnapshot | Promise<OutputSnapshot>) {
   );
   await act(async () => {});
   return slot;
-}
-async function tick(ms = 1000) {
+};
+const tick = async function tick(ms = 1000) {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
   });
-}
+};
 
 describe("native Live Output page", () => {
   it("defaults to smoothing and estimates, supports controls and public thread navigation", async () => {

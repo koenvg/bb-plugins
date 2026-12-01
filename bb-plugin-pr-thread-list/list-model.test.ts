@@ -26,6 +26,19 @@ const rows = [
   thread({ archivedAt: 400, displayTitle: "Archived", id: "arch", isArchived: true }),
 ];
 
+const shape = (items: ReturnType<typeof visibleItems>) =>
+  items.map((item) =>
+    item.kind === "group"
+      ? `#${item.id}`
+      : `${"-".repeat(item.depth)}${item.id}${item.context ? "?" : ""}`,
+  );
+
+const tree = (leaf: Partial<Parameters<typeof thread>[0]>) => [
+  thread({ displayTitle: "Top", id: "top", status: "active" }),
+  thread({ displayTitle: "Mid", id: "mid", parentThreadId: "top", status: "active" }),
+  thread({ displayTitle: "Leaf", id: "leaf", parentThreadId: "mid", ...leaf }),
+];
+
 describe("visibleItems", () => {
   it("places pinned rows once and nests children beneath the parent", () => {
     const items = visibleItems(rows, [project], [], defaults);
@@ -170,13 +183,6 @@ describe("visibleItems", () => {
   });
 
   describe("thread trees", () => {
-    const shape = (items: ReturnType<typeof visibleItems>) =>
-      items.map((item) =>
-        item.kind === "group"
-          ? `#${item.id}`
-          : `${"-".repeat(item.depth)}${item.id}${item.context ? "?" : ""}`,
-      );
-
     it("nests children at every depth", () => {
       expect(
         shape(
@@ -354,12 +360,8 @@ describe("visibleItems", () => {
         depth: 1,
       });
     });
+
     it("moves a whole tree to the tab of its most urgent member", () => {
-      const tree = (leaf: Partial<Parameters<typeof thread>[0]>) => [
-        thread({ displayTitle: "Top", id: "top", status: "active" }),
-        thread({ displayTitle: "Mid", id: "mid", parentThreadId: "top", status: "active" }),
-        thread({ displayTitle: "Leaf", id: "leaf", parentThreadId: "mid", ...leaf }),
-      ];
       const view = (rows: ReturnType<typeof tree>, name: "attention" | "inflight") =>
         titles(
           visibleItems(
@@ -375,13 +377,14 @@ describe("visibleItems", () => {
       expect(view(tree({ isUnread: false }), "attention")).toEqual([]);
       expect(view(tree({ isUnread: false }), "inflight")).toEqual(["Top", "Mid", "Leaf"]);
     });
+    const settled = (pr: Partial<PrSummary>): PrSummary => ({
+      ...running,
+      blockers: [],
+      runningChecks: 0,
+      ...pr,
+    });
+
     describe("a running parent with finished children", () => {
-      const settled = (pr: Partial<PrSummary>): PrSummary => ({
-        ...running,
-        blockers: [],
-        runningChecks: 0,
-        ...pr,
-      });
       const rows = [
         thread({
           activity: {
@@ -508,10 +511,11 @@ describe("visibleItems", () => {
   });
 });
 
+const labels = (items: ReturnType<typeof visibleItems>) =>
+  items.map((item) => (item.kind === "group" ? `[${item.label}]` : item.thread.displayTitle));
+
 describe("snoozed threads", () => {
   const snoozed = new Map([["snoozed", 9_000]]);
-  const labels = (items: ReturnType<typeof visibleItems>) =>
-    items.map((item) => (item.kind === "group" ? `[${item.label}]` : item.thread.displayTitle));
 
   it("show only in a Snoozed group at the bottom of All", () => {
     const threads = [

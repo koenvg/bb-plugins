@@ -3,11 +3,9 @@ import { PiRpcChild, PI_BRIDGE_ARGS_ENV, PI_BRIDGE_COMMAND_ENV } from "./rpc-chi
 
 const channels = vi.hoisted(() => ({ opened: vi.fn() }));
 vi.mock("./bridge-channel.js", () => ({
-  PiBridgeChannel: class {
-    constructor() {
-      channels.opened();
-    }
-    close() {}
+  PiBridgeChannel: function PiBridgeChannel() {
+    channels.opened();
+    return { close: () => undefined };
   },
 }));
 

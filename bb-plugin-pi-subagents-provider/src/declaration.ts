@@ -3,7 +3,7 @@ import { PI_NATIVE_ROOTS_DECLARATION } from "./native-roots.js";
 
 import { VIEW_KIND, viewSchema } from "./subagents-contract.js";
 
-export function piProviderDeclaration(): PluginProviderDeclaration {
+export const piProviderDeclaration = function piProviderDeclaration(): PluginProviderDeclaration {
   return {
     capabilities: {
       fork: "checkpoint",
@@ -42,4 +42,4 @@ export function piProviderDeclaration(): PluginProviderDeclaration {
     ...PI_NATIVE_ROOTS_DECLARATION,
     composerActions: [],
   };
-}
+};

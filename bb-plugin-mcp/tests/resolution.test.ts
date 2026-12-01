@@ -27,27 +27,32 @@ const defaults = {
   reasoningLevel: "medium" as const,
   serviceTier: "default",
 };
-async function call(name: string, args: object, credential?: string) {
+const call = async function call(name: string, args: object, credential?: string) {
   const result31 = await f.rpc("tools/call", { arguments: args, name }, credential);
   const result2 = await result31.json();
   return result2.result;
-}
-function poll(operationId: string) {
+};
+const poll = function poll(operationId: string) {
   return Promise.try(() => {
     return call("bb_get_operation", { operationId });
   });
-}
-function local(argv: string[]) {
+};
+const local = function local(argv: string[]) {
   return Promise.try(() => {
     return f.host.harness.behavior.runCli(argv);
   });
-}
-async function inspect(operationId: string) {
+};
+const inspect = async function inspect(operationId: string) {
   const result = await local(["operations", "--operation", operationId, "--json"]);
   expect(result.exitCode).toBe(0);
   return JSON.parse(result.stdout).operations[0];
-}
-function resolve(operationId: string, outcome: string, tool: Tool, delivery?: string) {
+};
+const resolve = function resolve(
+  operationId: string,
+  outcome: string,
+  tool: Tool,
+  delivery?: string,
+) {
   return Promise.try(() => {
     return local([
       "resolve-operation",
@@ -62,8 +67,8 @@ function resolve(operationId: string, outcome: string, tool: Tool, delivery?: st
       ...(delivery ? ["--delivery", delivery] : []),
     ]);
   });
-}
-async function setup(options: Parameters<typeof fixture>[1] = {}) {
+};
+const setup = async function setup(options: Parameters<typeof fixture>[1] = {}) {
   f = await fixture({}, { limits: { responseWaitMs: 50, sdkDeadlineMs: 100 }, ...options });
   f.change({ controlEnabled: true });
   f.host.harness.sdk.stub("projects.defaultExecutionOptions", () => Promise.try(() => defaults));
@@ -78,7 +83,7 @@ async function setup(options: Parameters<typeof fixture>[1] = {}) {
     );
   }
   return f.token({ scope: "bb.read bb.control" });
-}
+};
 
 it.each([
   ["bb_start_thread", undefined],

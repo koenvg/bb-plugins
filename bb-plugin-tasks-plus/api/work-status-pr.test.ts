@@ -23,7 +23,7 @@ const refresh = (i: number, step: "start" | "continue" | "finish") => ({
   id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
   step,
 });
-function setup(
+const setup = function setup(
   get: (input: { threadId: string }) => Promise<ReturnType<typeof makeThreadResponse>>,
   pullRequest: (input: { environmentId: string }) => Promise<unknown>,
 ) {
@@ -59,7 +59,7 @@ function setup(
       }),
     ).byTaskId[task.id] ?? missingValue("Expected a non-null value");
   return { attach, bb, harness, read, store, task };
-}
+};
 
 describe("basic list PR lifecycle without optional plugins", () => {
   it("deduplicates canonical URLs, keeps all shared threads and equal numbers in different repositories, and preserves all four states", async () => {

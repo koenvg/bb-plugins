@@ -55,6 +55,114 @@ interface SubmitPanelProps {
   onWritten: () => void;
 }
 
+const useSummaryText = function useSummaryText(
+  threadId: string,
+  summaryDraft: SummaryDraft | null,
+) {
+  const rpc = useRpc<typeof rpcContract>();
+  const [typedText, setTypedText] = useState<string | null>(null);
+  const [dismissedAt, setDismissedAt] = useState<number | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const saveSummaryDraft = useCallback(
+    (_key: string, body: string) => rpc.call("saveSummaryDraft", { body, threadId }),
+    [rpc, threadId],
+  );
+  const reportSaveError = useCallback((_key: string, message: string) => setSaveError(message), []);
+  const saves = useDraftSaves(saveSummaryDraft, reportSaveError);
+
+  const draft = summaryDraft?.updatedAt === dismissedAt ? null : summaryDraft;
+  return {
+    clear() {
+      setTypedText(null);
+      setDismissedAt(summaryDraft?.updatedAt ?? null);
+    },
+    flush: () => saves.flush(SUMMARY_KEY),
+    fromAgent: typedText === null && draft?.source === "agent",
+    saveError,
+    setText(text: string) {
+      setSaveError(null);
+      setTypedText(text);
+      saves.schedule(SUMMARY_KEY, text);
+    },
+    text: typedText ?? draft?.body ?? "",
+  };
+};
+
+const SUBMITTED_LABEL_MS = 1800;
+
+const commentsText = function commentsText(count: number): string {
+  return count === 1 ? "1 comment" : `${count} comments`;
+};
+
+const VerdictOption = ({
+  event,
+  checked,
+  disabled,
+  select,
+}: {
+  event: ReviewEvent;
+  checked: boolean;
+  disabled: boolean;
+  select: () => void;
+}) => {
+  return (
+    <label
+      className={cn(
+        "inline-flex h-7 cursor-pointer select-none items-center rounded-full border px-2.5 text-xs font-medium transition-colors has-[:disabled]:cursor-default has-[:disabled]:opacity-60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/50",
+        checked
+          ? "border-foreground/30 bg-background text-foreground"
+          : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
+      )}
+    >
+      <input
+        type="radio"
+        name="verdict"
+        className="sr-only"
+        checked={checked}
+        disabled={disabled}
+        onChange={select}
+      />
+      {VERDICT_LABELS[event]}
+    </label>
+  );
+};
+
+const SubmitLabel = ({ busy, submission }: { busy: boolean; submission: number | null }) => {
+  if (busy) {
+    return (
+      <>
+        <Icon name="Loading" className="size-3.5 animate-spin motion-reduce:animate-none" />
+        Submitting…
+      </>
+    );
+  }
+  if (submission !== null) {
+    return (
+      <span
+        key={submission}
+        className="inline-flex items-center gap-1 duration-200 animate-in fade-in"
+      >
+        <Icon
+          name="Check"
+          className="size-3.5 duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] animate-in zoom-in-50 spin-in-[-90deg] motion-reduce:animate-none"
+        />
+        Submitted
+      </span>
+    );
+  }
+  return <>Submit</>;
+};
+
+const ErrorText = ({ children }: { children: ReactNode }) => {
+  return (
+    <p role="alert" className="flex items-start gap-1.5 break-words text-xs text-destructive">
+      <Icon name="AlertCircle" className="mt-px size-3.5 shrink-0" />
+      <span>{children}</span>
+    </p>
+  );
+};
+
 export const SubmitPanel = ({
   threadId,
   open,
@@ -94,7 +202,7 @@ export const SubmitPanel = ({
   });
   const selected = rules.find((rule) => rule.event === event) ?? rules[0];
 
-  async function submit() {
+  const submit = async function submit() {
     setBusy(true);
     setOutcome(null);
     await summary.flush();
@@ -114,7 +222,7 @@ export const SubmitPanel = ({
     }
     setOutcome(result);
     setBusy(false);
-  }
+  };
 
   return (
     <div
@@ -217,108 +325,3 @@ export const SubmitPanel = ({
     </div>
   );
 };
-
-const SUBMITTED_LABEL_MS = 1800;
-
-const SubmitLabel = ({ busy, submission }: { busy: boolean; submission: number | null }) => {
-  if (busy) {
-    return (
-      <>
-        <Icon name="Loading" className="size-3.5 animate-spin motion-reduce:animate-none" />
-        Submitting…
-      </>
-    );
-  }
-  if (submission !== null) {
-    return (
-      <span
-        key={submission}
-        className="inline-flex items-center gap-1 duration-200 animate-in fade-in"
-      >
-        <Icon
-          name="Check"
-          className="size-3.5 duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] animate-in zoom-in-50 spin-in-[-90deg] motion-reduce:animate-none"
-        />
-        Submitted
-      </span>
-    );
-  }
-  return <>Submit</>;
-};
-
-const VerdictOption = ({
-  event,
-  checked,
-  disabled,
-  select,
-}: {
-  event: ReviewEvent;
-  checked: boolean;
-  disabled: boolean;
-  select: () => void;
-}) => {
-  return (
-    <label
-      className={cn(
-        "inline-flex h-7 cursor-pointer select-none items-center rounded-full border px-2.5 text-xs font-medium transition-colors has-[:disabled]:cursor-default has-[:disabled]:opacity-60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/50",
-        checked
-          ? "border-foreground/30 bg-background text-foreground"
-          : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
-      )}
-    >
-      <input
-        type="radio"
-        name="verdict"
-        className="sr-only"
-        checked={checked}
-        disabled={disabled}
-        onChange={select}
-      />
-      {VERDICT_LABELS[event]}
-    </label>
-  );
-};
-
-function useSummaryText(threadId: string, summaryDraft: SummaryDraft | null) {
-  const rpc = useRpc<typeof rpcContract>();
-  const [typedText, setTypedText] = useState<string | null>(null);
-  const [dismissedAt, setDismissedAt] = useState<number | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
-
-  const saveSummaryDraft = useCallback(
-    (_key: string, body: string) => rpc.call("saveSummaryDraft", { body, threadId }),
-    [rpc, threadId],
-  );
-  const reportSaveError = useCallback((_key: string, message: string) => setSaveError(message), []);
-  const saves = useDraftSaves(saveSummaryDraft, reportSaveError);
-
-  const draft = summaryDraft?.updatedAt === dismissedAt ? null : summaryDraft;
-  return {
-    clear() {
-      setTypedText(null);
-      setDismissedAt(summaryDraft?.updatedAt ?? null);
-    },
-    flush: () => saves.flush(SUMMARY_KEY),
-    fromAgent: typedText === null && draft?.source === "agent",
-    saveError,
-    setText(text: string) {
-      setSaveError(null);
-      setTypedText(text);
-      saves.schedule(SUMMARY_KEY, text);
-    },
-    text: typedText ?? draft?.body ?? "",
-  };
-}
-
-const ErrorText = ({ children }: { children: ReactNode }) => {
-  return (
-    <p role="alert" className="flex items-start gap-1.5 break-words text-xs text-destructive">
-      <Icon name="AlertCircle" className="mt-px size-3.5 shrink-0" />
-      <span>{children}</span>
-    </p>
-  );
-};
-
-function commentsText(count: number): string {
-  return count === 1 ? "1 comment" : `${count} comments`;
-}

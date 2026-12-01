@@ -2,14 +2,16 @@ import { afterEach, beforeEach, vi } from "vitest";
 import { fireEvent } from "@testing-library/react";
 import { requireFixtureValue } from "./require-fixture-value.test-support.js";
 
-let restore = () => {};
+let restore = () => undefined;
 beforeEach(() => {
   const bounds = {
     bottom: 240,
     height: 240,
     left: 0,
     right: 960,
-    toJSON() {},
+    toJSON() {
+      return undefined;
+    },
     top: 0,
     width: 960,
     x: 0,
@@ -26,22 +28,22 @@ beforeEach(() => {
   };
 });
 afterEach(() => restore());
-export function queryReadout() {
+export const queryReadout = function queryReadout() {
   return document.querySelector<HTMLElement>(".live-output-rate-tooltip:not([hidden])");
-}
-export function readout() {
+};
+export const readout = function readout() {
   const element = queryReadout();
   if (!element) {
     throw new Error("Expected visible native output readout");
   }
   return element;
-}
-export function move(chart: Element, options: { clientX: number; clientY?: number }) {
+};
+export const move = function move(chart: Element, options: { clientX: number; clientY?: number }) {
   fireEvent(chart, new MouseEvent("pointermove", { bubbles: true, clientY: 110, ...options }));
-}
-export function leave(chart: Element) {
+};
+export const leave = function leave(chart: Element) {
   fireEvent(
     requireFixtureValue(chart.parentElement),
     new MouseEvent("mouseleave", { bubbles: false }),
   );
-}
+};

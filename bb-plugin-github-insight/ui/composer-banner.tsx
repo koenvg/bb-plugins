@@ -29,20 +29,13 @@ type ComposerPrState = {
 const composerStates = new Map<string, ComposerPrState>();
 const listeners = new Set<() => void>();
 
-function subscribe(listener: () => void) {
+const subscribe = function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
-}
+};
 
-function useComposerPrState(threadId: string) {
+const useComposerPrState = function useComposerPrState(threadId: string) {
   return useSyncExternalStore(subscribe, () => composerStates.get(threadId));
-}
-
-export const ComposerPrController = () => {
-  const { scope } = useComposer();
-  return scope.kind === "thread" ? (
-    <ThreadController key={scope.threadId} threadId={scope.threadId} />
-  ) : null;
 };
 
 const ThreadController = ({ threadId }: { threadId: string }) => {
@@ -75,7 +68,16 @@ const ThreadController = ({ threadId }: { threadId: string }) => {
   return null;
 };
 
-export function usePrSummaryVisible({ threadId }: ExperimentalThreadContextSegmentInput) {
+export const ComposerPrController = () => {
+  const { scope } = useComposer();
+  return scope.kind === "thread" ? (
+    <ThreadController key={scope.threadId} threadId={scope.threadId} />
+  ) : null;
+};
+
+export const usePrSummaryVisible = function usePrSummaryVisible({
+  threadId,
+}: ExperimentalThreadContextSegmentInput) {
   const kind = experimental_useThreadContextKind();
   const state = useComposerPrState(threadId);
   return (
@@ -85,11 +87,52 @@ export function usePrSummaryVisible({ threadId }: ExperimentalThreadContextSegme
       state.palette.state.kind !== "idle" ||
       state.palette.operation.kind !== "idle")
   );
-}
+};
 
-export const ComposerBanner = ({ threadId }: ExperimentalThreadContextSegmentInput) => {
-  const state = useComposerPrState(threadId);
-  return state === undefined ? null : <ThreadBanner threadId={threadId} {...state} />;
+const BannerStatus = ({ text }: { text: string }) => {
+  return (
+    <output className="flex min-h-8 w-full min-w-0 items-center gap-1.5 px-3 py-1.5 text-xs">
+      <Icon
+        name="Spinner"
+        aria-hidden="true"
+        className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none"
+      />
+      <span className="truncate">{text}</span>
+    </output>
+  );
+};
+
+const BannerText = ({ lifecycle, detail, busy, onClick }: BannerTextProps) => {
+  const icon = detail ?? lifecycle;
+  return (
+    <button
+      type="button"
+      className={TEXT_BUTTON_CLASS}
+      aria-label={detail === null ? lifecycle.text : `${lifecycle.text}: ${detail.text}`}
+      onClick={onClick}
+    >
+      <Icon
+        name={icon.icon}
+        aria-hidden="true"
+        className={cn(
+          "size-3.5 shrink-0",
+          icon.iconClassName,
+          busy && "animate-spin motion-reduce:animate-none",
+        )}
+      />
+      <span className={cn("shrink-0 whitespace-nowrap", lifecycle.iconClassName)}>
+        {lifecycle.text}
+      </span>
+      {detail !== null && (
+        <>
+          <span aria-hidden="true">·</span>
+          <span role={busy ? "status" : undefined} className={cn("truncate", detail.textClassName)}>
+            {detail.text}
+          </span>
+        </>
+      )}
+    </button>
+  );
 };
 
 const ThreadBanner = ({ threadId, insight, palette }: ComposerPrState & { threadId: string }) => {
@@ -107,7 +150,7 @@ const ThreadBanner = ({ threadId, insight, palette }: ComposerPrState & { thread
         : null;
   const openPrTab = () => openPrOverview(panel, threadId);
 
-  function normalBanner() {
+  const normalBanner = function normalBanner() {
     if (result?.kind !== "ok") {
       if (preparing) {
         return <BannerStatus text="Loading pull request…" />;
@@ -152,7 +195,7 @@ const ThreadBanner = ({ threadId, insight, palette }: ComposerPrState & { thread
         )}
       </div>
     );
-  }
+  };
 
   const handleDismiss = palette.dismiss;
   return (
@@ -211,17 +254,9 @@ const ThreadBanner = ({ threadId, insight, palette }: ComposerPrState & { thread
   );
 };
 
-const BannerStatus = ({ text }: { text: string }) => {
-  return (
-    <output className="flex min-h-8 w-full min-w-0 items-center gap-1.5 px-3 py-1.5 text-xs">
-      <Icon
-        name="Spinner"
-        aria-hidden="true"
-        className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none"
-      />
-      <span className="truncate">{text}</span>
-    </output>
-  );
+export const ComposerBanner = ({ threadId }: ExperimentalThreadContextSegmentInput) => {
+  const state = useComposerPrState(threadId);
+  return state === undefined ? null : <ThreadBanner threadId={threadId} {...state} />;
 };
 
 interface BannerTextProps {
@@ -230,36 +265,3 @@ interface BannerTextProps {
   busy: boolean;
   onClick: () => void;
 }
-
-const BannerText = ({ lifecycle, detail, busy, onClick }: BannerTextProps) => {
-  const icon = detail ?? lifecycle;
-  return (
-    <button
-      type="button"
-      className={TEXT_BUTTON_CLASS}
-      aria-label={detail === null ? lifecycle.text : `${lifecycle.text}: ${detail.text}`}
-      onClick={onClick}
-    >
-      <Icon
-        name={icon.icon}
-        aria-hidden="true"
-        className={cn(
-          "size-3.5 shrink-0",
-          icon.iconClassName,
-          busy && "animate-spin motion-reduce:animate-none",
-        )}
-      />
-      <span className={cn("shrink-0 whitespace-nowrap", lifecycle.iconClassName)}>
-        {lifecycle.text}
-      </span>
-      {detail !== null && (
-        <>
-          <span aria-hidden="true">·</span>
-          <span role={busy ? "status" : undefined} className={cn("truncate", detail.textClassName)}>
-            {detail.text}
-          </span>
-        </>
-      )}
-    </button>
-  );
-};

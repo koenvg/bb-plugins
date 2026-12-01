@@ -6,6 +6,8 @@ import { SEEN_AFTER_MS, useCommentSeen } from "./use-comment-seen";
 
 let report: (entry: Partial<IntersectionObserverEntry>) => void = () => {};
 
+const noop = () => undefined;
+
 class ManualObserver {
   private readonly callback: IntersectionObserverCallback;
 
@@ -19,8 +21,8 @@ class ManualObserver {
         ),
       );
   }
-  observe() {}
-  disconnect() {}
+  observe = noop;
+  disconnect = noop;
 }
 
 const ROOT = { height: 400 } as DOMRectReadOnly;
@@ -38,15 +40,15 @@ const Comment = ({ onSeen }: { onSeen: () => void }) => {
   );
 };
 
-function renderComment() {
+const renderComment = function renderComment() {
   const onSeen = vi.fn();
   render(<Comment onSeen={onSeen} />);
   return onSeen;
-}
+};
 
-function wait(ms: number) {
+const wait = function wait(ms: number) {
   act(() => vi.advanceTimersByTime(ms));
-}
+};
 
 beforeEach(() => {
   vi.useFakeTimers();

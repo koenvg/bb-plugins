@@ -62,12 +62,14 @@ const ATTENTION_ICON: Record<AttentionReason, IconName> = {
   updated_since_review: "ArrowUp",
 };
 
-function attentionLabels(pr: LinkedQueuePr): { text: string; icon: IconName }[] {
+const attentionLabels = function attentionLabels(
+  pr: LinkedQueuePr,
+): { text: string; icon: IconName }[] {
   return attentionReasons(pr).map((reason) => ({
     icon: ATTENTION_ICON[reason],
     text: ATTENTION_TEXT[reason],
   }));
-}
+};
 
 const NEUTRAL_PILL_TONE =
   "review-agent-orbit review-agent-idle text-muted-foreground hover:bg-state-hover hover:text-foreground";
@@ -116,214 +118,37 @@ const AGENT: Record<AgentState, { label: string; dotClass: string; toneClass: st
 const STATUS_PILL_CLASS =
   "group inline-flex h-9 shrink-0 pointer-coarse:h-11 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors duration-150 hover:duration-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
 
-function keyOf(pr: LinkedQueuePr): string {
+const keyOf = function keyOf(pr: LinkedQueuePr): string {
   return `${pr.repo.toLowerCase()}#${pr.number}`;
-}
+};
 
-function refOf(pr: LinkedQueuePr): PullRequestRef {
+const refOf = function refOf(pr: LinkedQueuePr): PullRequestRef {
   const [owner = "", repo = ""] = pr.repo.split("/");
   return { number: pr.number, owner, repo };
-}
+};
 
-function isSelected(pr: LinkedQueuePr, selected: PullRequestRef | null): boolean {
+const isSelected = function isSelected(
+  pr: LinkedQueuePr,
+  selected: PullRequestRef | null,
+): boolean {
   return selected !== null && keyOf(pr) === prKey(selected).toLowerCase();
-}
+};
 
-function countOf(section: QueueSection): number {
+const countOf = function countOf(section: QueueSection): number {
   return section.reduce((sum, group) => sum + group.prs.length, 0);
-}
+};
 
-function hasAgentState(pr: LinkedQueuePr, state: AgentState): boolean {
+const hasAgentState = function hasAgentState(pr: LinkedQueuePr, state: AgentState): boolean {
   return pr.thread !== null && agentStateOf(pr.thread) === state;
-}
+};
 
-function onlyAgentState(section: QueueSection, state: AgentState): QueueSection {
+const onlyAgentState = function onlyAgentState(
+  section: QueueSection,
+  state: AgentState,
+): QueueSection {
   return section
     .map((group) => ({ prs: group.prs.filter((pr) => hasAgentState(pr, state)), repo: group.repo }))
     .filter((group) => group.prs.length > 0);
-}
-
-export const ReviewQueueLists = ({
-  queue,
-  selected,
-}: {
-  queue: ReviewQueueState;
-  selected: PullRequestRef | null;
-}) => {
-  const { view, error, refreshing, refresh } = queue;
-  const rpc = useRpc<typeof rpcContract>();
-  const [archiveScope, setArchiveScope] = useState({ view });
-  const committedArchiveScope = useRef(archiveScope);
-  const [archived, setArchived] = useState(() => ({ ids: new Set<string>(), scope: archiveScope }));
-  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [agentFilter, setAgentFilter] = useState<ActiveAgentState | null>(null);
-
-  if (archiveScope.view !== view) {
-    setArchiveScope({ view });
-  }
-  useLayoutEffect(() => {
-    committedArchiveScope.current = archiveScope;
-  }, [archiveScope]);
-
-  useEffect(() => {
-    if (!view?.hasUnseen) {
-      return;
-    }
-    const prs = view.needsReview.flatMap((group) =>
-      group.prs.map(({ repo, number }) => ({ number, repo })),
-    );
-    rpc.call("markQueueSeen", { prs }).catch(() => {});
-  }, [rpc, view]);
-
-  function setBusyKey(key: string, on: boolean) {
-    setBusy((keys) => {
-      const next = new Set(keys);
-      if (on) {
-        next.add(key);
-      } else {
-        next.delete(key);
-      }
-      return next;
-    });
-  }
-
-  async function mark(pr: LinkedQueuePr, reviewed: boolean) {
-    const key = keyOf(pr);
-    setActionError(null);
-    setBusyKey(key, true);
-    const { repo, number, headOid } = pr;
-    const result = await (
-      reviewed
-        ? rpc.call("markReviewed", { headOid, number, repo })
-        : rpc.call("markNeedsReview", { number, repo })
-    ).catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }));
-    if (result.kind === "error") {
-      setActionError(result.message);
-    }
-    setBusyKey(key, false);
-  }
-
-  async function archive(pr: LinkedQueuePr, threadId: string) {
-    const key = keyOf(pr);
-    setActionError(null);
-    setBusyKey(key, true);
-    try {
-      const result = await rpc.call("archiveReview", { threadId });
-      if (result.kind === "ok") {
-        const scope = committedArchiveScope.current;
-        setArchived((current) => ({
-          ids: new Set(current.scope === scope ? current.ids : []).add(threadId),
-          scope,
-        }));
-      } else {
-        setActionError(result.message);
-      }
-    } catch (error) {
-      setBusyKey(key, false);
-      setActionError(messageOf(error));
-      return;
-    }
-    setBusyKey(key, false);
-  }
-
-  const withoutArchivedThreads = (section: QueueSection): QueueSection =>
-    section.map((group) => ({
-      prs: group.prs.map((pr) =>
-        pr.thread !== null && archived.scope === archiveScope && archived.ids.has(pr.thread.id)
-          ? { ...pr, thread: null }
-          : pr,
-      ),
-      repo: group.repo,
-    }));
-  const needsReview = withoutArchivedThreads(view?.needsReview ?? []);
-  const reviewed = withoutArchivedThreads(view?.reviewed ?? []);
-  const needsReviewCount = countOf(needsReview);
-  if (needsReviewCount === 0 && agentFilter !== null) {
-    setAgentFilter(null);
-  }
-  const actions: CardHandlers = {
-    archive: (pr, threadId) => void archive(pr, threadId),
-    busy: (pr) => busy.has(keyOf(pr)),
-    mark: (pr, value) => void mark(pr, value),
-    selected: (pr) => isSelected(pr, selected),
-  };
-
-  return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
-      {error !== null && (
-        <RefreshError
-          message={error}
-          refreshedAt={view?.loadedAt ?? null}
-          retry={refresh}
-          busy={refreshing}
-        />
-      )}
-      {actionError !== null && <ActionError message={actionError} />}
-      {view === null ? (
-        error === null && <Notice>Loading pull requests…</Notice>
-      ) : (
-        <>
-          <QueueSectionView
-            label="Needs review"
-            section={agentFilter === null ? needsReview : onlyAgentState(needsReview, agentFilter)}
-            count={needsReviewCount}
-            empty={
-              needsReviewCount === 0 ? (
-                <CaughtUp />
-              ) : (
-                <FilteredEmpty showAll={() => setAgentFilter(null)} />
-              )
-            }
-            actions={actions}
-            headerStart={
-              <AgentFilter section={needsReview} active={agentFilter} onChange={setAgentFilter} />
-            }
-            headerEnd={
-              <>
-                <span className="text-xs tabular-nums text-subtle-foreground">
-                  Updated{" "}
-                  <RelativeAge
-                    date={new Date(view.loadedAt)}
-                    dateTime={new Date(view.loadedAt).toISOString()}
-                    title={new Date(view.loadedAt).toLocaleString()}
-                  />
-                </span>
-                <RefreshButton refreshing={refreshing} refresh={refresh} />
-              </>
-            }
-            footer={
-              view.truncated && (
-                <p className="px-1 text-xs text-muted-foreground">Showing first 50</p>
-              )
-            }
-          />
-          <QueueSectionView
-            label="Reviewed"
-            section={reviewed}
-            count={countOf(reviewed)}
-            empty={<Notice>No reviewed pull requests</Notice>}
-            actions={actions}
-            collapsible
-          />
-        </>
-      )}
-    </div>
-  );
-};
-
-const CaughtUp = () => {
-  return (
-    <output className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-4 py-8 text-center">
-      <span className="grid size-10 place-items-center rounded-full bg-success/10 duration-500 ease-out animate-in fade-in zoom-in-50 motion-reduce:animate-none">
-        <Icon name="CircleCheck" className="size-5 text-success" />
-      </span>
-      <p className="text-sm font-medium">Nothing to review</p>
-      <p className="text-xs text-muted-foreground">
-        New review requests and new pushes show up here.
-      </p>
-    </output>
-  );
 };
 
 const ActionError = ({ message }: { message: string }) => {
@@ -338,72 +163,44 @@ const ActionError = ({ message }: { message: string }) => {
   );
 };
 
-const FilteredEmpty = ({ showAll }: { showAll: () => void }) => {
-  return (
-    <div className="flex items-center gap-2 rounded-lg border border-dashed border-border px-4 py-3 text-xs text-muted-foreground">
-      No pull requests match this filter
-      <button
-        type="button"
-        className={cn(ACTION_CLASS, "-my-1.5 ml-auto h-8 text-foreground")}
-        onClick={showAll}
-      >
-        Show all
-      </button>
-    </div>
-  );
-};
-
-const AgentFilter = ({
-  section,
-  active,
-  onChange,
-}: {
-  section: QueueSection;
-  active: ActiveAgentState | null;
-  onChange: (state: ActiveAgentState | null) => void;
-}) => {
-  const shown = ACTIVE_AGENT_STATES.map((state) => ({
-    count: countOf(onlyAgentState(section, state)),
-    state,
-  })).filter(({ state, count }) => count > 0 || state === active);
-  if (shown.length === 0) {
-    return null;
-  }
-  return (
-    <fieldset aria-label="Filter by agent status" className="flex flex-wrap gap-1.5">
-      {shown.map(({ state, count }) => {
-        const pressed = state === active;
-        return (
-          <button
-            key={state}
-            type="button"
-            aria-pressed={pressed}
-            onClick={() => onChange(pressed ? null : state)}
-            className={cn(
-              "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 pointer-coarse:h-11 text-xs font-medium transition-colors duration-150 hover:duration-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-              pressed
-                ? AGENT[state].toneClass
-                : "border-border text-muted-foreground hover:bg-state-hover hover:text-foreground",
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className={cn("size-1.5 rounded-full", AGENT[state].dotClass)}
-            />
-            {AGENT[state].label} <span className="tabular-nums">{count}</span>
-          </button>
-        );
-      })}
-    </fieldset>
-  );
-};
-
 interface CardHandlers {
   busy: (pr: LinkedQueuePr) => boolean;
   selected: (pr: LinkedQueuePr) => boolean;
   mark: (pr: LinkedQueuePr, reviewed: boolean) => void;
   archive: (pr: LinkedQueuePr, threadId: string) => void;
 }
+
+const Separator = () => {
+  return (
+    <span aria-hidden="true" className="text-subtle-foreground">
+      ·
+    </span>
+  );
+};
+
+const YourReviewChip = ({ review }: { review: QueuePr["yourReview"] }) => {
+  if (review === null) {
+    return (
+      <span data-testid="queue-your-review" className={cn(LABEL_CLASS, "border-dashed")}>
+        Not reviewed by you
+      </span>
+    );
+  }
+  const verdict = VERDICTS[review];
+  return (
+    <span
+      data-testid="queue-your-review"
+      className={cn(
+        LABEL_CLASS,
+        "flex items-center gap-1 border-transparent text-foreground",
+        verdict.pillClass,
+      )}
+    >
+      <Icon name={verdict.icon} className={cn("size-3", verdict.iconClass)} />
+      {verdict.text}
+    </span>
+  );
+};
 
 interface QueueSectionViewProps {
   label: string;
@@ -417,100 +214,145 @@ interface QueueSectionViewProps {
   collapsible?: boolean;
 }
 
-const QueueSectionView = ({
-  label,
-  section,
-  count,
-  empty,
-  actions,
-  headerStart,
-  headerEnd,
-  footer,
-  collapsible = false,
-}: QueueSectionViewProps) => {
-  const [expanded, setExpanded] = useState(!collapsible);
-  const title = (
-    <>
-      {label}
-      <span data-testid="queue-count" className={COUNT_CLASS}>
-        {count}
-      </span>
-    </>
-  );
+const HEX_COLOR = /^[0-9a-f]{6}$/i;
+const BLOCKING_LABEL = /\bdo not\b/i;
+
+const LabelChip = ({ label }: { label: PrLabel }) => {
+  const validColor = HEX_COLOR.test(label.color);
+  const blocking = BLOCKING_LABEL.test(label.name);
   return (
-    <section aria-label={label} className="@container flex min-w-0 flex-col gap-4">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-        <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold">
-          {collapsible ? (
-            <button
-              type="button"
-              aria-expanded={expanded}
-              className="-mx-2 inline-flex h-9 cursor-pointer items-center gap-2 rounded-md px-2 transition-colors duration-150 hover:bg-state-hover hover:duration-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              onClick={() => setExpanded((open) => !open)}
-            >
-              <Icon
-                name="ChevronRight"
-                className={cn(
-                  "size-4 text-muted-foreground transition-transform duration-200",
-                  expanded && "rotate-90",
-                )}
-              />
-              {title}
-            </button>
-          ) : (
-            title
-          )}
-        </h2>
-        {headerStart}
-        {headerEnd !== undefined && (
-          <div className="ml-auto flex shrink-0 items-center gap-2">{headerEnd}</div>
-        )}
-      </div>
-      {expanded &&
-        (section.length === 0
-          ? empty
-          : section.map((group) => (
-              <div key={group.repo} className="flex min-w-0 flex-col gap-1.5">
-                <div className="flex min-w-0 items-center gap-1.5 px-1 text-xs">
-                  <Icon name="FolderGit" className="size-3.5 shrink-0 text-subtle-foreground" />
-                  <h3
-                    data-testid="queue-group"
-                    className="min-w-0 truncate font-medium text-muted-foreground"
-                  >
-                    {group.repo}
-                  </h3>
-                  <span className="shrink-0 tabular-nums text-subtle-foreground">
-                    {group.prs.length}
-                  </span>
-                  {!group.prs.some((pr) => pr.projectIds.length > 0) && (
-                    <span className="min-w-0 truncate text-subtle-foreground">
-                      <span aria-hidden="true">· </span>
-                      No bb project for this repository
-                    </span>
-                  )}
-                </div>
-                <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-                  {group.prs.map((pr) => (
-                    <QueueRow
-                      key={pr.number}
-                      pr={pr}
-                      actions={actions}
-                      quiet={label === "Reviewed"}
-                    />
-                  ))}
-                </ul>
-              </div>
-            )))}
-      {footer}
-    </section>
+    <span
+      data-testid="queue-label"
+      data-blocking={blocking || undefined}
+      className={cn(
+        LABEL_CLASS,
+        "flex items-center gap-1 text-foreground",
+        blocking && "border-destructive/40 bg-destructive/10 font-medium text-destructive",
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn("size-2 rounded-full", !validColor && "bg-muted-foreground/60")}
+        style={validColor ? { backgroundColor: `#${label.color}` } : undefined}
+      />
+      {label.name}
+    </span>
   );
 };
 
-const Separator = () => {
+const PillButton = ({
+  toneClass,
+  leading,
+  onClick,
+  children,
+}: {
+  toneClass: string;
+  leading: ReactNode;
+  onClick: () => void;
+  children: ReactNode;
+}) => {
   return (
-    <span aria-hidden="true" className="text-subtle-foreground">
-      ·
-    </span>
+    <button type="button" className={cn(STATUS_PILL_CLASS, toneClass)} onClick={onClick}>
+      {leading}
+      {children}
+      <Icon
+        name="ChevronRight"
+        className="-mr-1.5 size-3.5 shrink-0 opacity-50 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+      />
+    </button>
+  );
+};
+
+const ThreadStatusButton = ({ state, onClick }: { state: AgentState; onClick: () => void }) => {
+  const agent = AGENT[state];
+  return (
+    <PillButton
+      toneClass={agent.toneClass}
+      leading={
+        <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", agent.dotClass)} />
+      }
+      onClick={onClick}
+    >
+      <span className="sr-only">Open thread:</span>{" "}
+      <span data-testid="review-status">{agent.label}</span>
+    </PillButton>
+  );
+};
+
+const RowActions = ({ pr, actions }: { pr: LinkedQueuePr; actions: CardHandlers }) => {
+  const navigation = usePullRequestsNavigation();
+  const thread = pr.thread;
+  const busy = actions.busy(pr);
+  const reviewed = isReviewed(pr);
+  const markLabel = reviewed ? "Mark as needs review" : "Mark reviewed";
+  const overviewShown = actions.selected(pr);
+  const overviewLabel = overviewShown ? "Hide overview" : "Show overview";
+  const archiveThreadId = thread?.isReviewThread ? thread.id : null;
+  return (
+    <div className="col-start-2 -ml-2 flex flex-wrap items-center gap-0.5 @lg:col-start-3 @lg:row-start-1 @lg:-mr-1.5 @lg:ml-0 @lg:self-center">
+      <div className="ml-2 mr-1 flex shrink-0 empty:hidden @lg:ml-0 @lg:min-w-36 @lg:justify-end @lg:empty:block">
+        {thread !== null ? (
+          <ThreadStatusButton
+            state={agentStateOf(thread)}
+            onClick={() => navigation.toThread(thread.id)}
+          />
+        ) : (
+          pr.projectIds.length > 0 && (
+            <PillButton
+              toneClass={NEUTRAL_PILL_TONE}
+              leading={<Icon name="MessageSquarePlus" className="size-3.5 shrink-0" />}
+              onClick={() => navigation.go({ kind: "review", number: pr.number, repo: pr.repo })}
+            >
+              Start review
+            </PillButton>
+          )
+        )}
+      </div>
+      <IconTooltip
+        label={archiveThreadId !== null ? "Archive thread" : "Only review threads can be archived"}
+      >
+        <button
+          type="button"
+          aria-label="Archive thread"
+          aria-disabled={archiveThreadId !== null ? undefined : true}
+          className={ICON_ACTION_CLASS}
+          onClick={() => {
+            if (archiveThreadId !== null) {
+              actions.archive(pr, archiveThreadId);
+            }
+          }}
+          disabled={archiveThreadId !== null && busy}
+        >
+          <Icon name="Archive" className="size-4" />
+        </button>
+      </IconTooltip>
+      <IconTooltip label={markLabel}>
+        <button
+          type="button"
+          aria-label={markLabel}
+          className={cn(ICON_ACTION_CLASS, !reviewed && "hover:text-success")}
+          onClick={() => actions.mark(pr, !reviewed)}
+          disabled={busy}
+        >
+          <Icon
+            name={busy ? "Loading" : reviewed ? "RotateCcw" : "Check"}
+            className={cn("size-4", busy && "animate-spin motion-reduce:animate-none")}
+          />
+        </button>
+      </IconTooltip>
+      <IconTooltip label={overviewLabel}>
+        <button
+          type="button"
+          aria-label={overviewLabel}
+          className={cn(ICON_ACTION_CLASS, overviewShown && "bg-state-active text-foreground")}
+          onClick={() =>
+            navigation.go({ kind: "list", selected: overviewShown ? null : refOf(pr) })
+          }
+        >
+          <Icon name="Github" className="size-4" />
+        </button>
+      </IconTooltip>
+    </div>
   );
 };
 
@@ -615,168 +457,334 @@ const QueueRow = ({
   );
 };
 
-const HEX_COLOR = /^[0-9a-f]{6}$/i;
-const BLOCKING_LABEL = /\bdo not\b/i;
-
-const LabelChip = ({ label }: { label: PrLabel }) => {
-  const validColor = HEX_COLOR.test(label.color);
-  const blocking = BLOCKING_LABEL.test(label.name);
-  return (
-    <span
-      data-testid="queue-label"
-      data-blocking={blocking || undefined}
-      className={cn(
-        LABEL_CLASS,
-        "flex items-center gap-1 text-foreground",
-        blocking && "border-destructive/40 bg-destructive/10 font-medium text-destructive",
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn("size-2 rounded-full", !validColor && "bg-muted-foreground/60")}
-        style={validColor ? { backgroundColor: `#${label.color}` } : undefined}
-      />
-      {label.name}
-    </span>
-  );
-};
-
-const YourReviewChip = ({ review }: { review: QueuePr["yourReview"] }) => {
-  if (review === null) {
-    return (
-      <span data-testid="queue-your-review" className={cn(LABEL_CLASS, "border-dashed")}>
-        Not reviewed by you
+const QueueSectionView = ({
+  label,
+  section,
+  count,
+  empty,
+  actions,
+  headerStart,
+  headerEnd,
+  footer,
+  collapsible = false,
+}: QueueSectionViewProps) => {
+  const [expanded, setExpanded] = useState(!collapsible);
+  const title = (
+    <>
+      {label}
+      <span data-testid="queue-count" className={COUNT_CLASS}>
+        {count}
       </span>
-    );
-  }
-  const verdict = VERDICTS[review];
-  return (
-    <span
-      data-testid="queue-your-review"
-      className={cn(
-        LABEL_CLASS,
-        "flex items-center gap-1 border-transparent text-foreground",
-        verdict.pillClass,
-      )}
-    >
-      <Icon name={verdict.icon} className={cn("size-3", verdict.iconClass)} />
-      {verdict.text}
-    </span>
+    </>
   );
-};
-
-const RowActions = ({ pr, actions }: { pr: LinkedQueuePr; actions: CardHandlers }) => {
-  const navigation = usePullRequestsNavigation();
-  const thread = pr.thread;
-  const busy = actions.busy(pr);
-  const reviewed = isReviewed(pr);
-  const markLabel = reviewed ? "Mark as needs review" : "Mark reviewed";
-  const overviewShown = actions.selected(pr);
-  const overviewLabel = overviewShown ? "Hide overview" : "Show overview";
-  const archiveThreadId = thread?.isReviewThread ? thread.id : null;
   return (
-    <div className="col-start-2 -ml-2 flex flex-wrap items-center gap-0.5 @lg:col-start-3 @lg:row-start-1 @lg:-mr-1.5 @lg:ml-0 @lg:self-center">
-      <div className="ml-2 mr-1 flex shrink-0 empty:hidden @lg:ml-0 @lg:min-w-36 @lg:justify-end @lg:empty:block">
-        {thread !== null ? (
-          <ThreadStatusButton
-            state={agentStateOf(thread)}
-            onClick={() => navigation.toThread(thread.id)}
-          />
-        ) : (
-          pr.projectIds.length > 0 && (
-            <PillButton
-              toneClass={NEUTRAL_PILL_TONE}
-              leading={<Icon name="MessageSquarePlus" className="size-3.5 shrink-0" />}
-              onClick={() => navigation.go({ kind: "review", number: pr.number, repo: pr.repo })}
+    <section aria-label={label} className="@container flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+        <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+          {collapsible ? (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              className="-mx-2 inline-flex h-9 cursor-pointer items-center gap-2 rounded-md px-2 transition-colors duration-150 hover:bg-state-hover hover:duration-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              onClick={() => setExpanded((open) => !open)}
             >
-              Start review
-            </PillButton>
-          )
+              <Icon
+                name="ChevronRight"
+                className={cn(
+                  "size-4 text-muted-foreground transition-transform duration-200",
+                  expanded && "rotate-90",
+                )}
+              />
+              {title}
+            </button>
+          ) : (
+            title
+          )}
+        </h2>
+        {headerStart}
+        {headerEnd !== undefined && (
+          <div className="ml-auto flex shrink-0 items-center gap-2">{headerEnd}</div>
         )}
       </div>
-      <IconTooltip
-        label={archiveThreadId !== null ? "Archive thread" : "Only review threads can be archived"}
+      {expanded &&
+        (section.length === 0
+          ? empty
+          : section.map((group) => (
+              <div key={group.repo} className="flex min-w-0 flex-col gap-1.5">
+                <div className="flex min-w-0 items-center gap-1.5 px-1 text-xs">
+                  <Icon name="FolderGit" className="size-3.5 shrink-0 text-subtle-foreground" />
+                  <h3
+                    data-testid="queue-group"
+                    className="min-w-0 truncate font-medium text-muted-foreground"
+                  >
+                    {group.repo}
+                  </h3>
+                  <span className="shrink-0 tabular-nums text-subtle-foreground">
+                    {group.prs.length}
+                  </span>
+                  {!group.prs.some((pr) => pr.projectIds.length > 0) && (
+                    <span className="min-w-0 truncate text-subtle-foreground">
+                      <span aria-hidden="true">· </span>
+                      No bb project for this repository
+                    </span>
+                  )}
+                </div>
+                <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+                  {group.prs.map((pr) => (
+                    <QueueRow
+                      key={pr.number}
+                      pr={pr}
+                      actions={actions}
+                      quiet={label === "Reviewed"}
+                    />
+                  ))}
+                </ul>
+              </div>
+            )))}
+      {footer}
+    </section>
+  );
+};
+
+const CaughtUp = () => {
+  return (
+    <output className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-4 py-8 text-center">
+      <span className="grid size-10 place-items-center rounded-full bg-success/10 duration-500 ease-out animate-in fade-in zoom-in-50 motion-reduce:animate-none">
+        <Icon name="CircleCheck" className="size-5 text-success" />
+      </span>
+      <p className="text-sm font-medium">Nothing to review</p>
+      <p className="text-xs text-muted-foreground">
+        New review requests and new pushes show up here.
+      </p>
+    </output>
+  );
+};
+
+const FilteredEmpty = ({ showAll }: { showAll: () => void }) => {
+  return (
+    <div className="flex items-center gap-2 rounded-lg border border-dashed border-border px-4 py-3 text-xs text-muted-foreground">
+      No pull requests match this filter
+      <button
+        type="button"
+        className={cn(ACTION_CLASS, "-my-1.5 ml-auto h-8 text-foreground")}
+        onClick={showAll}
       >
-        <button
-          type="button"
-          aria-label="Archive thread"
-          aria-disabled={archiveThreadId !== null ? undefined : true}
-          className={ICON_ACTION_CLASS}
-          onClick={() => {
-            if (archiveThreadId !== null) {
-              actions.archive(pr, archiveThreadId);
-            }
-          }}
-          disabled={archiveThreadId !== null && busy}
-        >
-          <Icon name="Archive" className="size-4" />
-        </button>
-      </IconTooltip>
-      <IconTooltip label={markLabel}>
-        <button
-          type="button"
-          aria-label={markLabel}
-          className={cn(ICON_ACTION_CLASS, !reviewed && "hover:text-success")}
-          onClick={() => actions.mark(pr, !reviewed)}
-          disabled={busy}
-        >
-          <Icon
-            name={busy ? "Loading" : reviewed ? "RotateCcw" : "Check"}
-            className={cn("size-4", busy && "animate-spin motion-reduce:animate-none")}
-          />
-        </button>
-      </IconTooltip>
-      <IconTooltip label={overviewLabel}>
-        <button
-          type="button"
-          aria-label={overviewLabel}
-          className={cn(ICON_ACTION_CLASS, overviewShown && "bg-state-active text-foreground")}
-          onClick={() =>
-            navigation.go({ kind: "list", selected: overviewShown ? null : refOf(pr) })
-          }
-        >
-          <Icon name="Github" className="size-4" />
-        </button>
-      </IconTooltip>
+        Show all
+      </button>
     </div>
   );
 };
 
-const ThreadStatusButton = ({ state, onClick }: { state: AgentState; onClick: () => void }) => {
-  const agent = AGENT[state];
+const AgentFilter = ({
+  section,
+  active,
+  onChange,
+}: {
+  section: QueueSection;
+  active: ActiveAgentState | null;
+  onChange: (state: ActiveAgentState | null) => void;
+}) => {
+  const shown = ACTIVE_AGENT_STATES.map((state) => ({
+    count: countOf(onlyAgentState(section, state)),
+    state,
+  })).filter(({ state, count }) => count > 0 || state === active);
+  if (shown.length === 0) {
+    return null;
+  }
   return (
-    <PillButton
-      toneClass={agent.toneClass}
-      leading={
-        <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", agent.dotClass)} />
-      }
-      onClick={onClick}
-    >
-      <span className="sr-only">Open thread:</span>{" "}
-      <span data-testid="review-status">{agent.label}</span>
-    </PillButton>
+    <fieldset aria-label="Filter by agent status" className="flex flex-wrap gap-1.5">
+      {shown.map(({ state, count }) => {
+        const pressed = state === active;
+        return (
+          <button
+            key={state}
+            type="button"
+            aria-pressed={pressed}
+            onClick={() => onChange(pressed ? null : state)}
+            className={cn(
+              "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 pointer-coarse:h-11 text-xs font-medium transition-colors duration-150 hover:duration-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+              pressed
+                ? AGENT[state].toneClass
+                : "border-border text-muted-foreground hover:bg-state-hover hover:text-foreground",
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className={cn("size-1.5 rounded-full", AGENT[state].dotClass)}
+            />
+            {AGENT[state].label} <span className="tabular-nums">{count}</span>
+          </button>
+        );
+      })}
+    </fieldset>
   );
 };
 
-const PillButton = ({
-  toneClass,
-  leading,
-  onClick,
-  children,
+export const ReviewQueueLists = ({
+  queue,
+  selected,
 }: {
-  toneClass: string;
-  leading: ReactNode;
-  onClick: () => void;
-  children: ReactNode;
+  queue: ReviewQueueState;
+  selected: PullRequestRef | null;
 }) => {
+  const { view, error, refreshing, refresh } = queue;
+  const rpc = useRpc<typeof rpcContract>();
+  const [archiveScope, setArchiveScope] = useState({ view });
+  const committedArchiveScope = useRef(archiveScope);
+  const [archived, setArchived] = useState(() => ({ ids: new Set<string>(), scope: archiveScope }));
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [agentFilter, setAgentFilter] = useState<ActiveAgentState | null>(null);
+
+  if (archiveScope.view !== view) {
+    setArchiveScope({ view });
+  }
+  useLayoutEffect(() => {
+    committedArchiveScope.current = archiveScope;
+  }, [archiveScope]);
+
+  useEffect(() => {
+    if (!view?.hasUnseen) {
+      return;
+    }
+    const prs = view.needsReview.flatMap((group) =>
+      group.prs.map(({ repo, number }) => ({ number, repo })),
+    );
+    rpc.call("markQueueSeen", { prs }).catch(() => undefined);
+  }, [rpc, view]);
+
+  const setBusyKey = function setBusyKey(key: string, on: boolean) {
+    setBusy((keys) => {
+      const next = new Set(keys);
+      if (on) {
+        next.add(key);
+      } else {
+        next.delete(key);
+      }
+      return next;
+    });
+  };
+
+  const mark = async function mark(pr: LinkedQueuePr, reviewed: boolean) {
+    const key = keyOf(pr);
+    setActionError(null);
+    setBusyKey(key, true);
+    const { repo, number, headOid } = pr;
+    const result = await (
+      reviewed
+        ? rpc.call("markReviewed", { headOid, number, repo })
+        : rpc.call("markNeedsReview", { number, repo })
+    ).catch((error: unknown) => ({ kind: "error" as const, message: messageOf(error) }));
+    if (result.kind === "error") {
+      setActionError(result.message);
+    }
+    setBusyKey(key, false);
+  };
+
+  const archive = async function archive(pr: LinkedQueuePr, threadId: string) {
+    const key = keyOf(pr);
+    setActionError(null);
+    setBusyKey(key, true);
+    try {
+      const result = await rpc.call("archiveReview", { threadId });
+      if (result.kind === "ok") {
+        const scope = committedArchiveScope.current;
+        setArchived((current) => ({
+          ids: new Set(current.scope === scope ? current.ids : []).add(threadId),
+          scope,
+        }));
+      } else {
+        setActionError(result.message);
+      }
+    } catch (error) {
+      setBusyKey(key, false);
+      setActionError(messageOf(error));
+      return;
+    }
+    setBusyKey(key, false);
+  };
+
+  const withoutArchivedThreads = (section: QueueSection): QueueSection =>
+    section.map((group) => ({
+      prs: group.prs.map((pr) =>
+        pr.thread !== null && archived.scope === archiveScope && archived.ids.has(pr.thread.id)
+          ? { ...pr, thread: null }
+          : pr,
+      ),
+      repo: group.repo,
+    }));
+  const needsReview = withoutArchivedThreads(view?.needsReview ?? []);
+  const reviewed = withoutArchivedThreads(view?.reviewed ?? []);
+  const needsReviewCount = countOf(needsReview);
+  if (needsReviewCount === 0 && agentFilter !== null) {
+    setAgentFilter(null);
+  }
+  const actions: CardHandlers = {
+    archive: (pr, threadId) => void archive(pr, threadId),
+    busy: (pr) => busy.has(keyOf(pr)),
+    mark: (pr, value) => void mark(pr, value),
+    selected: (pr) => isSelected(pr, selected),
+  };
+
   return (
-    <button type="button" className={cn(STATUS_PILL_CLASS, toneClass)} onClick={onClick}>
-      {leading}
-      {children}
-      <Icon
-        name="ChevronRight"
-        className="-mr-1.5 size-3.5 shrink-0 opacity-50 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
-      />
-    </button>
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
+      {error !== null && (
+        <RefreshError
+          message={error}
+          refreshedAt={view?.loadedAt ?? null}
+          retry={refresh}
+          busy={refreshing}
+        />
+      )}
+      {actionError !== null && <ActionError message={actionError} />}
+      {view === null ? (
+        error === null && <Notice>Loading pull requests…</Notice>
+      ) : (
+        <>
+          <QueueSectionView
+            label="Needs review"
+            section={agentFilter === null ? needsReview : onlyAgentState(needsReview, agentFilter)}
+            count={needsReviewCount}
+            empty={
+              needsReviewCount === 0 ? (
+                <CaughtUp />
+              ) : (
+                <FilteredEmpty showAll={() => setAgentFilter(null)} />
+              )
+            }
+            actions={actions}
+            headerStart={
+              <AgentFilter section={needsReview} active={agentFilter} onChange={setAgentFilter} />
+            }
+            headerEnd={
+              <>
+                <span className="text-xs tabular-nums text-subtle-foreground">
+                  Updated{" "}
+                  <RelativeAge
+                    date={new Date(view.loadedAt)}
+                    dateTime={new Date(view.loadedAt).toISOString()}
+                    title={new Date(view.loadedAt).toLocaleString()}
+                  />
+                </span>
+                <RefreshButton refreshing={refreshing} refresh={refresh} />
+              </>
+            }
+            footer={
+              view.truncated && (
+                <p className="px-1 text-xs text-muted-foreground">Showing first 50</p>
+              )
+            }
+          />
+          <QueueSectionView
+            label="Reviewed"
+            section={reviewed}
+            count={countOf(reviewed)}
+            empty={<Notice>No reviewed pull requests</Notice>}
+            actions={actions}
+            collapsible
+          />
+        </>
+      )}
+    </div>
   );
 };

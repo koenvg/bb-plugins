@@ -105,12 +105,12 @@ export const destinationsResultSchema = z.object({
     .nullable(),
 });
 
-function hostPaths(path: string) {
+const hostPaths = function hostPaths(path: string) {
   return /^[A-Za-z]:[\\/]|^\\\\/.test(path) ? win32 : posix;
-}
+};
 
 /** Literal file paths only. URLs, encoded paths, traversal and device paths are not targets. */
-function validDocumentPath(target: ReaderTarget): boolean {
+const validDocumentPath = function validDocumentPath(target: ReaderTarget): boolean {
   const { path, source } = target;
   if (!/\.(md|markdown)$/i.test(path) || /[%\x00-\x1f\x7f]/.test(path)) {
     return false;
@@ -128,9 +128,9 @@ function validDocumentPath(target: ReaderTarget): boolean {
     (paths === win32 || !path.includes("\\")) &&
     !tail.split(/[\\/]/).some((p) => p === ".." || p === ".")
   );
-}
+};
 
-async function resolveSource(adapter: SourceAdapter, target: ReaderTarget) {
+const resolveSource = async function resolveSource(adapter: SourceAdapter, target: ReaderTarget) {
   const { kind, threadId, experimental_hostId: selectedHost } = target.source;
   let { environmentId, projectId } = target.source;
   if (threadId) {
@@ -198,9 +198,9 @@ async function resolveSource(adapter: SourceAdapter, target: ReaderTarget) {
     throw new Error("The workspace root is missing or ambiguous. Use BB preview.");
   }
   return { hostId: candidates[0].hostId, root: candidates[0].path };
-}
+};
 
-async function documentLocation(
+const documentLocation = async function documentLocation(
   adapter: SourceAdapter,
   target: ReaderTarget,
 ): Promise<DocumentLocation> {
@@ -229,34 +229,26 @@ async function documentLocation(
     throw new Error("The document is outside the source root.");
   }
   return { documentPath, hostId, rootPath, target, ...identity };
-}
-async function readAt(adapter: SourceAdapter, target: ReaderTarget) {
+};
+const readAt = async function readAt(adapter: SourceAdapter, target: ReaderTarget) {
   const location = await documentLocation(adapter, target);
   const { hostId, rootPath, documentPath } = location;
   return { file: await adapter.read({ hostId, path: documentPath, rootPath }), location };
-}
-function isMissingFile(cause: unknown) {
+};
+const isMissingFile = function isMissingFile(cause: unknown) {
   return (cause as { status?: unknown } | null)?.status === 404;
-}
-function storageTarget(target: ReaderTarget): ReaderTarget | null {
+};
+const storageTarget = function storageTarget(target: ReaderTarget): ReaderTarget | null {
   if (target.source.kind !== "workspace" || !target.source.threadId) {
     return null;
   }
   return { ...target, source: { ...target.source, kind: "thread-storage" } };
-}
-async function readFromSources(adapter: SourceAdapter, target: ReaderTarget) {
-  try {
-    return await readAt(adapter, target);
-  } catch (error) {
-    const storage = isMissingFile(error) ? storageTarget(target) : null;
-    const fromStorage = storage && (await readAt(adapter, storage).catch(() => null));
-    if (fromStorage) {
-      return fromStorage;
-    }
-    return await findByName(adapter, target, error);
-  }
-}
-async function findByName(adapter: SourceAdapter, target: ReaderTarget, cause: unknown) {
+};
+const findByName = async function findByName(
+  adapter: SourceAdapter,
+  target: ReaderTarget,
+  cause: unknown,
+) {
   if (target.source.kind === "host" || target.path.includes("/")) {
     throw cause;
   }
@@ -273,9 +265,26 @@ async function findByName(adapter: SourceAdapter, target: ReaderTarget, cause: u
     );
   }
   return await readAt(adapter, { ...target, path: matches[0] });
-}
+};
+const readFromSources = async function readFromSources(
+  adapter: SourceAdapter,
+  target: ReaderTarget,
+) {
+  try {
+    return await readAt(adapter, target);
+  } catch (error) {
+    const storage = isMissingFile(error) ? storageTarget(target) : null;
+    const fromStorage = storage && (await readAt(adapter, storage).catch(() => null));
+    if (fromStorage) {
+      return fromStorage;
+    }
+    return await findByName(adapter, target, error);
+  }
+};
 
-export function createSourceReader(adapter: SourceAdapter): SourceReader {
+export const createSourceReader = function createSourceReader(
+  adapter: SourceAdapter,
+): SourceReader {
   return {
     async destinations(input) {
       const { target, requests } = destinationsInputSchema.parse(input);
@@ -367,4 +376,4 @@ export function createSourceReader(adapter: SourceAdapter): SourceReader {
       }
     },
   };
-}
+};

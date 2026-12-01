@@ -12,10 +12,10 @@ import type { FakePiBridgeHarness } from "./test-support.js";
 let harness: FakePiBridgeHarness;
 let requestId = 0;
 
-function nextRequestId(): number {
+const nextRequestId = function nextRequestId(): number {
   requestId += 1;
   return requestId;
-}
+};
 
 beforeEach(async () => {
   harness = await startFakePiBridge({

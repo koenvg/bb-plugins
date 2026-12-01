@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import { createPiModelContextWindowResolverFrom } from "./delta-translation.js";
 import { buildPiAvailableModels } from "./model-list.js";
 
+const assistant = (provider: string | undefined, model: string) => ({
+  content: [],
+  role: "assistant" as const,
+  ...(provider === undefined ? {} : { provider }),
+  model,
+});
+
 describe("pi model list", () => {
   it("exposes off as none without changing models that lack off", () => {
     const { models } = buildPiAvailableModels({
@@ -223,14 +230,6 @@ describe("pi model list", () => {
         provider: "deepseek",
       },
     ]);
-
-    const assistant = (provider: string | undefined, model: string) => ({
-      content: [],
-      role: "assistant" as const,
-      ...(provider === undefined ? {} : { provider }),
-      model,
-    });
-
     expect(resolveContextWindow(assistant("openrouter", "deepseek/deepseek-v4-flash"))).toBe(
       1_048_575,
     );

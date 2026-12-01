@@ -16,7 +16,7 @@ import { NativeSubagentsContext } from "./src/ui/native-subagents-context.js";
 import { nativeComposerNavigation } from "./src/ui/native-composer-navigation.js";
 import "./src/ui/subagents.css";
 
-function parseRequest(payload: unknown): PiExtensionUiPayloadData | null {
+const parseRequest = function parseRequest(payload: unknown): PiExtensionUiPayloadData | null {
   if (typeof payload !== "object" || payload === null) {
     return null;
   }
@@ -27,7 +27,7 @@ function parseRequest(payload: unknown): PiExtensionUiPayloadData | null {
   const data = (payload as { data?: unknown }).data;
   const wrapped = piExtensionUiPayloadDataSchema.safeParse(data);
   return wrapped.success ? wrapped.data : null;
-}
+};
 
 const ExtensionUiInteraction = ({ interaction, submit, cancel }: PluginPendingInteractionProps) => {
   const request = useMemo(() => parseRequest(interaction.payload), [interaction.payload]);

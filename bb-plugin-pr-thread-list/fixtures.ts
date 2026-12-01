@@ -8,7 +8,9 @@ export const project: PluginSidebarProject = {
   settingsHref: "/projects/p1/settings",
 };
 
-export function thread(overrides: Partial<PluginSidebarThread> = {}): PluginSidebarThread {
+export const thread = function thread(
+  overrides: Partial<PluginSidebarThread> = {},
+): PluginSidebarThread {
   return {
     activity: { backgroundAgents: 0, backgroundCommands: 0, planMode: 0, workflows: 0 },
     archivedAt: overrides.isArchived ? 200 : null,
@@ -46,9 +48,9 @@ export function thread(overrides: Partial<PluginSidebarThread> = {}): PluginSide
     updatedAt: 200,
     ...overrides,
   };
-}
+};
 
-export function snoozeSnapshot(
+export const snoozeSnapshot = function snoozeSnapshot(
   snoozes: Record<string, number> = {},
   groups?: Record<string, string>,
 ) {
@@ -56,10 +58,10 @@ export function snoozeSnapshot(
     groups: groups ?? Object.fromEntries(Object.keys(snoozes).map((id) => [id, `group:${id}`])),
     snoozes,
   };
-}
+};
 
 export const archivedReady = {
-  fetchNextPage: async () => {},
+  fetchNextPage: () => Promise.resolve(),
   hasNextPage: false,
   isFetchNextPageError: false,
   isFetchingNextPage: false,

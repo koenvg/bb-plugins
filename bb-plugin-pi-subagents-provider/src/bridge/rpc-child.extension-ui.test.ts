@@ -1,9 +1,9 @@
 import { expect, it, vi } from "vitest";
 import { PiRpcChild } from "./rpc-child.js";
 
-function childScript(script: string): { command: string; args: string[] } {
+const childScript = function childScript(script: string): { command: string; args: string[] } {
   return { args: ["-e", script], command: process.execPath };
-}
+};
 
 it("auto-cancels extension ui requests when no handler is installed", async () => {
   vi.stubEnv("BB_PI_BRIDGE_COMMAND", process.execPath);

@@ -14,7 +14,10 @@ export const localOperationCommands = [
   },
 ];
 
-export function localOperationCommand(operations: Operations, argv: string[]) {
+export const localOperationCommand = function localOperationCommand(
+  operations: Operations,
+  argv: string[],
+) {
   const json = argv.includes("--json");
   try {
     const listing = argv[0] === "operations";
@@ -100,4 +103,4 @@ export function localOperationCommand(operations: Operations, argv: string[]) {
       ...(json ? { stdout: JSON.stringify({ error: code }) } : {}),
     };
   }
-}
+};

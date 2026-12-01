@@ -73,7 +73,7 @@ export interface FakePiBridgeHarness {
   teardown: () => Promise<void>;
 }
 
-export async function startFakePiBridge(
+export const startFakePiBridge = async function startFakePiBridge(
   options: StartFakePiBridgeOptions,
 ): Promise<FakePiBridgeHarness> {
   const workspaceDir = mkdtempSync(join(tmpdir(), options.prefix));
@@ -271,4 +271,4 @@ export async function startFakePiBridge(
     }
   }
   return bridge;
-}
+};

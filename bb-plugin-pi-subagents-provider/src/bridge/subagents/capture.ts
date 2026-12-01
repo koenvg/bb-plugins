@@ -42,7 +42,7 @@ const replySchema = z.object({
     .optional(),
   version: z.literal(1),
 });
-export function normalizeCapture(
+export const normalizeCapture = function normalizeCapture(
   raw: unknown,
   target: CaptureTarget,
   requestId: string,
@@ -85,8 +85,8 @@ export function normalizeCapture(
       task: r.truncated?.task ?? false,
     },
   };
-}
-export function createCaptureQueue(options: {
+};
+export const createCaptureQueue = function createCaptureQueue(options: {
   inspect: (target: CaptureTarget, requestId: string) => Promise<unknown>;
   resolveModel?: (target: CaptureTarget, signal: AbortSignal) => Promise<Capture["resolvedModel"]>;
   current?: (target: CaptureTarget) => boolean;
@@ -98,16 +98,20 @@ export function createCaptureQueue(options: {
   const now = options.now ?? Date.now;
   const queue = new Map<string, CaptureTarget>();
   let nextReadAt = 0;
-  function pause(delay: number): Promise<void> {
+  let disposed = false;
+  let inFlight: Promise<void> | undefined;
+  const waiting = new Set<() => void>();
+  const pause = function pause(delay: number): Promise<void> {
     {
       const { promise, resolve, reject } = Promise.withResolvers<void>();
       try {
+        let timer: ReturnType<typeof setTimeout>;
         const finish = () => {
           clearTimeout(timer);
           waiting.delete(finish);
           resolve();
         };
-        const timer = setTimeout(finish, delay);
+        timer = setTimeout(finish, delay);
         timer.unref?.();
         waiting.add(finish);
       } catch (setupError) {
@@ -115,14 +119,11 @@ export function createCaptureQueue(options: {
       }
       return promise;
     }
-  }
-  let disposed = false;
-  let inFlight: Promise<void> | undefined;
-  const waiting = new Set<() => void>();
+  };
   let activeAbort: AbortController | undefined;
   const current = (target: CaptureTarget) => !disposed && options.current?.(target) !== false;
 
-  async function modelWithinBudget(
+  const modelWithinBudget = async function modelWithinBudget(
     target: CaptureTarget,
     controller: AbortController,
     budget: number,
@@ -147,8 +148,8 @@ export function createCaptureQueue(options: {
       clearTimeout(timer);
     }
     return undefined;
-  }
-  function start() {
+  };
+  const start = function start() {
     const work = Promise.withResolvers<void>();
     inFlight = work.promise;
     const advance = async () => {
@@ -239,7 +240,7 @@ export function createCaptureQueue(options: {
       }
     };
     void advance();
-  }
+  };
   return {
     dispose() {
       disposed = true;
@@ -299,4 +300,4 @@ export function createCaptureQueue(options: {
       }
     },
   };
-}
+};

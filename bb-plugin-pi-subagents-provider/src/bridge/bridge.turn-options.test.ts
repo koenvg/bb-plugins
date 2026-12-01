@@ -38,22 +38,24 @@ afterEach(async () => {
   await harness.teardown();
 }, 30_000);
 
-function sessionReplacements(threadId: string): z.infer<typeof sessionReplacedParamsSchema>[] {
+const sessionReplacements = function sessionReplacements(
+  threadId: string,
+): z.infer<typeof sessionReplacedParamsSchema>[] {
   return harness.messages
     .filter((message) => message.method === "session/replaced")
     .map((message) => sessionReplacedParamsSchema.parse(message.params))
     .filter((params) => params.threadId === threadId);
-}
+};
 
-function contextWindowSizes(threadId: string): number[] {
+const contextWindowSizes = function contextWindowSizes(threadId: string): number[] {
   return harness
     .deltasOf(threadId)
     .filter((delta) => delta.kind === "contextWindow")
     .map((delta) => delta.size)
     .filter((size): size is number => typeof size === "number");
-}
+};
 
-function providerThreadIdFor(threadId: string): string {
+const providerThreadIdFor = function providerThreadIdFor(threadId: string): string {
   const identity = [...harness.messages]
     .reverse()
     .find(
@@ -68,9 +70,9 @@ function providerThreadIdFor(threadId: string): string {
     throw new TypeError("missing provider thread identity");
   }
   return providerThreadId;
-}
+};
 
-function turnStart(
+const turnStart = function turnStart(
   id: number,
   threadId: string,
   text: string,
@@ -83,7 +85,7 @@ function turnStart(
     providerThreadId: providerThreadIdFor(threadId),
     threadId,
   });
-}
+};
 
 it(
   "rebuilds the session with environment from a later turn",

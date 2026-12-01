@@ -21,7 +21,7 @@ export interface HostCall {
   input: unknown;
 }
 
-export function linkedPr(
+export const linkedPr = function linkedPr(
   number: number,
   state: AvailablePullRequest["pullRequest"]["state"] = "open",
 ): AvailablePullRequest {
@@ -53,17 +53,17 @@ export function linkedPr(
       url: `https://github.com/collibra/frontend/pull/${number}`,
     },
   };
-}
+};
 
-export function ok(data: unknown) {
+export const ok = function ok(data: unknown) {
   return { data, ok: true as const };
-}
+};
 
-export function failed(failure: GhFailure) {
+export const failed = function failed(failure: GhFailure) {
   return { failure, ok: false as const };
-}
+};
 
-export function prHeadResponse({
+export const prHeadResponse = function prHeadResponse({
   oid = "def456",
   state = "OPEN",
   viewerDidAuthor = false,
@@ -74,9 +74,9 @@ export function prHeadResponse({
       repository: { pullRequest: { ...pullRequest, headRefOid: oid, state, viewerDidAuthor } },
     },
   };
-}
+};
 
-export async function setup(options: {
+export const setup = async function setup(options: {
   threads: ThreadOptions[];
   pullRequests?: Record<string, PullRequestResult>;
   host?: (call: HostCall) => unknown;
@@ -169,4 +169,4 @@ export async function setup(options: {
   });
   await plugin(bb);
   return Object.assign(harness, { kv: bb.storage.kv });
-}
+};

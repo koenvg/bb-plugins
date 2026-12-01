@@ -1,11 +1,11 @@
-export function oneLine(value: unknown): string {
+export const oneLine = function oneLine(value: unknown): string {
   return String(value ?? "")
     .replace(/[\r\n\t]+/gu, " ")
     .replace(/\s+/gu, " ")
     .trim();
-}
+};
 
-export function table(
+export const table = function table(
   headers: readonly string[],
   rows: readonly (readonly unknown[])[],
   emptyMessage: string,
@@ -25,14 +25,14 @@ export function table(
       .join("  ")
       .trimEnd();
   return [render([...headers]), ...normalized.map(render)].join("\n");
-}
+};
 
-export function detail(fields: readonly (readonly [string, unknown])[]): string {
+export const detail = function detail(fields: readonly (readonly [string, unknown])[]): string {
   const width = Math.max(...fields.map(([label]) => label.length));
   return fields.map(([label, value]) => `${label.padEnd(width)}  ${oneLine(value)}`).join("\n");
-}
+};
 
-export function bytes(value: number): string {
+export const bytes = function bytes(value: number): string {
   if (value < 1_024) {
     return `${value} B`;
   }
@@ -40,4 +40,4 @@ export function bytes(value: number): string {
     return `${(value / 1_024).toFixed(1)} KB`;
   }
   return `${(value / (1_024 * 1_024)).toFixed(1)} MB`;
-}
+};

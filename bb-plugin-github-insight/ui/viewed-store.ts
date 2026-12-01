@@ -25,7 +25,10 @@ const EMPTY_ENTRY: ViewedEntry = {
   seen: null,
 };
 
-export function effectiveMarks(entry: ViewedEntry, base: ViewedMarks): ViewedMarks {
+export const effectiveMarks = function effectiveMarks(
+  entry: ViewedEntry,
+  base: ViewedMarks,
+): ViewedMarks {
   if (entry.overrides.size === 0) {
     return base;
   }
@@ -38,25 +41,28 @@ export function effectiveMarks(entry: ViewedEntry, base: ViewedMarks): ViewedMar
     }
   }
   return marks;
-}
+};
 
-async function saveError(save: Save): Promise<string | null> {
+const saveError = async function saveError(save: Save): Promise<string | null> {
   const result = await save().catch((error: unknown) => ({
     kind: "error" as const,
     message: messageOf(error),
   }));
   return result.kind === "error" ? `Could not save viewed state: ${result.message}` : null;
-}
+};
 
-function without<V>(map: ReadonlyMap<string, V>, paths: readonly string[]): Map<string, V> {
+const without = function without<V>(
+  map: ReadonlyMap<string, V>,
+  paths: readonly string[],
+): Map<string, V> {
   const next = new Map(map);
   for (const path of paths) {
     next.delete(path);
   }
   return next;
-}
+};
 
-function afterLoad(
+const afterLoad = function afterLoad(
   overrides: ReadonlyMap<string, Override>,
   marks: ViewedMarks,
 ): Map<string, Override> {
@@ -69,11 +75,15 @@ function afterLoad(
     }
   }
   return next;
-}
+};
 
 type Settle = (override: Override) => Override | undefined;
 
-function settleChain(override: Override, write: number, settle: Settle): Override | undefined {
+const settleChain = function settleChain(
+  override: Override,
+  write: number,
+  settle: Settle,
+): Override | undefined {
   if (override.write === write) {
     return settle(override);
   }
@@ -81,25 +91,31 @@ function settleChain(override: Override, write: number, settle: Settle): Overrid
     return override;
   }
   return { ...override, previous: settleChain(override.previous, write, settle) };
-}
+};
 
-export function createViewedStore() {
+const saved = (override: Override): Override => ({
+  ...override,
+  previous: undefined,
+  state: "saved",
+});
+
+export const createViewedStore = function createViewedStore() {
   const entries = new Map<string, ViewedEntry>();
   const listeners = new Set<() => void>();
   let writes = 0;
 
-  function get(threadId: string): ViewedEntry {
+  const get = function get(threadId: string): ViewedEntry {
     return entries.get(threadId) ?? EMPTY_ENTRY;
-  }
+  };
 
-  function update(threadId: string, change: (entry: ViewedEntry) => ViewedEntry) {
+  const update = function update(threadId: string, change: (entry: ViewedEntry) => ViewedEntry) {
     entries.set(threadId, change(get(threadId)));
     for (const listener of listeners) {
       listener();
     }
-  }
+  };
 
-  function startWrite(threadId: string, changes: Record<string, string | null>) {
+  const startWrite = function startWrite(threadId: string, changes: Record<string, string | null>) {
     writes += 1;
     const write = writes;
     const paths = Object.keys(changes);
@@ -116,9 +132,14 @@ export function createViewedStore() {
       return { ...entry, collapsed: without(entry.collapsed, paths), overrides };
     });
     return write;
-  }
+  };
 
-  function settleWrite(threadId: string, write: number, settle: Settle, error: string | null) {
+  const settleWrite = function settleWrite(
+    threadId: string,
+    write: number,
+    settle: Settle,
+    error: string | null,
+  ) {
     update(threadId, (entry) => {
       const overrides = new Map(entry.overrides);
       for (const [path, override] of entry.overrides) {
@@ -131,14 +152,7 @@ export function createViewedStore() {
       }
       return { ...entry, error: error ?? entry.error, overrides };
     });
-  }
-
-  const saved = (override: Override): Override => ({
-    ...override,
-    previous: undefined,
-    state: "saved",
-  });
-
+  };
   return {
     get,
     loaded(threadId: string, marks: ViewedMarks) {
@@ -172,6 +186,6 @@ export function createViewedStore() {
       return () => listeners.delete(listener);
     },
   };
-}
+};
 
 export const viewedFiles = createViewedStore();

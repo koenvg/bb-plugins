@@ -12,7 +12,7 @@ const text = (value: unknown, max: number) =>
   typeof value === "string" ? value.slice(0, max) : undefined;
 const count = (value: unknown) =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
-function executionState(
+const executionState = function executionState(
   row: Record<string, unknown>,
   progress: Record<string, unknown>,
   final: boolean,
@@ -39,7 +39,7 @@ function executionState(
     return "unknown";
   }
   return progress.status === "pending" ? "queued" : "running";
-}
+};
 const identity = z.object({
   mode: z.string(),
   results: z
@@ -49,7 +49,7 @@ const identity = z.object({
     .max(64),
   runId: z.string().regex(/^[A-Za-z0-9_.:/-]{1,160}$/),
 });
-export function foregroundRows(
+export const foregroundRows = function foregroundRows(
   owner: ViewOwner,
   details: unknown,
   final: boolean,
@@ -180,4 +180,4 @@ export function foregroundRows(
       state,
     };
   });
-}
+};

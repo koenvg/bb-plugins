@@ -15,13 +15,13 @@ interface PiBridgeChannelHandlers {
   onError: (error: Error) => void;
 }
 
-function listenAddress(): { address: string; directory: string | null } {
+const listenAddress = function listenAddress(): { address: string; directory: string | null } {
   if (process.platform === "win32") {
     return { address: `\\\\.\\pipe\\bb-pi-${randomUUID()}`, directory: null };
   }
   const directory = mkdtempSync(path.join(os.tmpdir(), "bb-pi-"));
   return { address: path.join(directory, "channel.sock"), directory };
-}
+};
 
 export class PiBridgeChannel {
   readonly env: Record<string, string>;

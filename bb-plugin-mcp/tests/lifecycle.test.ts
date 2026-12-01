@@ -9,12 +9,12 @@ let host: ReturnType<typeof createFakePluginHost>;
 afterEach(async () => {
   await host?.harness.lifecycle.dispose();
 });
-async function status() {
+const status = async function status() {
   const result = await host.harness.behavior.runCli(["status", "--json"]);
   expect(result.exitCode).toBe(0);
   return JSON.parse(result.stdout ?? "{}");
-}
-async function stored() {
+};
+const stored = async function stored() {
   return {
     controlEnabled: false,
     issuer: "https://login.example.net/realm",
@@ -23,8 +23,8 @@ async function stored() {
     publicOrigin: "https://unrelated.example.net",
     remoteEnabled: true,
   };
-}
-async function start() {
+};
+const start = async function start() {
   host.harness.behavior.runService("listener");
   await expect
     .poll(async () => {
@@ -32,14 +32,14 @@ async function start() {
       return result2.listener;
     })
     .toBe("listening");
-}
-function metadata(port: number, origin = "unrelated.example.net") {
+};
+const metadata = function metadata(port: number, origin = "unrelated.example.net") {
   return Promise.try(() => {
     return loopbackFetch(`http://127.0.0.1:${port}/.well-known/oauth-protected-resource/mcp`, {
       headers: { host: origin },
     });
   });
-}
+};
 
 describe("BB settings and listener lifecycle", () => {
   it("starts disabled and reports prerequisites without claiming reachability", async () => {

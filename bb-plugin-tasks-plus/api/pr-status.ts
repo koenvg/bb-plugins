@@ -20,7 +20,7 @@ const pullRequestResultSchema = z.discriminatedUnion("outcome", [
 
 export type PullRequestResult = z.infer<typeof pullRequestResultSchema>;
 
-export async function lookupPullRequest(
+export const lookupPullRequest = async function lookupPullRequest(
   plugins: Pick<BbPluginApi["sdk"]["plugins"], "callRpc">,
   environmentId: string,
 ): Promise<PullRequestResult> {
@@ -36,4 +36,4 @@ export async function lookupPullRequest(
       outcome: "unavailable",
     }
   );
-}
+};

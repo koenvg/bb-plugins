@@ -27,7 +27,7 @@ interface PiRpcModel {
   thinkingLevelMap?: Record<string, string | null | undefined>;
 }
 
-export function getSupportedThinkingLevels(
+export const getSupportedThinkingLevels = function getSupportedThinkingLevels(
   model: Pick<PiRpcModel, "reasoning" | "thinkingLevelMap">,
 ): string[] {
   if (!model.reasoning) {
@@ -43,9 +43,9 @@ export function getSupportedThinkingLevels(
     }
     return true;
   });
-}
+};
 
-function toCatalogModel(model: PiRpcModel): PiCatalogModel | undefined {
+const toCatalogModel = function toCatalogModel(model: PiRpcModel): PiCatalogModel | undefined {
   if (
     typeof model.id !== "string" ||
     model.id.length === 0 ||
@@ -64,7 +64,7 @@ function toCatalogModel(model: PiRpcModel): PiCatalogModel | undefined {
     reasoning: model.reasoning === true,
     supportedThinkingLevels: getSupportedThinkingLevels(model),
   };
-}
+};
 
 export interface PiCatalog {
   listModels: () => Promise<{
@@ -78,7 +78,7 @@ export interface PiCatalog {
 
 const catalogsByCwd = new Map<string, Promise<PiCatalog>>();
 
-async function spawnCatalog(
+const spawnCatalog = async function spawnCatalog(
   cwd: string,
   extensionPath: string,
   touch: () => void,
@@ -105,8 +105,9 @@ async function spawnCatalog(
         scopedModelIds,
       };
     };
+    let child: PiRpcChild;
     const channel = new PiSessionChannel((message) => child.sendChannel(message));
-    const child = new PiRpcChild({
+    child = new PiRpcChild({
       args: ["--mode", "rpc", "--no-session", "--extension", extensionPath],
       cwd,
       env: buildPiChildEnv({}),
@@ -127,7 +128,7 @@ async function spawnCatalog(
           settleModelScopeRequest = undefined;
         }
       },
-      onEvent: () => {},
+      onEvent: () => undefined,
       onExit: () => channel.dispose(new Error("Pi catalog child exited")),
       recordThreadId: null,
     });
@@ -287,15 +288,15 @@ async function spawnCatalog(
     probe,
     rawModels: fetchRaw,
   };
-}
+};
 
-function catalogIdleMs(): number {
+const catalogIdleMs = function catalogIdleMs(): number {
   const configured = Number(process.env.BB_PI_CATALOG_IDLE_MS);
   return Number.isFinite(configured) && configured > 0 ? configured : 5 * 60_000;
-}
+};
 const catalogIdleTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-function touchCatalog(key: string): void {
+const touchCatalog = function touchCatalog(key: string): void {
   const existing = catalogIdleTimers.get(key);
   if (existing) {
     clearTimeout(existing);
@@ -308,13 +309,16 @@ function touchCatalog(key: string): void {
   }, catalogIdleMs());
   timer.unref?.();
   catalogIdleTimers.set(key, timer);
-}
+};
 
-export function peekPiCatalog(cwd: string): Promise<PiCatalog> | null {
+export const peekPiCatalog = function peekPiCatalog(cwd: string): Promise<PiCatalog> | null {
   return catalogsByCwd.get(resolve(cwd)) ?? null;
-}
+};
 
-export function getPiCatalog(cwd: string, extensionPath: string): Promise<PiCatalog> {
+export const getPiCatalog = function getPiCatalog(
+  cwd: string,
+  extensionPath: string,
+): Promise<PiCatalog> {
   const key = resolve(cwd);
   const existing = catalogsByCwd.get(key);
   if (existing) {
@@ -330,9 +334,9 @@ export function getPiCatalog(cwd: string, extensionPath: string): Promise<PiCata
   })();
   catalogsByCwd.set(key, created);
   return created;
-}
+};
 
-export async function closeAllPiCatalogs(): Promise<void> {
+export const closeAllPiCatalogs = async function closeAllPiCatalogs(): Promise<void> {
   for (const [, timer] of catalogIdleTimers) {
     clearTimeout(timer);
   }
@@ -342,9 +346,9 @@ export async function closeAllPiCatalogs(): Promise<void> {
   await Promise.all(
     catalogs.map((catalog) => catalog.then((entry) => entry.close()).catch(() => undefined)),
   );
-}
+};
 
-export function createLiveContextWindowResolver(): {
+export const createLiveContextWindowResolver = function createLiveContextWindowResolver(): {
   resolve: PiModelContextWindowResolver;
   learn: (models: readonly PiRpcModel[]) => void;
 } {
@@ -375,4 +379,4 @@ export function createLiveContextWindowResolver(): {
     },
     resolve: (lastAssistant) => resolver(lastAssistant),
   };
-}
+};

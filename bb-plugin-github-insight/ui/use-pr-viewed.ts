@@ -19,7 +19,7 @@ export interface PrViewed {
   of: (file: ReviewFile) => FileViewedState | undefined;
 }
 
-export function usePrViewed(
+export const usePrViewed = function usePrViewed(
   threadId: string,
   files: readonly ReviewFile[],
   storedMarks: ViewedMarks,
@@ -47,7 +47,7 @@ export function usePrViewed(
     );
   }, [rpc, threadId, summary]);
 
-  function setViewed(path: string, identity: string | null) {
+  const setViewed = function setViewed(path: string, identity: string | null) {
     void viewedFiles.setViewed(threadId, path, identity, () =>
       rpc.call("updateViewed", {
         remove: identity === null ? [path] : [],
@@ -55,7 +55,7 @@ export function usePrViewed(
         threadId,
       }),
     );
-  }
+  };
 
   return {
     counts: { markable: summary.markable, viewed: summary.viewed.size },
@@ -76,4 +76,4 @@ export function usePrViewed(
       };
     },
   };
-}
+};

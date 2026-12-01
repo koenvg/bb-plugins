@@ -10,6 +10,9 @@ import {
   hasBinaryTextControls,
 } from "../shared/attachments";
 import { errorMessage } from "../shared/errors";
+import { AttachmentCleanupError } from "./cleanup-error";
+import { PreviewReadError } from "./preview-read-error";
+import { AttachmentRequestError } from "./request-error";
 
 const INLINE_RASTER_MIMES = new Set([
   "image/png",
@@ -51,15 +54,6 @@ interface DatabaseListRow {
 
 type PluginHttpContext = Parameters<Parameters<BbPluginApi["http"]["route"]>[2]>[0];
 
-class AttachmentRequestError extends Error {
-  override name = "AttachmentRequestError";
-  readonly status: 400 | 413;
-  constructor(status: 400 | 413, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
-
 export class AttachmentReferencedError extends Error {
   readonly attachment: Attachment;
   constructor(attachment: Attachment) {
@@ -71,27 +65,19 @@ export class AttachmentReferencedError extends Error {
   }
 }
 
-class AttachmentCleanupError extends Error {
-  readonly attachment: Attachment;
-  readonly cleanupCause: unknown;
-  constructor(attachment: Attachment, cleanupCause: unknown) {
-    super(`Failed to remove attachment blob: ${attachment.fileName}`);
-    this.attachment = attachment;
-    this.cleanupCause = cleanupCause;
-    this.name = "AttachmentCleanupError";
-  }
-}
-
-function escapeRegExp(value: string): string {
+const escapeRegExp = function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
+};
 
-function removeAttachmentDescriptionReferences(markdown: string, attachmentId: string): string {
+const removeAttachmentDescriptionReferences = function removeAttachmentDescriptionReferences(
+  markdown: string,
+  attachmentId: string,
+): string {
   const url = escapeRegExp(attachmentDownloadUrl(attachmentId));
   return markdown.replace(new RegExp(`!\\[[^\\]]*\\]\\(${url}\\)`, "g"), "");
-}
+};
 
-function pluginDataDirectory(bb: BbPluginApi): string {
+const pluginDataDirectory = function pluginDataDirectory(bb: BbPluginApi): string {
   const main = bb.storage
     .database()
     .prepare<[], DatabaseListRow>("PRAGMA database_list")
@@ -101,26 +87,26 @@ function pluginDataDirectory(bb: BbPluginApi): string {
     throw new Error("Tasks attachment storage requires a file-backed database");
   }
   return dirname(main.file);
-}
+};
 
-function requireStoreRoot(store: TasksStore): string {
+const requireStoreRoot = function requireStoreRoot(store: TasksStore): string {
   const root = storeRoots.get(store);
   if (!root) {
     throw new Error("Tasks attachment helpers require registerAttachments(bb, store) first");
   }
   return root;
-}
+};
 
-function pathInside(root: string, blobPath: string): string {
+const pathInside = function pathInside(root: string, blobPath: string): string {
   const absoluteRoot = resolve(root);
   const absolutePath = resolve(absoluteRoot, blobPath);
   if (absolutePath !== absoluteRoot && !absolutePath.startsWith(`${absoluteRoot}${sep}`)) {
     throw new Error("Attachment blob path escapes the plugin data directory");
   }
   return absolutePath;
-}
+};
 
-export async function removeAttachmentBlobs(
+export const removeAttachmentBlobs = async function removeAttachmentBlobs(
   bb: BbPluginApi,
   store: TasksStore,
   attachments: readonly Pick<Attachment, "id" | "blobPath">[],
@@ -147,15 +133,11 @@ export async function removeAttachmentBlobs(
   if (failures.length > 0) {
     throw new AggregateError(failures, "Failed to remove attachment blobs");
   }
-}
+};
 
-function buildContentDisposition(disposition: "inline" | "attachment", fileName: string): string {
-  const visibleName = fileName.replace(BIDI_CONTROL_PATTERN, "_");
-  const asciiFallback = visibleName.replace(/[^\x20-\x7e]/g, "-").replace(/["\\]/g, "_");
-  return `${disposition}; filename="${asciiFallback}"; filename*=UTF-8''${encodeExtValue(visibleName)}`;
-}
+const BIDI_CONTROL_PATTERN = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
-function encodeExtValue(value: string): string {
+const encodeExtValue = function encodeExtValue(value: string): string {
   let encoded = "";
   for (const byte of Buffer.from(value, "utf8")) {
     const char = String.fromCharCode(byte);
@@ -164,11 +146,18 @@ function encodeExtValue(value: string): string {
       : `%${byte.toString(16).toUpperCase().padStart(2, "0")}`;
   }
   return encoded;
-}
+};
 
-const BIDI_CONTROL_PATTERN = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+const buildContentDisposition = function buildContentDisposition(
+  disposition: "inline" | "attachment",
+  fileName: string,
+): string {
+  const visibleName = fileName.replace(BIDI_CONTROL_PATTERN, "_");
+  const asciiFallback = visibleName.replace(/[^\x20-\x7e]/g, "-").replace(/["\\]/g, "_");
+  return `${disposition}; filename="${asciiFallback}"; filename*=UTF-8''${encodeExtValue(visibleName)}`;
+};
 
-function sanitizeFileName(fileName: string): string {
+const sanitizeFileName = function sanitizeFileName(fileName: string): string {
   const baseName = fileName.normalize("NFC").replaceAll("\\", "/").split("/").at(-1)?.trim();
   let sanitized = (baseName ?? "")
     .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, "_")
@@ -182,25 +171,29 @@ function sanitizeFileName(fileName: string): string {
     return "attachment";
   }
   return sanitized;
-}
+};
 
-function normalizeMime(mime: string): string {
+const normalizeMime = function normalizeMime(mime: string): string {
   const normalized = mime.split(";", 1)[0]?.trim().toLowerCase() ?? "";
   if (!MIME_PATTERN.test(normalized)) {
     throw new AttachmentRequestError(400, "mime must be a valid MIME type");
   }
   return normalized;
-}
+};
 
-function isInlineRasterMime(mime: string): boolean {
+const isInlineRasterMime = function isInlineRasterMime(mime: string): boolean {
   return INLINE_RASTER_MIMES.has(mime.split(";", 1)[0]?.trim().toLowerCase() ?? "");
-}
+};
 
-function bytesMatch(bytes: Uint8Array, offset: number, expected: readonly number[]): boolean {
+const bytesMatch = function bytesMatch(
+  bytes: Uint8Array,
+  offset: number,
+  expected: readonly number[],
+): boolean {
   return expected.every((value, index) => bytes[offset + index] === value);
-}
+};
 
-function sniffRasterMime(bytes: Uint8Array): string | undefined {
+const sniffRasterMime = function sniffRasterMime(bytes: Uint8Array): string | undefined {
   if (bytesMatch(bytes, 0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) {
     return "image/png";
   }
@@ -227,32 +220,35 @@ function sniffRasterMime(bytes: Uint8Array): string | undefined {
     return "image/avif";
   }
   return undefined;
-}
+};
 
-function inferMimeFromBytes(bytes: Uint8Array, fileName: string): string {
+const inferMimeFromBytes = function inferMimeFromBytes(
+  bytes: Uint8Array,
+  fileName: string,
+): string {
   const sniffed = sniffRasterMime(bytes.subarray(0, 12));
   if (sniffed) {
     return sniffed;
   }
   const extension = fileName.toLowerCase().match(/\.[^.]+$/u)?.[0];
   return (extension && RASTER_MIME_BY_EXTENSION[extension]) ?? "application/octet-stream";
-}
+};
 
-function normalizeOwner(taskId: string | null | undefined): AttachmentOwner {
+const normalizeOwner = function normalizeOwner(taskId: string | null | undefined): AttachmentOwner {
   const normalizedTaskId = taskId?.trim();
   if (!normalizedTaskId) {
     throw new AttachmentRequestError(400, "taskId is required");
   }
   return { taskId: normalizedTaskId };
-}
+};
 
-function rejectLegacyOwner(context: PluginHttpContext): void {
+const rejectLegacyOwner = function rejectLegacyOwner(context: PluginHttpContext): void {
   if ("commentId" in context.req.query() || context.req.header("x-comment-id") !== undefined) {
     throw new AttachmentRequestError(400, "comment ownership is unavailable");
   }
-}
+};
 
-function attachmentParameters(context: PluginHttpContext): {
+const attachmentParameters = function attachmentParameters(context: PluginHttpContext): {
   owner: AttachmentOwner;
   fileName: string;
   mime: string;
@@ -271,9 +267,9 @@ function attachmentParameters(context: PluginHttpContext): {
     mime: normalizeMime(requestedMime),
     owner,
   };
-}
+};
 
-async function readRequestBody(request: Request): Promise<Uint8Array> {
+const readRequestBody = async function readRequestBody(request: Request): Promise<Uint8Array> {
   const declaredLength = Number(request.headers.get("content-length"));
   if (Number.isFinite(declaredLength) && declaredLength > MAX_ATTACHMENT_SIZE_BYTES) {
     throw new AttachmentRequestError(413, "attachment exceeds the 25 MB limit");
@@ -318,9 +314,9 @@ async function readRequestBody(request: Request): Promise<Uint8Array> {
     offset += chunk.byteLength;
   }
   return body;
-}
+};
 
-async function persistAttachment(
+const persistAttachment = async function persistAttachment(
   store: TasksStore,
   owner: AttachmentOwner,
   fileName: string,
@@ -355,9 +351,9 @@ async function persistAttachment(
     await rm(dirname(absolutePath), { force: true, recursive: true });
     throw error;
   }
-}
+};
 
-export function saveAttachmentFromBytes(
+export const saveAttachmentFromBytes = function saveAttachmentFromBytes(
   store: TasksStore,
   bytes: Uint8Array,
   options: SaveAttachmentFromBytesOptions,
@@ -372,9 +368,9 @@ export function saveAttachmentFromBytes(
       (destinationPath) => writeFile(destinationPath, bytes),
     );
   });
-}
+};
 
-export async function readAttachmentContent(
+export const readAttachmentContent = async function readAttachmentContent(
   store: TasksStore,
   attachmentId: string,
 ): Promise<{ attachment: Attachment; content: Buffer }> {
@@ -384,9 +380,9 @@ export async function readAttachmentContent(
   }
   const sourcePath = pathInside(requireStoreRoot(store), attachment.blobPath);
   return { attachment, content: await readFile(sourcePath) };
-}
+};
 
-function errorResponse(context: PluginHttpContext, error: unknown): Response {
+const errorResponse = function errorResponse(context: PluginHttpContext, error: unknown): Response {
   if (error instanceof AttachmentRequestError) {
     return context.json({ error: error.message }, error.status);
   }
@@ -397,9 +393,27 @@ function errorResponse(context: PluginHttpContext, error: unknown): Response {
     return context.json({ error: error.message }, 500);
   }
   throw error;
-}
+};
 
-export async function deleteAttachmentById(
+export const publishAttachmentChanged = function publishAttachmentChanged(
+  bb: BbPluginApi,
+  store: TasksStore,
+  attachment: Attachment,
+): void {
+  const taskId = attachment.taskId;
+  const task = taskId ? store.getTask(taskId) : undefined;
+  if (!task) {
+    bb.log.warn(`failed to publish attachment change ${attachment.id}`);
+    return;
+  }
+  bb.realtime.publish("tasks:changed", {
+    projectId: task.projectId,
+    resource: "attachments",
+    taskId: task.id,
+  });
+};
+
+export const deleteAttachmentById = async function deleteAttachmentById(
   bb: BbPluginApi,
   store: TasksStore,
   attachmentId: string,
@@ -439,38 +453,9 @@ export async function deleteAttachmentById(
   }
   publishAttachmentChanged(bb, store, attachment);
   return attachment;
-}
+};
 
-export function publishAttachmentChanged(
-  bb: BbPluginApi,
-  store: TasksStore,
-  attachment: Attachment,
-): void {
-  const taskId = attachment.taskId;
-  const task = taskId ? store.getTask(taskId) : undefined;
-  if (!task) {
-    bb.log.warn(`failed to publish attachment change ${attachment.id}`);
-    return;
-  }
-  bb.realtime.publish("tasks:changed", {
-    projectId: task.projectId,
-    resource: "attachments",
-    taskId: task.id,
-  });
-}
-
-type PreviewErrorCode = "invalid-request" | "missing" | "unsupported" | "too-large" | "failed";
-
-class PreviewReadError extends Error {
-  override name = "PreviewReadError";
-  readonly code: PreviewErrorCode;
-  constructor(code: PreviewErrorCode) {
-    super(code);
-    this.code = code;
-  }
-}
-
-async function readPreview(root: string, attachment: Attachment) {
+const readPreview = async function readPreview(root: string, attachment: Attachment) {
   const handle = await open(pathInside(root, attachment.blobPath), "r");
   try {
     const before = await handle.stat();
@@ -527,9 +512,9 @@ async function readPreview(root: string, attachment: Attachment) {
   } finally {
     await handle.close();
   }
-}
+};
 
-export function registerAttachments(
+export const registerAttachments = function registerAttachments(
   bb: BbPluginApi,
   store: TasksStore,
   options: {
@@ -664,4 +649,4 @@ export function registerAttachments(
       return errorResponse(context, error);
     }
   });
-}
+};

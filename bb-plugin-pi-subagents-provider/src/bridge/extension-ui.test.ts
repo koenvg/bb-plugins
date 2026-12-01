@@ -20,16 +20,20 @@ afterEach(async () => {
   await harness.teardown();
 });
 
-async function startThread(threadId: string): Promise<string> {
+const startThread = async function startThread(threadId: string): Promise<string> {
   const started = await harness.startThread(threadId);
   const providerThreadId = String(
     (started.result as { providerThreadId?: unknown }).providerThreadId,
   );
   expect(providerThreadId).toMatch(/^pi_[0-9a-f-]{36}$/u);
   return providerThreadId;
-}
+};
 
-function turnStart(threadId: string, providerThreadId: string, text: string): void {
+const turnStart = function turnStart(
+  threadId: string,
+  providerThreadId: string,
+  text: string,
+): void {
   handleLine(
     JSON.stringify({
       id: (nextId += 1),
@@ -44,7 +48,7 @@ function turnStart(threadId: string, providerThreadId: string, text: string): vo
       },
     }),
   );
-}
+};
 
 interface InteractionRequest {
   id: string | number;
@@ -66,20 +70,25 @@ interface InteractionRequest {
   };
 }
 
-async function waitForInteractionRequest(threadId: string): Promise<InteractionRequest> {
+const waitForInteractionRequest = async function waitForInteractionRequest(
+  threadId: string,
+): Promise<InteractionRequest> {
   return (await harness.waitForMessage(
     (message) =>
       message.method === "interaction/request" &&
       JSON.stringify(message.params ?? {}).includes(threadId),
     `the interaction/request for ${threadId}`,
   )) as unknown as InteractionRequest;
-}
+};
 
-function resolveInteraction(interactionId: string | number, result: unknown): void {
+const resolveInteraction = function resolveInteraction(
+  interactionId: string | number,
+  result: unknown,
+): void {
   handleLine(JSON.stringify({ id: interactionId, jsonrpc: "2.0", result }));
-}
+};
 
-async function extensionUiReplyOf(threadId: string): Promise<string> {
+const extensionUiReplyOf = async function extensionUiReplyOf(threadId: string): Promise<string> {
   await harness.waitForTurnBoundary(threadId);
   const textDeltas = harness
     .deltasOf(threadId)
@@ -87,7 +96,7 @@ async function extensionUiReplyOf(threadId: string): Promise<string> {
     .map((delta) => String(delta.text))
     .join("");
   return textDeltas;
-}
+};
 
 it("forwards a select dialog to the runtime and returns the chosen option to pi", async () => {
   const threadId = "thr_ui_select";

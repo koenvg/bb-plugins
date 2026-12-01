@@ -21,16 +21,16 @@ const chart = (page: Page) => page.getByRole("img", { name: /^Observed output/ }
 const native = (page: Page) => page.locator(".live-output-rate-tooltip:not([hidden])");
 const time = (page: Page) => native(page).locator("time");
 const stamp = (second: number) => new Date(second * 1000).toISOString();
-async function start(page: Page, query = "") {
+const start = async function start(page: Page, query = "") {
   await page.goto(`/fixture.html${query}`);
   await expect(chart(page)).toBeVisible();
   await page.waitForFunction(() => Boolean(window.outputFixture));
-}
-async function pointer(page: Page, second: number, last = 599) {
+};
+const pointer = async function pointer(page: Page, second: number, last = 599) {
   const box = requireFixtureValue(await chart(page).boundingBox());
   await page.mouse.move(box.x + (box.width * second) / last, box.y + 110);
-}
-function lineFacts(surface: Locator) {
+};
+const lineFacts = function lineFacts(surface: Locator) {
   return Promise.try(() => {
     return surface.evaluate((svg) => {
       const path = svg.querySelector('path[stroke-width="2"]');
@@ -50,27 +50,27 @@ function lineFacts(surface: Locator) {
       return { d, points, viewBox: svg.getAttribute("viewBox") };
     });
   });
-}
-async function withinViewport(page: Page) {
+};
+const withinViewport = async function withinViewport(page: Page) {
   const bounds = requireFixtureValue(await native(page).boundingBox());
   const viewport = requireFixtureValue(page.viewportSize());
   expect(bounds.x).toBeGreaterThanOrEqual(8);
   expect(bounds.y).toBeGreaterThanOrEqual(8);
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width - 8);
   expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height - 8);
-}
-function contrast(foreground: string, background: string) {
-  const luminance = (color: string) => {
-    const channels = requireFixtureValue(color.match(/[\d.]+/g))
-      .slice(0, 3)
-      .map((value) => Number(value) / 255)
-      .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
-    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
-  };
+};
+const luminance = (color: string) => {
+  const channels = requireFixtureValue(color.match(/[\d.]+/g))
+    .slice(0, 3)
+    .map((value) => Number(value) / 255)
+    .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
+  return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+};
+const contrast = function contrast(foreground: string, background: string) {
   const a = luminance(foreground);
   const b = luminance(background);
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-}
+};
 
 test("native 600-sample series, literal rates/domains, shared footer and contributor navigation", async ({
   page,
@@ -597,7 +597,7 @@ for (const mode of ["popover", "fallback"]) {
     }
     await page.addInitScript(() => {
       const format = Date.prototype.toLocaleString;
-      Date.prototype.toLocaleString = function (
+      Date.prototype.toLocaleString = function formatLongDate(
         locales?: Intl.LocalesArgument,
         options?: Intl.DateTimeFormatOptions,
       ) {

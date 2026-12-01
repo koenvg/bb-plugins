@@ -228,21 +228,22 @@ it("preserves mixed block order and captures only the child's latest assistant m
     { kind: "text", text: "ignored model" },
   ]);
 });
+const capture = (messages: unknown[]) =>
+  (
+    foregroundRows(
+      owner,
+      {
+        mode: "single",
+        model: "parent-model",
+        results: [{ agent: "a", index: 0, messages, model: "requested-model" }],
+        runId: "r",
+      },
+      true,
+      42,
+    )[0] ?? missingValue("Expected a non-null value")
+  ).capture ?? missingValue("Expected a non-null value");
+
 it("bounds entries after expansion, retains clipping, and never infers missing model data", () => {
-  const capture = (messages: unknown[]) =>
-    (
-      foregroundRows(
-        owner,
-        {
-          mode: "single",
-          model: "parent-model",
-          results: [{ agent: "a", index: 0, messages, model: "requested-model" }],
-          runId: "r",
-        },
-        true,
-        42,
-      )[0] ?? missingValue("Expected a non-null value")
-    ).capture ?? missingValue("Expected a non-null value");
   const expanded = capture([
     {
       content: Array.from({ length: 25 }, (_, i) => ({

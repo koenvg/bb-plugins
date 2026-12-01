@@ -20,35 +20,73 @@ import { OVERVIEW_WIDTH, useOverviewLayout } from "./use-overview-layout";
 
 type OverviewLayoutControls = ReturnType<typeof useOverviewLayout>;
 
-export const PullRequestsPanel = ({ subPath }: PluginNavPanelProps) => {
-  const queue = useReviewQueue();
-  const overview = useOverviewLayout();
-  const route = parsePullRequestsRoute(subPath);
-  if (route.kind === "review") {
-    return (
-      <div className="flex h-full min-h-0 flex-col overflow-y-auto p-4">
-        <ReviewComposerPage key={pullRequestsRouteToSubPath(route)} route={route} queue={queue} />
-      </div>
-    );
+const renderedWidth = function renderedWidth(handle: HTMLElement): number {
+  const parent = handle.parentElement;
+  if (!parent) {
+    throw new Error("Pull requests resize handle has no parent.");
   }
-  const { selected } = route;
-  const overviewFillsPanel = selected !== null && overview.layout.maximized;
+  return parent.getBoundingClientRect().width;
+};
+
+const ResizeHandle = ({ overview }: { overview: OverviewLayoutControls }) => {
+  const drag = useRef<{ startX: number; startWidth: number; width: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  const onPointerDown = function onPointerDown(event: PointerEvent<HTMLHRElement>) {
+    if (event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const startWidth = renderedWidth(event.currentTarget);
+    drag.current = { startWidth, startX: event.clientX, width: startWidth };
+    setDragging(true);
+  };
+
+  const onPointerMove = function onPointerMove(event: PointerEvent<HTMLHRElement>) {
+    if (drag.current === null) {
+      return;
+    }
+    drag.current.width = drag.current.startWidth - (event.clientX - drag.current.startX);
+    overview.previewWidth(drag.current.width);
+  };
+
+  const endDrag = function endDrag() {
+    if (drag.current === null) {
+      return;
+    }
+    overview.commitWidth(drag.current.width);
+    drag.current = null;
+    setDragging(false);
+  };
+
+  const onKeyDown = function onKeyDown(event: KeyboardEvent<HTMLHRElement>) {
+    const step = event.key === "ArrowLeft" ? 10 : event.key === "ArrowRight" ? -10 : 0;
+    if (step === 0) {
+      return;
+    }
+    event.preventDefault();
+    overview.commitWidth(renderedWidth(event.currentTarget) + step);
+  };
+
+  const handleResetWidth = overview.resetWidth;
   return (
-    <div className="@container flex h-full min-h-0">
-      <div
-        hidden={overviewFillsPanel}
-        className={cn(
-          "min-h-0 min-w-0 flex-1 overflow-y-auto p-4",
-          selected !== null && "hidden",
-          selected !== null && !overviewFillsPanel && "@3xl:block",
-        )}
-      >
-        <ReviewQueueLists queue={queue} selected={selected} />
-      </div>
-      {selected !== null && (
-        <PrSidePanel key={pullRequestsRouteToSubPath(route)} pr={selected} overview={overview} />
-      )}
-    </div>
+    <hr
+      aria-orientation="vertical"
+      aria-label="Resize overview"
+      aria-valuemin={OVERVIEW_WIDTH.min}
+      aria-valuemax={OVERVIEW_WIDTH.max}
+      aria-valuenow={overview.layout.width}
+      tabIndex={0}
+      data-dragging={dragging}
+      className="absolute inset-y-0 -left-0.5 z-10 m-0 border-0 hidden w-1 cursor-col-resize touch-none transition-colors duration-150 hover:bg-ring/40 focus-visible:bg-ring/60 focus-visible:outline-none data-[dragging=true]:bg-ring/60 motion-reduce:transition-none @3xl:block"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onLostPointerCapture={endDrag}
+      onDoubleClick={handleResetWidth}
+      onKeyDown={onKeyDown}
+    />
   );
 };
 
@@ -101,72 +139,34 @@ const PrSidePanel = ({
   );
 };
 
-const ResizeHandle = ({ overview }: { overview: OverviewLayoutControls }) => {
-  const drag = useRef<{ startX: number; startWidth: number; width: number } | null>(null);
-  const [dragging, setDragging] = useState(false);
-
-  function onPointerDown(event: PointerEvent<HTMLHRElement>) {
-    if (event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const startWidth = renderedWidth(event.currentTarget);
-    drag.current = { startWidth, startX: event.clientX, width: startWidth };
-    setDragging(true);
+export const PullRequestsPanel = ({ subPath }: PluginNavPanelProps) => {
+  const queue = useReviewQueue();
+  const overview = useOverviewLayout();
+  const route = parsePullRequestsRoute(subPath);
+  if (route.kind === "review") {
+    return (
+      <div className="flex h-full min-h-0 flex-col overflow-y-auto p-4">
+        <ReviewComposerPage key={pullRequestsRouteToSubPath(route)} route={route} queue={queue} />
+      </div>
+    );
   }
-
-  function onPointerMove(event: PointerEvent<HTMLHRElement>) {
-    if (drag.current === null) {
-      return;
-    }
-    drag.current.width = drag.current.startWidth - (event.clientX - drag.current.startX);
-    overview.previewWidth(drag.current.width);
-  }
-
-  function endDrag() {
-    if (drag.current === null) {
-      return;
-    }
-    overview.commitWidth(drag.current.width);
-    drag.current = null;
-    setDragging(false);
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLHRElement>) {
-    const step = event.key === "ArrowLeft" ? 10 : event.key === "ArrowRight" ? -10 : 0;
-    if (step === 0) {
-      return;
-    }
-    event.preventDefault();
-    overview.commitWidth(renderedWidth(event.currentTarget) + step);
-  }
-
-  const handleResetWidth = overview.resetWidth;
+  const { selected } = route;
+  const overviewFillsPanel = selected !== null && overview.layout.maximized;
   return (
-    <hr
-      aria-orientation="vertical"
-      aria-label="Resize overview"
-      aria-valuemin={OVERVIEW_WIDTH.min}
-      aria-valuemax={OVERVIEW_WIDTH.max}
-      aria-valuenow={overview.layout.width}
-      tabIndex={0}
-      data-dragging={dragging}
-      className="absolute inset-y-0 -left-0.5 z-10 m-0 border-0 hidden w-1 cursor-col-resize touch-none transition-colors duration-150 hover:bg-ring/40 focus-visible:bg-ring/60 focus-visible:outline-none data-[dragging=true]:bg-ring/60 motion-reduce:transition-none @3xl:block"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={endDrag}
-      onLostPointerCapture={endDrag}
-      onDoubleClick={handleResetWidth}
-      onKeyDown={onKeyDown}
-    />
+    <div className="@container flex h-full min-h-0">
+      <div
+        hidden={overviewFillsPanel}
+        className={cn(
+          "min-h-0 min-w-0 flex-1 overflow-y-auto p-4",
+          selected !== null && "hidden",
+          selected !== null && !overviewFillsPanel && "@3xl:block",
+        )}
+      >
+        <ReviewQueueLists queue={queue} selected={selected} />
+      </div>
+      {selected !== null && (
+        <PrSidePanel key={pullRequestsRouteToSubPath(route)} pr={selected} overview={overview} />
+      )}
+    </div>
   );
 };
-
-function renderedWidth(handle: HTMLElement): number {
-  const parent = handle.parentElement;
-  if (!parent) {
-    throw new Error("Pull requests resize handle has no parent.");
-  }
-  return parent.getBoundingClientRect().width;
-}

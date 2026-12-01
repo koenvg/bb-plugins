@@ -3,8 +3,88 @@ import type { Transport } from "./checker.ts";
 const origin = "https://api.github.com";
 const byteLimits = { responseBytes: 4 * 1024 * 1024, totalBytes: 32 * 1024 * 1024 };
 
+const hasNextPage = function hasNextPage(link: string | null, current: URL): boolean {
+  if (!link) {
+    return false;
+  }
+  const currentPage = current.searchParams.get("page");
+  if (
+    current.searchParams.size !== 2 ||
+    current.searchParams.get("per_page") !== "100" ||
+    !currentPage ||
+    !/^[1-9]\d*$/.test(currentPage) ||
+    !Number.isSafeInteger(Number(currentPage))
+  ) {
+    throw new Error("Invalid upstream pagination");
+  }
+  let next = false;
+  let lastPage: number | undefined;
+  const relations = new Set<string>();
+  for (const part of link.split(",")) {
+    const match = /^\s*<([^>]+)>;\s*rel="(next|prev|first|last)"\s*$/.exec(part);
+    if (!match || relations.has(match[2])) {
+      throw new Error("Invalid upstream pagination");
+    }
+    relations.add(match[2]);
+    let target: URL;
+    try {
+      target = new URL(match[1]);
+    } catch {
+      throw new Error("Invalid upstream pagination");
+    }
+    // Numeric repository routes are hints only. Requests stay on the caller's owner/repository route.
+    const alias = /^\/repositories\/[1-9]\d*(\/.*)$/.exec(target.pathname);
+    const suffix = current.pathname.replace(/^\/repos\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+(?=\/)/, "");
+    const samePath = target.pathname === current.pathname || alias?.[1] === suffix;
+    if (
+      target.origin !== origin ||
+      !samePath ||
+      target.username ||
+      target.password ||
+      target.hash
+    ) {
+      throw new Error("Invalid upstream pagination");
+    }
+    const page = target.searchParams.get("page");
+    if (!page || !/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(Number(page))) {
+      throw new Error("Invalid upstream pagination");
+    }
+    const expected = new URL(current);
+    expected.searchParams.set("page", page);
+    if (target.searchParams.toString() !== expected.searchParams.toString()) {
+      throw new Error("Invalid upstream pagination");
+    }
+    if (match[2] === "first" && Number(page) !== 1) {
+      throw new Error("Invalid upstream pagination");
+    }
+    if (match[2] === "prev" && Number(page) !== Number(currentPage) - 1) {
+      throw new Error("Invalid upstream pagination");
+    }
+    if (match[2] === "last") {
+      lastPage = Number(page);
+    }
+    if (match[2] === "next") {
+      if (Number(page) !== Number(current.searchParams.get("page")) + 1) {
+        throw new Error("Incomplete upstream pagination");
+      }
+      next = true;
+    }
+  }
+  if (
+    lastPage !== undefined &&
+    (lastPage < Number(current.searchParams.get("page")) ||
+      lastPage > Number(current.searchParams.get("page")) !== next)
+  ) {
+    throw new Error("Incomplete upstream pagination");
+  }
+  return next;
+};
+
 /** No credentials, retries, disk cache, redirects, or downloaded code execution. */
-export function githubTransport(fetcher: typeof fetch = fetch, bounds = byteLimits): Transport {
+export const githubTransport = function githubTransport(
+  fetcher: typeof fetch = fetch,
+  bounds = byteLimits,
+): Transport {
   let total = 0;
   for (const key of ["responseBytes", "totalBytes"] as const) {
     if (!Number.isSafeInteger(bounds[key]) || bounds[key] < 1 || bounds[key] > byteLimits[key]) {
@@ -82,81 +162,4 @@ export function githubTransport(fetcher: typeof fetch = fetch, bounds = byteLimi
       await reader.cancel();
     }
   };
-}
-
-function hasNextPage(link: string | null, current: URL): boolean {
-  if (!link) {
-    return false;
-  }
-  const currentPage = current.searchParams.get("page");
-  if (
-    current.searchParams.size !== 2 ||
-    current.searchParams.get("per_page") !== "100" ||
-    !currentPage ||
-    !/^[1-9]\d*$/.test(currentPage) ||
-    !Number.isSafeInteger(Number(currentPage))
-  ) {
-    throw new Error("Invalid upstream pagination");
-  }
-  let next = false;
-  let lastPage: number | undefined;
-  const relations = new Set<string>();
-  for (const part of link.split(",")) {
-    const match = /^\s*<([^>]+)>;\s*rel="(next|prev|first|last)"\s*$/.exec(part);
-    if (!match || relations.has(match[2])) {
-      throw new Error("Invalid upstream pagination");
-    }
-    relations.add(match[2]);
-    let target: URL;
-    try {
-      target = new URL(match[1]);
-    } catch {
-      throw new Error("Invalid upstream pagination");
-    }
-    // Numeric repository routes are hints only. Requests stay on the caller's owner/repository route.
-    const alias = /^\/repositories\/[1-9]\d*(\/.*)$/.exec(target.pathname);
-    const suffix = current.pathname.replace(/^\/repos\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+(?=\/)/, "");
-    const samePath = target.pathname === current.pathname || alias?.[1] === suffix;
-    if (
-      target.origin !== origin ||
-      !samePath ||
-      target.username ||
-      target.password ||
-      target.hash
-    ) {
-      throw new Error("Invalid upstream pagination");
-    }
-    const page = target.searchParams.get("page");
-    if (!page || !/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(Number(page))) {
-      throw new Error("Invalid upstream pagination");
-    }
-    const expected = new URL(current);
-    expected.searchParams.set("page", page);
-    if (target.searchParams.toString() !== expected.searchParams.toString()) {
-      throw new Error("Invalid upstream pagination");
-    }
-    if (match[2] === "first" && Number(page) !== 1) {
-      throw new Error("Invalid upstream pagination");
-    }
-    if (match[2] === "prev" && Number(page) !== Number(currentPage) - 1) {
-      throw new Error("Invalid upstream pagination");
-    }
-    if (match[2] === "last") {
-      lastPage = Number(page);
-    }
-    if (match[2] === "next") {
-      if (Number(page) !== Number(current.searchParams.get("page")) + 1) {
-        throw new Error("Incomplete upstream pagination");
-      }
-      next = true;
-    }
-  }
-  if (
-    lastPage !== undefined &&
-    (lastPage < Number(current.searchParams.get("page")) ||
-      lastPage > Number(current.searchParams.get("page")) !== next)
-  ) {
-    throw new Error("Incomplete upstream pagination");
-  }
-  return next;
-}
+};

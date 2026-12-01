@@ -36,10 +36,9 @@ vi.mock("@get-bb/plugin-sdk/app", async (importOriginal) => ({
   },
 }));
 
-class Unobserved {
-  observe() {}
-  disconnect() {}
-}
+const Unobserved = function Unobserved() {
+  return { disconnect: () => undefined, observe: () => undefined };
+};
 
 beforeAll(() => {
   vi.stubGlobal("ResizeObserver", Unobserved);
@@ -83,8 +82,9 @@ interface Handlers {
   getPrBodyImage?: () => ImageWireResult;
 }
 
-function renderPanel(threadId = "thr_1", handlers: Handlers = {}) {
-  const fail = () => ({ kind: "error" as const, message: "unused" });
+const fail = () => ({ kind: "error" as const, message: "unused" });
+
+const renderPanel = function renderPanel(threadId = "thr_1", handlers: Handlers = {}) {
   return renderSlot<ExperimentalThreadActionTabProps, typeof rpcContract>(
     prTab,
     { environment: null, params: null, threadId },
@@ -130,21 +130,23 @@ function renderPanel(threadId = "thr_1", handlers: Handlers = {}) {
       },
     },
   );
-}
+};
 
 type Slot = ReturnType<typeof renderPanel>;
 
-function subTab(slot: Slot, name: "Overview" | "Files") {
+const subTab = function subTab(slot: Slot, name: "Overview" | "Files") {
   return slot.getByRole("tab", { name });
-}
+};
 
-function selected(slot: Slot) {
+const selected = function selected(slot: Slot) {
   return slot.getByRole("tab", { selected: true }).querySelector("[data-tab-label]")?.textContent;
-}
+};
 
-function reviewCalls(slot: Slot) {
+const reviewCalls = function reviewCalls(slot: Slot) {
   return slot.inspection.rpcCalls.filter((call) => call.method === "getReview");
-}
+};
+
+const never = () => Promise.withResolvers<never>().promise;
 
 describe("PR panel", () => {
   it("registers one flush PR action and no Review action", () => {
@@ -262,7 +264,6 @@ describe("PR panel", () => {
   });
 
   it.each(["Overview", "Files"] as const)("shows loading on %s", (name) => {
-    const never = () => Promise.withResolvers<never>().promise;
     const slot = renderPanel("thr_1", { getInsight: never, getReview: never });
 
     fireEvent.click(subTab(slot, name));
@@ -284,14 +285,14 @@ describe("PR panel", () => {
   });
 });
 
-function runCommand(id: string, threadId = "thr_1") {
+const runCommand = function runCommand(id: string, threadId = "thr_1") {
   const found = requireFixtureValue(GITHUB_COMMANDS.find((entry) => entry.id === id));
   void found.run({
     experimental_panel: experimental_makePanelController({ openTab: () => true }),
     projectId: null,
     threadId,
   });
-}
+};
 
 describe("PR panel palette commands", () => {
   it("Submit review opens a closed PR tab on Files with the Submit panel", async () => {
@@ -398,9 +399,9 @@ const timelineOf = (events: TimelineEvent[]): TimelineResult => ({
   viewerCanUpdate: true,
 });
 
-function timelineReads(slot: Slot) {
+const timelineReads = function timelineReads(slot: Slot) {
   return slot.inspection.rpcCalls.filter((call) => call.method === "getTimeline");
-}
+};
 
 describe("PR panel Overview conversation", () => {
   it("shows the file count and an unresolved threads dot on the Files tab", async () => {
@@ -538,19 +539,19 @@ const bobReview: TimelineEvent = {
   url: "https://github.com/o/r/pull/42#pullrequestreview-1",
 };
 
-function renderWithReview(threads: ReviewThread[]) {
+const renderWithReview = function renderWithReview(threads: ReviewThread[]) {
   return renderPanel("thr_1", {
     getInsight: () => openPr(1),
     getReview: () => ({ ...emptyReview, threads: { outdated: threads, placed: [] } }),
     getTimeline: () => timelineOf([bobReview]),
   });
-}
+};
 
-function jumped(slot: Slot) {
+const jumped = function jumped(slot: Slot) {
   return Array.from(slot.container.querySelectorAll("[data-jumped]")).map((element) =>
     element.getAttribute("data-review-thread-id"),
   );
-}
+};
 
 describe("PR panel review link", () => {
   it("shows Files and highlights the first thread of the review", async () => {

@@ -6,7 +6,7 @@ import { createTasksStore } from "../db";
 import { attachmentDownloadUrl, MAX_ATTACHMENT_SIZE_BYTES } from "../shared/attachments";
 import { deleteAttachmentById, registerAttachments } from ".";
 
-function setup(options?: Parameters<typeof registerAttachments>[2]) {
+const setup = function setup(options?: Parameters<typeof registerAttachments>[2]) {
   const { bb, harness } = createFakePluginHost({ pluginId: "tasks" });
   const db = bb.storage.database();
   const store = createTasksStore(db);
@@ -28,9 +28,9 @@ function setup(options?: Parameters<typeof registerAttachments>[2]) {
     throw new Error("test database path is missing");
   }
   return { bb, harness, root: dirname(database.file), store, task };
-}
+};
 
-function upload(
+const upload = function upload(
   harness: ReturnType<typeof setup>["harness"],
   taskId: string,
   body: BodyInit,
@@ -44,7 +44,7 @@ function upload(
       headers: { "content-type": mime },
     });
   });
-}
+};
 
 describe("task attachments", () => {
   it("builds a Tasks Plus download URL with an encoded attachment ID", () => {

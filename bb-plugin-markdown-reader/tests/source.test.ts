@@ -12,7 +12,7 @@ const target = {
     threadId: null,
   },
 };
-function setup() {
+const setup = function setup() {
   const adapter: SourceAdapter = {
     environment: vi.fn(() =>
       Promise.try(() => ({
@@ -50,7 +50,7 @@ function setup() {
     ),
   };
   return { adapter, reader: createSourceReader(adapter) };
-}
+};
 
 describe("workspace source interface", () => {
   it("reads the exact remote worktree with confinement and retains source identity", async () => {

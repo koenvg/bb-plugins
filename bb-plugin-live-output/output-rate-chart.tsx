@@ -38,7 +38,7 @@ const styles = `
 .live-output-rate-readout strong { font-weight:500; }
 `;
 
-function mountOutputView(
+const mountOutputView = function mountOutputView(
   container: HTMLDivElement,
   initialView: OutputRateView,
   initialAvailability: Availability,
@@ -52,7 +52,7 @@ function mountOutputView(
   let pendingLatest = false;
   let host: ChartRendererHost<RatePoint, number, number> | undefined;
   let surface: Element | undefined;
-  let detachSurface = () => {};
+  let detachSurface: (() => void) | undefined;
   let escapeBound = false;
   let destroyed = false;
   const bodyChange = (body: Body | null) => {
@@ -69,7 +69,7 @@ function mountOutputView(
       cursor.setState(null);
     }
   };
-  function syncEscape() {
+  const syncEscape = function syncEscape() {
     const state = cursor.getState();
     const visible =
       available() &&
@@ -82,8 +82,8 @@ function mountOutputView(
       document.removeEventListener("keydown", dismiss, true);
       escapeBound = false;
     }
-  }
-  function latest() {
+  };
+  const latest = function latest() {
     const point = points().at(-1);
     if (!point) {
       return;
@@ -94,11 +94,11 @@ function mountOutputView(
       source: "programmatic",
       value: { x: point.second },
     });
-  }
-  function attach(context: ChartRendererRenderContext<RatePoint, number, number>) {
+  };
+  const attach = function attach(context: ChartRendererRenderContext<RatePoint, number, number>) {
     const element = context.surface.defaultElement ?? context.surface.element;
     if (surface !== element) {
-      detachSurface();
+      detachSurface?.();
       surface = element;
       const focus = () => {
         if (available()) {
@@ -146,9 +146,9 @@ function mountOutputView(
       })),
     );
     syncEscape();
-  }
+  };
   const unsubscribe = cursor.subscribe(syncEscape);
-  function definition(): DomChartDefinition<RatePoint, number, number> {
+  const definition = function definition(): DomChartDefinition<RatePoint, number, number> {
     const data = points();
     const last = data.at(-1);
     if (!last) {
@@ -219,8 +219,8 @@ function mountOutputView(
           }
         : false,
     });
-  }
-  function update(next: OutputRateView, nextAvailability: Availability) {
+  };
+  const update = function update(next: OutputRateView, nextAvailability: Availability) {
     const wasAvailable = available();
     view = next;
     availability = nextAvailability;
@@ -250,12 +250,12 @@ function mountOutputView(
       latest();
     }
     syncEscape();
-  }
+  };
   update(view, availability);
   return {
     destroy() {
       destroyed = true;
-      detachSurface();
+      detachSurface?.();
       unsubscribe();
       if (escapeBound) {
         document.removeEventListener("keydown", dismiss, true);
@@ -264,7 +264,7 @@ function mountOutputView(
     },
     update,
   };
-}
+};
 
 export const OutputRateChart = ({
   view,

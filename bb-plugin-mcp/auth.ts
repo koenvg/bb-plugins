@@ -14,7 +14,7 @@ export interface Identity {
 
 const discoverySchema = z.object({ issuer: z.string(), jwks_uri: z.string().url() });
 
-export function authenticator(fetcher: typeof fetch = fetch) {
+export const authenticator = function authenticator(fetcher: typeof fetch = fetch) {
   // Only the configured issuer supplies key locations. Keep one issuer cache.
   let cached:
     | { id: string; keys: ReturnType<typeof createRemoteJWKSet>; expires: number }
@@ -33,11 +33,11 @@ export function authenticator(fetcher: typeof fetch = fetch) {
     const chunks: Uint8Array[] = [];
     let size = 0;
     try {
-      function* reads() {
+      const reads = function* reads() {
         while (true) {
           yield reader.read();
         }
-      }
+      };
       for await (const { done, value } of reads()) {
         if (done) {
           break;
@@ -56,7 +56,7 @@ export function authenticator(fetcher: typeof fetch = fetch) {
       status: response.status,
     });
   };
-  async function keys(config: Config) {
+  const keys = async function keys(config: Config) {
     const { issuer, authMode } = config;
     const id = authMode + "\n" + issuer;
     if (cached?.id === id && cached.expires > Date.now()) {
@@ -107,7 +107,7 @@ export function authenticator(fetcher: typeof fetch = fetch) {
         loading = undefined;
       }
     }
-  }
+  };
   return async (
     headers: IncomingHttpHeaders,
     config: Config,
@@ -168,4 +168,4 @@ export function authenticator(fetcher: typeof fetch = fetch) {
       permissions: control ? ["read", "control"] : ["read"],
     };
   };
-}
+};
