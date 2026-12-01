@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { makeAttachment, makeTask, rpcInput } from "../../test-fixtures.js";
 import type { Attachment, Label, Task } from "../../shared/contract.js";
+import { NoopResizeObserver } from "../../test-fixtures/resize-observer.js";
 
 if (!window.matchMedia) {
   window.matchMedia = (query: string) => ({
@@ -18,11 +19,7 @@ if (!window.matchMedia) {
     removeListener: () => {},
   });
 }
-window.ResizeObserver ??= class {
-  observe = vi.fn();
-  unobserve = vi.fn();
-  disconnect = vi.fn();
-};
+window.ResizeObserver ??= NoopResizeObserver;
 Element.prototype.scrollIntoView ??= () => {};
 
 const app = await loadPluginApp(() => import("../../app"));

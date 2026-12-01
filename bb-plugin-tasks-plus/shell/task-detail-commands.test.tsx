@@ -9,6 +9,7 @@ import { makeTask, rpcInput } from "../test-fixtures.js";
 import { DetailView } from "../views/detail/index.js";
 import { TASKS_COMMANDS } from "./commands.js";
 import { TasksRefreshProvider } from "./refresh.js";
+import { NoopResizeObserver } from "../test-fixtures/resize-observer.js";
 
 const app = await loadPluginApp(() => import("../app"));
 const Panel = (app.navPanels[0] ?? missingValue("Expected app.navPanels[0]")).component;
@@ -138,14 +139,7 @@ const fixture = function fixture({
 
 beforeEach(() => {
   window.localStorage.clear();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe = vi.fn();
-      unobserve = vi.fn();
-      disconnect = vi.fn();
-    },
-  );
+  vi.stubGlobal("ResizeObserver", NoopResizeObserver);
   vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
     addEventListener() {},
     addListener() {},

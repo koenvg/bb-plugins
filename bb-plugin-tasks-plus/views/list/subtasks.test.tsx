@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { fail as missingValue } from "node:assert/strict";
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { Task } from "../../shared/contract.js";
 import { makeTask, rpcInput } from "../../test-fixtures.js";
 import { EXPANDED_TASKS_STORAGE_KEY } from "./expanded-tasks.js";
 import { LIST_PREFERENCE_STORAGE_KEY } from "./list-preference.js";
 import type { ListPreference } from "./list-preference.js";
+import { NoopResizeObserver } from "../../test-fixtures/resize-observer.js";
 
 window.matchMedia = (query: string) => ({
   addEventListener: () => {},
@@ -19,11 +20,7 @@ window.matchMedia = (query: string) => ({
   removeEventListener: () => {},
   removeListener: () => {},
 });
-window.ResizeObserver ??= class {
-  observe = vi.fn();
-  unobserve = vi.fn();
-  disconnect = vi.fn();
-};
+window.ResizeObserver ??= NoopResizeObserver;
 Element.prototype.scrollIntoView ??= () => {};
 
 const app = await loadPluginApp(() => import("../../app"));

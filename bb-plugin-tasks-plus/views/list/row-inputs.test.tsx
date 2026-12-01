@@ -9,6 +9,7 @@ import { makeTask } from "../../test-fixtures.js";
 import { TasksRefreshProvider } from "../../shell/refresh.js";
 import { ListView } from "./index.js";
 import { COMPACT_VIEWPORT_QUERY } from "@/components/ui/hooks/use-compact-viewport";
+import { NoopResizeObserver } from "../../test-fixtures/resize-observer.js";
 
 window.matchMedia = (query: string) => ({
   addEventListener() {},
@@ -20,11 +21,7 @@ window.matchMedia = (query: string) => ({
   removeEventListener() {},
   removeListener() {},
 });
-window.ResizeObserver ??= class {
-  observe = vi.fn();
-  unobserve = vi.fn();
-  disconnect = vi.fn();
-};
+window.ResizeObserver ??= NoopResizeObserver;
 
 const List = (props: ComponentProps<typeof ListView>) => {
   return (
