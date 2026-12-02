@@ -3,14 +3,26 @@ import {
   experimental_Icon as Icon,
   experimental_ProviderIcon as ProviderIcon,
   experimental_useProviders,
-  experimental_useSidebarThreads,
+  experimental_useRpcQuery,
   type PluginComposerThreadRowStatus,
   useBbNavigate,
   useComposer,
 } from "@get-bb/plugin-sdk/app";
 import type { MouseEvent } from "react";
 import { useMemo } from "react";
-import { type HiddenChildStatus, resolveHiddenSubthreadsByParent } from "./model";
+import { type HiddenChildStatus, type ParentHiddenRollup, rpcContract } from "./contract";
+
+const EMPTY_BY_PARENT: Readonly<Record<string, ParentHiddenRollup>> = {};
+const EMPTY_INPUT = {};
+
+export const useHiddenSubthreadsByParent = (): Readonly<Record<string, ParentHiddenRollup>> => {
+  const { data } = experimental_useRpcQuery({
+    contract: rpcContract,
+    input: EMPTY_INPUT,
+    method: "listHiddenSubthreads",
+  });
+  return data?.byParent ?? EMPTY_BY_PARENT;
+};
 
 interface StatusView {
   readonly badgeClassName: string;
@@ -57,11 +69,10 @@ const isUnmodifiedPrimaryClick = (event: MouseEvent<HTMLAnchorElement>): boolean
 
 export const HiddenSubthreadsBanner = () => {
   const { scope } = useComposer();
-  const { threads } = experimental_useSidebarThreads();
+  const byParent = useHiddenSubthreadsByParent();
   const { providers } = experimental_useProviders();
   const navigate = useBbNavigate();
 
-  const rollups = useMemo(() => resolveHiddenSubthreadsByParent(threads), [threads]);
   const providerById = useMemo(
     () => new Map(providers.map((provider) => [provider.id, provider])),
     [providers],
@@ -71,7 +82,7 @@ export const HiddenSubthreadsBanner = () => {
     return null;
   }
 
-  const rollup = rollups.get(scope.threadId);
+  const rollup = byParent[scope.threadId];
   if (!rollup) {
     return null;
   }

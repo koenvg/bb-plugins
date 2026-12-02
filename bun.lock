@@ -231,6 +231,9 @@
     "bb-plugin-hidden-subthreads": {
       "name": "bb-plugin-hidden-subthreads",
       "version": "0.1.0",
+      "dependencies": {
+        "zod": "^4.6.5",
+      },
       "devDependencies": {
         "@get-bb/plugin-sdk": "0.6.157",
         "@testing-library/react": "^16.3.3",

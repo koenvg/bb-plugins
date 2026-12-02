@@ -1,30 +1,14 @@
-import type * as AppSdk from "@get-bb/plugin-sdk/app";
 import {
   loadPluginApp,
   mountPluginContentScripts,
   renderSlot,
   type RenderedSlot,
 } from "@get-bb/plugin-sdk/testing/app";
-import { cleanup, fireEvent, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { makeProvider, makeThread } from "./test-fixtures";
-
-const liveSidebar = vi.hoisted(() => ({
-  threads: undefined as readonly AppSdk.PluginSidebarThread[] | undefined,
-}));
-
-vi.mock("@get-bb/plugin-sdk/app", async (importOriginal) => {
-  const sdk = await importOriginal<typeof AppSdk>();
-  return {
-    ...sdk,
-    experimental_useSidebarThreads(
-      options?: Parameters<typeof sdk.experimental_useSidebarThreads>[0],
-    ) {
-      const state = sdk.experimental_useSidebarThreads(options);
-      return liveSidebar.threads === undefined ? state : { ...state, threads: liveSidebar.threads };
-    },
-  };
-});
+import { cleanup, fireEvent, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { HIDDEN_SUBTHREADS_TAG, type HiddenSubthreadsSnapshot } from "./contract";
+import { resolveHiddenSubthreadsByParent } from "./model";
+import { makeProvider, makeThreadRecord } from "./test-fixtures";
 
 const activeSlots: RenderedSlot[] = [];
 
@@ -33,7 +17,6 @@ afterEach(() => {
     slot.lifecycle.unmount();
   }
   cleanup();
-  liveSidebar.threads = undefined;
 });
 
 const getBannerRegistration = async () => {
@@ -49,62 +32,74 @@ const getBannerRegistration = async () => {
 };
 
 describe("hidden-subthreads composer banner", () => {
-  it("renders active and error hidden children with duplicate-title disambiguation and click-through navigation", async () => {
+  it("renders active and error hidden children with full thread IDs and click-through navigation", async () => {
     const { banner, customization } = await getBannerRegistration();
     expect(customization.scopes).toEqual(["thread"]);
     expect(banner.chrome).toBe("bare");
 
-    const parent = makeThread({ id: "thr_parent01", isHidden: false, status: "idle" });
-    const activeWorkerA = makeThread({
+    const parent = makeThreadRecord({ id: "thr_parent01", isHidden: false, status: "idle" });
+    const activeWorkerA = makeThreadRecord({
       createdAt: 10,
-      displayTitle: "Check module",
       id: "thr_work000111",
       isHidden: true,
       parentThreadId: parent.id,
       providerId: "claude-code",
       status: "active",
+      title: "Check module",
     });
-    const startingWorkerB = makeThread({
+    const startingWorkerB = makeThreadRecord({
       createdAt: 20,
-      displayTitle: "Check module",
       id: "thr_work000222",
       isHidden: true,
       parentThreadId: parent.id,
       providerId: "codex",
       runtimeStatus: "provisioning",
       status: "idle",
+      title: "Check module",
     });
-    const errorChild = makeThread({
+    const errorChild = makeThreadRecord({
       createdAt: 30,
-      displayTitle: "Verify build",
       id: "thr_fail000333",
       isHidden: true,
       parentThreadId: parent.id,
       providerId: "claude-code",
       status: "error",
+      title: "Verify build",
     });
-    const idleHidden = makeThread({
-      displayTitle: "Done helper",
+    const idleHidden = makeThreadRecord({
       id: "thr_done000444",
       isHidden: true,
       parentThreadId: parent.id,
       status: "idle",
+      title: "Done helper",
     });
-    const archivedHidden = makeThread({
-      displayTitle: "Archived helper",
+    const archivedHidden = makeThreadRecord({
       id: "thr_arch000555",
       isArchived: true,
       isHidden: true,
       parentThreadId: parent.id,
       status: "active",
+      title: "Archived helper",
     });
-    const visibleChild = makeThread({
-      displayTitle: "Visible child",
+    const visibleChild = makeThreadRecord({
       id: "thr_vis0000666",
       isHidden: false,
       parentThreadId: parent.id,
       status: "active",
+      title: "Visible child",
     });
+
+    const snapshot: HiddenSubthreadsSnapshot = {
+      byParent: resolveHiddenSubthreadsByParent([
+        parent,
+        activeWorkerA,
+        startingWorkerB,
+        errorChild,
+        idleHidden,
+        archivedHidden,
+        visibleChild,
+      ]),
+    };
 
     const slot = renderSlot(
       banner,
@@ -118,23 +113,14 @@ describe("hidden-subthreads composer banner", () => {
           ],
           status: "ready",
         },
-        sidebarThreads: {
-          status: "ready",
-          threads: [
-            parent,
-            activeWorkerA,
-            startingWorkerB,
-            errorChild,
-            idleHidden,
-            archivedHidden,
-            visibleChild,
-          ],
+        rpc: {
+          listHiddenSubthreads: () => snapshot,
         },
       },
     );
     activeSlots.push(slot);
 
-    const card = slot.getByTestId("bb-collapsible-stack-card");
+    const card = await slot.findByTestId("bb-collapsible-stack-card");
     expect(card.getAttribute("aria-label")).toBe("Hidden subthreads");
     expect(card.getAttribute("data-icon")).toBe("Bot");
     expect(card.getAttribute("data-active")).toBe("true");
@@ -153,16 +139,13 @@ describe("hidden-subthreads composer banner", () => {
     expect(links[0]?.textContent).toContain("thr_work000111");
     expect(links[0]?.textContent).toContain("Claude Code");
     expect(links[0]?.textContent).toContain("Active");
-    expect(links[0]?.textContent).not.toContain("· 000111");
 
     expect(links[1]?.textContent).toContain("Check module");
     expect(links[1]?.textContent).toContain("thr_work000222");
     expect(links[1]?.textContent).toContain("Codex");
     expect(links[1]?.textContent).toContain("Starting");
-    expect(links[1]?.textContent).not.toContain("· 000222");
 
     expect(links[2]?.textContent).toContain("Verify build");
-    expect(links[2]?.textContent).not.toContain("· 000333");
     expect(links[2]?.textContent).toContain("thr_fail000333");
     expect(links[2]?.textContent).toContain("Error");
 
@@ -188,47 +171,57 @@ describe("hidden-subthreads composer banner", () => {
     fireEvent(firstLink, primaryClick);
     expect(primaryClick.defaultPrevented).toBe(true);
     expect(slot.inspection.navigateCalls).toEqual([
-      { method: "toThread", options: undefined, threadId: "thr_work000111" },
+      { method: "toThread", threadId: "thr_work000111" },
     ]);
   });
 
   it("renders inactive card when only error hidden children remain and hides once all settle to idle", async () => {
     const { banner } = await getBannerRegistration();
-    const parent = makeThread({ id: "thr_parent01" });
-    const errorChild = makeThread({
-      displayTitle: "Failed lint",
-      id: "thr_err00001",
+    const parent = makeThreadRecord({ id: "thr_parent01" });
+    const errorChild = makeThreadRecord({
+      id: "thr_fail0001",
       isHidden: true,
       parentThreadId: parent.id,
       status: "error",
+      title: "Broken task",
     });
 
-    liveSidebar.threads = [parent, errorChild];
+    let currentSnapshot: HiddenSubthreadsSnapshot = {
+      byParent: resolveHiddenSubthreadsByParent([parent, errorChild]),
+    };
+
     const slot = renderSlot(
       banner,
       {},
       {
         composer: { scope: { kind: "thread", threadId: parent.id } },
-        sidebarThreads: { status: "ready", threads: liveSidebar.threads },
+        rpc: {
+          listHiddenSubthreads: () => currentSnapshot,
+        },
       },
     );
     activeSlots.push(slot);
 
-    const card = slot.getByTestId("bb-collapsible-stack-card");
+    const card = await slot.findByTestId("bb-collapsible-stack-card");
     expect(card.getAttribute("data-active")).toBe("false");
     expect(within(card).getByRole("heading", { level: 3 }).textContent).toBe(
       "1 hidden subthread failed",
     );
 
-    liveSidebar.threads = [parent, { ...errorChild, status: "idle" }];
-    slot.lifecycle.rerender(<banner.component />);
-    expect(slot.queryByTestId("bb-collapsible-stack-card")).toBeNull();
+    currentSnapshot = {
+      byParent: resolveHiddenSubthreadsByParent([parent, { ...errorChild, status: "idle" }]),
+    };
+    await slot.behavior.experimental_invalidateRpc([HIDDEN_SUBTHREADS_TAG]);
+
+    await waitFor(() => {
+      expect(slot.queryByTestId("bb-collapsible-stack-card")).toBeNull();
+    });
   });
 
   it("renders nothing in non-thread composer scopes", async () => {
     const { banner } = await getBannerRegistration();
-    const parent = makeThread({ id: "thr_parent01" });
-    const activeChild = makeThread({
+    const parent = makeThreadRecord({ id: "thr_parent01" });
+    const activeChild = makeThreadRecord({
       id: "thr_child001",
       isHidden: true,
       parentThreadId: parent.id,
@@ -240,7 +233,11 @@ describe("hidden-subthreads composer banner", () => {
       {},
       {
         composer: { scope: { kind: "new-thread", projectId: "proj_1" } },
-        sidebarThreads: { status: "ready", threads: [parent, activeChild] },
+        rpc: {
+          listHiddenSubthreads: () => ({
+            byParent: resolveHiddenSubthreadsByParent([parent, activeChild]),
+          }),
+        },
       },
     );
     activeSlots.push(slot);
@@ -261,38 +258,68 @@ describe("hidden-subthreads sidebar row status integration", () => {
       pluginId: "bb-plugin-hidden-subthreads",
     });
 
-    const parent = makeThread({ id: "thr_parent01", status: "idle" });
-    const child = makeThread({
+    const parent = makeThreadRecord({ id: "thr_parent01", status: "idle" });
+    const child = makeThreadRecord({
       id: "thr_child001",
       isHidden: true,
       parentThreadId: parent.id,
       status: "active",
     });
 
-    liveSidebar.threads = [parent, child];
-    const slot = renderSlot(overlay, {}, { sidebarThreads: { status: "ready", threads: [] } });
+    let currentSnapshot: HiddenSubthreadsSnapshot = {
+      byParent: resolveHiddenSubthreadsByParent([parent, child]),
+    };
+
+    const slot = renderSlot(
+      overlay,
+      {},
+      {
+        pluginId: "bb-plugin-hidden-subthreads",
+        rpc: {
+          listHiddenSubthreads: () => currentSnapshot,
+        },
+      },
+    );
     activeSlots.push(slot);
 
-    expect(mounted.inspection.getThreadRowStatus(parent.id)).toEqual({
-      icon: "Bot",
-      label: "1 hidden subthread running",
-      tone: "running",
+    await waitFor(() => {
+      expect(mounted.inspection.getThreadRowStatus(parent.id)).toEqual({
+        icon: "Bot",
+        label: "1 hidden subthread running",
+        tone: "running",
+      });
     });
 
-    liveSidebar.threads = [parent, { ...child, status: "idle" }];
-    slot.lifecycle.rerender(<overlay.component />);
-    expect(mounted.inspection.getThreadRowStatus(parent.id)).toBeNull();
+    currentSnapshot = {
+      byParent: resolveHiddenSubthreadsByParent([parent, { ...child, status: "idle" }]),
+    };
+    await slot.behavior.experimental_invalidateRpc(
+      [HIDDEN_SUBTHREADS_TAG],
+      "bb-plugin-hidden-subthreads",
+    );
+
+    await waitFor(() => {
+      expect(mounted.inspection.getThreadRowStatus(parent.id)).toBeNull();
+    });
     expect(mounted.inspection.threadRowStatusCalls.at(-1)).toEqual({
       status: null,
       threadId: parent.id,
     });
 
-    liveSidebar.threads = [parent, { ...child, status: "starting" }];
-    slot.lifecycle.rerender(<overlay.component />);
-    expect(mounted.inspection.getThreadRowStatus(parent.id)).toEqual({
-      icon: "Bot",
-      label: "1 hidden subthread running",
-      tone: "running",
+    currentSnapshot = {
+      byParent: resolveHiddenSubthreadsByParent([parent, { ...child, status: "starting" }]),
+    };
+    await slot.behavior.experimental_invalidateRpc(
+      [HIDDEN_SUBTHREADS_TAG],
+      "bb-plugin-hidden-subthreads",
+    );
+
+    await waitFor(() => {
+      expect(mounted.inspection.getThreadRowStatus(parent.id)).toEqual({
+        icon: "Bot",
+        label: "1 hidden subthread running",
+        tone: "running",
+      });
     });
 
     const callsBeforeDispose = mounted.inspection.threadRowStatusCalls.length;
@@ -300,8 +327,13 @@ describe("hidden-subthreads sidebar row status integration", () => {
     expect(mounted.inspection.disposed).toBe(true);
     expect(mounted.inspection.getThreadRowStatus(parent.id)).toBeNull();
 
-    liveSidebar.threads = [parent, { ...child, status: "active" }];
-    slot.lifecycle.rerender(<overlay.component />);
+    currentSnapshot = {
+      byParent: resolveHiddenSubthreadsByParent([parent, { ...child, status: "active" }]),
+    };
+    await slot.behavior.experimental_invalidateRpc(
+      [HIDDEN_SUBTHREADS_TAG],
+      "bb-plugin-hidden-subthreads",
+    );
     expect(mounted.inspection.threadRowStatusCalls.length).toBe(callsBeforeDispose);
     expect(mounted.inspection.getThreadRowStatus(parent.id)).toBeNull();
   });

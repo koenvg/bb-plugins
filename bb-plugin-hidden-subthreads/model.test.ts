@@ -1,38 +1,45 @@
 import { describe, expect, it } from "vitest";
 import {
   classifyHiddenChild,
+  extractParentSidebarRowStatuses,
+  fromServerThread,
   resolveHiddenSubthreadsByParent,
-  resolveParentSidebarRowStatuses,
 } from "./model";
-import { makeThread } from "./test-fixtures";
+import { makeServerThread, makeThreadRecord } from "./test-fixtures";
 
 describe("classifyHiddenChild", () => {
   it("classifies in-flight and error statuses for active hidden threads", () => {
-    expect(classifyHiddenChild(makeThread({ isHidden: true, status: "active" }))).toBe("active");
-    expect(classifyHiddenChild(makeThread({ isHidden: true, status: "starting" }))).toBe(
+    expect(classifyHiddenChild(makeThreadRecord({ isHidden: true, status: "active" }))).toBe(
+      "active",
+    );
+    expect(classifyHiddenChild(makeThreadRecord({ isHidden: true, status: "starting" }))).toBe(
       "starting",
     );
-    expect(classifyHiddenChild(makeThread({ isHidden: true, status: "stopping" }))).toBe(
+    expect(classifyHiddenChild(makeThreadRecord({ isHidden: true, status: "stopping" }))).toBe(
       "stopping",
     );
-    expect(classifyHiddenChild(makeThread({ isHidden: true, status: "pending" }))).toBe("pending");
-    expect(classifyHiddenChild(makeThread({ isHidden: true, status: "error" }))).toBe("error");
+    expect(classifyHiddenChild(makeThreadRecord({ isHidden: true, status: "pending" }))).toBe(
+      "pending",
+    );
+    expect(classifyHiddenChild(makeThreadRecord({ isHidden: true, status: "error" }))).toBe(
+      "error",
+    );
     expect(
       classifyHiddenChild(
-        makeThread({ isHidden: true, runtimeStatus: "provisioning", status: "idle" }),
+        makeThreadRecord({ isHidden: true, runtimeStatus: "provisioning", status: "idle" }),
       ),
     ).toBe("starting");
   });
 
   it("ignores visible, idle, and archived hidden threads", () => {
-    expect(classifyHiddenChild(makeThread({ isHidden: false, status: "active" }))).toBeNull();
-    expect(classifyHiddenChild(makeThread({ isHidden: true, status: "idle" }))).toBeNull();
+    expect(classifyHiddenChild(makeThreadRecord({ isHidden: false, status: "active" }))).toBeNull();
+    expect(classifyHiddenChild(makeThreadRecord({ isHidden: true, status: "idle" }))).toBeNull();
     expect(
-      classifyHiddenChild(makeThread({ isArchived: true, isHidden: true, status: "active" })),
+      classifyHiddenChild(makeThreadRecord({ isArchived: true, isHidden: true, status: "active" })),
     ).toBeNull();
     expect(
       classifyHiddenChild(
-        makeThread({
+        makeThreadRecord({
           isArchived: true,
           isHidden: true,
           runtimeStatus: "provisioning",
@@ -43,58 +50,91 @@ describe("classifyHiddenChild", () => {
   });
 });
 
+describe("fromServerThread", () => {
+  it("maps visibility, archive state, and runtime displayStatus from server thread DTOs", () => {
+    const mapped = fromServerThread(
+      makeServerThread({
+        archivedAt: null,
+        id: "thr_srv001",
+        parentThreadId: "thr_parent01",
+        projectId: "proj_9",
+        runtime: { displayStatus: "provisioning" },
+        status: "idle",
+        title: null,
+        titleFallback: "Fallback prompt",
+        visibility: "hidden",
+      }),
+    );
+
+    expect(mapped).toEqual({
+      createdAt: 100,
+      id: "thr_srv001",
+      isArchived: false,
+      isHidden: true,
+      parentThreadId: "thr_parent01",
+      projectId: "proj_9",
+      providerId: "claude-code",
+      runtimeStatus: "provisioning",
+      status: "idle",
+      title: null,
+      titleFallback: "Fallback prompt",
+    });
+  });
+});
+
 describe("resolveHiddenSubthreadsByParent", () => {
   it("resolves nearest visible non-archived ancestor across nested hidden grandchildren and ignores cycles", () => {
-    const visibleRoot = makeThread({ id: "thr_root0001", isHidden: false, status: "idle" });
-    const hiddenMid = makeThread({
+    const visibleRoot = makeThreadRecord({ id: "thr_root0001", isHidden: false, status: "idle" });
+    const hiddenMid = makeThreadRecord({
       id: "thr_mid00001",
       isHidden: true,
       parentThreadId: visibleRoot.id,
       status: "idle",
     });
-    const archivedVisible = makeThread({
+    const archivedVisible = makeThreadRecord({
       id: "thr_arch0001",
       isArchived: true,
       isHidden: false,
       parentThreadId: visibleRoot.id,
       status: "idle",
     });
-    const grandchildUnderHidden = makeThread({
+    const grandchildUnderHidden = makeThreadRecord({
       createdAt: 10,
-      displayTitle: "Grandchild via hidden",
       id: "thr_gc000001",
       isHidden: true,
       parentThreadId: hiddenMid.id,
       status: "active",
+      title: "Grandchild via hidden",
     });
-    const grandchildUnderArchived = makeThread({
+    const grandchildUnderArchived = makeThreadRecord({
       createdAt: 20,
-      displayTitle: "Grandchild via archived",
       id: "thr_gc000002",
       isHidden: true,
       parentThreadId: archivedVisible.id,
       status: "starting",
+      title: null,
+      titleFallback: "Grandchild via archived",
     });
-    const cycleA = makeThread({
+    const cycleA = makeThreadRecord({
       id: "thr_cycle00a",
       isHidden: true,
       parentThreadId: "thr_cycle00b",
       status: "active",
     });
-    const cycleB = makeThread({
+    const cycleB = makeThreadRecord({
       id: "thr_cycle00b",
       isHidden: true,
       parentThreadId: "thr_cycle00a",
       status: "active",
     });
-    const orphan = makeThread({
+    const orphan = makeThreadRecord({
       id: "thr_orphan01",
       isHidden: true,
       parentThreadId: "thr_missing1",
       status: "active",
     });
 
-    const rollups = resolveHiddenSubthreadsByParent([
+    const byParent = resolveHiddenSubthreadsByParent([
       visibleRoot,
       hiddenMid,
       archivedVisible,
@@ -105,8 +145,8 @@ describe("resolveHiddenSubthreadsByParent", () => {
       orphan,
     ]);
 
-    expect([...rollups.keys()]).toEqual(["thr_root0001"]);
-    expect(rollups.get("thr_root0001")).toEqual({
+    expect(Object.keys(byParent)).toEqual(["thr_root0001"]);
+    expect(byParent.thr_root0001).toEqual({
       cardTitle: "2 hidden subthreads running",
       entries: [
         {
@@ -133,61 +173,61 @@ describe("resolveHiddenSubthreadsByParent", () => {
   });
 
   it("sorts entries deterministically by status rank, createdAt, then id", () => {
-    const parent = makeThread({ id: "thr_parent01" });
-    const rollups = resolveHiddenSubthreadsByParent([
+    const parent = makeThreadRecord({ id: "thr_parent01" });
+    const byParent = resolveHiddenSubthreadsByParent([
       parent,
-      makeThread({
+      makeThreadRecord({
         createdAt: 50,
-        displayTitle: "Lint pass",
         id: "thr_err00001",
         isHidden: true,
         parentThreadId: parent.id,
         status: "error",
+        title: "Lint pass",
       }),
-      makeThread({
+      makeThreadRecord({
         createdAt: 40,
-        displayTitle: "Worker",
         id: "thr_pend0001",
         isHidden: true,
         parentThreadId: parent.id,
         status: "pending",
+        title: "Worker",
       }),
-      makeThread({
+      makeThreadRecord({
         createdAt: 30,
-        displayTitle: "Worker",
         id: "thr_stop0001",
         isHidden: true,
         parentThreadId: parent.id,
         status: "stopping",
+        title: "Worker",
       }),
-      makeThread({
+      makeThreadRecord({
         createdAt: 20,
-        displayTitle: "Booting",
         id: "thr_prov0001",
         isHidden: true,
         parentThreadId: parent.id,
         runtimeStatus: "provisioning",
         status: "idle",
+        title: "Booting",
       }),
-      makeThread({
+      makeThreadRecord({
         createdAt: 10,
-        displayTitle: "Active B",
         id: "thr_act0000b",
         isHidden: true,
         parentThreadId: parent.id,
         status: "active",
+        title: "Active B",
       }),
-      makeThread({
+      makeThreadRecord({
         createdAt: 10,
-        displayTitle: "Active A",
         id: "thr_act0000a",
         isHidden: true,
         parentThreadId: parent.id,
         status: "active",
+        title: "Active A",
       }),
     ]);
 
-    const rollup = rollups.get(parent.id);
+    const rollup = byParent[parent.id];
     expect(rollup?.entries.map((entry) => ({ id: entry.id, status: entry.status }))).toEqual([
       { id: "thr_act0000a", status: "active" },
       { id: "thr_act0000b", status: "active" },
@@ -204,86 +244,84 @@ describe("resolveHiddenSubthreadsByParent", () => {
     });
   });
 
-  it("formats cardTitle and sidebarRowStatus across single running, mixed, and error-only rollups", () => {
-    const parentSingle = makeThread({ id: "thr_single01" });
-    const parentMixed = makeThread({ id: "thr_mixed001" });
-    const parentErrorOne = makeThread({ id: "thr_errone01" });
-    const parentErrorTwo = makeThread({ id: "thr_errtwo01" });
+  it("formats cardTitle, sidebarRowStatus, and extractParentSidebarRowStatuses across single, mixed, and error-only rollups", () => {
+    const parentSingle = makeThreadRecord({ id: "thr_single01" });
+    const parentMixed = makeThreadRecord({ id: "thr_mixed001" });
+    const parentErrorOne = makeThreadRecord({ id: "thr_errone01" });
+    const parentErrorTwo = makeThreadRecord({ id: "thr_errtwo01" });
 
-    const threads = [
+    const byParent = resolveHiddenSubthreadsByParent([
       parentSingle,
-      makeThread({
-        displayTitle: "Review diff",
+      makeThreadRecord({
         id: "thr_c1000001",
         isHidden: true,
         parentThreadId: parentSingle.id,
         status: "active",
+        title: "Review diff",
       }),
       parentMixed,
-      makeThread({
-        displayTitle: "Run build",
+      makeThreadRecord({
         id: "thr_c2000001",
         isHidden: true,
         parentThreadId: parentMixed.id,
         status: "active",
+        title: "Run build",
       }),
-      makeThread({
-        displayTitle: "Run lint",
+      makeThreadRecord({
         id: "thr_c2000002",
         isHidden: true,
         parentThreadId: parentMixed.id,
         status: "error",
+        title: "Run lint",
       }),
       parentErrorOne,
-      makeThread({
-        displayTitle: "Broken step",
+      makeThreadRecord({
         id: "thr_c3000001",
         isHidden: true,
         parentThreadId: parentErrorOne.id,
         status: "error",
+        title: "Broken step",
       }),
       parentErrorTwo,
-      makeThread({
-        displayTitle: "Broken A",
+      makeThreadRecord({
         id: "thr_c4000001",
         isHidden: true,
         parentThreadId: parentErrorTwo.id,
         status: "error",
+        title: null,
+        titleFallback: null,
       }),
-      makeThread({
-        displayTitle: "Broken B",
+      makeThreadRecord({
         id: "thr_c4000002",
         isHidden: true,
         parentThreadId: parentErrorTwo.id,
         status: "error",
+        title: "Broken B",
       }),
-    ];
+    ]);
 
-    const rollups = resolveHiddenSubthreadsByParent(threads);
-
-    expect(rollups.get(parentSingle.id)?.cardTitle).toBe(
-      "1 hidden subthread running · Review diff",
-    );
-    expect(rollups.get(parentSingle.id)?.sidebarRowStatus).toEqual({
+    expect(byParent[parentSingle.id]?.cardTitle).toBe("1 hidden subthread running · Review diff");
+    expect(byParent[parentSingle.id]?.sidebarRowStatus).toEqual({
       icon: "Bot",
       label: "1 hidden subthread running",
       tone: "running",
     });
 
-    expect(rollups.get(parentMixed.id)?.cardTitle).toBe("1 hidden subthread running · 1 failed");
-    expect(rollups.get(parentMixed.id)?.sidebarRowStatus).toEqual({
+    expect(byParent[parentMixed.id]?.cardTitle).toBe("1 hidden subthread running · 1 failed");
+    expect(byParent[parentMixed.id]?.sidebarRowStatus).toEqual({
       icon: "Bot",
       label: "1 hidden subthread running",
       tone: "running",
     });
 
-    expect(rollups.get(parentErrorOne.id)?.cardTitle).toBe("1 hidden subthread failed");
-    expect(rollups.get(parentErrorOne.id)?.sidebarRowStatus).toBeNull();
+    expect(byParent[parentErrorOne.id]?.cardTitle).toBe("1 hidden subthread failed");
+    expect(byParent[parentErrorOne.id]?.sidebarRowStatus).toBeNull();
 
-    expect(rollups.get(parentErrorTwo.id)?.cardTitle).toBe("2 hidden subthreads failed");
-    expect(rollups.get(parentErrorTwo.id)?.sidebarRowStatus).toBeNull();
+    expect(byParent[parentErrorTwo.id]?.cardTitle).toBe("2 hidden subthreads failed");
+    expect(byParent[parentErrorTwo.id]?.entries[0]?.displayTitle).toBe("thr_c4000001");
+    expect(byParent[parentErrorTwo.id]?.sidebarRowStatus).toBeNull();
 
-    expect([...resolveParentSidebarRowStatuses(threads).entries()]).toEqual([
+    expect([...extractParentSidebarRowStatuses(byParent).entries()]).toEqual([
       [parentSingle.id, { icon: "Bot", label: "1 hidden subthread running", tone: "running" }],
       [parentMixed.id, { icon: "Bot", label: "1 hidden subthread running", tone: "running" }],
     ]);

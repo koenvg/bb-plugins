@@ -1,18 +1,14 @@
-import {
-  definePluginApp,
-  experimental_useSidebarThreads,
-  type PluginComposerThreadRowStatus,
-} from "@get-bb/plugin-sdk/app";
+import { definePluginApp, type PluginComposerThreadRowStatus } from "@get-bb/plugin-sdk/app";
 import { useEffect, useMemo } from "react";
-import { resolveParentSidebarRowStatuses } from "./model";
+import { extractParentSidebarRowStatuses } from "./model";
 import { createRowStatusBridge, type RowStatusBridge } from "./row-status-bridge";
-import { HiddenSubthreadsBanner } from "./subthreads-card";
+import { HiddenSubthreadsBanner, useHiddenSubthreadsByParent } from "./subthreads-card";
 
 const EMPTY_ROW_STATUSES: ReadonlyMap<string, PluginComposerThreadRowStatus> = new Map();
 
 const HiddenSubthreadsObserver = ({ bridge }: { bridge: RowStatusBridge }) => {
-  const { threads } = experimental_useSidebarThreads();
-  const rowStatuses = useMemo(() => resolveParentSidebarRowStatuses(threads), [threads]);
+  const byParent = useHiddenSubthreadsByParent();
+  const rowStatuses = useMemo(() => extractParentSidebarRowStatuses(byParent), [byParent]);
 
   useEffect(() => {
     bridge.update(rowStatuses);

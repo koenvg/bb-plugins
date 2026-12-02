@@ -22,7 +22,7 @@ Enable **Hidden Subthreads** in BB Settings under Plugins. No server configurati
 
 ## Status behavior
 
-The plugin watches live sidebar threads and rolls each matching hidden descendant up to its nearest visible, non-archived ancestor. Hidden threads that are archived or have no visible ancestor are ignored.
+The plugin queries non-archived threads on the BB server with `includeHidden: true`, invalidates its RPC query on thread lifecycle events, and rolls each matching hidden descendant up to its nearest visible, non-archived ancestor. Hidden threads that are archived or have no visible ancestor are ignored.
 
 | Hidden child state                                        | Shown in parent composer card | Sets parent sidebar busy status |
 | --------------------------------------------------------- | ----------------------------- | ------------------------------- |
