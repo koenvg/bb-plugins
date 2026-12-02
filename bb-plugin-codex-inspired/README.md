@@ -1,8 +1,8 @@
-# Codex Inspired
+# Koen Theme
 
-A selectable BB theme with a neutral light and dark palette, Libron for chat messages and Markdown Reader document text, native system sans for app controls and the composer, and Inter for the sidebar. Messages and the composer use 16px text. Thread titles use 14px regular text, unread emphasis uses weight 500, and group headings use 14px at weight 500. Code and Raw view stay monospaced.
+A selectable BB theme with a neutral light and dark palette, Georgia for chat messages and Markdown Reader document text, quiet inline code, native system sans for app controls and the composer, and Inter for the sidebar. Messages use 17px text and the composer uses 16px text. Thread titles use 14px regular text, unread emphasis uses weight 500, and group headings use 14px at weight 500. Code and Raw view stay monospaced.
 
-Version `0.1.2` requires BB `>=0.46` and Plugin SDK `>=0.6.37 <0.7`. There is no frontend bundle, runtime dependency, account, font download, or thread-list replacement. Inter comes from BB. Libron regular and bold are embedded in the theme under the SIL Open Font License 1.1; browsers synthesize italic styling. No system font installation is needed. Compose Chat is not required.
+Version `0.2.0` requires BB `>=0.46` and Plugin SDK `>=0.6.37 <0.7`. There is no frontend bundle, runtime dependency, account, embedded font, font download, or thread-list replacement. Inter comes from BB, and reading text uses system Georgia with a serif fallback. Compose Chat is not required.
 
 ## Install from Git
 
@@ -13,7 +13,7 @@ bb plugin install git:https://github.com/koenvg/bb-plugins.git@main --subdirecto
 bb theme show plugin:codex-inspired:codex-inspired --css
 ```
 
-Installation adds a choice to Settings > Appearance. It does not change your active theme. Select Codex Inspired there or run:
+Installation adds a choice to Settings > Appearance. It does not change your active theme. Select Koen Theme there or run:
 
 ```sh
 bb theme set plugin:codex-inspired:codex-inspired
@@ -35,7 +35,7 @@ bun run build
 bb plugin install .
 ```
 
-Tests need neither BB nor account credentials. Building, SDK pin checking, and installation require a compatible BB CLI. Tests check embedded font integrity, the BB theme size limit, reading-font scope, the approved CSS checksum, manifest paths and identity, package file declarations, and side-effect-free backend activation.
+Tests need neither BB nor account credentials. Building, SDK pin checking, and installation require a compatible BB CLI. Tests check the BB theme size limit, absence of embedded or remote fonts, reading-font and inline-code scope, the approved CSS checksum, manifest paths and identity, package file declarations, and side-effect-free backend activation.
 
 For later source changes, rerun checks and build, then use `bb plugin reload codex-inspired`. To move an existing local installation, build and verify the new package first, then run:
 
@@ -49,21 +49,22 @@ Use the same plugin identity; do not uninstall first. Confirm the source path, e
 
 ## Selector contract
 
-`themes/codex-inspired.css` contains the approved stylesheet, SHA256 `24aaea6fd54e4484b8a7c293f9ae81ca809eca956fcd96671e3608e9d0d8691a`. Intentional future appearance changes require approval, an updated checksum, and a new version.
+`themes/codex-inspired.css` contains the approved stylesheet, SHA256 `8734cbf072ba6444de26b368690ec27cd7f17ad562f9500d228f9cbf009eb266`. Intentional future appearance changes require approval, an updated checksum, and a new version.
 
 The selectors depend on current BB and Threads with PRs markup, not a stable SDK styling API:
 
 - `[data-sidebar="sidebar"]` scopes Inter to the desktop sidebar and responsive drawer.
 - `[data-sidebar-thread-id]` sets thread-name anchors to 14px. `.font-semibold` on the same anchor sets unread emphasis to weight 500.
 - `[class~="group/header"] .truncate.font-semibold` identifies group headings.
-- `[data-message-column]`, `[data-markdown-preview]`, and the Subagents viewer's `.pi-subagents .pi-subagents-prose` hook set 16px reading text without enlarging navigation or tool logs.
+- `:is([data-page-scroll-viewport] > * > :has([data-timeline-row-list]), [data-page-scroll-viewport] [data-scroll-footer] .chat-prompt-box)` widens the chat stream and composer together from 760px to 960px across both attached and scrolled-up states.
+- `[data-message-column]`, `[data-markdown-preview]`, and the Subagents viewer's `.pi-subagents .pi-subagents-prose` hook set 17px (`1.0625rem`) reading text at `1.65` line height with `optimizeLegibility` kerning without enlarging navigation or tool logs. Chat prose (`[data-message-column] [data-markdown-preview]`) also sets `10px` paragraph, `12px` list, and `5px` list-item bottom margins.
 - `form[data-promptbox] [contenteditable="true"]` targets the composer editor. The form retains the approved radius and shadow.
-
-- Chat Markdown, `.markdown-reader .mr-prose`, and `.pi-subagents .pi-subagents-prose` use Libron for reading text. Controls inside these surfaces retain system sans; code retains monospace. Viewer labels, metadata, and escaped tool payloads remain outside the prose hook. The Markdown Reader toolbar, outline, and Raw view are not restyled.
+- Chat Markdown, `.markdown-reader .mr-prose`, and `.pi-subagents .pi-subagents-prose` use Georgia for reading text. Controls inside these surfaces retain system sans; code retains monospace. Viewer labels, metadata, and escaped tool payloads remain outside the prose hook. The Markdown Reader toolbar, outline, and Raw view are not restyled.
+- Inline code spans (`:not(pre) > code:not(pre code)`) inside those reading surfaces use `0.83em` weight-500 monospace type, inherited line height, `1.5px 5px` padding, a `4px` radius, a soft muted background (`92%` `--muted`), and a hairline border (`--border-hairline`), leaving fenced `pre code` blocks and link colors untouched.
 - The narrow coarse-pointer rule retains BB's larger touch typography without changing sidebar width or drawer layout.
 - `:is(button, [role="button"]):focus-visible` adds a 3px host-ring outline with a 3px gap. It overrides the host's thin focus utility without changing fills, hover styles, or input focus. Native disabled and `aria-disabled="true"` buttons are excluded.
 
-Check actual regular and unread thread titles, group headings, code metadata, messages, and the composer in light, dark, and narrow layouts after BB or thread-list upgrades. A fixture alone cannot verify BB's cascade. The CSS has no `!important` declarations or external font requests. The two unmodified Libron v0.30 web faces are embedded as data URLs to work across clients and stay below BB's 256,000-character theme limit. Their source, checksums, and license are in `themes/libron/`.
+Check actual regular and unread thread titles, group headings, code metadata, messages, inline code, and the composer in light, dark, and narrow layouts after BB or thread-list upgrades. A fixture alone cannot verify BB's cascade. The CSS has no `!important` declarations, embedded font files, or external font requests.
 
 ## Build and packaging
 

@@ -5,9 +5,9 @@ import type { BbPluginApi } from "@get-bb/plugin-sdk";
 
 const root = new URL("./", import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
-const approvedHash = "24aaea6fd54e4484b8a7c293f9ae81ca809eca956fcd96671e3608e9d0d8691a";
+const approvedHash = "8734cbf072ba6444de26b368690ec27cd7f17ad562f9500d228f9cbf009eb266";
 
-describe("Codex Inspired package", () => {
+describe("Koen Theme package", () => {
   it.each(["README.md", "PLUGIN_OVERVIEW.md"])(
     "%s states the manifest's BB and SDK compatibility bounds",
     (file) => {
@@ -20,15 +20,19 @@ describe("Codex Inspired package", () => {
 
   it("keeps the installed plugin and theme identities and compatibility floors", () => {
     expect(manifest.name).toBe("bb-plugin-codex-inspired");
-    expect(manifest.version).toBe("0.1.2");
+    expect(manifest.version).toBe("0.2.0");
     expect(manifest.engines).toEqual({ bb: ">=0.46", bbPluginSdk: ">=0.6.37 <0.7" });
+    expect(manifest.bb.name).toBe("Koen Theme");
+    expect(manifest.bb.description).toBe(
+      "A neutral light and dark theme with Georgia reading typography, quiet inline code, and an Inter sidebar.",
+    );
     expect(manifest.bb.themes).toEqual([
       {
         css: "./themes/codex-inspired.css",
         description:
-          "Libron for chat and Markdown document text, Inter for the sidebar, and a neutral light and dark palette.",
+          "Georgia for chat and Markdown document text, subtle inline code, Inter for the sidebar, and a neutral light and dark palette.",
         id: "codex-inspired",
-        name: "Codex Inspired",
+        name: "Koen Theme",
       },
     ]);
   });

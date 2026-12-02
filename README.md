@@ -10,7 +10,7 @@ Each directory is a separate BB plugin. GitHub Insight and Tasks Plus were copie
 | ----------------- | -------------------------------------------------------------------- |
 | Changes           | [`bb-plugin-changes`](bb-plugin-changes)                             |
 | Code Cleanup      | [`bb-plugin-code-cleanup`](bb-plugin-code-cleanup)                   |
-| Codex Inspired    | [`bb-plugin-codex-inspired`](bb-plugin-codex-inspired)               |
+| Koen Theme        | [`bb-plugin-codex-inspired`](bb-plugin-codex-inspired)               |
 | Codex Quota       | [`bb-plugin-codex-quota`](bb-plugin-codex-quota)                     |
 | Compose Chat      | [`bb-plugin-compose-chat`](bb-plugin-compose-chat)                   |
 | Threads with PRs  | [`bb-plugin-pr-thread-list`](bb-plugin-pr-thread-list)               |
@@ -30,7 +30,7 @@ bb plugin install git:https://github.com/koenvg/bb-plugins.git@main --subdirecto
 
 For a local checkout, [audit the SDK declarations](#audit-and-align-the-host-sdk) before dependency setup, builds, or installation. Then run `bun install --frozen-lockfile`, followed by `bb plugin build` in the selected directory before `bb plugin install .`. Follow each plugin's README for setup and compatibility details.
 
-Codex Inspired is an optional theme, independent of Compose Chat. After its package is published on `main`, install and select it with:
+Koen Theme is an optional theme, independent of Compose Chat. After its package is published on `main`, install and select it with:
 
 ```sh
 bb plugin install git:https://github.com/koenvg/bb-plugins.git@main --subdirectory bb-plugin-codex-inspired

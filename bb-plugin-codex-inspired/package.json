@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-codex-inspired",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "type": "module",
   "files": [
     "server.ts",
@@ -16,8 +16,8 @@
     "bbPluginSdk": ">=0.6.37 <0.7"
   },
   "bb": {
-    "name": "Codex Inspired",
-    "description": "A neutral light and dark theme with Libron reading typography and an Inter sidebar.",
+    "name": "Koen Theme",
+    "description": "A neutral light and dark theme with Georgia reading typography, quiet inline code, and an Inter sidebar.",
     "branding": {
       "icon": "Palette"
     },
@@ -26,8 +26,8 @@
     "themes": [
       {
         "id": "codex-inspired",
-        "name": "Codex Inspired",
-        "description": "Libron for chat and Markdown document text, Inter for the sidebar, and a neutral light and dark palette.",
+        "name": "Koen Theme",
+        "description": "Georgia for chat and Markdown document text, subtle inline code, Inter for the sidebar, and a neutral light and dark palette.",
         "css": "./themes/codex-inspired.css"
       }
     ]
