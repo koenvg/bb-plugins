@@ -77,10 +77,13 @@ export type ReviewCommentEntry = Omit<ListedCommentDraft, "updatedAt" | "source"
 export const reviewCommentEntries = function reviewCommentEntries(
   drafts: readonly ListedCommentDraft[],
 ): ReviewCommentEntry[] {
-  return drafts.map(({ updatedAt: _, source: __, ...entry }) => ({
-    ...entry,
-    attachments: draftAttachments(entry.body),
-  }));
+  return drafts.map((draft) => {
+    const { updatedAt: _updatedAt, source: _source, ...entry } = draft;
+    return {
+      ...entry,
+      attachments: draftAttachments(entry.body),
+    };
+  });
 };
 
 const indented = function indented(body: string): string[] {

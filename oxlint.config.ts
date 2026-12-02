@@ -4973,18 +4973,6 @@ export default defineConfig({
       rules: Object.fromEntries(rules.map((rule) => [rule, core.rules[rule]])),
     })),
     {
-      files: ["bb-plugin-github-insight/core/review-list.ts"],
-      rules: {
-        "eslint/no-unused-vars": "warn",
-      },
-    },
-    {
-      files: ["bb-plugin-github-insight/core/summary.ts"],
-      rules: {
-        "eslint/no-unused-vars": "warn",
-      },
-    },
-    {
       files: ["bb-plugin-github-insight/queue/review-queue-service.ts"],
       rules: {
         "eslint/no-unused-vars": "warn",
@@ -4998,12 +4986,6 @@ export default defineConfig({
     },
     {
       files: ["bb-plugin-markdown-reader/destinations.ts"],
-      rules: {
-        "eslint/no-control-regex": "warn",
-      },
-    },
-    {
-      files: ["bb-plugin-markdown-reader/source.ts"],
       rules: {
         "eslint/no-control-regex": "warn",
       },
@@ -5024,18 +5006,6 @@ export default defineConfig({
       files: ["bb-plugin-tasks-plus/api/index.ts"],
       rules: {
         "unicorn/no-new-array": "warn",
-      },
-    },
-    {
-      files: ["bb-plugin-tasks-plus/attachments/index.ts"],
-      rules: {
-        "eslint/no-control-regex": "warn",
-      },
-    },
-    {
-      files: ["bb-plugin-tasks-plus/shell/keyboard.test.tsx"],
-      rules: {
-        "eslint/no-unused-vars": "warn",
       },
     },
     {

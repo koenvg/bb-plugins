@@ -146,6 +146,17 @@ export const removeAttachmentBlobs = async function removeAttachmentBlobs(
 };
 
 const BIDI_CONTROL_PATTERN = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
+const UNSAFE_FILENAME_PUNCTUATION = new Set('<>:"/\\|?*');
+
+const replaceUnsafeFileNameChars = function replaceUnsafeFileNameChars(value: string): string {
+  let result = "";
+  for (const character of value) {
+    const code = character.codePointAt(0);
+    const isControl = code !== undefined && (code <= 0x1f || code === 0x7f);
+    result += isControl || UNSAFE_FILENAME_PUNCTUATION.has(character) ? "_" : character;
+  }
+  return result;
+};
 
 const encodeExtValue = function encodeExtValue(value: string): string {
   let encoded = "";
@@ -171,8 +182,7 @@ const buildContentDisposition = function buildContentDisposition(
 
 const sanitizeFileName = function sanitizeFileName(fileName: string): string {
   const baseName = fileName.normalize("NFC").replaceAll("\\", "/").split("/").at(-1)?.trim();
-  let sanitized = (baseName ?? "")
-    .replaceAll(/[\u0000-\u001F\u007F<>:"/\\|?*]/gu, "_")
+  let sanitized = replaceUnsafeFileNameChars(baseName ?? "")
     .replace(BIDI_CONTROL_PATTERN, "_")
     .replace(/^\.+/u, "")
     .trim();
