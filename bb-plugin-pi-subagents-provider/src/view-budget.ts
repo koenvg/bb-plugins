@@ -49,7 +49,10 @@ const compact = function compact(
 };
 
 /** Newest-priority rows first. All retained identities stay intact. */
-export const fitViewState = function fitViewState(candidate: ViewState): ViewState {
+export const fitViewState = function fitViewState(
+  candidate: ViewState,
+  maxBytes = VIEW_BYTES,
+): ViewState {
   const state = structuredClone(candidate);
   const evict = function evict() {
     state.rows.pop();
@@ -64,7 +67,7 @@ export const fitViewState = function fitViewState(candidate: ViewState): ViewSta
   while (state.rows.length > 128) {
     evict();
   }
-  const fits = () => boundedValue(state, VIEW_BYTES);
+  const fits = () => boundedValue(state, maxBytes);
   if (fits()) {
     return state;
   }

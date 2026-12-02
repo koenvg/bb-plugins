@@ -1,6 +1,6 @@
 import { fail as missingValue } from "node:assert/strict";
 import { afterEach, expect, it, vi } from "vitest";
-import { createViewStore } from "./view-store.js";
+import { createViewStore, LIVE_PUBLISH_INTERVAL_MS } from "./view-store.js";
 import { restoreViewHistory } from "../../view-history.js";
 import { boundedValue, VIEW_BYTES } from "../../subagents-contract.js";
 import type { ViewState } from "../../subagents-contract.js";
@@ -32,7 +32,7 @@ it("publishes oversized observations only when rows change, including an omitted
   expect(states[0]?.rows.some((row) => row.kind === "step" && !row.parentId)).toBe(true);
   for (let i = 0; i < 9; i += 1) {
     view.background(session, structuredClone(roots), false);
-    vi.advanceTimersByTime(275);
+    vi.advanceTimersByTime(LIVE_PUBLISH_INTERVAL_MS + 25);
   }
   expect(states).toHaveLength(1);
 
@@ -41,7 +41,9 @@ it("publishes oversized observations only when rows change, including an omitted
   );
   view.background(session, updated, false);
   expect(states).toHaveLength(1);
-  vi.advanceTimersByTime(250);
+  vi.advanceTimersByTime(LIVE_PUBLISH_INTERVAL_MS - 1);
+  expect(states).toHaveLength(1);
+  vi.advanceTimersByTime(1);
   expect(states).toHaveLength(2);
   expect(states[1]?.rows.find((row) => row.runId === "run-0")).toMatchObject({
     label: "new progress",
@@ -55,7 +57,7 @@ it("publishes oversized observations only when rows change, including an omitted
   expect(states).toHaveLength(3);
   expect(states[2]?.rows.find((row) => row.runId === "run-0")?.state).toBe("complete");
   view.background(session, structuredClone(completed), false);
-  vi.advanceTimersByTime(275);
+  vi.advanceTimersByTime(LIVE_PUBLISH_INTERVAL_MS + 25);
   expect(states).toHaveLength(3);
   for (const state of states) {
     expect(Buffer.byteLength(JSON.stringify(state))).toBeLessThanOrEqual(65_536);
@@ -202,10 +204,10 @@ it("uses a fixed progress deadline without starvation and flushes terminal and l
   expect(states).toHaveLength(1);
   for (let i = 0; i < 10; i += 1) {
     view.background(owner, [{ ...node, label: `progress-${i}` }], false);
-    vi.advanceTimersByTime(24);
+    vi.advanceTimersByTime(LIVE_PUBLISH_INTERVAL_MS / 10 - 10);
   }
   expect(states).toHaveLength(1);
-  vi.advanceTimersByTime(10);
+  vi.advanceTimersByTime(100);
   expect(states).toHaveLength(2);
   expect(
     (
@@ -225,10 +227,14 @@ it("uses a fixed progress deadline without starvation and flushes terminal and l
     ).capture?.finalOutput,
   ).toBe("final answer");
   expect(states).toHaveLength(4);
-  view.captureIfCurrent(target, { capturedAt: 2, finalOutput: "final answer", status: "captured" });
-  vi.advanceTimersByTime(1000);
-  expect(states).toHaveLength(4);
   view.captureIfCurrent(target, { capturedAt: 3, finalOutput: "final answer", status: "captured" });
+  vi.advanceTimersByTime(LIVE_PUBLISH_INTERVAL_MS * 2);
+  expect(states).toHaveLength(4);
+  view.captureIfCurrent(target, {
+    capturedAt: 4,
+    finalOutput: "updated final answer",
+    status: "captured",
+  });
   expect(states).toHaveLength(5);
 });
 
@@ -254,7 +260,7 @@ it("flushes current progress on old disposal without overwriting the replacement
     rows: [{ incomplete: true, state: "unknown" }],
   });
   const count = states.length;
-  vi.advanceTimersByTime(1000);
+  vi.advanceTimersByTime(LIVE_PUBLISH_INTERVAL_MS * 2);
   expect(states).toHaveLength(count);
 });
 

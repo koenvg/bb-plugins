@@ -1,6 +1,6 @@
 import { fail as missingValue } from "node:assert/strict";
 import { afterEach, expect, it, vi } from "vitest";
-import { createViewStore } from "./view-store.js";
+import { createViewStore, LIVE_PUBLISH_INTERVAL_MS } from "./view-store.js";
 import type { ViewState } from "../../subagents-contract.js";
 
 const owner = { generation: 1, sessionFile: "/owned/session", sessionId: "pi" };
@@ -25,9 +25,9 @@ it("ignores timestamp-only receipt floods without postponing changed progress", 
   }
   expect(states).toHaveLength(1);
   for (let wave = 0; wave < 3; wave += 1) {
-    for (let i = 0; i < 25; i += 1) {
+    for (let i = 0; i < 20; i += 1) {
       view.background(owner, [{ ...node, label: `wave-${wave}-${i}` }], false);
-      vi.advanceTimersByTime(10);
+      vi.advanceTimersByTime(LIVE_PUBLISH_INTERVAL_MS / 20);
     }
     expect(states).toHaveLength(wave + 2);
     expect(
@@ -35,7 +35,7 @@ it("ignores timestamp-only receipt floods without postponing changed progress", 
         (states.at(-1) ?? missingValue("Expected states.at(-1)")).rows[0] ??
         missingValue("Expected a non-null value")
       ).label,
-    ).toBe(`wave-${wave}-24`);
+    ).toBe(`wave-${wave}-19`);
   }
   expect(
     (
@@ -79,11 +79,11 @@ it("flushes foreground final receipts and changed unavailable assessments immedi
   ).toEqual(["fg", "r"]);
   const count = states.length;
   view.availability("unavailable", "Current read failed", owner);
-  vi.advanceTimersByTime(1000);
+  vi.advanceTimersByTime(LIVE_PUBLISH_INTERVAL_MS * 2);
   expect(states).toHaveLength(count);
 });
 
-it("retains capture, attempt and model timestamps in meaningful-change deduplication", () => {
+it("deduplicates timestamp-only capture refreshes while publishing meaningful capture changes", () => {
   const states: ViewState[] = [];
   const view = createViewStore(
     (state) => states.push(state),
@@ -100,15 +100,20 @@ it("retains capture, attempt and model timestamps in meaningful-change deduplica
   };
   view.captureIfCurrent(target, capture);
   view.captureIfCurrent(target, capture);
+  view.captureIfCurrent(target, {
+    ...capture,
+    capturedAt: 3,
+    resolvedModel: { ...capture.resolvedModel, capturedAt: 3 },
+  });
   expect(states).toHaveLength(2);
   view.captureIfCurrent(target, {
     ...capture,
-    resolvedModel: { ...capture.resolvedModel, capturedAt: 3 },
+    resolvedModel: { capturedAt: 4, model: "m2", provider: "p" },
   });
   expect(states).toHaveLength(3);
-  view.captureIfCurrent(target, { capturedAt: 4, status: "timeout" });
   view.captureIfCurrent(target, { capturedAt: 5, status: "timeout" });
-  expect(states).toHaveLength(5);
+  view.captureIfCurrent(target, { capturedAt: 6, status: "timeout" });
+  expect(states).toHaveLength(4);
   expect(
     (
       (states.at(-1) ?? missingValue("Expected states.at(-1)")).rows[0] ??
@@ -118,7 +123,7 @@ it("retains capture, attempt and model timestamps in meaningful-change deduplica
     attemptedAt: 5,
     capturedAt: 2,
     finalOutput: "answer",
-    resolvedModel: { capturedAt: 3 },
+    resolvedModel: { capturedAt: 4, model: "m2", provider: "p" },
     status: "timeout",
   });
 });
@@ -144,7 +149,7 @@ it("retires an evicted store and blocks its timer, late captures, disposal and o
   old.availability("unavailable", "late", owner);
   old.dispose(owner, "exit");
   old.background(owner, [{ ...node, state: "complete" }], false);
-  vi.advanceTimersByTime(1000);
+  vi.advanceTimersByTime(LIVE_PUBLISH_INTERVAL_MS * 2);
   expect(states).toHaveLength(2);
   expect(states[1] ?? missingValue("Expected states[1]")).toMatchObject({
     availability: "available",
@@ -176,6 +181,6 @@ it("scopes disposal and late availability to the exact owner, including session 
   ]);
   view.dispose(other, "exit");
   const count = states.length;
-  vi.advanceTimersByTime(1000);
+  vi.advanceTimersByTime(LIVE_PUBLISH_INTERVAL_MS * 2);
   expect(states).toHaveLength(count);
 });

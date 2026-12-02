@@ -51,13 +51,23 @@ const outcome = function outcome(
   return { status: "interrupted", taskStatus: node.state === "paused" ? "paused" : "stopped" };
 };
 
-/** Session-owned observer. Only correlated package status may settle native work. */
 const readForegroundResult = function readForegroundResult(result: unknown) {
-  const details = (result as { details?: { mode?: unknown; runId?: unknown; results?: unknown } })
-    ?.details;
+  const details = (
+    result as {
+      details?: {
+        asyncId?: unknown;
+        background?: unknown;
+        mode?: unknown;
+        runId?: unknown;
+        results?: unknown;
+      };
+    }
+  )?.details;
   if (
     !details ||
     details.mode === "management" ||
+    details.background === true ||
+    details.asyncId !== undefined ||
     typeof details.runId !== "string" ||
     !/^[A-Za-z0-9_.:/-]{1,160}$/u.test(details.runId) ||
     !Array.isArray(details.results) ||
