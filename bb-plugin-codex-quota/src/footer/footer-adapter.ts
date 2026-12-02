@@ -8,9 +8,9 @@ type Attachment = FooterTarget & { rendered: boolean };
 let nextId = 0;
 
 const styles = `
-[data-codex-quota-footer] { width: max-content !important; padding-inline: .5rem !important; gap: .35rem; flex-shrink: 0; }
+[data-codex-quota-footer] { width: max-content !important; min-height: 2.25rem; padding-inline: .5rem !important; gap: .35rem; align-items: center; line-height: normal; flex-shrink: 0; }
 /* Portal events follow React ancestry, not the native button's tree. Keep its hit target. */
-[data-codex-quota-badge] { display: inline-flex; flex-shrink: 0; overflow: visible !important; pointer-events: none; }
+[data-codex-quota-badge] { display: inline-flex; align-items: center; flex-shrink: 0; overflow: visible !important; pointer-events: none; }
 [data-codex-quota-badge] > span[title] { width: auto; min-width: 4ch; white-space: nowrap; text-align: left; }
 [data-codex-quota-suppressed] { display: none !important; }
 `;

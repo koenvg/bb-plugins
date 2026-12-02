@@ -94,7 +94,7 @@ describe("all-machine Codex slots", () => {
       expect(page.getByLabelText("Recorded token subtotal").textContent).toBe("1.2 thousand"),
     );
     expect(page.getByLabelText("Captured cost subtotal").textContent).toMatch(/^\$6/u);
-    const metric = page.getByRole("button", { name: "Estimated cost" });
+    const metric = page.getByRole("button", { name: "Cost" });
     const tokens = page.getByRole("button", { name: "Tokens" });
     expect(tokens.getAttribute("aria-pressed")).toBe("true");
     expect(metric.getAttribute("aria-pressed")).toBe("false");
@@ -127,7 +127,7 @@ describe("all-machine Codex slots", () => {
     expect(f.machineReports).toHaveBeenCalledTimes(before);
     expect(f.machinePreparation).toHaveBeenCalledTimes(preparations);
     expect(page.queryByText("Daily values")).toBeNull();
-    expect(page.getAllByRole("heading", { name: /Account [12]/u })).toHaveLength(2);
+    expect(page.getAllByRole("region", { name: /Account [12] allowance/u })).toHaveLength(2);
     expect(f.selectHost).not.toHaveBeenCalled();
   });
   it("shows a known qualifier when some account quota is unavailable, without a min label", async () => {
@@ -139,14 +139,16 @@ describe("all-machine Codex slots", () => {
     await waitFor(() => expect(badge.container.textContent).toBe("63%"));
     expect(badge.queryByText("min")).toBeNull();
     expect(
-      page.getByText("Account-wide limits and balances. Separate from recorded machine usage."),
+      within(page.getByRole("region", { name: "Account 2 allowance" })).getByText(
+        "Pi Codex sign-in required",
+      ),
     ).toBeTruthy();
   });
   it("shows account credits and resets above the chart, without ranking or machine controls", async () => {
     const f = fixture(true);
     const first = requireFixtureValue(requireFixtureValue(f.data.accounts[0]).quota.snapshot);
     Object.assign(first, {
-      bankedResets: 0,
+      bankedResets: 2,
       credits: { balance: "0.00000000001", kind: "balance" },
     });
     const page = f.dashboard();
@@ -154,31 +156,21 @@ describe("all-machine Codex slots", () => {
     const chart = page.getByRole("region", { name: "All-machine recorded usage" });
     expect(allowance.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(4);
     await waitFor(() => {
-      expect(within(allowance).getByText("<1", { exact: true }).closest("dd")?.textContent).toBe(
-        "<1 credits left",
-      );
+      expect(within(allowance).getByText("<1 credits").textContent).toBe("<1 credits");
       expect(within(chart).getByLabelText("Recorded token subtotal").textContent).toBe(
         "1.2 thousand",
       );
     });
     const firstAccount = within(page.getByRole("region", { name: "Account 1 allowance" }));
+    expect(firstAccount.getByText("2 resets").textContent).toBe("2 resets");
+    expect(firstAccount.getByText("63%").parentElement?.querySelector("time")?.dateTime).toBe(
+      first.general[0].resetAt,
+    );
     expect(
-      firstAccount.getByText("0", { exact: true, selector: "dd" }).closest("div")?.textContent,
-    ).toBe("Banked resets0 available");
-    expect(
-      firstAccount
-        .getByText("5-hour window", { selector: "dt" })
-        .closest("div")
-        ?.querySelector("time")?.dateTime,
-    ).toBe(first.general[0].resetAt);
-    expect(
-      within(page.getByRole("region", { name: "Account 2 allowance" })).getByText("Unavailable", {
-        selector: "dd",
-      }).textContent,
-    ).toBe("Unavailable");
-    expect(
-      within(allowance).getByRole("link", { name: "Open Codex Usage" }).getAttribute("target"),
+      firstAccount.getByRole("link", { name: "Open Codex Usage" }).getAttribute("target"),
     ).toBe("_blank");
+    const secondAccount = within(page.getByRole("region", { name: "Account 2 allowance" }));
+    expect(secondAccount.queryByText(/resets?$/u)).toBeNull();
     expect(page.queryByRole("table", { name: "Recorded usage ranking" })).toBeNull();
     expect(page.queryByText("Machine status and collection settings")).toBeNull();
     expect(
@@ -199,32 +191,158 @@ describe("all-machine Codex slots", () => {
     expiredSnapshot.bankedResets = 12;
     const page = f.dashboard();
     const stale = within(await page.findByRole("region", { name: "Account 1 allowance" }));
-    expect(stale.getByText("Unlimited").textContent).toBe("Unlimited");
-    const staleStatus = stale.getByRole("status");
-    expect(staleStatus.textContent).toContain("Account 1: Stale · Observed");
-    expect(staleStatus.querySelector("time")?.dateTime).toBe(staleSnapshot.observedAt);
-    expect(stale.getByText("Reset due", { exact: false }).querySelector("time")?.dateTime).toBe(
+    expect(stale.getByText("Unlimited credits").textContent).toBe("Unlimited credits");
+    expect(stale.getByText("Stale").getAttribute("title")).toContain("Observed");
+    expect(stale.getByText("Reset due").closest("time")?.dateTime).toBe(
       staleSnapshot.general[0].resetAt,
     );
     const unavailable = within(page.getByRole("region", { name: "Account 2 allowance" }));
-    expect(unavailable.getAllByText("Unavailable", { selector: "dd" })).toHaveLength(2);
-    const expiredStatus = unavailable.getByRole("status");
-    expect(expiredStatus.textContent).toBe("Account 2: Observation expired");
-    expect(unavailable.queryByText("Weekly window")).toBeNull();
+    expect(unavailable.getByText("Observation expired").textContent).toBe("Observation expired");
+    expect(unavailable.queryByText(/125 credits/u)).toBeNull();
+    expect(unavailable.queryByText(/12 resets/u)).toBeNull();
+    expect(unavailable.getByLabelText("5-hour unavailable").textContent).toBe("—");
+    expect(unavailable.getByLabelText("Weekly unavailable").textContent).toBe("—");
     await act(async () => {
       requireFixtureValue(expired).quota = requireFixtureValue(
         accountsFixture(f.now, true).accounts[1],
       ).quota;
-      fireEvent.click(page.getByRole("button", { name: "Refresh allowance" }));
+      fireEvent.click(page.getByRole("button", { name: "Refresh" }));
     });
-    expect(unavailable.getByRole("status")).toBe(expiredStatus);
-    expect(expiredStatus.textContent).toContain("Account 2: Observed");
-    expect(staleStatus.textContent).toContain("Stale");
+    expect(unavailable.getByText("38%").textContent).toBe("38%");
+    expect(stale.getByText("Stale").textContent).toBe("Stale");
     const allowance = within(page.getByRole("region", { name: "Account allowance" }));
-    const statuses = allowance.getAllByRole("status");
-    expect(statuses.filter((status) => status.textContent?.includes("Observed"))).toEqual([
-      staleStatus,
-      expiredStatus,
-    ]);
+    expect(allowance.getByRole("status").textContent).toContain("Observed");
+  });
+
+  it("renders interleaved Codex and Antigravity ledger rows, inline additional limits, and Codex-only activity in settings", async () => {
+    const f = fixture(false);
+    f.data.accounts.push({
+      activity: emptyActivity("unavailable"),
+      identity: "local",
+      key: "antigravity-host_one",
+      machines: ["host_one"],
+      provider: "antigravity",
+      quota: {
+        reason: "ok",
+        snapshot: {
+          additional: [
+            {
+              name: "Claude and GPT models",
+              windows: [
+                {
+                  id: "primary_window",
+                  name: "5 hours",
+                  remainingPercent: 84,
+                  resetAt: new Date(f.now + 7_200_000).toISOString(),
+                },
+                {
+                  id: "secondary_window",
+                  name: "7 days",
+                  remainingPercent: 92,
+                  resetAt: new Date(f.now + 86_400_000).toISOString(),
+                },
+                {
+                  id: "daily_burst_window",
+                  name: "Daily burst",
+                  remainingPercent: 55,
+                  resetAt: new Date(f.now + 43_200_000).toISOString(),
+                },
+              ],
+            },
+          ],
+          bankedResets: null,
+          bindingRemainingPercent: 99,
+          bindingWindowId: "primary_window",
+          general: [
+            {
+              id: "primary_window",
+              name: "5 hours",
+              remainingPercent: 99,
+              resetAt: new Date(f.now + 7_200_000).toISOString(),
+            },
+            {
+              id: "secondary_window",
+              name: "7 days",
+              remainingPercent: 100,
+              resetAt: null,
+            },
+          ],
+          observedAt: new Date(f.now).toISOString(),
+          plan: null,
+        },
+        state: "fresh",
+      },
+    });
+    const page = f.dashboard();
+    const codex = within(await page.findByRole("region", { name: "Codex allowance" }));
+    expect(codex.getByText("Codex").textContent).toBe("Codex");
+    expect(codex.getByText("MacBook · Build server").textContent).toBe("MacBook · Build server");
+    expect(codex.queryByText("Shared account")).toBeNull();
+    expect(codex.queryByText("·")).toBeNull();
+
+    const antigravity = within(
+      await page.findByRole("region", { name: "Antigravity MacBook allowance" }),
+    );
+    expect(antigravity.getByText("Antigravity").textContent).toBe("Antigravity");
+    expect(antigravity.getByText("MacBook").textContent).toBe("MacBook");
+    expect(antigravity.queryByText("Google Antigravity")).toBeNull();
+    expect(antigravity.queryByText("·")).toBeNull();
+    expect(antigravity.getByText("99%").textContent).toBe("99%");
+    expect(antigravity.getByText("Full").textContent).toBe("Full");
+    expect(antigravity.queryByRole("link", { name: "Open Codex Usage" })).toBeNull();
+    expect(antigravity.queryByText(/credits/u)).toBeNull();
+    const toggle = antigravity.getByRole("button", { name: "Claude & GPT 84% / 92% / 55%" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(antigravity.queryByText("Claude and GPT models")).toBeNull();
+    expect(antigravity.queryByText("Daily burst")).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(antigravity.getByText("Claude and GPT models").textContent).toBe(
+      "Claude and GPT models",
+    );
+    expect(antigravity.getByText("84%").textContent).toBe("84%");
+    expect(antigravity.getByText("92%").textContent).toBe("92%");
+    expect(antigravity.getByText("Daily burst").textContent).toBe("Daily burst");
+    expect(antigravity.getByText("55%").textContent).toBe("55%");
+
+    const settingsSlot = renderSlot(installed.settingsSections[0], {}, f.options);
+    const settings = within(settingsSlot.container);
+    const activity = within(await settings.findByRole("region", { name: "Codex activity" }));
+    expect(activity.getByText("Verified Pi Codex accounts only.")).toBeTruthy();
+    expect(activity.getByRole("heading", { level: 3, name: "Codex" })).toBeTruthy();
+    expect(activity.queryByText("Shared account")).toBeNull();
+    expect(activity.queryByText("·")).toBeNull();
+    expect(activity.queryByText("Google Antigravity")).toBeNull();
+    expect(activity.queryByText("Antigravity")).toBeNull();
+    expect(activity.queryByText("Gemini")).toBeNull();
+  });
+
+  it("places a Codex primary_window named 7 days in the Weekly column, not 5-hour", async () => {
+    const f = fixture(false);
+    const codex = requireFixtureValue(f.data.accounts[0]);
+    const snapshot = requireFixtureValue(codex.quota.snapshot);
+    codex.quota = {
+      reason: "ok",
+      snapshot: {
+        ...snapshot,
+        bindingRemainingPercent: 93,
+        bindingWindowId: "primary_window",
+        general: [
+          {
+            id: "primary_window",
+            name: "7 days",
+            remainingPercent: 93,
+            resetAt: new Date(f.now + 7 * 86_400_000).toISOString(),
+          },
+        ],
+      },
+      state: "fresh",
+    };
+    const page = f.dashboard();
+    const region = within(await page.findByRole("region", { name: "Codex allowance" }));
+    expect(region.getByLabelText("5-hour unavailable").textContent).toBe("—");
+    const weeklyLabel = region.getByText("Weekly");
+    expect(weeklyLabel.parentElement?.textContent).toContain("93%");
+    expect(region.queryByLabelText("Weekly unavailable")).toBeNull();
   });
 });

@@ -61,12 +61,16 @@ const accountResult = function accountResult(quota: QuotaStatus) {
 };
 describe("Codex quota footer integration", () => {
   it("uses the registered battery for branding, footer, and navigation without starting quota work", () => {
-    const branding = JSON.parse(readFileSync(`${import.meta.dirname}/../../package.json`, "utf8"))
-      .bb.branding;
-    expect(branding.icon).toBe("codex-quota-battery");
-    expect(app.experimentalSidebarFooterItems[0]?.icon).toBe(branding.icon);
-    expect(app.navPanels[0]?.icon).toBe(branding.icon);
-    const icon = app.icons.find(({ name }) => name === branding.icon);
+    const manifest = JSON.parse(
+      readFileSync(`${import.meta.dirname}/../../package.json`, "utf8"),
+    ).bb;
+    expect(manifest.name).toBe("Quota");
+    expect(manifest.branding.icon).toBe("codex-quota-battery");
+    expect(app.experimentalSidebarFooterItems[0]?.label).toBe("Quota");
+    expect(app.experimentalSidebarFooterItems[0]?.icon).toBe(manifest.branding.icon);
+    expect(app.navPanels[0]?.title).toBe("Quota");
+    expect(app.navPanels[0]?.icon).toBe(manifest.branding.icon);
+    const icon = app.icons.find(({ name }) => name === manifest.branding.icon);
     expect(icon).toBeDefined();
     const Battery = requireFixtureValue(icon).component;
     const timers = vi.spyOn(globalThis, "setInterval");
@@ -129,7 +133,7 @@ describe("Codex quota footer integration", () => {
       expect(
         within(sidebar).getByRole("button", {
           description: new RegExp(`My Mac.*fresh.*${percentage}% remaining.*5 hours.*observed`),
-          name: "Codex quota",
+          name: "Quota",
         }),
       ).toBe(button);
       await act(async () => {
@@ -168,7 +172,7 @@ describe("Codex quota footer integration", () => {
         expect(
           within(sidebar).getByRole("button", {
             description: new RegExp(`${state}; ${explanation};`),
-            name: "Codex quota",
+            name: "Quota",
           }),
         ).toBe(button),
       );
@@ -179,7 +183,7 @@ describe("Codex quota footer integration", () => {
         expect(
           within(sidebar).getByRole("button", {
             description: /account identity unverified/,
-            name: "Codex quota",
+            name: "Quota",
           }),
         ).toBe(button);
       }
@@ -188,9 +192,11 @@ describe("Codex quota footer integration", () => {
       expect(within(tooltip).getByText(`${state} · ${explanation}`).textContent).toBe(
         `${state} · ${explanation}`,
       );
-      expect(within(tooltip).getByText(state === "stale" ? "72%" : "Unavailable").textContent).toBe(
-        state === "stale" ? "72%" : "Unavailable",
-      );
+      expect(
+        state === "stale"
+          ? within(tooltip).getByText("72%").textContent
+          : within(tooltip).getByLabelText("Unavailable").textContent,
+      ).toBe(state === "stale" ? "72%" : "—");
     },
   );
   it("rejects an unknown RPC reason without exposing its raw text or retaining a current allowance", async () => {
@@ -227,7 +233,7 @@ describe("Codex quota footer integration", () => {
       expect(
         within(sidebar).getByRole("button", {
           description: /stale; Allowance refresh failed;/,
-          name: "Codex quota",
+          name: "Quota",
         }),
       ).toBe(button),
     );
@@ -267,12 +273,12 @@ describe("Codex quota footer integration", () => {
     expect(button.querySelector("[data-codex-quota-badge] > [title]")?.textContent).toBe("72%");
     await act(async () => button.focus());
     let tooltip = within(document.body).getByRole("tooltip");
-    expect(within(tooltip).getByText("fresh").textContent).toBe("fresh");
+    expect(within(tooltip).getByText("72%").textContent).toBe("72%");
     expect(tooltip.textContent).not.toMatch(/\bok\b|refresh failed|sign-in required|Observation/);
     expect(
       within(document.body).getByRole("button", {
         description: /My Mac; fresh; 72% remaining; 5 hours;.*observed/,
-        name: "Codex quota",
+        name: "Quota",
       }),
     ).toBe(button);
     expect(
@@ -294,7 +300,7 @@ describe("Codex quota footer integration", () => {
     expect(
       within(document.body).getByRole("button", {
         description: /stale; Observation at least 5 minutes old; 72% remaining;.*observed/,
-        name: "Codex quota",
+        name: "Quota",
       }),
     ).toBe(button);
     clock.mockReturnValue(initial + 86_400_001);
@@ -302,16 +308,63 @@ describe("Codex quota footer integration", () => {
     expect(within(tooltip).getByText("unavailable · Observation expired").textContent).toBe(
       "unavailable · Observation expired",
     );
-    expect(within(tooltip).getByText("Unavailable").textContent).toBe("Unavailable");
+    expect(within(tooltip).getByLabelText("Unavailable").textContent).toBe("—");
     expect(tooltip.textContent).not.toContain("72%");
     expect(
       within(document.body).getByRole("button", {
         description: /unavailable; Observation expired; unknown% remaining;.*no observation/,
-        name: "Codex quota",
+        name: "Quota",
       }),
     ).toBe(button);
     expect(button.querySelector("[data-codex-quota-badge] > [title]")?.textContent).toBe("—");
     expect(api).toHaveBeenCalledTimes(1);
+  });
+  it("shows inline Codex and Antigravity readouts in the footer and aligned tooltip rows", async () => {
+    const { button, sidebar } = footerFixture();
+    const scripts = await mountPluginContentScripts(app, { pluginId: "codex-quota" });
+    disposers.push(() => scripts.lifecycle.dispose());
+    const data = accountResult(fresh(12));
+    data.accounts.push({
+      activity: data.accounts[0].activity,
+      identity: "local",
+      key: "antigravity-host_1",
+      machines: [host.id],
+      provider: "antigravity",
+      quota: fresh(99),
+    });
+    const config = { rpc: { machineAccountsV2: async () => data } };
+    mountRefresh(config);
+    renderSlot(footerSlot, {}, config);
+    await waitFor(() =>
+      expect(button.querySelector("[data-codex-quota-badge] > [title]")?.textContent).toBe(
+        "C12%·G99%",
+      ),
+    );
+    const badge = requireFixtureValue(
+      button.querySelector<HTMLElement>("[data-codex-quota-badge] > [title]"),
+    );
+    expect(within(badge).getByText("12%").parentElement?.className).toContain("text-destructive");
+    expect(within(badge).getByText("99%").parentElement?.className).not.toContain(
+      "text-destructive",
+    );
+    expect(badge.getAttribute("title")).not.toContain("Lowest known");
+    expect(badge.getAttribute("title")).not.toContain("account identity unverified");
+    expect(
+      within(sidebar).getByRole("button", {
+        description: /Codex 12%, Antigravity 99%.*Antigravity; My Mac; fresh; 99% remaining/,
+        name: "Quota",
+      }),
+    ).toBe(button);
+    await act(async () => button.focus());
+    const tooltip = within(document.body).getByRole("tooltip");
+    expect(within(tooltip).queryByText("Partial")).toBeNull();
+    expect(within(tooltip).queryByText("Shared account")).toBeNull();
+    expect(within(tooltip).queryByText("Google Antigravity")).toBeNull();
+    expect(within(tooltip).getByText("Codex").textContent).toBe("Codex");
+    expect(within(tooltip).getByText("Antigravity").textContent).toBe("Antigravity");
+    expect(within(tooltip).getAllByText("My Mac")).toHaveLength(2);
+    expect(within(tooltip).getByText("12%").className).toContain("text-destructive");
+    expect(within(tooltip).getByText("99%").textContent).toBe("99%");
   });
   it("ignores an old owner's late account result after a new owner starts", async () => {
     const { button } = footerFixture();

@@ -54,13 +54,16 @@ for (const width of sizes) {
     const panelBefore = await page
       .getByRole("region", { name: "All-machine recorded usage" })
       .boundingBox();
-    expect(panelBefore?.width).toBe(width === 375 ? 335 : 960);
+    expect(panelBefore?.width).toBe(width === 375 ? 335 : 968);
     await chart(page);
     const chartBefore = await chartInPanel(page);
-    await page.getByRole("button", { exact: true, name: "Estimated cost" }).click();
+    await page.getByRole("button", { exact: true, name: "Cost" }).click();
     expect(await receipts(page)).toEqual(held);
     await page.getByRole("button", { name: "Previous 30 days" }).click();
-    await expect(page.getByText("2026-08-03 – 2026-09-01", { exact: true })).toBeVisible();
+    await expect(page.getByText("Aug 3 – Sep 1", { exact: true })).toHaveAttribute(
+      "title",
+      "2026-08-03 – 2026-09-01",
+    );
     await expect(page.getByLabel("Recorded token subtotal")).toHaveText("1.2 thousand");
     await release(page, "live");
     await expect(page.getByLabel("Recorded token subtotal")).toHaveText("1.8 thousand");
@@ -78,7 +81,10 @@ for (const width of sizes) {
     await release(page, "preparation");
     await expect(page.getByLabel("Recorded token subtotal")).toHaveText("1.8 thousand");
     await page.getByRole("button", { exact: true, name: "Latest" }).click();
-    await expect(page.getByText("2026-09-02 – 2026-10-01", { exact: true })).toBeVisible();
+    await expect(page.getByText("Sep 2 – Oct 1", { exact: true })).toHaveAttribute(
+      "title",
+      "2026-09-02 – 2026-10-01",
+    );
     await expect(page.getByLabel("Recorded token subtotal")).toHaveText("1.8 thousand");
     await page.reload();
     await expect(page.getByLabel("Recorded token subtotal")).toHaveText("1.2 thousand");

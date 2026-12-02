@@ -17,7 +17,7 @@ for (const width of sizes) {
             .getByRole("group", { name: "Chart metric" })
             .getByRole("button", {
               exact: true,
-              name: metric === "tokens" ? "Tokens" : "Estimated cost",
+              name: metric === "tokens" ? "Tokens" : "Cost",
             })
             .click();
         }
@@ -295,7 +295,7 @@ test("native pinned date identity survives filtering, metric switches and same-q
   await expect(date).toHaveAttribute("datetime", daily[29][0]);
   await page
     .getByRole("group", { name: "Chart metric" })
-    .getByRole("button", { exact: true, name: "Estimated cost" })
+    .getByRole("button", { exact: true, name: "Cost" })
     .focus();
   await page.keyboard.press("Enter");
   await expect(date).toHaveAttribute("datetime", daily[29][0]);

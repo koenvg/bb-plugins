@@ -70,7 +70,7 @@ it("renders saved 1200 and cost 6 in the real dashboard before live and preparat
     false,
   );
   const count = f.machineReports.mock.calls.length;
-  fireEvent.click(q.getByRole("button", { name: "Estimated cost" }));
+  fireEvent.click(q.getByRole("button", { name: "Cost" }));
   expect(f.machineReports.mock.calls.length).toBe(count);
   await act(async () =>
     live.resolve(

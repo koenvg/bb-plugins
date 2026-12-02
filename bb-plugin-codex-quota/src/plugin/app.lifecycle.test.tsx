@@ -144,7 +144,7 @@ describe("app-wide quota ownership", () => {
     expect(
       within(page.getByRole("region", { name: "Account allowance" })).getByRole("status")
         .textContent,
-    ).toMatch(/^Observed .*Refreshing allowance/u);
+    ).toMatch(/^Observed .*Refreshing…/u);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(240_000);
     });
@@ -157,7 +157,7 @@ describe("app-wide quota ownership", () => {
     expect(
       within(page.getByRole("region", { name: "Account allowance" })).getByRole("status")
         .textContent,
-    ).toMatch(/^Stale · Observed .*Refreshing allowance/u);
+    ).toMatch(/^Stale · Observed .*Refreshing…/u);
     await act(async () => {
       finish();
     });

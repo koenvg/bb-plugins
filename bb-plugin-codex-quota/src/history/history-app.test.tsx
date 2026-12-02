@@ -38,7 +38,7 @@ it.each([false, true])(
           finish = done;
         }),
     );
-    fireEvent.click(q.getByRole("button", { name: "Refresh allowance" }));
+    fireEvent.click(q.getByRole("button", { name: "Refresh" }));
     await waitFor(() => expect(finish).toBeTypeOf("function"));
     fireEvent.click(q.getAllByRole("button", { name: "Manage history" })[1]);
     await q.findByText("History not configured on this host.");

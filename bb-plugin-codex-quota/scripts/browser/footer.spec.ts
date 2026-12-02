@@ -21,8 +21,8 @@ for (const width of sizes) {
     test(`footer ${scenario} hover and keyboard at ${width}px`, async ({ page }, info) => {
       await viewport(page, width);
       await page.goto(`/footer.html?state=${scenario}`);
-      await expect(page).toHaveTitle("Codex quota footer fixture");
-      const button = page.getByRole("button", { exact: true, name: "Codex quota" });
+      await expect(page).toHaveTitle("Quota footer fixture");
+      const button = page.getByRole("button", { exact: true, name: "Quota" });
       const badge = button.locator("[data-codex-quota-badge] > [title]");
       await expect(badge).toHaveText(allowance);
       const detail = observation.replace(" · ", "; ");
@@ -32,13 +32,17 @@ for (const width of sizes) {
       }
       await button.hover();
       const tooltip = page.getByRole("tooltip");
-      await expect(tooltip.getByText(observation, { exact: true })).toBeVisible();
-      await expect(tooltip.getByText(retained, { exact: true })).toBeVisible();
       if (scenario === "fresh") {
+        await expect(tooltip.getByText(retained, { exact: true })).toBeVisible();
         await expect(tooltip).not.toContainText(/\bok\b|refresh failed/);
+      } else {
+        await expect(tooltip.getByText(observation, { exact: true })).toBeVisible();
       }
       if (retained === "Unavailable") {
+        await expect(tooltip.getByLabel("Unavailable")).toHaveText("—");
         await expect(tooltip).not.toContainText("63%");
+      } else {
+        await expect(tooltip.getByText(retained, { exact: true })).toBeVisible();
       }
       await page.keyboard.press("Escape");
       await expect(tooltip).toHaveCount(0);
@@ -46,7 +50,11 @@ for (const width of sizes) {
       await page.getByRole("link", { exact: true, name: "Settings" }).focus();
       await page.keyboard.press("Tab");
       await expect(button).toBeFocused();
-      await expect(tooltip.getByText(observation, { exact: true })).toBeVisible();
+      if (scenario === "fresh") {
+        await expect(tooltip.getByText(retained, { exact: true })).toBeVisible();
+      } else {
+        await expect(tooltip.getByText(observation, { exact: true })).toBeVisible();
+      }
       await expect(button).toHaveAccessibleDescription(new RegExp(`MacBook; ${detail};`));
       const layout = await tooltip.evaluate((element) => {
         const box = element.getBoundingClientRect();
@@ -81,6 +89,49 @@ for (const width of sizes) {
         scenario,
         tooltip: await tooltip.ariaSnapshot(),
       });
+      await capture(page, info, `footer-${scenario}-${width}`);
+    });
+  }
+
+  for (const [scenario, badgeText, tooltipChecks] of [
+    ["dual", "C63%·G99%", ["Codex", "Antigravity", "63%", "99%"]],
+    [
+      "dual-degraded",
+      "C12%·G—",
+      ["Codex", "Antigravity", "12%", "unavailable · Antigravity sign-in required"],
+    ],
+  ] as const) {
+    test(`footer ${scenario} inline readout and tooltip at ${width}px`, async ({ page }, info) => {
+      await viewport(page, width);
+      await page.goto(`/footer.html?state=${scenario}`);
+      const button = page.getByRole("button", { exact: true, name: "Quota" });
+      const badge = button.locator("[data-codex-quota-badge] > [title]");
+      await expect(badge).toHaveText(badgeText);
+      const fit = await button.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const badgeBox = el
+          .querySelector("[data-codex-quota-badge] > [title]")
+          ?.getBoundingClientRect();
+        return {
+          contained:
+            badgeBox != null &&
+            badgeBox.top >= box.top - 1 &&
+            badgeBox.bottom <= box.bottom + 1 &&
+            badgeBox.right <= box.right + 1,
+          overflowX: el.scrollWidth > el.clientWidth,
+        };
+      });
+      expect(fit.contained).toBe(true);
+      expect(fit.overflowX).toBe(false);
+      await button.hover();
+      const tooltip = page.getByRole("tooltip");
+      for (const expectedText of tooltipChecks) {
+        await expect(tooltip.getByText(expectedText, { exact: true })).toBeVisible();
+      }
+      await expect(tooltip.getByText("MacBook", { exact: true })).toHaveCount(2);
+      await expect(tooltip.getByText("Shared account")).toHaveCount(0);
+      await expect(tooltip.getByText("Google Antigravity")).toHaveCount(0);
+      await noOverflow(page);
       await capture(page, info, `footer-${scenario}-${width}`);
     });
   }

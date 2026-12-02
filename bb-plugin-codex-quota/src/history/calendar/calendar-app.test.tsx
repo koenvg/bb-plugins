@@ -40,7 +40,7 @@ it("opens the latest thirty dates through today", async () => {
   expect(requested(requireFixtureValue(f.machineReports.mock.lastCall)[0]).startDate).toBe(
     latestStart(Date.now(), "UTC"),
   );
-  expect(f.q.getByText(/2026-09-02 – 2026-10-01/)).toBeTruthy();
+  expect(f.q.getByText("Sep 2 – Oct 1").getAttribute("title")).toBe("2026-09-02 – 2026-10-01");
   expect(f.q.queryByText(/Preparing newly/)).toBeNull();
 });
 it("navigates the retained chart without opening collection or import controls", async () => {
@@ -75,7 +75,7 @@ it("changes metrics locally without another report or preparation request", asyn
   await f.q.findByRole("group", { name: "Daily recorded values" });
   const reads = f.machineReports.mock.calls.length;
   const preparations = f.machinePreparation.mock.calls.length;
-  fireEvent.click(f.q.getByRole("button", { name: "Estimated cost" }));
+  fireEvent.click(f.q.getByRole("button", { name: "Cost" }));
   expect(f.machineReports).toHaveBeenCalledTimes(reads);
   expect(f.machinePreparation).toHaveBeenCalledTimes(preparations);
   expect(f.q.queryByText("Daily values")).toBeNull();
@@ -139,7 +139,7 @@ it("does not draw monetary zero when accepted records have no captured prices", 
   const page = f.page();
   const q = within(page.container);
   await q.findByRole("table", { name: "Daily recorded usage" });
-  fireEvent.click(q.getByRole("button", { name: "Estimated cost" }));
+  fireEvent.click(q.getByRole("button", { name: "Cost" }));
   expect(q.getByLabelText("Captured cost subtotal").textContent).toBe("Unknown");
   expect(q.getAllByText(/0 of 60 accepted records priced/)).toBeTruthy();
   expect(q.queryByText(/Recorded usage can be incomplete/)).toBeNull();

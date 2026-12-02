@@ -187,7 +187,7 @@ describe("account activity disclosure and presentation", () => {
       });
       const settings = f.settings();
       const q = within(settings.container);
-      await q.findByText("Account allowance");
+      await q.findByRole("region", { name: "Account allowance" });
       fireEvent.click(q.getAllByRole("button", { name: "Refresh account activity" })[0]);
       await waitFor(() => expect(reads).toBe(1));
       settings.lifecycle.unmount();
@@ -197,7 +197,7 @@ describe("account activity disclosure and presentation", () => {
         });
       }
       const reopened = f.settings();
-      await within(reopened.container).findByText("Account allowance");
+      await within(reopened.container).findByRole("region", { name: "Account allowance" });
       expect(reads).toBe(1);
       reopened.lifecycle.unmount();
     },

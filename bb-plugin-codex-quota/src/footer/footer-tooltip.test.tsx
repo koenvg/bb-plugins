@@ -19,12 +19,12 @@ const nativeFooter = function nativeFooter(open: boolean) {
     <Tooltip.Provider>
       <Tooltip.Root open={open}>
         <Tooltip.Trigger asChild>
-          <button type="button" data-sidebar="menu-button" aria-label="Codex quota">
+          <button type="button" data-sidebar="menu-button" aria-label="Quota">
             <svg aria-hidden="true" />
           </button>
         </Tooltip.Trigger>
         <Tooltip.Portal>
-          <Tooltip.Content>Codex quota</Tooltip.Content>
+          <Tooltip.Content>Quota</Tooltip.Content>
         </Tooltip.Portal>
       </Tooltip.Root>
     </Tooltip.Provider>
@@ -34,7 +34,7 @@ const nativeFooter = function nativeFooter(open: boolean) {
 it("keeps quota details described through native tooltip open/close and removes only its own reference on disposal", async () => {
   const { sidebar, item } = footerFixture();
   const view = render(nativeFooter(false), { container: item });
-  const button = within(sidebar).getByRole("button", { name: "Codex quota" });
+  const button = within(item).getByRole("button", { name: "Quota" });
   const adapter = mountFooterAdapter(document, "codex-quota");
   dispose = adapter.dispose;
   const target = adapter.getSnapshot()[0];
@@ -50,9 +50,9 @@ it("keeps quota details described through native tooltip open/close and removes 
     (button.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
   const expectQuotaDescription = () =>
     expect(
-      within(sidebar).getByRole("button", {
+      within(item).getByRole("button", {
         description: /My Mac; 7 days; fresh; 72% remaining; observed/,
-        name: "Codex quota",
+        name: "Quota",
       }),
     ).toBe(button);
   expectQuotaDescription();

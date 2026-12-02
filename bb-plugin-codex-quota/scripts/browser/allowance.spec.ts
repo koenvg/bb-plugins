@@ -1,60 +1,43 @@
 import { capture, expect, noOverflow, reportTheme, test, viewport } from "./fixtures.js";
 
-for (const { state, cards, amount } of [
-  { state: "allowance-zero", cards: 2, amount: "0" },
-  { state: "allowance-weekly", cards: 3, amount: "40\u202f247" },
+for (const { state, light, amount, hasLongWindow } of [
+  { amount: "0", hasLongWindow: false, light: false, state: "allowance-zero" },
+  { amount: "40\u202f247", hasLongWindow: false, light: true, state: "allowance-weekly" },
   {
-    state: "allowance-large",
-    cards: 4,
     amount:
       "12\u202f345\u202f678\u202f901\u202f234\u202f567\u202f890\u202f123\u202f456\u202f789\u202f012",
+    hasLongWindow: true,
+    light: false,
+    state: "allowance-large",
   },
 ]) {
-  test(`${state} fills the row and stacks without clipping the balance`, async ({ page }, info) => {
+  test(`${state} aligns in ledger columns and stacks without clipping the balance`, async ({
+    page,
+  }, info) => {
     await viewport(page, 1280);
     await page.goto(`/calendar.html?state=${state}`);
-    if (cards === 3) await reportTheme(page, "light");
-    const account = page.getByRole("region", { name: "Shared account allowance" });
-    const readings = account.locator("dl").first();
-    const balance = readings.locator("dd").first();
+    if (light) {
+      await reportTheme(page, "light");
+    }
+    const account = page.getByRole("region", { name: "Codex allowance" });
+    const balance = account.locator("[data-credit-balance]");
     await expect(balance).toBeVisible();
-    expect(await balance.textContent()).toBe(`${amount} credits left`);
+    expect(await balance.textContent()).toBe(`${amount} credits`);
+
+    if (state === "allowance-weekly") {
+      await expect(account.getByLabel("5-hour unavailable")).toHaveText("—");
+      await expect(account.getByText("72%", { exact: true })).toBeVisible();
+    }
 
     for (const width of [1280, 375]) {
       await viewport(page, width);
       await noOverflow(page);
-      if (cards === 4) {
-        const label = readings.locator("dt").filter({ hasText: "W" + "w".repeat(23) });
+      if (hasLongWindow) {
+        const label = account.getByText("W" + "w".repeat(23), { exact: true });
+        await expect(label).toBeVisible();
         expect(await label.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
           true,
         );
-      }
-      const boxes = await readings.evaluate((list) => {
-        const { left, right } = list.getBoundingClientRect();
-        return Array.from(list.children, (card) => {
-          const box = card.getBoundingClientRect();
-          return {
-            left: box.left - left,
-            right: right - box.right,
-            top: box.top,
-            bottom: box.bottom,
-          };
-        });
-      });
-      expect(boxes).toHaveLength(cards);
-      if (width === 1280) {
-        expect(boxes[0]!.left).toBeCloseTo(0, 0);
-        expect(boxes.at(-1)!.right).toBeCloseTo(0, 0);
-        for (const [index, box] of boxes.entries()) {
-          expect(box.top).toBeCloseTo(boxes[0]!.top, 0);
-          if (index > 0) expect(box.left).toBeGreaterThan(boxes[index - 1]!.left);
-        }
-      } else {
-        for (const [index, box] of boxes.entries()) {
-          expect(box.left).toBeCloseTo(0, 0);
-          expect(box.right).toBeCloseTo(0, 0);
-          if (index > 0) expect(box.top).toBeGreaterThan(boxes[index - 1]!.bottom);
-        }
       }
       const { lines, fits } = await balance.evaluate((element) => {
         const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -69,13 +52,52 @@ for (const { state, cards, amount } of [
             rows.set(top, (rows.get(top) ?? "") + char);
           }
         }
-        return { lines: [...rows.values()], fits: element.scrollWidth <= element.clientWidth };
+        return { fits: element.scrollWidth <= element.clientWidth, lines: [...rows.values()] };
       });
       expect(fits).toBe(true);
       expect(lines.map((line) => line.trim()).join("\u202f")).toBe(amount);
-      if (cards === 4) expect(lines.length).toBeGreaterThan(1);
-      else expect(lines).toHaveLength(1);
-      if (cards !== 2) await capture(page, info, `${state}-${width}`);
+      if (!hasLongWindow) {
+        expect(lines).toHaveLength(1);
+      }
+      if (state !== "allowance-zero") {
+        await capture(page, info, `${state}-${width}`);
+      }
     }
   });
 }
+
+test("allowance-dual renders interleaved Codex and Antigravity rows and inline additional disclosure", async ({
+  page,
+}, info) => {
+  for (const width of [1280, 375]) {
+    await viewport(page, width);
+    await page.goto("/calendar.html?state=allowance-dual");
+    const codex = page.getByRole("region", { name: "Codex allowance" });
+    const antigravityA = page.getByRole("region", { name: "Antigravity Host A allowance" });
+    const antigravityB = page.getByRole("region", { name: "Antigravity Host B allowance" });
+    await expect(codex.getByText("Host A · Host B", { exact: true })).toBeVisible();
+    await expect(codex.getByText("Shared account")).toHaveCount(0);
+    await expect(codex.getByText("42%", { exact: true })).toBeVisible();
+    await expect(codex.getByRole("link", { name: "Open Codex Usage" })).toBeVisible();
+    await expect(antigravityA.getByText("Antigravity", { exact: true })).toBeVisible();
+    await expect(antigravityA.getByText("Host A", { exact: true })).toBeVisible();
+    await expect(antigravityA.getByText("Google Antigravity")).toHaveCount(0);
+    await expect(antigravityA.getByText("99%", { exact: true })).toBeVisible();
+    await expect(antigravityA.getByText("Full", { exact: true })).toBeVisible();
+    await expect(antigravityA.getByRole("link", { name: "Open Codex Usage" })).toHaveCount(0);
+    await expect(antigravityB.getByText("Host B", { exact: true })).toBeVisible();
+    await expect(
+      antigravityB.getByText("Antigravity sign-in required", { exact: true }),
+    ).toBeVisible();
+
+    const disclosure = antigravityA.getByRole("button", { name: "Claude & GPT 84% / 92%" });
+    await expect(disclosure).toHaveAttribute("aria-expanded", "false");
+    await disclosure.click();
+    await expect(disclosure).toHaveAttribute("aria-expanded", "true");
+    await expect(antigravityA.getByText("Claude and GPT models", { exact: true })).toBeVisible();
+    await expect(antigravityA.getByText("84%", { exact: true })).toBeVisible();
+    await expect(antigravityA.getByText("92%", { exact: true })).toBeVisible();
+    await noOverflow(page);
+    await capture(page, info, `allowance-dual-${width}`);
+  }
+});

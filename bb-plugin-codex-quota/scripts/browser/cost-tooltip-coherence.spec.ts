@@ -18,7 +18,7 @@ for (const [state, expectedModels] of [
     await page.goto(`/saved.html?state=${state}`);
     await chart(page);
     await page.getByRole("img").scrollIntoViewIfNeeded();
-    await page.getByRole("button", { exact: true, name: "Estimated cost" }).click();
+    await page.getByRole("button", { exact: true, name: "Cost" }).click();
     const before = await rows(page);
     expect(before[14].slice(-1)).toEqual(["$6.00 · 2 of 2 records priced · pricing available"]);
     await pointAtDate(page, 14);
@@ -93,7 +93,7 @@ test("token tooltip survives live model replacement before switching to Estimate
     });
     await expect(page.getByLabel("Recorded token subtotal")).toHaveText("1.8 thousand");
     await expect(page.getByRole("tooltip").getByRole("listitem")).toHaveText(["B900", "C900"]);
-    await page.getByRole("button", { exact: true, name: "Estimated cost" }).click();
+    await page.getByRole("button", { exact: true, name: "Cost" }).click();
     await expect(page.getByLabel("Captured cost subtotal")).toHaveText("$9.00");
     await pointAtDate(page, 14);
     const models = page.getByRole("list", { exact: true, name: "Captured cost by model" });
@@ -131,7 +131,7 @@ test("range navigation removes a pinned tooltip whose date is no longer current"
 }, info) => {
   await page.goto("/calendar.html?state=model-costs");
   await chart(page);
-  await page.getByRole("button", { exact: true, name: "Estimated cost" }).click();
+  await page.getByRole("button", { exact: true, name: "Cost" }).click();
   await page.getByRole("img").focus();
   await page.keyboard.press("Home");
   const oldDate = (await rows(page))[0][0];

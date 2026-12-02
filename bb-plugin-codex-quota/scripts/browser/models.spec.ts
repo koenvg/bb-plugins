@@ -48,7 +48,7 @@ for (const width of [375, 1280]) {
       const legend = page.getByRole("group", { exact: true, name: "Models" });
       await legend.getByRole("button", { exact: true, name: "A" }).click();
       const requests = await calls(page);
-      await metric.getByRole("button", { exact: true, name: "Estimated cost" }).click();
+      await metric.getByRole("button", { exact: true, name: "Cost" }).click();
       await expect(legend.getByRole("button")).toHaveText(["A", "B"]);
       const a = legend.getByRole("button", { exact: true, name: "A" });
       const b = legend.getByRole("button", { exact: true, name: "B" });
@@ -117,7 +117,7 @@ for (const width of [375, 1280]) {
         "aria-pressed",
         "false",
       );
-      await metric.getByRole("button", { exact: true, name: "Estimated cost" }).click();
+      await metric.getByRole("button", { exact: true, name: "Cost" }).click();
       await expect(a).toHaveAttribute("aria-pressed", "true");
       expect(await calls(page)).toEqual(requests);
       await tooltip(page, "cost", daily);
@@ -148,7 +148,7 @@ for (const width of [375, 1280]) {
       await chart(page);
       await page
         .getByRole("group", { name: "Chart metric" })
-        .getByRole("button", { exact: true, name: "Estimated cost" })
+        .getByRole("button", { exact: true, name: "Cost" })
         .click();
       const daily = await rows(page);
       expect(daily[14][1]).toBe("$323.73");

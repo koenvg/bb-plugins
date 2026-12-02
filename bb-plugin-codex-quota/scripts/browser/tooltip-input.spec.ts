@@ -8,12 +8,12 @@ test("large mobile token tooltip fits when the cost subtotal wraps", async ({ pa
   await page.goto("/calendar.html?state=huge");
   // Reproduce CI's wider system-font metrics wrapping the subtotal onto two lines.
   await page.addStyleTag({
-    content: '[aria-label="Captured cost subtotal"] { max-width: 300px; }',
+    content: '[aria-label="Captured cost subtotal"] { display: inline-block; max-width: 72px; }',
   });
   await chart(page);
   expect(
     requireFixtureValue(await page.getByLabel("Captured cost subtotal").boundingBox()).height,
-  ).toBeGreaterThan(40);
+  ).toBeGreaterThan(24);
   await tooltip(page, "tokens", await rows(page));
   expect((await layout(page)).tooltipContained).toBe(true);
 });
@@ -41,7 +41,7 @@ test("metric switch waits for keyboard frames before proving hover", async ({ pa
   await tooltip(page, "tokens", await rows(page));
   await page
     .getByRole("group", { name: "Chart metric" })
-    .getByRole("button", { exact: true, name: "Estimated cost" })
+    .getByRole("button", { exact: true, name: "Cost" })
     .click();
   await chart(page);
   const dailyRows = await rows(page);
@@ -109,7 +109,7 @@ for (const metric of ["tokens", "cost"] as const) {
     ).toBeVisible();
     await page
       .getByRole("group", { name: "Chart metric" })
-      .getByRole("button", { exact: true, name: metric === "tokens" ? "Tokens" : "Estimated cost" })
+      .getByRole("button", { exact: true, name: metric === "tokens" ? "Tokens" : "Cost" })
       .click();
     await chart(page);
     const dailyRows = await rows(page);

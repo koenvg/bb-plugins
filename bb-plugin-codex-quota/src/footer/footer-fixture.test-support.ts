@@ -7,14 +7,14 @@ export const footerFixture = function footerFixture() {
   sidebar.setAttribute("data-sidebar", "sidebar");
   sidebar.innerHTML = `
     <nav data-testid="sidebar-navigation-region">
-      <div data-sidebar-navigation-item="codex-quota/quota"><button>Codex Quota</button></div>
+      <div data-sidebar-navigation-item="codex-quota/quota"><button>Quota</button></div>
       <div data-sidebar-navigation-item="other/quota"><button>Other quota</button></div>
     </nav>
     <div data-sidebar="footer"><ul data-sidebar="menu">
       <li data-footer-item="builtin:settings"><a href="/settings">Settings</a></li>
       <li data-footer-item="plugin:codex-quota/quota">
-        <button data-sidebar="menu-button" aria-label="Codex quota" aria-describedby="existing-description">
-          <svg data-icon-root aria-hidden="true"></svg><span class="sr-only">Codex quota</span>
+        <button data-sidebar="menu-button" aria-label="Quota" aria-describedby="existing-description">
+          <svg data-icon-root aria-hidden="true"></svg><span class="sr-only">Quota</span>
         </button>
       </li>
       <li data-footer-item="plugin:connect/remote-access"><button>Remote access</button></li>
@@ -23,7 +23,7 @@ export const footerFixture = function footerFixture() {
   document.body.append(sidebar);
   return {
     button: requireFixtureValue(
-      sidebar.querySelector<HTMLButtonElement>('button[aria-label="Codex quota"]'),
+      sidebar.querySelector<HTMLButtonElement>('button[aria-label="Quota"]'),
     ),
     item: requireFixtureValue(
       sidebar.querySelector<HTMLElement>('[data-footer-item="plugin:codex-quota/quota"]'),

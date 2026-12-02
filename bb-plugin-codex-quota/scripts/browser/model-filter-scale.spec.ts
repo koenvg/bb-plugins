@@ -29,7 +29,7 @@ for (const scenario of [
     fullTicks: ["$0", "$3", "$5", "$8", "$10"],
     growth: 2.5,
     hide: "B",
-    metric: "Estimated cost",
+    metric: "Cost",
     modelFacts: [
       "$4.00 · 1 of 59 records priced · pricing partial",
       "$6.00 · 1 of 1 records priced · pricing available",
