@@ -217,59 +217,139 @@ describe("Codex Quota host entry", () => {
     expect(captured?.signal.aborted).toBe(true);
   });
 
-  it("includes concurrent Antigravity readings on accountObservationV2 while keeping legacy accountObservation Codex-only", async () => {
+  it("serves Codex accountObservationV2 and antigravityQuota independently without blocking each other", async () => {
     const now = Date.UTC(2026, 9, 15, 14, 30, 0);
     let antigravityCalls = 0;
-    const entry = createQuotaHostEntry({
-      antigravityRead: () => {
-        antigravityCalls += 1;
-        return Promise.resolve({
-          snapshot: {
-            additional: [],
-            bankedResets: null,
-            bindingRemainingPercent: 94,
-            bindingWindowId: "primary_window",
-            general: [
-              { id: "primary_window", name: "5 hours", remainingPercent: 94, resetAt: null },
-            ],
-            observedAt: new Date(now).toISOString(),
-            plan: null,
-          },
-          status: "ok" as const,
-        });
-      },
-      auth: () => Promise.resolve({ identity: "account-a", status: "ok", token: "secret" }),
-      now: () => now,
-      read: () =>
-        Promise.resolve({
-          snapshot: {
-            additional: [],
-            bankedResets: 0,
-            bindingRemainingPercent: 60,
-            bindingWindowId: "primary_window",
-            general: [
-              { id: "primary_window", name: "5 hours", remainingPercent: 60, resetAt: null },
-            ],
-            observedAt: new Date(now).toISOString(),
-            plan: "pro",
-          },
-          status: "ok",
-        }),
-    });
-    const harness = experimental_createHostEntryHarness(entry);
+    const neverSettles = Promise.withResolvers<never>().promise;
+    const codexOnlyHost = experimental_createHostEntryHarness(
+      createQuotaHostEntry({
+        antigravityRead: () => {
+          antigravityCalls += 1;
+          return neverSettles;
+        },
+        auth: () => Promise.resolve({ identity: "account-a", status: "ok", token: "secret" }),
+        now: () => now,
+        read: () =>
+          Promise.resolve({
+            snapshot: {
+              additional: [],
+              bankedResets: 0,
+              bindingRemainingPercent: 60,
+              bindingWindowId: "primary_window",
+              general: [
+                { id: "primary_window", name: "5 hours", remainingPercent: 60, resetAt: null },
+              ],
+              observedAt: new Date(now).toISOString(),
+              plan: "pro",
+            },
+            status: "ok",
+          }),
+      }),
+    );
     try {
       const request = { challenge: "c".repeat(64), includeActivity: false, refresh: false };
-      const legacy = await harness.experimental_call("accountObservation", request);
+      const legacy = await codexOnlyHost.experimental_call("accountObservation", request);
       expect(legacy.quota.snapshot?.bindingRemainingPercent).toBe(60);
       expect("antigravity" in legacy).toBe(false);
-      expect(antigravityCalls).toBe(0);
 
-      const v2 = await harness.experimental_call("accountObservationV2", request);
+      const v2 = await codexOnlyHost.experimental_call("accountObservationV2", request);
       expect(v2.quota.snapshot?.bindingRemainingPercent).toBe(60);
-      expect(v2.antigravity?.snapshot?.bindingRemainingPercent).toBe(94);
-      expect(antigravityCalls).toBe(1);
+      expect(v2.antigravity).toBeUndefined();
+      expect(antigravityCalls).toBe(0);
     } finally {
-      await harness.experimental_dispose();
+      await codexOnlyHost.experimental_dispose();
+    }
+
+    let currentNow = now;
+    let antigravityMode: "ok" | "service" | "hang" = "ok";
+    const { promise: startedHang, resolve: markHangStarted } = Promise.withResolvers<void>();
+    const antigravityHost = experimental_createHostEntryHarness(
+      createQuotaHostEntry({
+        antigravityRead: () => {
+          if (antigravityMode === "hang") {
+            markHangStarted();
+            return neverSettles;
+          }
+          if (antigravityMode === "service") {
+            return Promise.resolve({ snapshot: null, status: "service" as const });
+          }
+          return Promise.resolve({
+            snapshot: {
+              additional: [],
+              bankedResets: null,
+              bindingRemainingPercent: 94,
+              bindingWindowId: "primary_window",
+              general: [
+                { id: "primary_window", name: "5 hours", remainingPercent: 94, resetAt: null },
+              ],
+              observedAt: new Date(currentNow).toISOString(),
+              plan: null,
+            },
+            status: "ok" as const,
+          });
+        },
+        auth: () => neverSettles,
+        now: () => currentNow,
+        read: () => neverSettles,
+      }),
+    );
+    try {
+      const fresh = await antigravityHost.experimental_call("antigravityQuota", {});
+      expect(fresh).toMatchObject({
+        reason: "ok",
+        snapshot: { bindingRemainingPercent: 94 },
+        state: "fresh",
+      });
+
+      currentNow += 31_000;
+      antigravityMode = "service";
+      const stale = await antigravityHost.experimental_call("antigravityQuota", { refresh: true });
+      expect(stale).toMatchObject({
+        reason: "service",
+        snapshot: { bindingRemainingPercent: 94 },
+        state: "stale",
+      });
+
+      currentNow += 31_000;
+      antigravityMode = "hang";
+      const controller = new AbortController();
+      const aborted = antigravityHost.experimental_call(
+        "antigravityQuota",
+        { refresh: true },
+        { signal: controller.signal },
+      );
+      await startedHang;
+      controller.abort();
+      expect(await aborted).toEqual({
+        reason: "selection-changed",
+        snapshot: null,
+        state: "unavailable",
+      });
+
+      const pendingDispose = antigravityHost.experimental_call("antigravityQuota", {
+        refresh: true,
+      });
+      await antigravityHost.experimental_dispose();
+      expect(await pendingDispose).toEqual({
+        reason: "selection-changed",
+        snapshot: null,
+        state: "unavailable",
+      });
+    } finally {
+      await antigravityHost.experimental_dispose();
+    }
+
+    const withoutAntigravity = experimental_createHostEntryHarness(
+      createQuotaHostEntry({ auth: unexpected, now: () => now, read: unexpected }),
+    );
+    try {
+      expect(await withoutAntigravity.experimental_call("antigravityQuota", {})).toEqual({
+        reason: "runtime-unavailable",
+        snapshot: null,
+        state: "unavailable",
+      });
+    } finally {
+      await withoutAntigravity.experimental_dispose();
     }
   });
 });

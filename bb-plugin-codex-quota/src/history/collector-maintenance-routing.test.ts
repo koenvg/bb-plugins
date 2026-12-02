@@ -532,6 +532,7 @@ it.each(["throw", "cancel"])(
     const { promise: started, resolve: entered } = Promise.withResolvers<void>();
     const { bb, harness: h } = createFakePluginHost({ pluginId: "codex-quota" });
     const machines = createMachineCoordinator({
+      antigravity: unexpected,
       get: () => Promise.resolve(null),
       list: () => Promise.resolve([]),
       observe: unexpected,

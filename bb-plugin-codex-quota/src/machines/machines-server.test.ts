@@ -40,6 +40,9 @@ const fixture = function fixture(storage = memorySummaries()) {
       },
     })),
   );
+  const antigravity = vi.fn((_id: string, _input: { refresh: boolean }, _signal: AbortSignal) =>
+    Promise.resolve({ supported: false as const }),
+  );
   const report = vi.fn(
     (_id: string, input: CalendarQuery, _signal: AbortSignal): Promise<unknown> =>
       resolveSyncFixture(() => recordedFixture(input, now)),
@@ -48,6 +51,7 @@ const fixture = function fixture(storage = memorySummaries()) {
     resolveSyncFixture(() => preparationUnavailable("not-configured")),
   );
   const deps = {
+    antigravity,
     get: (id: string) => resolveSyncFixture(() => machines.find((row) => row.id === id) ?? null),
     list: () => Promise.resolve(machines),
     now: () => now,
@@ -688,6 +692,243 @@ describe("all-machine public reports", () => {
       { provider: "antigravity", remaining: 72, state: "fresh" },
     ]);
     service.dispose();
+  });
+
+  it("decouples accounts and antigravityAccounts so a hanging provider never delays or drops the other", async () => {
+    const f = fixture();
+    const neverSettles = Promise.withResolvers<never>().promise;
+    const antigravity = vi.fn(() => neverSettles);
+    const service = createMachineCoordinator({ ...f.deps, antigravity });
+    try {
+      const codex = accountsSchema.parse(
+        await service.accounts({ includeActivity: false, refresh: false }),
+      );
+      expect(codex.accounts).toHaveLength(1);
+      expect(codex.accounts[0]?.provider).toBe("codex");
+      expect(codex.accounts[0]?.quota.snapshot?.bindingRemainingPercent).toBe(63);
+      expect(antigravity).not.toHaveBeenCalled();
+    } finally {
+      service.dispose();
+    }
+
+    const gemini = {
+      ...quotaFixture(now, 84),
+      snapshot: { ...quotaFixture(now, 84).snapshot, bankedResets: null, plan: null },
+    };
+    const observeHang = vi.fn(() => neverSettles);
+    const fastAntigravity = vi.fn(() =>
+      Promise.resolve({ quota: gemini, supported: true as const }),
+    );
+    const service2 = createMachineCoordinator({
+      ...f.deps,
+      antigravity: fastAntigravity,
+      observe: observeHang,
+    });
+    try {
+      const antigravityOnly = accountsSchema.parse(
+        await service2.antigravityAccounts({ refresh: true }),
+      );
+      expect(
+        antigravityOnly.accounts.map(({ key, machines, provider, quota }) => ({
+          key,
+          machines,
+          provider,
+          remaining: quota.snapshot?.bindingRemainingPercent ?? null,
+        })),
+      ).toEqual([
+        {
+          key: "antigravity-host_one",
+          machines: ["host_one"],
+          provider: "antigravity",
+          remaining: 84,
+        },
+        {
+          key: "antigravity-host_two",
+          machines: ["host_two"],
+          provider: "antigravity",
+          remaining: 84,
+        },
+      ]);
+      expect(observeHang).not.toHaveBeenCalled();
+    } finally {
+      service2.dispose();
+    }
+  });
+
+  it("manages antigravityAccounts visibility, offline retention, mid-read unenrollment, pruning, and disposal", async () => {
+    const f = fixture();
+    const gemini = {
+      ...quotaFixture(now, 95),
+      snapshot: { ...quotaFixture(now, 95).snapshot, bankedResets: null, plan: null },
+    };
+    const antigravity = vi.fn(
+      (
+        id: string,
+        _input: { refresh: boolean },
+        _signal: AbortSignal,
+      ): Promise<{ quota: unknown; supported: true } | { supported: false }> =>
+        Promise.resolve({
+          quota:
+            id === "host_one"
+              ? gemini
+              : {
+                  reason: "runtime-unavailable" as const,
+                  snapshot: null,
+                  state: "unavailable" as const,
+                },
+          supported: true as const,
+        }),
+    );
+    const service = createMachineCoordinator({ ...f.deps, antigravity });
+    try {
+      const first = accountsSchema.parse(await service.antigravityAccounts({ refresh: false }));
+      expect(
+        first.accounts.map(({ key, quota }) => ({
+          key,
+          reason: quota.reason,
+          state: quota.state,
+        })),
+      ).toEqual([{ key: "antigravity-host_one", reason: "ok", state: "fresh" }]);
+
+      antigravity.mockImplementation((id) =>
+        Promise.resolve({
+          quota:
+            id === "host_one"
+              ? gemini
+              : { reason: "auth-required" as const, snapshot: null, state: "unavailable" as const },
+          supported: true as const,
+        }),
+      );
+      const authRequired = accountsSchema.parse(
+        await service.antigravityAccounts({ refresh: false }),
+      );
+      expect(
+        authRequired.accounts.map(({ key, quota }) => ({
+          key,
+          reason: quota.reason,
+          state: quota.state,
+        })),
+      ).toEqual([
+        { key: "antigravity-host_one", reason: "ok", state: "fresh" },
+        { key: "antigravity-host_two", reason: "auth-required", state: "unavailable" },
+      ]);
+
+      f.setMachines([
+        machineFixture("host_one", "disconnected"),
+        machineFixture("host_two", "disconnected"),
+      ]);
+      const offlineCodex = accountsSchema.parse(
+        await service.accounts({ includeActivity: false, refresh: false }),
+      );
+      expect(offlineCodex.accounts.map((account) => account.provider)).toEqual(["codex", "codex"]);
+
+      const offlineAntigravity = accountsSchema.parse(
+        await service.antigravityAccounts({ refresh: false }),
+      );
+      expect(
+        offlineAntigravity.accounts.map(({ key, quota }) => ({
+          key,
+          reason: quota.reason,
+          state: quota.state,
+        })),
+      ).toEqual([{ key: "antigravity-host_one", reason: "host-offline", state: "unavailable" }]);
+
+      f.setMachines([machineFixture("host_two", "disconnected")]);
+      await service.antigravityAccounts({ refresh: false });
+      f.setMachines([machineFixture("host_one", "disconnected")]);
+      const pruned = accountsSchema.parse(await service.antigravityAccounts({ refresh: false }));
+      expect(pruned.accounts).toEqual([]);
+
+      f.setMachines([machineFixture("host_three")]);
+      let resolvePending!: (
+        value: { quota: unknown; supported: true } | { supported: false },
+      ) => void;
+      antigravity.mockImplementationOnce(() => {
+        const gate = Promise.withResolvers<
+          { quota: unknown; supported: true } | { supported: false }
+        >();
+        resolvePending = gate.resolve;
+        return gate.promise;
+      });
+      const inFlight = service.antigravityAccounts({ refresh: false });
+      await vi.waitFor(() => expect(resolvePending).toBeTypeOf("function"));
+      f.setMachines([]);
+      resolvePending({ quota: gemini, supported: true });
+      const dropped = accountsSchema.parse(await inFlight);
+      expect(dropped.accounts).toEqual([]);
+      expect(dropped.machines).toEqual([]);
+      expect(dropped.truncated).toBe(true);
+
+      f.setMachines([machineFixture("host_three", "disconnected")]);
+      const afterMidReadDrop = accountsSchema.parse(
+        await service.antigravityAccounts({ refresh: false }),
+      );
+      expect(afterMidReadDrop.accounts).toEqual([]);
+
+      f.setMachines([machineFixture("host_one")]);
+      const { promise: entered, resolve: markEntered } = Promise.withResolvers<void>();
+      let capturedSignal: AbortSignal | undefined;
+      antigravity.mockImplementationOnce((_id, _input, signal) => {
+        capturedSignal = signal;
+        markEntered();
+        return Promise.withResolvers<{ quota: unknown; supported: true } | { supported: false }>()
+          .promise;
+      });
+      const pendingDispose = service.antigravityAccounts({ refresh: false });
+      await entered;
+      service.dispose();
+      await expect(pendingDispose).rejects.toThrow();
+      expect(capturedSignal?.aborted).toBe(true);
+    } finally {
+      service.dispose();
+    }
+  });
+
+  it("degrades inline Antigravity on an older host during transient observe failure without clobbering from antigravityAccounts", async () => {
+    const f = fixture();
+    f.setMachines([machineFixture("host_old")]);
+    const gemini = {
+      ...quotaFixture(now, 88),
+      snapshot: { ...quotaFixture(now, 88).snapshot, bankedResets: null, plan: null },
+    };
+    f.observe.mockResolvedValueOnce({
+      activity: emptyActivity("unavailable"),
+      antigravity: gemini,
+      proof: "a".repeat(64),
+      quota: quotaFixture(now, 63),
+    });
+    const service = f.create();
+    try {
+      const initial = accountsSchema.parse(
+        await service.accounts({ includeActivity: false, refresh: false }),
+      );
+      expect(initial.accounts.map((account) => account.key)).toEqual([
+        initial.accounts[0]?.key,
+        "antigravity-host_old",
+      ]);
+
+      const rpcUnsupported = accountsSchema.parse(
+        await service.antigravityAccounts({ refresh: false }),
+      );
+      expect(rpcUnsupported.accounts).toEqual([]);
+
+      f.observe.mockRejectedValueOnce(new Error("transient failure"));
+      const degraded = accountsSchema.parse(
+        await service.accounts({ includeActivity: false, refresh: true }),
+      );
+      expect(
+        degraded.accounts.map(({ provider, quota }) => ({
+          provider,
+          reason: quota.reason,
+          state: quota.state,
+        })),
+      ).toEqual([
+        { provider: "codex", reason: "unsupported", state: "unavailable" },
+        { provider: "antigravity", reason: "unsupported", state: "unavailable" },
+      ]);
+    } finally {
+      service.dispose();
+    }
   });
 });
 
