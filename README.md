@@ -15,6 +15,7 @@ Each directory is a separate BB plugin. GitHub Insight and Tasks Plus were copie
 | Compose Chat      | [`bb-plugin-compose-chat`](bb-plugin-compose-chat)                   |
 | Threads with PRs  | [`bb-plugin-pr-thread-list`](bb-plugin-pr-thread-list)               |
 | GitHub Insight    | [`bb-plugin-github-insight`](bb-plugin-github-insight)               |
+| Hidden Subthreads | [`bb-plugin-hidden-subthreads`](bb-plugin-hidden-subthreads)         |
 | Tasks Plus        | [`bb-plugin-tasks-plus`](bb-plugin-tasks-plus)                       |
 | Live Output       | [`bb-plugin-live-output`](bb-plugin-live-output)                     |
 | Markdown Reader   | [`bb-plugin-markdown-reader`](bb-plugin-markdown-reader)             |
