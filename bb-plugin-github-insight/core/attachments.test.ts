@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   attachmentFileName,
   attachmentTag,
@@ -120,5 +120,21 @@ describe("draftAttachments", () => {
 
   it("finds nothing in plain text", () => {
     expect(draftAttachments(`Look at ${URL_A}`)).toEqual([]);
+  });
+});
+
+describe("browser runtime compatibility", () => {
+  it("loads and detects GIF bytes when Node's global Buffer is absent", async () => {
+    vi.resetModules();
+    vi.stubGlobal("Buffer", undefined);
+    try {
+      const browserAttachments = await import("./attachments");
+      expect(
+        browserAttachments.imageContentType(Uint8Array.from([0x47, 0x49, 0x46, 0x38, 0x39, 0x61])),
+      ).toBe("image/gif");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
   });
 });
