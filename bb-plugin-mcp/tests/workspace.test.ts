@@ -305,32 +305,30 @@ it.each([
 
 it("rechecks identity expiry after delayed config", async () => {
   const { readConfig, spawn } = await setup({
-    limits: { responseWaitMs: 40, sdkDeadlineMs: 3000 },
+    limits: { responseWaitMs: 40, sdkDeadlineMs: 60_000 },
   });
   const ready = deferred<Config>();
   readConfig.mockImplementation(() => ready.promise);
   const token = await f.token({
-    exp: Math.floor(Date.now() / 1000) + 1,
+    exp: Math.floor(Date.now() / 1000) + 30,
     scope: "bb.read bb.control",
   });
   const pending = await call(token, { workspace: "worktree" });
   expect(pending.structuredContent.state).toBe("pending");
-  await (() => {
-    const { promise: pendingPromise2, resolve, reject: fail3 } = Promise.withResolvers();
-    try {
-      setTimeout(resolve, 1100);
-    } catch (error) {
-      fail3(error);
-    }
-    return pendingPromise2;
-  })();
-  ready.resolve(config("host_primary"));
-  await expect
-    .poll(async () => {
-      const result11 = await poll(pending.structuredContent.operationId);
-      return result11.structuredContent.state;
-    })
-    .toBe("failed");
+  await expect.poll(() => readConfig.mock.calls.length).toBe(1);
+  const realNow = Date.now;
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => realNow() + 31_000);
+  try {
+    ready.resolve(config("host_primary"));
+    await expect
+      .poll(async () => {
+        const result11 = await poll(pending.structuredContent.operationId);
+        return result11.structuredContent.state;
+      })
+      .toBe("failed");
+  } finally {
+    clock.mockRestore();
+  }
   expect(spawn.mock.calls).toEqual([]);
 });
 
